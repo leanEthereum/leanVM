@@ -25,9 +25,8 @@ them back and its proofs are unchanged.
   (`Component.rowOperations`): the form the kernel evaluates and the form this layer rewrites.
   `Component.operations` reaches them through `instantiate` and `toSubcircuit`, which the kernel
   does not unfold. `rowMessagesOn_eq` is the same for one row.
-* `xor_constraints` and its six siblings: the components with no constraint satisfy their
-  constraints on every row, in every environment, since only the `JUMP` table asserts anything
-  (`tables.rs`).
+* `xor_constraints` and its siblings: the components with no constraint satisfy their constraints
+  on every row, in every environment, since only the `JUMP` table asserts anything (`tables.rs`).
 
 ## Wrong readings excluded
 
@@ -103,13 +102,12 @@ theorem deref_constraints (env : Environment K) :
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, opcodeComponent, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
-/-- The `KECCAK` table asserts nothing: the permutation is the Keccak reduction's
-(`KeccakRowsValid`). -/
+/-- The `KECCAK` table asserts nothing: the permutation is the table's validity. -/
 theorem keccak_constraints (env : Environment K) :
     (opcodeComponent keccakTable).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, opcodeComponent, keccakTable, keccakTableFree,
-      memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
+  simp only [circuit_norm, opcodeComponent, keccakTable, memRead, memReadIf, bytecodeRead,
+    -BitVec.reduceNeg]
 
 /-- The memory block asserts nothing. -/
 theorem mem_constraints (κ : ℕ) (env : Environment K) :

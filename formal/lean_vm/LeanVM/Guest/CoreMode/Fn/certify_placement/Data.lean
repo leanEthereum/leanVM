@@ -18,7 +18,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **Its divisor, nonzero** (`CoreMode.coreNzs`): its value `155`. -/
+/-- **Its divisor, nonzero** (`CoreMode.coreNzs`): rank `1`'s key. -/
 def nzs : List (FnId × V) := [(fn_idx% «certify_placement», .n (val% «certify_placement» "key@2"))]
 
 end

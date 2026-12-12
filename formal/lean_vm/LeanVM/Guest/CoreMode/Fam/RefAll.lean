@@ -66,6 +66,15 @@ theorem insts_all (hr : r.Ok) {Q : Inst → Prop}
   exact Res.insts_down hs r.T _ r.hdr hv (fun J h ↦ h) fun J rest he ↦
     hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt
 
+/-- **An honest instance is valid on the reference memory**, as the reference tree is (`Covers.valid`). -/
+theorem Ref.Ok.instValid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
+  obtain ⟨rd, hH, hXh⟩ := hr.honest
+  rcases insts_good r.T _ r.hdr (Covers.valid hH.toHonest hXh.covers) I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
+  · rw [ht] at hval; exact ⟨args, rets, hval⟩
+  · rw [ht] at hph; cases hph
+
 /-- **A callee's frame, at a call entered**: its parameters are the call's argument words. -/
 theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids)

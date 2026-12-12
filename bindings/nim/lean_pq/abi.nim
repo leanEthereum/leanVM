@@ -14,7 +14,7 @@
 from std/os import parentDir, `/`, quoteShell, fileExists
 
 const
-  leanPqVersion = "0.22.0" # x-release-please-version
+  leanPqVersion = "0.23.0" # x-release-please-version
   leanPqNativeDir {.strdefine.} = ""
   leanPqNativeUrl {.strdefine, used.} =
     "https://github.com/leanEthereum/leanVM/releases/download/bindings-v" & leanPqVersion
@@ -181,7 +181,7 @@ proc lpqVrfKeyFromSeed*(
   seed: ptr byte, seedLen: csize_t, output: ptr ptr LpqVrfKey): int32 {.
   importc: "lpq_vrf_key_from_seed", header: lpqHeader.}
 proc lpqVrfKeyFromSeedPruned*(
-  seed: ptr byte, seedLen: csize_t, start, stop: uint32, output: ptr ptr LpqVrfKey): int32 {.
+  seed: ptr byte, seedLen: csize_t, first, last: uint32, output: ptr ptr LpqVrfKey): int32 {.
   importc: "lpq_vrf_key_from_seed_pruned", header: lpqHeader.}
 proc lpqVrfKeyFromCacheBytes*(
   seed: ptr byte, seedLen: csize_t, root: ptr byte, rootLen: csize_t, cache: ptr byte,

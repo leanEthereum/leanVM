@@ -1,18 +1,18 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCHon
 
-  `verify_keccak`'s honest run: its data, read back from the accepting run, and what follows from
-  it (the twelve layers' data, the openings, the results).
+  `verify_keccak`'s honest run: its data, read back from the accepting run.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
+public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
 public import LeanVM.Guest.B1.KeccakGkr.VkSpec
 public import LeanVM.Guest.B1.Tables.RunF
 import LeanVM.Guest.B1.KeccakGkr.LocalRounds
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # Runs read back
@@ -20,30 +20,30 @@ import Mathlib.Logic.Equiv.PartialEquiv
 An accepting run from a carried sponge is the carried run (`runsTo_toT`, `Tables.runT`), which is
 deterministic: the reads, samples and `require`s read back from it (`vi_readE`, `vi_readN`,
 `vi_require`), the pack rounds (`vi_pack`: `packRunF`), the position rounds (`vi_local`:
-`localRunF`), the plain rounds (`vi_plain`: `plainRun`), and a layer (`vi_layer`): its product,
-its nonce, its messages, `t`, its two checks, the claim it returns (`layerClaim`) and the sponge
-after it; and `verifyKeccak` (`vi_vk`).
+`localRunF`), the plain rounds (`vi_plain`: `plainRun`), a layer (`vi_layer`): its product, its
+nonce, its messages, `t`, its two checks, the claim it returns (`layerClaim`) and the sponge after
+it; the layers (`vi_layers`); and `verifyKeccak` (`vi_vk`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Tables
+open LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
 /-! ## The carried run -/
 
-/-- **An accepting run is the carried run.** -/
+/-- **An accepting run is the carried run**, to a sponge of the same capacity and queue. -/
 theorem runsTo_toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) :
-    runT p ⟨s, none, xs, [], []⟩ = some (a, ⟨s', none, [], [], []⟩) := by
-  obtain ⟨sp', hc', he⟩ := h sp hc [] [] []
+    (h : RunsTo p s xs a s') :
+    ∃ s'', s''.Sim s' ∧ runT p ⟨s, none, xs, [], []⟩ = some (a, ⟨s'', none, [], [], []⟩) := by
+  obtain ⟨sp', hc', he⟩ := h ⟨s.state, s.pend, none⟩ ⟨rfl, rfl, rfl⟩ [] [] []
   simp only [List.append_nil] at he
-  rw [runT_of_runId p ⟨s, none, xs, [], []⟩ sp (tcar_none.mpr hc) a _ he]
-  obtain ⟨e1, e2⟩ := eq_fsOfT (tcar_none.mpr hc')
-  rw [← e1, ← e2]
+  obtain ⟨s'', hr, hT⟩ := runT_of_runId p ⟨s, none, xs, [], []⟩ _ ⟨rfl, rfl, rfl⟩ a _ he
+  rw [hc'.2.2] at hr hT
+  exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
 
 theorem vi_bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {st st'' : TSt}
     {b : β}
@@ -374,69 +374,46 @@ theorem vi_layers {L : ℕ} : ∀ (steps : List ℕ) (c : KeccakClaim) (s : Fs) 
     simp [ltXs]
 
 /-! ## `verifyKeccak` -/
-
-/-- **`verifyKeccak`, read back**: the committed word, the layers' words, the openings' rounds,
-the word, the slices; the two opening checks; the results and the sponge after the slices. -/
-theorem vi_vk {τ : ℕ} {inst outs : List E} {f xs op point slices : List E} {word : E} {S' : Fs}
-    (h : runT (verifyKeccak τ inst outs) ⟨⟨f, []⟩, none, xs, [], []⟩ =
-      some (([⟨qkeccak, op, word⟩], point, slices), ⟨S', none, [], [], []⟩)) :
-    ∃ (committed : E) (Ts : List LT) (mO mI mS : List (E × E)),
-      let s1 := (⟨f, []⟩ : Fs).squeezeN keccakSegmentBits
-      let s2 := s1.2.squeezeN keccakLaneBits
-      let c0 := vkFirst inst outs committed s1.1 s2.1
-      let L := chainEnd (List.range keccakDepth) c0 (s2.2.absorb committed dsObserve) Ts
-      let O := plainRun mO committed L.2
-      let I := plainRun mI L.1.value (O.2.2.absorb word dsObserve)
-      let S := plainRun mS I.2.1 I.2.2
-      ChainOk τ (List.range keccakDepth) c0 (s2.2.absorb committed dsObserve) Ts ∧
-      mO.length = 6 ∧ mI.length = 4 ∧ mS.length = 6 ∧ slices.length = 64 ∧
-      ((foldAll O.1 (keccakSlotWeights τ c0 1 1)).headD []).headD 0 * word = O.2.1 ∧
-      multilinearEval L.1.mu I.1 * dot ((foldAll S.1 (keccakSlotWeights τ L.1 0 2)).headD [])
-        slices = S.2.1 ∧
-      S' = S.2.2.absorbAll slices dsObserve ∧
-      xs = [committed] ++ Ts.flatMap ltXs ++ mO.flatMap (fun m ↦ [m.1, m.2]) ++ [word] ++
-        mI.flatMap (fun m ↦ [m.1, m.2]) ++ mS.flatMap (fun m ↦ [m.1, m.2]) ++ slices ∧
-      op = inst ++ O.1 ∧
-      point = I.1 ++ L.1.point.take (τ - 4) ++ S.1 := by
+/-- **`verifyKeccak`, read back**: the committed word, the layers' words, the opening's rounds and
+the slices; the opening's check; the point, and the sponge after the slices. -/
+theorem vi_vk {τ : ℕ} {inst : List E} {output inputs : List E × E} {s0 S' : Fs}
+    {xs pt slices : List E}
+    (h : runT (verifyKeccak τ inst output inputs) ⟨s0, none, xs, [], []⟩ =
+      some ((pt, slices), ⟨S', none, [], [], []⟩)) :
+    ∃ (committed : E) (Ts : List LT) (ms : List (E × E)),
+      let q := s0.squeezeN 1
+      let c0 := keccakFirstClaim inst q.1 output committed
+      let L := chainEnd (List.range keccakDepth) c0 (q.2.absorb committed dsObserve) Ts
+      let g := L.2.squeeze
+      let P := plainRun ms (L.1.value + g.1 * (committed + g.1 * inputs.2)) g.2
+      ChainOk τ (List.range keccakDepth) c0 (q.2.absorb committed dsObserve) Ts ∧
+      ms.length = τ + qkeccakSlotBits ∧ slices.length = kBits ∧
+      dot (vkWeights τ inst inputs c0 L.1 g.1 P.1) slices = P.2.1 ∧
+      S' = P.2.2.absorbAll slices dsObserve ∧
+      xs = [committed] ++ Ts.flatMap ltXs ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices ∧
+      pt = P.1 := by
   rw [verifyKeccak_eq] at h
   obtain ⟨seg, sA, a1, a2⟩ := vi_bind h
   obtain ⟨rfl, rfl⟩ := vi_sampleN' a1
-  obtain ⟨rl, sB, a3, a4⟩ := vi_bind a2
-  obtain ⟨rfl, rfl⟩ := vi_sampleN' a3
-  obtain ⟨committed, sC, a5, a6⟩ := vi_bind a4
+  obtain ⟨committed, sC, a5, a6⟩ := vi_bind a2
   obtain ⟨zs1, hz1, rfl⟩ := vi_readE a5
   obtain ⟨claim, sD, a7, a8⟩ := vi_bind a6
   obtain ⟨Ts, rest1, hok, hz2, rfl, rfl⟩ := vi_layers _ _ _ _ _ _ _ _ a7
-  obtain ⟨o, sE, a9, a10⟩ := vi_bind a8
-  rw [keccakOpen_eq] at a9
-  obtain ⟨x, sF, a11, a12⟩ := vi_bind a9
-  obtain ⟨mO, rest2, hmO, hz3, rfl, rfl⟩ := vi_plain _ _ _ _ _ _ _ _ a11
-  obtain ⟨rfl, rfl⟩ := vi_ret a12
-  obtain ⟨wd, sG, a13, a14⟩ := vi_bind a10
-  obtain ⟨zs2, hz4, rfl⟩ := vi_readE a13
+  obtain ⟨gamma, sE, a9, a10⟩ := vi_bind a8
+  obtain ⟨rfl, rfl⟩ := vi_sampleE' a9
+  obtain ⟨x, sF, a11, a12⟩ := vi_bind a10
+  obtain ⟨ms, rest2, hms, hz3, rfl, rfl⟩ := vi_plain _ _ _ _ _ _ _ _ a11
+  obtain ⟨sl, sG, a13, a14⟩ := vi_bind a12
+  obtain ⟨rest3, hsl, hz4, rfl⟩ := vi_readN _ _ _ _ _ _ _ a13
   obtain ⟨u, sH, a15, a16⟩ := vi_bind a14
-  obtain ⟨hchkO, rfl⟩ := vi_require a15
-  obtain ⟨y, sI, a17, a18⟩ := vi_bind a16
-  obtain ⟨mI, rest3, hmI, hz5, rfl, rfl⟩ := vi_plain _ _ _ _ _ _ _ _ a17
-  obtain ⟨o2, sJ, a19, a20⟩ := vi_bind a18
-  rw [keccakOpen_eq] at a19
-  obtain ⟨x2, sK, a21, a22⟩ := vi_bind a19
-  obtain ⟨mS, rest4, hmS, hz6, rfl, rfl⟩ := vi_plain _ _ _ _ _ _ _ _ a21
-  obtain ⟨rfl, rfl⟩ := vi_ret a22
-  obtain ⟨sl, sL, a23, a24⟩ := vi_bind a20
-  obtain ⟨rest5, hsl, hz7, rfl⟩ := vi_readN _ _ _ _ _ _ _ a23
-  obtain ⟨u2, sM, a25, a26⟩ := vi_bind a24
-  obtain ⟨hchkI, rfl⟩ := vi_require a25
-  obtain ⟨hr, hst⟩ := vi_pure a26
-  simp only [qkeccakSlotBits_eq'] at hmO hmS
-  simp only [Prod.mk.injEq, List.cons.injEq, ColumnClaim.mk.injEq, and_true, true_and] at hr
+  obtain ⟨hchk, rfl⟩ := vi_require a15
+  obtain ⟨hr, hst⟩ := vi_pure a16
+  simp only [Prod.mk.injEq] at hr
   simp only [TSt.mk.injEq] at hst
-  simp only [and_assoc] at hr
-  simp only at hchkO hchkI hok
-  obtain ⟨hop, rfl, hpt, rfl⟩ := hr
+  obtain ⟨rfl, rfl⟩ := hr
   obtain ⟨hS, -, rfl, -, -⟩ := hst
-  refine ⟨committed, Ts, mO, mI, mS, hok, hmO, hmI, hmS, hsl, hchkO, hchkI, hS, ?_, hop, hpt⟩
-  rw [hz1, hz2, hz3, hz4, hz5, hz6, hz7]
+  refine ⟨committed, Ts, ms, hok, hms, hsl, hchk, hS, ?_, rfl⟩
+  rw [hz1, hz2, hz3, hz4]
   simp
 
 end
@@ -445,40 +422,40 @@ end LeanVM.Guest.B1.VerifySub
 /-!
 # `verify_keccak`'s honest run
 
-`VkData`: `τ`, the carried capacity, the table sumcheck's point, the output lanes, and the words
-the run reads (the committed word, the layers' words `Ts`, the openings' rounds, the word, the
-slices). From them, on `verifyKeccak`'s run:
+`VkData`: `τ`, the sponge's state before the run (nothing waiting), the instance coordinates,
+the output and input words with their claims, and the words the run reads (the committed word,
+the layers' words `Ts`, the opening's rounds, the slices). From them:
 
-* `seg`, `rl`, `s2`: the segment and lane coordinates squeezed, and the sponge after them;
-* `c0`: the first claim; `chain k`: the claim and the sponge before layer `k`; `layer k`: layer
-  `k`'s `LayerData`;
-* `O`, `I`, `S`: the committed outputs' opening, the inputs' sumcheck and opening;
-* `op`, `point`, `sF`: the results and the sponge after the slices.
+* `s0`, `seg`, `c0`, `S0`: the sponge before the run, the segment, the first claim, the sponge the
+  layers start from (the committed word waiting);
+* `chain k`: the claim and the sponge before layer `k`; `L`: after the layers;
+* `gamma`, `P`: the batch's challenge, the opening's rounds; `point`, `sF`: the results and the
+  sponge after the slices.
 
 `VkData.Ok`: what the honest run gives (`vi_vk`); `vkData_of_run`: an accepting run of
-`verifyKeccak` from a carried capacity is a `VkData`'s.
+`verifyKeccak` from a carried sponge is a `VkData`'s.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Tables
+open LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
 /-- **`verify_keccak`'s honest data.** -/
 structure VkData where
   τ : ℕ
-  f : List E
+  S : KeccakState
   chis : List E
-  outs : List E
+  cs : List E
+  es : List E
+  outv : E
+  inv : E
   committed : E
   Ts : List LT
-  mO : List (E × E)
-  word : E
-  mI : List (E × E)
-  mS : List (E × E)
+  ms : List (E × E)
   slices : List E
 
 namespace VkData
@@ -488,23 +465,23 @@ variable (D : VkData)
 /-- The instance coordinates. -/
 def inst : List E := D.chis.take D.τ
 
+/-- The output words' weights and their claim. -/
+def output : List E × E := (keccakOutputWeights D.cs, D.outv)
+
+/-- The input words' weights and their claim. -/
+def inputs : List E × E := (D.es, D.inv)
+
+/-- The sponge before the run, nothing waiting. -/
+def s0 : Fs := ⟨D.S, []⟩
+
 /-- The segment squeezed, and the sponge after it. -/
-def sq1 : List E × Fs := (⟨D.f, []⟩ : Fs).squeezeN keccakSegmentBits
-
-/-- The lane coordinates squeezed, and the sponge after them. -/
-def sq2 : List E × Fs := D.sq1.2.squeezeN keccakLaneBits
-
-/-- The segment coordinate. -/
-def seg : List E := D.sq1.1
-
-/-- The lane coordinates. -/
-def rl : List E := D.sq2.1
+def q : List E × Fs := D.s0.squeezeN 1
 
 /-- The first claim. -/
-def c0 : KeccakClaim := vkFirst D.inst D.outs D.committed D.seg D.rl
+def c0 : KeccakClaim := keccakFirstClaim D.inst D.q.1 D.output D.committed
 
 /-- The sponge the layers start from: the committed word waiting. -/
-def S0 : Fs := D.sq2.2.absorb D.committed dsObserve
+def S0 : Fs := D.q.2.absorb D.committed dsObserve
 
 /-- The claim and the sponge before layer `k`. -/
 def chain (k : ℕ) : KeccakClaim × Fs :=
@@ -513,64 +490,205 @@ def chain (k : ℕ) : KeccakClaim × Fs :=
 /-- Layer `k`'s words. -/
 def T (k : ℕ) : LT := D.Ts.getD k default
 
-/-- **Layer `k`'s data.** -/
-def layer (k : ℕ) : LayerData :=
-  ⟨(D.chain k).2.cap, D.committed, (D.chain k).1, (D.T k).1, (D.T k).2.1, (D.T k).2.2.1,
-    (D.T k).2.2.2.1, (D.T k).2.2.2.2⟩
-
 /-- The claim and the sponge after the layers. -/
 def L : KeccakClaim × Fs := chainEnd (List.range keccakDepth) D.c0 D.S0 D.Ts
 
-/-- The committed outputs' opening. -/
-def O : List E × E × Fs := plainRun D.mO D.committed D.L.2
+/-- The batch's challenge, and the sponge after it. -/
+def g : E × Fs := D.L.2.squeeze
 
-/-- The inputs' sumcheck. -/
-def I : List E × E × Fs := plainRun D.mI D.L.1.value (D.O.2.2.absorb D.word dsObserve)
+/-- The opening's rounds: the point, the value, the sponge. -/
+def P : List E × E × Fs :=
+  plainRun D.ms (D.L.1.value + D.g.1 * (D.committed + D.g.1 * D.inv)) D.g.2
 
-/-- The inputs' opening. -/
-def S : List E × E × Fs := plainRun D.mS D.I.2.1 D.I.2.2
+/-- The opening's point. -/
+def point : List E := D.P.1
 
-/-- The committed outputs' point. -/
-def op : List E := D.inst ++ D.O.1
-
-/-- The inputs' point. -/
-def point : List E := D.I.1 ++ D.L.1.point.take (D.τ - 4) ++ D.S.1
-
-/-- The sponge after the slices: a full queue. -/
-def sF : Fs := D.S.2.2.absorbAll D.slices dsObserve
+/-- The sponge after the slices. -/
+def sF : Fs := D.P.2.2.absorbAll D.slices dsObserve
 
 /-- The words the run reads. -/
 def xs : List E :=
-  [D.committed] ++ D.Ts.flatMap ltXs ++ D.mO.flatMap (fun m ↦ [m.1, m.2]) ++ [D.word] ++
-    D.mI.flatMap (fun m ↦ [m.1, m.2]) ++ D.mS.flatMap (fun m ↦ [m.1, m.2]) ++ D.slices
+  [D.committed] ++ D.Ts.flatMap ltXs ++ D.ms.flatMap (fun m ↦ [m.1, m.2]) ++ D.slices
 
 /-- **What the honest run gives.** -/
 def Ok : Prop :=
-  9 ≤ D.τ ∧ D.τ ≤ 28 ∧ D.τ ≤ D.chis.length ∧ D.outs.length = 25 ∧ D.f.length = 5 ∧
-    ChainOk D.τ (List.range keccakDepth) D.c0 D.S0 D.Ts ∧
-    D.mO.length = 6 ∧ D.mI.length = 4 ∧ D.mS.length = 6 ∧ D.slices.length = 64 ∧
-    ((foldAll D.O.1 (keccakSlotWeights D.τ D.c0 1 1)).headD []).headD 0 * D.word = D.O.2.1 ∧
-    multilinearEval D.L.1.mu D.I.1 *
-      dot ((foldAll D.S.1 (keccakSlotWeights D.τ D.L.1 0 2)).headD []) D.slices = D.S.2.1
+  9 ≤ D.τ ∧ D.τ ≤ 28 ∧ D.τ ≤ D.chis.length ∧ D.cs.length = keccakOutputWords ∧
+    D.es.length = keccakInputWords ∧ ChainOk D.τ (List.range keccakDepth) D.c0 D.S0 D.Ts ∧
+    D.ms.length = D.τ + qkeccakSlotBits ∧ D.slices.length = kBits ∧
+    dot (vkWeights D.τ D.inst D.inputs D.c0 D.L.1 D.g.1 D.point) D.slices = D.P.2.1
 
 end VkData
 
 /-- **An accepting run of `verifyKeccak` is a `VkData`'s.** -/
-theorem vkData_of_run {τ : ℕ} {f chis outs xs op point slices : List E} {word : E} {s' : Fs}
-    (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (hchis : τ ≤ chis.length) (houts : outs.length = 25)
-    (hf : f.length = 5) (hc : ∃ sp, (⟨f, []⟩ : Fs).Carries sp)
-    (h : RunsTo (verifyKeccak τ (chis.take τ) outs) ⟨f, []⟩ xs
-      ([⟨qkeccak, op, word⟩], point, slices) s') :
-    ∃ D : VkData, D.τ = τ ∧ D.f = f ∧ D.chis = chis ∧ D.outs = outs ∧ D.word = word ∧
-      D.slices = slices ∧ D.Ok ∧ D.xs = xs ∧ D.op = op ∧ D.point = point ∧
-      D.sF = s' := by
-  obtain ⟨sp, hsp⟩ := hc
-  have hT := runsTo_toT h hsp
-  obtain ⟨committed, Ts, mO, mI, mS, hok, hmO, hmI, hmS, hsl, hchkO, hchkI, hfin, hxs, hop, hpt⟩ :=
-    vi_vk hT
-  refine ⟨⟨τ, f, chis, outs, committed, Ts, mO, word, mI, mS, slices⟩, rfl, rfl, rfl, rfl, rfl, rfl,
-    ⟨hτ1, hτ2, hchis, houts, hf, hok, hmO, hmI, hmS, hsl, hchkO, hchkI⟩, hxs.symm, hop.symm,
-    hpt.symm, hfin.symm⟩
+theorem vkData_of_run {τ : ℕ} {S : KeccakState} {chis cs es xs pt slices : List E} {outv inv : E}
+    {s' : Fs} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (hchis : τ ≤ chis.length)
+    (hcs : cs.length = keccakOutputWords) (hes : es.length = keccakInputWords)
+    (h : RunsTo (verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, outv) (es, inv))
+      ⟨S, []⟩ xs (pt, slices) s') :
+    ∃ D : VkData, D.τ = τ ∧ D.S = S ∧ D.chis = chis ∧ D.cs = cs ∧ D.es = es ∧ D.outv = outv ∧
+      D.inv = inv ∧ D.slices = slices ∧ D.Ok ∧ D.xs = xs ∧ D.point = pt ∧ D.sF.Sim s' := by
+  obtain ⟨s'', hsim, hr⟩ := runsTo_toT h
+  obtain ⟨committed, Ts, ms, hok, hms, hsl, hchk, hfin, hxs, hpt⟩ := vi_vk hr
+  refine ⟨⟨τ, S, chis, cs, es, outv, inv, committed, Ts, ms, slices⟩, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, rfl, ⟨hτ1, hτ2, hchis, hcs, hes, hok, hms, hsl, hchk⟩, hxs.symm, hpt.symm, by rw [hfin] at hsim; exact hsim⟩
+
+end
+end LeanVM.Guest.B1.VerifySub
+
+/-!
+# The layers' chain
+
+From `ChainOk`, layer `k`'s words have their lengths and its two checks hold (`chainOk_at`), and
+the claim and sponge after layer `k` are its `layerClaim` and `layerBeta`. For a `VkData` with its
+run's facts: every claim's point has `τ - 3` coordinates (`chain_point`), the sponge before layer
+`k` is `(layer k).s0` (`chain_s0`), layer `k`'s data is `Ok` (`layer_ok`) and the next layer
+starts where it ends (`layer_succ`).
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+theorem chainOk_length {L : ℕ} : ∀ {steps : List ℕ} {c : KeccakClaim} {s : Fs} {Ts : List LT},
+    ChainOk L steps c s Ts → Ts.length = steps.length
+  | _ :: _, _, _, _ :: _, h => by simp [chainOk_length h.2.2.2.2.2.2]
+  | [], _, _, [], _ => rfl
+  | [], _, _, _ :: _, h => h.elim
+  | _ :: _, _, _, [], h => h.elim
+
+/-- **Layer `k` of a chain**: its lengths and its two checks, at the claim and the sponge before
+it; and the claim and sponge after it. -/
+theorem chainOk_at {L : ℕ} : ∀ {steps : List ℕ} {c : KeccakClaim} {s : Fs} {Ts : List LT},
+    ChainOk L steps c s Ts → ∀ k < steps.length,
+      let ck := (chainEnd (steps.take k) c s (Ts.take k)).1
+      let sk := (chainEnd (steps.take k) c s (Ts.take k)).2
+      let T := Ts.getD k default
+      T.1.length = productBits ∧ (sk.absorbAll T.1 dsObserve).GrindOk sGrindBits T.2.1 ∧
+        T.2.2.1.length = ck.point.length ∧ T.2.2.2.1.length = keccakLocalBits ∧
+        projectedOf ck T.1 + keccakIota L (steps.getD k 0) ck * sumE ck.mu = ck.value ∧
+        LayerFinal ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2 ∧
+        chainEnd (steps.take (k + 1)) c s (Ts.take (k + 1)) =
+          (layerClaim ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2,
+            (layerBeta ck sk T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2).2)
+  | a :: steps, c, s, T :: Ts, h, 0, _ => by
+    obtain ⟨h1, hg, h2, h3, h4, h5, -⟩ := h
+    exact ⟨h1, hg, h2, h3, h4, h5, rfl⟩
+  | a :: steps, c, s, T :: Ts, h, k + 1, hk => by
+    have := chainOk_at h.2.2.2.2.2.2 k (by simpa using hk)
+    simpa [chainEnd] using this
+  | [], _, _, _, _, _, hk => absurd hk (by simp)
+  | _ :: _, _, _, [], h, _, _ => h.elim
+
+theorem chainOk_point {L : ℕ} : ∀ {steps : List ℕ} {c : KeccakClaim} {s : Fs} {Ts : List LT},
+    ChainOk L steps c s Ts → ∀ k ≤ steps.length,
+      (chainEnd (steps.take k) c s (Ts.take k)).1.point.length = c.point.length
+  | _, _, _, _, _, 0, _ => by simp [chainEnd]
+  | a :: steps, c, s, T :: Ts, h, k + 1, hk => by
+    have ih := chainOk_point h.2.2.2.2.2.2 k (by simpa using hk)
+    simp only [List.take_succ_cons, chainEnd]
+    rw [ih]
+    exact packRunF_chs_length _ _ _ _ h.2.2.1
+  | [], _, _, _, _, k + 1, hk => absurd hk (by simp)
+  | _ :: _, _, _, [], h, _ + 1, _ => h.elim
+
+/-- The specialization layer `k` runs: the first (`keccak_layer__L1`), or a later one. -/
+def firstOf (k : ℕ) : ℕ := if k = 0 then 1 else 0
+
+namespace VkData
+
+variable {D : VkData}
+
+/-- **Layer `k`'s data**: the sponge's state before it, the committed word (waiting before the
+first layer), its claim and words. -/
+def layer (D : VkData) (k : ℕ) : LayerData :=
+  ⟨(D.chain k).2.state, D.committed, (D.chain k).1, (D.T k).1, (D.T k).2.1, (D.T k).2.2.1,
+    (D.T k).2.2.2.1, (D.T k).2.2.2.2⟩
+
+theorem ok_Ts (h : D.Ok) : D.Ts.length = 12 := chainOk_length h.2.2.2.2.2.1
+
+theorem chain_at (h : D.Ok) {k : ℕ} (hk : k < 12) :
+    let T := D.T k
+    T.1.length = productBits ∧ ((D.chain k).2.absorbAll T.1 dsObserve).GrindOk sGrindBits T.2.1 ∧
+      T.2.2.1.length = (D.chain k).1.point.length ∧ T.2.2.2.1.length = keccakLocalBits ∧
+      projectedOf (D.chain k).1 T.1 + keccakIota D.τ k (D.chain k).1 * sumE (D.chain k).1.mu =
+        (D.chain k).1.value ∧
+      LayerFinal (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2 ∧
+      D.chain (k + 1) = (layerClaim (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2,
+        (layerBeta (D.chain k).1 (D.chain k).2 T.1 T.2.1 T.2.2.1 T.2.2.2.1 T.2.2.2.2).2) := by
+  have := chainOk_at h.2.2.2.2.2.1 k (by simpa [keccakDepth] using hk)
+  have hg : (List.range keccakDepth).getD k 0 = k := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_range (by simpa [keccakDepth] using hk)]
+    rfl
+  rw [hg] at this
+  exact this
+
+theorem c0_point (h : D.Ok) : D.c0.point.length = D.τ - 3 := by
+  have h1 := h.1
+  have h2 := h.2.2.1
+  have hq : D.q.1.length = 1 := by simp [q, Fs.squeezeN]
+  simp only [c0, inst, keccakFirstClaim, List.length_append, List.length_drop, List.length_take, hq]
+  omega
+
+theorem chain_s0 (h : D.Ok) {k : ℕ} (hk : k < 12) :
+    (D.chain k).2 = (D.layer k).s0 (firstOf k) := by
+  rcases Nat.eq_zero_or_pos k with rfl | hk0
+  · simp only [chain, List.take_zero, chainEnd, LayerData.s0, layer, firstOf, ↓reduceIte,
+      plainStart, S0, q]
+    simp [Fs.squeezeN, Fs.squeeze, Fs.absorb, rateScalars]
+  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+    obtain ⟨-, -, -, -, -, -, he⟩ := D.chain_at h (k := j) (by omega)
+    have hne : j + 1 ≠ 0 := by omega
+    simp only [LayerData.s0, layer, firstOf, hne, ↓reduceIte, plainStart]
+    rw [he]
+    rfl
+
+theorem chain_point (h : D.Ok) {k : ℕ} (hk : k ≤ 12) : (D.chain k).1.point.length = D.τ - 3 := by
+  have := chainOk_point h.2.2.2.2.2.1 k (by simpa [keccakDepth] using hk)
+  rw [chain, this, c0_point h]
+
+theorem layer_y (h : D.Ok) {k : ℕ} (hk : k ≤ 12) : (D.layer k).y = D.τ - 3 :=
+  D.chain_point h hk
+
+/-- Layer `k`'s two waiting cells: the committed word's before the first layer, zeros after. -/
+def cells (D : VkData) (k : ℕ) : E × E :=
+  if k = 0 then Keccak.scalarCells D.committed dsObserve else (0, 0)
+
+/-- **Layer `k`'s data is `Ok`**, at its `ι` term and waiting cells. -/
+theorem layer_ok (h : D.Ok) {k : ℕ} (hk : k < 12) :
+    (D.layer k).Ok (firstOf k) (keccakIota D.τ k (D.layer k).c) (D.cells k).1 (D.cells k).2 := by
+  obtain ⟨h1, hg, h2, h3, h4, h5, -⟩ := D.chain_at h hk
+  have hy := D.layer_y h (k := k) (by omega)
+  have hτ1 := h.1
+  have hτ2 := h.2.1
+  refine ⟨fun hf ↦ ?_, by rw [hy]; omega, by rw [hy]; omega, h1, h2, h3, h4, ?_, ?_⟩
+  · obtain rfl : k = 0 := by unfold firstOf at hf; split at hf <;> omega
+    rfl
+  · rw [← D.chain_s0 h hk]
+    exact hg
+  · rw [← D.chain_s0 h hk]
+    exact h5
+
+/-- Layer `k`'s grind holds. -/
+theorem layer_grind (h : D.Ok) {k : ℕ} (hk : k < 12) :
+    (((D.layer k).s0 (firstOf k)).absorbAll (D.layer k).product dsObserve).GrindOk sGrindBits
+      (D.layer k).nonce := by
+  obtain ⟨-, hg, -⟩ := D.chain_at h hk
+  rw [← D.chain_s0 h hk]
+  exact hg
+
+/-- **The next layer starts where layer `k` ends.** -/
+theorem layer_succ (h : D.Ok) {k : ℕ} (hk : k < 12) :
+    D.chain (k + 1) = ((D.layer k).next (firstOf k),
+      (layerBeta (D.layer k).c ((D.layer k).s0 (firstOf k)) (D.layer k).product (D.layer k).nonce
+        (D.layer k).packMsgs (D.layer k).localMsgs (D.layer k).t).2) := by
+  obtain ⟨-, -, -, -, -, -, he⟩ := D.chain_at h hk
+  rw [he, D.chain_s0 h hk]
+  rfl
+
+end VkData
 
 end
 end LeanVM.Guest.B1.VerifySub

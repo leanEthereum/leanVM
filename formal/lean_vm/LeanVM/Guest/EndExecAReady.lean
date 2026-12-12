@@ -19,6 +19,7 @@ import LeanVM.Guest.Bridge.JumpCells.All
 import LeanVM.Guest.Bridge.JumpCells
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Memory.StaticSound
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.Bridge.TrackHonest
 import LeanVM.Prover.ExecuteSound

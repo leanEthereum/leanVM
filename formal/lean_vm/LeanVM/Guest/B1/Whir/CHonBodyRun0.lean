@@ -21,7 +21,7 @@ roots one entry a level before it (`br_Rlen`), the
 next root the message's cells (`br_rootN`), the final level's challenges extend each level's
 (`br_G`), its rounds counted by its row (`br_rl`), some of its positions (`br_q0`); the final
 lane's length, the closing rounds' words and
-count, the capacity after the positions' squeezes.
+count.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -37,13 +37,6 @@ variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {x
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r lanes target S root xs os w cfg Ls)
 include hR
-
-theorem br_cap5 : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, (Ls.getD l default).cap.length = 5
-  | 0, _ => by rw [hR.start.2.1]; rfl
-  | l + 1, hl => by
-    have hy := hR.yr
-    obtain ⟨rw, W, -, -, -, -, -, -, -, hc, -⟩ := hR.step (l := l) (by omega)
-    rw [hc]; rfl
 
 theorem br_Rlen : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, (Ls.getD l default).R.length = l + 1
   | 0, _ => by rw [hR.start.2.2.1]; rfl
@@ -114,14 +107,14 @@ theorem br_prefix : ∀ d l, l + d = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel 
     have ih := br_prefix d (l + 1) (by omega)
     have e := (hR.stepS (l := l) (by omega)).1
     obtain ⟨gs, hg, -⟩ := roundsSpec_alphas (Ls.getD (l + 1) default).level.fold (Ls.getD (l + 1) default).s
-      (Ls.getD (l + 1) default).cap (Ls.getD (l + 1) default).rw
+      (Ls.getD (l + 1) default).S (Ls.getD (l + 1) default).rw
     refine List.IsPrefix.trans ?_ ih
     rw [LvAt.s1, rsSt, hg, e]
     exact List.prefix_append _ _
 
 theorem br_G : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, ∀ j < (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds,
     (hdOf μ r lanes Ls).G.getD ((((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).foldsOff + j) 0 =
-      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).cap
+      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).S
         (Ls.getD l default).rw).1.alphas.getD ((Ls.getD l default).s.alphas.length + j) 0 := by
   intro l hl j hj
   have hy := hR.yr
@@ -131,7 +124,7 @@ theorem br_G : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, ∀ j <
       (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds := by
     rw [LvAt.s1, roundsSpec_alphas_length, hfold]
   have e1 : (Ls.getD l default).s1 =
-      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).cap
+      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).S
         (Ls.getD l default).rw).1 := by rw [LvAt.s1, rsSt, hfold]
   rw [← e1, ← hR.alphas l hl]
   show (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.getD _ 0 = _
@@ -180,12 +173,6 @@ theorem br_tsuf : tailWords (hdOf μ r lanes Ls).Lf.fw.pairs <:+ xs := by
   refine ⟨p ++ rw ++ W.fold ++ [W.nn], ?_⟩
   rw [hp, hxs]
   simp [FinW.words]
-
-omit hR in
-theorem br_f3 : ((hdOf μ r lanes Ls).Lf.F3 (hdOf μ r lanes Ls).logN).cap.length = 5 := by
-  show ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F3 μ).cap.length = 5
-  unfold LvAt.F3
-  split <;> exact squeezeN_cap_length _ _ rfl
 
 end HonRun
 

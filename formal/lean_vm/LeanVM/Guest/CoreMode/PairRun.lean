@@ -119,6 +119,22 @@ theorem plainStep_ok {body : List Stmt} (P : PairCtx) (i : ℕ) (ins : OffsetIns
       · cases h
   · simp only [Bool.cond_eq_ite] at h
     split at h
+    · cases hz1 : P.nS z with
+      | none => rw [hz1] at h; cases h
+      | some z1 =>
+        rw [hz1, Option.bind_some] at h
+        have hz1ok := P.nS_ok hz hz1
+        unfold keccakStep at h
+        split at h
+        · rename_i a ss heq
+          simp only [Bool.cond_eq_ite] at h
+          split at h
+          · exact P.nL_ok (hz1ok.next heq) h
+          · cases h
+        · cases h
+    · cases h
+  · simp only [Bool.cond_eq_ite] at h
+    split at h
     · cases h; exact hz
     · cases h
 
@@ -505,7 +521,7 @@ theorem hasB_ofH_S (X : AlignCtx) (H : HCert) (O S : Exec.Trie Unit) (i : ℕ) :
     hasB (PairCtx.ofH X H O S).S i = hasP S i := hasB_bitsT S i
 
 theorem PairCtx.seq_eq {β : Type} (P : PairCtx) (k : PairCtx → β) : P.seq k = k P := by
-  obtain ⟨X, R, O, S⟩ := P
+  obtain ⟨X, R, F, O, S⟩ := P
   simp only [PairCtx.seq, AlignCtx.seq_eq, Exec.Trie.seq_eq, natSeq_eq]
 
 end

@@ -7,9 +7,9 @@
 #![no_std]
 #![no_builtins]
 
-const PUB_KEY_SIZE: usize = 32;
-const MESSAGE_LEN: usize = 32;
-const SIG_SIZE: usize = 7740;
+const PUB_KEY_SIZE: usize = 36;
+const MESSAGE_LEN: usize = 36;
+const SIG_SIZE: usize = 5646;
 
 /// Return codes for `sphincs_verify_checked`.
 pub const WRAPPER_OK: i32 = 0;
@@ -32,9 +32,9 @@ unsafe extern "C" {
 /// Verified boolean bridge over `sphincs_verify` for typed Rust callers (`proved_sphincs::verify_bytes`).
 ///
 /// # Safety
-/// Same buffer preconditions as `sphincs_verify`, plus at least `22,320` bytes of stack below the
-/// entry stack pointer on x86-64 (`22,208` bytes on AArch64, 16-byte aligned), accounting for the
-/// wrapper's 16-byte frame on top of `sphincs_verify`'s `22,304` / `22,192` byte frame.
+/// Same buffer preconditions as `sphincs_verify`, plus at least `17,168` bytes of stack below the
+/// entry stack pointer on x86-64 (`17,232` bytes on AArch64, 16-byte aligned), accounting for the
+/// wrapper's 16-byte frame on top of `sphincs_verify`'s `17,152` / `17,216` byte frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sphincs_verify_bool(
     pk: *const [u8; PUB_KEY_SIZE],
@@ -47,14 +47,14 @@ pub unsafe extern "C" fn sphincs_verify_bool(
 
 /// Verified C-ABI validation and dispatch bridge over `sphincs_verify` (`lpq_sphincs_verify`).
 ///
-/// Checks `pk_len == 32`, `msg_len == 32`, `sig_len == 7740` and non-null pointers in the exact
+/// Checks `pk_len == 36`, `msg_len == 36`, `sig_len == 5646` and non-null pointers in the exact
 /// order expected by `lpq_sphincs_verify` before calling `sphincs_verify`. Rejects invalid inputs
 /// with codes `2..=7` without dereferencing any input pointer.
 ///
 /// # Safety
-/// When `pk_len == 32`, `msg_len == 32`, `sig_len == 7740`, and all three pointers are non-null,
+/// When `pk_len == 36`, `msg_len == 36`, `sig_len == 5646`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `sphincs_verify`'s buffer preconditions and the caller must
-/// provide at least `22,320` bytes of stack below the entry stack pointer on x86-64 (`22,208` bytes
+/// provide at least `17,168` bytes of stack below the entry stack pointer on x86-64 (`17,232` bytes
 /// on AArch64, 16-byte aligned; `16 + sphincsStackSize`). Otherwise the input pointers are never
 /// dereferenced and no stack frame beyond the x86-64 return address is accessed.
 #[unsafe(no_mangle)]

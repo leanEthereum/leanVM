@@ -1,26 +1,30 @@
 /-
   LeanVM.Protocol.Keccak.SlotWeights
 
-  `keccakSlotWeights` and the fold of `keccakOpen` in closed form: the weight a claim puts on
-  each (slot, slice), and its multilinear extension at the slot point.
+  The opening's slot rows in closed form: entry `z` of `keccakSlotRow` and of
+  `keccakInputSliceWeights` is the sum over the slots of the slot table times a weight per slot
+  and slice.
 -/
 
 module
 
 public import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.Protocol.Keccak.Linear
+public import LeanVM.Protocol.Keccak.Words
+import LeanVM.ToMathlib.Finset
 
 /-!
 # The slot weights
 
-`keccakSlotWeights logSteps claim first count` (the weights of `keccakOpen`) writes, for each
-segment `seg < count` and position `j = z + 64ℓ`, the weight `eq(point_P, seg)·w_j` at row
-`25(first + seg) + ℓ`, column `z` of a `64 × 64` array of zeros. `slotWeights_getD`: entry `(o, z)`
-is `slotW … o z`, the weight of segment `o / 25 - first` at position `64·(o mod 25) + z` on the rows
-`25·first ≤ o < 25·(first + count)`, `0` elsewhere. `foldAll_eq`: `keccakOpen`'s fold of the rows
-along the slot challenges is the rows' multilinear extension at the slot point, column by column,
-which the Rust `open` (`crates/verifier/src/keccak.rs`) computes directly, weighting each
-slot's row by `eq_kernel(slot)`.
+The opening's weights on the `64` slices at the slot point are linear in the slot table `slots`
+(the slot point's equality table):
+
+* `keccakSlotRow logSteps claim first count slots` puts on slice `z` the sum over the slots `o` of
+  `slots[o]` times `slotW … o z`, the weight of segment `o / 25 - first` at position
+  `64·(o mod 25) + z` on the slots `25·first ≤ o < 25·(first + count)`, `0` elsewhere
+  (`slotRow_getD`); `sum_slotW` reads a table of slices through those weights segment by segment.
+* `keccakInputSliceWeights rho slots` puts on slice `z` the sum over the slots of `slots[o]` times
+  `inW rho o z`, the weight its input-word windows give bit `z` of slot `o`
+  (`inputSliceWeights_getD`).
 -/
 
 namespace LeanVM.Protocol.KeccakGkr
@@ -29,226 +33,171 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile Finset
 
 @[expose] public section
 
-/-! ## Arrays of rows -/
+theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide
 
-/-- Entry `(o, z)` of an array of rows, `0` outside. -/
-def rowsF (rows : Array (Array E)) (o z : ℕ) : E := (rows.getD o #[]).getD z 0
+theorem mapRange_getD {α : Type} (f : ℕ → α) (d : α) {n i : ℕ} (hi : i < n) :
+    ((List.range n).map f).getD i d = f i := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]; rfl
 
-/-- Sixty-four rows of sixty-four entries. -/
-def Sized (rows : Array (Array E)) : Prop := rows.size = 64 ∧ ∀ o < 64, (rows.getD o #[]).size = 64
+/-- A finite sum commutes with a list's sum. -/
+theorem sum_listSum_comm {α : Type} (s : Finset ℕ) (L : List α) (g : ℕ → α → E) :
+    ∑ o ∈ s, (L.map (g o)).sum = (L.map fun a ↦ ∑ o ∈ s, g o a).sum := by
+  induction L with
+  | nil => simp
+  | cons a L ih => simp only [List.map_cons, List.sum_cons, Finset.sum_add_distrib, ih]
 
-theorem modify_getD (rows : Array (Array E)) (i o : ℕ) (f : Array E → Array E) :
-    (rows.modify i f).getD o #[] = if i = o ∧ o < rows.size then f (rows.getD o #[])
-      else rows.getD o #[] := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_modify]
-  by_cases h1 : i = o
-  · subst h1
-    by_cases h2 : i < rows.size
-    · simp [h2]
-    · simp [h2]
-  · simp [h1]
+/-! ## The claims' slot rows -/
 
-theorem modify_step {rows : Array (Array E)} (hs : Sized rows) (i z' : ℕ) (x : E) :
-    Sized (rows.modify i fun row ↦ row.setIfInBounds z' x) ∧
-      ∀ o z, rowsF (rows.modify i fun row ↦ row.setIfInBounds z' x) o z =
-        if i = o ∧ z' = z ∧ o < 64 ∧ z < 64 then x else rowsF rows o z := by
-  refine ⟨⟨by simp [hs.1], fun o ho ↦ ?_⟩, fun o z ↦ ?_⟩
-  · rw [modify_getD]
-    split_ifs
-    · rw [Array.size_setIfInBounds]; exact hs.2 o ho
-    · exact hs.2 o ho
-  · rw [rowsF, modify_getD, rowsF]
-    by_cases h1 : i = o ∧ o < rows.size
-    · rw [ite_eq_left h1, setIfInBounds_getD]
-      have ho : o < 64 := hs.1 ▸ h1.2
-      rw [hs.2 o ho]
-      by_cases h2 : z' = z ∧ z' < 64
-      · rw [ite_eq_left h2, ite_eq_left (show i = o ∧ z' = z ∧ o < 64 ∧ z < 64 from
-          ⟨h1.1, h2.1, ho, h2.1 ▸ h2.2⟩)]
-      · rw [ite_eq_right h2, ite_eq_right (show ¬ (i = o ∧ z' = z ∧ o < 64 ∧ z < 64) from
-          fun h ↦ h2 ⟨h.2.1, h.2.1 ▸ h.2.2.2⟩)]
-    · rw [ite_eq_right h1, ite_eq_right (show ¬ (i = o ∧ z' = z ∧ o < 64 ∧ z < 64) from
-        fun h ↦ h1 ⟨h.1, hs.1 ▸ h.2.2.1⟩)]
-
-/-- The inner loop of `keccakSlotWeights`: one segment's writes, at rows `b .. b + 24`. -/
-theorem inner_rows (rows0 : Array (Array E)) (hs : Sized rows0) (b : ℕ) (V : ℕ → E)
-    (hb : b + 25 ≤ 64) : ∀ J, J ≤ 1600 →
-      Sized ((List.range J).foldl (fun rows j ↦ rows.modify (b + j / 64)
-        fun row ↦ row.setIfInBounds (j % 64) (V j)) rows0) ∧
-      ∀ o z, rowsF ((List.range J).foldl (fun rows j ↦ rows.modify (b + j / 64)
-        fun row ↦ row.setIfInBounds (j % 64) (V j)) rows0) o z =
-        if b ≤ o ∧ o < b + 25 ∧ z < 64 ∧ 64 * (o - b) + z < J then V (64 * (o - b) + z)
-        else rowsF rows0 o z
-  | 0, _ => ⟨hs, fun o z ↦ by simp⟩
-  | J + 1, hJ => by
-    obtain ⟨hs', hg⟩ := inner_rows rows0 hs b V hb J (by omega)
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    obtain ⟨hs'', hg''⟩ := modify_step hs' (b + J / 64) (J % 64) (V J)
-    refine ⟨hs'', fun o z ↦ ?_⟩
-    rw [hg'', hg]
-    by_cases h1 : b + J / 64 = o ∧ J % 64 = z ∧ o < 64 ∧ z < 64
-    · rw [ite_eq_left h1, ite_eq_left (by omega)]
-      congr 1; omega
-    · rw [ite_eq_right h1]
-      by_cases h2 : b ≤ o ∧ o < b + 25 ∧ z < 64 ∧ 64 * (o - b) + z < J
-      · rw [ite_eq_left h2, ite_eq_left (by omega)]
-      · rw [ite_eq_right h2, ite_eq_right (by omega)]
-
-/-- The weight `keccakSlotWeights` puts at row `o`, column `z`. -/
+/-- The weight a claim puts at slot `o`, slice `z`: segment `m` holds lane `ℓ` at slot
+`25·(first + m) + ℓ`, for the first `count` segments. -/
 def slotW (segments w : List E) (first count o z : ℕ) : E :=
   if 25 * first ≤ o ∧ o < 25 * (first + count) ∧ z < 64 then
     segments.getD (o / 25 - first) 0 * w.getD (64 * (o % 25) + z) 0 else 0
 
-/-- The outer loop of `keccakSlotWeights`. -/
-theorem outer_rows (segments w : List E) (first count : ℕ) (hfc : first + count ≤ 2) :
-    ∀ S, S ≤ count →
-      Sized ((List.range S).foldl (fun rows segment ↦ (List.range keccakBits).foldl (fun rows j ↦
-        rows.modify (25 * (first + segment) + j / 64) fun row ↦
-          row.setIfInBounds (j % 64) (segments.getD segment 0 * w.toArray.getD j 0)) rows)
-        (Array.replicate 64 (Array.replicate 64 0))) ∧
-      ∀ o z, rowsF ((List.range S).foldl (fun rows segment ↦ (List.range keccakBits).foldl
-        (fun rows j ↦ rows.modify (25 * (first + segment) + j / 64) fun row ↦
-          row.setIfInBounds (j % 64) (segments.getD segment 0 * w.toArray.getD j 0)) rows)
-        (Array.replicate 64 (Array.replicate 64 0))) o z = slotW segments w first S o z
-  | 0, _ => by
-    refine ⟨⟨by simp, fun o ho ↦ ?_⟩, fun o z ↦ ?_⟩
-    · simp [Array.getD_eq_getD_getElem?, ho]
-    · simp only [List.range_zero, List.foldl_nil, rowsF, slotW]
-      rw [ite_eq_right (by omega)]
-      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
-      by_cases h : o < 64
-      · by_cases h' : z < 64 <;> simp [h, h']
-      · simp [h]
-  | S + 1, hS => by
-    obtain ⟨hs, hg⟩ := outer_rows segments w first count hfc S (by omega)
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    obtain ⟨hs', hg'⟩ := inner_rows _ hs (25 * (first + S))
-      (fun j ↦ segments.getD S 0 * w.toArray.getD j 0) (by omega) keccakBits le_rfl
-    have hk : keccakBits = 1600 := rfl
-    refine ⟨hs', fun o z ↦ ?_⟩
-    rw [hg', hg, slotW, slotW]
-    by_cases h1 : 25 * (first + S) ≤ o ∧ o < 25 * (first + S) + 25 ∧ z < 64 ∧
-        64 * (o - 25 * (first + S)) + z < keccakBits
-    · rw [ite_eq_left h1, ite_eq_left (by omega), array_getD_toArray]
-      have e1 : o / 25 - first = S := by omega
-      have e2 : o % 25 = o - 25 * (first + S) := by omega
-      rw [e1, e2]
-    · rw [ite_eq_right h1]
-      by_cases h2 : 25 * first ≤ o ∧ o < 25 * (first + S) ∧ z < 64
-      · rw [ite_eq_left h2, ite_eq_left (by omega)]
-      · rw [ite_eq_right h2, ite_eq_right (by omega)]
+/-- A sum over the slots of a table zero off the segments' slots, segment by segment. -/
+theorem sum_slots (first count : ℕ) (hfc : first + count ≤ 2) (f : ℕ → E)
+    (hf : ∀ o, ¬ (25 * first ≤ o ∧ o < 25 * (first + count)) → f o = 0) :
+    ∑ o ∈ range 64, f o = ∑ s ∈ range count, ∑ l ∈ range 25, f (25 * (first + s) + l) := by
+  have e : range 64 = range (25 * first + (count * 25 + (64 - 25 * first - 25 * count))) := by
+    congr 1; omega
+  rw [e, Finset.sum_range_add, Finset.sum_range_add, Finset.sum_range_mul count 25,
+    Finset.sum_eq_zero (s := range (25 * first)) fun o ho ↦ hf _ (by
+      have := Finset.mem_range.1 ho; omega),
+    Finset.sum_eq_zero (s := range (64 - 25 * first - 25 * count)) fun o _ ↦ hf _ (by omega),
+    zero_add, add_zero]
+  exact Finset.sum_congr rfl fun s _ ↦ Finset.sum_congr rfl fun l _ ↦ by congr 1; ring
 
-theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide
+/-- **Reading through the slot weights**: a sum over the slots and slices weighed by `slotW` is a
+sum over the segments and their lanes. -/
+theorem sum_slotW (segments w : List E) (first count : ℕ) (hfc : first + count ≤ 2)
+    (B : ℕ → ℕ → E) :
+    ∑ o ∈ range 64, ∑ z ∈ range 64, slotW segments w first count o z * B o z =
+      ∑ s ∈ range count, segments.getD s 0 * ∑ l ∈ range 25, ∑ z ∈ range 64,
+        w.getD (64 * l + z) 0 * B (25 * (first + s) + l) z := by
+  rw [sum_slots first count hfc _ fun o ho ↦ Finset.sum_eq_zero fun z _ ↦ by
+    rw [slotW, ite_eq_right (fun h ↦ ho ⟨h.1, h.2.1⟩), zero_mul]]
+  refine Finset.sum_congr rfl fun s hs ↦ ?_
+  have hs' := Finset.mem_range.1 hs
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun l hl ↦ ?_
+  have hl' := Finset.mem_range.1 hl
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun z hz ↦ ?_
+  have hz' := Finset.mem_range.1 hz
+  rw [slotW, ite_eq_left (by omega), show (25 * (first + s) + l) / 25 - first = s by omega,
+    show (25 * (first + s) + l) % 25 = l by omega]
+  ring
 
-/-- **`keccakSlotWeights` in closed form.** -/
-theorem toListRows_getD (A : Array (Array E)) {o : ℕ} (ho : o < A.size) (z : ℕ) :
-    ((A.toList.map Array.toList).getD o []).getD z 0 = (A.getD o #[]).getD z 0 := by
-  simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, ho]
+theorem sumE_flatMap_range (count : ℕ) (f : ℕ → ℕ → E) :
+    sumE ((List.range count).flatMap fun s ↦ (List.range 25).map fun l ↦ f s l) =
+      ∑ s ∈ range count, ∑ l ∈ range 25, f s l := by
+  rw [sumE_eq_sum, List.flatMap_def, List.sum_flatten, List.map_map, ← sum_map_range]
+  exact congrArg List.sum (List.map_congr_left fun s _ ↦ sum_map_range _ _)
 
-theorem toListRows_row (A : Array (Array E)) {o : ℕ} (ho : o < A.size) :
-    (A.toList.map Array.toList).getD o [] = (A.getD o #[]).toList := by
-  simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, ho]
+/-- **`keccakSlotRow` in closed form**: entry `z` is the slot table weighed by `slotW`. -/
+theorem slotRow_getD (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
+    (hfc : first + count ≤ 2) (slots : List E) {z : ℕ} (hz : z < 64) :
+    (keccakSlotRow logSteps claim first count slots).getD z 0 =
+      ∑ o ∈ range 64, slots.getD o 0 *
+        slotW (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count o z := by
+  rw [keccakSlotRow, mapRange_getD _ _ hz, sumE_flatMap_range]
+  have e := sum_slotW (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count hfc
+    fun o z' ↦ if z' = z then slots.getD o 0 else 0
+  simp only [mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_range, hz, ite_true] at e
+  rw [Finset.sum_congr rfl fun o _ ↦ mul_comm _ _, e]
+  refine Finset.sum_congr rfl fun s _ ↦ ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun l _ ↦ ?_
+  rw [array_getD_toArray]
+  ring
 
-theorem mapRange_getD (f : ℕ → List E) {n i : ℕ} (hi : i < n) :
-    ((List.range n).map f).getD i [] = f i := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]; rfl
+/-! ## The input words' slot rows -/
 
-theorem slotWeights_getD (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
-    (hfc : first + count ≤ 2) {o z : ℕ} (ho : o < 64) :
-    ((keccakSlotWeights logSteps claim first count).getD o []).getD z 0 =
-      slotW (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count o z := by
-  obtain ⟨hs, hg⟩ := outer_rows (eqKernel (claim.point.drop (logSteps - 4))) claim.weights
-    first count hfc count le_rfl
-  rw [← hg o z, rowsF]
-  unfold keccakSlotWeights
-  simp only [qkeccakSlotBits_eq, show (2 : ℕ) ^ 6 = 64 from rfl]
-  exact toListRows_getD _ (by rw [hs.1]; exact ho) z
+/-- Every input word's window reads inside one slot of `q_keccak` and writes inside one word. -/
+theorem inputWindows_fit : ∀ v < keccakInputWords, ∀ win ∈ inputWordWindows v,
+    WinFits win ∧ win.slot < 64 := by
+  decide +kernel
 
-theorem slotWeights_length (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
-    (hfc : first + count ≤ 2) : (keccakSlotWeights logSteps claim first count).length = 64 := by
-  obtain ⟨hs, -⟩ := outer_rows (eqKernel (claim.point.drop (logSteps - 4))) claim.weights
-    first count hfc count le_rfl
-  unfold keccakSlotWeights
-  simp only [qkeccakSlotBits_eq, show (2 : ℕ) ^ 6 = 64 from rfl, List.length_map,
-    Array.length_toList]
-  exact hs.1
+/-- The weight the input words, combined by `rho`, give bit `z` of slot `o`: bit `fromBit + t` of
+a window on slot `o` weighs `rho_v·x^(toBit + t)`. -/
+def inW (rho : List E) (o z : ℕ) : E :=
+  ∑ v ∈ range keccakInputWords, ((inputWordWindows v).map fun win ↦
+    if win.slot = o then ∑ t ∈ range win.len,
+      (if win.fromBit + t = z then rho.getD v 0 * eOfNat (2 ^ (win.toBit + t)) else 0)
+    else 0).sum
 
-theorem slotWeights_row_length (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
-    (hfc : first + count ≤ 2) {o : ℕ} (ho : o < 64) :
-    ((keccakSlotWeights logSteps claim first count).getD o []).length = 64 := by
-  obtain ⟨hs, -⟩ := outer_rows (eqKernel (claim.point.drop (logSteps - 4))) claim.weights
-    first count hfc count le_rfl
-  unfold keccakSlotWeights
-  simp only [qkeccakSlotBits_eq, show (2 : ℕ) ^ 6 = 64 from rfl]
-  rw [toListRows_row _ (by rw [hs.1]; exact ho), Array.length_toList]
-  exact hs.2 o ho
+/-- `keccakInputSliceWeights` as its fold, stated of the function (the kernel then compares the
+two bodies as terms, where an equation at an argument would evaluate the fold). -/
+theorem keccakInputSliceWeights_eq : keccakInputSliceWeights = fun rho slots ↦
+    ((List.range keccakInputWords).foldl (fun (acc : Array E) v ↦
+      (inputWordWindows v).foldl (fun acc win ↦
+        (List.range win.len).foldl (fun acc z ↦
+          acc.modify (win.fromBit + z)
+            (· + rho.getD v 0 * slots.getD win.slot 0 * eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+      (Array.replicate 64 0)).toList := rfl
 
-/-! ## The fold along the slot -/
+/-- **The input words' slice weights against any table** `b` of the slices: each window's bits
+read `b` at their slice. -/
+theorem sum_inputSliceWeights (rho slots : List E) (b : ℕ → E) :
+    ∑ j ∈ range 64, (keccakInputSliceWeights rho slots).getD j 0 * b j =
+      ∑ v ∈ range keccakInputWords, ((inputWordWindows v).map fun win ↦
+        ∑ t ∈ range win.len, rho.getD v 0 * slots.getD win.slot 0 *
+          eOfNat (2 ^ (win.toBit + t)) * b (win.fromBit + t)).sum := by
+  rw [keccakInputSliceWeights_eq, sum_toList_getD]
+  refine (foldl_sum 64 b _ (fun v ↦ ((inputWordWindows v).map fun win ↦
+    ∑ t ∈ range win.len, rho.getD v 0 * slots.getD win.slot 0 *
+      eOfNat (2 ^ (win.toBit + t)) * b (win.fromBit + t)).sum) _ _ (by simp) ?_).2.trans ?_
+  · intro v hv acc hs
+    have hfit := inputWindows_fit v (List.mem_range.1 hv)
+    exact foldl_sum 64 b _ _ _ _ hs fun win hwin acc hs ↦ by
+      obtain ⟨⟨-, -, hfl, -⟩, -⟩ := hfit win hwin
+      exact sum_run_fold _ acc hs _ _ hfl _
+  · rw [Finset.sum_eq_zero fun j hj ↦ by simp [Array.getD_eq_getD_getElem?, Finset.mem_range.1 hj],
+      zero_add, sum_map_range]
 
-/-- `keccakOpen`'s fold of the rows along the slot challenges. -/
-def foldAll (slot : List E) (rows : List (List E)) : List (List E) :=
-  slot.foldl (fun rows challenge ↦
-    (List.range (rows.length / 2)).map fun i ↦
-      List.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) [])
-        (rows.getD (2 * i + 1) [])) rows
+/-- **`keccakInputSliceWeights` in closed form**: entry `z` is the slot table weighed by `inW`. -/
+theorem inputSliceWeights_getD (rho slots : List E) {z : ℕ} (hz : z < 64) :
+    (keccakInputSliceWeights rho slots).getD z 0 =
+      ∑ o ∈ range 64, slots.getD o 0 * inW rho o z := by
+  have e := sum_inputSliceWeights rho slots fun j ↦ if j = z then 1 else 0
+  simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_range, hz, ite_true] at e
+  rw [e]
+  simp only [inW, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun v hv ↦ ?_
+  have hfit := inputWindows_fit v (Finset.mem_range.1 hv)
+  simp only [← List.sum_map_mul_left]
+  rw [sum_listSum_comm]
+  refine congrArg List.sum (List.map_congr_left fun win hwin ↦ ?_)
+  rw [Finset.sum_eq_single win.slot (fun o _ ho ↦ by rw [ite_eq_right (Ne.symm ho), mul_zero])
+    (fun h ↦ absurd (Finset.mem_range.2 (hfit win hwin).2) h), ite_eq_left rfl, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun t _ ↦ ?_
+  split_ifs <;> ring
 
-theorem zipWith_getD (f : E → E → E) (l₁ l₂ : List E) {z : ℕ} (h₁ : z < l₁.length)
-    (h₂ : z < l₂.length) : (List.zipWith f l₁ l₂).getD z 0 = f (l₁.getD z 0) (l₂.getD z 0) := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_zipWith, List.getElem?_eq_getElem h₁,
-    List.getElem?_eq_getElem h₂]
-
-/-- **The fold is the multilinear extension**, column by column. -/
-theorem foldAll_eq : ∀ (pt : List E) (rows : List (List E)), rows.length = 2 ^ pt.length →
-    (∀ o < rows.length, (rows.getD o []).length = 64) →
-    (foldAll pt rows).length = 1 ∧ ((foldAll pt rows).headD []).length = 64 ∧
-      ∀ z < 64, ((foldAll pt rows).headD []).getD z 0 =
-        ∑ o ∈ range (2 ^ pt.length), eqAt pt o * (rows.getD o []).getD z 0
-  | [], rows, hl, hr => by
-    rcases rows with _ | ⟨r, _ | ⟨r', rs⟩⟩
-    · simp at hl
-    · exact ⟨rfl, hr 0 (by simp), fun z _ ↦ by simp [foldAll]⟩
-    · simp at hl
-  | c :: pt, rows, hl, hr => by
-    have step : foldAll (c :: pt) rows = foldAll pt ((List.range (rows.length / 2)).map fun i ↦
-        List.zipWith (fun lo hi ↦ lo + c * (lo + hi)) (rows.getD (2 * i) [])
-          (rows.getD (2 * i + 1) [])) := rfl
-    have hl' : rows.length / 2 = 2 ^ pt.length := by
-      rw [hl, List.length_cons, pow_succ]; omega
-    have hrow : ∀ i < rows.length / 2, ((List.range (rows.length / 2)).map fun i ↦
-        List.zipWith (fun lo hi ↦ lo + c * (lo + hi)) (rows.getD (2 * i) [])
-          (rows.getD (2 * i + 1) [])).getD i [] =
-        List.zipWith (fun lo hi ↦ lo + c * (lo + hi)) (rows.getD (2 * i) [])
-          (rows.getD (2 * i + 1) []) := by
-      intro i hi
-      exact mapRange_getD _ hi
-    obtain ⟨h1, h2, h3⟩ := foldAll_eq pt ((List.range (rows.length / 2)).map fun i ↦
-        List.zipWith (fun lo hi ↦ lo + c * (lo + hi)) (rows.getD (2 * i) [])
-          (rows.getD (2 * i + 1) [])) (by rw [List.length_map, List.length_range, hl'])
-      (fun i hi ↦ by
-        have hi2 : i < rows.length / 2 := by simpa using hi
-        rw [hrow i hi2, List.length_zipWith, hr _ (by omega), hr _ (by omega), min_self])
-    rw [step]
-    refine ⟨h1, h2, fun z hz ↦ ?_⟩
-    rw [h3 z hz, List.length_cons, sum_cube_succ]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' := Finset.mem_range.1 hi
-    rw [← hl'] at hi' 
-    rw [hrow i (by omega), zipWith_getD _ _ _ (by rw [hr _ (by omega)]; exact hz)
-      (by rw [hr _ (by omega)]; exact hz), eqAt_cons, eqAt_cons]
-    have e1 : 2 * i % 2 = 0 := by omega
-    have e2 : (2 * i + 1) % 2 = 1 := by omega
-    have e3 : 2 * i / 2 = i := by omega
-    have e4 : (2 * i + 1) / 2 = i := by omega
-    simp only [e1, e2, e3, e4, ite_true, zero_ne_one, ite_false]
-    ring
-
-/-- `keccakOpen` (`open`, `keccak.rs`), with the fold named. -/
-theorem keccakOpen_eq (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    keccakOpen logSteps claim first count value =
-      sumcheck value 3 (List.replicate qkeccakSlotBits none) >>= fun x ↦
-        VerifierProgram.ret (x.1, (foldAll x.1 (keccakSlotWeights logSteps claim first
-            count)).headD [],
-          x.2) := rfl
+/-- **Reading through the input words' weights**: a sum over the slots and slices weighed by `inW`
+is a sum over the input words' windows, bit `t` of a window reading its slot's slice
+`fromBit + t`. -/
+theorem sum_inW (rho : List E) (B : ℕ → ℕ → E) :
+    ∑ o ∈ range 64, ∑ z ∈ range 64, inW rho o z * B o z =
+      ∑ v ∈ range keccakInputWords, ((inputWordWindows v).map fun win ↦
+        ∑ t ∈ range win.len, rho.getD v 0 * eOfNat (2 ^ (win.toBit + t)) *
+          B win.slot (win.fromBit + t)).sum := by
+  simp only [inW, Finset.sum_mul, ← List.sum_map_mul_right]
+  rw [Finset.sum_congr rfl fun o _ ↦ Finset.sum_comm, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun v hv ↦ ?_
+  have hfit := inputWindows_fit v (Finset.mem_range.1 hv)
+  rw [Finset.sum_congr rfl fun o _ ↦ sum_listSum_comm _ _ _, sum_listSum_comm]
+  refine congrArg List.sum (List.map_congr_left fun win hwin ↦ ?_)
+  obtain ⟨⟨-, -, hfl, -⟩, hsl⟩ := hfit win hwin
+  rw [Finset.sum_eq_single win.slot (fun o _ ho ↦ Finset.sum_eq_zero fun z _ ↦ by
+      rw [ite_eq_right (Ne.symm ho), zero_mul])
+    (fun h ↦ absurd (Finset.mem_range.2 hsl) h)]
+  simp only [ite_true, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun t ht ↦ ?_
+  have ht' := Finset.mem_range.1 ht
+  simp only [ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_range,
+    show win.fromBit + t < 64 by omega, ite_true]
 
 end
 end LeanVM.Protocol.KeccakGkr

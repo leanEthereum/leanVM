@@ -72,7 +72,7 @@ export declare function vrfKeyFromCacheBytes(seed: Buffer, root: Buffer, cache: 
 
 export declare function vrfKeyFromSeed(seed: Buffer): Promise<VrfKey>
 
-export declare function vrfKeyFromSeedPruned(seed: Buffer, start: number, end: number): Promise<VrfKey>
+export declare function vrfKeyFromSeedPruned(seed: Buffer, first: number, last: number): Promise<VrfKey>
 
 export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): void
 

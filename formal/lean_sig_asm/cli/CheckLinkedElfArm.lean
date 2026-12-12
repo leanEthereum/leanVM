@@ -81,9 +81,12 @@ def parseAllArgs (args : List String) : Except String CliArgs := do
       from outside the proved code to each selected wrapper; it is an accident gate, not a proof."
   pure parsed
 
+/-- The number of core functions, which come first in a specification: the wrappers follow them. -/
+def coreCount : Nat := (sphincsArmElfSpecFor .none).codeFns.length
+
 /-- The entry points a binding calls: the selected wrappers, or `sphincs_verify` when there is none. -/
 def entryNames (spec : ArmElfSpec) : List String :=
-  match (spec.codeFns.drop 6).map (·.1) with
+  match (spec.codeFns.drop coreCount).map (·.1) with
   | [] => spec.codeFns.take 1 |>.map (·.1)
   | ws => ws
 
@@ -92,8 +95,8 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
   let spec := sphincsArmElfSpecFor wrappers
   let lay ← checkLinkedElfArm spec elfBytes entryHints allowAdrpRelax
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
-  -- The entry points: `sphincs_verify` and the selected wrappers, which follow the six core functions.
-  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop 6) elf do
+  -- The entry points: `sphincs_verify` and the selected wrappers, which follow the core functions.
+  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4)
   let mut callerLines : List String := []

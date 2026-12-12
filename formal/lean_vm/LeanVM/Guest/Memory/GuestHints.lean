@@ -52,19 +52,21 @@ def HintsS (g : FnId) : Prop := g ∉ hintsX ∧ g ≠ fn_idx% «main»
 theorem not_mem_hintsX {c : FnId} (h : (!hintsX.contains c) = true) : c ∉ hintsX := fun hm => by
   rw [List.contains_iff_mem.mpr hm] at h; exact absurd h Bool.false_ne_true
 
+/-- **A function passing the check passes `calleesR`**: its callees `calleeOk`, no `log2Ceil` of heap bits. -/
+theorem chkH_calleesR {fn : Fn} (hc : chkH 0 fn = true) : calleesR (calleeOk fn) fn.body = true := by
+  unfold chkH at hc
+  split at hc
+  · exact hc
+  · simp only [Bool.or_eq_true, Bool.and_eq_true] at hc
+    rcases hc with hc | hc
+    · exact quickR_calleesR _ hc
+    · exact hc.2
+
 /-- What the check says of a function's callees. -/
 theorem chkH_callees {fn : Fn} (hc : chkH 0 fn = true) : ∀ c ∈ Stmt.blockCallees fn.body,
     c ≠ fn_idx% «main» ∧ (fn.id = fn_idx% «main» ∨ c = fn.id ∨ c ∉ hintsX) := by
-  have hcs : ∀ c ∈ Stmt.blockCallees fn.body, calleeOk fn c = true := by
-    unfold chkH at hc
-    split at hc
-    · exact calleesR_sound _ hc
-    · simp only [Bool.or_eq_true, Bool.and_eq_true] at hc
-      rcases hc with hc | hc
-      · exact (quickR_sound _ hc).2
-      · exact calleesR_sound _ hc.2
   intro c hc'
-  have h := hcs c hc'
+  have h := calleesR_sound _ (chkH_calleesR hc) c hc'
   simp only [calleeOk, Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at h
   exact ⟨h.1, h.2.elim (fun h => h.imp id Or.inl) fun h => Or.inr (Or.inr (not_mem_hintsX h))⟩
 
