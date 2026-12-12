@@ -542,6 +542,23 @@ theorem challengeLanesOk_of_vals {s0 s1 : V} {b : ℕ} (hz : (σ s1).limb 2 = 0)
   · rw [show b + 4 + i = b + (i + 4) by omega, e (i + 4) (by omega)]
     rfl
 
+/-- **`challenge_lanes`' split in `vc`'s form**: on a cell `c₁` with a zero top limb, the hinted
+low limb `lo` and the derived `(c₁ + lo)·y⁻¹` lie in `K` exactly when the latter is `c₁`'s high
+limb. -/
+theorem challengeLanes_vc {c1 : E} (hz : c1.limb 2 = 0) (P : E → Prop) :
+    (∃ lo, IsInK lo ∧ IsInK ((c1 + lo) * y⁻¹) ∧ P ((c1 + lo) * y⁻¹)) ↔ P (ofK (c1.limb 1)) := by
+  constructor
+  · rintro ⟨lo, h0, h1, h⟩
+    obtain ⟨-, rfl⟩ := (split_iff c1 lo).mp ⟨h0, h1⟩
+    rwa [split_hi hz] at h
+  · intro h
+    obtain ⟨h0, h1⟩ := (split_iff c1 (ofK (c1.limb 0))).mpr ⟨hz, rfl⟩
+    exact ⟨_, h0, h1, by rwa [split_hi hz]⟩
+
+/-- A state's proof-of-work lane is its cell `1`'s high limb. -/
+theorem powLane_eq (S : KeccakState) : powLane S = ofK ((cellsOfState S false 1).limb 1) := by
+  rw [powLane, Keccak.powLane_cells]
+
 /-- **The proof of work** of a grind (`Fs.GrindOk`, `powOk` of lane `3`) is `grind_check`'s
 condition on the nonce's permutation's `powLane`. -/
 theorem grindOk_iff {s : Fs} {bits : ℕ} (n : E) :

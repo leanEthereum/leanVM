@@ -31,9 +31,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- Each deployed `squeeze_point_from__L{i + 6}` is a straight leaf loading `point[0 .. i + 6)` and
-`fs0[0 .. 13)`, returning the run of its last permutation from `.n (13 (i + 5))`. -/
-theorem spf_ok : ∀ i < 25, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (13 * (i + 6)) (13 * (i + 5))
-    (13 * (i + 6) + 1) 0 13 := by
+`fs0[0 .. 13)`, returning the run of its last permutation from `.n (16 (i + 4) + 13)`. -/
+theorem spf_ok : ∀ i < 19, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (16 * (i + 5) + 13)
+    (16 * (i + 4) + 13) (16 * (i + 5) + 14) 0 13 := by
   intro i hi
   interval_cases i
   · exact runLeafOk_of (coreProgram_find?_at (n := spfName 6) (j := idx% «squeeze_point_from__L6»)
@@ -74,18 +74,6 @@ theorem spf_ok : ∀ i < 25, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (
       (f := Fn.«squeeze_point_from__L23».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
   · exact runLeafOk_of (coreProgram_find?_at (n := spfName 24) (j := idx% «squeeze_point_from__L24»)
       (f := Fn.«squeeze_point_from__L24».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 25) (j := idx% «squeeze_point_from__L25»)
-      (f := Fn.«squeeze_point_from__L25».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 26) (j := idx% «squeeze_point_from__L26»)
-      (f := Fn.«squeeze_point_from__L26».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 27) (j := idx% «squeeze_point_from__L27»)
-      (f := Fn.«squeeze_point_from__L27».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 28) (j := idx% «squeeze_point_from__L28»)
-      (f := Fn.«squeeze_point_from__L28».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 29) (j := idx% «squeeze_point_from__L29»)
-      (f := Fn.«squeeze_point_from__L29».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := spfName 30) (j := idx% «squeeze_point_from__L30»)
-      (f := Fn.«squeeze_point_from__L30».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
 
 private theorem spf_squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
   | 0, _ => rfl
@@ -158,7 +146,7 @@ private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : Re
 
 /-- **`opening_message__L{n}_L1` is complete, placed, within its frame**: on a memory holding the run
 of `S`'s cells at `g^fsE`, the `n` words `xs` then the nonce `nn` at `g^curE` and `xs` at `g^outE`,
-it returns the challenge and the pow cell of the last state `omState ⟨S, []⟩ xs (some nn)`, a pointer
+it returns the challenge and the proof-of-work lane of the last state `omState ⟨S, []⟩ xs (some nn)`, a pointer
 to its run and the cursor past the nonce. -/
 theorem opening_message_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {n : ℕ} (hn : (n, 1) ∈ omDeployed) (S : KeccakState) (xs : List E) (hl : xs.length = n) (nn : E)
@@ -166,7 +154,7 @@ theorem opening_message_completeAt (fs : FnId → ℕ) (cert : FnId → V → �
     CompleteAtDTB fs cert κ (omName (n, 1)) [(fsE, cellsList S), (curE, xs ++ [nn]), (outE, xs)]
       [ofK (addressOfIndex fsE), ofK (addressOfIndex curE), ofK (addressOfIndex outE)]
       (RunOut (omState ⟨S, []⟩ xs (some nn))
-        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powCell (omState ⟨S, []⟩ xs (some nn))]
+        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powLane (omState ⟨S, []⟩ xs (some nn))]
         [ofK (addressOfIndex curE) * gen ^ (n + 1)])
       (fun _ => True) (fs (omName (n, 1))) := by
   have hsim := (sim_ofWords S).omState xs (some nn)
