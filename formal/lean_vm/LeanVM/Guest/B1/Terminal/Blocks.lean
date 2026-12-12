@@ -53,8 +53,9 @@ def slotProd (s1 s0 : ℕ → E) (s : ℕ) : E :=
 /-- Claim `j`'s low length over the exponents `e` of `kappa_base`. -/
 def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAdj j
 
-/-- Claim `j`'s term of the sum at the power `L`: the chain's value at `20` or `22` at its low
-length, the public input's chain value (`34`), or the slot factor over the slot points (`24`, `25`)
+/-- Claim `j`'s term of the sum at the power `L`: the chain's value at `zeta_eq_chain` or
+`chi_eq_chain` at its low length, the public input's chain value (`pi_eq`), or the slot factor over
+the slot points (`slot_point`, `slot_point1`)
 and the table chain's value, and the column's selector. -/
 noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (j : ℕ) : E :=
   match termKind j with
