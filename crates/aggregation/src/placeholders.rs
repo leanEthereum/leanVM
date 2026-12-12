@@ -474,9 +474,9 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
-    // The stacked opening batches the ring-switched claim and the pool's on-stack claims; the batching is accounted for
-    // up to a cap.
-    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count();
+    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and the root's OOD claim; the
+    // batching is accounted for up to a cap.
+    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
     assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.set("QKECCAK_COMMITTED_COL", qkeccak);
 }

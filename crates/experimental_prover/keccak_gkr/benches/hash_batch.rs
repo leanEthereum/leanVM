@@ -62,6 +62,7 @@ fn main() {
         let held = shape.committed_len();
         let (commitment, prover_data) = pcs::whir::commit(&committed[..held], mu, log_inv_rate);
         ps.add_root(&commitment.root);
+        let ood = pcs::ood::ood_sample(&mut ps, &committed[..held], mu);
         let commit_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();
@@ -78,11 +79,11 @@ fn main() {
         let opening = witness.prove(&mut ps, &committed, &output);
         let gkr_s = t.elapsed().as_secs_f64();
 
-        // The reduction's opening.
+        // The reduction's opening, then the OOD sample's claim.
         let t = Instant::now();
         let ring = opening.into_pcs_claims(0);
         committed.truncate(held);
-        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[], &ring);
+        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[ood], &ring);
         let open_s = t.elapsed().as_secs_f64();
 
         let proof = ps.into_proof();
