@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Candidates
+public import LeanVM.Protocol.Whir.Sound.Candidates
+public import LeanVM.Protocol.Whir.Sound.Queries
 import LeanVM.Protocol.ToArkLib.Whir.Interleaved
 import LeanVM.Protocol.Whir.Sound.Prob
 import LeanVM.Protocol.ToArkLib.Whir.Counting
@@ -29,7 +31,7 @@ The round-by-round analysis of `verify_whir` (Annex B, `thm:rbr`), as the doom s
 the opening. Its parts build up to it, in the order the verifier runs:
 
 * the level-0 list and the candidates of the committed word;
-* the query positions' uniformity (`sample_queries`);
+* the query positions' uniformity (`sample_queries`, `Whir.Sound.Queries`);
 * groups of challenges, bounded jointly;
 * the verifier's running state read as a weighted claim (`runW`);
 * moves under a commitment invariant;
@@ -54,12 +56,9 @@ The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
 is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `63 − u`
 of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
 
-* `isInK_of_agree`: a codeword of the `E`-code whose entries lie in `K` on at least `2^κ`
-  coordinates has a `K`-valued message. The message's limb `1` encodes a `K`-codeword vanishing
-  on those coordinates, hence vanishes.
-* `exists_map_of_isInK`: a polynomial over `E` of degree at most `d` with values in `K` at more
-  than `d` points of `K` is over `K`, so a level-0 list member at a threshold above its degree is
-  (the starting relation below reads a candidate off it).
+`Whir.Sound.Candidates` proves the list members `K`-valued: `isInK_of_agree` for codewords and
+`exists_map_of_isInK` for polynomials, so a level-0 list member at a threshold above its degree is
+(the starting relation below reads a candidate off it).
 
 The candidates are `LeanVM.Protocol.EndToEnd.Candidates`: the stack's block `u` (cells
 `x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex B "Optimizations".
@@ -75,62 +74,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Whir
 /-- The level-0 interleaved word of a committed word: lane `u` of column `v`. -/
 def laneWord (μ R : ℕ) (W : Word) : Fin (2 ^ laneBits) → Fin (2 ^ (μ - laneBits + R)) → E :=
   fun u v ↦ laneOf W u v
-
-/-! ### `K`-valuedness -/
-
-section Limbs
-
-variable {κ R : ℕ}
-
-/-- The limb `i` of a message, as a `K`-valued message. -/
-def msgLimb (g : (Fin κ → Bool) → E) (i : Fin 2) : (Fin κ → Bool) → K := fun u ↦ (g u).limb i
-
-/-- A message is the sum of its limbs in the basis `1, y`. -/
-theorem msg_eq_limbs (g : (Fin κ → Bool) → E) :
-    g = (fun u ↦ ofK (msgLimb g 0 u)) + y • (fun u ↦ ofK (msgLimb g 1 u)) := by
-  funext u
-  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, msgLimb]
-  conv_lhs => rw [E.eq_sum_limbs (g u)]
-  ring
-
-/-- The encoding of a message, limb by limb: limb `i` of a codeword entry is the `K`-encoding of
-limb `i` of the message. -/
-theorem enc_eq_ofLimbs (g : (Fin κ → Bool) → E) (v : Fin (2 ^ (κ + R))) :
-    enc κ R g v = E.ofLimbs (encK κ R (msgLimb g 0) v) (encK κ R (msgLimb g 1) v) := by
-  conv_lhs => rw [msg_eq_limbs g]
-  rw [map_add, map_smul, enc_ofK, enc_ofK, ofLimbs_eq]
-  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-  ring
-
-/-- Limb `i` of a codeword entry is the `K`-encoding of limb `i` of the message. -/
-theorem limb_enc (g : (Fin κ → Bool) → E) (v : Fin (2 ^ (κ + R))) (i : Fin 2) :
-    (enc κ R g v).limb i = encK κ R (msgLimb g i) v := by
-  rw [enc_eq_ofLimbs, limb_ofLimbs]
-  fin_cases i <;> rfl
-
-/-- A `K`-message whose encoding vanishes on `2^κ` coordinates is zero. -/
-theorem eq_zero_of_encK_vanish (h : κ + R ≤ 64) (a : (Fin κ → Bool) → K)
-    (S : Finset (Fin (2 ^ (κ + R)))) (hS : 2 ^ κ ≤ S.card) (hv : ∀ v ∈ S, encK κ R a v = 0) :
-    a = 0 := by
-  have hmem : enc κ R (fun u ↦ ofK (a u)) ∈ ReedSolomon.code (domain κ R h) (2 ^ κ) := by
-    rw [← range_enc h]; exact LinearMap.mem_range_self _ _
-  have h0 : enc κ R (fun u ↦ ofK (a u)) = 0 :=
-    eq_of_mem_code_of_agreeOn (domain κ R h) hmem (Submodule.zero_mem _) S hS fun v hvS ↦ by
-      rw [enc_ofK]; simp [hv v hvS]
-  have h1 : (fun u ↦ ofK (a u)) = 0 := enc_injective h (h0.trans (map_zero _).symm)
-  funext u
-  exact ofK_injective ((congrFun h1 u).trans (by simp))
-
-/-- **`K`-valuedness.** If the encoding of a message lies in `K` on at least `2^κ` coordinates,
-every entry of the message lies in `K`. -/
-theorem isInK_of_agree (h : κ + R ≤ 64) (g : (Fin κ → Bool) → E)
-    (S : Finset (Fin (2 ^ (κ + R)))) (hS : 2 ^ κ ≤ S.card) (hK : ∀ v ∈ S, IsInK (enc κ R g v)) :
-    ∀ u, IsInK (g u) := by
-  have h1 := eq_zero_of_encK_vanish h (msgLimb g 1) S hS fun v hv ↦ by
-    rw [← limb_enc]; exact hK v hv
-  exact fun u ↦ congrFun h1 u
-
-end Limbs
 
 /-! ### Stacks from lane messages -/
 
@@ -193,262 +136,6 @@ theorem eq_of_blockOf_eq (hμ : laneBits ≤ μ) {q q' : Column μ}
   simpa [Vector.getD, hi] using this
 
 end Stack
-
-/-! ### Polynomials over `K` -/
-
-open Polynomial in
-/-- **`K`-valuedness of a polynomial.** A polynomial over `E` of degree at most `d` whose values at
-more than `d` points of `K` lie in `K` is over `K`: its limb `1` polynomial vanishes there. -/
-theorem exists_map_of_isInK {P : E[X]} {d : ℕ} (hP : P.natDegree ≤ d) (S : Finset K)
-    (hS : d < S.card) (hK : ∀ x ∈ S, IsInK (P.eval (ofK x))) :
-    ∃ P₀ : K[X], P = P₀.map (algebraMap K E) := by
-  classical
-  have hφ : ∀ a : K, algebraMap K E a = ofK a := fun _ ↦ rfl
-  let L : Fin 2 → K[X] := fun i ↦ ∑ n ∈ Finset.range (d + 1), monomial n ((P.coeff n).limb i)
-  have hcoeff : ∀ i n, (L i).coeff n = (P.coeff n).limb i := by
-    intro i n
-    simp only [L, finsetSum_coeff, coeff_monomial, Finsupp.single_apply]
-    by_cases hn : n < d + 1
-    · rw [Finset.sum_eq_single n (fun b _ hb ↦ by simp [hb])
-        (fun h ↦ absurd (Finset.mem_range.mpr hn) h)]
-      simp
-    · have h0 : ∀ b ∈ Finset.range (d + 1),
-          (if b = n then (P.coeff b).limb i else 0) = 0 := fun b hb ↦ by
-        have : b ≠ n := by rintro rfl; exact hn (Finset.mem_range.mp hb)
-        simp [this]
-      rw [Finset.sum_eq_zero h0, coeff_eq_zero_of_natDegree_lt (by omega), limb_zero]
-  have hdeg : ∀ i, (L i).natDegree ≤ d := fun i ↦ natDegree_le_iff_coeff_eq_zero.mpr fun n hn ↦ by
-    rw [hcoeff, coeff_eq_zero_of_natDegree_lt (hP.trans_lt (by exact_mod_cast hn)), limb_zero]
-  have hsplit : P = (L 0).map (algebraMap K E) + C y * (L 1).map (algebraMap K E) := by
-    ext n
-    rw [coeff_add, coeff_C_mul, coeff_map, coeff_map, hcoeff, hcoeff, hφ, hφ]
-    conv_lhs => rw [E.eq_sum_limbs (P.coeff n)]
-    rw [mul_comm y]
-  have heval : ∀ x : K, P.eval (ofK x) = E.ofLimbs ((L 0).eval x) ((L 1).eval x) := by
-    intro x
-    conv_lhs => rw [hsplit]
-    rw [ofLimbs_eq, eval_add, eval_mul, eval_C, eval_map, eval_map, ← hφ x, eval₂_hom, eval₂_hom,
-      hφ, hφ]
-    ring
-  have h1 : L 1 = 0 := by
-    refine eq_zero_of_natDegree_lt_card_of_eval_eq_zero' _ S (fun x hx ↦ ?_) ((hdeg 1).trans_lt hS)
-    have := hK x hx
-    rw [heval] at this
-    simpa [IsInK] using this
-  exact ⟨L 0, by rw [hsplit, h1, Polynomial.map_zero, mul_zero, add_zero]⟩
-
-end
-
-/-!
-## Uniformity of the query positions
-
-`sample_queries(transcript, 2^depth, t)` (`crates/verifier/src/whir.rs`,
-`LeanVM.Protocol.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
-the two limbs as one 128-bit integer); the chunks
-`(int(c) >> (k·depth)) mod 2^depth`, `k < min(128/depth, remaining)`, are the positions.
-
-* `eNatEquiv`: `eToNat` is a bijection `E ≃ [0, 2^128)` (two independent 64-bit limbs).
-* `card_chunks`: of the `2^128` samples, exactly `2^(128 − n·depth)·a^n` have their first `n`
-  chunks in a set `S` with `a` elements in `[0, 2^depth)`, for `n·depth ≤ 128`.
-* `retExp_sampleQueries_le`: the probability that all `t` positions land in `S` is at most
-  `(a / 2^depth)^t`, for `1 ≤ depth ≤ 128`.
--/
-
-section
-
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier VerifierProgram Finset
-  LeanVM.Protocol.Whir
-
-/-! ### `int(e)` is uniform on `[0, 2^128)` -/
-
-/-- The limbs of a word as `64`-bit digits. -/
-def limbDigits (e : E) : Fin 2 → Fin (2 ^ 64) := fun i ↦ (e.limb i).toBitVec.toFin
-
-theorem limbDigits_injective : Function.Injective limbDigits := by
-  intro e e' h
-  refine E.ext fun i ↦ ?_
-  have := congrFun h i
-  simp only [limbDigits] at this
-  exact K.toBitVec_injective (BitVec.toFin_inj.mp this)
-
-/-- `int(e)` as a digit expansion. -/
-theorem eToNat_eq (e : E) : eToNat e = (finFunctionFinEquiv (limbDigits e) : ℕ) := by
-  rw [finFunctionFinEquiv_apply, Fin.sum_univ_two]
-  simp only [eToNat, kToNat, limbDigits, BitVec.val_toFin, Fin.val_zero, Fin.val_one, K.toBitVec,
-    UInt64.toNat_toBitVec]
-  ring
-
-/-- **`int` is a bijection `E ≃ [0, 2^128)`.** -/
-noncomputable def eNatEquiv : E ≃ Fin ((2 ^ 64) ^ 2) :=
-  Equiv.ofBijective (fun e ↦ finFunctionFinEquiv (limbDigits e))
-    ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨finFunctionFinEquiv.injective.comp limbDigits_injective, by
-        rw [card_E, Fintype.card_fin]; norm_num⟩)
-
-theorem eNatEquiv_val (e : E) : (eNatEquiv e : ℕ) = eToNat e := by
-  rw [eToNat_eq]; rfl
-
-/-! ### Counting chunks -/
-
-/-- Chunk `k` of `depth` bits of `x`. -/
-def chunk (depth k x : ℕ) : ℕ := x / 2 ^ (k * depth) % 2 ^ depth
-
-theorem chunk_eq_shiftRight (depth k x : ℕ) :
-    (x >>> (k * depth)) % 2 ^ depth = chunk depth k x := by
-  rw [Nat.shiftRight_eq_div_pow]; rfl
-
-/-- The chunks of `x` below `n` digits are its base-`2^depth` digits. -/
-theorem chunk_eq_digit (depth k x : ℕ) : chunk depth k x = x / (2 ^ depth) ^ k % 2 ^ depth := by
-  rw [chunk, ← pow_mul, mul_comm]
-
-/-- Adding a multiple of `(2^depth)^n` does not change the chunks below `n`. -/
-theorem chunk_add_mul {depth n k : ℕ} (hk : k < n) (y u : ℕ) :
-    chunk depth k (y + (2 ^ depth) ^ n * u) = chunk depth k y := by
-  rw [chunk_eq_digit, chunk_eq_digit]
-  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt hk
-  rw [show (2 ^ depth) ^ (k + j + 1) * u = (2 ^ depth) ^ k * ((2 ^ depth) ^ (j + 1) * u) by ring,
-    Nat.add_mul_div_left _ _ (by positivity), pow_succ, show
-      (2 ^ depth) ^ j * 2 ^ depth * u = 2 ^ depth * ((2 ^ depth) ^ j * u) by ring,
-    Nat.add_mul_mod_self_left]
-
-/-- **The chunk count**: exactly `2^(128 − n·depth)·a^n` samples have their first `n` chunks in
-`S`, with `a` the number of elements of `S` below `2^depth`, for `n·depth ≤ 128`. -/
-theorem card_chunks (depth n : ℕ) (hn : n * depth ≤ 128) (S : ℕ → Prop) [DecidablePred S] :
-    (univ.filter fun e : E ↦ ∀ k < n, S (chunk depth k (eToNat e))).card =
-      2 ^ (128 - n * depth) * (univ.filter fun j : Fin (2 ^ depth) ↦ S j).card ^ n := by
-  set M := 2 ^ depth
-  set U := 2 ^ (128 - n * depth)
-  have hUL : (2 ^ 64) ^ 2 = U * M ^ n := by
-    simp only [U, M, ← pow_mul, ← pow_add]
-    rw [Nat.mul_comm depth n, Nat.sub_add_cancel hn]
-  let P : ℕ → Prop := fun x ↦ ∀ k < n, S (chunk depth k x)
-  -- Transport to `Fin (U * M^n)`.
-  have h1 : (univ.filter fun e : E ↦ P (eToNat e)).card =
-      (univ.filter fun x : Fin (U * M ^ n) ↦ P x).card := by
-    let eqv : E ≃ Fin (U * M ^ n) := eNatEquiv.trans (finCongr hUL)
-    have hv : ∀ e, (eqv e : ℕ) = eToNat e := fun e ↦ by
-      rw [Equiv.trans_apply, finCongr_apply, Fin.val_cast, eNatEquiv_val]
-    rw [← Finset.card_map eqv.toEmbedding]
-    congr 1
-    ext x
-    simp only [Finset.mem_map_equiv, Finset.mem_filter, Finset.mem_univ, true_and]
-    rw [← hv, Equiv.apply_symm_apply]
-  -- Split into the high part and the `n` digits.
-  have h2 : (univ.filter fun x : Fin (U * M ^ n) ↦ P x).card =
-      U * (univ.filter fun y : Fin (M ^ n) ↦ P y).card := by
-    have : (univ.filter fun x : Fin (U * M ^ n) ↦ P x) =
-        (univ ×ˢ (univ.filter fun y : Fin (M ^ n) ↦ P y)).map finProdFinEquiv.toEmbedding := by
-      ext x
-      rw [Finset.mem_map_equiv, Finset.mem_product, Finset.mem_filter, Finset.mem_filter]
-      simp only [Finset.mem_univ, true_and]
-      conv_lhs => rw [← finProdFinEquiv.apply_symm_apply x, finProdFinEquiv_apply_val]
-      exact forall₂_congr fun k hk ↦ by rw [chunk_add_mul hk]
-    rw [this, Finset.card_map, Finset.card_product, Finset.card_univ, Fintype.card_fin]
-  -- The digits are a function `Fin n → Fin M`.
-  have h3 : (univ.filter fun y : Fin (M ^ n) ↦ P y).card =
-      (univ.filter fun j : Fin M ↦ S j).card ^ n := by
-    have : (univ.filter fun y : Fin (M ^ n) ↦ P y) =
-        (univ.filter fun f : Fin n → Fin M ↦ ∀ k, f k ∈ univ.filter fun j : Fin M ↦ S j).map
-          finFunctionFinEquiv.toEmbedding := by
-      ext y
-      rw [Finset.mem_map_equiv, Finset.mem_filter, Finset.mem_filter]
-      simp only [Finset.mem_univ, true_and, Finset.mem_filter, finFunctionFinEquiv_symm_apply_val,
-        P, chunk_eq_digit]
-      exact ⟨fun h k ↦ h k k.isLt, fun h k hk ↦ h ⟨k, hk⟩⟩
-    rw [this, Finset.card_map, card_forall_mem_fin]
-  change (univ.filter fun e : E ↦ P (eToNat e)).card = _
-  rw [h1, h2, h3]
-
-/-! ### The positions -/
-
-/-- The indicator that all positions land in `S`. -/
-noncomputable def allIn (S : ℕ → Prop) [DecidablePred S] (qs : List ℕ) : ENNReal :=
-  if ∀ q ∈ qs, S q then 1 else 0
-
-theorem allIn_append (S : ℕ → Prop) [DecidablePred S] (a b : List ℕ) :
-    allIn S (a ++ b) = allIn S a * allIn S b := by
-  unfold allIn
-  simp only [List.forall_mem_append]
-  split_ifs <;> simp_all
-
-/-- One sample: the probability that its `n` chunks land in `S`. -/
-theorem avg_chunks (depth n : ℕ) (hn : n * depth ≤ 128) (S : ℕ → Prop) [DecidablePred S] :
-    (Fintype.card E : ENNReal)⁻¹ * ∑ c : E,
-        allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) =
-      ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ n := by
-  have hall : ∀ c : E, allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth)
-      = if ∀ k < n, S (chunk depth k (eToNat c)) then 1 else 0 := by
-    intro c
-    simp only [allIn, List.mem_map, List.mem_range, forall_exists_index, and_imp,
-      forall_apply_eq_imp_iff₂, chunk_eq_shiftRight]
-  simp only [hall]
-  rw [Finset.sum_boole, card_chunks depth n hn, card_E]
-  set a := (univ.filter fun j : Fin (2 ^ depth) ↦ S j).card
-  simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
-  have h128 : (2 : ENNReal) ^ 128 = 2 ^ (128 - n * depth) * (2 ^ depth) ^ n := by
-    rw [← pow_mul, ← pow_add, Nat.mul_comm depth n, Nat.sub_add_cancel hn]
-  rw [h128, ENNReal.mul_inv (by simp) (by simp), ENNReal.div_eq_inv_mul, mul_pow]
-  have hx : ((2 : ENNReal) ^ (128 - n * depth))⁻¹ * 2 ^ (128 - n * depth) = 1 :=
-    ENNReal.inv_mul_cancel (by simp) (by simp)
-  calc _ = (((2 : ENNReal) ^ (128 - n * depth))⁻¹ * 2 ^ (128 - n * depth)) *
-        (((2 ^ depth) ^ n)⁻¹ * (a : ENNReal) ^ n) := by ring
-    _ = _ := by rw [hx, one_mul, ENNReal.inv_pow]
-
-/-- **The query positions are i.i.d. uniform.** With `1 ≤ depth ≤ 128` and `rem ≤ fuel`, the
-probability that all positions of `sampleQueriesAux depth fuel rem` land in `S` is at most
-`(a / 2^depth)^rem`. -/
-theorem retExp_sampleQueriesAux_le (depth : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
-    (S : ℕ → Prop) [DecidablePred S] :
-    ∀ (fuel rem : ℕ), rem ≤ fuel → ∀ h₀ l,
-      retExp (fun qs _ ↦ allIn S qs) h₀ l (sampleQueriesAux depth fuel rem) ≤
-        ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ rem
-  | 0, rem, hrem, h₀, l => by
-    obtain rfl : rem = 0 := by omega
-    simp [sampleQueriesAux, retExp, allIn]
-  | fuel + 1, rem, hrem, h₀, l => by
-    set ρ := ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal)
-    by_cases h0 : rem = 0
-    · subst h0
-      simp [sampleQueriesAux, retExp, allIn]
-    set n := min (128 / depth) rem with hn
-    have hn1 : 1 ≤ n := le_min ((Nat.one_le_div_iff (by omega)).mpr h128) (by omega)
-    have hnd : n * depth ≤ 128 :=
-      (Nat.mul_le_mul_right _ (min_le_left _ _)).trans (Nat.div_mul_le_self 128 depth)
-    have hnr : n ≤ rem := min_le_right _ _
-    simp only [sampleQueriesAux, h0, ite_false, bind_eq, pure_eq]
-    rw [show sampleChallenge = (sample ret : VerifierProgram E) from rfl, VerifierProgram.bind]
-    simp only [retExp, ret_bind]
-    have hin : ∀ c : E,
-        retExp (fun qs _ ↦ allIn S qs) h₀ (l ++ [Ev.sample c])
-          ((sampleQueriesAux depth fuel (rem - n)).bind fun rest ↦
-            ret ((List.range n).map (fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) ++ rest)) ≤
-        allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) *
-          ρ ^ (rem - n) := by
-      intro c
-      rw [retExp_bind]
-      have : (fun a (h : List Ev) ↦ retExp (fun qs _ ↦ allIn S qs) h []
-          (ret ((List.range n).map (fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) ++ a))) =
-          fun a _ ↦ allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) *
-            allIn S a := by
-        funext a h; simp [retExp, allIn_append]
-      rw [this, retExp_const_mul]
-      gcongr
-      exact retExp_sampleQueriesAux_le depth h1 h128 S fuel (rem - n) (by omega) _ _
-    calc (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, _
-        ≤ (Fintype.card E : ENNReal)⁻¹ * ∑ c : E,
-          allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) *
-            ρ ^ (rem - n) := by gcongr with c; exact hin c
-      _ = ρ ^ n * ρ ^ (rem - n) := by
-        rw [← Finset.sum_mul, ← mul_assoc, avg_chunks depth n hnd S]
-      _ = ρ ^ rem := by rw [← pow_add]; congr 1; omega
-
-/-- **`sample_queries` positions are i.i.d. uniform**: all `t` positions land in `S` with
-probability at most `(a / 2^depth)^t`. -/
-theorem retExp_sampleQueries_le (depth t : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
-    (S : ℕ → Prop) [DecidablePred S] (h₀ l : List Ev) :
-    retExp (fun qs _ ↦ allIn S qs) h₀ l (sampleQueries depth t) ≤
-      ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t :=
-  retExp_sampleQueriesAux_le depth h1 h128 S t t le_rfl h₀ l
 
 end
 
@@ -2775,8 +2462,6 @@ theorem batch_iff {J N : ℕ} (A : Fin J → Fin N → E) (g : Fin N → E) (c :
           rw [Finset.sum_comm]
           exact Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun k _ ↦ by ring
   rw [h, sub_eq_zero]
-
-
 
 /-- The batching challenge's escape: `(J − 1)·L₀ / |E|`. -/
 noncomputable def eBatch (J L₀ : ℕ) : ENNReal := (((J - 1) * L₀ : ℕ) : ENNReal) / Fintype.card E
