@@ -245,7 +245,8 @@ theorem osCalls_fit :
     (osCallsTab.flatten.all fun c ↦ c.args.length == 6 && c.rets.length == 3 &&
       decide (c.sh < nShapes) && c.fn == (oqRep c.sh).fn && c.loop == (oqRep c.sh).loop) &&
     ((List.range nShapes).all fun sh ↦
-      decide ((oqS sh).I ≤ oqRowMax) && decide (2 * (oqS sh).pd ≤ oqSibMax)) = true := by
+      decide ((oqS sh).I ≤ oqRowMax) && decide ((oqS sh).ncells ≤ oqRowMax) &&
+        decide (2 * (oqS sh).pd ≤ oqSibMax)) = true := by
   decide +kernel
 
 /-- **A dispatch's base is its shape's**, at most `1`, and its first position's function is its

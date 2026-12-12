@@ -62,7 +62,8 @@ def dvRowsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : 
 def dvWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (fo : Option K) :
     LeanVM.Da.MatrixWitness :=
   let a := (fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray
-  ⟨dvRowsR T d L (dvSymCells T) a 1 (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))⟩
+  ⟨(dvRowsR T d L (dvSymCells T) a 1
+    (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))).map (·.map symbolOf)⟩
 
 /-! ## The reader is `dvWitN` -/
 
@@ -115,7 +116,8 @@ theorem dvWitR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (
     (fun i ↦ (List.range 128).flatMap (dvSymsPN σ (framesR d L) i)) (fun i hi ↦ ?_) (dvRows σ) 0
     (by omega)
   · rw [pow_zero] at hr
-    rw [hr, ← List.range_eq_range']
+    rw [hr, ← List.range_eq_range', List.map_map]
+    rfl
   unfold dvBlobRowR
   dsimp only
   have hrow := dvRowR_eq cellTabs d L (dvSymCells cellTabs) (a.getD 3 0)
