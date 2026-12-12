@@ -107,13 +107,14 @@ theorem runId_ret_inv {α : Type} {a b : α} {st st' : TypedState}
   rw [e, Option.some.injEq, Prod.mk.injEq] at h
   exact ⟨h.1.symm, h.2.symm⟩
 
-theorem word_eOfNat_of {v : E} (h1 : v.limb 1 = 0) :
+theorem word_eOfNat_of {v : E} (h : v.limb 1 = 0 ∧ v.limb 2 = 0) :
     v = eOfNat (kToNat (v.limb 0)) := by
   apply E.ext
   intro i
   fin_cases i
   · simp [eOfNat, ofBits_kToNat]
-  · simp [eOfNat, h1]
+  · simp [eOfNat, h.1]
+  · simp [eOfNat, h.2]
 
 /-- **The announced sizes' run**: the words `eOfNat logMem`, the row counts, `eOfNat r`, and the
 layout `layoutOf bytecode logMem rows`. -/
@@ -373,7 +374,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   xsB : List E
   wb : List E × E
   s3 : Fs
-  runB : RunsTo (busChallenges (busDepth layout)) s2 xsB wb s3
+  runB : RunsTo busChallenges s2 xsB wb s3
   xsG : List E
   rG : E × List E × List E
   s4 : Fs
@@ -503,7 +504,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
-    seg_runsTo (noCommit_busChallenges _) (endsAny_busChallenges _).clear hg3 hD
+    seg_runsTo noCommit_busChallenges endsAny_busChallenges.clear hg3 hD
   -- the bus's GKR
   obtain ⟨rG, st5, hE, h⟩ := runId_bind_some h
   obtain ⟨xsG, hxsG, hO5, hR5, hg5, runG⟩ :=
