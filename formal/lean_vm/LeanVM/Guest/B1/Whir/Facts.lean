@@ -94,27 +94,25 @@ instance (lv : OsLv) : Decidable (LpOk lv) :=
 /-- `level_queries`' specialization at level `lvl`'s row, in `lqTable`. -/
 def LqOk (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Prop :=
   (osQueriesName c lvl lv, lv.queries, lvBase lvl, lv.folds, lv.leafCells, lv.depth, lv.capDepth,
-    (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then c.yrLen + lv.folds else 0),
-    (if lvl = c.yrLevel then c.yrLog + 1 else 0), (if lvl = c.yrLevel then 1 else 0)) ∈ lqTable
+    (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then 1 else 0)) ∈ lqTable
 
 instance (c : OsCfg) (lvl : ℕ) (lv : OsLv) : Decidable (LqOk c lvl lv) :=
   decidable_of_iff _ (lq_mem c lvl lv).symm
 
 /-- `level_residual`'s specialization at the row, in `lrTable`, its query count in range. -/
 def LrOk (lv : OsLv) : Prop :=
-  (osResidualName lv, lv.logCols, lv.folds, lv.highBits, (lrLoopsOf (osResidualName lv)).1,
-    (lrLoopsOf (osResidualName lv)).2) ∈ lrTable ∧ resBatch ≤ lv.queries ∧ lv.queries < ordG
+  (osResidualName lv, lv.logCols, (lrLoopsOf (osResidualName lv)).1, (lrLoopsOf (osResidualName lv)).2) ∈
+    lrTable ∧ resBatch ≤ lv.queries ∧ lv.queries < ordG
 
 instance (lv : OsLv) : Decidable (LrOk lv) :=
-  decidable_of_iff ((lv.logCols, lv.folds, lv.highBits, (lrLoopsK lv).1, (lrLoopsK lv).2) ∈
+  decidable_of_iff ((lv.logCols, (lrLoopsK lv).1, (lrLoopsK lv).2) ∈
       lrTable.map (·.2) ∧ resBatch ≤ lv.queries ∧ lv.queries < ordG) <| by
     unfold LrOk
     rw [lr_mem, lrLoopsOf_eq]
 
 /-- The final level's `final_folds` specialization, in `ffTable`. -/
 def FfOk (c : OsCfg) (lv : OsLv) : Prop :=
-  (lv.logCols, c.yrLen + lv.folds, c.yrLog + 1,
-    ffLoopK lv.logCols (c.yrLen + lv.folds) (c.yrLog + 1)) ∈ ffTable.map (·.2)
+  (lv.logCols, ffLoopK lv.logCols) ∈ ffTable.map (·.2)
 
 instance (c : OsCfg) (lv : OsLv) : Decidable (FfOk c lv) := by
   unfold FfOk; infer_instance
@@ -140,12 +138,12 @@ theorem lqOk_fn {c : OsCfg} {lvl : ℕ} {lv : OsLv} (h : LqOk c lvl lv) :
   exact this
 
 theorem lrOk_fn {lv : OsLv} (h : LrOk lv) :
-    FnIs (osResidualName lv) (osParams 6)
+    FnIs (osResidualName lv) (osParams 5)
         (lrBody (lrLoopsOf (osResidualName lv)).1 (lrLoopsOf (osResidualName lv)).2) ∧
-      FnIs (lrLoopsOf (osResidualName lv)).1 (osParams 7)
-        (lrLoop1Body lv.logCols lv.folds lv.highBits (lrLoopsOf (osResidualName lv)).1) ∧
-      FnIs (lrLoopsOf (osResidualName lv)).2 (osParams 7)
-        (lrLoop2Body lv.logCols lv.folds lv.highBits (lrLoopsOf (osResidualName lv)).2) := by
+      FnIs (lrLoopsOf (osResidualName lv)).1 (osParams 6)
+        (lrLoop1Body lv.logCols (lrLoopsOf (osResidualName lv)).1) ∧
+      FnIs (lrLoopsOf (osResidualName lv)).2 (osParams 6)
+        (lrLoop2Body lv.logCols (lrLoopsOf (osResidualName lv)).2) := by
   have := lrTable_ok _ h.1
   exact this
 
@@ -155,24 +153,23 @@ theorem lrOk_fn {lv : OsLv} (h : LrOk lv) :
 def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv' : OsLv) : Prop :=
   lvl ≠ c.yrLevel ∧ level.fold = lv.folds ∧ logN - (lv.foldsOff + lv.folds) = lv.logCols ∧
   2 ≤ lv.logCols ∧ lv.depth = lv.logCols + level.logInvRate ∧ level.queries = lv.queries ∧
-  0 < lv.queries ∧ lv.queries < u128Bound ∧ 1 ≤ 128 / lv.depth ∧
-  lv.squeezes = sqCount (128 / lv.depth) lv.queries ∧
-  digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth ∧
+  0 < lv.queries ∧ lv.queries < u128Bound ∧ 1 ≤ 192 / lv.depth ∧
+  lv.squeezes = sqCount (192 / lv.depth) lv.queries ∧
+  digitsVal (osPowDigits (192 / lv.depth)) 1 = 192 / lv.depth ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧ lv.posOff < u128Bound ∧ 1 ≤ lv.squeezes ∧
   lv.squeezes < ordG ∧ lv.squeezes * 5 < u128Bound ∧ 2 * (lv.foldsOff + lv.folds) < u128Bound ∧
-  5 * lv.folds + 2 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧ lvl * hsStride < u128Bound ∧
-  (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
+  2 * lv.folds + 4 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧
+  (levelHeight lv.logCols next, 3 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
   lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk lvl lv ∧
   (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
   -- the callees' names
-  (2 + lv.folds, 1) ∈ omDeployed ∧ lv.logCols ∈ spfDeployed ∧
+  lv.logCols ∈ spfDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
   (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames ∧ LrOk lv ∧
   -- the finish's
   lv.prefixLen + c.yrLog = lv.logCols ∧ lv.resFoldOff = lv.foldsOff + lv.folds ∧
   lv.foldsOff + lv.folds ≤ c.nFolds ∧ c.nFolds - (lv.foldsOff + lv.folds) + c.yrLog = lv.logCols ∧
-  lv.logCols < 64 ∧ 1 ≤ lv.folds ∧ lv.highBits ≤ 3 ∧ lv.highBits ≤ lv.logCols + 1 ∧
-  lv.folds ≤ 2 ^ lv.highBits ∧ lv.vanish = lv.logCols * (lv.logCols + 1) / 2
+  lv.logCols < 64 ∧ 1 ≤ lv.folds ∧ lv.vanish = lv.logCols * (lv.logCols + 1) / 2
 
 instance (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv' : OsLv) :
     Decidable (MidOk c logN lvl lv level next lv') := by
@@ -182,18 +179,17 @@ instance (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv'
 def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop :=
   lvl = c.yrLevel ∧ level.fold = lv.folds ∧ logN - (lv.foldsOff + lv.folds) = c.yrLog ∧
   2 ^ c.yrLog = c.yrLen ∧ lv.depth = c.yrLog + level.logInvRate ∧ level.queries = lv.queries ∧
-  0 < lv.queries ∧ lv.queries < u128Bound ∧ 1 ≤ 128 / lv.depth ∧
-  lv.squeezes = sqCount (128 / lv.depth) lv.queries ∧
-  digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth ∧ lv.posOff < u128Bound ∧
+  0 < lv.queries ∧ lv.queries < u128Bound ∧ 1 ≤ 192 / lv.depth ∧
+  lv.squeezes = sqCount (192 / lv.depth) lv.queries ∧
+  digitsVal (osPowDigits (192 / lv.depth)) 1 = 192 / lv.depth ∧ lv.posOff < u128Bound ∧
   1 ≤ lv.squeezes ∧ lv.squeezes < ordG ∧ lv.squeezes * 5 < u128Bound ∧
-  2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 5 * lv.folds + 2 < u128Bound ∧ lvl * hsStride < u128Bound ∧
+  2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 2 * lv.folds + 4 < u128Bound ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧
   QshOk lvl lv ∧
   (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
-  FfOk c lv ∧ 1 ≤ c.yrLen + lv.folds ∧
-  c.yrLog < 64 ∧ c.yrLen + lv.folds ≤ 2 ^ (c.yrLog + 1) ∧ lv.logCols = c.yrLog ∧
+  FfOk c lv ∧ c.yrLog < 64 ∧ lv.logCols = c.yrLog ∧
   -- the callees' names
-  (c.yrLen + lv.folds, 1) ∈ omDeployed ∧
+  (c.yrLen, 1) ∈ omDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
   (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames
 
