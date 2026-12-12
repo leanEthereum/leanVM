@@ -235,7 +235,7 @@ theorem flipsT_holds0 {b : ℕ} {cs : List E} (hcsL : cs.length = keccakOutputWo
 /-- **A later claim's flips**: its weights at `2^i - 1`, read from its record's
 `KC_FLIPS` table. -/
 theorem flipsT_holdsL {s b : ℕ} (hs : s ≠ 0) {fl : E} {ws : List E}
-    (hfl : LoadHolds rd (σ (.n 84)) (22 * s + 5) fl) (hws : ReadsAt rd fl (flipsOf ws))
+    (hfl : LoadHolds rd (σ (.n 92)) (22 * s + 5) fl) (hws : ReadsAt rd fl (flipsOf ws))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (flipsT s b) next kret) :
     (∀ i ∈ iotaUsed s, σ (.n (flipOf s b i)) = ws.getD (2 ^ i - 1) 0) ∧ next := by
   rw [flipsT, holdsList_range_flatten _ _ (flipsT_noRet s b)] at h
@@ -255,16 +255,16 @@ theorem flipsT_holdsL {s b : ℕ} (hs : s ≠ 0) {fl : E} {ws : List E}
 
 /-! ## A later step -/
 
-theorem claimRec_loads {P : ℕ} {k : ℕ} {v : E} (h : LoadHolds rd (σ (.n 84) * gen ^ (22 * k)) P v) :
-    LoadHolds rd (σ (.n 84)) (22 * k + P) v := (loadHolds_mul_gen_pow rd _ _ _ _).1 h
+theorem claimRec_loads {P : ℕ} {k : ℕ} {v : E} (h : LoadHolds rd (σ (.n 92) * gen ^ (22 * k)) P v) :
+    LoadHolds rd (σ (.n 92)) (22 * k + P) v := (loadHolds_mul_gen_pow rd _ _ _ _).1 h
 
 /-- The step's segment weights (`eqtree_frame` of one coordinate): the claim's last
 coordinate `r` read through `pt·pack_g`, `1 + r` and `r` at `b + 4`, `b + 5`. -/
 theorem stepSeg_holds {b off : ℕ} {pp : E} {pt : List E} {τ : ℕ} (hτ : 4 ≤ τ)
-    (hptL : pt.length = τ - 3) (hpt : ReadsAt rd pp pt) (h12 : σ (.n 12) = gen ^ (τ - 4))
-    (hpp : LoadHolds rd (σ (.n 84)) off pp) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ ([.atom (.load (.n b) (.n 84) off),
-      .atom (.mul (.n (b + 1)) (.n b) (.n 12))] ⧺ eqfLevel0T (.n (b + 1)) 0 (b + 2)) next kret) :
+    (hptL : pt.length = τ - 3) (hpt : ReadsAt rd pp pt) (h12 : σ (.n 11) = gen ^ (τ - 4))
+    (hpp : LoadHolds rd (σ (.n 92)) off pp) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ ([.atom (.load (.n b) (.n 92) off),
+      .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ⧺ eqfLevel0T (.n (b + 1)) 0 (b + 2)) next kret) :
     (σ (.n (b + 4)) = (eqKernel [pt.getD (τ - 4) 0]).getD 0 0 ∧
       σ (.n (b + 5)) = (eqKernel [pt.getD (τ - 4) 0]).getD 1 0) ∧ next := by
   rw [holdsList_append] at h
@@ -291,19 +291,19 @@ theorem stepSeg_holds {b off : ℕ} {pp : E} {pt : List E} {τ : ℕ} (hτ : 4 �
 are the last two values. -/
 theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
     (hs : s < 12) {tok cur cb pn : ℕ} {S : KeccakState} (ht : PtrOf rd (σ (.n tok)) S)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.n 12) = gen ^ (τ - 4))
-    (h28 : σ (.n 28) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 42) = gen ^ ((τ - 3) % krStep))
-    (hcb : σ (.n cb) = σ (.n 84) * gen ^ (22 * (s - 1)))
-    (hpn : σ (.n pn) = σ (.n 84) * gen ^ (22 * s)) {c : KeccakClaim}
-    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 84) * gen ^ (22 * s)) c (τ - 3))
-    (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n 9)))
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.n 11) = gen ^ (τ - 4))
+    (h28 : σ (.n 27) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 41) = gen ^ ((τ - 3) % krStep))
+    (hcb : σ (.n cb) = σ (.n 92) * gen ^ (22 * (s - 1)))
+    (hpn : σ (.n pn) = σ (.n 92) * gen ^ (22 * s)) {c : KeccakClaim}
+    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * s)) c (τ - 3))
+    (hK : keccak_layer_Spec rd)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (stepT s b tok cur cb pn) next kret) :
     ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState), ReadsAt rd (σ (.n cur)) xs ∧
       RunsTo (verifyKeccakLayer τ s c) ⟨S, []⟩ xs c' ⟨S', []⟩ ∧
       PtrOf rd (σ (.n (stepEnd s b - 2))) S' ∧
-      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 84) * gen ^ (22 * (s + 1))) c' (τ - 3) ∧
-      σ (.n (stepEnd s b - 3)) = σ (.n 84) * gen ^ (22 * (s + 1)) ∧
+      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * (s + 1))) c' (τ - 3) ∧
+      σ (.n (stepEnd s b - 3)) = σ (.n 92) * gen ^ (22 * (s + 1)) ∧
       σ (.n (stepEnd s b - 1)) = σ (.n cur) * gen ^ xs.length ∧ next := by
   have hs0 : s ≠ 0 := by omega
   have hcr0 := hcr
@@ -324,14 +324,14 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
   obtain ⟨z0, z1, e2, e3, e4, e5, e6, e7, hc, hn⟩ := h
   have hyg : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [e3, h12, e2, word_gen, ← pow_succ]; congr 1; omega
-  have hcl : σ (.n (T + 5)) = σ (.n 84) * gen ^ (22 * s) := by
+  have hcl : σ (.n (T + 5)) = σ (.n 92) * gen ^ (22 * s) := by
     rw [e5, e4, word_g22, hcb, mul_assoc, ← pow_add]; congr 2; omega
-  have hout : σ (.n (T + 7)) = σ (.n 84) * gen ^ (22 * (s + 1)) := by
+  have hout : σ (.n (T + 7)) = σ (.n 92) * gen ^ (22 * (s + 1)) := by
     rw [e7, e6, word_g22, hpn, mul_assoc, ← pow_add, Nat.mul_succ]
   have hm := hK 0 (by norm_num) _ _ hc
   simp only [List.map_cons, List.map_nil, z0, z1, word_zero, hyg, h28, h42, hcl, hout, hio] at hm
   simp only [MeaningKeccakLayer] at hm
-  obtain ⟨xs, c', S', t', hxs, hrun, htok, hcr', hrets⟩ := hm S ht htabs (τ - 3) s c 0
+  obtain ⟨xs, c', S', t', hxs, hrun, htok, hcr', hrets⟩ := hm S ht (τ - 3) s c 0
     (by omega) (by omega) rfl rfl rfl hcr0 (fun h ↦ absurd h (by decide)) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun
   have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT, stepTailSz, hs0, ↓reduceIte]
@@ -343,27 +343,33 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
 
 /-! ## The first step -/
 
-/-- **Step `0`**: the first claim, its `ι` term on the segment's weights `161`, `162`, the address
-of the segment's run (`68`, holding `S`) and `keccak_layer` on it with the committed outputs' value
-`81` waiting, writing the next claim at `claims·g^22`. -/
+/-- `fs_pack`'s two cells on its hinted top limb `l` in `K`, as `keccak_layer` takes them. -/
+theorem fsPack_pinned {x : V} {b t : ℕ} (h : FsPackOk σ x b t) :
+    ∃ l, IsInK l ∧ σ (.n (b + 5)) = σ x + y * y * l ∧ σ (.n (b + 7)) = l + word 0 t := by
+  obtain ⟨hk, h3, h4, h5, h6, h7⟩ := h
+  exact ⟨_, hk, by rw [h5, h4, h3, word_y_sq], by rw [h7, h6]⟩
+
+/-- **Step `0`**: the first claim, its `ι` term on the segment's weights `169`, `170`, the address
+of the segment's run (`67`, holding `S`) and `keccak_layer` on it with the committed outputs' value
+`83` waiting, writing the next claim at `claims·g^22`. -/
 theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun 68 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
-    (hτ2 : τ ≤ 28) (h12 : σ (.n 12) = gen ^ (τ - 4))
-    (h28 : σ (.n 28) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 42) = gen ^ ((τ - 3) % krStep))
+    (hτ2 : τ ≤ 28) (h12 : σ (.n 11) = gen ^ (τ - 4))
+    (h28 : σ (.n 27) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 41) = gen ^ ((τ - 3) % krStep))
     {c : KeccakClaim} {cs : List E}
-    (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n 84)) c (τ - 3))
-    (hg0 : σ (.n 161) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
-    (hg1 : σ (.n 162) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
+    (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n 92)) c (τ - 3))
+    (hg0 : σ (.n 169) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
+    (hg1 : σ (.n 170) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
     (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs)
     (hw0 : ∀ i < 7, c.weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1))
-    (hpk : FsPackOk σ (.n 81) 82 dsObserve)
-    (hK : keccak_layer_Spec rd) (htabs : WinTabs rd (σ (.n 9)))
+    (hpk : FsPackOk σ (.n 83) 82 dsObserve)
+    (hK : keccak_layer_Spec rd)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ stepT0 next kret) :
     ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState), ReadsAt rd (σ (.n 1) * gen) xs ∧
-      RunsTo (verifyKeccakLayer τ 0 c) ⟨S, [(σ (.n 81), dsObserve)]⟩ xs c' ⟨S', []⟩ ∧
+      RunsTo (verifyKeccakLayer τ 0 c) ⟨S, [(σ (.n 83), dsObserve)]⟩ xs c' ⟨S', []⟩ ∧
       PtrOf rd (σ (.n (step0I + 7))) S' ∧
-      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 84) * gen ^ (22 * 1)) c' (τ - 3) ∧
-      σ (.n (step0I + 6)) = σ (.n 84) * gen ^ (22 * 1) ∧
+      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 1)) c' (τ - 3) ∧
+      σ (.n (step0I + 6)) = σ (.n 92) * gen ^ (22 * 1) ∧
       σ (.n (step0I + 8)) = σ (.n 1) * gen * gen ^ xs.length ∧ next := by
   have hcr0 := hcr
   obtain ⟨-, hptL, -⟩ := hcr
@@ -381,13 +387,13 @@ theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun 68 13) S) {τ : �
   have hcur : σ (.n (step0I + 1 + 1)) = σ (.n 1) * gen := by rw [e1, e0, word_gen]
   have hyg : σ (.n (step0I + 1 + 3)) = gen ^ (τ - 3) := by
     rw [e3, h12, e2, word_gen, ← pow_succ]; congr 1; omega
-  have hout : σ (.n (step0I + 1 + 5)) = σ (.n 84) * gen ^ (22 * 1) := by rw [e5, e4, word_g22]
+  have hout : σ (.n (step0I + 1 + 5)) = σ (.n 92) * gen ^ (22 * 1) := by rw [e5, e4, word_g22]
   change σ (.n (step0I - 1)) = _ at hio
   have hm := hK 1 (by norm_num) _ _ hc
   simp only [List.map_cons, List.map_nil, hyg, h28, h42, hcur, hout, hio] at hm
   simp only [MeaningKeccakLayer] at hm
-  obtain ⟨xs, c', S', t', hxs, hrun', htok, hcr', hrets⟩ := hm S hp htabs (τ - 3) 0 c
-    (σ (.n 81)) (by omega) (by omega) rfl rfl rfl hcr0 (fun _ ↦ fsPackT_cells hpk) rfl
+  obtain ⟨xs, c', S', t', hxs, hrun', htok, hcr', hrets⟩ := hm S hp (τ - 3) 0 c
+    (σ (.n 83)) (by omega) (by omega) rfl rfl rfl hcr0 (fun _ ↦ fsPack_pinned hpk) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun'
   simp only [List.cons.injEq, and_true] at hrets
   refine ⟨xs, c', S', hxs, by simpa [plainStart] using hrun', ?_, hcr', hout, ?_, hn⟩
