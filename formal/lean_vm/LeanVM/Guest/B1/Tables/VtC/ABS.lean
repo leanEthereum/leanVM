@@ -341,7 +341,6 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
       hc4 := e1607
       hbc := hs.hbc }
 
-set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< g_zc_n`.** -/
 theorem vtAB_bus (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     ∀ s ∈ vtPre.take (pos% «verify_tables» "g_zc_n"), VSH (coreProgram.Rel rd) rd σh s := by

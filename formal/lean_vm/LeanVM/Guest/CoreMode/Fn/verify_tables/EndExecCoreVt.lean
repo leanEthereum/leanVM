@@ -69,7 +69,7 @@ theorem vt_exps_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts
     ∃ μ lm n τ, VtExps σ μ lm n τ := by
   obtain ⟨h, pi, lm, w, pt, vals, hPre⟩ := vt_inst_of hP hr hJ hJt
   rw [vt_args] at hPre
-  obtain ⟨-, hz, hmu, hml, -, hlm, ⟨ds, -, hds⟩, hE, -, -, -, hidxc, -⟩ := hPre
+  obtain ⟨-, hz, hmu, hml, -, hlm, ⟨ds, -, hds⟩, hE, -, -, hidxc, -, -⟩ := hPre
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hμ : r.κ ≤ 32 := by omega
   obtain ⟨k0, kl⟩ := vt_kb h
