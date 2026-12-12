@@ -70,6 +70,43 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 local notation "σv" => vtσ rd w args
 
+/-- **The last permutation holds** by evaluation, the state cells it reads `KECCAK` cells. -/
+theorem vtZt_perm (hl : args.length = 17) (hst : ∀ v ∈ vtStateIn vtNPerm, (σv v).limb 2 = 0) :
+    VSH (coreProgram.Rel rd) rd σv (.atom (.keccak ([.n 5992, .n 5994, .n 6002, .n 6004, .n 7723, .n 7724,
+      .n 7725, .n 7726, .n 5981, .n 5982, .n 5983, .n 5984, .n 5985] ++ zeroSlots 1197) (vRun 7727 13) fsFlags)) := by
+  have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
+  have q0 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@202")) (b := (val% «verify_tables» "x@202") + 1) (t := dsObserve)
+    (pos := (pos% «verify_tables» "x@202") + 1) (by simp) (by decide +kernel)
+  have q1 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@203")) (b := (val% «verify_tables» "x@203") + 1) (t := dsObserve)
+    (pos := (pos% «verify_tables» "x@203") + 1) (by simp) (by decide +kernel)
+  have q2 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@204")) (b := (val% «verify_tables» "x@204") + 1) (t := dsObserve)
+    (pos := (pos% «verify_tables» "x@204") + 1) (by simp) (by decide +kernel)
+  have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
+      σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
+  exact vtB_keccakAt (rd := rd) (wo := w) (ins := [.n 5992, .n 5994, .n 6002, .n 6004, .n 7723, .n 7724,
+    .n 7725, .n 7726, .n 5981, .n 5982, .n 5983, .n 5984, .n 5985]) (outs := vRun 7727 13) (z := 1197) hl vtLastAt
+    (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
+      have z0 : ∀ (p d : ℕ), stmtsEqb [.atom (.const (.n d) (word 0 0))] ((vtAt p).take 1) = true →
+          (σv (.n d)).limb 2 = 0 := fun p d heq ↦ by rw [(zK hl p d _ heq).trans word_zero]; rfl
+      have hsv : vtStateIn vtNPerm = vRun 5981 5 := by decide +kernel
+      have hs : ∀ k < 5, (σv (.n (5981 + k))).limb 2 = 0 := fun k hk ↦
+        hst _ (by rw [hsv]; simp only [vRun, List.mem_map, List.mem_range]; exact ⟨k, hk, rfl⟩)
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+      · exact q0.1
+      · exact q0.2
+      · exact q1.1
+      · exact q1.2
+      · rw [cp 7370 7723 6012 (by decide +kernel)]; exact q2.1
+      · rw [cp 7371 7724 6014 (by decide +kernel)]; exact q2.2
+      · exact z0 7372 7725 (by decide +kernel)
+      · exact z0 7373 7726 (by decide +kernel)
+      · exact hs 0 (by norm_num)
+      · exact hs 1 (by norm_num)
+      · exact hs 2 (by norm_num)
+      · exact hs 3 (by norm_num)
+      · exact hs 4 (by norm_num))
+
 /-- **The tail's statements, completely.** -/
 theorem vtZt_complete (hl : args.length = 17)
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n vtPtr)) k (σv (.n (vtLastOut + k))))
@@ -126,39 +163,9 @@ theorem vtZt_complete (hl : args.length = 17)
   have s3 : VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n 7757) (.n 11) (nPooled + 2))) := by
     show LoadHolds rd _ _ _
     rw [(zK hl 7396 7757 (word 0 0) (by decide +kernel)).trans word_zero]; exact hp2
-  -- the last permutation, its cells `KECCAK` cells
-  have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
-  have q0 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@202")) (b := (val% «verify_tables» "x@202") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@202") + 1) (by simp) (by decide +kernel)
-  have q1 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@203")) (b := (val% «verify_tables» "x@203") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@203") + 1) (by simp) (by decide +kernel)
-  have q2 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@204")) (b := (val% «verify_tables» "x@204") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@204") + 1) (by simp) (by decide +kernel)
   have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
       σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
-  have kk := vtB_keccakAt (rd := rd) (wo := w) (ins := [.n 5992, .n 5994, .n 6002, .n 6004, .n 7723, .n 7724,
-    .n 7725, .n 7726, .n 5981, .n 5982, .n 5983, .n 5984, .n 5985]) (outs := vRun 7727 13) (z := 1197) hl vtLastAt
-    (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
-      have z0 : ∀ (p d : ℕ), stmtsEqb [.atom (.const (.n d) (word 0 0))] ((vtAt p).take 1) = true →
-          (σv (.n d)).limb 2 = 0 := fun p d heq ↦ by rw [(zK hl p d _ heq).trans word_zero]; rfl
-      have hsv : vtStateIn vtNPerm = vRun 5981 5 := by decide +kernel
-      have hs : ∀ k < 5, (σv (.n (5981 + k))).limb 2 = 0 := fun k hk ↦
-        hst _ (by rw [hsv]; simp only [vRun, List.mem_map, List.mem_range]; exact ⟨k, hk, rfl⟩)
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-      · exact q0.1
-      · exact q0.2
-      · exact q1.1
-      · exact q1.2
-      · rw [cp 7370 7723 6012 (by decide +kernel)]; exact q2.1
-      · rw [cp 7371 7724 6014 (by decide +kernel)]; exact q2.2
-      · exact z0 7372 7725 (by decide +kernel)
-      · exact z0 7373 7726 (by decide +kernel)
-      · exact hs 0 (by norm_num)
-      · exact hs 1 (by norm_num)
-      · exact hs 2 (by norm_num)
-      · exact hs 3 (by norm_num)
-      · exact hs 4 (by norm_num))
+  have kk := vtZt_perm hl hst
   have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) := by
     refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
     simp only [length_vRun] at hk

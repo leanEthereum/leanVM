@@ -31,8 +31,8 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 
 @[expose] public section
 
-/-- `verify_tables`' statements before its `ret`: `5742`. -/
-theorem vtPre_length : vtPre.length = 5742 := by
+/-- `verify_tables`' statements before its `ret`: `7407`. -/
+theorem vtPre_length : vtPre.length = 7407 := by
   rw [← vtTab_flatten, List.length_flatten, List.map_map,
     show List.length ∘ List.flatten = fun g : List (List Stmt) ↦ g.flatten.length from rfl, vtTabLensG_eq]
   rfl
@@ -57,9 +57,9 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
   obtain ⟨hF, -, -⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨hT, -, -, -⟩ := vtAB_tail h hs hn hS₀ M
   have hV : ∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) s := by
-    have hall := forall_slice_join (a := 0) (l1 := 2312) (l2 := 74 + (3328 + 28)) (vtAB_bus h hs hS₀ M)
-      (forall_slice_join (a := 2312) (l1 := 74) (l2 := 3328 + 28) hZ
-        (forall_slice_join (a := 2386) (l1 := 3328) (l2 := 28) hF hT))
+    have hall := forall_slice_join (a := 0) (l1 := 2387) (l2 := 77 + (4906 + 37)) (vtAB_bus h hs hS₀ M)
+      (forall_slice_join (a := 2387) (l1 := 77) (l2 := 4906 + 37) hZ
+        (forall_slice_join (a := 2464) (l1 := 4906) (l2 := 37) hF hT))
     intro s hs'
     apply hall
     rw [List.drop_zero, List.take_of_length_le (by rw [vtPre_length])]
@@ -67,8 +67,6 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
   obtain ⟨e53, e54, e59, e69⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd)
   have p12 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 12) = ptr B.chi := vtAB_param (by norm_num)
-  have p15 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 15) = ptr B.sq * gen ^ winTabAt :=
-    vtAB_param (by norm_num)
   have c2360 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2427) = 1 :=
     (vt_constAt hl 2452 (by decide +kernel)).trans word_one
   have c2362 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2429) = 1 :=
@@ -76,7 +74,7 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
   refine ⟨hV, fun s hs' ↦ dispOk_of_vsh (hV s hs') (vtPre_dispSmall hs'), vtAB_rets h hs hn hS₀ M,
     vtAB_sizes hs M, vtAB_loads h hs hn hS₀ M, vtAB_tailArgs h hs hS₀ hfl M, ?_, ?_, ?_⟩
   · rw [vt_addAt hl 2453 (d := .n 2428) (x := .n 2427) (y := .n 2341) (by decide +kernel), c2360, z0]
-  · rw [c2362, z0, e53, p15, e59, e54]
+  · rw [c2362, z0, e53, e59, e54]
     rfl
   · rw [e69, p12, e59, vtAB_z1Ptr hs M, z0]
     rfl

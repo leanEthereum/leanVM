@@ -21,7 +21,7 @@ loop's words and its frames' runs (framed at `fps[125]`). `VtHonest.outsL`: thos
 
 What it holds: `VtMem.linP` (what the prefix reads: the own buffers but the records do not depend on
 the records' pointers, `VtHonest.ownW_getD_ne`), `VtMem.lin`, `VtMem.ownR` (own buffer `j`),
-`VtMem.run1576`, `VtMem.run2330`, `VtMem.run6261` (the frame runs), `VtMem.otr` (tail round `k`'s
+`VtMem.run1625`, `VtMem.run2394`, `VtMem.run7727` (the frame runs), `VtMem.otr` (tail round `k`'s
 returned run), `VtMem.loopR` (the rounds loop's frames' runs). `vt_stateAt_cells`: a run of a state's cells.
 -/
 
@@ -39,7 +39,7 @@ noncomputable def VtHonest.outsL (H : VtHonest) (B : VtBases) (cert : FnId → V
     (fps : List ℕ) : Main.Layout :=
   ((List.range 3).map fun k ↦ (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 31),
       cellsList ((H.kidsIn0 B fs).tailSq k).2.state)) ++
-    loopOut fs cert fn_idx% «verify_tables_loop0» 35 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
+    loopOut fs cert fn_idx% «verify_tables_loop0» 52 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
       (fps.getD 125 0)
 
 /-- **A memory holding `verify_tables`' words** at frame pointer `fp`, its callees at `fps`. -/
@@ -55,11 +55,11 @@ structure VtMem (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
 `eq_prefix_chain_rev`. -/
 def VtTailArgs (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ)
     (σ : Val) : Prop :=
-  (∀ k < 3, [σ (.n ([1595, 1650, 1602].getD k 0)), σ (.n ([1597, 1651, 1603].getD k 0)),
-      σ (.n ([1594, 1652, 1604].getD k 0)), σ (.n 15)] =
+  (∀ k < 3, [σ (.n ([1647, 1650, 1654].getD k 0)), σ (.n ([1649, 1651, 1655].getD k 0)),
+      σ (.n ([1646, 1652, 1656].getD k 0))] =
     ((H.kidsIn0 B fs).otrK cert fp k).args (fps.take (122 + k))) ∧
   σ (.n 2428) = 1 + gen ^ H.n ∧
-  [σ (.n 2429), σ (.n 2341), σ (.n 2420), σ (.n 15), σ (.n 2426), σ (.n 2421)] =
+  [σ (.n 2429), σ (.n 2341), σ (.n 2420), σ (.n 2426), σ (.n 2421)] =
     ((H.kidsIn0 B fs).loopK fs cert fp).args (fps.take 125) ∧
   [σ (.n 2436), σ (.n 12), σ (.n 2426), σ (.n 766), σ (.n 2341)] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
 
@@ -143,15 +143,15 @@ theorem VtMem.linR (M : VtMem H B cert fs S₀ fp fps rd) {q : ℕ × List E} (h
     ReadsAt rd (ptr q.1) q.2 :=
   M.lin q hq
 
-theorem VtMem.run1576 (M : VtMem H B cert fs S₀ fp fps rd) :
+theorem VtMem.run1625 (M : VtMem H B cert fs S₀ fp fps rd) :
     ReadsAt rd (ptr (vtRunAt cert 1625 fp)) (cellsList (H.bcR 1).1.state) :=
   M.fr (vtRunAt cert 1625 fp, cellsList (H.bcR 1).1.state) (by simp [vtLfr])
 
-theorem VtMem.run2330 (M : VtMem H B cert fs S₀ fp fps rd) :
+theorem VtMem.run2394 (M : VtMem H B cert fs S₀ fp fps rd) :
     ReadsAt rd (ptr (vtRunAt cert 2394 fp)) (cellsList H.Sz) :=
   M.fr (vtRunAt cert 2394 fp, cellsList H.Sz) (by simp [vtLfr])
 
-theorem VtMem.run6261 (M : VtMem H B cert fs S₀ fp fps rd) :
+theorem VtMem.run7727 (M : VtMem H B cert fs S₀ fp fps rd) :
     ReadsAt rd (ptr (vtRunAt cert 7727 fp)) (cellsList H.S') :=
   M.fr (vtRunAt cert 7727 fp, cellsList H.S') (by simp [vtLret])
 
@@ -166,9 +166,9 @@ theorem VtMem.otr (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) 
 /-- **The rounds loop's frames' runs.** -/
 theorem VtMem.loopR (M : VtMem H B cert fs S₀ fp fps rd) {j : ℕ} (hj : j < H.n) :
     ReadsAt rd (ptr (fps.getD 125 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 35))) (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
+      cert fn_idx% «verify_tables_loop0» (.n 52))) (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
   have := M.outs (fps.getD 125 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 35), cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
+      cert fn_idx% «verify_tables_loop0» (.n 52), cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
     (List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩))
   simpa using this
 
