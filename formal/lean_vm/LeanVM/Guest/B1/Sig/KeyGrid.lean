@@ -113,7 +113,8 @@ theorem keyChain_sound (hB : 0 < B) (hf : KeyFlags B f) (hin : ∀ k < B, KeyIns
   rw [hp, hl]
 
 /-- **A key's rows hold** when each block but the last writes the state of the blocks so far, in
-the next block's layout, and the last writes the value of all `B`. -/
+the next block's layout, and the last writes the value of all `B`, the key's cells and the last
+block's output cells with zero top limbs. -/
 theorem keyChain_holds (hf : KeyFlags B f) (hP : ∀ i, (P.getD i 0).limb 2 = 0)
     (hin : ∀ k < B, KeyIns P (prevCells outs k) k (ins k))
     (hst : ∀ k, k + 1 < B → ∀ c : Fin 13,
@@ -519,7 +520,8 @@ def keyStates (P : List E) (k : ℕ) : E :=
     ⟨k % 13, Nat.mod_lt _ (by decide)⟩
 
 /-- **A key's honest rows hold**: when the state cells are the honest states (`keyStates`) and the
-last row places the value of all `n + 1` blocks, `key_blocks`'s commands and the last row hold. -/
+last row places the value of all `n + 1` blocks, the key's cells and the output cells with zero top
+limbs, `key_blocks`'s commands and the last row hold. -/
 theorem keyRows_holds {G : List E} {n : ℕ} (hn : 0 < n)
     (hG : ∀ k < 17 * n / 2 + 7, G.getD k 0 = (grid k).eval ρ) (hc0 : (c0.eval ρ).limb 2 = 0)
     (ht : (t.eval ρ).limb 2 = 0) (hGt : ∀ k, (G.getD k 0).limb 2 = 0)
