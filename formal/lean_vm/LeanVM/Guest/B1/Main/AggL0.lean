@@ -21,6 +21,8 @@ import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Memory.Restrict
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Exact.Every
+import LeanVM.Guest.Exact.Kids
 
 /-!
 # `aggregate_claims_loop0`, placed
@@ -82,7 +84,8 @@ def l0Lin (fs : FnId → ℕ) (cert : FnId → V → ℕ) (m ab lfB lcB q0 : ℕ
 
 /-- The values of an iteration of `aggregate_claims_loop0` its placement names: row `c`'s pointer and the
 pointer it loads, the claims' pointers and the pointer tables' cells, the public input's two pointers,
-the run's address, the guard and the next counter. -/
+the run's address, the guard and the next counter, the last block's two words times `y` and their top
+limbs (hinted, read by no `KECCAK` of the iteration, so pinned). -/
 def l0PinVs : List V :=
   [.n (val% «aggregate_claims_loop0» "s0#4"),
     .n (val% «aggregate_claims_loop0» "s1.i0:fs_perm_pending.s0#0"),
@@ -94,7 +97,11 @@ def l0PinVs : List V :=
     .n (val% «aggregate_claims_loop0» "s8.u1.s1.t.s0#0"),
     .n (val% «aggregate_claims_loop0» "s10.i0:fs_store.s1#0"),
     .n (val% «aggregate_claims_loop0» "s13#2"),
-    .n (val% «aggregate_claims_loop0» "s13#4")]
+    .n (val% «aggregate_claims_loop0» "s13#4"),
+    .n (val% «aggregate_claims_loop0» "s8.u48.s2.t.s1.t.s0.t.s0.i1:fs_pack.s0.i0:top_limb.s1#1"),
+    .n (val% «aggregate_claims_loop0» "s8.u48.s2.t.s1.t.s0.t.s0.i1:fs_pack.s0.i0:top_limb.s0#0"),
+    .n (val% «aggregate_claims_loop0» "s8.u49.s2.t.s1.t.s0.t.s0.i1:fs_pack.s0.i0:top_limb.s1#1"),
+    .n (val% «aggregate_claims_loop0» "s8.u49.s2.t.s1.t.s0.t.s0.i1:fs_pack.s0.i0:top_limb.s0#0")]
 
 /-- `aggregate_claims_loop0` with its pinned values (`l0PinVs`) as more parameters. -/
 noncomputable def l0FnW : Fn :=
@@ -105,7 +112,7 @@ noncomputable def l0FnW : Fn :=
 /-- The words of `aggregate_claims_loop0`'s pinned values, in the order of `l0PinVs`: row `c`'s
 pointer and the pointer it loads, the fresh claim's pointer and its cell in `lf`, the carried
 claim's and its cell in `lc`, the public input's two pointers, the run's address, the guard, the
-next counter. -/
+next counter, the last block's words times `y` and their hinted top limbs. -/
 structure L0Pins where
   row : E
   q : E
@@ -118,10 +125,14 @@ structure L0Pins where
   run : E
   grd : E
   nxt : E
+  ma : E
+  la : E
+  mb : E
+  lb : E
 
 /-- The pins as `l0FnW`'s last arguments. -/
 def L0Pins.vals (p : L0Pins) : List E :=
-  [p.row, p.q, p.fr, p.lfx, p.cr, p.lcx, p.pi0, p.pi1, p.run, p.grd, p.nxt]
+  [p.row, p.q, p.fr, p.lfx, p.cr, p.lcx, p.pi0, p.pi1, p.run, p.grd, p.nxt, p.ma, p.la, p.mb, p.lb]
 
 /-- The first block, its pointers pinned: the public input's two cells (`fs_pack_cell`), the
 fresh claim's first two words with their hinted top limbs (`fs_pack`), permuted over the cells
@@ -136,12 +147,12 @@ address, the next row (the run's address, then the four waiting scalars' cells),
 call. -/
 def L0Tail (C : CallRel) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rd : Reader) (rets : List E)
     (S : KeccakState) : Prop :=
-  ∃ a, LoadHolds rd p.cr 22 a ∧ ∃ la, IsInK la ∧ IsInK la ∧
-  ∃ b, LoadHolds rd p.cr 23 b ∧ ∃ lb, IsInK lb ∧ IsInK lb ∧ IsInK p.run ∧
+  ∃ a, LoadHolds rd p.cr 22 a ∧ p.ma = a * word 0 1 ∧ IsInK p.la ∧ IsInK p.la ∧
+  ∃ b, LoadHolds rd p.cr 23 b ∧ p.mb = b * word 0 1 ∧ IsInK p.lb ∧ IsInK p.lb ∧ IsInK p.run ∧
     (∀ k < 13, ∀ w : E, rd (p.run.limb 0 * addressOfIndex k) = some w → w = (cellsList S).getD k 0) ∧
-    LoadHolds rd p.row 9 p.run ∧ LoadHolds rd p.row 10 (a + y * y * la) ∧
-    LoadHolds rd p.row 11 (la + word 0 1) ∧ LoadHolds rd p.row 12 (b + y * y * lb) ∧
-    LoadHolds rd p.row 13 (lb + word 0 1) ∧ LoadHolds rd p.row 14 0 ∧
+    LoadHolds rd p.row 9 p.run ∧ LoadHolds rd p.row 10 (a + y * y * p.la) ∧
+    LoadHolds rd p.row 11 (p.la + word 0 1) ∧ LoadHolds rd p.row 12 (b + y * y * p.lb) ∧
+    LoadHolds rd p.row 13 (p.lb + word 0 1) ∧ LoadHolds rd p.row 14 0 ∧
     LoadHolds rd p.row 15 (word 0 1) ∧ LoadHolds rd p.row 16 0 ∧ LoadHolds rd p.row 17 (word 0 1) ∧
     p.grd = x * gen + N ∧ p.nxt = x * gen ∧ IsInK p.grd ∧
     (p.grd ≠ 0 → C fn_idx% «aggregate_claims_loop0» [p.nxt, N, ab, cf, lf, cc, lc, cpi] []) ∧ [] = rets
@@ -185,8 +196,8 @@ theorem l0W_val {C : CallRel} {rd : Reader} {args : List E} {p : L0Pins} {rets :
 /-! ## The honest words -/
 
 /-- The honest pins of iteration `c` of `m`: the absorbing table at `ab`, the pointer tables at
-`lfB`, `lcB`, row `c`'s run at `qc`, this iteration's at `qn`. -/
-def l0PinsAt (cpi cf cc : E) (m ab lfB lcB qc qn c : ℕ) : L0Pins where
+`lfB`, `lcB`, row `c`'s run at `qc`, this iteration's at `qn`, the last block's words `a`, `b`. -/
+def l0PinsAt (cpi cf cc : E) (m ab lfB lcB qc qn c : ℕ) (a b : E) : L0Pins where
   row := gen ^ (ab + 9 * c)
   q := gen ^ qc
   fr := cf * gen ^ (24 * c)
@@ -198,6 +209,10 @@ def l0PinsAt (cpi cf cc : E) (m ab lfB lcB qc qn c : ℕ) : L0Pins where
   run := gen ^ qn
   grd := gen ^ (c + 1) + gen ^ m
   nxt := gen ^ (c + 1)
+  ma := a * word 0 1
+  la := ofK (a.limb 2)
+  mb := b * word 0 1
+  lb := ofK (b.limb 2)
 
 /-- **The pinned first block from the unpinned one**, on pins equal to the pointers. -/
 theorem l0Head_of {rd : Reader} {cpi cf cc x : E} {p : L0Pins} {K : KeccakState → Prop} {S : KeccakState}
@@ -220,9 +235,10 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
     (hqc : ReadsAt rd (gen ^ qc) (cellsList (aggRow cs c).state))
     (hqn : ReadsAt rd (gen ^ qn) (cellsList (aggRow cs (c + 1)).state))
     (hlf : LoadHolds rd (gen ^ (lfB + c)) 0 (cf * gen ^ (24 * c)))
-    (hlc : LoadHolds rd (gen ^ (lcB + c)) 0 (cc * gen ^ (24 * c))) :
+    (hlc : LoadHolds rd (gen ^ (lcB + c)) 0 (cc * gen ^ (24 * c))) {a b : E}
+    (ha : LoadHolds rd (cc * gen ^ (24 * c)) 22 a) (hb : LoadHolds rd (cc * gen ^ (24 * c)) 23 b) :
     L0W (fun _ _ _ ↦ True) rd (gen ^ c) (gen ^ m) (gen ^ ab) cf (gen ^ lfB) cc (gen ^ lcB) cpi
-      (l0PinsAt cpi cf cc m ab lfB lcB qc qn c) [] := by
+      (l0PinsAt cpi cf cc m ab lfB lcB qc qn c a b) [] := by
   obtain ⟨h1, h2, hp0, hp1, hf, hcr⟩ := hw
   have b23 : bytecodeVars = 23 := rfl
   rw [b23] at h1 h2
@@ -250,10 +266,7 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
     rcases (show w = 0 ∨ w = 1 by omega) with rfl | rfl
     · rw [loadHolds_unique hv hp0]; rfl
     · rw [loadHolds_unique hv hp1]; rfl
-  obtain ⟨a, ha⟩ : ∃ a, LoadHolds rd (cc * p24 (gen ^ c)) 22 a := by
-    rw [hx24]; exact ⟨_, hcr 22 (by rw [hcl]; omega)⟩
-  obtain ⟨b, hb⟩ : ∃ b, LoadHolds rd (cc * p24 (gen ^ c)) 23 b := by
-    rw [hx24]; exact ⟨_, hcr 23 (by rw [hcl]; omega)⟩
+  rw [← hx24] at ha hb
   -- row `c` and its permutation
   set st := aggRow cs c with hst
   obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, hr⟩ : ∃ r0 r1 r2 r3 r4 r5 r6 r7,
@@ -303,11 +316,11 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
   rw [hS] at hqn
   -- the tail
   have hK : L0Tail (fun _ _ _ ↦ True) (gen ^ c) (gen ^ m) (gen ^ ab) cf (gen ^ lfB) cc (gen ^ lcB) cpi
-      (l0PinsAt cpi cf cc m ab lfB lcB qc qn c) rd []
+      (l0PinsAt cpi cf cc m ab lfB lcB qc qn c a b) rd []
       (blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc (gen ^ c))) st.perm) := by
     dsimp only [L0Tail, l0PinsAt]
     rw [hx24] at ha hb
-    refine ⟨a, ha, ofK (a.limb 2), ofK_isInK _, ofK_isInK _, b, hb, ofK (b.limb 2), ofK_isInK _,
+    refine ⟨a, ha, rfl, ofK_isInK _, ofK_isInK _, b, hb, rfl, ofK_isInK _,
       ofK_isInK _, gen_pow_isInK _, cells_of_reads hqn, ?_, L1 1 (by omega), L1 2 (by omega),
       L1 3 (by omega), L1 4 (by omega), L1 5 (by omega), L1 6 (by omega), L1 7 (by omega),
       L1 8 (by omega), by rw [pow_succ], by rw [pow_succ], by rw [pow_succ]; exact isInK_step c m,
@@ -441,21 +454,52 @@ def L0From (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ m : ℕ) (cs : Li
   ∀ r : ℕ → ℕ → ℕ,
     (∀ fp j, c < j → r fp j = l0Run cert (fp + (j - c - 1) * fs fn_idx% «aggregate_claims_loop0»)) →
     CompleteAtLRDem fs cert κ fn_idx% «aggregate_claims_loop0» (fun fp ↦ l0LinR m ab lfB lcB cf cc cs Lc (r fp) c)
-      (l0Args m ab lfB lcB cf cc cpi c) (l0Out fs cert m cs c) (fun _ _ ↦ True) (l0B fs m c) (· ≤ l0B fs m c)
+      (l0Args m ab lfB lcB cf cc cpi c) (l0Out fs cert m cs c) (fun rd t ↦ t.Every (ExactAt coreProgram rd))
+      (l0B fs m c) (· ≤ l0B fs m c)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem lrDem_true {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
+/-- The last block's two `fs_pack` top-limb hints: their cells are stored in the next row, read by no
+`KECCAK` of the iteration, so `pinsAll` does not pin them. -/
+def l0Sites : List Atom := [.hint (.limbs (l0V 11) [l0V 12]), .hint (.limbs (l0V 13) [l0V 14])]
+
+/-- `aggregate_claims_loop0`'s computed hints pass `pinsAll`, but `l0Sites`. -/
+theorem l0_pinned : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ l0Sites)) pinsAll []
+    (fn% «aggregate_claims_loop0»).body = true := by
+  decide +kernel
+
+/-- The valuation holds `l0Sites` exact: each top limb the low limb of its word times `y`. -/
+def l0Q (σ : Val) : Prop :=
+  σ (l0V 12) = ofK ((σ (l0V 11)).limb 0) ∧ σ (l0V 14) = ofK ((σ (l0V 13)).limb 0)
+
+/-- **A valid node of `aggregate_claims_loop0` is exact at every node** at a valuation holding `l0Sites`
+exact (`l0Q`), its tail call's tree exact at every node. -/
+theorem l0_every {rd : Reader} {σ : Val} {ks : List Tree} {args rets : List E} {Ts : List (Tree → Prop)}
+    (hv : (Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Valid coreProgram rd args rets) (hQ : l0Q σ)
+    (hT : ∀ T ∈ Ts, ∀ t, T t → t.Every (ExactAt coreProgram rd))
+    (hk : ∀ es vs', walk σ (fn% «aggregate_claims_loop0»).body = .ret es vs' → KidsT (calls es) Ts ks ∧
+      (calls es).length ≤ Ts.length) :
+    (Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Every (ExactAt coreProgram rd) := by
+  obtain ⟨fn, hf, -, es, vs, hw, -, hes, hkv⟩ := hv
+  rw [find_l0, Option.some.injEq] at hf
+  subst hf
+  obtain ⟨hkt, hl⟩ := hk es vs hw
+  refine Tree.every_node.mpr ⟨exactAt_of_walk find_l0 hw (exact_of_pins_sites l0_pinned hw hes fun a ha _ => ?_),
+    everyKids_of_kidsT hkv hl hkt fun c T hc _ t _ _ hTt => hT T (List.of_mem_zip hc).2 t hTt⟩
+  simp only [l0Sites, List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl
+  · show [σ (l0V 12)] = [ofK ((σ (l0V 11)).limb 0)]
+    rw [hQ.1]
+  · show [σ (l0V 14)] = [ofK ((σ (l0V 13)).limb 0)]
+    rw [hQ.2]
+
+theorem lrDem_B {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
     {Out : ℕ → List E → Layout → Layout → Prop} {T : Reader → Tree → Prop} {B B' : ℕ}
     {Bd : ℕ → Prop}
     (h : CompleteAtLRDem fs cert κ f Lin args Out T B Bd) (hB : B = B') :
-    CompleteAtLRDem fs cert κ f Lin args Out (fun _ _ ↦ True) B' Bd := by
+    CompleteAtLRDem fs cert κ f Lin args Out T B' Bd := by
   subst hB
-  intro fp c hc
-  obtain ⟨n, Lown, rets, Lout, Ldem, h1, h2, h3, h4, h5⟩ := h fp c hc
-  exact ⟨n, Lown, rets, Lout, Ldem, h1, h2, h3, h4, fun rd hl hm ↦
-    let ⟨t, ht, _⟩ := h5 rd hl hm
-    ⟨t, ht, trivial⟩⟩
+  exact h
 
 theorem limb0_gen (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b + k) := by
   rw [gen_pow_eq_ofK, addr_ofK]
@@ -506,18 +550,21 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
       rw [hd1, hd2, Nat.succ_mul]
       omega
     · rw [ite_eq_right (by simpa using h), show m - c = 1 by omega, Nat.one_mul]
-  refine lrDem_true (loop_stepDem (fs := fs) (cert := cert) find_l0 l0_loop κ
+  refine lrDem_B ((loop_stepDemK (fs := fs) (cert := cert) find_l0 l0_loop κ
     (fun fp ↦ l0LinR m ab lfB lcB cf cc cs Lc (r fp) c) (l0Args m ab lfB lcB cf cc cpi c) l0_shape l0P_flat
     l0P_noLoadIte (fun fp _ ↦ if c + 1 < m then [] else [(l0Run cert fp, cellsList (aggRow cs (c + 1)).state)])
     (fun fp _ ↦ if c + 1 < m then [(l0Run cert fp, cellsList (aggRow cs (c + 1)).state)] else []) ?_ ?_
-    (fun _ ↦ []) [] 0 (fun _ _ ↦ True) (fun _ ↦ trivial) (fun _ ↦ le_rfl) (decide (c + 1 < m))
+    (fun _ ↦ []) [] 0 (fun rd t ↦ t.Every (ExactAt coreProgram rd)) (fun _ ↦ trivial) (fun _ ↦ le_rfl)
+    (decide (c + 1 < m))
     (fun _ _ _ _ ↦ l0Args m ab lfB lcB cf cc cpi (c + 1))
     (fun fp _ _ _ fp' ↦ l0LinR m ab lfB lcB cf cc cs Lc (l0RN fs cert (r fp) c fp fp') (c + 1))
     (l0Out fs cert m cs (c + 1)) (fun _ _ _ _ h ↦ h.1) (l0B fs m (c + 1)) (· ≤ l0B fs m (c + 1))
     (fun h fp _ _ _ ↦ htail (of_decide_eq_true h) _ fun fp' j hj ↦ by
       simp only [l0RN, show ¬ j ≤ c + 1 by omega, ↓reduceIte])
     (· ≤ l0B fs m c) ?_ (fun _ _ _ _ _ ↦ []) (fun _ _ _ _ _ ↦ []) (l0Out fs cert m cs c)
-    (fun _ _ _ _ ↦ True) ?_) hB
+    (fun _ _ _ σ ↦ l0Q σ) ?_).monoV fun _ _ _ hv ⟨_, _, _, _, hQ, ht, hk⟩ ↦ by
+      subst ht
+      exact l0_every hv hQ (by simp) hk) hB
   · -- the frame
     intro fp _ q hq
     rw [hRL fp, List.mem_singleton] at hq
@@ -591,10 +638,14 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
       exact this
     have hw := hcw rd hLc c (by omega)
     have hp4 := aggRow_pend (hcw rd hLc) c (by omega)
-    have hW := l0W_complete (m := m) (by omega : c < cs.length) hw hp4 hr0 hr1' hQc hqn (hptr hF) (hptr hC)
+    have hcw24 : (cs[c]'(by omega)).carriedClaim.toWords.length = 24 := by
+      simp [BytecodeClaim.toWords, hw.2.1]; rfl
+    have ha := hw.2.2.2.2.2 22 (by rw [hcw24]; omega)
+    have hb := hw.2.2.2.2.2 23 (by rw [hcw24]; omega)
+    have hW := l0W_complete (m := m) (by omega : c < cs.length) hw hp4 hr0 hr1' hQc hqn (hptr hF) (hptr hC) ha hb
     obtain ⟨σ, hp, hpins, hh⟩ := l0W_val ((l0W_iff _ rd _ _ _ _ _ _ _ _ _ _).mpr hW)
-    have v : ∀ i (hi : i < 11), σ (l0V i) =
-        (l0PinsAt cpi cf cc m ab lfB lcB (r fp c) (l0Run cert fp) c).vals.getD i 0 := fun i hi ↦ by
+    have v : ∀ i (hi : i < 15), σ (l0V i) =
+        (l0PinsAt cpi cf cc m ab lfB lcB (r fp c) (l0Run cert fp) c _ _).vals.getD i 0 := fun i hi ↦ by
       have hl : i < l0PinVs.length := by simpa [l0PinVs] using hi
       rw [← hpins, List.getD_eq_getElem _ _ (by simpa using hl), List.getElem_map, l0V,
         List.getD_eq_getElem _ _ hl]
@@ -616,7 +667,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
     have hTl := l0Table_length m (r fp) cs
     refine ⟨fun q hq ↦ by simp [Kid.lins, atAllD] at hq, ?_, trivial, ?_, σ, hp,
       fun s hs ↦ l0_dispOk σ (List.all_eq_true.mp l0P_straight s hs), hh, l0P_allocs, ?_, ?_, ?_, ?_, ?_, ?_,
-      trivial⟩
+      ?_⟩
     · -- the rest's words
       intro h
       obtain ⟨_, -, hd, -⟩ := hrest h
@@ -712,6 +763,14 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
         rw [v 7 (by omega)]
         obtain ⟨i, hi, hR⟩ := sup ((loadHolds_mul_gen_pow R cpi (2 * c) 1 _).mpr hwR.2.2.2.1)
         exact ⟨i, hi, Or.inl hR⟩
+    · -- the last block's top limbs
+      refine ⟨?_, ?_⟩
+      · rw [v 12 (by omega), v 11 (by omega)]
+        show ofK (_ : E).limb 2 = ofK ((_ * word 0 1).limb 0)
+        rw [LeanVM.Guest.B1.mul_y_limb0]
+      · rw [v 14 (by omega), v 13 (by omega)]
+        show ofK (_ : E).limb 2 = ofK ((_ * word 0 1).limb 0)
+        rw [LeanVM.Guest.B1.mul_y_limb0]
 
 /-- The iterations from `c` on, `d + 1` of them. -/
 theorem l0_from (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (hm : m < 2 ^ 64 - 1)
