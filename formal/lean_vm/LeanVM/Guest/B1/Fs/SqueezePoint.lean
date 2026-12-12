@@ -315,6 +315,56 @@ private theorem spf_holds_24 (rd : Reader) (args rets : List E) :
     vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
     first | exact spf_iff 24 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
+private theorem spf_holds_25 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 25) args rets ↔ MeaningSqueezePointFrom 25 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 25) (j := idx% «squeeze_point_from__L25»)
+    (f := Fn.«squeeze_point_from__L25».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 25 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
+private theorem spf_holds_26 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 26) args rets ↔ MeaningSqueezePointFrom 26 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 26) (j := idx% «squeeze_point_from__L26»)
+    (f := Fn.«squeeze_point_from__L26».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 26 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
+private theorem spf_holds_27 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 27) args rets ↔ MeaningSqueezePointFrom 27 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 27) (j := idx% «squeeze_point_from__L27»)
+    (f := Fn.«squeeze_point_from__L27».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 27 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
+private theorem spf_holds_28 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 28) args rets ↔ MeaningSqueezePointFrom 28 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 28) (j := idx% «squeeze_point_from__L28»)
+    (f := Fn.«squeeze_point_from__L28».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 28 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
+set_option maxHeartbeats 400000 in
+private theorem spf_holds_29 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 29) args rets ↔ MeaningSqueezePointFrom 29 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 29) (j := idx% «squeeze_point_from__L29»)
+    (f := Fn.«squeeze_point_from__L29».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 29 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
+set_option maxHeartbeats 400000 in
+private theorem spf_holds_30 (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd (spfName 30) args rets ↔ MeaningSqueezePointFrom 30 rd args rets := by
+  rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 30) (j := idx% «squeeze_point_from__L30»)
+    (f := Fn.«squeeze_point_from__L30».core) (by kernel_rfl) (by decide +kernel))]
+  rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_all] <;>
+    first | exact spf_iff 30 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
+
 /-- `squeeze_point_from__L{n}`'s core IR is its meaning, for every deployed `n`. -/
 def squeeze_point_from_Spec : Prop := squeeze_point_from_SpecP coreProgram
 
@@ -343,6 +393,12 @@ theorem squeeze_point_from_holds : squeeze_point_from_Spec := by
   · exact spf_holds_22
   · exact spf_holds_23
   · exact spf_holds_24
+  · exact spf_holds_25
+  · exact spf_holds_26
+  · exact spf_holds_27
+  · exact spf_holds_28
+  · exact spf_holds_29
+  · exact spf_holds_30
 
 end
 end LeanVM.Guest.B1
