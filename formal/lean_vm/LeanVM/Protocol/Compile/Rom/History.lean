@@ -77,15 +77,15 @@ noncomputable def xrun {α : Type} : VerifierProgram α → VerifierProgramState
           (h ++ [Ev.grind bits])
       else none
     | _, _ => none
-  | .commit height width row k, s, h => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
+  | .commit height width row k, s, h => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).bind fun sp1 ↦
         xrun k { s with sponge := sp1, proof := rest,
-                        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)],
-                        read := { s.read with scalars := s.read.scalars ++ [x0, x1] } }
-          (h ++ [Ev.commit height width (extract H (digestFromHalves (x0, x1)) height width)])
-      | none => none
+                        roots := s.roots ++ [(root, height, width, row)],
+                        read := { s.read with scalars := s.read.scalars ++
+                          [(digestHalves root).1, (digestHalves root).2] } }
+          (h ++ [Ev.commit height width (extract H root height width)])
     | _, _ => none
   | .query i ps k, s, h => match s.roots[i]? with
     | some (root, height, width, row) =>
@@ -138,15 +138,12 @@ theorem xrun_of_run {α : Type} :
   | .commit height width row k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
     split at hr
-    · rename_i x0 rest0 hs hg
-      split at hr
-      · rename_i x1 rest hs1
-        simp only [bind, Option.bind_eq_some_iff] at hr
-        obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
-        obtain ⟨hist, hh⟩ := xrun_of_run k _
-          (h ++ [Ev.commit height width (extract H (digestFromHalves (x0, x1)) height width)]) hr
-        exact ⟨hist, by simp only [xrun, hs, hg, hs1, h0, h1, Option.bind_some, hh]⟩
-      · simp [pure] at hr
+    · rename_i root rest hs hg
+      simp only [bind, Option.bind_eq_some_iff] at hr
+      obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
+      obtain ⟨hist, hh⟩ := xrun_of_run k _
+        (h ++ [Ev.commit height width (extract H root height width)]) hr
+      exact ⟨hist, by simp only [xrun, hs, hg, h0, h1, Option.bind_some, hh]⟩
     · simp [pure] at hr
   | .query i ps k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
@@ -193,11 +190,9 @@ theorem xrun_prefix {α : Type} :
   | .commit height width row k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
     split at hr
-    · split at hr
-      · simp only [Option.bind_eq_some_iff] at hr
-        obtain ⟨_, _, _, _, hr⟩ := hr
-        exact (List.prefix_append _ _).trans (xrun_prefix _ _ _ hr)
-      · simp at hr
+    · simp only [Option.bind_eq_some_iff] at hr
+      obtain ⟨_, _, _, _, hr⟩ := hr
+      exact (List.prefix_append _ _).trans (xrun_prefix _ _ _ hr)
     · simp at hr
   | .query i ps k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
@@ -237,6 +232,12 @@ theorem length_le_of_openWithHash {H : Bytes → Option Digest256} {root : Diges
 theorem length_lt_of_takeScalar {bytes rest : Bytes} {x : E}
     (h : takeScalar bytes = some (x, rest)) : rest.length < bytes.length := by
   obtain ⟨pre, hpre, rfl⟩ := takeScalar_eq_some h
+  simp [hpre]
+
+/-- A root read leaves fewer bytes. -/
+theorem length_lt_of_takeDigest {bytes rest : Bytes} {d : Digest256}
+    (h : takeDigest bytes = some (d, rest)) : rest.length < bytes.length := by
+  obtain ⟨pre, hpre, rfl⟩ := takeDigest_eq_some h
   simp [hpre]
 
 /-- The roots a run holds, each with its height, leaf width and row width, as the commitments of
