@@ -297,6 +297,7 @@ impl RingFold {
         debug_assert_eq!(e_lo.len(), out.len());
         let mut rows = [[0u64; 3]; BLOCK];
         let mut folded = [F192::ZERO; BLOCK];
+        let (mut head, mut tail) = ([[0u8; 16]; BLOCK], [[0u8; 8]; BLOCK]);
         for (e_lo, out) in e_lo.chunks(BLOCK).zip(out.chunks_mut(BLOCK)) {
             let n = e_lo.len();
             let (lo4, lo_r) = e_lo.as_chunks::<4>();
@@ -309,10 +310,14 @@ impl RingFold {
                 rows[4 * lo4.len() + j] = (e_lo * e_hi).to_limbs();
             }
             let bytes = primitives::cast_slice::<[u64; 3], [u8; 24]>(&rows[..n]);
-            let head: Vec<[u8; 16]> = bytes.iter().map(|row| *row.first_chunk().expect("24 bytes")).collect();
-            let tail: Vec<[u8; 8]> = bytes.iter().map(|row| *row.last_chunk().expect("24 bytes")).collect();
+            for ((row, h), t) in bytes.iter().zip(&mut head).zip(&mut tail) {
+                (*h, *t) = (
+                    *row.first_chunk().expect("24 bytes"),
+                    *row.last_chunk().expect("24 bytes"),
+                );
+            }
             let (head_fold, tail_fold) = &self.fold;
-            head_fold.fold_block_pair(tail_fold, &head, &tail, &mut folded);
+            head_fold.fold_block_pair(tail_fold, &head[..n], &tail[..n], &mut folded);
             let (out8, out_r) = out.as_chunks_mut::<8>();
             for (o, f) in out8.iter_mut().zip(folded.as_chunks::<8>().0) {
                 xor_into8(o, f);
