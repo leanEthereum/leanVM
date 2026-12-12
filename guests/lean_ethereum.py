@@ -1511,12 +1511,12 @@ def open_query(queries, n_last):
 
 @inline
 def opening_query(cap, flags, eqw, queries, link, tabs, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
-    # One opened position: the hinted row hashed up its Merkle path, tied to the path whose run is
-    # at link[0], and folded as the prover folded the lanes, into the query's fold
-    # cell, a dot product with the level's eq table eqw. A level-0 row is one hinted K word a lane,
-    # its leaf image listing the lanes from the top down. A deeper row is its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0')
-    # (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Stores
-    # the path's run at link[1], before the walk reads through it.
+    # One opened position: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and
+    # folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw.
+    # A level-0 row is one hinted K word a lane, its leaf image listing the lanes from the top down. A deeper row is
+    # its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs
+    # exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads
+    # through it.
     query, tie = open_query(queries, n_last)
     walk = walk_run(path_depth)
     if const(base == 1):
