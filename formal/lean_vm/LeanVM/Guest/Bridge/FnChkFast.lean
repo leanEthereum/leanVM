@@ -16,12 +16,11 @@ import LeanVM.Guest.CheckFast
 /-!
 # A function's bridge checks, for the kernel
 
-`bridge_chk%` (`Bridge/ChkLit.lean`) decides `fnChkJcK`, a function's checks with its jump cells', on its copy
-(`kernel_copy`, `LeanVM.Guest.KernelCopy`), equal to it (`fnChkJcK.kc_eq`): the projection functions as projections,
-the `casesOn`s, matchers, `cond`, `&&` and `||` as their recursors and the instances of `+` and `*` on `ℕ` unfolded,
-the results beta-reduced. Over a context with its tables written out (`alignLit`, `Bridge/Align/`)
-it decides `fnChkJcL`, whose witness and computed hints read the context's cell trie
-(`fnChkJc_of_L`).
+`bridge_chk%` (`Bridge/ChkLit.lean`) decides `fnChkJcK`, a function's checks with its jump cells'. Over a context
+with its tables written out (`alignLit`, `Bridge/Align/`) it decides `fnChkJcL`, whose witness and computed hints read
+the context's cell trie (`fnChkJc_of_L`), on its copy (`kernel_copy`, `LeanVM.Guest.KernelCopy`), equal to it
+(`fnChkJcL.kc_eq`): the projection functions as projections, the `casesOn`s, matchers, `cond`, `&&` and `||` as their
+recursors and the instances of `+` and `*` on `ℕ` unfolded, the results beta-reduced.
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -38,7 +37,7 @@ noncomputable def fnChkJcL (c : ℕ) (X : AlignCtx) (n : ℕ) (cf : Core.Fn) (P 
   fnChkJcW c X n cf P code d cs extra C main
     (X.locOk && witPairJcAt X n extra (locT X.loc) C cf.body)
 
-kernel_copy fnChkJcK fnChkJcL within LeanVM.Guest.Bridge LeanVM.Guest.CoreMode LeanVM.Guest.B2C
+kernel_copy fnChkJcL within LeanVM.Guest.Bridge LeanVM.Guest.CoreMode LeanVM.Guest.B2C
   keep bufsJumpsK mergeP spanP blockAtR cntL cntS cntA blockM callsSpS callsSpL
     callsSpA noRet noRetArms blockAll armsAll witDestK blockS armsS blockB stmtB armsB noRetB
     revStep

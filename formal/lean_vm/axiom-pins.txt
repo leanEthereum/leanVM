@@ -30,10 +30,7 @@ LeanVM.Guest.Batch.batchingSound_holds_vcv
 LeanVM.Guest.Batch.batch_stream_sound_holds
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound
-LeanVM.Guest.End.aggregate_knowledge
-LeanVM.Guest.End.aggregate_complete_of
 LeanVM.Guest.Child.acceptableChildren
-LeanVM.Guest.Budget.guest_complete_on_acceptable_children
 LeanVM.Guest.EndExec.guestExecution_complete_holds
 LeanVM.verifyDeferredWith_of_leanVmVerifier
 LeanVM.verifyDeferred_of_leanVmVerifier

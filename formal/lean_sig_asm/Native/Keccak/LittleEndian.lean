@@ -12,7 +12,7 @@ public import Mathlib.Tactic.Ring
 A number's little-endian bytes are the bytes of its 64-bit words, low first
 (`littleEndianBytes_eq_wordsBytes`), and the little-endian number of a word's bytes is the word
 (`foldr_wordBytes`), of a digest's bytes the sum of its words (`foldr_digestBytes`). `Native.Bytes`
-states these for digests, messages and the hash `H`.
+states these for messages and the hash `H`.
 -/
 
 @[expose] public section
@@ -92,26 +92,5 @@ theorem foldr_digestBytes (D : LeanVM.Protocol.Digest256) :
       List.append_nil, List.foldr_append, foldr_wordBytes, Fin.sum_univ_four]
     simp
     ring
-
-/-- The low 128 bits of the little-endian number of a digest's words are its first two words. -/
-theorem truncateHash_sum (D : LeanVM.Protocol.Digest256) :
-    truncateHash (BitVec.ofNat 256 (∑ i : Fin 4, D[i].toNat * 2 ^ (64 * i.val))) =
-      BitVec.ofNat 128 (D[0].toNat + 2 ^ 64 * D[1].toNat) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [Fin.sum_univ_four]
-  have h0 := D[0].toNat_lt
-  have h1 := D[1].toNat_lt
-  have h2 := D[2].toNat_lt
-  have h3 := D[3].toNat_lt
-  show (BitVec.extractLsb' 0 128 (BitVec.ofNat 256 (D[0].toNat * 2 ^ (64 * 0) +
-    D[1].toNat * 2 ^ (64 * 1) + D[2].toNat * 2 ^ (64 * 2) + D[3].toNat * 2 ^ (64 * 3)))).toNat =
-    (BitVec.ofNat 128 (D[0].toNat + 2 ^ 64 * D[1].toNat)).toNat
-  rw [BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_zero]
-  generalize D[0].toNat = a at *
-  generalize D[1].toNat = b at *
-  generalize D[2].toNat = c at *
-  generalize D[3].toNat = d at *
-  simp only [Nat.reduceMul, Nat.reducePow, Nat.pow_zero, Nat.mul_one]
-  omega
 
 end Native.Keccak.Proof

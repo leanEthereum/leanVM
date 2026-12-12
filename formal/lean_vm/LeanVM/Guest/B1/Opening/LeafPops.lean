@@ -29,7 +29,7 @@ open LeanVM.Protocol.Verifier
 
 variable {rd : Reader} {σ : Val}
 
-/-- Every statement an atom, none a witness hint. -/
+/-- Every statement an atom popping nothing (no witness hint). -/
 def noWit (ss : List Stmt) : Bool := ss.all fun s => match s with
   | .atom (.hint (.witness ..)) => false
   | .atom _ => true

@@ -20,8 +20,8 @@ import LeanVM.Guest.B1.Common.Run
 phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSizes`), the stack's
 commitment and its out-of-domain sample (`readOod`: a grind, the point, the value), the bus's
 depth check, grind, slot weights and `β`, the bus's GKR (`gkrPhase`, `verify_bus_gkr`), the bus's
-rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the output lanes'
-check and the Keccak reduction (`keccakPhaseClaims`, `verify_keccak`), the ring switch (a grind
+rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the `KECCAK` table's
+claims and the Keccak reduction (`keccakPhaseClaims`, `keccak_claims` and `verify_keccak`), the ring switch (a grind
 and its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
 `open_stacked`, and the terminal's check, `check_opening_terminal`), then the bus's bytecode claim.
 
@@ -56,12 +56,8 @@ theorem verifyBusBalance_split (layout : Layout) :
   simp only [verifyBusBalance, Tables.gkrPhase, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
-/-- The output lanes' claims. -/
-def lanesOf (claims : List ColumnClaim) : List ColumnClaim :=
-  claims.filter fun c ↦ c.column ∈ keccakOutputColumns
-
 /-- The claims the stacked opening batches: the ring switch's, the column claims with a
-placement (the output lanes' replaced by the Keccak reduction's), the out-of-domain one. -/
+placement (the virtual columns' replaced by the Keccak reduction's), the out-of-domain one. -/
 def stackClaims (layout : Layout) (claims : List ColumnClaim) (target : E)
     (weight : List E → E) (ood : StackClaim) : List StackClaim :=
   ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood]

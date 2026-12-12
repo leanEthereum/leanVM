@@ -11,6 +11,7 @@ The plan is checked by the kernel with the template (`Whir/Data*.lean`): a wrong
 import concurrent.futures, re, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import coredata  # noqa: E402
 import genfiles  # noqa: E402
 
 POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Statement/Field.lean)
@@ -79,8 +80,7 @@ def plan(m):
 
 
 def main():
-    arms = int(re.search(r"def const_LIG_N_LOG_SIZES : Nat := (\d+)",
-                         open("LeanVM/Guest/Data/Consts.lean").read()).group(1))
+    arms = coredata.const("LIG_N_LOG_SIZES")
     # each size's `guest-core` run on its own, at once
     with concurrent.futures.ThreadPoolExecutor(arms) as pool:
         rows = list(pool.map(plan, range(arms)))

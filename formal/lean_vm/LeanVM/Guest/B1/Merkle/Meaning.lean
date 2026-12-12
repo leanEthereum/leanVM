@@ -24,8 +24,8 @@ pins its children's flags to zero, so every ancestor of a flagged leaf is hashed
 are `climb` to the root, the root being what `openOneWithHash` compares (`B1/Merkle/Climb.lean`).
 
 * `HashesPair l0 l1 r0 r1 p0 p1` (`B1/Common/HashPair.lean`): the parent's cells are the digest of
-  the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for
-  digests' cells is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`).
+  the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `Ref.hash2_pair`), which
+  for digests' cells is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`).
 * `MeaningVerifyMerkleCap D`: what `verify_merkle_cap__L{D}` checks, `2 ≤ D ≤ 8`.
 -/
 

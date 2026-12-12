@@ -2,7 +2,7 @@
   LeanVM.Protocol.Extraction.Halting
 
   The extractor's step cap loses nothing: a valid execution a stack represents takes at most the
-  rows of its witness, at most the layout's `stepCap`, so on a stack satisfying the leanISA
+  opcode rows of its witness, at most the layout's `stepCap`, so on a stack satisfying the leanISA
   relation the capped search is the specification's halting run, and gives a valid execution;
   and the cap is at most the stack's size.
 -/
@@ -14,6 +14,10 @@ import LeanVM.Protocol.EndToEnd.Sound.Extractor
 public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.EndToEnd.Execution
+public import LeanVM.Protocol.LeanIsa.Sound
+import LeanVM.Arithmetization.Completeness.Messages
+import LeanVM.Arithmetization.Sends
+import LeanVM.Arithmetization.Soundness.Bus
 import Mathlib.Tactic.Basify
 
 /-!
@@ -21,12 +25,13 @@ import Mathlib.Tactic.Basify
 
 **The cap loses nothing.**
 
-* **`steps_le_rows`**: a witness representing a halting trace has at least as many rows as the
-  trace has steps. Each step `(r_k, r_{k+1})` is some row's state pull and push
-  (`AssignmentRepresents.regs_embed`), a row's pull determines `r_k`, and the `r_k` are distinct
-  (`run_injective`), so distinct steps have distinct rows.
-* `rows_witnessOf`, **`rows_le_stepCap`**: the witness read off a stack has the announced rows,
-  at most the layout's `stepCap`.
+* **`steps_le_rows`**: a witness representing a halting trace has at least as many opcode rows as
+  the trace has steps. Each step `(r_k, r_{k+1})` is some row's state pull and push
+  (`AssignmentRepresents.regs_embed`), of an opcode table since the two blocks pull no state, a
+  row's pull determines `r_k`, and the `r_k` are distinct (`run_injective`), so distinct steps have
+  distinct rows.
+* **`rows_le_stepCap`**: the opcode tables of the witness read off a stack have the announced
+  rows, at most the layout's `stepCap`.
 * **`haltingRunC_eq_of_extracted`**: for a stack satisfying the leanISA relation at admissible
   sizes, the capped search on its memory image is `haltingRun`, and
   **`candidateExecution_of_extracted`**: it gives a valid execution.
@@ -46,16 +51,30 @@ section Rows
 
 variable {prog : LeanIsaProgram}
 
+/-- The memory block pulls no state. -/
+theorem statePull_mem {κ : ℕ} (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ))
+    (row : Array K) : rowMessagesOn (tableAt w 6) row StatePull.toRaw = [] := by
+  have hc : (tableAt w 6).component = memComponent κ := tableAt_component w 6
+  rw [rowMessagesOn_eq_rowSends, hc, rowSends_memComponent, mem_sends_gen _ _ _ _ rfl]
+  simp [StatePull, MemPush, MemPull, Channel.toRaw]
+
+/-- The bytecode block pulls no state. -/
+theorem statePull_bytecode {κ : ℕ} (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ))
+    (row : Array K) : rowMessagesOn (tableAt w 7) row StatePull.toRaw = [] := by
+  have hc : (tableAt w 7).component = bytecodeComponent prog := tableAt_component w 7
+  rw [rowMessagesOn_eq_rowSends, hc, rowSends_bytecodeComponent, bytecode_sends_gen _ _ _ _ rfl]
+  simp [StatePull, BytecodePush, BytecodePull, Channel.toRaw]
+
 open Classical in
-/-- **A witness representing a halting trace has at least as many rows as the trace has steps.**
-Step `k` is some row's state pull and push (`regs_embed`); the pull of a row determines the state
-`r_k`, and the states of a halting run are distinct (`run_injective`), so distinct steps have
-distinct rows. -/
+/-- **A witness representing a halting trace has at least as many opcode rows as the trace has
+steps.** Step `k` is some row's state pull and push (`regs_embed`), of an opcode table since the
+two blocks pull no state; the pull of a row determines the state `r_k`, and the states of a
+halting run are distinct (`run_injective`), so distinct steps have distinct rows. -/
 theorem steps_le_rows {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog}
     (hrep : AssignmentRepresents w t)
     (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
-    t.stepCount ≤ (w.tables.map fun tb ↦ tb.table.length).sum := by
+    t.stepCount ≤ ((w.tables.take 6).map fun tb ↦ tb.table.length).sum := by
   let st : ℕ → Registers K := fun k ↦ (run prog t.memory k Registers.initial).getD Registers.initial
   have hst : ∀ k ≤ t.stepCount, run prog t.memory k Registers.initial = some (st k) := fun k hk ↦ by
     rcases hk.lt_or_eq with hk | rfl
@@ -69,8 +88,8 @@ theorem steps_le_rows {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble 
   have e : ∀ j (hj : j < t.regs.length), t.regs[j] = st j := fun j hj ↦ by
     rw [List.getElem_of_eq hregs hj]
     simp
-  let P := w.tables.flatMap fun tb ↦ tb.table.map fun row ↦ (tb, row)
-  have hP : P.length = (w.tables.map fun tb ↦ tb.table.length).sum := by
+  let P := (w.tables.take 6).flatMap fun tb ↦ tb.table.map fun row ↦ (tb, row)
+  have hP : P.length = ((w.tables.take 6).map fun tb ↦ tb.table.length).sum := by
     simp [P, List.length_flatMap]
   have hrow : ∀ k : Fin t.stepCount, ∃ p ∈ P,
       rowMessagesOn p.1 p.2 StatePull.toRaw = [#[(st k).pc, (st k).fp]] := fun k ↦ by
@@ -78,7 +97,15 @@ theorem steps_le_rows {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble 
     have h := hrep.regs_embed k hk
     rw [e k (by omega), e (k + 1) hk] at h
     obtain ⟨tb, htb, row, hrow, h₁, -⟩ := h
-    exact ⟨(tb, row), List.mem_flatMap.mpr ⟨tb, htb, List.mem_map_of_mem hrow⟩, h₁⟩
+    have htb6 : tb ∈ w.tables.take 6 := by
+      rw [Arithmetization.tables_eq w] at htb
+      rcases List.mem_append.mp htb with h | h
+      · exact h
+      · simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
+        rcases h with rfl | rfl
+        · rw [statePull_mem] at h₁; exact absurd h₁ (by simp)
+        · rw [statePull_bytecode] at h₁; exact absurd h₁ (by simp)
+    exact ⟨(tb, row), List.mem_flatMap.mpr ⟨tb, htb6, List.mem_map_of_mem hrow⟩, h₁⟩
   choose c hcP hcPull using hrow
   have hcinj : Function.Injective c := fun a b hab ↦ by
     have h := hcPull a
@@ -97,40 +124,12 @@ theorem steps_le_rows {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble 
     _ ≤ P.length := List.toFinset_card_le P
     _ = _ := hP
 
-/-- The tables of a witness, in order. -/
-theorem tables_eq_ofFn {κ : ℕ} (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)) :
-    w.tables = List.ofFn (tableAt w) := by
-  refine List.ext_getElem ?_ fun i h₁ h₂ ↦ ?_
-  · rw [List.length_ofFn, ← w.same_length]
-    rfl
-  · rw [List.getElem_ofFn]
-    rfl
-
-/-- The tables of the witness read off a stack have the announced row counts, when they fit
-Clean's `2^64` rows (`Sizes.Admissible.logMem_lt`, `rows_le_size`). -/
-theorem table_length_witnessOf' (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
-    (hr : ∀ j, s.rows j ≤ UInt64.size) (j : Fin 8) :
-    (tableAt (witnessOf prog s q) j).table.length =
-      ![s.rows 0, s.rows 1, s.rows 2, s.rows 3, s.rows 4, s.rows 5, 2 ^ s.logMem,
-        2 ^ prog.logSize] j := by
-  rw [witnessOf_table]
-  fin_cases j
-  all_goals simp only [witnessTables, List.getElem_cons_zero, List.getElem_cons_succ]
-  all_goals first
-    | rw [opTableOf_table prog s q (hr _), opcodeRows, List.length_ofFn]; rfl
-    | rw [memTableOf_table prog s q hκ, memBlockRowsOf_length]; rfl
-    | rw [bytecodeTableOf_table, bytecodeBlockRowsOf_length]; rfl
-
-/-- **The rows of the witness read off a stack**: the announced opcode rows, the memory's words
-and the bytecode's slots. -/
-theorem rows_witnessOf (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
-    (hr : ∀ j, s.rows j ≤ UInt64.size) :
-    ((witnessOf prog s q).tables.map fun tb ↦ tb.table.length).sum =
-      (∑ j, s.rows j) + 2 ^ s.logMem + 2 ^ prog.logSize := by
-  rw [tables_eq_ofFn, List.map_ofFn, List.sum_ofFn]
-  simp only [Function.comp_def, table_length_witnessOf' s q hκ hr, Fin.sum_univ_eight,
-    Fin.sum_univ_six]
-  simp only [Fin.isValue, Matrix.cons_val, Matrix.cons_val_zero, Matrix.cons_val_one]
+/-- The first six tables of a witness are its opcode tables. -/
+theorem take_six {κ : ℕ} (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)) :
+    w.tables.take 6 = List.ofFn (opTable w) := by
+  have hlen : w.tables.length = 8 := w.same_length.symm
+  refine List.ext_getElem (by simp [hlen]) fun i h₁ h₂ ↦ ?_
+  simp only [List.getElem_take, List.getElem_ofFn, tableAt]
 
 /-- The step cap of the layout of the sizes `s`. -/
 theorem stepCap_verifierLayout (s : Sizes) :
@@ -139,14 +138,17 @@ theorem stepCap_verifierLayout (s : Sizes) :
   rw [tableLogs, List.map_ofFn, List.sum_ofFn]
   rfl
 
-/-- **The rows of the witness read off a stack are at most the layout's step cap.** -/
-theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s)) (hκ : s.logMem < 64)
+/-- **The opcode rows of the witness read off a stack are at most the layout's step cap**, when
+they fit Clean's `2^64` rows (`Sizes.Admissible.rows_le_size`). -/
+theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s))
     (hr : ∀ j, s.rows j ≤ UInt64.size) :
-    ((witnessOf prog s q).tables.map fun tb ↦ tb.table.length).sum ≤
+    (((witnessOf prog s q).tables.take 6).map fun tb ↦ tb.table.length).sum ≤
       stepCap (verifierLayout prog s) := by
-  rw [rows_witnessOf s q hκ hr, stepCap_verifierLayout]
-  have := Finset.sum_le_sum fun j (_ : j ∈ Finset.univ) ↦ s.rows_le j
-  omega
+  rw [take_six, List.map_ofFn, List.sum_ofFn, stepCap_verifierLayout]
+  have h : ∀ j : Fin 6, (opTable (witnessOf prog s q) j).table.length ≤ 2 ^ s.τ j := fun j ↦
+    (LeanIsa.opTable_witnessOf_length prog s q j (hr j)).trans_le (s.rows_le j)
+  exact Nat.le_add_right_of_le (Nat.le_add_right_of_le
+    (Finset.sum_le_sum fun j (_ : j ∈ Finset.univ) ↦ h j))
 
 end Rows
 
@@ -172,7 +174,7 @@ theorem haltingRun_of_represents {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanI
 
 /-- **On a stack satisfying the leanISA relation at admissible sizes, the capped search on its
 memory image is `haltingRun`**: the valid execution the stack represents takes at most the
-witness's rows, at most the layout's cap, and every halting run of the image takes as many
+witness's opcode rows, at most the layout's cap, and every halting run of the image takes as many
 steps. -/
 theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
@@ -181,7 +183,7 @@ theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
       haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
   obtain ⟨t, hrep, hv⟩ := execution_of_extracted hs h
   have hsteps : t.stepCount ≤ stepCap (verifierLayout prog s) :=
-    (steps_le_rows hrep hv.2).trans (rows_le_stepCap s q hs.logMem_lt hs.rows_le_size)
+    (steps_le_rows hrep hv.2).trans (rows_le_stepCap s q hs.rows_le_size)
   obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2
   rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
   have hκ : (verifierLayout prog s).logMemory < 64 := by

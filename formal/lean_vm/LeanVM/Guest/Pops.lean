@@ -95,13 +95,21 @@ section Streams
 
 variable {a b c d : List Pop}
 
+theorem SameStreams.of_filter (h : ∀ s, a.filter (·.1 == s) = b.filter (·.1 == s)) : SameStreams a b := h
+
+theorem SameStreams.refl (a : List Pop) : SameStreams a a := fun _ => rfl
+
+theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStreams a c :=
+  fun s => (h s).trans (h' s)
+
+theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
+
 theorem SameStreams.append (h : SameStreams a b) (h' : SameStreams c d) : SameStreams (a ++ c) (b ++ d) :=
   fun s => by rw [List.filter_append, List.filter_append, h s, h' s]
 
-/-- Pops of distinct streams commute. -/
-theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : SameStreams (a ++ b) (b ++ a) := by
-  intro s
-  rw [List.filter_append, List.filter_append]
+/-- Each stream's entries of two lists of distinct streams commute. -/
+theorem filter_comm_of_disjoint (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) (s : String) :
+    a.filter (·.1 == s) ++ b.filter (·.1 == s) = b.filter (·.1 == s) ++ a.filter (·.1 == s) := by
   by_cases ha : a.filter (·.1 == s) = []
   · rw [ha, List.nil_append, List.append_nil]
   · obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ ha
@@ -109,6 +117,10 @@ theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : Sa
       obtain ⟨hpa, hps⟩ := List.mem_filter.mp hp
       exact h p hpa q hq (by rw [beq_iff_eq.mp hps, beq_iff_eq.mp hqs])
     rw [hb, List.nil_append, List.append_nil]
+
+/-- Pops of distinct streams commute. -/
+theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : SameStreams (a ++ b) (b ++ a) :=
+  fun s => by rw [List.filter_append, List.filter_append]; exact filter_comm_of_disjoint h s
 
 end Streams
 

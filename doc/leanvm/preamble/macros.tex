@@ -52,9 +52,13 @@
 \newcommand{\ain}{a_{\mathrm{in}}}             % the bits entering chi, in the one-layer example
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
-\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output lane #1, a virtual column
-\newcommand{\koutv}[1]{\mathsf{out}^{*}_{#1}} % the claimed value on it the reduction starts from [OutputClaim::lanes]
-\newcommand{\kmid}[1]{\mathsf{mid}_{#1}}   % segment 0's output lane #1, as a word (the VM's middle state)
+\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
+\newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
+\newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
+\newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
+\newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
+\newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
+\newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}

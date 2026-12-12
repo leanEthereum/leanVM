@@ -95,7 +95,7 @@ def gDigestKey : ℕ := 2 ^ 12
 /-- `prog.instructions i`. -/
 def gInstr : ℕ := 2 ^ 8
 /-- `instructionSlots`. -/
-def gSlots : ℕ := 2 ^ 13
+def gSlots : ℕ := 2 ^ 14
 /-- `versionTag`. -/
 def gVersion : ℕ := 2 ^ 15
 /-- `lvC μ R i`, the fold table's literal rebuilt (`lvC_price_le`). -/

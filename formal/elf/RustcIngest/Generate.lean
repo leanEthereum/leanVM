@@ -12,18 +12,13 @@ meta def datumBytes (items : Array Datum) : Option (List UInt8) :=
     | some bs, .bytes b => some (bs ++ b.toList)
     | _, _ => none) (some [])
 
-/-- The 24 bytes of the layer heights table: the 64-bit words 8, 8 and 10, little-endian. -/
-meta def layerHeightsBytes : List UInt8 :=
-  [8, 8, 10].flatMap fun (v : Nat) => (List.range 8).map fun i => (v >>> (8 * i)).toUInt8
-
-/-- The source of `<ns>/Rodata/Names.lean` for the leanSPHINCS scheme `s`: the labels of its two
+/-- The source of `<ns>/Rodata/Names.lean` for the leanSPHINCS scheme `s`: the labels of its `.rodata`
 tables and its dead labels.
 
 A block (`blockStarts`) whose last directive refers to a panic entry is a panic path. A data label
-that the core functions refer to only from panic paths is dead, and so is each panic entry. The two
-data labels referred to outside panic paths are the tables: the layer heights table is the one whose
-bytes are `layerHeightsBytes`, the round constants table the other one (`Common.rc_data` and
-`Sphincs.lh_data` check both contents). -/
+that the core functions refer to only from panic paths is dead, and so is each panic entry. The data
+labels referred to outside panic paths are the tables: the round constants (192 bytes) and, if there
+is a second, the framed context (`Sphincs.frame`). Any other set of tables is an error. -/
 meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (arch : Arch I C) (s : Scheme I C) : Except String String := do
   let dataLabels := s.rodata.map (·.1)
@@ -49,21 +44,29 @@ meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     | none, some i => pure s!"Sphincs.Symbols.rodata{i}Label"
     | none, none => throw s!"{l}: neither a panic entry nor data"
   let tables := s.rodata.filter fun (l, _) => live.contains l
-  let (lh, rc) ← match tables.toList.partition fun (_, items) => datumBytes items == some layerHeightsBytes with
-    | ([(lh, _)], [(rc, _)]) => pure (lh, rc)
-    | _ => throw s!"{s.name}: expected the round constants and layer heights tables outside panic paths, found {live}"
+  let byteOf (items : Array Datum) := datumBytes items
+  let (rcs, others) := tables.toList.partition fun (_, items) => (byteOf items).map List.length == some 192
+  let [(rc, _)] := rcs
+    | throw s!"{s.name}: expected one 192-byte table outside panic paths, the round constants, found {rcs.map (·.1)}"
+  let frame? ← match others with
+    | [] => pure none
+    | [(f, _)] => pure (some f)
+    | _ => throw s!"{s.name}: expected at most one further table outside panic paths, found {others.map (·.1)}"
   let dead := s.traps ++ dataLabels.filter fun l => panicOnly.contains l && !live.contains l
   let deadSyms ← dead.mapM symbol
   let deadSrc := ",\n    ".intercalate deadSyms.toList
+  let frameSrc ← match frame? with
+    | none => pure ""
+    | some f => pure (s!"/-- The label of the framed context in rustc's assembly. -/\n" ++
+        s!"@[expose] public def frameLabel : String := {← symbol f}\n\n")
   return header "# The leanSPHINCS program's `.rodata` tables and dead labels\n\n\
       Written by `rustc/ingest/wrappers.sh` from committed rustc assembly. `wrappers.sh --check` fails\n\
       when this file is stale." [s!"{arch.ns}.Code.Sphincs.Names"] ++
     s!"namespace {arch.ns}\n\n" ++
     s!"/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def roundConstantsLabel : String := {← symbol rc}\n\n" ++
-    s!"/-- The label of the layer heights in rustc's assembly. `Sphincs.lh_data` checks that the table at it holds them. -/\n" ++
-    s!"@[expose] public def layerHeightsLabel : String := {← symbol lh}\n\n" ++
-    "/-- The labels the proved code refers to outside its functions and the two tables above: the panic\n\
+    frameSrc ++
+    "/-- The labels the proved code refers to outside its functions and the tables above: the panic\n\
       entries it calls, and the data that only its panic paths (blocks ending in a call to a panic\n\
       entry) refer to. A linked ELF may place them anywhere. -/\n" ++
     s!"@[expose] public def deadLabels : List String :=\n  [ {deadSrc} ]\n\n" ++
@@ -75,7 +78,8 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := base.syntaxModule.toName }] {}
   let ns := base.ns
-  let arch := { base with ns, labels := true }
+  let zeros ← IO.FS.readFile s!"rustc/asm/signatures-{target}.aligns"
+  let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
   let assembly ← IO.FS.readFile s!"rustc/asm/signatures-{target}.s"
   let sphincs ← ingestScheme arch env {} "sphincs" assembly
   let schemes := #[← ingestScheme arch env {} "xmss" assembly, sphincs]

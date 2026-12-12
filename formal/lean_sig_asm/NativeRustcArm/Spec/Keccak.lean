@@ -8,11 +8,11 @@ public import NativeRustcArm.Code.Common.Program
 public import NativeRustc.Keccak.Hasher
 
 /-!
-# The contracts of `keccak_f`, `Hasher::update` and `Hasher::finalize`
+# The contracts of `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash`
 
 Each reads the round constants, 192 bytes at the label `NativeRustcArm.roundConstantsLabel` (`RcAt`), and uses the stack
-below SP (`keccakFStack`, `updateStack`, `finalizeStack` bytes, its callees' included). Each
-returns with the callee-saved registers and SP kept, and changes no byte outside its outputs and its
+below SP (`keccakFStack`, `updateStack`, `finalizeStack`, `hashStack` bytes, its callees'
+included). Each returns with the callee-saved registers and SP kept, and changes no byte outside its outputs and its
 stack.
 
 - `keccak_f(a)` (X0): the 200 bytes at `a` become `Keccak.keccakF` of them.
@@ -20,6 +20,9 @@ stack.
   `absorbed` becomes one that has absorbed `absorbed ++ data` (`Keccak.HasherHolds`); returns `h`.
 - `Hasher::finalize(out, h)` (X0, X1): the 32 bytes at `out` become `Keccak.finalize` of the hasher
   at `h`, `keccak256` of what it has absorbed (`Keccak.finalize_eq`).
+- `keccak256::hash(out, data, n)` (X0, X1, X2): the 32 bytes at `out` become `Keccak.hashBytes`, the
+  digest of `keccak256`, of the `n` bytes at `data`. rustc compiles it for its callers' lengths, one
+  block: its padding is right for `n < 135`.
 -/
 
 namespace NativeRustcArm
@@ -41,6 +44,9 @@ def keccakFStack : Nat := 192
 def updateStack : Nat := 64 + keccakFStack
 /-- The stack `Hasher::finalize` uses, `keccak_f`'s included. -/
 def finalizeStack : Nat := 384 + keccakFStack
+
+/-- The stack `keccak256::hash` uses, `keccak_f`'s included. -/
+def hashStack : Nat := 400 + keccakFStack
 
 /-- The `n` bytes below SP. -/
 def stackBelow (m : MachineData) (n : Nat) : BitVec 64 := m.regs.SP.toBitVec - BitVec.ofNat 64 n
@@ -100,6 +106,20 @@ def FinalizePost (m m' : MachineData) : Prop :=
   BytesAt m'.dmem o (Keccak.finalize (bytesOf m.dmem h 344)) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange o 32 p ∨ InRange (stackBelow m finalizeStack)
       finalizeStack p) ∧ Saved m m'
+
+/-- `keccak256::hash`'s precondition. -/
+def HashPre (m : MachineData) : Prop :=
+  let o := m.regs.X0.toBitVec; let d := m.regs.X1.toBitVec; let n := m.regs.X2.toNat
+  n < 135 ∧ StackOk m hashStack ∧ RcAt m hashStack ∧ Mapped m.dmem d n ∧ NoWrap d n ∧ Mapped m.dmem o 32 ∧
+    NoWrap o 32 ∧ Apart d n (stackBelow m hashStack) hashStack ∧
+    Apart o 32 (stackBelow m hashStack) hashStack
+
+/-- `keccak256::hash`'s postcondition. -/
+def HashPost (m m' : MachineData) : Prop :=
+  let o := m.regs.X0.toBitVec; let d := m.regs.X1.toBitVec; let n := m.regs.X2.toNat
+  BytesAt m'.dmem o (Keccak.hashBytes (bytesOf m.dmem d n)) ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange o 32 p ∨ InRange (stackBelow m hashStack)
+      hashStack p) ∧ Saved m m'
 
 end
 

@@ -6,7 +6,7 @@ import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write
 # `verify_tables`' `air_acc += zc_cprod[g_zc_n / tau_g] * zc_peq[tau_g] * constraint_eval`, tau_g = kb[2 + t]
-# (the kappa_base frame variable 28 + t): `g_zc_n = x·τ`.
+# (the kappa_base frame variable `KB[2 + t]`): `g_zc_n = x·τ`.
 from vtanchor import PEQ, CLAIM, GZN
 # `zc_cprod`, the pointer the weight block's first product reads through
 CPROD = {parse_atom(RAW[q + 1])[1][1] for q in range(WLO, WHI) if RAW[q].startswith(f'.atom (.mul (.n {GZN}) ')}
@@ -15,8 +15,8 @@ CPROD = CPROD.pop()
 out=[]
 def at(p): return f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by decide +kernel)'
 airs=[]
-for t in range(6):
-    tau=28+t
+for t in range(NT):
+    tau=KB[2+t]
     px=[q for q in range(WLO,WHI+1) if RAW[q]==f'.atom (.mul (.n {GZN}) (.n {RAW[q].split()[5].rstrip(")") if RAW[q].startswith(f".atom (.mul (.n {GZN})") else -1}) (.n {tau}))']
     assert len(px)==1,(t,px)
     pxx=px[0]; x=parse_atom(RAW[pxx])[1][1]
@@ -27,21 +27,21 @@ for t in range(6):
     pw=pxx+5; _,(w,cp1,pe1)=parse_atom(RAW[pw]); assert (cp1,pe1)==(cp,pe)
     pa=pxx+6; _,(air,w1,CE)=parse_atom(RAW[pa]); assert w1==w
     airs.append((air,pa))
-    stop=set(FV[str(t)][sd] for sd in range(3))|set(evvar)
+    stop=set(FV[str(t)][sd] for sd in range(3))|EVS
     ceat=set(); deps_stop(CE,D,ceat,stop)
     def ex(v):
-        if v in evvar: return f'ev {evvar[v]-BASE[t]}'
+        if v in EVS: return f'ev {ev_have(v, t)[1]}'
         if v in stop or v not in D or D[v][0] not in ceat: return f'σ (.n {v})'
         p,op,a=D[v]
         if op=='const': return f'word {a[0]} {a[1]}'
         if op=='copy': return ex(a[0])
         return f'({ex(a[0])} {"+" if op=="add" else "*"} {ex(a[1])})'
     ce=ex(CE)
-    evs=sorted(set(v for q in ceat for v in (parse_atom(RAW[q])[1][1:] if parse_atom(RAW[q])[0] in ('add','mul') else []) if v in evvar))
+    evs=sorted(set(v for q in ceat for v in (parse_atom(RAW[q])[1][1:] if parse_atom(RAW[q])[0] in ('add','mul') else []) if v in EVS))
     L=[]
     L.append(f'/-- Table {t}\'s air term: its weight `cprod[x]·peq[τ]` with `g^n = x·τ` (`τ = kb[{2+t}]`), times\nits form value. -/')
     L.append(f'theorem vtAir{t} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ){" {ev : ℕ → E}" if evs else ""}')
-    if evs: L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c)')
+    if evs: L.append(f'    {ev_hyp(t)}')
     L.append(f'    : σ (.n {GZN}) = σ (.n {x}) * σ (.n {tau}) ∧')
     L.append(f'      LoadHolds rd (σ (.n {CPROD}) * σ (.n {x})) 0 (σ (.n {cp})) ∧')
     L.append(f'      LoadHolds rd (σ (.n {PEQ}) * σ (.n {tau})) 0 (σ (.n {pe})) ∧')
@@ -51,9 +51,7 @@ for t in range(6):
     for q in poss: L.append(at(q))
     L.append('  simp only [Atom.Holds] at '+' '.join(f'a{q}' for q in poss))
     for v in evs:
-        k=evvar[v]; c=k-BASE[t]
-        L.append(f'  have v{v} : σ (.n {v}) = ev {c} := by')
-        L.append(f'    rw [← hev {c} (by norm_num)]; exact (vt_eval h (k := {k}) (by norm_num)).2.2')
+        L += ev_have(v, t)[0]
     L.append(f'  refine ⟨a{pxx}, by rw [← a{pcpb}]; exact a{pcp}, by rw [← a{ppeb}]; exact a{ppe}, ?_⟩')
     ceq=[f'a{q}' for q in sorted(ceat,reverse=True)]+[f'v{v}' for v in evs]
     L.append(f'  rw [a{pa}, a{pw}, '+wrapl(', '.join(ceq),'    ',90)+']')
@@ -70,7 +68,7 @@ while v!=airs[0][0]:
     p,op,a=D[v]; assert op=='add'; chainp.append(p); v=a[0]
 assert [D[D[v][2][1]][0] if False else None for v in []]==[]
 L=[]
-L.append('/-- **The air sum**: the guest\'s `air_acc` is the six tables\' air terms\' sum. -/')
+L.append('/-- **The air sum**: the guest\'s `air_acc` is the tables\' air terms\' sum. -/')
 L.append('theorem vt_air_acc {rd : Reader} {σ : Val} (h : VtF rd σ) :')
 L.append(f'    σ (.n {tot}) = '+' + '.join(f'σ (.n {a})' for a,_ in airs)+' := by')
 for q in chainp: L.append(at(q))
@@ -78,7 +76,7 @@ L.append('  simp only [Atom.Holds] at '+' '.join(f'a{q}' for q in chainp))
 L.append('  rw ['+', '.join(f'a{q}' for q in chainp)+']')
 out.append('\n'.join(L))
 L=[]
-L.append('/-- **The air check**: the sumcheck\'s final claim is the six tables\' air terms\' sum. -/')
+L.append('/-- **The air check**: the sumcheck\'s final claim is the tables\' air terms\' sum. -/')
 L.append('theorem vt_air_total {rd : Reader} {σ : Val} (h : VtH rd σ) :')
 L.append(f'    σ (.n {CLAIM}) = '+' + '.join(f'σ (.n {a})' for a,_ in airs)+' := by')
 L.append(at(pe_[0]))

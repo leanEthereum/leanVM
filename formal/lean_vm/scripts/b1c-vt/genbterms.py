@@ -4,7 +4,7 @@ import os, sys, re
 # Tables/Vt/FormsPad.lean (each block's `COORD_PADDING`, `vtPads{side}{table}`, and the count
 # columns `vtCountCols`), from the guest's constants in LeanVM/Guest/Data/Consts.lean.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gendiff import A, blocks, VT_LEAN
+from gendiff import A, NT, blocks, VT_LEAN
 
 def block_ids(sd, t):
     return [b for b in range(len(A['BLOCK_SIDE'])) if A['BLOCK_SIDE'][b] == sd and A['BLOCK_TABLE'][b] == t]
@@ -40,7 +40,7 @@ def pads(sd, t):
 if __name__ == '__main__':
     f = os.path.join(VT_LEAN, 'FormsData.lean'); s = open(f).read()
     for sd in range(3):
-        for t in range(6):
+        for t in range(NT):
             ids = block_ids(sd, t)
             s = re.sub(r'/-- Side %d, table %d: blocks \d+ \.\. \d+\. -/' % (sd, t),
                        f'/-- Side {sd}, table {t}: blocks {ids[0]} .. {ids[-1]}. -/', s)
@@ -48,16 +48,16 @@ if __name__ == '__main__':
     open(f, 'w').write(s)
     f = os.path.join(VT_LEAN, 'FormsPad.lean'); s = open(f).read()
     for sd in (0,):
-        for t in range(6):
+        for t in range(NT):
             s = replace_def(s, f'vtPads{sd}{t}', wrap([repr(x) for x in pads(sd, t)]))
     cc = []
-    for t in range(6):
+    for t in range(NT):
         cols = [blk[0][0][0][0] for blk in blocks(2, t)]
         assert all(len(blk) == 1 and blk[0] == [([c], 1)] for blk, c in zip(blocks(2, t), cols))
         cc.append(cols)
-    s5 = cc[5]
-    last = f'(List.range {len(s5)}).map ({s5[0]} + ·)' if s5 == list(range(s5[0], s5[0] + len(s5))) else repr(s5)
-    txt = '[' + ', '.join(repr(c) for c in cc[:5]) + ',\n    ' + last + ']'
+    # a long run of consecutive columns as a range
+    lit = lambda c: f'(List.range {len(c)}).map ({c[0]} + ·)' if len(c) > 8 and c == list(range(c[0], c[0] + len(c))) else repr(c)
+    txt = '[' + ',\n    '.join(lit(c) for c in cc) + ']'
     s = replace_def(s, 'vtCountCols', '  ' + txt)
     open(f, 'w').write(s)
     print('ok')

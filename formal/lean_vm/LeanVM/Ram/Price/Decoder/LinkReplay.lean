@@ -17,7 +17,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 Function `j`'s entry of the preconditions' table (`preTable`) as the lists its test walks
 (`preLists`), of the deployed table's shape (`preLists_shape`, from `preTable_shape8`): at most one
 entry check, at most `8` bounds and memory cells, offsets and exponents below `2^7`, logarithms'
-bounds at most `34`. The compiled test is bounded below.
+bounds at most `256` (`laneBound`). The compiled test is bounded below.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -38,8 +38,8 @@ noncomputable def preLists (j : ℕ) :
 theorem preLists_shape (j : ℕ) :
     (preLists j).1.length ≤ 1 ∧ (preLists j).2.1.length + (preLists j).2.2.length ≤ 8 ∧
       (∀ p ∈ (preLists j).1, p.1 < 2 ^ 7 ∧ symExp p.2 < 2 ^ 7) ∧
-      (∀ p ∈ (preLists j).2.1, p.1 < 2 ^ 7 ∧ p.2 ≤ 34) ∧
-      (∀ m ∈ (preLists j).2.2, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 34) := by
+      (∀ p ∈ (preLists j).2.1, p.1 < 2 ^ 7 ∧ p.2 ≤ 256) ∧
+      (∀ m ∈ (preLists j).2.2, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 256) := by
   unfold preLists
   split
   · simp
@@ -130,14 +130,14 @@ theorem readIs_c0_le (o : Option E) (x : E) : LeanVM.Guest.Fast.readIs.c0.price 
   · dl_omega
   · simp only []; dl_omega
 
-/-- **A power below a bound** `n ≤ scanBound`, off the lane table alone: `700`. -/
+/-- **A power below a bound** `n ≤ laneBound`, off the lane table alone: `700`. -/
 theorem isPowBelowR_c0_le (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (w : E)
-    {n : ℕ} (hn : n ≤ scanBound) :
+    {n : ℕ} (hn : n ≤ LeanVM.Guest.DecodeR.laneBound) :
     LeanVM.Guest.DecodeR.isPowBelowR.c0.price d dl₀ pdl₀ w n ≤ 700 := by
   have h1 := tagKey_c0_le (t := tagLanes) (by decide) (w.limb 0)
   have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (w.limb 0))).1
   have hv := hd (w.limb 0)
-  have hs : scanBound = 34 := rfl
+  have hs : LeanVM.Guest.DecodeR.laneBound = 256 := rfl
   rw [LeanVM.Guest.DecodeR.isPowBelowR.c0.price_eq]
   simp only [hn, ↓reduceIte]
   generalize d.get (tagKey tagLanes (laneCode (w.limb 0))) = v at *
@@ -164,7 +164,7 @@ theorem envR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw 
 /-- **The bounds**: `2600` each. -/
 theorem bndR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     {pdl₀ : K → ℕ} (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × ℕ), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ p.2 ≤ 34) →
+    ∀ l : List (ℕ × ℕ), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ p.2 ≤ 256) →
       LeanVM.Guest.DecodeR.bndR.c0.price d dl₀ pdl₀ L Pw fp l ≤ 2600 * l.length + 54
   | [], _ => by rw [LeanVM.Guest.DecodeR.bndR.c0.price_eq]; dl_omega
   | p :: l, h => by
@@ -177,13 +177,13 @@ theorem bndR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl�
     rcases rdR d L (fp * gpowAt Pw p.1) with _ | w
     · simp only []; dl_omega
     · have := isPowBelowR_c0_le hd dl₀ (pdl₀ := pdl₀) w (n := p.2)
-        (by have := (h p List.mem_cons_self).2; unfold scanBound; omega)
+        (by have := (h p List.mem_cons_self).2; unfold LeanVM.Guest.DecodeR.laneBound; omega)
       simp only []; dl_omega
 
 /-- **The memory bounds**: `4200` each. -/
 theorem memR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     {pdl₀ : K → ℕ} (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × ℕ × ℕ), (∀ m ∈ l, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 34) →
+    ∀ l : List (ℕ × ℕ × ℕ), (∀ m ∈ l, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 256) →
       LeanVM.Guest.DecodeR.memR.c0.price d dl₀ pdl₀ L Pw fp l ≤ 4200 * l.length + 54
   | [], _ => by rw [LeanVM.Guest.DecodeR.memR.c0.price_eq]; dl_omega
   | m :: l, h => by
@@ -202,7 +202,7 @@ theorem memR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl�
       rcases rdR d L (p.limb 0 * gpowAt Pw m.2.1) with _ | w
       · simp only []; dl_omega
       · have := isPowBelowR_c0_le hd dl₀ (pdl₀ := pdl₀) w (n := m.2.2)
-          (by unfold scanBound; omega)
+          (by unfold LeanVM.Guest.DecodeR.laneBound; omega)
         simp only []; dl_omega
 
 /-- **A function's precondition**: `37100`, every bound off the lane table. -/

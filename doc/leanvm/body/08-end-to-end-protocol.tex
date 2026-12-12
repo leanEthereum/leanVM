@@ -19,11 +19,11 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \texttt{SET\_CONSTANT} & $\opc{SET}$ & $o$   & $k_0$ & $k_1$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
 \texttt{DEREF}         & $\opc{DRF}$ & $o_1$ & $o_2$ & $o_3$ & $f_{\pc}$ & $f_{\fp}$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
 \texttt{JUMP}          & $\opc{JMP}$ & $o_c$ & $o_d$ & $o_f$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$ & $0$\\
-\texttt{KECCAK}        & $\opc{KEC}$ & $o_{m_0}$ & $o_{m_1}$ & $o_{m_2}$ & $o_{m_3}$ & $o_{\mathit{tail}}$ & $o_{\mathit{b8}}$ & $o_{\mathit{cap}}$ & $o_{\mathit{out}}$ & $\mathit{odd}_{\mathit{in}}$ & $\mathit{odd}_{\mathit{out}}$ & $\mathit{out}_{\mathit{two}}$ & $\mathit{out}_{\mathit{all}}$\\
+\texttt{KECCAK}        & $\opc{KEC}$ & $o_{m_0}$ & $o_{m_1}$ & $o_{m_2}$ & $o_{m_3}$ & $o_{\mathit{tail}}$ & $o_{\mathit{b8}}$ & $o_{\mathit{cap}}$ & $o_{\mathit{out}}$ & $o_{x_0}$ & $o_{x_1}$ & $F$ & $0$\\
 \hline
 \end{tabular}
 \end{center}
-So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flags to $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}}\in\{0,1\}$ and $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (\S\ref{sec:vm}).
+So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. Every slot the table shows as $0$ must be $0$.
 
 \paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
 \[
@@ -45,7 +45,7 @@ and pools the claims $c_0,c_1$ on $\mem_0,\mem_1$ at $(r_m,0,\dots,0)$. The prov
 
 \subsection{Padding rows}\label{sec:e2e-pad}
 
-An honest prover fills the padding rows of $T_j$ with the public row $\padrow{j}$: zero, except the twenty-five \texttt{KECCAK} output lanes (\S\ref{sec:tab-keccak}), which hold the instruction applied to a zero state. This is only for completeness: $\padrow{j}$ satisfies the constraints (\texttt{JUMP}'s vanish at zero), and the Keccak reduction (Annex~\ref{annex:keccak}) proves that permutation like any other. When the recursion guest needs a larger commitment (\S\ref{sec:recursion}), the prover grows the memory, not a table.
+An honest prover fills the padding rows of $T_j$ with the public row $\padrow{j}$: zero, except the \texttt{KECCAK} output words (\S\ref{sec:tab-keccak}), which are those of the permutation of a zero state. This is only for completeness: $\padrow{j}$ satisfies the constraints (\texttt{JUMP}'s vanish at zero), and the Keccak reduction (Annex~\ref{annex:keccak}) proves that permutation like any other. When the recursion guest needs a larger commitment (\S\ref{sec:recursion}), the prover grows the memory, not a table.
 
 The bus does not depend on what a padding row holds:
 
@@ -67,15 +67,25 @@ So the push product is $\padprod{\push}(\alpha)\,\Pi_P(\alpha,\beta)$, where $\p
 
 The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0$ still forces every executed row's counts to be nonzero (\S\ref{sec:lookup}).
 
+\subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
+
+The \texttt{KECCAK} table has two kinds of columns that no commitment holds (\S\ref{sec:tab-keccak}): its $35$ \emph{output words}, read from the permutation's output, and its $21$ \emph{input words}, runs of bits of committed slots. The table sumcheck (\S\ref{sec:air}) still uses them: it ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<35$ and $\bar\iota_v$ for input word $v<21$. These $56$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
+
+To make two claims of the $56$, the verifier weights them with an $\eq$ table. It samples $a\in\E^7$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. Output word $w$ gets the weight $e_w$ and input word $v$ the weight $e_{48+v}$, two disjoint ranges of the $128$ indices. The claims are
+\[
+  X=\sum_{w<35}e_w\,\bar o_w,\qquad I=\sum_{v<21}e_{48+v}\,\bar\iota_v.
+\]
+The prover sends nothing in this step: $X$ and $I$ are the verifier's own combinations of values it already holds.
+
 \subsection{Fiat-Shamir instantiation}\label{sec:e2e-fiat-shamir}
 
-The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). The \emph{rate} is lanes $0,\dots,15$ and the \emph{capacity} lanes $16,\dots,24$, $576$ bits.
+The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). Its \emph{duplex rate} is lanes $0,\dots,15$ and its \emph{duplex capacity} lanes $16,\dots,24$, $576$ bits.
 
 \paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode: the tag has a fixed length and comes first, and the padding binds the preimage's length, so no length field is needed. The statement is bound before any challenge is drawn.
 
-\paragraph{Absorbing.} A scalar of $\E$ sent by the prover waits until a permutation takes it, at most four of them. A permutation writes the $i$-th waiting scalar $c_0+c_1y$ over lanes $4i,\dots,4i+3$ as $[c_0,c_1,0,\mathit{tag}]$: its two $\K$-limbs, a zero lane and a domain tag ($1$ for a sent scalar, $4$ for a grinding nonce). It zeroes the rest of the rate and keeps the capacity. A fifth scalar first permutes the four waiting. The tags are nonzero, so a sent zero never reads as the zeroed rate.
+\paragraph{Absorbing.} A scalar of $\E$ sent by the prover waits until a permutation takes it, at most four of them. A permutation writes the $i$-th waiting scalar $c_0+c_1y$ over lanes $4i,\dots,4i+3$ as $[c_0,c_1,0,\mathit{tag}]$: its two $\K$-limbs, a zero lane and a domain tag ($1$ for a sent scalar, $4$ for a grinding nonce). It zeroes the rest of the duplex rate and keeps the duplex capacity. A fifth scalar first permutes the four waiting. The tags are nonzero, so a sent zero never reads as the zeroed rate past the last scalar.
 
-\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits, a grinding nonce included; the challenge is lanes $0$ and $1$ of its output, read as the limbs $c_0+c_1y$ of an element of $\E$. So a round's message and its challenge cost one permutation, and the recursion guest replays a permutation as one \texttt{KECCAK} instruction whose message cells are the waiting scalars and whose capacity cells are the previous output's. A grind of $b\ge1$ bits (\S\ref{sec:grinding}) absorbs the prover's nonce, and the permutation drawing the next challenge must leave the low $b$ bits of its lane $2$ zero; a grind of $0$ bits sends nothing.
+\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits, a grinding nonce included; the challenge is lanes $0$ and $1$ of its output, read as the limbs $c_0+c_1y$ of an element of $\E$. So a round's message and its challenge cost one permutation, and the recursion guest replays a permutation as one \texttt{KECCAK} in the even layout under $\kflag{out}_{\mathrm{all}}$ (\S\ref{sec:vm}): its message cells $0$ to $7$ are the waiting scalars, zero past them, and its cells $8$ to $12$ (lanes $16$ to $24$) are those of the state the previous one wrote. A grind of $b\ge1$ bits (\S\ref{sec:grinding}) absorbs the prover's nonce, and the permutation drawing the next challenge must leave the low $b$ bits of its lane $2$ zero; a grind of $0$ bits sends nothing.
 
 \subsection{The proof}\label{sec:e2e-proof}
 
@@ -119,7 +129,7 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \begin{enumerate}
 \item \textbf{Verifier.} Samples and sends the batch challenge $\xi\in\E$. Its first $\nconstot=\sum_j\ncons{j}$ powers weight the constraints, a disjoint range per table; the last $\nside$ weight the bus forms, one per side and shared by every table. It draws no point: the batch runs at the bus point, $T_j$ tested at $\zeta_{<\tau_j}$.
 \item \textbf{Prover \& Verifier.} Run the sumcheck, $\taumax=\max_j\tau_j$ rounds with $T_j$ joining at round $\taumax-\tau_j$, against the target the verifier derived from the three leaf claims. Its summand has individual degree three and the round check pins one of the four coefficients (\S\ref{sec:prelim}), so a round costs three $\E$-elements.
-\item \textbf{Prover \& Verifier.} The prover sends one value per column of every table, tables in opcode order and columns in the order of \S\ref{sec:tables}. The verifier rebuilds each $C_{j,i}$ and $B^{s}_j$ from them and checks that they reproduce the sumcheck's final value; the column values then enter the claim pool, $T_j$'s at $\fc_{<\tau_j}$. \texttt{KECCAK}'s fifty value lanes and its first fourteen columns are columns of its table but have no region of their own in the stack. An input lane, or one of those fourteen, is a slot of $\qkeccak$ (\S\ref{keccak:segments}), so its claim is a claim on $\qkeccak$ at the same point followed by the slot's bits (\S\ref{sec:tab-keccak}). The claims on the output lanes leave the pool: they are the Keccak reduction's claims on the output.
+\item \textbf{Prover \& Verifier.} The prover sends one value per column of every table, tables in opcode order and columns in the order of \S\ref{sec:tables}. The verifier rebuilds each $C_{j,i}$ and $B^{s}_j$ from them and checks that they reproduce the sumcheck's final value; the column values then enter the claim pool, $T_j$'s at $\fc_{<\tau_j}$. \texttt{KECCAK}'s input lanes and first fourteen columns are slots of $\qkeccak$ (\S\ref{sec:tab-keccak}), so their claims are claims on $\qkeccak$ at the same point followed by the slot's bits. The claims on its output and input words leave the pool for the \texttt{KECCAK} claims (\S\ref{sec:e2e-keccak}).
 \end{enumerate}
 
 \paragraph{Public input.}
@@ -132,18 +142,17 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{KECCAK validity.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples and sends the first claim's challenges, $r_{\mathrm{seg}}\in\E$ and $r_{\mathrm{lane}}\in\E^{5}$, one message. The claim is made at the \texttt{KECCAK} table's point $\fc_{<\kbatch}$ (\S\ref{keccak:claims}, \S\ref{keccak:segments}).
-\item \textbf{Prover \& Verifier.} The prover sends the part of the first claim on the committed state after twelve rounds; the part on the output is the table's claims on its output lanes. The parties run the layers of the reduction with the middle state committed (\S\ref{keccak:layer}, \S\ref{keccak:segments}): twelve, one per round of a segment, which take the claim to one on the committed states twelve rounds earlier (\S\ref{keccak:layer}), each challenge ground for its degree (\S\ref{keccak:soundness}).
-\item \textbf{Prover \& Verifier.} Open the part on the committed state: a sumcheck over the slot leaves one evaluation of $\qkeccak$, an ordinary column claim, which joins the pool after every other column claim (\S\ref{keccak:segments}).
-\item \textbf{Prover \& Verifier.} Open the last claim: a sumcheck over the permutations of a pack, then over the slot, leaves the $64$ bit slices of $\qkeccak$ at one point, which the prover sends (\S\ref{keccak:openings}).
-\item \textbf{Prover \& Verifier.} After a $13$-bit grind (shared with the stacked opening's batching challenge $\lambda$ below, Annex~\ref{annex:pcs}), the verifier samples the sixteen challenges of the ring-switching map, and the ring switching of \S\ref{sec:ringswitch} reduces those $64$ values to a weighted-sum claim on the $\qkeccak$ region of the stack, with an MLE-friendly $\E$-valued weight (Definition~\ref{def:ipcs}).
+\item \textbf{Verifier.} Samples $a\in\E^{7}$, forming the claims $X$ and $I$ at $\tau$ (\S\ref{sec:e2e-keccak}), and $r_{\mathrm{seg}}\in\E$ (\S\ref{keccak:segments}).
+\item \textbf{Prover \& Verifier.} The prover sends $c_{\mathrm{st}}$, the middle state's part of the first claim. The parties run the twelve layers (\S\ref{keccak:layer}, \S\ref{keccak:segments}), each challenge ground for its degree (\S\ref{keccak:soundness}).
+\item \textbf{Prover \& Verifier.} The verifier samples $\kmix\in\E$. A sumcheck over the permutation and the slot opens the three claims on $\qkeccak$ batched by $\kmix$, and the prover sends the $64$ bit slices of $\qkeccak$ at its point (\S\ref{keccak:openings}, \S\ref{keccak:segments}).
+\item \textbf{Prover \& Verifier.} After a $13$-bit grind (shared with the stacked opening's batching challenge $\lambda$ below, Annex~\ref{annex:pcs}), the verifier samples the sixteen challenges of the ring-switching map, and the ring switching of \S\ref{sec:ringswitch} reduces the $64$ values to a weighted-sum claim on the $\qkeccak$ region of the stack, with an MLE-friendly $\E$-valued weight (Definition~\ref{def:ipcs}).
 \end{enumerate}
 
 \paragraph{Opening.}
 
 \begin{enumerate}
 \item \textbf{Prover \& Verifier.} Each pooled claim is one evaluation of a column at a point, its value already supplied; via the stacking selectors (\S\ref{sec:stacking}) it becomes a weighted sum $\sum_w W_j(w)\,\widetilde q(w)=c_j$ over the stacked witness. (The ring-switched claim arrives already in this form, its weight supported on the $\qkeccak$ region.)
-\item \textbf{Verifier.} Sends one batching challenge $\lambda\in\E$, drawn right after the ring-switching challenges with no prover message between: the seventeen are one verifier message, under the $13$-bit grind above. Claim $j$ takes the weight $\lambda^{j-1}$, the ring-switched claim first, the pooled column claims after in the order they joined the pool (the output lanes' left out), then the OOD claim: the $J\le512$ weights are distinct powers of the one challenge (Theorem~\ref{thm:rbr}).
+\item \textbf{Verifier.} Sends one batching challenge $\lambda\in\E$, drawn right after the ring-switching challenges with no prover message between: the seventeen are one verifier message, under the $13$-bit grind above. Claim $j$ takes the weight $\lambda^{j-1}$, the ring-switched claim first, the pooled column claims after in the order they joined the pool (the virtual columns' left out), then the OOD claim: the $J\le512$ weights are distinct powers of the one challenge (Theorem~\ref{thm:rbr}).
 \item \textbf{Prover \& Verifier.} Fold the $J$ claims into $W_\lambda=\sum_j\lambda^{j-1} W_j$ and $C_\lambda=\sum_j\lambda^{j-1} c_j$, and run the inner-product PCS opening on $\sum_w W_\lambda(w)\,\widetilde q(w)=C_\lambda$ (Annex~\ref{annex:pcs}), the verifier evaluating $W_\lambda$ itself. This one opening discharges every pooled claim; there is no separate reduction sumcheck.
 \item \textbf{Verifier.} Evaluates $P$ at $(\zeta_{<\kbc},\fc^{\mathrm{bc}})$ and checks that it is $v$ (\S\ref{sec:e2e-bc}). It comes last, being a pass over the bytecode.
 \item \textbf{Verifier.} Accepts if every check above passed: the caps, the one bus root for both sides, the nonzero count root, every sumcheck's rounds and final value, the Keccak reduction's checks, the PCS opening, and the bytecode's value.

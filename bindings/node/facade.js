@@ -24,7 +24,7 @@ SphincsSecretKey.fromBytes = native.sphincsSecretKeyFromBytes
 
 // As for XmssSecretKey.fromSeed.
 VrfKey.fromSeed = async function fromSeed(seed, ...range) {
-  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, start, end)')
+  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, first, last)')
   return native.vrfKeyFromSeed(seed)
 }
 VrfKey.fromSeedPruned = native.vrfKeyFromSeedPruned
