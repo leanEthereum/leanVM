@@ -24,10 +24,9 @@ message, or a check between two messages where the phase had no pure steps, chan
 statement.
 
 * step 1, `readAnnouncedSizes`: `readScalars`, then `sizesOf` (`readAnnouncedSizes_eq`, `SizesSpec`);
-* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`); `readOod`: the grind, the
-  point, the value, then `oodOf` (`readOod_eq`);
+* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`);
 * step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
-* step 7, `ringSwitch`: the grind, the challenges, then `ringOf` (`ringSwitch_eq`);
+* step 7, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
   `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
   (`verifyStackedOpening_nf`).
 
