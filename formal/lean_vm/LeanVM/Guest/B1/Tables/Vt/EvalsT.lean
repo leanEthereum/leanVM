@@ -3,9 +3,10 @@
 
   The templates of `verify_tables`' table evaluations: the `N_COL_EVALS` words read, each copied,
   the permutations between them (the first on the table sumcheck's sponge, read through its pointer),
-  the last, whose challenge is the public input's, and the pointer to its state the function returns.
-  `scripts/b1c-vt/all.py` writes the data `vtEvalData`, `vtPermData`, `vtSp`, `vtCapAt`, `vtCap0`,
-  `vtZ`, `vtLastAt`, `vtLastOut`, `vtPtrAt` and `vtPtr` (`regen-guest.sh`, step `vt`).
+  the last, whose challenge is the public input's, after the tail run of the three evaluations it takes, and
+  the pointer to its state the function returns. `scripts/b1c-vt/all.py` writes the data `vtEvalData`,
+  `vtPermData`, `vtSp`, `vtCapAt`, `vtCap0`, `vtZ`, `vtTail`, `vtLastAt`, `vtLastOut`, `vtPtrAt` and `vtPtr`
+  (`regen-guest.sh`, step `vt`).
 -/
 
 module
@@ -26,9 +27,10 @@ import LeanVM.Guest.Data.Consts
 `cursor@5` (offset `k`, the words `col_eval_words` names), copied into `col_evals`.
 `vtPermData[j]`: the permutation before evaluation `4(j + 1)`, its statement and its output run's
 first value; its state cells `8 .. 12` are the previous one's outputs, the first's the five reads of
-the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the
-evaluations past the last fourth, the padding run's zero `vtZ` past them; its challenge is the
-public input's, and `vtPtrT` takes the address of its output run. The data is written by
+the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the three
+evaluations past the last fourth, the third's cells copied into the tail run `vtTail` (`vtTailT`);
+its challenge is the public input's, and `vtPtrT` takes the address of its output run. Every
+permutation's value slots read the padding run's zero `vtZ`. The data is written by
 `scripts/b1c-vt/genevals.py`.
 -/
 
@@ -95,9 +97,11 @@ abbrev vtCapAt : ℕ := 2482
 /-- The first value read through it: cell `8` of its state. -/
 abbrev vtCap0 : ℕ := 2477
 
-/-- The zero of the padding run: the value slots every permutation reads, and the cells the last
-one reads past its message. -/
-abbrev vtZ : ℕ := 7725
+/-- The zero of the padding run: the value slots every permutation reads. -/
+abbrev vtZ : ℕ := 1197
+
+/-- The last permutation's tail run: the third evaluation's two cells copied, two zeros. -/
+abbrev vtTail : ℕ := 7723
 
 /-- The last permutation's position. -/
 abbrev vtLastAt : ℕ := 6966
@@ -147,11 +151,16 @@ def vtRate (k n : ℕ) : List V := vtCells ((List.range n).map fun i ↦ vtEvB (
 def vtPermT (j : ℕ) : Stmt :=
   permA (rateIns 4 (vtRate (4 * j) 4) vtZ ++ vtStateIn j) (vRun (vtPermData.getD j (0, 0)).2 13) vtZ
 
-/-- The last permutation: the last evaluations' rate cells, the padding run's zeros past them;
-the public input's challenge at `vtLastOut`. -/
+/-- The last permutation's tail run: the third of its evaluations' cells, two zeros. -/
+def vtTailT : List Stmt :=
+  tail3T ((vtRate (4 * vtNPerm) vtNLast).getD 4 default) ((vtRate (4 * vtNPerm) vtNLast).getD 5 default)
+    vtTail
+
+/-- The last permutation: the last three evaluations' rate cells, the tail run's; the public
+input's challenge at `vtLastOut`. -/
 def vtLastT : Stmt :=
-  permA (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm) (vRun vtLastOut 13)
-    vtZ
+  permA (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtTail ++ vtStateIn vtNPerm)
+    (vRun vtLastOut 13) vtZ
 
 /-- The address of the last permutation's output run, which the function returns. -/
 def vtPtrT : Stmt := addrT vtPtr (vRun vtLastOut 13)
@@ -167,6 +176,9 @@ theorem vtCap_check : stmtsEqb vtCapT ((vtAt vtCapAt).take 5) = true := by
 
 theorem vtPerm_check : ∀ j < vtNPerm,
     stmtsEqb [vtPermT j] ((vtAt (vtPermData.getD j (0, 0)).1).take 1) = true := by
+  decide +kernel
+
+theorem vtTail_check : stmtsEqb vtTailT ((vtAt (vtLastAt - 4)).take 4) = true := by
   decide +kernel
 
 theorem vtLast_check : stmtsEqb [vtLastT] ((vtAt vtLastAt).take 1) = true := by

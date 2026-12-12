@@ -305,7 +305,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
     rw [e_add_eq_zero_iff.mp hchk]
     simp only [polyEval, prodE, List.foldr, List.foldl]
     ring
-  have hstep := gkrStep_run (step := 2) le_rfl false (st := st) (s := s) hsc
+  have hstep := gkrStep_run (step := 2) (st := st) (s := s) hsc
     (ch0 := [e0, e1, e2, e3]) (ch1 := [e4, e5, e6, e7]) (ch2 := [e8, e9, e10, e11]) rfl rfl rfl
     hcheck
   rw [hpT, kids_eq _ _ _ _ rfl rfl rfl] at hstep

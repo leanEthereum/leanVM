@@ -249,13 +249,13 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   rw [holds_splitLimbsT] at s6 s7
   obtain ⟨⟨l6, -, -, h6⟩, -⟩ := s6
   obtain ⟨⟨l7, -, -, h7⟩, -⟩ := s7
-  have a0 := h.atomAt 5725 (.add (.n (val% «verify_tables» "s81#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
+  have a0 := h.atomAt 6980 (.add (.n (val% «verify_tables» "s81#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))) (by decide +kernel)
   have a1 := h.atomAt 5726 (.mul (.n (val% «verify_tables» "s81#1")) (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) (.n (val% «verify_tables» "s81#0"))) (by decide +kernel)
-  have a2 := h.atomAt 5727 (.add (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s81#1"))) (by decide +kernel)
+  have a2 := h.atomAt 6982 (.add (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s81#1"))) (by decide +kernel)
   have a3 := h.atomAt 5728 (.load (.n (val% «verify_tables» "s81#2")) (.n (val% «verify_tables» "claim_pool")) 193) (by decide +kernel)
-  have b0 := h.atomAt 5729 (.add (.n (val% «verify_tables» "s83#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
+  have b0 := h.atomAt 6984 (.add (.n (val% «verify_tables» "s83#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))) (by decide +kernel)
   have b1 := h.atomAt 5730 (.mul (.n (val% «verify_tables» "s83#1")) (.n (val% «verify_tables» "s78.i0:squeeze.s0.i0:fs_perm.s0#0")) (.n (val% «verify_tables» "s83#0"))) (by decide +kernel)
-  have b2 := h.atomAt 5731 (.add (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s83#1"))) (by decide +kernel)
+  have b2 := h.atomAt 6986 (.add (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s83#1"))) (by decide +kernel)
   have b3 := h.atomAt 5732 (.load (.n (val% «verify_tables» "s83#2")) (.n (val% «verify_tables» "claim_pool")) 194) (by decide +kernel)
   have r0 := h.atomAt 5734 (.copy (.n (val% «verify_tables» "s85#0")) (.n vtPtr)) (by decide +kernel)
   have c1 := h.atomAt 5735 (.const (.n (val% «verify_tables» "s85#2")) (word 11529215046068470712 0)) (by decide +kernel)

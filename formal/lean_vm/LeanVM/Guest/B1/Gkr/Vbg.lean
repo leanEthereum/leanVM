@@ -294,7 +294,7 @@ theorem vbg_four {rd : Reader} {s : Fs}
     (h217 : x217 = gen ^ 2)
     (h : VbgFour rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta tabs stream rets) :
     ∃ (xs : List E) (st : GkrState) (S1 : KeccakState) (x88 : E),
-      RunsTo (gkrStep 2 false ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
+      RunsTo (gkrStep 2 ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
       ReadsAt rd (cur * gen ^ 2) xs ∧
       GkSlot rd x11 2 S1 (cur * gen ^ 2 * gen ^ xs.length) st (x88 * gen ^ 40) (word 8 0) ∧
       VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets := by
@@ -316,7 +316,7 @@ theorem vbg_four {rd : Reader} {s : Fs}
     have := e_add_eq_zero_iff.mp hchk
     simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, cellsOfState_zero] at this ⊢
     linear_combination this
-  have hstep := gkrStep_run (step := 2) le_rfl false (st := ⟨[x89, x89, x94], []⟩) (s := s) hsc
+  have hstep := gkrStep_run (step := 2) (st := ⟨[x89, x89, x94], []⟩) (s := s) hsc
     (ch0 := [e0, e1, e2, e3]) (ch1 := [e4, e5, e6, e7]) (ch2 := [e8, e9, e10, e11]) rfl rfl rfl
     hcheck
   rw [show s.squeeze.2 = ⟨s.perm, []⟩ from rfl, kids_eq _ _ _ _ rfl rfl rfl] at hstep
@@ -347,7 +347,7 @@ theorem vbg_two {rd : Reader} {s : Fs}
     (h217 : x217 = gen ^ 1)
     (h : VbgTwo rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta tabs stream rets) :
     ∃ (xs : List E) (st : GkrState) (S1 : KeccakState) (x88 : E),
-      RunsTo (gkrStep 1 false ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
+      RunsTo (gkrStep 1 ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
       ReadsAt rd (cur * gen ^ 2) xs ∧
       GkSlot rd x11 1 S1 (cur * gen ^ 2 * gen ^ xs.length) st (x88 * gen ^ 40) (word 8 0) ∧
       VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets := by
@@ -365,7 +365,7 @@ theorem vbg_two {rd : Reader} {s : Fs}
     have := e_add_eq_zero_iff.mp hchk
     simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, cellsOfState_zero] at this ⊢
     linear_combination this
-  have hstep := gkrStep_run (step := 1) (by norm_num) false (st := ⟨[x89, x89, x94], []⟩) (s := s)
+  have hstep := gkrStep_run (step := 1) (st := ⟨[x89, x89, x94], []⟩) (s := s)
     hsc (ch0 := [e0, e1]) (ch1 := [e2, e3]) (ch2 := [e4, e5]) rfl rfl rfl hcheck
   -- the children's sponge
   have hsp : (((s.squeeze.2.absorbAll [e0, e1] dsObserve).absorbAll [e2, e3] dsObserve).absorbAll
