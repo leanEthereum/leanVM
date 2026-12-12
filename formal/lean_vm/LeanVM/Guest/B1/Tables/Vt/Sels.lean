@@ -76,7 +76,7 @@ theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
   have p1 := h.atomAt (pos% «verify_tables» "coord_vals[7]" - 1) (.load (.n (val% «verify_tables» "x@2")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
   have p2 := h.atomAt (pos% «verify_tables» "coord_vals[8]" - 1) (.load (.n (val% «verify_tables» "x@3")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)
   have p3 := h.atomAt (pos% «verify_tables» "coord_vals[366]" - 1) (.load (.n (val% «verify_tables» "x@4")) (.n (val% «verify_tables» "claim_pool")) 3) (by decide +kernel)
-  have p4 := h.atomAt (pos% «verify_tables» "x@5" + 8) (.load (.n (val% «verify_tables» "x@5")) (.n (val% «verify_tables» "claim_pool")) 4) (by decide +kernel)
+  have p4 := h.atomAt (pos% «verify_tables» "x@5" + 10) (.load (.n (val% «verify_tables» "x@5")) (.n (val% «verify_tables» "claim_pool")) 4) (by decide +kernel)
   have q0 := h.atomAt (pos% «verify_tables» "coord_val@3") (.load (.n (val% «verify_tables» "coord_val@3")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
   have q1 := h.atomAt (pos% «verify_tables» "coord_val@4") (.load (.n (val% «verify_tables» "coord_val@4")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
   have q2 := h.atomAt (pos% «verify_tables» "coord_val@5") (.load (.n (val% «verify_tables» "coord_val@5")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)

@@ -19,7 +19,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_tables`' body
 
-`verify_tables` is one function of 7000 statements, stored as 18 chunks
+`verify_tables` is one function of 7408 statements, stored as 18 chunks
 (`core% «verify_tables» c0 .. c17`, the last ending in its `ret`). Its soundness reads each fact it
 needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checking each statement read
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
@@ -146,7 +146,7 @@ noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
 
 /-- The lengths of `vtTab`'s groups. -/
-def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 343]
+def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 239]
 
 /-- The lengths of `vtTab`'s lists. -/
 def vtTabLensB : List (List ℕ) := [
@@ -163,7 +163,8 @@ def vtTabLensB : List (List ℕ) := [
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
     [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 23]]
+    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
+    [32, 32, 32, 32, 32, 32, 32, 15]]
 
 theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
 

@@ -69,7 +69,7 @@ theorem vtFw1_check : stmtsEqb (vtFwSelT 803 1 (val% «verify_tables» "kb[1]") 
   decide +kernel
 
 theorem vtFw2_check : stmtsEqb (vtFwSelT 853 2 (val% «verify_tables» "kappa_g@2") (some 815))
-    ((vtAt 809).take (vtFwSelT 853 2 (val% «verify_tables» "kappa_g@2") (some 815)).length) = true := by
+    ((vtAt 815).take (vtFwSelT 853 2 (val% «verify_tables» "kappa_g@2") (some 815)).length) = true := by
   decide +kernel
 
 /-- Block `2`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
