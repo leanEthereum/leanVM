@@ -52,13 +52,13 @@ theorem SkelAt.finalQueries {β : Type} (i depth count : ℕ)
 proof of work, the positions' samples, the opening of commitment `index` at those positions, and
 the last sumcheck. -/
 def skFinalTail (logN index A : ℕ) (level : Whir.Level) : List Op :=
-  List.replicate (2 ^ (logN - A) + level.fold) .read ++ skGrind Whir.queryGrindingBits ++
+  List.replicate (2 ^ (logN - A)) .read ++ skGrind Whir.queryGrindingBits ++
     List.replicate (sqFinalSamples (logN - A + level.logInvRate) level.queries) .sample ++
     [.query index (logN - A + level.logInvRate) level.queries] ++
     skSum 3 (List.replicate (logN - A) false)
 
 theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
-    (s : WhirState) (rounds : List FoldRound) :
+    (s : WhirState) (rounds : List E) :
     SkelP (finalTailG logN laneFolds eb index level s rounds)
       (skFinalTail logN index s.alphas.length level) fun _ ↦ True := by
   unfold finalTailG
@@ -76,8 +76,8 @@ theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
 /-- The skeleton of the levels from level `index`, whole, `A` the folds made before them. -/
 def skLevelsFull (logN : ℕ) : ℕ → ℕ → List Whir.Level → List Op
   | _, _, [] => []
-  | index, A, [level] => skFoldRounds level.fold ++ skFinalTail logN index (A + level.fold) level
-  | index, A, level :: next :: rest => skFoldRounds level.fold ++
+  | index, A, [level] => skFolds level.fold ++ skFinalTail logN index (A + level.fold) level
+  | index, A, level :: next :: rest => skFolds level.fold ++
       skMidTail logN index (A + level.fold) level next ++
       skLevelsFull logN (index + 1) (A + level.fold) (next :: rest)
 
@@ -114,7 +114,7 @@ theorem skel_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List St
 
 /-- The skeleton of the verifier's body at a layout and a rate. -/
 def skBodyFull (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++
     skRing ++ ([.sample] ++ skWhirFull layout.stackLog ρ)
 
 /-- **The verifier's body's skeleton**, fixed by the layout and the rate, the bytecode's value
@@ -124,7 +124,7 @@ theorem skel_veBodyG (ev : List K → List E → E → VerifierProgram Unit)
     (ρ : ℕ) : SkelP (veBodyG ev pd layout ρ) (skBodyFull layout ρ) fun _ ↦ True := by
   unfold veBodyG
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_commitStack _ _ _).bind fun _ _ ↦ (skel_readOod _).bind fun _ _ ↦
+  exact ((skel_commitStack _ _ _).bind fun _ _ ↦
     (skel_frontProg ev hev layout pd).bind fun r _ ↦ (skel_ringSwitch _ _).bind fun y _ ↦
     skel_verifyStackedOpeningG _ _ _).mono (by simp [skBodyFull, List.append_assoc]) fun _ h ↦ h
 

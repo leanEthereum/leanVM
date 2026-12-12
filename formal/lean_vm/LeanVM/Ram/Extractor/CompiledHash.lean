@@ -1,16 +1,16 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledUpTo
-public import LeanVM.Protocol.Extraction.AS.Fast.HashIndex
+public import LeanVM.Protocol.Extraction.AS.Fast.ExtractL
 import LeanVM.Ram.Compiler
 import LeanVM.Ram.Extractor.CompiledLift
 import LeanVM.Ram.Lang.Query
 
 /-!
-# The fast extractor compiled: the bytecode's hash on its own table
+# The fast extractor compiled: the seed among the replay's paths
 
-`AS/Fast/HashIndex.lean`: a query into table `tagHash` (`fwdHStepD`) and the seed whose hash reads
-it (`seedHD`).
+`AS/Fast/SeedPath.lean`: the paths' inputs indexed (`inpIndexD`) and the walk along the bytes the
+seed hashes (`walkD`); the seed (`seedPD`, `AS/Fast/ExtractL.lean`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -22,9 +22,11 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 @[expose] public section
 
-ram_compile fwdHStepDC := fwdHStepD
+ram_compile inpIndexDC measure fun j _ ↦ j := inpIndexD
 
-ram_compile seedHDC := seedHD
+ram_compile walkDC measure fun _ k _ _ ↦ k := walkD
+
+ram_compile seedPDC := seedPD
 
 end
 

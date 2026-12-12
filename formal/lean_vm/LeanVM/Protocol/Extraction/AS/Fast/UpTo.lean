@@ -57,18 +57,15 @@ def skelReplayUpToD (d : Dict) : List Op → List E → ReplayState → List EvP
         ((none, none) :: u.1, u.2)
       | none => ([], .grind b :: sk, s)
     | _, _ => ([], .grind b :: sk, s)
-  | .commit height width row :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none =>
-      match takeScalar rest0 with
-      | some (x1, rest) =>
-        match absorbD d s.sponge x0 dsObserve with
-        | some sp0 =>
-          match absorbD d sp0 x1 dsObserve with
-          | some sp1 =>
-            let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width, row)]
-            let u := skelReplayUpToD d sk [] ⟨sp1, rest, roots⟩
-            ((none, none) :: u.1, u.2)
-          | none => ([], .commit height width row :: sk, s)
+  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      match absorbD d s.sponge (digestHalves root).1 dsObserve with
+      | some sp0 =>
+        match absorbD d sp0 (digestHalves root).2 dsObserve with
+        | some sp1 =>
+          let roots := s.roots ++ [(root, height, width, row)]
+          let u := skelReplayUpToD d sk [] ⟨sp1, rest, roots⟩
+          ((none, none) :: u.1, u.2)
         | none => ([], .commit height width row :: sk, s)
       | none => ([], .commit height width row :: sk, s)
     | _, _ => ([], .commit height width row :: sk, s)
@@ -125,25 +122,20 @@ theorem skelReplayUpToD_eq (d : Dict) : ∀ (sk : List Op) (cs : List E) (s : Ve
         simp only [Option.map_some, ih, upToD, List.map_cons]
         rfl
     | commit ht w row =>
-      rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+      rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
         rcases hg : s.sponge.ground with _ | g <;>
         simp only [skelReplayUpToD, skelReplayUpTo, opStep, ReplayState.of, hs, hg, absorbD_eq] <;>
         try rfl
-      rcases takeScalar rest0 with _ | ⟨x1, rest⟩
+      rcases absorb (m := Option) (fwdD d) s.sponge (digestHalves root).1 dsObserve with _ | sp0
       · rfl
-      · dsimp only
-        rcases absorb (m := Option) (fwdD d) s.sponge x0 dsObserve with _ | sp0
+      · simp only [Option.bind_some]
+        rcases absorb (m := Option) (fwdD d) sp0 (digestHalves root).2 dsObserve with _ | sp1
         · rfl
-        · simp only [Option.bind_some]
-          rcases absorb (m := Option) (fwdD d) sp0 x1 dsObserve with _ | sp1
-          · rfl
-          · have ih := skelReplayUpToD_eq d sk []
-              { s with
-                sponge := sp1, proof := rest,
-                roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, row)] }
-            simp only [ReplayState.of] at ih
-            simp only [Option.map_some, ih, upToD, List.map_cons]
-            rfl
+        · have ih := skelReplayUpToD_eq d sk []
+            { s with sponge := sp1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
+          simp only [ReplayState.of] at ih
+          simp only [Option.map_some, ih, upToD, List.map_cons]
+          rfl
     | query i depth count =>
       rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
         simp only [skelReplayUpToD, skelReplayUpTo, opStep, ReplayState.of, hr] <;> try rfl
@@ -169,12 +161,10 @@ def skelBlindD : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
   | .grind _ :: sk, b, roots => match takeScalar b with
     | some (_, rest) => (skelBlindD sk rest roots).map fun r ↦ ((none, none) :: r.1, r.2)
     | none => none
-  | .commit height width row :: sk, b, roots => match takeScalar b with
-    | some (x0, rest0) => match takeScalar rest0 with
-      | some (x1, rest) =>
-        let roots' := roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width, row)]
-        (skelBlindD sk rest roots').map fun r ↦ ((none, none) :: r.1, r.2)
-      | none => none
+  | .commit height width row :: sk, b, roots => match takeDigest b with
+    | some (root, rest) =>
+      (skelBlindD sk rest (roots ++ [(root, height, width, row)])).map fun r ↦
+        ((none, none) :: r.1, r.2)
     | none => none
   | .query _ _ _ :: sk, b, roots =>
     (skelBlindD sk b roots).map fun r ↦ ((none, none) :: r.1, r.2)
@@ -200,13 +190,10 @@ theorem skelBlindD_eq : ∀ (sk : List Op) (b : Bytes) (roots : List (Digest256 
       rfl
   | .commit height width row :: sk, b, roots => by
     simp only [skelBlindD, skelBlind]
-    rcases takeScalar b with _ | ⟨x0, rest0⟩
+    rcases takeDigest b with _ | ⟨root, rest⟩
     · rfl
-    · simp only [Option.bind_some]
-      rcases takeScalar rest0 with _ | ⟨x1, rest⟩
-      · rfl
-      · simp only [Option.bind_some, skelBlindD_eq sk rest _, Option.map_map]
-        rfl
+    · simp only [Option.bind_some, skelBlindD_eq sk rest _, Option.map_map]
+      rfl
   | .query _ _ _ :: sk, b, roots => by
     simp only [skelBlindD, skelBlind, skelBlindD_eq sk b roots, Option.map_map]
     rfl
@@ -290,11 +277,11 @@ theorem levelsKnown_le (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.Le
     · exact Nat.div_le_self _ _
     · rename_i hn
       have := levelsKnown_le logN (index + 1) (A + level.fold) (next :: rest)
-        (n - (skFoldRounds level.fold).length -
+        (n - (skFolds level.fold).length -
           (skMidTail logN index (A + level.fold) level next).length)
-      have hf : level.fold ≤ (skFoldRounds level.fold).length := by
-        rw [length_skFoldRounds]
-        exact Nat.le_mul_of_pos_right _ skFoldRound_length_pos
+      have hf : level.fold ≤ (skFolds level.fold).length := by
+        rw [length_skFolds]
+        omega
       omega
 
 /-- **The rounds known are at most the events counted.** -/
