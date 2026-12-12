@@ -7,16 +7,8 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.Start
 public import LeanVM.Guest.Core
-public import LeanVM.Protocol.EndToEnd.Complete.Public
+import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
 # The public input
@@ -36,7 +28,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 theorem one_eq_ofK : (1 : E) = ofK 1 := rfl
 
 /-- A word of the memory at `g^i` is a load through the pointer `1` at offset `i`. -/
-theorem loadHolds_one {rd : Reader} {i : ℕ} {d : E} (h : rd (addressOfIndex i) = some d) :
+theorem loadHolds_one {rd : K → Option E} {i : ℕ} {d : E} (h : rd (addressOfIndex i) = some d) :
     LoadHolds rd 1 i d := by
   refine ⟨(isInK_iff 1).mpr ⟨1, one_eq_ofK⟩, ?_⟩
   rw [one_eq_ofK, limb_ofK]

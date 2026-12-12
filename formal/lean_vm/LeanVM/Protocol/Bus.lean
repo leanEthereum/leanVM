@@ -9,15 +9,15 @@
 module
 
 public import LeanVM.Protocol.Fingerprint
-import LeanVM.Protocol.Spine.Slots
-public import LeanVM.Protocol.Stack
+public import LeanVM.Protocol.Spine.Slots
+import LeanVM.Protocol.Stack
 public import LeanVM.Protocol.ToArkLib.GrandProduct
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.Spine.Slots
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 
 /-!
 # The bus phase
@@ -228,7 +228,7 @@ structure Conditions : Prop where
   /-- The count side fits in the push side's depth. -/
   count_fits : leafCount I 2 ≤ 2 ^ I.μBus
   /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1).
-  The linear fingerprint's padding leaves no longer need it (Proposition `prop:pad`). -/
+  The linear fingerprint's padding leaves do not need it (Proposition `prop:pad`). -/
   separator : ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
     ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r'
 
@@ -456,14 +456,14 @@ private theorem evalMle_coordCell (q : Column I.μ) {κ : ℕ} (co : Coord I.toS
     exact evalMle_replicate _ z
   | known col =>
     refine congrArg (evalMle · z) (Vector.ext fun i hi ↦ ?_)
-    simp [M3Instance.coordCell, CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase,
+    simp [M3Instance.coordCell, CMlPolynomialEval.map,
       Vector.get_eq_getElem]
   | committed c h =>
     have ht : (Vector.ofFn fun x ↦ ofK (I.coordCell q (.committed c h) x)) =
         Vector.cast (congrArg (2 ^ ·) h)
           (CMlPolynomialEval.map (algebraMap K E) (I.column q c).values) :=
       Vector.ext fun i hi ↦ by
-        simp [M3Instance.coordCell, CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase,
+        simp [M3Instance.coordCell, CMlPolynomialEval.map,
           Vector.get_eq_getElem]
     rw [ht, coordEval, eval₂Mle, ← evalMle_cast h _ (Vector.cast h.symm z), Vector.cast_cast,
       Vector.cast_rfl]
@@ -512,7 +512,7 @@ private theorem evalMle_leaf_count (α : Fin 16 → E) (β : E) (q : Column I.μ
       (if I.rows j ≤ x.val then (1 : E) else 0) * (1 - ofK (I.padRow j c))) z = _
   refine (evalMle_add_padInd _ _ _ z).trans (congrArg (· + _) ?_)
   refine congrArg (evalMle · z) (Vector.ext fun i hi ↦ ?_)
-  simp [CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase, Vector.get_eq_getElem]
+  simp [CMlPolynomialEval.map, Vector.get_eq_getElem]
 
 /-- A block's leaves have the extension `leafEval`. -/
 private theorem Source.evalMle_leaf (α : Fin 16 → E) (β : E) (q : Column I.μ) (src : Source I)
@@ -700,10 +700,10 @@ theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fi
   cases src with
   | flush j f =>
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hu
-    have hrow := hp j x (of_decide_eq_true (List.mem_filter.mp hx).2)
+    have hrow := (hp j x (of_decide_eq_true (List.mem_filter.mp hx).2)).2.2 f
     show 1 - fingerprint α (padDiff q j f x) = 1
     rw [padDiff, fingerprint_sub]
-    simp only [flushTuple, hrow, padTuple]
+    simp only [flushTuple, flushPolys, hrow, padTuple]
     ring
   | boundary b => cases hu
   | count j c => cases hu
@@ -757,7 +757,7 @@ theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin 16 → E) (β : E)
     at hx
   by_cases hr : I.rows j ≤ x.val
   · have hcell : (I.column q ⟨j, c⟩).values.get x = I.padRow j c :=
-      congrFun (hp j x hr) c
+      (hp j x hr).2.1 c hc
     have hi : padInd j x = 1 := by simp [padInd, hr]
     rw [hcell, hi, one_mul, add_sub_cancel] at hx
     exact one_ne_zero hx
@@ -1022,7 +1022,8 @@ theorem leaf_decomposition {I : M3Instance} (h : Conditions I) (k : Fin 3) (α :
         (src I k b).leafEval α β q ((blocks I k).lowPoint (h.fits k) b ζ)) +
       (1 + ∑ b, (blocks I k).selectorWeight (h.fits k) b ζ) := by
   rw [sideLeaves, Blocks.stack_eval_ambient_one]
-  refine congrArg (· + _) (Finset.sum_congr rfl fun b _ ↦ ?_)
+  refine congrArg (· + (1 + ∑ b, (blocks I k).selectorWeight (h.fits k) b ζ))
+    (Finset.sum_congr rfl fun b _ ↦ ?_)
   exact congrArg _ (Source.evalMle_leaf α β q (src I k b) _)
 
 namespace Bus
@@ -1086,7 +1087,7 @@ private theorem coordValue_eq (h : Conditions I) (q : Column I.μ) (ζ : Vector 
     apply Vector.ext
     intro n hn
     simp only [Vector.getElem_cast, Gkr.lowPoint]
-    erw [Vector.getElem_ofFn, Vector.getElem_ofFn]
+    simp only [Vector.getElem_ofFn]
 
 /-- A boundary block of a side is one of the instance's, of the push or pull side. -/
 private theorem mem_boundary_of_mem {k : Fin 3} {b : BoundaryBlock I.toShape}

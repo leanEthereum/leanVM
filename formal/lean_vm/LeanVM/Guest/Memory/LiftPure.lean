@@ -9,6 +9,9 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Pure functions, placed

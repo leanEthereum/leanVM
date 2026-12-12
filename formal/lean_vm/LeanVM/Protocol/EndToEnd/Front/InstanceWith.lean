@@ -56,6 +56,16 @@ abbrev leanIsaWith (prog : LeanIsaProgram) (s : Sizes)
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
+/-- **The deployed region gives the deployed instance.** -/
+theorem leanIsaWith_some :
+    leanIsaWith prog s (some (keccakRegion prog s)) = leanIsaInstance prog s := rfl
+
+/-- A claim's meaning at the deployed region is the deployed instance's. -/
+theorem holds_leanIsaWith_some (q : Column (leanIsaμ prog s)) (c : Col)
+    (z : Vector E (kappa prog s c)) (v : E) :
+    (⟨c, z, v⟩ : ColumnClaim (leanIsaWith prog s (some (keccakRegion prog s)))).Holds q ↔
+      (⟨c, z, v⟩ : ColumnClaim (leanIsaInstance prog s)).Holds q := Iff.rfl
+
 /-- **The leaf counts do not depend on the region.** -/
 theorem leafCount_leanIsaWith (fl fl' : Option (KeccakRegion (shape prog s))) (k : Fin 3) :
     Bus.leafCount (leanIsaWith prog s fl) k = Bus.leafCount (leanIsaWith prog s fl') k := by

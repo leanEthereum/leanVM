@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Prog
-public import LeanVM.Protocol.Compile.SpecRules.Cert
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import LeanVM.Protocol.ToCompPoly.PowerBatching
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Guest.Batch.Sound
+import LeanVM.Protocol.Whir.Complete.Tables
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The batching's doom specification

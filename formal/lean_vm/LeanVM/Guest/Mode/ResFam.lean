@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Guest.Mode.ResRef
-public import LeanVM.Guest.WalkWindows
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Offset
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The reference's `XOR` and a power's divisor
@@ -12,7 +14,7 @@ nonzero.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 
 @[expose] public section

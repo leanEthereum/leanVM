@@ -8,12 +8,12 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.Spec
-import LeanVM.Protocol.EndToEnd.Sound.Frame
+public import VCVio.OracleComp.QueryTracking.WriterCost
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
+import LeanVM.Protocol.EndToEnd.Sound.Frame
 
 /-!
 # The opening, cut at the final polynomial

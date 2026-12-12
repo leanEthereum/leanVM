@@ -1,6 +1,25 @@
 """`child_claim_list_mono_last`'s rules: the ghost family `ml`."""
 import re
-from fnrules import I, lean_def
+from fnrules import I, lean_def, guest_const
+from sigseed import cell, num, run, sig  # noqa: F401
+
+# a claim's cells in the table, the reads' stride (`CoreMode.claimStride`)
+_CC = guest_const('CLAIM_CELLS')
+
+_ST, _GROUP = guest_const('KECCAK_STATE'), guest_const('CLAIM_GROUP')
+# the caller's table (its cell `2`), read below its `limit` (its cell `5`)
+_TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 5) 0)', _CC, d) for d in range(_CC)]
+
+
+def _last(k):
+    """`child_claim_list_mono_last__L{k}(rec, region, mark, limit)`: the record's state and walk, the caller's table
+    read for `k` claims."""
+    st = [run(cell(0, [(2, 1)]), num(0), num(_ST + 2), 1, 0)]
+    return sig(range(6), None, [6, 7], preR=st + (_TABLE if k else []), postR=st)
+
+
+CONTRACTS = {'child_claim_list_mono_last__L%d' % k: _last(k) for k in range(_GROUP)}
+
 
 # its reads' shape (`CoreMode.mlSub`) and its links (`CoreMode.mlGl`), as its Lean data says: entry, first gap, the
 # gaps' stride, the bound parameter, the caller's cells linked `(d, slot, k)`
@@ -14,14 +33,14 @@ def ml_k(k):
 
 
 def sub(k, c):
-    """`CoreMode.mlSub`: its read of claim `jj`'s entry `c`, the run of its caller's table (its ghost, stride 4, below
+    """`CoreMode.mlSub`: its read of claim `jj`'s entry `c`, the run of its caller's table (its ghost, stride `CLAIM_CELLS`, below
     the exponent of its parameter `limit`), or None."""
     kk = ml_k(k)
     bs, off = c
-    jj = off // 4
-    if kk is None or jj >= kk or tuple(bs) != ((ENT, 1),) + tuple((GAP + STRIDE * i, 4) for i in range(jj + 1)):
+    jj = off // _CC
+    if kk is None or jj >= kk or tuple(bs) != ((ENT, 1),) + tuple((GAP + STRIDE * i, _CC) for i in range(jj + 1)):
         return None
-    return ('sub', c, ((((I.GB, 1),), off % 4), 4, ('num', 0), ('val', LIMIT)))
+    return ('sub', c, ((((I.GB, 1),), off % _CC), _CC, ('num', 0), ('val', LIMIT)))
 
 
 def ghost(k, r):

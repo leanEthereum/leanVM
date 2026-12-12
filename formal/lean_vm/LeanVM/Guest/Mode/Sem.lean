@@ -1,8 +1,13 @@
 module
 
 public import LeanVM.Guest.Mode.Abs
-public import LeanVM.Guest.Mode.Frame
-public import LeanVM.Prover.ExecuteCompleteLog
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Prover.ExecuteCompleteLog
+public import LeanVM.Prover.ExecuteMem
+import LeanVM.Prover.ExecuteOp
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
 
 /-!
 # What the mode walk's state means

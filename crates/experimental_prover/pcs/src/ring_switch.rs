@@ -31,7 +31,7 @@
 //!   bit_i(packed[y])`, the MLE of the i-th bit-slice at the suffix point, is
 //!   supplied by the caller on both sides, which is where it was transmitted
 //!   and checked (the Keccak reduction sends them and checks them against its
-//!   last claim). This module therefore reads nothing off the stream and only has
+//!   last claim). This module therefore reads nothing from the proof and only has
 //!   to bind the slices to the commitment.
 //!
 //! ## Protocol (prover)
@@ -381,16 +381,16 @@ pub struct RingSwitchProveState {
 /// The slices are NOT sent here: the caller has already bound them (the Keccak
 /// reduction sends them itself), which is what lets this
 /// phase touch no transcript at all. `precomputed_s_hat_v` is `None` only for a
-/// caller that wants them folded out of the witness instead.
+/// caller that wants them folded out of the witness instead. `packed_witness` may
+/// stop short of `2^|suffix_point|` words, zero past it.
 pub fn prove_prepare(
     packed_witness: &[F64],
     suffix_point: &[F128],
     precomputed_s_hat_v: Option<&[F128]>,
 ) -> RingSwitchProveState {
-    assert_eq!(
-        packed_witness.len(),
-        1usize << suffix_point.len(),
-        "packed witness must have 2^|suffix_point| words"
+    assert!(
+        packed_witness.len() <= 1usize << suffix_point.len(),
+        "packed witness must have at most 2^|suffix_point| words"
     );
     let s_hat_v = match precomputed_s_hat_v {
         Some(v) => v.try_into().expect("one slice per packing bit"),
@@ -412,7 +412,7 @@ pub fn prove_prepare(
 mod tests {
     use super::*;
     use crate::pack::LOG_PACKING;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Pack bit `64 * y + i` of `bits` into bit `i` of word `y`.
     fn pack_witness(bits: &[bool]) -> Vec<F64> {
@@ -422,13 +422,13 @@ mod tests {
 
     #[test]
     fn deferred_batch_matches_materialized_weights() {
-        let mut rng = Rng::new(0xdec0_de01_2345_6789);
-        let point = rng.ext_vec(10);
-        let coordinate_weights = std::array::from_fn(|_| rng.ext());
-        let lambdas = [rng.ext(), rng.ext()];
+        let mut rng = StdRng::seed_from_u64(0xdec0_de01_2345_6789);
+        let point: Vec<F128> = (0..10).map(|_| rng.random()).collect();
+        let coordinate_weights = rng.random();
+        let lambdas = [rng.random(), rng.random()];
         let states = (0..2)
             .map(|_| RingSwitchProveState {
-                s_hat_v: std::array::from_fn(|_| rng.ext()),
+                s_hat_v: rng.random(),
                 point: point.clone(),
             })
             .collect::<Vec<_>>();
@@ -467,10 +467,10 @@ mod tests {
     /// drifts, the guest computes a different opening target than the prover.
     #[test]
     fn column_weights_match_the_row_side_linearized_map() {
-        let mut rng = Rng::new(0xF00D_BEEF_1234_5678);
+        let mut rng = StdRng::seed_from_u64(0xF00D_BEEF_1234_5678);
         for _ in 0..4 {
-            let challenges = std::array::from_fn(|_| rng.ext());
-            let s_hat_v: [F128; PACKING_WIDTH] = std::array::from_fn(|_| rng.ext());
+            let challenges = rng.random();
+            let s_hat_v: [F128; PACKING_WIDTH] = rng.random();
 
             // Column side: sum_w weights[w] * t_w over the transposed K columns.
             let columns = transpose_s_hat(&s_hat_v);
@@ -493,9 +493,9 @@ mod tests {
     /// `C_{8p+b} = f_p·g_b^(2^(8p))`, the coefficient table a verifier builds.
     #[test]
     fn map_expands_to_its_coefficients() {
-        let mut rng = Rng::new(0x1234_5678_9abc_def0);
+        let mut rng = StdRng::seed_from_u64(0x1234_5678_9abc_def0);
         for _ in 0..4 {
-            let challenges: [F128; MAP_CHALLENGES] = std::array::from_fn(|_| rng.ext());
+            let challenges: [F128; MAP_CHALLENGES] = rng.random();
             let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
             let coefficients: [F128; PACKING_WIDTH] = std::array::from_fn(|k| {
                 let mut g_b = g[k % 8];
@@ -504,7 +504,7 @@ mod tests {
                 }
                 f[k / 8] * g_b
             });
-            let value = rng.ext();
+            let value = rng.random();
             let mut expanded = F128::ZERO;
             let mut frobenius = value;
             for coefficient in coefficients {
@@ -536,10 +536,10 @@ mod tests {
     #[test]
     fn s_hat_v_matches_bruteforce() {
         let m = 9;
-        let mut rng = Rng::new(1);
-        let bits = rng.bits(1usize << m);
+        let mut rng = StdRng::seed_from_u64(1);
+        let bits: Vec<bool> = (0..1usize << m).map(|_| rng.random()).collect();
         let packed = pack_witness(&bits);
-        let suffix_point = rng.ext_vec(m - LOG_PACKING);
+        let suffix_point: Vec<F128> = (0..m - LOG_PACKING).map(|_| rng.random()).collect();
         let eq_suffix = eq_table_serial(&suffix_point);
 
         let s_hat_v = fold_1b_rows(&packed, &eq_suffix);
@@ -562,10 +562,10 @@ mod tests {
     #[test]
     fn slices_factor_the_bit_mle() {
         let m = 10;
-        let mut rng = Rng::new(2);
-        let bits = rng.bits(1usize << m);
+        let mut rng = StdRng::seed_from_u64(2);
+        let bits: Vec<bool> = (0..1usize << m).map(|_| rng.random()).collect();
         let packed = pack_witness(&bits);
-        let point = rng.ext_vec(m);
+        let point: Vec<F128> = (0..m).map(|_| rng.random()).collect();
         let prefix_weights = eq_table_serial(&point[..LOG_PACKING]);
         let suffix_point = &point[LOG_PACKING..];
 

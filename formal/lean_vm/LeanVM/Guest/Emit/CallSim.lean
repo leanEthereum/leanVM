@@ -7,9 +7,13 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Local.Base
-public import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Local.Base
+import LeanVM.Guest.Emit.SelOk
+public import LeanVM.Guest.Emit.RunSim
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.GroupWithZero.Idempotent
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Calls, loop tails and returns

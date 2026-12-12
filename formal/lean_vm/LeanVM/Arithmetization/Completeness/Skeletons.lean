@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
+import Mathlib.Data.Nat.Notation
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ theorem Execution.runRows_le_steps {prog : LeanIsaProgram} {t : Execution prog} 
     (h : run prog t.memory t.stepCount Registers.initial = some rf) (op : Opcode) :
     t.runRows op ≤ t.stepCount := by
   unfold Execution.runRows
-  refine (List.length_filter_le _ _).trans ?_
+  refine Nat.le_trans (List.length_filter_le _ _) ?_
   rw [List.length_dropLast, Execution.regs_length h]
   simp
 

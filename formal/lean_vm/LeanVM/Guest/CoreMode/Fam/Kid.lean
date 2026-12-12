@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
 
 /-!
 # A callee's returns
@@ -36,7 +37,10 @@ theorem kid_rets (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     ∀ k < c.rets.length, r.img.read (addressOfIndex (kfp + (2 + c.args.length + k))) =
       some (σ (c.rets.getD k (.n 0))) := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  rcases insts_good r.T _ r.hdr (Covers.valid hH.toHonest hXh.covers) I hI with ⟨args, rets, hv⟩ | ⟨_, _, hph⟩
+  swap
+  · rw [ht] at hph; cases hph
+  rw [ht] at hv
   obtain ⟨fn', hf', -, es', vs', hw', -, -, hkv⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hw] at hw'

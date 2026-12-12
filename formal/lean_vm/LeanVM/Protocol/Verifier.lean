@@ -1,17 +1,13 @@
 /-
   LeanVM.Protocol.Verifier
 
-  The leanVM verifier (`Statement.Verifier.Lib`) on its files: decoding the bytecode, the public
-  input and the scalar stream.
+  The leanVM verifier (`Statement.Verifier.Lib`) on its files: decoding the bytecode and the public
+  input.
 -/
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+public import Statement.Verifier.Transcript
 
 /-!
 # The verifier on its files
@@ -33,12 +29,9 @@ open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 ## Decoding the files
 
 * `bytecode.bin`: the bytecode table, 8 little-endian bytes per `K` word (`decodeWords`);
-* `public_input.bin`: the 32 bytes of the public input digest (`decodeDigest`);
-* `stream.bin`: the scalar stream, 16 bytes per `E` element, its two limbs in order
-  (`decodeScalars`).
+* `public_input.bin`: the 32 bytes of the public input digest (`decodeDigest`).
 
-The Merkle openings are read by `leanvm-verify` (`readPhasesFile`) or from the wire encoding
-(`Proof.fromBytes`, `LeanVM.Wire.Encoding`).
+The proof is its file's bytes.
 -/
 
 /-! ### Words -/
@@ -49,7 +42,8 @@ def laneOfBytes (b : Bytes) : UInt64 :=
 
 /-- Read `n` values of `size` bytes each with `decode`, and the bytes after them; `none` if the
 bytes run out (checked on the next `size` bytes, not on the length of all the rest). -/
-def readMany {α : Type} (size : ℕ) (decode : Bytes → α) : ℕ → Bytes → Option (List α × Bytes)
+def readMany {α : Type} (size : Nat) (decode : Bytes → α) :
+    Nat → Bytes → Option (List α × Bytes)
   | 0, b => some ([], b)
   | n + 1, b =>
     if (b.take size).length = size then
@@ -63,13 +57,10 @@ def kOfBytes (b : Bytes) : K := K.ofLane (laneOfBytes b)
 def digestOfBytes (b : Bytes) : Digest256 :=
   Vector.ofFn fun j : Fin 4 ↦ laneOfBytes (b.drop (8 * j))
 
-/-- The scalar of 16 bytes, two little-endian limbs. -/
-def eOfBytes (b : Bytes) : E := E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8))
-
 /-! ### The files -/
 
 /-- Read exactly the whole of a byte string as values of `size` bytes. -/
-def decodeAll {α : Type} (size : ℕ) (decode : Bytes → α) (b : Bytes) : Option (List α) :=
+def decodeAll {α : Type} (size : Nat) (decode : Bytes → α) (b : Bytes) : Option (List α) :=
   match readMany size decode (b.length / size) b with
   | some (xs, []) => some xs
   | _ => none
@@ -80,9 +71,6 @@ def decodeWords (b : Bytes) : Option (List K) := decodeAll 8 kOfBytes b
 /-- `public_input.bin`: the 32-byte public input. -/
 def decodeDigest (b : Bytes) : Option Digest256 :=
   if b.length = 32 then some (digestOfBytes b) else none
-
-/-- `stream.bin`: the scalars. -/
-def decodeScalars (b : Bytes) : Option (List E) := decodeAll 16 eOfBytes b
 
 end
 end LeanVM.Protocol.Verifier

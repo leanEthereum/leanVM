@@ -1,6 +1,12 @@
 module
 
 public import LeanVM.Ram.Decoder.CompiledRead
+public import LeanVM.Guest.DecodeR.Whir
+public import LeanVM.Ram.Extractor.CompiledUpTo
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
+import LeanVM.Ram.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: a child's proof

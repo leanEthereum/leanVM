@@ -7,10 +7,13 @@
 
 module
 
-public import LeanVM.Prover.Ntt
+import LeanVM.Prover.Ntt
 public import LeanVM.Protocol.Extraction.Extractor
 import LeanVM.Protocol.Extraction.Novel
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Whir.NovelBasis
+public import Statement.Prover.Ntt
+import CompPoly.Univariate.Raw.Core
 
 /-!
 # Novel-basis polynomials and the transforms

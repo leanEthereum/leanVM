@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidCoverAt
+import LeanVM.Guest.B1.Main.KidCoverAt
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Interface
 
 /-!
 # A child's statement digest, bounded

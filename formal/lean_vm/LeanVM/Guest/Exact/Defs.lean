@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.Memory.Fresh
 public import Statement.Prover.Execute
+import Common.FieldLaws
 
 /-!
 # Exact hints

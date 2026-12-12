@@ -850,17 +850,15 @@ mod neon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Every row width against the byte-table fold, the rows given as byte columns.
     #[test]
     fn fold_columns_matches_lookup() {
-        fn check<const CHUNKS: usize>(rng: &mut Rng) {
-            let weights: Vec<F128> = (0..8 * CHUNKS).map(|_| rng.ext()).collect();
+        fn check<const CHUNKS: usize>(rng: &mut impl Rng) {
+            let weights: Vec<F128> = (0..8 * CHUNKS).map(|_| rng.random()).collect();
             let (fold, tables) = (BitFold::new(&weights), lookup_tables(&weights));
-            let rows: Vec<[u8; CHUNKS]> = (0..BLOCK)
-                .map(|_| std::array::from_fn(|_| rng.next_u64() as u8))
-                .collect();
+            let rows: Vec<[u8; CHUNKS]> = (0..BLOCK).map(|_| rng.random()).collect();
             let cols: [[u8; BLOCK]; CHUNKS] = std::array::from_fn(|j| std::array::from_fn(|p| rows[p][j]));
             let mut out = [F128::ZERO; BLOCK];
             fold.fold_columns(&cols, &mut out);
@@ -868,7 +866,7 @@ mod tests {
                 assert_eq!(out[p], fold_row_lookup(&tables, row), "CHUNKS={CHUNKS}, row {p}");
             }
         }
-        let mut rng = Rng::new(0xB17_F01D);
+        let mut rng = StdRng::seed_from_u64(0xB17_F01D);
         check::<8>(&mut rng);
         check::<16>(&mut rng);
         check::<32>(&mut rng);
@@ -879,13 +877,11 @@ mod tests {
     /// Rows of 16 bytes against the byte-table fold, full and short blocks.
     #[test]
     fn fold_block_matches_lookup() {
-        let mut rng = Rng::new(0x0009_A12B);
-        let weights: Vec<F128> = (0..128).map(|_| rng.ext()).collect();
+        let mut rng = StdRng::seed_from_u64(0x0009_A12B);
+        let weights: Vec<F128> = (0..128).map(|_| rng.random()).collect();
         let (fold, tables) = (BitFold::new(&weights), lookup_tables(&weights));
         for len in [BLOCK, 5] {
-            let rows: Vec<[u8; 16]> = (0..len)
-                .map(|_| std::array::from_fn(|_| rng.next_u64() as u8))
-                .collect();
+            let rows: Vec<[u8; 16]> = (0..len).map(|_| rng.random()).collect();
             let mut out = [F128::ZERO; BLOCK];
             fold.fold_block(&rows, &mut out);
             for p in 0..len {
@@ -898,11 +894,11 @@ mod tests {
     /// The byte tables against the definition: the sum of the weights of the set bits.
     #[test]
     fn lookup_matches_definition() {
-        let mut rng = Rng::new(0x5E7_B175);
-        let weights: Vec<F128> = (0..64).map(|_| rng.ext()).collect();
+        let mut rng = StdRng::seed_from_u64(0x5E7_B175);
+        let weights: Vec<F128> = (0..64).map(|_| rng.random()).collect();
         let tables = lookup_tables(&weights);
         for _ in 0..64 {
-            let row: [u8; 8] = std::array::from_fn(|_| rng.next_u64() as u8);
+            let row: [u8; 8] = rng.random();
             // Bit s of the row is bit s % 8 of byte s / 8.
             let direct = (0..64)
                 .filter(|s| (row[s / 8] >> (s % 8)) & 1 == 1)

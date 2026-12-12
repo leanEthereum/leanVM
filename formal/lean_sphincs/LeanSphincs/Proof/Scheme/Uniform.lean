@@ -1,0 +1,76 @@
+module
+
+public import LeanSphincs.Proof.Generic.Definitions
+public import LeanSphincs.Proof.Scheme.Basic
+public import LeanSphincs.Proof.Base.Probability
+
+@[expose] public section
+
+/-! Uniform bit extraction. -/
+namespace leanSphincs
+
+variable [Params]
+open OracleComp OracleSpec ENNReal
+theorem hashOutput_eq_of_extract {width : Nat} (hwidth : width ≤ hashOutputBits) {x y : HashOutput}
+    (hlow : x.extractLsb' 0 width = y.extractLsb' 0 width)
+    (hhigh : x.extractLsb' width (hashOutputBits - width)
+      = y.extractLsb' width (hashOutputBits - width)) : x = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  by_cases hlt : i < width
+  · have := congrArg (fun b : BitVec width => b.getLsbD i) hlow
+    simpa [BitVec.getLsbD_extractLsb', hlt] using this
+  · have hshift : i - width < hashOutputBits - width := by omega
+    have := congrArg (fun b : BitVec (hashOutputBits - width) => b.getLsbD (i - width)) hhigh
+    simp only [BitVec.getLsbD_extractLsb', hshift, decide_true, Bool.true_and] at this
+    rwa [show width + (i - width) = i by omega] at this
+
+def splitHashOutput (width : Nat) (output : HashOutput) :
+    BitVec width × BitVec (hashOutputBits - width) :=
+  (output.extractLsb' 0 width,
+    output.extractLsb' width (hashOutputBits - width))
+
+theorem splitHashOutput_injective {width : Nat} (hwidth : width ≤ hashOutputBits) :
+    Function.Injective (splitHashOutput width) := by
+  intro left right heq
+  apply hashOutput_eq_of_extract hwidth
+  · exact congrArg Prod.fst heq
+  · exact congrArg Prod.snd heq
+
+theorem splitHashOutput_bijective {width : Nat} (hwidth : width ≤ hashOutputBits) :
+    Function.Bijective (splitHashOutput width) := by
+  apply (Fintype.bijective_iff_injective_and_card _).2
+  refine ⟨splitHashOutput_injective hwidth, ?_⟩
+  rw [Fintype.card_prod, Fintype.card_bitVec, Fintype.card_bitVec, Fintype.card_bitVec, ← pow_add]
+  congr
+  omega
+
+noncomputable def splitHashOutputEquiv (width : Nat) (hwidth : width ≤ hashOutputBits) :
+    HashOutput ≃ BitVec width × BitVec (hashOutputBits - width) :=
+  Equiv.ofBijective (splitHashOutput width) (splitHashOutput_bijective hwidth)
+
+theorem evalDist_hashOutput_extract_uniform {width : Nat} (hwidth : width ≤ hashOutputBits) :
+    ((fun output : HashOutput => output.extractLsb' 0 width) <$>
+        ($ᵗ HashOutput : ProbComp HashOutput)) =ᵈ ($ᵗ BitVec width : ProbComp (BitVec width)) := by
+  let split := splitHashOutput width
+  have hmap :
+      (fun output : HashOutput => output.extractLsb' 0 width) <$>
+          ($ᵗ HashOutput : ProbComp HashOutput) =
+        Prod.fst <$> (split <$> ($ᵗ HashOutput : ProbComp HashOutput)) := by
+    simp [Functor.map_map, split, splitHashOutput]
+  rw [hmap]
+  have hsplit :
+      (split <$> ($ᵗ HashOutput : ProbComp HashOutput)) =ᵈ ($ᵗ (BitVec width × BitVec (hashOutputBits - width)) :
+          ProbComp (BitVec width × BitVec (hashOutputBits - width))) :=
+    SampleableType.map_uniformSample_evalDistEq_of_bijective
+      (α := HashOutput) (β := BitVec width × BitVec (hashOutputBits - width))
+      (splitHashOutput_bijective hwidth)
+  refine (hsplit.map Prod.fst).trans (EvalDistEq.of_forall_prEvent_eq fun p => ?_)
+  rw [prEvent_map]
+  exact SampleableType.prEvent_uniformSample_fst p
+
+theorem evalDist_truncateHash_uniform :
+    (truncateHash <$> ($ᵗ HashOutput : ProbComp HashOutput)) =ᵈ ($ᵗ Digest : ProbComp Digest) := by
+  exact evalDist_hashOutput_extract_uniform (width := digestBits) digestBits_le_output
+
+end leanSphincs

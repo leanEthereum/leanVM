@@ -6,11 +6,15 @@
 
 module
 
-public import LeanVM.Guest.EndExecXTrace
-public import LeanVM.Guest.Bridge.JumpCellsDeployed
-public import LeanVM.Guest.B2C.B2Final
 import LeanVM.Guest.B2C.ArmsFresh
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Bridge.JumpCells
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.B2C.Chain
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.B2C.CplPath
+import Clean.Circuit.Basic
 
 /-!
 # The chained `match`es' arms, one target cell per chain

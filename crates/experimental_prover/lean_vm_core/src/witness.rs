@@ -12,8 +12,7 @@ use verifier::Placement;
 /// from (the claims' selector coords, the PCS level ladder), while `n_lanes` counts
 /// the `2^(mu - LOG_BATCH)`-word lane blocks that actually carry data: the PCS
 /// commits `committed_len()` words and never encodes or hashes the zero tail past
-/// them. The level-0 openings leave out the zero words every opened row starts
-/// with, the absent lanes among them.
+/// them. The level-0 openings leave out the absent lanes' zero words.
 #[derive(Clone, Copy, Debug)]
 pub struct StackShape {
     pub mu: usize,
@@ -21,15 +20,6 @@ pub struct StackShape {
 }
 
 impl StackShape {
-    /// The shape of a stack of `2^mu` words holding these placements: the fewest lanes that cover them.
-    /// The columns tile from 0, so the padding is the tail: round it up to a whole lane and the lanes past that are
-    /// never committed at all.
-    pub fn new(mu: usize, placements: &[Option<Placement>]) -> Self {
-        let placed: usize = placements.iter().flatten().map(|p| 1 << p.variables).sum();
-        let n_lanes = placed.div_ceil(1 << (mu - crate::pcs::LOG_BATCH)).max(1);
-        StackShape { mu, n_lanes }
-    }
-
     /// Words actually committed: the placed columns rounded up to a whole lane.
     pub fn committed_len(&self) -> usize {
         // Both fields are `pub`, and in release the shift below would mask an
@@ -90,50 +80,4 @@ pub(crate) fn split_stack<'a>(
     }
     parallel::chunks_mut(rest, FILL_CHUNK, |_, pad| pad.fill(MaybeUninit::new(F64::ZERO)));
     windows
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The shape has to cover the placed columns with as few lanes as possible: the
-    /// prover commits `committed_len()` words, so anything short of `placed` would
-    /// leave a claim outside the commitment, and any extra whole lane is work the
-    /// change exists to avoid. `mu` stays the announced `2^mu` size both sides
-    /// derive their layout from.
-    #[test]
-    fn placements_cover_the_columns_in_the_fewest_lanes() {
-        let lanes = 1usize << crate::pcs::LOG_BATCH;
-        // A power-of-two total, one word over one, one just under, a virtual column
-        // in the middle, and a stack far below the MIN_STACKED_LOG floor.
-        let cases: [Vec<Option<usize>>; 5] = [
-            vec![Some(20), Some(20)],
-            vec![Some(20), Some(20), Some(0)],
-            vec![Some(20), Some(19), Some(18), Some(17)],
-            vec![Some(21), None, Some(19), None, Some(15)],
-            vec![Some(3), Some(2)],
-        ];
-        for kappas in cases {
-            let placed: usize = kappas.iter().flatten().map(|k| 1usize << k).sum();
-            let (placements, mu) = verifier::layout::placements_of(&kappas);
-            let shape = StackShape::new(mu, &placements);
-            let lane_block = 1usize << (shape.mu - crate::pcs::LOG_BATCH);
-
-            assert_eq!(
-                shape.mu,
-                crate::log2_ceil_usize(placed).max(crate::pcs::MIN_STACKED_LOG)
-            );
-            assert!((1..=lanes).contains(&shape.n_lanes), "lane count out of range");
-            assert!(shape.committed_len() >= placed, "columns must fit the commitment");
-            assert!(
-                shape.committed_len() - placed < lane_block,
-                "a whole lane of the commitment carries no data"
-            );
-            assert!(shape.committed_len() <= 1usize << shape.mu);
-            // And every column really does live inside those lanes.
-            for p in placements.iter().flatten() {
-                assert!(p.index as usize + (1usize << p.variables) <= shape.committed_len());
-            }
-        }
-    }
 }

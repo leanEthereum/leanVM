@@ -1,6 +1,4 @@
 import Lean
-import LeanVM.Prover.Fast.Arith
-import LeanVM.Prover.Fast.Sponge
 
 /-!
 # Copies of definitions, compiled with `E`'s word-level arithmetic
@@ -21,9 +19,13 @@ with `mulE` for `E`'s product, proved equal by induction and marked `@[csimp]` (
 `fast_copy_modules p₁ p₂ …` copies, callee-first, every definition of the modules whose name
 starts with one of the prefixes that multiplies in `E` or calls a definition that has or needs a
 copy, except a definition that already compiles as another (a `@[csimp]` lemma of
-`Statement/Fast/` or `fast_fields`); its callers wait for a recursive one's hand-written copy, so the copies are
+`Statement/Fast/`); its callers wait for a recursive one's hand-written copy, so the copies are
 written in rounds. `fast_copy_modules_final` copies them anyway, calling the definition itself;
 `fast_copy_modules_complete` fails instead, if one is left.
+
+The copier walks the environment's constants at every command, so this file imports only Lean,
+refers to `E`, `mulE` and `powE` (`Arith.lean`) by name, and is compiled to a native library that
+the build loads (`precompileModules`, `lakefile.toml`).
 -/
 
 namespace LeanVM.Prover.Fast
@@ -31,7 +33,7 @@ namespace LeanVM.Prover.Fast
 open Lean Meta Elab Command
 
 /-- `E`, the type whose products are replaced. -/
-def eType : Expr := mkConst ``LeanVM.Parameters.E
+def eType : Expr := mkConst `LeanVM.Parameters.E
 
 /-- Whether a type is `E`, up to reducible unfolding. -/
 def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
@@ -42,11 +44,11 @@ def rewriteArith (e : Expr) : MetaM Expr :=
     match t.getAppFnArgs with
     | (``HMul.hMul, #[α, β, γ, _, a, b]) =>
       if (← isE α) && (← isE β) && (← isE γ) then
-        return .done (mkApp2 (mkConst ``mulE) a b)
+        return .done (mkApp2 (mkConst `LeanVM.Prover.Fast.mulE) a b)
       return .continue
     | (``HPow.hPow, #[α, β, γ, _, a, n]) =>
       if (← isE α) && (← withReducible (isDefEq β (mkConst ``Nat))) && (← isE γ) then
-        return .done (mkApp2 (mkConst ``powE) a n)
+        return .done (mkApp2 (mkConst `LeanVM.Prover.Fast.powE) a n)
       return .continue
     | _ => return .continue)
 
@@ -95,7 +97,7 @@ def copyDecl (c : Name) (force : Bool) : MetaM Bool := do
 already replaced by a `@[csimp]` lemma. -/
 def copyable (env : Environment) (c : Name) : Bool :=
   !c.isInternal && !isMatcherCore env c &&
-    -- One that already compiles as another (`@[csimp]`, `Statement/Fast/`, `fast_fields`) keeps that.
+    -- One that already compiles as another (`@[csimp]`, `Statement/Fast/`) keeps that.
     !(Compiler.CSimp.ext.getState env).map.contains c &&
     match env.find? c with
     | some (.defnInfo _) => true

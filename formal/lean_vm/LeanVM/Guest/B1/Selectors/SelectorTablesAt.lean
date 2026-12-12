@@ -8,10 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Selectors.SelectorTablesComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
+import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Tables.FlatAt
 
 /-!
 # `selector_tables`, placed

@@ -61,7 +61,7 @@ pub struct Committed {
 }
 
 /// Commit a `K`-valued witness of `2^μ` words (`μ ≥ MIN_STACKED_LOG`, from
-/// [`verifier::layout::placements_of`]), bind its root into the transcript
+/// `verifier::layout::column_placements`), bind its root into the transcript
 /// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
@@ -72,7 +72,7 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
     let mu = shape.mu;
     assert!(
         mu >= MIN_STACKED_LOG,
-        "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by placements_of)"
+        "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by the stack layout)"
     );
     assert_eq!(
         witness.len(),
@@ -91,7 +91,7 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 }
 
 // The batching challenges are just `sample()`d inside the stacked opener: every
-// claim they combine is already bound: the values rode the stream
+// claim they combine is already bound: the values entered the proof
 // (`add_scalar`) during the bus / constraint sub-protocols or, for the
 // public-input claims, are functions of the seeded statement and a prior
 // challenge, the points are prior challenges, and the offsets are public
@@ -101,9 +101,9 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 /// public-input claims and the Keccak reduction's point claim, as block-sparse
 /// slot evaluations) AND the reduction's ring-switched claim (`ring`) in ONE stacked WHIR.
 /// The points become the opener's `point_claims`; the opening's Merkle data
-/// rides the transcript's phase list, not the scalar stream. The commitment root
-/// was already bound by [`commit`], and the point *values* either rode the
-/// stream or derive from the statement and prior challenges, so nothing extra
+/// is in the proof but not observed. The commitment root
+/// was already bound by [`commit`], and the point *values* are either in the
+/// proof or derive from the statement and prior challenges, so nothing extra
 /// is bound here.
 ///
 /// There is no plain (non-ring-switch) path: the witness ALWAYS carries a `q_keccak`

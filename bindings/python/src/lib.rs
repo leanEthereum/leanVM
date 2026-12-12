@@ -1,8 +1,3 @@
-// jemalloc configured for proving.
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use lean_pq::{sphincs, vrf, xmss, Message};
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
@@ -77,6 +72,22 @@ impl PyXmssSecretKey {
     }
 
     #[classmethod]
+    fn from_seed_pruned(
+        _cls: &Bound<'_, PyType>,
+        py: Python<'_>,
+        seed: &[u8],
+        first: xmss::LeafIndex,
+        last: xmss::LeafIndex,
+    ) -> PyResult<Self> {
+        let seed = fixed(seed, "seed")?;
+        Ok(Self {
+            inner: py
+                .detach(move || xmss::SecretKey::pruned(seed, first..=last))
+                .map_err(api_error)?,
+        })
+    }
+
+    #[classmethod]
     fn from_bytes(_cls: &Bound<'_, PyType>, py: Python<'_>, data: &[u8]) -> PyResult<Self> {
         Ok(Self {
             inner: py
@@ -115,12 +126,10 @@ impl PyXmssSecretKey {
         PyBytes::new(py, &self.inner.public_key().to_bytes())
     }
 
-    fn prepare(&self, py: Python<'_>, leaf_index: xmss::LeafIndex) {
-        py.detach(|| self.inner.prepare(leaf_index));
-    }
-
-    fn set_bottom_tree_cache_size(&self, size: usize) {
-        self.inner.set_bottom_tree_cache_size(size);
+    /// The first and the last leaf index the key signs at: every one unless pruned.
+    #[getter]
+    fn leaf_indices(&self) -> (xmss::LeafIndex, xmss::LeafIndex) {
+        self.inner.leaf_indices().into_inner()
     }
 
     fn sign<'py>(
@@ -130,7 +139,9 @@ impl PyXmssSecretKey {
         leaf_index: xmss::LeafIndex,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let message = self::message(message)?;
-        let signature = py.detach(|| self.inner.sign(&message, leaf_index));
+        let signature = py
+            .detach(|| self.inner.sign(&message, leaf_index))
+            .map_err(api_error)?;
         Ok(PyBytes::new(py, &signature.to_bytes()))
     }
 }
@@ -202,13 +213,13 @@ impl PyVrfKey {
         _cls: &Bound<'_, PyType>,
         py: Python<'_>,
         seed: &[u8],
-        start: vrf::Slot,
-        end: vrf::Slot,
+        first: vrf::Slot,
+        last: vrf::Slot,
     ) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
             inner: py
-                .detach(move || vrf::Key::pruned(seed, start..end))
+                .detach(move || vrf::Key::pruned(seed, first..=last))
                 .map_err(api_error)?,
         })
     }
@@ -317,6 +328,17 @@ fn set_low_memory(on: bool) {
     lean_pq::set_low_memory(on);
 }
 
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+/// on Windows.
+#[pyfunction]
+fn warm_memory(py: Python<'_>, bytes: &Bound<'_, PyInt>) -> PyResult<()> {
+    let bytes = bytes.extract::<usize>().map_err(|_| {
+        PyValueError::new_err(format!("bytes must be a non-negative integer, got {bytes}"))
+    })?;
+    py.detach(|| lean_pq::warm_memory(bytes)).map_err(api_error)
+}
+
 #[pyfunction]
 #[pyo3(signature = (threads = None), text_signature = "(threads=0)")]
 fn setup(py: Python<'_>, threads: Option<&Bound<'_, PyInt>>) -> PyResult<()> {
@@ -363,8 +385,8 @@ fn sphincs_verify(
 fn vrf_verify(py: Python<'_>, root: &[u8], slot: u64, proof: &[u8]) -> PyResult<()> {
     let root = fixed(root, "root")?;
     let proof: [u8; vrf::PROOF_LEN] = fixed(proof, "proof")?;
-    let (nodes, _) = proof.as_chunks::<32>();
-    let proof: vrf::Proof = nodes.try_into().expect("a proof is 32 nodes");
+    let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+    let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
     py.detach(|| vrf::verify(&root, slot, &proof))
         .map_err(api_error)
 }
@@ -454,6 +476,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyAggregate>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
     module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;
+    module.add_function(wrap_pyfunction!(warm_memory, module)?)?;
     module.add_function(wrap_pyfunction!(xmss_verify, module)?)?;
     module.add_function(wrap_pyfunction!(sphincs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(vrf_verify, module)?)?;

@@ -9,9 +9,6 @@ module
 
 import LeanVM.Protocol.Compile.Prog
 public import Statement.Verifier.Lib
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The phases, in normal form
@@ -131,9 +128,9 @@ theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
   · cases h
 
 /-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
-theorem commitStack_eq (logN logInvRate : ℕ) :
-    commitStack logN logInvRate = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
-      VerifierProgram.readCommitment shape.1 shape.2 := by
+theorem commitStack_eq (logN logInvRate lanes : ℕ) :
+    commitStack logN logInvRate lanes = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
+      VerifierProgram.readCommitment shape.1 shape.2 lanes := by
   unfold commitStack commitShapeOf
   simp only [VerifierProgram.bind_eq]
   cases Whir.ladder logN logInvRate with
@@ -184,14 +181,14 @@ theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest256) :
 
 /-! ## Step 7: ring switching and the stacked opening -/
 
-/-- The ring switch's target and weight at its challenges. -/
+/-- The ring switch's target and weight for the claim `(point, s)` at its challenges. -/
 def ringResult (point s challenges : List E) : E × (List E → E) :=
   let f := challenges.take ringMapWidth
   let g := challenges.drop ringMapWidth
   let coefficients := ringCoefficients f g
   (ringTarget s f g, fun rPrime ↦ ringWeight point rPrime coefficients)
 
-/-- What `ringSwitch` makes of its challenges. -/
+/-- What `ringSwitch` makes of its challenges: the claim's `ringResult`. -/
 def ringOf (point s challenges : List E) : Option (E × (List E → E)) :=
   some (ringResult point s challenges)
 

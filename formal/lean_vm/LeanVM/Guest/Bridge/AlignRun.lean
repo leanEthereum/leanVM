@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Tactic.Tauto
+import Mathlib.Tactic.Conv
 
 /-!
 # Zippers and the pass's states
@@ -16,7 +18,7 @@ public import LeanVM.Guest.Bridge.AlignDefs
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 public section

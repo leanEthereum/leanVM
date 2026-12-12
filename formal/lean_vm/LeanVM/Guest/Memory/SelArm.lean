@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Tree
+import LeanVM.Guest.Memory.Tree
 public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.Memory.Eval
+import Mathlib.Tactic.NormNum
 
 /-!
 # A body at an arm of a selector

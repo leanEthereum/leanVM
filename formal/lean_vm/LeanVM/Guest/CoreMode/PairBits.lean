@@ -6,8 +6,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.FrameKEq
+import LeanVM.Guest.CoreMode.PairRun
+import LeanVM.Guest.CoreMode.FrameKEq
+public import LeanVM.Guest.CoreMode.FrameK
+public import LeanVM.Guest.CoreMode.PairDefs
 
 /-!
 # The pairing's oracle and stores from their lists
@@ -36,7 +38,7 @@ theorem bitsT_offsT {l : List ℕ} (hk : FK.keysOk l = true) : bitsT (offsT l) 0
 noncomputable def pairOkB (X : AlignCtx) (H : HCert) (Ol Sl : List ℕ) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   FK.keysOk Ol && FK.keysOk Sl &&
-    (⟨X, H.readT, FK.ofNatsR Ol, FK.ofNatsR Sl⟩ : PairCtx).seq fun P ↦ alignPre P.X d && (pairRunK P body code d).isSome
+    (⟨X, H.readT, H.farK, FK.ofNatsR Ol, FK.ofNatsR Sl⟩ : PairCtx).seq fun P ↦ alignPre P.X d && (pairRunK P body code d).isSome
 
 theorem pairOk_of_B {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List ℕ} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hO : O = offsT Ol)
@@ -46,6 +48,13 @@ theorem pairOk_of_B {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List �
   rw [PairCtx.seq_eq] at h
   rw [pairOk, PairCtx.seq_eq, PairCtx.ofH, hO, hS, bitsT_offsT hkO, bitsT_offsT hkS]
   exact h
+
+/-- `pairOk_of_B` of a compiled function's code, read from its chunks by the recursors (`Core.flatR`), where
+`CompiledFunction.code` flattens them through `List.append`'s structural recursion at each instruction. -/
+theorem pairOk_of_BC {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List ℕ} {body : List Stmt}
+    {c : CompiledFunction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hO : O = offsT Ol) (hS : S = offsT Sl)
+    (h : pairOkB X H Ol Sl body (flatR c.chunks) d = true) : pairOk X H O S body c.code d = true :=
+  pairOk_of_B hO hS (by rwa [flatR_eq] at h)
 
 end
 

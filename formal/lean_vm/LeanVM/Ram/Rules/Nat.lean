@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
-public import LeanVM.Ram.Rules.CoreScalar
+import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreScalar
+public import LeanVM.Ram.Runs
 
 /-!
 # Rules: natural numbers

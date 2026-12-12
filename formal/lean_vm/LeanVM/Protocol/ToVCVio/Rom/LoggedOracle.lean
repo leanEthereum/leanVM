@@ -229,7 +229,7 @@ theorem logLookup_logRecord (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (t : D�
     change lookL ℓ x = none at h
     by_cases hx : x = x'
     · subst hx; simp [h]
-    · simp [hx]; rfl
+    · simp only [hx, ↓reduceIte, Option.or_none, Sum.inl.injEq, ↓reduceDIte]; rfl
   · change lookR (ℓ ++ [.inl (x, u)]) s' = _
     rw [lookR_append, lookR_inl]; simp; rfl
   · change lookL (ℓ ++ [.inr (s, u)]) x' = _
@@ -239,7 +239,7 @@ theorem logLookup_logRecord (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (t : D�
     change lookR ℓ s = none at h
     by_cases hs : s = s'
     · subst hs; simp [h]
-    · simp [hs]; rfl
+    · simp only [hs, ↓reduceIte, Option.or_none, Sum.inr.injEq, ↓reduceDIte]; rfl
 
 /-- Appending a fresh entry to a log records it in the cache. -/
 theorem cacheOf_logRecord (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (t : D₁ ⊕ D₂)

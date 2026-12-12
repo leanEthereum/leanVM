@@ -6,15 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmLift
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
+public import LeanVM.Guest.B1.Place.ArmShape
+public import LeanVM.Guest.B1.Place.ArmMuteDef
+import LeanVM.Guest.B1.Place.ArmOkA
+import LeanVM.Guest.B1.Place.ArmSlow
+import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmFree0
+import LeanVM.Guest.B1.Place.ArmFree1
+import LeanVM.Guest.B1.Place.ArmFree2
+import LeanVM.Guest.B1.Place.ArmFree3
+import LeanVM.Guest.B1.Place.ArmFree4
+import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsMean
 
 /-!
@@ -59,6 +61,9 @@ theorem notLq_tables : (∀ e ∈ osKindTable, lqNameB e.1 = false) ∧ (∀ e �
 theorem lqNameB_of_kind {g : FnId} {K : OsKind} (h : osKindOf g = some K) : lqNameB g = false :=
   notLq_tables.1 (g, K) (os_mem_of_lookup osKindTable h)
 
+/-- **`assert_small_g_power` is not `level_queries`.** -/
+theorem lqNameB_asg : lqNameB fn_idx% «assert_small_g_power» = false := by decide +kernel
+
 /-- **`level_positions` is not `level_queries`.** -/
 theorem lqNameB_of_lp {g : FnId} {x : FnId × ℕ × ℕ} (he : (g, x) ∈ lpTable) : lqNameB g = false :=
   notLq_tables.2.1 (g, x) he
@@ -76,8 +81,8 @@ end LeanVM.Guest.B1.Arm
 
 * `PopsBy rd cs Ts ps`: each entered callee's valid tree satisfying its predicate pops its entries, a skipped one's are `[]`; `popsKids_of_popsBy`: callees `KidsT` pop them;
 * `popsBy_mute`: callees with no witness hint in their subtrees pop nothing; `popsBy_lvs`: the levels' callees pop, level by level, their `level_queries`' entries (`lvPss`), `is_zero` nothing;
-* `armTsP`: `armTs`' part on the pops (`armTs_armTsP`); `arm_popsBy`: the arm's callees, classified by name (`armMute_all`, `lqNameB_of_kind`, `lqNameB_of_lp`, `lqNameB_of_lr`);
-* `arm_pops`: the arm's node (`FlatNodeT`, its callees' trees of `armTs`), its body mute but for its calls (`splice_mute`), pops its levels' `osLvPops` in order.
+* `armTsP`: `armTsR`' part on the pops (`armTs_armTsP`); `arm_popsBy`: the arm's callees, classified by name (`armMute_all`, `lqNameB_of_kind`, `lqNameB_of_lp`, `lqNameB_of_lr`);
+* `arm_pops`: the arm's node (`FlatNodeT`, its callees' trees of `armTsR`), its body mute but for its calls (`splice_mute`), pops its levels' `osLvPops` in order.
 -/
 
 namespace LeanVM.Guest.B1.Arm
@@ -169,7 +174,7 @@ theorem popsBy_after {rd : Reader} {T : Tree → Prop} {p : List Pop} : ∀ (cs 
 /-- **The levels' callees pop their `level_queries`' entries**, level by level. -/
 theorem popsBy_lvs {rd : Reader} (TB : ℕ → Reader → Tree → Prop) (P : ℕ → List Pop) :
     ∀ (ks : List OsLvK) (l : ℕ), (∀ i (h : i < ks.length), LvPopsOk rd (TB (l + i) rd) (P (l + i)) ks[i]) →
-      PopsBy rd (ks.flatMap OsLvK.calls) (lvTs (fun _ _ ↦ True) (fun _ _ ↦ True) TB rd l ks) (lvPss P l ks)
+      PopsBy rd (ks.flatMap OsLvK.calls) (lvTs (fun _ _ _ ↦ True) (fun _ _ _ ↦ True) TB rd l ks) (lvPss P l ks)
   | [], _, _ => trivial
   | k :: ks, l, h => by
     obtain ⟨hA, hsq, hB⟩ := h 0 (by simp)
@@ -203,10 +208,12 @@ theorem lvPss_flatten (P : ℕ → List Pop) : ∀ (ks : List OsLvK) (l : ℕ),
       List.flatMap_cons]
     simp
 
-/-- The arm's callees' entries: its levels' `level_queries`' honest entries, nothing else. -/
+/-- The arm's callees' entries: its levels' `level_queries`' honest entries, nothing else (the head's two
+`assert_small_g_power` first). -/
 noncomputable def armPss {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
     {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val) : List (List Pop) :=
-  lvPss (osLvPops H) 0 (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ ↦ []
+  (headFrames c).map (fun _ ↦ []) ++
+    (lvPss (osLvPops H) 0 (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ ↦ [])
 
 /-- **An arm's levels have one frame of `lqTable` after their positions**, at a valuation on the rate's selector:
 `level_queries`', `is_zero`'s not. -/
@@ -235,49 +242,62 @@ theorem armPss_flatten {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) :
     (armPss H σ).flatten = (List.range (osCfgR m ri).levels.length).flatMap (osLvPops H) := by
-  rw [armPss, List.flatten_append, lvPss_flatten _ _ _ (osLvKOf_B hm hri hR), osLvKOf_length,
-    ← List.range_eq_range']
-  simp
+  rw [armPss, List.flatten_append, List.flatten_append, lvPss_flatten _ _ _ (osLvKOf_B hm hri hR),
+    osLvKOf_length, ← List.range_eq_range']
+  simp [headFrames]
 
-/-- The arm's callees' predicates for their pops: within the bound `Bk`, level `l`'s `level_queries` popping its
-honest entries. -/
-noncomputable def armTsP (Bk : FnId → ℕ) {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
+/-- The arm's callees' predicates for their pops: level `l`'s `level_queries` popping its honest entries. -/
+noncomputable def armTsP {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) : List (Tree → Prop) :=
-  lvTs (fun _ _ ↦ True) (fun _ _ ↦ True)
-    (lvTB (some Bk) fun l rd t ↦ lqNameB t.name = true → t.pops coreProgram rd = osLvPops H l) rd 0
-    (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ _ ↦ True
+  (headFrames c).map (fun _ _ ↦ True) ++ (lvTs (fun _ _ _ ↦ True) (fun _ _ _ ↦ True)
+    (fun l rd t ↦ lqNameB t.name = true → t.pops coreProgram rd = osLvPops H l) rd 0
+    (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ _ ↦ True)
 
-theorem armTs_armTsP {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
+theorem armTs_armTsP {fs : FnId → ℕ} {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) :
-    List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t) (armTs (Bd := some Bk) H σ rd) (armTsP Bk H σ rd) :=
-  List.rel_append (lvTs_forall₂ (fun _ _ ↦ trivial) (fun _ _ ↦ trivial) (fun _ _ h B hB hq ↦ (h B hB).1
-    fun he ↦ by rw [he, lqNameB_of_kind osKindOf_isZero] at hq; cases hq) 0 _)
-    (forall₂_map_same _ fun _ _ _ _ ↦ trivial)
+    List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t) (armTsR (fs := fs) (some Bk) H σ rd)
+      (armTsP H σ rd) :=
+  List.rel_append (forall₂_map_same _ fun _ _ _ _ ↦ trivial)
+    (List.rel_append (lvTs_forall₂ (fun _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ h hq ↦ (h Bk rfl).1.1
+      fun he ↦ by rw [he, lqNameB_of_kind osKindOf_isZero] at hq; cases hq) 0 _)
+      (forall₂_range' _ 0 fun _ _ _ _ ↦ trivial))
 
 /-- **The arm's callees pop their levels' `level_queries`' honest entries**, at a valuation on the rate's
 selector, classified by name. -/
 theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
-    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {Bk : FnId → ℕ} {args : List E} {cur tabs : E}
+    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (rd : Reader) {cs : List Call}
-    (hcs : cs = (osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2).flatMap OsLvK.calls ++
-      armRest σ (osCfgR m ri))
+    (hcs : cs = (headFrames (osCfgR m ri)).map (Main.mkCall σ) ++
+      ((osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2).flatMap OsLvK.calls ++
+        armRest σ (osCfgR m ri)))
     (hS : ∀ c' ∈ cs, armS c'.f = true) :
-    PopsBy rd cs (armTsP Bk H σ rd) (armPss H σ) := by
+    PopsBy rd cs (armTsP H σ rd) (armPss H σ) := by
   obtain ⟨-, hB, hffm, -, hyr⟩ := armBody_ok ri hm
   have hLv := armLv_ok hm hri
   subst hcs
+  have hS0 := fun c' hc' ↦ hS c' (List.mem_append_left _ hc')
+  replace hS := fun c' hc' ↦ hS c' (List.mem_append_right _ hc')
   have hnw : ∀ c' ∈ (osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2).flatMap
       OsLvK.calls ++ armRest σ (osCfgR m ri), lqNameB c'.f = false → NoWitG c'.f := fun c' hc' hq ↦ by
     have := hS c' hc'
     simp only [armS, hq, Bool.false_or] at this
     exact noWitS_iff.mp this
   have hksl := osLvKOf_length σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2
+  have h0 := popsBy_mute (rd := rd) ((headFrames (osCfgR m ri)).map (Main.mkCall σ)) fun c' hc' ↦ by
+    have hq : lqNameB c'.f = false := by
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc'
+      simp only [headFrames, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl <;> exact lqNameB_asg
+    have := hS0 c' hc'
+    simp only [armS, hq, Bool.false_or] at this
+    exact noWitS_iff.mp this
+  rw [List.map_map, List.map_map] at h0
   unfold armTsP armPss
-  refine popsBy_append (popsBy_lvs _ _ _ 0 fun i hi ↦ ?_) (popsBy_mute _ fun c' hc' ↦
-    hnw c' (List.mem_append_right _ hc') ?_)
+  refine popsBy_append h0 (popsBy_append (popsBy_lvs _ _ _ 0 fun i hi ↦ ?_) (popsBy_mute _ fun c' hc' ↦
+    hnw c' (List.mem_append_right _ hc') ?_))
   · have hi' : i < (osCfgR m ri).levels.length := hksl ▸ hi
     have hk : (osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2)[i] =
         lvK σ (osCfgR m ri) i (osLvA (osCfgR m ri) i) (osLvSt (osCfgR m ri) i) := by
@@ -297,7 +317,7 @@ theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       rw [selName_rate hri hR]
       exact lqNameB_of_lp (hLv i hi').1
     · refine ⟨hnw c' (hmem c' (List.mem_append_right _ (List.mem_cons_of_mem _ hc'))),
-        fun hq ↦ ⟨?_, fun t hn ht ↦ ht Bk rfl (by rw [hn]; exact hq)⟩⟩
+        fun hq ↦ ⟨?_, fun t hn ht ↦ ht (by rw [hn]; exact hq)⟩⟩
       rcases mem_lvK_B hc' with h | rfl
       · rw [h, lqNameB_of_kind osKindOf_isZero] at hq
         cases hq
@@ -318,16 +338,18 @@ theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       show lqNameB (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) = false
       exact ((armSlow_ok hm hri).2 j hjy).2.2
 
-/-- **An arm's node pops its levels' `level_queries`' honest entries in order**, within a bound. -/
+/-- **An arm's node pops its levels' `level_queries`' honest entries in order**, within a bound, at valuations on the
+rate's selector. -/
 theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hmu : Stmt.muteList armS fn.body = true) {Bk : FnId → ℕ}
+    (hf : coreProgram.find? f = some fn) (hmu : Stmt.muteList armS fn.body = true) {fs Bk : FnId → ℕ}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1} {rd : Reader} {t : Tree} {a r : List E}
-    (hv : t.Valid coreProgram rd a r)
-    (hT : FlatNodeT f fn (osBodyA (osCfgR m ri))
-      (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex ri) ∧ WinEx (osBodyA (osCfgR m ri)) σ) (armTs (Bd := some Bk) H) rd t) :
+    {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1} {rd : Reader} {t : Tree}
+    {a r : List E} (hv : t.Valid coreProgram rd a r) {Q : Val → Prop}
+    (hQ : ∀ σ, Q σ → σ (.n osRate) = ofK (addressOfIndex ri))
+    (hT : FlatNodeT f fn (osBodyA (osCfgR m ri)) Q (armTsR (fs := fs) (some Bk) H) rd t) :
     t.pops coreProgram rd = (List.range (osCfgR m ri).levels.length).flatMap (osLvPops H) := by
-  obtain ⟨σ, bufs, kids, es, vs, rfl, hw, hces, ⟨hR, -⟩, hK⟩ := hT
+  obtain ⟨σ, bufs, kids, es, vs, rfl, hw, hces, hQσ, hK⟩ := hT
+  have hR := hQ σ hQσ
   obtain ⟨fn', hf', -, es', vs', hw', -, -, hkv⟩ := hv
   rw [hf, Option.some.injEq] at hf'
   subst hf'
@@ -338,7 +360,7 @@ theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : FnId} {fn : Fn}
     rwa [hw] at this
   rw [Tree.pops_node hf hw, splice_mute es _ (fun e he ↦ (hm' e he).1)
     (by rw [length_popsKids, kidsValid_len hkv]),
-    popsKids_of_popsBy hkv (kidsT_mono (armTs_armTsP H σ rd) hK)
+    popsKids_of_popsBy hkv (kidsT_mono (armTs_armTsP (fs := fs) H σ rd) hK)
       (arm_popsBy hm hri hR H rd (hces.trans (osBodyA_calls σ _)) (calls_mem_of_mute hm')),
     armPss_flatten hm hri hR]
 

@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Parameters.Field
 public import Clean.Utils.FiniteField
+public import Statement.Field
+public import Common.FieldLaws
 
 @[expose] public section
 
@@ -21,8 +22,8 @@ never consumes `val` or `size`; only its witness-IR
 bridge does, and for a 64-bit field its `UInt64` truncation is the identity.
 
 Clean's `FiniteField.toField` is an instance, so
-`tests/LeanVMTests/Parameters/Whir.lean` guards that instance search for `Field K` still
-lands on CompPoly's.
+`tests/LeanVMTests/Protocol/Typed.lean` guards that instance search for `Field K` still
+lands on `instFieldK`.
 
 Clean's current source uses Lean's module system, as does this bridge. The field carrier stays
 separate in `LeanVM.Parameters.Field` for the Semantics layer.
@@ -36,8 +37,8 @@ instance instFiniteFieldK : FiniteField K where
   fromNat := K.ofBits
   size := 2 ^ 64
   val_lt x := x.toBitVec.isLt
-  val_injective := fun _ _ h ↦ BF64.toBitVec_injective (BitVec.eq_of_toNat_eq h)
-  val_fromNat n hn := by simp [K.ofBits, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+  val_injective := fun _ _ h ↦ K.toBitVec_injective (BitVec.eq_of_toNat_eq h)
+  val_fromNat n hn := by simp [Nat.mod_eq_of_lt hn]
   val_zero := rfl
   val_one := rfl
 

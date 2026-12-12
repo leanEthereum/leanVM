@@ -7,19 +7,18 @@
 
 module
 
-public import LeanVM.Protocol.RunWithHash
-import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Common.Typed
 
 /-!
 # A phase of openings
 
-A query step consumes one phase (`Compile.openPhaseWithHash`, `Transcript::merkle`): every opening
-of the commitment's shape, the phase's positions the sampled queries, then every path climbing to
-the root (`openAllWithHash`).
+A typed run's query step consumes one phase (`openPhaseWithHash`): every opening of the
+commitment's shape, its leaf the zeros then a row (`LeafShaped`), the phase's positions the sampled queries, then every path climbing to the
+root (`openAllWithHash`).
 
-* `openOne_shape`: an opening `openOneWithHash` accepts has the commitment's shape.
+* `openOne_shape`: an opening `openOneWithHash` accepts has the shape it is checked at.
 * `openPhase_of_openAll`: a phase of the queries' positions that `openAllWithHash` opens entirely is
-  opened by `openPhase`, with the same leaves; `openPhase_eq_leaves`: one whose every opening
+  opened by `openPhaseWithHash`, with the same leaves; `openPhase_eq_leaves`: one whose every opening
   `openOneWithHash` accepts at its query gives its leaves.
 * `openPhase_some`: what an accepted phase is: of the shape, at the queries' positions, opened by
   `openAllWithHash` with nothing left.
@@ -87,28 +86,33 @@ theorem openAll_openOne {root : Digest256} {height width : ℕ} :
     · simp [pure] at h
 
 /-- **A phase `openAllWithHash` opens entirely, of the shape and at the queries' positions, is
-opened by `openPhase`**, with the same leaves. -/
-theorem openPhase_of_openAll {root : Digest256} {height width : ℕ} {ps : List ℕ}
+opened by `openPhaseWithHash`**, with the same leaves. -/
+theorem openPhase_of_openAll {root : Digest256} {height width row : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)} {rest : List Opening}
-    (hshape : ∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height)
+    (hshape : ∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height)
     (hidx : phase.map Opening.leafIndex = ps)
-    (h : Id.run (openAllWithHash (m := Id) H root height width ps phase) = some (rows, rest)) :
-    Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows := by
+    (h : Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) =
+      some (rows, rest)) :
+    Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) = some rows := by
   rw [openPhaseWithHash_eq_openAll, ite_eq_left ⟨hshape, hidx⟩, Id.run_map, h]
   rfl
 
-/-- **A phase at the queries' positions whose every opening `openOneWithHash` accepts at its query**
-gives its leaves. -/
-theorem openPhase_eq_leaves {root : Digest256} {height width : ℕ} {ps : List ℕ}
+/-- **A phase at the queries' positions whose every opening leads with the commitment's zeros and
+`openOneWithHash` accepts at its query** gives its leaves. -/
+theorem openPhase_eq_leaves {root : Digest256} {height width row : ℕ} {ps : List ℕ}
     {phase : List Opening} (hl : phase.length = ps.length)
+    (hz : ∀ o ∈ phase, o.leaf.take (width - row) = List.replicate (width - row) 0)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (openOneWithHash (m := Id) H root height width ps[k] phase[k]) = true)
+      Id.run (openOneWithHash (m := Id) H root height (width - row + row) ps[k] phase[k]) = true)
     (hidx : phase.map Opening.leafIndex = ps) :
-    Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some (phase.map (·.leaf)) := by
+    Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) =
+      some (phase.map (·.leaf)) := by
   have hall : ∀ (qs : List ℕ) (os : List Opening), os.length = qs.length →
       (∀ k (hk : k < qs.length) (ho : k < os.length),
-        Id.run (openOneWithHash (m := Id) H root height width qs[k] os[k]) = true) →
-      Id.run (openAllWithHash (m := Id) H root height width qs os) = some (os.map (·.leaf), []) := by
+        Id.run (openOneWithHash (m := Id) H root height (width - row + row) qs[k] os[k]) =
+          true) →
+      Id.run (openAllWithHash (m := Id) H root height (width - row + row) qs os) =
+        some (os.map (·.leaf), []) := by
     intro qs
     induction qs with
     | nil => intro os hl _; cases os <;> simp_all [Id.run, openAllWithHash, pure]
@@ -125,22 +129,24 @@ theorem openPhase_eq_leaves {root : Digest256} {height width : ℕ} {ps : List �
           List.map_cons]
   refine openPhase_of_openAll H (fun o ho ↦ ?_) hidx (hall ps phase hl hok)
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
-  exact openOne_shape H (hok k (by omega) hk)
+  have hs := openOne_shape H (hok k (by omega) hk)
+  exact ⟨⟨hs.1, hz _ ho⟩, hs.2⟩
 
 /-- **What an accepted phase is**: of the shape, at the queries' positions, opened by
 `openAllWithHash` with nothing left. -/
-theorem openPhase_some {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
-    {rows : List (List K)}
-    (h : Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows) :
-    (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
+theorem openPhase_some {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+    {phase : List Opening} {rows : List (List K)}
+    (h : Id.run (openPhaseWithHash (m := Id) H root height width row ps phase) = some rows) :
+    (∀ o ∈ phase, LeafShaped width row o.leaf ∧ o.path.length = height) ∧
       phase.map Opening.leafIndex = ps ∧
-      Id.run (openAllWithHash (m := Id) H root height width ps phase) = some (rows, []) := by
+      Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) =
+        some (rows, []) := by
   rw [openPhaseWithHash_eq_openAll] at h
   split_ifs at h with hc
   · obtain ⟨hshape, hidx⟩ := hc
     refine ⟨hshape, hidx, ?_⟩
     have hlen : phase.length = ps.length := by rw [← hidx, List.length_map]
-    rcases hr : Id.run (openAllWithHash (m := Id) H root height width ps phase) with
+    rcases hr : Id.run (openAllWithHash (m := Id) H root height (width - row + row) ps phase) with
       _ | ⟨rows', rest⟩
     · rw [Id.run_map, hr] at h
       simp at h

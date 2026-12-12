@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.Field
 
 /-!

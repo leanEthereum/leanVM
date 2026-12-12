@@ -1,6 +1,10 @@
 module
 
-public import LeanVM.Guest.Mode.InvRule
+public import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.Mode.SoundJoin
+public import LeanVM.Prover.ExecuteComplete
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The residuals, on the reference

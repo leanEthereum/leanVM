@@ -2,14 +2,19 @@
   LeanVM.Guest.Batch.Transcript
 
   The batching's transcript over any permutation (`batchWith`) is the verifier program
-  `nodeBatchingProgram` run on its stream; so `BatchingSound`.
+  `nodeBatchingProgram` run on its stream; so `BatchingSoundVcv`.
 -/
 
 module
 
-public import LeanVM.Guest.Batch.Rpm
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.Batch.Rpm
+import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.Start
+public import LeanVM.Guest.B1.Common.Bytes
+public import LeanVM.Guest.Batch.Bounded
+public import Clean.Circuit.Explicit
+public import LeanVM.Guest.Batch.Vcv
+import VCVio.EvalDist.Monad.Basic
 
 /-!
 # The batching's transcript is the verifier program
@@ -18,8 +23,8 @@ import LeanVM.Guest.Start
 `nodeBatchingProgram` makes on the batching's stream, over any permutation in any monad
 (`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the proof of
 work and the samples are the same calls, and the final value's read, after a squeeze, calls nothing.
-Where `batchWith`'s checks fail it defers nothing; so `BatchingSound` follows from
-`batch_node_sound` (`batch_sound_holds`).
+Where `batchWith`'s checks fail it defers nothing; so `BatchingSoundVcv` follows from
+`batch_node_sound` (`batchingSound_holds_vcv`).
 -/
 
 namespace LeanVM.Guest.Batch
@@ -109,44 +114,51 @@ theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
       List.flatMap_cons, absorbAll_append, map_bind, childCells]
     exact bind_congr fun sp' ↦ ih sp'
 
-/-- **The program's reads absorb the scalars read.** -/
+/-- **The program's reads absorb the scalars read**, off their bytes. -/
 theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgram α) (sp : Sponge)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)), sp.ground = none →
-    Compile.run F ((VerifierProgram.readScalars xs.length).bind k) ⟨sp, xs ++ rest, os, roots⟩ =
-      absorbAll F sp xs >>= fun sp' ↦ Compile.run F (k xs) ⟨sp', rest, os, roots⟩
-  | [], k, sp, rest, os, roots, _ => by
+    (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read), sp.ground = none →
+    Compile.run F ((VerifierProgram.readScalars xs.length).bind k)
+        ⟨sp, B1.streamBytes xs ++ rest, roots, read⟩ =
+      absorbAll F sp xs >>= fun sp' ↦
+        Compile.run F (k xs) ⟨sp', rest, roots, ⟨read.scalars ++ xs, read.openings⟩⟩
+  | [], k, sp, rest, roots, read, _ => by
     simp [VerifierProgram.readScalars, absorbAll]
-  | x :: xs, k, ⟨st, pe, g⟩, rest, os, roots, hg => by
+  | x :: xs, k, ⟨st, pe, g⟩, rest, roots, read, hg => by
     cases hg
     have e : (VerifierProgram.readScalars (x :: xs).length).bind k =
         .read fun y ↦ (VerifierProgram.readScalars xs.length).bind fun ys ↦ k (y :: ys) := by
       simp only [List.length_cons, VerifierProgram.readScalars, VerifierProgram.readScalar,
         VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
         VerifierProgram.bind_assoc]
-    rw [e, List.cons_append]
-    simp only [Compile.run, absorbAll, bind_assoc]
+    rw [e, B1.streamBytes_cons, List.append_assoc]
+    simp only [Compile.run, takeScalar_toBytes_append, absorbAll, bind_assoc]
     rw [absorb_eq_map_ground F ⟨st, pe, none⟩ x, bind_map_left, bind_map_left]
-    exact bind_congr fun sp1 ↦ run_reads xs (fun ys ↦ k (x :: ys)) _ rest os roots rfl
+    refine bind_congr fun sp1 ↦ ?_
+    rw [run_reads xs (fun ys ↦ k (x :: ys)) _ rest roots _ rfl]
+    simp only [List.append_assoc, List.singleton_append]
 
 /-- **The program's rounds are `batchRounds`**, from a sponge after a squeeze. -/
 theorem run_rounds {α : Type} :
     ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : KeccakState)
-      (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+      (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read),
       Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
-          ⟨⟨st, [], none⟩, msgs.flatMap (fun g ↦ [g.1, g.2]) ++ rest, os, roots⟩ =
+          ⟨⟨st, [], none⟩, B1.streamBytes (msgs.flatMap (fun g ↦ [g.1, g.2])) ++ rest, roots,
+            read⟩ =
         (batchRounds F claim msgs).run ⟨st, [], none⟩ >>= fun p ↦
-          Compile.run F (K p.1) ⟨⟨p.2.state, [], none⟩, rest, os, roots⟩
-  | K, [], claim, st, rest, os, roots => by
+          Compile.run F (K p.1) ⟨⟨p.2.state, [], none⟩, rest, roots,
+            ⟨read.scalars ++ msgs.flatMap (fun g ↦ [g.1, g.2]), read.openings⟩⟩
+  | K, [], claim, st, rest, roots, read => by
     simp [sumcheckRoundsProgram, batchRounds]
-  | K, (g1, gInf) :: msgs, claim, st, rest, os, roots => by
+  | K, (g1, gInf) :: msgs, claim, st, rest, roots, read => by
     rw [List.length_cons, sumcheckRoundsProgram_succ]
     simp only [VerifierProgram.readScalar, VerifierProgram.sampleChallenge, VerifierProgram.bind_eq,
       VerifierProgram.pure_eq, VerifierProgram.bind, VerifierProgram.bind_assoc, List.flatMap_cons,
-      List.cons_append, List.nil_append]
-    simp only [Compile.run, batchRounds, StateT.run_bind, observe_run, sample_run', absorb_nil,
-      absorb_single, map_pure, pure_bind, Compile.squeeze, Compile.duplex, bind_assoc]
+      List.cons_append, List.nil_append, B1.streamBytes_cons, List.append_assoc]
+    simp only [Compile.run, takeScalar_toBytes_append, batchRounds, StateT.run_bind, observe_run,
+      sample_run', absorb_nil, absorb_single, map_pure, pure_bind, Compile.squeeze,
+      Compile.duplex, bind_assoc]
     refine bind_congr fun st' ↦ ?_
-    rw [run_rounds _ msgs _ st' rest os roots]
+    rw [run_rounds _ msgs _ st' rest roots _]
     simp
 
 end Generic
@@ -159,15 +171,15 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m Ke
 
 open Classical in
 /-- **The transcript is the program**: for hints of `log₂ |bytecode|` rounds, the batching's
-transcript from a seed defers a claim that holds exactly where the program accepts the stream, call
-for call. -/
+transcript from a seed defers a claim that holds exactly where the program accepts the stream's bytes,
+call for call. -/
 theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List ChildClaims)
     (h : BatchingHints) (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     (fun d ↦ decide (∃ c, d = some c ∧ c.Holds bytecode)) <$>
         (batchWith.go F cs h).run' ⟨seed, [], none⟩ =
       runProofBool F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
-        seed ⟨batchingStream cs h, []⟩ := by
-  rw [batchStream_eq]
+        seed (B1.streamBytes (batchingStream cs h)) := by
+  rw [batchStream_eq, B1.streamBytes_append]
   unfold runProofBool nodeBatchingProgram
   simp only [VerifierProgram.bind_eq]
   rw [run_reads F (cellsBeforeChallenge cs) _ ⟨seed, [], none⟩ _ _ _ rfl,
@@ -183,15 +195,17 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
     VerifierProgram.grindProofOfWork, show batchLambdaGrindBits ≠ 0 by decide, ↓reduceIte,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
     VerifierProgram.sampleChallenge, VerifierProgram.readScalar]
-  simp only [Compile.run, grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind,
-    pure_bind, bind_map_left]
+  simp only [B1.streamBytes_cons, B1.streamBytes_append, Compile.run, takeScalar_toBytes_append,
+    grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind, pure_bind,
+    bind_map_left]
   refine bind_congr fun sp ↦ bind_congr fun state ↦ ?_
   split
   · simp only [sample_run', Compile.squeeze, StateT.run_bind, pure_bind, map_bind]
-    rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] [], bind_assoc]
+    rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] _, bind_assoc]
     refine bind_congr fun p ↦ ?_
-    simp only [Compile.run, Compile.absorb, rateScalars, List.length_nil,
-      show ¬ (0 = 4) by decide, ↓reduceIte, pure_bind]
+    simp only [B1.streamBytes_nil, List.append_nil, Compile.run, B1.takeScalar_toBytes,
+      Compile.absorb, rateScalars, List.length_nil, show ¬ (0 = 4) by decide, ↓reduceIte,
+      pure_bind]
     split_ifs with h1 h2 h2 <;> simp_all [Compile.run]
   · simp
 
@@ -202,7 +216,7 @@ theorem batchWith_eq_runBatching {bytecode : List K} (cs : List ChildClaims) (h 
     (fun d ↦ decide (∃ c, d = some c ∧ c.Holds bytecode)) <$>
         batchWith F (Nat.log2 bytecode.length) cs h =
       runBatching F (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
-        ⟨batchingStream cs h, []⟩ := by
+        (B1.streamBytes (batchingStream cs h)) := by
   classical
   unfold BatchChecks at hc
   unfold batchWith runBatching
@@ -213,19 +227,19 @@ theorem batchWith_eq_runBatching {bytecode : List K} (cs : List ChildClaims) (h 
 
 end Generic
 
-/-! ## The end statement -/
+/-! ## The end statement, in VCVio -/
 
-/-- **`BatchingSound`, its event on the outcome's projections**: where its checks pass, the batching
-over `π` is the program `batch_node_sound` bounds (`batchWith_eq_runBatching`), at the guest's
-bytecode (`2^23` words) and `M = 17`, where `QV = 261` and `31 · 2^-130 ≤ 2^-125`; elsewhere it
-defers nothing. -/
-theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
+/-- **`BatchingSoundVcv`, its event on the outcome's projections**: where its checks pass, the
+batching over `π` is the program `batch_node_sound` bounds (`batchWith_eq_runBatching`), at the
+guest's bytecode (`2^23` words) and `M = 17`, where `QV = 261` and `31 · 2^-130 ≤ 2^-125`; elsewhere
+it defers nothing. -/
+theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let outcome ← Common.runWithRandomPermutation (batchingGame A)}[
+    Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
       (∃ claim ∈ outcome.2, claim.Holds (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
       (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  unfold batchingGame
+  unfold batchingGameVcv
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
   have hQV : batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) ≤ 511 := by
@@ -268,9 +282,9 @@ theorem batch_sound_aux (A : BatchingAdversary) (Q : ℕ)
           norm_num
       _ = _ := by rw [h125]; ring
 
-/-- **`BatchingSound`** (`batch_sound_aux`). -/
-theorem batch_sound_holds : BatchingSound := by
-  dsimp only [BatchingSound]
+/-- **`BatchingSoundVcv`** (`batch_sound_aux`). -/
+theorem batchingSound_holds_vcv : BatchingSoundVcv := by
+  dsimp only [BatchingSoundVcv]
   intro A Q hA
   refine le_trans (le_of_eq ?_) (batch_sound_aux A Q hA)
   congr 1

@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsSound
 public import LeanDa.WithHash
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.KeccakBytes
+public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Main.DigestCells
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's trees as LeanDA's

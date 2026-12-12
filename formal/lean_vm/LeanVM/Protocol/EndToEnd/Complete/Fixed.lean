@@ -1,6 +1,6 @@
 module
 
-public import Statement.LeanVm
+public import LeanVM.Protocol.ExperimentVcv
 import Common.Linear
 import Common.QueryCost
 
@@ -9,10 +9,10 @@ import Common.QueryCost
 /-!
 # Completeness on a fixed statement
 
-`LeanVM.completeness_fixed`: `Completeness` at the adversary that outputs the statement, the
-execution and the rate without a query, at `Q = 0`, where `completenessBound` is at most `2^-256`
-(`Rpm.completenessBound_zero_le`). The bound is below `1` for `Q ≤ 2^252`
-(`Rpm.completenessBound_lt_one`). `LeanVM.completeness_of_choice`: `Completeness` for an
+`LeanVM.completeness_fixed`: `CompletenessVcv` at the adversary that outputs the statement, the
+execution and the rate without a query, at `Q = 0`, where `completenessBoundVcv` is at most `2^-256`
+(`RpmVcv.completenessBound_zero_le`). The bound is below `1` for `Q ≤ 2^252`
+(`RpmVcv.completenessBound_lt_one`). `LeanVM.completeness_of_choice`: `CompletenessVcv` for an
 adversary whose output a map turns into a choice, its prover the honest one where the output is in
 scope, as the guest's adversary's (`Statement/Corollaries.lean`).
 -/
@@ -20,7 +20,7 @@ scope, as the guest's adversary's (`Statement/Corollaries.lean`).
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Common (RandomPermutationOracles queryPermutation two_pow_mul_inv_pow inv_two_pow_le_of_le
@@ -30,19 +30,19 @@ open Common (RandomPermutationOracles queryPermutation two_pow_mul_inv_pow inv_t
 `2^-(320 - a) + 2^-(508 - 2b)`. -/
 private theorem completenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a)
     (ha' : a ≤ 320) (hb : Q + 2 ^ 82 ≤ 2 ^ b) (hb' : 2 * b ≤ 508) :
-    completenessBound Q ≤ (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
+    completenessBoundVcv Q ≤ (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
   have ha2 : (Q + 2 ^ 52 : ℝ≥0∞) ≤ 2 ^ a := by exact_mod_cast ha
   have hb2 : (Q + 2 ^ 82 : ℝ≥0∞) ≤ 2 ^ b := by exact_mod_cast hb
-  calc completenessBound Q
+  calc completenessBoundVcv Q
       ≤ (2 : ℝ≥0∞) ^ a * (2 : ℝ≥0∞)⁻¹ ^ 320 + ((2 : ℝ≥0∞) ^ b) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508 := by
-        unfold completenessBound
+        unfold completenessBoundVcv
         gcongr
     _ = (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
         rw [← pow_mul, mul_comm b 2, ← two_pow_mul_inv_pow a (320 - a), Nat.add_sub_cancel' ha',
           ← two_pow_mul_inv_pow (2 * b) (508 - 2 * b), Nat.add_sub_cancel' hb']
 
 /-- **The bound is at most `2^-256` at `Q = 0`.** -/
-theorem completenessBound_zero_le : completenessBound 0 ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+theorem completenessBound_zero_le : completenessBoundVcv 0 ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   refine (completenessBound_le_of (a := 52) (b := 82) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num)).trans ?_
   calc (2 : ℝ≥0∞)⁻¹ ^ (320 - 52) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * 82)
@@ -52,7 +52,7 @@ theorem completenessBound_zero_le : completenessBound 0 ≤ (2 : ℝ≥0∞)⁻�
 
 /-- **The bound is below `1` for `Q ≤ 2^252`.** -/
 theorem completenessBound_lt_one {Q : ℕ} (hQ : Q ≤ 2 ^ 252) :
-    completenessBound Q < 1 := by
+    completenessBoundVcv Q < 1 := by
   have h : ∀ k ≤ 252, Q + 2 ^ k ≤ 2 ^ 253 := fun k hk ↦ by
     rw [pow_succ, mul_two]
     exact Nat.add_le_add hQ (Nat.pow_le_pow_right two_pos hk)
@@ -64,7 +64,7 @@ theorem completenessBound_lt_one {Q : ℕ} (hQ : Q ≤ 2 ^ 252) :
     _ = (2 : ℝ≥0∞)⁻¹ := (inv_two_pow_add_self 1).trans (pow_one _)
     _ < 1 := ENNReal.inv_lt_one.2 ENNReal.one_lt_two
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 namespace LeanVM
 
@@ -94,8 +94,9 @@ private theorem prEvent_pair {α : Type} (a : α) (X : OracleComp RandomPermutat
 /-- **Completeness through a choice map**: an adversary of at most `Q` queries outputs `a`, which
 `choice` maps to a completeness choice; where `V a` holds, `choice a` is in scope and `prover a` is
 the honest prover on it. Then `V a` holds and yet `prover a` makes no proof, or the verifier rejects
-it, with probability at most `completenessBound Q`: `Completeness` at `choice <$> adversary`. -/
-theorem completeness_of_choice (h : Completeness) {α : Type}
+it, with probability at most `completenessBoundVcv Q`: `CompletenessVcv` at
+`choice <$> adversary`. -/
+theorem completeness_of_choice (h : CompletenessVcv) {α : Type}
     {adversary : OracleComp RandomPermutationOracles α} {Q : ℕ}
     (hQ : Common.QueryCostAtMost adversary Common.permutationCallCost Q)
     (choice : α → CompletenessChoice)
@@ -104,10 +105,11 @@ theorem completeness_of_choice (h : Completeness) {α : Type}
       (choice a).input (choice a).execution (choice a).ρ (2 ^ 35)) :
     Pr{let outcome ← runWithRandomPermutation do
         let a ← adversary
-        let accepted ← proveAndVerify (choice a).program (choice a).input (prover a)
-        return (a, accepted)}[V outcome.1 ∧ outcome.2 = false] ≤ completenessBound Q := by
+        let accepted ←
+          proveAndVerify queryPermutation (choice a).program (choice a).input (prover a)
+        return (a, accepted)}[V outcome.1 ∧ outcome.2 = false] ≤ completenessBoundVcv Q := by
   refine le_trans ?_ (h (choice <$> adversary) Q (Common.isWeightBound_map choice hQ))
-  rw [completenessExperiment, bind_map_left, runWithRandomPermutation_bind,
+  rw [completenessExperimentVcv, bind_map_left, runWithRandomPermutation_bind,
     runWithRandomPermutation_bind]
   refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun ⟨a, e⟩ ↦ ?_
   rw [prEvent_pair, prEvent_pair]
@@ -121,22 +123,22 @@ theorem completeness_of_choice (h : Completeness) {α : Type}
 
 /-- **Completeness on a fixed statement**: the adversary that outputs the statement, the execution
 and the rate without a query, at `Q = 0`, where the bound is at most `2^-256`. -/
-theorem completeness_fixed (h : Completeness) {program : LeanIsaProgram} {input : PublicInput}
+theorem completeness_fixed (h : CompletenessVcv) {program : LeanIsaProgram} {input : PublicInput}
     {execution : Execution program} {ρ : ℕ} (hv : ValidExecution program input execution)
     (hcap : execution.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
-    Pr{let v ← runWithRandomPermutation (proveAndVerify program input
+    Pr{let v ← runWithRandomPermutation (proveAndVerify queryPermutation program input
         (Prover.prove queryPermutation program input execution ρ (2 ^ 35)))}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hexp : completenessExperiment (pure ⟨program, input, execution, ρ⟩) =
+  have hexp : completenessExperimentVcv (pure ⟨program, input, execution, ρ⟩) =
       (fun v ↦ (⟨program, input, execution, ρ⟩, v)) <$> runWithRandomPermutation
-        (proveAndVerify program input
+        (proveAndVerify queryPermutation program input
           (Prover.prove queryPermutation program input execution ρ (2 ^ 35))) := by
-    unfold completenessExperiment runWithRandomPermutation
+    unfold completenessExperimentVcv runWithRandomPermutation
     rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
       Functor.map_map, Functor.map_map]
   have h0 := h (pure ⟨program, input, execution, ρ⟩) 0 trivial
   rw [hexp, prEvent_map] at h0
-  refine le_trans (le_of_eq ?_) (h0.trans Rpm.completenessBound_zero_le)
+  refine le_trans (le_of_eq ?_) (h0.trans RpmVcv.completenessBound_zero_le)
   simp only [CompletenessChoice.Valid, hv, hcap, hρ.1, hρ.2, true_and]
 
 end LeanVM

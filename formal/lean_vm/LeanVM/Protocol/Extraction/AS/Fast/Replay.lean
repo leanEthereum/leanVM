@@ -19,9 +19,9 @@ length is kept, so its cut is a length test.
   the same newest path per capacity), kept by a step (`Sim.step`) under the invariant `WF`
   (`WF.step`): every path but the root extends an earlier one by one block, and distinct paths
   absorbed distinct bytes.
-* **`replayD_sim`**: from `replayInitD` on a dictionary whose tables `replayTags` are empty
-  (`Sim.init`, `WF.init`), the replay of a transcript simulates `ReplayFast`'s; it keeps the other
-  tables (`keeps_replayD`).
+* `Sim.init`, `WF.init`: `replayInitD` on a dictionary whose tables `replayTags` are empty starts
+  the simulation; a step keeps the other tables (`keeps_replayStepD`). The replay over a
+  transcript is `replayF0D` (`ExtractL.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -62,7 +62,7 @@ theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes
   by_cases hi : i < 17
   · have h' := wordBytes_injective (hl i hi)
     simp only [UInt64.xor_right_inj] at h'
-    rw [Rpm.lane_eq_getElem _ _ (by omega), Rpm.lane_eq_getElem _ _ (by omega)] at h'
+    rw [RpmVcv.lane_eq_getElem _ _ (by omega), RpmVcv.lane_eq_getElem _ _ (by omega)] at h'
     simp [h', show i < 25 by omega]
   · have h' := congrArg (·[i - 17]?) hc
     simp only [List.getElem?_drop] at h'
@@ -294,13 +294,6 @@ def replayStepD (d : Dict) (n : ℕ) :
 /-- The replay's start: the root, path `0` (never written), the newest path of its capacity. -/
 def replayInitD (d : Dict) : Dict × ℕ :=
   (d.set (tagKey tagCap (capKey Node.root.out)) 1, 1)
-
-/-- **The replay of a transcript**, oldest query first. -/
-def replayD : List (PermutationQuery KeccakState × KeccakState) → Dict → ℕ → Dict × ℕ
-  | [], d, n => (d, n)
-  | q :: qs, d, n =>
-    match replayStepD d n q with
-    | (d, n) => replayD qs d n
 
 /-! ## The simulation -/
 
@@ -568,21 +561,6 @@ theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     · simp [h, hn, h1]
     · simp [h] at hk
 
-theorem replayD_cons (q : PermutationQuery KeccakState × KeccakState)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) (n : ℕ) :
-    replayD (q :: qs) d n = replayD qs (replayStepD d n q).1 (replayStepD d n q).2 := rfl
-
-/-- **The replay simulates `ReplayFast`'s**, keeping the invariant. -/
-theorem replayD_sim {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakState))
-    {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ d n) (hw : WF d n) :
-    Sim B (T.foldl (ReplayFast.step B) τ) (replayD T d n).1 (replayD T d n).2 ∧
-      WF (replayD T d n).1 (replayD T d n).2 := by
-  induction T generalizing τ d n with
-  | nil => exact ⟨hs, hw⟩
-  | cons q T ih =>
-    rw [List.foldl_cons, replayD_cons]
-    exact ih (hs.step hw q) (hw.step q)
-
 theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState × KeccakState) :
     Keeps replayTags d (replayStepD d n q).1 := by
   obtain ⟨q, z⟩ := q
@@ -599,14 +577,6 @@ theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState
       · exact keeps_markEdge d x z
       · exact (keeps_markEdge d x z).trans (keeps_extendD _ _ _ _ _)
     · exact Keeps.refl _ _
-
-theorem keeps_replayD (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
-    (n : ℕ) : Keeps replayTags d (replayD T d n).1 := by
-  induction T generalizing d n with
-  | nil => exact Keeps.refl _ _
-  | cons q T ih =>
-    rw [replayD_cons]
-    exact (keeps_replayStepD d n q).trans (ih _ _)
 
 end
 

@@ -1,55 +1,44 @@
 """Differential fuzzing of the Lean verifier against the deployed Rust verifier on real proofs.
 
 The fixtures under tests/fixtures/verifier/ are proofs of the leanVM Rust prover
-(scripts/export-verifier-fixtures-rust.sh), each in two forms: the scalar stream with the
-Merkle openings phase by phase (`stream.bin`, `merkle_phases.bin`: the `verifier` crate's
-`Proof { stream, merkle_openings: Vec<Vec<MerklePath>> }`), and the wire encoding (`proof.wire`,
-`Proof::to_bytes`). This driver
-mutates every fixture and runs, on the honest proof and on every mutation,
+(scripts/export-verifier-fixtures-rust.sh): a bytecode, a public input and the proof, its bytes
+(`proof.bin`). This driver mutates every fixture and runs, on the honest proof and on every
+mutation,
 
   * the Lean verifier, `lake exe leanvm-verify` (cli/LeanvmVerify.lean): the statement's verifier
-    compiled, on the structured files, or `Proof.fromBytes` then that verifier on a wire proof, in
-    `--batch` processes of consecutive cases (a case a batch leaves without a verdict runs alone);
+    compiled, in `--batch` processes of consecutive cases (a case a batch leaves without a verdict
+    runs alone);
   * the Rust verifier, scripts/rust-verifier-cli (`verifier::verify_execution` of leanVM's
-    `crates/verifier`, the deployed one, after `Proof::from_bytes` on a wire proof), in one
-    `--batch` process.
+    `crates/verifier`, the deployed one), in one `--batch` process.
 
 It fails if the Lean and the Rust verdicts ever differ, and prints a table of verdicts by
 mutation class. A Rust panic or a Lean crash counts as a rejection but is reported.
 
-The stream's mutation positions come from the Lean verifier's traced run of the honest proof
-(`leanvm-verify --events`, cli/LeanvmVerify.lean): the stream offset where every phase of
-`verifyExecution` starts, every commitment root's two halves and every proof-of-work nonce; the
-openings' from the phases file itself. Each structured case changes one thing:
+The mutation positions come from the Lean verifier's run of the honest proof (`leanvm-verify
+--events`, cli/LeanvmVerify.lean): what it reads, in order, runs of scalars, commitment roots,
+proof-of-work nonces and openings (`layout`). Each structured case changes one thing:
 
-  phase       one bit of the first, middle or last scalar of a phase (low bit of limb 0, top bit
-              of limb 1), of a repeated phase (the Keccak layers) its first and last instances;
+  scalar      one bit of one scalar of each run of scalars: the first, the middle or the last in
+              turn, the low bit of limb 0 or the top bit of limb 1 in turn;
   root        the low bit of either limb of a root half;
-  nonce       the low bit, the top bit, or a bit of limb 1, of a proof-of-work nonce;
-  opening     one bit of a phase's first or last leaf word, its first sibling, its top sibling,
-              and of a random path of the phase;
-  position    a path's `leaf_index`: its low bit, its top bit, the next path's position, the
-              position plus 2^height (the same path, out of range), two paths swapped;
-  shape       a leaf one word longer or shorter, a path one sibling longer or shorter, a phase
-              one path shorter or longer, the last phase dropped or repeated, a count set to
-              2^32 - 1 (the shape check, `Transcript::merkle`, and the reader's bounds);
+  nonce       one bit of each proof-of-work nonce: the low bit, the top bit of limb 0 or a bit of
+              limb 1 in turn;
+  opening     one bit of the first and the last opening's first row word, last row word, first
+              sibling, last sibling, and of a random byte;
+  shape       of the first and the last opening: a row word dropped, a zero word inserted, a
+              sibling dropped, a zero sibling inserted before the siblings or after them, two rows
+              or two siblings swapped; the last opening dropped or repeated;
   public      one bit of a public input byte (0, 15, 16, 31);
   rows        a table's announced row count one fewer, one more, zero, its full height and above
               the cap, which moves its padding rows (or its height);
   bytecode    one bit of the first, the first nonzero, a middle and the last bytecode byte;
-  length      truncations and appends of every file (whole and partial elements, words, digests);
-  wire        the wire proof, decoded by each verifier (`Proof::from_bytes`, `Proof.fromBytes`):
-              honest; a scalar's bit; truncated and extended; the phase count, a query count, the
-              height, the leaf width and the row width changed; a position flipped, set out of
-              range, set to another query's; the row width made non-minimal (a zero word kept in
-              every leaf); a surplus sibling; a carried sibling's bit.
+  length      truncations and appends of every file (bytes, words, scalars, digests).
 
 The random cases, from `--seed`, are single random bit flips anywhere (weighted by file size),
-random multi-byte corruptions (several bytes of one file, or one random run of bytes), a random
-scalar replaced by a random element or by zero, two scalars of one phase swapped, a random
-path's leaf word or sibling replaced, a random path's position bit flipped below the height,
-and random bit flips of the wire proof; a random edit that leaves the proof unchanged is drawn
-again.
+random multi-byte corruptions (several bytes, or one random run of bytes), a random scalar
+replaced by a random element or by zero, two scalars of one run swapped, a random row word or
+sibling replaced, the proof cut at a random length, and a random word, scalar or digest of bytes
+deleted or inserted; a random edit that leaves the proof unchanged is drawn again.
 
 Usage (from lean_vm; the two verifiers built first, see below):
   python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier \\
@@ -69,7 +58,6 @@ new directory under the system temporary directory), with a `case.txt` saying wh
 
 import argparse
 import json
-import os
 import random
 import re
 import shutil
@@ -83,30 +71,61 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from proofio import batch, limit, parse_phases, parse_wire, u32
+from proofio import batch, limit
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "leanvm-verify"
 RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-verify"
 
+B, I, P = "bytecode.bin", "public_input.bin", "proof.bin"
+FILES = (B, I, P)
+
 
 # The honest proof's mutation positions ----------------------------------------------------------
 
 
-def instrument(exe: Path, directory: Path) -> dict:
-    """The Lean verifier's traced run of the honest proof (`leanvm-verify --events`): where each phase
-    starts, where each root and nonce is read, and the stream's length."""
-    run = subprocess.run([str(exe), "--events", *(str(directory / name) for name in STRUCTURED)],
+def missing_siblings(positions: list, level: int) -> int:
+    """How many nodes of a level, among those the paths from `positions` climb through, have a
+    sibling no path gives: the digests an opening carries for that level."""
+    nodes = {position >> level for position in positions}
+    return sum(node ^ 1 not in nodes for node in nodes)
+
+
+def layout(exe: Path, directory: Path) -> dict:
+    """Where the Lean verifier's run of the honest proof (`leanvm-verify --events`) reads what the
+    fuzz mutates, as byte offsets in the proof: the runs of scalars `(offset, count)`, the roots,
+    the nonces `(offset, bits)`, and each opening's row width in words, row count, sibling count
+    and bytes. The scalars, nonces and roots are read from the front, the openings from the back, a
+    row or a sibling at a time: an opening's `end` is the end of its first row, `rows_at` the start
+    of its last row and the end of its first sibling, and `start` the start of its last sibling."""
+    run = subprocess.run([str(exe), "--events", *(str(directory / name) for name in FILES)],
                          capture_output=True, text=True)
     if run.returncode != 0:
         sys.exit(f"{directory}: leanvm-verify --events failed: {run.stderr.strip()}")
     traced = json.loads(run.stdout)
-    events = {"phase": [tuple(p) for p in traced["phase"]], "root": traced["root"],
-              "nonce": [tuple(n) for n in traced["nonce"]], "stream_length": traced["stream_length"]}
-    # The root and its out-of-domain sample are read between the sizes and the bus; give them a
-    # phase of their own.
-    events["phase"].insert(1, ("root", events["root"][0]))
-    return events
+    at, back = 0, traced["length"]
+    out = {"runs": [], "roots": [], "nonces": [], "openings": [], "length": traced["length"]}
+    for kind, *fields in traced["events"]:
+        if kind == "scalars":
+            out["runs"].append((at, fields[0]))
+            at += 16 * fields[0]
+        elif kind == "nonce":
+            out["nonces"].append((at, fields[0]))
+            at += 16
+        elif kind == "root":
+            out["roots"].append(at)
+            at += 32
+        else:
+            height, _, row, positions = fields
+            distinct = sorted(set(positions))
+            digests = sum(missing_siblings(distinct, level) for level in range(height))
+            rows_at = back - 8 * row * len(distinct)
+            out["openings"].append({"start": rows_at - 32 * digests, "row": row, "rows": len(distinct),
+                                    "rows_at": rows_at, "digests": digests, "end": back})
+            back = rows_at - 32 * digests
+    if at != back:
+        sys.exit(f"{directory}: the events' cursors end at bytes {at} and {back} of the proof's {traced['length']}")
+    return out
 
 
 # Mutations --------------------------------------------------------------------------------------
@@ -117,235 +136,152 @@ def instrument(exe: Path, directory: Path) -> dict:
 #   ("splice", file, offset, delete, bytes)    delete bytes there and insert others;
 #   ("truncate", file, n)                      drop the last n bytes;
 #   ("append", file, bytes)                    append bytes.
-# Splices of one case are applied from the last offset to the first. A case whose edits touch
-# `proof.wire` is a wire case: the verifiers read the bytecode, the public input and the wire
-# proof; any other reads the bytecode, the public input, the stream and the phases.
-
-S, M, W = "stream.bin", "merkle_phases.bin", "proof.wire"
-STRUCTURED = ("bytecode.bin", "public_input.bin", S, M)
-WIRE = ("bytecode.bin", "public_input.bin", W)
-FILES = STRUCTURED + (W,)
+# Splices of one case are applied from the last offset to the first.
 
 
 def flip(file, offset, bit=0):
     return ("flip", file, offset, 1 << bit)
 
 
-def phase_cases(phases: list, data: dict, rng: random.Random) -> list:
-    """The openings', the positions' and the shapes' cases, on the first and the last phase (all
-    of them with `rng`-chosen paths in between) and the phase list."""
+def opening_cases(openings: list, data: dict, rng: random.Random) -> list:
+    """The openings' and the shapes' cases, on the first and the last opening."""
+    proof = data[P]
     cases = []
-    chosen = sorted({0, len(phases) - 1})
-    for p in chosen:
-        paths = phases[p]["paths"]
-        first, last, middle = paths[0], paths[-1], paths[rng.randrange(len(paths))]
-        height = first["height"]
+    for index in sorted({0, len(openings) - 1}):
+        o = openings[index]
+        start, rows_at, end, word = o["start"], o["rows_at"], o["end"], 8 * o["row"]
+        # Read from the back, the first row ends the opening and the first sibling ends at `rows_at`.
+        first_row, first_sibling = end - word, rows_at - 32
         cases += [
-            ("opening", f"phase {p} first leaf, word 0", [flip(M, first["leaf"])]),
-            ("opening", f"phase {p} last leaf, last word, top bit", [flip(M, last["sibling_count"] - 1, 7)]),
-            ("opening", f"phase {p} first sibling", [flip(M, first["siblings"])]),
-            ("opening", f"phase {p} last path, top sibling", [flip(M, last["end"] - 1, 7)]),
-            ("opening", f"phase {p} random byte of a random path",
-             [flip(M, rng.randrange(middle["leaf"], middle["end"]), rng.randrange(8))]),
-            ("position", f"phase {p} first position low bit", [flip(M, first["index"])]),
-            ("position", f"phase {p} first position top bit", [flip(M, first["index"] + 7, 7)]),
-            ("position", f"phase {p} first position + 2^{height} (out of range)",
-             [("set", M, first["index"], (first["position"] + (1 << height)).to_bytes(8, "little"))]),
+            ("opening", f"opening {index} first row, word 0", [flip(P, first_row)]),
+            ("opening", f"opening {index} last row, last word, top bit", [flip(P, rows_at + word - 1, 7)]),
+            ("opening", f"opening {index} random byte", [flip(P, rng.randrange(start, end), rng.randrange(8))]),
+            ("shape", f"opening {index} first row word dropped", [("splice", P, first_row, 8, b"")]),
+            ("shape", f"opening {index} zero word inserted before the rows", [("splice", P, end, 0, bytes(8))]),
+            ("shape", f"opening {index} zero sibling inserted before the siblings", [("splice", P, rows_at, 0, bytes(32))]),
+            ("shape", f"opening {index} zero sibling inserted after the siblings", [("splice", P, start, 0, bytes(32))]),
         ]
-        if len(paths) >= 2:
-            a, b = paths[0], paths[1]
-            cases.append(("position", f"phase {p} first position set to the second's",
-                          [("set", M, a["index"], data[M][b["index"]:b["index"] + 8])]))
-            if a["position"] != b["position"]:
-                cases.append(("position", f"phase {p} first two paths swapped",
-                              [("set", M, a["index"], data[M][b["index"]:b["end"]] + data[M][a["index"]:a["end"]])]))
-        cases += [
-            ("shape", f"phase {p} first leaf one word longer",
-             [("splice", M, first["leaf_length"], 4, u32(first["words"] + 1)), ("splice", M, first["leaf"], 0, bytes(8))]),
-            ("shape", f"phase {p} first leaf one word shorter (its first word dropped)",
-             [("splice", M, first["leaf_length"], 4, u32(first["words"] - 1)), ("splice", M, first["leaf"], 8, b"")]),
-            ("shape", f"phase {p} last path one sibling longer",
-             [("splice", M, last["sibling_count"], 4, u32(height + 1)), ("splice", M, last["end"], 0, bytes(32))]),
-            ("shape", f"phase {p} last path one sibling shorter",
-             [("splice", M, last["sibling_count"], 4, u32(height - 1)), ("splice", M, last["end"] - 32, 32, b"")]),
-            ("shape", f"phase {p} last path dropped",
-             [("splice", M, phases[p]["count"], 4, u32(len(paths) - 1)), ("splice", M, last["index"], last["end"] - last["index"], b"")]),
-            ("shape", f"phase {p} last path repeated",
-             [("splice", M, phases[p]["count"], 4, u32(len(paths) + 1)), ("splice", M, last["end"], 0, data[M][last["index"]:last["end"]])]),
-            ("shape", f"phase {p} path count 2^32 - 1", [("set", M, phases[p]["count"], u32(2**32 - 1))]),
-            ("shape", f"phase {p} first leaf length 2^32 - 1", [("set", M, first["leaf_length"], u32(2**32 - 1))]),
-        ]
-    last = phases[-1]
+        if o["digests"] >= 1:
+            cases += [
+                ("opening", f"opening {index} first sibling", [flip(P, first_sibling)]),
+                ("opening", f"opening {index} last sibling, top bit", [flip(P, start + 31, 7)]),
+                ("shape", f"opening {index} last sibling dropped", [("splice", P, start, 32, b"")]),
+            ]
+        second_row = first_row - word
+        if o["rows"] >= 2 and proof[second_row:first_row] != proof[first_row:end]:
+            cases.append(("shape", f"opening {index} first two rows swapped",
+                          [("set", P, second_row, proof[first_row:end] + proof[second_row:first_row])]))
+        second_sibling = first_sibling - 32
+        if o["digests"] >= 2 and proof[second_sibling:first_sibling] != proof[first_sibling:rows_at]:
+            cases.append(("shape", f"opening {index} first two siblings swapped",
+                          [("set", P, second_sibling, proof[first_sibling:rows_at] + proof[second_sibling:first_sibling])]))
+    last = openings[-1]
     cases += [
-        ("shape", "last phase dropped", [("splice", M, 0, 4, u32(len(phases) - 1)), ("truncate", M, last["end"] - last["start"])]),
-        ("shape", "last phase repeated", [("splice", M, 0, 4, u32(len(phases) + 1)), ("append", M, data[M][last["start"]:last["end"]])]),
-        ("shape", "an empty phase appended", [("splice", M, 0, 4, u32(len(phases) + 1)), ("append", M, u32(0))]),
-        ("shape", "phase count 2^32 - 1", [("set", M, 0, u32(2**32 - 1))]),
+        ("shape", "last opening dropped", [("splice", P, last["start"], last["end"] - last["start"], b"")]),
+        ("shape", "last opening repeated", [("splice", P, last["start"], 0, proof[last["start"]:last["end"]])]),
     ]
-    return cases
-
-
-def wire_cases(parsed: tuple, events: dict, data: dict, rng: random.Random) -> list:
-    wire, offsets = parsed  # `parse_wire`
-    phase_count_at = 4 + len(wire.stream)
-    cases = [("honest", "the honest wire proof", [("set", W, 0, data[W][:4])])]
-    for name, first in events["phase"][2::3]:
-        cases.append(("wire", f"wire: {name} scalar {first} limb 0 bit 0", [flip(W, 4 + 16 * first)]))
-    cases += [
-        ("wire", "wire: stream length + 1", [("set", W, 0, u32(events["stream_length"] + 1))]),
-        ("wire", "wire: last byte dropped", [("truncate", W, 1)]),
-        ("wire", "wire: last sibling dropped", [("truncate", W, 32)]),
-        ("wire", "wire: a byte appended", [("append", W, bytes(1))]),
-        ("wire", "wire: a zero u32 appended", [("append", W, u32(0))]),
-        ("wire", "wire: phase count + 1",
-         [("set", W, phase_count_at, u32(len(wire.phases) + 1))]),
-        ("wire", "wire: phase count 9 (above MAX_PHASES)", [("set", W, phase_count_at, u32(9))]),
-    ]
-    for p in sorted({0, len(wire.phases) - 1}):
-        ph = wire.phases[p]
-        start, leaves, siblings, end = offsets[p]
-        positions, height, words, row = ph.queries, ph.height, ph.leaf_words, ph.row_words
-        cases += [
-            ("wire", f"wire: phase {p} query count + 1", [("set", W, start, u32(len(positions) + 1))]),
-            ("wire", f"wire: phase {p} query count 257 (above MAX_QUERIES)", [("set", W, start, u32(257))]),
-            ("wire", f"wire: phase {p} first position low bit", [flip(W, start + 4)]),
-            ("wire", f"wire: phase {p} first position 2^{height} (out of range)",
-             [("set", W, start + 4, u32(1 << height))]),
-            ("wire", f"wire: phase {p} height + 1", [("set", W, leaves - 12, u32(height + 1))]),
-            ("wire", f"wire: phase {p} height 33 (above MAX_HEIGHT)", [("set", W, leaves - 12, u32(33))]),
-            ("wire", f"wire: phase {p} leaf width + 1", [("set", W, leaves - 8, u32(words + 1))]),
-            ("wire", f"wire: phase {p} row width - 1", [("set", W, leaves - 4, u32(row - 1))]),
-            ("wire", f"wire: phase {p} row width above the leaf width", [("set", W, leaves - 4, u32(words + 1))]),
-            ("wire", f"wire: phase {p} first leaf, last word, low bit", [flip(W, leaves + 8 * row - 8)]),
-            ("wire", f"wire: phase {p} surplus sibling", [("splice", W, end, 0, bytes(32))]),
-        ]
-        if len(set(positions)) >= 2:
-            other = next(q for q in positions if q != positions[0])
-            cases.append(("wire", f"wire: phase {p} first position set to another query's",
-                          [("set", W, start + 4, u32(other))]))
-        if row < words:  # one zero word kept in front of every distinct leaf: not the least row width
-            edits = [("set", W, leaves - 4, u32(row + 1))]
-            edits += [("splice", W, leaves + 8 * row * i, 0, bytes(8)) for i in range(len(ph.positions()))]
-            cases.append(("wire", f"wire: phase {p} row width {row + 1}, not minimal", edits))
-        if ph.carried:
-            cases.append(("wire", f"wire: phase {p} first carried sibling, bit 0", [flip(W, siblings)]))
     return cases
 
 
 def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) -> list:
-    wire = wire_cases(events["wire"], events, data, rng)
-    cases = [("honest", "the honest proof", []), wire[0]]  # the honest proof, then its wire form
-    cases += phase_cases(events["phases"], data, rng)
-    cases += wire[1:]
-    bounds = events["phase"] + [("end", events["stream_length"])]
-    names = [name for name, _ in events["phase"]]
-    for index, ((phase, first), (_, end)) in enumerate(zip(bounds, bounds[1:])):
-        if first == end:  # the public phase and the ring switch may read no scalar
-            continue
-        if names.index(phase) < index < len(names) - 1 - names[::-1].index(phase):
-            continue  # of a repeated phase (the Keccak layers), its first and last instances only
-        for position in sorted({first, (first + end) // 2, end - 1}):
-            cases.append(("phase", f"{phase} scalar {position} limb 0 bit 0", [flip(S, 16 * position)]))
-            cases.append(("phase", f"{phase} scalar {position} limb 1 bit 63", [flip(S, 16 * position + 15, 7)]))
-    for index, position in enumerate(events["root"]):
+    cases = [("honest", "the honest proof", [])]
+    cases += opening_cases(events["openings"], data, rng)
+    for index, at in enumerate(events["roots"]):
         for half in (0, 1):
-            at = 16 * (position + half)
-            cases.append(("root", f"root {index} half {half} low bit", [flip(S, at)]))
-            cases.append(("root", f"root {index} half {half} limb 1 bit 0", [flip(S, at + 8)]))
-    for position, bits in events["nonce"]:
-        at = 16 * position
-        cases.append(("nonce", f"nonce at scalar {position} ({bits} bits) low bit", [flip(S, at)]))
-        cases.append(("nonce", f"nonce at scalar {position} ({bits} bits) bit 63", [flip(S, at + 7, 7)]))
-        cases.append(("nonce", f"nonce at scalar {position} ({bits} bits) limb 1 bit 0", [flip(S, at + 8)]))
+            cases.append(("root", f"root {index} half {half} low bit", [flip(P, at + 16 * half)]))
+            cases.append(("root", f"root {index} half {half} limb 1 bit 0", [flip(P, at + 16 * half + 8)]))
     for at in (0, 15, 16, 31):
-        cases.append(("public", f"public input byte {at}", [flip("public_input.bin", at)]))
-    stream = data[S]
+        cases.append(("public", f"public input byte {at}", [flip(I, at)]))
+    proof = data[P]
     for table in range(6):  # the announced row counts, scalars 1..6: the padding rows move
         at = 16 * (1 + table)
-        rows = int.from_bytes(stream[at : at + 8], "little")
+        rows = int.from_bytes(proof[at : at + 8], "little")
         full = 1 << max(rows - 1, 0).bit_length()
         changes = (("one fewer", rows - 1), ("one more", rows + 1), ("none", 0), ("a full table", full), ("above the cap", 2**32 + 1))
         for label, value in changes:
             if 0 <= value != rows:
-                cases.append(("rows", f"table {table} rows {rows} -> {value} ({label})", [("set", S, at, value.to_bytes(8, "little"))]))
-    bytecode = data["bytecode.bin"]
+                cases.append(("rows", f"table {table} rows {rows} -> {value} ({label})", [("set", P, at, value.to_bytes(8, "little"))]))
+    bytecode = data[B]
     nonzero = next(i for i, b in enumerate(bytecode) if b)
     for label, at in (("byte 0", 0), (f"first nonzero byte {nonzero}", nonzero),
                       ("middle byte", len(bytecode) // 2), ("last byte", len(bytecode) - 1)):
-        cases.append(("bytecode", f"bytecode {label}", [flip("bytecode.bin", at)]))
+        cases.append(("bytecode", f"bytecode {label}", [flip(B, at)]))
     length = [
-        (S, "truncate", 16, "last scalar dropped"),
-        (S, "truncate", 1, "stream cut mid-scalar"),
-        (S, "truncate", sizes[S], "empty stream"),
-        (S, "append", bytes(16), "zero scalar appended"),
-        (S, "append", bytes(rng.randrange(256) for _ in range(16)), "random scalar appended"),
-        (S, "append", bytes(5), "partial scalar appended"),
-        (M, "truncate", 32, "last sibling dropped"),
-        (M, "truncate", 1, "phases cut by one byte"),
-        (M, "truncate", sizes[M], "empty phases file"),
-        (M, "append", bytes(1), "byte appended to the phases"),
-        (M, "append", bytes(32), "digest appended to the phases"),
-        ("public_input.bin", "truncate", 1, "public input cut by one byte"),
-        ("public_input.bin", "append", bytes(1), "byte appended to the public input"),
-        ("bytecode.bin", "truncate", 8, "last bytecode word dropped"),
-        ("bytecode.bin", "truncate", 3, "bytecode cut mid-word"),
-        ("bytecode.bin", "append", bytes(8), "zero bytecode word appended"),
-        ("bytecode.bin", "append", bytes(sizes["bytecode.bin"]), "bytecode doubled with zero words"),
-        ("bytecode.bin", "truncate", sizes["bytecode.bin"] // 2, "bytecode halved"),
+        (P, "truncate", 1, "last byte dropped"),
+        (P, "truncate", 8, "last word dropped"),
+        (P, "truncate", 16, "last 16 bytes dropped"),
+        (P, "truncate", 32, "last 32 bytes dropped"),
+        (P, "truncate", sizes[P], "empty proof"),
+        (P, "append", bytes(1), "zero byte appended"),
+        (P, "append", bytes(8), "zero word appended"),
+        (P, "append", bytes(16), "zero scalar appended"),
+        (P, "append", rng.randbytes(16), "random scalar appended"),
+        (P, "append", bytes(32), "zero digest appended"),
+        (I, "truncate", 1, "public input cut by one byte"),
+        (I, "append", bytes(1), "byte appended to the public input"),
+        (B, "truncate", 8, "last bytecode word dropped"),
+        (B, "truncate", 3, "bytecode cut mid-word"),
+        (B, "append", bytes(8), "zero bytecode word appended"),
+        (B, "append", bytes(sizes[B]), "bytecode doubled with zero words"),
+        (B, "truncate", sizes[B] // 2, "bytecode halved"),
     ]
     for file, operation, argument, label in length:
         cases.append(("length", label, [(operation, file, argument)]))
+    for index, (first, count) in enumerate(events["runs"]):
+        at = first + 16 * (0, count // 2, count - 1)[index % 3]
+        if index % 2 == 0:
+            cases.append(("scalar", f"scalar at byte {at} limb 0 bit 0", [flip(P, at)]))
+        else:
+            cases.append(("scalar", f"scalar at byte {at} limb 1 bit 63", [flip(P, at + 15, 7)]))
+    for index, (at, bits) in enumerate(events["nonces"]):
+        label, edit = (("low bit", flip(P, at)), ("bit 63", flip(P, at + 7, 7)), ("limb 1 bit 0", flip(P, at + 8)))[index % 3]
+        cases.append(("nonce", f"nonce at byte {at} ({bits} bits) {label}", [edit]))
     return cases
 
 
 def random_case(events: dict, sizes: dict, data: dict, rng: random.Random):
-    kind = rng.choices(["flip", "bytes", "run", "scalar", "zero", "swap", "leaf", "sibling", "position", "wire"],
-                       [25, 12, 8, 12, 8, 8, 8, 6, 6, 7])[0]
+    kind = rng.choices(["flip", "bytes", "run", "scalar", "zero", "swap", "word", "sibling", "cut", "delete", "insert"],
+                       [25, 12, 8, 12, 8, 8, 8, 6, 4, 5, 4])[0]
     if kind == "flip":
-        file = rng.choices(STRUCTURED, [sizes[f] for f in STRUCTURED])[0]
+        file = rng.choices(FILES, [sizes[f] for f in FILES])[0]
         at, bit = rng.randrange(sizes[file]), rng.randrange(8)
         return ("random-flip", f"{file} byte {at} bit {bit}", [flip(file, at, bit)])
     if kind == "bytes":
-        file = rng.choices(STRUCTURED[1:], [1, 3, 3])[0]
+        file = rng.choices((I, P), [1, 6])[0]
         count = rng.randrange(2, 9)
         edits = [("set", file, rng.randrange(sizes[file]), bytes([rng.randrange(256)])) for _ in range(count)]
         return ("random-bytes", f"{file} {count} random bytes at {sorted(e[2] for e in edits)}", edits)
     if kind == "run":
-        file = rng.choice((S, M))
         length = rng.randrange(2, 65)
-        at = rng.randrange(sizes[file] - length)
-        return ("random-run", f"{file} bytes {at}..{at + length} random", [("set", file, at, rng.randbytes(length))])
-    if kind == "wire":
-        at, bit = rng.randrange(sizes[W]), rng.randrange(8)
-        return ("random-wire", f"{W} byte {at} bit {bit}", [flip(W, at, bit)])
-    scalars = events["stream_length"]
-    if kind == "scalar":
-        position = rng.randrange(scalars)
-        return ("random-scalar", f"scalar {position} replaced by a random element", [("set", S, 16 * position, rng.randbytes(16))])
-    if kind == "zero":
-        position = rng.randrange(scalars)
-        return ("random-scalar", f"scalar {position} replaced by zero", [("set", S, 16 * position, bytes(16))])
-    if kind == "swap":
-        bounds = [p for p in events["phase"]] + [("end", scalars)]
-        spans = [(name, first, end) for (name, first), (_, end) in zip(bounds, bounds[1:]) if end - first >= 2]
-        name, first, end = rng.choice(spans)
-        i, j = rng.sample(range(first, end), 2)
-        stream = data[S]
-        return ("random-swap", f"{name} scalars {i} and {j} swapped",
-                [("set", S, 16 * i, stream[16 * j:16 * j + 16]), ("set", S, 16 * j, stream[16 * i:16 * i + 16])])
-    p = rng.randrange(len(events["phases"]))
-    n = rng.randrange(len(events["phases"][p]["paths"]))
-    path = events["phases"][p]["paths"][n]
-    if kind == "leaf":
-        word = rng.randrange(path["words"])
-        return ("random-leaf", f"phase {p} path {n} leaf word {word} replaced",
-                [("set", M, path["leaf"] + 8 * word, rng.randbytes(8))])
-    if kind == "sibling":
-        level = rng.randrange(path["height"])
-        return ("random-sibling", f"phase {p} path {n} sibling {level} replaced",
-                [("set", M, path["siblings"] + 32 * level, rng.randbytes(32))])
-    bit = rng.randrange(max(path["height"], 1))
-    return ("random-position", f"phase {p} path {n} position bit {bit}", [flip(M, path["index"] + bit // 8, bit % 8)])
+        at = rng.randrange(sizes[P] - length)
+        return ("random-run", f"bytes {at}..{at + length} random", [("set", P, at, rng.randbytes(length))])
+    if kind == "cut":
+        length = rng.randrange(sizes[P])
+        return ("random-cut", f"the proof's first {length} bytes", [("truncate", P, sizes[P] - length)])
+    if kind in ("delete", "insert"):
+        length = rng.choice((8, 16, 32))
+        at = rng.randrange(sizes[P] - length)
+        if kind == "delete":
+            return ("random-delete", f"bytes {at}..{at + length} deleted", [("splice", P, at, length, b"")])
+        return ("random-insert", f"{length} random bytes inserted at {at}", [("splice", P, at, 0, rng.randbytes(length))])
+    proof = data[P]
+    if kind in ("scalar", "zero", "swap"):
+        first, count = rng.choice([run for run in events["runs"] if run[1] >= (2 if kind == "swap" else 1)])
+        if kind == "swap":
+            i, j = (first + 16 * k for k in rng.sample(range(count), 2))
+            return ("random-swap", f"scalars at bytes {i} and {j} swapped",
+                    [("set", P, i, proof[j:j + 16]), ("set", P, j, proof[i:i + 16])])
+        at = first + 16 * rng.randrange(count)
+        if kind == "scalar":
+            return ("random-scalar", f"scalar at byte {at} replaced by a random element", [("set", P, at, rng.randbytes(16))])
+        return ("random-scalar", f"scalar at byte {at} replaced by zero", [("set", P, at, bytes(16))])
+    index = rng.randrange(len(events["openings"]))
+    o = events["openings"][index]
+    if kind == "word" or o["digests"] == 0:
+        at = o["rows_at"] + 8 * rng.randrange(o["row"] * o["rows"])
+        return ("random-word", f"opening {index} row word at byte {at} replaced", [("set", P, at, rng.randbytes(8))])
+    at = o["start"] + 32 * rng.randrange(o["digests"])
+    return ("random-sibling", f"opening {index} sibling at byte {at} replaced", [("set", P, at, rng.randbytes(32))])
 
 
 def apply(data: dict, edits: list) -> dict:
@@ -462,14 +398,11 @@ def main() -> None:
             directory = fixtures / name
             data = {file: (directory / file).read_bytes() for file in FILES}
             sizes = {file: len(content) for file, content in data.items()}
-            events = instrument(arguments.lean_exe, directory)
-            events["phases"] = parse_phases(data[M])
-            events["wire"] = parse_wire(data[W])
-            print(f"{name}: {events['stream_length']} scalars, phases {events['phase']}, "
-                  f"{len(events['root'])} roots, {len(events['nonce'])} nonces, "
-                  f"{len(events['phases'])} opening phases of "
-                  f"{[len(phase['paths']) for phase in events['phases']]} paths, "
-                  f"{sizes[W]} wire bytes", file=sys.stderr)
+            events = layout(arguments.lean_exe, directory)
+            print(f"{name}: {sizes[P]} proof bytes, {sum(count for _, count in events['runs'])} scalars in "
+                  f"{len(events['runs'])} runs, {len(events['roots'])} roots, {len(events['nonces'])} nonces, "
+                  f"{len(events['openings'])} openings of {[o['rows'] for o in events['openings']]} rows and "
+                  f"{[o['digests'] for o in events['openings']]} siblings", file=sys.stderr)
             rng = random.Random(arguments.seed * 1_000_003 + zlib.crc32(name.encode()))
             generated = structured_cases(events, sizes, data, rng)[:arguments.mutations]
             while len(generated) < arguments.mutations:
@@ -483,7 +416,7 @@ def main() -> None:
                 case_dir = scratch / name / str(index)
                 case_dir.mkdir(parents=True)
                 paths = []
-                for file in (WIRE if any(edit[1] == W for edit in edits) else STRUCTURED):
+                for file in FILES:
                     if file in mutated:
                         (case_dir / file).write_bytes(mutated[file])
                         paths.append(case_dir / file)

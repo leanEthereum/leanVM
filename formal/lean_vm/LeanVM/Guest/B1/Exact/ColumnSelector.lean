@@ -8,10 +8,17 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.SelComplete
-public import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
+import LeanVM.Guest.Data.ValNames.column_selector__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Exact.Atoms
+public import LeanVM.Guest.Exact.Every
+public import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.B1.Tables.FlatAtT
+import Mathlib.Tactic.NormNum
 
 /-!
 # `column_selector`, exact

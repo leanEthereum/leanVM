@@ -6,13 +6,11 @@ its public input, an execution's memory and `trace.txt`, and the Rust prover's p
   1. runs `lake exe leanvm-prove` (cli/LeanvmProve.lean: `LeanVM.Prover.prove` with Keccak-256
      and Keccak-f[1600], the statement's prover compiled) on the case, timing it, and sets the
      time beside the Rust prover's (`rust.txt`);
-  2. checks that the Lean-made proof is byte-identical to the Rust prover's, and, with
-     `--expected <dir>`, to the expected proof `<dir>/<case>/` (`stream.bin`,
-     `merkle_phases.bin`, and the wire encoding `proof.wire`, which `leanvm-prove` writes as
-     `lean_proof.wire` from `Proof.toBytes`)
+  2. checks that the Lean-made proof (`lean_proof.bin`) is byte-identical to the Rust prover's
+     (`proof.bin`), and, with `--expected <dir>`, to the expected proof `<dir>/<case>/proof.bin`
      (tests/fixtures/verifier: the same twelve cases, export-verifier-fixtures-rust.sh); reported,
      and required with `--identical` (as the gate runs it);
-  3. writes the Lean-made proof as a verifier fixture (bytecode, public input and the proof's files)
+  3. writes the Lean-made proof as a verifier fixture (bytecode, public input and proof)
      and runs scripts/fuzz-verifier.py on the fixtures: the Lean verifier (`leanvm-verify`) and
      the Rust verifier (`scripts/rust-verifier-cli`) on the honest Lean-made proof and on
      `--mutations` mutations of it, structured and random. With `--identical` and `--expected`,
@@ -43,7 +41,7 @@ from proofio import limit
 
 ROOT = Path(__file__).resolve().parent.parent
 PROVE_EXE = ROOT / ".lake" / "build" / "bin" / "leanvm-prove"
-PARTS = ("stream.bin", "merkle_phases.bin", "proof.wire")
+PROOF = "proof.bin"
 
 
 def main() -> None:
@@ -57,7 +55,7 @@ def main() -> None:
     parser.add_argument("--identical", action="store_true",
                         help="fail unless every Lean-made proof is the Rust prover's byte for byte")
     parser.add_argument("--expected", type=Path,
-                        help="expected proofs to compare with too: <dir>/<case>/{" + ",".join(PARTS) + "}")
+                        help=f"expected proofs to compare with too: <dir>/<case>/{PROOF}")
     arguments = parser.parse_args()
     if not arguments.prove_exe.exists():
         sys.exit(f"{arguments.prove_exe} is not built (lake build leanvm-prove)")
@@ -82,16 +80,12 @@ def main() -> None:
                 failed = True
                 continue
             rust = (directory / "rust.txt").read_text().strip() if (directory / "rust.txt").exists() else "-"
-            identical = all(
-                (directory / f"lean_{f}").read_bytes() == (directory / f).read_bytes()
-                for f in PARTS if (directory / f).exists())
+            proof = (directory / f"lean_{PROOF}").read_bytes()
+            identical = proof == (directory / PROOF).read_bytes()
             expected = "-"
             if arguments.expected is not None:
-                want = arguments.expected.resolve() / name
-                expected = "yes" if all(
-                    (want / f).exists()
-                    and (directory / f"lean_{f}").read_bytes() == (want / f).read_bytes()
-                    for f in PARTS) else "no"
+                want = arguments.expected.resolve() / name / PROOF
+                expected = "yes" if want.exists() and proof == want.read_bytes() else "no"
             if arguments.identical and (not identical or expected == "no"):
                 print(f"FAIL {name}: the Lean-made proof is not the Rust prover's (identical: "
                       f"{'yes' if identical else 'no'}, expected: {expected})")
@@ -100,8 +94,7 @@ def main() -> None:
             target.mkdir()
             for f in ("bytecode.bin", "public_input.bin"):
                 shutil.copy(directory / f, target / f)
-            for f in PARTS:
-                shutil.copy(directory / f"lean_{f}", target / f)
+            shutil.copy(directory / f"lean_{PROOF}", target / PROOF)
             rows.append((name, f"{seconds:.1f}", rust, "yes" if identical else "no", expected))
             print(f"{name}: Lean prover {seconds:.1f} s, Rust prover {rust} s, "
                   f"identical to the Rust proof: {'yes' if identical else 'no'}, "
@@ -129,7 +122,7 @@ def main() -> None:
                 fixture, index, category, label, lean, _, rust = fields[:7]
                 both_accept = lean == "accept" and rust == "accept"
                 both_reject = lean != "accept" and rust != "accept"
-                if category == "honest":  # each proof's structured and wire forms
+                if category == "honest":
                     honest += 1
                     accepted += both_accept
                     if not both_accept:
@@ -139,14 +132,14 @@ def main() -> None:
                     if not both_reject:
                         bad.append(f"{fixture} #{index} {label}: Lean {lean}, Rust {rust}")
             print(f"\nLean-made proofs accepted by both verifiers: {accepted} of {honest} "
-                  f"({len(rows)} proofs, structured and wire); "
+                  f"({len(rows)} proofs); "
                   f"mutations rejected by both: {rejected}")
         print("\ncase                    Lean prover s  Rust prover s  identical   expected")
         for row in rows:
             print(f"{row[0]:23} {row[1]:>13}  {row[2]:>13}  {row[3]:>9}  {row[4]:>9}")
         for b in bad:
             print("FAIL", b)
-        sys.exit(1 if failed or bad or (fuzzed and (honest != 2 * len(rows) or accepted != honest)) else 0)
+        sys.exit(1 if failed or bad or (fuzzed and (honest != len(rows) or accepted != honest)) else 0)
     finally:
         shutil.rmtree(fixtures, ignore_errors=True)
 

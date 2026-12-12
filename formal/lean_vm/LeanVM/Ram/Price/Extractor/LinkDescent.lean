@@ -1,8 +1,10 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkErasure
 public import LeanVM.Ram.Price.Extractor.Descent
+public import LeanVM.Ram.Extractor.CompiledLift
 import LeanVM.ToMathlib.Array
+public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkTransforms
 
 /-!
 # Compiled prices within the models: the descent's parts
@@ -101,11 +103,11 @@ theorem polyBitsC_le {L : ℕ} (hL : L < 128) :
   bound_ops
   split <;> link_norm <;> link_omega
 
-theorem sumE_le (l : List E) : List.sum.c0.price l ≤ closure 0 + ctor 2 + loop l.length eAdd +
+theorem sumE_le (l : List E) : List.sum.c1.price l ≤ closure 0 + ctor 2 + loop l.length eAdd +
     call 3 + body := by
-  rw [List.sum.c0.price_eq]
+  rw [List.sum.c1.price_eq]
   grw [foldr_le (c := eAdd) _ _ _ _ (fun x _ y ↦ by
-    rw [List.sum.c0.lam0.price_eq]; link_norm; link_omega)]
+    rw [List.sum.c1.lam0.price_eq]; link_norm; link_omega)]
 
 theorem polyDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) (cs : List E)
     (hL : cs.length ≤ 64) : LeanVM.Ram.Extractor.polyDomC.price ht N cs ≤

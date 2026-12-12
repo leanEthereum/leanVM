@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocStep
-public import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.CoreMode.HeapLocSpec
+public import LeanVM.Guest.CoreMode.HeapLocItem
+import Mathlib.Tactic.NormNum
 
 /-!
 # The rows hold on their scopes

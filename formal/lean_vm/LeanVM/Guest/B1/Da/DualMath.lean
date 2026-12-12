@@ -151,7 +151,7 @@ def dualAt (z : E) (b : ℕ) : E := ((List.range 13).map fun j ↦ 1 + z ^ 2 ^ j
 
 /-- **`dualAt` is the statement's dual codeword.** -/
 theorem dualAt_eq (z : E) (b : Fin (2 ^ 14)) : dualAt z b = LeanDa.dualCodewordAt z b := by
-  rw [dualAt, LeanDa.prod_map_range, LeanDa.dualCodewordAt,
+  rw [dualAt, LeanDa.prod_map_range, LeanDa.dualCodewordAt_eq_prod,
     ← Fin.prod_univ_eq_prod_range (fun j ↦ 1 + z ^ 2 ^ j * ofK (wK j b)) 13]
   refine Finset.prod_congr rfl fun j _ ↦ ?_
   rw [LeanDa.normW_eval, wHat_point_eq_wK j.2 b.2]

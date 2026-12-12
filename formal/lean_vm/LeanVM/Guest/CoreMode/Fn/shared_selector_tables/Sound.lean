@@ -11,7 +11,14 @@ public import LeanVM.Guest.EndExecCoreSplit
 public import LeanVM.Guest.B1.Exact.SharedTables
 public import LeanVM.Guest.CoreMode.Fn.shared_selector_tables.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.B1.Bits.GPowerP
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.EndExec
 

@@ -619,16 +619,16 @@ mod neon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn arithmetic_matches_the_standard_basis() {
-        let mut rng = Rng::new(41);
-        let s = rng.ext();
+        let mut rng = StdRng::seed_from_u64(41);
+        let s = rng.random();
         let field = PowerField::new(s).unwrap();
         let width = 16;
-        let elements = |rng: &mut Rng| -> (Vec<F128>, Vec<u64>) {
-            let values = rng.ext_vec(width);
+        let elements = |rng: &mut StdRng| -> (Vec<F128>, Vec<u64>) {
+            let values: Vec<F128> = (0..width).map(|_| rng.random()).collect();
             let mut row = vec![0u64; 2 * width];
             for (j, &v) in values.iter().enumerate() {
                 set(&mut row, width, j, &field.to_poly(v));
@@ -669,7 +669,7 @@ mod tests {
         ];
         assert_eq!(sums.map(|sum| field.to_field(&field.reduce(&sum))), expected);
 
-        let (challenge, weights) = (rng.ext(), rng.ext_vec(2));
+        let (challenge, weights): (F128, [F128; 2]) = rng.random();
         let [c, w0, w1] = [challenge, weights[0], weights[1]].map(|e| field.to_poly(e));
         let (mut fast, mut slow) = (vec![0u64; 2 * width], vec![0u64; 2 * width]);
         field.fold_row(&mut fast, &ra0, [(&ra1[..], &c)], width);
@@ -690,7 +690,7 @@ mod tests {
                 a0[j] + challenge * (a0[j] + a1[j]) + weights[0] * (a0[j] + b0[j]) + weights[1] * (a0[j] + b1[j]);
             assert_eq!(field.to_field(&get(&fast, width, j)), expected);
         }
-        let wide: Vec<u64> = (0..3 * width).map(|_| rng.next_u64()).collect();
+        let wide: Vec<u64> = (0..3 * width).map(|_| rng.random()).collect();
         field.reduce_row(&mut fast, &wide, width);
         field.reduce_row_portable(&mut slow, &wide, width);
         assert_eq!(fast, slow);

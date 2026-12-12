@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Prover.ExecuteComplete
 public import Statement.LeanVm
+import LeanVM.Prover.ExecuteSound
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's execution commits no more than the reference

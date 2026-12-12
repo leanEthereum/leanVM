@@ -6,10 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CoreIds
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The jump table in `main`'s cells

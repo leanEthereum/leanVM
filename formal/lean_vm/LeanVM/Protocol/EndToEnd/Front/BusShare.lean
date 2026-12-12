@@ -4,15 +4,95 @@
   The bus phase's bytecode share, specified: the sumcheck that reduces the program's share of a
   bytecode leaf to one value of the stacked bytecode, and the deployed verifier's evaluation of
   that value, return only the true share, but with probability `2/|E|` per round.
+
+  The verifier program's equality kernel `eq_kernel(point)` is CompPoly's `lagrangeBasis`, the
+  first coordinate the lowest bit.
 -/
 
 module
 
 import LeanVM.Protocol.EndToEnd.Front.BusGkr
-import LeanVM.Protocol.EndToEnd.Front.EqKernel
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 public import LeanVM.Protocol.ToArkLib.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
+public import Statement.Verifier.Multilinear
+public import CompPoly.Multilinear.Basic
+import LeanVM.Parameters.Field
+public import Common.FieldLaws
+import Mathlib.Algebra.CharP.Two
+
+/-!
+# The equality kernel
+
+The verifier program (`LeanVM.Protocol.Verifier`; `crates/verifier/src/multilinear.rs` at
+leanVM `40f877dc`) weighs the bus's tuple slots by `eq_kernel(alphas)` (`eqKernel`), built one
+coordinate at a time, the first coordinate the lowest bit; the oracle protocol weighs them by
+CompPoly's `lagrangeBasis` (`fingerprintWeights`).
+
+* `eqKernel_getElem_prod`: the kernel's weight at `x` is `Π_j (r_j if bit j of x else 1 + r_j)`;
+* `lagrangeBasis_ofFn_getD`: the kernel of a list is `lagrangeBasis` of its coordinates, in
+  characteristic two.
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Front
+
+open LeanVM.Parameters LeanVM.Protocol.Verifier CompPoly CMlPolynomialEval
+
+@[expose] public section
+
+/-- **The kernel's weight at `x`**: `Π_j (r_j if bit j of x else 1 + r_j)`, the first coordinate
+the lowest bit. -/
+theorem eqKernel_getElem_prod (l : List E) (x : ℕ) (hx : x < (eqKernel l).length) :
+    (eqKernel l)[x] =
+      ∏ j ∈ Finset.range l.length, (if x.testBit j then l.getD j 0 else 1 + l.getD j 0) := by
+  induction l using List.reverseRecOn generalizing x with
+  | nil =>
+    have : x = 0 := by simpa [eqKernel] using hx
+    subst this
+    rfl
+  | append_singleton l r ih =>
+    have hlen := eqKernel_length l
+    have hgetD : ∀ j < l.length, (l ++ [r]).getD j 0 = l.getD j 0 := fun j hj ↦ by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hj]
+    have hlast : (l ++ [r]).getD l.length 0 = r := by simp [List.getD_eq_getElem?_getD]
+    simp only [eqKernel_snoc]
+    rw [List.length_append, List.length_singleton, Finset.prod_range_succ]
+    by_cases hlo : x < 2 ^ l.length
+    · rw [List.getElem_append_left (by simp [hlen, hlo]), List.getElem_map,
+        ih x (by rw [hlen]; exact hlo), Nat.testBit_lt_two_pow hlo, hlast]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      congr 1
+      exact Finset.prod_congr rfl fun j hj ↦ by rw [hgetD j (Finset.mem_range.mp hj)]
+    · have hx' : x < 2 ^ l.length + 2 ^ l.length := by
+        simp [eqKernel_snoc, hlen] at hx
+        omega
+      obtain ⟨y, rfl⟩ : ∃ y, x = 2 ^ l.length + y := ⟨x - 2 ^ l.length, by omega⟩
+      have hy : y < 2 ^ l.length := by omega
+      rw [List.getElem_append_right (by simp [hlen]), List.getElem_map]
+      simp only [List.length_map, hlen, Nat.add_sub_cancel_left]
+      rw [ih y (by rw [hlen]; exact hy), Nat.testBit_two_pow_add_eq,
+        Nat.testBit_lt_two_pow hy, hlast]
+      simp only [Bool.not_false, ↓reduceIte]
+      congr 1
+      exact Finset.prod_congr rfl fun j hj ↦ by
+        rw [hgetD j (Finset.mem_range.mp hj),
+          Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
+
+/-- **The program's kernel is CompPoly's `lagrangeBasis`**, the first coordinate the lowest bit,
+in characteristic two. -/
+theorem lagrangeBasis_ofFn_getD {n : ℕ} {l : List E} (hl : l.length = n) (x : Fin (2 ^ n)) :
+    (lagrangeBasis (Vector.ofFn fun i : Fin n ↦ l.getD i 0))[x] =
+      (eqKernel l)[x.val]'(by rw [eqKernel_length, hl]; exact x.isLt) := by
+  rw [lagrangeBasis_getElem, eqKernel_getElem_prod, hl,
+    ← Fin.prod_univ_eq_prod_range (fun j ↦ if x.val.testBit j then l.getD j 0 else 1 + l.getD j 0)]
+  refine Finset.prod_congr rfl fun j _ ↦ ?_
+  simp only [BitVec.getLsb_eq_getElem, BitVec.getElem_ofFin, Fin.getElem_fin,
+    Vector.getElem_ofFn, CharTwo.sub_eq_add]
+
+end
+end LeanVM.Protocol.EndToEnd.Front
 
 /-!
 # The bytecode share
@@ -189,12 +269,7 @@ def shareVirtual : Sumcheck.Virtual E ShareX (TheOracle I) Unit 4 0 where
 def shareNodes : Fin 3 → E := ![0, 1, y]
 
 theorem shareNodes_injective : Function.Injective shareNodes := by
-  have hy : ∀ a : K, y ≠ ofK a := fun a h ↦ by
-    have h1 : CompPoly.Extension.Ext.coeff (CompPoly.Extension.Ext.gen : E) ⟨1, eParams.two_le⟩ =
-        CompPoly.Extension.Ext.coeff (ofK a) ⟨1, eParams.two_le⟩ :=
-      congrArg (fun z : E ↦ CompPoly.Extension.Ext.coeff z _) h
-    rw [CompPoly.Extension.Ext.coeff_gen, CompPoly.Extension.Ext.coeff_ofBase] at h1
-    simp at h1
+  have hy : ∀ a : K, y ≠ ofK a := y_ne_ofK
   have y0 : y ≠ 0 := by simpa using hy 0
   have y1 : y ≠ 1 := by simpa using hy 1
   intro i j h
@@ -310,7 +385,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
   rw [← hslot, hv, evalMle_split, evalMle_eq_sum]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
-  congr 1
+  refine congrArg₂ (· * ·) ?_ (by rw [hslot])
   simp only [slotValues, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [boolPoint_eq_toList_boolVec, hv, evalMle_append_boolVec]
 
@@ -318,8 +393,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
 
 variable {εmax T : ℝ≥0∞}
 
-/-- The share's sub-program, as the deployed verifier runs it: the share and its sumcheck, then
-the evaluation of the bytecode at the point. -/
+/-- The share and its sumcheck, then the bytecode's evaluation at the point. -/
 def shareProg (weights low : List E) (words : List K) : VerifierProgram (E × List E × E) :=
   bytecodeShare weights low >>= fun r ↦ computedBytecodeValue words r.2.1 r.2.2 >>= fun _ ↦
     VerifierProgram.ret r

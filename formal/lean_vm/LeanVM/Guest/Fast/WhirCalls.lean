@@ -4,7 +4,6 @@ public import LeanVM.Guest.Fast.WhirTables
 public import LeanVM.Guest.Fast.WhirTemplate
 public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.CoreIds
 
 /-!
 # `open_stacked`'s tables, checked
@@ -13,8 +12,8 @@ public import LeanVM.Guest.CoreIds
   the configuration `c`, the states threaded as `osLevelsW` threads them (`osLevelsW_eq`);
 * `callMatch c r q`: the `OsCall` `r` is the dispatch `q` in numbers: its `opening_queries`
   callee's shape, the indices of `level_queries`' specialization, of its `opening_queries`
-  callee and of that callee's loop (`canonIndex`,
-  `Fast/FunctionNames.lean`), the loop's iterations, the level's depth and cap depth, the
+  callee, of its first position's function and of that callee's loop (`canonIndex`,
+  `Fast/FunctionNames.lean`), the level's sampled queries and base, its depth and cap depth, the
   dispatch's arguments' and returns' cells (cells all);
 * `osWordsTab_eq`, `CallsOKN`: the literal tables of `Fast/WhirTables.lean` are the template's at
   every size and rate (`osCfgAt j`: size `j % ligNSizes`, rate index `j / ligNSizes`), by kernel
@@ -38,16 +37,14 @@ def isN (v : V) : Bool := v == .n v.idx
 
 /-- Two shapes, field by field. -/
 def shapeBEq (a b : OqShape) : Bool :=
-  a.base == b.base && a.folds == b.folds && a.leafCells == b.leafCells && a.pd == b.pd &&
-    a.mu == b.mu && a.vanish == b.vanish && a.nHs == b.nHs && a.hsBits == b.hsBits &&
-    a.final == b.final && a.vs == b.vs
+  a.base == b.base && a.folds == b.folds && a.leafCells == b.leafCells && a.pd == b.pd
 
 theorem eq_of_shapeBEq {a b : OqShape} (h : shapeBEq a b = true) : a = b := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _⟩ := a
-  obtain ⟨_, _, _, _, _, _, _, _, _, _⟩ := b
+  obtain ⟨_, _, _, _⟩ := a
+  obtain ⟨_, _, _, _⟩ := b
   simp only [shapeBEq, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
-  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  subst h1 h2 h3 h4
   rfl
 
 theorem osLevelsW_eq (rd : Reader) (V : FrameMap) (σ : Val) (c : OsCfg) :
@@ -60,11 +57,13 @@ theorem osLevelsW_eq (rd : Reader) (V : FrameMap) (σ : Val) (c : OsCfg) :
 /-- **The table's call `r` is the dispatch `q`** of the configuration `c`. -/
 noncomputable def callMatch (c : OsCfg) (r : OsCall) : ℕ × OsLv × List V × List V → Bool
   | (lvl, lv, args, rets) =>
-    shapeBEq (oqShapeAt r.sh) (oqShapeOf (osOqName c lvl lv)) &&
+    shapeBEq (oqShapeAt r.sh) (oqShapeOf (osOqName lvl lv)) &&
       canonIndex r.lq == osQueriesName c lvl lv &&
-      canonIndex r.fn == osOqName c lvl lv &&
-      canonIndex r.loop == oqLoopOf (osOqName c lvl lv) &&
-      r.N == lv.queries / (1 + lvBase lvl) && r.odd == lv.queries % (1 + lvBase lvl) && r.depth == lv.depth && r.cd == lv.capDepth &&
+      canonIndex r.fn == osOqName lvl lv &&
+      canonIndex r.first == oqFirstOf (osOqName lvl lv) &&
+      canonIndex r.loop == oqLoopOf (osOqName lvl lv) &&
+      r.queries == lv.queries && r.base == lvBase lvl && r.depth == lv.depth &&
+      r.cd == lv.capDepth &&
       r.args == args.map vIdx && r.rets == rets.map vIdx && args.all isN && rets.all isN
 
 /-- `canonIndex j = f`, `j` a function's index. -/
@@ -76,10 +75,13 @@ theorem nameIs_spec {j : ℕ} {f : FnId} (h : nameIs j f = true) : canonIndex j 
   simp only [canonIndex, h1, ↓reduceIte]
 
 /-- Entry `i` of the specializations' table. -/
-def oqAt (i : ℕ) : Option (FnId × FnId × OqShape) := openingQueriesLoops[i]?
+def oqAt (i : ℕ) : Option (FnId × FnId × FnId × OqShape) := openingQueriesLoops[i]?
 
 /-- The loop helper of entry `i`. -/
 def oqLoopAt (i : ℕ) : FnId := ((oqAt i).map (·.2.1)).getD 0
+
+/-- The first position's function of entry `i`. -/
+def oqFirstAt (i : ℕ) : FnId := ((oqAt i).map (·.2.2.1)).getD 0
 
 /-- **The specializations' indices are distinct.** -/
 theorem oqNames_nodup : (openingQueriesLoops.map (·.1)).Nodup := by decide +kernel
@@ -99,7 +101,8 @@ theorem find_fst_of_nodup {β : Type} : ∀ {l : List (FnId × β)} {i : ℕ} {p
       exact find_fst_of_nodup hn.2 h
 
 /-- An entry found by its index is entry `i`. -/
-theorem oqEntry_of_at {i : ℕ} {n : FnId} (h : ((oqAt i).map (·.1)) = some n) : oqEntry n = oqAt i := by
+theorem oqEntry_of_at {i : ℕ} {n : FnId} (h : ((oqAt i).map (·.1)) = some n) :
+    oqEntry n = oqAt i := by
   rcases hp : oqAt i with _ | p
   · rw [hp] at h; cases h
   rw [hp, Option.map_some, Option.some.injEq] at h
@@ -109,22 +112,26 @@ theorem oqEntry_of_at {i : ℕ} {n : FnId} (h : ((oqAt i).map (·.1)) = some n) 
 /-- `callMatch`, the specialization by its entry in the table. -/
 noncomputable def callMatchN (c : OsCfg) (r : OsCall) : ℕ × OsLv × List V × List V → Bool
   | (lvl, lv, args, rets) =>
-    decide (((oqAt r.sh).map (·.1)) = some (osOqName c lvl lv)) &&
+    decide (((oqAt r.sh).map (·.1)) = some (osOqName lvl lv)) &&
       nameIs r.lq (osQueriesName c lvl lv) &&
-      nameIs r.fn (osOqName c lvl lv) &&
+      nameIs r.fn (osOqName lvl lv) &&
+      nameIs r.first (oqFirstAt r.sh) &&
       nameIs r.loop (oqLoopAt r.sh) &&
-      r.N == lv.queries / (1 + lvBase lvl) && r.odd == lv.queries % (1 + lvBase lvl) && r.depth == lv.depth && r.cd == lv.capDepth &&
+      r.queries == lv.queries && r.base == lvBase lvl && r.depth == lv.depth &&
+      r.cd == lv.capDepth &&
       r.args == args.map vIdx && r.rets == rets.map vIdx && args.all isN && rets.all isN
 
 theorem callMatch_of_N {c : OsCfg} {r : OsCall} {q : ℕ × OsLv × List V × List V}
     (h : callMatchN c r q = true) : callMatch c r q = true := by
   obtain ⟨lvl, lv, args, rets⟩ := q
   simp only [callMatchN, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hf⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
   have he := oqEntry_of_at h1
-  have hl : oqLoopOf (osOqName c lvl lv) = oqLoopAt r.sh := by rw [oqLoopOf, oqLoopAt, he]
-  have hs : oqShapeOf (osOqName c lvl lv) = oqShapeAt r.sh := by rw [oqShapeOf, oqShapeAt, he, oqAt]
-  simp only [callMatch, Bool.and_eq_true, beq_iff_eq, nameIs_spec h2, nameIs_spec h3, nameIs_spec h4, hl, hs]
+  have hl : oqLoopOf (osOqName lvl lv) = oqLoopAt r.sh := by rw [oqLoopOf, oqLoopAt, he]
+  have hs : oqShapeOf (osOqName lvl lv) = oqShapeAt r.sh := by rw [oqShapeOf, oqShapeAt, he, oqAt]
+  have hfo : oqFirstOf (osOqName lvl lv) = oqFirstAt r.sh := by rw [oqFirstOf, oqFirstAt, he]
+  simp only [callMatch, Bool.and_eq_true, beq_iff_eq, nameIs_spec h2, nameIs_spec h3,
+    nameIs_spec hf, nameIs_spec h4, hl, hfo, hs]
   simp_all [shapeBEq]
 
 theorem osWordsTab_eq :

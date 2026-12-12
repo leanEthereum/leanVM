@@ -15,7 +15,7 @@ The rules are `formal/CONTRIBUTING.md`, "Keep the trusted base small", "Change t
 
 `Statement/` is the source of truth. Write it first, from `doc/leanvm`, the papers and your own reasoning, never by translating the Rust. Then make the Rust and the guest comply, in the same pull request (`formal/AGENTS.md`, "Changing the spec"). The differential tests are evidence that they do, not proof.
 
-Keep the Lean easy to compare with the Rust: for the verifier, the ISA, the executor, hash inputs, the wire encoding and protocol parameters, use the same structure, names and order of operations, so a disagreement shows. [`references/lean-and-rust.md`](references/lean-and-rust.md) lists the pitfalls.
+Keep the Lean easy to compare with the Rust: for the verifier, the ISA, the executor, hash inputs, the proof's bytes and protocol parameters, use the same structure, names and order of operations, so a disagreement shows. [`references/lean-and-rust.md`](references/lean-and-rust.md) lists the pitfalls.
 
 If the Lean and the Rust disagree, the Rust has a bug, or the statement must change by "Change the statement". Report it: never edit either side silently to make them agree.
 
@@ -25,6 +25,7 @@ If the Lean and the Rust disagree, the Rust has a bug, or the statement must cha
 - Prefer the shortest form a domain expert recognises. A definition that needs a paragraph to justify its shape is usually two definitions.
 - For each hypothesis, write down the instance that breaks without it, or the obligation the caller owes. If you cannot, drop it.
 - When a proof seems to need a new hypothesis or a weaker conclusion, check the move against "Change the statement". If it is ruled out, prove the statement, refute it (a counterexample is a result), or leave it out and say so.
+- `Statement/` has no library: write `Nat`, `List` and `List.ofFn ... |>.sum`, no `∑`, `Finset` or Mathlib idiom. Write a game in `Rpm`, add its `Vcv` copy in the proofs' `Vcv` module and prove `_iff_vcv`. Pin the end theorem in the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `axiom-pins.txt`. A redefinition of a library object gets a bridge lemma, listed in `formal/AGENTS.md` (`formal/CONTRIBUTING.md`, "Write a statement in the statement's own terms").
 
 ## 3. Check it means something
 

@@ -7,7 +7,8 @@
 module
 
 public import LeanVM.Guest.Memory.StaticVec
-public import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Guest.Memory.StaticSound
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # Coordinates of the vector checker

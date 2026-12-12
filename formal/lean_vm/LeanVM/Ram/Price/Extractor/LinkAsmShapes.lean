@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkAsmWords
+import LeanVM.Ram.Price.Extractor.LinkAsmWords
+public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The descent's shapes from the extractor's
@@ -41,22 +42,22 @@ theorem extRow_length_half : ∀ l : List K, (Verifier.extRow l).length ≤ l.le
     omega
 
 /-- A row of word `i` of a root of width `w`. -/
-theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
-    (AS.laneRow i (leavesD d x) x.2.1 x.2.2 v).size ≤ if i = 0 then x.2.2 else x.2.2 / 2 := by
+theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ × ℕ) (v : ℕ) :
+    (AS.laneRow i (leavesD d x) x.2.1 x.2.2.1 v).size ≤ if i = 0 then x.2.2.1 else x.2.2.1 / 2 := by
   have hl := leafAt_leavesD_length d x v
   unfold AS.laneRow Whir.Sound.lanesOf
   split
   · simp [hl]
-  · simpa [hl] using extRow_length_half (leafAt (leavesD d x) x.2.1 x.2.2 v)
+  · simpa [hl] using extRow_length_half (leafAt (leavesD d x) x.2.1 x.2.2.1 v)
 
 /-- **The words' rows**, from root `i` on. -/
 theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
-    (roots : List (Digest256 × ℕ × ℕ)), rowsOK μ R i (roots.map Prod.snd) = true →
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)), rowsOK μ R i (roots.map rootShape) = true →
     ∀ j x, (((wordsGoD d μ R i roots).getD j #[]).getD x #[]).size ≤
       2 ^ (Whir.Sound.lvC μ R (i + j)).2.2.1
   | i, [], _, j, x => by simp [wordsGoD]
   | i, r :: rs, hok, j, x => by
-    simp only [List.map_cons, rowsOK, Bool.and_eq_true, decide_eq_true_eq] at hok
+    simp only [List.map_cons, rootShape, rowsOK, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨hr, hok⟩ := hok
     cases j with
     | zero =>
@@ -105,7 +106,7 @@ private theorem mapM_length {α β : Type} (f : α → Option β) :
 
 /-- **The cut levels' trace fits the shape.** -/
 theorem decLevelsP_shaped (μ R : ℕ) : ∀ (i A : ℕ) (cfg : List Whir.Level) (h : List EvP)
-    {tr : Whir.Sound.WhirTrace}, ladderOK μ R i A cfg = true → decLevelsP μ A cfg h = some tr →
+    {tr : Whir.Sound.WhirTrace}, ladderOK μ R i A cfg = true → decLevelsP μ i A cfg h = some tr →
     TraceShaped μ R tr i
   | _, _, [], _, _, _, hb => by simp [decLevelsP] at hb
   | i, A, [l], h, tr, hok, hb => by

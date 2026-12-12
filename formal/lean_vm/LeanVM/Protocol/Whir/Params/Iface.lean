@@ -10,7 +10,7 @@ module
 public import LeanVM.Protocol.Whir.Params.Deployed
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 import LeanVM.Protocol.EndToEnd.Sound.Runs
-public import LeanVM.Protocol.Whir.Sound.Descent
+import LeanVM.Protocol.Whir.Sound.Descent
 
 /-!
 # The opening's interface
@@ -43,13 +43,13 @@ theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMulti
 theorem shape_word {μ R : ℕ} {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀ μ R cs) :
     firstWordC cs = some (wordOf cs 0) := by
   obtain ⟨-, W, hW, -⟩ := h
-  rw [firstWordC, wordOf, List.head?_eq_getElem?, hW]
+  rw [firstWordC, Sound.wordOf, List.head?_eq_getElem?, hW]
   rfl
 
 /-- The stack's root, as `commitStack` reads it, has level 0's shape. -/
-theorem shape_commitStack {μ R : ℕ} (h : Whir.Admissible μ R) {e : Ev}
+theorem shape_commitStack {μ R lanes : ℕ} (h : Whir.Admissible μ R) {e : Ev}
     (hw : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W)
-    (ha : (commitStack μ R).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
+    (ha : (commitStack μ R lanes).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
   obtain ⟨level, rest, W, hc, he⟩ := Sound.commitStack_after_ret ha
   obtain ⟨level', rest', F⟩ := level0Facts (shapeOK_of_admissible h)
   have heq := F.hc

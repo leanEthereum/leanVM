@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Guest.Memory.Alloc
 
 /-!
 # Weights of call trees

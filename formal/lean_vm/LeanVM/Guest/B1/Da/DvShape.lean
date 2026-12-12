@@ -6,15 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.B1.Da.DvBound
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.Digest.Steps
+import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
-import LeanVM.Guest.Data.ValNames.«da_verify»
+import LeanVM.Guest.Data.ValNames.da_pad
+import LeanVM.Guest.Data.ValNames.da_verify
+public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.B1.Da.VerifyDefs
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `da_verify`'s honest shape

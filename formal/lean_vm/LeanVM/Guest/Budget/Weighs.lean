@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.Memory.Size
 
 /-!
 # A tree's weight bound

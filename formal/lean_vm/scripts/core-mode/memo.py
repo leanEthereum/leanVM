@@ -10,7 +10,8 @@ exported data (`Pack/`, `Data/`, the statement's), the parses the environment na
 `FRAME_*` variables count as inputs too. So a result is reused only when nothing it read changed: the regeneration's
 steps share one computation of the bodies with calls (`callc.results`), of the core route's pairings (`pair.collect`)
 and of the route (`route.route_sub`) instead of one each, and a step that wrote a file one read computes it again. A
-computation inside another is stored on its own, its inputs the enclosing one's too.
+computation inside another is stored on its own, its inputs the enclosing one's too. One process at a time computes
+a name (a lock in `CORE_MEMO`): the regeneration's parts running at once share its result instead of each computing it.
 """
 import os
 import sys
@@ -19,6 +20,7 @@ import json
 import pickle
 import hashlib
 import re
+import fcntl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAL = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
@@ -123,11 +125,12 @@ def _relevant(rec):
                 p.endswith('.pyc') or 'site-packages' in p or '/lib/python' in p)
 
 
-# What guest-cert writes into `Pack/` after its own files, while the core route's generators run (regen-guest.sh's
-# part `cert_run`): the verified emitter's modules (`scripts/emit/packs.py`). No computation reads them, nor the core
-# IR's parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
-# would make every one stale.
-LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
+# What the regeneration writes while the core route's generators run (regen-guest.sh's parts): what guest-cert writes
+# into `Pack/` after its own files (`cert_run`), the verified emitter's modules (`scripts/emit/packs.py`), and the
+# decoders' `KECCAK` positions (`decoder_pcs`, `scripts/decoder-pcs`). No computation reads them, nor the core IR's
+# parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
+# would make every result stale, and every computation of a process that read them before would run again at each call.
+LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$|/Guest/Data/DecoderPcs(\.lean|W(/\w+\.lean)?)$')
 
 
 def _fixed():
@@ -148,6 +151,9 @@ def _env():
 
 def _lookup(d, name, env):
     for p in sorted(glob.glob(os.path.join(d, name + '.*.pkl'))):
+        if not re.fullmatch(re.escape(name) + r'\.[0-9a-f]{16}\.pkl', os.path.basename(p)):
+            # another name's: `name` followed by a dot and more
+            continue
         try:
             with open(p, 'rb') as fh:
                 entry = pickle.load(fh)
@@ -176,11 +182,28 @@ def _read_log(log, deps):
             deps.setdefault(tuple(r), h)
 
 
+# the names this process (or the one it forked from) computes now
+_HELD = set()
+
+
 def cached(name, f):
     d = os.environ.get('CORE_MEMO')
     if not d:
         return f()
     os.makedirs(d, exist_ok=True)
+    if name in _HELD:
+        return _cached(d, name, f)
+    # a process lock (`lockf`: not a forked worker's), waited for while another process computes the name
+    with open(os.path.join(d, name + '.lock'), 'a') as lock:
+        fcntl.lockf(lock, fcntl.LOCK_EX)
+        _HELD.add(name)
+        try:
+            return _cached(d, name, f)
+        finally:
+            _HELD.discard(name)
+
+
+def _cached(d, name, f):
     env = _env()
     outer = _STATE['log']
     _STATE['log'] = None

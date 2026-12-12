@@ -823,19 +823,19 @@ mod avx512 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn kernels_match_the_scalar_forms() {
-        let mut rng = Rng::new(0xF128_0008);
+        let mut rng = StdRng::seed_from_u64(0xF128_0008);
         for _ in 0..200 {
-            let x0: [F128; 8] = core::array::from_fn(|_| rng.ext());
-            let x1: [F128; 8] = core::array::from_fn(|_| rng.ext());
-            let y0: [F128; 8] = core::array::from_fn(|_| rng.ext());
-            let y1: [F128; 8] = core::array::from_fn(|_| rng.ext());
-            let k0: [F64; 8] = core::array::from_fn(|_| F64(rng.next_u64()));
-            let k1: [F64; 8] = core::array::from_fn(|_| F64(rng.next_u64()));
-            let r = rng.ext();
+            let x0: [F128; 8] = rng.random();
+            let x1: [F128; 8] = rng.random();
+            let y0: [F128; 8] = rng.random();
+            let y1: [F128; 8] = rng.random();
+            let k0: [F64; 8] = rng.random();
+            let k1: [F64; 8] = rng.random();
+            let r = rng.random();
 
             assert_eq!(
                 fold_pairs8_ext(&x0, &x1, r),
@@ -899,7 +899,7 @@ mod tests {
                 );
                 let [lo, hi] = xa.halves();
                 assert_eq!([lo.to_array(), hi.to_array()].concat(), x0);
-                let runs: [F128; 64] = core::array::from_fn(|_| rng.ext());
+                let runs: [F128; 64] = rng.random();
                 for (j, run) in F128x8::load_runs(&runs).iter().enumerate() {
                     assert_eq!(run.to_array(), core::array::from_fn(|p| runs[8 * p + j]));
                 }

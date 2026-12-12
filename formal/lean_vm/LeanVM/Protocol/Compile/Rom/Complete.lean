@@ -9,10 +9,9 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.Prover
-import LeanVM.Protocol.Compile.Rom.Step
 public import LeanVM.Protocol.Compile.Rom.Final
-public import Mathlib.Analysis.Complex.Exponential
-public import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanVM.Protocol.WithHash
 
 /-!
@@ -589,7 +588,8 @@ answered in `Option`, fails, then some proof-of-work search along the program fa
 the honest prover keeps, at a history on which the prover made its strategy's moves. -/
 theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) (fuel : ℕ)
     {P : VerifierProgram Bool} :
-    ∀ (p : VerifierProgram Bool) (sp : Sponge) (h : List Ev) (cs : List Tree), P.after h = some p →
+    ∀ (p : VerifierProgram Bool) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)),
+      P.after h = some p →
       ProverSp sp → S.Follows h → proveFromM H F S fuel p sp h cs = some none →
       ∃ h' bits k sp', P.after h' = some (.grind bits k) ∧ S.Follows h' ∧ ProverSp sp' ∧
         findNonceM F bits (S.outsideK h') sp' fuel = some none
@@ -625,7 +625,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       · exact proveFromM_eq_some_none S fuel _ _ _ _ ha' hsp'
           (hfo.snoc (fun _ hx ↦ by cases hx) (fun _ _ _ hx ↦ by cases hx)) ht
       · cases hp
-  | .commit ht w k, sp, h, cs, ha, hsp, hfo, hp => by
+  | .commit ht w row k, sp, h, cs, ha, hsp, hfo, hp => by
     have ha' := after_commit_step ha (S.word h)
     change (buildTreeWithHash H ht (S.word h)).bind _ = _ at hp
     obtain ⟨tree, -, hp⟩ := Option.bind_eq_some_iff.mp hp
@@ -643,7 +643,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
     simp only [proveFromM] at hp
     split at hp
     · cases hp
-    · rename_i tree hc
+    · rename_i tree row hc
       have ha' := after_query_step ha (ps.map fun q ↦ tree.word (q % 2 ^ tree.height))
       obtain ⟨r, hr, hp⟩ := Option.bind_eq_some_iff.mp hp
       rcases r with _ | _
@@ -662,7 +662,7 @@ def honestComp (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ
     OracleComp KeccakCalls Proof := do
   let seed ← σ.run callKeccak256 callKeccakF1600
   let r ← proveM callKeccak256 callKeccakF1600 P S seed fuel
-  pure (r.getD ⟨[], []⟩)
+  pure (r.getD [])
 
 /-- The honest prover makes at most `|σ.hs| + 1 + n · proverFactor height fuel` queries. -/
 theorem isTotalQueryBound_honestComp {σ : Seed} {P : VerifierProgram Bool} {height n : ℕ}
@@ -703,7 +703,7 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
   simp only [honestComp, simulateQ_bind, simulateQ_seedRun, simulateQ_proveM,
     simulateQ_pure] at hA
   change (σ.run (lookH ℓ) (lookF ℓ)).bind (fun seed ↦ (proveM (lookH ℓ) (lookF ℓ) P S seed
-    fuel).bind fun r ↦ some (r.getD ⟨[], []⟩)) = some π at hA
+    fuel).bind fun r ↦ some (r.getD [])) = some π at hA
   obtain ⟨seed, hseed, hA⟩ := Option.bind_eq_some_iff.mp hA
   obtain ⟨r, hr, hA⟩ := Option.bind_eq_some_iff.mp hA
   cases r with
@@ -734,12 +734,7 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
     cases hv'
   | none =>
     -- The prover failed: some proof-of-work search failed.
-    have hr' : proveFromM (lookH ℓ) (lookF ℓ) S fuel P ⟨seed, [], none⟩ [] [] = some none := by
-      change (proveFromM (lookH ℓ) (lookF ℓ) S fuel P ⟨seed, [], none⟩ [] []).bind _ = _ at hr
-      obtain ⟨t, ht, hr⟩ := Option.bind_eq_some_iff.mp hr
-      cases t with
-      | none => exact ht
-      | some _ => cases hr
+    have hr' : proveFromM (lookH ℓ) (lookF ℓ) S fuel P ⟨seed, [], none⟩ [] [] = some none := hr
     obtain ⟨h', b', k, sp, ha, hfo, hsp, hf⟩ :=
       proveFromM_eq_some_none S fuel P ⟨seed, [], none⟩ [] [] (VerifierProgram.after.eq_1 P)
           ⟨by simp, by simp⟩ S.follows_nil hr'

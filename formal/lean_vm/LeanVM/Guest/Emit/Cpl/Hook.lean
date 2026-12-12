@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Plumbs
+public import LeanVM.Guest.Emit.Cpl.Span
 
 /-!
 # The companion along the walk
@@ -27,10 +27,6 @@ open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 @[expose] public section
 
 namespace CplK
-
-theorem forceC_eq (c : CS) : forceC c = c := by
-  obtain ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩ := c
-  simp only [forceC, nseqK_eq, bseqK_eq]
 
 /-- The path's count at `st` past the companion's base. -/
 def Eff (c : CS) (st : St) (op : Opcode) : ℕ := c.cnt.f op + spanC c.base st op
@@ -268,10 +264,10 @@ mutual
 theorem mono_walkLH : ∀ (ss : List Core.Stmt), MonoW (walkLH H X cl fs np ss)
   | [], st, c, hb => ⟨mono_nil X cl np q c hb, adv_lNil st⟩
   | s :: ss, st, c, hb => by
-      show Mono c st (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c))).2
-        (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c))).1 ∧
-        Adv st (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c))).1
-      rw [show (H).force c = c from forceC_eq c, forceS_eq]
+      show Mono c st (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c))).2
+        (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c))).1 ∧
+        Adv st (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c))).1
+      rw [forceS_eq]
       have h0 := Mono.grow hb (adv_chainOk s st).gr
       obtain ⟨h1, a1⟩ := mono_walkSH s (chainOk s st) c h0.base
       obtain ⟨h2, a2⟩ := mono_walkLH ss _ _ h1.base

@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
 
 /-!
 # The helpers' placed form
@@ -20,15 +19,15 @@ public import LeanVM.Guest.Memory.Size
 `OsLeafBounds` gives the arm), it is `CompleteAtB … B`.
 
 * `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB` and back, `toO`).
-* `CompleteAtPO … Lin rets Lout Bd`: the same with the words read (`Lin fp`) and the buffers
-  handed back (`Lout fp`) depending on the frame pointer `fp`. `level_positions` takes this form:
-  the caller's window pointers point into its decoders' frames.
+* `CompleteAtPO … Lin rets Lout Bd`: the same with the words read (`Lin fp`), the returns (`rets fp`) and
+  the buffers handed back (`Lout fp`) depending on the frame pointer `fp`. `level_positions` takes this form:
+  the caller's window pointers point into its decoders' frames, and its returned pointer into its loop's.
 * `CompleteAtE … n`: complete by a tree of exactly `n` words (`toB`).
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -45,10 +44,10 @@ def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
 /-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading `Lin fp` and
 handing back the buffers `Lout fp`**, by a tree within `Bd` when given. -/
 def CompleteAtPO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Lin : ℕ → Layout) (args rets : List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
+    (Lin : ℕ → Layout) (args : List E) (rets : ℕ → List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
     (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
-      RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args rets
+      RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args (rets fp)
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of exactly `n`
 words.** -/
@@ -60,12 +59,6 @@ def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
-
-theorem CompleteAtE.toB {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {n B : ℕ}
-    (h : CompleteAtE fs cert k f Lin args Out n) (hn : n ≤ B) :
-    CompleteAtB fs cert k f Lin args Out B := fun fp ↦
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩
 
 theorem CompleteAtO.toD {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     (h : CompleteAtO fs cert k f Lin args Out none) : CompleteAtD fs cert k f Lin args Out := fun fp ↦

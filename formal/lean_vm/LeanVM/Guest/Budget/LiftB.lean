@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Lift.Sig
 public import LeanVM.Guest.Lift.RegD
 public import LeanVM.Guest.Memory.Size
 

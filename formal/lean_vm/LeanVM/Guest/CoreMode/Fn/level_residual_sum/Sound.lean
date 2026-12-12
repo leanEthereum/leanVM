@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.level_residual_sum.Data
+public import LeanVM.Guest.EndExecCoreFn
 
 namespace LeanVM.Guest.CoreMode.Own.level_residual_sum
 

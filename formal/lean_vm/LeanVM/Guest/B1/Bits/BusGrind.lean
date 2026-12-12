@@ -7,13 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.Meaning
+import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«bus_grind_check__L»
+import LeanVM.Guest.Data.ValNames.bus_grind_check__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Bits.GrindT
+public import LeanVM.Guest.B1.Bits.MeaningP
+public import LeanVM.Guest.CoreData
+public import Statement.Verifier.Bus
+import LeanVM.Guest.B1.Bits.GrindData
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `bus_grind_check`
@@ -30,7 +35,7 @@ is `17 + d` (`busGrindBits_eq`), a deployed `grind_check` (`busGrindBits_mem`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -95,15 +100,17 @@ def MeaningBusGrindCheck (d : ℕ) : List E → List E → Prop
   | _, _ => False
 
 /-- `bus_grind_check__L{d}`'s core IR is its meaning, on a memory image of `2^κ` words,
-`11 ≤ κ ≤ 32`, whose `tabs` holds the bit windows. -/
+`11 ≤ κ ≤ 32`, whose `tabs` holds the bit windows, at any reader of it. -/
 def bus_grind_check_Spec (d : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → winTabBits ≤ κ → ∀ (L : MemoryImage κ) (w tabs : E), WinTabs L.read tabs →
-    ∀ rets : List E, coreProgram.Rel L.read (busGrindName d) [w, tabs] rets ↔
-      MeaningBusGrindCheck d [w, tabs] rets
+    ∀ (rd : Reader), rd = L.read →
+      ∀ rets : List E, coreProgram.Rel rd (busGrindName d) [w, tabs] rets ↔
+        MeaningBusGrindCheck d [w, tabs] rets
 
 /-- **Every deployed `bus_grind_check` is its meaning.** -/
 theorem bus_grind_check_holds : ∀ d ∈ busGrindDeployed, bus_grind_check_Spec d := by
-  intro d hd κ hκ h11 L w tabs ht rets
+  intro d hd κ hκ h11 L w tabs ht rd hrd rets
+  have ht' : WinTabs rd tabs := hrd ▸ ht
   obtain ⟨fn, hf, hpar, hbody⟩ := bus_grind_check_found d hd
   have hb := busGrindBits_mem d hd
   rw [rel_iff_sem hf, hpar, hbody, bgBody, bgPre]
@@ -118,20 +125,20 @@ theorem bus_grind_check_holds : ∀ d ∈ busGrindDeployed, bus_grind_check_Spec
     obtain ⟨h0, h1⟩ := hp
     refine ⟨by rw [← hr, h2, word_zero], ?_⟩
     rw [← h0]
-    exact gc_sound hκ h11 L (gc_shape _ hb) (by rw [h1]; exact ht) hh hi htl
+    exact gc_sound hκ h11 L hrd (gc_shape _ hb) (by rw [h1]; exact ht') hh hi htl
   · rintro ⟨rfl, hlow⟩
     have h11' : 11 ≤ κ := h11
-    refine ⟨fun v => gcVals L.read (busGrindBits d) w tabs v.idx, ?_, ?_⟩
-    · show [gcVals L.read (busGrindBits d) w tabs 0, gcVals L.read (busGrindBits d) w tabs 1] = [w, tabs]
+    refine ⟨fun v => gcVals rd (busGrindBits d) w tabs v.idx, ?_, ?_⟩
+    · show [gcVals rd (busGrindBits d) w tabs 0, gcVals rd (busGrindBits d) w tabs 1] = [w, tabs]
       unfold gcVals
       simp
-    · refine gcPre_complete_of (fun _ hv _ he => rc_complete hκ L hv (by omega) he) hb ht hlow
+    · refine gcPre_complete_of (fun _ hv _ he => hrd ▸ rc_complete hκ L hv (by omega) he) hb ht' hlow
         (fun k _ => rfl) ?_
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
       refine ⟨?_, ?_⟩
-      · show gcVals L.read (busGrindBits d) w tabs (bgZero d) = word 0 0
+      · show gcVals rd (busGrindBits d) w tabs (bgZero d) = word 0 0
         rw [bgZero, gcVals_len, word_zero]
-      · show [gcVals L.read (busGrindBits d) w tabs (bgZero d)] = [0]
+      · show [gcVals rd (busGrindBits d) w tabs (bgZero d)] = [0]
         rw [bgZero, gcVals_len]
 
 end

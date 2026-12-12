@@ -113,6 +113,8 @@ VC = re.compile(r"(?<![\w.'`«])vc(?![\w.'»])")
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
 VC_KEY = re.compile(r"\b(?:fn|idx|fn_idx)% «([^»]+)»|\bFn\.«([^»]+)»\.core\b")
 BODY_IDX = re.compile(r"\bData\.core(\d+)\.body\b|\bFn\.body Data\.core(\d+)\b|\(coreOf (\d+)\)\.body\b")
+# A name as a definition's last component is mentioned: not after a word character, `.` or `'`.
+NAME = re.compile(r"(?<![\w.'])[\w']+")
 # A definition and its text, up to the next declaration.
 DEF = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|public|noncomputable)\s+)*(?:def|abbrev)\s+([\w.']+)"
                  r"(.*?)(?=^\S|\Z)", re.M | re.S)
@@ -147,25 +149,22 @@ def main():
     texts = dict(hand_written())
     # The definitions that read a body, directly or through another such definition, to a fixed point.
     aliases = {}  # definition's last name component -> stable names
-    defs = [(m.group(1).rsplit(".", 1)[-1], m.group(2)) for t in texts.values() for m in DEF.finditer(t)]
+    # each definition's direct reads and the names it mentions (a name not after a word character, `.` or `'`)
+    defs = [(m.group(1).rsplit(".", 1)[-1], body_reads(m.group(2), key_at), set(NAME.findall(m.group(2))))
+            for t in texts.values() for m in DEF.finditer(t)]
     changed = True
     while changed:
         changed = False
-        pattern = re.compile(r"(?<![\w.'])(" + "|".join(map(re.escape, aliases)) + r")(?![\w'])") if aliases else None
-        for name, rhs in defs:
-            keys = body_reads(rhs, key_at)
-            if pattern:
-                keys |= set().union(*(aliases[w] for w in pattern.findall(rhs)))
+        for name, direct, mentions in defs:
+            keys = direct.union(*(aliases[w] for w in mentions if w in aliases))
             if not keys <= aliases.get(name, set()):
                 aliases[name] = aliases.get(name, set()) | keys
                 changed = True
-    pattern = re.compile(r"(?<![\w.'])(" + "|".join(map(re.escape, aliases)) + r")(?![\w'])") if aliases else None
     # Each module read once: the stable names whose bodies it states, and the words it holds.
     bodies, words = {}, {}
     for p, text in texts.items():
         keys = body_reads(text, key_at)
-        if pattern:
-            keys |= set().union(*(aliases[w] for w in pattern.findall(text)))
+        keys |= set().union(*(aliases[w] for w in set(NAME.findall(text)) if w in aliases))
         for k in keys:
             bodies.setdefault(k, set()).add(p)
         for w in set(re.findall(r"«([^»]+)»|\"([^\"\s]+)\"|(?<![\w.])([A-Za-z_][\w]*)", text)):

@@ -4,20 +4,25 @@ public import Common.Signature
 public import Common.Rerun
 public import Common.Eager
 
--- Common/SeedKey.lean
-section
+/-!
+# Static swap
+
+In parts:
+
+* A secret key that is the key's seed
+* A signer swapped for one with the same values
+-/
 
 @[expose] public section
 
 /-!
-# A secret key that is the key's seed, or the seed and part of what it derives
+## A secret key that is the key's seed
 
-The crates' secret key is the key's seed `S_0` (leanSPHINCS), or the seed and the public parameter
-(leanXMSS): the signer derives the rest of what it signs with from it at each signature (the scheme
-seed `S = H(tag ‖ S_0)`, and for leanSPHINCS the public parameter of `S`), as key generation
-derived it. In the random-oracle game these derivations are cache hits: key generation made the
-same queries before, so they return the same values. A scheme `S` whose secret key is what the
-derivation gives, and the scheme `K.scheme` whose secret key is the kept part and whose signer
+The schemes' secret key is the key's seed `S_0`: the signer derives what it signs with from it at
+each signature (leanXMSS's scheme seed `S = H(tag ‖ S_0)` and the public parameter of `S`), as key
+generation derived it. In the random-oracle game these derivations are cache hits: key generation
+made the same queries before, so they return the same values. A scheme `S` whose secret key is what
+the derivation gives, and the scheme `K.scheme` whose secret key is the kept part and whose signer
 derives the rest first (`KeptKey`), have the same game in distribution, so the same success
 (`KeptKey.prob_romExperiment_eq`); `KeptKey.romBoundAdv` (`Common.AdvBudget`) passes a bound at the
 adversary's own count from one to the other.
@@ -150,7 +155,7 @@ theorem fst_mem_support_romRun' {α : Type} {x : OracleComp World α} {c : Schem
     {z : α × SchemeHashSpec.QueryCache} (h : z ∈ support (romRun x c)) :
     z.1 ∈ support x :=
   support_simulateQ_run'_subset SchemeHashSpec.romImpl x c (by
-    rw [StateT.run'_eq]; erw [support_map]; exact ⟨z, h, rfl⟩)
+    rw [StateT.run'_eq]; simp only [support_map]; exact ⟨z, h, rfl⟩)
 
 /-- **The game against `K.scheme` is the game against `S`, in distribution**, in the random-oracle
 model from any cache, when the signer's derivation reruns key generation's. -/
@@ -186,15 +191,10 @@ end KeptKey
 end Common.SufCma
 end
 
-end
-
--- Common/StaticSwap.lean
-section
-
 @[expose] public section
 
 /-!
-# A signer swapped for one with the same values
+## A signer swapped for one with the same values
 
 Two hash-query schemes `S₁` and `S₂` (`Common.SufCma.SchemeWithHash`) whose honest algorithms,
 evaluated on any answer function `f`, give the same public key and the same signatures
@@ -549,6 +549,4 @@ theorem success_eq (K : StaticSwap S₁ S₂) (P : List UInt8 → Prop) [Decidab
 end StaticSwap
 
 end Common.SufCma
-end
-
 end

@@ -7,14 +7,15 @@
 
 module
 
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.Exec
+import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
-public import LeanVM.Guest.Mode.JumpTables
+import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
+public import Statement.LeanVmGuest
+import Common.FieldLaws
 
 /-!
 # The jump table
@@ -40,7 +41,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 /-- `main`'s entry pc, after `__jump_tables`. -/
-def mainEntry : ℕ := Data.f0.instructionCount
+noncomputable def mainEntry : ℕ := Data.f0.instructionCount
 
 /-- **The jump table is written**: every slot of `Memory.tableCells` holds its word. -/
 def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Memory.tableCells, L.read (addressOfIndex q.1) = some q.2
@@ -106,7 +107,7 @@ theorem safe_jumpTables {κ : ℕ} {L : MemoryImage κ} {k : ℕ} (h : Safe gues
       rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
       · exact hh j hj
       · rw [hins]; exact hH
-  obtain ⟨hh, hrun⟩ := hwalk _ le_rfl
+  obtain ⟨hh, hrun⟩ := hwalk _ (Nat.le_refl _)
   refine ⟨fun q hq ↦ ?_, hrun⟩
   obtain ⟨ins, hmem, hq⟩ := List.mem_filterMap.mp (tableCells_eq ▸ hq)
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
@@ -142,7 +143,7 @@ theorem reach_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : JumpTables L) :
         rw [gpow_mul_one]
         exact h _ hq
       exact (ih (by omega)).trans (reach_fallThrough hf (f0_pc_lt (by omega)) rfl hH)
-  exact hwalk _ le_rfl
+  exact hwalk _ (Nat.le_refl _)
 
 end
 end LeanVM.Guest.End

@@ -8,6 +8,10 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Step
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Statements without blocks
@@ -678,11 +682,7 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     have hen' : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex (B2C.entryOf fk))) := by
       rw [rd_add', ← ht]; exact hsi.2 (ht ▸ hen0) (ht ▸ e2) (by rw [ht, ← S.fs]; exact ef)
     obtain ⟨hxv, hxm⟩ := selN_mem hnm hsel
-    have hxn : x ∈ namedOf (coreOf j).params es vs := by
-      unfold namedOf
-      rw [hes]
-      simp only [List.mem_append, List.flatMap_append] at hxm ⊢
-      tauto
+    have hxn : x ∈ namedOf (coreOf j).params es vs := named_of_pre hxm (by rw [hes, List.append_assoc])
     have hx := vread S M hxn hxok
     rw [hxk] at hx
     obtain ⟨pc, hpc1, hpc2⟩ := S.tbl _ (hW.tbl.mem (tbl_dispatch (first := s.tbl) hfk))

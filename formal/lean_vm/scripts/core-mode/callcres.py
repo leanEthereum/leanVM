@@ -1,6 +1,6 @@
 """The core route's functions whose heap certificates need residuals (`CoreMode/CoreRes.lean`): `callc.py`'s check
 with calls, on the bodies it does not close without residuals (its own candidates, and the straight-line bodies
-the check without calls leaves uncovered), with the inference's index rules (`idx`, `rules`) on, each certificate's
+the check without calls leaves uncovered or states cell by cell, `leaf_candidates`), with the inference's index rules (`idx`, `rules`) on, each certificate's
 residuals of a family the honest instances make true (`CoreMode.resFam`, sound in `EndExecCoreRes.lean`).
 
 `extend(out, why, S)` adds them to `callc.results()`'s."""
@@ -341,6 +341,49 @@ def nz_atoms(c, body):
     return out
 
 
+def z_atoms(c, body):
+    """`CoreMode.zAtoms`: `nz_atoms`' of the arm taken when `c` is zero (an `ite`'s first)."""
+    out = []
+    for s in body:
+        if s[0] == 'ite' and s[1] == c and not has_ret(s):
+            out += top_atoms(s[2])
+        if s[0] == 'ret' or has_ret(s):
+            break
+    return out
+
+
+def cond_atoms(body, conds):
+    """`CoreMode.condAtoms`: the top-level atoms and those of the arms the branch conditions take."""
+    out = list(top_atoms(body))
+    for c in conds:
+        if c[0] == 'zero':
+            out += z_atoms(c[1], body)
+        elif c[0] == 'nonzero':
+            out += nz_atoms(c[1], body)
+    return out
+
+
+def nz_lo(k, conds, r):
+    """`CoreMode.nzLo`: under `c ≠ 0`, `c = x + o` (`o` the constant `1`, so `x ≠ 1`) among the atoms the conditions
+    give, `g^j` below `Π x_i^a_i·g^off`, `x` among the bases, `j <= off`, the product's bound `topProd` below `2^62`."""
+    if r[0] != 'lt' or r[1][0] != 'num' or r[2][0] not in ('mono', 'val'):
+        return False
+    j, (bs, off) = r[1][1], (r[2][1] if r[2][0] == 'mono' else (((r[2][1], 1),), 0))
+    body = I.CORE[k][1]
+    M = top_prod(body, bs)
+    if not j <= off or M is None or not M + off < CAPE:
+        return False
+    atoms = cond_atoms(body, conds)
+    for c in conds:
+        if c[0] != 'nonzero':
+            continue
+        for a in atoms:
+            if a[0] == 'add' and a[1] == c[1] and const_of(atoms, a[3]) == (1, 0) and \
+                    any(x == a[2] and e > 0 for x, e in bs):
+                return True
+    return False
+
+
 def const_of(atoms, v):
     """`Res.constOf`: the first constant `v` gets among the atoms."""
     for a in atoms:
@@ -415,6 +458,8 @@ def arm_prod(k, c, bs):
 def neg_fam(k, conds, r):
     """`CoreMode.negFam`: under a condition `c ≠ 0`, `e(x·v·g^off) < n`, either base first (`neg_pair`); `e(x) < n` and
     `e(Π x^a·g^off) < n` from the arm `c ≠ 0` takes (`arm_m`, `arm_prod`)."""
+    if nz_lo(k, conds, r):
+        return True
     if r[0] != 'lt' or r[2][0] != 'num' or not r[2][1] < CAPE:
         return False
     n = r[2][1]
@@ -433,6 +478,57 @@ def neg_fam(k, conds, r):
                for c in conds)
 
 
+def path_atoms(ss, p):
+    """`Res.pathAtoms`: the atoms before each step's `ite` on `x` (the first, after statements that do not return), the
+    branch `br` names taken, and at the last level those before the first statement that may return."""
+    if not p:
+        out = []
+        for s in ss:
+            if has_ret(s):
+                break
+            if s[0] == 'a':
+                out.append(s[1])
+        return out
+    (x, br), rest = p[0], p[1:]
+    i = next((i for i, s in enumerate(ss) if s[0] == 'ite' and s[1] == x), None)
+    if i is None or any(has_ret(s) for s in ss[:i]):
+        return []
+    return [s[1] for s in ss[:i] if s[0] == 'a'] + path_atoms(ss[i][3] if br else ss[i][2], rest)
+
+
+def cond_path(g):
+    """`CoreMode.condPath`: the path branch conditions name, `x = 0` the first branch."""
+    out = []
+    for c in g:
+        if c[0] not in ('zero', 'nonzero'):
+            return None
+        out.append((c[1], c[0] == 'nonzero'))
+    return out
+
+
+def rc_gen(atoms, x, p):
+    """`CoreMode.rcGen`: `x` range checked against `k`, `p = k·w`, `w` the constant `g` (its value's first `const`)."""
+    consts = {}
+    for a in atoms:
+        if a[0] == 'const' and a[1] not in consts:
+            consts[a[1]] = a[2]
+    ks = {a[5] for a in atoms if a[0] == 'rangeCheck' and a[1] == x}
+    return any(a[0] == 'mul' and a[1] == p and a[2] in ks and consts.get(a[3]) == (2, 0) for a in atoms)
+
+
+def path_rc(k, conds, r):
+    """`CoreMode.pathRc`: under branch conditions, `e(x) < e(p)`, `x` range checked against `p·g⁻¹` on the path the
+    conditions name, in their order or reversed."""
+    if not (r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'val'):
+        return False
+    body = I.CORE[k][1]
+    for g in (list(conds), list(reversed(conds))):
+        p = cond_path(g)
+        if p is not None and rc_gen(path_atoms(body, p), r[1][1], r[2][1]):
+            return True
+    return False
+
+
 def res_fam(k, r, G):
     """`CoreMode.resFam` at the mode signature `G`: an exponent bound of a range checked value (`rc`), of a parameter an
     entry run bounds and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest digit in its
@@ -442,7 +538,7 @@ def res_fam(k, r, G):
     import callc
     params, body = I.CORE[k]
     if r[0] == 'under':
-        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2])
+        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2]) or path_rc(k, r[1], r[2])
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'num':
         x, n = r[1][1], r[2][1]
         if not n < CAPE:
@@ -724,10 +820,69 @@ def fn_facts(EM):
     return base, fact
 
 
+def fam_facts(EM):
+    """With `fam`, the solver's exponent facts, after every other source, also from a top-level range check (`rc`:
+    `e(x·g^c) < n`, `x` range checked below `g^N`, `N + c <= n`) and from the function's own families (its rule file's
+    `fam`: the order `e(a) < e(b)` stated under the site's path when the family takes it there)."""
+    base = EM.Solver.fact
+    C = EM.C
+
+    def fact(self, st, a, b):
+        f = base(self, st, a, b)
+        if f is not None or 'fam' not in I.F:
+            return f
+        if len(a[0]) == 1 and a[0][0][1] == 1 and not b[0] and b[1] < CAPE and \
+                C.idxF(st.env, ('val', a[0][0][0])) == ((a[0][0],), 0):
+            N = rc_bound_top(I.CORE[self.k][1], a[0][0][0])
+            if N is not None and N + a[1] <= b[1]:
+                ra = ('val', a[0][0][0]) if a[1] == 0 else ('mono', a)
+                return [self.use(('rc', a, b), ('lt', ra, ('num', b[1])))]
+        r = ('lt', self.idx(st, a), self.idx(st, b))
+        if C.idxF(st.env, r[1]) != a or C.idxF(st.env, r[2]) != b or not all(v < I.GB for v in vals(r)):
+            return None
+        g = tuple(dict.fromkeys(self.X.path))
+        wr = ('under', g, r) if g else r
+        if R.some('fam', self.k, wr):
+            return [self.use(('famlt', a, b, g), wr)]
+        return None
+    return base, fact
+
+
+def fam_runs(EM):
+    """With `fam`, the solver's needed runs, after every other witness, also inside a run in scope by a residual
+    `subR Q R` of the function's own families (its rule file's `fam`), stated under the site's path."""
+    base = EM.Solver.run1
+    C = EM.C
+
+    def run1(self, st, Q):
+        w = base(self, st, Q)
+        if w is not None or 'fam' not in I.F:
+            return w
+        q = (Q[0], Q[1], self.idx(st, Q[2]), self.idx(st, Q[3]))
+        if C.runF(st.env, q) != Q:
+            return None
+        g = tuple(dict.fromkeys(self.X.path))
+        for r in sorted(st.rs, reverse=True):
+            R2 = st.rs[r]
+            Rr = (R2[0], R2[1], self.idx(st, R2[2]), self.idx(st, R2[3]))
+            if C.runF(st.env, Rr) != R2:
+                continue
+            res = ('subR', q, Rr)
+            if not all(v < I.GB for v in vals(res)):
+                continue
+            wr = ('under', g, res) if g else res
+            if R.some('fam', self.k, wr):
+                self.stats['famR'] += 1
+                return [('run', r, [self.use(('famR', q, Rr, g), wr)])]
+        return None
+    return base, run1
+
+
 def cs_reads(EM):
     """The solver's read witnesses also from the families of reads: a cell of a run in scope by a residual `sub c R`
     of the stream-cursor loops' (`st_sub`) or of the function's own (its rule file's `sub`: `column_selector`'s lowest
-    digit, the ghost families, the stream's cursors)."""
+    digit, the ghost families, the stream's cursors; as `('under', None, r)`, the residual stated under the site's
+    path)."""
     base = EM.Solver.pt
 
     def pt(self, st, c, want=None, depth=0):
@@ -735,12 +890,16 @@ def cs_reads(EM):
         if w is not None or want is not None:
             return w
         r = R.first('sub', self.k, c) or st_sub(self.k, c)
+        # (`under`: stated under the site's path)
+        g = tuple(dict.fromkeys(self.X.path)) if r is not None and r[0] == 'under' else ()
+        if r is not None and r[0] == 'under':
+            r = r[2]
         if r is None or c != r[1]:
             return None
         R2 = EM.C.runF(st.env, r[2])
         for n, R3 in sorted(st.rs.items()):
             if R3 == R2:
-                return ('run', n, [self.use(('rd', r), r)])
+                return ('run', n, [self.use(('rd', r, g), ('under', g, r) if g else r)])
         return None
     return base, pt
 
@@ -789,9 +948,21 @@ def arm_exp(v, lo, hi, ss):
     return False
 
 
+def rc_exp(v, lo, hi, sp):
+    """`CoreMode.rcExpS`: a range check of `v` against a constant `g^e` of the spine, `e < hi`, no lower bound asked."""
+    return lo == 0 and any(a[0] == 'rangeCheck' and a[1] == v and
+                           any(c[0] == 'const' and c[1] == a[5] and c[2][1] == 0 and I.POWS.get(c[2][0]) is not None and
+                               I.POWS[c[2][0]] < hi and I.POWS[c[2][0]] < 2 ** 33 for c in sp) for a in sp)
+
+
 def val_exp(body, v, lo, hi):
     """`CoreMode.valExpB`: `v` is `g^e`, `lo <= e < hi`, on every returning path of `body`."""
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
+
+
+def val_exp_r(body, v, lo, hi):
+    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`)."""
+    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body))
 
 
 def param_exp(L, k, params, v, lo, hi):
@@ -809,40 +980,58 @@ def carry_misses(L):
                 [(f, s[3]) for f in s[2]] if s[0] == 'dispatch' else []
             for f, args in sites:
                 for g, p, lo, hi in L:
-                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or
+                    if g == f and not (p < len(args) and (val_exp_r(body, args[p], lo, hi) or
                                                            param_exp(L, k, params, args[p], lo, hi))):
                         out.append((k, f, p))
     return out
 
 
 def straight(body):
-    return all(s[0] in ('a', 'ret') for s in body) and sum(1 for s in body if s[0] == 'ret') == 1 and \
-        body[-1][0] == 'ret'
+    """Atoms, branches and `match`es of atoms (`callc.top_ok`), and one final `ret`."""
+    import callc
+    return set(callc.kinds(body, collections.Counter())) <= {'a', 'ret', 'ite', 'match'} and \
+        all(callc.top_ok(s) for s in body) and sum(1 for s in body if s[0] == 'ret') == 1 and body[-1][0] == 'ret'
+
+
+# A leaf that guarantees at least this many cells in runs of constant bounds is checked with calls: that check
+# covers a run whole (`heaploc.collect`), where the check without calls states each cell (`route.promised`).
+RUN_CELLS = 1024
+
+
+def run_cells(G):
+    """The cells of the runs of constant bounds the signature guarantees (`postR`)."""
+    return sum(hi[1] - lo[1] for _, lo, hi, _, _ in G['postR'] if lo[0] == 'num' and hi[0] == 'num')
 
 
 def leaf_candidates():
     """Straight-line bodies the check without calls leaves uncovered, or whose mode signature guarantees
-    pointer runs (`postP`), which that check does not state."""
+    pointer runs (`postP`), which that check does not state, or long runs of constant bounds (`RUN_CELLS`),
+    which it states cell by cell."""
     import heap, route
     S = route.sigs()
     import callc
     return sorted(k for k in heap.scope_fns() if straight(I.CORE[k][1]) and
-                  (heap.Fn(k).run().fail is not None or (k in S and S[k]['postP']) or callc.has_fa(I.CORE[k][1])))
+                  (heap.Fn(k).run().fail is not None or (k in S and (S[k]['postP'] or run_cells(S[k]) >= RUN_CELLS))
+                   or callc.has_fa(I.CORE[k][1])))
 
 
 def feature_sets(k, saved):
     """The feature sets `k`'s certificate is solved under, in order: these features, then the check with calls' own
     (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
     no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
-    `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's."""
+    `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's; last, the range checks'
+    and its own families' facts and runs (`fam`), alone and with the arms' blocks; last, the continuations in each
+    branch with runs made up from pieces (`dup`, `chain`)."""
     return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
-            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
+            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ()) + \
+        (FEATURES | {'fam'}, FEATURES | {'armblock', 'fam'}, FEATURES | {'dup', 'chain'})
 
 
 @contextlib.contextmanager
 def hooked():
-    """`callc`'s solver with the families' hooks (a strided table's reads, the selectors', exponents' and each
-    function's own facts) and these features; yields the features before, which it restores."""
+    """`callc`'s solver with the families' hooks (a strided table's reads, the selectors', exponents', range checks' and
+    each function's own facts, the runs its own families place) and these features; yields the features before, which
+    it restores."""
     import callc
     saved = set(I.F)
     I.F.clear()
@@ -852,6 +1041,8 @@ def hooked():
     basef, EM.Solver.fact = sel_facts(EM)
     _, EM.Solver.fact = expq_facts(EM)
     _, EM.Solver.fact = fn_facts(EM)
+    _, EM.Solver.fact = fam_facts(EM)
+    baser, EM.Solver.run1 = fam_runs(EM)
     try:
         yield saved
     finally:
@@ -859,6 +1050,7 @@ def hooked():
         I.F.update(saved)
         EM.Solver.pt = base
         EM.Solver.fact = basef
+        EM.Solver.run1 = baser
 
 
 def solve(k, saved, f):
@@ -891,6 +1083,8 @@ def extend(out, why, S, verbose=False):
     basef, EM.Solver.fact = sel_facts(EM)
     _, EM.Solver.fact = expq_facts(EM)
     _, EM.Solver.fact = fn_facts(EM)
+    _, EM.Solver.fact = fam_facts(EM)
+    baser, EM.Solver.run1 = fam_runs(EM)
     got, lost = {}, collections.Counter()
 
     def tries(k):
@@ -926,6 +1120,8 @@ def extend(out, why, S, verbose=False):
             r = next((r for r, _, _ in xs if r is not None), None)
             if r is None:
                 lost[str(xs[0][1]).split(':')[0]] += 1
+                if verbose == 'why':
+                    print(k, 'with residuals:', '; '.join(sorted({str(e) for _, e, _ in xs})))
                 continue
             got[k] = r
     finally:
@@ -933,6 +1129,7 @@ def extend(out, why, S, verbose=False):
         I.F.update(saved)
         EM.Solver.pt = base
         EM.Solver.fact = basef
+        EM.Solver.run1 = baser
     for k, r in got.items():
         out[k] = r
     if verbose:

@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteHint
+public import LeanVM.Prover.ExecuteDlog
+import LeanVM.Parameters.Generator
+import Common.Log2Ceil
+public import Mathlib.Data.Nat.Log
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's logarithms are complete
@@ -193,6 +198,7 @@ theorem Dlog.log_complete {D : Dlog} (hD : D.Ok) (hS : D.Small) {k b : ℕ} (hk 
     (hb : b ≤ 2 ^ 30) : ∃ D', D.log (g ^ k) b = (some k, D') ∧ D'.Ok ∧ D'.Small := by
   have hkb : k < 2 ^ 30 := by omega
   unfold Dlog.log
+  simp only [log2Ceil_eq_clog]
   split
   · rename_i k' hk'
     have := hS.noted _ _ hk'
@@ -278,8 +284,8 @@ def Decodable : LeanIsaInstruction → Prop
   | .setConstant o _ => IsOff o
   | .deref o1 o2 o3 _ => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
-  | .keccak om otail ob8 ocap oout _ _ _ =>
-    (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap c)) ∧ IsOff oout
+  | .keccak om otail ob8 ocap oout ox _ =>
+    (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
 
 /-- Every offset of an `Op` is below `2^28`. -/
 def OpSmall : Op → Prop
@@ -288,7 +294,7 @@ def OpSmall : Op → Prop
   | .set o _ => o < 2 ^ 28
   | .deref a b c _ => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
   | .jump a b c => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .keccak ins out _ _ _ => (∀ i ∈ ins.toList, i < 2 ^ 28) ∧ out < 2 ^ 28
+  | .keccak ins out _ => (∀ i ∈ ins.toList, i < 2 ^ 28) ∧ out < 2 ^ 28
 
 theorem offOf_lt {o : K} {k : ℕ} (h : offOf o = some k) : k < 2 ^ 28 := boundedDlog_lt h
 
@@ -317,7 +323,7 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
 theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpSmall op := by
   cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout ox flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
@@ -336,10 +342,10 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
 theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
     ∃ op, decode ins = some op := by
   cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout ox flags =>
     obtain ⟨hin, hout⟩ := h
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (optMapM_isSome
-      (fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap c)) (List.finRange 13)
+      (fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)) (List.finRange 17)
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by

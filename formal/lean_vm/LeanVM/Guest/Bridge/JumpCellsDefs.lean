@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignDefs
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.Memory.Alloc
+import Mathlib.Util.CompileInductive
 
 /-!
 # The jump cells' data
@@ -169,16 +169,30 @@ noncomputable def jcDataD (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
 
 /-! ## The kernel form -/
 
-/-- Lists of numbers compared by `Nat.beq`. -/
-def natsBeq : List ℕ → List ℕ → Bool
-  | [], [] => true
-  | a :: as, b :: bs => Nat.beq a b && natsBeq as bs
-  | _, _ => false
-
 /-- `sitesUniq`, the lists compared by `natsBeq`. -/
-def sitesUniqK : List Site → Bool
+noncomputable def sitesUniqK : List Site → Bool
   | [] => true
   | s :: ss => ss.all (fun s' ↦ !(natsBeq s'.args s.args && natsBeq s'.rets s.rets)) && sitesUniqK ss
+
+/-- `revK`'s step, a definition the kernel unfolds in its loop rather than by a nested call. -/
+def revStep {α : Type} (r : List α → List α) (a : α) (acc : List α) : List α := r (a :: acc)
+
+/-- `l.reverse ++ acc` by the recursor (`revK_eq`). -/
+def revK {α : Type} (l acc : List α) : List α :=
+  List.rec (motive := fun _ ↦ List α → List α) (fun acc ↦ acc) (fun a _ r acc ↦ revStep r a acc) l acc
+
+/-- `fn.loop` with the body reversed by the recursor (`loopK_eq`). -/
+noncomputable def loopK (fn : Fn) : Bool :=
+  match revK fn.body [] with
+  | .ret [] :: .callIf _ g _ :: _ => g == fn.id
+  | _ => false
+
+/-- `loopChk` with the body reversed by the recursor and the call sites compared by `natsBeq`. -/
+noncomputable def loopChkK (fn : Fn) (p : Plumb) : Bool :=
+  match revK fn.body [] with
+  | .ret [] :: .callIf _ _ args :: rpre =>
+      noRetB (revK rpre []) && p.sites.all fun s ↦ !(natsBeq s.args (args.map (·.idx)) && natsBeq s.rets [])
+  | _ => false
 
 /-- The fixed cells a jump's frame cell may not be: a next frame `fp·g^S`, `S ≠ 0`, but in a loop helper `S = n`. -/
 def badNext (p : Plumb) (n : ℕ) (loop : Bool) : List ℕ :=
@@ -187,7 +201,7 @@ def badNext (p : Plumb) (n : ℕ) (loop : Bool) : List ℕ :=
     | _ => none
 
 /-- **`jcDataD`'s kernel form**: the call sites compared by `natsBeq`, each jump's frame cell against the cells
-`badNext` lists, computed once when read. -/
+`badNext` lists, computed once when read, the body reversed by the recursor (`loopK`, `loopChkK`). -/
 noncomputable def jcDataK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (ℕ × ℕ)) (fn : Fn)
     (code : List OffsetInstruction) (main : Bool) : Bool :=
   p.stat.all (fun q ↦ cellIn n q.1 && match q.2 with
@@ -198,29 +212,55 @@ noncomputable def jcDataK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
   sitesUniqK p.sites &&
   extraOk C extra &&
   blockB (condOk C n) fn.body &&
-  (!fn.loop || (!main && loopChk fn p)) &&
+  (!loopK fn || (!main && loopChkK fn p)) &&
   (p.stat.all (fun q ↦ match q.2 with
-    | .fpg S => S == 0 || (fn.loop && S == n)
-    | _ => true) || B2C.allR (fun
-    | .jump _ _ q => !((badNext p n fn.loop).contains q)
-    | _ => true) code) &&
-  p.nxt.all (nxtChk n C fn.loop main)
+    | .fpg S => S == 0 || (loopK fn && S == n)
+    | _ => true) || ListK.allK code (fun
+    | .jump _ _ q => !((badNext p n (loopK fn)).contains q)
+    | _ => true)) &&
+  p.nxt.all (nxtChk n C (loopK fn) main)
+
+/-- `jcDataK` but the walk of the body's conditions and selectors (`blockB`), which a caller fuses with its own walk
+(`jcDataK_of_rest`). -/
+noncomputable def jcRestK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (ℕ × ℕ)) (fn : Fn)
+    (code : List OffsetInstruction) (main : Bool) : Bool :=
+  p.stat.all (fun q ↦ cellIn n q.1 && match q.2 with
+    | .k a b => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64)
+    | .fpg _ => true) &&
+  (armsOf p).all (fun a ↦ cellIn n a.1) &&
+  p.sites.all (fun s ↦ cellIn n s.q && (s.tgt == 0 || cellIn n s.tgt)) &&
+  sitesUniqK p.sites &&
+  extraOk C extra &&
+  (!loopK fn || (!main && loopChkK fn p)) &&
+  (p.stat.all (fun q ↦ match q.2 with
+    | .fpg S => S == 0 || (loopK fn && S == n)
+    | _ => true) || ListK.allK code (fun
+    | .jump _ _ q => !((badNext p n (loopK fn)).contains q)
+    | _ => true)) &&
+  p.nxt.all (nxtChk n C (loopK fn) main)
 
 end
 
 public section
 
-private theorem natsBeq_eq : ∀ a b : List ℕ, natsBeq a b = (a == b)
-  | [], [] => rfl
-  | a :: as, b :: bs => by
-    simp only [natsBeq, natsBeq_eq as bs, List.cons_beq_cons]
-    congr 1
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
-
 private theorem sitesUniqK_eq : ∀ ss : List Site, sitesUniqK ss = sitesUniq ss
   | [] => rfl
   | s :: ss => by simp only [sitesUniqK, sitesUniq, natsBeq_eq, sitesUniqK_eq ss]
+
+private theorem revK_eq {α : Type} : ∀ l acc : List α, revK l acc = l.reverse ++ acc
+  | [], _ => rfl
+  | a :: l, acc => by
+    show revK l (a :: acc) = _
+    rw [revK_eq l, List.reverse_cons, List.append_assoc, List.singleton_append]
+
+private theorem loopChkK_eq (fn : Fn) (p : Plumb) : loopChkK fn p = loopChk fn p := by
+  simp only [loopChkK, loopChk, revK_eq, List.append_nil, natsBeq_eq]
+
+private theorem loopK_eq (fn : Fn) : loopK fn = fn.loop := by
+  unfold loopK Fn.loop
+  rw [revK_eq, List.append_nil]
+  generalize fn.body.reverse = l
+  rcases l with _ | ⟨s, _ | ⟨t, l⟩⟩ <;> rfl
 
 private theorem nextChk_eq (p : Plumb) (n : ℕ) (loop : Bool) (q : ℕ) :
     nextChk p n loop q = !((badNext p n loop).contains q) := by
@@ -241,15 +281,24 @@ private theorem nextChk_eq (p : Plumb) (n : ℕ) (loop : Bool) (q : ℕ) :
       · simp only [List.all_cons, List.filterMap_cons, h, Bool.cond_true, Bool.or_true, Bool.true_and, ih]
     | _ => simp only [List.all_cons, List.filterMap_cons, Bool.or_true, Bool.true_and, ih]
 
+theorem jcDataK_of_rest {p : Plumb} {n : ℕ} {C : Check.Cert} {extra : List (ℕ × ℕ)} {fn : Fn}
+    {code : List OffsetInstruction} {main : Bool} (h : jcRestK p n C extra fn code main = true)
+    (hb : blockB (condOk C n) fn.body = true) : jcDataK p n C extra fn code main = true := by
+  simp only [jcRestK, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h7⟩, h8⟩, h9⟩ := h
+  rw [jcDataK, h1, h2, h3, h4, h5, hb, h7, h8, h9]
+  rfl
+
 /-- **`jcDataD` from its kernel form.** -/
 theorem jcDataD_of_K {p : Plumb} {n : ℕ} {C : Check.Cert} {extra : List (ℕ × ℕ)} {fn : Fn}
     {code : List OffsetInstruction} {main : Bool} (h : jcDataK p n C extra fn code main = true) :
     jcDataD p n C extra fn code main = true := by
   rw [← h]
   unfold jcDataD jcDataK
+  rw [loopChkK_eq, loopK_eq]
   congr
   · exact (sitesUniqK_eq _).symm
-  · rw [B2C.allR_eq]
+  · rw [ListK.allK_eq]
     congr 1
     funext ins
     cases ins <;> simp only [nextChk_eq]

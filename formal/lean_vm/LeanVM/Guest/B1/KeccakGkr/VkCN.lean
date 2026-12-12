@@ -1,21 +1,25 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCN
 
-  `verify_keccak`'s steps on its layout: the claim records in memory, each step holding.
+  `verify_keccak` on its layout: the honest valuation's arguments, oracle values and equations, the
+  words the memory holds.
 -/
 
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCM
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.B1.KeccakGkr.VkCR1
+import LeanVM.Guest.B1.KeccakGkr.VkCH
+import Mathlib.Data.List.GetD
 
 /-!
-# The steps, on the layout
+# The layout's facts
 
-`CL_mem`: on a memory holding the layout, claim `s`'s record and buffers (`CL`) are in memory:
-the first in `verify_keccak`'s buffers, the later ones in its claim records and the previous
-layer's buffers. `mem_steps`: step `s`'s statements are the body's.
+* `lins_atAllO_get`, `outsOk_atAllO_get`, `takenOuts_atAllO_get`: callee `i` placed after the
+  frame pointers, results and demands before it: its words are among the callees', its results
+  satisfy its `Out`, its returned layout is among the entered callees'.
+* For `σ = D.σA …`: `σA_good` (the body's equations), `σA_params` (the arguments), `σA_ret` (a
+  call's returns are its callee's results), `w_bits` (the bits of `y`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -23,178 +27,156 @@ namespace LeanVM.Guest.B1.VerifySub
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-theorem mem_steps : ∀ s < 12, ∀ st ∈ stepT s (stepB s) (stepCap s) (stepCur s) (stepCb s) (stepPn s),
-    st ∈ vkStepsT := by
-  intro s hs st hst
-  rw [vkStepsT]
-  interval_cases s
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hst)))))))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))
-  · exact (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))
-  · exact (List.mem_append_left _ (List.mem_append_right _ hst))
-  · exact (List.mem_append_right _ hst)
+/-! ## Callees placed -/
+
+theorem lins_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
+    (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout)
+    (i : ℕ) (hi : i < ks.length), i < fps.length → i < outs.length → i < dems.length →
+    ∀ q ∈ ks[i].Lin (pre ++ fps.take (i + 1)) (po ++ outs.take i) (pd ++ dems.take i),
+      q ∈ Kid.lins (atAllO pre po pd ks fps outs dems)
+  | [], _, _, _, _, _, _, _, hi, _, _, _, _, _ => absurd hi (by simp)
+  | _ :: _, _, _, _, [], _, _, _, _, h1, _, _, _, _ => absurd h1 (by simp)
+  | _ :: _, _, _, _, _ :: _, [], _, _, _, _, h2, _, _, _ => absurd h2 (by simp)
+  | _ :: _, _, _, _, _ :: _, _ :: _, [], _, _, _, _, h3, _, _ => absurd h3 (by simp)
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, 0, _, _, _, _, q, hq => by
+    simp only [List.take_succ_cons, List.take_zero, List.append_nil, List.getElem_cons_zero] at hq
+    simp only [atAllO, Kid.lins, List.flatMap_cons, KidO.at]
+    exact List.mem_append_left _ (List.mem_append_left _ hq)
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, i + 1, hi, h1, h2, h3, q, hq => by
+    simp only [List.take_succ_cons, List.getElem_cons_succ] at hq
+    simp only [atAllO, Kid.lins, List.flatMap_cons]
+    refine List.mem_append_right _ ?_
+    have := lins_atAllO_get ks (pre ++ [p]) (po ++ [o]) (pd ++ [d]) ps os ds i
+      (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) q
+      (by simpa only [List.append_assoc, List.singleton_append] using hq)
+    simpa only [Kid.lins] using this
+
+theorem outsOk_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
+    (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
+    OutsOk (atAllO pre po pd ks fps outs dems) outs →
+    ∀ (i : ℕ) (hi : i < ks.length) (_ : i < fps.length) (h2 : i < outs.length) (h3 : i < dems.length),
+      ks[i].taken = true → ks[i].Out (pre ++ fps.take (i + 1)) outs[i].1 outs[i].2 dems[i]
+  | [], _, _, _, _, _, _, _, _, hi, _, _, _, _ => absurd hi (by simp)
+  | _ :: _, _, _, _, [], _, _, _, _, _, h1, _, _, _ => absurd h1 (by simp)
+  | _ :: _, _, _, _, _ :: _, [], _, _, _, _, _, h2, _, _ => absurd h2 (by simp)
+  | _ :: _, _, _, _, _ :: _, _ :: _, [], _, _, _, _, _, h3, _ => absurd h3 (by simp)
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, 0, _, _, _, _, ht => by
+    simp only [List.take_succ_cons, List.take_zero, List.getElem_cons_zero]
+    exact ho.1 ht
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, i + 1, hi, h1, h2, h3, ht => by
+    simp only [List.take_succ_cons, List.getElem_cons_succ] at ht ⊢
+    have := outsOk_atAllO_get ks (pre ++ [p]) (po ++ [o]) (pd ++ [d]) ps os ds ho.2 i
+      (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) ht
+    simpa only [List.append_assoc, List.singleton_append] using this
+
+theorem takenOuts_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
+    (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout)
+    (i : ℕ) (hi : i < ks.length) (_ : i < fps.length) (h2 : i < outs.length), i < dems.length →
+    ks[i].taken = true → ∀ q ∈ outs[i].2, q ∈ takenOuts (atAllO pre po pd ks fps outs dems) outs
+  | [], _, _, _, _, _, _, _, hi, _, _, _, _, _, _ => absurd hi (by simp)
+  | _ :: _, _, _, _, [], _, _, _, _, h1, _, _, _, _, _ => absurd h1 (by simp)
+  | _ :: _, _, _, _, _ :: _, [], _, _, _, _, h2, _, _, _, _ => absurd h2 (by simp)
+  | _ :: _, _, _, _, _ :: _, _ :: _, [], _, _, _, _, h3, _, _, _ => absurd h3 (by simp)
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, 0, _, _, _, _, ht, q, hq => by
+    simp only [List.getElem_cons_zero] at ht hq
+    simp only [atAllO, takenOuts, KidO.at, ht, ↓reduceIte]
+    exact List.mem_append_left _ hq
+  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, i + 1, hi, h1, h2, h3, ht, q, hq => by
+    simp only [List.getElem_cons_succ] at ht hq
+    simp only [atAllO, takenOuts]
+    exact List.mem_append_right _ (takenOuts_atAllO_get ks (pre ++ [p]) (po ++ [o]) (pd ++ [d]) ps os
+      ds i (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) ht q hq)
+
+/-! ## The calls' returns in the oracle -/
+
+/-- Call `k`'s return `j`. -/
+def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx
+
+/-- Call `k`'s return `j` is apart from the oracle's other values and names its call and position
+in `vkRetTab`. -/
+def retOkB (k j : ℕ) : Bool :=
+  !(decide (15 ≤ retIdx k j) && decide (retIdx k j < 20)) && retIdx k j != 54 && retIdx k j != 84 &&
+    retIdx k j != 88 && retIdx k j != step0I && retIdx k j != 668 && retIdx k j != 3410 &&
+    VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
+
+theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
+  decide +kernel
 
 namespace VkData
 
-variable {D : VkData} {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {ls : ℕ → ℕ}
+variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {rd : Reader} {A : VkAt} {fp : ℕ}
+  {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
 
-theorem outWs_length (s : ℕ) : (D.outWs ls s).length = 22 := by
-  simp [outWs, LayerData.outW, LayerData.next, layerClaim, keccakInstanceWeights_length]
+theorem w_retAt {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k default).2.2.2).length) :
+    D.w fs cert fp outs ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx = (outs.getD k ([], [])).1.getD j 0 := by
+  have hb := retTab_ok k hk j hj
+  simp only [retOkB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, beq_iff_eq,
+    Bool.and_eq_false_iff, decide_eq_false_iff_not] at hb
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := hb
+  rw [show (3410 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
+  unfold retIdx at h1 h2 h3 h4 h5 h6 h7 h8
+  have h1' : ¬(15 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
+      ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 20) := by omega
+  unfold w
+  simp only [h1', h2, h3, h4, h5, h6, h7, h8, ↓reduceIte]
 
-theorem cw0_length (h : D.Ok) : (D.cw0 B).length = 22 := by simp [cw0, c0_mu h]
+theorem w_bits {j : ℕ} (hj : j < 5) : D.w fs cert fp outs (15 + j) = bitE (D.ny.testBit j) := by
+  unfold w
+  simp only [show 15 ≤ 15 + j by omega, show 15 + j < 20 by omega, and_self, ↓reduceIte,
+    Nat.add_sub_cancel_left]
 
-/-- Claim `s + 1`'s record, in the claim records. -/
-theorem claims_slice (h : D.Ok) {k : ℕ} (hk : k < 12)
-    (hc : ReadsAt rd (ptr (B + D.o201)) (D.claims B ls)) :
-    ReadsAt rd (ptr (B + D.o201 + 22 * (k + 1))) (D.outWs ls k) := by
-  rw [claims, flatMap_range_split _ hk] at hc
-  have := readsAt_mid (A := D.cw0 B ++ (List.range k).flatMap (D.outWs ls))
-    (by simpa only [List.append_assoc] using hc)
-  rw [ptr_mul_gen, List.length_append, cw0_length h,
-    flatMap_range_length _ (fun j _ ↦ outWs_length j)] at this
-  rwa [show B + D.o201 + (22 + k * 22) = B + D.o201 + 22 * (k + 1) by ring] at this
+/-! ## The honest valuation -/
 
-/-- The first claim's record, in the claim records. -/
-theorem claims_first (hc : ReadsAt rd (ptr (B + D.o201)) (D.claims B ls)) :
-    ReadsAt rd (ptr (B + D.o201 + 22 * 0)) (D.cw0 B) :=
-  (readsAt_append.1 hc).1
+theorem argsA_length : (D.argsA A).length = vkNParams := rfl
 
-/-- The first claim's lanes, in the lane coordinates' tree. -/
-theorem lanes_first (ht : ReadsAt rd (ptr (B + D.o274)) (eqLevels D.rl 5)) :
-    ReadsAt rd (ptr (B + D.o274 + 30)) ((eqKernel D.rl).take 25) := by
-  rw [eqLevels_succ] at ht
-  have := (readsAt_append.1 ht).2
-  rw [ptr_mul_gen, eqLevels_length (by rw [rl_length]; norm_num),
-    show D.rl.take (4 + 1) = D.rl from List.take_of_length_le (by rw [rl_length])] at this
-  intro k hk
-  simp only [List.length_take, eqKernel_length, rl_length] at hk
-  rw [List.getElem_take]
-  exact this k (by simp [eqKernel_length, rl_length]; omega)
+theorem σA_idx (v : V) : D.σA fs cert rd A fp outs v = D.σA fs cert rd A fp outs (.n v.idx) := rfl
 
-/-- **Claim `s`'s record and buffers, in memory.** -/
-theorem CL_mem (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {s : ℕ} (hs : s < 12) :
-    MemL rd ((D.CL B ls s).L (firstOf s) (D.layer s).c) := by
-  obtain ⟨m58, -, m201, -, m274, -, -⟩ := own_mem (by have := h.1; omega) hm.own
-  rcases s with _ | k
-  · intro q hq
-    simp only [CL, ClaimLay.L, firstOf, ↓reduceIte, List.append_nil, List.mem_cons,
-      List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact claims_first m201
-    · exact m58
-    · exact lanes_first m274
-  · have hk : k < 12 := by omega
-    have hL := hm.lay k hk
-    rw [layerBufs_eq] at hL
-    have hc : (D.layer (k + 1)).c = (D.layer k).next (firstOf k) := by
-      show (D.chain (k + 1)).1 = _
-      rw [D.layer_succ h hk]
-    intro q hq
-    simp only [CL, ClaimLay.L, show firstOf (k + 1) = 0 from rfl, show (0 : ℕ) ≠ 1 by decide,
-      ↓reduceIte, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with (rfl | rfl | rfl) | rfl | rfl
-    · exact claims_slice h hk m201
-    · rw [hc, show ((D.layer k).next (firstOf k)).point = (D.layer k).chs (firstOf k) from rfl]
-      exact hL _ (by simp)
-    · exact hL _ (by simp)
-    · exact hL _ (by simp)
-    · have hw := (D.CL_ok h B ls (s := k + 1) (by omega)).2.2.2.2.2.2.2.2.2
-      simp only [show firstOf (k + 1) = 0 from rfl, zero_ne_one, ↓reduceIte] at hw
-      rw [hw.2.2.2]
-      exact hL _ (by simp [CL])
+theorem σA_good {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
+    GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s :=
+  vk_good argsA_length hs hp
 
-theorem step_bounds : ∀ s < 12, 157 ≤ stepT0 s (stepB s) ∧ 19 ≤ stepB s ∧
-    stepCb s < stepT0 s (stepB s) ∧ stepPn s < stepT0 s (stepB s) := by decide +kernel
+/-- The arguments: the sponge's run, the cursor, `g^τ`, `rho`, the weights, `in_value`,
+`out_value`, `z_vals`, `slices`, the window tables, the stream. -/
+theorem σA_params :
+    D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE ∧ D.σA fs cert rd A fp outs (.n 1) = ptr A.curE ∧
+    D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ ∧ D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE ∧
+    D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE ∧ D.σA fs cert rd A fp outs (.n 5) = D.inv ∧
+    D.σA fs cert rd A fp outs (.n 6) = D.outv ∧ D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE ∧
+    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = ptr A.tbE ∧
+    D.σA fs cert rd A fp outs (.n 10) = A.stream := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (rw [σA_param (by decide)]; rfl)
 
-/-- **Step `s`, on the layout**: from the claim records' pointers it reads (`cb`: claim `s`'s,
-`pn`: claim `s + 1`'s, as the step before computed them). -/
-theorem step_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
-    (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {s : ℕ} (hs : s < 12)
-    (h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (D.τ - 4))
-    (h201 : σ (.n (val% «verify_keccak» "claims")) = ptr (B + D.o201)) (h274 : σ (.n (val% «verify_keccak» "lane_tree")) = ptr (B + D.o274))
-    (hcb : 1 ≤ s → σ (.n (stepCb s)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * (s - 1)))
-    (hpn : 1 ≤ s → σ (.n (stepPn s)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * s)) :
-    σ (.n (stepT0 s (stepB s) - 1)) = keccakIota D.τ s (D.layer s).c ∧
-    (s = 0 → σ (.n (stepT0 s (stepB s) + 1)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ∧
-      σ (.n (stepT0 s (stepB s) + 3)) = gen ^ (D.τ - 3) ∧
-      σ (.n (stepT0 s (stepB s) + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * 1)) ∧
-    (s ≠ 0 → σ (.n (stepT0 s (stepB s))) = 0 ∧ σ (.n (stepT0 s (stepB s) + 1)) = 0 ∧
-      σ (.n (stepT0 s (stepB s) + 3)) = gen ^ (D.τ - 3) ∧
-      σ (.n (stepT0 s (stepB s) + 5)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * s) ∧
-      σ (.n (stepT0 s (stepB s) + 7)) = σ (.n (val% «verify_keccak» "claims")) * gen ^ (22 * (s + 1))) ∧
-    ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ
-        (stepT s (stepB s) (stepCap s) (stepCur s) (stepCb s) (stepPn s)) next kret := by
-  have hτ1 := h.1
-  have hσ : ∀ v, σ v = σ (.n v.idx) := by subst hσd; exact (val_good h).1
-  have hg : ∀ st ∈ stepT s (stepB s) (stepCap s) (stepCur s) (stepCb s) (stepPn s),
-      GoodS rd vkSt (D.w B curE) σ st := fun st hst ↦ by
-    subst hσd
-    exact val_good' h (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ (mem_steps s hs st hst)))))
-  rw [stepT_split] at hg ⊢
-  have hgC : ∀ st ∈ stepCore s (stepB s), GoodS rd vkSt (D.w B curE) σ st :=
-    fun st hst ↦ hg st (List.mem_append_left _ hst)
-  have hgT := fun st hst ↦ hg st (List.mem_append_right _ hst)
-  obtain ⟨hbT, hbB, hcbT, hpnT⟩ := step_bounds s hs
-  -- the claim's record
-  have hcr := ClaimLay.claimRec (D.CL_ok h B ls hs.le) (CL_mem h hm hs)
-  have hbc : (D.CL B ls s).bclaim = B + D.o201 + 22 * s := by cases s <;> rfl
-  rw [hbc, ← ptr_mul_gen, ← h201] at hcr
-  have hyL : (D.layer s).y = D.τ - 3 := D.layer_y h (by omega)
-  obtain ⟨-, hptL, -, -, -, ⟨pp, hpp, hpt⟩, lp, lanes, hlp, hlen, hlanes, hrest⟩ := hcr
-  have hpp' := (loadHolds_mul_gen_pow rd _ _ _ _).1 hpp
-  -- the flips
-  obtain ⟨hF, HF⟩ : (∀ i ∈ iotaUsed s, σ (.n (flipOf s (stepB s + 6) i)) =
-        (D.layer s).c.weights.getD (2 ^ i - 1) 0) ∧
-      ∀ {next : Prop} {kret : List E → Prop}, next →
-        Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (flipsT s (stepB s + 6)) next kret := by
-    rcases Nat.eq_zero_or_pos s with rfl | hs0
-    · obtain ⟨-, -, -, -, m274, -, -⟩ := own_mem (by omega) hm.own
-      have hL0 : LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) 30 ((eqKernel D.rl).getD 0 0) := by
-        rw [h274]
-        have := lanes_first m274 0 (by simp [eqKernel_length, rl_length])
-        rw [← ptr_mul_gen, loadHolds_mul_gen_pow] at this
-        rw [List.getD_eq_getElem _ _ (by simp [eqKernel_length, rl_length])]
-        simpa using this
-      exact flips0_complete hσ hgC (step_ker 0 (by norm_num)) hL0 fun z hz ↦ by
-        rw [layer_zero_c, c0, vkFirst_weights _ _ _ _ _ (by omega), Nat.div_eq_of_lt hz,
-          Nat.mod_eq_of_lt hz, ← gen_pow_eq_eOfNat hz]
-    · have hf0 : firstOf s = 0 := by unfold firstOf; split <;> omega
-      simp only [hf0, show (0 : ℕ) = 1 ↔ False by decide, decide_false, Bool.false_eq_true,
-        ↓reduceIte] at hrest
-      obtain ⟨-, fl, -, -, -, -, hfl, hflR, -⟩ := hrest
-      exact flipsL_complete (by omega) hσ hgC (step_ker s hs)
-        ((loadHolds_mul_gen_pow rd _ _ _ _).1 hfl) hflR
-  -- the core
-  obtain ⟨hio, HC⟩ := stepCore_of_flips hs hbB hσ hgC (step_ker s hs) hτ1 h17 hpp' hpt
-    (by rw [hptL, hyL]) hF HF
-  refine ⟨hio, fun hs0 ↦ ?_, fun hs0 ↦ ?_, fun {next kret} hn ↦ ?_⟩
-  · subst hs0
-    obtain ⟨e1, e3, e5, -⟩ := tail0_complete hbT hgT h17 (by omega)
-    exact ⟨e1, e3, e5⟩
-  · obtain ⟨e0, e1, e3, e5, e7, -⟩ := tailL_complete (by omega) (by omega) hcbT hpnT hgT h17
-      (by omega)
-    refine ⟨e0, e1, e3, ?_, ?_⟩
-    · rw [e5, hcb (by omega), mul_assoc, ← pow_add]; congr 2; omega
-    · rw [e7, hpn (by omega), mul_assoc, ← pow_add]; congr 2
-  · rw [holdsList_append]
-    refine HC ?_
-    rcases Nat.eq_zero_or_pos s with rfl | hs0
-    · exact (tail0_complete hbT hgT h17 (by omega)).2.2.2 hn
-    · exact (tailL_complete (by omega) (by omega) hcbT hpnT hgT h17 (by omega)).2.2.2.2.2 hn
+/-- **A call's returns are its callee's results.** -/
+theorem σA_ret {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k default).2.2.2).length) :
+    D.σA fs cert rd A fp outs ((vkCalls.getD k default).2.2.2.getD j (.n 0)) =
+      (outs.getD k ([], [])).1.getD j 0 := by
+  rw [← w_retAt (D := D) (fs := fs) (cert := cert) (fp := fp) hk hj]
+  have hm : (vkCalls.getD k default).2.2.2.getD j (.n 0) ∈ (vkCalls.getD k default).2.2.2 := by
+    rw [List.getD_eq_getElem _ _ hj]; exact List.getElem_mem hj
+  have hkl : k < vkCalls.length := by rw [show vkCalls.length = 15 from rfl]; exact hk
+  have hc : vkCalls.getD k default ∈ vkCalls := by
+    rw [List.getD_eq_getElem _ _ hkl]; exact List.getElem_mem hkl
+  have hc' : vkCalls.getD k default ∈ vkPre.filterMap Main.Stmt.callS := by
+    rw [vkPre_kernel.2.2.2.2]; exact hc
+  have hmem := List.mem_filterMap.mp hc'
+  obtain ⟨s, hs, hcs⟩ := hmem
+  have hsT : s ∈ vkT := by rw [vkT_pre]; exact List.mem_append_left _ hs
+  cases s with
+  | call f args rets =>
+    simp only [Main.Stmt.callS, Option.some.injEq] at hcs
+    have hg := σA_good (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+      hsT (by simp [pinB])
+    rw [← hcs] at hm ⊢
+    exact hg _ hm
+  | callIf c f args =>
+    simp only [Main.Stmt.callS, Option.some.injEq] at hcs
+    rw [← hcs] at hm
+    simp at hm
+  | _ => simp [Main.Stmt.callS] at hcs
 
 end VkData
 

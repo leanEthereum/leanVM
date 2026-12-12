@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Size
+import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreCall
 
 /-!
 # The extractor's program

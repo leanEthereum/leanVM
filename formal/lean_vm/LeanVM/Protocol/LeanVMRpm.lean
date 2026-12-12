@@ -3,21 +3,20 @@
 
   The random-permutation model's transfer from the two-oracle random-oracle model, and
   completeness for the specification's honest prover; knowledge soundness is assembled from it in
-  `LeanVM/Protocol/LeanVMRpmAS.lean`.
+  `LeanVM/Protocol/KnowledgeSoundness.lean`.
 -/
 
 module
 
 import LeanVM.Protocol.LeanVM
-import Common.Linear
 public import LeanVM.Protocol.Rpm.Cost
 public import LeanVM.Protocol.Rpm.Duplex
 import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Rpm.RpmRelabel
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Protocol.Rpm.Game
-public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
+public import LeanVM.Protocol.EndToEnd.Complete.Rom
+import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
 
@@ -28,7 +27,7 @@ The statements are in `Statement/LeanVm.lean`: Keccak-256 the sponge over one un
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
-**Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/LeanVMRpmAS.lean`
+**Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/KnowledgeSoundness.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
 not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
@@ -38,7 +37,7 @@ the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound
 a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
 transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
 `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is
-`soundnessErrorAS Q + (Q + 13708 · 2^30)² / 2^508`, within the end statement's
+`soundnessErrorAS Q + (Q + 13776 · 2^30)² / 2^508`, within the end statement's
 (`soundnessRpmAS_le_statement`, `LeanVM.Protocol.LeanVMSoundAS`).
 
 **Completeness** (`completenessRpm`): the same game with no adversary and, after it, the honest
@@ -47,7 +46,7 @@ prover of `CompletenessRom` followed by the verifier, both following the duplex 
 permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
 `completenessError fuel + completenessPermCalls fuel² / 2^508`. -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -270,7 +269,7 @@ theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   simp only [hex, ↓reduceDIte]
   exact completenessRpm_at hex.choose_spec.choose_spec hfuel
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 namespace LeanVM
 
@@ -281,8 +280,8 @@ Keccak-256 sponge over it, read on bytes. -/
 theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
     Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
       Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
-        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
-  ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
+        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (RpmVcv.KState.ofRpm x))) data) :=
+  ⟨RpmVcv.keccak256With_keccakF data, RpmVcv.keccak256_eq_rpm data⟩
 
 end LeanVM
 

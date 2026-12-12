@@ -47,20 +47,20 @@ def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
 entered popping `[]`. -/
 structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
-  cx : SameStreams (q.px rd) (Hints.listPushes "claims"
-    (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
-  cs : SameStreams (q.ps rd) (Hints.listPushes "claims"
-    (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
+  cx : SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
+  cs : SameStreams (q.ps rd) (Hints.listPushes "claims" (s.claims.sphincs.map B1.Main.sCells))
   d0 : SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
-    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells c.1.root c.1.parameter c.2))
+    ((B1.Main.xPlan s w).duplicates.map fun c ↦ ("dup_claims", B1.Main.xCells c))
   d1 : SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
-    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells c.1.publicSeed c.1.root c.2))
+    ((B1.Main.sPlan s w).duplicates.map fun c ↦ ("dup_claims", B1.Main.sCells c))
   r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
-      (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2))
+      (fun (c, slot) ↦
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields))
   r3 : SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
     ((w.sphincsSignatures.zip (B1.Main.sPlan s w).directSlots).flatMap
-      (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
+      (fun (c, slot) ↦
+        ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
   kids : SameStreams (if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd)
     (childSeg bytecode iv s w)

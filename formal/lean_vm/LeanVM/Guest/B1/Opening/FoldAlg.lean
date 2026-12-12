@@ -7,8 +7,9 @@
 
 module
 
-public import Statement.Verifier.Lib
-public import LeanVM.Guest.Value.Tower
+public import Statement.Verifier.Whir
+import Common.FieldLaws
+import Mathlib.Tactic.Positivity
 
 /-!
 # A query's fold, algebraically
@@ -135,6 +136,50 @@ theorem guestFold_value {x : E} {rounds : List FoldRound} {n : ℕ} (hn : rounds
     acc (n - 1) 0 = foldRowE lanes x rounds := by
   rw [guestFold_eq hn hl ht ha0 ha (n - 1) (by omega) 0 (by positivity), foldRowE_eq_lanesAt, hn,
     Nat.sub_add_cancel h1, List.headD_eq_getD]
+
+/-- **The guest's fold with its zero lanes left out**: of the `2^n` lanes the first `live 0` are
+live and the others zero; round `j` computes the first `live (j + 1) = ⌈live j / 2⌉` lanes only, a
+pair whose second lane is zero folded to `t_j·lo`. Its last lane is `foldRowE`. -/
+theorem guestFoldLive_value {x : E} {rounds : List FoldRound} {n : ℕ} (hn : rounds.length = n)
+    (h1 : 1 ≤ n) {lanes : List E} (hl : lanes.length = 2 ^ n) {live : ℕ → ℕ}
+    (hlive : ∀ j, live (j + 1) = (live j + 1) / 2) (hpos : 0 < live 0)
+    (hdead : ∀ i, live 0 ≤ i → lanes.getD i 0 = 0) {acc : ℕ → ℕ → E} {ts : ℕ → E}
+    (ht : ∀ j < n, ts j = (rounds.getD j ⟨0, 0⟩).alpha + (rounds.getD j ⟨0, 0⟩).beta * x)
+    (ha0 : ∀ m, 2 * m + 2 ≤ live 0 →
+      acc 0 m = lanes.getD (2 * m + 1) 0 + ts 0 * lanes.getD (2 * m) 0)
+    (ha0' : ∀ m, 2 * m + 1 = live 0 → acc 0 m = ts 0 * lanes.getD (2 * m) 0)
+    (ha : ∀ j, j + 1 < n → ∀ m, 2 * m + 2 ≤ live (j + 1) →
+      acc (j + 1) m = acc j (2 * m + 1) + ts (j + 1) * acc j (2 * m))
+    (ha' : ∀ j, j + 1 < n → ∀ m, 2 * m + 1 = live (j + 1) →
+      acc (j + 1) m = ts (j + 1) * acc j (2 * m)) :
+    acc (n - 1) 0 = foldRowE lanes x rounds := by
+  have hposj : ∀ j, 0 < live j := fun j ↦ by
+    induction j with
+    | zero => exact hpos
+    | succ j ih => rw [hlive]; omega
+  -- the lanes round `j` leaves out are zero
+  let acc' : ℕ → ℕ → E := fun j m ↦ if m < live (j + 1) then acc j m else 0
+  have h0 : ∀ m < 2 ^ (n - 1),
+      acc' 0 m = lanes.getD (2 * m + 1) 0 + ts 0 * lanes.getD (2 * m) 0 := fun m _ ↦ by
+    have := hlive 0
+    simp only [acc']
+    rcases Nat.lt_trichotomy (2 * m + 1) (live 0) with h | h | h
+    · rw [ite_eq_left (by omega), ha0 m (by omega)]
+    · rw [ite_eq_left (by omega), ha0' m h, hdead (2 * m + 1) (by omega), zero_add]
+    · rw [ite_eq_right (by omega), hdead (2 * m) (by omega), hdead (2 * m + 1) (by omega), mul_zero,
+        add_zero]
+  have hs : ∀ j, j + 1 < n → ∀ m < 2 ^ (n - 2 - j),
+      acc' (j + 1) m = acc' j (2 * m + 1) + ts (j + 1) * acc' j (2 * m) := fun j hj m _ ↦ by
+    have := hlive (j + 1)
+    simp only [acc']
+    rcases Nat.lt_trichotomy (2 * m + 1) (live (j + 1)) with h | h | h
+    · rw [ite_eq_left (by omega), ite_eq_left (by omega), ite_eq_left (by omega), ha j hj m (by omega)]
+    · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega), ha' j hj m h, zero_add]
+    · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), mul_zero, add_zero]
+  have key := guestFold_value hn h1 hl (acc := acc') ht h0 hs
+  simp only [acc'] at key
+  rw [ite_eq_left (hposj _)] at key
+  exact key
 
 /-! ## `novel_eval` -/
 

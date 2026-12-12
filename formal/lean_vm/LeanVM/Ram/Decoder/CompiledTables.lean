@@ -1,6 +1,10 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledFlat
+public import LeanVM.Ram.Decoder.Lib
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: the tables

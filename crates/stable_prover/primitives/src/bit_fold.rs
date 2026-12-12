@@ -75,7 +75,7 @@ impl BitFold {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The definition: the sum of the weights of the set bits, bit `s` being bit `s % 8` of byte `s / 8`.
     fn direct(weights: &[F128], row: &[u8]) -> F128 {
@@ -88,12 +88,10 @@ mod tests {
     /// Every row width, the rows given whole and as byte columns.
     #[test]
     fn folds_match_definition() {
-        fn check<const CHUNKS: usize>(rng: &mut Rng) {
-            let weights: Vec<F128> = (0..8 * CHUNKS).map(|_| rng.ext()).collect();
+        fn check<const CHUNKS: usize>(rng: &mut impl Rng) {
+            let weights: Vec<F128> = (0..8 * CHUNKS).map(|_| rng.random()).collect();
             let fold = BitFold::new(&weights);
-            let rows: Vec<[u8; CHUNKS]> = (0..BLOCK)
-                .map(|_| std::array::from_fn(|_| rng.next_u64() as u8))
-                .collect();
+            let rows: Vec<[u8; CHUNKS]> = (0..BLOCK).map(|_| rng.random()).collect();
             let cols: [[u8; BLOCK]; CHUNKS] = std::array::from_fn(|j| std::array::from_fn(|p| rows[p][j]));
             let mut out = [F128::ZERO; BLOCK];
             fold.fold_columns(&cols, &mut out);
@@ -102,7 +100,7 @@ mod tests {
                 assert_eq!(fold.fold_row(row), out[p], "CHUNKS={CHUNKS}, row {p}");
             }
         }
-        let mut rng = Rng::new(0xB17_F01D);
+        let mut rng = StdRng::seed_from_u64(0xB17_F01D);
         check::<8>(&mut rng);
         check::<16>(&mut rng);
         check::<32>(&mut rng);

@@ -9,14 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.B1.Bits.GrindFwd
-public import LeanVM.Guest.B1.Bits.GrindRc
-public import LeanVM.Guest.B1.Bits.GrindWin
+import LeanVM.Guest.B1.Bits.GrindWin
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `grind_check`, placed

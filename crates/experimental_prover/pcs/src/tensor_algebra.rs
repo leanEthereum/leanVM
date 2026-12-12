@@ -42,7 +42,7 @@ pub fn transpose_s_hat(s_hat_v: &[F128; PACKING_WIDTH]) -> [F64; DEGREE_E] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Bit w of an E element in the basis `x^i y^j`, `w = 64 j + i` (w in 0..128).
     fn ext_bit(e: F128, w: usize) -> u64 {
@@ -51,8 +51,8 @@ mod tests {
 
     #[test]
     fn rect_transpose_bit_relation() {
-        let mut rng = Rng::new(1);
-        let s_hat_v = std::array::from_fn(|_| rng.ext());
+        let mut rng = StdRng::seed_from_u64(1);
+        let s_hat_v = rng.random();
         let s_hat_u = transpose_s_hat(&s_hat_v);
         for i in 0..PACKING_WIDTH {
             for w in 0..DEGREE_E {

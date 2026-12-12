@@ -11,6 +11,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # Soundness for adversarially chosen statements
@@ -36,7 +37,7 @@ family's seeds put the program at the statement's root history.
   history names the statement and every obligation is `stmtCert`'s.
 
 `leanVm_knowledge` and `leanVm_execution` state knowledge soundness for an adversary of `QA`
-queries that outputs a statement and a proof: with `N = QA + 13708`, the verifier accepts while
+queries that outputs a statement and a proof: with `N = QA + 13776`, the verifier accepts while
 the extractor finds no witness of the adversary's statement with probability at most
 `N · (2^-125 + 5N / 2^256)`, against the stacked opening's interface `O`.
 -/
@@ -127,7 +128,7 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     obtain ⟨rfl, rfl⟩ := split_concat he
     rw [List.concat_eq_append]
     exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
-  | @commit h ht w k word hr hk hw ih =>
+  | @commit h ht w r k word hr hk hw ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
@@ -180,7 +181,7 @@ theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
     · simp [hd, mt (hD h').mp hd]
-  | h', .commit ht w k => by
+  | h', .commit ht w r k => by
     simp only [esc]
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
@@ -308,6 +309,17 @@ theorem rootOk_stmtHistory (x : Statement) : RootOk anyProgram (stmtHistory x) :
   exact ⟨reachable_of_after_reads _ ha, boundary_map_read (by simp [stmtScalars]),
     grindBits_map_read _, commits_map_read _, by simp [ha]⟩
 
+/-- Reading words, then a program whose commitments carry rows that fit. -/
+theorem rows_readWords {Q : Bool → Prop} : ∀ (n : ℕ) (k : List K → VerifierProgram Bool),
+    (∀ ws, Rows Q (k ws)) → Rows Q (readWords n k)
+  | 0, _, h => h []
+  | n + 1, _, h => fun _ ↦ rows_readWords n _ fun _ ↦ h _
+
+/-- **The rows of `anyProgram`'s commitments fit their leaves.** -/
+theorem rowsFit_anyProgram : RowsFit anyProgram :=
+  Rows.rowsFit (Q := fun _ ↦ True) fun _ ↦ rows_readWords _ _ fun _ ↦ rows_readWords _ _ fun _ ↦
+    rows_leanVmProgram _ _
+
 theorem wordE_injective : Function.Injective wordE := fun a b h ↦ by
   rw [← limb_wordE a, ← limb_wordE b, h]
 
@@ -368,7 +380,7 @@ def pdOf (t : KeccakState) : Digest256 :=
 theorem pdOf_seedInput (iv pd : Digest256) : pdOf (seedInput iv pd) = pd := by
   ext i hi
   simp only [pdOf]
-  interval_cases i <;> simp [seedInput, lane_ofFn]
+  interval_cases i <;> simp [seedInput, Rom.lane_ofFn]
 
 /-- The leanVM seeding has one hash step, the IV's. -/
 theorem length_leanVmSeed_hs (bytecode : List K) (pd : Digest256) :
@@ -477,7 +489,7 @@ noncomputable def anyCert : CertG anyProgram (anyG O) where
     exact (stmtCert O x.1 x.2).grind
       (reachable_drop hax (commits_stmtHistory x) hr h' rfl) (by rwa [after_drop hax] at ha) hDx
   commit := by
-    intro h ht w k word hr ha hw hD
+    intro h ht w r k word hr ha hw hD
     obtain ⟨x, h', rfl, hDx⟩ := anyD_split O hD
     have hax := after_stmtHistory x
     rw [List.append_assoc, anyD_iff]
@@ -564,16 +576,18 @@ theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → O
         · rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
         · rfl
     · rfl
-  | .commit height width k, s, h₀, h => by
+  | .commit height width row k, s, h₀, h => by
     simp only [xrun]
     split
-    · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
-      · rfl
-      · simp only [Option.bind_some]
-        rcases absorb (m := Option) F sp0 _ _ with _ | sp1
+    · split
+      · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
         · rfl
         · simp only [Option.bind_some]
-          rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
+          rcases absorb (m := Option) F sp0 _ _ with _ | sp1
+          · rfl
+          · simp only [Option.bind_some]
+            rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
+      · rfl
     · rfl
   | .query i ps k, s, h₀, h => by
     simp only [xrun]
@@ -589,7 +603,7 @@ theorem extractedFrom_eq (H : Bytes → Option Digest256) (F : KeccakState → O
     (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) (hv : Rom.verify H F σ p π = some true) :
     extractedFrom H F σ p h₀ π = h₀ ++ extractedHistory H F σ p π := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
-  have hx' := xrun_append_hist H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ []
+  have hx' := xrun_append_hist H F p ⟨⟨seed, [], none⟩, π, [], {}⟩ h₀ []
   rw [List.append_nil, hx, Option.map_some] at hx'
   simp only [extractedFrom, hseed, hx']
 
@@ -640,13 +654,14 @@ that outputs a statement and a proof makes the deployed verifier, with Keccak-25
 random oracles,
 accept while `extractStack` does not extract admissible sizes `s` and a stack satisfying
 `M3Holds (leanIsaInstance prog s) input` for the adversary's statement with
-probability at most `(QA + 13708) · (2^-125 + failBound leanVmSeeds (QA + 13708))`. -/
+probability at most `(QA + 13776) · (2^-125 + failBound leanVmSeeds (QA + 13776))`. -/
 theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
-      ((QA + 13708 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13708)) := by
-  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
+      ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) := by
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
+    rowsFit_anyProgram εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ Extracted O z.1.1 z.1.2 c z.2)
     (fun z c hv hb ↦ by
@@ -659,7 +674,7 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
 of `QA` queries that outputs a statement and a proof makes the deployed verifier accept, for a
 program with well-formed bytecode, while `extractStack` does not extract sizes `s` and a stack
 `q` whose witness represents a valid execution of the adversary's program on its public input,
-with probability at most `(QA + 13708) · (2^-125 + failBound leanVmSeeds (QA + 13708))`. -/
+with probability at most `(QA + 13776) · (2^-125 + failBound leanVmSeeds (QA + 13776))`. -/
 theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
@@ -668,8 +683,9 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
           some (⟨s, q⟩ : Σ s : Sizes, Column (leanIsaμ z.1.1.1.1 s)) ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
-      ((QA + 13708 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13708)) := by
-  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
+      ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) := by
+  have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
+    rowsFit_anyProgram εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ ∃ (s : Sizes) (q : Column (leanIsaμ z.1.1 s)),
         extractStack O z.1.1 z.1.2 c z.2 = some ⟨s, q⟩ ∧
@@ -677,7 +693,8 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
     (fun z c hv hb ↦ by
       simp only [leanVmSeeds, nodeAt_stmtHistory] at hv
       obtain ⟨hd, hg⟩ := doomed_of_not_extracted O z.1.1 z.1.2 hv
-        fun ⟨s, q, hx, hs, hM⟩ ↦ hb ⟨s, q, hx, execution_of_extracted hs hM⟩
+        fun ⟨s, q, hx, hs, hM⟩ ↦ hb ⟨s, q, hx,
+          execution_of_extracted hs hM⟩
       exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
@@ -694,18 +711,18 @@ theorem inv_pow_eq_div (k n : ℕ) (h : k ≤ n) :
 /-- **The numeric bound**: for an adversary of at most `2^64` queries, the bound of the
 knowledge statement is at most `2^-60`. -/
 theorem leanVm_bound_le {QA : ℕ} (hQ : QA ≤ 2 ^ 64) :
-    ((QA + 13708 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13708)) ≤
+    ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 60 := by
-  set N := QA + 13708 with hN
+  set N := QA + 13776 with hN
   have hfail : failBound leanVmSeeds N = ((5 * N : ℕ) : ℝ≥0∞) / ((2 ^ 256 : ℕ) : ℝ≥0∞) := by
     rw [failBound, Nat.cast_pow, Nat.cast_ofNat]
     rfl
   rw [hfail, inv_pow_eq_div 125 256 (by norm_num), ENNReal.div_add_div_same, ← mul_div_assoc,
     ← Nat.cast_add, ← Nat.cast_mul, inv_pow_eq_div 60 256 (by norm_num)]
   refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
-  have hN' : N ≤ 2 ^ 64 + 13708 := by omega
+  have hN' : N ≤ 2 ^ 64 + 13776 := by omega
   rw [show 256 - 125 = 131 from rfl, show 256 - 60 = 196 from rfl]
-  calc N * (2 ^ 131 + 5 * N) ≤ (2 ^ 64 + 13708) * (2 ^ 131 + 5 * (2 ^ 64 + 13708)) :=
+  calc N * (2 ^ 131 + 5 * N) ≤ (2 ^ 64 + 13776) * (2 ^ 131 + 5 * (2 ^ 64 + 13776)) :=
         Nat.mul_le_mul hN' (Nat.add_le_add_left (Nat.mul_le_mul_left 5 hN') _)
     _ ≤ 2 ^ 196 := by norm_num
 

@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Guest.Mode.Abs
+public import Statement.Prover.Execute
+import Mathlib.Data.Nat.Notation
+import Mathlib.Util.CompileInductive
 
 /-!
 # A function's hints by offset
@@ -13,7 +15,6 @@ each function's entry, length and entries, `flatFns` the whole), its functions' 
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint BitsDest)
 
 @[expose] public section
@@ -40,9 +41,82 @@ def fnsOk : List (ℕ × ℕ × List (ℕ × List Hint)) → ℕ → Bool
   | [], _ => true
   | (e, n, l) :: fs, lo => lo ≤ e && l.all (fun p ↦ e ≤ p.1 && p.1 < e + n) && fnsOk fs (e + n)
 
+/-! The checks for the kernel (`notes/kernel-cost.md`): raw `Nat` tests, walks by the recursor;
+each equal to its readable form (`pcsIncrK_eq`, `fnsOkK_eq`, `allGeK_eq`). -/
+
+/-- `pcsIncr` from a first pc `prev`. -/
+def incrFromK (l : List (ℕ × List Hint)) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun p _ ih prev ↦ Nat.blt prev p.1 && ih p.1) l
+
+/-- `pcsIncr` for the kernel. -/
+def pcsIncrK : List (ℕ × List Hint) → Bool
+  | [] => true
+  | a :: l => incrFromK l a.1
+
+/-- A function's entries in its pcs `[e, e + n)`, for the kernel. -/
+def inRangeK (e n : ℕ) (l : List (ℕ × List Hint)) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true
+    (fun p _ ih ↦ Nat.ble e p.1 && Nat.blt p.1 (Nat.add e n) && ih) l
+
+/-- `fnsOk` for the kernel. -/
+def fnsOkK (fs : List (ℕ × ℕ × List (ℕ × List Hint))) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun f _ ih lo ↦ Nat.ble lo f.1 && inRangeK f.1 f.2.1 f.2.2 && ih (Nat.add f.1 f.2.1)) fs
+
+/-- Every entry's pc at least `lo`, for the kernel. -/
+def allGeK (lo : ℕ) (l : List (ℕ × List Hint)) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun p _ ih ↦ Nat.ble lo p.1 && ih) l
+
 end
 
 public section
+
+private theorem ble_eq_decide (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq])
+
+private theorem blt_eq_decide (a b : ℕ) : Nat.blt a b = decide (a < b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
+
+theorem pcsIncrK_eq (l : List (ℕ × List Hint)) : pcsIncrK l = pcsIncr l := by
+  cases l with
+  | nil => rfl
+  | cons a l =>
+    induction l generalizing a with
+    | nil => rfl
+    | cons b l ih =>
+      simp only [pcsIncrK, incrFromK] at ih ⊢
+      rw [ih b, pcsIncr, blt_eq_decide]
+
+/-- **The pcs increase**, from the kernel's check. -/
+theorem pcsIncr_of_K {l : List (ℕ × List Hint)} (h : pcsIncrK l = true) : pcsIncr l = true := pcsIncrK_eq l ▸ h
+
+theorem inRangeK_eq (e n : ℕ) (l : List (ℕ × List Hint)) :
+    inRangeK e n l = l.all (fun p ↦ e ≤ p.1 && p.1 < e + n) := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    simp only [inRangeK] at ih ⊢
+    rw [ih, List.all_cons, ble_eq_decide, blt_eq_decide]
+    rfl
+
+theorem fnsOkK_eq (fs : List (ℕ × ℕ × List (ℕ × List Hint))) (lo : ℕ) :
+    fnsOkK fs lo = fnsOk fs lo := by
+  induction fs generalizing lo with
+  | nil => rfl
+  | cons f fs ih =>
+    obtain ⟨e, n, l⟩ := f
+    simp only [fnsOkK] at ih ⊢
+    rw [ih, fnsOk, ← inRangeK_eq, ble_eq_decide]
+    rfl
+
+theorem allGeK_eq (lo : ℕ) (l : List (ℕ × List Hint)) :
+    allGeK lo l = l.all (fun p ↦ decide (lo ≤ p.1)) := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    simp only [allGeK] at ih ⊢
+    rw [ih, List.all_cons, ble_eq_decide]
 
 theorem hintsAt_cons_ne {pc x : ℕ} {h : List Hint} {sl : List (ℕ × List Hint)} (hx : pc ≠ x) :
     hintsAt ((pc, h) :: sl) x = hintsAt sl x := by
@@ -62,7 +136,7 @@ theorem pcsIncr_lt : ∀ {a : ℕ × List Hint} {l : List (ℕ × List Hint)}, p
     simp only [pcsIncr, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases List.mem_cons.mp hp with rfl | hp
     · exact h.1
-    · exact lt_trans h.1 (pcsIncr_lt h.2 p hp)
+    · exact Nat.lt_trans h.1 (pcsIncr_lt h.2 p hp)
 
 theorem hintsAt_append {x : ℕ} (l₁ l₂ : List (ℕ × List Hint)) (h : ∀ p ∈ l₁, p.1 ≠ x) :
     hintsAt (l₁ ++ l₂) x = hintsAt l₂ x := by

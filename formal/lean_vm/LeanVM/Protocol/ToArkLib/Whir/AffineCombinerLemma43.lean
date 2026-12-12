@@ -1,30 +1,51 @@
 module
 
-public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.MvPolynomial.PDeriv
-public import Mathlib.Tactic
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.FractionFieldResultant
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.ResultantSpecialization
+import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+import ArkLib.Data.Polynomial.FrobeniusContraction
+import ArkLib.Data.Polynomial.FractionFieldResultant
+import ArkLib.Data.Polynomial.ResultantDegree
+import ArkLib.Data.Polynomial.ResultantSpecialization
 public import Mathlib.FieldTheory.Perfect
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerFactor
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import Mathlib.LinearAlgebra.Dimension.Free
+import Mathlib.LinearAlgebra.Dimension.Free
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
-public import Mathlib.Algebra.MvPolynomial.Basic
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.RingTheory.Polynomial.UniqueFactorization
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerTrivariate.lean
-section
+import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+import Mathlib.RingTheory.Polynomial.UniqueFactorization
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
-# Trivariate polynomials as nested polynomials
+# Lemma 4.3 and the affine fold round
+
+[CWYZ26], Lemmas 4.2 to 4.7 and Theorem 5.2, assembled into the affine MCA count and the fold
+round's escape count of Annex B (`card_excSet_le_nAff'`, `card_foldBadR_le_nAff'`). In order:
+
+* trivariate polynomials as nested ones (`trivEquiv`) and the `(Y, Z)`-degree (`yzDeg`);
+* the Frobenius reduction of an irreducible factor (`exists_reducedFactor`) and its excluded pairs
+  (`card_excludedLines_le`);
+* the non-persistent pairs of one factor;
+* an affine fold round (`card_foldBadR_le`);
+* packing lanes into one word over an extension (`excSet_subset_excSetL`, `exists_packing`);
+* interpolation along affine lines, Lemma 4.2 (`exists_interpolant`);
+* affine MCA and the fold round, assembled from `InterpolantCount`;
+* the non-persistent count from a factorization, Lemma 4.7
+  (`card_nonpersSet_le_of_factorization`);
+* Lemma 4.3 (`lemma43`), which discharges `InterpolantCount`.
+-/
+
+namespace LeanVM.Protocol.Whir.AffineCombiner
+
+@[expose] public section
+
+/-!
+## Trivariate polynomials as nested polynomials
 
 `trivEquiv L : MvPolynomial (Fin 3) L ≃ₐ[L] L[X][Y][Z]` sends the variables `0, 1, 2` (`X, Y, Z`)
 to `C (C X)`, `C X` and `X`: `Z` is the outer variable, `Y` the middle one, `X` the inner one.
@@ -35,11 +56,9 @@ to `C (C X)`, `C X` and `X`: `Z` is the outer variable, `Y` the middle one, `X` 
 * `trivEquiv_pderiv`: the `Z`-derivative is the outer derivative.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Polynomial
-
-@[expose] public section
 
 variable (L : Type*) [Field L]
 
@@ -145,15 +164,8 @@ theorem trivEquiv_pderiv (Q : MvPolynomial (Fin 3) L) :
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerYZDegree.lean
-section
-
 /-!
-# The `(Y, Z)`-degree
+## The `(Y, Z)`-degree
 
 `yzDeg Q = max_{m ∈ supp Q} (m₁ + m₂)`, the total degree in the variables `1, 2` (`Y`, `Z`) of
 `Q ∈ L[X, Y, Z]`. It is the total degree of `yzSplit Q ∈ L[X][Y, Z]` (`X` moved into the
@@ -161,11 +173,9 @@ coefficients), so it is additive over products of nonzero polynomials (`yzDeg_mu
 under divisibility (`yzDeg_le_of_dvd`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Polynomial
-
-@[expose] public section
 
 variable {L : Type*} [Field L]
 
@@ -238,7 +248,7 @@ theorem yzSplit_ne_zero {Q : MvPolynomial (Fin 3) L} (hQ : Q ≠ 0) : yzSplit Q 
   apply hm
   have := coeff_yzSplit Q (duo (m 1) (m 2)) (m 0)
   rw [h] at this
-  simp at this
+  simp only [AddMonoidAlgebra.coeff_zero, Fin.isValue, Finsupp.coe_zero, Pi.zero_apply] at this
   rw [← tri_eq m]
   exact this.symm
 
@@ -289,15 +299,8 @@ theorem yzDeg_prod {ι : Type*} (s : Finset ι) (f : ι → MvPolynomial (Fin 3)
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerReducedFactor.lean
-section
-
 /-!
-# The Frobenius reduction of a factor
+## The Frobenius reduction of a factor
 
 Let `L` be a perfect field of characteristic `p` and `q ∈ L[X, Y, Z]` irreducible with positive
 `Z`-degree. In the nested form `L[X][Y][Z]`, ArkLib's Frobenius contraction writes
@@ -316,15 +319,13 @@ Let `L` be a perfect field of characteristic `p` and `q ∈ L[X, Y, Z]` irreduci
 (`natDegree_resultant_derivative_padded_le_of_coeff_add_le`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Polynomial
 
-@[expose] public section
-
 variable {L : Type*} [Field L]
 
-/-! ## Ring homs out of `L[X][Y][Z]` -/
+/-! ### Ring homs out of `L[X][Y][Z]` -/
 
 theorem nested_ringHom_ext {S : Type*} [Semiring S] {f g : L[X][X][X] →+* S}
     (h0 : ∀ c : L, f (C (C (C c))) = g (C (C (C c)))) (h1 : f (C (C X)) = g (C (C X)))
@@ -357,7 +358,7 @@ theorem trivEval_expand (x y z : L[X]) (e : ℕ) (A : L[X][X][X]) :
     trivEval x y z (expand _ e A) = trivEval x y (z ^ e) A := by
   simp only [trivEval, coe_eval₂RingHom, expand_eq_comp_X_pow, eval₂_comp, eval₂_X_pow]
 
-/-! ## The reduction -/
+/-! ### The reduction -/
 
 variable {p : ℕ} [Fact p.Prime] [CharP L p] [PerfectRing L p]
 
@@ -477,15 +478,8 @@ theorem exists_reducedFactor (q : MvPolynomial (Fin 3) L) (hq : Irreducible q)
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerExcluded.lean
-section
-
 /-!
-# The excluded pairs of one factor
+## The excluded pairs of one factor
 
 `card_excludedLines_le`: for an irreducible `R ∈ L[X, Y, Z]` with `∂_Z R ≠ 0` and `h = yzDeg R`,
 at most `h (h - 1)` pairs `(α, β) ∈ F²` have `e`-th roots `α'`, `β'` and a root `P(X^e)` of
@@ -494,11 +488,9 @@ at most `h (h - 1)` pairs `(α, β) ∈ F²` have `e`-th roots `α'`, `β'` and 
 `Y`-degree at most `(2b - 1) h - b² ≤ h (h - 1)`, `b = deg_Z R ≤ h`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
-
-@[expose] public section
 
 variable {L : Type*} [Field L]
 
@@ -551,7 +543,7 @@ theorem card_excludedLines_le {F : Type*} [Field F] [Fintype F] [Algebra F L]
     have hb1 : 1 ≤ b := Nat.one_le_iff_ne_zero.mpr hb
     rw [Nat.sub_le_iff_le_add]
     zify [(by omega : 1 ≤ 2 * b), (by omega : 1 ≤ h)]
-    nlinarith [sq_nonneg ((h : ℤ) - b)]
+    linarith [sq_nonneg ((h : ℤ) - b)]
   -- Each excluded pair puts its line among the roots of `Res`.
   set S := univ.filter fun ab : F × F ↦ ∃ (P : L[X]) (α' β' : L),
     α' ^ e = algebraMap F L ab.1 ∧ β' ^ e = algebraMap F L ab.2 ∧
@@ -587,15 +579,8 @@ theorem card_excludedLines_le {F : Type*} [Field F] [Fintype F] [Algebra F L]
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerFactorCount.lean
-section
-
 /-!
-# Counting the non-persistent pairs of one factor
+## Counting the non-persistent pairs of one factor
 
 See `AffineCombinerFactor` for the setting. This file adds:
 
@@ -609,11 +594,9 @@ See `AffineCombinerFactor` for the setting. This file adds:
 * `card_factorPairs_le`: the count.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial Polynomial.UniversalHenselNumerator
-
-@[expose] public section
 
 section Persist
 
@@ -621,7 +604,7 @@ variable {F L : Type*} [Field F] [Field L] [Algebra F L] {ι : Type*}
   (dom : ι ↪ F) (f g : ι → L) (R : MvPolynomial (Fin 3) L) (e d h : ℕ)
   {k : Type*} [Field k] [Algebra (RatFunc L) k] [Algebra L k] [IsScalarTower L (RatFunc L) k]
 
-/-! ## The cuts at a counted triple -/
+/-! ### The cuts at a counted triple -/
 
 /-- **Cuts at a counted triple**: `cut_x(y) = S(y)^(2ed-1) (P(x) - f(x) - (α + β x) g(x))`. -/
 theorem aeval_chartCut_chartPoint {p κ : ℕ} [Fact p.Prime] [CharP k p] (he : e = p ^ κ)
@@ -647,7 +630,7 @@ theorem aeval_chartCut_chartPoint {p κ : ℕ} [Fact p.Prime] [CharP k p] (he : 
   rw [ha, hb]
   simp [eval_linL, Polynomial.eval_map_algebraMap, aeval_algebraMap_apply_eq_algebraMap_eval]
 
-/-! ## Persistence on rich components -/
+/-! ### Persistence on rich components -/
 
 omit [Algebra L k] [IsScalarTower L (RatFunc L) k] in
 /-- `P̂_z` has degree at most `d`. -/
@@ -821,7 +804,7 @@ theorem persistent_of_two_points [Fintype ι] [DecidableEq ι] {p κ : ℕ} [Fac
 
 end Persist
 
-/-! ## The count -/
+/-! ### The count -/
 
 section Count
 
@@ -959,15 +942,8 @@ end Count
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerFold.lean
-section
-
 /-!
-# An affine fold round
+## An affine fold round
 
 Annex B of the leanVM specification
 (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:fold-list`, after [CWYZ26],
@@ -1003,15 +979,13 @@ In characteristic `2` the claim is the Annex's `u₀ + α (u₀ + c) + α² w + 
 `mle W (α, ·)` of the Annex is `(1 - α) W₀ + α W₁`.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
 
-@[expose] public section
-
 variable {F : Type*} [Field F] [Fintype F] {ι ρ : Type*} [Fintype ι] [DecidableEq ι] [Fintype ρ]
 
-/-! ## Counting zeros of a quadratic in two variables -/
+/-! ### Counting zeros of a quadratic in two variables -/
 
 section Quadratic
 
@@ -1112,7 +1086,7 @@ theorem card_quad_zero_le (a₀ a₁ a₂ b₀ b₁ : F)
 
 end Quadratic
 
-/-! ## The fold -/
+/-! ### The fold -/
 
 /-- **The affine fold** (Annex B, `def:affine-fold`): `g + (α + β x) f`, lane by lane. -/
 def foldW (dom : ι ↪ F) (f g : ρ → ι → F) (α β : F) : ρ → ι → F :=
@@ -1234,15 +1208,9 @@ theorem card_foldBadR_le (hgap : Fintype.card ι * d < (A - 1) * (A - 1))
     _ = _ := by ring
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerPacking.lean
-section
 
 /-!
-# Packing lanes
+## Packing lanes
 
 [CWYZ26], proof of Theorem 5.2 ("Higher-arity interleavings"): fix an extension `L` of `F`
 and `F`-linearly independent `b : ρ → L`. A tuple of lanes `w : ρ → ι → F` packs into the word
@@ -1259,15 +1227,13 @@ along an `F`-linear left inverse `π` of `c ↦ Σ_r c_r b_r`, to witnesses of t
 algebraically closed field is infinite, so infinite-dimensional over a finite `F`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
 
-@[expose] public section
-
 variable {F L : Type*} [Field F] [Field L] [Algebra F L]
 
-/-! ## Projecting coefficients -/
+/-! ### Projecting coefficients -/
 
 section Proj
 
@@ -1307,7 +1273,7 @@ theorem eval_proj (φ : L →ₗ[F] F) (Q : L[X]) (a : F) :
 
 end Proj
 
-/-! ## Packing -/
+/-! ### Packing -/
 
 section Packing
 
@@ -1388,7 +1354,7 @@ theorem excSet_subset_excSetL [Fintype F] (f g : ρ → ι → F) (d A : ℕ) :
 
 end Packing
 
-/-! ## Existence of a packing -/
+/-! ### Existence of a packing -/
 
 /-- **A packing exists**: over a finite field `F`, the algebraic closure contains `|ρ|`
 `F`-independent elements `b`, with an `F`-linear left inverse `π` of `c ↦ Σ_r c_r b_r`. -/
@@ -1423,15 +1389,9 @@ theorem exists_packing {ρ : Type*} [Fintype ρ] [Finite F] :
   exact this
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerInterpolation.lean
-section
 
 /-!
-# Interpolation along affine lines
+## Interpolation along affine lines
 
 [CWYZ26], Lemma 4.2, with the interpolation inequality of Annex B, `def:epsaff` (ii).
 Fix words `f g : ι → L` on the points `pt x`, integers `1 ≤ d`, `1 ≤ m`, `A`, `D`, and
@@ -1455,15 +1415,13 @@ binomial expansion of `X^i = ((X - x) + x)^i` and `P^j = ((P - w) + w)^j`
 (`evalSum_eq_sum_ePoly`).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
 
-@[expose] public section
-
 variable {L : Type*} [Field L]
 
-/-! ## Index sets -/
+/-! ### Index sets -/
 
 /-- The unknowns `(j, (i, t))`: `j ≤ M`, `i < m A - D - d j`, `t ≤ D - j`. -/
 def idxSet (d A m D : ℕ) : Finset (Σ _ : ℕ, ℕ × ℕ) :=
@@ -1487,7 +1445,7 @@ theorem mem_idxSet {d A m D : ℕ} {e : Σ _ : ℕ, ℕ × ℕ} (he : e ∈ idxS
   have : e.1 ≤ D := (Nat.lt_succ_iff.mp he.1).trans (min_le_left _ _)
   omega
 
-/-! ## The polynomials `E_{x, r, s}` -/
+/-! ### The polynomials `E_{x, r, s}` -/
 
 /-- The term of the unknown `e = (j, (i, t))` in `E_{x, r, s}(Y)`:
 `C(i, r) x^(i - r) C(j, s) Y^t (f_x + Y g_x)^(j - s)`. -/
@@ -1528,7 +1486,7 @@ theorem ePoly_eq_zero_of_lt {d A m D : ℕ} (c : idxSet d A m D → L) (x fx gx 
     rw [Nat.choose_eq_zero_of_lt (by have := (mem_idxSet e.2).1; omega), Nat.cast_zero]
   simp [eTerm, this]
 
-/-! ## The binomial regrouping -/
+/-! ### The binomial regrouping -/
 
 /-- `Q(X, ℓ, P) = Σ_e c_e X^i ℓ^t P^j`. -/
 noncomputable def evalSum {d A m D : ℕ} (c : idxSet d A m D → L) (ℓ P : L[X]) : L[X] :=
@@ -1606,7 +1564,7 @@ theorem natDegree_evalSum_lt {d A m D : ℕ} (hmA : 0 < m * A) (c : idxSet d A m
   rw [mul_comm e.1.1 d] at h4
   omega
 
-/-! ## The linear system -/
+/-! ### The linear system -/
 
 variable {F : Type*} [Field F] [Algebra F L] {ι : Type*} [Fintype ι] [DecidableEq ι]
 
@@ -1687,7 +1645,7 @@ theorem exists_ne_zero_constraint (dom : ι ↪ F) (f g : ι → L) {d A m D : �
     (LinearMap.ker_ne_bot_of_finrank_lt (f := constraintMap dom f g d A m D) hrank)
   exact ⟨c, hne, hc⟩
 
-/-! ## The interpolating polynomial -/
+/-! ### The interpolating polynomial -/
 
 /-- The exponent `X^i Y^t Z^j` of the unknown `(j, (i, t))`. -/
 noncomputable def expo (e : Σ _ : ℕ, ℕ × ℕ) : Fin 3 →₀ ℕ :=
@@ -1783,15 +1741,9 @@ theorem exists_interpolant (dom : ι ↪ F) (f g : ι → L) {d A m D : ℕ} (hm
   exact evalSum_eq_zero dom f g hm c hker ℓ P hℓ hP S hS hagree
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerMca.lean
-section
 
 /-!
-# Affine MCA and the fold round, assembled
+## Affine MCA and the fold round, assembled
 
 Annex B of the leanVM specification, `thm:mca-affine` and `lem:fold-list`, in
 counting form, over a finite field `F` with `q = |F|`, a domain of `n` points, and words with any
@@ -1804,18 +1756,16 @@ finite number of lanes.
   `D² + 4 d² M² D³ (n/(A - B))²` non-persistent exceptional pairs ([CWYZ26, Lemmas 4.2, 4.3 and
   4.7]); `nonpersistentCount_of_interpolant` derives it, through Lemma 4.2
   (`exists_interpolant`), from `InterpolantCount`, the statement of Lemmas 4.3 and 4.7 for the
-  interpolant, proved as `lemma43` (`AffineCombinerLemma43.lean`).
+  interpolant, proved as `lemma43` below.
 * `card_excSet_le_nAff` (`thm:mca-affine`): under `InterpolantCount` over the algebraic closure,
   at most `nAff q n d A m D B = q² ε_aff` exceptional pairs.
 * The escapes `(α, β)` of a fold round (`lem:fold-list`) number at most `nAff + 2 L q`, that is
-  the Annex's `ε_aff + 2L/|E|` times `q²` (`card_foldBadR_le_nAff'`, `AffineCombinerLemma43.lean`).
+  the Annex's `ε_aff + 2L/|E|` times `q²` (`card_foldBadR_le_nAff'`, below).
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
-
-@[expose] public section
 
 variable {F : Type*} [Field F] [Fintype F] {ι ρ : Type*} [Fintype ι] [DecidableEq ι] [Fintype ρ]
 
@@ -1878,15 +1828,9 @@ theorem card_excSet_le_nAff (dom : ι ↪ F) {d A m D B : ℕ}
     _ ≤ _ := by gcongr; exact hN _ _
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerReduction.lean
-section
 
 /-!
-# The non-persistent count from a factorization
+## The non-persistent count from a factorization
 
 [CWYZ26], proof of Lemma 4.7, with Lemma 4.3 as its input. A
 `ExcludedFactorization Q p D M` records what the paper's Lemma 4.3 and (4.6) extract from the
@@ -1912,11 +1856,9 @@ each such pair lies on `C`, in an excluded set, or in `factorPairs` of some `R_i
 `InterpolantCount` holds.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
-
-@[expose] public section
 
 variable {F L : Type*} [Field F] [Fintype F] [Field L] [Algebra F L]
 
@@ -2091,7 +2033,7 @@ theorem interpolantCount_of_factorization {p : ℕ} [Fact p.Prime] [CharP L p] (
 /-- **Lemma 4.3 for the interpolants over the algebraic closure** ([CWYZ26, Lemma 4.3] with (4.6)
 and (4.7)): every nonzero `Q ∈ F̄[X, Y, Z]` with `deg_{Y,Z} Q ≤ D` and `deg_Z Q ≤ M` has an
 excluded factorization. The affine MCA count below takes it as a hypothesis, which `lemma43`
-(`AffineCombinerLemma43.lean`) discharges. -/
+(below) discharges. -/
 def Lemma43 (F : Type*) [Field F] [Fintype F] (p D M : ℕ) : Prop :=
   ∀ Q : MvPolynomial (Fin 3) (AlgebraicClosure F), Q ≠ 0 →
     (∀ s ∈ Q.support, s 1 + s 2 ≤ D ∧ s 2 ≤ M) →
@@ -2110,15 +2052,8 @@ theorem card_excSet_le_nAff_of_lemma43 {p : ℕ} [Fact p.Prime] [CharP F p] {ρ 
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerLemma43.lean
-section
-
 /-!
-# Lemma 4.3
+## Lemma 4.3
 
 `lemma43`: for a finite field `F` of characteristic `p`, every nonzero `Q ∈ F̄[X, Y, Z]` with
 `deg_{Y,Z} Q ≤ D` and `deg_Z Q ≤ M` has an `ExcludedFactorization`. Factor `Q` into irreducibles;
@@ -2132,11 +2067,9 @@ on at most `deg_Y C` lines, and each reduced factor has at most `h (h - 1)` excl
 relativised escape count (`card_foldBadR_le`), with no hypothesis beyond admissibility.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
-
-@[expose] public section
 
 section L43
 
@@ -2328,6 +2261,6 @@ end Final
 
 end
 
-end LeanVM.Protocol.Whir.AffineCombiner
-
 end
+
+end LeanVM.Protocol.Whir.AffineCombiner

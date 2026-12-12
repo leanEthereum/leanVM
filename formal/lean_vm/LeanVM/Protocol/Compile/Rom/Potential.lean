@@ -2,18 +2,29 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Extract
 
--- LeanVM/Protocol/Compile/Rom/Decode.lean
-section
+/-!
+# Decoding a log and the potential
+
+The random-oracle theorem reads the log of the random oracles as moves of the verifier program,
+and charges each record a term. In order:
+
+* decoding a log, entry by entry (`decode`, `decode_ok`);
+* the potential of a log (`pot`) and its terms' supermartingale step (`term_step_old`).
+-/
+
+namespace LeanVM.Protocol.Compile.Rom
+
+@[expose] public section
 
 /-!
-# Decoding a log
+## Decoding a log
 
 The random-oracle theorem (`LeanVM.Protocol.Compile.Rom.Sound`) reads the log of the random
 oracles, entry by entry and in order, as moves of the verifier program `P` from the seed
 (`decode`). The reading is a fold: each entry is read with the entries before it (`decStep`).
 Only permutation entries are read; a hash entry leaves the decoder as it is.
 
-## What a permutation entry is
+### What a permutation entry is
 
 The decoder keeps, for each capacity, the decoding of the sponge state with that capacity
 (`Dec.info`): an interactive history and a position, a node of the program (`Pos.node`) or the
@@ -42,13 +53,13 @@ record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows
 
   Anything else is not decoded.
 
-## The records
+### The records
 
 Each permutation entry gets a `Shape`, paired with its output in `Dec.kinds`: `st h p pw` if its
 output is a state at the boundary history `h` with node `p`, after the seed (`pw = none`) or a
 proof of work of `b` bits with nonce `n` (`pw = some (b, n)`); `sq h p` if it is the first
 squeeze of the group starting at the boundary `h`, the scalars of the permutation being the
-prover's last moves. The potential (`LeanVM.Protocol.Compile.Rom.Potential`) gives each record a
+prover's last moves. The potential (below) gives each record a
 term. A squeeze after the seed, with no scalar waiting, gets no record: the state's record carries
 its group. A proof of work's permutation draws the first challenge of its group itself, and its
 record carries the group.
@@ -58,16 +69,14 @@ recorded node (`decode_ok`): the certificate's lemmas apply to them.
 
 Nothing here assumes the log is free of failure; the reading is a function of the log. Its
 agreement with the compiled verifier's run is proved, under no failure, in
-`LeanVM.Protocol.Compile.Rom.Final` and `LeanVM.Protocol.Compile.Rom.Final`.
+`LeanVM.Protocol.Compile.Rom.Final`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
-@[expose] public section
-
-/-! ## Histories -/
+/-! ### Histories -/
 
 theorem getLast?_append_single (h : List Ev) (e : Ev) : (h ++ [e]).getLast? = some e := by
   simp
@@ -109,7 +118,7 @@ theorem grindBits_append_commit (h : List Ev) (ht w : ℕ) (W : Word) :
 theorem grindBits_append_grind (h : List Ev) (b : ℕ) : grindBits (h ++ [Ev.grind b]) = b := by
   simp [grindBits]
 
-/-! ## Settling openings -/
+/-! ### Settling openings -/
 
 /-- Follow the openings at a node, each answered from the words of the history: the history and
 node at the next operation that is not an opening, `none` at an opening of a missing
@@ -153,21 +162,21 @@ theorem settle_ok {P : VerifierProgram Bool} :
     simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hr, ha⟩
-  | .commit _ _ _, h, _, _, hr, ha, hs => by
+  | .commit _ _ _ _, h, _, _, hr, ha, hs => by
     simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hr, ha⟩
 
-/-! ## Positions and the consumption of waiting scalars -/
+/-! ### Positions and the consumption of waiting scalars -/
 
 /-- Where the program is, between two absorptions: at a node, or in the middle of a commitment
-of a matrix of `2^ht` rows of `w` words, continuing with `k`, whose root's first half `x₀` has
-been absorbed. -/
+of `2^ht` leaves of `w` words, each read as a row of `row`, continuing with `k`, whose root's first
+half `x₀` has been absorbed. -/
 inductive Pos where
   /-- At a node of the program. -/
   | node (p : VerifierProgram Bool)
   /-- In the middle of a commitment. -/
-  | half (ht w : ℕ) (k : VerifierProgram Bool) (x₀ : E)
+  | half (ht w row : ℕ) (k : VerifierProgram Bool) (x₀ : E)
 
 /-- The result of consuming waiting scalars. -/
 inductive Cons where
@@ -186,15 +195,15 @@ def consume (W : Digest256 → ℕ → ℕ → Word) : List Ev → Pos → List 
   | h, .node p, (x, tag) :: rest => match settle h p with
     | some (h1, .read k) =>
       if tag = 1 then consume W (h1 ++ [Ev.read x]) (.node (k x)) rest else .bad
-    | some (h1, .commit ht w k) => if tag = 1 then consume W h1 (.half ht w k x) rest else .bad
+    | some (h1, .commit ht w r k) => if tag = 1 then consume W h1 (.half ht w r k x) rest else .bad
     | some (h1, .grind b k) => if tag = 4 ∧ rest = [] then .grd h1 b k x else .bad
     | _ => .bad
-  | h, .half ht w k x₀, (x, tag) :: rest =>
+  | h, .half ht w _ k x₀, (x, tag) :: rest =>
     if tag = 1 then
       consume W (h ++ [Ev.commit ht w (W (digestFromHalves (x₀, x)) ht w)]) (.node k) rest
     else .bad
 
-/-! ## The decoder -/
+/-! ### The decoder -/
 
 /-- What a decoded state is: the history and position at which it is the sponge's state, with no
 scalar waiting. -/
@@ -227,14 +236,14 @@ def forced (h : List Ev) (p : VerifierProgram Bool) (ps : List (E × ℕ)) : Sha
 
 /-- The record and the decoding of the output, once the waiting scalars are consumed. -/
 def decodeAt : Cons → List (E × ℕ) → Shape × (KeccakState → Option Info)
-  | .done h (.half ht w k x₀), ps =>
-    if ps.length = 4 then (.none, fun _ ↦ some (h, .half ht w k x₀)) else (.none, fun _ ↦ none)
+  | .done h (.half ht w r k x₀), ps =>
+    if ps.length = 4 then (.none, fun _ ↦ some (h, .half ht w r k x₀)) else (.none, fun _ ↦ none)
   | .done h (.node p), ps => match settle h p with
     | some (h1, .sample k) =>
       (if ps = [] then .none else .sq h p,
         fun u ↦ some (h1 ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u))))
     | some (h1, .read k) => forced h1 (.read k) ps
-    | some (h1, .commit ht w k) => forced h1 (.commit ht w k) ps
+    | some (h1, .commit ht w r k) => forced h1 (.commit ht w r k) ps
     | some (h1, .grind b k) => forced h1 (.grind b k) ps
     | _ => (.none, fun _ ↦ none)
   | .grd h b k n, _ =>
@@ -339,7 +348,7 @@ theorem info_decode_append_inr (ℓ : Log) (t u : KeccakState) :
 
 end Step
 
-/-! ## Invariants -/
+/-! ### Invariants -/
 
 section Invariants
 
@@ -348,7 +357,7 @@ variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 /-- A decoded state is at a reachable history where the program is at the recorded position. -/
 def InfoOk (P : VerifierProgram Bool) : Info → Prop
   | (h, .node p) => P.Reachable h ∧ P.after h = some p
-  | (h, .half ht w k _) => P.Reachable h ∧ P.after h = some (.commit ht w k)
+  | (h, .half ht w r k _) => P.Reachable h ∧ P.after h = some (.commit ht w r k)
 
 /-- A record is at a reachable boundary history where the program is at the recorded node, with
 the proof-of-work bits that precede it. -/
@@ -381,8 +390,8 @@ theorem after_grind_step {h : List Ev} {b : ℕ} {k : VerifierProgram Bool}
     (ha : P.after h = some (.grind b k)) : P.after (h ++ [Ev.grind b]) = some k := by
   rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
 
-theorem after_commit_step {h : List Ev} {ht w : ℕ} {k : VerifierProgram Bool}
-    (ha : P.after h = some (.commit ht w k)) (W : Word) :
+theorem after_commit_step {h : List Ev} {ht w r : ℕ} {k : VerifierProgram Bool}
+    (ha : P.after h = some (.commit ht w r k)) (W : Word) :
     P.after (h ++ [Ev.commit ht w W]) = some k := by
   rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
 
@@ -420,16 +429,16 @@ theorem consume_ok {W : Digest256 → ℕ → ℕ → Word} (hW : ∀ r ht w, We
           · exact hc
           · trivial
       · trivial
-    · rename_i h1 ht w k hs
+    · rename_i h1 ht w r k hs
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       split
-      · have hc := consume_ok hW rest h1 (.half ht w k x) ⟨hr1, ha1⟩
+      · have hc := consume_ok hW rest h1 (.half ht w r k x) ⟨hr1, ha1⟩
         rcases hrest : rest with _ | ⟨y, rest'⟩
         · subst hrest
           exact ⟨⟨hr1, ha1⟩, fun _ p' hp' ↦ by cases hp'⟩
         · rw [← hrest]
           revert hc
-          generalize consume W h1 (.half ht w k x) rest = c
+          generalize consume W h1 (.half ht w r k x) rest = c
           intro hc
           rcases c with ⟨h', pos'⟩ | _ | _
           · exact ⟨hc.1, fun _ p' hp' ↦ hc.2 (by rw [hrest]; simp) p' hp'⟩
@@ -442,7 +451,7 @@ theorem consume_ok {W : Digest256 → ℕ → ℕ → Word} (hW : ∀ r ht w, We
       · exact ⟨hr1, ha1⟩
       · trivial
     · trivial
-  | (x, tag) :: rest, h, .half ht w k x₀, hi => by
+  | (x, tag) :: rest, h, .half ht w row k x₀, hi => by
     obtain ⟨hr, ha⟩ := hi
     simp only [consume]
     split
@@ -578,15 +587,9 @@ theorem stepF_shapeOk (ℓ : Log) (t : KeccakState) : ShapeOk P (stepF σ P ℓ 
 end Invariants
 
 end
-end LeanVM.Protocol.Compile.Rom
-
-end
-
--- LeanVM/Protocol/Compile/Rom/Potential.lean
-section
 
 /-!
-# The potential
+## The potential
 
 Fix a program `P`, a doom certificate `C : Cert P` and the family of seedings `σ`. The potential
 of a log `ℓ` is
@@ -615,17 +618,15 @@ challenge of `esc` after it, and the challenge of a uniform state is uniform (`g
 record's average and the failure terms are in `LeanVM.Protocol.Compile.Rom.Step`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open scoped ENNReal
 
-@[expose] public section
-
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## Freshness -/
+/-! ### Freshness -/
 
 /-- The input of a squeeze from the state `d` with no scalar waiting. -/
 def sqIn (d : KeccakState) : KeccakState := duplexOf (capOf d) []
@@ -655,7 +656,7 @@ theorem fresh_of_not_badF {ℓ : Log} {s u : KeccakState} (h : ¬ BadF ℓ s u) 
   · exact List.mem_cons_of_mem _ hy
   · exact List.mem_cons_self
 
-/-! ## Escape probabilities -/
+/-! ### Escape probabilities -/
 
 section Esc
 
@@ -684,7 +685,7 @@ theorem esc_le_eps {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG 
   | fail => simp [esc]
   | read _ => simp [esc, hD]
   | grind _ _ => simp [esc, hD]
-  | commit _ _ _ => simp [esc, hD]
+  | commit _ _ _ _ => simp [esc, hD]
 
 /-- The average of a constant times an indicator. -/
 theorem avg_ind_mul_const_le (F : KeccakState → Prop) (c : ℝ≥0∞) :
@@ -701,7 +702,7 @@ theorem avg_esc_sample (h : List Ev) (k : E → VerifierProgram Bool) :
 
 end Esc
 
-/-! ## Group values -/
+/-! ### Group values -/
 
 section Gv
 
@@ -720,7 +721,7 @@ noncomputable def gv (ℓ : Log) : KeccakState → List Ev → VerifierProgram B
   | _, h, .fail => esc D h .fail
   | _, h, .read k => esc D h (.read k)
   | _, h, .grind b k => esc D h (.grind b k)
-  | _, h, .commit ht w k => esc D h (.commit ht w k)
+  | _, h, .commit ht w r k => esc D h (.commit ht w r k)
 
 /-- From a fresh state, the group value is the escape probability. -/
 theorem gv_fresh {ℓ : Log} {d : KeccakState} (hd : Fresh ℓ d) :
@@ -735,7 +736,7 @@ theorem gv_fresh {ℓ : Log} {d : KeccakState} (hd : Fresh ℓ d) :
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ => rfl
+  | _, .commit _ _ _ _ => rfl
 
 /-- A hash entry leaves group values unchanged. -/
 theorem gv_append_inl (ℓ : Log) (e : Bytes × Digest256) :
@@ -755,7 +756,7 @@ theorem gv_append_inl (ℓ : Log) (e : Bytes × Digest256) :
   | _, _, .fail => rfl
   | _, _, .read _ => rfl
   | _, _, .grind _ _ => rfl
-  | _, _, .commit _ _ _ => rfl
+  | _, _, .commit _ _ _ _ => rfl
 
 /-- **Group values are supermartingales.** For a fresh permutation input `t`, the average over
 the answer `u` of the group value after the entry `(t, u)`, on the answers that are fresh, is at
@@ -802,7 +803,7 @@ theorem gv_step {ℓ : Log} {t : KeccakState} (ht : lookF ℓ t = none) :
   | d, h, .fail => by simp only [gv]; exact avg_ind_mul_const_le _ _
   | d, h, .read k => by simp only [gv]; exact avg_ind_mul_const_le _ _
   | d, h, .grind b k => by simp only [gv]; exact avg_ind_mul_const_le _ _
-  | d, h, .commit ht' w k => by simp only [gv]; exact avg_ind_mul_const_le _ _
+  | d, h, .commit ht' w r k => by simp only [gv]; exact avg_ind_mul_const_le _ _
 
 /-- The group value with its first squeeze answered by `u`: follow the openings to the squeeze,
 take `u`'s challenge, then `gv`. -/
@@ -815,7 +816,7 @@ noncomputable def gv1 (ℓ : Log) (u : KeccakState) : List Ev → VerifierProgra
   | h, .fail => esc D h .fail
   | h, .read k => esc D h (.read k)
   | h, .grind b k => esc D h (.grind b k)
-  | h, .commit ht w k => esc D h (.commit ht w k)
+  | h, .commit ht w r k => esc D h (.commit ht w r k)
 
 theorem gv1_append_inl (ℓ : Log) (e : Bytes × Digest256) (u : KeccakState) :
     ∀ (h : List Ev) (p : VerifierProgram Bool), gv1 D (ℓ ++ [.inl e]) u h p = gv1 D ℓ u h p
@@ -829,7 +830,7 @@ theorem gv1_append_inl (ℓ : Log) (e : Bytes × Digest256) (u : KeccakState) :
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ => rfl
+  | _, .commit _ _ _ _ => rfl
 
 /-- `gv1` is a supermartingale, as `gv` is. -/
 theorem gv1_step {ℓ : Log} {t : KeccakState} (ht : lookF ℓ t = none) (u : KeccakState) :
@@ -846,7 +847,7 @@ theorem gv1_step {ℓ : Log} {t : KeccakState} (ht : lookF ℓ t = none) (u : Ke
   | h, .fail => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .read k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .grind b k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
-  | h, .commit ht' w k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
+  | h, .commit ht' w r k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
 
 /-- **The first squeeze of a group, fresh, averages to the escape probability.** -/
 theorem gv1_new {ℓ : Log} {t : KeccakState} :
@@ -873,7 +874,7 @@ theorem gv1_new {ℓ : Log} {t : KeccakState} :
   | h, .fail => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .read k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .grind b k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
-  | h, .commit ht' w k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
+  | h, .commit ht' w r k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
 
 /-- The escape probability of a group whose first challenge is `c`: follow the openings to the
 first squeeze, take the challenge `c`, then `esc`. -/
@@ -886,7 +887,7 @@ noncomputable def escAt (c : E) : List Ev → VerifierProgram Bool → ℝ≥0�
   | h, .fail => esc D h .fail
   | h, .read k => esc D h (.read k)
   | h, .grind b k => esc D h (.grind b k)
-  | h, .commit ht w k => esc D h (.commit ht w k)
+  | h, .commit ht w r k => esc D h (.commit ht w r k)
 
 /-- From a fresh state, `gv1` is the escape probability after the state's challenge. -/
 theorem gv1_fresh {ℓ : Log} {u : KeccakState} (hu : Fresh ℓ u) :
@@ -901,7 +902,7 @@ theorem gv1_fresh {ℓ : Log} {u : KeccakState} (hu : Fresh ℓ u) :
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ => rfl
+  | _, .commit _ _ _ _ => rfl
 
 /-- Averaging the first challenge gives the escape probability. -/
 theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
@@ -934,7 +935,7 @@ theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
     rw [mul_comm]
     exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
       (ENNReal.natCast_ne_top _)
-  | h, .commit ht w k => by
+  | h, .commit ht w r k => by
     simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     rw [mul_comm]
     exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
@@ -942,7 +943,7 @@ theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
 
 end Gv
 
-/-! ## Terms and the potential -/
+/-! ### Terms and the potential -/
 
 section Terms
 
@@ -1002,7 +1003,7 @@ theorem termSum_append_inl (ℓ : Log) (e : Bytes × Digest256) :
 
 end Terms
 
-/-! ## The supermartingale property of old records -/
+/-! ### The supermartingale property of old records -/
 
 /-- **Old records are supermartingales** at a fresh permutation answer. -/
 theorem term_step_old (D : List Ev → Prop) {ℓ : Log} {t : KeccakState} (ht : lookF ℓ t = none)
@@ -1034,6 +1035,7 @@ theorem term_step_old (D : List Ev → Prop) {ℓ : Log} {t : KeccakState} (ht :
     exact gv1_step D ht d h p
 
 end
-end LeanVM.Protocol.Compile.Rom
 
 end
+
+end LeanVM.Protocol.Compile.Rom

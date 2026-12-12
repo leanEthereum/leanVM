@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Sets of frame offsets as the bits of a number
@@ -54,6 +55,9 @@ def keys : Trie Unit → List ℕ
 /-- The keys a trie of units stores, as a set. -/
 def ofTrie (t : Trie Unit) : ℕ := ofList (keys t)
 
+/-- The set's keys, increasing. -/
+def toList (s : ℕ) : List ℕ := (List.range (s.log2 + 1)).filter (has s)
+
 end
 
 public section
@@ -67,7 +71,8 @@ private theorem has_or_pow {s o m : ℕ} (h : has (s ||| 2 ^ o) m = true) : m = 
 theorem has_add {s o m : ℕ} (h : has (add s o) m = true) : m = o ∨ has s m = true := by
   unfold add at h
   split_ifs at h
-  exacts [has_or_pow h, .inr h]
+  · exact has_or_pow h
+  · exact .inr h
 
 theorem has_addRun {s base n j : ℕ} (h : has (addRun s base n) j = true) :
     has s j = true ∨ (base ≤ j ∧ j < base + n ∧ j < lim) := by
@@ -114,6 +119,12 @@ theorem get_of_mem_keys : ∀ {t : Trie Unit} {n : ℕ}, n ∈ keys t → t.get 
 
 theorem get_of_has_ofTrie {t : Trie Unit} {n : ℕ} (h : has (ofTrie t) n = true) : t.get n = some () :=
   get_of_mem_keys (has_ofList h)
+
+theorem mem_toList {s n : ℕ} (h : has s n = true) : n ∈ toList s := by
+  have h2 := Nat.ge_two_pow_of_testBit h
+  have hs : s ≠ 0 := by rintro rfl; simp [has] at h
+  simp only [toList, List.mem_filter, List.mem_range, h, and_true]
+  exact Nat.lt_succ_of_le ((Nat.le_log2 hs).mpr h2)
 
 end
 

@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Bits.GPower
+import LeanVM.Guest.B1.Bits.GPower
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«g_power_of_word»
+import LeanVM.Guest.Data.ValNames.g_power_of_word
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `g_power_of_word`, exact

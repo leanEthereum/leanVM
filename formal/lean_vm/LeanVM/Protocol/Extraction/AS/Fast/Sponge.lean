@@ -4,18 +4,21 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Forward
 public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 
 /-!
-# The seed and the skeleton's replay, on the dictionary
+# The sponge and the skeleton's replay, on the dictionary
 
-The extractor's permutation is the first forward answer (`fwdF (fwdIndex qs)`), which the
-dictionary answers as `fwdD` (`Forward.lean`). Here every function that called it through a
-permutation argument, written first-order with the dictionary `d` read and never captured:
+The transcript's permutation answers are read from the dictionary's table `tagFwd` (`fwdD`,
+`Forward.lean`). Here the functions that called the permutation through an argument, written
+first-order with the dictionary `d` read and never captured:
 
 * the bytecode's words, each instruction's slots computed once (`bytecodeWordsF`);
-* the duplex (`duplexD`, `absorbD`, `squeezeD`, `absorbNonceD`), Keccak-256 (`keccak256D`) and
-  the seed (`seedD`), each the generic one at `fwdD d` (`absorbD_eq`, …, `seedD_eq`); a duplex
-  builds the waiting scalars' lanes once (`duplexInputD`), a block its lanes in one walk
-  (`blockLanes`), read from the data itself, not its first block cut off;
-* **`skelReplayD`**: `skelReplayP (fwdD d)` (`skelReplayD_eq`).
+* the duplex (`duplexD`, `absorbD`, `squeezeD`, `absorbNonceD`), each the generic one at `fwdD d`
+  (`absorbD_eq`, `squeezeD_eq`, `absorbNonceD_eq`); a duplex builds the waiting scalars' lanes once
+  (`duplexInputD`);
+* a Keccak-256 block's lanes in one walk (`blockLanes`, `blockInput`), read from the data itself,
+  not its first block cut off; the hash on its own table reads them (`HashIndex.lean`);
+* `skelReplayD`: the skeleton's replay at `fwdD d`, its events as pairs (`Ev.pair`), on the state
+  without the record of what a run read (`ReplayState`): the replay reads the sponge, the bytes and
+  the roots only; what it leaves, `skelReplayD_spec`. The partial replay performs one (`UpTo.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -100,7 +103,7 @@ theorem absorbNonceD_eq (d : Dict) (sp : Sponge) (nonce : E) :
     simp only [duplexD_eq, Option.bind_eq_bind, Option.bind_some]
     cases duplex (m := Option) (fwdD d) sp <;> rfl
 
-/-! ## Keccak-256 and the seed -/
+/-! ## The bytecode's words and Keccak-256's blocks -/
 
 /-- `bytecodeWords`, each instruction's slots computed once (as `Cli/FastBytecode`'s
 `bytecodeWordsFast`, which compiles it natively and no proof imports), read by `getD`. -/
@@ -180,158 +183,151 @@ theorem blockInput_congr (state : KeccakState) {f g : ℕ → UInt64} (h : ∀ i
   · rw [h i h']
   · rfl
 
-/-- `absorbBlockWith` at `fwdD d`, the block's lanes read in one pass. -/
-def absorbBlockD (d : Dict) (state : KeccakState) (block : List UInt8) : Option KeccakState :=
-  let lanes := (blockLanes 17 block).toArray
-  fwdD d (blockInput state fun i ↦ lanes.getD i 0)
-
-theorem absorbBlockD_eq (d : Dict) (state : KeccakState) (block : List UInt8) :
-    absorbBlockD d state block = absorbBlockWith (m := Option) (fwdD d) state block := by
-  have h := blockInput_congr state (f := fun i ↦ (blockLanes 17 block).toArray.getD i 0)
-    (g := littleEndianLane block) fun i hi ↦ by
-      rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, ← List.getD_eq_getElem?_getD,
-        getD_blockLanes 17 block i hi]
-  rw [absorbBlockD]
-  exact congrArg (fwdD d) h
-
-/-- `absorbWith` at `fwdD d`: a whole block read off the data, not cut off it. -/
-def absorbWithD (d : Dict) : ℕ → KeccakState → List UInt8 → Option KeccakState
-  | 0, state, data => absorbBlockD d state (padBlock data)
-  | n + 1, state, data =>
-    match absorbBlockD d state data with
-    | some state => absorbWithD d n state (data.drop rate)
-    | none => none
-
-theorem absorbBlockWith_take (d : Dict) (state : KeccakState) (data : List UInt8) :
-    absorbBlockWith (m := Option) (fwdD d) state (data.take rate) =
-      absorbBlockWith (m := Option) (fwdD d) state data :=
-  congrArg (fwdD d) (blockInput_congr state fun _ hi ↦ littleEndianLane_take data hi)
-
-theorem absorbWithD_eq (d : Dict) :
-    ∀ (n : ℕ) (state : KeccakState) (data : List UInt8),
-      absorbWithD d n state data = absorbWith (m := Option) (fwdD d) n state data
-  | 0, _, _ => absorbBlockD_eq _ _ _
-  | n + 1, state, data => by
-    rw [absorbWithD, absorbWith, absorbBlockD_eq, absorbBlockWith_take]
-    cases absorbBlockWith (m := Option) (fwdD d) state data with
-    | none => rfl
-    | some s => exact absorbWithD_eq d n s _
-
-/-- `keccak256With` at `fwdD d`. -/
-def keccak256D (d : Dict) (data : List UInt8) : Option Digest256 :=
-  match absorbWithD d (data.length / rate) (Vector.replicate 25 0) data with
-  | some s => some #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3]
-  | none => none
-
-theorem keccak256D_eq (d : Dict) (data : List UInt8) :
-    keccak256D d data = keccak256With (m := Option) (fwdD d) data := by
-  unfold keccak256D keccak256With
-  rw [absorbWithD_eq]
-  cases absorbWith (m := Option) (fwdD d) _ _ data <;> rfl
-
-/-- `seedWithHash` at `keccak256With (fwdD d)` and `fwdD d`. -/
-def seedD (d : Dict) (bytecode : List K) (publicInput : Digest256) : Option KeccakState :=
-  match keccak256D d (versionTag ++ bytecode.flatMap K.toBytes) with
-  | some iv => fwdD d (seedInput iv publicInput)
-  | none => none
-
-theorem seedD_eq (d : Dict) (bytecode : List K) (publicInput : Digest256) :
-    seedD d bytecode publicInput =
-      seedWithHash (KeccakHash.keccak256With (m := Option) (fwdD d)) (fwdD d) bytecode
-        publicInput := by
-  unfold seedD seedWithHash fiatShamirIvWithHash
-  rw [keccak256D_eq]
-  cases keccak256With (m := Option) (fwdD d) _ <;> rfl
-
 /-! ## The skeleton's replay -/
 
-/-- **`skelReplayP` at `fwdD d`.** -/
-def skelReplayD (d : Dict) : List Op → VerifierProgramState →
-    Option (List EvP × VerifierProgramState)
-  | [], s => some ([], s)
-  | .read :: sk, s => match s.stream, s.sponge.ground with
-    | x :: xs, none =>
+/-- The replay's state without the record of what a run read: the sponge, the bytes not yet read
+and the roots. The replay reads nothing else. -/
+structure ReplayState where
+  sponge : Sponge
+  proof : Bytes
+  roots : List (Digest256 × ℕ × ℕ × ℕ)
+
+/-- A verifier state's sponge, bytes and roots. -/
+def ReplayState.of (s : VerifierProgramState) : ReplayState := ⟨s.sponge, s.proof, s.roots⟩
+
+/-- **The skeleton's replay at `fwdD d`, on pairs**, on the state without the record. -/
+def skelReplayD (d : Dict) : List Op → List E → ReplayState → Option (List EvP × ReplayState)
+  | [], _, s => some ([], s)
+  | .read :: sk, cs, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none =>
       match absorbD d s.sponge x dsObserve with
       | some sp =>
-        (skelReplayD d sk { s with sponge := sp, stream := xs }).map fun r ↦
-          ((some x, none) :: r.1, r.2)
+        (skelReplayD d sk cs ⟨sp, rest, s.roots⟩).map fun r ↦ ((some x, none) :: r.1, r.2)
       | none => none
     | _, _ => none
-  | .sample :: sk, s =>
+  | .sample :: sk, cs, s =>
     match squeezeD d s.sponge with
     | some c =>
-      (skelReplayD d sk { s with sponge := c.2 }).map fun r ↦ ((none, some c.1) :: r.1, r.2)
+      (skelReplayD d sk (c.1 :: cs) ⟨c.2, s.proof, s.roots⟩).map fun r ↦
+        ((none, some c.1) :: r.1, r.2)
     | none => none
-  | .grind _ :: sk, s => match s.stream, s.sponge.ground with
-    | n :: xs, none =>
+  | .grind _ :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none =>
       match absorbNonceD d s.sponge n with
       | some c =>
-        (skelReplayD d sk { s with sponge := c.2, stream := xs }).map fun r ↦
-          ((none, none) :: r.1, r.2)
+        (skelReplayD d sk [] ⟨c.2, rest, s.roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
       | none => none
     | _, _ => none
-  | .commit height width :: sk, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none =>
-      match absorbD d s.sponge x0 dsObserve with
-      | some sp0 =>
-        match absorbD d sp0 x1 dsObserve with
-        | some sp1 =>
-          let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width)]
-          (skelReplayD d sk { s with sponge := sp1, stream := xs, roots := roots }).map fun r ↦
-            ((none, none) :: r.1, r.2)
+  | .commit height width row :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest0), none =>
+      match takeScalar rest0 with
+      | some (x1, rest) =>
+        match absorbD d s.sponge x0 dsObserve with
+        | some sp0 =>
+          match absorbD d sp0 x1 dsObserve with
+          | some sp1 =>
+            let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width, row)]
+            (skelReplayD d sk [] ⟨sp1, rest, roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
+          | none => none
         | none => none
       | none => none
     | _, _ => none
-  | .query :: sk, s => match s.openings with
-    | _ :: rest =>
-      (skelReplayD d sk { s with openings := rest }).map fun r ↦ ((none, none) :: r.1, r.2)
-    | [] => none
+  | .query i depth count :: sk, cs, s => match s.roots[i]? with
+    | some (_, height, _, row) =>
+      match skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof with
+      | some rest =>
+        (skelReplayD d sk [] ⟨s.sponge, rest, s.roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
+      | none => none
+    | none => none
 
-theorem skelReplayD_eq (d : Dict) : ∀ (sk : List Op) (s : VerifierProgramState),
-    skelReplayD d sk s = skelReplayP (fwdD d) sk s
-  | [], s => rfl
-  | op :: sk, ⟨sponge, stream, openings, roots⟩ => by
+/-- The shapes `(height, width, row)` of a skeleton's commitments, in order: what its replay
+appends to the roots. -/
+def skelShapes : List Op → List (ℕ × ℕ × ℕ)
+  | [] => []
+  | .commit height width row :: sk => (height, width, row) :: skelShapes sk
+  | _ :: sk => skelShapes sk
+
+/-- **What a replay leaves**: an entry an operation, the skeleton's commitments' shapes after the
+roots, and at most the bytes it started from. -/
+theorem skelReplayD_spec {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : ReplayState)
+    {r : List EvP × ReplayState}, skelReplayD d sk cs s = some r →
+      r.1.length = sk.length ∧
+        r.2.roots.map Prod.snd = s.roots.map Prod.snd ++ skelShapes sk ∧
+        r.2.proof.length ≤ s.proof.length
+  | [], cs, s, r, h => by
+    simp only [skelReplayD, Option.some.injEq] at h
+    subst h
+    exact ⟨rfl, by simp [skelShapes], le_rfl⟩
+  | op :: sk, cs, s, r, h => by
     cases op with
     | read =>
-      rcases stream with _ | ⟨x, xs⟩
-      · rfl
-      · rcases hg : sponge.ground with _ | g
-        · simp only [skelReplayD, skelReplayP, hg, absorbD_eq]
-          rcases absorb (m := Option) (fwdD d) sponge x dsObserve with _ | sp
-          · rfl
-          · simp only [Option.bind_some, skelReplayD_eq d sk]
-        · simp only [skelReplayD, skelReplayP, hg]
+      simp only [skelReplayD] at h
+      rcases ht : takeScalar s.proof with _ | ⟨x, rest⟩
+      · simp [ht] at h
+      rcases hg : s.sponge.ground with _ | g
+      · rcases hv : absorbD d s.sponge x dsObserve with _ | sp
+        · simp [ht, hg, hv] at h
+        · simp only [ht, hg, hv, Option.map_eq_some_iff] at h
+          obtain ⟨r', h', rfl⟩ := h
+          obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
+          obtain ⟨p0, -, hp0⟩ := takeScalar_eq_some ht
+          exact ⟨by simp [hl], by simpa [skelShapes] using hr,
+            hp.trans (by dsimp only; rw [hp0, List.length_append]; omega)⟩
+      · simp [ht, hg] at h
     | sample =>
-      simp only [skelReplayD, skelReplayP, squeezeD_eq]
-      rcases squeeze (m := Option) (fwdD d) sponge with _ | c
-      · rfl
-      · simp only [Option.bind_some, skelReplayD_eq d sk]
+      simp only [skelReplayD] at h
+      rcases hv : squeezeD d s.sponge with _ | c
+      · simp [hv] at h
+      · simp only [hv, Option.map_eq_some_iff] at h
+        obtain ⟨r', h', rfl⟩ := h
+        obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
+        exact ⟨by simp [hl], by simpa [skelShapes] using hr, hp⟩
     | grind b =>
-      rcases stream with _ | ⟨x, xs⟩
-      · rfl
-      · rcases hg : sponge.ground with _ | g
-        · simp only [skelReplayD, skelReplayP, hg, absorbNonceD_eq]
-          rcases absorbNonce (m := Option) (fwdD d) sponge x with _ | c
-          · rfl
-          · simp only [Option.bind_some, skelReplayD_eq d sk]
-        · simp only [skelReplayD, skelReplayP, hg]
-    | commit ht w =>
-      rcases stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-      · rfl
-      · rfl
-      · rcases hg : sponge.ground with _ | g
-        · simp only [skelReplayD, skelReplayP, hg, absorbD_eq]
-          rcases absorb (m := Option) (fwdD d) sponge x0 dsObserve with _ | sp0
-          · rfl
-          · simp only [Option.bind_some]
-            rcases absorb (m := Option) (fwdD d) sp0 x1 dsObserve with _ | sp1
-            · rfl
-            · simp only [Option.bind_some, skelReplayD_eq d sk]
-        · simp only [skelReplayD, skelReplayP, hg]
-    | query =>
-      rcases openings with _ | ⟨phase, rest⟩
-      · rfl
-      · simp only [skelReplayD, skelReplayP, skelReplayD_eq d sk]
+      simp only [skelReplayD] at h
+      rcases ht : takeScalar s.proof with _ | ⟨x, rest⟩
+      · simp [ht] at h
+      rcases hg : s.sponge.ground with _ | g
+      · rcases hv : absorbNonceD d s.sponge x with _ | c
+        · simp [ht, hg, hv] at h
+        · simp only [ht, hg, hv, Option.map_eq_some_iff] at h
+          obtain ⟨r', h', rfl⟩ := h
+          obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
+          obtain ⟨p0, -, hp0⟩ := takeScalar_eq_some ht
+          exact ⟨by simp [hl], by simpa [skelShapes] using hr,
+            hp.trans (by dsimp only; rw [hp0, List.length_append]; omega)⟩
+      · simp [ht, hg] at h
+    | commit height width row =>
+      simp only [skelReplayD] at h
+      rcases ht : takeScalar s.proof with _ | ⟨x0, rest0⟩
+      · simp [ht] at h
+      rcases hg : s.sponge.ground with _ | g
+      · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
+        · simp [ht, hg, ht1] at h
+        rcases hv : absorbD d s.sponge x0 dsObserve with _ | sp0
+        · simp [ht, hg, ht1, hv] at h
+        rcases hu : absorbD d sp0 x1 dsObserve with _ | sp1
+        · simp [ht, hg, ht1, hv, hu] at h
+        simp only [ht, hg, ht1, hv, hu, Option.map_eq_some_iff] at h
+        obtain ⟨r', h', rfl⟩ := h
+        obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
+        obtain ⟨p0, -, hp0⟩ := takeScalar_eq_some ht
+        obtain ⟨p1, -, hp1⟩ := takeScalar_eq_some ht1
+        exact ⟨by simp [hl], by simpa [skelShapes] using hr,
+          hp.trans (by dsimp only; rw [hp0, hp1, List.length_append, List.length_append]; omega)⟩
+      · simp [ht, hg] at h
+    | query i depth count =>
+      simp only [skelReplayD] at h
+      rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
+      · simp [hroot] at h
+      rcases ho : skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof
+        with _ | rest
+      · simp [hroot, ho] at h
+      · simp only [hroot, ho, Option.map_eq_some_iff] at h
+        obtain ⟨r', h', rfl⟩ := h
+        obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
+        obtain ⟨p0, hp0⟩ := skipOpeningBytes_prefix ho
+        exact ⟨by simp [hl], by simpa [skelShapes] using hr,
+          hp.trans (by dsimp only; rw [hp0, List.length_append]; omega)⟩
 
 end
 

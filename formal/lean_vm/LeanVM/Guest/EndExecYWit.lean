@@ -8,6 +8,10 @@ module
 
 public import LeanVM.Guest.EndExecY
 public import LeanVM.Guest.EndExecCUsed
+public import LeanVM.Guest.EndExecX
+import LeanVM.Guest.Bridge.Cells
+import LeanVM.Guest.Mode.HintsCtx
+import Clean.Circuit.Explicit
 
 /-!
 # The witness hints

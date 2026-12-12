@@ -8,15 +8,16 @@
 
 module
 
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
 public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.Memory.Alloc
+public import Mathlib.Data.Nat.Find
+public import Mathlib.Algebra.Group.Pi.Basic
 
 /-!
 # The honest memory's frames
@@ -46,6 +47,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 /-- The compiled index of a core function: its own, if it is one. -/
 def idxOf (f : FnId) : Option ℕ := if 1 ≤ f ∧ f < nFns then some f else none
+
+theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by rw [coreProgram_length]; rfl
+
+theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 ≤ f ∧ f < nFns := by
+  unfold idxOf at h
+  split at h
+  · exact ⟨(Option.some.inj h).symm, ‹_›⟩
+  · cases h
+
+theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
+  unfold idxOf at h
+  split at h
+  · cases h
+  · omega
+
+theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
+  simp only [idxOf, h1, h2, and_self, ↓reduceIte]
 
 /-- The completeness data of compiled function `j`. -/
 noncomputable def plumbOf (j : ℕ) : Plumb := listElementOrDefault Data.plumbs j {}
@@ -187,15 +205,6 @@ noncomputable def H (I : Inst) (i : ℕ) : E × E :=
   | _, _ => (0, 0)
 
 /-! ## Instruction counts -/
-
-/-- An opcode's position in `Opcode`'s order. -/
-def opIdx : Opcode → ℕ
-  | .xor => 0
-  | .mulNative => 1
-  | .setConstant => 2
-  | .deref => 3
-  | .jump => 4
-  | .keccak => 5
 
 /-- The most instructions of opcode `op` one path through function `f`'s code runs (the
 certificate's, which the completeness check confirms). -/

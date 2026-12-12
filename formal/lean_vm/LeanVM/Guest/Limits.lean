@@ -2,18 +2,19 @@
   LeanVM.Guest.Limits
 
   Where `NodeRelation` admits witnesses the deployed guest cannot run: the deployed limits and the
-  children's openings agreeing in the guest's Merkle caps. The hypotheses of the guest's
+  children's openings agreeing. The hypotheses of the guest's
   completeness.
 -/
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Hints
-public import LeanVM.Protocol.Verifier.DeferredShape
+import LeanVM.Guest.Batch.Def
 public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Coverage
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # The limits of the guest's completeness
@@ -31,12 +32,12 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
   (`GuestLimits`), which their caps give.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
-  least `20` and its proof stream at most `8192` scalars, both of which `NodeRelation`'s acceptance
-  gives (`Child/Accepted.lean`); its openings agree in the guest's Merkle caps (the guest writes
-  each level's Merkle cap once, so two openings of one query step meeting at a node of the tree must
-  give it one digest; one tree's openings agree). Two that disagree at a node exhibit a Keccak-256
-  collision (`OpeningsCollide`), the statement's alternative: with `NodeRelation`, `ChildrenOk`
-  holds or a child's proof exhibits one (`Child.acceptableChildren_or_collide`).
+  least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
+  gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
+  opens each distinct position once and ties its path to the one before it, so two openings of one
+  query step meeting at a node of the tree must give it one digest, and two at one position must be
+  one), which the verifier's walk gives: it rebuilds an opening's paths from one partial tree
+  (`Child/Agree.lean`). So with `NodeRelation`, `ChildrenOk` holds (`Child.acceptableChildren`).
 
 The coverage table's size (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`:

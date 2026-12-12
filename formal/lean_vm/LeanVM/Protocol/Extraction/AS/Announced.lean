@@ -22,8 +22,8 @@ import all Statement.Verifier.Lib
 /-!
 # The announced stack size
 
-* `replay_reads`, **`announced_of_decSizesL`**: the stack size the replay's announced sizes decode
-  to is the one the statement's budget reads (`announcedStackLog`).
+* **`announced_of_reads`**: the stack size the sizes decoded off the proof's first scalars give is
+  the one the statement's budget reads (`announcedStackLog`).
 -/
 
 namespace LeanVM.Extraction.AS
@@ -36,69 +36,49 @@ public section
 
 /-! ## The announced sizes -/
 
+/-- The first `n` scalars of the bytes, if they hold as many. -/
+def takeScalars : ℕ → Bytes → Option (List E)
+  | 0, _ => some []
+  | n + 1, bytes => (takeScalar bytes).bind fun r ↦ (takeScalars n r.2).map (r.1 :: ·)
+
+/-- `readPure` reads the bytes' first scalars. -/
 theorem readPure_of_ground : ∀ (n : ℕ) (s : VerifierProgramState), s.sponge.ground = none →
-    n ≤ s.stream.length → (readPure n s).map (·.1) = some (s.stream.take n)
-  | 0, _, _, _ => rfl
-  | n + 1, ⟨sp, x :: xs, os, rs⟩, hg, hn => by
-    simp only at hg
-    simp only [readPure, hg]
-    have ih := readPure_of_ground n ⟨absorbPure sp x dsObserve, xs, os, rs⟩ (by
-      simp only [absorbPure]; split_ifs <;> exact hg) (by simp at hn ⊢; omega)
-    rcases h : readPure n ⟨absorbPure sp x dsObserve, xs, os, rs⟩ with _ | r
-    · rw [h] at ih; simp at ih
-    · rw [h] at ih
-      simp only [Option.map_some, Option.some.injEq] at ih ⊢
-      rw [ih]
+    (readPure n s).map (·.1) = takeScalars n s.proof
+  | 0, _, _ => rfl
+  | n + 1, s, hg => by
+    simp only [readPure, takeScalars, hg]
+    rcases takeScalar s.proof with _ | ⟨x, rest⟩
+    · rfl
+    · have ih := readPure_of_ground n { s with
+        sponge := absorbPure s.sponge x dsObserve
+        proof := rest
+        read := { s.read with scalars := s.read.scalars ++ [x] } }
+        (by simp only [absorbPure]; split_ifs <;> exact hg)
+      simp only [Option.bind_some, ← ih, Option.map_map]
       rfl
-  | n + 1, ⟨sp, [], os, rs⟩, _, hn => by simp at hn
 
-/-- **A replay of reads reads the stream's head.** -/
-theorem replay_reads (F : KeccakState → Option KeccakState) :
-    ∀ (n : ℕ) (s : VerifierProgramState) (r : List EvP × VerifierProgramState),
-      skelReplayP F (List.replicate n .read) s = some r →
-        n ≤ s.stream.length ∧ r.1.mapM (fun p : EvP ↦ p.1) = some (s.stream.take n)
-  | 0, s, r, h => by
-    simp only [List.replicate, skelReplayP, Option.some.injEq] at h
-    subst h
-    simp
-  | n + 1, s, r, h => by
-    simp only [List.replicate, skelReplayP] at h
-    split at h
-    · rename_i x xs hst _
-      obtain ⟨sp, -, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨r', h', rfl⟩ := Option.map_eq_some_iff.mp h
-      obtain ⟨ih1, ih2⟩ := replay_reads F n _ r' h'
-      simp only at ih1 ih2
-      refine ⟨by rw [hst]; simp; omega, ?_⟩
-      rw [hst, List.mapM_cons, ih2]
-      rfl
-    · simp at h
-
-/-- **The stack size the decoded announced sizes give is the one the budget reads.** -/
-theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : LeanIsaProgram)
-    (π : Proof) (seed : KeccakState) {r₁ : List EvP × VerifierProgramState} {lay : LayoutLite} {ρ : ℕ}
-    (hr : skelReplayP F skSizes (startState π seed) = some r₁)
-    (hd : decSizesL (bytecodeWords prog) r₁.1 = some (lay, ρ)) :
+/-- **The stack size sizes decoded off the proof's first scalars give is the one the budget
+reads.** -/
+theorem announced_of_reads (prog : LeanIsaProgram) (π : Proof) {h : List EvP} {lay : LayoutLite}
+    {ρ : ℕ} (hm : takeScalars (2 + tables.length) π = h.mapM (fun p : EvP ↦ p.1))
+    (hd : decSizesL (bytecodeWords prog) h = some (lay, ρ)) :
     CostMachine.announcedStackLog prog π = lay.stackLog := by
-  obtain ⟨hn, hm⟩ := replay_reads F _ _ r₁ hr
   unfold decSizesL at hd
-  rw [hm, Option.bind_some, sizesOfL_eq] at hd
+  obtain ⟨ann, hann, hd⟩ := Option.bind_eq_some_iff.mp hd
+  rw [sizesOfL_eq] at hd
   obtain ⟨a, ha, he⟩ := Option.map_eq_some_iff.mp hd
   have hl : (layoutLite a.1).stackLog = lay.stackLog := congrArg (fun x ↦ x.1.stackLog) he
+  rw [hann] at hm
   unfold CostMachine.announcedStackLog announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
-  have hrp := readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, π.stream, [], []⟩ rfl hn
-  rcases h : readPure (2 + tables.length) ⟨⟨default, [], none⟩, π.stream, [], []⟩ with _ | rp
+  have hrp := readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, π, [], {}⟩ rfl
+  rw [show (⟨⟨default, [], none⟩, π, [], {}⟩ : VerifierProgramState).proof = π from rfl, hm] at hrp
+  rcases h : readPure (2 + tables.length) ⟨⟨default, [], none⟩, π, [], {}⟩ with _ | rp
   · rw [h] at hrp; simp at hrp
   · rw [h] at hrp
     simp only [Option.map_some, Option.some.injEq] at hrp
-    simp only [Option.bind_some]
-    have hrp' : rp.1 = (startState π seed).stream.take (2 + tables.length) := hrp
-    rw [hrp']
-    simp only [startState] at ha ⊢
-    rw [ha]
-    simp only [Option.map_some, Option.getD_some]
+    simp only [Option.bind_some, hrp, ha, Option.map_some, Option.getD_some]
     exact hl
 
 end

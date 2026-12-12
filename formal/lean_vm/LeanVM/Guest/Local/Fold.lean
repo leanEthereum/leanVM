@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Local.Pos
+import Mathlib.Util.CompileInductive
 
 /-!
 # The kernel's walk of positions
@@ -200,7 +201,7 @@ theorem foldS_spec : ∀ (s : Stmt) {c : Ctx} {p : ℕ} {st : St} {es : List ℕ
       refine ⟨by rw [hx1]; simp only [size]; omega,
         splice (fun _ ↦ st) (splice fz fn (p + 1 + sizeL z)) (p + 1), splice_lo (by omega), ?_, ?_, ?_⟩
       · rw [splice_hi (by rw [hx1]; omega), splice_hi (by rw [hx1]; omega), hx1, ← hr1, ← hn1, hfn1]
-      · rw [splice_lo (Nat.lt_succ_self p), splice_hi le_rfl]
+      · rw [splice_lo (Nat.lt_succ_self p), splice_hi (Nat.le_refl _)]
         by_cases hzs : sizeL z = 0
         · rw [splice_hi (by omega), show p + 1 = r.1 by omega, hfn0]
           have : fz (p + 1) = r.2.1 := by rw [← hfz1, hr1, hzs]
@@ -232,7 +233,7 @@ theorem foldS_spec : ∀ (s : Stmt) {c : Ctx} {p : ℕ} {st : St} {es : List ℕ
       obtain ⟨ha1, fa, hfa0, hfa1, hfa⟩ := foldA_spec arms h
       refine ⟨by rw [ha1]; simp only [size]; omega, splice (fun _ ↦ st) fa (p + 1), splice_lo (by omega), ?_, ?_, ?_⟩
       · rw [splice_hi (by rw [ha1]; omega), hfa1]
-      · rw [splice_lo (Nat.lt_succ_self p), splice_hi le_rfl, hfa0]; exact h1
+      · rw [splice_lo (Nat.lt_succ_self p), splice_hi (Nat.le_refl _), hfa0]; exact h1
       · intro q s' c' hq
         have hr := atS_range hq
         cases hq with
@@ -325,7 +326,8 @@ theorem leaf_spec {s : Stmt} {c : Ctx} {p : ℕ} {st : St} {es : List ℕ} {x : 
   rw [seqN_eq] at h
   cases h
   refine ⟨by rw [hs], splice (fun _ ↦ st) (fun _ ↦ st1) (p + 1), splice_lo (Nat.lt_succ_self p),
-    splice_hi (by omega), by rw [splice_lo (Nat.lt_succ_self p), splice_hi le_rfl]; exact h1,
+    splice_hi (by omega),
+    by rw [splice_lo (Nat.lt_succ_self p), splice_hi (Nat.le_refl _)]; exact h1,
     fun q s' c' hq ↦ (hn q s' c' hq).elim⟩
 end
 

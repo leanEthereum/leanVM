@@ -10,8 +10,9 @@ module
 
 public import Clean.Circuit.ExpressionPolynomial
 public import Clean.Air.FlatComponent
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Multivariate.MvPolyEquiv.Eval
+import CompPoly.Multivariate.Eval
+import CompPoly.Multivariate.MvPolyEquiv.Eval
+public import CompPoly.Multivariate.MvPolyEquiv.Core
 
 @[expose] public section
 

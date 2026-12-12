@@ -8,11 +8,10 @@
 module
 
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.ProgAlData
-public import LeanVM.Guest.Bridge.CalRows
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Bridge.Idx
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The frame cells the hints write
@@ -49,28 +48,61 @@ def hintCellsOk (fs : ℕ) : Prover.Exec.Hint → Bool
 /-- Every hint of a function's advice writes its frame cells within `fs`. -/
 noncomputable def cellsChk (F : FnAl) (fs : ℕ) : Bool := F.d.2.2.all fun p ↦ p.2.all (hintCellsOk fs)
 
+/-- `dstCellsOk` by the recursor, on raw `Nat` tests. -/
+noncomputable def dstCellsK (fs : ℕ) (d : Prover.Exec.BitsDest) (n : ℕ) : Bool :=
+  Prover.Exec.BitsDest.rec (motive := fun _ ↦ Bool) (fun base ↦ Nat.ble (Nat.add base n) fs) (fun _ ↦ true) d
+
+/-- `hintCellsOk` by the recursor, on raw `Nat` tests (`hintCellsK_eq`). -/
+noncomputable def hintCellsK (fs : ℕ) (h : Prover.Exec.Hint) : Bool :=
+  Prover.Exec.Hint.rec (motive := fun _ ↦ Bool) (fun _ ↦ true)
+    (fun p _ _ _ _ ↦ Nat.blt p fs) (fun p _ ↦ Nat.blt p fs) (fun p _ ↦ Nat.blt p fs) (fun p _ _ ↦ Nat.blt p fs)
+    (fun p _ ↦ Nat.blt p fs) (fun _ base len ↦ Nat.ble (Nat.add base len) fs) (fun _ _ _ _ ↦ true)
+    (fun _ dst _ _ ↦ Nat.blt dst fs) (fun _ d n ↦ dstCellsK fs d n) (fun _ d n ↦ dstCellsK fs d n)
+    (fun _ d _ ndigits _ _ _ ↦ dstCellsK fs d ndigits) (fun _ d pos _ _ count ↦ dstCellsK fs d (Nat.add pos count))
+    (fun _ base len ↦ Nat.ble (Nat.add base len) fs) (fun _ dst ↦ Nat.blt dst fs) h
+
+/-- **`cellsChk` of the `n` functions from index `j`**, by the recursors, for the kernel (`cellsFrom_spec`). -/
+noncomputable def cellsFrom (n : ℕ) : ℕ → Bool :=
+  Nat.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
+    (fun _ r j ↦ ListK.allK (fnAl j).d.2.2 (fun p ↦ ListK.allK p.2 (hintCellsK (fsNAt j))) &&
+      Exec.natSeq (Nat.succ j) r) n
+
 end
 
 public section
 
-theorem cellsChk_0 : ∀ j < 400, cellsChk (fnAl j) (fsNAt j) = true := by decide +kernel
+private theorem dstCellsK_eq (fs : ℕ) (d : Prover.Exec.BitsDest) (n : ℕ) : dstCellsK fs d n = dstCellsOk fs d n := by
+  cases d <;> rfl
 
-theorem cellsChk_1 : ∀ j < 800, 400 ≤ j → cellsChk (fnAl j) (fsNAt j) = true := by decide +kernel
+private theorem hintCellsK_eq (fs : ℕ) (h : Prover.Exec.Hint) : hintCellsK fs h = hintCellsOk fs h := by
+  cases h <;> first | rfl | exact dstCellsK_eq _ _ _
 
-theorem cellsChk_2 : ∀ j < 1200, 800 ≤ j → cellsChk (fnAl j) (fsNAt j) = true := by decide +kernel
+theorem cellsFrom_spec : ∀ (n j : ℕ), cellsFrom n j = true → ∀ i, j ≤ i → i < j + n → cellsChk (fnAl i) (fsNAt i) = true
+  | 0, _, _, i, h1, h2 => absurd h2 (by omega)
+  | n + 1, j, h, i, h1, h2 => by
+    change (_ && Exec.natSeq (Nat.succ j) (cellsFrom n)) = true at h
+    rw [Exec.natSeq_eq, Bool.and_eq_true] at h
+    rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
+    · rw [cellsChk, ← ListK.allK_eq, show hintCellsOk (fsNAt j) = hintCellsK (fsNAt j) from
+        funext fun h ↦ (hintCellsK_eq _ h).symm]
+      simpa only [← ListK.allK_eq] using h.1
+    · exact cellsFrom_spec n (j + 1) h.2 i hlt (by omega)
 
-theorem cellsChk_3 : ∀ j < nFns, 1200 ≤ j → cellsChk (fnAl j) (fsNAt j) = true := by decide +kernel
+/-- The functions from `0` to `nFns` pass the check, in three ranges. -/
+theorem cellsChk_0 : cellsFrom 400 0 = true := by decide +kernel
+
+theorem cellsChk_1 : cellsFrom 400 400 = true := by decide +kernel
+
+theorem cellsChk_2 : cellsFrom (fn_count% - 800) 800 = true := by decide +kernel
 
 theorem cellsChk_all (j : ℕ) (h : j < nFns) : cellsChk (fnAl j) (B2C.fsN j) = true := by
   rw [← fsNAt_eq]
   have : nFns = fn_count% := rfl
   rcases Nat.lt_or_ge j 400 with h0 | h0
-  · exact cellsChk_0 j h0
+  · exact cellsFrom_spec 400 0 cellsChk_0 j (Nat.zero_le _) h0
   rcases Nat.lt_or_ge j 800 with h1 | h1
-  · exact cellsChk_1 j h1 h0
-  rcases Nat.lt_or_ge j 1200 with h2 | h2
-  · exact cellsChk_2 j h2 h1
-  · exact cellsChk_3 j h h2
+  · exact cellsFrom_spec 400 400 cellsChk_1 j h0 h1
+  · exact cellsFrom_spec _ 800 cellsChk_2 j h1 (by omega)
 
 end
 

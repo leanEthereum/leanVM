@@ -4,6 +4,11 @@
     doc = "leanXMSS and leanSPHINCS signatures and the consensus VRF tree."
 )]
 
+// Idle memory returns to the kernel (`aggregate::KEEP`). Windows keeps the system allocator.
+#[cfg(all(unix, feature = "aggregation"))]
+#[global_allocator]
+static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+
 #[cfg(feature = "aggregation")]
 mod aggregate;
 mod error;
@@ -13,20 +18,24 @@ pub mod xmss;
 
 #[cfg(feature = "aggregation")]
 pub use aggregate::{
-    aggregate, aggregate_only, set_low_memory, setup, Aggregate, MAX_CHILDREN, PROTOCOL_VERSION,
+    aggregate, aggregate_only, set_low_memory, setup, warm_memory, Aggregate, MAX_CHILDREN,
+    PROTOCOL_VERSION,
 };
 pub use error::{Encoding, Error};
 
-/// Byte length of a message, the 256-bit digest both schemes sign.
+/// Byte length of a message both schemes sign.
 ///
-/// Hash a longer message to 32 bytes before signing it.
-pub const MESSAGE_LEN: usize = 32;
+/// Hash a longer message to fit before signing it.
+pub const MESSAGE_LEN: usize = lean_xmss::MESSAGE_LEN;
+
+// leanSPHINCS signs messages of that length too.
+const _: () = assert!(MESSAGE_LEN == lean_sphincs::MESSAGE_LEN);
 
 /// Byte length of a public key in both schemes.
 ///
-/// Both keys are a 16-byte Merkle root and a 16-byte public parameter, in each scheme's own
+/// Both keys are an 18-byte Merkle root and an 18-byte public parameter, in each scheme's own
 /// order: leanXMSS encodes the root first, leanSPHINCS its `PK.seed` first, as FIPS 205 does.
-pub const PUBLIC_KEY_LEN: usize = 32;
+pub const PUBLIC_KEY_LEN: usize = lean_xmss::PUB_KEY_SIZE;
 
 /// A message both schemes sign.
 pub type Message = [u8; MESSAGE_LEN];

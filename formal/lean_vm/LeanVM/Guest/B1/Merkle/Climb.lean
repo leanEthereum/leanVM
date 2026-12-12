@@ -6,10 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Opening.Meaning
 public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Common.HashPair
 
 /-!
 # Climbing at the deployed hash

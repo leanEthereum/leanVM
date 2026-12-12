@@ -8,9 +8,12 @@
 module
 
 public import LeanVM.Guest.Bridge.AllocCells
-public import Clean.Utils.Field
-public import LeanVM.Guest.Mode.SoundOp
-public import LeanVM.Guest.EndExecXOp
+import Clean.Utils.Field
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.EndExecXOp
+public import LeanVM.Prover.ExecuteComplete
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The cells a hint writes

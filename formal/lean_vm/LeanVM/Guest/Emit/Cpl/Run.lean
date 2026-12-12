@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Match
+import LeanVM.Guest.Emit.Cpl.Leaf
 
 /-!
 # The walk's induction
@@ -233,8 +234,8 @@ theorem run_blk : ∀ (ss : List Stmt), BOk j X q.acs fin σ es vs (walkLH H X c
           walkLH H X cl q.fs (coreOf j).params.length ss
             (walkSH H X cl q.fs (coreOf j).params.length s (chainOk s st, c)) := by
         show walkLH H X cl q.fs (coreOf j).params.length ss
-          (walkSH H X cl q.fs (coreOf j).params.length s (chainOk s (forceS st), (H).force c)) = _
-        rw [forceS_eq, show (H).force c = c from forceC_eq c]
+          (walkSH H X cl q.fs (coreOf j).params.length s (chainOk s (forceS st), c)) = _
+        rw [forceS_eq]
       rw [e] at hW hok ⊢
       have a0 := adv_chainOk s st
       obtain ⟨m1, a1⟩ := mono_walkSH X cl (coreOf j).params.length q q.fs s (chainOk s st) c (hb.trans a0.gr)

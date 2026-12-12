@@ -8,8 +8,7 @@ module
 
 public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.Memory.Fresh
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Paths through a body

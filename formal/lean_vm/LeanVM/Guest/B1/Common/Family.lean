@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.CoreData
 
 /-!
 # Families of core functions

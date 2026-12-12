@@ -2,12 +2,25 @@ module
 
 public import LeanVM.Protocol.Spine.Instance
 import LeanVM.ToMathlib.Finset
-
--- LeanVM/Protocol/Spine/KeccakZero.lean
-section
+import Mathlib.Tactic.LinearCombination
 
 /-!
-# The Keccak predicate along a point
+# Claims, seams and the Keccak predicate
+
+The statements between the protocol's phases. In order:
+
+* the Keccak predicate along a point: the table sumcheck carries it as a zero test, and after it
+  the predicate holds at the point drawn (`KeccakRegion.HoldsOn`, `card_auxStage_push_le`);
+* claims and seams: the statement types between phases and their relations, so a phase is built
+  and proved knowing only its two seams.
+-/
+
+namespace LeanVM.Protocol
+
+@[expose] public section
+
+/-!
+## The Keccak predicate along a point
 
 `M3Holds` asks of the Keccak region (`KeccakRegion.Holds`) that at every step `x` the state in
 slots `25 … 49` is the first twelve rounds of the state in slots `0 … 24`. The protocol does not
@@ -15,8 +28,11 @@ check this with challenges of its own: the Keccak reduction's first claim compar
 point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is
 carried through the table sumcheck as a zero test that the sumcheck's challenges evaluate one
 coordinate at a time, and after the table sumcheck it is the predicate at `inst`
-(`KeccakRegion.HoldsOn`): for every lane, the multilinear extension of the difference
-(`KeccakRegion.delta`) over the steps vanishes at `inst`.
+(`KeccakRegion.HoldsOn`): for every output word (`outputWords`: the lanes, the piece, the value
+windows), the multilinear extension of the difference (`KeccakRegion.delta`) over the steps
+vanishes at `inst`. The test is per output word, not per lane: the reduction weighs the middle
+state's bits by the output words, and a word that is a window of a lane is not an `E`-linear
+function of the lane.
 
 The table sumcheck binds the variables highest first (its point is its challenges reversed), so
 the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the extension of `δ` on
@@ -25,17 +41,18 @@ the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the e
 (`holdsOn_nil`); with everything bound it is the extension at the point (`zeroOnHi_full`); and a
 fresh coordinate keeps a failing test failing except at one value at most
 (`card_zeroOnHi_cons_le`), the escape the table sumcheck's rounds absorb within their own
-`3/|E|`.
+`3/|E|`: a candidate alive after a round either had a true claim and passed the test before it,
+or the challenge is among the round polynomial's three agreements with the honest one, or it is
+the test's one root.
 
 Written from the specification (the Keccak reduction's first claim, `verify_keccak` in
 `crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
 -/
 
-namespace LeanVM.Protocol
+section
 
 open LeanVM.Parameters LeanVM.Semantics
-
-@[expose] public section
+open LeanVM.Protocol.Verifier (outputWords keccakOutputWords windowOffsets outputWordWindows wordOf)
 
 namespace KeccakZero
 
@@ -164,45 +181,50 @@ end KeccakZero
 
 open KeccakZero
 
-/-! ## The Keccak region along a point -/
+/-! ### The Keccak region along a point -/
 
 namespace KeccakRegion
 
 variable {S : Shape} (r : KeccakRegion S)
 
-/-- Lane `l` of the difference at step `x`: lane `l` of the first twelve rounds of the input
-state, minus the committed word in slot `25 + l`; zero past the steps. -/
-def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
+/-- Output word `w` of a state as an element of `E`. -/
+def outWordE (a : KeccakState) (w : ℕ) : E := ofK (K.ofLane ((outputWords a).getD w 0))
+
+/-- Output word `w < 25` of a state is its lane `w`. -/
+theorem outputWords_getD_lane (a : KeccakState) {w : ℕ} (hw : w < 25) :
+    (outputWords a).getD w 0 = Keccak.lane a w := by
+  rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (by simp [keccakOutputWords, windowOffsets]; omega)]
+  simp [outputWordWindows, hw, wordOf]
+
+/-- Output word `w` of the difference at step `x`: word `w` of the first twelve rounds of the
+input state, minus word `w` of the state committed in slots `25 … 49`; zero past the steps. -/
+def delta (c : Column (r.logSteps + 6)) (w : Fin keccakOutputWords) (x : ℕ) : E :=
   if hx : x < 2 ^ r.logSteps then
-    ofK (stateLanes (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
+    outWordE (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) w - outWordE (r.state c 25 ⟨x, hx⟩) w
   else 0
 
-/-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
-passes the zero test. -/
+/-- The Keccak predicate along the bound coordinates `acc` (high first): every output word's
+difference passes the zero test. -/
 def HoldsOn (c : Column (r.logSteps + 6)) (acc : List E) : Prop :=
-  ∀ l : Fin 25, ZeroOnHi (r.delta c l) acc r.logSteps
+  ∀ w : Fin keccakOutputWords, ZeroOnHi (r.delta c w) acc r.logSteps
 
-/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate. -/
+/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate: the output
+words hold the lanes. -/
 theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c := by
   unfold HoldsOn Holds
   simp only [zeroOnHi_nil, delta]
   constructor
   · intro h x
-    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
-      fun l ↦ by
-        have := h l x.val x.isLt
-        rw [dite_eq_left x.isLt, sub_eq_zero] at this
-        exact (ofK_injective this).symm
-    rw [← laneState_stateLanes (keccakSegment 0 (r.state c 0 x))]
-    unfold state
-    refine congrArg laneState ?_
-    funext l
-    exact hl l
-  · intro h l x hx
-    rw [dite_eq_left hx, sub_eq_zero]
-    refine congrArg ofK ?_
-    rw [← h ⟨x, hx⟩]
-    simp only [state, stateLanes_laneState]
+    refine (state_ext fun l hl ↦ ?_).symm
+    have e := h ⟨l, by simp [keccakOutputWords, windowOffsets]; omega⟩ x.val x.isLt
+    rw [dite_eq_left x.isLt, sub_eq_zero, outWordE, outWordE, outputWords_getD_lane _ hl,
+      outputWords_getD_lane _ hl] at e
+    have hl' : ∀ u : UInt64, (K.ofLane u).lane = u := fun _ ↦ rfl
+    have e' := congrArg K.lane (ofK_injective e)
+    rwa [hl', hl'] at e'
+  · intro h w x hx
+    rw [dite_eq_left hx, sub_eq_zero, ← h ⟨x, hx⟩]
 
 /-- The Keccak predicate passes the test at every point. -/
 theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : List E)
@@ -211,7 +233,7 @@ theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : Li
 
 end KeccakRegion
 
-/-! ## The instance's Keccak predicate along the table sumcheck -/
+/-! ### The instance's Keccak predicate along the table sumcheck -/
 
 namespace M3Instance
 
@@ -274,15 +296,9 @@ theorem card_auxStage_push_le (q : Column I.μ) {ch : List E} (hch : ch.length <
 end M3Instance
 
 end
-end LeanVM.Protocol
-
-end
-
--- LeanVM/Protocol/Spine/Seams.lean
-section
 
 /-!
-# Claims and seams
+## Claims and seams
 
 The oracle protocol's front is four phases, `commit ⟫ bus ⟫ table ⟫ pub`, then the Keccak
 reduction, ring switching and the opening, each a
@@ -313,8 +329,7 @@ built: the row polynomials are over `K` and the weights carry `E`.
   and so do the public lines and the Keccak predicate.
 * `table`: column claims and the table sumcheck's point; it holds when every claim and the public
   lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
-  turns the predicate on the cube into its multilinear test at the point it draws,
-  `Spine/Seams.lean`).
+  turns the predicate on the cube into its multilinear test at the point it draws, above).
 * `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
   along the point.
 * `done`: nothing, and holds.
@@ -326,13 +341,11 @@ Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is cha
 phase, where `ζ` is drawn (§5.5).
 -/
 
-namespace LeanVM.Protocol
+section
 
 open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Claims -/
+/-! ### Claims -/
 
 /-- A claim on one column of the stack: its extension at a point equals a value. -/
 structure ColumnClaim (I : M3Instance) where
@@ -359,7 +372,7 @@ structure WeightedClaim (I : M3Instance) where
 def WeightedClaim.Holds {I : M3Instance} (q : Column I.μ) (c : WeightedClaim I) : Prop :=
   c.weight.pair (algebraMap K E) q.values = c.value
 
-/-! ## Row polynomials and forms -/
+/-! ### Row polynomials and forms -/
 
 namespace M3Instance
 
@@ -390,7 +403,7 @@ def lowPoint (p : Vector E I.τmax) (j : I.SumcheckTables) : Vector E (I.τ j.1)
 
 end M3Instance
 
-/-! ## Seam statements -/
+/-! ### Seam statements -/
 
 /-- What the bus phase hands on, in the shape of the Rust verifier's `BusResult`: the point `ζ`
 the bus phase ended at, the forms it built per side (push, pull, count) and sumcheck table, their
@@ -421,7 +434,7 @@ structure PubOut (I : M3Instance) where
   /-- The table sumcheck's final point. -/
   point : Vector E I.τmax
 
-/-! ## Seam relations
+/-! ### Seam relations
 
 Each is a set of `((statement, oracle), witness)` with the one oracle the stack and the witness
 trivial: after the commit phase the oracle is the witness. -/
@@ -470,6 +483,7 @@ def done := of I fun (_ : Unit) _ ↦ True
 end Seam
 
 end
-end LeanVM.Protocol
 
 end
+
+end LeanVM.Protocol

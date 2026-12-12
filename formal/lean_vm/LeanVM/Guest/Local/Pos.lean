@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Tactic.Conv
+import Mathlib.Tactic.SplitIfs
+import Mathlib.Tactic.Tauto
 
 /-!
 # Positions in a core body
@@ -153,17 +156,20 @@ theorem atL_range : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt
       have := atS_range h; simp only [sizeL]; omega
   | _, _, _ :: _, _, _, _, .tail h => by
       have := atL_range h; simp only [sizeL]; omega
+termination_by structural _ _ ss => ss
 
 theorem atS_range : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx},
     AtS p s q s' c' → p < q ∧ q < p + size s
-  | _, .ite .., _, _, _, .zero h => by have := atL_range h; simp only [size]; omega
-  | _, .ite .., _, _, _, .nonzero h => by have := atL_range h; simp only [size]; omega
-  | _, .match_ .., _, _, _, .arm h => by have := atA_range h; simp only [size]; omega
+  | _, _, _, _, _, .zero h => by have := atL_range h; simp only [size]; omega
+  | _, _, _, _, _, .nonzero h => by have := atL_range h; simp only [size]; omega
+  | _, _, _, _, _, .arm h => by have := atA_range h; simp only [size]; omega
+termination_by structural _ s => s
 
 theorem atA_range : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx},
     AtA t a bs q s c → a ≤ q ∧ q < a + sizeA bs
   | _, _, _ :: _, _, _, _, .here h => by have := atL_range h; simp only [sizeA]; omega
   | _, _, _ :: _, _, _, _, .next h => by have := atA_range h; simp only [sizeA]; omega
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -177,21 +183,23 @@ theorem atL_ctx : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} 
       rcases atL_ctx h with h' | h'
       · exact .inl h'
       · simp only [sizeL]; right; omega
+termination_by structural _ _ ss => ss
 
 theorem atS_ctx : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx},
     AtS p s q s' c' → p ≤ c'.t ∧ c'.t < c'.a ∧ c'.a ≤ q ∧ q < c'.e ∧ c'.e ≤ p + size s
-  | _, .ite .., _, _, _, .zero h => by
+  | _, _, _, _, _, .zero h => by
       have := atL_range h
       rcases atL_ctx h with rfl | h'
       · simp only [size]; omega
       · simp only [size]; omega
-  | _, .ite .., _, _, _, .nonzero h => by
+  | _, _, _, _, _, .nonzero h => by
       have := atL_range h
       rcases atL_ctx h with rfl | h'
       · simp only [size]; omega
       · simp only [size]; omega
-  | _, .match_ .., _, _, _, .arm h => by
+  | _, _, _, _, _, .arm h => by
       have := atA_ctx h (Nat.lt_succ_self _); simp only [size]; omega
+termination_by structural _ s => s
 
 theorem atA_ctx : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx},
     AtA t a bs q s c → t < a → t ≤ c.t ∧ c.t < c.a ∧ c.a ≤ q ∧ q < c.e ∧ c.e ≤ a + sizeA bs
@@ -202,6 +210,7 @@ theorem atA_ctx : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {
       · simp only [sizeA]; omega
   | _, _, _ :: _, _, _, _, .next h, hta => by
       have := atA_ctx h (by omega); simp only [sizeA]; omega
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -211,17 +220,20 @@ theorem atL_sub : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} 
   | _, _, _ :: _, _, _, _, .head .. => by simp only [sizeL]; omega
   | _, _, _ :: _, _, _, _, .inside h => by have := atS_sub h; simp only [sizeL]; omega
   | _, _, _ :: _, _, _, _, .tail h => by have := atL_sub h; simp only [sizeL]; omega
+termination_by structural _ _ ss => ss
 
 theorem atS_sub : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx},
     AtS p s q s' c' → q + size s' ≤ p + size s
-  | _, .ite .., _, _, _, .zero h => by have := atL_sub h; simp only [size]; omega
-  | _, .ite .., _, _, _, .nonzero h => by have := atL_sub h; simp only [size]; omega
-  | _, .match_ .., _, _, _, .arm h => by have := atA_sub h; simp only [size]; omega
+  | _, _, _, _, _, .zero h => by have := atL_sub h; simp only [size]; omega
+  | _, _, _, _, _, .nonzero h => by have := atL_sub h; simp only [size]; omega
+  | _, _, _, _, _, .arm h => by have := atA_sub h; simp only [size]; omega
+termination_by structural _ s => s
 
 theorem atA_sub : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx},
     AtA t a bs q s c → q + size s ≤ a + sizeA bs
   | _, _, _ :: _, _, _, _, .here h => by have := atL_sub h; simp only [sizeA]; omega
   | _, _, _ :: _, _, _, _, .next h => by have := atA_sub h; simp only [sizeA]; omega
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -246,6 +258,7 @@ theorem atL_unique : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s s' : 
     | head => omega
     | inside h => have := atS_range h; omega
     | tail h => exact atL_unique h1 h
+termination_by structural _ _ ss => ss
 
 theorem atS_unique : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
     AtS p s q s1 d1 → AtS p s q s2 d2 → s1 = s2 ∧ d1 = d2
@@ -260,6 +273,7 @@ theorem atS_unique : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : 
     | zero h => have := atL_range h; omega
     | nonzero h => exact atL_unique h1 h
   | _, _, _, _, _, _, _, .arm h1, .arm h => atA_unique h1 h
+termination_by structural _ s => s
 
 theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : Stmt} {d1 d2 : Ctx},
     AtA t a bs q s1 d1 → AtA t a bs q s2 d2 → s1 = s2 ∧ d1 = d2
@@ -273,6 +287,7 @@ theorem atA_unique : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s1 s2 : 
     cases h with
     | here h => have := atL_range h; omega
     | next h => exact atA_unique h1 h
+termination_by structural _ _ bs => bs
 end
 
 theorem sizeL_append : ∀ (l1 l2 : List Stmt), sizeL (l1 ++ l2) = sizeL l1 + sizeL l2
@@ -345,6 +360,7 @@ theorem runsS_range : ∀ {p : ℕ} {s : Stmt} {q : ℕ}, RunsS σ p s q → p �
   | p, .callIf .., q, h => by simp only [RunsS] at h; simp only [size]; omega
   | p, .dispatch .., q, h => by simp only [RunsS] at h; simp only [size]; omega
   | p, .ret _, q, h => by simp only [RunsS] at h; simp only [size]; omega
+termination_by structural _ s => s
 
 theorem runsL_range : ∀ {p : ℕ} {ss : List Stmt} {q : ℕ}, RunsL σ p ss q → p ≤ q ∧ q < p + sizeL ss
   | _, [], _, h => by simp [RunsL] at h
@@ -354,6 +370,7 @@ theorem runsL_range : ∀ {p : ℕ} {ss : List Stmt} {q : ℕ}, RunsL σ p ss q 
       rcases h with h | ⟨-, h⟩
       · have := runsS_range h; omega
       · have := runsL_range h; omega
+termination_by structural _ ss => ss
 
 theorem runsA_range : ∀ {x : V} {j p : ℕ} {bs : List (List Stmt)} {q : ℕ},
     RunsA σ x j p bs q → p ≤ q ∧ q < p + sizeA bs
@@ -364,6 +381,7 @@ theorem runsA_range : ∀ {x : V} {j p : ℕ} {bs : List (List Stmt)} {q : ℕ},
       rcases h with ⟨-, h⟩ | ⟨-, h⟩
       · have := runsL_range h; omega
       · have := runsA_range h; omega
+termination_by structural _ _ _ bs => bs
 end
 
 /-! ## Dominance -/
@@ -386,10 +404,11 @@ theorem runs_dom : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q' : ℕ} {s' : Stm
       rcases hr with hr | ⟨hf, hr⟩
       · have := runsS_range hr; omega
       · exact .inr ⟨hf, runs_dom (by simp only [sizeL] at hc; omega) h h1 h2 hr⟩
+termination_by structural _ _ ss => ss
 
 theorem runsS_dom : ∀ {p : ℕ} {s : Stmt} {q' : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ},
     AtS p s q' s' c' → q' ≤ q → q < c'.e → RunsS σ p s q → RunsS σ p s q'
-  | p, .ite x z n, q', s', c', q, .zero h, h1, h2, hr => by
+  | p, _, q', s', c', q, @AtS.zero _ x z n _ _ _ h, h1, h2, hr => by
       have hq' := atL_range h
       have he := atL_e rfl h
       simp only [RunsS] at hr ⊢
@@ -397,7 +416,7 @@ theorem runsS_dom : ∀ {p : ℕ} {s : Stmt} {q' : ℕ} {s' : Stmt} {c' : Ctx} {
       · omega
       · exact .inr (.inl ⟨h0, runs_dom rfl h h1 h2 hr⟩)
       · have := runsL_range hr; omega
-  | p, .ite x z n, q', s', c', q, .nonzero h, h1, h2, hr => by
+  | p, _, q', s', c', q, @AtS.nonzero _ x z n _ _ _ h, h1, h2, hr => by
       have hq' := atL_range h
       have he := atL_e rfl h
       simp only [RunsS] at hr ⊢
@@ -405,12 +424,13 @@ theorem runsS_dom : ∀ {p : ℕ} {s : Stmt} {q' : ℕ} {s' : Stmt} {c' : Ctx} {
       · omega
       · have := runsL_range hr; omega
       · exact .inr (.inr ⟨h0, runs_dom rfl h h1 h2 hr⟩)
-  | p, .match_ x arms, q', s', c', q, .arm h, h1, h2, hr => by
+  | p, _, q', s', c', q, @AtS.arm _ x arms _ _ _ h, h1, h2, hr => by
       have hq' := atA_range h
       simp only [RunsS] at hr ⊢
       rcases hr with rfl | hr
       · omega
       · exact .inr (runsA_dom h h1 h2 hr)
+termination_by structural _ s => s
 
 theorem runsA_dom : ∀ {t a : ℕ} {bs : List (List Stmt)} {q' : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ}
     {x : V} {j : ℕ}, AtA t a bs q' s' c' → q' ≤ q → q < c'.e → RunsA σ x j a bs q → RunsA σ x j a bs q'
@@ -426,6 +446,7 @@ theorem runsA_dom : ∀ {t a : ℕ} {bs : List (List Stmt)} {q' : ℕ} {s' : Stm
       rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
       · have := runsL_range hr; omega
       · exact .inr ⟨h0, runsA_dom h h1 h2 hr⟩
+termination_by structural _ _ bs => bs
 end
 
 /-! ## Exclusive arms -/
@@ -456,10 +477,11 @@ theorem runs_arm : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s : Stmt}
           · exact ⟨h1, h2⟩
           · omega
         · exact runs_arm h hy hz h1 h2
+termination_by structural _ _ ss => ss
 
 theorem runsS_arm : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx} {z : ℕ},
     AtS p s y s' c' → RunsS σ p s y → RunsS σ p s z → c'.t < z → z < c'.a → False
-  | p, .ite x zb nb, y, s', c', z, .zero h, hy, hz, h1, h2 => by
+  | p, _, y, s', c', z, @AtS.zero _ x zb nb _ _ _ h, hy, hz, h1, h2 => by
       have hb := atS_ctx (.zero (x := x) (n := nb) h)
       have hr := atL_range h
       simp only [RunsS] at hy hz
@@ -470,7 +492,7 @@ theorem runsS_arm : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx} {z
         · have := runs_arm h hy hz h1 h2; simp at this; omega
         · exact h0' h0
       · have := runsL_range hy; omega
-  | p, .ite x zb nb, y, s', c', z, .nonzero h, hy, hz, h1, h2 => by
+  | p, _, y, s', c', z, @AtS.nonzero _ x zb nb _ _ _ h, hy, hz, h1, h2 => by
       have hb := atS_ctx (.nonzero (x := x) (z := zb) h)
       have hr := atL_range h
       simp only [RunsS] at hy hz
@@ -481,7 +503,7 @@ theorem runsS_arm : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx} {z
         · omega
         · exact h0 h0'
         · have := runs_arm h hy hz h1 h2; have := runsL_range hz; simp at *; omega
-  | p, .match_ x arms, y, s', c', z, .arm h, hy, hz, h1, h2 => by
+  | p, _, y, s', c', z, @AtS.arm _ x arms _ _ _ h, hy, hz, h1, h2 => by
       have hb := atA_ctx h (Nat.lt_succ_self _)
       have hr := atA_range h
       simp only [RunsS] at hy hz
@@ -490,6 +512,7 @@ theorem runsS_arm : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx} {z
       · rcases hz with rfl | hz
         · omega
         · exact runsA_arm h hy hz h1 h2 (by omega)
+termination_by structural _ s => s
 
 theorem runsA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {y : ℕ} {s' : Stmt} {c' : Ctx} {z : ℕ}
     {x : V} {j : ℕ}, AtA t a bs y s' c' → RunsA σ x j a bs y → RunsA σ x j a bs z →
@@ -510,6 +533,7 @@ theorem runsA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {y : ℕ} {s' : Stmt
       · rcases hz with ⟨h0', -⟩ | ⟨-, hz⟩
         · exact h0 h0'
         · exact runsA_arm h hy hz h1 h2 (runsA_range hz).1
+termination_by structural _ _ bs => bs
 end
 
 /-! ## Localization -/
@@ -536,29 +560,31 @@ theorem runsL_loc : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stmt
       rcases hr with hr | ⟨-, hr⟩
       · have := runsS_range hr; omega
       · exact runsL_loc h h1 h2 hr
+termination_by structural _ _ ss => ss
 
 theorem runsS_loc : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ},
     AtS p s t s' c' → t ≤ q → q < t + size s' → RunsS σ p s q → RunsS σ t s' q
-  | p, .ite x z n, t, s', c', q, .zero h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.zero _ x z n _ _ _ h, h1, h2, hr => by
       have := atL_range h; have := atL_sub h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
       · omega
       · exact runsL_loc h h1 h2 hr
       · have := runsL_range hr; omega
-  | p, .ite x z n, t, s', c', q, .nonzero h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.nonzero _ x z n _ _ _ h, h1, h2, hr => by
       have := atL_range h; have := atL_sub h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
       · omega
       · have := runsL_range hr; omega
       · exact runsL_loc h h1 h2 hr
-  | p, .match_ x arms, t, s', c', q, .arm h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.arm _ x arms _ _ _ h, h1, h2, hr => by
       have := atA_range h
       simp only [RunsS] at hr
       rcases hr with rfl | hr
       · omega
       · exact runsA_loc h h1 h2 hr
+termination_by structural _ s => s
 
 theorem runsA_loc : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ} {x : V} {j : ℕ},
     AtA t0 a bs t s c' → t ≤ q → q < t + size s → RunsA σ x j a bs q → RunsS σ t s q
@@ -574,6 +600,7 @@ theorem runsA_loc : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt
       rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
       · have := runsL_range hr; omega
       · exact runsA_loc h h1 h2 hr
+termination_by structural _ _ bs => bs
 end
 
 /-- **A run position in an `ite`'s zero branch**: its guard is `0`. -/
@@ -705,29 +732,31 @@ theorem runsL_after : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : St
       rcases hr with hr | ⟨-, hr⟩
       · have := runsS_range hr; omega
       · exact runsL_after h h1 h2 hr
+termination_by structural _ _ ss => ss
 
 theorem runsS_after : ∀ {p : ℕ} {s : Stmt} {t : ℕ} {s' : Stmt} {c' : Ctx} {q : ℕ},
     AtS p s t s' c' → t + size s' ≤ q → q < c'.e → RunsS σ p s q → Falls (walk1 σ s')
-  | p, .ite x z n, t, s', c', q, .zero h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.zero _ x z n _ _ _ h, h1, h2, hr => by
       have := atL_range h; have := atL_e rfl h; have := size_pos s'
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
       · omega
       · exact runsL_after h h1 h2 hr
       · have := runsL_range hr; omega
-  | p, .ite x z n, t, s', c', q, .nonzero h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.nonzero _ x z n _ _ _ h, h1, h2, hr => by
       have := atL_range h; have := atL_e rfl h; have := size_pos s'
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨-, hr⟩ | ⟨-, hr⟩
       · omega
       · have := runsL_range hr; omega
       · exact runsL_after h h1 h2 hr
-  | p, .match_ x arms, t, s', c', q, .arm h, h1, h2, hr => by
+  | p, _, t, s', c', q, @AtS.arm _ x arms _ _ _ h, h1, h2, hr => by
       have := atA_range h; have := size_pos s'
       simp only [RunsS] at hr
       rcases hr with rfl | hr
       · omega
       · exact runsA_after h h1 h2 hr
+termination_by structural _ s => s
 
 theorem runsA_after : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c' : Ctx} {q : ℕ} {x : V} {j : ℕ},
     AtA t0 a bs t s c' → t + size s ≤ q → q < c'.e → RunsA σ x j a bs q → Falls (walk1 σ s)
@@ -743,6 +772,7 @@ theorem runsA_after : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : St
       rcases hr with ⟨-, hr⟩ | ⟨-, hr⟩
       · have := runsL_range hr; omega
       · exact runsA_after h h1 h2 hr
+termination_by structural _ _ bs => bs
 end
 
 /-! ## Events -/
@@ -846,6 +876,7 @@ theorem walk1_evs : ∀ (p : ℕ) (s : Stmt) {e : Ev}, e ∈ (walk1 σ s).evs �
       simp only [walk1] at h
       exact .inl (pick_evs fs 0 h)
   | p, .ret vs, e, h => by simp [walk1, Out.evs] at h
+termination_by structural _ s => s
 
 theorem walk_evs : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {e : Ev}, e ∈ (walk σ ss).evs →
     ∃ q s c', AtL c p ss q s c' ∧ RunsL σ p ss q ∧ EvOf s e
@@ -858,6 +889,7 @@ theorem walk_evs : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {e : Ev}, e ∈ (wal
         · exact ⟨q, s', c', .inside h1, .inl h2, h3⟩
       · obtain ⟨q, s', c', h1, h2, h3⟩ := walk_evs c (p + size s) ss h
         exact ⟨q, s', c', .tail h1, .inr ⟨hf, h2⟩, h3⟩
+termination_by structural _ _ ss => ss
 
 theorem walkArms_evs : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ) {e : Ev},
     e ∈ (walkArms σ x j bs).evs → ∃ q s c', AtA t a bs q s c' ∧ RunsA σ x j a bs q ∧ EvOf s e
@@ -869,6 +901,7 @@ theorem walkArms_evs : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ)
         exact ⟨q, s, c', .here h1, by simp only [RunsA]; exact .inl ⟨h0, h2⟩, h3⟩
       · obtain ⟨q, s, c', h1, h2, h3⟩ := walkArms_evs t x bs (j + 1) (a + sizeL b) h
         exact ⟨q, s, c', .next h1, by simp only [RunsA]; exact .inr ⟨h0, h2⟩, h3⟩
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -895,6 +928,7 @@ theorem walk1_ret : ∀ (p : ℕ) (s : Stmt) {es : List Ev} {vs : List V}, walk1
   | p, .callIf .., _, _, h => by simp [walk1] at h
   | p, .dispatch x fs args rets, _, _, h => by simp only [walk1] at h; exact (pick_ret fs 0 h).elim
   | p, .ret vs', es, vs, h => by simp only [walk1, Out.ret.injEq] at h; exact .inl (by rw [h.2])
+termination_by structural _ s => s
 
 theorem walk_ret : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {es : List Ev} {vs : List V},
     walk σ ss = .ret es vs → ∃ q c', AtL c p ss q (.ret vs) c' ∧ RunsL σ p ss q
@@ -915,6 +949,7 @@ theorem walk_ret : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {es : List Ev} {vs :
         · exact ⟨p, c, .head c p _ ss, .inl (runsS_self σ p _)⟩
         · exact ⟨q, c', .inside h3, .inl h4⟩
       | stuck => rw [h1] at h; simp [Out.seq] at h
+termination_by structural _ _ ss => ss
 
 theorem walkArms_ret : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ) {es : List Ev} {vs : List V},
     walkArms σ x j bs = .ret es vs → ∃ q c', AtA t a bs q (.ret vs) c' ∧ RunsA σ x j a bs q
@@ -926,6 +961,7 @@ theorem walkArms_ret : ∀ (t : ℕ) (x : V) (bs : List (List Stmt)) (j a : ℕ)
         exact ⟨q, c', .here h1, by simp only [RunsA]; exact .inl ⟨h0, h2⟩⟩
       · obtain ⟨q, c', h1, h2⟩ := walkArms_ret t x bs (j + 1) (a + sizeL b) h
         exact ⟨q, c', .next h1, by simp only [RunsA]; exact .inr ⟨h0, h2⟩⟩
+termination_by structural _ _ bs => bs
 end
 
 /-! ## Every position holds a statement -/
@@ -943,6 +979,7 @@ theorem atL_exists : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) (q : ℕ), p ≤ q
         exact ⟨s', c', .inside h⟩
       · obtain ⟨s', c', h⟩ := atL_exists c (p + size s) ss q (by omega) (by omega)
         exact ⟨s', c', .tail h⟩
+termination_by structural _ _ ss => ss
 
 theorem atS_exists : ∀ (p : ℕ) (s : Stmt) (q : ℕ), p < q → q < p + size s → ∃ s' c', AtS p s q s' c'
   | p, .ite x z n, q, h1, h2 => by
@@ -962,6 +999,7 @@ theorem atS_exists : ∀ (p : ℕ) (s : Stmt) (q : ℕ), p < q → q < p + size 
   | p, .callIf .., q, h1, h2 => by simp only [size] at h2; omega
   | p, .dispatch .., q, h1, h2 => by simp only [size] at h2; omega
   | p, .ret _, q, h1, h2 => by simp only [size] at h2; omega
+termination_by structural _ s => s
 
 theorem atA_exists : ∀ (t a : ℕ) (bs : List (List Stmt)) (q : ℕ), a ≤ q → q < a + sizeA bs →
     ∃ s c', AtA t a bs q s c'
@@ -973,92 +1011,7 @@ theorem atA_exists : ∀ (t a : ℕ) (bs : List (List Stmt)) (q : ℕ), a ≤ q 
         exact ⟨s, c', .here h⟩
       · obtain ⟨s, c', h⟩ := atA_exists t (a + sizeL b) bs q (by omega) (by omega)
         exact ⟨s, c', .next h⟩
-end
-
-/-! ## A run atom is an event -/
-
-theorem pre_ne_stuck {es : List Ev} {o : Out} (h : o.pre es ≠ .stuck) : o ≠ .stuck := by
-  rintro rfl; exact h rfl
-
-theorem evs_pre_right {es : List Ev} {o : Out} {e : Ev} (h : e ∈ o.evs) : e ∈ (o.pre es).evs := by
-  cases o <;> simp_all [Out.pre, Out.evs]
-
-mutual
-/-- **A run atom is an event** of a path that does not get stuck. -/
-theorem runs_atom : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {a : Core.Atom} {c' : Ctx},
-    AtL c p ss q (.atom a) c' → RunsL σ p ss q → walk σ ss ≠ .stuck → Ev.atom a ∈ (walk σ ss).evs
-  | _, _, _ :: ss, _, _, _, .head .., _, hw => by
-      simp only [walk, walk1, Out.seq] at hw ⊢
-      cases h2 : walk σ ss <;> simp_all [Out.pre, Out.evs]
-  | _, p, s :: ss, q, a, c', .inside h, hr, hw => by
-      have hb := atS_range h
-      simp only [RunsL] at hr
-      rcases hr with hr | ⟨-, hr⟩
-      · simp only [walk] at hw ⊢
-        have h1' := runsS_atom h hr
-        cases h1 : walk1 σ s with
-        | fall es =>
-          have := h1' (by rw [h1]; exact fun h ↦ nomatch h); rw [h1] at this
-          simp only [h1, Out.seq] at hw ⊢
-          cases h2 : walk σ ss <;> simp_all [Out.pre, Out.evs]
-        | ret es vs =>
-          have := h1' (by rw [h1]; exact fun h ↦ nomatch h); rw [h1] at this
-          simpa [h1, Out.seq] using this
-        | stuck => simp [h1, Out.seq] at hw
-      · have := runsL_range hr; omega
-  | _, p, s :: ss, q, a, c', .tail h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsL] at hr
-      rcases hr with hr | ⟨⟨es, hf⟩, hr⟩
-      · have := runsS_range hr; omega
-      · simp only [walk, hf, Out.seq] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-
-theorem runsS_atom : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {a : Core.Atom} {c' : Ctx},
-    AtS p s q (.atom a) c' → RunsS σ p s q → walk1 σ s ≠ .stuck → Ev.atom a ∈ (walk1 σ s).evs
-  | p, .ite x z n, q, a, c', .zero h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
-      · omega
-      · simp only [walk1, h0, ↓reduceIte] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-      · have := runsL_range hr; omega
-  | p, .ite x z n, q, a, c', .nonzero h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
-      · omega
-      · have := runsL_range hr; omega
-      · simp only [walk1, h0, ↓reduceIte] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-  | p, .match_ x arms, q, a, c', .arm h, hr, hw => by
-      have hb := atA_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | hr
-      · omega
-      · simp only [walk1] at hw ⊢
-        exact runsA_atom h hr hw
-
-theorem runsA_atom : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {at' : Core.Atom} {c' : Ctx} {x : V} {j : ℕ},
-    AtA t a bs q (.atom at') c' → RunsA σ x j a bs q → walkArms σ x j bs ≠ .stuck →
-      Ev.atom at' ∈ (walkArms σ x j bs).evs
-  | t, a, b :: bs, q, at', c', x, j, .here h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsA] at hr
-      rcases hr with ⟨h0, hr⟩ | ⟨-, hr⟩
-      · unfold walkArms at hw ⊢
-        simp only [h0, ↓reduceIte] at hw ⊢
-        exact runs_atom h hr hw
-      · have := runsA_range hr; omega
-  | t, a, b :: bs, q, at', c', x, j, .next h, hr, hw => by
-      have hb := atA_range h
-      simp only [RunsA] at hr
-      rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
-      · have := runsL_range hr; omega
-      · unfold walkArms at hw ⊢
-        simp only [h0, ↓reduceIte] at hw ⊢
-        exact runsA_atom h hr hw
+termination_by structural _ _ bs => bs
 end
 
 /-! ## A body's values, by position -/
@@ -1076,6 +1029,7 @@ theorem uses_at : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {v : V}, v ∈ Stmt.u
         · exact ⟨q, s', c', .inside h1, h2⟩
       · obtain ⟨q, s', c', h1, h2⟩ := uses_at c (p + size s) ss h
         exact ⟨q, s', c', .tail h1, h2⟩
+termination_by structural _ _ ss => ss
 
 theorem usesS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.uses s →
     v ∈ names s ∨ ∃ q s' c', AtS p s q s' c' ∧ v ∈ names s'
@@ -1098,6 +1052,7 @@ theorem usesS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.uses s →
   | p, .callIf .., v, h => .inl (by simpa [Stmt.uses, names] using h)
   | p, .dispatch .., v, h => .inl (by simpa [Stmt.uses, names] using h)
   | p, .ret _, v, h => .inl (by simpa [Stmt.uses, names] using h)
+termination_by structural _ s => s
 
 theorem usesA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.usesArms bs →
     ∃ q s c', AtA t a bs q s c' ∧ v ∈ names s
@@ -1109,6 +1064,7 @@ theorem usesA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.u
         exact ⟨q, s, c', .here h1, h2⟩
       · obtain ⟨q, s, c', h1, h2⟩ := usesA_at t (a + sizeL b) bs h
         exact ⟨q, s, c', .next h1, h2⟩
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -1124,6 +1080,7 @@ theorem tmps_at : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {v : V}, v ∈ Stmt.t
         · exact ⟨q, a, c', .inside h1, h2⟩
       · obtain ⟨q, a, c', h1, h2⟩ := tmps_at c (p + size s) ss h
         exact ⟨q, a, c', .tail h1, h2⟩
+termination_by structural _ _ ss => ss
 
 theorem tmpsS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.tmps s →
     (∃ a, s = .atom a ∧ v ∈ atomTmps a) ∨ ∃ q a c', AtS p s q (.atom a) c' ∧ v ∈ atomTmps a
@@ -1143,6 +1100,7 @@ theorem tmpsS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.tmps s →
   | p, .callIf .., v, h => by simp [Stmt.tmps] at h
   | p, .dispatch .., v, h => by simp [Stmt.tmps] at h
   | p, .ret _, v, h => by simp [Stmt.tmps] at h
+termination_by structural _ s => s
 
 theorem tmpsA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.tmpsArms bs →
     ∃ q at' c', AtA t a bs q (.atom at') c' ∧ v ∈ atomTmps at'
@@ -1154,6 +1112,7 @@ theorem tmpsA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.t
         exact ⟨q, s, c', .here h1, h2⟩
       · obtain ⟨q, s, c', h1, h2⟩ := tmpsA_at t (a + sizeL b) bs h
         exact ⟨q, s, c', .next h1, h2⟩
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -1172,16 +1131,18 @@ theorem atL_inside : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stm
   | _, _, _ :: _, _, _, _, _, _, _, .tail h, .inside h', h1, _ => by
       have := atL_range h; have := atS_range h'; omega
   | _, _, _ :: _, _, _, _, _, _, _, .tail h, .tail h', h1, h2 => atL_inside h h' h1 h2
+termination_by structural _ _ ss => ss
 
 theorem atS_inside : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {s' : Stmt} {c' : Ctx},
     AtS p s0 t s c1 → AtS p s0 q s' c' → t < q → q < t + size s → AtS t s q s' c'
-  | _, .ite .., _, _, _, _, _, _, .zero h, .zero h', h1, h2 => atL_inside h h' h1 h2
-  | _, .ite .., _, _, _, _, _, _, .zero h, .nonzero h', _, h2 => by
+  | _, _, _, _, _, _, _, _, .zero h, .zero h', h1, h2 => atL_inside h h' h1 h2
+  | _, _, _, _, _, _, _, _, .zero h, .nonzero h', _, h2 => by
       have := atL_sub h; have := atL_range h'; omega
-  | _, .ite .., _, _, _, _, _, _, .nonzero h, .zero h', h1, _ => by
+  | _, _, _, _, _, _, _, _, .nonzero h, .zero h', h1, _ => by
       have := atL_range h; have := atL_range h'; omega
-  | _, .ite .., _, _, _, _, _, _, .nonzero h, .nonzero h', h1, h2 => atL_inside h h' h1 h2
-  | _, .match_ .., _, _, _, _, _, _, .arm h, .arm h', h1, h2 => atA_inside h h' h1 h2
+  | _, _, _, _, _, _, _, _, .nonzero h, .nonzero h', h1, h2 => atL_inside h h' h1 h2
+  | _, _, _, _, _, _, _, _, .arm h, .arm h', h1, h2 => atA_inside h h' h1 h2
+termination_by structural _ s0 => s0
 
 theorem atA_inside : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {s' : Stmt}
     {c' : Ctx}, AtA t0 a bs t s c1 → AtA t0 a bs q s' c' → t < q → q < t + size s → AtS t s q s' c'
@@ -1191,6 +1152,7 @@ theorem atA_inside : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stm
   | _, _, _ :: _, _, _, _, _, _, _, .next h, .here h', h1, _ => by
       have := atA_range h; have := atL_range h'; omega
   | _, _, _ :: _, _, _, _, _, _, _, .next h, .next h', h1, h2 => atA_inside h h' h1 h2
+termination_by structural _ _ bs => bs
 end
 
 mutual
@@ -1208,29 +1170,31 @@ theorem runsL_lift : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stm
       rcases hr with hr | ⟨hf, hr⟩
       · have := atL_range h; have := runsS_range hr; omega
       · exact .inr ⟨hf, runsL_lift h hr hq⟩
+termination_by structural _ _ ss => ss
 
 theorem runsS_lift : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ},
     AtS p s0 t s c1 → RunsS σ p s0 t → RunsS σ t s q → RunsS σ p s0 q
-  | p, .ite x z n, t, s, c1, q, .zero h, hr, hq => by
+  | p, _, t, s, c1, q, @AtS.zero _ x z n _ _ _ h, hr, hq => by
       have := atL_range h
       simp only [RunsS] at hr ⊢
       rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
       · omega
       · exact .inr (.inl ⟨h0, runsL_lift h hr hq⟩)
       · have := runsL_range hr; omega
-  | p, .ite x z n, t, s, c1, q, .nonzero h, hr, hq => by
+  | p, _, t, s, c1, q, @AtS.nonzero _ x z n _ _ _ h, hr, hq => by
       have := atL_range h
       simp only [RunsS] at hr ⊢
       rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
       · omega
       · have := runsL_range hr; omega
       · exact .inr (.inr ⟨h0, runsL_lift h hr hq⟩)
-  | p, .match_ x arms, t, s, c1, q, .arm h, hr, hq => by
+  | p, _, t, s, c1, q, @AtS.arm _ x arms _ _ _ h, hr, hq => by
       have := atA_range h
       simp only [RunsS] at hr ⊢
       rcases hr with rfl | hr
       · omega
       · exact .inr (runsA_lift h hr hq)
+termination_by structural _ s0 => s0
 
 theorem runsA_lift : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stmt} {c1 : Ctx} {q : ℕ} {x : V} {j : ℕ},
     AtA t0 a bs t s c1 → RunsA σ x j a bs t → RunsS σ t s q → RunsA σ x j a bs q
@@ -1244,6 +1208,7 @@ theorem runsA_lift : ∀ {t0 a : ℕ} {bs : List (List Stmt)} {t : ℕ} {s : Stm
       rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
       · have := atA_range h; have := runsL_range hr; omega
       · exact .inr ⟨h0, runsA_lift h hr hq⟩
+termination_by structural _ _ bs => bs
 end
 
 /-- **A block falling through: each of its top-level statements falls through.** -/
@@ -1260,16 +1225,19 @@ theorem atL_sub_e : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt
   | _, _, _ :: _, _, _, _, .head .., hc => by simp only [sizeL] at hc; omega
   | _, _, _ :: _, _, _, _, .inside h, _ => atS_sub_e h
   | _, _, _ :: _, _, _, _, .tail h, hc => atL_sub_e h (by simp only [sizeL] at hc; omega)
+termination_by structural _ _ ss => ss
 
 theorem atS_sub_e : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' → q + size s' ≤ c'.e
-  | _, .ite .., _, _, _, .zero h => atL_sub_e h rfl
-  | _, .ite .., _, _, _, .nonzero h => atL_sub_e h rfl
-  | _, .match_ .., _, _, _, .arm h => atA_sub_e h
+  | _, _, _, _, _, .zero h => atL_sub_e h rfl
+  | _, _, _, _, _, .nonzero h => atL_sub_e h rfl
+  | _, _, _, _, _, .arm h => atA_sub_e h
+termination_by structural _ s => s
 
 theorem atA_sub_e : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s : Stmt} {c : Ctx}, AtA t a bs q s c →
     q + size s ≤ c.e
   | _, _, _ :: _, _, _, _, .here h => atL_sub_e h rfl
   | _, _, _ :: _, _, _, _, .next h => atA_sub_e h
+termination_by structural _ _ bs => bs
 end
 
 /-- **The arm a `match` takes, falling through**: arm `i`, `x = g^(j + i)`, each position it runs run by the arms. -/
@@ -1295,7 +1263,7 @@ theorem atA_a_ge {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s 
     a ≤ c.a
   | _, _ :: _, _, _, _, .here h => by
       rcases atL_ctx h with rfl | h'
-      · exact le_rfl
+      · exact Nat.le_refl _
       · omega
   | _, _ :: _, _, _, _, .next h => by have := atA_a_ge h; omega
 

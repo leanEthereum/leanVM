@@ -1,7 +1,12 @@
 module
 
-public import LeanVM.Ram.Rules.Kit
+import LeanVM.Ram.Rules.Kit
 import LeanVM.Ram.Code.Call
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Repr
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Core rules: calls, closures applied, bodies

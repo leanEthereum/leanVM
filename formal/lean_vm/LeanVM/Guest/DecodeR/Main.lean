@@ -4,8 +4,183 @@ public import LeanVM.Guest.DecodeR.Sphincs
 public import LeanVM.Guest.DecodeR.Da
 public import LeanVM.Guest.Fast.Search
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+import LeanVM.Guest.Fast.DiscreteLog
+public import LeanVM.Guest.DecodeR.Cells
+import LeanVM.ToMathlib.List
+
+/-!
+# leanXMSS's check, off the sites
+
+`xmssCheckR T d L fo` reads the raw leanXMSS check `main_loop2`'s iteration makes off its frame
+`fo`, the dictionary `d` an argument: each word of its owner table at its cell (`xwR`, the site
+`xmssFrame`), the claim's cells among them, the windows' and groups' exponents off the lane table
+(`logGTR`), then each chain's and sibling's digest (`windowDigR`), eagerly, so no closure holds the
+dictionary. **`xmssCheckR_eq`**: it is `Fast.xCsA` and `Fast.xmssSigOfA` of the frame map's frame.
+-/
+
+namespace LeanVM.Guest.DecodeR
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Ram LeanVM.Guest.B1.Sig LeanVM.Guest.Located LeanVM.Guest.Ref
+
+@[expose] public section
+
+variable {κ : ℕ}
+
+/-- The word of entry `j` of leanXMSS's owner table, off `main_loop2`'s frame `fo` (`Fast.xWordA`). -/
+def xwR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (j : ℕ) : E :=
+  fwR d L fo (siteAt T.xmssFrame j)
+
+/-- The word of a grid's name (`Fast.xNameA`). -/
+def xnR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (x : XName) : E :=
+  match xNameIdx x with
+  | some j => xwR T d L fo j
+  | none => 0
+
+/-- Grid cell `k`'s word (`xGrid`), its term evaluated at the grid's names: no term built. -/
+def xGridR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) : E :=
+  if k = 0 then word 0 1 * xnR T d L fo (.edge 0)
+  else if k = 81 then xnR T d L fo (.edge 1) + word 0 1
+  else if k = 82 then word 0 (2 ^ 63)
+  else xnR T d L fo (.st k)
+
+theorem xGridR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) :
+    xGridR T d L fo k = (xGrid k).eval (xnR T d L fo) := by
+  unfold xGridR xGrid
+  split_ifs <;> rfl
+
+/-- Chain `i`'s digest at its group's arm `a` (`Fast.xChainValueA`). -/
+def xChainR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (a i : ℕ) :
+    BitVec (8 * 18) :=
+  if byteDigit a (i % 4) = 3 then
+    windowDigR ((4 + i) % 8) (xGridR T d L fo ((8 + 18 * i) / 16))
+      (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
+  else windowDigR 0 (xwR T d L fo (xStartIdx (2 * i))) (xwR T d L fo (xStartIdx (2 * i + 1)))
+
+/-- Chains `i, i + 1, …`, `n` of them, each at its group's arm (`arms`). -/
+def xChainsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (arms : Array ℕ) :
+    ℕ → ℕ → List (BitVec (8 * 18))
+  | 0, _ => []
+  | n + 1, i => xChainR T d L fo (arms.getD (i / 4) 0) i :: xChainsR T d L fo arms n (i + 1)
+
+/-- Siblings `z, z + 1, …`, `n` of them. -/
+def xSibsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ℕ → ℕ → List (BitVec (8 * 18))
+  | 0, _ => []
+  | n + 1, z =>
+    windowDigR 0 (xwR T d L fo (115 + 2 * z)) (xwR T d L fo (115 + (2 * z + 1))) ::
+      xSibsR T d L fo n (z + 1)
+
+theorem xChainsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (arms : Array ℕ) :
+    ∀ n i, xChainsR T d L fo arms n i = (List.range' i n).map fun i ↦
+      xChainR T d L fo (arms.getD (i / 4) 0) i
+  | 0, _ => rfl
+  | n + 1, i => by
+    rw [xChainsR, xChainsR_eq T d L fo arms n (i + 1), List.range'_succ, List.map_cons]
+
+theorem xSibsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : ∀ n z,
+    xSibsR T d L fo n z = (List.range' z n).map fun z ↦
+      windowDigR 0 (xwR T d L fo (115 + 2 * z)) (xwR T d L fo (115 + (2 * z + 1)))
+  | 0, _ => rfl
+  | n + 1, z => by rw [xSibsR, xSibsR_eq T d L fo n (z + 1), List.range'_succ, List.map_cons]
+
+/-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xCsA`, `Fast.xmssSigOfA`): the
+claim's cells, the third `c 2 + c 15`, and the signature. -/
+def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    List E × LeanXmss.SignatureFields :=
+  let wins := (logGTList d 256 (siteWordsR d L fo T.xmssFrame 4 8)).toArray
+  let arms := (logGTList d 256 (siteWordsR d L fo T.xmssFrame 18 12)).toArray
+  let chains := (xChainsR T d L fo arms 72 0).toArray
+  let sibs := (xSibsR T d L fo 32 0).toArray
+  (addThird (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo xC15Idx),
+    ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
+        LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
+      HashSig.ofLittleEndianBytes 18 ((xwR T d L fo 112).toBytes ++
+        [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]),
+      fun i ↦ chains.getD i.val 0,
+      fun z ↦ sibs.getD z.val 0⟩)
+
+/-! ## The reader is the frame map's -/
+
+/-- **Off the frame map's frame, the check is `Fast.xCsA` and `Fast.xmssSigOfA`**, the lane table
+holding the first `256` powers (`Lanes256`). -/
+theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : List E) :
+    xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) args []) =
+      (xCsA xmssTabs (framesR d L (fn_idx% main_loop2) args []),
+        xmssSigOfA xmssTabs (framesR d L (fn_idx% main_loop2) args [])) := by
+  have hg : (logGTR d · 256) = (logGTWith gLanes · 256) :=
+    funext (hl.logGTR_eq le_rfl)
+  generalize hσ' : framesR d L (fn_idx% main_loop2) args [] = σ
+  generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
+  have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop2) v) := fun v ↦ by
+    rw [← hσ', ← hfo, framesR_n, canon_xmss]
+  have hw : ∀ j < xWordsSize, xwR cellTabs d L fo j = xWordA xmssTabs σ j := fun j hj ↦ by
+    rw [xwR, xmssFrame_at hj, ← hσ]
+    unfold xWordA
+    rw [show xmssTabs.words = xmssWordsList.toArray from rfl, List.getD_toArray]
+  have hlg : ∀ j < xWordsSize, logGTR d (xwR cellTabs d L fo j) 256 =
+      logGTWith xmssTabs.lanes (xWordA xmssTabs σ j) 256 := fun j hj ↦ by
+    rw [hw j hj, hl.logGTR_eq le_rfl]
+    rfl
+  have hrun : ∀ n k, siteWordsR d L fo cellTabs.xmssFrame n k =
+      (List.range n).map fun i ↦ xwR cellTabs d L fo (k + i) := fun n k ↦ by
+    rw [siteWordsR_eq, List.range'_eq_map_range, List.map_map]
+    rfl
+  have hwin : ∀ w < 4, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 4 8)).toArray).getD
+      w 0 = xWinA xmssTabs σ w := fun w hw' ↦ by
+    rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hw', Function.comp_apply,
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
+    rfl
+  have harm : ∀ g < 18, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 18 12)).toArray).getD
+      g 0 = xArmA xmssTabs σ g := fun g hg' ↦ by
+    rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hg', Function.comp_apply,
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
+    rfl
+  unfold xmssCheckR
+  dsimp only
+  rw [Prod.mk.injEq]
+  refine ⟨?_, ?_⟩
+  · rw [siteWordsR_eq, ← List.range_eq_range', addThird_map_range]
+    unfold xCsA
+    refine List.map_congr_left fun j hj ↦ ?_
+    have hj := List.mem_range.1 hj
+    split
+    · exact congrArg₂ (· + ·) (hw 2 (by decide)) (hw xC15Idx (by decide))
+    · exact hw j (by unfold xWordsSize xC15Idx xStartIdx; omega)
+  · unfold xmssSigOfA
+    refine xSigFields_congr ?_ ?_ (funext fun i ↦ ?_) (funext fun z ↦ ?_)
+    · simp only [xIdxA, hwin 0 (by omega), hwin 1 (by omega), hwin 2 (by omega),
+        hwin 3 (by omega)]
+    · unfold xRandBytesA
+      rw [hw 112 (by decide), hlg 113 (by decide), hlg 114 (by decide)]
+    · have hi : i.val < 72 := i.isLt
+      have ha : xArmA xmssTabs σ (i.val / 4) < 256 := by
+        unfold xArmA; exact logGTWith_lt _ _ (by decide)
+      rw [xChainsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hi, harm _ (by omega)]
+      unfold xChainR xChainValueA xDigitA
+      split
+      · have hxn : xnR cellTabs d L fo = xNameA xmssTabs σ := by
+          funext x
+          unfold xnR xNameA
+          cases hj : xNameIdx x with
+          | none => rfl
+          | some j => exact hw j (xNameIdx_spec hj).1
+        rw [← windowDigR_eq _ (Nat.mod_lt _ (by decide)), xGridR_eq, xGridR_eq, hxn]
+        rfl
+      · rw [← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+          hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
+        rfl
+    · have hz : z.val < 32 := z.isLt
+      rw [xSibsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hz,
+        ← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+        hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
+      rfl
+
+end
+
+end LeanVM.Guest.DecodeR
 
 /-!
 # `main`'s readers, off the sites
@@ -15,12 +190,15 @@ is `End.mainValWith`'s value `k` (`mw_eq`). Off them and the memory, the diction
 argument:
 
 * `decIvR`, `decStmtR`: the IV and the statement (`B1.Main.decIv`, `decStmt`), a table's
-  claims read slot by slot (`xmssRunR`, `sphincsRunR`);
+  claims read slot by slot (`claimRunR`, five cells a slot), each read as a key and a message
+  (`LeanXmssClaim.ofClaim`, `LeanSphincsClaim.ofClaim`);
 * the coverage table's marks read once (`marksR`), each region's sorted (`regionR`,
-  `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`), the raw signatures'
-  slots (`slotIn`, `B1.Main.slotOf`);
-* the raw signatures (`rawXmssR`, `rawSphincsR`), the direct DA check (`daOptR`), the batching's
-  hints (`aggHintsR`).
+  `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
+* the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the direct DA
+  check (`daOptR`), the batching's hints (`aggHintsR`).
+
+The specification reads the memory through the reader of the dictionary's memory
+(`(rdR d L)`, the one `decodeR` reads).
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -60,86 +238,77 @@ theorem limb0_mul_gen_pow (p : E) (n : ℕ) : (p * gen ^ n).limb 0 = p.limb 0 * 
 
 theorem readCells_eq (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
     readCells (rdR d L) p n = wordsFromR d L (p.limb 0) n := by
-  rw [wordsFromR_eq, wordsFrom_eq]
+  rw [wordsFromR_eq d L, wordsFrom_eq]
   rfl
 
 theorem cellAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) :
     cellAt (rdR d L) p k = wordR d L (p.limb 0 * addressOfIndex k) := rfl
 
-/-- The leanXMSS claim of the slot at `x`. -/
-def xmssAtR (d : Dict) (L : MemoryImage κ) (x : K) : LeanXmssClaim :=
-  let c := wordsFromR d L x 4
-  Sig.xmssClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0)
+/-- The claim of the five cells from the cell at `x`. -/
+def claimFromR (d : Dict) (L : MemoryImage κ) (x : K) : Claim :=
+  let x1 := x * Parameters.g
+  let x2 := x1 * Parameters.g
+  let x3 := x2 * Parameters.g
+  let x4 := x3 * Parameters.g
+  #v[wordR d L x, wordR d L x1, wordR d L x2, wordR d L x3, wordR d L x4]
 
-/-- The leanSPHINCS claim of the slot at `x`. -/
-def sphincsAtR (d : Dict) (L : MemoryImage κ) (x : K) : LeanSphincsClaim :=
-  let c := wordsFromR d L x 4
-  Sig.sphincsClaimOf (c.getD 0 0) (c.getD 1 0) (c.getD 2 0) (c.getD 3 0)
-
-theorem xmssAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
-    xmssAt (rdR d L) p s = xmssAtR d L (p.limb 0 * addressOfIndex (4 * s)) := by
-  rw [xmssAt, xmssAtR, slotCells, readCells_eq, limb0_mul_gen_pow]
-
-theorem sphincsAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
-    sphincsAt (rdR d L) p s = sphincsAtR d L (p.limb 0 * addressOfIndex (4 * s)) := by
-  rw [sphincsAt, sphincsAtR, slotCells, readCells_eq, limb0_mul_gen_pow]
-
-/-- The leanXMSS claims of `n` consecutive slots from `x`, each `step` further. -/
-def xmssRunR (d : Dict) (L : MemoryImage κ) (step : K) : K → ℕ → List LeanXmssClaim
-  | _, 0 => []
-  | x, n + 1 => xmssAtR d L x :: xmssRunR d L step (x * step) n
-
-/-- The leanSPHINCS claims of `n` consecutive slots (`xmssRunR`). -/
-def sphincsRunR (d : Dict) (L : MemoryImage κ) (step : K) : K → ℕ → List LeanSphincsClaim
-  | _, 0 => []
-  | x, n + 1 => sphincsAtR d L x :: sphincsRunR d L step (x * step) n
-
-/-- The leanXMSS claims of the slots `ss` of the table at `a`. -/
-def xmssSlotsR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List LeanXmssClaim
-  | [] => []
-  | s :: ss => xmssAtR d L (a * addressOfIndex (4 * s)) :: xmssSlotsR d L a ss
-
-/-- The leanSPHINCS claims of the slots `ss` of the table at `a`. -/
-def sphincsSlotsR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List LeanSphincsClaim
-  | [] => []
-  | s :: ss => sphincsAtR d L (a * addressOfIndex (4 * s)) :: sphincsSlotsR d L a ss
-
-theorem gpow_four_succ (a : K) (s : ℕ) :
-    a * addressOfIndex (4 * s) * addressOfIndex 4 = a * addressOfIndex (4 * (s + 1)) := by
+theorem mul_addressOfIndex_g (a : K) (m : ℕ) :
+    a * addressOfIndex m * Parameters.g = a * addressOfIndex (m + 1) := by
   rw [mul_assoc]
-  show a * (g ^ (4 * s) * g ^ 4) = a * g ^ (4 * (s + 1))
-  rw [← pow_add]
-  ring_nf
+  exact congrArg (a * ·) (pow_succ _ _).symm
 
-theorem xmssRunR_eq (d : Dict) (L : MemoryImage κ) (p : E) : ∀ n s,
-    xmssRunR d L (addressOfIndex 4) (p.limb 0 * addressOfIndex (4 * s)) n =
-      (List.range' s n).map (xmssAt (rdR d L) p)
+theorem claimFromR_eq (d : Dict) (L : MemoryImage κ) (a : K) (m : ℕ) :
+    claimFromR d L (a * addressOfIndex m) =
+      Vector.ofFn fun i : Fin 5 ↦ wordR d L (a * addressOfIndex (m + i)) := by
+  simp only [claimFromR, mul_addressOfIndex_g]
+  apply Vector.ext
+  intro i hi
+  rw [Vector.getElem_ofFn]
+  rcases i with _ | _ | _ | _ | _ | i <;> first | omega | rfl
+
+/-- The claim of slot `s` of the table at `a` (`claimAt`): its five cells. -/
+def claimAtR (d : Dict) (L : MemoryImage κ) (a : K) (s : ℕ) : Claim :=
+  claimFromR d L (a * addressOfIndex (5 * s))
+
+theorem claimAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
+    claimAt (rdR d L) p s = claimAtR d L (p.limb 0) s := by
+  rw [claimAtR, claimFromR_eq]
+  rfl
+
+/-- The claims of `n` consecutive slots from the cell at `x`, a slot five cells. -/
+def claimRunR (d : Dict) (L : MemoryImage κ) : K → ℕ → List Claim
+  | _, 0 => []
+  | x, n + 1 => claimFromR d L x ::
+    claimRunR d L (x * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) n
+
+/-- The claims of the slots `ss` of the table at `a`. -/
+def claimsR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List Claim
+  | [] => []
+  | s :: ss => claimAtR d L a s :: claimsR d L a ss
+
+theorem claimRunR_eq (d : Dict) (L : MemoryImage κ) (a : K) : ∀ n s,
+    claimRunR d L (a * addressOfIndex (5 * s)) n = (List.range' s n).map (claimAtR d L a)
   | 0, _ => rfl
   | n + 1, s => by
-    rw [xmssRunR, gpow_four_succ, xmssRunR_eq d L p n (s + 1), List.range'_succ, List.map_cons,
-      xmssAt_eq]
+    rw [claimRunR]
+    simp only [mul_addressOfIndex_g]
+    rw [show 5 * s + 1 + 1 + 1 + 1 + 1 = 5 * (s + 1) by omega, claimRunR_eq d L a n (s + 1),
+      List.range'_succ, List.map_cons]
+    rfl
 
-theorem sphincsRunR_eq (d : Dict) (L : MemoryImage κ) (p : E) : ∀ n s,
-    sphincsRunR d L (addressOfIndex 4) (p.limb 0 * addressOfIndex (4 * s)) n =
-      (List.range' s n).map (sphincsAt (rdR d L) p)
-  | 0, _ => rfl
-  | n + 1, s => by
-    rw [sphincsRunR, gpow_four_succ, sphincsRunR_eq d L p n (s + 1), List.range'_succ,
-      List.map_cons, sphincsAt_eq]
+theorem claimRunR_range (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
+    claimRunR d L (p.limb 0) n = (List.range n).map (claimAt (rdR d L) p) := by
+  have h := claimRunR_eq d L (p.limb 0) n 0
+  rw [show p.limb 0 * addressOfIndex (5 * 0) = p.limb 0 from by
+    show p.limb 0 * Parameters.g ^ (5 * 0) = _
+    rw [Nat.mul_zero, pow_zero, mul_one], ← List.range_eq_range'] at h
+  rw [h]
+  exact List.map_congr_left fun s _ ↦ (claimAt_eq d L p s).symm
 
-theorem xmssSlotsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
-    ∀ ss, xmssSlotsR d L (p.limb 0) ss = ss.map (xmssAt (rdR d L) p)
+theorem claimsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
+    ∀ ss, claimsR d L (p.limb 0) ss = ss.map (claimAt (rdR d L) p)
   | [] => rfl
-  | s :: ss => by rw [xmssSlotsR, xmssSlotsR_eq d L p ss, List.map_cons, xmssAt_eq]
-
-theorem sphincsSlotsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
-    ∀ ss, sphincsSlotsR d L (p.limb 0) ss = ss.map (sphincsAt (rdR d L) p)
-  | [] => rfl
-  | s :: ss => by rw [sphincsSlotsR, sphincsSlotsR_eq d L p ss, List.map_cons, sphincsAt_eq]
-
-theorem gpow_four_zero (a : K) : a * addressOfIndex (4 * 0) = a := by
-  show a * g ^ (4 * 0) = a
-  rw [Nat.mul_zero, pow_zero, mul_one]
+  | s :: ss => by rw [claimsR, claimsR_eq d L p ss, List.map_cons, claimAt_eq]
 
 /-- The DA digest of slot `k` of the digests at `p` (`daDigestAt`). -/
 def daDigestR (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) : Digest256 :=
@@ -155,10 +324,10 @@ def decIvR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Digest256 :=
 /-- **The statement** (`decStmt`). -/
 def decStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
     NodeStatement :=
-  ⟨⟨xmssRunR d L (addressOfIndex 4) ((mw T d L (val% «main» "lx_table")).limb 0)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[0]"))),
-    sphincsRunR d L (addressOfIndex 4) ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[3]"))),
+  ⟨⟨(claimRunR d L ((mw T d L (val% «main» "lx_table")).limb 0)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[0]")))).map LeanXmssClaim.ofClaim,
+    (claimRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[3]")))).map LeanSphincsClaim.ofClaim,
     daDigestR d L (mw T d L (val% «main» "da_digests"))
       (gLogR d dl₀ (mw T d L (val% «main» "da_pick")))⟩,
    deferOfCells (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)⟩
@@ -167,22 +336,11 @@ theorem decIvR_eq (d : Dict) (L : MemoryImage κ) :
     decIvR cellTabs d L = decIv (End.mainValWith (rdR d L)) := by
   rw [decIvR, decIv, mw_eq, mw_eq]
 
-theorem xmssRunR_range (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
-    xmssRunR d L (addressOfIndex 4) (p.limb 0) n = (List.range n).map (xmssAt (rdR d L) p) := by
-  have h := xmssRunR_eq d L p n 0
-  rwa [gpow_four_zero, ← List.range_eq_range'] at h
-
-theorem sphincsRunR_range (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
-    sphincsRunR d L (addressOfIndex 4) (p.limb 0) n =
-      (List.range n).map (sphincsAt (rdR d L) p) := by
-  have h := sphincsRunR_eq d L p n 0
-  rwa [gpow_four_zero, ← List.range_eq_range'] at h
-
 theorem decStmtR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀))
     (L : MemoryImage κ) :
     decStmtR cellTabs d L dl₀ = decStmt (End.mainValWith (rdR d L)) (rdR d L) := by
-  simp only [decStmtR, decStmt, mw_eq, gLogR_eq hdl, xmssRunR_range, sphincsRunR_range,
-    readCells_eq]
+  simp only [decStmtR, decStmt, mw_eq d L, gLogR_eq hdl, claimRunR_range d L,
+    readCells_eq d L, List.map_map]
   rfl
 
 /-! ## The coverage table -/
@@ -240,9 +398,10 @@ def kidStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
   let w := (mw T d L (val% «main» "written")).limb 0
   let a := gLogR d dl₀ (wordR d L (w * addressOfIndex c))
   let b := gLogR d dl₀ (wordR d L (w * addressOfIndex (c + 1)))
-  ⟨⟨xmssSlotsR d L ((mw T d L (val% «main» "lx_table")).limb 0) (kidSlotsIn tx.1 tx.2 a b),
-    sphincsSlotsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
-      (kidSlotsIn ts.1 ts.2 (a + countIn tx.1 a b) b),
+  ⟨⟨(claimsR d L ((mw T d L (val% «main» "lx_table")).limb 0) (kidSlotsIn tx.1 tx.2 a b)).map
+      LeanXmssClaim.ofClaim,
+    (claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (kidSlotsIn ts.1 ts.2 (a + countIn tx.1 a b) b)).map LeanSphincsClaim.ofClaim,
     daDigestR d L (mw T d L (val% «main» "da_digests")) c⟩,
    deferOfCells (wordsFromR d L
      ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)⟩
@@ -290,42 +449,41 @@ theorem kidStmtR_eq (c : ℕ) :
   rw [regionsR_eq hdl L]
   simp only [kidStmtR, kidStmt, kidSlotsIn_regionR (regionsR_fst hdl L),
     kidSlotsIn_regionR (regionsR_snd hdl L), countIn_regionR (regionsR_fst hdl L), mw_eq,
-    gLogR_eq hdl, xmssSlotsR_eq, sphincsSlotsR_eq, readCells_eq, limb0_mul_gen_pow]
+    gLogR_eq hdl, claimsR_eq d L, readCells_eq d L, limb0_mul_gen_pow, List.map_map]
   rfl
 
 end Kids
 
 /-! ## The raw signatures, the direct DA check, the hints -/
 
+/-- `main`'s window table (`tabsW`). -/
+def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
+  mw T d L (val% «main» "g_squares") * word 133823759239872512 0
+
 /-- `main_loop2`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
-  mwList T d L ([val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
-    val% «main» "lx_table"] ++ (List.range 51).map fun j ↦ (val% «main» "lx_tags[0]") + j)
+  mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
+    val% «main» "lx_table"] ++ [tabsR T d L]
 
-/-- The raw leanXMSS signatures of the marks `j, j + 1, …`, `n` of them, `x = g^j`: each the
-claim of the slot holding its mark (`tx`), with the signature of `main_loop2`'s iteration. -/
-def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
-    (tx : Array ℕ × Array ℕ) (la : List E) (lx : K) :
-    ℕ → E → ℕ → List (LeanXmssClaim × LeanXmss.Signature)
-  | 0, _, _ => []
-  | n + 1, x, j =>
-    (xmssAtR d L (lx * addressOfIndex (4 * slotIn tx.1 tx.2 j)),
-      xmssSigR T d L (frR d (fn_idx% main_loop2) (x :: la) [])) ::
-      rawXmssR T d L tx la lx n (x * gen) (j + 1)
+/-- `main_loop3`'s arguments after its counter (`l3Args`). -/
+def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
+  mwList T d L [val% «main» "meta[5]", val% «main» "lean_sphincs_slots_g", val% «main» "sp_cover",
+    val% «main» "meta[2]", val% «main» "lean_sphincs_table"] ++ [tabsR T d L]
 
-/-- The raw leanSPHINCS signatures of the marks `m + j, …`, `n` of them: each the claim of the
-slot holding its mark (`ts`), with the signature `verify_sig_lean_sphincs` checks at the slot's
-address (`g^(4s)` computed once). -/
-def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
-    (ts : Array ℕ × Array ℕ) (ls bb : E) (m : ℕ) :
-    ℕ → ℕ → List (LeanSphincsClaim × Sphincs.Signature)
+/-- The raw leanXMSS checks of `main_loop2`'s iterations from `x`, `n` of them, each `gen` the
+last's: each one's cells and signature (`xmssCheckR`). -/
+def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
+    ℕ → E → List (List E × LeanXmss.SignatureFields)
   | 0, _ => []
-  | n + 1, j =>
-    let s := slotIn ts.1 ts.2 (m + j)
-    let p := addressOfIndex (4 * s)
-    (sphincsAtR d L (ls.limb 0 * p),
-      sphincsSigR T d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] [])) ::
-      rawSphincsR T d L ts ls bb m n (j + 1)
+  | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop2) (x :: la) []) ::
+    rawXmssR T d L la n (x * gen)
+
+/-- The raw leanSPHINCS checks of `main_loop3`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
+def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
+    ℕ → E → List (List E × Sphincs.Signature)
+  | 0, _ => []
+  | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop3) (x :: la) []) ::
+    rawSphincsR T d L la n (x * gen)
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -333,7 +491,7 @@ def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option 
   if gLogR d dl₀ (mw T d L (val% «main» "meta[7]")) = 1 then
     some (⟨Main.digestOfCells (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1")),
         mw T d L (val% «main» "z")⟩,
-      dvWitR T d L dl₀ (frR d (fn_idx% da_verify) [mw T d L (val% «main» "byte_bits")]
+      dvWitR T d L dl₀ (frR d (fn_idx% da_verify) [tabsR T d L]
         [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
           mw T d L (val% «main» "z")]))
   else none

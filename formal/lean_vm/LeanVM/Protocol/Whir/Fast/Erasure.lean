@@ -9,8 +9,9 @@ module
 public import LeanVM.Protocol.Whir.Fast.Descent
 public import LeanVM.Protocol.Whir.Fast.Derivative
 public import LeanVM.Protocol.Whir.Fast.LocatorWht
-import Mathlib.LinearAlgebra.Lagrange
+public import Mathlib.LinearAlgebra.Lagrange
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Whir.Fast.Subsets
 
 /-!
 # Erasure decoding
@@ -28,7 +29,6 @@ so it is the inverse transform of those values (`scaledVals`); at an erasure `e`
 Every function takes the tables `ht = hatTable` (the twiddles) and `dc = derivConsts` (the
 derivative), built once by the caller. With them, decoding on subsets (`erasureDecWith ht dc`)
 meets the descent's contract (`decSpec_erasureDecWith`): it is one-error decoding.
-`descendTraceE` is the descent with this decoder, both tables built once.
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -269,12 +269,6 @@ theorem decSpec_erasureDecWith {ht : Array (Array K)} {dc : Array K} (hht : ht =
   rw [erasureDecWith, Nat.log2_two_pow]
   exact subsetDec_eq_newtonDecC h.le _ d m QA hcols fun T hT hl h3 ↦
     interp_erasureInterp h d m QA hT hl (by omega)
-
-/-- **The descent with erasure decoding**, both tables built once. -/
-def descendTraceE (μ R : ℕ) (OAs : List AV) (tr : WhirTrace) (i : ℕ) : Option (ℕ × AV) :=
-  let ht := hatTable
-  let dc := derivConsts
-  descTraceF (erasureDecWith ht dc) ht μ R OAs tr i
 
 end
 end LeanVM.Protocol.Whir.Fast

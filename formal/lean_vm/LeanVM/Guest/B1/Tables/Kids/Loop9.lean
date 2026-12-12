@@ -8,12 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Kids.Walk
-public import LeanVM.Guest.B1.Tables.Kids.Families
 public import LeanVM.Guest.B1.Selectors.SharedTables
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables_loop0
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables_loop0` and `shared_selector_tables`, loading from a region

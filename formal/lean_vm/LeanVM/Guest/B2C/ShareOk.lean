@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B2C.ShareFacts
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckWinC
 
 /-!
 # What the sharing check gives

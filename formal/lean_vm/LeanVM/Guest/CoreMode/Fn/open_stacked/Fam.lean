@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings

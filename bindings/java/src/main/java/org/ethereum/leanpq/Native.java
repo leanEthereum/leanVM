@@ -24,13 +24,13 @@ import java.util.Objects;
 
 /** All FFM interaction is confined here; public binding classes never expose native addresses. */
 final class Native {
-    static final int PUBLIC_KEY_LENGTH = 32;
-    static final int MESSAGE_LENGTH = 32;
+    static final int PUBLIC_KEY_LENGTH = 36;
+    static final int MESSAGE_LENGTH = 36;
     static final int CLAIM_LENGTH = PUBLIC_KEY_LENGTH + MESSAGE_LENGTH;
     static final int SEED_LENGTH = 32;
-    static final int XMSS_SIGNATURE_LENGTH = 2404;
-    static final int SPHINCS_SIGNATURE_LENGTH = 7740;
-    static final int VRF_ROOT_LENGTH = 32;
+    static final int XMSS_SIGNATURE_LENGTH = 1894;
+    static final int SPHINCS_SIGNATURE_LENGTH = 5646;
+    static final int VRF_ROOT_LENGTH = 36;
 
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
@@ -49,18 +49,19 @@ final class Native {
 
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
+    private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle PROTOCOL_VERSION = downcall("lpq_protocol_version", FunctionDescriptor.of(ValueLayout.JAVA_INT));
     private static final MethodHandle LAST_ERROR = downcall("lpq_last_error", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle BUFFER_FREE = downcall("lpq_buffer_free", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, SIZE));
 
     private static final MethodHandle XMSS_GENERATE = downcall("lpq_xmss_secret_key_generate", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_FROM_BYTES = downcall("lpq_xmss_secret_key_from_bytes", BYTES_TO_HANDLE);
+    private static final MethodHandle XMSS_FROM_SEED_PRUNED = downcall("lpq_xmss_secret_key_from_seed_pruned", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_TO_BYTES = downcall("lpq_xmss_secret_key_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle XMSS_CACHE_TO_BYTES = downcall("lpq_xmss_secret_key_cache_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle XMSS_FROM_CACHE_BYTES = downcall("lpq_xmss_secret_key_from_cache_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_PUBLIC_KEY = downcall("lpq_xmss_secret_key_public_key", HANDLE_TO_BUFFER);
-    private static final MethodHandle XMSS_PREPARE = downcall("lpq_xmss_secret_key_prepare", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
-    private static final MethodHandle XMSS_SET_BOTTOM_TREE_CACHE_SIZE = downcall("lpq_xmss_secret_key_set_bottom_tree_cache_size", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE));
+    private static final MethodHandle XMSS_LEAF_INDICES = downcall("lpq_xmss_secret_key_leaf_indices", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_SIGN = downcall("lpq_xmss_secret_key_sign", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_DESTROY = downcall("lpq_xmss_secret_key_destroy", DESTROY);
     private static final MethodHandle XMSS_VERIFY = downcall("lpq_xmss_verify", VERIFY);
@@ -101,6 +102,10 @@ final class Native {
         invoke(SET_LOW_MEMORY, on ? 1 : 0);
     }
 
+    static void warmMemory(long bytes) {
+        check(status(WARM_MEMORY, bytes));
+    }
+
     static int protocolVersion() {
         return (int) invoke(PROTOCOL_VERSION);
     }
@@ -121,6 +126,14 @@ final class Native {
     static MemorySegment xmssFromBytes(byte[] bytes) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(XMSS_FROM_BYTES, copy(arena, bytes), (long) bytes.length);
+        }
+    }
+
+    static MemorySegment xmssFromSeedPruned(byte[] seed, long first, long last) {
+        int firstLeaf = u32(first, "first");
+        int lastLeaf = u32(last, "last");
+        try (Arena arena = Arena.ofConfined()) {
+            return handle(XMSS_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, firstLeaf, lastLeaf);
         }
     }
 
@@ -145,12 +158,17 @@ final class Native {
         return buffer(XMSS_PUBLIC_KEY, key);
     }
 
-    static void xmssPrepare(MemorySegment key, long leafIndex) {
-        check(status(XMSS_PREPARE, key, u32(leafIndex, "leafIndex")));
-    }
-
-    static void xmssSetBottomTreeCacheSize(MemorySegment key, int size) {
-        check(status(XMSS_SET_BOTTOM_TREE_CACHE_SIZE, key, (long) size));
+    /** The key's first and last leaf index. */
+    static long[] xmssLeafIndices(MemorySegment key) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment first = arena.allocate(ValueLayout.JAVA_INT);
+            MemorySegment last = arena.allocate(ValueLayout.JAVA_INT);
+            check(status(XMSS_LEAF_INDICES, key, first, last));
+            return new long[] {
+                Integer.toUnsignedLong(first.get(ValueLayout.JAVA_INT, 0)),
+                Integer.toUnsignedLong(last.get(ValueLayout.JAVA_INT, 0)),
+            };
+        }
     }
 
     static byte[] xmssSign(MemorySegment key, byte[] message, long leafIndex) {
@@ -230,7 +248,7 @@ final class Native {
         }
     }
 
-    /** Claims are concatenated 64-byte {@code pk|msg} records. */
+    /** Claims are concatenated 72-byte {@code pk|msg} records. */
     static MemorySegment aggregateFromBytes(byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
@@ -244,12 +262,12 @@ final class Native {
         return buffer(AGGREGATE_TO_BYTES, aggregate);
     }
 
-    /** Returns concatenated 64-byte {@code pk|msg} records. */
+    /** Returns concatenated 72-byte {@code pk|msg} records. */
     static byte[] xmssClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_XMSS_CLAIMS, aggregate);
     }
 
-    /** Returns concatenated 64-byte {@code pk|msg} records. */
+    /** Returns concatenated 72-byte {@code pk|msg} records. */
     static byte[] sphincsClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_SPHINCS_CLAIMS, aggregate);
     }
@@ -264,11 +282,11 @@ final class Native {
         }
     }
 
-    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long start, long end) {
-        int first = u32(start, "start");
-        int last = u32(end, "end");
+    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long first, long last) {
+        int firstSlot = u32(first, "first");
+        int lastSlot = u32(last, "last");
         try (Arena arena = Arena.ofConfined()) {
-            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, first, last);
+            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, firstSlot, lastSlot);
         }
     }
 

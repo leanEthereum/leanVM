@@ -13,20 +13,21 @@ def chkS(c, s):
     m = re.match(r'\.atom \(\.(\w+) (.*)\)$', s)
     op, rest = m.group(1), m.group(2)
     v = vs(rest)
-    if op in ('const', 'add', 'copy'): return c + 1
+    if op in ('const', 'add', 'copy', 'frameAddr'): return c + 1
     if op == 'mul': return c + 1
     if op == 'load': return c + 1 if v[0] == c else c
     if op in ('assertEq', 'assertInK'): return c
     if op == 'assertNe': return c + 1  # fixNe: read as the product .mul p x i
     if op == 'rangeCheck': return c + 3
-    if op == 'keccak': return c + 13
+    if op == 'keccak': return c + len(vs(re.findall(r'\[([^\[\]]*)\]', rest)[1]))  # its outputs
+    if op == 'range': return c
     if op == 'hint':
         k = re.match(r'\(\.(\w+)', rest).group(1)
         if k == 'limbs': return c + len(v) - 1
         if k in ('inverse', 'alloc', 'allocDyn', 'log2Ceil'): return c + 1
         if '.heap' in rest: return c
         if k == 'witness': return c + len(v)
-        if k in ('bits', 'bitsExp'): return c + len(v) - 1
+        if k in ('bits', 'bitsExp', 'windowsExp'): return c + len(v) - 1
     raise Exception('unknown ' + s[:80])
 def split_items(inner):
     items = []; depth = 0; cur = ''

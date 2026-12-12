@@ -504,6 +504,7 @@ mod neon {
     use primitives::field::gf2_64::aarch64::{
         pmull, pmull_hi as mul_hi_scheduled, pmull_hi_asm as mul_hi, pmull_lo_asm as mul_lo,
     };
+    use primitives::field::neon::xor3_u64;
 
     use super::*;
 
@@ -643,26 +644,28 @@ mod neon {
 
     /// Two slots at a time, their sums over the row kept in registers. The padding slots are
     /// skipped: [`extend`] never writes them, and nothing reads their sums.
+    ///
+    /// Each slot's product stays in the low lane of its own register, where its products with the
+    /// weights read it, so no lanes are interleaved. A sum's five terms are added with
+    /// `xor3_u64`: two EOR3s and an EOR where the `sha3` target feature is.
     #[inline(always)]
     pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
         unsafe {
             let w: [[uint64x2_t; 2]; 5] = std::array::from_fn(|x| std::array::from_fn(|k| vdupq_n_u64(weights[x][k])));
             for p in (0..2 * MIXED).step_by(2) {
                 let z: [uint64x2_t; 5] = std::array::from_fn(|x| load(e[x].as_ptr().add(p)));
-                let mut sums = [[vdupq_n_u64(0); 2]; 2];
-                for x in 0..5 {
+                // Per slot of the two, the products `e[x + 1] e[x + 2]`, each in its low lane.
+                let products: [[uint64x2_t; 2]; 5] = std::array::from_fn(|x| {
                     let (zb, zc) = (z[(x + 1) % 5], z[(x + 2) % 5]);
-                    let pair = vzip1q_u64(mul_lo_scheduled(zb, zc), mul_hi_scheduled(zb, zc));
-                    for k in 0..2 {
-                        sums[k][0] = veorq_u64(sums[k][0], mul_lo_scheduled(pair, w[x][k]));
-                        sums[k][1] = veorq_u64(sums[k][1], mul_hi_scheduled(pair, w[x][k]));
-                    }
-                }
-                for (k, sums) in sums.iter().enumerate() {
-                    for (h, &sum) in sums.iter().enumerate() {
+                    [mul_lo_scheduled(zb, zc), mul_hi_scheduled(zb, zc)]
+                });
+                for k in 0..2 {
+                    for h in 0..2 {
+                        let term = |x: usize| mul_lo_scheduled(products[x][h], w[x][k]);
                         let (v, l) = lane(p + h);
                         let slot = (&mut acc.0[k][v].0[l] as *mut u128).cast::<u64>();
-                        vst1q_u64(slot, veorq_u64(vld1q_u64(slot), sum));
+                        let first = xor3_u64(term(0), term(1), term(2));
+                        vst1q_u64(slot, xor3_u64(vld1q_u64(slot), first, veorq_u64(term(3), term(4))));
                     }
                 }
             }
@@ -692,13 +695,13 @@ mod neon {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::keccak::BITS;
 
     #[test]
     fn extension_follows_the_ternary_digits() {
-        let mut rng = Rng::new(31);
-        let v: [u32; GROUP] = std::array::from_fn(|_| rng.next_u64() as u32);
+        let mut rng = StdRng::seed_from_u64(31);
+        let v: [u32; GROUP] = rng.random();
         let out = extend_group(&v);
         let points = mixed_points();
         let mut seen = [false; TERNARY];
@@ -719,15 +722,12 @@ mod tests {
 
     #[test]
     fn vector_kernels_match_the_portable_ones() {
-        let mut rng = Rng::new(32);
+        let mut rng = StdRng::seed_from_u64(32);
         for _ in 0..20 {
-            let words: [u64; BLOCK_WORDS] = std::array::from_fn(|_| rng.next_u64());
+            let words: [u64; BLOCK_WORDS] = rng.random();
             let e = embed(&words);
             assert_eq!(e, embed_portable(&words));
-            let (b, c) = (
-                embed(&std::array::from_fn(|_| rng.next_u64())),
-                embed(&std::array::from_fn(|_| rng.next_u64())),
-            );
+            let (b, c) = (embed(&rng.random()), embed(&rng.random()));
             assert_eq!(products(&e, &b, &c), products_portable(&e, &b, &c));
 
             let (mut xe, mut xp) = ([0u32; SLOTS], [0u32; SLOTS]);
@@ -739,7 +739,7 @@ mod tests {
             extend(&c, &mut xc);
             let (mut fast, mut slow) = (SkipAcc::new(), SkipAcc::new());
             let row = [xb, xc, xb, xc, xb];
-            let weights: [[u64; 2]; 2] = std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64()));
+            let weights: [[u64; 2]; 2] = rng.random();
             let row_weights = [&weights[0], &weights[1], &weights[0], &weights[1], &weights[0]];
             for _ in 0..2 {
                 skip_row(&mut fast, &row, row_weights);
@@ -748,16 +748,16 @@ mod tests {
             for slot in 0..SLOTS {
                 assert_eq!(fast.get(slot), slow.get(slot));
             }
-            let fold: [[u64; GROUP]; 2] = std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64()));
+            let fold: [[u64; GROUP]; 2] = rng.random();
             assert_eq!(fold_groups(&e, &fold), fold_groups_portable(&e, &fold));
         }
         // Random weights, then all-ones ones, of full degree, each over random blocks.
         let blocks: Vec<Vec<u64>> = (0..3)
-            .map(|_| (0..crate::witness::BLOCK_LEN).map(|_| rng.next_u64()).collect())
+            .map(|_| (0..crate::witness::BLOCK_LEN).map(|_| rng.random()).collect())
             .collect();
         for dense in [false, true] {
             let weights: Vec<[u64; 2]> = (0..BITS)
-                .map(|_| std::array::from_fn(|_| if dense { u64::MAX } else { rng.next_u64() }))
+                .map(|_| std::array::from_fn(|_| if dense { u64::MAX } else { rng.random() }))
                 .collect();
             let mut skip = SkipBlock::new(&weights);
             for (b, block) in blocks.iter().enumerate() {

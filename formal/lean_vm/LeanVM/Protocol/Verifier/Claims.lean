@@ -7,22 +7,27 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.RunWithHash
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.FinCases
 
 /-!
 # The claim-list form of `verify_execution`
 
 `Statement/Verifier/Lib.lean` transcribes steps 4 to 7 of `verify_execution` as the Rust
 writes them (`crates/verifier/src/lib.rs`): `tableSumcheck` returns each table's point and
-evaluations, step 6 reads the `KECCAK` row's output lanes off them, and the opening drops the
-claims `ColumnClaim.onStack` finds no placement for, the output lanes'. The proofs reason on the
-claim-list form `verifyExecutionClaims`: the table sumcheck returns the tables' column claims, the
-Keccak phase takes the output lanes' claims out of the list after checking there is one per lane,
-in lane order, at one point, and every claim left reaches the stack (`ColumnClaim.stackClaim`).
+evaluations, step 6 reads the `KECCAK` row's virtual columns off them (the output and input
+words), and the opening drops the claims `ColumnClaim.onStack` finds no
+placement for, the virtual columns'. The proofs reason on the claim-list form
+`verifyExecutionClaims`: the table sumcheck returns the tables' column claims, the Keccak phase
+takes the virtual columns' claims out of the list after checking there is one per column, in
+column order, at one point, and every claim left reaches the stack (`ColumnClaim.stackClaim`).
 
-`verifyExecution_claims` proves the two are one program: on every run the check holds, the lanes it
-takes out are the `KECCAK` row's, and the claims it keeps are those with a placement.
+`verifyExecution_claims` proves the two are one program: on every run the check holds, the claims
+it takes out are the `KECCAK` row's virtual ones, and the claims it keeps are those with a
+placement.
 -/
 
 namespace LeanVM.Protocol.Verifier
@@ -82,32 +87,39 @@ def tablePhaseClaims (layout : Layout) (bus : BusResult) : VerifierProgram (List
     formPowers bus.point target
   return bus.claims ++ tableClaims
 
-/-- `keccakPhase` on the claim list: take the output lanes' claims out, check there is one per
-lane, in lane order, all at one point, and hand them to the Keccak reduction. -/
+/-- `keccakPhase` on the claim list: take the virtual columns' claims out, check there is one per
+column, in column order, all at one point, then batch the output and input words' values at that
+point (`keccakClaims`) and hand the two claims to the Keccak reduction. The claims left, then the
+reduction's point and `q_keccak`'s slices there. -/
 def keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     VerifierProgram (List ColumnClaim × List E × List E) := do
-  let lanes := claims.filter fun c ↦ c.column ∈ keccakOutputColumns
-  VerifierProgram.require (lanes.map (·.column) = keccakOutputColumns ∧
-    ∀ c ∈ lanes, c.point = (lanes.headD default).point)
-  let claims := claims.filter fun c ↦ c.column ∉ keccakOutputColumns
-  let (outputs, point, slices) ← verifyKeccak (layout.tableLogHeights.getD opKeccak 0)
-    (lanes.headD default).point (lanes.map (·.value))
-  return (claims ++ outputs, point, slices)
+  let virt := claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
+  VerifierProgram.require (virt.map (·.column) = keccakVirtualColumns ∧
+    ∀ c ∈ virt, c.point = (virt.headD default).point)
+  let claims := claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
+  let point := (virt.headD default).point
+  let values := virt.map (·.value)
+  let (output, input) ← keccakClaims
+    ((List.range keccakOutputWords).map fun w ↦ values.getD w 0)
+    ((List.range keccakInputWords).map fun v ↦ values.getD (keccakInw - keccakOut + v) 0)
+  let (point, slices) ← verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point output input
+  return (claims, point, slices)
 
 /-- **`verify_execution` on the claim list.** -/
 def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
     (publicInput : Digest256) : VerifierProgram Unit := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
-  let bus ← verifyBusBalance ev layout
+  let bus ← verifyBusBalance layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
-  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims layout claims
-  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  let (claims, point, slices) ← keccakPhaseClaims layout claims
+  let (target, weight) ← ringSwitch point slices
   verifyStackedOpening layout.stackLog logInverseRate
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
+    (ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood])
+  ev layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ## Every value a program returns -/
 
@@ -121,7 +133,7 @@ inductive AllRetI {α : Type} (P : α → Prop) : VerifierProgram α → Prop
   | read {k : E → VerifierProgram α} : (∀ x, AllRetI P (k x)) → AllRetI P (.read k)
   | sample {k : E → VerifierProgram α} : (∀ c, AllRetI P (k c)) → AllRetI P (.sample k)
   | grind {b : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.grind b k)
-  | commit {h w : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w k)
+  | commit {h w r : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w r k)
   | query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} :
       (∀ r, AllRetI P (k r)) → AllRetI P (.query i ps k)
 
@@ -135,7 +147,7 @@ theorem allRet_of_forall {α : Type} {P : α → Prop} (h : ∀ a, P a) : ∀ p 
   | .read k => .read fun x ↦ allRet_of_forall h (k x)
   | .sample k => .sample fun c ↦ allRet_of_forall h (k c)
   | .grind _ k => .grind (allRet_of_forall h k)
-  | .commit _ _ k => .commit (allRet_of_forall h k)
+  | .commit _ _ _ k => .commit (allRet_of_forall h k)
   | .query _ _ k => .query fun r ↦ allRet_of_forall h (k r)
 
 theorem allRet_true {α : Type} (p : VerifierProgram α) : AllRet p fun _ ↦ True :=
@@ -174,7 +186,7 @@ theorem bind_congr {α β : Type} {Q : α → Prop} {f g : α → VerifierProgra
   | read _ ih => exact congrArg VerifierProgram.read (funext ih)
   | sample _ ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind _ ih => exact congrArg (VerifierProgram.grind _) ih
-  | commit _ ih => exact congrArg (VerifierProgram.commit _ _) ih
+  | commit _ ih => exact congrArg (VerifierProgram.commit _ _ _) ih
   | query _ ih => exact congrArg (VerifierProgram.query _ _) (funext ih)
 
 /-- Peel the binds of a program down to its returns, splitting the matches on what it binds. -/
@@ -182,6 +194,15 @@ local macro "allret_chain" : tactic =>
   `(tactic| repeat (first
     | refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
     | split))
+
+theorem allRet_mapM {α β : Type} (f : α → VerifierProgram β) :
+    ∀ l : List α, AllRet (l.mapM f) fun r ↦ r.length = l.length
+  | [] => by rw [List.mapM_nil]; exact .ret rfl
+  | a :: l => by
+    rw [List.mapM_cons]
+    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+    exact AllRet.bind (fun _ _ ↦ AllRet.bind (fun r hr ↦ .ret (by simp [hr])) _
+      (allRet_mapM f l)) _ (allRet_true _)
 
 theorem allRet_readN : ∀ n : ℕ, AllRet (VerifierProgram.readScalars n) fun xs ↦ xs.length = n
   | 0 => .ret rfl
@@ -197,24 +218,24 @@ theorem allRet_liftOption {α : Type} (o : Option α) : AllRet (liftOption o) fu
 /-! ## The layout -/
 
 /-- What the equality uses of a layout: six tables, and a placement for every column but the
-`KECCAK` output lanes. -/
+`KECCAK` virtual columns. -/
 def LayoutOk (layout : Layout) : Prop :=
   layout.tableLogHeights.length = tables.length ∧
-    ∀ c < 158, (layout.placements.getD c none).isSome = decide (c ∉ keccakOutputColumns)
+    ∀ c < 194, (layout.placements.getD c none).isSome = decide (c ∉ keccakVirtualColumns)
 
 theorem columnKappas_length (logMemory logBytecode : ℕ) (heights : List ℕ) :
-    (columnKappas logMemory logBytecode heights).length = 158 := by
+    (columnKappas logMemory logBytecode heights).length = 194 := by
   simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
     List.length_flatMap, List.length_replicate]
-  rfl
+  decide +kernel
 
 theorem slotted_not_lane_all :
-    (List.range 158).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakOutputColumns)) =
+    (List.range 194).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakVirtualColumns)) =
       true := by
   decide +kernel
 
-theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 158) {c : ℕ} (hc : c < 158) :
-    ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakOutputColumns) := by
+theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 194) {c : ℕ} (hc : c < 194) :
+    ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakVirtualColumns) := by
   have hs := List.all_eq_true.mp slotted_not_lane_all c (List.mem_range.mpr hc)
   unfold placementsOf
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx,
@@ -223,7 +244,7 @@ theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 158) {c : 
   cases h : keccakSlot c with
   | some slot => simp only [h, Option.isSome_some, Bool.not_true, Bool.false_or] at hs ⊢; exact hs.symm
   | none =>
-    by_cases hm : c ∈ keccakOutputColumns <;> simp [hm]
+    by_cases hm : c ∈ keccakVirtualColumns <;> simp [hm]
 
 theorem buildLayout_ok {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode logMemory tableRows = some layout) : LayoutOk layout := by
@@ -247,7 +268,8 @@ theorem allRet_readSizes (bytecode : List K) :
 /-! ## The bus -/
 
 /-- The framework columns. -/
-abbrev framework : List ℕ := [memory0, memory1, memoryFinalCounters, bytecodeFinalCounters]
+abbrev framework : List ℕ :=
+  [memory0, memory1, memoryFinalCounters, bytecodeFinalCounters]
 
 /-- What the equality uses of the bus: a form per table, claims on the framework columns. -/
 def BusOk (bus : BusResult) : Prop :=
@@ -285,8 +307,7 @@ theorem zipWith_columns {β : Type} (pt : List E) :
     · exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (zipWith_columns pt cols vals g c h)
 
-theorem allRet_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    AllRet (verifyBusBalance ev layout) BusOk := by
+theorem allRet_verifyBusBalance (layout : Layout) : AllRet (verifyBusBalance layout) BusOk := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
@@ -359,7 +380,9 @@ theorem allRet_tablePhase {layout : Layout} {bus : BusResult} (hl : LayoutOk lay
     (hb : BusOk bus) : AllRet (tablePhase layout bus) RowsOk := by
   unfold tablePhase
   simp only [VerifierProgram.bind_eq]
-  exact AllRet.bind (fun _ _ ↦ allRet_tableSumcheck hl.1 hb.1 _ _ _ _) _ (allRet_true _)
+  refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
+  refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
+  exact allRet_tableSumcheck hl.1 hb.1 _ _ _ _
 
 /-- The claims of one table's evaluations. -/
 abbrev rowClaims (base : ℕ) (row : List E × List E) : List ColumnClaim :=
@@ -437,23 +460,7 @@ theorem allRet_publicInputPhase (layout : Layout) (publicInput : Digest256) :
   rw [publicClaimsOf_spec h] at hc
   exact zipWith_columns _ _ _ id c hc
 
-theorem allRet_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    AllRet (verifyKeccak logSteps inst output) fun r ↦ ∀ c ∈ r.1, c.column = qkeccak := by
-  unfold verifyKeccak
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  allret_chain
-  refine .ret ?_
-  intro c hc
-  simp only [List.mem_singleton] at hc
-  rw [hc]
-
-theorem allRet_keccakPhase (layout : Layout) (rows : List (List E × List E)) :
-    AllRet (keccakPhase layout rows) fun r ↦ ∀ c ∈ r.1, c.column = qkeccak := by
-  unfold keccakPhase
-  split
-  exact allRet_verifyKeccak _ _ _
-
-/-! ## The output lanes -/
+/-! ## The virtual columns -/
 
 theorem zipIdx_map_eq {β : Type} (base : ℕ) (pt : List E) (vals : List E)
     (f : ℕ → List E → E → β) :
@@ -467,12 +474,12 @@ theorem zipIdx_map_eq {β : Type} (base : ℕ) (pt : List E) (vals : List E)
 
 theorem lanes_filter : ∀ i < tables.length,
     (List.range (tables.getD i default).width).filter
-        (fun j ↦ decide (globalColumnBases.getD i 0 + j ∈ keccakOutputColumns)) =
-      if i = opKeccak then (List.range 25).map (keccakOut + ·) else [] := by
+        (fun j ↦ decide (globalColumnBases.getD i 0 + j ∈ keccakVirtualColumns)) =
+      if i = opKeccak then (List.range 56).map (keccakOut + ·) else [] := by
   decide +kernel
 
 theorem columns_lt : ∀ i < tables.length,
-    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 158 := by
+    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 194 := by
   decide +kernel
 
 theorem rowsOk_iff {rows : List (List E × List E)} (hr : RowsOk rows) :
@@ -489,14 +496,14 @@ theorem tableClaims_range {rows : List (List E × List E)} (hlen : rows.length =
   match rows, hlen with
   | [r0, r1, r2, r3, r4, r5], _ => rfl
 
-/-- The output lanes' claims of the `KECCAK` row, by lane. -/
+/-- The virtual columns' claims of the `KECCAK` row, by column. -/
 abbrev laneClaims (row : List E × List E) : List ColumnClaim :=
-  (List.range 25).map fun lane ↦
+  (List.range 56).map fun lane ↦
     ⟨globalColumnBases.getD opKeccak 0 + (keccakOut + lane), row.1, row.2.getD (keccakOut + lane) 0⟩
 
 theorem rowClaims_filter {i : ℕ} (hi : i < tables.length) {row : List E × List E}
     (hrow : row.2.length = (tables.getD i default).width) :
-    (rowClaims (globalColumnBases.getD i 0) row).filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) =
+    (rowClaims (globalColumnBases.getD i 0) row).filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) =
       if i = opKeccak then laneClaims row else [] := by
   obtain ⟨pt, vals⟩ := row
   simp only at hrow
@@ -508,28 +515,31 @@ theorem rowClaims_filter {i : ℕ} (hi : i < tables.length) {row : List E × Lis
   simp only [Function.comp_def] at hf ⊢
   rw [hf]
   split
-  · subst_vars
+  · rename_i h
     simp only [List.map_map, laneClaims]
-    rfl
+    rw [h]
+    exact List.map_congr_left fun _ _ ↦ rfl
   · rfl
 
 theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List E × List E)}
     (hb : ∀ c ∈ busClaims, c.column ∈ framework)
     (hp : ∀ c ∈ publicClaims, c.column ∈ [memory0, memory1]) (hr : RowsOk rows) :
     (busClaims ++ tableColumnClaims rows ++ publicClaims).filter
-        (fun c ↦ decide (c.column ∈ keccakOutputColumns)) =
+        (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) =
       laneClaims (rows.getD opKeccak ([], [])) := by
   obtain ⟨hlen, hrow⟩ := rowsOk_iff hr
-  have hfw : ∀ x ∈ framework, x ∉ keccakOutputColumns := by decide +kernel
-  have h1 : busClaims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) = [] :=
-    List.filter_eq_nil_iff.mpr fun c hc ↦ by simpa using hfw _ (hb c hc)
-  have h2 : publicClaims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) = [] :=
+  have hfw : ∀ x ∈ framework, x ∉ keccakVirtualColumns := by decide +kernel
+  have h1 : busClaims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = [] :=
+    List.filter_eq_nil_iff.mpr fun c hc ↦ by rw [decide_eq_true_eq]; exact hfw _ (hb c hc)
+  have h2 : publicClaims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = [] :=
     List.filter_eq_nil_iff.mpr fun c hc ↦ by
       have hm : c.column ∈ framework := by
         have := hp c hc
         simp only [framework, List.mem_cons, List.not_mem_nil, or_false] at this ⊢
-        tauto
-      simpa using hfw _ hm
+        rcases this with h | h
+        · exact Or.inl h
+        · exact Or.inr (Or.inl h)
+      rw [decide_eq_true_eq]; exact hfw _ hm
   rw [List.filter_append, List.filter_append, h1, h2, List.nil_append, List.append_nil,
     tableClaims_range hlen, List.filter_flatMap, show tables.length = 6 from rfl]
   simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_append,
@@ -539,33 +549,62 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
     rowClaims_filter (by decide) (hrow 4 (by decide)), rowClaims_filter (by decide) (hrow 5 (by decide))]
   rfl
 
+/-- The `KECCAK` columns the Keccak phase reads: the output words, then the input words. -/
+theorem keccakVirtual_cols : keccakOut = 41 ∧ keccakInw = 76 := by
+  decide +kernel
+
+/-- The virtual columns' values, read off the claims, are the `KECCAK` row's. -/
+theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < 56) :
+    ((laneClaims row).map (·.value)).getD j 0 = row.2.getD (keccakOut + j) 0 := by
+  rw [List.getD_eq_getElem _ _ (by simpa using hj)]
+  simp
+
 theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List ColumnClaim}
     {rows : List (List E × List E)} (hb : ∀ c ∈ busClaims, c.column ∈ framework)
     (hp : ∀ c ∈ publicClaims, c.column ∈ [memory0, memory1]) (hr : RowsOk rows) :
     keccakPhaseClaims layout (busClaims ++ tableColumnClaims rows ++ publicClaims) =
       (keccakPhase layout rows).bind fun r ↦
         VerifierProgram.ret ((busClaims ++ tableColumnClaims rows ++ publicClaims).filter
-          (fun c ↦ c.column ∉ keccakOutputColumns) ++ r.1, r.2.1, r.2.2) := by
+          (fun c ↦ c.column ∉ keccakVirtualColumns), r) := by
   unfold keccakPhaseClaims keccakPhase
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   rw [lanes_eq hb hp hr]
-  have hok : ((laneClaims (rows.getD opKeccak ([], []))).map (·.column) = keccakOutputColumns ∧
+  have hok : ((laneClaims (rows.getD opKeccak ([], []))).map (·.column) = keccakVirtualColumns ∧
       ∀ c ∈ laneClaims (rows.getD opKeccak ([], [])),
         c.point = ((laneClaims (rows.getD opKeccak ([], []))).headD default).point) := by
-    refine ⟨by simp only [laneClaims, List.map_map]; rfl, fun c hc ↦ ?_⟩
+    refine ⟨by simp only [laneClaims, List.map_map, Function.comp_def]; decide +kernel, fun c hc ↦ ?_⟩
     obtain ⟨lane, -, rfl⟩ := List.mem_map.mp hc
     rfl
+  have hpt : ((laneClaims (rows.getD opKeccak ([], []))).headD default).point =
+      (rows.getD opKeccak ([], [])).1 := rfl
+  obtain ⟨h1, h3⟩ := keccakVirtual_cols
+  have hout : ((List.range keccakOutputWords).map fun w ↦
+      ((laneClaims (rows.getD opKeccak ([], []))).map (·.value)).getD w 0) =
+      (List.range keccakOutputWords).map fun w ↦ (rows.getD opKeccak ([], [])).2.getD
+        (keccakOut + w) 0 :=
+    List.map_congr_left fun w hw ↦ laneClaims_values _
+      ((List.mem_range.mp hw).trans (by decide))
+  have hinw : ((List.range keccakInputWords).map fun v ↦
+      ((laneClaims (rows.getD opKeccak ([], []))).map (·.value)).getD (keccakInw - keccakOut + v) 0) =
+      (List.range keccakInputWords).map fun v ↦ (rows.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 :=
+    List.map_congr_left fun v hv ↦ by
+      have hv' : v < 21 := List.mem_range.mp hv
+      rw [laneClaims_values _ (by rw [h1, h3]; omega), h1, h3,
+        show 41 + (76 - 41 + v) = 76 + v by omega]
   unfold VerifierProgram.require
   split
-  · simp only [VerifierProgram.ret_bind, List.map_map]
-    rfl
-  · contradiction
+  · rw [VerifierProgram.ret_bind, hpt, hout, hinw]
+    simp only [VerifierProgram.bind_assoc]
+  · rename_i hn
+    exact absurd hok hn
 
 /-! ## The opening -/
 
-theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 158) :
+theorem qkeccak_not_virtual : qkeccak ∉ keccakVirtualColumns := by decide +kernel
+
+theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 194) :
     c.onStack layout =
-      if c.column ∈ keccakOutputColumns then none else some (c.stackClaim layout) := by
+      if c.column ∈ keccakVirtualColumns then none else some (c.stackClaim layout) := by
   have h := hl.2 c.column hc
   unfold ColumnClaim.onStack ColumnClaim.stackClaim Layout.placement
   cases hp : layout.placements.getD c.column none with
@@ -575,21 +614,21 @@ theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (h
     simp [h]
   | some p =>
     rw [hp] at h
-    have hn : c.column ∉ keccakOutputColumns := of_decide_eq_true (by simpa using h.symm)
+    have hn : c.column ∉ keccakVirtualColumns := of_decide_eq_true (by simpa using h.symm)
     simp [hn]
 
 theorem filterMap_onStack {layout : Layout} (hl : LayoutOk layout) :
-    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 158) →
+    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 194) →
       claims.filterMap (·.onStack layout) =
-        (claims.filter fun c ↦ c.column ∉ keccakOutputColumns).map (·.stackClaim layout)
+        (claims.filter fun c ↦ c.column ∉ keccakVirtualColumns).map (·.stackClaim layout)
   | [], _ => rfl
   | c :: cs, h => by
     rw [List.filterMap_cons, onStack_eq hl (h c (List.mem_cons_self ..)),
       filterMap_onStack hl cs fun c hc ↦ h c (List.mem_cons_of_mem _ hc)]
-    by_cases hm : c.column ∈ keccakOutputColumns <;> simp [hm]
+    by_cases hm : c.column ∈ keccakVirtualColumns <;> simp [hm]
 
 theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
-    ∀ c ∈ tableColumnClaims rows, c.column < 158 := by
+    ∀ c ∈ tableColumnClaims rows, c.column < 194 := by
   obtain ⟨hlen, hrow⟩ := rowsOk_iff hr
   intro c hc
   rw [tableClaims_range hlen, List.mem_flatMap] at hc
@@ -604,6 +643,16 @@ theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
 
 end Claims
 
+/-- Of the six tables only `JUMP` (table `4`) has constraints. -/
+theorem tables_constraints (t : Fin 6) :
+    (tables.getD t default).constraints = if t = 4 then jumpConstraints else fun _ ↦ [] := by
+  fin_cases t <;> rfl
+
+/-- The number of each table's constraints: two for `JUMP`, none for the others. -/
+theorem tables_nConstraints (t : Fin 6) :
+    (tables.getD t default).nConstraints = if t = 4 then 2 else 0 := by
+  fin_cases t <;> decide
+
 open Claims in
 /-- **The two forms are one program.** -/
 theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
@@ -614,19 +663,19 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   refine bind_congr (Q := fun x ↦ LayoutOk x.1) (fun x hl ↦ ?_) _ (allRet_readSizes bytecode)
   refine bind_congr (Q := fun _ ↦ True) (fun _ _ ↦ ?_) _ (allRet_true _)
   refine bind_congr (Q := fun _ ↦ True) (fun ood _ ↦ ?_) _ (allRet_true _)
-  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance ev x.1)
+  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance x.1)
   rw [tablePhaseClaims_eq, VerifierProgram.bind_assoc]
   refine bind_congr (fun rows hr ↦ ?_) _ (allRet_tablePhase hl hb)
   rw [VerifierProgram.ret_bind]
   refine bind_congr (fun pc hpc ↦ ?_) _ (allRet_publicInputPhase x.1 publicInput)
   rw [keccakPhaseClaims_eq hb.2 hpc hr, VerifierProgram.bind_assoc]
-  refine bind_congr (fun r hout ↦ ?_) _ (allRet_keccakPhase x.1 rows)
+  refine bind_congr (Q := fun _ ↦ True) (fun r _ ↦ ?_) _ (allRet_true _)
   rw [VerifierProgram.ret_bind]
   refine bind_congr (Q := fun _ ↦ True) (fun rs _ ↦ ?_) _ (allRet_true _)
-  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc ++ r.1, c.column < 158 := by
+  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc, c.column < 194 := by
     intro c hc
     simp only [List.mem_append] at hc
-    rcases hc with ((hc | hc) | hc) | hc
+    rcases hc with (hc | hc) | hc
     · have := hb.2 c hc
       simp only [framework, memory0, memory1, memoryFinalCounters, bytecodeFinalCounters,
         List.mem_cons, List.not_mem_nil, or_false] at this
@@ -635,11 +684,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
     · have := hpc c hc
       simp only [memory0, memory1, List.mem_cons, List.not_mem_nil, or_false] at this
       omega
-    · rw [hout c hc]; decide
-  have hfm := filterMap_onStack hl _ hlt
-  rw [List.filter_append,
-    (List.filter_eq_self (l := r.1)).mpr fun c hc ↦ by rw [hout c hc]; decide] at hfm
-  exact congrArg (fun l ↦ verifyStackedOpening x.1.stackLog x.2 (_ :: l ++ [ood])) hfm
+  rw [filterMap_onStack hl _ hlt]
 
 
 /-- The verifier program on the claim-list form. -/

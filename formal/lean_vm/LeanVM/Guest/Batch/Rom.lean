@@ -9,10 +9,16 @@
 module
 
 public import LeanVM.Guest.Batch.RomSpec
-public import LeanVM.Protocol.EndToEnd.Sound.Statements
+import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Batch.Bounded
+public import LeanVM.Protocol.Compile.Rom.Sound
+public import LeanVM.Protocol.Compile.Cost
+public import LeanVM.Protocol.Compile.SpecRules.Cert
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import Clean.Circuit.Explicit
+import LeanVM.Guest.Batch.Prog
 
 /-!
 # The batching in the random-oracle model
@@ -327,7 +333,7 @@ noncomputable def batchCert (hM : M ≤ 2 ^ 64 - 1) : Cert (boundedBatchingProgr
     exact (p.cert hb).grind (reachable_drop hap p.commits_hist hr h' rfl)
       (by rwa [after_drop hap] at ha) hDp
   commit := by
-    intro h ht w k word hr ha hw hD
+    intro h ht w r k word hr ha hw hD
     obtain ⟨p, h', rfl, hDp⟩ := hD
     have hap := p.after_hist hM
     rw [List.append_assoc, batchD_iff hb hM]
@@ -449,24 +455,28 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
 
 /-! ## Doom on accepted runs -/
 
-/-- **An accepted run records the reads of its stream's first scalars**: along scalars the
+/-- **An accepted run records the reads of its proof's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
 theorem xrun_reads (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
     ∀ (l : List E) (p : VerifierProgram α) {q : VerifierProgram α} (s : VerifierProgramState) (h : List Ev) {r : α × VerifierProgramState × List Ev},
-      p.after (l.map Ev.read) = some q → l <+: s.stream → xrun H F p s h = some r →
-      h ++ l.map Ev.read <+: r.2.2
+      p.after (l.map Ev.read) = some q → l.flatMap E.toBytes <+: s.proof →
+      xrun H F p s h = some r → h ++ l.map Ev.read <+: r.2.2
   | [], p, _, s, h, ⟨a, s', hist⟩, _, _, hx => by simpa using xrun_prefix H F p s h hx
   | x :: l, p, _, s, h, r, ha, hl, hx => by
     cases p
     case read k =>
       obtain ⟨t, ht⟩ := hl
-      simp only [xrun, ← ht, List.cons_append] at hx
+      have hts : takeScalar s.proof = some (x, l.flatMap E.toBytes ++ t) := by
+        rw [← ht, List.flatMap_cons, List.append_assoc]
+        exact takeScalar_toBytes_append x _
+      simp only [xrun] at hx
       split at hx
       · rename_i x' xs' heq _
-        obtain ⟨rfl, rfl⟩ := List.cons.inj heq
+        rw [hts] at heq
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj heq)
         obtain ⟨sp, -, hx⟩ := Option.bind_eq_some_iff.mp hx
         have := xrun_reads H F l (k _) _ _ (by simpa [VerifierProgram.after] using ha)
-          (List.prefix_append l t) hx
+          (List.prefix_append _ t) hx
         simpa using this
       · simp at hx
     all_goals simp [VerifierProgram.after] at ha
@@ -512,7 +522,8 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
         (batchε M + failBound batchSeeds (QA + batchingQueryBound bytecode M)) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
-    (fun _ ↦ rootOk_batch M bytecode) (batchε M) (batchCert_bound hb hM) A QA hA
+    (fun _ ↦ rootOk_batch M bytecode) (noCommitA_boundedBatching M bytecode).rowsFit (batchε M)
+    (batchCert_bound hb hM) A QA hA
     (batchingQueryBound bytecode M) (isTotalQueryBound_batchFam M bytecode)
     (fun z _ ↦ StreamChildClaimFalse bytecode M z.2)
     fun _ _ hv hf ↦ doomed_of_falseChildren hb hM hv hf

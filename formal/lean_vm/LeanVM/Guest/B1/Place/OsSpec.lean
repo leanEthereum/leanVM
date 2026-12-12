@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.OsBos
-public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `open_stacked`, placed: its returns and its callees' bound
@@ -17,15 +17,17 @@ public import LeanVM.Guest.Memory.SizeTotal
 `OsOut μ w`: the returns and returned buffers, the run's claim, the point zero-padded, one plus
 each coordinate one-padded, the glued weight and the residual's value.
 
-**The callees' bound** (`OsLeafBounds fs Bnd`): every callee of every arm (`osCalleeNames`) has
-its trees within `Bnd` of its name on the arguments the arm passes it (`osArgsOk`: `level_positions`' squeezes and
-`level_residual`'s batches, the exponents they read). `osBosAt fs Bnd μ`: the arm of `μ`'s bound (`osBos`), the largest over the rates (`osBos_le_osBosAt`).
+**The callees' bound** (`OsLeafBounds fs Bnd`): every callee of every arm (`osCalleeNames`) but its
+`level_queries` specializations has its trees within `Bnd` of its name on the arguments the arm passes it
+(`osArgsOk`: `level_positions`' squeezes and `level_residual`'s batches, the exponents they read). `level_queries`'
+trees depend on its hinted count of distinct positions: its bound is `OsLqBounds` (`Place/LqWords`).
+`osBosAt fs Bnd μ`: the arm of `μ`'s bound (`osBos`), the largest over the rates (`osBos_le_osBosAt`).
 `scripts/count/vsos.py` mirrors it.
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
@@ -46,10 +48,11 @@ def OsOut (μ : ℕ) (w : WhirEnd) : List E → Layout → Prop := fun rets Lout
 /-- The number of opening arms. -/
 abbrev osArms : ℕ := openArms
 
-/-- **The callees' words bounds**: every callee `f` of every arm has its trees within `Bnd f`
-words, on the arguments the arm passes it (`osArgsOk`). -/
+/-- **The callees' words bounds**: every callee `f` of every arm, no `level_queries` specialization, has its
+trees within `Bnd f` words, on the arguments the arm passes it (`osArgsOk`). -/
 def OsLeafBounds (fs : FnId → ℕ) (Bnd : FnId → ℕ) : Prop :=
-  ∀ m < osArms, ∀ f ∈ osCalleeNames (osCfg m), TotalLeOn coreProgram fs f (osArgsOk m f) (fun _ ↦ Bnd f)
+  ∀ m < osArms, ∀ f ∈ osCalleeNames (osCfg m), lqTable.any (·.1 == f) = false →
+    TotalLeOn coreProgram fs f (osArgsOk m f) (fun _ ↦ Bnd f)
 
 /-- `open_stacked`'s frame-size bound at the arm of the stack log `μ`: the largest over the rates (the positions'
 buffers are the rate's, `osPosTotal`). -/

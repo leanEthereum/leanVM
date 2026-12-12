@@ -15,117 +15,44 @@ import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Whir.LrSound
 import LeanVM.Guest.B1.Sig.Bytes
 import LeanVM.Guest.B1.Sig.Codeword
-import LeanVM.Guest.B1.Sig.CodewordComplete
-import LeanVM.Guest.B1.Sig.CompleteBasic
-import LeanVM.Guest.B1.Sig.CompleteKit
-import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Sig.CwKeep
 import LeanVM.Guest.B1.Sig.Decide
-import LeanVM.Guest.B1.Sig.Digest80
 import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.B1.Sig.FwdComplete
 import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.B1.Sig.KeccakMsg
-import LeanVM.Guest.B1.Sig.Merkle
-import LeanVM.Guest.B1.Sig.MerkleComplete
-import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.Shapes
-import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Guest.B1.Sig.SpWotsGroups
-import LeanVM.Guest.B1.Sig.SpWotsLayout
-import LeanVM.Guest.B1.Sig.SpWotsLinks
-import LeanVM.Guest.B1.Sig.SpWotsLinks0
-import LeanVM.Guest.B1.Sig.SpWotsLinks1
-import LeanVM.Guest.B1.Sig.SpWotsLinks2
-import LeanVM.Guest.B1.Sig.SpWotsLinks3
-import LeanVM.Guest.B1.Sig.SpWotsLinks4
-import LeanVM.Guest.B1.Sig.SpWotsLinks5
-import LeanVM.Guest.B1.Sig.SpWotsLinksAll
-import LeanVM.Guest.B1.Sig.SpWotsRef
-import LeanVM.Guest.B1.Sig.SpWotsSound
-import LeanVM.Guest.B1.Sig.SpWotsT
-import LeanVM.Guest.B1.Sig.SphincsAdrs
-import LeanVM.Guest.B1.Sig.SphincsBottomComplete
-import LeanVM.Guest.B1.Sig.SphincsBridge
-import LeanVM.Guest.B1.Sig.SphincsBridgeCells
-import LeanVM.Guest.B1.Sig.SphincsBytes
-import LeanVM.Guest.B1.Sig.SphincsBytesComplete
-import LeanVM.Guest.B1.Sig.SphincsComplete
-import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-import LeanVM.Guest.B1.Sig.SphincsCompleteConv
-import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
-import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
-import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.B1.Sig.SphincsDigestT
-import LeanVM.Guest.B1.Sig.SphincsFields
-import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsT
-import LeanVM.Guest.B1.Sig.SphincsGlue
-import LeanVM.Guest.B1.Sig.SphincsHash
-import LeanVM.Guest.B1.Sig.SphincsHtComplete
-import LeanVM.Guest.B1.Sig.SphincsLayersComplete
-import LeanVM.Guest.B1.Sig.SphincsLoads
-import LeanVM.Guest.B1.Sig.SphincsPathComplete
-import LeanVM.Guest.B1.Sig.SphincsSig
-import LeanVM.Guest.B1.Sig.SphincsSound
-import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-import LeanVM.Guest.B1.Sig.SphincsSoundBlocks
-import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-import LeanVM.Guest.B1.Sig.SphincsSoundFors
-import LeanVM.Guest.B1.Sig.SphincsSoundHt
-import LeanVM.Guest.B1.Sig.SphincsSoundKey
-import LeanVM.Guest.B1.Sig.SphincsSoundLayer
-import LeanVM.Guest.B1.Sig.SphincsSoundPath
-import LeanVM.Guest.B1.Sig.SphincsSoundWots
-import LeanVM.Guest.B1.Sig.SphincsStagesComplete
-import LeanVM.Guest.B1.Sig.SphincsT
-import LeanVM.Guest.B1.Sig.SphincsTopComplete
-import LeanVM.Guest.B1.Sig.WotsArm
-import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.B1.Sig.WotsCongr
-import LeanVM.Guest.B1.Sig.WotsGroup
-import LeanVM.Guest.B1.Sig.WotsGroupComplete
-import LeanVM.Guest.B1.Sig.WotsSound
-import LeanVM.Guest.B1.Sig.WotsT
-import LeanVM.Guest.B1.Sig.XmssBound
-import LeanVM.Guest.B1.Sig.XmssCore
-import LeanVM.Guest.B1.Sig.XmssGroups
-import LeanVM.Guest.B1.Sig.XmssLayer
-import LeanVM.Guest.B1.Sig.XmssScheme
-import LeanVM.Guest.B1.Sig.XmssSegArms
-import LeanVM.Guest.B1.Sig.XmssSegCodeC
-import LeanVM.Guest.B1.Sig.XmssSegComplete
-import LeanVM.Guest.B1.Sig.XmssSegCoreC
-import LeanVM.Guest.B1.Sig.XmssSegCwC
-import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegDigestC
-import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.B1.Sig.XmssSegLayerC
-import LeanVM.Guest.B1.Sig.XmssSegPath
-import LeanVM.Guest.B1.Sig.XmssSegPathC
-import LeanVM.Guest.B1.Sig.XmssSegSound
-import LeanVM.Guest.B1.Sig.XmssSegStepC
-import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.B1.Sig.XmssSegWinSpec
-import LeanVM.Guest.B1.Sig.XmssStep
-import LeanVM.Guest.B1.Sig.XmssT
-import LeanVM.Guest.B1.Sig.XmssWindows
+import LeanVM.Guest.B1.Sig.SpLayerRef
+import LeanVM.Guest.B1.Sig.SpLayerLinks
+import LeanVM.Guest.B1.Sig.SpLayerLinks0
+import LeanVM.Guest.B1.Sig.SpLayerLinks1
+import LeanVM.Guest.B1.Sig.SpLayerLinks2
+import LeanVM.Guest.B1.Sig.SpLayerLinks3
+import LeanVM.Guest.B1.Sig.SpLayerLinksAll
+import LeanVM.Guest.B1.Sig.SpLayerMeaning
+import LeanVM.Guest.B1.Sig.SphincsRef
+import LeanVM.Guest.B1.Sig.SphincsLinks
+import LeanVM.Guest.B1.Sig.SphincsLinksAll
+import LeanVM.Guest.B1.Sig.SphincsMdBits
+import LeanVM.Guest.B1.Sig.SphincsDigest
+import LeanVM.Guest.B1.Sig.SphincsVerify
+import LeanVM.Guest.B1.Sig.XmssRef
+import LeanVM.Guest.B1.Sig.XmssLinks
+import LeanVM.Guest.B1.Sig.XmssLinksAll
 
 import LeanVM.Guest.B1.Merkle.CapLinks
-import LeanVM.Guest.B1.Merkle.CapMaps
 import LeanVM.Guest.B1.Merkle.CapRef
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Merkle.Meaning
 import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.Interface
+import LeanVM.Guest.B1.Opening.LeafPops
+import LeanVM.Guest.B1.Opening.LeafRun
+import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Level0
+import LeanVM.Guest.B1.Opening.Level0T
+import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.Meaning
+import LeanVM.Guest.B1.Opening.Nodes
 import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.B1.Opening.NovelSum
-import LeanVM.Guest.B1.Opening.QueriesCap
 import LeanVM.Guest.B1.Opening.QueriesComplete1
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Opening.QueriesFlat
@@ -139,12 +66,11 @@ import LeanVM.Guest.B1.Opening.QueriesPlaced1
 import LeanVM.Guest.B1.Opening.QueriesRow
 import LeanVM.Guest.B1.Opening.QueriesSound
 import LeanVM.Guest.B1.Opening.QueriesT
-import LeanVM.Guest.B1.Opening.QueriesW
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Opening.Residual
-import LeanVM.Guest.B1.Opening.WalkDefs
 import LeanVM.Guest.B1.Opening.WalkMatch
 import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
@@ -221,6 +147,10 @@ import LeanVM.Guest.B1.Opening.QueriesBody0
 import LeanVM.Guest.B1.Opening.QueriesBody1
 import LeanVM.Guest.B1.Opening.QueriesBody2
 import LeanVM.Guest.B1.Opening.QueriesBody3
+import LeanVM.Guest.B1.Opening.Level0Body0
+import LeanVM.Guest.B1.Opening.Level0Body1
+import LeanVM.Guest.B1.Opening.Level0Body2
+import LeanVM.Guest.B1.Opening.Level0Body3
 import LeanVM.Guest.B1.Bits.QueryWindowsBody0
 import LeanVM.Guest.B1.Bits.QueryWindowsBody1
 
@@ -238,10 +168,7 @@ import LeanVM.Guest.B1.Tables.VtC.BStack
 import LeanVM.Guest.B1.Selectors.IndexMle
 import LeanVM.Guest.B1.Selectors.InterfaceP
 import LeanVM.Guest.B1.Selectors.LayoutBasic
-import LeanVM.Guest.B1.Gkr.EvalC
-import LeanVM.Guest.B1.Gkr.Fs
 import LeanVM.Guest.B1.Gkr.InterfaceP
-import LeanVM.Guest.B1.Gkr.Round
 import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.B1.KeccakGkr.Algebra
@@ -255,7 +182,6 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
 import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.B1.KeccakGkr.Mask
 import LeanVM.Guest.B1.KeccakGkr.ShiftMath
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.B1.Da.DualMath
@@ -317,16 +243,21 @@ open Lean Elab Command in
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
     (`LeanVM.Guest.B1.Merkle.CapRef, []),
-    (`LeanVM.Guest.B1.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.Climb, []),
     (`LeanVM.Guest.B1.Merkle.Meaning, []),
     (`LeanVM.Guest.B1.Opening.FoldAlg, []),
     (`LeanVM.Guest.B1.Opening.Interface, []),
+    (`LeanVM.Guest.B1.Opening.LeafPops, []),
+    (`LeanVM.Guest.B1.Opening.LeafRun, []),
+    (`LeanVM.Guest.B1.Opening.Level, []),
+    (`LeanVM.Guest.B1.Opening.Level0, []),
+    (`LeanVM.Guest.B1.Opening.Level0T, []),
+    (`LeanVM.Guest.B1.Opening.LoopFrames, []),
     (`LeanVM.Guest.B1.Opening.Meaning, []),
+    (`LeanVM.Guest.B1.Opening.Nodes, []),
     (`LeanVM.Guest.B1.Opening.NovelEval, []),
     (`LeanVM.Guest.B1.Opening.NovelSum, []),
-    (`LeanVM.Guest.B1.Opening.QueriesCap, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete1, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete2, []),
     (`LeanVM.Guest.B1.Opening.QueriesFlat, []),
@@ -340,12 +271,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.QueriesRow, []),
     (`LeanVM.Guest.B1.Opening.QueriesSound, []),
     (`LeanVM.Guest.B1.Opening.QueriesT, []),
-    (`LeanVM.Guest.B1.Opening.QueriesW, []),
     (`LeanVM.Guest.B1.Opening.QueriesWalk, []),
     (`LeanVM.Guest.B1.Opening.Residual, []),
-    (`LeanVM.Guest.B1.Opening.WalkDefs, []),
     (`LeanVM.Guest.B1.Opening.WalkMatch, []),
     (`LeanVM.Guest.B1.Opening.WalkPath, []),
+    (`LeanVM.Guest.B1.Opening.WalkTie, []),
     (`LeanVM.Guest.B1.Opening.Witness, []),
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
@@ -431,10 +361,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Selectors.IndexMle, []),
     (`LeanVM.Guest.B1.Selectors.InterfaceP, []),
     (`LeanVM.Guest.B1.Selectors.LayoutBasic, []),
-    (`LeanVM.Guest.B1.Gkr.EvalC, []),
-    (`LeanVM.Guest.B1.Gkr.Fs, []),
     (`LeanVM.Guest.B1.Gkr.InterfaceP, []),
-    (`LeanVM.Guest.B1.Gkr.Round, []),
     (`LeanVM.Guest.B1.Gkr.Spec, []),
     (`LeanVM.Guest.B1.Gkr.SpecInv, []),
     (`LeanVM.Guest.B1.KeccakGkr.Algebra, []),
@@ -448,7 +375,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.KeccakGkr.LayerRmfe, []),
     (`LeanVM.Guest.B1.KeccakGkr.LayerSpec, []),
     (`LeanVM.Guest.B1.KeccakGkr.Lib, []),
-    (`LeanVM.Guest.B1.KeccakGkr.Mask, []),
     (`LeanVM.Guest.B1.KeccakGkr.ShiftMath, []),
     (`LeanVM.Guest.B1.KeccakGkr.VkSpec, []),
     (`LeanVM.Guest.B1.Da.DualMath, []),
@@ -491,14 +417,14 @@ open Lean Elab Command in
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
-    (Q ++ `QueryWindowsT, some [], []), (Q ++ `QueryWindowsLib, some [], []),
+    (Q ++ `QueryWindowsT, some [], []),
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),
-    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
-      [`LeanVM.Guest.B1.Sig.Interface]),
+    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `main_loop3, `sp_layer], []),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`LeanVM.Guest.B1.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
     (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),

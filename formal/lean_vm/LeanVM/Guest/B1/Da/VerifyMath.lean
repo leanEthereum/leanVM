@@ -9,10 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Da.Tree
 public import LeanVM.Guest.B1.Da.DualMath
-public import LeanVM.Guest.WithHashBridge
+import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
 import LeanVM.ToMathlib.Finset
 import LeanDa.WithHashBridge
+import LeanVM.Guest.B1.Main.DigestCells
 
 /-!
 # The claim `da_verify` returns is opened
@@ -176,7 +177,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     intro row hrow'
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hrow'
     have hi' := List.mem_range.mp hi
-    rw [LeanDa.innerProduct]
+    rw [LeanDa.innerProduct_eq_sum]
     have hfun : ∀ b : Fin (2 ^ 14), LeanDa.dualCodewordAt z b *
         ((List.range 128).flatMap (syms i)).getD b 0 =
         dualAt z b * ((List.range 128).flatMap (syms i)).getD b 0 := fun b => by

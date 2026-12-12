@@ -7,10 +7,14 @@
 module
 
 public import LeanVM.Guest.Emit.ShareKSound
-public import LeanVM.Guest.Emit.Cpl.Final
+import LeanVM.Guest.Emit.Cpl.Final
 public import LeanVM.Guest.B2C.ShareWSound
 public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.B2C.Static
+import LeanVM.Guest.TrieFacts
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Data.List.Basic
 
 /-!
 # Sharing from the emitter's check
@@ -154,10 +158,11 @@ theorem apart_of_lists {j : ℕ} {main : Bool} {mc : ℕ} (hm : Nat.beq j 1 = ma
 cells and entry environment. -/
 theorem shareOk_of_emitOkK2CLS {j : ℕ} {X : Ctx} {jt : Trie ℕ} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
-    {T : Trie ℕ} {main : Bool} {mc lkc : ℕ} (hl : A.locs = (certOf j).locs) (hfs : A.fs = fsN j)
+    {cl : Core.V → ℕ} {ck : Bool} {main : Bool} {mc lkc : ℕ} (hl : A.locs = (certOf j).locs) (hfs : A.fs = fsN j)
     (henv : C.facts.env = (certOf j).facts.env) (hm : Nat.beq j 1 = main)
     (hmc : main = true → Data.mainCells = mc)
-    (h : emitOkK2CLS X jt (coreOf j) A code fresh C ss (plumbOf j) acs selfs T main mc lkc = true) :
+    (h : emitOkK2CLS X jt (coreOf j) A code fresh C ss (plumbOf j) acs selfs cl ck main mc lkc = true)
+    (hck : ck = true → CellsOk cl A.locs) :
     ShareOk j := by
   unfold emitOkK2CLS at h
   simp only [Bool.and_eq_true] at h
@@ -168,8 +173,7 @@ theorem shareOk_of_emitOkK2CLS {j : ℕ} {X : Ctx} {jt : Trie ℕ} {A : Choices}
       unfold staticsK apartOkL; rw [henv, hl]
     rw [← e]; exact hs0
   /- the cells -/
-  obtain ⟨hn, -, hcT⟩ := locOk_spec hT
-  set cl := cellOf T with hclT
+  obtain ⟨hn, -, hcT⟩ := hck hT
   have hcl : ∀ v, cl v = cellJ j v := fun v ↦ by rw [hcT, cellOf_mkT_eq hn, hl]; rfl
   set sq := sqOf (coreOf j) A (plumbOf j) (fun i ↦ cl ⟨[], 0, i⟩) lkc with hsq
   set F := sq.F with hF

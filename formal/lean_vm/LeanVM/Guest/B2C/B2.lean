@@ -9,11 +9,15 @@ module
 
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CplOk
-public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.Sound
-public import LeanVM.Guest.Memory.GuestMainFree
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Memory.GuestMainFree
 import all LeanVM.Guest.Data.Functions
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.JumpTable
+import LeanVM.Guest.SoundFacts
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
+import Common.FieldLaws
 
 /-!
 # B2's completeness

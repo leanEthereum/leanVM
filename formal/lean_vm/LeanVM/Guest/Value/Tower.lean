@@ -10,11 +10,11 @@ module
 
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-public import Statement.Verifier.Lib
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-import CompPoly.Fields.Binary.BF64.Impl
+public import Statement.Verifier.Multilinear
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The tower, as the guest reads it
@@ -115,11 +115,6 @@ theorem pack64x2_eq {a b : E} (ha : IsInK a) (hb : IsInK b) :
   rw [ofK_eq_ofLimbs, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y, add_limbs, ofLimbs_inj]
   simp
 
-/-- `a + y·b` for `a`, `b` in `K`: the cell of the two limbs. -/
-theorem ofK_add_y_mul_ofK (a b : K) : ofK a + y * ofK b = E.ofLimbs a b := by
-  rw [pack64x2_eq (ofK_isInK a) (ofK_isInK b)]
-  simp
-
 /-! ## Splitting a word (`split_limbs`) -/
 
 /-- The derived limb `(x + c)·y⁻¹`, in limbs. -/
@@ -158,13 +153,16 @@ def coordBasis (i : ℕ) : E := eOfNat128 (2 ^ i)
 theorem kToNat_ofBits (n : ℕ) : kToNat (K.ofBits n) = n % 2 ^ 64 := by
   simp [kToNat, K.ofBits]
 
-theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := by
-  apply BF64.toBitVec_injective
-  simp [K.ofBits, kToNat]
+theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := K.ofBits_toNat a
 
-theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.toBitVec.isLt
+theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.lane.toBitVec.isLt
 
 theorem eOfNat_eq_ofLimbs (n : ℕ) : eOfNat n = E.ofLimbs (K.ofBits n) 0 := ofK_eq_ofLimbs _
+
+theorem eOfNat_limb_one (n : ℕ) : (eOfNat n).limb 1 = 0 := by simp [eOfNat]
+
+theorem kToNat_eOfNat {n : ℕ} (h : n < 2 ^ 64) : kToNat ((eOfNat n).limb 0) = n := by
+  simp only [eOfNat, limb_ofK, Fin.isValue, Fin.val_zero, ↓reduceIte, kToNat_ofBits, Nat.mod_eq_of_lt h]
 
 theorem eOfNat_zero : eOfNat 0 = 0 := by rw [eOfNat, K.ofBits_zero, ofK_zero]
 

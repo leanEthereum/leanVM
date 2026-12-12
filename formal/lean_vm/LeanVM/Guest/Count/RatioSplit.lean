@@ -37,8 +37,7 @@ theorem krClosedAt_of_piece {J : List ℕ} {C : ℕ → List ℕ} {i n : ℕ} {L
   simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.ble_eq] at hc
   have hb : ((krBody i).drop 0).take n = krBody i := by rw [List.drop_zero, List.take_of_length_le hc.2]
   simp only [krPiece, hb] at h
-  unfold krClosedAt
-  rw [hc.1]
+  rw [krClosedAt_eq, hc.1]
   exact h
 
 end

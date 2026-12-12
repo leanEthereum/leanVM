@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.Pair
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Statements in their context, on a path

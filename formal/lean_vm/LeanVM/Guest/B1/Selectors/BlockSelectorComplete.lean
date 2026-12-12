@@ -8,6 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Selectors.BlockSelector
+import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # `block_selector` is complete
@@ -22,7 +27,7 @@ the running eq product (`bsEqV`), the one, the weight, the product, the sum and 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

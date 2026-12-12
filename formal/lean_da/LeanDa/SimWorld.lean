@@ -1,6 +1,7 @@
 module
 
 public import LeanDa.ReedSolomon
+public import LeanDa.Subspace
 public import PqDas.Defs
 public import Common.SimDefs
 public import Common.Duplex.Calls
@@ -17,11 +18,27 @@ public import Common.Rerun
 import all Init.Data.Array.Basic
 public import Common.Linear
 
--- LeanDa/Membership.lean
+/-!
+# Sim world
+
+In parts:
+
+* The membership test
+* LeanDA in Benedikt Wagner's framework: the definitions of the proofs
+* LeanDA's position binding with a Keccak-256 oracle, a proof device
+* The Merkle commitment to the cells
+* LeanDA's code and its membership test
+* LeanDA's hashing and challenges over a permutation oracle
+* LeanDA's challenges as a duplex
+* The verifier's oracle programs through simulations and relabelings
+* Hashing in the two-oracle random-oracle model
+* The simulated world: the root's challenges and the adversary's calls
+-/
+
 section
 
 /-!
-# The membership test
+## The membership test
 
 Proposition prop:rs-membership of `doc/leanvm/body/d-novel-basis.tex` for the crate's code, with
 one challenge (`verifier/src/da.rs`). The dual codeword of challenges
@@ -72,28 +89,29 @@ theorem tensor_eq (z : Fin 13 → E) (u : Fin (2 ^ 13)) : tensor z u = ∏ j ∈
   rw [tensor, bitsOf, Finset.prod_filter]
 
 theorem novelX_eval (u : Fin (2 ^ 13)) (x : K) :
-    (novelX u).eval x = ∏ j ∈ bitsOf u, (normalizedSubspacePolynomial j).eval x := by
-  unfold novelX AdditiveNTT.Xⱼ normalizedSubspacePolynomial
+    (novelX u).eval x = ∏ j ∈ bitsOf u, normalizedSubspacePolynomial j x := by
+  unfold novelX AdditiveNTT.Xⱼ
   rw [eval_prod, bitsOf, Finset.prod_filter]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
-  rw [eval_pow, Nat.getBit_eq_testBit]
+  rw [eval_pow, Nat.getBit_eq_testBit, normalizedSubspacePolynomial_eq_normalizedW]
   split_ifs <;> simp
 
 /-- The dual codeword of challenges `z_0 … z_12`: `∏_j (1 + z_j Ŵ_j(x))` on the domain. -/
 noncomputable def dualTensorAt (z : Fin 13 → E) (b : Fin (2 ^ 14)) : E :=
-  ∏ j : Fin 13, (1 + z j * ι ((normalizedSubspacePolynomial j).eval (point b)))
+  ∏ j : Fin 13, (1 + z j * ι (normalizedSubspacePolynomial j (point b)))
 
 /-- The challenges `z^(2^j)` of one challenge `z`. -/
 def powersOf (z : E) (j : Fin 13) : E := z ^ 2 ^ (j : ℕ)
 
 /-- The deployed dual codeword is that of the challenges `z^(2^j)`. -/
-theorem dualCodewordAt_eq (z : E) : dualCodewordAt z = dualTensorAt (powersOf z) := rfl
+theorem dualCodewordAt_eq (z : E) : dualCodewordAt z = dualTensorAt (powersOf z) :=
+  funext (dualCodewordAt_eq_prod z)
 
 /-- **The dual codeword is the encoding of the tensor**: `L(x) = Σ_u (⊗_j (1, z_j))_u Xᵤ(x)`. -/
 theorem dual_eq_sum (z : Fin 13 → E) (b : Fin (2 ^ 14)) :
     dualTensorAt z b = ∑ u, tensor z u * ι ((novelX u).eval (point b)) := by
   rw [dualTensorAt, Finset.prod_one_add, Finset.powerset_univ,
-    ← bitsOf_bijective.sum_comp fun t ↦ ∏ j ∈ t, z j * ι ((normalizedSubspacePolynomial j).eval (point b))]
+    ← bitsOf_bijective.sum_comp fun t ↦ ∏ j ∈ t, z j * ι (normalizedSubspacePolynomial j (point b))]
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [tensor_eq, novelX_eval, map_prod, ← Finset.prod_mul_distrib]
 
@@ -127,7 +145,7 @@ noncomputable def membershipPoly (w : Row) : E[X] :=
 
 theorem dot_dual_eq_sum (w : Row) (z : Fin 13 → E) :
     innerProduct (dualTensorAt z) w = ∑ u, novelCoeff w u * tensor z u := by
-  simp only [innerProduct, dual_eq_sum, Finset.sum_mul, novelCoeff]
+  simp only [innerProduct_eq_sum, dual_eq_sum, Finset.sum_mul, novelCoeff]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun b _ ↦ ?_
   ring
@@ -228,13 +246,10 @@ end LeanDa
 
 end
 
--- LeanDa/Defs.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA in Benedikt Wagner's framework: the definitions of the proofs
+## LeanDA in Benedikt Wagner's framework: the definitions of the proofs
 
 LeanDA's erasure code (`leanDaErasureCode`), the draws of the membership challenge and their
 selection by the nonce search (`selectChal`), the scheme's verification (`verifyRpm`), the
@@ -338,10 +353,10 @@ section
 namespace LeanDa
 
 /-- Uniform sampling of `K` through its bits. -/
-instance : SampleableType K := SampleableType.ofEquiv BF64.equivFin.symm
+instance : SampleableType K := SampleableType.ofEquiv LeanVM.Parameters.K.equivFin.symm
 
 /-- Uniform sampling of `E` limb by limb. -/
-instance : SampleableType E := SampleableType.ofEquiv (CompPoly.Extension.Ext.equivFn _).symm
+instance : SampleableType E := SampleableType.ofEquiv LeanVM.Parameters.E.equivFn.symm
 
 variable (H : List UInt8 → Common.DigestBytes)
 
@@ -396,7 +411,7 @@ theorem toBytes_eq_shift (a : K) :
   have ht8 : t < 8 := List.mem_range.mp ht
   refine UInt8.toNat_inj.mp ?_
   simp only [Nat.toUInt8, UInt8.toNat_ofNat', UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
-    Nat.toUInt64, UInt64.toNat_ofNat', LeanVM.Parameters.K.lane]
+    Nat.toUInt64, UInt64.toNat_ofNat']
   rw [Nat.mod_eq_of_lt (show 8 * t < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 8 * t < 64 by omega)]
   rfl
 
@@ -414,7 +429,7 @@ abbrev Lanes := LeanVM.Semantics.KeccakState
 def lanesToState (L : Lanes) : KState := LeanVM.KState.toRpm L
 
 /-- **The lanes of a permutation's state.** -/
-def stateToLanes (s : KState) : Lanes := LeanVM.Rpm.KState.ofRpm s
+def stateToLanes (s : KState) : Lanes := LeanVM.RpmVcv.KState.ofRpm s
 
 /-- **The permutation on lanes** from a permutation of the bytes, in any monad. -/
 def lanePerm {m : Type → Type} [Monad m] (π : KState → m KState) (L : Lanes) : m Lanes :=
@@ -422,7 +437,7 @@ def lanePerm {m : Type → Type} [Monad m] (π : KState → m KState) (L : Lanes
 
 /-- **A lane's bytes**, little endian. -/
 def laneBytes : K ≃ Vector UInt8 8 :=
-  BF64.equivFin.trans <| (finCongr (show 2 ^ 64 = 256 ^ 8 by norm_num)).trans <|
+  LeanVM.Parameters.K.equivFin.trans <| (finCongr (show 2 ^ 64 = 256 ^ 8 by norm_num)).trans <|
     finFunctionFinEquiv.symm.trans <|
       (Equiv.arrowCongr (Equiv.refl _) Common.uInt8EquivFin.symm).trans
         (arrayVectorEquivFin UInt8 8).symm
@@ -578,18 +593,18 @@ theorem byteAt_lanesToState (L : Lanes) (p : ℕ) (hp : p < 200) :
     byteAt (lanesToState L) p = (LeanVM.Protocol.KeccakHash.wordBytes (L[p / 8]'(by omega))).getD
       (p % 8) 0 := by
   rw [byteAt, lanesToState, List.getD_eq_getElem _ _ (by simp; omega),
-    LeanVM.Rpm.toBytes_toRpm_getElem _ _ hp]
+    LeanVM.RpmVcv.toBytes_toRpm_getElem _ _ hp]
 
 theorem byteAt_stateToLanes (y : KState) (p : ℕ) (hp : p < 200) :
     (LeanVM.Protocol.KeccakHash.wordBytes ((stateToLanes y)[p / 8]'(by omega))).getD (p % 8) 0 =
       byteAt y p := by
-  rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, LeanVM.Rpm.toRpm_ofRpm]
+  rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, LeanVM.RpmVcv.toRpm_ofRpm]
 
 theorem stateToLanes_lanesToState (L : Lanes) : stateToLanes (lanesToState L) = L :=
-  LeanVM.Rpm.ofRpm_toRpm L
+  LeanVM.RpmVcv.ofRpm_toRpm L
 
 theorem lanesToState_stateToLanes (y : KState) : lanesToState (stateToLanes y) = y :=
-  LeanVM.Rpm.toRpm_ofRpm y
+  LeanVM.RpmVcv.toRpm_ofRpm y
 
 theorem lanesToState_injective : Function.Injective lanesToState := fun L L' h ↦ by
   rw [← stateToLanes_lanesToState L, h, stateToLanes_lanesToState]
@@ -604,14 +619,14 @@ theorem splitEquiv_snd {m k : ℕ} (f : Fin (m + k) → UInt8) (j : Fin k) :
 
 /-- Three lanes as a draw: the first two the limbs of the challenge, the third the proof of work. -/
 def lanesDrawEquiv : (Fin 3 → K) ≃ Draw where
-  toFun g := (ofLimbs (g 0) (g 1), g 2)
-  invFun d := ![limb d.1 0, limb d.1 1, d.2]
+  toFun g := (⟨g 0, g 1⟩, g 2)
+  invFun d := ![d.1.limb 0, d.1.limb 1, d.2]
   left_inv g := by
     funext a
     fin_cases a <;> rfl
   right_inv d := by
     obtain ⟨x, k⟩ := d
-    refine Prod.ext (CompPoly.Extension.Ext.ext fun i ↦ ?_) rfl
+    refine Prod.ext (LeanVM.Parameters.E.ext fun i ↦ ?_) rfl
     obtain ⟨i, hi⟩ := i
     have hi' : i < 2 := hi
     interval_cases i <;> rfl
@@ -686,7 +701,7 @@ theorem word_bytes (d : Common.DigestBytes) (p : ℕ) (hp : p < 32) :
       (K.toBytes (digestWord d (p / 8)))[p % 8]'(by simp [toBytes_eq_shift]; omega) := by
   have e : K.toBytes (digestWord d (p / 8)) =
       (List.range 8).map fun k ↦ d.toList.getD (8 * (p / 8) + k) 0 :=
-    LeanVM.Rpm.wordBytes_leLane d.toList (p / 8)
+    LeanVM.RpmVcv.wordBytes_leLane d.toList (p / 8)
   simp only [e, List.getElem_map, List.getElem_range]
   rw [List.getD_eq_getElem _ _ (by simp; omega)]
   congr 1
@@ -738,7 +753,8 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
 /-- Lane `0` of a nonce's state is the nonce. -/
 theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
     (nonceInput y a)[0] = (K.ofBits a).lane := by
-  have h : limb (LeanVM.Protocol.Verifier.eOfNat a) 0 = K.ofBits a := by
+  have h : (LeanVM.Protocol.Verifier.eOfNat a).limb 0 = K.ofBits a := by
+    rw [LeanVM.Protocol.Verifier.eOfNat, LeanVM.Parameters.ofK_def]
     rfl
   simp [nonceInput, duplexInput, rateLanes, rateWords, h]
 
@@ -820,15 +836,10 @@ end LeanDa
 end
 end
 
-end
-
--- LeanDa/HashOracle.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's position binding with a Keccak-256 oracle, a proof device
+## LeanDA's position binding with a Keccak-256 oracle, a proof device
 
 The statement's model has coins, `π` and `π⁻¹` and nothing else (`Common.RandomPermutationOracles`),
 and LeanDA's verifier hashes with Keccak-256 over `π` (`Common.keccak256OverPermutation`). The
@@ -911,15 +922,10 @@ abbrev PositionBindingRpmH : Prop :=
 end LeanDa
 end
 
-end
-
--- LeanDa/Merkle.lean
-section
-
 @[expose] public section
 
 /-!
-# The Merkle commitment to the cells
+## The Merkle commitment to the cells
 
 For every hash function `H`. An honest opening verifies (`verifyCell_openCell`). Two openings of
 one commitment at one position to two different cells give an `H` collision, which
@@ -953,7 +959,7 @@ theorem testBit_kBytes (a : K) {t j : ℕ} (ht : t < 8) (hj : j < 8) :
 
 theorem kBytes_injective : Function.Injective LeanVM.Parameters.K.toBytes := by
   intro a b h
-  apply BF64.ext
+  apply LeanVM.Parameters.K.ext
   apply BitVec.eq_of_toNat_eq
   refine Nat.eq_of_testBit_eq fun i ↦ ?_
   by_cases hi : i < 64
@@ -981,7 +987,7 @@ theorem eBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
   intro x y h
   unfold LeanVM.Parameters.E.toBytes at h
   obtain ⟨h0, h1⟩ := List.append_inj h (by rw [length_kBytes, length_kBytes])
-  refine CompPoly.Extension.Ext.ext fun i ↦ ?_
+  refine LeanVM.Parameters.E.ext fun i ↦ ?_
   fin_cases i
   · exact kBytes_injective h0
   · exact kBytes_injective h1
@@ -1122,15 +1128,10 @@ theorem openingsCollision_spec {r : ℕ} {com : Common.DigestBytes} {p : Fin (r 
 end LeanDa
 end
 
-end
-
--- LeanDa/Code.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's code and its membership test
+## LeanDA's code and its membership test
 
 The erasure code (`leanDaErasureCode`): `r` payloads, each encoded by the systematic Reed-Solomon
 encoder and cut into `128` cells; a matrix is in the code exactly when every row is a codeword
@@ -1181,16 +1182,22 @@ theorem encodeMatrix_firstHalf {r : ℕ} (c : Fin (r * 128) → Cell) (h : ∀ i
     Fin.ext (by simp only; omega)
   rw [h1, h2, pos_posRow_posCell]
 
+/-- LeanDA's erasure code encodes by `encodeMatrix`. -/
+theorem leanDaErasureCode_encode {r : ℕ} (msg : Fin r → Payload) :
+    (leanDaErasureCode r).encode msg = encodeMatrix msg := by
+  -- By rewriting: a check by `rfl` would unfold the encoding's sums.
+  rw [leanDaErasureCode]
+
 /-- A matrix is a codeword when every row is. -/
 theorem mem_code_iff {r : ℕ} (c : Fin (r * 128) → Cell) :
     c ∈ (leanDaErasureCode r).code ↔ ∀ i, matrixRow c i ∈ rsCode := by
   constructor
   · rintro ⟨msg, rfl⟩ i
-    change matrixRow (encodeMatrix msg) i ∈ rsCode
-    rw [rowOf_encodeMatrix]
+    rw [leanDaErasureCode_encode, rowOf_encodeMatrix]
     exact encodeRow_mem _
   · intro h
-    exact ⟨fun i ↦ firstHalf (matrixRow c i), encodeMatrix_firstHalf c h⟩
+    exact ⟨fun i ↦ firstHalf (matrixRow c i), by
+      rw [leanDaErasureCode_encode, encodeMatrix_firstHalf c h]⟩
 
 /-! ## The membership test -/
 
@@ -1212,14 +1219,6 @@ theorem membershipCheckOpt_of_mem_code {r : ℕ} {c : Fin (r * 128) → Cell}
   cases o with
   | none => exact (membershipCheckOpt_none c).mpr h
   | some z => exact h z
-
-theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Nat.card_eq_fintype_card]
-  exact BF64.nat_card_bf64
-
-theorem card_E : Fintype.card E = 2 ^ 128 := by
-  rw [← Nat.card_eq_fintype_card, CompPoly.Extension.Ext.nat_card_ext]
-  norm_num [LeanVM.Parameters.eParams]
 
 /-! ### The label the nonce search selects
 
@@ -1287,15 +1286,11 @@ theorem mem_code_of_forall_check {r : ℕ} {c : Fin (r * 128) → Cell}
   obtain ⟨i, hi⟩ := not_mem_code_row hc
   have hcard := card_acceptSet_le hi
   have hlt : (acceptSet (matrixRow c i)).card < Fintype.card E := by
-    rw [card_E]; omega
+    rw [LeanVM.Parameters.E.card]; omega
   obtain ⟨z₀, -, hz₀⟩ := Finset.exists_mem_notMem_of_card_lt_card
     (s := acceptSet (matrixRow c i)) (t := Finset.univ) (by rw [Finset.card_univ]; exact hlt)
   rw [mem_acceptSet] at hz₀
   exact hz₀ ((membershipCheck_iff z₀ c).mp (h z₀) i)
-
-/-- A `K` word's lane determines it (the proof of work's lane). -/
-theorem lane_injective : Function.Injective K.lane := fun _ _ h ↦
-  BF64.toBitVec_injective (congrArg UInt64.toBitVec h)
 
 /-- **Valid proofs of work**: at most `2^54` of the `2^64` lanes have `10` low zero bits. -/
 theorem card_valid_le :
@@ -1317,10 +1312,8 @@ theorem card_valid_le :
           have hb' := hv b (Finset.mem_coe.mp hb)
           have hab' : a.lane.toNat / 2 ^ 10 = b.lane.toNat / 2 ^ 10 := hab
           have e : a.lane.toNat = b.lane.toNat := by
-            have h1 := Nat.div_add_mod a.lane.toNat (2 ^ 10)
-            have h2 := Nat.div_add_mod b.lane.toNat (2 ^ 10)
             omega
-          exact lane_injective (UInt64.toNat_inj.mp e)
+          exact LeanVM.Parameters.K.lane_injective (UInt64.toNat_inj.mp e)
     _ = 2 ^ 54 := Finset.card_range _
 
 /-- **A uniform draw has a valid proof of work and a challenge in `A`** with probability at most
@@ -1334,7 +1327,8 @@ theorem prob_valid_accept_le {A : Finset E} (hA : A.card ≤ 2 ^ 13 - 1) :
       A ×ˢ (Finset.univ.filter fun k : K ↦ powValid k.lane = true) := by
     ext x
     simp [and_comm]
-  rw [hf, Finset.card_product, Fintype.card_prod, card_E, card_K]
+  rw [hf, Finset.card_product, Fintype.card_prod, LeanVM.Parameters.E.card,
+    LeanVM.Parameters.K.card]
   have hV := card_valid_le
   calc ((A.card * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card : ℕ) : ℝ≥0∞) /
         ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞)
@@ -1385,15 +1379,10 @@ theorem prob_valid_accept_eq (A : Finset E) :
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmScheme.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's hashing and challenges over a permutation oracle
+## LeanDA's hashing and challenges over a permutation oracle
 
 The random-permutation model (`Common`) instantiates LeanDA's hash `H` with Keccak-256, the
 sponge over a permutation `π` of the 200-byte Keccak-f[1600] state, and the challenges' duplex
@@ -1443,7 +1432,7 @@ theorem laneBytes_toList (a : K) : (laneBytes a).toList = LeanVM.Parameters.K.to
 theorem lanesToState_keep {L : Lanes} {y : KState}
     (h : ∀ i : Fin 25, 16 ≤ (i : ℕ) → L[i] = (stateToLanes y)[i]) :
     (lanesToState L).2 = y.2 ∧ (lanesToState L).1.2[103] = y.1.2[103] := by
-  obtain ⟨h1, h2⟩ := LeanVM.Rpm.toRpm_keep L (stateToLanes y) h
+  obtain ⟨h1, h2⟩ := LeanVM.RpmVcv.toRpm_keep L (stateToLanes y) h
   rw [← lanesToState_stateToLanes y]
   exact ⟨h1, h2⟩
 
@@ -1541,7 +1530,7 @@ theorem duplexP_fQuery_bind {α : Type} {post : α → List KState → Prop} (x 
   (duplexP_query_bind_F x k hist).mpr ⟨hadm, hk⟩
 
 theorem stateToLanes_zero : stateToLanes KState.zero = Vector.replicate 25 0 :=
-  LeanVM.Rpm.ofRpm_zero
+  LeanVM.RpmVcv.ofRpm_zero
 
 /-- A sponge whose state is the lanes of an earlier answer. -/
 def SpongeOK (hist : List KState) (s : Sponge) : Prop := ∃ y ∈ hist, s.state = stateToLanes y
@@ -1615,15 +1604,10 @@ theorem duplexP_membershipChallengeR (root : Common.DigestBytes) (hist : List KS
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmDuplex.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's challenges as a duplex
+## LeanDA's challenges as a duplex
 
 The challenge's sponge (`membershipChallengeMWithHash`, and the draws of all its nonces,
 `membershipChallengeVecM`) over the direct calls `F` of the two-oracle model is a duplex challenge
@@ -1664,7 +1648,7 @@ theorem limbsEquiv_apply (f : Fin 24 → UInt8) :
     limbsEquiv f = lanesDrawEquiv fun a : Fin 3 ↦
       laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv (a, b))) := rfl
 
-theorem lanesDrawEquiv_apply (g : Fin 3 → K) : lanesDrawEquiv g = (ofLimbs (g 0) (g 1), g 2) := rfl
+theorem lanesDrawEquiv_apply (g : Fin 3 → K) : lanesDrawEquiv g = (⟨g 0, g 1⟩, g 2) := rfl
 
 theorem kBytes_ofLane (w : UInt64) : LeanVM.Parameters.K.toBytes (K.ofLane w) =
     LeanVM.Protocol.KeccakHash.wordBytes w :=
@@ -1757,24 +1741,19 @@ theorem membershipChallengeVecM_eq_chalP (root : Common.DigestBytes) :
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmGames.lean
-section
-
 @[expose] public section
 
 /-!
-# The verifier's oracle programs through simulations and relabelings
+## The verifier's oracle programs through simulations and relabelings
 
 The verifier's oracle programs are written for any monad, so they commute with a monad morphism
-such as a simulation (`grindM_map`, `membershipChallengeM_map`, `walkM_map`, `verifyCellM_map`,
-`merkleRootM_map`, `commitCellsM_map`). Read on byte states (`Common.relabel`), they are the same
-programs (`relabel_hK`, `relabel_pK`, `relabel_commitCellsM`, `relabel_verifyCellM`,
-`relabel_membershipChallengeM`), and in the two-oracle form of `Common.rpmGame2` the verifier's
-calls of the permutation are direct calls `F` (`toK`), which `Common.toOne` turns back into `π`
-queries (`toOne_rpmGame2`, `isWeightBound_toOne_iff`): the form of the two-oracle transfer
-(`Common.keccak256_transfer2`).
+such as a simulation (`grindM_natural`, `membershipChallengeM_natural`, `walkM_natural`,
+`verifyCellM_natural`, `merkleRootM_natural`, `commitCellsM_natural`). Read on byte states
+(`Common.relabel`), they are the same programs (`relabel_hK`, `relabel_pK`, `relabel_commitCellsM`,
+`relabel_verifyCellM`, `relabel_membershipChallengeM`), and in the two-oracle form of
+`Common.rpmGame2` the verifier's calls of the permutation are direct calls `F` (`toK`), which
+`Common.toOne` turns back into `π` queries (`toOne_rpmGame2`, `isWeightBound_toOne_iff`): the form
+of the two-oracle transfer (`Common.keccak256_transfer2`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1788,7 +1767,7 @@ namespace LeanDa
 
 /-! ## Oracle programs through a monad morphism -/
 
-section Map
+section Natural
 
 variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
   (φ : ∀ {α}, m α → n α) (hpure : ∀ {α} (a : α), φ (pure a) = pure a)
@@ -1798,7 +1777,7 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 include hpure hbind
 
 /-- **The nonce search through a monad morphism.** -/
-theorem grindM_map (y : Lanes) : ∀ (fuel nonce : ℕ),
+theorem grindM_natural (y : Lanes) : ∀ (fuel nonce : ℕ),
     φ (grindMWithHash P y nonce fuel) = grindMWithHash (fun L ↦ φ (P L)) y nonce fuel
   | 0, _ => hpure _
   | fuel + 1, nonce => by
@@ -1806,26 +1785,28 @@ theorem grindM_map (y : Lanes) : ∀ (fuel nonce : ℕ),
     refine bind_congr fun o ↦ ?_
     split
     · exact hpure _
-    · exact grindM_map y fuel (nonce + 1)
+    · exact grindM_natural y fuel (nonce + 1)
 
 /-- **The challenge's sponge through a monad morphism.** -/
-theorem membershipChallengeM_map (root : Common.DigestBytes) :
+theorem membershipChallengeM_natural (root : Common.DigestBytes) :
     φ (membershipChallengeMWithHash H P root) =
       membershipChallengeMWithHash (fun a ↦ φ (H a)) (fun L ↦ φ (P L)) root := by
-  simp only [membershipChallengeMWithHash, Sponge.newWith, hbind, hpure, grindM_map φ hpure hbind P]
+  simp only [membershipChallengeMWithHash, Sponge.newWith, hbind, hpure,
+    grindM_natural φ hpure hbind P]
 
-theorem walkM_map (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) :
+theorem walkM_natural (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) :
     φ (walkMWithHash H idx node path) = walkMWithHash (fun a ↦ φ (H a)) idx node path := by
   induction path generalizing idx node with
   | nil => exact hpure _
   | cons s rest ih =>
     simp only [walkMWithHash, hbind, ih]
 
-theorem verifyCellM_map (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
+theorem verifyCellM_natural (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) :
     φ (verifyCellMWithHash H r com p x τ) = verifyCellMWithHash (fun a ↦ φ (H a)) r com p x τ := by
-  simp only [verifyCellMWithHash, hbind, hpure, walkM_map φ hpure hbind]
+  simp only [verifyCellMWithHash, hbind, hpure, walkM_natural φ hpure hbind]
 
-theorem merkleRootM_map (d : ℕ) : ∀ f : ℕ → m Common.DigestBytes,
+theorem merkleRootM_natural (d : ℕ) : ∀ f : ℕ → m Common.DigestBytes,
     φ (merkleRootMWithHash H d f) = merkleRootMWithHash (fun a ↦ φ (H a)) d fun i ↦ φ (f i) := by
   induction d with
   | zero => intro f; rfl
@@ -1837,15 +1818,15 @@ theorem merkleRootM_map (d : ℕ) : ∀ f : ℕ → m Common.DigestBytes,
     simp only [upMWithHash, hbind]
 
 /-- **The commitment through a monad morphism.** -/
-theorem commitCellsM_map {r : ℕ} (c : Fin (r * 128) → Cell) :
+theorem commitCellsM_natural {r : ℕ} (c : Fin (r * 128) → Cell) :
     φ (commitCellsMWithHash H c) = commitCellsMWithHash (fun a ↦ φ (H a)) c := by
   have hb : (fun i ↦ φ (blobRootMWithHash H c i)) = blobRootMWithHash (fun a ↦ φ (H a)) c := by
     funext i
-    simp only [blobRootMWithHash, merkleRootM_map φ hpure hbind, cellLeavesMWithHash]
+    simp only [blobRootMWithHash, merkleRootM_natural φ hpure hbind, cellLeavesMWithHash]
     rfl
-  simp only [commitCellsMWithHash, hbind, merkleRootM_map φ hpure hbind, hb]
+  simp only [commitCellsMWithHash, hbind, merkleRootM_natural φ hpure hbind, hb]
 
-end Map
+end Natural
 
 /-! ## Direct calls as `π` queries -/
 
@@ -1864,13 +1845,13 @@ theorem toK_pR (L : Lanes) : simulateQ toK (pR L) = pKB L := by
 theorem toK_membershipChallengeM (root : Common.DigestBytes) :
     simulateQ toK (membershipChallengeMWithHash hR pR root) =
       membershipChallengeMWithHash hKB pKB root := by
-  rw [membershipChallengeM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
+  rw [membershipChallengeM_natural (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [toK_hR, toK_pR]
 
 theorem toK_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) :
     simulateQ toK (commitCellsMWithHash hR c) = commitCellsMWithHash hKB c := by
-  rw [commitCellsM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
+  rw [commitCellsM_natural (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [toK_hR]
 
@@ -1933,24 +1914,24 @@ theorem relabel_hK (a : List UInt8) : simulateQ relabel (hK a) = hKB a := by
   simp [hK, hKB, relabel]
 
 theorem relabel_pK (x : Lanes) : simulateQ relabel (pK x) = pKB x := by
-  simp [pK, pKB, relabel, lanePerm, lanesToState, LeanVM.Rpm.mapQ]
+  simp [pK, pKB, relabel, lanePerm, lanesToState, LeanVM.RpmVcv.mapQ]
   rfl
 
 theorem relabel_commitCellsM (c : Fin (r * 128) → Cell) :
     simulateQ relabel (commitCellsMWithHash hK c) = commitCellsMWithHash hKB c := by
-  rw [commitCellsM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
+  rw [commitCellsM_natural (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [relabel_hK]
 
 theorem relabel_verifyCellM (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
     simulateQ relabel (verifyCellMWithHash hK r com p x τ) = verifyCellMWithHash hKB r com p x τ := by
-  rw [verifyCellM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
+  rw [verifyCellM_natural (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [relabel_hK]
 
 theorem relabel_membershipChallengeM (root : Common.DigestBytes) :
     simulateQ relabel (membershipChallengeMWithHash hK pK root) = membershipChallengeMWithHash hKB pKB root := by
-  rw [membershipChallengeM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
+  rw [membershipChallengeM_natural (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [relabel_hK, relabel_pK]
 
@@ -1959,15 +1940,10 @@ end Games
 end LeanDa
 end
 
-end
-
--- LeanDa/RomHash.lean
-section
-
 @[expose] public section
 
 /-!
-# Hashing in the two-oracle random-oracle model
+## Hashing in the two-oracle random-oracle model
 
 With Keccak-f[1600] idealized as a uniformly random permutation `π` (`Common`), LeanDA's hash `H` is
 Keccak-256, the sponge over `π`, and its membership challenges are the deployed duplex over `π`.
@@ -2252,7 +2228,7 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
       · exact Or.inl hba
       · exact Or.inr (by simpa [hDom, hba] using hb)
   · -- one step adds at most one input of `H`, and only an `H` call adds one
-    intro t c hc z hz
+    intro t c _ z hz
     rcases romImpl2_step t c hz with h | ⟨x, u, h⟩ | ⟨a, u, rfl, -, h⟩
     · rw [h]; omega
     · rw [h]; simp [hDom]
@@ -2322,15 +2298,10 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
 end LeanDa
 end
 
-end
-
--- LeanDa/SimWorld.lean
-section
-
 @[expose] public section
 
 /-!
-# The simulated world: the root's challenges and the adversary's calls
+## The simulated world: the root's challenges and the adversary's calls
 
 Helpers of the straight-line argument's simulated world (`LeanDa.StraightBound`): `H` among coins
 (`hH`), the root's challenges computed once by the duplex (`chalR`), the calls of `F` and of `H`
@@ -2458,6 +2429,4 @@ end Calls
 noncomputable abbrev prT (x : ProbComp Bool) : ℝ≥0∞ := Pr{let b ← x}[b = true]
 
 end LeanDa
-end
-
 end

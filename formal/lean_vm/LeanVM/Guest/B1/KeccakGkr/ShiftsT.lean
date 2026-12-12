@@ -9,6 +9,10 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_shifts_eq`

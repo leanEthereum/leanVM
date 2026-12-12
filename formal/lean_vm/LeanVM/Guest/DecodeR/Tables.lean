@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Guest.DecoderTables.Entries
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Explicit
 
 /-!
 # The fast decoder's tables, in the dictionary

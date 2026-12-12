@@ -1,12 +1,22 @@
 import LeanVM.Ram.End.ExtractorFacts
 import LeanVM.Ram.End.DecoderFacts
 import LeanVM.Ram.Compile
-
--- tests/LeanVMTests/Ram/Computable.lean
-section
+import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Prover.Fast.Arith
 
 /-!
-# Tests: the two programs are computable
+# Tests: the cost machine and the computable programs
+
+The parts, in order:
+
+* The two programs are computable
+* The statement's cost machine
+* The constants the precompiled elaborators name
+-/
+
+/-!
+## The two programs are computable
 
 Lean compiles the statement's extractor and decoder programs: a definition reading either fails
 to compile otherwise.
@@ -20,13 +30,8 @@ def decoderLength : ℕ := LeanVM.CostMachine.guestWitnessDecoderProgram.length
 
 end LeanVMTests.Ram.Computable
 
-end
-
--- tests/LeanVMTests/Statement/Machine.lean
-section
-
 /-!
-# Tests: the statement's cost machine
+## The statement's cost machine
 
 The machine is trusted (`Statement/CostMachine.lean`), so its prices are pinned on sample values:
 
@@ -41,7 +46,7 @@ namespace LeanVMTests.Statement.Machine
 
 open LeanVM.CostMachine
 
-/-! ## Limbs and operations -/
+/-! ### Limbs and operations -/
 
 #guard limbs 0 == 1
 #guard limbs (2 ^ 64 - 1) == 1
@@ -62,7 +67,7 @@ open LeanVM.CostMachine
 -- A comparison pays its shorter operand's limbs.
 #guard (Op.lessThan.eval 9 8, Op.lessThan.price (2 ^ 128) 1) == (0, 1)
 
-/-! ## Programs -/
+/-! ### Programs -/
 
 -- Size `3`, price `2`.
 #guard Program.size [.const 5 7, .output 5] == 3
@@ -96,7 +101,7 @@ def countdown : Program :=
 #guard output [.const 0 (2 ^ (64 * (2 ^ 20 - 2)))] 1 [] == some []
 #guard output [.const 0 (2 ^ (64 * (2 ^ 20 - 1)))] 1 [] == none
 
-/-! ## A compiled program -/
+/-! ### A compiled program -/
 
 open LeanVM.Ram LeanVM.Ram.Lang in
 /-- Function `0` returns the list `[7, 8]`: size `137`, price `88` on a two-number input. -/
@@ -108,4 +113,38 @@ def compiled : Program := compile (MachineProgram.ofList [(0, .literal (encodeVa
 
 end LeanVMTests.Statement.Machine
 
-end
+/-!
+## The constants the precompiled elaborators name
+
+`Prover/Fast/Copy.lean` and `Ram/Price/Tactic.lean` import only Lean and name the constants they build terms
+from by literal (`` `LeanVM.… ``), which nothing checks until a tactic runs: each one resolves here.
+-/
+
+namespace LeanVMTests.Ram.NameRefs
+
+-- `Prover/Fast/Copy.lean`
+example := @LeanVM.Parameters.E
+example := @LeanVM.Prover.Fast.mulE
+example := @LeanVM.Prover.Fast.powE
+
+-- `Ram/Price/Tactic.lean`
+example := @LeanVM.Ram.Price.Ext.kit_atoms
+example := @LeanVM.Ram.Price.op
+example := @LeanVM.Ram.Price.word
+example := @LeanVM.Ram.Price.Ext.op_le_word
+example := @LeanVM.Ram.Price.Ext.op_shl_one_le_word
+example := @LeanVM.Ram.Price.Ext.op_shl_le_word
+example := @LeanVM.Ram.Price.Ext.op_shiftLeft_le_word
+example := @LeanVM.Ram.Price.Ext.op_lt_le_word
+example := @LeanVM.Ram.Price.Ext.op_lt_le_word_left
+example := @LeanVM.Ram.Glue.op_le_wide
+example := @LeanVM.Ram.Glue.wide
+example := @LeanVM.Ram.Price.Dec.op_shl_one_le_wide
+example := @LeanVM.Ram.Price.Dec.op_eqsub_le_wide
+example := @LeanVM.Ram.Lang.PrimitiveOperation.shiftLeft
+example := @LeanVM.Ram.Lang.PrimitiveOperation.multiply
+example := @LeanVM.Ram.Lang.PrimitiveOperation.carrylessMultiply
+example := @LeanVM.Ram.Lang.PrimitiveOperation.equal
+example := @LeanVM.Ram.Lang.PrimitiveOperation.truncatedSubtract
+
+end LeanVMTests.Ram.NameRefs

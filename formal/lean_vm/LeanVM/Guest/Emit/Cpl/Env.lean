@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Hook
-public import LeanVM.Guest.Emit.Spec
-public import LeanVM.Guest.B2C.CplPath
-public import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Emit.Cpl.Hook
+public import LeanVM.Guest.Emit.Cpl.Out
+public import LeanVM.Guest.Emit.CplK
+public import LeanVM.Guest.B2C.Frame
+import Mathlib.Data.List.Nodup
 
 /-!
 # The completeness proof's frame

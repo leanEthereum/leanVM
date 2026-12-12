@@ -11,7 +11,16 @@ We care about both, and they often pull apart: find the right balance, and where
 
 ## Keep the trusted base small
 
-The trusted base is what a reviewer must trust: `Statement/` and every library definition it uses (Mathlib, VCVio, CompPoly), with Lean's kernel. We want it as small as possible. A new definition, import or library in `Statement/` grows it and needs a reason. A change that shrinks it is always welcome.
+The trusted base is what a reviewer must trust: `Statement/` and the parts of Lean core it uses (with `Std`), with Lean's kernel. `Statement/` requires no library: its fields and its probability are its own, and the proofs bridge them to Mathlib, VCVio and CompPoly. We want it as small as possible. A new definition or import in `Statement/` grows it and needs a reason. A library in `Statement/` is not accepted. A change that shrinks it is always welcome.
+
+## Write a statement in the statement's own terms
+
+`Statement/` has no library, so write it in plain Lean:
+
+- Use `Nat`, `List`, `Array` and `List.ofFn ... |>.sum`, never `∑`, `Finset` or other Mathlib idioms.
+- Write a probabilistic game in `Rpm` (`Statement/Probability.lean`). Add its VCVio copy in the proofs' `Vcv` module and prove the `_iff_vcv` theorem that equates the two.
+- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `lean_vm/axiom-pins.txt`.
+- A definition that redefines a library object (a field, a `clog`, a sum) gets a bridge lemma to the library's, listed in `formal/AGENTS.md`.
 
 ## Change the statement
 

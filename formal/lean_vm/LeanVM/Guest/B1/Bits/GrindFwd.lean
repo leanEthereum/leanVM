@@ -9,6 +9,11 @@ module
 public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `grind_check` inlined, evaluated

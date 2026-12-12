@@ -1,12 +1,12 @@
 //! Multilinear and stacking helpers.
 
-use crate::field::{E, GEN, ONE, Scaled, ZERO};
+use crate::field::{E, Scaled};
 use crate::{VerifierError, require};
 
 /// `eq(i, point)` for every index `i`, LSB-first, at one product per entry: `v * (1 + r) = v + v * r`.
 pub fn eq_kernel(point: &[E]) -> Vec<E> {
-    let mut out = vec![ZERO; 1 << point.len()];
-    out[0] = ONE;
+    let mut out = vec![E::ZERO; 1 << point.len()];
+    out[0] = E::ONE;
     for (k, &r) in point.iter().enumerate() {
         let (low, high) = out[..2 << k].split_at_mut(1 << k);
         let scale = Scaler::new(r, low.len());
@@ -69,16 +69,16 @@ pub fn log2_strict(value: u64) -> Result<usize, VerifierError> {
 
 pub fn eq_eval(left: &[E], right: &[E]) -> E {
     assert_eq!(left.len(), right.len());
-    let mut result = ONE;
+    let mut result = E::ONE;
     for (&x, &y) in left.iter().zip(right) {
-        result *= ONE + x + y;
+        result *= E::ONE + x + y;
     }
     result
 }
 
 pub fn dot(left: &[E], right: &[E]) -> E {
     assert_eq!(left.len(), right.len());
-    let mut result = ZERO;
+    let mut result = E::ZERO;
     for (&x, &y) in left.iter().zip(right) {
         result += x * y;
     }
@@ -88,19 +88,18 @@ pub fn dot(left: &[E], right: &[E]) -> E {
 /// `pad_n(point)`, the multilinear extension of `[z >= n]`, `n <= 2^len(point)` (lemma lem:suffix).
 pub fn padding_weight(point: &[E], n: u64) -> E {
     let bit = |k: usize| E::new(n >> k & 1, 0);
-    let low = point
-        .iter()
-        .enumerate()
-        .fold(ONE, |pad, (k, &r)| (ONE + bit(k)) * r + (ONE + bit(k) + r) * pad);
-    (ONE + bit(point.len())) * low
+    let low = point.iter().enumerate().fold(E::ONE, |pad, (k, &r)| {
+        (E::ONE + bit(k)) * r + (E::ONE + bit(k) + r) * pad
+    });
+    (E::ONE + bit(point.len())) * low
 }
 
 /// MLE of `[1, g, g^2, ...]` at an LSB-first point.
 pub fn index_mle(point: &[E]) -> E {
-    let mut result = ONE;
-    let mut generator_power = GEN;
+    let mut result = E::ONE;
+    let mut generator_power = E::GEN;
     for &challenge in point {
-        result *= ONE + challenge * (ONE + generator_power);
+        result *= E::ONE + challenge * (E::ONE + generator_power);
         generator_power = generator_power.square();
     }
     result
@@ -108,7 +107,7 @@ pub fn index_mle(point: &[E]) -> E {
 
 /// A polynomial at `point`, by Horner over its coefficients, constant first.
 pub fn poly_eval(coefficients: &[E], point: E) -> E {
-    coefficients.iter().rev().fold(ZERO, |acc, &c| acc * point + c)
+    coefficients.iter().rev().fold(E::ZERO, |acc, &c| acc * point + c)
 }
 
 /// Where something sits in the stacked cube: a claim's point fills the low `variables` coordinates, the bits of `index` fixing the rest.

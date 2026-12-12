@@ -1,14 +1,13 @@
-module
-
-public import LeanVM.Guest.Fast.DiscreteLog
-meta import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Protocol.Extraction.Fast.DiscreteLog
+import LeanVM.Guest.Fast.LogReaders
+import LeanVMTests.Runs
 
 /-!
 # Tests: the decoder's discrete logarithm, run
 
-`discreteLog` (Pohlig–Hellman over the factors of `2^64 - 1`,
+`discreteLog` (Pohlig-Hellman over the factors of `2^64 - 1`,
 `Protocol/Extraction/Fast/DiscreteLog.lean`; proved: `discreteLog_eq_some_iff`) and the
-decoder's readers over it (`Guest/Fast/DiscreteLog.lean`), evaluated:
+decoder's readers over it (`Guest/Fast/LogReaders.lean`), compiled (`lake exe test-runs`):
 
 * the logarithm of `g^n` is `n mod (2^64 - 1)`, at exponents across the range (small, at the
   baby-step strides, near the order), every nonzero word has one, and `0` has none;
@@ -21,8 +20,6 @@ namespace LeanVMTests.Guest.DiscreteLog
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Extraction.Fast LeanVM.Guest.Fast
 open LeanVM.Guest.Located
-
-@[expose] public section
 
 /-- A pseudo-random 64-bit word. -/
 def lcg (s : ℕ) : ℕ := (s * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
@@ -37,33 +34,25 @@ def exponents : List ℕ :=
 def word (s : ℕ) : E :=
   E.ofLimbs (K.ofBits (if s % 3 = 0 then 0 else lcg s)) (K.ofBits (if s % 3 = 1 then 0 else lcg (s + 1)))
 
-/-- The checks, the baby-step tables built once (`discreteLog` is `discreteLogWith` in
-`discreteLogTables`), each named. -/
-def checks : List (String × Bool) :=
-  let T := discreteLogTables
-  let dl := discreteLogWith T
-  [("g^n", exponents.all fun n ↦ dl (addressOfIndex n) == some n),
-    -- past the order, the exponent modulo it
-    ("order", dl (addressOfIndex (2 ^ 64 - 1)) == some 0 && dl (addressOfIndex (2 ^ 64 + 5)) ==
-        some 6),
-    -- every nonzero word is a power of `g`, and its logarithm an exponent of it
-    ("words", (List.range 32).all fun i ↦
-      let x := K.ofBits (lcg (i + 100))
-      x == 0 || (dl x).any fun n ↦ LeanVM.Parameters.addressOfIndex n == x && decide (n < 2 ^ 64 - 1)),
-    ("zero", dl 0 == none),
-    ("cursor", (List.range 8).all fun s ↦
-      [0, 1, 7, 1000, 2 ^ 20, 2 ^ 32].all fun n ↦
-        cursorLenWith dl (word s) (word s * gen ^ n) == n),
-    ("cursor off", (List.range 4).all fun s ↦
-      cursorLenWith dl (word s) (word s * gen ^ (2 ^ 32 + 1)) == 0 &&
-        cursorLenWith dl (word s) (word (s + 1)) == 0 && cursorLenWith dl 0 (word s) == 0),
-    ("gLog", ([0, 1, 5, 2 ^ 33, 2 ^ 34 - 1].all fun n ↦ gLogWith dl (ofK (addressOfIndex n))
-        == n) &&
-      gLogWith dl (ofK (addressOfIndex (2 ^ 34))) == 0 && gLogWith dl 0 == 0)]
+test_runs runs := [
+  ("g^n", fun _ ↦ exponents.all fun n ↦ discreteLog (addressOfIndex n) == some n),
+  -- past the order, the exponent modulo it
+  ("order", fun _ ↦ discreteLog (addressOfIndex (2 ^ 64 - 1)) == some 0 &&
+    discreteLog (addressOfIndex (2 ^ 64 + 5)) == some 6),
+  -- every nonzero word is a power of `g`, and its logarithm an exponent of it
+  ("words", fun _ ↦ (List.range 32).all fun i ↦
+    let x := K.ofBits (lcg (i + 100))
+    x == 0 || (discreteLog x).any fun n ↦ addressOfIndex n == x && decide (n < 2 ^ 64 - 1)),
+  ("zero", fun _ ↦ discreteLog 0 == none),
+  ("cursor", fun _ ↦ (List.range 8).all fun s ↦
+    [0, 1, 7, 1000, 2 ^ 20, 2 ^ 32].all fun n ↦
+      cursorLenWith discreteLog (word s) (word s * gen ^ n) == n),
+  ("cursor off", fun _ ↦ (List.range 4).all fun s ↦
+    cursorLenWith discreteLog (word s) (word s * gen ^ (2 ^ 32 + 1)) == 0 &&
+      cursorLenWith discreteLog (word s) (word (s + 1)) == 0 &&
+      cursorLenWith discreteLog 0 (word s) == 0),
+  ("gLog", fun _ ↦ ([0, 1, 5, 2 ^ 33, 2 ^ 34 - 1].all fun n ↦
+      gLogWith discreteLog (ofK (addressOfIndex n)) == n) &&
+    gLogWith discreteLog (ofK (addressOfIndex (2 ^ 34))) == 0 && gLogWith discreteLog 0 == 0)]
 
-/-- info: [] -/
-#guard_msgs in
-#eval (checks.filter fun c ↦ !c.2).map (·.1)
-
-end
 end LeanVMTests.Guest.DiscreteLog

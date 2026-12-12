@@ -11,6 +11,9 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -131,19 +134,9 @@ theorem mul_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) (next :
         next = Registers.next ⟨r.pc, r.fp⟩ := by
   constructor
   · rintro ⟨⟨hA, hB⟩, hexec⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, Option.bind_eq_bind, Option.bind_some] at hexec
-    cases hc : mem.read (r.fp * r.oC) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· * ·) hA hB next).mp hexec⟩
   · rintro ⟨⟨hA, hB⟩, hC, rfl⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, hC, Option.bind_eq_bind, Option.bind_some,
-      guard_bind_eq_some_iff, Option.pure_def, true_and]
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· * ·) hA hB _).mpr ⟨hC, rfl⟩⟩
 
 /-! ## The adapter to the prover data -/
 
@@ -155,8 +148,9 @@ def MulSpec (r : MulRow K) (next : Registers K) (data : ProverData K) : Prop :=
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem mulNative_entry (a b c : K) :
-    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.mulNative a b
-        c) := rfl
+    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+      busEntry (.mulNative a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 

@@ -1,9 +1,14 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreData
 import LeanVM.Ram.Code.Call
 import LeanVM.Ram.Code.Basic
-import LeanVM.Ram.Code.Arrays
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Rules.Kit
+import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Repr
+import Mathlib.Data.Nat.Basic
+import Mathlib.Order.Basic
 
 /-!
 # Core rules: the dictionary

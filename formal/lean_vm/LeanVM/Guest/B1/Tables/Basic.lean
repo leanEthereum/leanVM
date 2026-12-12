@@ -8,9 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
 public import LeanVM.Guest.B2C.KernelList
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # B1 of the bus and the tables: machinery
@@ -27,8 +28,8 @@ Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`)
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -51,7 +52,7 @@ theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P
 /-! ## Memory -/
 
 /-- Words read at `p·g^a` are words read at `p` from offset `a`. -/
-theorem tbReadsAt_gen_pow_mul {rd : Reader} {p : E} {a : ℕ} {xs : List E} :
+theorem tbReadsAt_gen_pow_mul {rd : K → Option E} {p : E} {a : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 

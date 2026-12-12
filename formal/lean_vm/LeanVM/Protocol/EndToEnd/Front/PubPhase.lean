@@ -7,15 +7,12 @@
 
 module
 
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.EndToEnd.Candidates
 public import LeanVM.Protocol.EndToEnd.Claims
 public import LeanVM.Protocol.EndToEnd.Front.PubEscape
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import LeanVM.Protocol.PublicInput
 public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
-public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!
 # The public-input phase as a specification
@@ -165,7 +162,7 @@ def pubLayoutHypWith : Prop :=
   ∀ (j : Fin 2) (r v : E) (q : Column layout.stackLog),
     H ⟨j.val, pubPoint layout r, v⟩ q →
       Protocol.ColumnClaim.Holds (toI q)
-        (⟨LeanIsa.memCol j.castSucc, PublicInput.linePoint s.logMem_pos r, v⟩ :
+        (⟨LeanIsa.memCol j.castSucc, (PublicInput.linePoint s.logMem_pos r : Vector E s.logMem), v⟩ :
           Protocol.ColumnClaim (leanIsaWith prog s fl))
 
 /-- A good challenge of the program: some candidate satisfies the earlier claims, the public

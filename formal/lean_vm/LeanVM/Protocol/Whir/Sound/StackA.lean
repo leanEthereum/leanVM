@@ -6,10 +6,8 @@
 
 module
 
-import LeanVM.Protocol.Whir.Sound.DescentT
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
 public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
+public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
 import LeanVM.ToMathlib.Array
 
 /-!

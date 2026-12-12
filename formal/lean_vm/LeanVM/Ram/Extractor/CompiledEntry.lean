@@ -1,16 +1,21 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledRunner
+public import LeanVM.Protocol.Extraction.AS.Fast.FinishL
+public import LeanVM.Ram.Extractor.CompiledHash
+public import LeanVM.Protocol.Extraction.AS.Fast.ExtractL
 public import LeanVM.Ram.Lang.Flat.Read
 public import LeanVM.Ram.Lang.Flat.Encode
-public import LeanVM.Protocol.KnowledgeSoundness
+public import LeanVM.Ram.Extractor.CompiledLift
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast extractor compiled: the finish, the extractor, the entry
 
-The finish (`finishF`), the extractor from a dictionary (`extractFD`), and the entry
-(`extractorFlatD`): the flat input read (`Ram/Lang/Flat/Read.lean`'s `readExtractorInput`), the
-extractor run from the dictionary it is given, the execution flattened (`flatExecution`). The
+The replay up to the stuck point (`upToF`), the extractor from a dictionary (`extractFDL`), and
+the entry (`extractorFlatD`): the flat input read (`Ram/Lang/Flat/Read.lean`'s
+`readExtractorInput`), the extractor run from the dictionary it is given, the execution flattened
+(`flatExecution`). The
 program's function `0` calls the entry with the empty dictionary's token; from the empty
 dictionary, on an encoded input, the entry's output is the extraction's encoding
 (**`extractorFlatD_encode`**).
@@ -23,18 +28,18 @@ open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct LeanVM.Ram.Lang.Flat Commo
 
 @[expose] public section
 
-ram_compile finishFC := finishF
+ram_compile finishFLC := finishFL
 
-ram_compile extractFDC := extractFD
+ram_compile upToFC := upToF
+
+ram_compile extractFDLC := extractFDL
 
 ram_measure readKs := fun _ n _ ↦ n
 ram_measure readU64s := fun _ n _ ↦ n
 ram_measure readEs := fun _ n _ ↦ n
-ram_measure readDigests := fun _ n _ ↦ n
 ram_measure readInstrs := fun _ n _ ↦ n
 ram_measure readQueries := fun _ n _ ↦ n
-ram_measure readOpenings := fun _ n _ ↦ n
-ram_measure readPhases := fun _ n _ ↦ n
+ram_measure readBytes := fun _ n _ ↦ n
 
 ram_compile readExtractorInputC := readExtractorInput
 
@@ -47,7 +52,7 @@ its execution flattened, or nothing; the dictionary it leaves. -/
 def extractorFlatD (d : Dict) (a : Array ℕ) : Dict × List ℕ :=
   match readExtractorInput a with
   | some (prog, input, qs, π) =>
-    match extractFD d prog input qs π with
+    match extractFDL d prog input qs π with
     | (d, some t) => (d, flatExecution t)
     | (d, none) => (d, [])
   | none => (d, [])
@@ -59,18 +64,14 @@ encoding, nothing where it fails. -/
 theorem extractorFlatD_encode (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     (extractorFlatD Dict.empty
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
-      match transcriptExtractor prog input T π with
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).2 =
+      match extractML prog input (permutationQueriesVcv T) π with
       | some t => CostMachine.encode t
       | none => [] := by
-  have h := extractF_eq prog input (permutationQueries T) π
-  unfold extractF at h
-  change _ = match extractL prog input (permutationQueries T) π with
-    | some t => CostMachine.encode t
-    | none => []
+  have h := extractFL_eq prog input (permutationQueriesVcv T) π
   rw [extractorFlatD, readExtractorInput_encode, ← h]
   dsimp only
-  rcases extractFD Dict.empty prog input (permutationQueries T) π with ⟨d, _ | t⟩
+  rcases extractFDL Dict.empty prog input (permutationQueriesVcv T) π with ⟨d, _ | t⟩
   · rfl
   · exact flatExecution_eq t
 

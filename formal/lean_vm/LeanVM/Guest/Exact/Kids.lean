@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.Exact.Atoms
+public import LeanVM.Guest.Exact.Every
 
 /-!
 # Every node, from the callees' predicates

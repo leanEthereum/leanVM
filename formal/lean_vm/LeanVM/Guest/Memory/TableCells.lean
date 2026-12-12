@@ -11,6 +11,7 @@ public import LeanVM.Guest.Code
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
+import Mathlib.Data.List.Nodup
 
 namespace LeanVM.Guest.Memory
 
@@ -20,7 +21,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **`main`'s jump table**: the slot each `SET` of `__jump_tables` writes in `main`'s frame,
 and its word. -/
-def tableCells : List (ℕ × E) :=
+noncomputable def tableCells : List (ℕ × E) :=
   Data.f0.code.filterMap fun
     | .set o k0 k1 => some (o, OffsetInstruction.immediateWord k0 k1)
     | _ => none

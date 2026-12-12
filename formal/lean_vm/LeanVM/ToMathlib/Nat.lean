@@ -6,7 +6,10 @@
 
 module
 
-public import Mathlib.Data.Nat.Bitwise
+public import Mathlib.Algebra.Group.Nat.Defs
+import Mathlib.Tactic.Attr.Core
+import Mathlib.Tactic.Push
+import Mathlib.Data.Nat.Basic
 
 namespace Nat
 

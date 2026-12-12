@@ -10,14 +10,13 @@ module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.Pack.P9.Core
-public import LeanVM.Guest.Pack.P59.Core
-public import LeanVM.Guest.Pack.P47.Core
-public import LeanVM.Guest.Pack.P17.Core
+public import LeanVM.Guest.Pack.P11.Core
+public import LeanVM.Guest.Pack.P15.Core
+public import LeanVM.Guest.Pack.P1.Core
 public import LeanVM.Guest.Pack.P3.Core
-public import LeanVM.Guest.Pack.P25.Core
-public import LeanVM.Guest.Pack.P55.Core
-public import LeanVM.Guest.Pack.P51.Core
+public import LeanVM.Guest.Pack.P7.Core
 meta import LeanVM.Guest.KernelLit
+import LeanVM.Guest.B1.Bits.QueryWindowsK
 meta import LeanVM.Generated
 
 generated_module
@@ -28,25 +27,25 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
-kernel_rfl qwBody_L20_L2 : (Fn.«decode_query_windows__L20_L2».core).body = qwBody 20 2
+kernel_rfl qwBody_L20_L2 : (Fn.«decode_query_windows__L20_L2».core).body = qwBody 20 2 on_copies
 
-kernel_rfl qwBody_L20_L8 : (Fn.«decode_query_windows__L20_L8».core).body = qwBody 20 8
+kernel_rfl qwBody_L20_L8 : (Fn.«decode_query_windows__L20_L8».core).body = qwBody 20 8 on_copies
 
-kernel_rfl qwBody_L21_L3 : (Fn.«decode_query_windows__L21_L3».core).body = qwBody 21 3
+kernel_rfl qwBody_L21_L3 : (Fn.«decode_query_windows__L21_L3».core).body = qwBody 21 3 on_copies
 
-kernel_rfl qwBody_L22_L4 : (Fn.«decode_query_windows__L22_L4».core).body = qwBody 22 4
+kernel_rfl qwBody_L22_L4 : (Fn.«decode_query_windows__L22_L4».core).body = qwBody 22 4 on_copies
 
-kernel_rfl qwBody_L23_L5 : (Fn.«decode_query_windows__L23_L5».core).body = qwBody 23 5
+kernel_rfl qwBody_L23_L5 : (Fn.«decode_query_windows__L23_L5».core).body = qwBody 23 5 on_copies
 
-kernel_rfl qwBody_L24_L6 : (Fn.«decode_query_windows__L24_L6».core).body = qwBody 24 6
+kernel_rfl qwBody_L24_L6 : (Fn.«decode_query_windows__L24_L6».core).body = qwBody 24 6 on_copies
 
-kernel_rfl qwBody_L25_L7 : (Fn.«decode_query_windows__L25_L7».core).body = qwBody 25 7
+kernel_rfl qwBody_L25_L7 : (Fn.«decode_query_windows__L25_L7».core).body = qwBody 25 7 on_copies
 
-kernel_rfl qwBody_L26_L2 : (Fn.«decode_query_windows__L26_L2».core).body = qwBody 26 2
+kernel_rfl qwBody_L26_L2 : (Fn.«decode_query_windows__L26_L2».core).body = qwBody 26 2 on_copies
 
-kernel_rfl qwBody_L27_L3 : (Fn.«decode_query_windows__L27_L3».core).body = qwBody 27 3
+kernel_rfl qwBody_L27_L3 : (Fn.«decode_query_windows__L27_L3».core).body = qwBody 27 3 on_copies
 
-kernel_rfl qwBody_L28_L4 : (Fn.«decode_query_windows__L28_L4».core).body = qwBody 28 4
+kernel_rfl qwBody_L28_L4 : (Fn.«decode_query_windows__L28_L4».core).body = qwBody 28 4 on_copies
 
 end
 end LeanVM.Guest.B1

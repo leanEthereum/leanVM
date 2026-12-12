@@ -10,7 +10,10 @@ module
 import LeanVM.Protocol.Keccak.Linear
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.ToMathlib.Finset
-public import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Multilinear sums

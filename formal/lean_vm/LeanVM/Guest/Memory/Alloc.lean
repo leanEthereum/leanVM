@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.Memory.Eval
 public import LeanVM.Guest.Memory.Image
+import LeanVM.Parameters.Generator
 
 /-!
 # Placing a call tree
@@ -65,6 +66,11 @@ def _root_.LeanVM.Guest.Core.Program.loop (P : Core.Program) (f : FnId) : Bool :
 theorem _root_.LeanVM.Guest.Core.Program.loop_of_find? {P : Core.Program} {f : FnId} {fn : Fn}
     (h : P.find? f = some fn) : P.loop f = fn.loop := by
   simp only [Program.loop, h]
+
+/-- The function found at an index has that index. -/
+theorem _root_.LeanVM.Guest.Core.Program.id_of_find? {P : Core.Program} {f : FnId} {fn : Fn}
+    (h : P.find? f = some fn) : fn.id = f := by
+  simpa using List.find?_some h
 
 /-- The size key of `f`'s phantom (`fs (tailKey f)`): the words an untaken call of a loop helper
 reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). It is past

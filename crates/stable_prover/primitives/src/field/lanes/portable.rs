@@ -5,17 +5,9 @@
 use super::Linear16;
 use crate::field::{F64, F128, F128Unreduced};
 
-/// The carry-less product by schoolbook: `b * x^i` for every set bit `i` of `a`.
+/// The carry-less product: the verifier's, by integer multiplication.
 pub const fn mul_wide(a: u64, b: u64) -> u128 {
-    let mut acc = 0u128;
-    let mut i = 0;
-    while i < 64 {
-        if (a >> i) & 1 != 0 {
-            acc ^= (b as u128) << i;
-        }
-        i += 1;
-    }
-    acc
+    verifier::clmul(a, b)
 }
 
 /// Eight `K` elements.

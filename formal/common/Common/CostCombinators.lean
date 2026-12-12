@@ -10,8 +10,8 @@ public import Statement.HashSignatures
 
 Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Statement/HashSignatures.lean`
 (`sequenceFin`, `walkChain`, `foldPath`, `buildTree`) from bounds on their steps, and the cost of a
-Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. The schemes' key
-generation, signer and verifier are bounded with them (`Common.XmssCost`, `Common.SphincsCost`).
+Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. leanXMSS's key
+generation, signer and verifier are bounded with them (`Common.XmssCost`).
 -/
 
 open OracleComp OracleSpec
@@ -85,21 +85,6 @@ theorem buildTree_cost (leaf : ℕ → OracleComp spec HashSig.Digest)
     rw [e1]
     ring_nf
     omega
-
-/-- Weight bounds add along a bind whose continuation is bounded on the support. -/
-theorem QueryCostAtMost.bind_of_support {α β : Type} {oa : OracleComp spec α}
-    {ob : α → OracleComp spec β} {a b : ℕ} (ha : QueryCostAtMost oa w a)
-    (hb : ∀ x ∈ support oa, QueryCostAtMost (ob x) w b) : QueryCostAtMost (oa >>= ob) w (a + b) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x =>
-    simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
-  | query_bind t k ih =>
-    rw [bind_assoc, isWeightBound_query_bind_iff]
-    rw [isWeightBound_query_bind_iff] at ha
-    refine ⟨ha.1.trans (Nat.le_add_right _ _), fun u ↦ ?_⟩
-    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
-    simp only [mem_support_bind_iff]
-    exact ⟨u, by simp, hx⟩
 
 /-- `mapM` makes the calls of its steps. -/
 theorem mapM_cost {α β : Type} (f : α → OracleComp spec β) (b : ℕ) (h : ∀ x, QueryCostAtMost (f x) w b) :

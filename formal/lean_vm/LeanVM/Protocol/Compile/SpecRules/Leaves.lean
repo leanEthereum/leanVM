@@ -9,6 +9,8 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Bind
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # Leaf specifications
@@ -71,7 +73,7 @@ theorem retExp_le_one {g : α → List Ev → ENNReal} (hg : ∀ a h, g a h ≤ 
   | fail, l => by simp [retExp]
   | read k, l => by simp [retExp]
   | grind b k, l => by simp [retExp]
-  | commit ht w k, l => by simp [retExp]
+  | commit ht w _ k, l => by simp [retExp]
   | sample k, l => by
     simp only [retExp]
     exact avg_le_one _ fun c ↦ retExp_le_one hg h₀ (k c) _
@@ -96,7 +98,7 @@ theorem retExp_le_add {g g' : α → List Ev → ENNReal} {T : ENNReal}
   | fail, l => by simp [retExp]
   | read k, l => by simp [retExp]
   | grind b k, l => by simp [retExp]
-  | commit ht w k, l => by simp [retExp]
+  | commit ht w _ k, l => by simp [retExp]
   | sample k, l => by
     simp only [retExp]
     rw [← avg_add_const]
@@ -139,7 +141,7 @@ noncomputable def ret (a : α) : Spec (VerifierProgram.ret a) (Post a) Post εma
   start_V _ h := by simp [h]
   read := by intro _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
   grind := by intro _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
-  commit := by intro _ _ _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
+  commit := by intro _ _ _ _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
   sample := by intro _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
   query := by intro _ _ _ _ _ _ hl ha; obtain rfl := reach_ret hl; simp [after] at ha
   moveEnd := by
@@ -213,7 +215,7 @@ noncomputable def readE {Post : E → List Ev → Prop}
     intro _ _ _ _ hl ha
     rcases reach_readE hl with rfl | ⟨y, rfl⟩ <;> simp [VerifierProgram.readScalar, after] at ha
   commit := by
-    intro _ _ _ _ _ _ hl ha
+    intro _ _ _ _ _ _ _ hl ha
     rcases reach_readE hl with rfl | ⟨y, rfl⟩ <;> simp [VerifierProgram.readScalar, after] at ha
   sample := by
     intro _ _ _ hl ha; rcases reach_readE hl with rfl | ⟨y, rfl⟩ <;> simp [VerifierProgram.readScalar, after] at ha
@@ -249,7 +251,7 @@ noncomputable def readE {Post : E → List Ev → Prop}
       simp only [hD, ite_true, grindBits, List.getLast?_singleton, pow_zero, one_mul]
       exact (min_le_right _ _).trans hT
 
-private theorem reach_commitP {ht w : ℕ} {h₀ l : List Ev} (hl : (readCommitment ht w).Reach h₀ l) :
+private theorem reach_commitP {ht w r : ℕ} {h₀ l : List Ev} (hl : (readCommitment ht w r).Reach h₀ l) :
     l = [] ∨ ∃ word, WellShaped w word ∧ l = [Ev.commit ht w word] := by
   induction hl with
   | nil => exact .inl rfl
@@ -265,9 +267,9 @@ private theorem reach_commitP {ht w : ℕ} {h₀ l : List Ev} (hl : (readCommitm
 open Classical in
 /-- **Commit** a matrix: `Post` after every well-shaped word; the boundary after the commitment
 carries the follower's lead. -/
-noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
+noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w r : ℕ)
     (h : ∀ h₀ word, Pre h₀ → WellShaped w word → Post () (h₀ ++ [Ev.commit ht w word]))
-    (hT : T ≤ εmax) : Spec (VerifierProgram.readCommitment ht w) Pre Post εmax 0 T where
+    (hT : T ≤ εmax) : Spec (VerifierProgram.readCommitment ht w r) Pre Post εmax 0 T where
   D h₀ l := match l with
     | [] => Pre h₀
     | [e] => Post () (h₀ ++ [e])
@@ -292,7 +294,7 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
     rcases reach_commitP hl with
         rfl | ⟨y, -, rfl⟩ <;> simp [VerifierProgram.readCommitment, after] at ha
   commit := by
-    intro h₀ l ht' w' k word hl ha hw hD
+    intro h₀ l ht' w' _ k word hl ha hw hD
     rcases reach_commitP hl with rfl | ⟨y, -, rfl⟩
     · simp only [VerifierProgram.readCommitment, after, Option.some.injEq,
         VerifierProgram.commit.injEq] at ha
@@ -311,7 +313,7 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w : ℕ)
     intro h₀ l q hl ha hm hD
     rcases reach_commitP hl with rfl | ⟨y, -, rfl⟩
     · simp [hD]
-    · simp [VerifierProgram.readCommitment, after] at ha; subst ha
+    · simp only [readCommitment, after, and_self, ↓reduceIte, Option.some.injEq] at ha; subst ha
       simp [IsMove] at hm
   retEnd := by
     intro h₀ l a hl ha hD
@@ -382,7 +384,7 @@ noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
       exact h h₀ hD
     · simp [after] at ha
   commit := by
-    intro _ _ _ _ _ _ hl ha
+    intro _ _ _ _ _ _ _ hl ha
     rcases reach_grindNode hl with rfl | rfl <;> simp [after] at ha
   sample := by
     intro _ _ _ hl ha; rcases reach_grindNode hl with rfl | rfl <;> simp [after] at ha
@@ -393,7 +395,7 @@ noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
     intro h₀ l q hl ha hm hD
     rcases reach_grindNode hl with rfl | rfl
     · simp [hD]
-    · simp [after] at ha; subst ha; simp [IsMove] at hm
+    · simp only [after, ↓reduceIte, Option.some.injEq] at ha; subst ha; simp [IsMove] at hm
   retEnd := by
     intro h₀ l a hl ha hD
     rcases reach_grindNode hl with rfl | rfl
@@ -514,7 +516,7 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     rcases reach_sampleE hl with
         rfl | ⟨y, rfl⟩ <;> simp [VerifierProgram.sampleChallenge, after] at ha
   commit := by
-    intro _ _ _ _ _ _ hl ha
+    intro _ _ _ _ _ _ _ hl ha
     rcases reach_sampleE hl with
         rfl | ⟨y, rfl⟩ <;> simp [VerifierProgram.sampleChallenge, after] at ha
   sample := by
@@ -594,7 +596,7 @@ noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (
     rcases reach_queryP hl with
         rfl | ⟨y, -, rfl⟩ <;> simp [VerifierProgram.queryOpenings, after] at ha
   commit := by
-    intro _ _ _ _ _ _ hl ha
+    intro _ _ _ _ _ _ _ hl ha
     rcases reach_queryP hl with
         rfl | ⟨y, -, rfl⟩ <;> simp [VerifierProgram.queryOpenings, after] at ha
   sample := by
@@ -695,7 +697,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     by_cases hc : Post a h' <;> simp [hc]
   read := by intro _ _ _ _ hl ha; exact absurd trivial (hnm hl ha)
   grind := by intro _ _ _ _ hl ha; exact absurd trivial (hnm hl ha)
-  commit := by intro _ _ _ _ _ _ hl ha; exact absurd trivial (hnm hl ha)
+  commit := by intro _ _ _ _ _ _ _ hl ha; exact absurd trivial (hnm hl ha)
   sample := by
     intro h₀ l k hl ha
     have hc : ∀ c, noMoveV p Post T h₀ (l ++ [Ev.sample c]) =

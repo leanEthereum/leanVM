@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.CheckSound
 import all LeanVM.Guest.Glob
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Conv
+import Batteries.Tactic.Init
 
 /-!
 # The readers' frame reads, resolved to cells
@@ -345,7 +348,7 @@ theorem le_nc {j w v : ℕ} (h : Nat.blt v (hi j w) = true) : w ≤ (certOf j).c
 theorem length_le {C : Cert} (hc : Cont C C.cuts.length) {w : ℕ} (hw : w ≤ C.cuts.length)
     (hl : C.cells.length ≤ w + 1) :
     C.locs.length ≤ listElementOrDefault C.los w 0 + (C.cells.getD w []).length := by
-  rw [cont_lo hc w hw, Cert.locs, List.length_flatten]
+  rw [cont_lo hc w hw, Cert.locs_eq, List.length_flatten]
   conv_lhs => rw [← List.take_of_length_le hl, List.take_add_one, List.map_append, List.sum_append]
   rcases Nat.lt_or_ge w C.cells.length with h | h
   · simp [List.getElem?_eq_getElem h, List.getD_eq_getElem?_getD]
@@ -568,7 +571,7 @@ theorem Site.chk_spec (hc : Conts) : ∀ {s : Site} {E : ℕ → List ℕ}, s.ch
   | .whole j, E, h => by
     rw [Site.chk, natSeq_eq] at h
     have hn : lenI (Core.flatR (certR j).cells) = (certOf j).locs.length := by
-      rw [lenI_eq, Core.flatR_eq, (certR_spec j).1]; rfl
+      rw [lenI_eq, Core.flatR_eq, (certR_spec j).1, Cert.locs_eq]
     rw [hn] at h
     refine keysK_spec (P := fun v ↦ cellOf j v = (E 0).getD v 0) (fun _ _ _ ht ↦ ?_) h
     rw [← getN_eq]

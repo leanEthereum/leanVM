@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Bits.Log2Placed
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.NormNum
 
 /-!
 # `log2_ceil_in_the_exponent__L{0,16}_L34`, placed
@@ -21,8 +22,8 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol.Verifier (gen log2Ceil)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 

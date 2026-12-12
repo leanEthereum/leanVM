@@ -7,10 +7,7 @@
 
 module
 
-public import LeanVM.Parameters.Generator
 public import Statement.LeanIsa
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 
 /-!
 # Opcodes and instance caps
@@ -52,7 +49,7 @@ theorem Opcode.code_injective : Function.Injective Opcode.busCode := by
 
 /-- The greatest log-height of an opcode table (`cpu/mod.rs`, `MAX_LOG_ROWS`, which is
 `MAX_TABLE_LOG` of `crates/verifier/src/layout.rs`). -/
-def maxLogRows : ℕ := 30
+def maxLogRows : Nat := 30
 
 end
 end LeanVM.Parameters

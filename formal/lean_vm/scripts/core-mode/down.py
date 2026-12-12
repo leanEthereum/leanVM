@@ -126,15 +126,15 @@ def render():
     t.append('public import LeanVM.Guest.CoreMode.Gen.CarryTab\npublic import LeanVM.Guest.CoreMode.Gen.ExpCarryTab\n'
              'public import LeanVM.Guest.CoreMode.Fam.TermDefs\n'
              'public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs\n'
-             'public import LeanVM.Guest.CoreMode.Gen.AnyLink\n\nnamespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
-             '/-- `termCallers` by function index. -/\nnoncomputable def termT : NTab ℕ := .ofNamed id termCallers\n\n'
-             '/-- `glCallers` by function index. -/\n'
-             'noncomputable def glT : NTab (List ℕ) := .ofNamed id glCallers\n\n'
-             '/-- `monoCallers` by function index. -/\nnoncomputable def monoT : NTab ℕ := .ofNamed id monoCallers\n\n'
+             'public import LeanVM.Guest.CoreMode.Gen.AnyLink\npublic meta import LeanVM.Guest.KernelLit\n\n'
+             'namespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
+             '/-- `termCallers` by function index. -/\nkernel_lit termT : NTab ℕ := NTab.ofNamedK id termCallers\n\n'
+             '/-- `glCallers` by function index. -/\nkernel_lit glT : NTab (List ℕ) := NTab.ofNamedK id glCallers\n\n'
+             '/-- `monoCallers` by function index. -/\nkernel_lit monoT : NTab ℕ := NTab.ofNamedK id monoCallers\n\n'
              '/-- `anyLink`\'s callees by function index. -/\n'
-             'noncomputable def anyT : NTab Unit := .ofNamed (fun _ ↦ ()) anyLink.fams\n\n'
+             'kernel_lit anyT : NTab Unit := NTab.ofNamedK (fun _ ↦ ()) anyLink.fams\n\n'
              '/-- **The tables of the facts carried to callees**: the generator\'s, pinned to their lists by `tabOk`, and\n'
-             'the callers\' short lists\' built from them by the kernel. -/\n'
+             'the callers\' lists\' built from them by the kernel once (`kernel_lit`). -/\n'
              'noncomputable def downT : DownT :=\n'
              '  ⟨carriedT, carriedNzT, nzUpT, ownNzT, expCarryT, termT, glT, monoT, anyT, anyLink.o⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n')
@@ -143,11 +143,14 @@ def render():
     ok.append(''.join('public import LeanVM.Guest.CoreMode.Gen.Down%d\n' % k for k in range(len(resgen.DOWN_RANGES))))
     ok.append('public import LeanVM.Guest.CoreMode.Fam.ResDown\n\nnamespace LeanVM.Guest.Res\n\n'
               'open LeanVM.Guest.Memory\n\npublic section\n\n'
-              '/-! The callers\' tables hold their lists. -/\n\n'
-              'theorem termT_ok : tabIn termCallers termT id = true := ofNamed_all _ _\n\n'
-              'theorem glT_ok : tabIn glCallers glT id = true := ofNamed_all _ _\n\n'
-              'theorem monoT_ok : tabIn monoCallers monoT id = true := ofNamed_all _ _\n\n'
-              'theorem anyT_ok : tabIn anyLink.fams anyT (fun _ ↦ ()) = true := ofNamed_all _ _\n\n')
+              '/-! The callers\' tables hold their lists, stated of `downT`\'s fields (the unifier would evaluate a\n'
+              'table to meet the field). -/\n\n' +
+              ''.join('theorem %sT_ok : tabIn %s downT.%s %s = true := by\n'
+                      '  rw [show downT.%s = %sT by rw [downT], ← %sT_eq, NTab.ofNamedK_eq]; exact ofNamed_all _ _\n\n'
+                      % (f, l, f, phi, f, f, f)
+                      for f, l, phi in (('term', 'termCallers', 'id'), ('gl', 'glCallers', 'id'),
+                                        ('mono', 'monoCallers', 'id'), ('any', 'anyLink.fams', '(fun _ ↦ ())'))))
+    wins = resgen.down_windows()
     for k, (a, m) in enumerate(resgen.down_ranges()):
         mod = 'LeanVM.Guest.CoreMode.Gen.Down%d' % k
         t = [header(mod, 'The facts carried to callees, every family, functions %d to %d.' % (a, a + m - 1))]
@@ -160,7 +163,7 @@ def render():
             t.append('/-- The sub-spines of %s searches use, by function index. -/\nnoncomputable def %s%d : NTree ℕ :=\n'
                      '  %s\n\n' % (what, w, a, packed.ntree(items, packed.bits)))
         hints = '⟨witAt gW%d j, witAt nzW%d j, witAt expW%d j⟩' % (a, a, a)
-        ns = windows(F, names[keys[a]], resgen.DOWN_WINDOWS[a]) if a in resgen.DOWN_WINDOWS else None
+        ns = windows(F, names[keys[a]], wins[a]) if a in wins else None
         heavy = m >= 2 * PIECE and sum(sizes.get(names[keys[j]], 0) for j in range(a, a + m)) >= PIECE_BYTES
         if ns is None and not heavy:
             t.append('/-- Every family\'s check, one walk of each function\'s body. -/\n'
@@ -193,7 +196,7 @@ def render():
                 rest = '(%s.drop %d)' % (rest, n)
             t.append('/-- Every family\'s check, the walk\'s windows covering the body, the other checks. -/\n'
                      'theorem down_%d_w%d : RangeOk (fun j fn ↦ %s.isEmpty && downRest downT fn %s) %d 1 := by\n'
-                     '  unfold RangeOk; decide +kernel\n\n' % (a, len(ns), rest, hints, a))
+                     '  unfold RangeOk; simp only [← downRestK_eq]; decide +kernel\n\n' % (a, len(ns), rest, hints, a))
             join = 'down_%d_w%d' % (a, len(ns))
             for i in reversed(range(len(ns))):
                 join = '(RangeOk.and down_%d_w%d %s)' % (a, i, join)

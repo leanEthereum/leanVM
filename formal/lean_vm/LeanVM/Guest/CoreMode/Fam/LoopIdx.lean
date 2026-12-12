@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestLoops.All
+import LeanVM.Guest.Memory.GuestLoops.All
 import LeanVM.KernelRfl
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
+public import LeanVM.Guest.Memory.StaticCut
+public import LeanVM.Guest.Memory.GuestLoops.Data
 
 /-!
 # The loop facts by index
@@ -34,6 +37,12 @@ theorem loopsJ_of {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) : Data.lo
 
 theorem loop_of_at {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) : fn.loop = (Data.loopsJ j).1 := by
   rw [loopsJ_of hj]; rfl
+
+/-- **Function `j`'s loop end is `Data.loopsJ j`'s**, the function read at `j` by the recursors (`elemR`), as a kernel
+check states it. -/
+theorem endOfFn_at {j : ℕ} {fn : Fn} (hj : j < coreProgram.length) (h : elemR coreProgram j default = fn) :
+    endOfFn fn = (Data.loopsJ j).2 := by
+  rw [loopsJ_of (fn := fn) (by rw [← h, elemR_eq]; exact nth_eq_getElem? default hj)]; rfl
 
 theorem bodyOf_at {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) :
     bodyOf fn = bif (Data.loopsJ j).1 then dropLast2 fn.body else fn.body := by

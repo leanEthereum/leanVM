@@ -1,8 +1,9 @@
 module
 
 public import LeanVM.Prover.ExecuteHint
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Order.SuccPred.Nat
 
 /-!
 # The executor's instructions are steps

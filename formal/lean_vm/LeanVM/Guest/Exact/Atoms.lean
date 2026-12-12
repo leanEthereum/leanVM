@@ -127,21 +127,21 @@ recursor and `Nat.beq`, for one kernel walk of a long body (`Stmt.atomsCalleesR_
 noncomputable def Stmt.atomCalleeR (p : Atom → Bool) (q : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ p a) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun g _ _ ↦ q g)
-    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ B2C.allR q gs) (fun _ ↦ true)
+    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ ListK.allK gs q) (fun _ ↦ true)
     true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) s
 
 /-- Every atom of the block satisfies `p` and every callee `q`, by the recursor. -/
 noncomputable def Stmt.atomsCalleesR (p : Atom → Bool) (q : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ p a) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun g _ _ ↦ q g)
-    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ B2C.allR q gs) (fun _ ↦ true)
+    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ ListK.allK gs q) (fun _ ↦ true)
     true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) ss
 
 /-- `Stmt.atomsCalleesR` of every arm. -/
 noncomputable def Stmt.armsCalleesR (p : Atom → Bool) (q : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ p a) (fun _ _ _ hz hn ↦ hz && hn) (fun _ _ ha ↦ ha) (fun g _ _ ↦ q g)
-    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ B2C.allR q gs) (fun _ ↦ true)
+    (fun _ g _ ↦ q g) (fun _ gs _ _ ↦ ListK.allK gs q) (fun _ ↦ true)
     true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) as
 
 /-- **The walk's meaning**: every atom satisfies `p`, and every callee `q`. -/
@@ -166,7 +166,7 @@ theorem Stmt.atomsCalleesR_spec {p : Atom → Bool} {q : FnId → Bool} (ss : Li
       exact ⟨by rw [Stmt.atomOk]; exact h1, by rw [Stmt.callees]; exact h2⟩)
     (fun g _ _ h ↦ ⟨rfl, by have h' : q g = true := h; simpa [Stmt.callees] using h'⟩)
     (fun _ g _ h ↦ ⟨rfl, by have h' : q g = true := h; simpa [Stmt.callees] using h'⟩)
-    (fun _ gs _ _ h ↦ ⟨rfl, by rw [Stmt.callees, ← B2C.allR_eq]; exact h⟩)
+    (fun _ gs _ _ h ↦ ⟨rfl, by rw [Stmt.callees, ← ListK.allK_eq]; exact h⟩)
     (fun _ _ ↦ ⟨rfl, rfl⟩)
     (fun _ ↦ ⟨rfl, rfl⟩)
     (fun s ss hs hss h ↦ by

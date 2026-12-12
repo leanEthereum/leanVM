@@ -319,7 +319,7 @@ transpose_bytes16x16_per_lane!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The definition, one bit at a time.
     fn reference(input: &[u8; 64]) -> [u8; 64] {
@@ -336,10 +336,10 @@ mod tests {
 
     #[test]
     fn transpose_8x8_bits_matches_definition() {
-        let mut rng = Rng::new(0x88);
+        let mut rng = StdRng::seed_from_u64(0x88);
         for x in [0, u64::MAX, 1, 1 << 63]
             .into_iter()
-            .chain((0..256).map(|_| rng.next_u64()))
+            .chain((0..256).map(|_| rng.random()))
         {
             let mut want = 0u64;
             for r in 0..8 {
@@ -354,12 +354,9 @@ mod tests {
     #[test]
     fn every_arm_matches_reference() {
         // Invariant: every arm this target compiles matches the definition, not only the dispatched one.
-        let mut rng = Rng::new(0xB17_BB17);
+        let mut rng = StdRng::seed_from_u64(0xB17_BB17);
         let edges = [[0u8; 64], [0xFF; 64], std::array::from_fn(|i| 1 << (i % 8))];
-        for input in edges
-            .into_iter()
-            .chain((0..256).map(|_| std::array::from_fn(|_| rng.next_u8())))
-        {
+        for input in edges.into_iter().chain((0..256).map(|_| rng.random())) {
             let want = reference(&input);
             let mut got = [0u8; 64];
             bit_transpose_64bytes(&input, &mut got);

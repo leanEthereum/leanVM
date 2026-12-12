@@ -8,8 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.B1.Bits.GrindT
+import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1
 

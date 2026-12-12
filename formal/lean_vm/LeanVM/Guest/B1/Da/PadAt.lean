@@ -11,18 +11,23 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Da.DvHonest
-public import LeanVM.Guest.B1.Da.LoopsComplete
+import LeanVM.Guest.B1.Da.LoopsComplete
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.DvShape
-public import LeanVM.Guest.B1.Da.FlatOut
-public import LeanVM.Guest.B1.Digest.Steps
+import LeanVM.Guest.B1.Da.FlatOut
+import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
+import LeanVM.Guest.Data.ValNames.da_pad
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Terminal.KidsDepBP
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.Help
+import Mathlib.Data.List.GetD
 
 /-!
 # The roots' tree, placed

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.ResTab
+public import LeanVM.Guest.CoreMode.ResSplit
 
 /-!
 # The residuals' tries, for the kernel

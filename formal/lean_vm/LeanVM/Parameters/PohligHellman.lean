@@ -8,7 +8,9 @@
 
 module
 
+import LeanVM.Parameters.PowN
 public import Statement.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # The Pohlig–Hellman constants
@@ -22,8 +24,9 @@ by baby steps `phBase p ^ j`, `j < s`, and giant steps by the inverse of `phBase
 `17` and `103` giant steps).
 
 The nine words are literals, so a run computes none of them; they are checked here by
-`decide +kernel` (exponentiations by squaring of 64-bit exponents, the seven bases in one). This
-module imports only the field: `PohligHellmanFirewall.lean` fails to build if that changes.
+`decide +kernel` on the words of the exponentiations by squaring (`powLoopN`, on native operations
+of `ℕ`). This module imports the field and the products on words (`MulN`) only:
+`PohligHellmanFirewall.lean` fails to build if that changes.
 -/
 
 namespace LeanVM.Parameters
@@ -50,28 +53,31 @@ def phStride65537 : K := K.ofBits 0x1e23a5d44e1a15ca
 /-- `phBase6700417 ^ (6700417 - 65536)`, the inverse of `phBase6700417 ^ 65536`. -/
 def phStride6700417 : K := K.ofBits 0x066164c97ee598f3
 
-/-- The seven bases in one kernel evaluation: the squarings of `g` are computed once. -/
-private theorem phBases_eq :
-    phBase3 = g ^ ((2 ^ 64 - 1) / 3) ∧
-    phBase5 = g ^ ((2 ^ 64 - 1) / 5) ∧
-    phBase17 = g ^ ((2 ^ 64 - 1) / 17) ∧
-    phBase257 = g ^ ((2 ^ 64 - 1) / 257) ∧
-    phBase641 = g ^ ((2 ^ 64 - 1) / 641) ∧
-    phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) ∧
-    phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
-  decide +kernel
+/-- `g^e` for `e < 2^64` is `K.ofBits` of a word the kernel computes by native operations. -/
+private theorem g_pow_eq (e : ℕ) (he : e < 2 ^ 64) :
+    g ^ e = K.ofBits (powLoopN 64 1 2 e) := K.pow_eq_ofBits_powLoopN 2 e he
 
-theorem phBase3_eq : phBase3 = g ^ ((2 ^ 64 - 1) / 3) := phBases_eq.1
-theorem phBase5_eq : phBase5 = g ^ ((2 ^ 64 - 1) / 5) := phBases_eq.2.1
-theorem phBase17_eq : phBase17 = g ^ ((2 ^ 64 - 1) / 17) := phBases_eq.2.2.1
-theorem phBase257_eq : phBase257 = g ^ ((2 ^ 64 - 1) / 257) := phBases_eq.2.2.2.1
-theorem phBase641_eq : phBase641 = g ^ ((2 ^ 64 - 1) / 641) := phBases_eq.2.2.2.2.1
-theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := phBases_eq.2.2.2.2.2.1
-theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := phBases_eq.2.2.2.2.2.2
+theorem phBase3_eq : phBase3 = g ^ ((2 ^ 64 - 1) / 3) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase5_eq : phBase5 = g ^ ((2 ^ 64 - 1) / 5) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase17_eq : phBase17 = g ^ ((2 ^ 64 - 1) / 17) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase257_eq : phBase257 = g ^ ((2 ^ 64 - 1) / 257) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase641_eq : phBase641 = g ^ ((2 ^ 64 - 1) / 641) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
+theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
+  rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 
-theorem phStride65537_eq : phStride65537 = phBase65537 ^ (65537 - 4096) := by decide +kernel
+theorem phStride65537_eq : phStride65537 = phBase65537 ^ (65537 - 4096) := by
+  unfold phBase65537
+  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 theorem phStride6700417_eq : phStride6700417 = phBase6700417 ^ (6700417 - 65536) := by
-  decide +kernel
+  unfold phBase6700417
+  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 
 end
 

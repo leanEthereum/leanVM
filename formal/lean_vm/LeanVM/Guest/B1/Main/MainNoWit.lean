@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.NoWitMute
+import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.NoWitness
 
 /-!
 # `main`'s callees without witness hints

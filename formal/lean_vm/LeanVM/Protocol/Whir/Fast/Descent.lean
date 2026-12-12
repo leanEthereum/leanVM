@@ -8,14 +8,12 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.Whir.Fast.Additive
-public import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 import LeanVM.ToMathlib.Array
 
 /-!
 # The descent, fast form
 
-`descendTraceC` without its repeated work, the decoder an argument:
+A level's compiled descent (`descRevC`) without its repeated work, the decoder an argument:
 
 * A level's folds are computed once. `descRevC` folds the word through every round before the
   current one, at every round; `foldsRev` keeps the prefix folds `P_0, …, P_k` (`P_{j+1}` is
@@ -25,7 +23,8 @@ import LeanVM.ToMathlib.Array
 * The decoder `dec` is any function with one-error decoding's answers on the descent's calls
   (`DecSpec`), `newtonDecC` among them.
 
-`descendTraceF_eq`: `descendTraceF dec = descendTraceC` for such a decoder.
+`descRevF_eq`: a level's fast descent is `descRevC`'s for such a decoder. The levels are chained
+in `Extraction/AS/Lift.lean` (`descTraceFL`).
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -125,7 +124,7 @@ theorem descRevF_eq {dec : Decoder} (hdec : DecSpec dec) {κ R : ℕ} (h : κ + 
     rw [← hP]
     exact descRevF_eq hdec h d A ℓ OA rrev (m + 1) TA
 
-/-! ## Across levels -/
+/-! ## The levels' shapes -/
 
 theorem lvC_le (μ R i : ℕ) : (lvC μ R i).1 + (lvC μ R i).2.1 ≤ 64 := by
   unfold lvC
@@ -133,57 +132,6 @@ theorem lvC_le (μ R i : ℕ) : (lvC μ R i).1 + (lvC μ R i).2.1 ≤ 64 := by
   split_ifs with h
   · exact h.1
   · decide
-
-/-- **The descent across levels, fast form**, with the table `ht` of `Ŵ_c(e_m)`
-(`descendTraceC`). -/
-def descTraceF (dec : Decoder) (ht : Array (Array K)) (μ R : ℕ) (OAs : List AV) :
-    WhirTrace → ℕ → Option (ℕ × AV)
-  | .final rounds folded, i =>
-    let s := lvC μ R i
-    let n := 2 ^ (s.1 + s.2.1)
-    let pv := polyDom ht (s.1 + s.2.1) folded
-    descRevF dec n (2 ^ s.1 - 1 + s.2.2.1) s.2.2.2 s.2.2.1
-      (foldsRev n (OAs.getD i #[]) rounds.reverse) 0
-      (Array.ofFn fun x : Fin n ↦ #[pv.getD x 0])
-  | .mid rounds high rest, i => (descTraceF dec ht μ R OAs rest (i + 1)).bind fun T' ↦
-    let s := lvC μ R i
-    let s' := lvC μ R (i + 1)
-    let n := 2 ^ (s.1 + s.2.1)
-    if T'.1 = s'.2.2.1 ∧ s.1 = s'.2.2.1 + s'.1 then
-      descRevF dec n (2 ^ s.1 - 1 + s.2.2.1) s.2.2.2 s.2.2.1
-        (foldsRev n (OAs.getD i #[]) rounds.reverse) 0
-        (upAtF ht s.1 s'.1 s'.2.2.1 s.2.1 T'.2 high)
-    else none
-
-/-- **The descent across levels, fast form**: the table `hatTable` built once. -/
-def descendTraceF (dec : Decoder) (μ R : ℕ) (OAs : List AV) (tr : WhirTrace) (i : ℕ) :
-    Option (ℕ × AV) :=
-  let ht := hatTable
-  descTraceF dec ht μ R OAs tr i
-
-theorem descTraceF_eq {dec : Decoder} (hdec : DecSpec dec) {μ R : ℕ}
-    (hlt : ∀ i, (lvC μ R i).1 + (lvC μ R i).2.1 < 64) (OAs : List AV) :
-    ∀ (tr : WhirTrace) (i : ℕ),
-      descTraceF dec hatTable μ R OAs tr i = descendTraceC μ R OAs tr i
-  | .final rounds folded, i => by
-    have h := lvC_le μ R i
-    rw [descTraceF, descendTraceC, descRevF_eq hdec (hlt i)]
-    refine congrArg _ (congrArg Array.ofFn (funext fun x ↦ ?_))
-    rw [polyDom_getD h _ x.isLt]
-  | .mid rounds high rest, i => by
-    have h := lvC_le μ R i
-    rw [descTraceF, descendTraceC, descTraceF_eq hdec hlt OAs rest (i + 1)]
-    refine congrArg _ (funext fun T' ↦ ?_)
-    dsimp only
-    refine ite_congr rfl (fun _ ↦ ?_) fun _ ↦ rfl
-    rw [descRevF_eq hdec (hlt i), upAtF_eq h]
-
-/-- **The fast descent is the compiled one**, for any decoder meeting the contract, at an
-admissible shape. -/
-theorem descendTraceF_eq {dec : Decoder} (hdec : DecSpec dec) {μ R : ℕ}
-    (h : Parameters.Whir.Admissible μ R) (OAs : List AV) (tr : WhirTrace) (i : ℕ) :
-    descendTraceF dec μ R OAs tr i = descendTraceC μ R OAs tr i :=
-  descTraceF_eq hdec (Params.lvC_lt64 h) OAs tr i
 
 end
 

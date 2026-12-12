@@ -1,23 +1,31 @@
 module
 
-public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
 public import Statement.LeanDa
-public import Mathlib.LinearAlgebra.Lagrange
+public import Common.FieldLaws
 public import LeanDa.WithHash
 
--- LeanDa/Field.lean
+/-!
+# Scheme
+
+In parts:
+
+* The fields `K = GF(2^64)` and `E = GF(2^128)`
+* LeanDA
+-/
+
 section
 
 /-!
-# The fields `K = GF(2^64)` and `E = GF(2^128)`
+## The fields `K = GF(2^64)` and `E = GF(2^128)`
 
-CompPoly's carriers, as `formal/Statement/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
-whose bit `i` is the coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
+The statement's fields (`formal/Statement/Field.lean`): `K`, a 64-bit word whose bit `i` is the
+coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^2 + x·y + 1)` (`F128`, limbs
-`c0 + c1·y`), its modulus proved irreducible in `Statement/Field.lean`.
+`c0 + c1·y`). `Common.FieldLaws` makes them Mathlib fields, `K` through CompPoly's `BF64` and
+`E` on its limbs, the modulus of `E` having no root in `K` (`Common.FieldModulus`).
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
 (`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the
@@ -36,17 +44,25 @@ instance : Fact (Nat.Prime (ringChar (ZMod 2))) := ⟨by rw [ZMod.ringChar_zmod_
 
 instance : Fact (Fintype.card (ZMod 2) = 2) := ⟨ZMod.card 2⟩
 
+/-- `K` is a `GF(2)`-algebra, being of characteristic two. -/
+instance : Algebra (ZMod 2) K := ZMod.algebra K 2
+
+/-- The embedding `K ↪ E` as the `y^0` limb, a ring map (`ofK`). -/
+abbrev ι : K →+* E := algebraMap K E
+
+/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex D. -/
+def basis (c : Fin 16) : K := K.ofBits (2 ^ (c : ℕ))
+
 end
 
 end LeanDa
 
 end
 
--- LeanDa/Scheme.lean
 section
 
 /-!
-# LeanDA
+## LeanDA
 
 The erasure code commitment of `crates/lean_da`,
 specified in `doc/leanvm/body/10-ethereum.tex`

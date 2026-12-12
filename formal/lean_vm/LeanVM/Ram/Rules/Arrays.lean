@@ -1,8 +1,10 @@
 module
 
-public import LeanVM.Ram.Rules.CoreArrays
-public import LeanVM.Ram.Rules.Words
+import LeanVM.Ram.Rules.CoreArrays
+import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Lang.Rewrite
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Rules.CoreData
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors

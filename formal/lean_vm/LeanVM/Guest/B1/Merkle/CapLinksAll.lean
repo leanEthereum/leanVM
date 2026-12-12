@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Merkle.CapLinks
 public import LeanVM.Guest.B1.Common.Family
+import LeanVM.Guest.B1.Common.Find
 
 namespace LeanVM.Guest.B1
 

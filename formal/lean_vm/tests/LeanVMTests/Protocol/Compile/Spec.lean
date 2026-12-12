@@ -4,24 +4,34 @@ import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
-
--- tests/LeanVMTests/Protocol/Compile/Prover.lean
-section
+import LeanVM.Protocol.Field
 
 /-!
-# Honest prover tests
+# Tests: the compiled verifier
+
+The parts, in order:
+
+* Honest prover tests
+* Random-oracle theorem tests
+* Specification calculus tests
+-/
+
+/-!
+## Honest prover tests
 
 A tiny verifier program: read one scalar, commit a two-row matrix of two-word rows, check a
-three-bit proof of work, sample a challenge, open the matrix at the position the challenge's
-first limb names, and accept iff the opened row is the strategy's row at that position. The
-honest prover at Keccak-256 and Keccak-f[1600] produces a proof the compiled verifier accepts
-(`#guard`, compiled), and
-the completeness theorem, instantiated with the interactive completeness and shape proofs of the
-strategy, says so for every proof the prover can produce. Then the load-bearing checks: a
-tampered leaf, a tampered sibling, the other row, a tampered root scalar, an opening missing and
-an extra scalar are rejected, and so is the honest proof of a strategy that loses
-interactively; a fuel too small for the proof-of-work search makes the prover fail, while a
-zero-bit proof of work passes at the first nonce; the nonce found is the smallest that passes.
+three-bit proof of work, sample a challenge, open the matrix at the position the low bit of the
+challenge's first limb names, and accept iff the opened row is the strategy's row at that
+position. The honest prover at Keccak-256 and Keccak-f[1600] produces a proof the compiled verifier
+accepts (`#guard`, compiled), and the completeness theorem, instantiated with the interactive
+completeness and shape proofs of the strategy, says so for every proof the prover can produce.
+Then the load-bearing checks: a tampered leaf, a tampered sibling, the other row, a tampered root
+scalar, an opening missing or cut short and an extra byte are rejected, and so is the honest proof
+of a strategy that loses interactively; a commitment whose proofs carry one word of a leaf takes a
+matrix whose leaves start with a zero, and no other; a fuel too small for the proof-of-work search
+makes the prover fail, while a zero-bit proof of work passes at the first nonce; the nonce found is
+the smallest that passes. A tree's pruned opening at positions with a repeat, paired and read
+siblings at one level, is accepted, and rejected with a read sibling or the repeated leaf tampered.
 -/
 
 namespace LeanVMTests.Protocol.Compile.Prover
@@ -40,8 +50,8 @@ def pos (c : E) : ℕ := (c.limb 0).toBitVec.toNat
 
 /-- The verifier after the proof of work, with `bits` bits of work. -/
 def prog (bits : ℕ) : VerifierProgram Bool :=
-  .read fun _ ↦ .commit 1 2 (.grind bits (.sample fun c ↦
-    .query 0 [pos c] fun rows ↦ .ret (decide (rows = [word0 (pos c % 2)]))))
+  .read fun _ ↦ .commit 1 2 2 (.grind bits (.sample fun c ↦
+    .query 0 [pos c % 2] fun rows ↦ .ret (decide (rows = [word0 (pos c % 2)]))))
 
 /-- The honest strategy: the scalar `3`, then `word0`. -/
 def strat : Strategy where
@@ -51,18 +61,24 @@ def strat : Strategy where
 /-- The seed of the sponge. -/
 def seed : KeccakState := keccakF1600 (seedInput (keccak256 [0x6c, 0x65, 0x61, 0x6e]) default)
 
-/-! ## Interactive completeness -/
+/-! ### Interactive completeness -/
 
 theorem complete (bits : ℕ) (chal : List Ev → E) : runI (prog bits) strat chal = some true := by
   simp [runI, Strategy.runFrom, prog, strat, answer, commits]
 
 theorem shaped (bits : ℕ) (chal : List Ev → E) : shapedI (prog bits) strat chal := by
+  have hw : WellShaped 2 word0 := fun p ↦ by
+    unfold word0
+    split <;> rfl
   simp only [shapedI, Strategy.ShapedFrom, prog, strat, answer]
-  refine ⟨fun p ↦ ?_, trivial⟩
-  unfold word0
-  split <;> rfl
+  refine ⟨rowShaped_self.mpr hw, ?_, trivial⟩
+  intro c hc q hq
+  simp [commits] at hc
+  subst hc
+  rw [List.mem_singleton.mp hq]
+  exact Nat.mod_lt _ (by norm_num)
 
-/-! ## Each proof of work is followed at once by a challenge -/
+/-! ### Each proof of work is followed at once by a challenge -/
 
 section GrindThenSample
 
@@ -95,8 +111,8 @@ theorem gts_query {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgr
   | nil => simp [VerifierProgram.after] at hl
   | cons e es => cases e <;> simp [VerifierProgram.after] at hl; exact h _ _ _ _ hl
 
-theorem gts_commit {hgt w : ℕ} {p : VerifierProgram α} (h : GrindThenSample p) :
-    GrindThenSample (.commit hgt w p) := by
+theorem gts_commit {hgt w r : ℕ} {p : VerifierProgram α} (h : GrindThenSample p) :
+    GrindThenSample (.commit hgt w r p) := by
   intro l b k hl
   cases l with
   | nil => simp [VerifierProgram.after] at hl
@@ -124,7 +140,7 @@ end GrindThenSample
 theorem grindThenSample (bits : ℕ) : GrindThenSample (prog bits) :=
   gts_read fun _ ↦ gts_commit (gts_grind fun _ ↦ gts_query fun _ ↦ gts_ret _)
 
-/-! ## The honest proof is accepted -/
+/-! ### The honest proof is accepted -/
 
 /-- The honest proof with a three-bit proof of work and a search of at most 1000 nonces. -/
 def proof? : Option Proof := prove keccak256 keccakF1600 (prog 3) strat seed 1000
@@ -136,8 +152,9 @@ def accepts (bits : ℕ) : Option Proof → Bool
 
 #guard proof?.isSome
 #guard accepts 3 proof?
-#guard proof?.map (·.stream.length) = some 4
-#guard proof?.map (·.openings.length) = some 1
+/- Four scalars of `16` bytes (the scalar, the root's two, the nonce), one row of two words of `8`
+bytes and one sibling of `32` bytes. -/
+#guard proof?.map (·.length) = some (4 * 16 + 2 * 8 + 32)
 
 /-- Completeness at Keccak: every proof the prover produces is accepted. -/
 theorem proof_accepted {π : Proof} (h : proof? = some π) :
@@ -145,49 +162,45 @@ theorem proof_accepted {π : Proof} (h : proof? = some π) :
   runProof_prove keccak256 keccakF1600 (prog 3) strat seed 1000 (grindThenSample 3) (complete 3)
     (shaped 3) h
 
-/-! ## The nonce is the smallest that passes -/
+/-! ### The nonce is the smallest that passes -/
+
+/-- The first `n` scalars of a proof. -/
+def scalars : ℕ → Proof → List E
+  | 0, _ => []
+  | n + 1, π => match takeScalar π with
+    | some (x, rest) => x :: scalars n rest
+    | none => []
 
 /-- The sponge at the proof of work: after the scalar and the root's two scalars. -/
 def grindState (π : Proof) : Sponge :=
-  π.stream.take 3 |>.foldl (fun sp x ↦ absorbI keccakF1600 sp x dsObserve) ⟨seed, [], none⟩
+  scalars 3 π |>.foldl (fun sp x ↦ absorbI keccakF1600 sp x dsObserve) ⟨seed, [], none⟩
 
 /-- The nonce is the first `m` below the fuel that passes, and every smaller `m` fails. -/
 def smallestNonce (π : Proof) : Bool :=
   let ok := fun m ↦ powOk 3 (powStep keccakF1600 (grindState π) (nonceOf m)).1
   match (List.range 1000).find? ok with
-  | some m => π.stream[3]? == some (nonceOf m) && ok m && (List.range m).all (! ok ·)
+  | some m => (scalars 4 π)[3]? == some (nonceOf m) && ok m && (List.range m).all (! ok ·)
   | none => false
 
 #guard proof?.map smallestNonce == some true
 
-/-! ## Mutations rejected -/
+/-! ### Mutations rejected
 
-/-- Replace the first opening of the first phase. -/
-def mapOpening (f : Opening → Opening) (π : Proof) : Proof :=
-  { π with openings := π.openings.modifyHead (·.modifyHead f) }
+The proof's bytes: the scalar at `0`, the root at `16`, the nonce at `48`, then the opening, read
+from the back: the sibling at `64` and the opened row at `96`. -/
 
-/- One phase, of one opening. -/
-#guard proof?.map (·.openings.map List.length) = some [1]
-
-/- A wrong position, the leaf and path left as they are (the position check). -/
-#guard !accepts 3 (proof?.map (mapOpening fun o ↦ { o with leafIndex := o.leafIndex + 2 }))
-
-/- An empty phase in place of the query's. -/
-#guard !accepts 3 (proof?.map fun π ↦ { π with openings := [[]] })
-
-/- An extra phase. -/
-#guard !accepts 3 (proof?.map fun π ↦ { π with openings := π.openings ++ [[]] })
+/-- Change the byte at `i`. -/
+def flip (i : ℕ) (π : Proof) : Proof := π.modify i (· + 1)
 
 /- A tampered leaf word. -/
-#guard !accepts 3 (proof?.map (mapOpening fun o ↦ { o with leaf := o.leaf.modifyHead (· + 1) }))
+#guard !accepts 3 (proof?.map (flip 96))
 
 /- A tampered sibling. -/
-#guard !accepts 3 (proof?.map (mapOpening fun o ↦
-  { o with path := o.path.modifyHead fun d ↦ d.set 0 (d[0] + 1) }))
+#guard !accepts 3 (proof?.map (flip 64))
 
-/- The other row in place of the opened one, with the opened row's path. -/
-#guard !accepts 3 (proof?.map (mapOpening fun o ↦
-  { o with leaf := if o.leaf = word0 0 then word0 1 else word0 0 }))
+/- The other row in place of the opened one, with the opened row's sibling. -/
+#guard !accepts 3 (proof?.map fun π ↦ π.take 96 ++
+  (if π.drop 96 = (word0 0).flatMap K.toBytes then word0 1 else word0 0).flatMap K.toBytes)
 
 /-- A strategy that commits another matrix: interactively it loses, since the row it opens is not
 `word0`'s. -/
@@ -200,15 +213,79 @@ def badStrat : Strategy where
 #guard !accepts 3 (prove keccak256 keccakF1600 (prog 3) badStrat seed 1000)
 
 /- A tampered root scalar. -/
-#guard !accepts 3 (proof?.map fun π ↦ { π with stream := π.stream.modify 1 (· + 1) })
+#guard !accepts 3 (proof?.map (flip 16))
 
 /- An opening missing. -/
-#guard !accepts 3 (proof?.map fun π ↦ { π with openings := [] })
+#guard !accepts 3 (proof?.map (·.take 64))
 
-/- An extra scalar at the end. -/
-#guard !accepts 3 (proof?.map fun π ↦ { π with stream := π.stream ++ [0] })
+/- An opening cut short. -/
+#guard !accepts 3 (proof?.map (·.dropLast))
 
-/-! ## When the prover fails -/
+/- An extra byte at the end. -/
+#guard !accepts 3 (proof?.map (· ++ [0]))
+
+/-! ### A pruned opening at several positions
+
+A tree of height three opened at `[3, 0, 3, 1, 6]`. Read from the back: the leaves `0`, `1`, `3`, `6` at `144`,
+`128`, `112`, `96`; at level `0`, where nodes `0` and `1` pair up, the siblings of `3` and `6` at `64` and `32`; at
+level `1`, where nodes `0` and `1` pair up, the sibling of `3` at `0`; nothing at level `2`, where `0` and `1` pair
+up. -/
+
+/-- Eight rows of two words. -/
+def word8 : Word := fun p ↦ [w p, w (p + 8)]
+
+/-- Their Merkle tree. -/
+def tree8 : LeanVM.Prover.Tree := LeanVM.Prover.buildTreeM (m := Id) keccakF1600 3 word8
+
+/-- The positions opened. -/
+def ps8 : List ℕ := [3, 0, 3, 1, 6]
+
+/-- `openWith` reads all of `bytes`, each opening the row at its position, its path climbing to the root. -/
+def opens8 (bytes : Bytes) : Bool :=
+  match Id.run (openWith keccakF1600 tree8.root 3 2 2 ps8 bytes) with
+  | some (ops, []) => decide (ops.map (·.leaf) = ps8.map word8) && ops.all fun o ↦ decide
+      (Id.run (climb keccakF1600 (Id.run (merkleLeafDigestWith keccakF1600 o.leaf)) o.leafIndex o.path) =
+        tree8.root)
+  | _ => false
+
+/-- The honest opening. -/
+def bytes8 : Bytes := tree8.openingBytes 2 ps8
+
+#guard bytes8.length = 4 * 16 + 3 * 32
+#guard opens8 bytes8
+
+/- A tampered sibling read at level `0`. -/
+#guard !opens8 (flip 64 bytes8)
+
+/- A tampered leaf of the repeated position `3`. -/
+#guard !opens8 (flip 112 bytes8)
+
+/-! ### A commitment whose proofs carry one word of a leaf -/
+
+/-- `prog` with one word of each leaf in the proof, and the row the verifier expects. -/
+def progRow (expect : ℕ → List K) : VerifierProgram Bool :=
+  .read fun _ ↦ .commit 1 2 1 (.grind 3 (.sample fun c ↦
+    .query 0 [pos c % 2] fun rows ↦ .ret (decide (rows = [expect (pos c % 2)]))))
+
+/-- A matrix whose leaves start with a zero. -/
+def wordZ : Word := fun p ↦ if p % 2 = 0 then [0, w 6] else [0, w 8]
+
+/-- The proof of a strategy committing `word` against `progRow`, accepted or not. -/
+def acceptsRow (word : Word) : Bool :=
+  match prove keccak256 keccakF1600 (progRow word) ⟨strat.msg, fun _ ↦ word, strat.outsideK⟩
+    seed 1000 with
+  | some π => runProofWithHash (m := Id) keccak256 keccakF1600 (progRow word) seed π
+  | none => false
+
+/- The leaves that start with a zero are rebuilt; the others are not. -/
+#guard acceptsRow wordZ
+#guard !acceptsRow word0
+
+/- One word a row: eight bytes fewer than `prog`'s proof. -/
+#guard (prove keccak256 keccakF1600 (progRow wordZ) ⟨strat.msg, fun _ ↦ wordZ, strat.outsideK⟩
+  seed 1000).map (·.length) = some (4 * 16 + 8 + 32)
+
+/-! ### When the prover fails -/
 
 /- No nonce below the fuel: the three-bit search with no fuel fails. -/
 #guard (prove keccak256 keccakF1600 (prog 3) strat seed 0).isNone
@@ -222,13 +299,8 @@ example (o : Bool) (sp : Sponge) : findNonce keccakF1600 3 o sp 0 = none :=
 
 end LeanVMTests.Protocol.Compile.Prover
 
-end
-
--- tests/LeanVMTests/Protocol/Compile/RomSound.lean
-section
-
 /-!
-# Random-oracle theorem tests
+## Random-oracle theorem tests
 
 Statement locks for the random-oracle theorem of the compiled verifier and its parts: the
 uniformity of the squeezed challenge, the proof-of-work fraction, the counts of failing answers,
@@ -256,7 +328,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example (f : E → ℝ≥0∞) :
     (∑ u : KeccakState, f (challengeOf u)) / Fintype.card KeccakState = (∑ c : E, f c) / Fintype.card E :=
@@ -297,23 +369,24 @@ example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot 
   pot_nil C.D σ P
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ)
+    (hfit : RowsFit P)
     (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X} {π : Proof} (hroot : RootOk P (σ.root x))
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
       (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
     1 ≤ pot C.D σ P ℓ :=
-  final_ineq C hf hε1 hroot hv id hbad
+  final_ineq C hf hfit hε1 hroot hv id hbad
 
 example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
-    (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞)
+    (hroot : ∀ x, RootOk P (σ.root x)) (hfit : RowsFit P) (εmax : ℝ≥0∞)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
       (QA + QV : ℕ) * (εmax + ((5 + σ.offs.length) * (QA + QV) : ℕ) / 2 ^ 256) :=
-  romSound P C σ hroot εmax hε A QA hA QV hV
+  romSound P C σ hroot hfit εmax hε A QA hA QV hV
 
-/-! ## A tiny program and its certificate -/
+/-! ### A tiny program and its certificate -/
 
 /-- Read a scalar `x`, sample a challenge `c`, accept iff `c = x`. -/
 def toyProg : VerifierProgram Bool := .read fun x ↦ .sample fun c ↦ .ret (decide (c = x))
@@ -365,7 +438,7 @@ noncomputable def toyCert : Cert toyProg where
     intro h b k _ ha hD
     rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
   commit := by
-    intro h ht w k word _ ha _ hD
+    intro h ht w r k word _ ha _ hD
     rcases toy_after_of_toyD hD ha with h1 | ⟨x, h1⟩ <;> cases h1
   group := by
     intro h p _ _ ha hp hD
@@ -392,7 +465,7 @@ theorem not_cert_of_always_doomed : ¬ ∃ C : Cert toyProg, ∀ h, C.D h := by
     simp [toyProg, VerifierProgram.after]
   exact C.final hr2 ha (hC _)
 
-/-! ## The compiled toy verifier -/
+/-! ### The compiled toy verifier -/
 
 /-- The seeding: one hash of fixed bytes, then the permutation of the digest. -/
 def toySeed : Seed := ⟨[fun _ ↦ [0x6c, 0x65, 0x61, 0x6e]], fun ds ↦ seedInput (ds.getD 0 default) default⟩
@@ -416,6 +489,15 @@ theorem toy_rootOk : RootOk toyProg [] :=
   ⟨VerifierProgram.Reachable.nil, trivial, rfl, rfl, by simp [VerifierProgram.after]⟩
 
 theorem nodeAt_toy : nodeAt toyProg [] = toyProg := rfl
+
+/-- The toy program reads no commitment. -/
+theorem toy_rowsFit : RowsFit toyProg := by
+  intro h ht w r k ha
+  rcases h with _ | ⟨e, _ | ⟨e', _ | ⟨e'', h⟩⟩⟩
+  · simp [toyProg, VerifierProgram.after] at ha
+  · cases e <;> simp [toyProg, VerifierProgram.after] at ha
+  · cases e <;> cases e' <;> simp [toyProg, VerifierProgram.after] at ha
+  · cases e <;> cases e' <;> cases e'' <;> simp [toyProg, VerifierProgram.after] at ha
 
 /-- The toy program's cost: a read and a sample, `1 + 4` quarters. -/
 theorem toy_cost : toyProg.CostLE 0 5 := ⟨by norm_num, fun _ ↦ ⟨le_rfl, fun _ ↦ trivial⟩⟩
@@ -445,20 +527,20 @@ theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
       (QA + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3)) := by
-  have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) _ toy_eps A QA hA 3
+  have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) toy_rowsFit _ toy_eps A QA hA 3
     toy_queryBound
   simp only [toy_doomed, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
   exact h
 
 /-- A concrete adversary: one fixed proof, no queries. -/
-def toyAdv : OracleComp KeccakCalls (Unit × Proof) := pure ((), ⟨[0], []⟩)
+def toyAdv : OracleComp KeccakCalls (Unit × Proof) := pure ((), [0])
 
 /-- The theorem at the concrete adversary. -/
 example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
     (0 + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3)) :=
   toy_accept_le _ 0 trivial
 
-/-! ## Negative checks -/
+/-! ### Negative checks -/
 
 /-- A 70-bit proof of work passes on a zero lane: the predicate tests one 64-bit lane, so for
 `b > 64` its success fraction is `2^-64`, and the discount is `2^-min(b, 64)`. -/
@@ -474,13 +556,8 @@ example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.repl
 
 end LeanVMTests.Protocol.Compile.RomSound
 
-end
-
--- tests/LeanVMTests/Protocol/Compile/Spec.lean
-section
-
 /-!
-# Specification calculus tests
+## Specification calculus tests
 
 A small verifier program: read a scalar `x`, sample `c`, check a three-bit proof of work, sample
 `d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves and
@@ -519,7 +596,7 @@ theorem le_ε0 {s : Finset E} (hs : ∀ a ∈ s, ∀ b ∈ s, a = b) :
         gcongr; exact_mod_cast Finset.card_le_one.2 hs
     _ = ε0 := mul_one _
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {Q : β → List Ev → Prop} {εmax Lp Lf T : ENNReal}
@@ -551,7 +628,7 @@ example {P : VerifierProgram Bool} {εmax L : ENNReal}
     (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax ∧ S.toCert.D = S.D [] :=
   ⟨S.toCert_bound hstart h, S.toCert_D⟩
 
-/-! ## A program and its certificate -/
+/-! ### A program and its certificate -/
 
 open Classical in
 /-- After `d`: accept iff `c = x ∨ d = x`. -/
@@ -630,7 +707,7 @@ theorem cert_D_nil : cert.D [] := by
 theorem cert_D_read (x : E) : cert.D [Ev.read x] :=
   cert.read (h := []) x .nil (by simp [prog, readScalar, after]; rfl) cert_D_nil
 
-/-! ## The follower's allowance is charged at returns in doom -/
+/-! ### The follower's allowance is charged at returns in doom -/
 
 /-- A proof of work followed by a lead of `1` has no specification with `εmax = 0`. -/
 theorem no_grind_spec :
@@ -650,7 +727,7 @@ theorem no_grind_spec :
     nonpos_iff_eq_zero] at hb
   simp [hb] at hV
 
-/-! ## The counterexample to the earlier `bind` rule -/
+/-! ### The counterexample to the earlier `bind` rule -/
 
 /-- Read a scalar, return a challenge. -/
 def p : VerifierProgram E := do let _ ← readScalar; sampleChallenge
@@ -679,5 +756,3 @@ def specPF : Spec (p.bind f) (fun _ ↦ True) (fun _ _ ↦ False) ε0 0 1 :=
 end
 
 end LeanVMTests.Protocol.Compile.Spec
-
-end

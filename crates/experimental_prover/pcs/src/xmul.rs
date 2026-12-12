@@ -189,7 +189,7 @@ pub(crate) fn x_at<T: Coef>(h: &[T], c: usize) -> T {
 mod tests {
     use super::*;
     use crate::ntt::AdditiveNttF64;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// `X h` in evaluation form: encode `h` on a domain of `2^log_d` points, multiply each by its point, decode.
     fn by_evaluation(h: &[F64], log_d: usize) -> Vec<F64> {
@@ -204,14 +204,14 @@ mod tests {
         data
     }
 
-    fn random_k(rng: &mut Rng, n: usize) -> Vec<F64> {
-        (0..n).map(|_| F64(rng.next_u64())).collect()
+    fn random_k(rng: &mut impl Rng, n: usize) -> Vec<F64> {
+        (0..n).map(|_| rng.random()).collect()
     }
 
     /// On `K` and `E` data, one lane and interleaved lanes, whole and in ranges, with a high part.
     #[test]
     fn mul_x_matches_multiplication_in_evaluation_form() {
-        let mut rng = Rng::new(0x3);
+        let mut rng = StdRng::seed_from_u64(0x3);
         for mu in 0..=11 {
             for high in [0usize, 1, 3, 6] {
                 let n = (1usize << mu) + high;

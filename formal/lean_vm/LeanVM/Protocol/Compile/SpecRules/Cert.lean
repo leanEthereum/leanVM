@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Bind
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # From a specification to a doom certificate
@@ -57,7 +58,7 @@ theorem esc_le {Q : Bool → List Ev → Prop} (S : Spec P (fun _ ↦ False) Q �
     split_ifs with hD
     · exact zero_le
     · exact S.moveEnd (reach_nil_iff.2 hl) ha trivial hD
-  | .commit ht w k, l, hl, ha => by
+  | .commit ht w _ k, l, hl, ha => by
     simp only [esc]
     split_ifs with hD
     · exact zero_le
@@ -82,63 +83,6 @@ open Classical in
 noncomputable def certε {Q : Bool → List Ev → Prop} (S : Spec P (fun _ ↦ False) Q εmax L 0)
     (h : List Ev) : ENNReal :=
   if P.Reachable h ∧ Boundary h ∧ S.D [] h then S.V [] h else 0
-
-/-- **The doom certificate of a specification** of a whole program: doom `S.D []`, escape bound
-the potential at reachable boundaries in doom. -/
-noncomputable def toCert (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
-    Cert P where
-  D := S.D []
-  ε := certε S
-  read x hl ha hD := S.read x (reach_nil_iff.2 hl) ha hD
-  grind hl ha hD := S.grind (reach_nil_iff.2 hl) ha hD
-  commit word hl ha hw hD := S.commit word (reach_nil_iff.2 hl) ha hw hD
-  group {h p} hl hb ha _ hD := by
-    have hc : P.Reachable h ∧ Boundary h ∧ S.D [] h := ⟨hl, hb, hD⟩
-    simp only [certε, hc]
-    exact esc_le S p hl ha
-  final hl ha hD := by simpa using S.post (reach_nil_iff.2 hl) ha hD
-
-/-- The doom of the certificate is the specification's from the empty history. -/
-theorem toCert_D (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
-    S.toCert.D = S.D [] := rfl
-
-open Classical in
-/-- The escape bound of the certificate. -/
-theorem toCert_ε (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) (h : List Ev) :
-    S.toCert.ε h = if P.Reachable h ∧ Boundary h ∧ S.D [] h then S.V [] h else 0 := rfl
-
-/-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
-group, is at most `εmax`, given the bound of the start group. -/
-theorem toCert_bound (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0)
-    (hstart : S.D [] [] → S.V [] [] ≤ εmax) (h : List Ev) :
-    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax := by
-  rw [toCert_ε]
-  split_ifs with hc
-  · obtain ⟨hl, hb, hD⟩ := hc
-    rcases eq_or_ne h [] with rfl | hne
-    · simpa [grindBits] using hstart hD
-    · exact S.bound (reach_nil_iff.2 hl) hne ((endsMove_iff_boundary hne).2 hb) hD
-  · simp
-
-/-- The specification of a whole program from the empty history, as one from no history. -/
-noncomputable def ofStart (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
-    Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0 :=
-  S.mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
-/-- **The doom certificate of a specification from the empty history**. -/
-noncomputable def toCertOfLead (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
-    Cert P :=
-  S.ofStart.toCert
-
-/-- The doom of `toCertOfLead`. -/
-theorem toCertOfLead_D (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
-    S.toCertOfLead.D = S.D [] := rfl
-
-/-- **The certificate's bound** from a lead at most `εmax`. -/
-theorem toCertOfLead_bound (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0)
-    (hL : L ≤ εmax) (h : List Ev) :
-    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCertOfLead.ε h ≤ εmax :=
-  S.ofStart.toCert_bound (fun _ ↦ (S.start_V [] rfl).trans hL) h
 
 /-! ## With an acceptance predicate -/
 
@@ -174,6 +118,50 @@ theorem toCertG_bound (S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G
   · simp
 
 end G
+
+/-! ## Without an acceptance predicate -/
+
+/-- **The doom certificate of a specification** of a whole program: doom `S.D []`, escape bound
+the potential at reachable boundaries in doom (`toCertG` with no acceptance predicate). -/
+noncomputable def toCert (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
+    Cert P :=
+  toCertG (S.mono (fun _ h ↦ h) (fun _ _ h ↦ .inl h) le_rfl le_rfl le_rfl)
+
+/-- The doom of the certificate is the specification's from the empty history. -/
+theorem toCert_D (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) :
+    S.toCert.D = S.D [] := rfl
+
+open Classical in
+/-- The escape bound of the certificate. -/
+theorem toCert_ε (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0) (h : List Ev) :
+    S.toCert.ε h = if P.Reachable h ∧ Boundary h ∧ S.D [] h then S.V [] h else 0 := rfl
+
+/-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
+group, is at most `εmax`, given the bound of the start group. -/
+theorem toCert_bound (S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0)
+    (hstart : S.D [] [] → S.V [] [] ≤ εmax) (h : List Ev) :
+    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax :=
+  toCertG_bound _ hstart h
+
+/-- The specification of a whole program from the empty history, as one from no history. -/
+noncomputable def ofStart (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
+    Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0 :=
+  S.mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+
+/-- **The doom certificate of a specification from the empty history**. -/
+noncomputable def toCertOfLead (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
+    Cert P :=
+  S.ofStart.toCert
+
+/-- The doom of `toCertOfLead`. -/
+theorem toCertOfLead_D (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0) :
+    S.toCertOfLead.D = S.D [] := rfl
+
+/-- **The certificate's bound** from a lead at most `εmax`. -/
+theorem toCertOfLead_bound (S : Spec P (fun h ↦ h = []) (fun b _ ↦ b = false) εmax L 0)
+    (hL : L ≤ εmax) (h : List Ev) :
+    (2 : ENNReal)⁻¹ ^ grindBits h * S.toCertOfLead.ε h ≤ εmax :=
+  S.ofStart.toCert_bound (fun _ ↦ (S.start_V [] rfl).trans hL) h
 
 end Spec
 

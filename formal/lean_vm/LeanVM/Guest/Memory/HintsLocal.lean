@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.Memory.HintsIn
-public import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 /-!
 # Heap hints resting on the path
@@ -99,6 +101,46 @@ theorem quickA_sound {p : FnId → Bool} : ∀ (as : List (List Stmt)), quickA p
       refine ⟨fun Γ => ?_, fun c hc => ?_⟩
       · simp only [hintsOkA, Bool.and_eq_true]; exact ⟨ha.1 Γ, has.1 Γ⟩
       · simp only [Stmt.armsCallees, List.mem_append] at hc; exact hc.elim (ha.2 c) (has.2 c)
+end
+
+theorem atomNoRead_of_noHeap {a : Atom} (h : atomNoHeap a = true) : atomNoRead a = true := by
+  cases a with
+  | hint x =>
+    cases x with
+    | log2Ceil b _ _ _ => exact h
+    | _ => rfl
+  | _ => rfl
+
+mutual
+/-- A statement passing the quick check passes `calleesS`. -/
+theorem quickS_calleesS {p : FnId → Bool} : ∀ (s : Stmt), quickS p s = true → calleesS p s = true
+  | .atom a, h => atomNoRead_of_noHeap (a := a) h
+  | .ite _ z n, h => by
+      have h' : (quickR p z && quickR p n) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesR p z && calleesR p n) = true
+      rw [quickR_calleesR z h'.1, quickR_calleesR n h'.2]; rfl
+  | .match_ _ arms, h => quickA_calleesA arms h
+  | .call .., h => h
+  | .callIf .., h => h
+  | .dispatch .., h => h
+  | .ret _, h => h
+
+theorem quickR_calleesR {p : FnId → Bool} : ∀ (ss : List Stmt), quickR p ss = true → calleesR p ss = true
+  | [], h => h
+  | s :: ss, h => by
+      have h' : (quickS p s && quickR p ss) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesS p s && calleesR p ss) = true
+      rw [quickS_calleesS s h'.1, quickR_calleesR ss h'.2]; rfl
+
+theorem quickA_calleesA {p : FnId → Bool} : ∀ (as : List (List Stmt)), quickA p as = true → calleesA p as = true
+  | [], h => h
+  | a :: as, h => by
+      have h' : (quickR p a && quickA p as) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesR p a && calleesA p as) = true
+      rw [quickR_calleesR a h'.1, quickA_calleesA as h'.2]; rfl
 end
 
 mutual

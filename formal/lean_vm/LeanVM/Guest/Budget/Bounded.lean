@@ -9,7 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Bounded placed completeness

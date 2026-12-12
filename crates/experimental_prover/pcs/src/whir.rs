@@ -25,7 +25,7 @@
 use crate::merkle;
 use crate::ntt::{AdditiveNttF64, Codeword, Keep};
 use crate::stack_open::Terms;
-use fiat_shamir::merkle::{Hash, MerklePath};
+use fiat_shamir::merkle::Hash;
 use primitives::field::{Acc8, F64, F128, F128Unreduced, F128x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::multilinear::{eq_table, interp};
 use primitives::transcript::ProverState;
@@ -105,8 +105,8 @@ pub fn set_low_memory(on: bool) {
 /// leaf image is the one a full-width commitment would have hashed, with those
 /// zeros LEADING it: lane `t` of the codeword is message block `n_lanes-1-t`, which
 /// puts them at the front of the image where their whole chunks are one sponge
-/// state every leaf shares. At most the image's tail, the committed lanes,
-/// rides the proof, the opening saying its width and the image's.
+/// state every leaf shares. Only the image's tail, the committed lanes, rides
+/// the proof.
 ///
 /// The encoded row is padded to a whole AVX-512 vector of lanes with zero lanes
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
@@ -139,7 +139,7 @@ fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: 
     let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << INITIAL_FOLDING_FACTOR);
+    let tree = merkle::MerkleBuilder::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
@@ -185,8 +185,8 @@ impl LigeroWitness {
         self.ntt.rows(&self.codeword, &[], positions)
     }
 
-    /// The rows at `queries`, in order and back to back, and their paths.
-    fn open(&self, queries: &[usize]) -> (Vec<F128>, Vec<MerklePath>) {
+    /// The rows at `queries`, in order and back to back, and their opening.
+    fn open(&self, queries: &[usize]) -> (Vec<F128>, Vec<u8>) {
         let group = self.tree.group_positions(queries);
         let group_rows = self.opened_words(&group);
         let row_words = 2 * self.num_interleaved;
@@ -197,8 +197,8 @@ impl LigeroWitness {
                 .iter()
                 .flat_map(|&q| row(q).as_chunks::<2>().0.iter().map(|w| F128::new(w[0].0, w[1].0))),
         );
-        let paths = self.tree.open(queries, row_words, row_words, &group_rows, row);
-        (rows, paths)
+        let opening = self.tree.open(queries, row_words, row_words, &group_rows, row);
+        (rows, opening)
     }
 
     #[inline]
@@ -226,7 +226,7 @@ pub(crate) fn ligero_commit_ext(
 
     // One leaf per row, its F128s as K words: hashed as the encode finishes each block.
     let row_words = 2 * num_interleaved;
-    let builder = merkle::MerkleBuilder::new(block_len, row_words, row_words);
+    let builder = merkle::MerkleBuilder::new(block_len, row_words, row_words, row_words);
     let codeword = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -666,13 +666,9 @@ pub(crate) struct InitialBasis {
     pub(crate) terms: Terms,
 }
 
-/// Sample `count` query positions in transcript order: no dedup, no sort.
-/// `block_len = 2^d`; each squeezed field element yields `⌊128/d⌋` positions as
-/// its disjoint d-bit chunks (low bits first), matching the scheme the recursive guest derives (fixed `128/d` per
-/// squeeze, dup-tolerant: soundness matches the deployed PCS with the same
-/// `config.queries`). Duplicates are harmless, a repeated position re-opens the
-/// same Merkle-authenticated row.
-///
+/// `count` query positions in transcript order, duplicates kept, for `count >= 1`. `block_len = 2^d`; each squeezed
+/// element yields `⌊128/d⌋` positions as its disjoint d-bit chunks, low bits first, as `verifier`'s `whir.rs` reads
+/// them. The opening carries a repeated position once.
 fn sample_queries_ordered(ch: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
     let d = block_len.trailing_zeros() as usize;
     let per = 128 / d;
@@ -743,8 +739,8 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 /// queries, whose folded values (corrected by the high part) and column weights are glued into the running claim.
 /// The final level sends its folded lane whole and closes with a sumcheck over its low part.
 ///
-/// Scalars enter the shared transcript as they are transmitted, and authenticated Merkle openings travel as one
-/// phase per level. The caller has already bound the initial commitment and target.
+/// Scalars enter the shared transcript as they are transmitted. The caller has already bound the initial commitment
+/// and target.
 pub(crate) fn recursive_prover_with_prepared_basis(
     config: &WhirConfig,
     log_n: usize,
@@ -828,8 +824,8 @@ pub(crate) fn recursive_prover_with_prepared_basis(
             ps.grind(QUERY_GRINDING_BITS);
             let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
-            let (rows, paths) = wtns.open(&queries);
-            ps.hint_merkle(paths);
+            let (rows, opening) = wtns.open(&queries);
+            ps.add_merkle_opening(opening);
             if cfg!(test) {
                 for (row, &q) in rows.chunks_exact(wtns.num_interleaved).zip(&queries) {
                     let x = F64(q as u64);
@@ -892,14 +888,14 @@ pub(crate) fn recursive_prover_with_prepared_basis(
                     let zeros = std::iter::repeat_n(F128::ZERO, num_interleaved_0 - n_lanes);
                     rows.extend(image(q).iter().rev().map(|&k| F128::from(k)).chain(zeros));
                 }
-                ps.hint_merkle(l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
+                ps.add_merkle_opening(l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
             }
             None => {
-                let (rows, paths) = wtns_prev.as_ref().expect("a committed level").open(&queries);
-                ps.hint_merkle(paths);
+                let (rows, opening) = wtns_prev.as_ref().expect("a committed level").open(&queries);
+                ps.add_merkle_opening(opening);
                 rows
             }
         };
@@ -942,7 +938,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 mod tests {
     use super::*;
     use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::MIN_LOG_INV_RATE;
 
     /// At log_n = 18 the production profile's L0 has log_msg_cols = 12 and
@@ -965,7 +961,8 @@ mod tests {
 
     /// Committing only the lanes that carry data must be indistinguishable from
     /// committing the whole `2^log_n` witness with an explicit zero tail: same
-    /// root and the same proof. The prover's own checks run on the way: every
+    /// root and the same transcript. Only the level-0 rows differ, by those
+    /// lanes. The prover's own checks run on the way: every
     /// query value is the folded lane's, and every level keeps the running claim.
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
@@ -973,16 +970,16 @@ mod tests {
             let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
             let lane_block = 1usize << (log_n - pc.folds[0]);
             for &n_lanes in lanes {
-                let mut rng = Rng::new(0x5AFE + n_lanes as u64);
+                let mut rng = StdRng::seed_from_u64(0x5AFE + n_lanes as u64);
                 let used = n_lanes * lane_block;
-                let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| F64(rng.next_u64())).collect();
+                let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| rng.random()).collect();
                 witness[used..].fill(F64::ZERO);
                 // The first and the last committed lane, and the whole stack, whose weight reaches past them.
                 let lane_vars = log_n - pc.folds[0];
                 let claims: Vec<_> = [(0, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
                     .into_iter()
                     .map(|(offset, vars)| {
-                        let low_point = rng.ext_vec(vars);
+                        let low_point: Vec<F128> = (0..vars).map(|_| rng.random()).collect();
                         let value = inner_product_base_ext(
                             &witness[offset..offset + (1 << vars)],
                             &primitives::multilinear::eq_table(&low_point),
@@ -1003,12 +1000,9 @@ mod tests {
                     let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = primitives::transcript::ProverState::from_label(b"whir-test");
                     open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
-                    (cm.root, ps.into_proof())
+                    (cm.root, ps.sample())
                 };
-                let (root_trunc, fs_trunc) = prove(&witness[..used]);
-                let (root_full, fs_full) = prove(&witness);
-                assert_eq!(root_trunc, root_full, "root differs at n_lanes = {n_lanes}");
-                assert_eq!(fs_trunc, fs_full, "the proofs differ at n_lanes = {n_lanes}");
+                assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
             }
         }
     }
@@ -1024,10 +1018,10 @@ mod tests {
         let (log_n, n_lanes) = (19, 43);
         for log_inv_rate in MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
             let pc = verifier::derive_config(log_n, log_inv_rate).unwrap();
-            let mut rng = Rng::new(0xC0DE + log_inv_rate as u64);
+            let mut rng = StdRng::seed_from_u64(0xC0DE + log_inv_rate as u64);
             let used = n_lanes << (log_n - pc.folds[0]);
-            let witness: Vec<F64> = (0..used).map(|_| F64(rng.next_u64())).collect();
-            let low_point = rng.ext_vec(log_n);
+            let witness: Vec<F64> = (0..used).map(|_| rng.random()).collect();
+            let low_point: Vec<F128> = (0..log_n).map(|_| rng.random()).collect();
             let mut stack = witness.clone();
             stack.resize(1 << log_n, F64::ZERO);
             let value = inner_product_base_ext(&stack, &primitives::multilinear::eq_table(&low_point));
@@ -1057,7 +1051,7 @@ mod tests {
     /// layers above the windows of the second pass (`log_msg_cols` 12 to 16).
     #[test]
     fn induce_via_ntt_matches_dense() {
-        let mut rng = Rng::new(9);
+        let mut rng = StdRng::seed_from_u64(9);
         for (log_msg_cols, log_inv_rate, n_queries) in [
             (12usize, 1usize, 130usize),
             (12, 2, 130),
@@ -1072,23 +1066,23 @@ mod tests {
             let mut qs: Vec<usize> = Vec::new();
             let mut seen = std::collections::HashSet::new();
             while qs.len() < n_queries {
-                let q = (rng.next_u64() as usize) % block_len;
+                let q = rng.random_range(0..block_len);
                 if seen.insert(q) {
                     qs.push(q);
                 }
             }
             qs.sort_unstable();
-            let weights = powers(rng.ext(), n_queries);
+            let weights = powers(rng.random(), n_queries);
             let dense = induce_basis(log_msg_cols, &eval_sk_at_vks(log_msg_cols), &qs, &weights);
             let via_ntt = induce_basis_via_ntt(log_msg_cols, log_inv_rate, &qs, &weights);
             assert_eq!(dense, via_ntt, "basis_poly mismatch at log_msg_cols = {log_msg_cols}");
         }
     }
 
-    fn challenges(rng: &mut Rng) -> FoldChallenges {
+    fn challenges(rng: &mut impl Rng) -> FoldChallenges {
         FoldChallenges {
-            alpha: rng.ext(),
-            beta: rng.ext(),
+            alpha: rng.random(),
+            beta: rng.random(),
         }
     }
 
@@ -1096,7 +1090,7 @@ mod tests {
     /// is `G + alpha F + beta X F` over every column and the weight's interpolation at `alpha`.
     #[test]
     fn dense_round_matches_the_direct_inner_products() {
-        let mut rng = Rng::new(0xF01D);
+        let mut rng = StdRng::seed_from_u64(0xF01D);
         for (log_stride, mu, high) in [
             (1usize, 0usize, 0usize),
             (1, 3, 2),
@@ -1108,8 +1102,8 @@ mod tests {
             let (s, low) = (1usize << log_stride, 1usize << mu);
             let n_cols = low + high;
             let mut dense = Dense {
-                f: rng.ext_vec(n_cols * s),
-                w: rng.ext_vec(low * s),
+                f: (0..n_cols * s).map(|_| rng.random()).collect(),
+                w: (0..low * s).map(|_| rng.random()).collect(),
                 stride: s,
             };
             let ch = challenges(&mut rng);
@@ -1163,13 +1157,13 @@ mod tests {
     /// level's challenges, and less its high part's share, its low part there.
     #[test]
     fn folded_lane_matches_the_folded_codeword_rows() {
-        let mut rng = Rng::new(0xC0DE);
+        let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
-            let f = rng.ext_vec(1 << (mu + k));
+            let f: Vec<F128> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
             let wtns = ligero_commit_ext(&f, mu, k, log_inv_rate);
             let mut dense = Dense {
                 f,
-                w: rng.ext_vec(1 << (mu + k)),
+                w: (0..1 << (mu + k)).map(|_| rng.random()).collect(),
                 stride: 1 << k,
             };
             let rounds: Vec<_> = (0..k).map(|_| challenges(&mut rng)).collect();
@@ -1178,7 +1172,7 @@ mod tests {
             }
             let p = dense.f;
             assert_eq!(p.len(), (1 << mu) + k);
-            let queries: Vec<usize> = (0..20).map(|_| rng.next_u64() as usize % wtns.block_len).collect();
+            let queries: Vec<usize> = (0..20).map(|_| rng.random_range(0..wtns.block_len)).collect();
             let (rows, _) = wtns.open(&queries);
             for (row, &q) in rows.chunks_exact(1 << k).zip(&queries) {
                 let x = F64(q as u64);
@@ -1203,11 +1197,12 @@ mod tests {
     /// The adjacent-pair round kernels agree with scalar references, at the sizes the rounds run.
     #[test]
     fn adjacent_round_kernels_match_scalar() {
-        let mut rng = Rng::new(0xADD);
-        let r = rng.ext();
+        let mut rng = StdRng::seed_from_u64(0xADD);
+        let r = rng.random();
         for log in [1usize, 2, 3, 4, 5, 6, 8, 12, 13, 14] {
             let n = 1usize << log;
-            let (f, b) = (rng.ext_vec(n), rng.ext_vec(n));
+            let f: Vec<F128> = (0..n).map(|_| rng.random()).collect();
+            let b: Vec<F128> = (0..n).map(|_| rng.random()).collect();
             assert_eq!(round_msg_lsb(&f, &b), msg_ref(&f, &b), "round_msg_lsb, n={n}");
 
             let fold =
@@ -1225,10 +1220,11 @@ mod tests {
     /// `add_scaled` is `acc += s * v` at every length, remainders included.
     #[test]
     fn add_scaled_matches_scalar() {
-        let mut rng = Rng::new(0x5CA1E);
-        let s = rng.ext();
+        let mut rng = StdRng::seed_from_u64(0x5CA1E);
+        let s = rng.random();
         for n in [1usize, 2, 7, 8, 9, 16, 18, 64, 4099] {
-            let (acc, v) = (rng.ext_vec(n), rng.ext_vec(n));
+            let acc: Vec<F128> = (0..n).map(|_| rng.random()).collect();
+            let v: Vec<F128> = (0..n).map(|_| rng.random()).collect();
             let mut got = acc.clone();
             add_scaled(&mut got, &v, s);
             let want: Vec<F128> = acc.iter().zip(&v).map(|(&a, &v)| a + s * v).collect();

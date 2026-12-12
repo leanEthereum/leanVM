@@ -7,14 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.EqPrefix
-public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.B1.Eq.EqPrefix
+import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
-import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
+import LeanVM.Guest.Data.ValNames.eq_prefix_chain
+import LeanVM.Guest.Data.ValNames.eq_prefix_run__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # The prefix chains, loading their regions

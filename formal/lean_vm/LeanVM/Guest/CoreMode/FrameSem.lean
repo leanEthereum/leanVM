@@ -2,7 +2,9 @@ module
 
 public import LeanVM.Guest.CoreMode.Frame
 public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Mode.SoundOp
+public import LeanVM.Guest.Mode.Sem
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Prover.ExecuteOp
 
 /-!
 # What the frame walk's state means

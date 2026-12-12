@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.End.DecoderProgram
-public import LeanVM.Ram.SizeEval
+import LeanVM.Ram.SizeEval
 
 /-!
 # The decoder's program, evaluated
@@ -20,21 +20,23 @@ namespace LeanVM.Ram.End
 
 @[expose] public section
 
+-- The kernel's evaluation walks the positions tables' literals too, past the default heartbeats.
+set_option maxHeartbeats 800000 in
 /-- **The evaluation.** -/
 theorem decoderProgram_eval :
-    ramSizeOf (densify 0 decoderBodies) = 166818 ∧
-      ramLengthOf (densify 0 decoderBodies) = 75282 ∧
+    ramSizeOf (densify 0 decoderBodies) = 251454 ∧
+      ramLengthOf (densify 0 decoderBodies) = 110693 ∧
       termsMax badLiteral (densify 0 decoderBodies) = 0 ∧
       (layoutOf ⟨densify 0 decoderBodies⟩).heapBase +
-        (layoutOf ⟨densify 0 decoderBodies⟩).maxFrame = 33745 := by
+        (layoutOf ⟨densify 0 decoderBodies⟩).maxFrame = 35581 := by
   have h : Eval.evalK (densify 0 decoderBodies) =
-      (166818, 75282, 0, 33745) := by
+      (251454, 110693, 0, 35581) := by
     decide +kernel
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem decoderProgram_supported_size :
-    RamSupported decoderProgram = true ∧ (compile decoderProgram).size = 166818 :=
+    RamSupported decoderProgram = true ∧ (compile decoderProgram).size = 251454 :=
   eval_ofList decoderBodies_incr decoderBodies_ne decoderProgram_eval.1
     decoderProgram_eval.2.1 (by decide) decoderProgram_eval.2.2.1
 
@@ -43,12 +45,12 @@ theorem decoderProgram_supported : RamSupported decoderProgram = true :=
   decoderProgram_supported_size.1
 
 /-- **The size of the decoder's compilation.** -/
-theorem decoderProgram_size : (compile decoderProgram).size = 166818 :=
+theorem decoderProgram_size : (compile decoderProgram).size = 251454 :=
   decoderProgram_supported_size.2
 
 /-- The heap's base and the largest frame. -/
 theorem decoderProgram_layout :
-    (layoutOf decoderProgram).heapBase + (layoutOf decoderProgram).maxFrame = 33745 := by
+    (layoutOf decoderProgram).heapBase + (layoutOf decoderProgram).maxFrame = 35581 := by
   rw [decoderProgram, layoutOf_ofList (IncrFrom.of_incrFromB decoderBodies_incr)
     decoderBodies_ne]
   exact decoderProgram_eval.2.2.2

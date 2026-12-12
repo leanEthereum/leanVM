@@ -7,10 +7,10 @@ import LeanVM.Protocol.Rpm.Paths
 /-!
 # The transcript's preimage index, in the dictionary
 
-`transcriptIndex` (`Fast/Transcript.lean`) on the dictionary: the replay's paths (`replayD`), then
-table `tagPre` keyed by a digest and a length (`digestKey`), holding `0` (no path), `1` (several)
-or `j + 2` (path `j` alone), the paths visited newest first as `keccakEvaluationsFast` lists them.
-A path's evaluation is read off its last block (`evalAtD`: the padding lies in it,
+`transcriptIndex` (`Fast/Transcript.lean`) on the dictionary: the replay's paths (`replayStepD`),
+then table `tagPre` keyed by a digest and a length (`digestKey`), holding `0` (no path), `1`
+(several) or `j + 2` (path `j` alone), the paths visited newest first as `keccakEvaluationsFast`
+lists them. A path's evaluation is read off its last block (`evalAtD`: the padding lies in it,
 `keccakUnpadded_append`), unpadded on the packed states (`unpadLenP`, `evalAtD_eq_node`), its
 message off its bytes when looked up (`preimageInD`).
 
@@ -18,9 +18,8 @@ The first answers of `transcriptIndex` drop out: distinct paths absorbed distinc
 the evaluations' messages are distinct and each answers itself (`answerPairs_self`); for the same
 reason a second path at a key makes it ambiguous without a comparison.
 
-**`preimageInD_transcriptIndexD`**: from a dictionary whose tables `indexTags` are empty,
-`preimageInD` answers as `preimageIn (transcriptIndex T L)`; the other tables are kept
-(`keeps_transcriptIndexD`).
+**`preimageInD_preIndexD`**: on a dictionary the replay wrote over the transcript, its preimage
+table empty, `preimageInD` on the index answers as `preimageIn (transcriptIndex T L)`.
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -31,9 +30,6 @@ open LeanVM.Protocol.Compile LeanVM.Ram LeanVM.Extraction LeanVM.Extraction.Fast
 @[expose] public section
 
 attribute [local instance] lexOrd
-
-/-- The tables of the transcript's index. -/
-abbrev indexTags : List ℕ := tagPre :: replayTags
 
 /-! ## Unpadding a path from its last block -/
 
@@ -52,12 +48,12 @@ theorem keccakUnpadded_append {pre blk : Bytes} (hp : pre.length % rate = 0)
     (hb : blk.length = rate) :
     keccakUnpadded (pre ++ blk) = (keccakUnpadded blk).map (pre ++ ·) := by
   ext m
-  rw [Rpm.unpad_eq_some_iff, Option.map_eq_some_iff]
-  simp only [Rpm.unpad_eq_some_iff]
+  rw [RpmVcv.unpad_eq_some_iff, Option.map_eq_some_iff]
+  simp only [RpmVcv.unpad_eq_some_iff]
   constructor
   · intro h
     have hl := congrArg List.length h
-    rw [Rpm.length_padded, List.length_append, hb] at hl
+    rw [RpmVcv.length_padded, List.length_append, hb] at hl
     have hR : rate = 136 := rfl
     rw [hR] at hp hl
     have hle : pre.length ≤ m.length := by omega
@@ -72,8 +68,8 @@ theorem keccakUnpadded_append {pre blk : Bytes} (hp : pre.length % rate = 0)
 
 theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
   refine Option.eq_none_iff_forall_ne_some.mpr fun m h ↦ ?_
-  have hl := congrArg List.length ((Rpm.unpad_eq_some_iff _ _).mp h)
-  rw [Rpm.length_padded] at hl
+  have hl := congrArg List.length ((RpmVcv.unpad_eq_some_iff _ _).mp h)
+  rw [RpmVcv.length_padded] at hl
   simp at hl
 
 /-! ## The paths' evaluations -/
@@ -141,7 +137,7 @@ theorem padded_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
     split at hbs <;> simp_all
   split at h
   · cases h
-    rw [keccakUnpaddedFast_eq, Rpm.unpad_eq_some_iff] at hm
+    rw [keccakUnpaddedFast_eq, RpmVcv.unpad_eq_some_iff] at hm
     rw [hm, hcut]
   · cases h
 
@@ -192,7 +188,7 @@ theorem WF.evalAtD_eq {d : Dict} {n : ℕ} (hw : WF d n) (L : ℕ) {i : ℕ} (hi
 /-- An evaluation's message is its path's bytes' prefix. -/
 theorem take_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
     (h : evalOf L (view d B i) = some e) : (pathBytesD d i []).take e.1.length = e.1 := by
-  rw [← padded_of_evalOf h, Rpm.padded_prefix]
+  rw [← padded_of_evalOf h, RpmVcv.padded_prefix]
 
 /-! ## The index -/
 
@@ -214,18 +210,6 @@ def preimageInD (d : Dict) (dg : Digest256) (len : ℕ) : Option Bytes :=
   let c := d.get (tagKey tagPre (digestKey dg len))
   if c < 2 then none else some ((pathBytesD d (c - 2) []).take len)
 
-/-- **`transcriptIndex`, on the dictionary**: the replay, then the index of its paths. -/
-def transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
-    (d : Dict) : Dict :=
-  match replayInitD d with
-  | (d, n) =>
-    match replayD T d n with
-    | (d, n) => preIndexD L n d
-
-theorem transcriptIndexD_eq (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
-    (d : Dict) : transcriptIndexD T L d = preIndexD L (replayD T (replayInitD d).1
-      (replayInitD d).2).2 (replayD T (replayInitD d).1 (replayInitD d).2).1 := rfl
-
 theorem nodeD_preStepD (L i : ℕ) (d : Dict) : nodeD (preStepD L i d) = nodeD d := by
   unfold preStepD
   split
@@ -244,11 +228,6 @@ theorem keeps_preIndexD (L : ℕ) : ∀ (n : ℕ) (d : Dict), Keeps [tagPre] d (
     split
     · exact Keeps.set (by decide) List.mem_cons_self _ _ _
     · exact Keeps.refl _ _
-
-theorem keeps_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
-    (d : Dict) : Keeps indexTags d (transcriptIndexD T L d) :=
-  (((Keeps.set (by decide) (by simp) _ _ _).trans (keeps_replayD T _ _)).mono (by simp)).trans
-    ((keeps_preIndexD _ _ _).mono (by simp))
 
 /-! ## Correctness -/
 
@@ -352,22 +331,17 @@ theorem answerPairs_self {P : List (Bytes × Digest256)} (h : P.Pairwise fun a b
     rw [List.map_cons, answerPairs, List.filterMap_cons, ← answerPairs, hl, ih h.2]
     simp [lookupEvaluation]
 
-/-- **The dictionary's preimage index answers as `transcriptIndex`.** -/
-theorem preimageInD_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState))
-    (L : ℕ) {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (dg : Digest256) (len : ℕ) :
-    preimageInD (transcriptIndexD T L d) dg len = preimageIn (transcriptIndex T L) dg len := by
-  have hf' : ∀ t ∈ replayTags, Fresh d t := fun t ht ↦ hf t (List.mem_cons_of_mem _ ht)
-  obtain ⟨hs, hw⟩ := replayD_sim (B := L + rate) T (Sim.init _ hf') (WF.init hf')
-  have hp : Fresh (replayD T (replayInitD d).1 (replayInitD d).2).1 tagPre :=
-    ((Keeps.set (by decide) (by simp) _ _ _).trans (keeps_replayD T _ _)).fresh (by decide)
-      (by decide) (hf tagPre List.mem_cons_self)
-  rw [transcriptIndexD_eq]
-  generalize replayD T (replayInitD d).1 (replayInitD d).2 = r at hs hw hp ⊢
-  obtain ⟨d', n⟩ := r
-  dsimp only at hs hw hp ⊢
+/-- **The preimage index on a replayed dictionary answers as `transcriptIndex`**: the replay
+simulating `ReplayFast`'s over the transcript, its bytes cut at `L + rate`, its index table
+empty. -/
+theorem preimageInD_preIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
+    {d : Dict} {n : ℕ}
+    (hs : Sim (L + rate) (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init) d n) (hw : WF d n)
+    (hp : Fresh d tagPre) (dg : Digest256) (len : ℕ) :
+    preimageInD (preIndexD L n d) dg len = preimageIn (transcriptIndex T L) dg len := by
   have hP := keccakEvaluationsFast_eq_views T L hs
-  have hI := IndexInv.preIndexD hw L n le_rfl d' [] rfl fun dg len ↦ .inl ⟨hp _, rfl⟩
-  have hQ : (List.range n).reverse.filterMap (fun i ↦ evalOf L (view d' (L + rate) i)) =
+  have hI := IndexInv.preIndexD hw L n le_rfl d [] rfl fun dg len ↦ .inl ⟨hp _, rfl⟩
+  have hQ : (List.range n).reverse.filterMap (fun i ↦ evalOf L (view d (L + rate) i)) =
       keccakEvaluationsFast T L := by
     rw [hP, views, List.filterMap_map]
     rfl
@@ -375,7 +349,7 @@ theorem preimageInD_transcriptIndexD (T : List (PermutationQuery KeccakState × 
   rw [transcriptIndex, preimageIn_preimageIndex, answerPairs_firstAnswers,
     answerPairs_self (hP ▸ hw.pairwise L), preimage_eq_hitsOf]
   unfold preimageInD
-  rw [pathBytesD_of_nodeD (nodeD_preIndexD L n d')]
+  rw [pathBytesD_of_nodeD (nodeD_preIndexD L n d)]
   rcases hI dg len with ⟨hc, hh⟩ | ⟨hc, hh⟩ | ⟨j, m, hc, -, -, hj, hl, hh⟩
   · simp [hc, hh, Hits.toOption]
   · simp [hc, hh, Hits.toOption]

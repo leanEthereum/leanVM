@@ -8,7 +8,8 @@
 
 module
 
-public import Mathlib.Data.Nat.Basic
+public import Mathlib.Data.Nat.Notation
+public import Statement.LeanIsa
 
 /-!
 # Completeness certificate data
@@ -63,6 +64,16 @@ structure Plumb where
 /-- The arms' counts of the `match` on `x`, if counted separately. -/
 def armRaw (acs : List (ℕ × List (List ℕ))) (x : ℕ) : Option (List (List ℕ)) :=
   (acs.find? fun p ↦ Nat.beq p.1 x).map (·.2)
+
+open LeanVM.Parameters in
+/-- An opcode's position in `Opcode`'s order. -/
+def opIdx : Opcode → ℕ
+  | .xor => 0
+  | .mulNative => 1
+  | .setConstant => 2
+  | .deref => 3
+  | .jump => 4
+  | .keccak => 5
 
 end
 end LeanVM.Guest.B2C

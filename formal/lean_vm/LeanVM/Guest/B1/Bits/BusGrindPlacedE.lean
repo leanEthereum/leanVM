@@ -7,9 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.BusGrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.Exact.Kids
+public import LeanVM.Guest.Budget.Bounded
 
 /-!
 # `bus_grind_check`, placed and exact
@@ -20,7 +18,7 @@ exact on the memory (`bus_grind_relAtInE`, a leaf: `grind_check` is inlined).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

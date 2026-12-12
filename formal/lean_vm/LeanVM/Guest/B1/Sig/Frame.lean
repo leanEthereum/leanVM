@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Renumber
+public import Mathlib.Logic.Function.Basic
 
 /-!
 # Frames
@@ -96,7 +97,7 @@ theorem atom_congr {σ σ' : Val} (a : Atom) (h : ∀ v ∈ a.vals, σ v = σ' v
         forall_congr' fun w => imp_congr_right fun _ => ?_
       rw [h run[k] (Or.inr (List.getElem_mem hk))]
   | hint => simp [Atom.Holds]
-  | keccak ins outs inOdd outOdd =>
+  | keccak ins outs flags =>
       simp only [Atom.vals, List.mem_append] at h
       simp only [Atom.Holds]
       rw [map_congr (fun v hv => h v (Or.inl hv)), map_congr (fun v hv => h v (Or.inr hv))]

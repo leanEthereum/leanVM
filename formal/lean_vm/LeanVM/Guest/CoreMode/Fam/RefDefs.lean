@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Bridge.TrackHonest
 public import LeanVM.Guest.Executor
 public import LeanVM.Guest.Memory.GuestExtra
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Every
+public import LeanVM.Guest.Complete
 
 namespace LeanVM.Guest.EndExec
 

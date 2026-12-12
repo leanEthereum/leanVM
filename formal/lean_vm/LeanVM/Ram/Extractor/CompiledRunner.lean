@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledDescent
+public import LeanVM.Ram.Extractor.CompiledTransforms
+public import LeanVM.Ram.Extractor.CompiledTranscript
+import LeanVM.Ram.Extractor.Rewrites
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledWords
+import LeanVM.Ram.Extractor.CompiledDescent
 
 /-!
 # The fast extractor compiled: the candidate run
@@ -19,12 +24,6 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 @[expose] public section
 
 ram_compile powTableDC measure fun _ _ n _ _ ↦ n := powTableD
-
-ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
-
-ram_compile cellsAgreeC measure fun _ _ _ _ cs ↦ cs.length := cellsAgree
-
-ram_compile keccakCellsOKC := keccakCellsOK
 
 ram_compile execDC := execD
 

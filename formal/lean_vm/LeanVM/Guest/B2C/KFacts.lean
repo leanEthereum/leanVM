@@ -7,13 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.B2C.KRetemp
-public import LeanVM.Guest.B2C.ArmsFresh
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.Sound
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.B2C.KRetemp
+import LeanVM.Guest.B2C.ArmsFresh
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.EndComplete
+public import LeanVM.Guest.B2C.ShareFacts
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.B2C.Static
+import Clean.Circuit.Basic
 
 /-!
 # Frame runs in the cells

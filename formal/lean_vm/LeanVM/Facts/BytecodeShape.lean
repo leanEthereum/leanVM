@@ -6,7 +6,6 @@
 
 module
 
-public import Statement.LeanVmGuest
 public import Statement.Verifier.Lib
 
 @[expose] public section

@@ -10,11 +10,10 @@ module
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.Bytecode
-import LeanVM.Guest.Fast.Assemble
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
-public import LeanVM.Guest.FunctionTable
+import LeanVM.Guest.FunctionTable
 public import Statement.LeanVmGuest
 
 /-!
@@ -42,9 +41,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 theorem guest_logSize : guestProgram.logSize = 19 := rfl
 
-/-- `guest` with its slots computed once (`assembleArray`), for compiled code reading them all. -/
-def guestArray : LeanIsaProgram := assembleArray Data.functions 19 (by decide)
-
 /-- The functions lie one after another from pc `0` to `codeLen`. -/
 theorem functions_consecutive : consecutive 0 Data.functions Data.codeLen = true := by
   decide +kernel
@@ -59,9 +55,9 @@ private noncomputable def toIsaR (i : OffsetInstruction) : LeanIsaInstruction :=
     (fun o k0 k1 ↦ .setConstant (Data.a o) (Data.k k0 k1))
     (fun a b c mode ↦ .deref (Data.a a) (Data.a b) (Data.a c) mode)
     (fun a b c ↦ .jump (Data.a a) (Data.a b) (Data.a c))
-    (fun m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells ↦
-      .keccak ![Data.a m0, Data.a m1, Data.a m2, Data.a m3] (Data.a tail) (Data.a b8) (Data.a cap)
-        (Data.a out) inOdd outOdd outCells)
+    (fun m0 m1 m2 m3 tail b8 cap out x0 x1 flags ↦
+      .keccak (quad (Data.a m0) (Data.a m1) (Data.a m2) (Data.a m3)) (Data.a tail) (Data.a b8)
+        (Data.a cap) (Data.a out) (pair (Data.a x0) (Data.a x1)) flags)
 
 private theorem toIsaR_eq : toIsaR = OffsetInstruction.toLeanIsaInstruction := by
   funext i
@@ -97,9 +93,6 @@ theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) 
   rw [guestCode, toArray_getD, blocks_eq, ← List.map_flatten,
     ← OffsetInstruction.padding_toLeanIsaInstruction, getD_map,
     getD_flatten_chunks functions_consecutive functions_wellChunked]
-
-theorem guestArray_eq : guestArray = guestProgram :=
-  (assembleArray_eq _ _ _).trans guestProgram_eq.symm
 
 theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by decide
 

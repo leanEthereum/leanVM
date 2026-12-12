@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Whir.Fast.Subsets
-public import LeanVM.Protocol.Whir.Params.DescentCheck
+import LeanVM.Protocol.Whir.Params.DescentCheck
 
 /-!
 # The subsets' check

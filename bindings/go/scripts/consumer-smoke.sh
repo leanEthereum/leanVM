@@ -1,6 +1,7 @@
 #!/bin/sh
 # Prove an assembled module works as a dependency with no Rust toolchain: a fresh module fetches it
-# from PROXY_DIR (a GOPROXY=file:// tree from assemble-module.sh) and runs the README example.
+# from PROXY_DIR (a GOPROXY=file:// tree from assemble-module.sh) and runs the README example. With
+# LEAN_PQ_CONSUMER_OUT set, it also copies the consumer it runs to that path.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -50,5 +51,6 @@ if ! go build -ldflags=-v -o "$binary" . 2> build.log; then
     exit 1
 fi
 grep '^host link:' build.log
+if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then cp "$binary" "$LEAN_PQ_CONSUMER_OUT"; fi
 "./$binary"
 echo "consumer built and ran against $module@v$version"

@@ -6,8 +6,9 @@
 
 module
 
-public import Mathlib.Order.MinMax
 import LeanVM.ToMathlib.List
+public import Mathlib.Tactic.ToDual
+public import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.B1
 

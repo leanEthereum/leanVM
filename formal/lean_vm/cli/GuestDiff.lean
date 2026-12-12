@@ -101,10 +101,11 @@ def nodeRel (c : Case) : List (String × Bool) :=
 def limits (c : Case) : List (String × Bool) :=
   let w := c.witness
   w.children.zipIdx.flatMap (fun (ch, i) => ([(s!"child {i}'s stack log is at least {minChildStackLog}",
-        match announcedLayoutAndRate bytecode ch.proof.stream with
+        match announcedLayoutAndRate bytecode ch.proof with
         | some (layout, _) => decide (minChildStackLog ≤ layout.stackLog)
         | none => true),
-      (s!"child {i}'s stream is at most {childStreamCap} scalars", ch.proof.stream.length ≤ childStreamCap),
+      (s!"child {i}'s stream is at most {childStreamCap} scalars",
+        ((childRead bytecode c.iv ch).map (·.scalars.length)).getD 0 ≤ childStreamCap),
       (s!"child {i}'s lists are below 2^16", ch.statement.claims.xmss.length < 2 ^ 16 &&
         ch.statement.claims.sphincs.length < 2 ^ 16)] : List (String × Bool))) ++
   ([("at most 16 children", w.children.length ≤ 16),

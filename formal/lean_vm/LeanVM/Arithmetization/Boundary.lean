@@ -9,11 +9,13 @@
 module
 
 public import LeanVM.Arithmetization.Tables.Basic
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
 public import Clean.Circuit.Formal
 public import Clean.Air.FlatComponent
 public import Clean.Air.Verifier
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Arithmetization.Channels
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

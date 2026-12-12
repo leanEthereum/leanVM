@@ -220,20 +220,20 @@ fn fold_rows(summand: &Summand, table: &[F128], out: &mut [F128], challenge: F12
 
 #[cfg(test)]
 mod tests {
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     use super::*;
 
     /// The rounds keep the claim on a random table, each coordinate after the skip zero in turn.
     #[test]
     fn rounds_keep_the_claim_at_zero_coordinates() {
-        let mut rng = Rng::new(3);
-        let (rows, kappa) = (8, rng.ext());
-        let table = rng.ext_vec(rows * BITS);
+        let mut rng = StdRng::seed_from_u64(3);
+        let (rows, kappa) = (8, rng.random());
+        let table: Vec<F128> = (0..rows * BITS).map(|_| rng.random()).collect();
         let mut claim = Claim {
             mu: [F128::ZERO; PACK],
-            point: rng.ext_vec(SKIP + 3),
-            weights: rng.ext_vec(BITS),
+            point: (0..SKIP + 3).map(|_| rng.random()).collect(),
+            weights: (0..BITS).map(|_| rng.random()).collect(),
         };
         for zero in SKIP..claim.point.len() {
             claim.point[zero] = F128::ZERO;

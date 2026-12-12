@@ -7,9 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Shared
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+public import LeanVM.Guest.B1.Selectors.InterfaceP
+public import LeanVM.Guest.B1.Tables.Base
+public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Tables.Vt.Sort
+public import LeanVM.Guest.B1.Tables.Vt.SharedT
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # A block's selector

@@ -8,9 +8,9 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.level_residual_sum
 

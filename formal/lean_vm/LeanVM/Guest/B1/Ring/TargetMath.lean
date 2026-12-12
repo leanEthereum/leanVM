@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.RingVerifier
+import LeanVM.Protocol.RingVerifier
+public import LeanVM.Parameters.MulN
+public import LeanVM.Protocol.RingMap
+public import Statement.Verifier.RingSwitch
 
 /-!
 # `ring_switch_target`'s algebra
@@ -26,22 +29,41 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Ring Finset
 
 @[expose] public section
 
-/-- `RING_W`: `w_p = z_p⁻¹`, `z_p = x^(2^(64 - 8p))`, the points of the guest's Horner chains. -/
-def ringWK : List K :=
-  [K.ofBits 9223372036854775821, K.ofBits 3553348109046704045, K.ofBits 6991530515271458276,
-    K.ofBits 8630512066575425152, K.ofBits 8543422393626980591, K.ofBits 2539607212871081783,
-    K.ofBits 4576227429734584387, K.ofBits 15746294976420764300]
+/-- `RING_W`: `w_p = z_p⁻¹`, `z_p = x^(2^(64 - 8p))`, the points of the guest's Horner chains, as words. -/
+def ringWKN : List ℕ :=
+  [9223372036854775821, 3553348109046704045, 6991530515271458276, 8630512066575425152, 8543422393626980591,
+    2539607212871081783, 4576227429734584387, 15746294976420764300]
+
+/-- `ringWKN` in `K`. -/
+def ringWK : List K := ringWKN.map K.ofBits
 
 /-- `n` squarings in `K`. -/
 def sqK : ℕ → K → K
   | 0, a => a
   | n + 1, a => sqK n (a * a)
 
+/-- `n` squarings of a word, for the kernel. -/
+noncomputable def sqN (n a : ℕ) : ℕ := Nat.rec (motive := fun _ ↦ ℕ → ℕ) id (fun _ r a ↦ r (mulN a a)) n a
+
+theorem ofBits_sqN : ∀ (n a : ℕ), K.ofBits (sqN n a) = sqK n (K.ofBits a)
+  | 0, _ => rfl
+  | n + 1, a => by
+    show K.ofBits (sqN n (mulN a a)) = sqK n _
+    rw [ofBits_sqN, ofBits_mulN]
+
 theorem sqK_eq : ∀ (n : ℕ) (a : K), sqK n a = a ^ 2 ^ n
   | 0, a => by simp [sqK]
   | n + 1, a => by rw [sqK, sqK_eq n, ← pow_two, ← pow_mul, ← pow_succ']
 
-theorem ringWK_sq : ∀ p < 8, sqK (8 * p) (ringWK.getD p 0) * g = 1 := by decide +kernel
+private theorem ringWK_sqN : ∀ p < 8, Nat.beq (mulN 2 (sqN (8 * p) (ringWKN.getD p 0))) 1 = true := by
+  decide +kernel
+
+theorem ringWK_sq : ∀ p < 8, sqK (8 * p) (ringWK.getD p 0) * g = 1 := fun p hp ↦ by
+  have h := congrArg K.ofBits (Nat.eq_of_beq_eq_true (ringWK_sqN p hp))
+  rw [ofBits_mulN, ofBits_sqN] at h
+  have e : ringWK.getD p 0 = K.ofBits (ringWKN.getD p 0) := by interval_cases p <;> rfl
+  rw [e, mul_comm]
+  exact h
 
 /-- `w_p^(2^(8p)) · x = 1`. -/
 theorem ringWK_frob {p : ℕ} (hp : p < 8) : ofK (ringWK.getD p 0) ^ 2 ^ (8 * p) * genE = 1 := by

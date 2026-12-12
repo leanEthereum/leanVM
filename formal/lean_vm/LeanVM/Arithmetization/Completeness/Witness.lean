@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Bus
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -77,17 +78,16 @@ theorem memRows_row_of (h : memRows data = imageRows img) (k : ℕ) (hk : k < 2 
       some #v[(img ⟨k, hk⟩).limb 0, (img ⟨k, hk⟩).limb 1] := by
   rw [h, imageRows, Array.getElem?_ofFn, dite_eq_left hk]
 
-/-- Every word such data names is the image's. -/
+/-- Every word such data names is the image's. The bound is the image's: a caller's bound is then
+never compared with the data's log-size, which the kernel would reach through the `2^κ` rows. -/
 theorem imageOf_apply_of_memRows (h : memRows data = imageRows img) (hκ : κ ≤ maxLogMem) (k : ℕ)
-    (hk : k < 2 ^ (imageOf data).1) :
-    (imageOf data).2 ⟨k, hk⟩ =
-      img ⟨k, by rw [imageOf_fst_of_memRows h hκ] at hk; exact hk⟩ := by
-  have hk' : k < 2 ^ κ := by rw [imageOf_fst_of_memRows h hκ] at hk; exact hk
-  conv_rhs => rw [← ofLimbs_limb (img ⟨k, hk'⟩)]
-  refine imageOf_apply (wellShaped_of_memRows h hκ) ⟨k, hk⟩
-    (v := #v[(img ⟨k, hk'⟩).limb 0, (img ⟨k, hk'⟩).limb 1]) ?_
+    (hk : k < 2 ^ κ) :
+    (imageOf data).2 ⟨k, by rw [imageOf_fst_of_memRows h hκ]; exact hk⟩ = img ⟨k, hk⟩ := by
+  conv_rhs => rw [← ofLimbs_limb (img ⟨k, hk⟩)]
+  refine imageOf_apply (wellShaped_of_memRows h hκ) _
+    (v := #v[(img ⟨k, hk⟩).limb 0, (img ⟨k, hk⟩).limb 1]) ?_
   rw [Array.getElem_eq_iff]
-  exact memRows_row_of h k hk'
+  exact memRows_row_of h k hk
 
 /-- The image such data names, as one equality of dependent pairs: what every conjunct over
 `imageOf w.data` is rewritten with, so that nothing compares the data's log-size against `κ`
@@ -97,7 +97,7 @@ theorem imageOf_of_memRows (h : memRows data = imageRows img) (hκ : κ ≤ maxL
   have hκ' : (imageOf data).1 = κ := imageOf_fst_of_memRows h hκ
   have hpow : 2 ^ (imageOf data).1 = 2 ^ κ := by rw [hκ']
   have hf : ∀ i, (imageOf data).2 i = img (Fin.cast hpow i) := fun i ↦
-    imageOf_apply_of_memRows h hκ i i.isLt
+    imageOf_apply_of_memRows h hκ i (hpow ▸ i.isLt)
   revert hκ' hpow hf
   generalize imageOf data = s
   obtain ⟨κ', img'⟩ := s

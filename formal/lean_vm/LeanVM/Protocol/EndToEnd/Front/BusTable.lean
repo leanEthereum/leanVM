@@ -9,15 +9,13 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 
 /-!
 # The bus phase and the table sumcheck
 
 `busTableSpec` composes `busThenSpec` with `tablePhaseSpec` for the program's
-`do let bus ← verifyBusBalance computedBytecodeValue layout; tablePhase layout bus`, from the commitment's doom
+`do let bus ← verifyBusBalanceEv computedBytecodeValue layout; tablePhase layout bus`, from the commitment's doom
 (`Seam.commit` on the candidates) to the table seam on the wire (`TablePost`). It needs the table phase's
 identities (`TableFid`) for every read of the right shape.
 -/
@@ -69,7 +67,7 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     {T : ℝ≥0∞} (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError I L₀ +
       sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue layout).bind (tablePhaseClaims layout))
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind (tablePhaseClaims layout))
       (HDoom cands (Seam.commit I) input) (TablePost I cands input colOf) εmax
       (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
   busThenSpec I hI cands input layout (grindLead_le_of_discount hxi)

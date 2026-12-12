@@ -8,10 +8,13 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
+import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
-public import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -187,7 +190,8 @@ def JumpSpec (r : JumpRow K) (next : Registers K) (data : ProverData K) : Prop :
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem jump_entry (a b c : K) :
-    #v[Opcode.jump.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.jump a b c) := rfl
+    #v[Opcode.jump.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.jump a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 
@@ -322,7 +326,9 @@ theorem jump_exec_complete {data : ProverData K} {pc fp oc od of : K} {next : Re
         (const (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))).operations 0) :=
   (jumpTable.completeness 0 (jumpEnv data _) (const _)
     -- `jumpEnv` holds the honest inverse and indicator of the row's condition (`jump_env_iff`).
-    (by rw [jump_env_iff, ProvableType.eval_const_prover]; exact ⟨rfl, rfl⟩) _
+    (by
+      rw [jump_env_iff, ProvableType.eval_const_prover]
+      simp only [jumpEnv, ↓reduceIte, zero_add, one_ne_zero, and_self]) _
     ProvableType.eval_const_prover ⟨_, jumpRowOf_refines hexec rc rd rf rbc⟩).1
 
 end LeanVM.Arithmetization

@@ -6,7 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # The words of a path, the callees of a block

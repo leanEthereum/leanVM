@@ -83,7 +83,7 @@ mod tests {
         let w: Vec<E> = (0..BITS).map(|_| E::new(next(&mut x), next(&mut x))).collect();
         let mut u = vec![false; BITS];
         linear(&a, &mut u, |a, b| a ^ b);
-        let dot = |w: &[E], a: &[bool]| E::sum(w.iter().zip(a).filter(|&(_, &a)| a).map(|(&w, _)| w));
+        let dot = |w: &[E], a: &[bool]| w.iter().zip(a).filter(|&(_, &a)| a).map(|(w, _)| w).sum::<E>();
         assert_eq!(dot(&w, &u), dot(&linear_transpose(&w), &a));
     }
 }

@@ -8,11 +8,12 @@
 module
 
 public import LeanVM.Parameters.CleanField
-public import LeanVM.Semantics.Lemmas
 public import LeanVM.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving
 public import Mathlib.Data.Nat.Log
+import LeanVM.GetElemDecide
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 
@@ -45,7 +46,7 @@ channels rather than transcribing the tuples again (issue #13).
 **The channels** (specification §6, Theorem 6.4 and Corollary 6.5). A read is
 `pull (addr, count, v)` and `push (addr, g·count, v)` (§6.2 "Flush rules"). A *gated* read
 (`memReadIf`, the Rust's `memory_coords_if`, `tables.rs` at `40f877dc`, for a `KECCAK`
-output cell past the first) pushes the counter `count + flag·count·g + flag·count` instead: in
+cell its flags may leave unread) pushes the counter `count + flag·count·g + flag·count` instead: in
 characteristic two that is `g·count` at `flag = 1`, a read, and `count` at `flag = 0`, where the
 push is the pull's own tuple and the pair cancels; its pull is a `Channel.pullIf flag`, so a
 soundness proof may assume its guarantee only at `flag = 1`. The lookup theorem
@@ -60,7 +61,7 @@ needs (`DEREF`'s flag pair must be a store mode's) and which `Soundness.Bytecode
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
-the walk decomposition of `Soundness.Walk` (issue #10). Pushes carry no
+the walk decomposition of `Soundness.Theorem` (issue #10). Pushes carry no
 guarantee; what a push must satisfy is the emitting component's `Spec`.
 
 **Direction as data.** Clean tags every interaction with a direction: a pull of multiplicity `1`

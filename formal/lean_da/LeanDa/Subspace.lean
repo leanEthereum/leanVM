@@ -5,9 +5,15 @@ public import LeanDa.ReedSolomon
 /-!
 # The normalized subspace polynomials
 
-The facts about `Ŵ_j`, the normalized subspace polynomial of the span of `e_0 … e_(j-1)`
-(`normalizedSubspacePolynomial`, CompPoly's `normalizedW`), that `lean_vm`'s proof of the guest
-program's dual codeword rests on (`vhat` in `aggregation`'s `placeholders.rs`):
+The facts about `Ŵ_j`, the normalized subspace polynomial of the span of `e_0 … e_(j-1)`, that
+`lean_vm`'s proof of the guest program's dual codeword rests on (`vhat` in `aggregation`'s
+`placeholders.rs`):
+
+* **The statement's forms.** The statement's `W_j`, a product over the points below `2^j`, is
+  CompPoly's `W`, a product over the span `U j` (`subspacePolynomial_eq_wSub`): the points below
+  `2^j` lie in the span and are as many. So its `Ŵ_j` is CompPoly's `normalizedW`
+  (`normalizedSubspacePolynomial_eq_normalizedW`, `normW_eval`). The dual codeword and the inner
+  product are `Finset` products and sums (`dualCodewordAt_eq_prod`, `innerProduct_eq_sum`).
 
 * **`Ŵ_j` at the basis.** `Ŵ_j(e_c) = 0` for `c < j` (`wHat_two_pow_of_lt`), and at a point `Ŵ_j`
   is the sum of its values at the basis elements its bits pick (`wHat_point_eq_sum`,
@@ -28,24 +34,19 @@ namespace LeanDa
 
 /-! ## The normalized subspace polynomials -/
 
-/-- `Ŵ_s` as a function on `K`, indexed by a natural number: `normW s` for `s < 13`
-(`normW_eval`). -/
+/-- `Ŵ_s` as a function on `K`, indexed by a natural number: CompPoly's `normalizedW`, the
+statement's `normalizedSubspacePolynomial s` for `s < 13` (`normW_eval`). -/
 noncomputable def wHat (s : ℕ) (x : K) : K :=
   (AdditiveNTT.normalizedW (ZMod 2) basis (Fin.ofNat 16 s)).eval x
 
-/-- `W_s` as a function on `K`. -/
+/-- `W_s` as a function on `K`: CompPoly's `W`, the statement's `subspacePolynomial s` for
+`s < 13` (`subspacePolynomial_eq_wSub`). -/
 noncomputable def wSub (s : ℕ) (x : K) : K :=
   (AdditiveNTT.W (ZMod 2) basis (Fin.ofNat 16 s)).eval x
 
 /-- `e_c = point (2^c)`. -/
 theorem basis_ofNat {c : ℕ} (hc : c < 16) : basis (Fin.ofNat 16 c) = point (2 ^ c) := by
   simp [basis, point, Nat.mod_eq_of_lt hc]
-
-/-- `normW j` is `Ŵ_j`. -/
-theorem normW_eval (j : Fin 13) (x : K) : (normalizedSubspacePolynomial j).eval x = wHat j x := by
-  have h : Fin.castLE (by omega) j = Fin.ofNat 16 j :=
-    Fin.ext (by simp [Nat.mod_eq_of_lt (by omega : (j : ℕ) < 16)])
-  rw [normalizedSubspacePolynomial, wHat, h]
 
 /-- `Ŵ_s` as an additive map. -/
 noncomputable def wHatHom (s : ℕ) : K →+ K :=
@@ -149,6 +150,62 @@ theorem wHat_point_eq_sum (s : ℕ) {n b : ℕ} (hb : b < 2 ^ n) :
     wHat s (point b) = (((List.range n).filter b.testBit).map fun c ↦ wHat s (point (2 ^ c))).sum := by
   have h := map_point_mul (wHatHom s) 0 n b hb
   simpa only [pow_zero, mul_one, zero_add, wHatHom_apply] using h
+
+/-! ## The statement's forms -/
+
+/-- The points below `2^s` lie in CompPoly's `U s`, the span of `e_0 … e_(s-1)`. -/
+theorem point_mem_U {s : ℕ} (hs : s < 16) {v : ℕ} (hv : v < 2 ^ s) :
+    point v ∈ AdditiveNTT.U (ZMod 2) basis (Fin.ofNat 16 s) := by
+  have h := map_point_mul (AddMonoidHom.id K) 0 s v hv
+  simp only [pow_zero, mul_one, zero_add, AddMonoidHom.id_apply] at h
+  rw [h]
+  refine list_sum_mem fun y hy ↦ ?_
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy
+  have hks : k < s := List.mem_range.mp (List.mem_filter.mp hk).1
+  exact AdditiveNTT.β_lt_mem_U (ZMod 2) basis (Fin.ofNat 16 s)
+    ⟨k, by simp [Nat.mod_eq_of_lt hs, hks]⟩
+
+/-- **The statement's `W_s` is CompPoly's**: both are `∏_u (x + u)` over the span of
+`e_0 … e_(s-1)`, whose elements are the points below `2^s`. -/
+theorem subspacePolynomial_eq_wSub (j : Fin 13) (x : K) : subspacePolynomial j x = wSub j x := by
+  obtain ⟨s, hj⟩ := j
+  have hs : s < 16 := by omega
+  let f : Fin (2 ^ s) → AdditiveNTT.U (ZMod 2) basis (Fin.ofNat 16 s) :=
+    fun v ↦ ⟨point v, point_mem_U hs v.isLt⟩
+  have hf : Function.Bijective f := by
+    refine (Fintype.bijective_iff_injective_and_card f).mpr ⟨fun a b h ↦ ?_, ?_⟩
+    · have hlt : ∀ v : Fin (2 ^ s), (v : ℕ) < 2 ^ 64 :=
+        fun v ↦ v.isLt.trans_le (Nat.pow_le_pow_right (by norm_num) (by omega))
+      exact Fin.ext (ofBits_inj (hlt a) (hlt b) (congrArg Subtype.val h))
+    · rw [Fintype.card_fin, AdditiveNTT.U_card, ZMod.card, Fin.val_ofNat, Nat.mod_eq_of_lt hs]
+  rw [subspacePolynomial, List.prod_ofFn, wSub, AdditiveNTT.W, eval_prod]
+  refine Fintype.prod_bijective f hf _ _ fun v ↦ ?_
+  rw [eval_sub, eval_X, eval_C, CharTwo.sub_eq_add]
+
+/-- The statement's `Ŵ_j` is `wHat j`. -/
+theorem normW_eval (j : Fin 13) (x : K) : normalizedSubspacePolynomial j x = wHat j x := by
+  rw [normalizedSubspacePolynomial, wHat_eq j (by omega), subspacePolynomial_eq_wSub,
+    subspacePolynomial_eq_wSub]
+
+/-- **The statement's `Ŵ_j` is CompPoly's `normalizedW`**, evaluated. -/
+theorem normalizedSubspacePolynomial_eq_normalizedW (j : Fin 13) (x : K) :
+    normalizedSubspacePolynomial j x =
+      (AdditiveNTT.normalizedW (ZMod 2) basis (Fin.castLE (by omega) j)).eval x := by
+  rw [normW_eval, show Fin.castLE (by omega) j = Fin.ofNat 16 j from
+    Fin.ext (by simp [Nat.mod_eq_of_lt (by omega : (j : ℕ) < 16)])]
+  rfl
+
+/-- The dual codeword as a `Finset` product. -/
+theorem dualCodewordAt_eq_prod (z : E) (b : Fin (2 ^ logM)) :
+    dualCodewordAt z b =
+      ∏ j : Fin 13, (1 + z ^ 2 ^ (j : ℕ) * ι (normalizedSubspacePolynomial j (point b))) := by
+  rw [dualCodewordAt, List.prod_ofFn]
+  rfl
+
+/-- The inner product as a `Finset` sum. -/
+theorem innerProduct_eq_sum (L : Fin (2 ^ logM) → E) (row : Row) :
+    innerProduct L row = ∑ b, L b * row b := by
+  rw [innerProduct, List.sum_ofFn]
 
 /-- A product over `List.range` is one over `Finset.range`. -/
 theorem prod_map_range {M : Type*} [CommMonoid M] (f : ℕ → M) :

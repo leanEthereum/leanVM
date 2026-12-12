@@ -1,7 +1,9 @@
 module
 
 public import LeanVM.Ram.Price.Kit
-public import LeanVM.Guest.DecodeR.Tables
+public import LeanVM.Ram.Tables.Keys
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The fast decoder's prices: the dictionary's keys

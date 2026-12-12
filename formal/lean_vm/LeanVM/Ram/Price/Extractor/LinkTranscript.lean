@@ -1,14 +1,16 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKeys
+import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import LeanVM.Ram.Extractor.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices: the transcript's dictionary
 
-The compiled transcript (`fwdIndexDC`, `transcriptIndexDC`, `preimageInDC` and their callees,
-`Ram/Extractor/Compiled{Sponge,Transcript}.lean`) priced from the code, on the dictionaries the
-transcript's phases leave.
+The compiled transcript's parts (the replay's step `replayStepD`, the preimage index `preIndexD`,
+the lookup `preimageInDC`, `Ram/Extractor/Compiled{Transcript,Hash,Entry}.lean`) priced from the
+code, on the dictionaries the transcript's phases leave.
 
 A price reads the dictionary's values, so the bounds take them bounded (`Vals d m`): at most
 `2^1600` in the forward table (a packed state plus one), below `2^1600` in a path's state and
@@ -18,9 +20,8 @@ operation then costs by its operands' limbs (`op_le_lin`, `op_eq_le`, `op_lt_le`
 `op_or_le`, `op_mod_le`): a count or a length (below `2^192`) at most `num`, a packed state's
 (`25` limbs) at most `bigOp`. Each part is bounded by its value at `A = 3`:
 
-* **`fwdIndexD_price_le`**: the forward index, `22537` a query;
-* **`transcriptIndexD_price_le`**: the replay and the index of its paths, `69415` a query, from a
-  dictionary of bounded values;
+* **`replayStepD_price_le`**, **`preIndexD_price_le`**: a step of the replay, and the index of
+  its paths, `15088` a path, from a dictionary of bounded values;
 * **`preimageInD_price_le`**: a lookup within `preimageInM len`, where the paths extend their
   parents by a block (`PathsOK`) and the preimage table names, at a length `len ≤ L`, a path of
   at most `len + rate` bytes (`PreOK`): its walk is at most `len / rate + 1` blocks
@@ -341,25 +342,27 @@ theorem unpadLenP_price_le {s x : ℕ} (hs : s < 2 ^ (64 * 25)) (hx : x < 2 ^ (6
 
 /-- **The transcript's values**: at most `2^1600` in the forward table (a packed state plus one),
 below `2^1600` in a path's state and input (a packed state), at most `m` elsewhere (a mark, a
-count of paths, a parent, a length, an index's code). -/
+count of paths, a parent, a length, an index's code) but in the hash's table `tagHash`. -/
 structure Vals (d : Dict) (m : ℕ) : Prop where
   fwd : ∀ k, d.get (tagKey tagFwd k) ≤ 2 ^ (64 * 25)
   state : ∀ k, k % 4 < 2 → d.get (tagKey tagNode k) < 2 ^ (64 * 25)
-  small : ∀ t k, t < 256 → t ≠ tagFwd → ¬(t = tagNode ∧ k % 4 < 2) → d.get (tagKey t k) ≤ m
+  small : ∀ t k, t < 256 → t ≠ tagFwd → t ≠ tagHash → ¬(t = tagNode ∧ k % 4 < 2) →
+    d.get (tagKey t k) ≤ m
 
 variable {d : Dict} {m : ℕ}
 
 theorem vals_empty (m : ℕ) : Vals Dict.empty m :=
-  ⟨fun _ ↦ Nat.zero_le _, fun _ _ ↦ Nat.two_pow_pos _, fun _ _ _ _ _ ↦ Nat.zero_le _⟩
+  ⟨fun _ ↦ Nat.zero_le _, fun _ _ ↦ Nat.two_pow_pos _, fun _ _ _ _ _ _ ↦ Nat.zero_le _⟩
 
 theorem Vals.mono (h : Vals d m) {m' : ℕ} (hm : m ≤ m') : Vals d m' :=
-  ⟨h.fwd, h.state, fun t k ht h1 h2 ↦ (h.small t k ht h1 h2).trans hm⟩
+  ⟨h.fwd, h.state, fun t k ht h1 h0 h2 ↦ (h.small t k ht h1 h0 h2).trans hm⟩
 
 /-- An entry set within its table's bound. -/
 theorem Vals.set (h : Vals d m) {t k v : ℕ} (ht : t < 256)
     (hf : t = tagFwd → v ≤ 2 ^ (64 * 25)) (hs : t = tagNode ∧ k % 4 < 2 → v < 2 ^ (64 * 25))
-    (hm : t ≠ tagFwd → ¬(t = tagNode ∧ k % 4 < 2) → v ≤ m) : Vals (d.set (tagKey t k) v) m := by
-  refine ⟨fun k' ↦ ?_, fun k' hk' ↦ ?_, fun t' k' ht' h1 h2 ↦ ?_⟩
+    (hm : t ≠ tagFwd → t ≠ tagHash → ¬(t = tagNode ∧ k % 4 < 2) → v ≤ m) :
+    Vals (d.set (tagKey t k) v) m := by
+  refine ⟨fun k' ↦ ?_, fun k' hk' ↦ ?_, fun t' k' ht' h1 h0 h2 ↦ ?_⟩
   · rw [get_set_tagKey d ht (by decide)]
     split_ifs with e
     · exact hf e.1.symm
@@ -371,13 +374,13 @@ theorem Vals.set (h : Vals d m) {t k v : ℕ} (ht : t < 256)
   · rw [get_set_tagKey d ht ht']
     split_ifs with e
     · obtain ⟨rfl, rfl⟩ := e
-      exact hm h1 h2
-    · exact h.small t' k' ht' h1 h2
+      exact hm h1 h0 h2
+    · exact h.small t' k' ht' h1 h0 h2
 
 /-- A count, a parent or a length of path `j`. -/
 theorem Vals.node (h : Vals d m) (j : ℕ) {f : ℕ} (hf : 2 ≤ f) (hf4 : f < 4) :
     d.get (nodeKey j f) ≤ m :=
-  h.small tagNode (4 * j + f) (by decide) (by decide) fun e ↦ by have := e.2; omega
+  h.small tagNode (4 * j + f) (by decide) (by decide) (by decide) fun e ↦ by have := e.2; omega
 
 /-- Path `j`'s state or input. -/
 theorem Vals.nodeState (h : Vals d m) (j : ℕ) {f : ℕ} (hf : f < 2) :
@@ -385,13 +388,13 @@ theorem Vals.nodeState (h : Vals d m) (j : ℕ) {f : ℕ} (hf : f < 2) :
   h.state (4 * j + f) (by omega)
 
 /-- A mark, a path's number or an index's code. -/
-theorem Vals.tag (h : Vals d m) {t : ℕ} (ht : t < 256) (hf : t ≠ tagFwd) (hn : t ≠ tagNode)
-    (k : ℕ) : d.get (tagKey t k) ≤ m :=
-  h.small t k ht hf fun e ↦ hn e.1
+theorem Vals.tag (h : Vals d m) {t : ℕ} (ht : t < 256) (hf : t ≠ tagFwd) (hh : t ≠ tagHash)
+    (hn : t ≠ tagNode) (k : ℕ) : d.get (tagKey t k) ≤ m :=
+  h.small t k ht hf hh fun e ↦ hn e.1
 
 theorem Vals.setSmall (h : Vals d m) {t : ℕ} (ht : t < 256) (hf : t ≠ tagFwd) (hn : t ≠ tagNode)
     (k : ℕ) {v : ℕ} (hv : v ≤ m) : Vals (d.set (tagKey t k) v) m :=
-  h.set ht (fun e ↦ absurd e hf) (fun e ↦ absurd e.1 hn) fun _ _ ↦ hv
+  h.set ht (fun e ↦ absurd e hf) (fun e ↦ absurd e.1 hn) fun _ _ _ ↦ hv
 
 theorem Vals.setNode (h : Vals d m) (j : ℕ) {out inp parent len : ℕ}
     (ho : out < 2 ^ (64 * 25)) (hi : inp < 2 ^ (64 * 25)) (hp : parent ≤ m) (hl : len ≤ m) :
@@ -400,63 +403,10 @@ theorem Vals.setNode (h : Vals d m) (j : ℕ) {out inp parent len : ℕ}
   unfold LeanVM.Extraction.AS.Direct.writeNode
   rw [key 0, key 1, key 2, key 3]
   have nf : tagNode ≠ tagFwd := by decide
-  exact (((h.set (by decide) (absurd · nf) (fun _ ↦ ho) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set
-    (by decide) (absurd · nf) (fun _ ↦ hi) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set (by decide)
-    (absurd · nf) (fun e ↦ absurd e.2 (by omega)) fun _ _ ↦ hp).set (by decide) (absurd · nf)
-    (fun e ↦ absurd e.2 (by omega)) fun _ _ ↦ hl
-
-/-! ## The first forward answers -/
-
-/-- `fwdStepD d q`: a forward query's input's key, the entry tested, the answer packed and
-set. -/
-theorem fwdStepD_price_le (hv : Vals d m) (q : PermutationQuery KeccakState × KeccakState) :
-    fwdStepD.c0.price d q ≤ 22369 := by
-  obtain ⟨q, y⟩ := q
-  rw [fwdStepD.c0.price_eq]
-  cases q with
-  | inverse x => dsimp only; kit_omega [tr_atoms]
-  | forward x =>
-    dsimp only
-    have := packLanes_state_le x
-    have := packLanes_state_le y
-    have := stateKey_le tagFwd (by decide) x
-    have := op_eq_le (k := 26) (by omega) (lt_pow_of_le (hv.fwd (packState x)) (by omega))
-      (b := 0) (by positivity)
-    have := op_le_lin (o := .add) (k := 26) (a := packState y) (b := 1) (by omega)
-      (lt_pow (packState_lt y) (by omega)) (by norm_num)
-      (.inl ⟨rfl, lt_pow_of_le (packState_lt y) (by omega)⟩)
-    split_ifs <;> kit_omega [tr_atoms]
-
-theorem vals_fwdStepD (hv : Vals d m) (q : PermutationQuery KeccakState × KeccakState) :
-    Vals (fwdStepD d q) m := by
-  obtain ⟨q, y⟩ := q
-  cases q with
-  | inverse x => exact hv
-  | forward x =>
-    simp only [fwdStepD]
-    split
-    · exact hv.set (by decide) (fun _ ↦ packState_lt y) (fun e ↦ absurd e.1 (by decide))
-        fun e ↦ absurd rfl e
-    · exact hv
-
-theorem vals_fwdIndexD : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) {d : Dict},
-    Vals d m → Vals (fwdIndexD qs d) m
-  | [], _, h => h
-  | q :: qs, _, h => vals_fwdIndexD qs (vals_fwdStepD h q)
-
-/-- **The first forward answers' price**: `22537` a query. -/
-theorem fwdIndexD_price_le : ∀ (qs : List (PermutationQuery KeccakState × KeccakState))
-    {d : Dict}, Vals d m → fwdIndexDC.price qs d ≤ 22537 * qs.length + 54
-  | [], d, _ => by
-    rw [fwdIndexDC.price_eq]
-    dsimp only
-    kit_omega [tr_atoms]
-  | q :: qs, d, h => by
-    have ih := fwdIndexD_price_le qs (vals_fwdStepD h q)
-    have := fwdStepD_price_le h q
-    rw [fwdIndexDC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    kit_omega [tr_atoms]
+  exact (((h.set (by decide) (absurd · nf) (fun _ ↦ ho) fun _ _ e ↦ absurd ⟨rfl, by omega⟩ e).set
+    (by decide) (absurd · nf) (fun _ ↦ hi) fun _ _ e ↦ absurd ⟨rfl, by omega⟩ e).set (by decide)
+    (absurd · nf) (fun e ↦ absurd e.2 (by omega)) fun _ _ _ ↦ hp).set (by decide) (absurd · nf)
+    (fun e ↦ absurd e.2 (by omega)) fun _ _ _ ↦ hl
 
 /-! ## The replay -/
 
@@ -526,7 +476,7 @@ theorem replayStepD_price_le (hv : Vals d m) (h1 : 1 ≤ m) (hm : m < 2 ^ 188) {
     dsimp only
     have := packLanes_state_le y
     have := stateKey_le tagOut (by decide) y
-    have := hv.tag (t := tagOut) (by decide) (by decide) (by decide) (packState y)
+    have := hv.tag (t := tagOut) (by decide) (by decide) (by decide) (by decide) (packState y)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagOut (packState y))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := markEdge_price_le d z y
@@ -537,8 +487,8 @@ theorem replayStepD_price_le (hv : Vals d m) (h1 : 1 ≤ m) (hm : m < 2 ^ 188) {
     have := stateKey_le tagIn (by decide) x
     have := capKey_price_le x
     have := capTag_le x
-    have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
-    have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (packState x)
+    have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (by decide) (capKey x)
+    have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (by decide) (packState x)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagIn (packState x))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagCap (capKey x))) (b := 0) (by omega)
@@ -569,49 +519,12 @@ theorem vals_replayStepD (hv : Vals d m) {n : ℕ} (hnm : n + 1 ≤ m)
     split
     · split
       · exact ⟨vals_markEdge hv' (by omega) x z, by omega⟩
-      · have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
+      · have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (by decide) (capKey x)
         refine ⟨?_, by omega⟩
         have := vals_extendD (vals_markEdge hv (by omega) x z) (n := n)
           (p := d.get (tagKey tagCap (capKey x)) - 1) (by omega) (by omega) x z
         exact this
     · exact ⟨hv', by omega⟩
-
-/-- **The replay's price**: `54327` a query. -/
-theorem replayD_price_le : ∀ (T : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
-    {m n : ℕ}, Vals d m → n + 1 ≤ m → m + rate * T.length < 2 ^ 188 →
-      replayD.c0.price T d n ≤ 54327 * T.length + 91
-  | [], d, m, n, _, _, _ => by
-    rw [replayD.c0.price_eq]
-    dsimp only
-    kit_omega [tr_atoms]
-  | q :: T, d, m, n, h, hn, hb => by
-    have hr : rate = 136 := rfl
-    simp only [List.length_cons, hr] at hb
-    obtain ⟨h1, h2⟩ := vals_replayStepD h hn q
-    have := replayStepD_price_le h (by omega) (by omega) (n := n) (by omega) q
-    rw [replayD.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    revert h1 h2
-    rcases replayStepD d n q with ⟨d', n'⟩
-    intro h1 h2
-    have ih := replayD_price_le T h1 (n := n') (by simp only [hr] at h2 ⊢; omega)
-      (by simp only [hr]; omega)
-    dsimp only at ih ⊢
-    kit_omega [tr_atoms]
-
-theorem vals_replayD : ∀ (T : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
-    {m n : ℕ}, Vals d m → n + 1 ≤ m →
-      Vals (replayD T d n).1 (m + rate * T.length) ∧ (replayD T d n).2 + 1 ≤ m + rate * T.length
-  | [], _, _, _, h, hn => ⟨by simpa [replayD] using h, by simpa [replayD] using hn⟩
-  | q :: T, d, m, n, h, hn => by
-    have hr : rate = 136 := rfl
-    obtain ⟨h1, h2⟩ := vals_replayStepD h hn q
-    obtain ⟨h3, h4⟩ := vals_replayD T h1 (n := (replayStepD d n q).2)
-      (by simp only [hr] at *; omega)
-    rw [replayD_cons]
-    refine ⟨h3.mono (by simp only [List.length_cons, hr]; omega), ?_⟩
-    simp only [List.length_cons, hr] at h4 ⊢
-    omega
 
 /-- `replayInitD d`: the root's capacity marked. -/
 theorem replayInitD_price_le (d : Dict) : replayInitD.c0.price d ≤ 8425 := by
@@ -699,7 +612,7 @@ theorem preStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L
     have := tagKey_price_le (K := 5) (t := tagPre) (by omega) (by decide) hdk
     have := dictGet_tag_le (K := 5) (t := tagPre) (by decide) hdk
     have := dictSet_tag_le (K := 5) (t := tagPre) (by decide) hdk
-    have := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (digestKey dg len)
+    have := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (by decide) (digestKey dg len)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagPre (digestKey dg len))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := op_le_lin (o := .add) (k := 3) (a := i) (b := 2) (by omega) (by omega) (by norm_num)
@@ -736,34 +649,6 @@ theorem vals_preIndexD {L : ℕ} : ∀ n {d : Dict}, Vals d m → n + 1 ≤ m �
     Vals (preIndexD L n d) m
   | 0, _, h, _ => h
   | n + 1, _, h, hn => vals_preIndexD n (vals_preStepD h (by omega)) (by omega)
-
-/-- **The transcript's index**: the replay from the root, then the index of its at most `N + 1`
-paths, `69415` a query. -/
-theorem transcriptIndexD_price_le {T : List (PermutationQuery KeccakState × KeccakState)}
-    {L : ℕ} (hv : Vals d m) (h2 : 2 ≤ m) (hL : L < 2 ^ 64) (hb : m + rate * T.length < 2 ^ 188) :
-    transcriptIndexDC.price T L d ≤ 69415 * T.length + 23960 := by
-  have hr : rate = 136 := rfl
-  have hv1 := vals_replayInitD hv (by omega)
-  have := replayInitD_price_le d
-  have hR := replayD_price_le T hv1 (n := 1) (by omega) hb
-  obtain ⟨hv2, hn2⟩ := vals_replayD T hv1 (n := 1) (by omega)
-  have hP := replayD_paths_le T (replayInitD d).1 1
-  rw [transcriptIndexDC.price_eq, show replayInitD d = ((replayInitD d).1, 1) from rfl]
-  dsimp only
-  revert hR hv2 hn2 hP
-  rcases replayD T (replayInitD d).1 1 with ⟨d2, n2⟩
-  intro hR hv2 hn2 hP
-  dsimp only at hv2 hn2 hP ⊢
-  have := preIndexD_price_le (m := m + rate * T.length) hL hb n2 hv2 hn2
-  kit_omega [tr_atoms]
-
-theorem transcriptIndexD_vals {T : List (PermutationQuery KeccakState × KeccakState)} {L : ℕ}
-    (hv : Vals d m) (h2 : 2 ≤ m) :
-    Vals (transcriptIndexD T L d) (m + rate * T.length) := by
-  have hv1 := vals_replayInitD hv (by omega)
-  obtain ⟨hv2, hn2⟩ := vals_replayD T hv1 (n := 1) (by omega)
-  rw [transcriptIndexD_eq]
-  exact vals_preIndexD _ hv2 hn2
 
 /-! ## The preimage lookup -/
 
@@ -822,38 +707,6 @@ theorem get_preIndexD_node (L : ℕ) : ∀ (k : ℕ) (d : Dict) (j f : ℕ),
     (preIndexD L k d).get (nodeKey j f) = d.get (nodeKey j f)
   | 0, _, _, _ => rfl
   | k + 1, d, j, f => (get_preIndexD_node L k _ j f).trans (get_preStepD_node L k d j f)
-
-theorem wf_replayD : ∀ (T : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
-    {n : ℕ}, WF d n → WF (replayD T d n).1 (replayD T d n).2
-  | [], _, _, h => h
-  | q :: T, _, _, h => by
-    rw [replayD_cons]
-    exact wf_replayD T (h.step q)
-
-/-- The paths' count after the replay of `T`. -/
-abbrev pathCount (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) : ℕ :=
-  (replayD T (replayInitD d).1 (replayInitD d).2).2
-
-/-- **After `transcriptIndexD` from fresh tables, the paths extend their parents by a block.** -/
-theorem pathsOK_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState))
-    (L : ℕ) (hf : ∀ t ∈ replayTags, Fresh d t) :
-    PathsOK (transcriptIndexD T L d) (pathCount T d) := by
-  have hw := pathsOK_of_wf (wf_replayD T (WF.init hf))
-  rw [transcriptIndexD_eq]
-  intro j hj hp
-  simp only [get_preIndexD_node] at hp ⊢
-  exact hw j hj hp
-
-/-- **After `transcriptIndexD` from a fresh preimage table, it names at a length `len ≤ L` paths
-of at most `len + rate` bytes.** -/
-theorem preOK_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
-    (hf : Fresh d tagPre) : PreOK (transcriptIndexD T L d) (pathCount T d) L := by
-  rw [transcriptIndexD_eq]
-  refine preOK_preIndexD _ le_rfl fun dg len hk ↦ ?_
-  have hi : (replayInitD d).1.get (tagKey tagPre (digestKey dg len)) = 0 := by
-    rw [replayInitD, get_set_ne_tag _ (by decide) (by decide) (by decide), hf]
-  rw [keeps_replayD T _ _ tagPre (by decide) (by decide), hi] at hk
-  omega
 
 /-- `pathBytesD d i acc`: per ancestor its entries read and its block prepended, at most
 `len / rate` of them for a path of `len` bytes. -/
@@ -919,7 +772,7 @@ theorem preimageInD_price_le {n L : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn 
   have hr : rate = 136 := rfl
   have hk := preKey_le dg len
   have hK := limbs_le_succ len
-  have hc := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (digestKey dg len)
+  have hc := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (by decide) (digestKey dg len)
   have := op_lt_le (k := 3) (a := d.get (tagKey tagPre (digestKey dg len))) (b := 2) (by omega)
     (.inr (by norm_num))
   have hM := preimageInM_eq len

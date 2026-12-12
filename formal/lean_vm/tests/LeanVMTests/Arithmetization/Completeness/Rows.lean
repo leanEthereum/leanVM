@@ -6,9 +6,8 @@ import LeanVMTests.Arithmetization.Completeness.Fixture
 
 `rowOf_sends` says that the row of an instruction that executes sends the state step, the bytecode
 read of its entry and the reads of the cells it reads, each with the limbs the image holds there.
-An `XOR` on the all-zero image executes, and its row sends exactly that. On the image of
-`Fixture`, where no word is the sum of two, no `XOR` executes, and the same row
-sends something else: its third read carries the sum, not the cell. A `JUMP`'s pushed successor
+On the image of `Fixture`, where no word is the sum of two, no `XOR` executes, and its row sends
+something else: its third read carries the sum, not the cell. A `JUMP`'s pushed successor
 is the one thing that depends on a local witness, the indicator `b`: a taken jump with `b = 0`
 pushes the fall-through (the constraints that reject that witness are in
 `Completeness.Satisfied`'s tests). The numbers of a row's reads are
@@ -24,19 +23,6 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 local notation "d₀" => (addressOfIndex 2047 : K)
 
 /-! ## An `XOR` that executes -/
-
-/-- The row of an `XOR` of three cells of the zero image sends what `sendsOf` says, for any
-counts. -/
-theorem xor_row_sends (cnt : ℕ → K) (rbc : K) (data : ProverData K) :
-    rowSends (opComponent (LeanIsaInstruction.xor (addressOfIndex 0) (addressOfIndex 0)
-        (addressOfIndex 0)).opcode)
-        (Environment.fromArray
-          (rowOf zeroImage (addressOfIndex 5) 1 cnt rbc (.xor (addressOfIndex 0) (addressOfIndex 0)
-              (addressOfIndex 0))) data) =
-      sendsOf (addressOfIndex 5) 1 (Registers.next ⟨addressOfIndex 5, 1⟩) rbc (busEntry (.xor
-          (addressOfIndex 0) (addressOfIndex 0) (addressOfIndex 0)))
-        (readsOf zeroImage 1 cnt (.xor (addressOfIndex 0) (addressOfIndex 0) (addressOfIndex 0))) :=
-  rowOf_sends zeroImage_xor cnt rbc data
 
 /-- The state pull is `(pc, fp)` and the push the fall-through. -/
 example (rbc : K) (e : Vector K 13) (reads : List (K × K × Vector K 2)) :
@@ -57,8 +43,8 @@ example {κ : ℕ} (mem : MemoryImage κ) (fp o1 o2 o3 : K) (m : DerefMode) :
 /-! ## The execution is load-bearing -/
 
 /-- On the sum-free image the `XOR` of the cell `g^0` with itself into itself does not execute. -/
-example : execute (badImage d₀) ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0) (addressOfIndex 0)
-    (addressOfIndex 0)) = none :=
+example : execute (badImage d₀) ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0)
+    (addressOfIndex 0) (addressOfIndex 0)) = none :=
   badImage_no_xor _ _ _ _
 
 /-- The row `xor_exec_sends` would describe is not `sendsOf` there: the third read of the row
@@ -91,6 +77,20 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
   rw [CharTwo.add_self_eq_zero] at h5
   exact zero_ne_one h5
 
+/-! ## The `KECCAK` gates -/
+
+/-- Writing the whole state reads the seventeen cells and writes all thirteen from `[o_out]`. -/
+example : (keccakGates ⟨{ outAll := true }, by decide⟩).count true = 30 := by decide
+
+/-- A placed write reads the seventeen cells and writes two from `[o_out]`. -/
+example : keccakGates ⟨{ outTwo := true, place := some 3 }, by decide⟩ =
+    List.replicate 19 true ++ List.replicate 11 false := by
+  decide
+
+/-- With no output flag a row writes the first output cell only. -/
+example : (keccakGates ⟨{ odd := true }, by decide⟩).drop 17 =
+    true :: List.replicate 12 false := by decide
+
 /-! ## The `JUMP` witness -/
 
 /-- A taken `JUMP` row: destination `g^9`, frame `g^3`. -/
@@ -122,8 +122,9 @@ example : (#[addressOfIndex 9, addressOfIndex 3] : Array K) ≠ #[g * addressOfI
 /-! ## The numbers of the reads -/
 
 /-- A skeleton of an `XOR` of one cell with itself, at the state `(g^5, 1)`. -/
-def xorSk : Skel := ⟨addressOfIndex 5, 1, .xor (addressOfIndex 0) (addressOfIndex 0)
-    (addressOfIndex 0)⟩
+def xorSk : Skel :=
+  { pc := addressOfIndex 5, fp := 1, ins := .xor (addressOfIndex 0) (addressOfIndex 0)
+      (addressOfIndex 0) }
 
 /-- Two rows reading the same cell number its six reads `0 .. 5` in order: the chain runs across
 rows. -/

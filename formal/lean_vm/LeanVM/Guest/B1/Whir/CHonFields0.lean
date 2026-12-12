@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Whir.CHonStatic
-public import LeanVM.Guest.B1.Whir.LastRun
+public import LeanVM.Guest.B1.Whir.CHonLv
 
 /-!
 # The fields' small facts

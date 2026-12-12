@@ -11,6 +11,7 @@ public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.Cert
 public import LeanVM.Guest.Data.Pows
+public import LeanVM.Guest.Data.Functions
 
 /-!
 # The guest's checks
@@ -37,7 +38,7 @@ instance : Inhabited CompiledFunction := ⟨⟨"", 0, 0, []⟩⟩
 instance : Inhabited Cert := ⟨⟨{}, [], [], [], 0, [], [], [], [], [], [], [], []⟩⟩
 
 /-- Compiled function `j`. -/
-def fnOf (j : ℕ) : CompiledFunction := listElementOrDefault Data.functions j default
+noncomputable def fnOf (j : ℕ) : CompiledFunction := listElementOrDefault Data.functions j default
 
 /-- The core IR function of compiled function `j ≥ 1`. -/
 noncomputable def coreOf (j : ℕ) : Core.Fn := listElementOrDefault coreProgram (j - 1) default

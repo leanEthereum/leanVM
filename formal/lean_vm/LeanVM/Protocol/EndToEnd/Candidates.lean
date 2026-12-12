@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Field
 public import Statement.Prover.Script
 

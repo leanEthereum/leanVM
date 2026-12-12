@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinR
-public import LeanVM.Guest.B1.Whir.Residuals
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The residuals, honestly
@@ -22,7 +22,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- A level's residual's static facts. -/
 structure ResStatic (lv : OsLv) (hsv : List E) : Prop where
@@ -36,22 +36,22 @@ structure ResStatic (lv : OsLv) (hsv : List E) : Prop where
 
 /-- A level's sums into the inner chain, from the chains `h`, `hh` and the slow sum `sl`, at
 `a`. -/
-def resB (ich ls la lvl h hh sl a : ℕ) : List Stmt :=
+def resB (c : OsCfg) (ich ls la lvl h hh sl a : ℕ) : List Stmt :=
   [osLd a ich (2 * lvl), osLd (a + 1) ls lvl, osMul (a + 2) (a + 1) h, osAdd (a + 3) a (a + 2),
     osAdd (a + 4) (a + 3) sl, osLd (a + 4) ich (2 * lvl + 2), osLd (a + 5) ich (2 * lvl + 1),
-    osLd (a + 6) osBetas lvl, osLd (a + 7) la lvl, osMul (a + 8) (a + 6) (a + 7),
+    osLd (a + 6) (osBetas c) lvl, osLd (a + 7) la lvl, osMul (a + 8) (a + 6) (a + 7),
     osMul (a + 9) (a + 8) hh, osAdd (a + 10) (a + 5) (a + 9), osLd (a + 10) ich (2 * lvl + 3)]
 
 theorem resB_complete {ich ls la lvl h hh sl a : ℕ} {σ : Val} {i0 i1 s b af P Q SL : E}
     (hich : ich < a) (hls : ls < a) (hla : la < a) (hh1 : h < a) (hh2 : hh < a) (hsl : sl < a)
-    (ha36 : 43 ≤ a)
+    (ha36 : osB c + 44 ≤ a)
     (hv : ∀ C rd, HM M H C rd → σ (.n h) = P ∧ σ (.n hh) = Q ∧ σ (.n sl) = SL)
     (hm : ∀ C rd, HM M H C rd → LoadHolds rd (σ (.n ich)) (2 * lvl) i0 ∧
       LoadHolds rd (σ (.n ls)) lvl s ∧ LoadHolds rd (σ (.n ich)) (2 * lvl + 1) i1 ∧
-      LoadHolds rd (σ (.n osBetas)) lvl b ∧ LoadHolds rd (σ (.n la)) lvl af ∧
+      LoadHolds rd (σ (.n (osBetas c))) lvl b ∧ LoadHolds rd (σ (.n la)) lvl af ∧
       LoadHolds rd (σ (.n ich)) (2 * lvl + 2) (i0 + s * P + SL) ∧
       LoadHolds rd (σ (.n ich)) (2 * lvl + 3) (i1 + b * af * Q)) :
-    BlkA M H σ a (a + 11) (resB ich ls la lvl h hh sl a) (fun _ ↦ True) := by
+    BlkA M H σ a (a + 11) (resB c ich ls la lvl h hh sl a) (fun _ ↦ True) := by
   refine BlkA.ofHM (lstF a [i0, s, s * P, i0 + s * P, i0 + s * P + SL, i1, b, af, b * af, b * af * Q,
     i1 + b * af * Q]) fun C rd hH σ' ha hr ↦ ?_
   have hv' : ∀ j < 11, σ' (.n (a + j)) = [i0, s, s * P, i0 + s * P, i0 + s * P + SL, i1, b, af,
@@ -74,7 +74,7 @@ theorem resB_complete {ich ls la lvl h hh sl a : ℕ} {σ : Val} {i0 i1 s b af P
   simp only [resB, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_mul, holds_add,
     osLd, osMul, osAdd]
   rw [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, ha _ hich, ha _ hls, ha _ hla,
-    ha _ (show osBetas < a by show 20 < a; omega), ha _ hh1, ha _ hh2, ha _ hsl, e1, e2, e3]
+    ha _ (show (osBetas c) < a by show osB c + 20 < a; omega), ha _ hh1, ha _ hh2, ha _ hsl, e1, e2, e3]
   exact ⟨m0, m1, rfl, rfl, rfl, m5, m2, m3, m4, rfl, rfl, rfl, m6⟩
 
 end

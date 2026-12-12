@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Env
+import LeanVM.Guest.Emit.Cpl.Env
+public import LeanVM.Guest.Emit.Cpl.Seg
+public import LeanVM.Guest.Emit.Spec
+public import LeanVM.Guest.B2C.CplSpec
+import LeanVM.Guest.B2C.CplPath
 
 /-!
 # One instance's frame

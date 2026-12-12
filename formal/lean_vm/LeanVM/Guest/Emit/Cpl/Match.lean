@@ -9,6 +9,10 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Ite
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Table jumps

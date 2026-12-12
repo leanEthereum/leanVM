@@ -70,28 +70,97 @@ def signatures(fresh=()):
         else:
             need.append(k)
     if need:
-        raise SystemExit('sigc: no contract written or in its rule file (fn/<f>.py CONTRACTS) for: ' + ', '.join(sorted(need)))
+        genfiles.keep_going('sigc: no contract written or in its rule file (fn/<f>.py CONTRACTS) for: '
+                            + ', '.join(sorted(need)))
+        # left as written, or with the frame layout's cells alone: its proofs fail until its contract is given
+        nf = len(C.split_top(next(iter(old.values()))))
+        for n, f in D['fns'].items():
+            if f['ns'] in need:
+                if f['ns'] in old:
+                    out[n] = old[f['ns']]
+                else:
+                    e, sf, r = D['fsig'][f['entry']]
+                    lst = lambda xs: '[' + ', '.join(str(x) for x in xs) + ']'
+                    out[n] = ', '.join([lst(e), 'none' if sf is None else '(some %d)' % sf, '[]', '[]', '[]', lst(r)]
+                                       + ['[]'] * (nf - 6))
+    for n, f in D['fns'].items():
+        sp = SPONGE.get(f['ns'])
+        if sp is not None:
+            out[n] = with_sponge(out[n], sp, D['fsig'][f['entry']][2])
+        pp = PTRS.get(f['ns'])
+        if pp is not None:
+            out[n] = with_ptrs(out[n], pp)
     return out, kept
 
 
+# the sponge's cells a permutation keeps (`fs_ptr`: the cells from `8` on of a `KECCAK_STATE`-cell state)
+SPONGE_CELLS = range(8, fnrules.guest_const('KECCAK_STATE'))
+# each function carrying the sponge: the parameter holding a pointer to the sponge at entry and the return giving one,
+# each `None` where it has none (its rule file's `SPONGE`)
+SPONGE = fnrules.table('SPONGE') or {}
+
+
+def with_sponge(fields, sp, rets):
+    """The signature's fields with the sponge's cells (`SPONGE_CELLS`) past the pointer parameter `sp[0]` among its
+    entry cells (`pre`) and past the pointer return `sp[1]` among its guarantees (`post`), each once."""
+    parts = C.split_top(fields)
+    for i, cell in ((2, sp[0] is not None and 2 + sp[0]), (6, sp[1] is not None and rets[sp[1]])):
+        if cell is False:
+            continue
+        new = ['⟨0, %d, [((.fr %d), 1)]⟩' % (k, cell) for k in SPONGE_CELLS]
+        new = [c for c in new if c not in parts[i]]
+        if new:
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
+    return ', '.join(parts)
+
+
+# each function's pointer runs, added to its signature as written (its rule file's `PTRS`: `(preP, postP)` or, a loop's,
+# `(preP, postP, postLP)`, lists of `sigseed.prun` literals), each entry one's run among its entry runs
+PTRS = fnrules.table('PTRS') or {}
+
+
+def with_ptrs(fields, pp):
+    """The signature's fields with the pointer runs `pp` added (`PTRS`; `preP`'s runs to `preR` too), each once."""
+    parts = C.split_top(fields)
+    runs = [p[1:p.rindex(', [')] for p in pp[0]]
+    for i, new in zip((3, 9, 10, 11), (runs,) + tuple(pp)):
+        new = [x for x in new if x not in parts[i]]
+        if new:
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
+    return ', '.join(parts)
+
+
+def glue_files():
+    """Each pack's entries (`CoreMode/GlueE`), which depend on no contract."""
+    out = {}
+    D = C.code()
+    for p, names in sorted(C.packs().items()):
+        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
+                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
+        for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
+            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (D['fns'][n]['ns'], D['fns'][n]['entry']))
+        glue.append('\nend\n\nend LeanVM.Guest\n')
+        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
+    return genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
+                               'The entry pc of each compiled function of the packs.')
+
+
 def files(lits):
+    """Each pack's signatures (`CoreMode/Sig`)."""
     out = {}
     D = C.code()
     for p, names in sorted(C.packs().items()):
         sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
         body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
-                'public import LeanVM.Guest.Mode.Abs\npublic import LeanVM.Guest.CoreMode.GlueE.«%s»\n' % p, sec]
-        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
-                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
+                'public import LeanVM.Guest.Mode.Abs\npublic import %s\n' % genfiles.pack_module('CoreMode.GlueE', p),
+                sec]
         for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
             k = D['fns'][n]['ns']
             body.append('noncomputable def Fn.«%s».csig : Mode.Sig :=\n  ⟨Fn.«%s».entry, %s⟩\n' % (k, k, lits[n]))
-            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (k, D['fns'][n]['entry']))
-        body.append('\nend\n\nend LeanVM.Guest\n'); glue.append('\nend\n\nend LeanVM.Guest\n')
+        body.append('\nend\n\nend LeanVM.Guest\n')
         out[os.path.join(OUT, '%s.lean' % p)] = C.wrap(''.join(body))
-        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
-    out = genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
-                               'The entry pc of each compiled function of the packs.')
     return genfiles.group_packs(out, OUT, 'CoreMode.Sig', lambda mod, _: SIG_HEAD % mod, '')
 
 
@@ -108,14 +177,16 @@ def glue_g():
 
 def main(argv):
     fresh = set(argv[argv.index('--fresh') + 1].split(',')) if '--fresh' in argv else set()
+    check = '--check' in argv
+    # the entries first: they depend on no contract, and the certificates' modules read them
+    glue = glue_files()
+    glue.update(glue_g())
+    stale = genfiles.sync(glue, glob.glob(os.path.join(GLUE, '*.lean')), check)
     lits, kept = signatures(fresh)
     want = files(lits)
-    want.update(glue_g())
-    check = '--check' in argv
-    have = glob.glob(os.path.join(OUT, '*.lean')) + glob.glob(os.path.join(GLUE, '*.lean'))
-    stale = genfiles.sync(want, have, check)
+    stale += genfiles.sync(want, glob.glob(os.path.join(OUT, '*.lean')), check)
     genfiles.fail_if_stale(stale, check)
-    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want) // 2))
+    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want)))
 
 
 if __name__ == '__main__':

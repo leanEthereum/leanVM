@@ -128,14 +128,14 @@ def readSizesSpec (bytecode : List K) (Post : Verifier.Layout × ℕ → List Ev
 /-- **The stack's root**: from no doom to the commitment's doom. The boundary after the root
 carries the follower's lead `T`, so `T ≤ εmax`. -/
 noncomputable def commitStackSpec (prog : LeanIsaProgram) (input : PublicInput)
-    (A : ℕ → ℕ → ℕ) (a : Verifier.Layout × ℕ) (logN logInvRate : ℕ) (hT : T ≤ εmax) :
-    Spec (commitStack logN logInvRate) (fun _ ↦ False)
+    (A : ℕ → ℕ → ℕ) (a : Verifier.Layout × ℕ) (logN logInvRate lanes : ℕ) (hT : T ≤ εmax) :
+    Spec (commitStack logN logInvRate lanes) (fun _ ↦ False)
       (fun _ h ↦ CommitDoom prog input A a h) εmax 0 T :=
   Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
     cases config with
     | nil => exact Spec.fail
     | cons level _ =>
-      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
+      exact Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT
 
 end
 end LeanVM.Protocol.EndToEnd.Front

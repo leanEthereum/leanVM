@@ -10,10 +10,12 @@ module
 
 public import LeanVM.Protocol.Whir.Complete.Script
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.Verifier
-public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
-import Mathlib.Algebra.Polynomial.BigOperators
+public import Mathlib.Algebra.Polynomial.Degree.Defs
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.Polynomial.Degree.Lemmas
+import Mathlib.Algebra.Polynomial.Eval.Degree
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Honest sumcheck rounds on the wire

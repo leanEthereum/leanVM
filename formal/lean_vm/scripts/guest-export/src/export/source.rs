@@ -14,6 +14,7 @@ use crate::compiler_overlay::{
     parse_with_constants,
 };
 use std::fmt::Write as _;
+use std::path::Path;
 
 fn string(s: &str) -> String {
     format!("{s:?}")
@@ -49,6 +50,29 @@ fn expr(e: &Expr) -> String {
             format!("(.listComp {} {} {} {})", expr(body), string(var), expr(lo), expr(hi))
         }
     }
+}
+
+/// Arm lists longer than this become definitions of their own: a function's definition compiles each subterm
+/// as a `let`, whose chain the compiler walks one recursion level a link, so a body holding several 256-arm
+/// dispatches passes Lean's `maxRecDepth`.
+const HOISTED_ARMS: usize = 64;
+
+thread_local! {
+    /// The function being written, and the arm lists hoisted out of it so far, each `(name, list)`.
+    static HOISTED: std::cell::RefCell<(String, Vec<(String, String)>)> = const { std::cell::RefCell::new((String::new(), Vec::new())) };
+}
+
+/// A `match`'s arm list in place, or, past [`HOISTED_ARMS`] arms, the name of a definition holding it.
+fn hoist_arms(arms: String, count: usize) -> String {
+    if count <= HOISTED_ARMS {
+        return arms;
+    }
+    HOISTED.with(|h| {
+        let mut h = h.borrow_mut();
+        let name = format!("arms_{}_{}", h.0, h.1.len());
+        h.1.push((name.clone(), arms));
+        name
+    })
 }
 
 fn exprs(es: &[Expr]) -> String {
@@ -106,8 +130,9 @@ fn stmt(s: &Stmt, indent: usize) -> String {
         // so a long line of references costs time quadratic in its length
         StmtKind::Match { targets, x, arms } => {
             let pad = " ".repeat(inner);
-            let arms: Vec<String> = arms.iter().map(|a| format!("{pad}{}", expr(a))).collect();
-            format!(".match_ {} {} [\n{}]", exprs(targets), expr(x), arms.join(",\n"))
+            let items: Vec<String> = arms.iter().map(|a| format!("{pad}{}", expr(a))).collect();
+            let arms = format!("[\n{}]", items.join(",\n"));
+            format!(".match_ {} {} {}", exprs(targets), expr(x), hoist_arms(arms, items.len()))
         }
         StmtKind::Store(a, i, v) => format!(".store {} {} {}", expr(a), expr(i), expr(v)),
         StmtKind::For { var, lo, hi, body } => format!(
@@ -143,19 +168,32 @@ fn shape(s: &Shape) -> String {
     }
 }
 
-fn func(f: &Func) -> String {
-    func_at(f, 2)
-}
-
-fn func_at(f: &Func, indent: usize) -> String {
-    let pad = " ".repeat(indent + 2);
-    let params = list(f.params.iter().map(|p| {
+fn params(f: &Func) -> String {
+    list(f.params.iter().map(|p| {
         let kind = match p.kind {
             ParamKind::Const => ".const".into(),
             ParamKind::Runtime(s) => format!("(.runtime {})", shape(&s)),
         };
         format!("⟨{}, {kind}⟩", string(&p.name))
-    }));
+    }))
+}
+
+/// A source function as a `data%` literal (`Source.lean`), its fields in `Func`'s order: `data%` reads no
+/// structure instance.
+fn func(f: &Func) -> String {
+    format!(
+        "data% ⟨{}, {}, {},\n    {},\n    {}⟩",
+        string(&f.name),
+        params(f),
+        list(f.return_shapes.iter().map(shape)),
+        block(&f.body, 6),
+        f.inline
+    )
+}
+
+fn func_at(f: &Func, indent: usize) -> String {
+    let pad = " ".repeat(indent + 2);
+    let params = params(f);
     format!(
         "{{ name := {}, params := {params}, returnShapes := {},\n{pad}inline := {},\n{pad}body := {} }}",
         string(&f.name),
@@ -178,7 +216,7 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
          `arr_NAME`. Apart from the source (`Data/Source.lean`), so that what reads only constants does not\nsee the functions' \
          bodies.\n-/\n\nnamespace LeanVM.Guest.Data\n\n@[expose] public section\n\n{PROOF_OPTIONS}/-- The log size of the \
          bytecode the placeholders are computed for. -/\ndef bytecodeLog : Nat := {kbc}\n",
-        generated("")
+        generated("meta import LeanVM.Guest.DataLit")
     )
     .unwrap();
     for (name, value) in consts {
@@ -188,7 +226,7 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
         let items = list(values.iter().map(|v| format!("({}, {})", v.c0, v.c1)));
         writeln!(
             out,
-            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat) :=\n  {items}\n"
+            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat) :=\n  data% {items}\n"
         )
         .unwrap();
     }
@@ -206,20 +244,23 @@ fn render(ast: &Ast) -> String {
          /-!\n# The aggregation guest's source\n\n`guests/lean_ethereum.py` as \
          `zkdsl_compiler::parse_with_replacements` returns it with\nthe deployed placeholders \
          (`placeholder_map`, at the bytecode's log size `bytecodeLog`): one definition\nper \
-         function, then the program over them and the constant arrays (`Data/Consts.lean`, with the global\nconstants).\n-/\n\nnamespace LeanVM.Guest.Data\n\n\
+         function (`⟨name, params, returnShapes, body, inline⟩`), then the program over them and the constant arrays (`Data/Consts.lean`, with the global\nconstants).\n-/\n\nnamespace LeanVM.Guest.Data\n\n\
          open LeanVM.Guest.Source\n\n@[expose] public section\n\n{PROOF_OPTIONS}",
-        generated("public import LeanVM.Guest.Source\npublic import LeanVM.Guest.Data.Consts")
+        generated("public import LeanVM.Guest.Source\npublic import LeanVM.Guest.Data.Consts\nmeta import LeanVM.Guest.DataLit")
     )
     .unwrap();
     for f in &ast.funcs {
-        writeln!(
-            out,
-            "/-- `{}`. -/\ndef fn_{} : Func :=\n  {}\n",
-            f.name,
-            f.name,
-            func(f)
-        )
-        .unwrap();
+        HOISTED.with(|h| *h.borrow_mut() = (f.name.clone(), Vec::new()));
+        let body = func(f);
+        for (name, arms) in HOISTED.with(|h| std::mem::take(&mut h.borrow_mut().1)) {
+            writeln!(
+                out,
+                "/-- A `match`'s arms in `{}`. -/\ndef {name} : List Expr :=\n  data% {arms}\n",
+                f.name
+            )
+            .unwrap();
+        }
+        writeln!(out, "/-- `{}`. -/\ndef fn_{} : Func :=\n  {}\n", f.name, f.name, body).unwrap();
     }
     let funcs = list(ast.funcs.iter().map(|f| format!("fn_{}", f.name)));
     let arrays = list(
@@ -239,10 +280,10 @@ fn word(x: E) -> String {
     format!("({}, {})", x.c0, x.c1)
 }
 
-/// The compiler's test programs, each with the public input and the witness streams its
-/// annotations declare (`zkdsl_compiler/tests/suite/py_source.rs`).
-fn render_programs() -> String {
-    let dir = concat!(env!("LEANVM_DIR"), "/crates/zkdsl_compiler/tests/programs");
+/// The compiler's test programs, read from the tree of `lean_vm` (the directory `root`), each with the public input and
+/// the witness streams its annotations declare (`zkdsl_compiler/tests/suite/py_source.rs`).
+fn render_programs(root: &Path) -> String {
+    let dir = root.join("../../crates/zkdsl_compiler/tests/programs");
     let mut paths: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -310,8 +351,8 @@ fn render_programs() -> String {
 }
 
 
-/// `Consts.lean`, `Source.lean` and `Programs.lean`.
-pub fn files() -> Vec<File> {
+/// `Consts.lean`, `Source.lean` and `Programs.lean`, the test programs read from the tree of `lean_vm` (`root`).
+pub fn files(root: &Path) -> Vec<File> {
     let kbc = guest().prog.len().trailing_zeros() as usize;
     let (ast, consts) = parse_with_constants(GUEST_SOURCE, &placeholder_map(kbc))
         .expect("the repository aggregation guest must parse");
@@ -332,7 +373,7 @@ pub fn files() -> Vec<File> {
         },
         File {
             path: "tests/LeanVMTests/Guest/Programs.lean".into(),
-            text: render_programs(),
+            text: render_programs(root),
         },
     ]
 }

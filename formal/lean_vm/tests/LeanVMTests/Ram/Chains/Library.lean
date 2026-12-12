@@ -1,4 +1,7 @@
 import LeanVM.Ram.Library
+import LeanVM.Ram.Compiler.Lemmas
+import LeanVM.Ram.Compiler.Price
+import LeanVM.Ram.Compiler
 
 /-!
 # Tests: `ram_compile` on the library's functions and the project's kind of types

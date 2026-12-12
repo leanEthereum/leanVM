@@ -1,26 +1,32 @@
 module
 
-import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Prover.Ntt
 public import Statement.Prover.Whir
 public import LeanVM.Protocol.Whir.NovelBasis
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 import LeanVM.ToMathlib.Array
-import LeanVM.Prover.WhirTables
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 import LeanVM.ToMathlib.Finset
-
--- LeanVM/Protocol/Whir/Complete/MulX.lean
-section
+import LeanVM.Prover.Mle
+import CompPoly.Univariate.Raw.Core
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Data.Nat.Factorization.Basic
 
 /-!
-# Multiplication by `X` in the novel basis
+# An honest fold round
+
+In order:
+
+* multiplication by `X` in the novel basis, the rule of the prover's `mul_x` (`x_mul_novelAt`,
+  `sum_mxE`);
+* an honest fold round on the prover's tables (`getD_foldLanesA`, `laneVal_fold`).
+-/
+
+namespace LeanVM.Protocol.Whir.Complete
+
+@[expose] public section
+
+/-!
+## Multiplication by `X` in the novel basis
 
 `X_c = ∏_{c_i = 1} Ŵ_i` (`novelAt`), and `Ŵ_i^2 = Ŵ_i + a_i Ŵ_(i+1)` with
 `a_i = W_(i+1)(β_(i+1)) / W_i(β_i)^2` (`hat_sq`). With `A_t = a_0 ⋯ a_(t-1)` (`AK`, the prover's
@@ -35,13 +41,11 @@ Regrouped by the index of the result, this is the rule of `mul_x` (`crates/pcs/s
 `Σ_c (X h)[c] X_c(x) = x Σ_d h[d] X_d(x)`.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Prover Finset
 
-@[expose] public section
-
-/-! ## The constants -/
+/-! ### The constants -/
 
 /-- `a_i = W_(i+1)(β_(i+1)) / W_i(β_i)^2`. -/
 noncomputable def aK (i : ℕ) : K :=
@@ -99,7 +103,7 @@ theorem xmulConsts_getD {t : ℕ} (ht : t < 64) : xmulConsts.getD t 0 = AK t := 
   rw [show xmulConsts = Array.ofFn (n := 63 + 1) fun t ↦ AK t from foldl_xmul 63 le_rfl,
     Array.getD_ofFn _ (by omega)]
 
-/-! ## Trailing zeros -/
+/-! ### Trailing zeros -/
 
 /-- `2^v (2o + 1) − 1` read bit by bit: ones below `v`, then `o`'s bits shifted. -/
 private theorem testBit_pred (v o i : ℕ) :
@@ -133,7 +137,7 @@ theorem trailingZeros_two_pow_mul_odd (v o : ℕ) : trailingZeros (2 ^ v * (2 * 
   · rw [pow_succ]; have := Nat.one_le_two_pow (n := v); omega
   · have := Nat.one_le_two_pow (n := v + 1); omega
 
-/-! ## The novel basis on bits -/
+/-! ### The novel basis on bits -/
 
 /-- `X_(2^m a + r) = X_(2^m a) X_r` for `r < 2^m`. -/
 theorem novelAt_two_pow_mul_add (m a r : ℕ) (hr : r < 2 ^ m) (x : K) :
@@ -173,7 +177,7 @@ theorem novelAt_two_pow_sub (k s : ℕ) (hks : k ≤ s) (hs : s ≤ 64) (x : K) 
     · next h => exact absurd (by simpa using h) hi
     · rfl
 
-/-! ## Telescoping -/
+/-! ### Telescoping -/
 
 /-- `x Ŵ_0 ⋯ Ŵ_(s−1) = Σ_(k<s) A_k Ŵ_k ⋯ Ŵ_(s−1) + A_s Ŵ_s`. -/
 theorem telescope (x : K) : ∀ s, s ≤ 63 →
@@ -242,7 +246,7 @@ theorem x_mul_novelAt (s o : ℕ) (hs : s ≤ 62) (x : K) :
     prod_singleton, mul_left_comm, telescope x s (by omega)]
   ring
 
-/-! ## Regrouping by the result's index -/
+/-! ### Regrouping by the result's index -/
 
 /-- Every `n ≥ 1` is `2^v (2o + 1)`. -/
 theorem exists_two_pow_mul_odd {n : ℕ} (hn : n ≠ 0) : ∃ v o, n = 2 ^ v * (2 * o + 1) := by
@@ -397,15 +401,9 @@ theorem sum_mxE (h : ℕ → E) (N : ℕ) (hN : N ≤ 2 ^ 62) (hz : ∀ c, N ≤
     ring
 
 end
-end LeanVM.Protocol.Whir.Complete
-
-end
-
--- LeanVM/Protocol/Whir/Complete/Rounds.lean
-section
 
 /-!
-# An honest fold round
+## An honest fold round
 
 The prover's tables (`Statement/Prover/Whir.lean`) hold `2^(m+1)` lanes, coefficient `c` of lane
 `l` at `c·2^(m+1) + l`; a round pairs lanes `2l` and `2l + 1` (`F`, `G`), and since the stride
@@ -421,14 +419,12 @@ halves, every read is at an adjacent pair: the half `H[i] = f[2i]` (`getD_halfA`
   `u₀ + α (u₀ + claim) + α² w + β c₀ + α β (c₀ + c₁)`, is `Σ w'·f'` for the tables folded at `α`.
 -/
 
-namespace LeanVM.Protocol.Whir.Complete
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
   LeanVM.Protocol.Whir LeanVM.Prover LeanVM.Prover.Enc Finset
 
-@[expose] public section
-
-/-! ## Index arithmetic -/
+/-! ### Index arithmetic -/
 
 theorem two_pow_succ_div_two (m : ℕ) : 2 ^ (m + 1) / 2 = 2 ^ m := by
   rw [pow_succ, Nat.mul_div_cancel _ (by norm_num)]
@@ -442,7 +438,7 @@ theorem idx_two (i m : ℕ) : i / 2 ^ m * 2 ^ (m + 1) + 2 * (i % 2 ^ m) = 2 * i 
 theorem getD_of_size_le {a : Array E} {i : ℕ} (h : a.size ≤ i) : a.getD i 0 = 0 := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
-/-! ## The tables -/
+/-! ### The tables -/
 
 theorem size_halfA (f : Array E) {m cols : ℕ} (hf : f.size = cols * 2 ^ (m + 1)) :
     (halfA f (2 ^ (m + 1))).size = cols * 2 ^ m := by
@@ -506,7 +502,7 @@ theorem getD_foldLanesA (f : Array E) (m : ℕ) (H XH : Array E) (α β : E) {i 
   rw [foldLanesA, Array.getD_ofFn _ hi]
   simp only [two_pow_succ_div_two, idx_two]
 
-/-! ## Lanes -/
+/-! ### Lanes -/
 
 /-- Lane `l` of a table of `2^m` lanes at the domain point `x`. -/
 noncomputable def laneVal (t : Array E) (m l : ℕ) (x : K) : E :=
@@ -555,7 +551,7 @@ theorem laneVal_fold (f : Array E) {m cols : ℕ} (hf : f.size = cols * 2 ^ (m +
         rw [sum_add_distrib, sum_add_distrib, ← mul_sum, ← mul_sum, hG, hH1, hX, hHc]
         ring
 
-/-! ## The verifier's lane fold -/
+/-! ### The verifier's lane fold -/
 
 theorem length_foldLanes (x : K) (r : FoldRound) : ∀ v : List E,
     (foldLanes x r v).length = v.length / 2
@@ -574,7 +570,7 @@ theorem getD_foldLanes (x : K) (r : FoldRound) : ∀ (v : List E) (l : ℕ), 2 *
   | [], _, h => by simp at h
   | [_], _, h => by simp at h
 
-/-! ## The claim -/
+/-! ### The claim -/
 
 /-- **The running claim through a round**: from the table `[u₀, w, c₀, c₁]`, the verifier's next
 claim `u₀ + α (u₀ + claim) + α² w + β c₀ + α β (c₀ + c₁)` is `Σ w'·f'` for the tables folded at
@@ -623,6 +619,7 @@ theorem claim_fold (f w : Array E) {m cols k : ℕ} (hf : f.size = cols * 2 ^ (m
   simp only [sum_add_distrib, ← mul_sum]
 
 end
-end LeanVM.Protocol.Whir.Complete
 
 end
+
+end LeanVM.Protocol.Whir.Complete

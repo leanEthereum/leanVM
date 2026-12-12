@@ -6,9 +6,10 @@
 
 module
 
-public import Mathlib.Algebra.Polynomial.Roots
-public import Mathlib.Algebra.Polynomial.BigOperators
+import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Tactic.LinearCombination
+public import Mathlib.Algebra.Polynomial.Eval.Defs
+public import Mathlib.Algebra.Polynomial.Degree.Defs
 
 /-!
 # Newton interpolation with one error

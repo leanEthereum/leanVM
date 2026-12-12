@@ -7,13 +7,11 @@
 
 module
 
-import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Parameters.Field
-public import Statement.Verifier.Lib
 import LeanVM.Protocol.Field
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+public import Statement.Verifier.Transcript
+public import Statement.LeanVmVerifier
+public import Mathlib.Basic.ENNReal.Basic
 
 /-!
 # Grinds

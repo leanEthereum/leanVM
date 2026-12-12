@@ -1,13 +1,12 @@
 /-
   LeanVM.Guest.B1.Whir.Witness
 
-  `open_stacked`'s witness: the stream words it reads, and its levels' `opening_queries` calls,
-  inside their `level_queries` calls, whose frames hold the openings.
+  `open_stacked`'s witness: the stream words it reads, and each level's openings, one per sampled
+  query, off its `opening_queries` call's frames inside its `level_queries` call.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Whir.InterfaceW
 public import LeanVM.Guest.B1.Whir.Calls
 public import LeanVM.Guest.B1.Opening.Witness
 
@@ -22,12 +21,18 @@ and the frame map `V`, reading words only.
   (the next root and the high part, `2 + folds`), its two out-of-domain values, its query nonce and
   its batching nonce, the final level's lane (`yrLen + folds`) and query nonce, and the closing
   rounds' two words each (no grind: `grindingBits 2 = 0`);
-* `osQCallOf c lvl lv s`: the arguments and returns of level `lvl`'s `level_queries` dispatch
-  from the state `s` before it (`osPreQ`); its `opening_queries` call is in the callee's frame
-  (`osOqArgs`: the cap and flags its hints, then its own arguments but `λ`);
+* `osQCallOf c lvl lv s`: the arguments (`lam, coefs, hs, queries, zeros, tabs`) and returns of
+  level `lvl`'s `level_queries` dispatch from the state `s` before it (`osPreQ`); its
+  `opening_queries` call is in the callee's frame (`osOqArgs`);
+* `osOpenedW`: a level's opened positions, the distinct sampled ones in increasing order, each
+  with its row and its siblings below the cap, off the `opening_queries` call's frames (`oqsOf`),
+  as many as the hinted counts say (`lqItersG`, `lqOddG`);
+* `osQPos rd queries j`: sampled query `j`'s position, the bit pattern of its cell `queries·g^j`;
+* `osLevelW`: a level's openings, one per sampled query in sampled order, a repeated position's
+  as often as it is sampled: the opened position equal to the query's (`osOpenedAt`), with the
+  cap's siblings from the memory (`toOpening`, `Opening/Witness.lean`);
 * `open_stacked_osW rd m r σ V`: at the rate `r`'s configuration `osCfgR m (r - 1)`, the words at
-  the cursor `σ 9`, and each level's openings off its `opening_queries` call (`osLevelW`:
-  `oqsOf` with the cap's siblings, `toOpening`).
+  the cursor `σ 10`, and each level's openings.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -45,41 +50,46 @@ def osReadN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (osMe
 
 /-! ## The levels' `level_queries` calls -/
 
-/-- The `opening_queries` call's arguments in `level_queries`' frame `Vq` on the arguments `A`:
-the cap and its flags offset past the levels above the cap's leaves (cells `13`, `15`), `A` but `λ`,
-`g^N`, `g^odd`. -/
-def osOqArgs (Vq : Val) (A : List E) (N odd : ℕ) : List E :=
-  [Vq (.n 13), Vq (.n 15), A.getD 1 0, A.getD 2 0, A.getD 3 0, A.getD 4 0, A.getD 5 0, gen ^ N, gen ^ odd]
+/-- The `opening_queries` call's arguments in `level_queries`' frame `Vq` on the arguments `A`, at a
+level of base `base`: the cap's leaves and their flags, `coefs`, `queries`, `tabs`, the hinted
+`g^iters` and `odd_g`, `g^(n - 1)`, `zeros`. -/
+def osOqArgs (Vq : Val) (A : List E) (base : ℕ) : List E :=
+  [Vq (.n (lqCapL base)), Vq (.n (lqFlagsL base)), A.getD 1 0, A.getD 3 0, A.getD 5 0,
+    Vq (.n lqItersG), Vq (.n (lqOddG base)), Vq (.n (lqLast base)), A.getD 4 0]
 
 /-! ## The openings -/
 
-/-- The sibling of the cap's node `2^(D - j) + p / 2^j` (the ancestor `j` levels up of the cap's
-leaf `p`). -/
-def capSib (D p j : ℕ) : ℕ :=
-  if p / 2 ^ j % 2 = 0 then 2 ^ (D - j) + p / 2 ^ j + 1 else 2 ^ (D - j) + p / 2 ^ j - 1
+/-- **Level `lvl`'s opened positions** from its `level_queries` call's frame `Vq` on the words
+`args`: the distinct sampled positions in increasing order, each with its row and its siblings
+below the cap, read off its `opening_queries` call's frame, its first position's and its loop's
+(`oqsOf`): the iterations the hinted `g^iters` names, after one position alone where
+`odd_g = g` (level 0; `1` deeper), at most `lv.queries` positions in all. -/
+def osOpenedW (rd : Reader) (V : FrameMap) (lvl : ℕ) (lv : OsLv) (Vq : Val)
+    (args : List E) : List QW :=
+  let n := osOqName lvl lv
+  let base := lvBase lvl
+  let odd := min (gLog7 (Vq (.n (lqOddG base)))) base
+  oqsOf (oqShapeOf n).oq odd level0RowFns level0RowsFns (oqFirstOf n) (oqLoopOf n)
+    (min (gLog7 (Vq (.n lqItersG))) ((lv.queries - odd) / (1 + base))) rd
+    (V n (osOqArgs Vq args base) []) V
 
-/-- **The cap's siblings** of its leaf `p` (of `2^D`), from the cap's cells at `cap` (node `v`'s
-cells `2v`, `2v + 1`). -/
-def capSibsOf (rd : Reader) (cap : E) (D p : ℕ) : List Digest256 :=
-  (List.range D).map fun j ↦
-    digestOfCells (memRead rd cap (2 * capSib D p j)) (memRead rd cap (2 * capSib D p j + 1))
+/-- Sampled query `j`'s position, from the queries' cells at `queries`: the bit pattern of its
+cell's low limb. -/
+def osQPos (rd : Reader) (queries : E) (j : ℕ) : ℕ := kToNat ((memRead rd queries j).limb 0)
 
-/-- A query's opening: its position, its row, its siblings below the cap, then the cap's. -/
-def toOpening (rd : Reader) (cap : E) (cd depth : ℕ) (w : QW) : Opening :=
-  ⟨w.1, w.2.1, w.2.2 ++ capSibsOf rd cap cd (w.1 / 2 ^ (depth - cd))⟩
+/-- The opened position `p` among `ws` (the position with no row and no sibling where `ws` has it
+not). -/
+def osOpenedAt (ws : List QW) (p : ℕ) : QW := (ws.find? fun w ↦ decide (w.1 = p)).getD (p, [], [])
 
-/-- **Level `lvl`'s openings** from its `level_queries` call on the words `args`, `rets`: the
-queries read off its `opening_queries` call's frame and its loop's frames (`oqsOf`), each with
-the cap's siblings from the memory. -/
+/-- **Level `lvl`'s openings** from its `level_queries` call on the words `args`, `rets`: one per
+sampled query, in sampled order, the opened position equal to the query's (`osOpenedW`,
+`osQPos` off the queries' cells at `args[3]`), with the cap's siblings from the memory. -/
 def osLevelW (rd : Reader) (V : FrameMap) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (args rets : List E) :
     List Opening :=
   let Vq := V (osQueriesName c lvl lv) args rets
-  let n := osOqName c lvl lv
-  let N := lv.queries / (1 + lvBase lvl)
-  let odd := lv.queries % (1 + lvBase lvl)
-  (oqsOf (oqShapeOf n).oq lv.capDepth odd (oqLoopOf n) N rd
-      (V n (osOqArgs Vq args N odd) [Vq (.n 18)]) V).map
-    (toOpening rd (Vq (.n 7)) lv.capDepth lv.depth)
+  let ws := osOpenedW rd V lvl lv Vq args
+  (List.range lv.queries).map fun j ↦
+    toOpening rd (Vq (.n lqCap)) lv.capDepth lv.depth (osOpenedAt ws (osQPos rd (args.getD 3 0) j))
 
 /-- **The witness's openings** of the levels from `lvl`: each level's at its `level_queries`
 call. -/
@@ -92,11 +102,11 @@ def osLevelsW (rd : Reader) (V : FrameMap) (σ : Val) (c : OsCfg) :
       osLevelsW rd V σ c (lvl + 1) rest (osLevel c lvl lv s).2
 
 /-- **`open_stacked`'s witness** at the size `m` and the rate `r`, from its valuation `σ` and
-the frames `V`: the stream words at the cursor `σ 9`, and each level's openings (`osLevelW`). -/
+the frames `V`: the stream words at the cursor `σ 10`, and each level's openings (`osLevelW`). -/
 def open_stacked_osW (rd : Reader) (m r : ℕ) (σ : Val) (V : FrameMap) :
     List E × List (List Opening) :=
   let c := osCfgR m (r - 1)
-  (osReadN rd (σ (.n 9)) (osWordsLen c), osLevelsW rd V σ c 0 c.levels (osHead c).2)
+  (osReadN rd (σ (.n osCur)) (osWordsLen c), osLevelsW rd V σ c 0 c.levels (osHead c).2)
 
 end
 end LeanVM.Guest.B1.Whir

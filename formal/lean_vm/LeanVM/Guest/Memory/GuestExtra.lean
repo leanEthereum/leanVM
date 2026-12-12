@@ -10,7 +10,11 @@ module
 
 public import LeanVM.Guest.Memory.DischargeE
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.KFacts
+import LeanVM.Guest.B2C.KFacts
+public import LeanVM.Guest.B2C.ShareFacts
+import LeanVM.Guest.B2C.Cells
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The guest's hint-only cells

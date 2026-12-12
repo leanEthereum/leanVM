@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # Exact on every valid path

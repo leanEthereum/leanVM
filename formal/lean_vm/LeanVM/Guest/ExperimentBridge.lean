@@ -1,8 +1,9 @@
 module
 
-public import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
-import LeanVM.Prover.Refine
+public import LeanVM.Protocol.Compile.Rom.Bridge
+import LeanVM.Protocol.WithHashBridge
 
 @[expose] public section
 
@@ -14,8 +15,6 @@ the form with a hash (`runBatching_eq_withHash`). The statement's experiments ar
 model's oracles; the proofs' run the two calls against the model
 (`LeanVM.Protocol.ExperimentBridge`):
 
-* `honestProofWithDeployedKeccak_eq_withHash`: the honest prover's proof with the deployed
-  Keccak-f[1600] is the two-call prover's with the deployed Keccak;
 * `batchingStreamSound_of_withHash`: the adversary, then the batching over `π`, is the adversary's run
   with its transcript recorded, then the batching with the two calls, the transcript forgotten
   (`logged_run_forget`).
@@ -70,7 +69,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
         let z ← A
         let accepted ← runBatching queryPermutation prog z.2
         return (z, accepted)) =
-      Prod.fst <$> Rpm.runAdversaryThen A fun z ↦
+      Prod.fst <$> RpmVcv.runAdversaryThen A fun z ↦
         runBatchingWithHash callKeccak256 callKeccakF1600 prog z.2 := by
   have hB : ∀ proof : Proof,
       simulateQ lazyRandomPermutationOracles (runBatching queryPermutation prog proof) =
@@ -84,7 +83,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
   have hA : (simulateQ lazyRandomPermutationOracles A).run [] =
       (fun p ↦ (p.1, p.2.1)) <$> (simulateQ loggedRandomPermutationOracles A).run ([], []) :=
     (logged_run_forget A [] []).symm
-  simp only [runWithRandomPermutation, Rpm.runAdversaryThen, simulateQ_bind, simulateQ_pure,
+  simp only [runWithRandomPermutation, RpmVcv.runAdversaryThen, simulateQ_bind, simulateQ_pure,
     StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hB]
 
 /-- **`BatchingStreamSound`, from the experiment with the two calls.** -/
@@ -94,23 +93,6 @@ theorem batchingStreamSound_of_withHash (h : BatchingSoundWithHash) : BatchingSt
   exact h M bytecode hb hM A QA hA hQV
 
 end Batch
-
-namespace Budget
-
-/-- The honest proof over the deployed Keccak-f[1600] is the two-call prover's with the deployed
-Keccak-256 and Keccak-f[1600]. -/
-theorem honestProofWithDeployedKeccak_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) :
-    LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel =
-      honestProofWithDeployedKeccakWithHash proverWithHash prog input t ρ fuel := by
-  simp only [honestProofWithDeployedKeccakWithHash,
-    Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]
-  have h1 : implH deployedKeccakCalls = keccak256With (m := Id) keccakF1600 := by funext x; rfl
-  have h2 : implF deployedKeccakCalls = keccakF1600 := by funext x; rfl
-  rw [h1, h2]
-  rfl
-
-end Budget
 
 end Guest
 

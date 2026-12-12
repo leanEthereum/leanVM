@@ -12,6 +12,7 @@ reaches the guest's data, as `ViewFirewall.lean` does. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Guest.Bridge.Prefix, `LeanVM.Guest.Bridge.Cells, `LeanVM.Guest.Bridge.Track,
     `LeanVM.Guest.Bridge.RefTrace,
     `LeanVM.Guest.Bridge.RefHonest, `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode,
@@ -20,7 +21,7 @@ open Lean Elab Command in
     `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs, `Statement.LeanDa,
     `Statement.CostMachine, `Statement.Theorems, `Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (·.isPrefixOf m) ||
+    (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`Statement.Prover).isPrefixOf m && m != `Statement.Prover.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \

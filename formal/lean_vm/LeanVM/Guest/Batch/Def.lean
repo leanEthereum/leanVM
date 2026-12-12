@@ -8,9 +8,9 @@
 
 module
 
-public import Statement.LeanVmGuestProver
-public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Protocol.RunWithHash
+public import Statement.LeanVmGuest
+import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.Batch
 

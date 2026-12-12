@@ -3,12 +3,12 @@
 //! Each table folds its identities with a DISJOINT range of one `ξ`'s powers, so
 //! the batch is a polynomial in `ξ` whose coefficients are the individual sums and
 //! matching the batch's target still pins each one. The bus forms, one per bus tree,
-//! are the exception: they SHARE their powers across tables, after every table's
-//! identities, so those coefficients are per-tree totals and
+//! are the exception: they SHARE their powers across tables
+//! ([`verifier::xi_form_base`]), so those coefficients are per-tree totals and
 //! the target pins the total, which is all the bus needs. The identities vanish on a
 //! valid row, but a table also attaches its bus forms, whose sums are the
 //! values the bus is owed, so the target is those rather than zero. It is
-//! derived from the bus's leaf claims, never read off the stream.
+//! derived from the bus's leaf claims, never read from the proof.
 //!
 //! Tables of different heights are combined by back-loaded batching: table `t`'s
 //! summand is lifted onto the common `n`-cube by `∏_{i ≥ τ_t} X_i`, which leaves
@@ -453,7 +453,9 @@ pub fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claim
             .map(|t| {
                 let chi = &chi[..t.tau];
                 let evals = parallel::map_collect(t.cols.len(), |c| mle_eval(t.cols[c], chi));
-                ps.add_scalars(&evals);
+                for &eval in &evals {
+                    ps.add_scalar(eval);
+                }
                 Claims {
                     chi: chi.to_vec(),
                     evals,

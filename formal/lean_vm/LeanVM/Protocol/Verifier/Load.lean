@@ -1,34 +1,29 @@
 /-
   LeanVM.Protocol.Verifier.Load
 
-  The serializers of the proof files' words, digests and scalars, and their round trips.
+  The round trips of the files' words with their decoders.
 -/
 
 module
 
 public import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.Compile.Rom.Encoding
-import LeanVM.Protocol.KeccakHash
+import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum.Basic
 
 /-!
-# The proof files, round trips
+# The files' words, round trips
 
-The serializer of scalars (`eBytes`), and the round trips of the decoders of
-`LeanVM.Protocol.Verifier`, both ways: decoding a serialized value gives it back, and a byte string
-that decodes is the serialization of what it decodes to.
+The round trips of the decoders of `LeanVM.Protocol.Verifier`, both ways: decoding a serialized
+word gives it back, and the serialization of the word decoded from a byte string is its first
+bytes.
 -/
 
 namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
-
-/-! ## The serializers -/
-
-/-- The 16 bytes of a scalar (`Proof::to_bytes`, `crates/verifier/src/wire.rs`): its two limbs'. -/
-def eBytes (x : E) : Bytes := K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-! ## Round trips -/
 
@@ -73,15 +68,6 @@ theorem kOfBytes_kBytes_append (a : K) (rest : Bytes) : kOfBytes (K.toBytes a ++
 /-- The bytes of the word read from the head of a byte string are its first eight. -/
 theorem kBytes_kOfBytes {b : Bytes} (h : 8 ≤ b.length) : K.toBytes (kOfBytes b) = b.take 8 := by
   simp only [kOfBytes, K.toBytes, K.lane_ofLane, wordBytes_laneOfBytes h]
-
-
-/-! ### Lists of fixed-size values -/
-
-section ReadMany
-
-variable {α : Type} {size : ℕ} {decode : Bytes → α} {enc : α → Bytes}
-
-end ReadMany
 
 end
 end LeanVM.Protocol.Verifier

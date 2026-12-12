@@ -6,19 +6,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L1»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L1_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L1_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L2_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L2_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L3_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L3_L1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode
 
@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **`gkr_layer__L{p}_L{o}`'s cursors** (`EndExec.gl_curs`): the value its layer record's cursor is loaded to (`s4#0`),
+/-- **`gkr_layer__L{p}_L{o}`'s cursors** (`EndExec.gl_cursS`): the value its layer record's cursor is loaded to (`s4#0`),
 read `8p` words past (its first `2p` rounds), and its last record's (`tcur`), read `4 (2 - o) + 12` words past (its last
 rounds and the children). -/
 def glCurs : List (FnId × List (ℕ × ℕ)) :=

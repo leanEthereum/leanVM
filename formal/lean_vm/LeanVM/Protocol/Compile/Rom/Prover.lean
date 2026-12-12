@@ -13,6 +13,7 @@ public import LeanVM.Protocol.Compile.Cost
 public import Statement.Prover.Run
 public import LeanVM.Protocol.WithHash
 import LeanVM.ToMathlib.List
+import Common.MonadMorphism
 
 /-!
 # The honest prover against the random oracles
@@ -26,8 +27,8 @@ It is written with the statement's pieces (`Statement/Prover/Run.lean`), so that
 moves of the statement's runner `LeanVM.Prover.runFrom` (`LeanVM/Prover/Refine.lean`):
 
 * a commitment builds its Merkle tree once, every level stored (`LeanVM.Prover.buildTreeM`), and
-  the trees committed so far are carried along; an opening reads the stored tree
-  (`LeanVM.Prover.Tree.opening`) and queries nothing;
+  the trees committed so far are carried along, each with the rows the proof carries of it; an
+  opening reads the stored tree (`LeanVM.Prover.Tree.openingBytes`) and queries nothing;
 * the proof-of-work search tries the nonces `0, 1, …, fuel - 1` in order, each absorbed into the
   sponge with tag `4` and permuted, the permutation's third lane checked and, where the strategy
   asks it (`outsideK`), its challenge (`absorbNonce`, `LeanVM.Prover.searchM`).
@@ -56,17 +57,17 @@ section ProverM
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
-/-- The honest prover from a history `h` at sponge `sp`, the trees of the commitments so far `cs`
-(`proveFrom`): each commitment's tree built once, the openings read from it. -/
+/-- The honest prover from a history `h` at sponge `sp`, the trees of the commitments so far `cs`,
+each with its row width (`proveFrom`): each commitment's tree built once, the openings read from
+it. -/
 def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
-    VerifierProgram α → Sponge → List Ev → List Tree →
-      m (Option (List E × List (List Opening)))
-  | .ret _, _, _, _ => pure (some ([], []))
-  | .fail, _, _, _ => pure (some ([], []))
+    VerifierProgram α → Sponge → List Ev → List (Tree × ℕ) → m (Option Bytes)
+  | .ret _, _, _, _ => pure (some [])
+  | .fail, _, _, _ => pure (some [])
   | .read k, sp, h, cs => do
     let sp' ← Compile.absorb F sp (S.msg h) dsObserve
     let r ← proveFromM S fuel (k (S.msg h)) sp' (h ++ [Ev.read (S.msg h)]) cs
-    pure (r.map fun t ↦ (S.msg h :: t.1, t.2))
+    pure (r.map ((S.msg h).toBytes ++ ·))
   | .sample k, sp, h, cs => do
     let r ← squeeze F sp
     proveFromM S fuel (k r.1) r.2 (h ++ [Ev.sample r.1]) cs
@@ -76,25 +77,24 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     | some n => do
       let r ← absorbNonce F sp n
       let t ← proveFromM S fuel k r.2 (h ++ [Ev.grind bits]) cs
-      pure (t.map fun t ↦ (n :: t.1, t.2))
-  | .commit ht w k, sp, h, cs => do
+      pure (t.map (n.toBytes ++ ·))
+  | .commit ht w row k, sp, h, cs => do
     let tree ← buildTreeWithHash H ht (S.word h)
     let sp0 ← Compile.absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← Compile.absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← proveFromM S fuel k sp1 (h ++ [Ev.commit ht w (S.word h)]) (cs ++ [tree])
-    pure (r.map fun t ↦ ((digestHalves tree.root).1 :: (digestHalves tree.root).2 :: t.1, t.2))
+    let r ← proveFromM S fuel k sp1 (h ++ [Ev.commit ht w (S.word h)]) (cs ++ [(tree, row)])
+    pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, sp, h, cs => match cs[i]? with
-    | none => pure (some ([], []))
-    | some tree => do
+    | none => pure (some [])
+    | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← proveFromM S fuel (k rows) sp (h ++ [Ev.query rows]) cs
-      pure (r.map fun t ↦ (t.1, ps.map tree.opening :: t.2))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 /-- **The honest prover**, with the hash and the permutation in any monad (`prove`). -/
 def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) : m (Option
-    Proof) := do
-  let r ← proveFromM H F S fuel P ⟨seed, [], none⟩ [] []
-  pure (r.map fun t ↦ ⟨t.1, t.2⟩)
+    Proof) :=
+  proveFromM H F S fuel P ⟨seed, [], none⟩ [] []
 
 end ProverM
 
@@ -145,29 +145,31 @@ theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)),
     rw [levelsM_id_succ, List.getD_cons_succ, parentsM_id_toArray, levelsM_id_root k]
     rfl
 
-/-- The siblings read off the levels are the authentication path. -/
-theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (i : Fin (2 ^ k)),
-    (List.range k).map (fun l ↦ ((levelsWithHash (m := Id) H k level.toArray).getD l #[]).getD
-      (LeanVM.Prover.sibling (i.val / 2 ^ l)) default) =
-      MerkleTree.pathOfLevel (nodeHash H) k level i
-  | 0, _, _ => rfl
-  | k + 1, level, i => by
-    rw [List.range_succ_eq_map, List.map_cons, List.map_map, levelsM_id_succ,
-      parentsM_id_toArray, MerkleTree.pathOfLevel]
-    congr 1
-    · rw [List.getD_cons_zero, pow_zero, Nat.div_one, Array.getD_eq_getD_getElem?,
-        Array.getElem?_eq_getElem (by rw [Vector.size_toArray]; exact MerkleTree.sibling_lt i.isLt)]
-      rfl
-    · rw [← levelsM_id_path k _ ⟨i.val / 2, MerkleTree.div_two_lt i.isLt⟩]
-      refine List.map_congr_left fun l _ ↦ ?_
-      simp only [Function.comp, List.getD_cons_succ]
-      rw [show (i : ℕ) / 2 ^ (l + 1) = (i : ℕ) / 2 / 2 ^ l by
-        rw [Nat.div_div_eq_div_mul, ← pow_succ']]
+private theorem toArray_getD {n : ℕ} (level : Vector Digest256 n) (i : ℕ) :
+    level.toArray.getD i default = if h : i < n then level[i] else default := by
+  rw [Array.getD_eq_getD_getElem?]
+  split
+  · next h => rw [Array.getElem?_eq_getElem (by simpa using h)]; rfl
+  · next h => rw [Array.getElem?_eq_none (by simpa using h)]; rfl
+
+/-- The levels' nodes are the tree's, `default` outside it. -/
+theorem levelsM_id_node : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (l i : ℕ),
+    ((levelsWithHash (m := Id) H k level.toArray).getD l #[]).getD i default =
+      MerkleTree.nodeOfLevel (nodeHash H) l k level i
+  | 0, level, 0, i => toArray_getD level i
+  | 0, level, l + 1, i => by
+    show ((#[] : Array Digest256)).getD i default = default
+    simp
+  | k + 1, level, 0, i => toArray_getD level i
+  | k + 1, level, l + 1, i => by
+    rw [levelsM_id_succ, List.getD_cons_succ, parentsM_id_toArray, levelsM_id_node k]
+    rfl
 
 theorem leafDigestsM_id (height : ℕ) (word : Word) :
     leafDigestsWithHash (m := Id) H height word = ((leavesOf height word).map (leafHash H)).toArray := by
   refine (Array.idRun_mapM).trans (Array.ext (by simp) fun j h1 h2 ↦ ?_)
-  simp [leavesOf, leafHash]
+  simp only [Array.getElem_map, Array.getElem_range, leavesOf, Vector.map_ofFn, Vector.toArray_ofFn,
+      Array.getElem_ofFn, Function.comp_apply, leafHash]
   rfl
 
 /-- **The root of the tree built once** is `treeRoot`. -/
@@ -179,17 +181,22 @@ theorem root_buildTreeM_id (height : ℕ) (word : Word) :
   rw [levelsM_id_root]
   rfl
 
-/-- **An opening read off the tree built once** is `openingAt`. -/
-theorem opening_buildTreeM_id (height : ℕ) (word : Word) (q : ℕ) :
-    (buildTreeWithHash (m := Id) H height word).opening q = openingAt H height word q := by
-  have e := levelsM_id_path H height ((leavesOf height word).map (leafHash H))
-    ⟨q % 2 ^ height, Nat.mod_lt _ (Nat.two_pow_pos height)⟩
-  show (⟨q, word (q % 2 ^ height), (List.range height).map fun l ↦
-    ((levelsWithHash (m := Id) H height (leafDigestsWithHash (m := Id) H height word)).toArray.getD l #[]).getD
-      (LeanVM.Prover.sibling (q % 2 ^ height / 2 ^ l)) default⟩ : Opening) =
-    ⟨q, word (q % 2 ^ height), _⟩
+/-- **A node of the tree built once** is `treeNode`. -/
+theorem node_buildTreeM_id (height : ℕ) (word : Word) (l i : ℕ) :
+    ((buildTreeWithHash (m := Id) H height word).levels.getD l #[]).getD i default =
+      treeNode H height word l i := by
+  show ((levelsWithHash (m := Id) H height
+    (leafDigestsWithHash (m := Id) H height word)).toArray.getD l #[]).getD i default = _
   simp only [List.getD_toArray, leafDigestsM_id]
-  exact congrArg _ e
+  exact levelsM_id_node H height _ l i
+
+/-- **A pruned opening read off the tree built once** is `openingBytes`. -/
+theorem openingBytes_buildTreeM_id (height row : ℕ) (word : Word) (ps : List ℕ) :
+    (buildTreeWithHash (m := Id) H height word).openingBytes row ps =
+      openingBytes H height row word ps := by
+  rw [Tree.openingBytes_eq, openingBytes]
+  exact congrArg (fun node ↦ prunedBytes node (fun q ↦ word (q % 2 ^ height)) height row ps)
+    (funext fun l ↦ funext fun i ↦ node_buildTreeM_id H height word l i)
 
 theorem searchM_id (bits : ℕ) (o : Bool) (sp : Sponge) :
     ∀ (count n : ℕ), searchM (m := Id) F bits o sp n count =
@@ -216,21 +223,25 @@ theorem treesOf_append_nil (h : List Ev) (e : Ev) (he : commits [e] = []) :
     treesOf H (commits (h ++ [e])) = treesOf H (commits h) := by
   simp [treesOf, commits_append, he]
 
-/-- The `Id` instance from the trees of a history's commitments is `proveFrom`. -/
+/-- The `Id` instance from the trees of a history's commitments, each with its row width, is
+`proveFrom` at those widths. -/
 theorem proveFromM_id (S : Strategy) (fuel : ℕ) {α : Type} :
-    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev),
-      proveFromM (m := Id) H F S fuel p sp h (treesOf H (commits h)) = proveFrom H F S fuel p sp h
-  | .ret _, _, _ => rfl
-  | .fail, _, _ => rfl
-  | .read k, sp, h => by
+    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)),
+      cs.map (·.1) = treesOf H (commits h) →
+      proveFromM (m := Id) H F S fuel p sp h cs = proveFrom H F S fuel p sp h (cs.map (·.2))
+  | .ret _, _, _, _, _ => rfl
+  | .fail, _, _, _, _ => rfl
+  | .read k, sp, h, cs, hcs => by
     simp only [proveFromM, proveFrom]
-    rw [← proveFromM_id S fuel, treesOf_append_nil H h (Ev.read (S.msg h)) rfl]
+    rw [← proveFromM_id S fuel _ _ _ cs
+      (by rw [treesOf_append_nil H h (Ev.read (S.msg h)) rfl]; exact hcs)]
     rfl
-  | .sample k, sp, h => by
+  | .sample k, sp, h, cs, hcs => by
     simp only [proveFromM, proveFrom]
-    rw [← proveFromM_id S fuel, treesOf_append_nil H h (Ev.sample (squeezeI F sp).1) rfl]
+    rw [← proveFromM_id S fuel _ _ _ cs
+      (by rw [treesOf_append_nil H h (Ev.sample (squeezeI F sp).1) rfl]; exact hcs)]
     rfl
-  | .grind bits k, sp, h => by
+  | .grind bits k, sp, h, cs, hcs => by
     simp only [proveFromM, proveFrom]
     show (match findNonceM (m := Id) F bits (S.outsideK h) sp fuel with
       | none => _ | some n => _) = _
@@ -238,36 +249,41 @@ theorem proveFromM_id (S : Strategy) (fuel : ℕ) {α : Type} :
     cases findNonce F bits (S.outsideK h) sp fuel
     · rfl
     · show Option.map _ (proveFromM (m := Id) H F S fuel k _ _ _) =
-        Option.map _ (proveFrom H F S fuel k _ _)
-      rw [← proveFromM_id S fuel, treesOf_append_nil H h (Ev.grind bits) rfl]
+        Option.map _ (proveFrom H F S fuel k _ _ _)
+      rw [← proveFromM_id S fuel _ _ _ cs
+        (by rw [treesOf_append_nil H h (Ev.grind bits) rfl]; exact hcs)]
       rfl
-  | .commit ht w k, sp, h => by
+  | .commit ht w row k, sp, h, cs, hcs => by
     simp only [proveFromM, proveFrom]
-    show (proveFromM (m := Id) H F S fuel k _ _ _).map _ = _
-    rw [root_buildTreeM_id, ← treesOf_append, proveFromM_id S fuel]
+    show (proveFromM (m := Id) H F S fuel k _ _
+      (cs ++ ([(buildTreeWithHash (m := Id) H ht (S.word h), row)] : List (Tree × ℕ)))).map _ = _
+    rw [root_buildTreeM_id, proveFromM_id S fuel k _ _ _
+      (by rw [List.map_append, hcs, treesOf_append]; rfl), List.map_append]
     rfl
-  | .query i ps k, sp, h => by
+  | .query i ps k, sp, h, cs, hcs => by
     simp only [proveFromM, proveFrom]
-    have hc : (treesOf H (commits h))[i]? =
-        ((commits h)[i]?).map fun c ↦ buildTreeWithHash (m := Id) H c.1 c.2.2 := by
-      simp [treesOf]
-    rw [hc]
-    rcases (commits h)[i]? with _ | ⟨ht, w, word⟩
+    have hi : cs[i]?.map (·.1) =
+        (commits h)[i]?.map fun c ↦ buildTreeWithHash (m := Id) H c.1 c.2.2 := by
+      rw [← List.getElem?_map, hcs, treesOf, List.getElem?_map]
+    have hrow : (cs.map (·.2)).getD i 0 = (cs[i]?.map (·.2)).getD 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+    rw [hrow]
+    rcases hc : cs[i]? with _ | ⟨tree, row⟩ <;>
+      rcases hm : (commits h)[i]? with _ | ⟨ht, w, word⟩ <;>
+      simp only [hc, hm, Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hi
     · rfl
-    · have ho : (buildTreeWithHash (m := Id) H ht word).opening = openingAt H ht word :=
-        funext (opening_buildTreeM_id H ht word)
+    · subst hi
       show (proveFromM (m := Id) H F S fuel (k (ps.map fun q ↦ word (q % 2 ^ ht))) sp
-          (h ++ [Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))]) (treesOf H (commits h))).map
-          (fun t ↦ (t.1, ps.map (buildTreeWithHash (m := Id) H ht word).opening :: t.2)) = _
-      rw [ho, ← treesOf_append_nil H h (Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))) rfl,
-        proveFromM_id S fuel]
+          (h ++ [Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))]) cs).map
+          (· ++ (buildTreeWithHash (m := Id) H ht word).openingBytes row ps) = _
+      rw [openingBytes_buildTreeM_id, proveFromM_id S fuel _ _ _ cs
+        (by rw [treesOf_append_nil H h (Ev.query _) rfl]; exact hcs)]
+      rfl
 
 /-- **The `Id` instance is the honest prover.** -/
 theorem proveM_id (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
-    proveM (m := Id) H F P S seed fuel = prove H F P S seed fuel := by
-  show (proveFromM (m := Id) H F S fuel P ⟨seed, [], none⟩ [] (treesOf H (commits []))).map _ = _
-  rw [proveFromM_id]
-  rfl
+    proveM (m := Id) H F P S seed fuel = prove H F P S seed fuel :=
+  proveFromM_id H F S fuel P _ [] [] rfl
 
 end Pure
 
@@ -277,12 +293,10 @@ section Commute
 
 variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
 
-theorem simulateQ_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) :
-    ∀ l : List α, simulateQ impl (l.mapM f) = l.mapM fun a ↦ simulateQ impl (f a)
-  | [] => by simp
-  | a :: l => by
-    simp only [List.mapM_cons, simulateQ_bind, simulateQ_pure]
-    congr 1; funext b; rw [simulateQ_mapM f l]
+theorem simulateQ_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) (l : List α) :
+    simulateQ impl (l.mapM f) = l.mapM fun a ↦ simulateQ impl (f a) :=
+  HashSig.OverPermutation.mapM_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) f l
 
 theorem simulateQ_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β) (xs : Array α) :
     simulateQ impl (xs.mapM f) = xs.mapM fun a ↦ simulateQ impl (f a) := by
@@ -327,7 +341,7 @@ theorem simulateQ_findNonceM (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) 
   exact simulateQ_searchM impl bits o sp _ _
 
 theorem simulateQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
-    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List Tree),
+    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)),
       simulateQ impl (proveFromM callKeccak256 callKeccakF1600 S fuel p sp h cs) =
         proveFromM (implH impl) (implF impl) S fuel p sp h cs
   | .ret _, _, _, _ => by simp [proveFromM]
@@ -345,7 +359,7 @@ theorem simulateQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     · simp
     · simp only [simulateQ_bind, simulateQ_absorbNonce, simulateQ_pure]
       congr 1; funext r; rw [simulateQ_proveFromM S fuel]
-  | .commit ht w k, sp, h, cs => by
+  | .commit ht w row k, sp, h, cs => by
     simp only [proveFromM, simulateQ_bind, simulateQ_buildTreeM, simulateQ_absorb,
       simulateQ_pure]
     congr 1; funext tree; congr 1; funext sp0; congr 1; funext sp1
@@ -361,7 +375,7 @@ theorem simulateQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
 theorem simulateQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
     simulateQ impl (proveM callKeccak256 callKeccakF1600 P S seed fuel) =
       proveM (implH impl) (implF impl) P S seed fuel := by
-  simp only [proveM, simulateQ_bind, simulateQ_proveFromM, simulateQ_pure]
+  simp only [proveM, simulateQ_proveFromM]
 
 end Commute
 
@@ -371,12 +385,6 @@ end Commute
 def totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) : QueryImpl KeccakCalls Id
   | .inl x => H x
   | .inr s => F s
-
-theorem implH_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
-    implH (totalImpl H F) = H := rfl
-
-theorem implF_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
-    implF (totalImpl H F) = F := rfl
 
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash
@@ -522,7 +530,8 @@ theorem pow_le_proverFactor (height fuel : ℕ) :
 /-- **The prover's queries.** The prover runs a program of cost `n` (`VerifierProgram.Costs`, in
 quarters) at height `height` with at most `n · proverFactor height fuel` queries. -/
 theorem isTotalQueryBound_proveFromM (S : Strategy) (fuel height : ℕ) {α : Type} :
-    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List Tree) (n : ℕ) (Q : α → Prop),
+    ∀ (p : VerifierProgram α) (sp : Sponge) (h : List Ev) (cs : List (Tree × ℕ)) (n : ℕ)
+      (Q : α → Prop),
       p.Costs height n Q →
       IsTotalQueryBound (proveFromM callKeccak256 callKeccakF1600 S fuel p sp h cs) (n * proverFactor height fuel)
   | .ret _, _, _, _, _, _, _ => trivial
@@ -566,15 +575,15 @@ theorem isTotalQueryBound_proveFromM (S : Strategy) (fuel height : ℕ) {α : Ty
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 5 := ⟨n - 5, by omega⟩
       rw [Nat.add_sub_cancel, Nat.add_mul]
       nlinarith
-  | .commit ht w k, sp, h, cs, n, Q, hp => by
+  | .commit ht w row k, sp, h, cs, n, Q, hp => by
     simp only [proveFromM]
     refine (isTotalQueryBound_bind (isTotalQueryBound_buildTreeM ht (S.word h))
       (n₂ := (n - 2) * proverFactor height fuel + 0 + 1 + 1) fun tree ↦
         isTotalQueryBound_absorb_le _ _ _ fun sp0 ↦ isTotalQueryBound_absorb_le _ _ _ fun sp1 ↦
           isTotalQueryBound_bind (isTotalQueryBound_proveFromM S fuel height k sp1
-            (h ++ [Ev.commit ht w (S.word h)]) (cs ++ [tree]) (n - 2) Q hp.2.2) fun _ ↦
+            (h ++ [Ev.commit ht w (S.word h)]) (cs ++ [(tree, row)]) (n - 2) Q hp.2.2.2) fun _ ↦
               isTotalQueryBound_pure' _ 0).mono ?_
-    have h1 := hp.2.1
+    have h1 := hp.2.2.1
     have h2 : 2 ^ (ht + 1) ≤ 2 ^ (height + 1) := Nat.pow_le_pow_right (by norm_num) (by
       have := hp.1; omega)
     have hF := pow_le_proverFactor height fuel
@@ -597,11 +606,9 @@ theorem isTotalQueryBound_proveFromM (S : Strategy) (fuel height : ℕ) {α : Ty
 cost `n` at `height`. -/
 theorem isTotalQueryBound_proveM {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE height n)
     (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
-    IsTotalQueryBound (proveM callKeccak256 callKeccakF1600 P S seed fuel) (n * proverFactor height fuel) := by
-  unfold proveM
-  rw [← Nat.add_zero (n * _)]
-  exact isTotalQueryBound_bind (isTotalQueryBound_proveFromM S fuel height P ⟨seed, [], none⟩ [] [] n _
-    hP) fun _ ↦ isTotalQueryBound_pure' _ 0
+    IsTotalQueryBound (proveM callKeccak256 callKeccakF1600 P S seed fuel)
+      (n * proverFactor height fuel) :=
+  isTotalQueryBound_proveFromM S fuel height P ⟨seed, [], none⟩ [] [] n _ hP
 
 end Queries
 

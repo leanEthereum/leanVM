@@ -9,6 +9,10 @@ module
 public import LeanVM.Guest.B1.Whir.Finish
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.FinishSplit
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Whir.OodW
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, soundly
@@ -27,9 +31,9 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-instance : Inhabited OsRec := ⟨⟨0, 0, 0, [], [], []⟩⟩
+instance : Inhabited OsRec := ⟨⟨0, 0, 0, [], [], [], []⟩⟩
 
 /-- What the finish reads. -/
 structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ)
@@ -39,7 +43,7 @@ structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ
   ylog : 1 ≤ c.yrLog
   ylen : 2 ^ c.yrLog = c.yrLen
   recl : recs.length = c.yrLevel
-  stored : ∀ i < c.yrLevel, RecStored rd σ i (c.levels.getD i default) (recs.getD i default)
+  stored : ∀ i < c.yrLevel, RecStored rd σ c i (c.levels.getD i default) (recs.getD i default)
   lv : ∀ i < c.yrLevel, LvFin c (c.levels.getD i default) (c.levels.getD (i + 1) default)
   res : ∀ i < c.yrLevel, ∀ a r,
     a.getD 4 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
@@ -49,10 +53,10 @@ structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ
       (c.levels.getD i default).folds (c.levels.getD i default).highBits rd a r
   nlen : c.levels.length ≤ 64
   Gl : G.length = c.nFolds
-  fch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n osFch)) j G[j]
+  fch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n (osFch c))) j G[j]
   Tl : T.length = c.yrLog
   tch : ReadsAt rd (σ (.n tch)) T
-  fmsg : ReadsAt rd (σ (.n osFmsg)) fold
+  fmsg : ReadsAt rd (σ (.n (osFmsg c))) fold
   foldl : c.yrLen ≤ fold.length
   lane : (c.levels.headD default).folds ≤ c.nFolds
   mu40 : c.nFolds + c.yrLog ≤ pointCap
@@ -110,7 +114,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   set r : ℕ → OsRec := fun i ↦ recs.getD i default with hr
   set lvA : ℕ → OsLv := fun i ↦ c.levels.getD i default with hlvA
   set X : ℕ → ℕ → E := fun i t ↦ (ptFrom G T (r i).F).getD t 0 with hX
-  have hRS : ∀ i < y, RecStored rd σ i (lvA i) (r i) := hF.stored
+  have hRS : ∀ i < y, RecStored rd σ c i (lvA i) (r i) := hF.stored
   have hLF : ∀ i < y, LvFin c (lvA i) (lvA (i + 1)) := hF.lv
   choose! li hli1 hli2 using fun i (hi : i < y) ↦ (hRS i hi).mus
   have hmid : ∀ i < y, (c.levels.take y).getD i default = lvA i := fun i hi ↦ by
@@ -119,7 +123,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
     rw [List.length_take]; have := hF.n2; rw [hy, hF.yr]; omega
   -- the coordinates
   have hXsrc : ∀ i < y, ∀ t < (lvA i).prefixLen + c.yrLog,
-      LoadHolds rd (σ (.n (coordSrc tch (lvA i) t).1)) (coordSrc tch (lvA i) t).2 (X i t) := by
+      LoadHolds rd (σ (.n (coordSrc c tch (lvA i) t).1)) (coordSrc c tch (lvA i) t).2 (X i t) := by
     intro i hi t ht
     have hL := hLF i hi
     have hrF := (hRS i hi).F
@@ -153,7 +157,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   set od := osOodWeights c tch (c.levels.headD default).logCols 1 c.levels.tail none rs.2 with hod
   set kk := od.2.2 with hkk
   simp only [allOk_append] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hA, hpt⟩, -⟩, -⟩, -⟩, hB⟩, -⟩, hI⟩, hR⟩, hO⟩, hE⟩ := hok
+  obtain ⟨hA, hpt, -, -, -, hB, -, hI, hR, hO, hE⟩ := hok
   -- the final lane at the tail challenges
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil] at hA
   obtain ⟨hcall, -, -⟩ := hA
@@ -209,8 +213,10 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   set D : ℕ → ℕ → E := fun i ↦ dZ (lvA i) (lvA i).logCols (X i) with hD
   set hsv : ℕ → List E := fun i ↦ hsvOf (lvA i) (r i) with hhsv
   set Pos : ℕ → ℕ → E := fun i k ↦ eOfNat ((r i).qs.getD k 0) with hPos
+  set Fold : ℕ → ℕ → E := fun i k ↦ (r i).folds.getD k 0 with hFold
   have hRin : ∀ i (hi : i < (c.levels.take c.yrLevel).length), ResIn rd C σ c st.rts tch (P2 + 1) (0 + i)
-      (c.levels.take c.yrLevel)[i] (D (0 + i)) (hsv (0 + i)) (Pos (0 + i)) (li (0 + i)) (X (0 + i)) := by
+      (c.levels.take c.yrLevel)[i] (D (0 + i)) (hsv (0 + i)) (Pos (0 + i)) (Fold (0 + i)) (li (0 + i))
+      (X (0 + i)) := by
     intro i hi
     rw [hmidl] at hi
     have e : (c.levels.take c.yrLevel)[i]'(by rw [hmidl]; exact hi) = lvA i := by
@@ -232,7 +238,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
       lt_of_le_of_lt (Nat.mul_le_mul_right hsStride (show i ≤ 64 by omega)) (by decide),
       lt_of_le_of_lt (show (lvA i).resFoldOff ≤ pointCap by
         have := hL.rfo; have := hL.le; have := hF.mu40; omega) (by decide),
-      fun k hk ↦ hS.pos k hk, hli1 i hi, fun t ht ↦ ?_, fun j hj ↦ ?_⟩
+      fun k hk ↦ hS.pos k hk, fun k hk ↦ hS.fold k hk, hli1 i hi, fun t ht ↦ ?_, fun j hj ↦ ?_⟩
     · have := (hBo i hi).1 s (by rw [hL.pre]; exact hs)
       rw [hL.pre] at this
       exact this
@@ -248,12 +254,12 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
       simp only [coordSrc, show ¬ (lvA i).prefixLen + j < (lvA i).prefixLen by omega, ↓reduceIte,
         Nat.add_sub_cancel_left] at this
       exact this
-  have hRout := osResiduals_sound D hsv Pos li X (c.levels.take c.yrLevel) 0 st.mats (bs.2 + 3) hmats
+  have hRout := osResiduals_sound D hsv Pos Fold li X (c.levels.take c.yrLevel) 0 st.mats (bs.2 + 3) hmats
     hRin hR
   have hch := ich_chain (σ := σ) (ich := bs.2 + 1) (ls := P2 + 3) (la := P2 + 5)
     (claim := σ (.n st.claim)) y
-    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (li i)).1)
-    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (li i)).2)
+    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).1)
+    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).2)
     (fun i ↦ resSlow c (lvA i) (Pos i) (X i) (r i).lam
       (zeroOf (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t)))
     (fun i ↦ β i * ∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), (X i t * invW (lvA i) t))
@@ -323,13 +329,13 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   -- each level's terms
   have hterms : ∀ i < y,
       β i * (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), (X i t * invW (lvA i) t)) *
-          (resAll (lvA i) (D i) (hsv i) (Pos i) (li i)).1 +
+          (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).1 +
           resSlow c (lvA i) (Pos i) (X i) (r i).lam
             (zeroOf (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t)) =
         (r i).lam * (r i).lam *
           inducedWeight (r i).mu (r i).qs (powers (r i).lam (r i).qs.length) (ptFrom G T (r i).F) ∧
       β i * (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t) *
-          (resAll (lvA i) (D i) (hsv i) (Pos i) (li i)).2 =
+          (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).2 =
         T.prod * ((r i).lam ^ 2 * recH (r i) * (G.drop (r i).F).prod) ∧
       W i = (r i).lam * eqEval (r i).z0 (ptFrom G T (r i).F) := by
     intro i hi

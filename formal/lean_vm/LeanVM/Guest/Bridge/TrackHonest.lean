@@ -6,12 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Bridge.RetempPops
-public import LeanVM.Guest.EndComplete
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.Memory.DischargeX
-public import LeanVM.Guest.B1.Main.HintsX
-public import LeanVM.Guest.Budget.FinalP
+import LeanVM.Guest.EndComplete
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory
 
 /-!
 # The tree track on the honest tree
@@ -23,7 +20,6 @@ namespace LeanVM.Guest.Bridge
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode KFactsAll CntRetemp)
-open LeanVM.Guest.Budget (MainCompleteP)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
 

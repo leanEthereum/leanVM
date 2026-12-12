@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 /-!

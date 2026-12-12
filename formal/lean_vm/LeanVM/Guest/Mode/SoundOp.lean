@@ -1,6 +1,9 @@
 module
 
-public import LeanVM.Guest.Mode.SoundStep
+public import LeanVM.Guest.Mode.Abs
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 
 /-!
 # Words an instruction's immediates name

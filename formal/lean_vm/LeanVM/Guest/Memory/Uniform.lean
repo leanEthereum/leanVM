@@ -11,12 +11,15 @@ module
 
 public import LeanVM.Guest.Memory.Restrict
 public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.GuestFresh
-public import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Memory.Retemp
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.GuestWf
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.LowDef
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # Layouts and uniform placed completeness
@@ -139,7 +142,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

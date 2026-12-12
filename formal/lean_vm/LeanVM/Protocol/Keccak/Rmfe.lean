@@ -8,17 +8,17 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Parameters.MulN
+import LeanVM.Parameters.MulNPoly
 public import LeanVM.Protocol.Keccak.Linear
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 import LeanVM.ToMathlib.Finset
+import LeanVM.Parameters.Field
+import CompPoly.Data.MvPolynomial.Notation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Data.Nat.Bitwise
+public import Mathlib.Algebra.Polynomial.Degree.Defs
+public import Mathlib.Algebra.Polynomial.Eval.Defs
 
 /-!
 # The embedding
@@ -30,7 +30,8 @@ the parity of `mask_i ∧ (emb(u)·emb(v))` is `u_i ∧ v_i`. By bilinearity it 
 vectors:
 
 * `rmfeOk_lit` (kernel): for all `a, b, i < 16`, the parity of the masked coefficients of the
-  carry-less product `emb_a · emb_b` is `[i = a = b]`;
+  carry-less product `emb_a · emb_b` is `[i = a = b]`, the product taken natively (`clmulN`,
+  equal to the product of the bit lists, `natOfBits_mulGF2`);
 * `embP a`, the embedding as a polynomial over `E` with `0/1` coefficients, and `projE`, the
   projection of a polynomial with `E` coefficients (the masked sum of its coefficients);
 * `projE_embP_mul`: `projE_i (embP a · embP b) = [i = a = b]` in `E` (characteristic two:
@@ -43,7 +44,7 @@ vectors:
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset Polynomial
 
 @[expose] public section
 
@@ -105,14 +106,14 @@ def foldBits (m n : ℕ) : ℕ := n ^^^ (n >>> m)
 def parity64 (n : ℕ) : Bool :=
   (foldBits 1 (foldBits 2 (foldBits 4 (foldBits 8 (foldBits 16 (foldBits 32 n)))))).testBit 0
 
-/-- The embedding lemma on unit vectors, as a boolean: every mask below `2^47`, and each parity
-`parityL` taken in six folds of a number (`parityL_eq`), not one coefficient at a time. -/
+/-- The embedding lemma on unit vectors, as a boolean: every mask below `2^47` and every
+embedding below `2^24`, and each parity `parityL` taken in six folds of a number (`parityL_eq`),
+not one coefficient at a time, of the native carry-less product (`natOfBits_mulGF2`). -/
 def rmfeOk (emb proj : List ℕ) : Bool :=
   ((List.range 16).all fun i ↦ decide (proj.getD i 0 < 2 ^ 47)) &&
+  ((List.range 16).all fun a ↦ decide (emb.getD a 0 < 2 ^ 24)) &&
   (List.range 16).all fun a ↦ (List.range 16).all fun b ↦ (List.range 16).all fun i ↦
-    parity64 (proj.getD i 0 &&&
-        natOfBits (mulGF2 (bitsFrom (emb.getD a 0) 24) (bitsFrom (emb.getD b 0) 24))) ==
-      (i == a && a == b)
+    parity64 (proj.getD i 0 &&& clmulN (emb.getD a 0) (emb.getD b 0)) == (i == a && a == b)
 
 /-- **The embedding lemma**, checked by the kernel on the literals. -/
 theorem rmfeOk_lit : rmfeOk embedLit projectLit = true := by decide +kernel
@@ -167,17 +168,6 @@ private theorem parityL_eq {mask : ℕ} (hmask : mask < 2 ^ 47) (M : List Bool) 
   rw [parity64_eq, show 64 = 47 + 17 from rfl,
     parityLow_add_of_lt (Nat.and_le_left.trans_lt hmask), ← foldl_testBit, parityL]
   simp only [Nat.testBit_and, testBit_natOfBits]
-
-theorem rmfeOk_at {a b i : ℕ} (ha : a < 16) (hb : b < 16) (hi : i < 16) :
-    parityL (rmfeProject.getD i 0)
-      (mulGF2 (bitsFrom (rmfeEmbed.getD a 0) 24) (bitsFrom (rmfeEmbed.getD b 0) 24)) =
-        (i == a && a == b) := by
-  have h := rmfeOk_lit
-  rw [← rmfeEmbed_eq, ← rmfeProject_eq] at h
-  simp only [rmfeOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq,
-    decide_eq_true_eq] at h
-  rw [parityL_eq (h.1 i hi)]
-  exact h.2 a ha b hb i hi
 
 /-! ## Binary polynomials over `E` -/
 
@@ -254,6 +244,50 @@ theorem sum_bitE_xor (f : ℕ → Bool) (n : ℕ) :
   induction n with
   | zero => simp
   | succ n ih => rw [Finset.sum_range_succ, ih, List.range_succ, List.foldl_concat, bitE_xor]
+
+/-- A number of `24` bits as a binary polynomial over `E`: `bitsPoly`'s, cast. -/
+private theorem polyOfBits_bitsFrom {x : ℕ} (hx : x < 2 ^ 24) :
+    polyOfBits (bitsFrom x 24) = (bitsPoly x).map (Nat.castRingHom E) := by
+  ext c
+  rw [coeff_polyOfBits, bitsFrom_getD, coeff_map, coeff_bitsPoly]
+  by_cases hc : c < 24
+  · have : c < 64 := by omega
+    cases x.testBit c <;> simp [hc, this, bitE]
+  · have : x.testBit c = false :=
+      Nat.testBit_eq_false_of_lt (hx.trans_le (Nat.pow_le_pow_right two_pos (by omega)))
+    simp [hc, this, bitE]
+
+/-- In characteristic two, a natural number is its parity. -/
+private theorem natCast_eq_bitE (n : ℕ) : (n : E) = bitE (decide (n % 2 = 1)) := by
+  conv_lhs => rw [← Nat.mod_add_div n 2, Nat.cast_add, Nat.cast_mul, CharP.cast_eq_zero E 2,
+    zero_mul, add_zero]
+  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> simp [h, bitE]
+
+private theorem bitE_injective : Function.Injective bitE := by
+  intro a b h
+  cases a <;> cases b <;> simp_all [bitE]
+
+/-- **The product of two bit lists of `24` bits is the native carry-less one** (`clmulN`). -/
+theorem natOfBits_mulGF2 {x y : ℕ} (hx : x < 2 ^ 24) (hy : y < 2 ^ 24) :
+    natOfBits (mulGF2 (bitsFrom x 24) (bitsFrom y 24)) = clmulN x y := by
+  have h64 : 2 ^ 24 < w64 := by rw [w64_eq]; norm_num
+  refine Nat.eq_of_testBit_eq fun c ↦ ?_
+  rw [testBit_natOfBits, testBit_clmulN, Nat.mod_eq_of_lt (hx.trans h64),
+    Nat.mod_eq_of_lt (hy.trans h64)]
+  refine bitE_injective ?_
+  rw [← coeff_polyOfBits, polyOfBits_mulGF2, polyOfBits_bitsFrom hx, polyOfBits_bitsFrom hy,
+    ← Polynomial.map_mul, coeff_map, eq_natCast, natCast_eq_bitE]
+
+theorem rmfeOk_at {a b i : ℕ} (ha : a < 16) (hb : b < 16) (hi : i < 16) :
+    parityL (rmfeProject.getD i 0)
+      (mulGF2 (bitsFrom (rmfeEmbed.getD a 0) 24) (bitsFrom (rmfeEmbed.getD b 0) 24)) =
+        (i == a && a == b) := by
+  have h := rmfeOk_lit
+  rw [← rmfeEmbed_eq, ← rmfeProject_eq] at h
+  simp only [rmfeOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq,
+    decide_eq_true_eq] at h
+  rw [parityL_eq (h.1.1 i hi), natOfBits_mulGF2 (h.1.2 a ha) (h.1.2 b hb)]
+  exact h.2 a ha b hb i hi
 
 /-- **The embedding lemma over `E`**: the projection to bit `i` of `emb_a · emb_b` is
 `[i = a = b]`. -/

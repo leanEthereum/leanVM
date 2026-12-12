@@ -6,15 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Digest.CompleteSmall
+import LeanVM.Guest.B1.Da.Padding
+import LeanVM.Guest.B1.Digest.CompleteSmall
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
+import LeanVM.Guest.Data.ValNames.da_padding
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+public import Statement.LeanDa
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.NormNum
 
 /-!
 # `da_padding`, completely
@@ -28,13 +33,13 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
 /-- `da_padding`'s meaning gives its core IR, on a memory defined below `2^16`. -/
 def da_padding_complete_Spec : Prop :=
-  ∀ (rd : Reader), Sig.MemOK rd (2 ^ 16) → ∀ r : ℕ, 1 ≤ r → r ≤ LeanDa.maxRows →
+  ∀ (rd : Reader), (∀ i < 2 ^ 16, (rd (addressOfIndex i)).isSome) → ∀ r : ℕ, 1 ≤ r → r ≤ LeanDa.maxRows →
     coreProgram.Rel rd fn_idx% «da_padding» [gen ^ r] [gen ^ (LeanDa.maxRows - r)]
 
 theorem da_padding_body : Fn.body fn% «da_padding» = [

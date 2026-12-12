@@ -1,6 +1,11 @@
 module
 
 public import LeanVM.Ram.Compile
+import LeanVM.Ram.Steps
+import Mathlib.Order.Defs.LinearOrder
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.List.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The compiled program's size
@@ -516,6 +521,19 @@ theorem fieldOps_slots {s n B : ℕ} (h : s + n ≤ B + 1) (ops : List Operand)
     omega
   · exact hops off hm
 
+/-- The code of a subterm put in a slot: none for a leaf, the term's code otherwise. -/
+theorem size_subOf (ops : List Operand) (next pc : ℕ) (t : Term)
+    (h : isLeaf t = false → CostMachine.Program.size
+      (compileTerm L ops (next + 1) pc (.slot next) t).1 = sizeTerm (ops.map opSize) false t) :
+    CostMachine.Program.size (subOf (operand? L ops t) next
+        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
+      if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
+  by_cases hlf : isLeaf t = true
+  · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
+  · simp only [Bool.not_eq_true] at hlf
+    simp only [hlf, Bool.false_eq_true, ite_false, operand?_of_not_leaf hlf, subOf]
+    exact h hlf
+
 end Operands
 
 /-! ## A term's size -/
@@ -582,16 +600,10 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have ho := subOf_ops (next := next) hL (compileTerm L ops (next + 1) pc (.slot next) t) hops
       hc.self
       (by omega)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
-        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
-        if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
-      by_cases hlf : isLeaf t = true
-      · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
-      · simp only [Bool.not_eq_true] at hlf
-        simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc ⊢
-        simp only [operand?_of_not_leaf hlf, subOf]
-        exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
-          (show next ≤ B by omega) (by omega) (by omega)
+    have hsz := size_subOf ops next pc t fun hlf ↦ by
+      simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc
+      exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
+        (show next ≤ B by omega) (by omega) (by omega)
     simp only [compileTerm]
     generalize subOf (operand? L ops t) next (compileTerm L ops (next + 1) pc (.slot next) t) = r
       at ho hsz ⊢
@@ -613,16 +625,10 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
-        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
-        if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
-      by_cases hlf : isLeaf t = true
-      · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
-      · simp only [Bool.not_eq_true] at hlf
-        simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc ⊢
-        simp only [operand?_of_not_leaf hlf, subOf]
-        exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
-          (show next ≤ B by omega) (by omega) (by omega)
+    have hsz := size_subOf ops next pc t fun hlf ↦ by
+      simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc
+      exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
+        (show next ≤ B by omega) (by omega) (by omega)
     simp only [compileTerm]
     generalize subOf (operand? L ops t) next (compileTerm L ops (next + 1) pc (.slot next) t) = r
       at ho hl hsl hs hsz ⊢
@@ -670,16 +676,10 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
-        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
-        if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
-      by_cases hlf : isLeaf t = true
-      · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
-      · simp only [Bool.not_eq_true] at hlf
-        simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc ⊢
-        simp only [operand?_of_not_leaf hlf, subOf]
-        exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
-          (show next ≤ B by omega) (by omega) (by omega)
+    have hsz := size_subOf ops next pc t fun hlf ↦ by
+      simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc
+      exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
+        (show next ≤ B by omega) (by omega) (by omega)
     simp only [compileTerm]
     generalize subOf (operand? L ops t) next (compileTerm L ops (next + 1) pc (.slot next) t) = r
       at ho hl hsl hs hsz ⊢
@@ -740,16 +740,10 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     have hsl := subOf_isSlot L ops t next (compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
-        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
-        if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
-      by_cases hlf : isLeaf t = true
-      · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
-      · simp only [Bool.not_eq_true] at hlf
-        simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc ⊢
-        simp only [operand?_of_not_leaf hlf, subOf]
-        exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
-          (show next ≤ B by omega) (by omega) (by omega)
+    have hsz := size_subOf ops next pc t fun hlf ↦ by
+      simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc
+      exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
+        (show next ≤ B by omega) (by omega) (by omega)
     simp only [compileTerm]
     generalize subOf (operand? L ops t) next (compileTerm L ops (next + 1) pc (.slot next) t) = r
       at ho hl hsl hs hsz ⊢
@@ -781,16 +775,10 @@ theorem size_compileArgs (hL : SizeOK L B) :
       (length_compileTerm L ops (next + 1) pc (.slot next) t)
     have hs := subOf_snd (L := L) (ops := ops)
       (compileTerm_snd L ops (next + 1) pc (.slot next) t)
-    have hsz : CostMachine.Program.size (subOf (operand? L ops t) next
-        (compileTerm L ops (next + 1) pc (.slot next) t)).1 =
-        if isLeaf t then 0 else sizeTerm (ops.map opSize) false t := by
-      by_cases hlf : isLeaf t = true
-      · simp [operand?_of_leaf hlf, subOf, hlf, size_nil]
-      · simp only [Bool.not_eq_true] at hlf
-        simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc ⊢
-        simp only [operand?_of_not_leaf hlf, subOf]
-        exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
-          (show next ≤ B by omega) (by omega) (by omega)
+    have hsz := size_subOf ops next pc t fun hlf ↦ by
+      simp only [hlf, Bool.false_eq_true, ite_false] at hnext hpc
+      exact size_compileTerm hL ops (next + 1) pc (.slot next) t hc hops
+        (show next ≤ B by omega) (by omega) (by omega)
     simp only [compileArgs]
     generalize subOf (operand? L ops t) next (compileTerm L ops (next + 1) pc (.slot next) t) = r
       at hl hs hsz ⊢

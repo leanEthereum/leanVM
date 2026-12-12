@@ -19,9 +19,19 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
-    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
-    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells)\.", ".", line)
-    line = re.sub(r"!\[a (\d+), a (\d+), a (\d+), a (\d+)\]", r"\1 \2 \3 \4", line)
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m3 tail b8 cap out x0 x1 f`,
+    `f` the flags set, comma-separated, as the exporter names them (`odd`, `place=c`, ...; `-` for none)."""
+    m = re.fullmatch(r"LeanIsaInstruction\.keccak \(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\) "
+                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(pair \(a (\d+)\) \(a (\d+)\)\) "
+                     r"\(KeccakFlags\.mk \{ ?(.*?) ?\} rfl\)", line)
+    if m:
+        g = m.groups()
+        flags = []
+        for f in filter(None, (x.strip() for x in g[10].split(","))):
+            k, v = (x.strip() for x in f.split(":="))
+            flags.append(k if v == "true" else f"{k}={v.removeprefix('some ')}")
+        return " ".join([".keccak", *g[:10], ",".join(flags) or "-"])
+    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode)\.", ".", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
 
@@ -35,15 +45,15 @@ for path in sorted(bc.glob("Bytecode*.lean")):
     for m in re.finditer(r"def (f\d+c\d+) : List LeanIsaInstruction := \[\n(.*?)\]\n", text, re.S):
         chunks[m.group(1)] = [offset_form(l.strip().rstrip(",")) for l in m.group(2).splitlines() if l.strip()]
 ftext = (data / "LeanVM/Guest/Data/Functions.lean").read_text()
-for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  CompiledFunction.mk "([A-Za-z0-9_]+)" (\d+) (\d+) \[([^\]]*)\]', ftext):
+for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  data% CompiledFunction.mk "([A-Za-z0-9_]+)" (\d+) (\d+) \[([^\]]*)\]', ftext):
     fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
                 [c.strip().removeprefix("Offsets.") for c in m.group(5).split(",") if c.strip()]))
 table = ftext
 blocks = re.findall(r"f\d+c\d+", re.search(r"def blocks : List \(List LeanIsaInstruction\) := \[(.*?)\]",
                     (bc / "Bytecode.lean").read_text(), re.S).group(1))
-log_size = int(re.search(r"def logSize : ℕ := (\d+)", table).group(1))
-code_len = int(re.search(r"def codeLen : ℕ := (\d+)", table).group(1))
-order = re.findall(r"f(\d+)", re.search(r"def functions : List CompiledFunction := \[(.*?)\]", table, re.S).group(1))
+log_size = int(re.search(r"def logSize : Nat := (\d+)", table).group(1))
+code_len = int(re.search(r"def codeLen : Nat := (\d+)", table).group(1))
+order = re.findall(r"f(\d+)", re.search(r"def functions : List CompiledFunction := data% \[(.*?)\]", table, re.S).group(1))
 fns.sort()
 assert [str(i) for i, *_ in fns] == order, "function table order"
 assert blocks == [c for *_, cs in fns for c in cs], "the statement's blocks are not the functions' chunks in order"
@@ -90,11 +100,16 @@ def render(op):
     if k == ".jump":
         return f"JUMP   if fp[{t[1]}]≠0: pc=fp[{t[2]}], fp=fp[{t[3]}]"
     if k == ".keccak":
-        m0, m1, m2, m3, tail, b8, cap, out = t[1:9]
-        lay = lambda b: {"true": "odd", "false": "even"}[b]
-        cells = {".one": 1, ".two": 2, ".all": 13}[t[11]]
-        return (f"KECCAK fp[{out}..+{cells}] {lay(t[10])} = keccak_f(fp[{m0}],fp[{m1}],fp[{m2}],fp[{m3}], "
-                f"tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {lay(t[9])}")
+        m, tail, b8, cap, out, x = t[1:5], t[5], t[6], t[7], t[8], t[9:11]
+        set_ = {} if t[11] == "-" else dict((f.split("=") + ["true"])[:2] for f in t[11].split(","))
+        b = lambda key: "true" if key in set_ else "false"
+        # `place=c` is a placed write at byte `2c`, the Rust's `place: Some(2c)`
+        place = f"Some({2 * int(set_['place'])})" if "place" in set_ else "None"
+        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, out_odd: {b('outOdd')}, out_two: {b('outTwo')}, "
+                 f"out_all: {b('outAll')}, val: {b('val')}, place: {place} }}")
+        written = 13 if "outAll" in set_ else 2 if "outTwo" in set_ else 1
+        return (f"KECCAK fp[{out}..+{written}] = keccak_f({','.join(f'fp[{v}]' for v in m)}, tail=fp[{tail}..+4], "
+                f"b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{x[0]}..+2],fp[{x[1]}..+2]) {flags}")
     raise ValueError(op)
 
 

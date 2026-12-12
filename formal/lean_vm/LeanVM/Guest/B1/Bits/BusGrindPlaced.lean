@@ -9,8 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Bits.BusGrind
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Bits.GrindPlaced
+public import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Positivity
 
 /-!
 # `bus_grind_check`, placed

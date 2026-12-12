@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Facts

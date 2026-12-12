@@ -1,40 +1,28 @@
 module
 
 public import Statement.LeanVm
-import Common.Prob
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rom.Statement
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import Mathlib.Tactic
-public import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import LeanVM.Protocol.Rpm.Paths
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Verifier.Load
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-import Common.Keccak
 public import Common.Lanes
+public import Clean.Circuit.Explicit
+import VCVio.EvalDist.Monad.Basic
 
--- LeanVM/Protocol/Rpm/Coins.lean
-section
+/-!
+# The random-permutation experiment as a transfer game
+
+In order:
+
+* adversaries with coins do no better than deterministic ones (`exists_det`, `exists_det_rpm`),
+  and the random-permutation experiments bounded by deterministic ones (`rpmExperiment_le_det`);
+* the experiment as a game of `common`'s two-oracle transfer (`game`, `romAdv`).
+-/
+
+namespace LeanVM.RpmVcv
 
 @[expose] public section
 
 /-!
-# Adversaries with coins
+## Adversaries with coins
 
 Against an oracle that answers a coin uniformly, its state unchanged, and a query with a state
 that the old state, the query and the answer determine, an adversary with coins does no better
@@ -52,11 +40,10 @@ the best continuation at each answer. Two instances:
   which the proofs run (`detExperiment`, `detRun`).
 -/
 
+section
+
 open OracleComp OracleSpec
 open scoped ENNReal
-
-namespace LeanVM.Rpm
-
 open LeanVM.Semantics LeanVM.Protocol.Compile
 
 /-- Oracle calls, coins free. -/
@@ -161,7 +148,7 @@ noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (Prog
     (simulateQ KeccakCalls.randomOracle (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run adversaryCache
   return ((z, verdict), cache, adversaryCache)
 
-/-! ## The random-permutation experiments -/
+/-! ### The random-permutation experiments -/
 
 /-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Statement/LeanVm.lean`) on `π` and
 `π⁻¹`. -/
@@ -172,7 +159,8 @@ noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec Keccak
 no coins. -/
 abbrev DetAdversary : Type := OracleComp (Common.permutationOracleSpec KeccakState) (ProgramAndInput × Proof)
 
-/-- `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) for a deterministic adversary. -/
+/-- `knowledgeSoundnessExperimentVcv` (`LeanVM/Protocol/ExperimentVcv.lean`) for a deterministic
+adversary. -/
 noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeWithHash := do
   let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
   let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
@@ -242,7 +230,7 @@ theorem exists_det_rpm {α γ : Type} (g : α × (Common.PermutationEdges Keccak
 
 /-- **The experiment against an adversary with coins is bounded by a deterministic one's**:
 for every event, some deterministic adversary of as many queries to `π` and `π⁻¹`. -/
-theorem rpmExperiment_le_det {B : RandomPermutationAdversary} {Q : ℕ}
+theorem rpmExperiment_le_det {B : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) (E : ExperimentOutcomeWithHash → Prop) :
     ∃ A : DetAdversary, A.IsTotalQueryBound Q ∧
       Pr{let z ← soundnessExperimentWithHash B}[E z] ≤ Pr{let z ← detExperiment A}[E z] :=
@@ -265,19 +253,10 @@ theorem rpmRun_le_det {α β : Type} {B : OracleComp (unifSpec + Common.permutat
     simp only [detRun, map_bind, map_pure]
   rw [h, prEvent_map]
 
-end LeanVM.Rpm
-
 end
-
-end
-
--- LeanVM/Protocol/Rpm/Game.lean
-section
-
-@[expose] public section
 
 /-!
-# The experiment as a transfer game
+## The experiment as a transfer game
 
 `common`'s two-oracle transfer (`Common.keccak256_transfer2`) is stated for games
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
@@ -293,7 +272,7 @@ section
 * `cmap`: a cache of the byte oracles read on lanes.
 -/
 
-namespace LeanVM.Rpm
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -366,8 +345,8 @@ def cmap (c : HFS.QueryCache) :
     | .inl m => (c (.inl m)).map Digest256.ofRpm
     | .inr s => (c (.inr (KState.toRpm s))).map KState.ofRpm
 
-end LeanVM.Rpm
-
 end
 
 end
+
+end LeanVM.RpmVcv

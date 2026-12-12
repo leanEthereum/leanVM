@@ -1,16 +1,32 @@
 module
 
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import Mathlib.Algebra.MvPolynomial.Degrees
-public import Mathlib.Tactic
-public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.PDeriv
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerHensel.lean
-section
+public import Mathlib.FieldTheory.RatFunc.AsPolynomial
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# Hensel numerators
+# The chart of a factor
+
+[CWYZ26], Lemma 3.11 and Claim 4.9: the degree bound on a factor's Hensel numerators, applied in
+the chart at a generic point. In order:
+
+* Hensel numerators: a root's coefficients are the numerators, of bounded degree
+  (`totalDegree_numerators_le`);
+* the chart of a factor `R` and its coefficients (`chartRs`, `chartA`), which meet the numerators'
+  hypotheses, the separant being `∂_Z R`.
+-/
+
+namespace LeanVM.Protocol.Whir.AffineCombiner
+
+@[expose] public section
+
+/-!
+## Hensel numerators
 
 Let `Rs : A[W][U]` be a polynomial in a root increment `U` (outer variable) with coefficients in
 `A[W]`, `W` a parameter increment, and write `A_{a,b}` for the coefficient of `W^a U^b` and
@@ -27,13 +43,11 @@ clears every denominator: a root `E(W) = Σ e_i W^i` of `Rs(W, E(W)) = 0` gives
   `deg N_n ≤ 1 + (2n - 1)(h - 1)`, the bound of Lemma 3.11.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial Polynomial.UniversalHenselNumerator
 
-@[expose] public section
-
-/-! ## Correctness -/
+/-! ### Correctness -/
 
 section Correctness
 
@@ -154,7 +168,7 @@ theorem eq_numerators_of_root (Rs : Polynomial K[X]) (s : K) (hs : s ≠ 0)
 
 end Correctness
 
-/-! ## Degrees -/
+/-! ### Degrees -/
 
 section Degrees
 
@@ -258,15 +272,9 @@ theorem totalDegree_numerators_le (Rs : Polynomial (Polynomial (MvPolynomial σ 
 end Degrees
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
-
-end
-
--- LeanVM/Protocol/ToArkLib/Whir/AffineCombinerChart.lean
-section
 
 /-!
-# The chart of a factor
+## The chart of a factor
 
 [CWYZ26], Claim 4.9, in the coordinates of its proof: for `R ∈ L[X, Y, Z]`, the center
 is the indeterminate `T₀` of `K₀ = L(T₀)`, and the chart ring is `K₀[Y, V, Z]` (`ChartRing L`,
@@ -283,11 +291,9 @@ variables `0, 1, 2`). The shifted polynomial `chartRs R = R(T₀ + W, Y + V W, Z
   so does the separant.
 -/
 
-namespace LeanVM.Protocol.Whir.AffineCombiner
+section
 
 open Finset Polynomial
-
-@[expose] public section
 
 variable {L : Type*} [Field L]
 
@@ -307,7 +313,7 @@ noncomputable def chartRs (R : MvPolynomial (Fin 3) L) : Polynomial (Polynomial 
 noncomputable def chartA (R : MvPolynomial (Fin 3) L) (a b : ℕ) : ChartRing L :=
   ((chartRs R).coeff b).coeff a
 
-/-! ## A ring hom through `aeval` -/
+/-! ### A ring hom through `aeval` -/
 
 /-- A ring hom compatible with the structure maps from `L` commutes with `aeval`. -/
 theorem map_aeval_of_comm {S S' : Type*} [CommRing S] [CommRing S'] [Algebra L S]
@@ -326,7 +332,7 @@ theorem map_aeval_eq {S S' : Type*} [CommRing S] [CommRing S'] [Algebra L S] [Al
     φ (MvPolynomial.aeval f R) = MvPolynomial.aeval g R := by
   rw [map_aeval_of_comm φ hφ, show (fun i ↦ φ (f i)) = g from funext hfg]
 
-/-! ## Degrees -/
+/-! ### Degrees -/
 
 section Degrees
 
@@ -480,7 +486,7 @@ theorem chartA_totalDegree_le (R : MvPolynomial (Fin 3) L) {h : ℕ}
 
 end Degrees
 
-/-! ## Specialization -/
+/-! ### Specialization -/
 
 section Specialization
 
@@ -572,6 +578,7 @@ theorem chartA_zero_one_eq_zero (R : MvPolynomial (Fin 3) L) (h : chartA R 0 0 =
 end Specialization
 
 end
-end LeanVM.Protocol.Whir.AffineCombiner
 
 end
+
+end LeanVM.Protocol.Whir.AffineCombiner

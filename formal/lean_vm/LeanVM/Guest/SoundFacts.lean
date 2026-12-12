@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Checked.Static
-public import LeanVM.Guest.Emit.All
+import LeanVM.Guest.SoundBase
+import LeanVM.Guest.Emit.All
+public import LeanVM.Guest.CheckStaticSound
+public import LeanVM.Guest.Glob
+public import LeanVM.Guest.JumpTable
+import LeanVM.Guest.Checked.PowTree
 
 /-!
 # The checks' facts

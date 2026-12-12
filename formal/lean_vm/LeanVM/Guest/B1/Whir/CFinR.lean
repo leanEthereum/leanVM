@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.ResLoop
+import LeanVM.Guest.B1.Whir.ResLoop
+import Mathlib.Tactic.Ring
 
 /-!
 # The residual steps, in order
@@ -246,7 +247,7 @@ theorem osResQuery_ssa (pos bd ro hp ho vo ncols nhs hbits k : ℕ) (hn : 0 < nh
   have e : osResQuery pos bd ro hp ho vo ncols nhs hbits k =
       (osCp k pos :: osLd (k + 1) bd ro :: osAdd (k + 2) (k + 1) pos :: (c.1 ++ (ne.1 ++
         [osMul ne.2.2 c.2.1 ne.2.1])), c.2.2.1, ne.2.2, ne.2.2 + 1) := by
-    simp only [osResQuery, hc, hne, List.cons_append, List.nil_append, List.append_assoc]
+    simp only [osResQuery, hc, hne, List.cons_append, List.nil_append]
   rw [e]
   dsimp only
   refine ⟨.copy le_rfl hpos (.load (by omega) (by omega) (.add (by omega) (by omega) (by omega)
@@ -268,7 +269,7 @@ theorem osResSteps_ssa (pp bd ro hp ho vo ncols nhs hbits mu : ℕ) (hn : 0 < nh
         (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).2.2.1 <
           (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).2.2.2 ∧
         (∀ p o, (p, o) ∈ loadsOf (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).1 →
-          (p = pp ∧ o ∈ js) ∨ (p = bd ∧ ∃ s, s < ncols ∧ o = ro + s) ∨
+          (p = pp ∧ (o ∈ js ∨ ∃ j ∈ js, o = qFold + j)) ∨ (p = bd ∧ ∃ s, s < ncols ∧ o = ro + s) ∨
             (p = hp ∧ ∃ c, c < nhs ∧ o = ho + c))
   | [], h, hh, k, _, _, _, _, hh1, hh2 => ⟨.nil, hh1, hh2, by simp [osResSteps, loadsOf]⟩
   | j :: js, h, hh, k, hpp, hbd, hhp, hmu, hh1, hh2 => by
@@ -277,23 +278,28 @@ theorem osResSteps_ssa (pp bd ro hp ho vo ncols nhs hbits mu : ℕ) (hn : 0 < nh
     set q := osResQuery k bd ro hp ho vo ncols nhs hbits (k + 1) with hq
     have hq1 := q1.le
     obtain ⟨r1, r2, r3, r4⟩ := osResSteps_ssa pp bd ro hp ho vo ncols nhs hbits mu hn hc0 js
-      (q.2.2.2 + 1) (q.2.2.2 + 3) (q.2.2.2 + 4) (by omega) (by omega) (by omega) (by omega)
+      (q.2.2.2 + 1) (q.2.2.2 + 5) (q.2.2.2 + 6) (by omega) (by omega) (by omega) (by omega)
       (by omega) (by omega)
     refine ⟨?_, r2, r3, fun p o hm ↦ ?_⟩
     · simp only [osResSteps, osResStep, List.append_assoc, List.cons_append,
         List.nil_append, ← hq]
       exact .load le_rfl (by omega) (q1.append (.add le_rfl (by omega) q2 (.mul (by omega) (by omega)
-        (by omega) (.add (by omega) (by omega) (by omega) (.mul (by omega) (by omega) (by omega) r1)))))
+        (by omega) (.add (by omega) (by omega) (by omega) (.load (by omega) (by omega)
+        (.add (by omega) (by omega) (by omega) (.mul (by omega) (by omega) (by omega) r1)))))))
     · simp only [osResSteps, osResStep, List.cons_append, List.append_assoc, loadsOf,
         loadsOf_append, List.mem_cons, List.mem_append, Prod.mk.injEq, ← hq] at hm
       rcases hm with ⟨rfl, rfl⟩ | hm | hm | hm
-      · exact Or.inl ⟨rfl, by simp⟩
+      · exact Or.inl ⟨rfl, Or.inl (by simp)⟩
       · rcases q4 p o hm with ⟨hp', s, hs1, hs2, hs3⟩ | h'
         · exact Or.inr (Or.inl ⟨hp', s, by omega, hs3⟩)
         · exact Or.inr (Or.inr h')
-      · simp at hm
-      · rcases r4 p o hm with ⟨hp', ho'⟩ | h'
-        · exact Or.inl ⟨hp', by simp [ho']⟩
+      · obtain ⟨rfl, rfl⟩ := hm
+        exact Or.inl ⟨rfl, Or.inr ⟨j, by simp, rfl⟩⟩
+      · have hm : (p, o) ∈ loadsOf (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js (q.2.2.2 + 1)
+            (q.2.2.2 + 5) (q.2.2.2 + 6)).1 := by simpa using hm
+        rcases r4 p o hm with ⟨hp', ho' | ⟨j', hj', ho'⟩⟩ | h'
+        · exact Or.inl ⟨hp', Or.inl (by simp [ho'])⟩
+        · exact Or.inl ⟨hp', Or.inr ⟨j', by simp [hj'], ho'⟩⟩
         · exact Or.inr h'
 
 end

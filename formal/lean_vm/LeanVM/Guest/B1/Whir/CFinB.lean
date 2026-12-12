@@ -6,10 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Bases
 public import LeanVM.Guest.B1.Whir.CCalls
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The basis rows, honestly
@@ -253,16 +256,16 @@ theorem osBases_next (c : OsCfg) (tch bd ls la : ℕ) :
     exact le_trans (osBasisLv_next c tch bd ls la lvl lv k)
       (osBases_next c tch bd ls la rest (lvl + 1) _)
 
-theorem coordSrc_lt {tch : ℕ} {lv : OsLv} {t k : ℕ} (hf : osFch < k) (ht : tch < k) :
-    (coordSrc tch lv t).1 < k := by
+theorem coordSrc_lt {c : OsCfg} {tch : ℕ} {lv : OsLv} {t k : ℕ} (hf : (osFch c) < k) (ht : tch < k) :
+    (coordSrc c tch lv t).1 < k := by
   unfold coordSrc; split_ifs <;> assumption
 
 theorem basisIn_agree {rd : Reader} {σ σ' : Val} {c : OsCfg} {tch L k : ℕ} {lv : OsLv} {β : E}
-    {X : ℕ → E} (hk : 43 ≤ k) (htch : tch < k) (ha : AgreeBelow k σ σ')
+    {X : ℕ → E} (hk : osB c + 44 ≤ k) (htch : tch < k) (ha : AgreeBelow k σ σ')
     (h : BasisIn rd σ c tch L lv β X) : BasisIn rd σ' c tch L lv β X := by
   obtain ⟨h1, h2⟩ := h
-  refine ⟨by rwa [ha _ (by show 20 < k; omega)], fun t ht ↦ ⟨(h2 t ht).1, ?_⟩⟩
-  rw [ha _ (coordSrc_lt (by show 16 < k; omega) htch)]
+  refine ⟨by rwa [ha _ (by show osB c + 20 < k; omega)], fun t ht ↦ ⟨(h2 t ht).1, ?_⟩⟩
+  rw [ha _ (coordSrc_lt (by show osB c + 16 < k; omega) htch)]
   exact (h2 t ht).2
 
 theorem basisOut_agree {rd : Reader} {σ σ' : Val} {c : OsCfg} {bd ls la L k : ℕ} {lv : OsLv} {β : E}
@@ -296,7 +299,7 @@ def basesCV (c : OsCfg) (X : ℕ → ℕ → E) : List OsLv → ℕ → List (Li
 what it stores (`BasisOut`). -/
 theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : ℕ} {σ : Val}
     {β : E} {X : ℕ → E} (hiz : IsZeroC (HM M H)) (hpos : 1 ≤ lv.prefixLen + c.yrLog)
-    (hbd : bd < k) (hls : ls < k) (hla : la < k) (htch : tch < k) (hk : 43 ≤ k)
+    (hbd : bd < k) (hls : ls < k) (hla : la < k) (htch : tch < k) (hk : osB c + 44 ≤ k)
     (hm : ∀ C rd, HM M H C rd → BasisIn rd σ c tch lvl lv β X ∧ BasisOut rd σ c bd ls la lvl lv β X) :
     BlkA M H σ k (osBasisLv c tch bd ls la lvl lv k).2 (osBasisLv c tch bd ls la lvl lv k).1
       (fun σ' ↦ cvOf (osBasisLv c tch bd ls la lvl lv k).1 σ' =
@@ -305,7 +308,7 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
   set n := lv.prefixLen + c.yrLog with hn
   have hlen : (osBasisCoords c tch lvl lv).length = n := by simp [osBasisCoords, n]
   have hcs : ∀ t < n, (osBasisCoords c tch lvl lv).getD t coordD =
-      (lvl * ligColsCap + t, coordSrc tch lv t, vanishInv (lv.vanish + t)) :=
+      (lvl * ligColsCap + t, coordSrc c tch lv t, vanishInv (lv.vanish + t)) :=
     fun t ht ↦ osBasisCoords_getD ht
   unfold osBasisLv
   dsimp only
@@ -327,24 +330,24 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
   have hr2 := hr2 hne
   set r := osBasisRow bd cs k z (z + 2) (z + 3) with hr
   -- β
-  have hL : BlkA M H σ k (k + 1) [osLd k osBetas lvl] (fun σ' ↦ σ' (.n k) = β) :=
+  have hL : BlkA M H σ k (k + 1) [osLd k (osBetas c) lvl] (fun σ' ↦ σ' (.n k) = β) :=
     blk_lst [β] (by simp) fun C rd hH σ' ha hv ↦ by
       have v0 := hv 0 (by simp)
       simp only [List.getD_cons_zero, Nat.add_zero] at v0
       simp only [osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load]
-      rw [v0, ha _ (by show 20 < k; omega)]
+      rw [v0, ha _ (by show osB c + 20 < k; omega)]
       exact ⟨(hm C rd hH).1.1, rfl⟩
   -- the product
   have hA := BlkA.seq (M := M) (H := H) (by omega) haf1 hL.agree fun σ1 ha1 _ ↦
     osAfterRow_complete (M := M) (H := H) X (cs.map (·.2.1)) none (k + 1) σ1 (fun x hx ↦ by simp at hx)
       fun t ht ↦ by
         rw [List.length_map, hlen] at ht
-        have e : (cs.map (·.2.1)).getD t (0, 0) = coordSrc tch lv t := by
+        have e : (cs.map (·.2.1)).getD t (0, 0) = coordSrc c tch lv t := by
           rw [List.getD_eq_getElem _ _ (by simp [hlen]; exact ht), List.getElem_map,
             ← List.getD_eq_getElem _ coordD (by rw [hlen]; exact ht), hcs t ht]
         rw [e]
-        refine ⟨coordSrc_lt (by show 16 < k + 1; omega) (by omega), fun C rd hH ↦ ?_⟩
-        rw [ha1 _ (coordSrc_lt (by show 16 < k; omega) htch)]
+        refine ⟨coordSrc_lt (by show osB c + 16 < k + 1; omega) (by omega), fun C rd hH ↦ ?_⟩
+        rw [ha1 _ (coordSrc_lt (by show osB c + 16 < k; omega) htch)]
         exact ((hm C rd hH).1.2 t ht).2
   -- the flag
   have hZ := BlkA.seq (M := M) (H := H) (show k ≤ z by omega) (show z ≤ z + 3 by omega) hA.agree
@@ -373,13 +376,13 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
         (z + 3) σ2 (by omega) (by omega) (by omega) (by omega) e0 e2 fun t ht ↦ ?_
       rw [hlen] at ht
       rw [hcs t ht]
-      refine ⟨coordSrc_lt (by show 16 < z + 3; omega) (by omega), coef_div_ne ?_, fun C rd hH ↦ ?_⟩
+      refine ⟨coordSrc_lt (by show osB c + 16 < z + 3; omega) (by omega), coef_div_ne ?_, fun C rd hH ↦ ?_⟩
       · by_cases h0 : P = 0
         · exact Or.inr (zeroOf_eq_one h0)
         · exact Or.inl ⟨zeroOf_eq_zero h0,
             mul_ne_zero (prod_ne_factor h0 ht) ((hm C0 rd0 hH0).1.2 t ht).1⟩
       · obtain ⟨⟨-, hx⟩, ⟨hd, -⟩⟩ := hm C rd hH
-        rw [hk2 _ (coordSrc_lt (by show 16 < k; omega) htch), hk2 _ hbd]
+        rw [hk2 _ (coordSrc_lt (by show osB c + 16 < k; omega) htch), hk2 _ hbd]
         exact ⟨(hx t ht).2, hd t ht⟩
   -- the scale and the product stored
   have hS := BlkA.seq (M := M) (H := H) (show k ≤ r.2.2 by omega) (le_refl r.2.2) hR.agree
@@ -416,7 +419,7 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
 (`BasisIn`) and what it stores (`BasisOut`). -/
 theorem osBases_complete {c : OsCfg} {tch bd ls la : ℕ} (β : ℕ → E) (X : ℕ → ℕ → E)
     (hiz : IsZeroC (HM M H)) (hpos : ∀ lv : OsLv, 1 ≤ lv.prefixLen + c.yrLog) :
-    ∀ (levels : List OsLv) (lvl k : ℕ) (σ : Val), bd < k → ls < k → la < k → tch < k → 43 ≤ k →
+    ∀ (levels : List OsLv) (lvl k : ℕ) (σ : Val), bd < k → ls < k → la < k → tch < k → osB c + 44 ≤ k →
       (∀ i (hi : i < levels.length), ∀ C rd, HM M H C rd →
         BasisIn rd σ c tch (lvl + i) levels[i] (β (lvl + i)) (X (lvl + i)) ∧
           BasisOut rd σ c bd ls la (lvl + i) levels[i] (β (lvl + i)) (X (lvl + i))) →

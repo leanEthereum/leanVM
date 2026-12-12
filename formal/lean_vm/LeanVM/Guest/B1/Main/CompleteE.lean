@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.CompleteP
-public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # Callees whose every valid tree satisfies `Q`

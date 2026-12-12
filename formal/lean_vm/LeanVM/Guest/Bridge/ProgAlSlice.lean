@@ -6,19 +6,21 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignRun
+import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Tactic.Conv
 
 /-!
 # Slices
 
 A window handed the whole code walks it every time; for `main_loop2` that walk outweighs the window. Here a list of parts `L` (the code's chunks) is cut at **cuts** `(p, r)`, offset `r` of part `p`: `restL L c` is what is left from the cut, `slice L a b` what lies between two cuts, built from the parts it touches only (`slice_rest`: a slice then the rest from its end is the rest from its start). The pairing's windows (`CoreMode/PairSlice.lean`) and the frame walk's (`CoreMode/FrameSlice.lean`) read them.
 
-`AlignCtx.ofPacked`: the context from the cells packed ahead (`ofData_eq_ofPacked`), so a window builds the cell trie from the packed chunks, and one check equates them with the certificate's.
+`AlignCtx.ofPacked`: the context from the cells packed ahead (`ofData_eq_ofPacked`), so a window builds the cell trie from the packed chunks, and one check equates them with the certificate's, piece by piece (`packSt`, decided on its form by the recursor `packStK`).
 -/
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (PowTree Trie natSeq natSeq_eq)
 
 @[expose] public section
@@ -52,6 +54,12 @@ def packSt : List ℕ → ℕ → ℕ → List ℕ × ℕ × ℕ
   | c :: cs, j, acc => bif Nat.beq j 63 then (fun r ↦ (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j)) :: r.1, r.2)) (packSt cs 0 0)
       else packSt cs (Nat.succ j) (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j)))
 
+/-- `packSt` by the recursor (`packStK_eq`), for the kernel. -/
+noncomputable def packStK (l : List ℕ) : ℕ → ℕ → List ℕ × ℕ × ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ × ℕ × ℕ) (fun j acc ↦ ([], j, acc))
+    (fun c _ r j acc ↦ natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ r j a) (Prod.rec (fun l s ↦ (a :: l, s)) (r 0 0)) (Nat.beq j 63)) l
+
 end
 
 public section
@@ -64,6 +72,21 @@ theorem packGo_append : ∀ (l1 l2 : List ℕ) (j acc : ℕ),
     cases Nat.beq j 63
     · simp only [Bool.cond_false]; exact packGo_append cs l2 _ _
     · simp only [Bool.cond_true, List.cons_append]; rw [packGo_append cs l2 0 0]
+
+theorem packStK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packStK (c :: cs) j acc =
+    natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ packStK cs j a) (Prod.rec (fun l s ↦ (a :: l, s)) (packStK cs 0 0))
+        (Nat.beq j 63) := rfl
+
+theorem packStK_eq : ∀ (l : List ℕ) (j acc : ℕ), packStK l j acc = packSt l j acc
+  | [], _, _ => rfl
+  | c :: cs, j, acc => by
+    rw [packStK_cons, natSeq_eq]
+    simp only [packSt, natSeq_eq]
+    cases Nat.beq j 63
+    · exact packStK_eq cs _ _
+    · rw [packStK_eq cs 0 0]
+      rfl
 
 theorem ofData_eq_ofPacked (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool) (p : B2C.Plumb)
     (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) :

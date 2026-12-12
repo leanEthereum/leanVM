@@ -8,9 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B1.Whir.IsZeroDef
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `is_zero`

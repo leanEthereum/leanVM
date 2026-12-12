@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Budget.BoundedR
+public import LeanVM.Guest.Budget.Bounded
 
 /-!
 # Loops by trees of a predicate of the memory

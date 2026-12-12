@@ -7,7 +7,9 @@
 
 module
 
-public import Statement.LeanVmGuestCompleteness
+public import Statement.LeanVmGuest
+import Mathlib.Data.Nat.Notation
+import Batteries.Data.List.Perm
 
 /-!
 # The coverage plan
@@ -107,16 +109,17 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_count_le
     ∀ x, statement.claims.xmss.count x ≤ (witness.xmssSignatures.map (·.1)).count x +
       (witness.children.map fun child ↦ child.statement.claims.xmss.count x).sum := by
   intro x
-  have h := held.2.2.1.count_le x
+  have h := List.Subperm.count_le held.2.2.1 x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
 /-- Likewise for the leanSPHINCS claims. -/
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
     (held : SignatureClaimsHeld statement witness) :
-    ∀ x, statement.claims.sphincs.count x ≤ (witness.sphincsSignatures.map (·.1)).count x +
+    ∀ x, statement.claims.sphincs.count x ≤
+      (witness.sphincsSignatures.map (·.1)).count x +
       (witness.children.map fun child ↦ child.statement.claims.sphincs.count x).sum := by
   intro x
-  have h := held.2.2.2.count_le x
+  have h := List.Subperm.count_le held.2.2.2 x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
 end Held

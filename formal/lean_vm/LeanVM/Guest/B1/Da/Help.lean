@@ -7,12 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.Da.Tree
-public import LeanVM.Guest.B1.Da.Factors
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import LeanVM.Guest.B1.Da.LevelsSound
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # LeanDA's shared lemmas
 
-* `loop_params`: a checked loop's parameters;
+* `loopShape_params`: a checked loop's parameters;
 * `shift`: reading through `p·g^a·(g^j)^c` at `k` is reading `p` at `a + c·j + k`;
 * `leaves_of_reads`: leaves a `da_levels` run read (`ReadsAt` of their cells) are the nodes the
   memory holds;
@@ -31,7 +35,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader}
 
 /-- Unpacking a checked loop's parameters. -/
-theorem loop_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
+theorem loopShape_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
     {n : ℕ} (hlen : (coreProgram.getD j default).params.length = n) :
     (coreProgram.getD j default).params = (List.range n).map V.n := by
   have hs := hshape

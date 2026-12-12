@@ -4,6 +4,7 @@ public import LeanDa.Scheme
 public import Mathlib.LinearAlgebra.BilinearForm.Orthogonal
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Mathlib.LinearAlgebra.Dimension.Constructions
+public import Mathlib.LinearAlgebra.Lagrange
 
 /-!
 # The additive Reed-Solomon code at rate one half is self-dual
@@ -17,7 +18,10 @@ to zero. Corollary cor:rs-dual (`orthogonal_rsCode`): two codewords of degree be
 orthogonal, and the dimensions add up, so the code is its own dual. The novel basis spans the
 polynomials of `K[X]` of degree below `2^13` over `K`, so their monomials, which span those of
 `E[X]` over `E`: a word orthogonal to every `Xⱼ` on the domain is a codeword
-(`mem_rsCode_of_orthogonal`).
+(`mem_rsCode_of_orthogonal`). The statement's encoding, Lagrange's formula on the payload points,
+is the evaluation of Mathlib's Lagrange interpolant (`encodeRow_eq_interpolate`), a polynomial of
+degree below `2^13`, so a codeword (`encodeRow_mem`), and a codeword is the encoding of its first
+half (`encodeRow_firstHalf`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -27,20 +31,22 @@ open Polynomial Module
 
 namespace LeanDa
 
+open LeanVM.Parameters
+
 @[expose] public section
 
 /-! ## Bits of `K` -/
 
 theorem ofBits_add (a b : ℕ) : K.ofBits a + K.ofBits b = K.ofBits (a ^^^ b) := by
-  apply BF64.ext
-  simp [K.ofBits, BF64.add_def, BitVec.ofNat_xor]
+  apply K.ext
+  simp [BitVec.ofNat_xor]
 
 theorem ofBits_zero : K.ofBits 0 = 0 := rfl
 
 theorem ofBits_inj {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : K.ofBits a = K.ofBits b) :
     a = b := by
   have h' := congrArg (fun x : K ↦ x.toBitVec.toNat) h
-  simp only [K.ofBits, BF64.toBitVec_ofBitVec, BitVec.toNat_ofNat] at h'
+  simp only [K.toBitVec_ofBits, BitVec.toNat_ofNat] at h'
   rwa [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h'
 
 /-- Bit `c` of an element of `K`, a `GF(2)`-linear functional. -/
@@ -48,7 +54,7 @@ def bitAt (c : ℕ) : K →+ ZMod 2 where
   toFun x := if x.toBitVec.getLsbD c then 1 else 0
   map_zero' := by simp
   map_add' x y := by
-    simp only [BF64.add_def, BF64.toBitVec_ofBitVec, BitVec.getLsbD_xor]
+    simp only [K.add_def, K.toBitVec_ofBitVec, BitVec.getLsbD_xor]
     cases x.toBitVec.getLsbD c <;> cases y.toBitVec.getLsbD c <;> decide
 
 theorem zmod_two_cases (g : ZMod 2) : g = 0 ∨ g = 1 := by
@@ -64,9 +70,8 @@ theorem bitAt_smul (c : ℕ) (g : ZMod 2) (x : K) : bitAt c (g • x) = g * bitA
   rcases zmod_two_cases g with rfl | rfl <;> simp
 
 theorem bitAt_basis (c : ℕ) (d : Fin 16) : bitAt c (basis d) = if (d : ℕ) = c then 1 else 0 := by
-  have hd : (2 : ℕ) ^ (d : ℕ) < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) (by omega)
-  simp only [bitAt, basis, K.ofBits, AddMonoidHom.coe_mk, ZeroHom.coe_mk,
-    BF64.toBitVec_ofBitVec, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
+  simp only [bitAt, basis, AddMonoidHom.coe_mk, ZeroHom.coe_mk,
+    K.toBitVec_ofBits, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
   by_cases h : (d : ℕ) = c
   · subst h; simp [show (d : ℕ) < 64 by omega]
   · simp [h]
@@ -113,9 +118,6 @@ sums to zero. -/
 theorem sum_eval_eq_zero {F : Type*} [Field F] [DecidableEq F] (S : Finset F)
     (hsub : ∀ x ∈ S, ∀ y ∈ S, x - y ∈ S) {P : F[X]} (hP : P.natDegree + 1 < S.card) :
     ∑ x ∈ S, P.eval x = 0 := by
-  have hne : S.Nonempty := Finset.card_pos.mp (by omega)
-  obtain ⟨x₀, hx₀⟩ := hne
-  have h0 : (0 : F) ∈ S := by simpa using hsub x₀ hx₀ x₀ hx₀
   set c := ∏ d ∈ S.erase 0, d
   have hc : ∀ x ∈ S, ∏ y ∈ S.erase x, (x - y) = c := by
     intro x hx
@@ -276,13 +278,38 @@ theorem point_injOn :
   intro a _ b _ h
   exact Fin.ext (ofBits_inj (by omega) (by omega) (ι.injective h))
 
+/-- The polynomial of `E[X]` of degree below `2^13` taking the payload's values on the points
+`0 … 2^13 - 1`: Mathlib's Lagrange interpolant. -/
+noncomputable def interpolate (p : Payload) : E[X] :=
+  Lagrange.interpolate Finset.univ (fun a : Fin (2 ^ logK) ↦ ι (point a)) p
+
+/-- The statement's `ℓ_a` is Mathlib's Lagrange basis polynomial, evaluated. -/
+theorem lagrangeBasis_eq (a : Fin (2 ^ logK)) (x : K) :
+    ι (lagrangeBasis a x) =
+      (Lagrange.basis Finset.univ (fun a : Fin (2 ^ logK) ↦ ι (point a)) a).eval (ι x) := by
+  rw [lagrangeBasis, List.prod_ofFn, map_prod, Lagrange.basis, eval_prod,
+    ← Finset.mul_prod_erase _ _ (Finset.mem_univ a), ite_eq_left rfl, map_one, one_mul]
+  refine Finset.prod_congr rfl fun a' ha' ↦ ?_
+  rw [ite_eq_right (Finset.ne_of_mem_erase ha'), Lagrange.basisDivisor, eval_mul, eval_C, eval_sub,
+    eval_X, eval_C, ← map_sub, ← map_sub, CharTwo.sub_eq_add, CharTwo.sub_eq_add, map_mul,
+    map_inv₀, mul_comm]
+
+/-- **The statement's encoding is the Lagrange interpolant's values** on the domain. -/
+theorem encodeRow_eq_interpolate (p : Payload) (b : Fin (2 ^ 14)) :
+    encodeRow p b = (interpolate p).eval (ι (point b)) := by
+  rw [encodeRow, List.sum_ofFn, interpolate, Lagrange.interpolate_apply, eval_finsetSum]
+  refine Finset.sum_congr rfl fun a _ ↦ ?_
+  rw [eval_mul, eval_C, ← lagrangeBasis_eq, mul_comm]
+  rfl
+
 theorem interpolate_mem (p : Payload) : interpolate p ∈ degreeLT E (2 ^ 13) := by
   rw [mem_degreeLT]
   refine (Lagrange.degree_interpolate_lt (s := Finset.univ) (r := p) point_injOn).trans_eq ?_
   rw [Finset.card_univ, Fintype.card_fin]
 
 theorem encodeRow_mem (p : Payload) : encodeRow p ∈ rsCode :=
-  mem_rsCode.mpr ⟨interpolate p, interpolate_mem p, rfl⟩
+  mem_rsCode.mpr
+    ⟨interpolate p, interpolate_mem p, funext fun b ↦ (encodeRow_eq_interpolate p b).symm⟩
 
 /-- A codeword is the encoding of its first half. -/
 theorem encodeRow_firstHalf {w : Row} (hw : w ∈ rsCode) :
@@ -292,7 +319,7 @@ theorem encodeRow_firstHalf {w : Row} (hw : w ∈ rsCode) :
     refine (Lagrange.eq_interpolate_of_eval_eq _ point_injOn ?_ fun a _ ↦ rfl).symm
     simpa using mem_degreeLT.mp hP
   funext b
-  rw [encodeRow, hint]
+  rw [encodeRow_eq_interpolate, hint]
   rfl
 
 end

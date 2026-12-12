@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindows
-public import LeanVM.Guest.Word
+import Mathlib.Tactic.Positivity
 
 /-!
 # `decode_query_windows`' honest values (`guests/lean_ethereum.py`)
@@ -18,7 +18,8 @@ On a word `w`, the honest run hints each window as `g^n`, `n` the window's bits 
 shifted and cut). So:
 
 * position `j` is `qwPosOf d w j` (its `d` bits from `j·d`), its window `i`
-  `qwVal d cd (qwPosOf d w j) i`, and the `wins` run holds `qwRunW`, the positions' windows in order (`qwRunList`, `128 / d · qwN` words);
+  `qwVal d cd (qwPosOf d w j) i` (`qwVal_path`, `qwVal_cap`: six path bits, then the cap leaf's
+  index), and the `wins` run holds `qwRunW`, the positions' windows in order (`qwRunList`, `128 / d · qwN` words);
 * rest window `r` is `qwRestOf d w r`, the bits `qwRestWin d r` of the word;
 * the digits on tiles of an integer sum back to it (`tS_digits`): a position's windows to the
   position (`qw_pos_tS`), the positions and rest windows to the word (`qw_recon`).
@@ -27,7 +28,7 @@ shifted and cut). So:
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -53,6 +54,25 @@ theorem qw_eToNat_lt (x : E) : eToNat x < 2 ^ 128 := by
 
 theorem qwVal_lt (d cd q i : ℕ) : qwVal d cd q i < 2 ^ (qwWin d cd i).2 :=
   Nat.mod_lt _ (by positivity)
+
+/-- A path window is six bits of the position. -/
+theorem qwVal_path {d cd i : ℕ} (hi : i < qwNp d cd) (q : ℕ) :
+    qwVal d cd q i = q / 64 ^ i % 64 := by
+  have h : qwWin d cd i = (6 * i, 6) := by rw [qwWin, ite_neg' (by omega)]
+  rw [qwVal, h]
+  show q >>> (6 * i) % 2 ^ 6 = q / 64 ^ i % 64
+  rw [Nat.shiftRight_eq_div_pow, Nat.pow_mul]
+  rfl
+
+/-- The last window is the cap leaf's index, the position's bits above its path. -/
+theorem qwVal_cap {d cd q : ℕ} (hcd : cd ≤ d) (hq : q < 2 ^ d) :
+    qwVal d cd q (qwNp d cd) = q / 2 ^ (d - cd) := by
+  have h : qwWin d cd (qwNp d cd) = (d - cd, cd) := by rw [qwWin, ite_pos' rfl]
+  rw [qwVal, h]
+  show q >>> (d - cd) % 2 ^ cd = q / 2 ^ (d - cd)
+  rw [Nat.shiftRight_eq_div_pow]
+  refine Nat.mod_eq_of_lt ((Nat.div_lt_iff_lt_mul (by positivity)).mpr ?_)
+  rwa [← Nat.pow_add, Nat.add_sub_cancel' hcd]
 
 theorem qwVal_tile {d cd : ℕ} (hs : QwShape d cd) {i : ℕ} (hi : i < qwN d cd) (q : ℕ) :
     qwVal d cd q i = (q >>> qwOff d cd i) % 2 ^ (qwOff d cd (i + 1) - qwOff d cd i) := by

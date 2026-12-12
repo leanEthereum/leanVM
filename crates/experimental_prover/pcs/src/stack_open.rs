@@ -10,7 +10,8 @@
 //!   supported on `[offset, offset + 2^|low_point|)`, which may reach past the
 //!   committed lanes, as the OOD sample's does),
 //! - **ring-switched claims** ([`RingSwitchOpen`]): bit-MLE evaluation claims
-//!   on the packed sub-block `q_keccak = stack[offset .. offset + 2^qkeccak_vars]`,
+//!   on the packed sub-block `q_keccak = stack[offset .. offset + 2^qkeccak_vars]`, which
+//!   may also reach past the committed lanes,
 //!   reduced per claim by [`super::ring_switch::prove_prepare`] and the
 //!   deferred finish path to an inner-product
 //!   claim `<q_keccak, rs_eq_ind> = sumcheck_claim` against the transparent
@@ -150,7 +151,7 @@ pub fn open_batch_mixed_whir_stacked(
         "q_keccak offset must be 2^qkeccak_vars-aligned"
     );
     assert!(
-        ring.offset + qkeccak_len <= stack.len(),
+        ring.offset + qkeccak_len <= 1 << log_n,
         "q_keccak slice must fit inside the stack"
     );
     assert!(
@@ -165,7 +166,8 @@ pub fn open_batch_mixed_whir_stacked(
 
     // 1. Ring-switch reduction: prepare every claim's s_hat_v (the caller bound
     //    them upstream), then sample one shared linear map.
-    let qkeccak = &stack[ring.offset..ring.offset + qkeccak_len];
+    // The part of q_keccak the stack holds, zero past it.
+    let qkeccak = &stack[ring.offset.min(stack.len())..(ring.offset + qkeccak_len).min(stack.len())];
     let mut rs_states = Vec::with_capacity(ring.claims.len());
     for claim in &ring.claims {
         assert_eq!(
@@ -226,7 +228,7 @@ pub fn open_batch_mixed_whir_stacked(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     use crate::whir::{Dense, FoldChallenges};
     use crate::whir_lanes::LaneRounds;
@@ -239,7 +241,7 @@ mod tests {
     #[test]
     fn projected_lane_rounds_match_the_dense_rounds() {
         const LANE_ROUNDS: usize = 6;
-        let mut rng = Rng::new(0xBA515);
+        let mut rng = StdRng::seed_from_u64(0xBA515);
         for (lane_vars, lanes_count, qkeccak_vars) in [
             (6usize, 1usize, 6usize),
             (6, 3, 7),
@@ -254,7 +256,7 @@ mod tests {
             (16, 3, 17),
         ] {
             let lane_block = 1usize << lane_vars;
-            let mut stack: Vec<F64> = (0..lanes_count * lane_block).map(|_| F64(rng.next_u64())).collect();
+            let mut stack: Vec<F64> = (0..lanes_count * lane_block).map(|_| rng.random()).collect();
             // Runs of equal blocks across lane boundaries and the lane fold's tasks, changing in some lanes only.
             let block = 1usize << basis::LOW_VARS;
             for b in (1..stack.len() / block).filter(|&b| b % 5 != 0 && b % 7 != 3) {
@@ -269,25 +271,25 @@ mod tests {
                     offset,
                     claims: (0..2)
                         .map(|_| RingSwitchClaim {
-                            suffix_point: rng.ext_vec(qkeccak_vars),
+                            suffix_point: (0..qkeccak_vars).map(|_| rng.random()).collect(),
                             s_hat_v: None,
                         })
                         .collect(),
                 };
-                let coordinates = std::array::from_fn(|_| rng.ext());
+                let coordinates = rng.random();
                 let rs_outputs: Vec<_> = ring
                     .claims
                     .iter()
                     .map(|claim| {
                         let state =
                             ring_switch::prove_prepare(&stack[offset..offset + qkeccak_len], &claim.suffix_point, None);
-                        ring_switch::prove_finish_deferred(state, &coordinates, rng.ext())
+                        ring_switch::prove_finish_deferred(state, &coordinates, rng.random())
                     })
                     .collect();
                 let last_lane = (lanes_count - 1) * lane_block;
-                let shared = rng.ext_vec(lane_vars);
+                let shared: Vec<F128> = (0..lane_vars).map(|_| rng.random()).collect();
                 // Two claims on one low point at separated offsets: a pattern active on some blocks only.
-                let separated = rng.ext_vec(10);
+                let separated: Vec<F128> = (0..10).map(|_| rng.random()).collect();
                 let mut shapes = vec![
                     (1024, 10, Some(separated.clone())),
                     (6144, 10, Some(separated)),
@@ -313,11 +315,11 @@ mod tests {
                     .into_iter()
                     .map(|(offset, vars, point)| StackClaim::Point {
                         offset,
-                        low_point: point.unwrap_or_else(|| rng.ext_vec(vars)),
-                        value: rng.ext(),
+                        low_point: point.unwrap_or_else(|| (0..vars).map(|_| rng.random()).collect()),
+                        value: rng.random(),
                     })
                     .collect();
-                let lambdas = rng.ext_vec(claims.len());
+                let lambdas: Vec<F128> = (0..claims.len()).map(|_| rng.random()).collect();
 
                 // Oracle: the dense weight written out naively, one eq entry at a time.
                 let mut dense = vec![F128::ZERO; lane_block << LANE_ROUNDS];
@@ -360,8 +362,8 @@ mod tests {
                 };
                 for round in 0..LANE_ROUNDS {
                     let ch = FoldChallenges {
-                        alpha: rng.ext(),
-                        beta: rng.ext(),
+                        alpha: rng.random(),
+                        beta: rng.random(),
                     };
                     assert_eq!(lanes.table(), reference.table(), "{context}, round {round}");
                     reference.fold(&ch);

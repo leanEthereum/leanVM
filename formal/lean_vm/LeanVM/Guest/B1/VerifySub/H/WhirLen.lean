@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.Verifier.WhirTarget
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Protocol.Verifier.Deferred
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # The opening
@@ -138,11 +139,11 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
-  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF1600 e)
+  exact hp a (returns_of_runId e)
 
 namespace ChildSegs
 

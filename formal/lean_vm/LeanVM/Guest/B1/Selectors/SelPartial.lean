@@ -7,11 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTables
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
+import LeanVM.Guest.Data.ValNames.sel_partial_nibble__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Positivity
 
 /-!
 # `sel_partial_nibble`
@@ -28,7 +33,7 @@ nibble), the `g` values from `spC w`, entry `u` at `spG w u`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -95,24 +100,21 @@ def spBody (w : ℕ) : List Stmt :=
   if w = 0 then [.atom (.const (.n 5) (word 0 0)), .ret [.n 5]]
   else spPre w ⧺ [.ret [.n (spR w)]]
 
+/-- The parameters `spCheck` and `spFound` name. -/
+abbrev spParams : List V := [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"),
+    .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]
+
 /-- The function found by index is the template. -/
 noncomputable def spCheck (w : ℕ) : Bool :=
-  match coreProgram.find? (lName selPartialNibbleS w) with
-  | some fn => decide (fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]) && stmtsEqb fn.body (spBody w)
-  | none => false
+  fnIs coreProgram (lName selPartialNibbleS w) spParams
+    (spBody w)
 
 theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
     coreProgram.find? (lName selPartialNibbleS w) = some fn ∧
-      fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")] ∧ fn.body = spBody w := by
-  have h := List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw)
-  unfold spCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+      fn.params = spParams ∧ fn.body = spBody w := by
+  exact fnIs_sound (List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw))
 
 theorem spLevel_noRet (t : ℕ) : Stmt.noRetList (spLevel t) = true := by
   rw [spLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl

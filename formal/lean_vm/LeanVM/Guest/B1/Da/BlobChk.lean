@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Da.BlobDefs
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.Data.NameStrings
 

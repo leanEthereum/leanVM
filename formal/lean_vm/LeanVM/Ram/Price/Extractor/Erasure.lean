@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LocatorWht
-public import LeanVM.Protocol.Whir.Fast.Erasure
+public import LeanVM.Protocol.Whir.Fast.Subsets
 
 /-!
 # Price models: the erasure decoder

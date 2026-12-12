@@ -1,350 +1,248 @@
 module
 
-public import LeanVM.Guest.Fast.XmssTables
-public import LeanVM.Guest.Fast.LogG
-public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.XmssScheme
-public import LeanVM.Guest.Fast.XmssTablesCheck
-public import LeanVM.Guest.B1.Sig.XmssSegSound
+public import LeanVM.Guest.B1.Sig.XmssSig
+public import LeanVM.Guest.B1.Sig.XmssRef
+public import LeanVM.Guest.Fast.Owns
 
 /-!
-# leanXMSS's signature reader, computable
+# leanXMSS's cells, key and signature reader, computable
 
-The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2` (main 40f877dc,
-`B1/Sig/XmssSegT.lean`: `xSeg`, statements `9` to `321` of its body), so a signature is read off
-an iteration's frame `σ`, at the cells the template gives:
-
-* the leaf index from the four windows' dispatches: window `w`'s word `σ (.n (71 + w)) = g^k`,
-  `k < 256` its `8` bits (`lxIndex`);
-* per layer (bottom at base `88`, top at base `62094`): the randomizer `ρ`; chain `4p + r`'s
-  start in the arm `k` group `p`'s dispatch takes (its digit word `σ (.n (dg + p)) = g^k`), at the
-  group's base (`lxGroupBase`) plus its offset off the literal tables (`lxFold`, `lxRest`,
-  `lxTail`, `Fast/XmssTables.lean`); level `l`'s sibling in the arm window `2·layer + l / 8` takes
-  (`lxArmBase`, `lxSibAt`: arm `0` holds the window's output, the other arms one size).
-
-`xmssSigOfA T σ` reads it off the tables `T` as arrays (`XmssTabs`: the lanes of `g^k` and the
-chain-start tables), built once by the caller (`xmssTabs`); each dispatch's exponent is read once
-off the lanes (`logGTWith`).
-
-**`xmssSigOfN_eq`**: the reader is `xmssSigOf` (`B1/Sig/XmssSegSound.lean`), the signature the
-check's soundness reads: the arms' bases are numbers relative to their group's (`armBaseM_eq`,
-`lxArmOff_add`), the groups' bases `lxGroupBase` (`sSt_vb`), the chain starts the tables'
-(`sStart_eq`, the tables checked in `Fast/XmssTablesCheck.lean`), the path's arms one size apart
-after arm `0` (`lxArmB_zero`).
+The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2`, so what soundness reads
+(`B1/Sig/XmssSig.lean`) is read off an iteration's valuation `σ`, each name of the check's reference
+(`XName`) at the value of `main_loop2` that owns it in the link's map, a dispatch's arm the exponent
+of its word (`logGTWith`). The owners are a table (`XmssTabs.words`, `xWordName`): the claim's
+cells `c 0..7` (entries `0` to `7`), the windows `win 0..3` (`8` to `11`), the groups `grp 0..17`
+(`12` to `29`), the grid's edges `edge 0` (`30`), `edge 1` (`111`) and hinted cells `st 1..80`
+(`31` to `110`), the grid's terms read through them (`xGrid`, `xNameA`), the randomizer's words
+`rand 0..2` (`112` to `114`), the siblings' cells `sib 0..63` (`115` to `178`), the chains' hinted
+starts `start 0..143` (`179` to `322`, chain `i`'s at `2 i` and `2 i + 1`), then the claim's hinted
+`c 15` (`xC15Idx`), which the claim's third cell adds to `c 2`. `xmssSigOfA T σ` is `xSigOf` of the
+map's names (`xmssSigOfA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest.B1.Sig
 
 @[expose] public section
 
-/-- leanXMSS's tables, as arrays: the lanes of `g^k` (`gLanes`), the chain starts of group `0`,
-of groups `1` to `13` and of group `14` (`lxFold`, `lxRest`, `lxTail`). -/
+/-- leanXMSS's owner table, as an array, and the lanes of `g^k`. -/
 structure XmssTabs where
   lanes : List ℕ
-  fold : Array (Array ℕ)
-  rest : Array (Array ℕ)
-  tail : Array (Array ℕ)
+  words : Array ℕ
 
-/-- **leanXMSS's tables**, built from the literals. -/
-def xmssTabs : XmssTabs := ⟨gLanes, tabA lxFold, tabA lxRest, tabA lxTail⟩
+/-- The entry of the chains' start cell `k`. -/
+def xStartIdx (k : ℕ) : ℕ := 179 + k
 
-/-- Layer `layer`'s randomizer cell (`sRho`). -/
-def lxRhoCell (layer : ℕ) : ℕ := if layer = 0 then 88 else 62096
+/-- The entry of the claim's hinted `c 15`, after the chains' starts. -/
+def xC15Idx : ℕ := xStartIdx 144
 
-/-- Layer `layer`'s first digit word (`sCw`'s `dg`). -/
-def lxDigitBase (layer : ℕ) : ℕ := if layer = 0 then 110 else 62107
+/-- The number of entries. -/
+def xWordsSize : ℕ := xC15Idx + 1
 
-/-- Group `p`'s base, the groups' first at `vb0`: group `0` takes `2318` values, the others
-`2573`. -/
-def lxGroupBase (vb0 p : ℕ) : ℕ := if p = 0 then vb0 else vb0 + 2318 + 2573 * (p - 1)
+/-- The word at the value `T.words[j]`. -/
+def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
-/-- Group `p`'s table of chain starts. -/
-def lxGroupTab (T : XmssTabs) (p : ℕ) : Array (Array ℕ) :=
-  if p = 0 then T.fold else if p < 14 then T.rest else T.tail
+/-- The claim's eight cells, the third `c 2 + c 15`. -/
+def xCsA (T : XmssTabs) (σ : Val) : List E :=
+  (List.range 8).map fun i => if i = 2 then xWordA T σ 2 + xWordA T σ xC15Idx else xWordA T σ i
 
-/-- The arms the `15` dispatches of a layer take, its digit words from `dg`. -/
-def lxArmsTaken (lanes : List ℕ) (σ : Val) (dg : ℕ) : List ℕ :=
-  (List.range 15).map fun p ↦ logGTWith lanes (σ (.n (dg + p))) 256
+/-- Window `w`'s bits. -/
+def xWinA (T : XmssTabs) (σ : Val) (w : ℕ) : ℕ := logGTWith T.lanes (xWordA T σ (8 + w)) 256
 
-/-- Chain `i`'s start cell, the arms taken `ks`, the groups from `vb0`. -/
-def lxChainCell (T : XmssTabs) (ks : List ℕ) (vb0 i : ℕ) : ℕ :=
-  lxGroupBase vb0 (i / 4) + offAtA (lxGroupTab T (i / 4)) (i % 4) (ks.getD (i / 4) 0)
+/-- Group `g`'s byte. -/
+def xArmA (T : XmssTabs) (σ : Val) (g : ℕ) : ℕ := logGTWith T.lanes (xWordA T σ (12 + g)) 256
 
-/-- Window `w`'s base (`lxWindowT`'s). -/
-def lxWinBase (w : ℕ) : ℕ :=
-  if w = 0 then 37510 else if w = 1 then 49802 else if w = 2 then 99507 else 111799
+/-- The leaf index the windows spell. -/
+def xIdxA (T : XmssTabs) (σ : Val) : ℕ :=
+  xWinA T σ 0 + 2 ^ 8 * xWinA T σ 1 + 2 ^ 16 * xWinA T σ 2 + 2 ^ 24 * xWinA T σ 3
 
-/-- Arm `k`'s base in window `w`: arm `0` from the window's base plus `5`, its size `47` (`32` in
-the top window), the others `48` (`31`). -/
-def lxArmBase (w k : ℕ) : ℕ :=
-  lxWinBase w + 5 +
-    (if k = 0 then 0 else (if w = 3 then 32 else 47) + (if w = 3 then 31 else 48) * (k - 1))
+/-- Chain `i`'s digit. -/
+def xDigitA (T : XmssTabs) (σ : Val) (i : ℕ) : ℕ := byteDigit (xArmA T σ (i / 4)) (i % 4)
 
-/-- Level `r`'s hinted sibling in arm `k` of window `w`: levels `6` values apart (`4` in the
-top window), the sibling the level's fourth value (its first in the top window, the last level's
-third elsewhere). -/
-def lxSibAt (w k r : ℕ) : ℕ :=
-  if w = 3 then lxArmBase w k + 4 * r
-  else if r = 7 then lxArmBase w k + 6 * r + 2 else lxArmBase w k + 6 * r + 3
+/-- The entry of a grid's name: `edge 0` at `30`, `st k` at `30 + k`, `edge 1` at `111`. -/
+def xNameIdx : XName → Option ℕ
+  | .edge j => if j < 2 then some (30 + 81 * j) else none
+  | .st k => if 1 ≤ k ∧ k ≤ 80 then some (30 + k) else none
+  | _ => none
 
-/-- **A layer's signature, off the tables `T`**: the windows' arms `kw` given. -/
-def xPartA (T : XmssTabs) (kw : List ℕ) (layer : ℕ) (σ : Val) : LeanXmss.LayerSignature :=
-  let ks := lxArmsTaken T.lanes σ (lxDigitBase layer)
-  ⟨xv (σ (.n (lxRhoCell layer))),
-    fun i ↦ xv (σ (.n (lxChainCell T ks (lxDigitBase layer + 70) i.val))),
-    fun l ↦ xv (σ (.n (lxSibAt (2 * layer + l.val / 8) (kw.getD (2 * layer + l.val / 8) 0)
-      (l.val % 8))))⟩
+/-- The word of a grid's name, off the frame (`0` for another name). -/
+def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
+  match xNameIdx x with
+  | some j => xWordA T σ j
+  | none => 0
 
-/-- The leaf index from the windows' arms `kw` (`lxIndex`), below `2^32`. -/
-def lxLeafOf (kw : List ℕ) : ℕ :=
-  (kw.getD 0 0 + 256 * kw.getD 1 0 + 65536 * kw.getD 2 0 + 16777216 * kw.getD 3 0) % 2 ^ 32
+/-- Chain `i`'s value: its end in the grid at its top digit, else its hinted start. -/
+def xChainValueA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
+  if xDigitA T σ i = 3 then gridValue (fun k ↦ (xGrid k).eval (xNameA T σ)) i
+  else slotValue (xWordA T σ (xStartIdx (2 * i))) (xWordA T σ (xStartIdx (2 * i + 1)))
 
-theorem lxLeafOf_lt (kw : List ℕ) :
-    lxLeafOf kw < LeanXmss.lifetime :=
-  Nat.mod_lt _ (by norm_num)
+/-- The randomizer's bytes. -/
+def xRandBytesA (T : XmssTabs) (σ : Val) : List UInt8 :=
+  (xWordA T σ 112).toBytes ++
+    [(logGTWith T.lanes (xWordA T σ 113) 256).toUInt8, (logGTWith T.lanes (xWordA T σ 114) 256).toUInt8]
 
-/-- **The leanXMSS signature `main_loop2`'s iteration checks, off the tables `T`**, from its frame. -/
-def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.Signature :=
-  let kw := (List.range 4).map fun w ↦ logGTWith T.lanes (σ (.n (71 + w))) 256
-  ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, fun lay ↦ xPartA T kw lay.val σ⟩
+/-- **The leanXMSS signature `main_loop2`'s check reads**, off its valuation `σ`. -/
+def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.SignatureFields :=
+  ⟨⟨xIdxA T σ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
+    HashSig.ofLittleEndianBytes 18 (xRandBytesA T σ),
+    fun i ↦ HashSig.ofLittleEndianBytes 18 (xChainValueA T σ i.val),
+    fun z ↦ HashSig.ofLittleEndianBytes 18
+      (slotValue (xWordA T σ (115 + 2 * z.val)) (xWordA T σ (115 + (2 * z.val + 1))))⟩
 
-/-- **The leanXMSS signature `main_loop2`'s iteration checks**, off the tables built. -/
-def xmssSigOfN (σ : Val) : LeanXmss.Signature := xmssSigOfA xmssTabs σ
+/-! ## The readers are the names' -/
 
-/-! ## The reader is `xmssSigOf` -/
-
-theorem walksT_snd (W : WotsT) (slots : ℕ → ℕ → ℕ) (first k stride : ℕ) :
-    ∀ m r b, (walksT W slots first k stride m r b).2 = walkBase stride k r m b
-  | 0, _, _ => rfl
-  | m + 1, r, b => by
-      simp only [walksT, walkBase]
-      exact walksT_snd W slots first k stride m (r + 1) _
-
-theorem walkBase_add (stride k : ℕ) :
-    ∀ r j b c, walkBase stride k r j (b + c) = walkBase stride k r j b + c
-  | _, 0, _, _ => rfl
-  | r, j + 1, b, c => by
-      simp only [walkBase]
-      rw [show b + c + walkSize stride (k / 4 ^ r % 4) = b + walkSize stride (k / 4 ^ r % 4) + c by
-        omega]
-      exact walkBase_add stride k (r + 1) j _ c
-
-theorem lxArmNext_add (s n : ℕ) (fold : Bool) (k b c : ℕ) :
-    lxArmNext s n fold k (b + c) = lxArmNext s n fold k b + c := by
-  simp only [lxArmNext, walkBase_add]
-  split_ifs <;> omega
-
-theorem lxArmOff_add (s n : ℕ) (fold : Bool) :
-    ∀ k j b c, lxArmOff s n fold k j (b + c) = lxArmOff s n fold k j b + c
-  | _, 0, _, _ => rfl
-  | k, j + 1, b, c => by
-      simp only [lxArmOff, lxArmNext_add]
-      exact lxArmOff_add s n fold (k + 1) j _ c
-
-theorem armM_next (W : WotsT) (slots : ℕ → ℕ → ℕ) (first n : ℕ) (fold : Bool)
-    (prodIn encIn prodOut encOut : V) (k b : ℕ) :
-    (if k = 0 then (armM W slots first n fold prodIn encIn prodOut encOut k b).2 + 2
-      else (armM W slots first n fold prodIn encIn prodOut encOut k b).2) =
-      lxArmNext W.size n fold k b := by
-  unfold armM lxArmNext
-  dsimp only
-  cases fold <;> split_ifs <;> simp_all [walksT_snd]
-
-theorem armBaseM_eq (W : WotsT) (slots : ℕ → ℕ → ℕ) (first n : ℕ) (fold : Bool)
-    (prodIn encIn prodOut encOut : V) :
-    ∀ k j b, armBaseM W slots first n fold prodIn encIn prodOut encOut k j b =
-      lxArmOff W.size n fold k j b
-  | _, 0, _ => rfl
-  | k, j + 1, b => by
-      rw [armBaseM, lxArmOff, armM_next]
-      exact armBaseM_eq W slots first n fold prodIn encIn prodOut encOut (k + 1) j _
-
-theorem armsM_snd (W : WotsT) (slots : ℕ → ℕ → ℕ) (first n : ℕ) (fold : Bool)
-    (prodIn encIn prodOut encOut : V) :
-    ∀ m k b, (armsM W slots first n fold prodIn encIn prodOut encOut m k b).2 =
-      armBaseM W slots first n fold prodIn encIn prodOut encOut k m b
-  | 0, _, _ => rfl
-  | m + 1, k, b => by
-      simp only [armsM, armBaseM]
-      exact armsM_snd W slots first n fold prodIn encIn prodOut encOut m (k + 1) _
-
-/-- **The groups' bases**: group `0` takes `2318` values, the others `2573`. -/
-theorem sSt_vb {W : WotsT} (hW : W.size = 1) (vb0 : ℕ) :
-    ∀ p ≤ 14, (sSt W vb0 p).2.2 = lxGroupBase vb0 p
-  | 0, _ => by simp [sSt, lxGroupBase]
-  | p + 1, hp => by
-      have ih := sSt_vb hW vb0 p (by omega)
-      simp only [sSt, sGroupArms, armsM_snd, armBaseM_eq, hW, ih]
-      rw [show lxGroupBase vb0 p + 6 = 6 + lxGroupBase vb0 p by omega, lxArmOff_add]
-      rcases p with _ | p
-      · rw [show lxN 0 = 4 from rfl, show ((0 : ℕ) == 0) = true from rfl, lxGroup0_size]
-        simp [lxGroupBase]
-        omega
-      · have hn : lxN (p + 1) = 4 := by simp only [lxN]; split <;> omega
-        have hb : (p + 1 == 0) = false := rfl
-        rw [hn, hb, lxGroup_size]
-        simp [lxGroupBase]
-        omega
-
-/-- Group `p`'s table of chain starts. -/
-def lxTabOf (p : ℕ) : List (List ℕ) := if p = 0 then lxFold else if p < 14 then lxRest else lxTail
-
-theorem lxTabOf_eq {p : ℕ} (hp : p ≤ 14) : lxTabOf p = lxRows (lxN p) (p == 0) := by
-  rcases p with _ | p
-  · exact lxFold_eq
-  · have hb : (p + 1 == 0) = false := rfl
-    by_cases h : p + 1 < 14
-    · simp only [lxTabOf, lxN, h, hb, Nat.add_one_ne_zero, ↓reduceIte]
-      exact lxRest_eq
-    · simp only [lxTabOf, lxN, h, hb, Nat.add_one_ne_zero, ↓reduceIte]
-      exact lxTail_eq
-
-theorem lxRowAux_getD (s n : ℕ) (fold : Bool) (r : ℕ) :
-    ∀ m k a j, j < m →
-      (lxRowAux s n fold r m k a).getD j 0 = lxStartRel s fold (k + j) (lxArmOff s n fold k j a) r
-  | 0, _, _, _, h => absurd h (by omega)
-  | m + 1, k, a, 0, _ => by simp [lxRowAux, lxArmOff]
-  | m + 1, k, a, j + 1, h => by
-      simp only [lxRowAux, List.getD_cons_succ, lxArmOff]
-      rw [lxRowAux_getD s n fold r m (k + 1) _ j (by omega), show k + 1 + j = k + (j + 1) by omega]
-
-theorem offAt_lxRows {n : ℕ} {fold : Bool} {r k : ℕ} (hr : r < n) (hk : k < 256) :
-    offAt (lxRows n fold) r k = lxStartRel 1 fold k (lxArmOff 1 n fold 0 k 6) r := by
-  unfold offAt lxRows
-  have h1 : ((List.range n).map fun r ↦ lxRowAux 1 n fold r 256 0 6).getD r [] =
-      lxRowAux 1 n fold r 256 0 6 := by
-    simp [List.getD_eq_getElem?_getD, hr]
-  rw [h1, lxRowAux_getD 1 n fold r 256 0 6 k hk, Nat.zero_add]
-
-theorem armStart_cell {W : WotsT} (hW : W.size = 1) (vb0 p r k : ℕ) (hp : p ≤ 14) :
-    armStart W (slotsT W (p == 0) (sSt W vb0 p).2.2) (p == 0) k
-      (armBaseM W (slotsT W (p == 0) (sSt W vb0 p).2.2) (4 * p) (lxN p) (p == 0) (sSt W vb0 p).1
-        (sSt W vb0 p).2.1 (prodT W (p == 0) (lxN p) (sSt W vb0 p).2.2)
-        (encT W (p == 0) (lxN p) (sSt W vb0 p).2.2) 0 k ((sSt W vb0 p).2.2 + 6)) r =
-      .n (lxGroupBase vb0 p + lxStartRel 1 (p == 0) k (lxArmOff 1 (lxN p) (p == 0) 0 k 6) r) := by
-  rw [armBaseM_eq, sSt_vb hW vb0 p hp, hW,
-    show lxGroupBase vb0 p + 6 = 6 + lxGroupBase vb0 p by omega, lxArmOff_add]
-  unfold armStart walkStartV lxStartRel slotsT groupStart chainStride
-  rw [hW]
-  generalize lxArmOff 1 (lxN p) (p == 0) 0 k 6 = A
-  generalize lxGroupBase vb0 p = G
-  generalize (p == 0) = fold
-  split_ifs <;> congr 1 <;> (try rw [walkBase_add]) <;> omega
-
-/-- **Chain `i`'s start cell** is its group's base plus the table's offset. -/
-theorem sStart_eq {W : WotsT} (hW : W.size = 1) (σ : Val) (dg vb0 i : ℕ) (hi : i < 58) :
-    sStart W σ dg vb0 i =
-      .n (lxGroupBase vb0 (i / 4) + offAt (lxTabOf (i / 4)) (i % 4) (sK σ dg (i / 4))) := by
-  have hp : i / 4 ≤ 14 := by omega
-  have hr : i % 4 < lxN (i / 4) := by unfold lxN; split <;> omega
-  have hk : sK σ dg (i / 4) < 256 := logG_lt _ (by norm_num)
-  rw [lxTabOf_eq hp, offAt_lxRows hr hk]
-  exact armStart_cell hW vb0 (i / 4) (i % 4) _ hp
-
-theorem lxArmSize_pos (w k : ℕ) (hk : k ≠ 0) : lxArmSize w k = lxArmSize w 1 := by
-  simp [lxArmSize, hk]
-
-theorem lxArmB_succ (w : ℕ) : ∀ j k b, k ≠ 0 → lxArmB w k j b = b + lxArmSize w 1 * j
-  | 0, _, b, _ => by simp [lxArmB]
-  | j + 1, k, b, hk => by
-      rw [lxArmB, lxArmB_succ w j (k + 1) _ (by omega), lxArmSize_pos w k hk]
-      ring
-
-/-- **Arm `k`'s base in window `w`** (`lxArmB`'s, from the window's base). -/
-theorem lxArmB_zero {w : ℕ} (hw : w < 4) (k : ℕ) :
-    lxArmB w 0 k (lxWinBase w + 5) = lxArmBase w k := by
-  rcases k with _ | j
-  · simp [lxArmB, lxArmBase]
-  · rw [lxArmB, lxArmB_succ w j 1 _ one_ne_zero]
-    unfold lxArmBase lxArmSize lxStride lxLastNext
-    interval_cases w <;> simp <;> ring
-
-theorem lxSibF_eq (σ : Val) {w : ℕ} (hw : w < 4) (k r : ℕ) {b : ℕ} (hb : b = lxWinBase w) :
-    lxSibF σ w (lxArmB w 0 k (b + 5)) r = σ (.n (lxSibAt w k r)) := by
-  subst hb
-  rw [lxArmB_zero hw]
-  unfold lxSibF lxSibCell lxStride lxSibAt
-  congr 2
-  split_ifs <;> omega
-
-/-- Level `l`'s sibling cell. -/
-theorem sSibAt_eq (σ : Val) {layer b l : ℕ} (hL : layer < 2) (hl : l < 16)
-    (h0 : (sLeafK layer b).2.1 = lxWinBase (2 * layer))
-    (h1 : (sWin0 layer b).2.1 = lxWinBase (2 * layer + 1)) :
-    sSibAt σ layer b l = σ (.n (lxSibAt (2 * layer + l / 8) (sKw σ (2 * layer + l / 8)) (l % 8))) := by
-  unfold sSibAt
-  split_ifs with h
-  · rw [show l / 8 = 0 by omega, show l % 8 = l by omega, Nat.add_zero]
-    exact lxSibF_eq σ (by omega) _ _ h0
-  · rw [show l / 8 = 1 by omega, show l % 8 = l - 8 by omega]
-    exact lxSibF_eq σ (by omega) _ _ h1
-
-theorem kw_getD (σ : Val) {w : ℕ} (hw : w < 4) :
-    ((List.range 4).map fun w ↦ logGTWith gLanes (σ (.n (71 + w))) 256).getD w 0 = sKw σ w := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hw]
-  simp only [Option.map_some, Option.getD_some]
-  rw [logGTWith_gLanes, ← logG_eq_logGT _ (le_refl _)]
+theorem xSigFields_congr {a a' : LeanXmss.LeafIndex} {b b' : HashSig.Randomizer}
+    {c c' : LeanXmss.ChainIndex → HashSig.Digest} {e e' : Fin LeanXmss.logLifetime → HashSig.Digest}
+    (ha : a = a') (hb : b = b') (hc : c = c') (he : e = e') :
+    LeanXmss.SignatureFields.mk a b c e = ⟨a', b', c', e'⟩ := by
+  subst ha hb hc he
   rfl
 
-theorem lxArmsTaken_getD (σ : Val) (dg : ℕ) {p : ℕ} (hp : p < 15) :
-    (lxArmsTaken gLanes σ dg).getD p 0 = sK σ dg p := by
-  unfold lxArmsTaken
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hp]
-  simp only [Option.map_some, Option.getD_some]
-  rw [logGTWith_gLanes, ← logG_eq_logGT _ (le_refl _)]
-  rfl
+/-- The name of `words`' entry `j`. -/
+def xWordName (j : ℕ) : Option XName :=
+  if j < 8 then some (.c j) else if j < 12 then some (.win (j - 8))
+  else if j < 30 then some (.grp (j - 12)) else if j = 30 then some (.edge 0)
+  else if j < 111 then some (.st (j - 30)) else if j = 111 then some (.edge 1)
+  else if j < 115 then some (.rand (j - 112)) else if j < 179 then some (.sib (j - 115))
+  else if j < xC15Idx then some (.start (j - 179))
+  else if j = xC15Idx then some (.c 15)
+  else none
 
-theorem lxGroupTab_eq (p : ℕ) : lxGroupTab xmssTabs p = tabA (lxTabOf p) := by
-  unfold lxGroupTab lxTabOf xmssTabs
-  split_ifs <;> rfl
+/-- **The tables hold the map's owners** of every name the readers read. -/
+structure XmssOwn (m : Map XName) (T : XmssTabs) : Prop where
+  lanes : T.lanes = gLanes
+  words : ∀ j < xWordsSize, ∀ x, xWordName j = some x → OwnsIn m (T.words.getD j 0) x
 
-/-- **A layer's signature**, off the tables, is `sPart`'s. -/
-theorem xPartA_eq (σ : Val) {layer b : ℕ} (hL : layer < 2) (hρ : sRho layer b = .n (lxRhoCell layer))
-    (hA : sA layer b + 6 = lxDigitBase layer)
-    (h0 : (sLeafK layer b).2.1 = lxWinBase (2 * layer))
-    (h1 : (sWin0 layer b).2.1 = lxWinBase (2 * layer + 1)) :
-    xPartA xmssTabs ((List.range 4).map fun w ↦ logGTWith gLanes (σ (.n (71 + w))) 256) layer σ =
-      sPart layer b σ := by
-  unfold xPartA sPart
-  dsimp only
-  rw [LeanXmss.LayerSignature.mk.injEq]
-  refine ⟨by rw [hρ], funext fun i ↦ ?_, funext fun l ↦ ?_⟩
-  · rw [sStart_eq (W := sW layer b) rfl σ _ _ i.val i.2, hA]
-    unfold lxChainCell
-    rw [lxGroupTab_eq, offAtA_tabA]
-    simp only [xmssTabs]
-    rw [lxArmsTaken_getD σ _ (by have := i.2; simp only [LeanXmss.chainCount] at this; omega)]
-  · have hl : l.val < 16 := l.2
-    rw [sSibAt_eq σ hL hl h0 h1, kw_getD σ (by omega)]
+theorem xNameIdx_spec {x : XName} {j : ℕ} (h : xNameIdx x = some j) :
+    j < xWordsSize ∧ xWordName j = some x := by
+  cases x <;> simp only [xNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
+    reduceCtorEq] at h
+  case edge e =>
+    obtain ⟨he, rfl⟩ := h
+    obtain _ | _ | e := e
+    · exact ⟨by decide, by decide⟩
+    · exact ⟨by decide, by decide⟩
+    · omega
+  case st k =>
+    obtain ⟨⟨h1, h80⟩, rfl⟩ := h
+    exact ⟨by unfold xWordsSize xC15Idx xStartIdx; omega, by
+      simp [xWordName, show ¬ 30 + k < 8 by omega, show ¬ 30 + k < 12 by omega,
+        show ¬ 30 + k < 30 by omega, show k ≠ 0 by omega, show 30 + k < 111 by omega]⟩
 
-/-- **The reader is `xmssSigOf`**: off the tables built, the leanXMSS signature `main_loop2`'s
-iteration checks is the one its soundness reads (`B1/Sig/XmssSegSound.lean`). -/
-theorem xmssSigOfN_eq (σ : Val) : xmssSigOfN σ = xmssSigOf σ := by
-  unfold xmssSigOfN xmssSigOfA xmssSigOf
-  dsimp only
-  rw [LeanXmss.Signature.mk.injEq]
-  refine ⟨Fin.ext ?_, funext fun lay ↦ ?_⟩
-  · show lxLeafOf _ = lxIndex (sKw σ)
-    have hlt := lxIndex_lt (k := sKw σ) (fun w _ ↦ sKw_lt σ w)
-    unfold lxIndex at hlt ⊢
-    unfold lxLeafOf
-    simp only [xmssTabs]
-    rw [kw_getD σ (by norm_num : 0 < 4), kw_getD σ (by norm_num : 1 < 4),
-      kw_getD σ (by norm_num : 2 < 4), kw_getD σ (by norm_num : 3 < 4)]
-    exact Nat.mod_eq_of_lt hlt
-  · obtain ⟨v, hv⟩ := lay
-    have hv2 : v < 2 := hv
-    simp only [xmssTabs]
-    interval_cases v
-    · simp only [show (⟨0, hv⟩ : LeanXmss.Layer) = LeanXmss.bottomLayer from rfl, ↓reduceIte]
-      exact xPartA_eq σ (by norm_num) rfl rfl (by rw [lxLeafK0]; rfl) (by rw [lxWin00]; rfl)
-    · have hne : (⟨1, hv⟩ : LeanXmss.Layer) ≠ LeanXmss.bottomLayer :=
-        fun h ↦ absurd (congrArg Fin.val h) (by simp [LeanXmss.bottomLayer])
-      simp only [hne, ↓reduceIte, lxLayer0_end]
-      exact xPartA_eq σ (by norm_num) rfl rfl (by rw [lxLeafK1]; rfl) (by rw [lxWin01]; rfl)
+/-- The grid's cells a chain reads hold only names the table holds. -/
+theorem xGrid_names : ∀ k < 82, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide
+
+section Eq
+
+variable {m : Map XName} (hd : distinct m.ent 0 = true) {T : XmssTabs} (hT : XmssOwn m T)
+  (σ : Val)
+
+include hd hT
+
+theorem xWordA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j = some x) :
+    xWordA T σ j = m.rho σ x :=
+  (owns_rho hd σ (hT.words j hj x hx)).symm
+
+/-- A word's arm off the lanes is `logG` of its name. -/
+theorem xLogA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j = some x) :
+    logGTWith T.lanes (xWordA T σ j) 256 = logG (m.rho σ x) 256 := by
+  rw [hT.lanes, xWordA, logGTWith_owns hd σ (hT.words j hj x hx)]
+
+/-- **The cells reader is the names'.** -/
+theorem xCsA_eq : xCsA T σ = xCs (m.rho σ) := by
+  have hw : ∀ j < 8, xWordA T σ j = m.rho σ (.c j) := fun j hj =>
+    xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega) (by simp [xWordName, hj])
+  have h15 : xWordA T σ xC15Idx = m.rho σ (.c 15) :=
+    xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx; omega) (by decide)
+  simp only [xCsA, xCs, xClaimCells, xC2, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
+    List.map_nil, List.cons_append, Tm.eval, hw 0 (by omega), hw 1 (by omega), hw 2 (by omega), hw 3 (by omega),
+    hw 4 (by omega), hw 5 (by omega), hw 6 (by omega), hw 7 (by omega), h15,
+    Nat.reduceEqDiff, ↓reduceIte]
+
+theorem xWinA_eq {w : ℕ} (hw : w < 4) : xWinA T σ w = xWin (m.rho σ) w :=
+  xLogA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
+    (by simp [xWordName, show ¬ 8 + w < 8 by omega, show 8 + w < 12 by omega])
+
+theorem xArmA_eq {g : ℕ} (hg : g < 18) : xArmA T σ g = xArm (m.rho σ) g :=
+  xLogA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
+    (by simp [xWordName, show ¬ 12 + g < 8 by omega, show ¬ 12 + g < 12 by omega,
+      show 12 + g < 30 by omega])
+
+theorem xIdxA_eq : xIdxA T σ = xIdx (m.rho σ) := by
+  unfold xIdxA xIdx
+  rw [xWinA_eq hd hT σ (by omega), xWinA_eq hd hT σ (by omega), xWinA_eq hd hT σ (by omega),
+    xWinA_eq hd hT σ (by omega)]
+
+theorem xDigitA_eq {i : ℕ} (hi : i < 72) : xDigitA T σ i = xDigit (m.rho σ) i := by
+  unfold xDigitA xDigit
+  rw [xArmA_eq hd hT σ (by omega)]
+
+theorem xNameA_eq {x : XName} (hx : (xNameIdx x).isSome) : xNameA T σ x = m.rho σ x := by
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨hl, hn⟩ := xNameIdx_spec hj
+  rw [xNameA, hj]
+  exact xWordA_eq hd hT σ hl hn
+
+theorem xGridA_eq {k : ℕ} (hk : k < 82) : (xGrid k).eval (xNameA T σ) = (xGrid k).eval (m.rho σ) :=
+  tmEval_congr _ fun x hx ↦ xNameA_eq hd hT σ (xGrid_names k hk x hx)
+
+theorem xSibA_eq {k : ℕ} (hk : k < 64) : xWordA T σ (115 + k) = m.rho σ (.sib k) :=
+  xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
+    (by simp [xWordName, show ¬ 115 + k < 8 by omega, show ¬ 115 + k < 12 by omega,
+      show ¬ 115 + k < 30 by omega, show 115 + k ≠ 30 by omega, show ¬ 115 + k < 111 by omega,
+      show 115 + k ≠ 111 by omega, show ¬ 115 + k < 115 by omega, show 115 + k < 179 by omega])
+
+theorem xStartA_eq {k : ℕ} (hk : k < 144) : xWordA T σ (xStartIdx k) = m.rho σ (.start k) :=
+  xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
+    (by simp [xWordName, xStartIdx, xC15Idx, show ¬ 179 + k < 8 by omega, show ¬ 179 + k < 12 by omega,
+      show ¬ 179 + k < 30 by omega, show 179 + k ≠ 30 by omega, show ¬ 179 + k < 111 by omega,
+      show 179 + k ≠ 111 by omega, show ¬ 179 + k < 115 by omega, show ¬ 179 + k < 179 by omega,
+      show 179 + k < 179 + 144 by omega])
+
+theorem xChainValueA_eq {i : ℕ} (hi : i < 72) : xChainValueA T σ i = xChainValue (m.rho σ) i := by
+  unfold xChainValueA xChainValue
+  rw [xDigitA_eq hd hT σ hi]
+  split
+  · unfold gridValue
+    dsimp only
+    have hc : (8 + 18 * i) / 16 + 1 < 82 := by omega
+    rw [xGridA_eq hd hT σ (by omega), xGridA_eq hd hT σ hc]
+  · rw [xStartA_eq hd hT σ (by omega), xStartA_eq hd hT σ (by omega)]
+
+theorem xRandBytesA_eq : xRandBytesA T σ = xRandBytes (m.rho σ) := by
+  have hr : ∀ j < 3, xWordName (112 + j) = some (.rand j) := fun j hj ↦ by
+    simp [xWordName, show ¬ 112 + j < 8 by omega, show ¬ 112 + j < 12 by omega,
+      show ¬ 112 + j < 30 by omega, show 112 + j ≠ 30 by omega, show ¬ 112 + j < 111 by omega,
+      show 112 + j ≠ 111 by omega, show 112 + j < 115 by omega]
+  unfold xRandBytesA xRandBytes
+  rw [xWordA_eq hd hT σ (j := 112 + 0) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 0 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 1) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 1 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 2) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 2 (by omega))]
+
+/-- **The signature reader is `xSigOf` of the map's names.** -/
+theorem xmssSigOfA_eq : xmssSigOfA T σ = xSigOf (m.rho σ) := by
+  unfold xmssSigOfA xSigOf
+  refine xSigFields_congr (Fin.ext (congrArg (· % LeanXmss.lifetime) (xIdxA_eq hd hT σ)))
+    (by rw [xRandBytesA_eq hd hT σ]) (funext fun i ↦ ?_) (funext fun z ↦ ?_)
+  · rw [xChainValueA_eq hd hT σ i.isLt]
+  · have hz : z.val < 32 := z.isLt
+    rw [xSibA_eq hd hT σ (by omega), xSibA_eq hd hT σ (by omega)]
+
+end Eq
+
+/-! ## The table, checked -/
+
+/-- **`XmssOwn`'s table, decided**: its size, and one pass over it. -/
+def xmssOwnB (m : Map XName) (T : XmssTabs) : Bool :=
+  decide (xWordsSize ≤ T.words.size) && ownsFrom m xWordName 0 T.words.toList
+
+/-- **The table holds the map's owners**, from the decided check. -/
+theorem xmssOwn_of {m : Map XName} {T : XmssTabs} (hl : T.lanes = gLanes) (h : xmssOwnB m T = true) :
+    XmssOwn m T := by
+  simp only [xmssOwnB, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨hl, fun j hj x hx => ownsFrom_array h.2 (by omega) hx⟩
 
 end
 end LeanVM.Guest.Fast

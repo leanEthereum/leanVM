@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.B2C.KRetemp
-public import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.GuestFresh
+public import LeanVM.Guest.Memory.GuestMem.Data
+import LeanVM.Guest.Memory.GuestMem
 
 /-!
 # The table selectors are not temporaries
@@ -74,21 +76,33 @@ theorem bigTemps_ok :
   rw [coreOf, Nat.add_sub_cancel, listElementOrDefault_eq]
   exact bigTemps_spec q hq
 
-/-- Compiled function `j`'s temporaries, by index. -/
+/-- Compiled function `j`'s temporaries, by index (`tmpsR`, the kernel's form of `Stmt.tmpsList`; `coreOf j` read by
+`elemR`). -/
 noncomputable def armTemps (j : ℕ) : List ℕ :=
-  (tempsFind bigTemps j).getD ((Stmt.tmpsList (coreOf j).body).map V.idx)
+  (tempsFind bigTemps j).getD (tmpsR (elemR coreProgram (j - 1) default).body)
 
 theorem armTemps_eq (j : ℕ) : (Stmt.tmpsList (coreOf j).body).map V.idx = armTemps j := by
   unfold armTemps
   cases h : tempsFind bigTemps j with
-  | none => rfl
+  | none => rw [Option.getD_none, elemR_eq]; exact (tmpsR_eq _).symm
   | some t =>
     exact tempsFind_ok (P := fun j t ↦ (Stmt.tmpsList (coreOf j).body).map V.idx = t) bigTemps_ok h
 
-/-- The arms' check: no arm's selector is a temporary of its function. -/
-noncomputable def armOk (k : ℕ) (a : ℕ × ℕ × ℕ) : Bool := !(armTemps k).contains a.1
+/-- `l.contains x` by the recursor, on `Nat.beq` (`memK_eq`). -/
+noncomputable def memK (x : ℕ) (l : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun y _ r ↦ Bool.rec r true (Nat.beq x y)) l
 
-theorem armsCheck_plumbs : armsCheck armOk Data.plumbs 0 = true := by decide +kernel
+theorem memK_eq (x : ℕ) : ∀ l : List ℕ, memK x l = l.contains x
+  | [] => rfl
+  | y :: l => by
+    show Bool.rec (motive := fun _ ↦ Bool) (memK x l) true (Nat.beq x y) = _
+    rw [memK_eq x l, List.contains_cons]
+    cases h : Nat.beq x y
+    · simp [Nat.ne_of_beq_eq_false h]
+    · simp [Nat.eq_of_beq_eq_true h]
+
+/-- The arms' check: no arm's selector is a temporary of its function. -/
+noncomputable def armOk (k : ℕ) (a : ℕ × ℕ × ℕ) : Bool := !memK a.1 (armTemps k)
 
 /-- Every chained `match` of the plumbs `l`, the first of index `k`, passes `q`. -/
 def chainsCheck (q : ℕ → ℕ × ℕ × List ℕ × ℕ × ℕ → Bool) : List Plumb → ℕ → Bool
@@ -108,9 +122,12 @@ theorem chainsCheck_spec {q : ℕ → ℕ × ℕ × List ℕ × ℕ × ℕ → B
 
 /-- The chains' check: neither selector of a chained `match` is a temporary of its function. -/
 noncomputable def chainFreshOk (k : ℕ) (ch : ℕ × ℕ × List ℕ × ℕ × ℕ) : Bool :=
-  !(armTemps k).contains ch.2.1 && !(armTemps k).contains ch.2.2.2.1
+  !memK ch.2.1 (armTemps k) && !memK ch.2.2.2.1 (armTemps k)
 
-theorem chainsCheck_plumbs : chainsCheck chainFreshOk Data.plumbs 0 = true := by decide +kernel
+/-- Both checks, in one declaration: they read the same functions' temporaries. -/
+theorem plumbs_checks :
+    armsCheck armOk Data.plumbs 0 = true ∧ chainsCheck chainFreshOk Data.plumbs 0 = true := by
+  decide +kernel
 
 private theorem not_tmp {body : List Stmt} {ts : List ℕ} (h : (Stmt.tmpsList body).map V.idx = ts)
     {x : ℕ} (hx : ts.contains x = false) : V.n x ∉ Stmt.tmpsList body := fun hm ↦ by
@@ -120,11 +137,11 @@ private theorem not_tmp {body : List Stmt} {ts : List ℕ} (h : (Stmt.tmpsList b
 /-- **No table selector is a temporary of its function.** -/
 theorem armsFresh : ArmsFresh := by
   refine ⟨fun j a ha ↦ ?_, fun j ch hc ↦ ?_⟩
-  · have h := armsCheck_spec armsCheck_plumbs j a ha
-    simp only [armOk, Nat.add_zero, Bool.not_eq_true'] at h
+  · have h := armsCheck_spec plumbs_checks.1 j a ha
+    simp only [armOk, memK_eq, Nat.add_zero, Bool.not_eq_true'] at h
     exact not_tmp (armTemps_eq j) h
-  · have h := chainsCheck_spec chainsCheck_plumbs j ch hc
-    simp only [chainFreshOk, Nat.add_zero, Bool.and_eq_true, Bool.not_eq_true'] at h
+  · have h := chainsCheck_spec plumbs_checks.2 j ch hc
+    simp only [chainFreshOk, memK_eq, Nat.add_zero, Bool.and_eq_true, Bool.not_eq_true'] at h
     exact ⟨not_tmp (armTemps_eq j) h.1, not_tmp (armTemps_eq j) h.2⟩
 
 /-- **The checker's `keep`**, outright. -/

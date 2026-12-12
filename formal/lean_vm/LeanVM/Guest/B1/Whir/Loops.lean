@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # Flat loops

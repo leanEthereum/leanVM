@@ -16,8 +16,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 A function's statement `P.Rel rd name args rets ↔ Meaning` is proved by `rw [rel_iff_fnSem h]`
 (`h` its `find?`, at `coreProgram` `coreProgram_find?_at (j := idx% «name») rfl`), a case split
 on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning to the condition.
-`keccakF_cells` names a permutation in the even layouts `permOf`; `scalarCells_eq` and
-`word_dsObserve` write a waiting scalar's cells as the guest's constants.
+`scalarCells_eq` and `word_dsObserve` write a waiting scalar's cells as the guest's constants.
 -/
 
 namespace LeanVM.Guest.B1
@@ -37,9 +36,6 @@ theorem relN_succ_iff_fnSem {P : Program} {rd : Reader} {n : FnId} {f : Fn}
     (h : P.find? n = some f) (d : ℕ) (args rets : List E) :
     P.relN rd (d + 1) n args rets ↔ f.Sem (P.relN rd d) rd args rets := by
   simp only [Program.relN, h, Option.some.injEq, exists_eq_left']
-
-/-- A `KECCAK` in the even layouts permutes into `permOf` of the cells it reads. -/
-theorem keccakF_cells (l : List E) : keccakF1600 (stateOfCells (cells13 l) false) = permOf l := rfl
 
 /-- A waiting scalar's two rate cells, as the guest's constants. -/
 theorem scalarCells_eq (x : E) (t : ℕ) : Value.Keccak.scalarCells x t = (x, word 0 t) := rfl

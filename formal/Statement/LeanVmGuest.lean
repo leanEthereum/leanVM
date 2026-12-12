@@ -38,7 +38,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-! ## The claims -/
 
 /-- A leanXMSS key and a message it signed, at a leaf index the claim does not record. -/
-abbrev LeanXmssClaim : Type := HashSig.PublicKey × HashSig.Message
+abbrev LeanXmssClaim : Type := LeanXmss.PublicKey × HashSig.Message
 
 abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
 
@@ -69,22 +69,33 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
-message. -/
-def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
-    (claim : PublicKey × HashSig.Message) : List UInt8 :=
-  publicKeyBytes claim.1 ++ HashSig.littleEndianBytes 32 claim.2
+/-- **A claim as the `80` bytes its list hashes**, from its key's `P` and root (`18` bytes each)
+and its message `m` (`36`): the root's bytes `12` and `13`, `P`, the root's first `12` bytes,
+`m`'s first `32` bytes from byte `s` then up to byte `s`, `m`'s last `4`, the root's last `4`,
+then eight zero bytes. -/
+def claimBytes (P root : List UInt8) (s : Nat) (message : HashSig.Message) : List UInt8 :=
+  let m := message.bytes.toList
+  (root.drop 12).take 2 ++ P ++ root.take 12 ++ (m.take 32).drop s ++ m.take s ++ m.drop 32 ++
+    root.drop 14 ++ List.replicate 8 0
 
-def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
-    (claims : List (PublicKey × HashSig.Message)) : List UInt8 :=
-  claims.flatMap (claimBytes publicKeyBytes)
+/-- A leanXMSS claim's bytes, its key `root ‖ P`: its message split at byte `30`. -/
+def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
+  claimBytes (claim.1.bytes.toList.drop 18) (claim.1.bytes.toList.take 18) 30 claim.2
 
-/-- The digest of a list of leanXMSS claims (`publicKeyBytes = HashSig.PublicKey.toBytes`) or of
-leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (the guest program's `claim_list_digest`,
+/-- A leanSPHINCS claim's bytes, its key `P ‖ root`: its message split at byte `32`. -/
+def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
+  claimBytes (claim.1.bytes.toList.take 18) (claim.1.bytes.toList.drop 18) 32 claim.2
+
+def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
+    List UInt8 :=
+  claims.flatMap claimBytes
+
+/-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`) or of
+leanSPHINCS claims (`LeanSphincsClaim.bytes`) (the guest program's `claim_list_digest`,
 `lean_ethereum.py`). -/
-def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
-    (claims : List (PublicKey × HashSig.Message)) : Digest256 :=
-  keccak256 (claimListPreimage publicKeyBytes claims)
+def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
+    Digest256 :=
+  keccak256 (claimListPreimage claimBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
 its two limbs and two zero words, little-endian (the guest program's
@@ -101,14 +112,13 @@ claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.
 as its two lanes. Each list's digest binds its length through Keccak's padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
-    digestBytes (claimListDigest HashSig.PublicKey.toBytes statement.claims.xmss) ++
-    digestBytes (claimListDigest Sphincs.PublicKey.toBytes statement.claims.sphincs) ++
+    digestBytes (claimListDigest LeanXmssClaim.bytes statement.claims.xmss) ++
+    digestBytes (claimListDigest LeanSphincsClaim.bytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.toWords.flatMap E.toBytes
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
-`lean_ethereum.py`). The deferred claim's words carry no length: the digest tells two deferred
-claims apart only at one shape. -/
+`lean_ethereum.py`). -/
 def statementDigest (iv : Digest256) (statement : NodeStatement) : Digest256 :=
   keccak256 (statementPreimage iv statement)
 
@@ -181,8 +191,11 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
 
 Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
 
+/-- `l₁` is a sub-multiset of `l₂`: some permutation of `l₁` is a sublist of `l₂`. -/
+def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l.Perm l₁ ∧ l.Sublist l₂
+
 /-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), and the declared leanXMSS claims are a sub-multiset (`List.Subperm`) of the raw signatures'
+index), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures'
 claims and the entries of the children's statements' lists: a claim declared `n` times is held `n`
 times, each raw signature or child's entry holding one (`main`, `child_claims`,
 `child_claims_mono`, `lean_ethereum.py`: each declared claim has a coverage slot of its own, written
@@ -190,9 +203,9 @@ once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
-  statement.claims.xmss.Subperm (witness.xmssSignatures.map (·.1) ++
+  IsSubMultiset statement.claims.xmss (witness.xmssSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧
-  statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
+  IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
@@ -246,20 +259,19 @@ preimage as it is. -/
 def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage iv statement, statementPreimage iv' statement'),
-    (claimListPreimage HashSig.PublicKey.toBytes statement.claims.xmss,
-      claimListPreimage HashSig.PublicKey.toBytes statement'.claims.xmss),
-    (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
-      claimListPreimage Sphincs.PublicKey.toBytes statement'.claims.sphincs)]
+    (claimListPreimage LeanXmssClaim.bytes statement.claims.xmss,
+      claimListPreimage LeanXmssClaim.bytes statement'.claims.xmss),
+    (claimListPreimage LeanSphincsClaim.bytes statement.claims.sphincs,
+      claimListPreimage LeanSphincsClaim.bytes statement'.claims.sphincs)]
 
-def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
+def Collides (input input' : List UInt8) : Prop :=
+  input ≠ input' ∧ keccak256 input = keccak256 input'
 
-/-- **The statement's digest binds the IV and the statement**: two statements whose deferred
-claims' points have the same length and whose digests (under two IVs) are equal are the same
-statement under the same IV, or one of the candidate pairs is a Keccak-256 collision. The
-digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
+/-- **The statement's digest binds the IV and the statement**: two statements whose digests
+(under two IVs) are equal are the same statement under the same IV, or one of the candidate pairs
+is a Keccak-256 collision. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
   ∀ (iv iv' : Digest256) (statement statement' : NodeStatement),
-    statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
     statementDigest iv statement = statementDigest iv' statement' →
     (iv = iv' ∧ statement = statement') ∨
       ∃ p ∈ collisionCandidates iv statement iv' statement', Collides p.1 p.2
@@ -287,35 +299,33 @@ end LeanVM.Guest
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
-open scoped ENNReal
 
 def ChildBytecodeClaimsHold (bytecode : List K) (children : List ChildClaims) : Prop :=
   ∀ child ∈ children, child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
-/-- A batching adversary in the random-permutation model: a computation with private coins and
-oracle access to `π` and `π⁻¹` that outputs children's claims and the batching's hints. -/
-abbrev BatchingAdversary : Type :=
-  OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)
+/-- A batching adversary: a computation of the model (`Rpm.Comp`) that outputs children and
+hints. -/
+abbrev BatchingAdversary : Type := Rpm.Comp (List ChildClaims × BatchingHints)
 
 def batchingGame (adversary : BatchingAdversary) :
-    OracleComp Common.RandomPermutationOracles (List ChildClaims × Option BytecodeClaim) := do
+    Rpm.Comp (List ChildClaims × Option BytecodeClaim) := do
   let (children, hints) ← adversary
-  let deferred ← batchWith Common.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
+  let deferred ← batchWith Rpm.queryPermutation (Nat.log2 (bytecodeWords guestProgram).length)
     children hints
   pure (children, deferred)
 
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
-and `π⁻¹` (its coins free), the batching defers a claim that holds of the guest program's bytecode
-while a child's claim is false with probability at most
-`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256`. -/
+and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
+permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
+claim is false with probability at most `(Q + 2^9) / 2^125 + 5 (Q + 2^9)² / 2^256`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
-  ∀ (adversary : BatchingAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGame adversary)}[
-      (∃ claim ∈ deferred, claim.Holds bytecode) ∧ ¬ ChildBytecodeClaimsHold bytecode children] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+  ∀ (adversary : BatchingAdversary) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (batchingGame adversary))
+        (fun (children, deferred) ↦ (∃ claim ∈ deferred, claim.Holds bytecode) ∧
+          ¬ ChildBytecodeClaimsHold bytecode children) ≤
+      ((Q : Rat) + 2 ^ 9) / 2 ^ 125 + 5 * ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 256
 
 end LeanVM.Guest.Batch
 
@@ -331,17 +341,11 @@ open LeanVM.Node
 
 /-! ### How the decoder's output is encoded: each structure as the tuple of its fields -/
 
-instance : Encode HashSig.PublicKey := .via fun k ↦ (k.root, k.parameter)
-instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
-instance : Encode LeanXmss.LayerSignature :=
-  .via fun σ ↦ (σ.randomizer, σ.chainValues, σ.authenticationPath)
-instance : Encode LeanXmss.Signature := .via fun σ ↦ (σ.leafIndex, σ.layers)
-instance : Encode Sphincs.ForsTreeOpening := .via fun o ↦ (o.secret, o.path)
-instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
-  .via fun σ ↦ (σ.counter, σ.chainValues, σ.authenticationPath)
-/-- A signature; its layers, a dependent function of the layer, bottom first. -/
-instance : Encode Sphincs.Signature :=
-  ⟨fun σ ↦ encode (σ.randomizer, σ.forsOpening) ++ (List.ofFn fun l ↦ encode (σ.layers l)).flatten⟩
+instance : Encode HashSig.Message := .via (·.bytes)
+instance : Encode LeanXmss.PublicKey := .via (·.bytes)
+instance : Encode Sphincs.PublicKey := .via (·.bytes)
+instance : Encode LeanXmss.Signature := .via (·.bytes)
+instance : Encode Sphincs.Signature := .via (·.bytes)
 instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeValue)
 instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
 instance : Encode Da.MatrixWitness := .via (·.rows)
@@ -355,7 +359,7 @@ instance : Encode NodeWitness := .via fun w ↦
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : List ℕ :=
+    (execution : Execution program) : List Nat :=
   encode program ++ encode execution
 
 end LeanVM.CostMachine
@@ -376,8 +380,8 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 
 /-- The decoder's budget, with the deployed guest's constants: `program` is only ever
 `Guest.guestProgram`. -/
-def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
-  2 ^ 18 * execution.stepCount + 2 ^ 22 * 2 ^ execution.logMemorySize + 2 ^ 35
+def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : Nat :=
+  2 ^ 18 * execution.stepCount + 2 ^ 24 * 2 ^ execution.logMemorySize + 2 ^ 36
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program

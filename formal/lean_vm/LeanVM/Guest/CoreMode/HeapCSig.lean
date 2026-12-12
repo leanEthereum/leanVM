@@ -7,8 +7,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Heap signatures at a site
@@ -168,9 +166,19 @@ def derKs (ms : List CCell) : List ℕ :=
 /-- **The words at cells a call's ghost monomials name** (`derKs`). -/
 def callDers (H : HCert) (g : FnId) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
 
-/-- **The addresses an event writes**: an atom's, an entered call's callee guarantees at its words. -/
-def EvW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
-  | .atom a, x => Writes σ a x
+/-- **A frame run's cell at a read**: a `load (V.n d) p off` reading cell `k` of the `frameAddr (V.n kp) run`,
+`(d, kp, k)` among the certificate's frame run cells at reads `far` (a store of `V.n d` too). The frame walk's state at the
+`load`'s `DEREF` has it written (`faCallOk`), and so does every later state. -/
+def FaR (σ : Val) (far : List (ℕ × ℕ × ℕ)) : Atom → K → Prop
+  | .load d _ _, x => ∃ kp k, (d.idx, kp, k) ∈ far ∧ x = cellAt σ (V.n kp) k
+  | _, _ => False
+
+/-- **The addresses an atom has written**: its writes, and the frame run cells at it (`FaR`). -/
+def AtW (far : List (ℕ × ℕ × ℕ)) (σ : Val) (a : Atom) (x : K) : Prop := Writes σ a x ∨ FaR σ far a x
+
+/-- **The addresses an event writes**: an atom's (`AtW`), an entered call's callee guarantees at its words. -/
+def EvW (sigOf : FnId → HSig) (far : List (ℕ × ℕ × ℕ)) (rd : Reader) (σ : Val) : Ev → K → Prop
+  | .atom a, x => AtW far σ a x
   | .call f args rets, x => PostSet rd (sigOf f) ((args ++ rets).map σ) x
   | _, _ => False
 
@@ -178,7 +186,7 @@ def EvW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
 own ghost words, or an event's write. -/
 def WrittenC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) :
     Prop :=
-  PreSet rd H.sig (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvW sigOf rd σ e x
+  PreSet rd H.sig (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvW sigOf H.far rd σ e x
 
 /-- **A callee's preconditions written in `W`**, at a call of `g` on `args`: its argument words and
 the ghost words the caller names (as many as it has ghosts). -/
@@ -218,11 +226,18 @@ def GwOk (G : HSig) (rd : Reader) (σ : Val) : Prop :=
 theorem gwOk_nil {G : HSig} (h : G.gw = []) (rd : Reader) (σ : Val) : GwOk G rd σ := fun c j hc ↦ by
   rw [h] at hc; cases hc
 
-/-- What an event needs written in `W`: an atom its reads, an entered call the cells its ghost words read and its
-callee's preconditions at its argument and ghost words (`CallReq`). -/
+/-- **A frame run's cell at a call** on `args`: cell `k` of the `frameAddr (V.n kp) run`, `(ks, kp, k)` among the
+certificate's frame run cells at calls `fac`, `ks` the arguments' numbers. The frame walk's state at the call's `JUMP`
+has it written (`faCallOk`). -/
+def FaC (σ : Val) (fac : List (List ℕ × ℕ × ℕ)) (args : List V) (x : K) : Prop :=
+  ∃ kp k, (args.map V.idx, kp, k) ∈ fac ∧ x = cellAt σ (V.n kp) k
+
+/-- What an event needs written in `W`: an atom its reads, in `W` or among the frame run cells at the read (`FaR`); an
+entered call the cells its ghost words read and its callee's preconditions at its argument and ghost words
+(`CallReq`), in `W` or among the frame run cells at the call (`FaC`). -/
 def ReqOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) : Ev → Prop
-  | .atom a => ∀ x, Reads H σ a x → W x
-  | .call f args _ => CallReq sigOf H rd σ W f args
+  | .atom a => ∀ x, Reads H σ a x → W x ∨ FaR σ H.far a x
+  | .call f args _ => CallReq sigOf H rd σ (fun x ↦ W x ∨ FaC σ H.fac args x) f args
   | _ => True
 
 /-- **Every event's needs are written before it.** -/
@@ -234,13 +249,15 @@ def destStack : Dest → List V
   | .stack cs => cs
   | .heap .. => []
 
-/-- **The values an atom defines in its frame**: a constant's, a sum's, a product's, a copy's, and a hint's
-frame destinations. -/
+/-- **The values whose frame cells an atom writes**: a constant's, a sum's, a product's, a copy's, a `load`'s
+(read or stored, its frame cell is written by then), a `KECCAK`'s written cells, and a hint's frame destinations. -/
 def atomDst : Atom → List V
   | .const d _ => [d]
   | .add d _ _ => [d]
   | .mul d _ _ => [d]
   | .copy d _ => [d]
+  | .load d _ _ => [d]
+  | .keccak _ outs _ => outs
   | .hint (.witness _ dst) => destStack dst
   | .hint (.bits _ _ _ dst) => destStack dst
   | .hint (.bitsExp _ _ dst) => destStack dst
@@ -352,22 +369,34 @@ theorem evM_app {a b : List Ev} (ha : ∀ e ∈ a, EvM sigOf rd σ e) (hb : ∀ 
   · exact ha e h
   · exact hb e h
 
-/-- A branch's condition, a skipped call: nothing beyond their writes. -/
-theorem evM_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) : ∀ e ∈ Ev.inK c :: l, EvM sigOf rd σ e :=
-  fun e he ↦ by
-    rcases List.mem_cons.mp he with rfl | h'
-    · trivial
-    · exact h e h'
-
-theorem evM_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) :
-    ∀ e ∈ Ev.skip f args :: l, EvM sigOf rd σ e := fun e he ↦ by
-  rcases List.mem_cons.mp he with rfl | h'
-  · trivial
-  · exact h e h'
-
-theorem evM_nil : ∀ e ∈ ([] : List Ev), EvM sigOf rd σ e := fun _ h ↦ by cases h
-
 end ReadsAt
+
+/-- **An event that is no call entered**: an atom, a condition, a call skipped. -/
+def Quiet : Ev → Prop
+  | .call .. => False
+  | _ => True
+
+theorem quiet_atoms (as : List Atom) : ∀ e ∈ as.map Ev.atom, Quiet e := fun e he ↦ by
+  obtain ⟨a, -, rfl⟩ := List.mem_map.mp he
+  trivial
+
+theorem quiet_app {a b : List Ev} (ha : ∀ e ∈ a, Quiet e) (hb : ∀ e ∈ b, Quiet e) : ∀ e ∈ a ++ b, Quiet e :=
+  fun e he ↦ (List.mem_append.mp he).elim (ha e) (hb e)
+
+theorem quiet_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) : ∀ e ∈ Ev.inK c :: l, Quiet e :=
+  List.forall_mem_cons.mpr ⟨trivial, h⟩
+
+theorem quiet_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
+    ∀ e ∈ Ev.skip f args :: l, Quiet e :=
+  List.forall_mem_cons.mpr ⟨trivial, h⟩
+
+theorem quiet_nil : ∀ e ∈ ([] : List Ev), Quiet e := fun _ h ↦ by cases h
+
+/-- A quiet event gives nothing beyond its writes. -/
+theorem evM_of_quiet {sigOf : FnId → HSig} {rd : Reader} {σ : Val} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
+    ∀ e ∈ l, EvM sigOf rd σ e := fun e he ↦ by
+  have := h e he
+  cases e <;> trivial
 
 /-- **What an instance is given at entry**: its termination facts. -/
 def EntryF (H : HCert) (ws0 : List E) : Prop := ∀ p ∈ H.sig.term, LtF (slotW ws0) (idxC p.1) (idxC p.2)

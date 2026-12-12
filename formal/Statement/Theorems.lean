@@ -35,7 +35,7 @@ structure Theorems
   (`LeanVmGuest.lean`). -/
   statementDigestBinds : LeanVM.Node.StatementDigestBinds
   /-- The executor runs the guest program to a valid execution on every node within the deployed
-  limits, or a child's proof exhibits a Keccak-256 collision (`LeanVmGuestCompleteness.lean`). -/
+  limits (`LeanVmGuestCompleteness.lean`). -/
   guestExecutionComplete : LeanVM.Guest.Completeness.GuestExecutionComplete
   /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuest.lean`). -/
   batchingSound : LeanVM.Guest.Batch.BatchingSound

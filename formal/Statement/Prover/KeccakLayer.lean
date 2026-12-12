@@ -22,54 +22,54 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol
 /-! ## The states -/
 
 /-- Segment `m`'s committed input at step `x` (slots `25m .. 25m + 24` of `2^h` words). -/
-def inStateOf (col : ℕ → K) (h m x : ℕ) : KeccakState :=
+def inStateOf (col : Nat → K) (h m x : Nat) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
-def bitOf (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
+def bitOf (a : KeccakState) (j : Nat) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
 
 /-- The bits entering χ in pack `z` (segment `z / 2^P`, steps `16·(z mod 2^P) + i`), `e` rounds
 into the segment: per position `j`, the sixteen instances' bits as a mask. -/
-def packMasks (col : ℕ → K) (P e z : ℕ) : Array ℕ :=
+def packMasks (col : Nat → K) (P e z : Nat) : Array Nat :=
   let m := z / 2 ^ P
   let ls : Array KeccakState := Array.ofFn (n := 16) fun i ↦
     Keccak.linear (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
   Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i default) j.val) 16
 
 /-- The masks of every pack. -/
-def layerMasks (col : ℕ → K) (P e : ℕ) : Array (Array ℕ) :=
+def layerMasks (col : Nat → K) (P e : Nat) : Array (Array Nat) :=
   Array.ofFn (n := 2 ^ (P + 1)) fun z ↦ packMasks col P e z.val
 
 /-! ## The product polynomial -/
 
 /-- The embedding of the bits of a byte as instances `off .. off + 7`: the sum of their
 embeddings. -/
-def embedByte (off b : ℕ) : ℕ :=
+def embedByte (off b : Nat) : Nat :=
   (List.range 8).foldl (fun acc t ↦ if b.testBit t then acc ^^^ rmfeEmbed.getD (off + t) 0 else acc)
     0
 
 /-- `embedByte 0` on every byte. -/
-def embedLow : Array ℕ := Array.ofFn (n := 256) fun b ↦ embedByte 0 b.val
+def embedLow : Array Nat := Array.ofFn (n := 256) fun b ↦ embedByte 0 b.val
 
 /-- `embedByte 8` on every byte. -/
-def embedHigh : Array ℕ := Array.ofFn (n := 256) fun b ↦ embedByte 8 b.val
+def embedHigh : Array Nat := Array.ofFn (n := 256) fun b ↦ embedByte 8 b.val
 
 /-- The embedding of a mask of sixteen instances, a binary polynomial of degree below `24`:
 `Σ_{i ∈ mask} emb_i`. -/
-def embedMask (mask : ℕ) : ℕ :=
+def embedMask (mask : Nat) : Nat :=
   embedLow.getD (mask % 256) 0 ^^^ embedHigh.getD (mask / 256 % 256) 0
 
 /-- `κ = emb(1, …, 1)`. -/
-def kappaBits : ℕ := embedMask 0xFFFF
+def kappaBits : Nat := embedMask 0xFFFF
 
 /-- The carry-less product of the low `k` bits of `a` and `b`. -/
-def clmul : ℕ → ℕ → ℕ → ℕ
+def clmul : Nat → Nat → Nat → Nat
   | 0, _, _ => 0
   | k + 1, a, b => (if a % 2 = 1 then b else 0) ^^^ (clmul k (a / 2) b <<< 1)
 
 /-- χ's product at a position, `κ·S_j + (κ + S_{j+1})·S_{j+2}`, of the embedded masks
 `S_j, S_{j+1}, S_{j+2}`. -/
-def chiProduct (s0 s1 s2 : ℕ) : ℕ := clmul 24 kappaBits s0 ^^^ clmul 24 (kappaBits ^^^ s1) s2
+def chiProduct (s0 s1 s2 : Nat) : Nat := clmul 24 kappaBits s0 ^^^ clmul 24 (kappaBits ^^^ s1) s2
 
 /-- The byte tables of the position weights, eight positions each: table `q` of
 `w_{8q}, …, w_{8q+7}`. -/
@@ -79,14 +79,14 @@ def weightTabs (w : Array E) : Array (Array E) :=
 /-- A pack's share of `G`, its embedded masks `S`: coefficient `c` is
 `Σ_j w_j·[bit c of χ's product at j]`, eight positions per read of the weights' byte tables
 `wT`. -/
-def gPack (wT : Array (Array E)) (S : Array ℕ) : Array E :=
-  let g : Array ℕ := Array.ofFn (n := 1600) fun j ↦
+def gPack (wT : Array (Array E)) (S : Array Nat) : Array E :=
+  let g : Array Nat := Array.ofFn (n := 1600) fun j ↦
     chiProduct (S.getD j.val 0) (S.getD (keccakAlong j.val 1) 0) (S.getD (keccakAlong j.val 2) 0)
   Array.ofFn (n := 47) fun c ↦ sumRange 200 fun q ↦
     (wT.getD q #[]).getD (packBits (fun t ↦ (g.getD (8 * q + t) 0).testBit c.val) 8) 0
 
 /-- **`G`'s coefficients**: `Σ_z eq(point, z)·gPack z`. -/
-def gCoeffs (P : ℕ) (masks : Array (Array ℕ)) (point w : List E) : List E :=
+def gCoeffs (P : Nat) (masks : Array (Array Nat)) (point w : List E) : List E :=
   let eq := eqTable point
   let wT := weightTabs w.toArray
   let G := (List.range (2 ^ (P + 1))).foldl (fun G z ↦
@@ -100,18 +100,18 @@ def gCoeffs (P : ℕ) (masks : Array (Array ℕ)) (point w : List E) : List E :=
 /-- The packs' state entering χ at `s` at pack `z` and position `j`,
 `Σ_i μ_i·[bit i of the mask]`, by two byte tables (`lo` of `μ_0 .. μ_7`, `hi` of
 `μ_8 .. μ_15`). -/
-def shatAt (lo hi : Array E) (masks : Array (Array ℕ)) (z j : ℕ) : E :=
+def shatAt (lo hi : Array E) (masks : Array (Array Nat)) (z j : Nat) : E :=
   let m := (masks.getD z #[]).getD j 0
   lo.getD (m % 256) 0 + hi.getD (m / 256 % 256) 0
 
 /-- The pack rounds' state: the table of the packs' states at the challenges so far (entry
 `(z, j)`), the claim's point's coordinates still to come. -/
 structure PackState where
-  get : ℕ → ℕ → E
+  get : Nat → Nat → E
   rest : List E
 
 /-- The state before the pack rounds, at the claim's point `point`. -/
-def packStart (masks : Array (Array ℕ)) (mu point : List E) : PackState :=
+def packStart (masks : Array (Array Nat)) (mu point : List E) : PackState :=
   let μ := mu.toArray
   let lo := byteSums fun t ↦ μ.getD t 0
   let hi := byteSums fun t ↦ μ.getD (8 + t) 0
@@ -153,7 +153,7 @@ structure PosState where
 
 /-- The tables before the position rounds: the packs' states at the pack point (`row`), at `j`
 and `1`, `2` columns along, and the position weights, zero past `1600`. -/
-def posStart (row : ℕ → E) (w : Array E) : PosState :=
+def posStart (row : Nat → E) (w : Array E) : PosState :=
   ⟨Array.ofFn (n := 2048) fun u ↦ if u.val < 1600 then row u.val else 0,
     Array.ofFn (n := 2048) fun u ↦ if u.val < 1600 then row (keccakAlong u.val 1) else 0,
     Array.ofFn (n := 2048) fun u ↦ if u.val < 1600 then row (keccakAlong u.val 2) else 0,
@@ -183,7 +183,7 @@ def batchWeights (p : List E) (beta : E) : List E :=
 /-- **The honest prover of layer `d`** on the column `col` (the states `11 - d` rounds into each
 segment), from `claim`: `G`'s coefficients, a grind and `s` outside `K` (the prover's power basis
 needing it), the pack rounds, the position rounds, `t`, a grind and `β`, and the next claim. -/
-def layerProve (col : ℕ → K) (P d : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
+def layerProve (col : Nat → K) (P d : Nat) (claim : KeccakClaim) : Script KeccakClaim :=
   let masks := layerMasks col P (11 - d)
   (Script.sendList (gCoeffs P masks claim.point claim.weights)).bind fun _ ↦
   (Script.grindSample (grindingBits (productBits - 1))).bind fun s ↦
@@ -203,7 +203,7 @@ def layerProve (col : ℕ → K) (P d : ℕ) (claim : KeccakClaim) : Script Kecc
   Script.ret ⟨t0 + b * (t1 + b * t2), mu, pk.1, keccakLinearTranspose (batchWeights ps.1 b)⟩
 
 /-- The honest layers `ds`. -/
-def layersProve (col : ℕ → K) (P : ℕ) : List ℕ → KeccakClaim → Script KeccakClaim
+def layersProve (col : Nat → K) (P : Nat) : List Nat → KeccakClaim → Script KeccakClaim
   | [], claim => .ret claim
   | d :: ds, claim => (layerProve col P d claim).bind fun c ↦ layersProve col P ds c
 

@@ -6,8 +6,17 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocSound
+import LeanVM.Guest.CoreMode.HeapLocSound
+public import LeanVM.Guest.CoreMode.HeapLocPre
 public import LeanVM.Guest.Memory.LoopPath
+public import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapCSpec
+import LeanVM.Guest.CoreMode.HeapLocReads
+import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.CoreMode.HeapCRet
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # `okLoop` meets `HeapCSpec`
@@ -396,6 +405,11 @@ theorem okLoop_spec (h : okLoop T pows sigOf f H n ends I = true) : HeapCSpec po
     ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦
       good_of (R := []) W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres nofun nofun hgw hr hm,
       fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hgw hM⟩⟩
+
+/-- **`HeapCSpec` from `okLoopD`**: as `okDisp_spec`. -/
+theorem okLoopD_spec (h : okLoopD T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
+  have h' := okLoop_spec (f := dispF f) h
+  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
 
 end
 

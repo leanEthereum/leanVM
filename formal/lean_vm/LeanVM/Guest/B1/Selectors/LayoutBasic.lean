@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.Basic
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
 
 /-!
 # Layouts
@@ -22,8 +23,7 @@ its loads of them hold on every memory holding them.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -31,9 +31,9 @@ open LeanVM.Guest.B1.Fwd
 abbrev TLay : Type := List (ℕ × List E)
 
 /-- The memory holds the layout. -/
-def MemLay (rd : Reader) (L : TLay) : Prop := ∀ q ∈ L, ReadsAt rd (ofK (addressOfIndex q.1)) q.2
+def MemLay (rd : K → Option E) (L : TLay) : Prop := ∀ q ∈ L, ReadsAt rd (ofK (addressOfIndex q.1)) q.2
 
-theorem memLay_append {rd : Reader} {L L' : TLay} :
+theorem memLay_append {rd : K → Option E} {L L' : TLay} :
     MemLay rd (L ++ L') ↔ MemLay rd L ∧ MemLay rd L' := by
   simp only [MemLay, List.mem_append]
   exact ⟨fun h => ⟨fun q hq => h q (Or.inl hq), fun q hq => h q (Or.inr hq)⟩,
@@ -51,19 +51,19 @@ def InLay (L : TLay) (a : K) : Prop := ∃ q ∈ L, ∃ j < q.2.length, a = addr
 
 open Classical in
 /-- A reader holding the layout: an address of a run, one of its words there; else nothing. -/
-noncomputable def layRd (L : TLay) : Reader := fun a =>
+noncomputable def layRd (L : TLay) : K → Option E := fun a =>
   if h : InLay L a then
     some ((Classical.choose h).2.getD (Classical.choose (Classical.choose_spec h).2) 0)
   else none
 
-theorem memLay_read {rd : Reader} {L : TLay} (hm : MemLay rd L) {q : ℕ × List E} (hq : q ∈ L)
+theorem memLay_read {rd : K → Option E} {L : TLay} (hm : MemLay rd L) {q : ℕ × List E} (hq : q ∈ L)
     {j : ℕ} (hj : j < q.2.length) : rd (addressOfIndex (q.1 + j)) = some (q.2.getD j 0) := by
   have := (hm q hq j hj).2
   rw [tb_addr_ofK] at this
   rw [this, List.getD_eq_getElem _ _ hj]
 
 /-- **On a memory holding the layout, `layRd` answers its addresses as the memory does.** -/
-theorem layRd_agree {rd : Reader} {L : TLay} (hm : MemLay rd L) {a : K} (ha : InLay L a) :
+theorem layRd_agree {rd : K → Option E} {L : TLay} (hm : MemLay rd L) {a : K} (ha : InLay L a) :
     layRd L a = rd a := by
   unfold layRd
   simp only [ha, ↓reduceDIte]

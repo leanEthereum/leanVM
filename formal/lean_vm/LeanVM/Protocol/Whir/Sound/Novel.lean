@@ -5,17 +5,29 @@ import LeanVM.Protocol.ToArkLib.Whir.Ood
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
+import LeanVM.Protocol.Whir.NovelCode
 import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Parameters.Field
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Nat
 
--- LeanVM/Protocol/Whir/Sound/Escape.lean
-section
+/-!
+# The level interface and the novel basis
+
+In order:
+
+* escapes at the level interface: the out-of-domain point, the queries and the batching challenge
+  (`card_oodSep_bad_le`);
+* the verifier's evaluation in the novel basis (`novelBasis`, `novelEval`).
+-/
+
+namespace LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
 
 /-!
-# Escapes at the level interface
+## Escapes at the level interface
 
 Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
 level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
@@ -42,21 +54,19 @@ messages make the same claims.
   the glued claim.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial CompPoly
   CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Messages of tuples -/
+/-! ### Messages of tuples -/
 
 /-- The messages of a tuple's lanes. -/
 noncomputable def msgT {m : ℕ} (κ : ℕ) (U : (Fin m → Bool) → E[X]) :
     (Fin m → Bool) → (Fin κ → Bool) → E :=
   fun u ↦ lowMsg κ (U u)
 
-/-! ## Out-of-domain separation -/
+/-! ### Out-of-domain separation -/
 
 /-- The out-of-domain value of a message: its claim against `eq_eval(z, ·)`. -/
 def oodVal {m κ : ℕ} (z : List E) (g : (Fin m → Bool) → (Fin κ → Bool) → E) : E :=
@@ -127,7 +137,7 @@ theorem card_oodSep_bad_le (P' : LevelCode) {m κ : ℕ} (hκ : κ = m + P'.κ)
     have := congrArg (fun v : Vector E κ ↦ v[k]) h
     simpa using this
 
-/-! ## Batching sums -/
+/-! ### Batching sums -/
 
 /-- The batched sum with `powers λ`: `Σ_q λ^q f(q)`. -/
 theorem sum_zip_powersFrom (lam acc : E) (qs : List ℕ) (f : ℕ → E) :
@@ -157,7 +167,7 @@ theorem length_powers (lam : E) (t : ℕ) : (powers lam t).length = t := by
   | zero => intro; rfl
   | succ t ih => intro acc; simp [powersFrom, ih]
 
-/-! ## The query step -/
+/-! ### The query step -/
 
 /-- The normalized subspace polynomial `Ŵ_κ` over `E`. -/
 noncomputable def hatE (κ : ℕ) : E[X] := (normVanishing κ).map (algebraMap K E)
@@ -278,7 +288,7 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
     simp only [not_or, not_not] at h
     exact hex ⟨U, hU, h.2.1⟩
 
-/-! ## The batching challenge -/
+/-! ### The batching challenge -/
 
 /-- The glued claim's weight against a member: the running weight, `λ` times the out-of-domain
 weight and `λ²` times the consistency weight. -/
@@ -343,15 +353,9 @@ theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
   linear_combination hlam
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/Novel.lean
-section
 
 /-!
-# The novel basis in the verifier
+## The novel basis in the verifier
 
 `novel_basis` and `novel_eval` (`crates/verifier/src/whir.rs`,
 `LeanVM.Protocol.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
@@ -365,13 +369,11 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
   `P_low + Ŵ_μ · polyOf(high)`, `P_low` the message polynomial of the first `2^μ`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial
 
-@[expose] public section
-
-/-! ## Doubling the basis -/
+/-! ### Doubling the basis -/
 
 /-- `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`, `k < 64`. -/
 theorem novelAt_add_two_pow {c k : ℕ} (hc : c < 2 ^ k) (hk : k < 64) (a : K) :
@@ -441,7 +443,7 @@ theorem novelBasis_subspaceAt {mu count : ℕ} (hmu : mu < 64) (hc : count ≤ 2
     · exact h
   rw [hL', ← List.map_take, List.take_range, min_eq_left hcount]
 
-/-! ## Polynomials of coefficient lists -/
+/-! ### Polynomials of coefficient lists -/
 
 /-- The polynomial `Σ_c cs_c X_c` of a coefficient list. -/
 noncomputable def polyOf (cs : List E) : E[X] :=
@@ -508,6 +510,7 @@ theorem natDegree_polyOf_le (cs : List E) (hcs : cs.length ≤ 2 ^ 64) :
   omega
 
 end
-end LeanVM.Protocol.Whir.Sound
 
 end
+
+end LeanVM.Protocol.Whir.Sound

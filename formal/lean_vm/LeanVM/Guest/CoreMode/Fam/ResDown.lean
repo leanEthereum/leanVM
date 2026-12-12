@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.DownDefs
 public import LeanVM.Guest.CoreMode.Fam.ResWalk
+public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, from their walk
@@ -24,7 +25,7 @@ walk every site's and atom's (`allB_sites`, `allB_block`): `downH_carryG`, `down
 namespace LeanVM.Guest.Res
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (spine blockAll ptrOk allocOf loadPtr loadPtr0 heapPtr0)
+open LeanVM.Guest.Bridge (spine blockAll pins ptrOk allocOf loadPtr loadPtr0 heapPtr0)
 open LeanVM.Guest.Exec (natSeq_eq)
 
 public section
@@ -174,12 +175,19 @@ theorem kOf_mono {kv : List V} : ∀ {n : ℕ} {v : V}, kOf kv sp n v = true →
     simp only [Bool.and_eq_true] at ha ⊢
     exact ⟨⟨ha.1.1, kOf_mono ha.1.2⟩, kOf_mono ha.2⟩
 
-theorem ptrOk_mono {p : V} (h : ptrOk sp p = true) : ptrOk sp' p = true := by
+theorem pins_mono {ag : List (List (List Atom))} {t : Atom → Bool} (h : pins sp ag t = true) :
+    pins sp' ag t = true := by
+  unfold pins at h ⊢
+  simp only [Bool.or_eq_true] at h ⊢
+  exact h.imp (any_sub hs) id
+
+theorem ptrOk_mono {ag : List (List (List Atom))} {p : V} (h : ptrOk sp ag p = true) : ptrOk sp' ag p = true := by
   unfold ptrOk at h ⊢
   simp only [Bool.and_eq_true, Bool.or_eq_true] at h ⊢
-  exact ⟨h.1.imp (any_sub hs) (any_sub hs), h.2.imp (any_sub hs) (any_sub hs)⟩
+  exact ⟨h.1.imp (any_sub hs) (pins_mono hs), h.2.imp (pins_mono hs) (any_sub hs)⟩
 
-theorem witAtomC_mono {fn : Fn} {a : Atom} (h : witAtomC fn sp a = true) : witAtomC fn sp' a = true := by
+theorem witAtomC_mono {fn : Fn} {ctx : List Ev} {a : Atom} (h : witAtomC fn sp ctx a = true) :
+    witAtomC fn sp' ctx a = true := by
   unfold witAtomC at h ⊢
   split at h <;> try exact h
   simp only [Bool.or_eq_true, Bool.and_eq_true] at h ⊢
@@ -244,36 +252,50 @@ theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : Li
   | none => exact id
   | some a => exact nzOf_mono hk hs
 
+/-- `rcExpS` over a sub-spine holds over the spine. -/
+theorem rcExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.rcExpS v lo hi sp = true) : CoreMode.rcExpS v lo hi sp' = true := by
+  unfold CoreMode.rcExpS at h ⊢
+  rw [Bool.and_eq_true] at h ⊢
+  refine ⟨h.1, any_imp hs (fun e he ↦ ?_) h.2⟩
+  rcases e with ⟨a⟩ | _ | _ | _
+  all_goals try exact he
+  cases a
+  all_goals try exact he
+  rw [Bool.and_eq_true] at he ⊢
+  exact ⟨he.1, any_sub hs he.2⟩
+
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true) {sp : List Ev}
     (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
+      | some a => CoreMode.valExpRB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
       | none => false) = true := by
   refine tab_all (tabOk.all hT) (φ := id)
     (P := fun c ↦ match args[c.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
+      | some a => CoreMode.valExpRB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
       | none => false)
     (fun c hc ↦ ?_) h
   revert hc
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
       | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
-          (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 &&
-            Nat.ble e'.2.2 hi
+          CoreMode.rcExpS a lo hi sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) &&
+            Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
       | none => false) = true →
     (match args[i]? with
-      | some a => CoreMode.valExpB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
+      | some a => CoreMode.valExpRB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
       | none => false) = true
   cases args[i]? with
   | none => exact id
   | some a =>
     intro h
-    unfold CoreMode.valExpB
+    unfold CoreMode.valExpRB CoreMode.valExpB
     unfold CoreMode.constExpS at h ⊢
     simp only [Bool.or_eq_true] at h ⊢
-    rcases h with (h | h) | h
-    · exact .inl (.inl (any_sub hs h))
-    · exact .inl (.inr h)
+    rcases h with ((h | h) | h) | h
+    · exact .inl (.inl (.inl (any_sub hs h)))
+    · exact .inl (.inl (.inr h))
+    · exact .inl (.inr (rcExpS_mono hs h))
     · -- a parameter of `fn` whose own bound the table carries
       obtain ⟨e', he', hb⟩ := List.any_eq_true.mp h
       obtain ⟨c, hc, h1, h2⟩ := tabOk.mem hT he'
@@ -328,10 +350,14 @@ private theorem downH_parts (h : downH D fn w = true) :
     allB (fun _ s ↦ stmtD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
       (pickB w.exp (spineE fn.body)) fn.id s) fn.body (spineE fn.body) = true ∧
     (D.up.at fn.id).all (upChkH fn (pickB w.nz (spineE fn.body))) = true ∧
-    ((D.own.at fn.id).all fun v ↦ ownChkH fn (pickB w.nz (spineE fn.body)) (V.n v)) = true := by
+    ((D.own.at fn.id).all fun v ↦ ownChkH fn (pickB w.nz (spineE fn.body)) (V.n v)) = true ∧
+    allB (fun ctx s ↦ witS fn (pickB w.g (spine fn.body)) ctx s) fn.body (spineE fn.body) = true := by
   unfold downH downWalk downRest at h
   simp only [natSeq_eq, Bool.and_eq_true] at h
-  exact ⟨h.1, h.2.1, h.2.2⟩
+  refine ⟨allB_ctx (ctx0 := []) (fun _ _ _ hq ↦ ?_) _ _ (fun _ h ↦ by cases h) h.1, h.2.1, h.2.2,
+    allB_ctx (ctx0 := []) (fun _ _ _ hq ↦ ?_) _ _ (fun _ h ↦ by cases h) h.1⟩
+  · exact (Bool.and_eq_true _ _ ▸ hq).1
+  · exact (Bool.and_eq_true _ _ ▸ hq).2
 
 theorem downWalk_append (x y : List Stmt) :
     downWalk D fn w (x ++ y) = (downWalk D fn w x && downWalk D fn w y) := by
@@ -390,13 +416,14 @@ theorem downH_carryG (hT : tabIn carried D.carried id = true) (h : downH D fn w 
   have hs : ∀ a ∈ pickB w.g (spine fn.body), a ∈ spine fn.body := fun _ ↦ mem_pickB
   simp only [carryG, Bool.and_eq_true]
   refine ⟨sites_of (fun f args rets hd ↦ siteC_of hT hs (siteD_parts hd).1) h,
-    blockAll_imp (fun a ↦ witAtomC_mono hs) fn.body (allB_block (fun a ha ↦ ?_) fn.body _ (downH_parts h).1)⟩
-  rw [stmtD, Bool.and_eq_true] at ha
-  exact ha.1
+    allB_ctx (ctx0 := []) (fun ctx s _ hq ↦ ?_) _ _ (fun _ h ↦ by cases h) (downH_parts h).2.2.2⟩
+  cases s with
+  | atom a => exact witAtomC_mono hs hq
+  | _ => rfl
 
 theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.up id = true)
     (hO : tabOk ownNz D.own id = true) (h : downH D fn w = true) : carryNzG fn = true := by
-  obtain ⟨hw, h2, h3⟩ := downH_parts h
+  obtain ⟨hw, h2, h3, -⟩ := downH_parts h
   have hs : ∀ e ∈ pickB w.nz (spineE fn.body), e ∈ spineE fn.body := fun _ ↦ mem_pickB
   have hk := kvNzH_sub hT hO fn
   simp only [carryNzG, Bool.and_eq_true]
@@ -407,11 +434,11 @@ theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.
       fun _ _ hd ↦ siteNz_of (tabOk.all hT) hk hc' (siteD_parts hd).2.1
     cases s with
     | atom a =>
-      rw [stmtD, Bool.and_eq_true] at hq
+      rw [stmtD] at hq
       cases a with
       | hint hh =>
         cases hh with
-        | allocDyn _ s => exact nzOf_mono hk hc' hq.2
+        | allocDyn _ s => exact nzOf_mono hk hc' hq
         | _ => rfl
       | _ => rfl
     | call f args _ => rw [stmtD, natSeq_eq] at hq; exact hsite f args hq

@@ -8,13 +8,8 @@
 
 module
 
-public import Statement.LeanVmGuest
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanDa.WithHashBridge
-public import LeanVM.Guest.WithHash
+import Statement.Fast.Keccak
+public import Statement.LeanDa
 
 namespace LeanVM.Da
 

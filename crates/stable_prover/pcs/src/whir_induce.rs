@@ -66,7 +66,7 @@ pub(crate) fn novel_basis_at(subspace: &Subspace, x: usize) -> Vec<F64> {
 pub(crate) mod tests {
     use super::*;
     use primitives::field::powers;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// `X_c(x)` from `what = What_i(x)` for every bit `i` of `c`.
     fn novel_x_c(c: usize, what: &[F64]) -> F64 {
@@ -86,12 +86,12 @@ pub(crate) mod tests {
     /// repeated positions included.
     #[test]
     fn induce_matches_the_basis_written_out() {
-        let mut rng = Rng::new(9);
+        let mut rng = StdRng::seed_from_u64(9);
         for (log_msg_cols, log_inv_rate, n_queries) in [(0usize, 1usize, 3usize), (6, 2, 40), (7, 3, 40), (12, 2, 30)] {
             let block_len = 1usize << (log_msg_cols + log_inv_rate);
-            let mut queries: Vec<usize> = (0..n_queries).map(|_| rng.next_u64() as usize % block_len).collect();
+            let mut queries: Vec<usize> = (0..n_queries).map(|_| rng.random_range(0..block_len)).collect();
             queries.push(queries[0]);
-            let weights = powers(rng.ext(), queries.len());
+            let weights = powers(rng.random(), queries.len());
             let what: Vec<Vec<F64>> = queries
                 .iter()
                 .map(|&q| novel_basis_at(&Subspace::new(log_msg_cols), q))

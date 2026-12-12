@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.CheckStatic
-public import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.B2C.Static
+public import LeanVM.Guest.CheckStaticSound
+import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.ShareOk
 
 /-!
 # The frame an instance runs on

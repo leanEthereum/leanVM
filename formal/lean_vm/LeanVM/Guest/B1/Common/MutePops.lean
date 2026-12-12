@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.PopsKit
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Mute functions

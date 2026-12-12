@@ -61,20 +61,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The most children a node has. -/
-def maxRecursions : ℕ := 16
+def maxRecursions : Nat := 16
 
 /-- The bits of the proof of work before `λ`, which weighs at most `2 · maxRecursions` claims:
 `grindingBits (2 · maxRecursions - 1)`, `2`. Nonzero, so the hints always carry a nonce (the
 guest skips it at zero bits). -/
-def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
+def batchLambdaGrindBits : Nat := grindingBits (2 * maxRecursions - 1)
 
 /-- The number of zeros that pad `wordCount` words to a whole rate. -/
-def ratePadding (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
+def ratePadding (wordCount : Nat) : Nat := (rateScalars - wordCount % rateScalars) % rateScalars
 
 def padToRate (words : List E) : List E :=
   words ++ List.replicate (ratePadding words.length) 0
 
-def lambdaPowers (challenge : E) (childCount : ℕ) : List (E × E) :=
+def lambdaPowers (challenge : E) (childCount : Nat) : List (E × E) :=
   (List.range childCount).map fun i ↦ (challenge ^ (2 * i), challenge ^ (2 * i + 1))
 
 def batchedClaim (children : List ChildClaims) (lambdas : List (E × E)) : E :=
@@ -108,7 +108,7 @@ def sample : StateT Sponge m E := Compile.squeeze π
 
 /-- A proof of work of `bits ≥ 1` bits on `nonce` (`absorbNonce`): whether the permutation's third
 lane has `bits` low zero bits. -/
-def grind (bits : ℕ) (nonce : E) : StateT Sponge m Bool :=
+def grind (bits : Nat) (nonce : E) : StateT Sponge m Bool :=
   fun sp ↦ (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce π sp nonce
 
 /-- The sumcheck's rounds from `claim`: each absorbs `g(1)` and `g(∞)`, squeezes `r`, and moves to
@@ -126,7 +126,7 @@ def batchRounds : E → List (E × E) → StateT Sponge m (List E × E)
 with claims of `vars` coordinates and hints of `vars` rounds, else nothing. From `π` of the label's
 hash, absorb the count and the padded children, check the proof of work, squeeze `λ`, run the
 sumcheck; the claim deferred at its challenges if the final check passes. -/
-def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
+def batchWith (vars : Nat) (children : List ChildClaims) (h : BatchingHints) :
     m (Option BytecodeClaim) :=
   if children.length ≤ maxRecursions ∧ h.sumcheckMessages.length = vars ∧
       ∀ c ∈ children, c.freshClaim.bytecodePoint.length = vars ∧
@@ -149,7 +149,7 @@ where
 
 end Transcript
 
-def batch (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
+def batch (vars : Nat) (children : List ChildClaims) (h : BatchingHints) :
     Option BytecodeClaim :=
   Id.run (batchWith keccakF1600 vars children h)
 

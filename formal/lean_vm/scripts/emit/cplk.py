@@ -480,7 +480,7 @@ def cpl_arms():
     """The separately counted arms (`Data.cplArms`): by function index, by selector, each arm's counts."""
     t = open(os.path.join(LEAN_VM, 'LeanVM/Guest/Data/CplArms.lean')).read()
     defs = {}
-    for m in re.finditer(r'noncomputable def (cplArms\d+_\d+) : List \(List ℕ\) :=\n  \((.*?)\[\]\)', t, re.S):
+    for m in re.finditer(r'noncomputable def (cplArms\d+_\d+) : List \(List ℕ\) :=\n  data% \((.*?)\[\]\)', t, re.S):
         defs[m.group(1)] = [[int(v) for v in r.split(',')] for r in re.findall(r'\[([\d, ]+)\]', m.group(2))]
     blk = t[t.index('def cplArms :'):]
     rows = re.findall(r'^  (\[.*?\])[,\]]', blk, re.M)

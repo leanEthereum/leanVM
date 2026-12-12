@@ -2,21 +2,27 @@ import LeanVM.Guest.CoreMode.Core
 import LeanVM.Guest.CoreMode.HeapC
 import LeanVM.Guest.Data.Pows
 
--- tests/LeanVMTests/CoreMode/FitB.lean
-section
+/-!
+# Tests: the heap signatures of the core mode
+
+The parts, in order:
+
+* A callee's mode signature against its heap signature, rejected
+* Tests of `heapOkC`
+-/
+
+namespace LeanVM.Guest.CoreMode.Test
+
+open LeanVM.Guest LeanVM.Guest.Core
 
 /-!
-# A callee's mode signature against its heap signature, rejected
+## A callee's mode signature against its heap signature, rejected
 
 `fitB G h na nr` (a call's callee on the function route) accepts a mode signature `G` of a callee of heap
 signature `h` only when every mode precondition over the arguments is one of `h`'s, the header cells are
 entry cells, and every heap guarantee is one `G` promises. Each case the kernel must reject sits beside the
 matching accepted one, so the check is not vacuous.
 -/
-
-namespace LeanVM.Guest.CoreMode.Test
-
-open LeanVM.Guest LeanVM.Guest.Core
 
 /-- A callee's mode signature: its header and first argument written at entry, nothing else. -/
 def gNone : Mode.Sig :=
@@ -46,15 +52,8 @@ example : fitB gNone { post := [c0] } 1 0 = false := by decide +kernel
 -- A heap signature with ghost slots needs a pointer base per ghost.
 example : fitB gNone { ghosts := 1 } 1 0 = false := by decide +kernel
 
-end LeanVM.Guest.CoreMode.Test
-
-end
-
--- tests/LeanVMTests/CoreMode/HeapCTest.lean
-section
-
 /-!
-# Tests of `heapOkC`
+## Tests of `heapOkC`
 
 Certificates written by hand, each checked by the kernel (`decide +kernel`), and a wrong witness
 rejected.
@@ -94,9 +93,7 @@ rejected.
 * `rdw`: a read through the word at a parameter's cell, a ghost's by the signature (`gw`).
 -/
 
-namespace LeanVM.Guest.CoreMode.Test
-
-open LeanVM.Guest LeanVM.Guest.Core
+section
 
 set_option linter.style.nameCheck false
 
@@ -158,7 +155,7 @@ end Fid
 
 section
 
-/-! ## Loop helpers of the guest -/
+/-! ### Loop helpers of the guest -/
 
 /-- `verify_bus_gkr_loop0` as the guest had it, frozen: no guest edit changes the test. -/
 def loopCopy : Fn where
@@ -198,6 +195,13 @@ def loopPad : Fn where
     .callIf (.n 12) Fid.«__loop0_da_pad» [.n 14, .n 1, .n 2, .n 3],
     .ret []]
 
+/-- The flags of `openingRound`'s `KECCAK`s: all thirteen cells written. -/
+def kf : LeanVM.Semantics.KeccakFlags := .mk { outAll := true }
+
+/-- A `KECCAK`'s seventeen read values: the nine message values, then `c` for the others (the heap
+check reads only its outputs). -/
+def kIns (m : List V) (c : V) : List V := m ++ List.replicate 8 c
+
 /-- `opening_round` as the guest had it, frozen: no guest edit changes the test. -/
 def openingRound : Fn where
   id := Fid.opening_round
@@ -220,7 +224,7 @@ def openingRound : Fn where
     .atom (.load (.n 24) (.n 5) 3) ::
     .atom (.copy (.n 25) (.n 24)) ::
     .atom (.const (.n 26) (word 0 1)) ::
-    .atom (.keccak [.n 16, .n 17, .n 19, .n 20, .n 22, .n 23, .n 25, .n 26, .n 10, .n 11, .n 12, .n 13, .n 14] [.n 27, .n 28, .n 29, .n 30, .n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39] false false) ::
+    .atom (.keccak (kIns [.n 16, .n 17, .n 19, .n 20, .n 22, .n 23, .n 25, .n 26, .n 10] (.n 11)) [.n 27, .n 28, .n 29, .n 30, .n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39] kf) ::
     .atom (.load (.n 40) (.n 5) 4) ::
     .atom (.copy (.n 41) (.n 40)) ::
     .atom (.const (.n 42) (word 0 4)) ::
@@ -229,10 +233,10 @@ def openingRound : Fn where
     .atom (.const (.n 45) (word 0 0)) ::
     .atom (.const (.n 46) (word 0 0)) ::
     .atom (.const (.n 47) (word 0 0)) ::
-    .atom (.keccak [.n 41, .n 42, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 35, .n 36, .n 37, .n 38, .n 39] [.n 48, .n 49, .n 50, .n 51, .n 52, .n 53, .n 54, .n 55, .n 56, .n 57, .n 58, .n 59, .n 60] false false) ::
+    .atom (.keccak (kIns [.n 41, .n 42, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 35] (.n 36)) [.n 48, .n 49, .n 50, .n 51, .n 52, .n 53, .n 54, .n 55, .n 56, .n 57, .n 58, .n 59, .n 60] kf) ::
     .call Fid.grind_check__L7 [.n 49, .n 7] [] ::
     .atom (.copy (.n 61) (.n 48)) ::
-    .atom (.keccak [.n 44, .n 44, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 56, .n 57, .n 58, .n 59, .n 60] [.n 62, .n 63, .n 64, .n 65, .n 66, .n 67, .n 68, .n 69, .n 70, .n 71, .n 72, .n 73, .n 74] false false) ::
+    .atom (.keccak (kIns [.n 44, .n 44, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 56] (.n 57)) [.n 62, .n 63, .n 64, .n 65, .n 66, .n 67, .n 68, .n 69, .n 70, .n 71, .n 72, .n 73, .n 74] kf) ::
     .atom (.copy (.n 75) (.n 62)) ::
     .atom (.load (.n 61) (.n 8) 0) ::
     .atom (.load (.n 61) (.n 9) 0) ::
@@ -290,7 +294,7 @@ def h23 : HCert where
 theorem loop23_ok : heapOkC Data.powTree (fun _ ↦ h23.sig) loopPad h23 = true := by
   decide +kernel
 
-/-! ## A caller of the guest -/
+/-! ### A caller of the guest -/
 
 /-- `opening_round`'s certificate, `grind_check__L7`'s signature taken empty. -/
 def hOR : HCert where
@@ -308,7 +312,7 @@ theorem openingRound_ok :
       true := by
   decide +kernel
 
-/-! ## Returned words, dispatch -/
+/-! ### Returned words, dispatch -/
 
 /-- Allocates a buffer, stores two words, returns it. -/
 def mk : Fn where
@@ -383,7 +387,7 @@ theorem useMkX_bad :
       { hUseMk with reads := [(3, [(2, 1, .ev 1)])], res := [.lt (.val 1) (.num 1)], calls := [[]] } = false := by
   decide +kernel
 
-/-! ## A loop's run consumed -/
+/-! ### A loop's run consumed -/
 
 /-- Stores `0` at `p·i` for the counter `i` from its start to `n`. -/
 def fill : Fn where
@@ -519,7 +523,7 @@ theorem useFillX_bad :
   decide +kernel
 
 
-/-! ## Returned words' monomials, words read back, divisions -/
+/-! ### Returned words' monomials, words read back, divisions -/
 
 /-- Returns `p·g^2`. -/
 def off2 : Fn where
@@ -621,7 +625,7 @@ theorem divf_ok : heapOkC Data.powTree (fun _ ↦ .empty) divf hDivf = true := b
 theorem divf_bad : heapOkC Data.powTree (fun _ ↦ .empty) divf { hDivf with divs := [] } = false := by decide +kernel
 
 
-/-! ## Pointer facts -/
+/-! ### Pointer facts -/
 
 /-- Allocates a buffer, writes its two words, stores its pointer at `p[0]`. -/
 def mkp : Fn where
@@ -701,7 +705,7 @@ theorem callRdp_ok :
     heapOkC Data.powTree (fun g ↦ if g = Fid.rdp then hRdp.sig else .empty) callRdp hCallRdp = true := by
   decide +kernel
 
-/-! ## Ghost words -/
+/-! ### Ghost words -/
 
 /-- Reads `c[0]` and `c[1]`, `c` a cursor into a caller's object. -/
 def rdg : Fn where
@@ -795,7 +799,7 @@ theorem rdl_bad :
       { hRdl with gargs := [(Fid.rdl, [9, 1, 2], [⟨[(1048577, 1)], 0⟩, ⟨[(1048576, 1)], 0⟩])] } = false := by
   decide +kernel
 
-/-! ## Joins -/
+/-! ### Joins -/
 
 /-- Stores `p[0]` in both branches of an `if` (and `p[1]` in the second), reads `p[0]` after. -/
 def joinf : Fn where
@@ -860,7 +864,7 @@ theorem joinr_ok :
       { hJoinf with reads := [(3, [(0, 1, .ev 0)])], rets := [[], []] } = true := by
   decide +kernel
 
-/-! ## A dispatch's pointer facts -/
+/-! ### A dispatch's pointer facts -/
 
 /-- `usep` through a `dispatch` of `mkp` and `mkp`: the pointer fact both arms guarantee. -/
 def useDp : Fn where
@@ -889,7 +893,7 @@ theorem useDp_bad :
       .atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 2) 1), .ret []] } hUseDp = false := by
   decide +kernel
 
-/-! ## Guarantees under a selector -/
+/-! ### Guarantees under a selector -/
 
 /-- `wa` writes `p[0]`, `wb` `p[1]`; `ra` reads `p[0]`, `rb` `p[1]`. -/
 def sigsC (g : FnId) : HSig :=
@@ -926,7 +930,7 @@ theorem useCd_other :
       .dispatch (.n 2) [Fid.ra, Fid.rb] [.n 0] [], .ret []] } hUseCd = false := by
   decide +kernel
 
-/-! ## Merged residues -/
+/-! ### Merged residues -/
 
 /-- `fill2` writes the two residues `p·g^(2j)`, `p·g^(2j+1)`, `j < e(n)`; `readAll2` needs `p·g^[0, e(n²))`. -/
 def sigsM (g : FnId) : HSig :=
@@ -960,7 +964,7 @@ theorem useM_bad :
     heapOkC Data.powTree sigsM useM { hUseM with calls := [[], [.mrg 2 [0], .run 1 [], .run 0 []]] } = false := by
   decide +kernel
 
-/-! ## Words at return -/
+/-! ### Words at return -/
 
 /-- Stores `p·g` at `p[0]`. -/
 def mkv : Fn where
@@ -1008,7 +1012,7 @@ theorem useV_bad :
     heapOkC Data.powTree (fun g ↦ if g = Fid.mkv then { post := [⟨[(0, 1)], 0⟩] } else .empty) useV hUseV = false := by
   decide +kernel
 
-/-! ## Branch paths (round 4) -/
+/-! ### Branch paths (round 4) -/
 
 /-- Reads `p[1]` in arm `2` of a `match` on `x`. -/
 def armRd : Fn where
@@ -1229,7 +1233,7 @@ theorem armCall_bad2 :
       false := by
   decide +kernel
 
-/-! ## A cell among cells, a run's point before it, a dispatch's returned pointers (round 4) -/
+/-! ### A cell among cells, a run's point before it, a dispatch's returned pointers (round 4) -/
 
 /-- Stores at `p·a` and `p·b` (hinted indices), reads `p[0]`. -/
 def pm : Fn where
@@ -1328,7 +1332,7 @@ theorem vpd_bad2 :
     heapOkC Data.powTree sigsV vpd { hVpd with calls := [[.vp 0 [0, 1], .ev 0, .ev 1, .ev 0, .ev 1]] } = false := by
   decide +kernel
 
-/-! ## Equations at return, a bound renamed (round 4) -/
+/-! ### Equations at return, a bound renamed (round 4) -/
 
 /-- `gap = g^32 / n`: no monomial for the quotient; returns it. -/
 def dvd : Fn where
@@ -1379,7 +1383,7 @@ theorem useDv_bad :
       .call Fid.need65 [.n 0] [], .ret []] } hUseDv = false := by
   decide +kernel
 
-/-! ## A long point run (round 4) -/
+/-! ### A long point run (round 4) -/
 
 /-- `big` guarantees the `2048` points `p·g^i`; `need2k` needs the run `p·g^[0, 2048)`. -/
 def sigsL (g : FnId) : HSig :=
@@ -1407,7 +1411,7 @@ theorem useBig_bad :
     heapOkC Data.powTree sigsL useBig { hUseBig with calls := [[], .pts :: (List.range 2047).map .ev] } = false := by
   decide +kernel
 
-/-! ## A selector's base under an arm (round 4) -/
+/-! ### A selector's base under an arm (round 4) -/
 
 /-- Matches on `x = b·g^2`; arm `3` reads `p[0]`. -/
 def selB : Fn where
@@ -1432,7 +1436,7 @@ theorem selB_bad :
       { hSelB with reads := [(4, [(0, 1, .run 0 [])])] } = false := by
   decide +kernel
 
-/-! ## Requests from emit: the cell before the upper bound, a bound past a fact, `log2Ceil` bits, a dispatch's
+/-! ### Requests from emit: the cell before the upper bound, a bound past a fact, `log2Ceil` bits, a dispatch's
 words at return (round 4) -/
 
 /-- `recs` writes the records `p·g^(5 + 4j)`, `j < e(h)`; `needR` needs `p·g^[0, e(n·g))`. -/
@@ -1619,7 +1623,7 @@ theorem fa2_ok : heapOkC Data.powTree (fun _ ↦ .empty) fa2 hFa2 = true := by d
 /-- The run's cell `0` is not the returned word's cell `0`. -/
 theorem fa2_bad : heapOkC Data.powTree (fun _ ↦ .empty) fa2 { hFa2 with fas := [(3, 0)] } = false := by decide +kernel
 
-/-! ## Words at cells (round 6, E11) -/
+/-! ### Words at cells (round 6, E11) -/
 
 /-- Loads the pointer `x` stored at `q[0]`, reads `x[0]`, `x[1]`. -/
 def rdd : Fn where
@@ -1684,7 +1688,7 @@ theorem useD_nested :
     heapOkC Data.powTree sigsD useD { hUseD with ders := [⟨[(524288, 1)], 0⟩] } = false := by
   decide +kernel
 
-/-! ## A run split at a symbolic index (round 6, E10) -/
+/-! ### A run split at a symbolic index (round 6, E10) -/
 
 /-- `need4` needs `p·g^[0, 4)`. -/
 def sigsK (g : FnId) : HSig := if g = Fid.need4 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 4⟩] } else .empty
@@ -1722,7 +1726,7 @@ theorem catk_bad :
       false := by
   decide +kernel
 
-/-! ## A merge with a root by an equation (round 6, E9) -/
+/-! ### A merge with a root by an equation (round 6, E9) -/
 
 /-- `fill2` as for `useM`; `readQ` needs `p·g^[0, e(q))`. -/
 def sigsME (g : FnId) : HSig :=
@@ -1755,7 +1759,7 @@ theorem useME_mrg :
     heapOkC Data.powTree sigsME useME { hUseME with calls := [[], [.mrg 2 [0], .run 0 [], .run 1 []]] } = false := by
   decide +kernel
 
-/-! ## A block growing with the arm (round 6, E8) -/
+/-! ### A block growing with the arm (round 6, E8) -/
 
 /-- Arm `j` writes `p·g^[0, j + 1)`; `needX` needs `p·g^[0, e(x·g))`. -/
 def sigsAb (g : FnId) : HSig :=
@@ -1792,7 +1796,7 @@ theorem useAb_long :
       [.run 0 []]] } = false := by
   decide +kernel
 
-/-! ## A block whose base moves with the arm -/
+/-! ### A block whose base moves with the arm -/
 
 /-- Arm `j` writes `p·g^(2j)`; `needM` needs `p·x^2`. -/
 def sigsAbx (g : FnId) : HSig :=
@@ -1823,7 +1827,7 @@ theorem useAbx_bad :
       .pts, .ev 0], [.run 0 []]] } = false := by
   decide +kernel
 
-/-! ## Constant preconditions: the public input (round 6, E12) -/
+/-! ### Constant preconditions: the public input (round 6, E12) -/
 
 /-- Reads the public input's cells `g^0[0]`, `g^0[1]` (`main`'s `pub_ptr`). -/
 def pubRd : Fn where
@@ -1843,7 +1847,7 @@ theorem pubRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) pubRd hPubRd = true :
 /-- Without them. -/
 theorem pubRd_bad : heapOkC Data.powTree (fun _ ↦ .empty) pubRd { hPubRd with sig := {} } = false := by decide +kernel
 
-/-! ## A loop's accumulated pointer run (round 6: `aggregate_claims_loop0`'s guarantee) -/
+/-! ### A loop's accumulated pointer run (round 6: `aggregate_claims_loop0`'s guarantee) -/
 
 /-- Stores `s·i` at `q·i` for the counter `i` from its start to `n`. -/
 def fillP : Fn where
@@ -1979,7 +1983,7 @@ theorem catq_bad : heapOkC Data.powTree sigsCq catq
     { hCatq with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[], 4⟩ [0], .run 0 [], .catM ⟨[], 2⟩ ⟨[], 2⟩ [], .run 1 [],
       .catM ⟨[], 1⟩ ⟨[], 1⟩ [], .pts, .pts]] } = false := by decide +kernel
 
-/-! ## An own parameter word -/
+/-! ### An own parameter word -/
 
 /-- Reads the word at `p[0]`, then through it. -/
 def rdw : Fn where
@@ -2078,6 +2082,6 @@ theorem hiLe_bad : heapOkC Data.powTree (fun _ ↦ .empty) hiLe { hHiLe with res
 
 end
 
-end LeanVM.Guest.CoreMode.Test
-
 end
+
+end LeanVM.Guest.CoreMode.Test

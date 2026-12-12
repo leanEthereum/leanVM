@@ -7,15 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Da.PaddingComplete
+import LeanVM.Guest.B1.Da.PaddingComplete
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.da_padding
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.Alloc
+import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `da_padding`, placed
@@ -28,7 +31,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (LowDef CompleteAtD Returns disj_nil)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

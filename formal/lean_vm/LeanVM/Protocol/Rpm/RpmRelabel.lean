@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
-import Common.Keccak
 public import LeanVM.Protocol.WithHash
 
 @[expose] public section
@@ -20,13 +19,14 @@ A uniformly random permutation of the lane states, read on bytes through `stateE
 uniformly random permutation of the byte states: the lazily sampled permutation on lanes
 (`Common.lazyRandomPermutation` at `KState`) is the one on bytes (at `Common.KState`) with its edges read
 on lanes (`lazyPerm_relabel`, `Common/Lanes.lean`). With Keccak-256 over the permutation on lanes being `common`'s sponge
-over it (`keccak256With_rpm`), the experiment `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) of a
+over it (`keccak256With_rpm`), the experiment `knowledgeSoundnessExperimentVcv`
+(`LeanVM/Protocol/ExperimentVcv.lean`) of a
 deterministic adversary (`detExperiment`, `Game.lean`) is the real world `Common.realGame2` of the
 transfer game `game` (`detExperiment_evalDistEq`), and so is an
 honest computation such as the completeness experiment (`rpmHonest_evalDistEq`).
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -171,6 +171,6 @@ theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp KeccakCalls β) :
   simp only [RR, QueryImpl.simulateQ_compose]
   exact EvalDistEq.rfl
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

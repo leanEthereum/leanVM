@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Whir.VanishCert
 import LeanVM.ToMathlib.List
+import Common.FieldLaws
+public import LeanVM.Guest.B1.Whir.Config
+public import Statement.Verifier.Whir
 
 /-!
 # The vanishing tables
@@ -61,10 +64,10 @@ theorem subspaceRootsAux_cert : ∀ (n k : ℕ), k + n ≤ 26 →
 /-- **The subspace roots of `μ ≤ 26` coordinates are the certified ones.** -/
 theorem subspaceRoots_cert {μ : ℕ} (h : μ ≤ 26) : subspaceRoots μ = (1 :: rootK).take (μ + 1) := by
   have e : (List.range μ).map (fun i ↦ K.ofBits (2 ^ (i + 1))) = (layerK 0).take μ := by
-    rw [layerK_zero, ← List.map_take, List.take_range, min_eq_left h]
+    rw [layerK_zero, ← List.map_take, List.take_range, Nat.min_eq_left h]
   rw [subspaceRoots, e, subspaceRootsAux_prefix μ 26 _ _ h (by rw [layerK_zero]; simp),
     show (1 : K) = lastOf 0 from rfl, subspaceRootsAux_cert 26 0 (by omega), List.drop_zero,
-    List.take_take, min_eq_left h, List.take_succ_cons]
+    List.take_take, Nat.min_eq_left h, List.take_succ_cons]
 
 /-- A level's vanishing tables: the `n` entries from `vo` of each are the certified roots (`1`
 first) and their inverses. -/

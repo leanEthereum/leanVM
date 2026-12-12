@@ -9,7 +9,10 @@ module
 public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B2C.KernelList
+import LeanVM.Guest.TrieFacts
+import Mathlib.Util.CompileInductive
 
 /-!
 # The alignment's context and the pass's parts
@@ -21,13 +24,17 @@ The pairing's pass (`CoreMode.pairOk`) carries a cursor with its statements, a *
 `AlignCtx` is what the bridge reads of a function's cells (`AlignSpec.lean`, the alignment's interface, by positions): its jumps' cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry) and the cell map its flow hints compile under (`AlignCtx.locAt`, the certificate's cells but for the hint-only ones). `fwdJ`: a forward jump in the frame. The pass's state (`St`), its pending arrivals by offset (`mergeP`, `spanP`), its registered table jumps (`tabReg`, `tabHit`) and its windows' names (`KSt`) are the pairing's. `alignPre`: the advice's pcs increase from the entry, the cells fit.
 
 The kernel evaluates by substitution, sharing nothing between a term's copies, so the context is written for it: its tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset, merged in one pass (`mergeP`), so an offset takes its own from the front (`spanP`).
+
+The checks of several families read a function's context, and each would build its tables again: a
+pack's function also has its context with its tables written out by the generator (`alignLit`,
+`Bridge/Align/`), equal to it by one `kernel_rfl` (`alignLit_eq`), which the checks read instead.
 -/
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (PowTree Trie natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Guest.Check (getF setF trieGo trieGo_cons)
 
 @[expose] public section
 
@@ -95,12 +102,6 @@ def init (body : List Stmt) : Zip := ⟨[], 0, body⟩
 end Zip
 
 /-! ## The context -/
-
-/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
-one of its key. -/
-noncomputable def trieGo {α : Type} : List (ℕ × α) → Trie α → Trie α
-  | [], t => t
-  | p :: l, t => (setF p.2 Exec.indexDepth t p.1).seq fun t ↦ trieGo l t
 
 /-- A list's entries as a trie, a later entry winning over an earlier one of its key. -/
 noncomputable def trieOf {α : Type} (l : List (ℕ × α)) : Trie α := trieGo l .nil
@@ -354,11 +355,26 @@ def keyOfSt (st : St) : KSt :=
 noncomputable def alignPre (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   X.locOk && Nat.beq d.1 X.entry && pcsUp d.2.2 && d.2.2.all (fun p ↦ Nat.ble X.entry p.1)
 
+/-- The pcs of `l` increase from `p`, by the recursor. -/
+noncomputable def pcsFrom (l : List (ℕ × List Prover.Exec.Hint)) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun a _ r p ↦ andB (Nat.blt p a.1) (r a.1)) l
+
+/-- `alignPre` by the recursors (`alignPreK_eq`), for the kernel. -/
+noncomputable def alignPreK (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
+  X.locOk && Nat.beq d.1 X.entry &&
+    List.rec (motive := fun _ ↦ Bool) true (fun a l _ ↦ pcsFrom l a.1) d.2.2 &&
+    List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble X.entry p.1) r) d.2.2
+
 end
 
 public section
 
 open LeanVM.Guest.Exec (natSeq_eq)
+
+/-- **An entry of a table built from a list is one of the list's.** -/
+theorem getF_trieOf {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (h : getF (trieOf l) k = some v) :
+    (k, v) ∈ l :=
+  (Check.trieGo_get l .nil h).resolve_right fun h ↦ by simp [Check.getF_eq, Exec.Trie.get] at h
 
 theorem packGoK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packGoK (c :: cs) j acc =
     natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
@@ -379,6 +395,31 @@ theorem locOkK_eq : ∀ l : List ℕ, locOkK l = l.all (fun c ↦ Nat.blt c (2 ^
     show andB (Nat.blt c 1048576) (locOkK l) = _
     rw [locOkK_eq l, List.all_cons, show (2 : ℕ) ^ cellBits = 1048576 from rfl]
     cases Nat.blt c 1048576 <;> rfl
+
+private theorem andB_eq (b r : Bool) : andB b r = (b && r) := by cases b <;> rfl
+
+private theorem pcsFrom_eq : ∀ (l : List (ℕ × List Prover.Exec.Hint)) (a : ℕ × List Prover.Exec.Hint),
+    pcsFrom l a.1 = pcsUp (a :: l)
+  | [], _ => rfl
+  | b :: l, a => by
+    show andB (Nat.blt a.1 b.1) (pcsFrom l b.1) = _
+    rw [andB_eq, pcsFrom_eq l b, pcsUp]
+    congr 1
+
+private theorem pcsUpK_eq : ∀ l : List (ℕ × List Prover.Exec.Hint),
+    List.rec (motive := fun _ ↦ Bool) true (fun a l _ ↦ pcsFrom l a.1) l = pcsUp l
+  | [] => rfl
+  | a :: l => pcsFrom_eq l a
+
+private theorem entryAllK_eq (e : ℕ) : ∀ l : List (ℕ × List Prover.Exec.Hint),
+    List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble e p.1) r) l = l.all (fun p ↦ Nat.ble e p.1)
+  | [] => rfl
+  | p :: l => by
+    show andB _ (List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble e p.1) r) l) = _
+    rw [andB_eq, entryAllK_eq e l, List.all_cons]
+
+theorem alignPreK_eq (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : alignPreK X d = alignPre X d := by
+  rw [alignPreK, pcsUpK_eq, entryAllK_eq]; rfl
 
 theorem AlignCtx.seq_eq {β : Type} (X : AlignCtx) (k : AlignCtx → β) : X.seq k = k X := by
   obtain ⟨loc, locOk, extra, entry, main, stat, sites, arms, pows, jt, ents, halt, len, fuel⟩ := X

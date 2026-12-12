@@ -14,7 +14,7 @@ mirrored here step for step, and its certificate (`HCert`) is inferred:
 usage (from formal/lean_vm): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
   [--check] (with --emit: compare with the tree, write nothing)
 """
-import sys, os, collections
+import functools, sys, os, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coreir
@@ -321,9 +321,10 @@ GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 HEADER = genfiles.header('core-mode/heap.py --emit')
 
 
+@functools.cache
 def pack_of():
     """Each function's pack and the module of it that defines its `core` (`Pack/<pack>/Core*.lean`: a split body's
-    parts come first, in no order), `(pack, module)`."""
+    parts come first, in no order), `(pack, module)`; once per process, a caller leaving it as it is."""
     import re
     out = {}
     for k, bs in coreir.BD.core_blocks().items():

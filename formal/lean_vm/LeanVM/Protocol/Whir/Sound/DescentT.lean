@@ -8,11 +8,24 @@ public import Statement.Prover.Ntt
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.Array
 
--- LeanVM/Protocol/Whir/Sound/NewtonDecoder.lean
-section
+/-!
+# The descent over arrays
+
+The descent of a good trace in the form the extractor runs: columns as arrays, one-error
+decoding. In order:
+
+* the near-tuple decoder of one error (`newtonNearDecoder`);
+* the same over values (`newtonDecV`, `newtonDecV_eq`);
+* the descent over arrays (`foldsCA_getD`, `agreeA_eq`, `newtonDecA_eq`);
+* the step up a level over arrays (`upAtA_eq`, `polyOfAtH_eq`).
+-/
+
+namespace LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
 
 /-!
-# The near-tuple decoder of one error
+## The near-tuple decoder of one error
 
 `newtonNearDecoder`: on a set `S` of at least `d + 3` columns, each lane is decoded with one error
 (`Newton.decode1`) on the first `d + 3` columns of `S`; if every lane decodes and the tuple is near
@@ -20,11 +33,9 @@ on all of `S` (`NearT`), it is the output. A near tuple disagrees with each lane
 column of the window, so one-error decoding returns it (`Newton.decode1_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters Polynomial Newton
-
-@[expose] public section
 
 variable {n m : ℕ}
 
@@ -136,15 +147,9 @@ noncomputable def newtonNearDecoder : NearDecoder where
     rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/NewtonV.lean
-section
 
 /-!
-# One-error decoding over values
+## One-error decoding over values
 
 `newtonDecV`: `newtonDec`, each decoded lane evaluated on the domain from its Newton form
 (`Newton.nEval`), the tuple kept if it disagrees with the word on at most one column of `S`; its
@@ -152,11 +157,9 @@ degree needs no check, one-error decoding returns degree at most `d` (`natDegree
 `newtonDec`, evaluated (`newtonDecV_eq`), so a decoder over values (`newtonValsDecoder`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters Polynomial Newton
-
-@[expose] public section
 
 variable {n m : ℕ}
 
@@ -213,15 +216,9 @@ theorem newtonDecV_eq (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) 
 def newtonValsDecoder : ValsDecoder newtonNearDecoder := ⟨newtonDecV, newtonDecV_eq⟩
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/DescentA.lean
-section
 
 /-!
-# The descent over arrays
+## The descent over arrays
 
 A tuple of `2^m` lanes on `n` columns is held as an array of columns, each the array of its lanes'
 values (`toAV`); the level's word and its folds are read through `getD` (`Rep`). On these:
@@ -230,12 +227,10 @@ tuple (`newtonDecA`), each equal to the function's (`foldsCA_getD`, `agreeA_eq`,
 `newtonDecA_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Polynomial
 open Newton
-
-@[expose] public section
 
 /-- Values held column by column. -/
 abbrev AV := Array (Array E)
@@ -259,7 +254,7 @@ theorem rep_toAV {n m : ℕ} (f : (Fin m → Bool) → Fin n → E) : Rep (toAV 
     Option.getD_some, bitsToNat_lt u]
   rw [bitsEquiv_symm_bitsToNat]
 
-/-! ## Folds -/
+/-! ### Folds -/
 
 /-- One fold of a column's lanes at the domain point `y`. -/
 def foldCA (y : E) (r : FoldRound) (o : Array E) : Array E :=
@@ -316,7 +311,7 @@ theorem rep_foldsAA {n m : ℕ} (dom : Fin n ↪ E) (rounds : List FoldRound) {O
 theorem bitsToNat_symm {m : ℕ} (k : Fin (2 ^ m)) : bitsToNat ((bitsEquiv m).symm k) = k := by
   rw [← bitsEquiv_val, Equiv.apply_symm_apply]
 
-/-! ## The agreement set -/
+/-! ### The agreement set -/
 
 /-- The columns where the tuple `VA` of `2^m` lanes agrees with the fold of the word `QA`. -/
 def agreeA {n : ℕ} (dom : Fin n ↪ E) (m : ℕ) (r : FoldRound) (VA QA : AV) : List (Fin n) :=
@@ -348,7 +343,7 @@ theorem agreeA_eq {n m : ℕ} (dom : Fin n ↪ E) (r : FoldRound) {VA QA : AV}
     rw [hV, foldQ_rep dom r hQ, bitsToNat_symm] at this
     exact beq_iff_eq.mpr this
 
-/-! ## One-error decoding over arrays -/
+/-! ### One-error decoding over arrays -/
 
 theorem getD_eq_get' {α : Type} (o : Option α) (h : o.isSome) (d : α) : o.getD d = o.get h := by
   cases o with
@@ -475,7 +470,7 @@ theorem newtonDecA_eq {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) {QA : AV}
   · rw [ite_eq_right hS, ite_eq_right hS]
     rfl
 
-/-! ## Within a level -/
+/-! ### Within a level -/
 
 /-- **The descent within a level, over arrays.** -/
 def descendRoundsA {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (OA : AV)
@@ -545,31 +540,22 @@ theorem descendRoundsA_eq {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ →
     · rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/DescentT.lean
-section
 
 /-!
-# The descent across levels over arrays
+## The step up a level over arrays
 
 The step up a level (`upAt`) evaluates, on the level's domain, the message whose block `u` is
 the next level's lane `u`'s low part, plus `Ŵ_κ` times the high part. Over arrays (`upAtA`): the
 low parts by the inverse transform (`novelInvE`), the message (`msgA`) evaluated by the additive
 NTT limb by limb (`Prover.ntt`, `Prover.Enc.ntt_getD`), `Ŵ_κ(x)` and the novel basis at `x` from
 the table of `Ŵ_c` on the basis (`Prover.hatAt`). The final polynomial is evaluated from the same
-table (`polyOfAtH`). So the descent across levels over arrays (`descendTraceA`) is the descent over
-values with one-error decoding (`descendTraceA_eq`).
+table (`polyOfAtH`). Each is its form over values (`upAtA_eq`, `polyOfAtH_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
 open LeanVM.Prover Polynomial Finset
-
-@[expose] public section
 
 /-- `X_c(x_x)` from the table of `Ŵ_i` on the basis. -/
 def novelAtH (c x : ℕ) : K := ∏ i ∈ range 64, if c.testBit i then hatAt i x else 1
@@ -664,10 +650,8 @@ theorem upAtA_eq {κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (h64 : m + κ
       toAV (2 ^ (m + κ' + R)) 0 fun _ x ↦ upAt κ' m hn' rfl V' high (K.ofBits x) := by
   rw [toAV_zero]
   dsimp only [upAtA]
-  congr 1
-  funext x
-  congr 1
-  refine congrArg (fun z : E ↦ [z]) ?_
+  refine congrArg Array.ofFn (funext fun x ↦ ?_)
+  refine congrArg (fun z : E ↦ #[z]) ?_
   rw [upAt, Enc.hatAt_eq (by omega), polyOfAtH_eq]
   refine congrArg (fun z : E ↦ z + ofK (normVanishingAt (m + κ') (K.ofBits x)) *
     polyOfAt high (K.ofBits x)) ?_
@@ -686,51 +670,8 @@ theorem upAtA_eq' {κ κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (hκ : κ
   subst hκ
   exact upAtA_eq hn' h64 hR V' high
 
-/-! ## Across levels -/
-
-/-- **The descent across levels, over arrays.** -/
-def descendTraceA (codes : ℕ → LevelCode) (OAs : List AV) :
-    WhirTrace → ℕ → Option (ℕ × AV)
-  | .final rounds folded, i => descendRoundsA (codes i).dom (codes i).deg (codes i).thr
-      (OAs.getD i #[]) rounds 0
-      (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x])
-  | .mid rounds high rest, i => (descendTraceA codes OAs rest (i + 1)).bind fun T' ↦
-      if T'.1 = (codes (i + 1)).ℓ ∧ (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ then
-        descendRoundsA (codes i).dom (codes i).deg (codes i).thr (OAs.getD i #[])
-          rounds 0 (upAtA (codes i).κ (codes (i + 1)).κ (codes (i + 1)).ℓ (codes i).R T'.2 high)
-      else none
-
-/-- **The descent across levels over arrays is the descent over values**, with one-error
-decoding. -/
-theorem descendTraceA_eq (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word)) {OAs : List AV}
-    (hO : ∀ i j (v : Fin (codes i).n), laneO i cs (codes i).n j v =
-      ((OAs.getD i #[]).getD v #[]).getD j 0) :
-    ∀ (tr : WhirTrace) (i : ℕ), descendTraceA codes OAs tr i =
-      (descendTraceV newtonValsDecoder codes cs tr i).map toAVS
-  | .final rounds folded, i => by
-    have hV : (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x]) =
-        toAV (codes i).n 0 fun _ x ↦ polyOfAt folded (K.ofBits x) := by
-      rw [toAV_zero]
-      simp only [polyOfAtH_eq]
-    rw [descendTraceA, descendTraceV, hV,
-      descendRoundsA_eq _ _ _ (hO i)]
-  | .mid rounds high rest, i => by
-    rw [descendTraceA, descendTraceV, descendTraceA_eq codes cs hO rest (i + 1)]
-    rcases descendTraceV newtonValsDecoder codes cs rest (i + 1) with _ | ⟨k, V'⟩
-    · rfl
-    · simp only [Option.map_some, Option.bind_some, toAVS]
-      by_cases h1 : k = (codes (i + 1)).ℓ
-      · subst h1
-        by_cases h2 : (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ
-        · rw [ite_eq_left ⟨rfl, h2⟩, dite_eq_left ⟨rfl, h2⟩,
-            upAtA_eq' (two_pow_le_n (codes (i + 1))) h2 (codes i).h64 (codes i).hR V' high]
-          exact descendRoundsA_eq _ _ _ (hO i) rounds 0 _
-        · rw [ite_eq_right fun h ↦ h2 h.2, dite_eq_right fun h ↦ h2 h.2]
-          rfl
-      · rw [ite_eq_right fun h ↦ h1 h.1, dite_eq_right fun h ↦ h1 h.1]
-        rfl
+end
 
 end
+
 end LeanVM.Protocol.Whir.Sound
-
-end

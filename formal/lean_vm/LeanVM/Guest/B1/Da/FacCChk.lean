@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Da.Factors
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
+import LeanVM.Guest.Data.ValNames.da_factors__L
+public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Guest.B1.Fwd.Eval
 
 namespace LeanVM.Guest.B1.Da
 
