@@ -96,12 +96,12 @@ def StreamChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : P
       child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
 /-- **The batching's query bound** on child counts below `childCountBound`: the seed's two
-queries, then a quarter of the program's cost (the count, the children's cells, the proof of work
-and the challenge, the sumcheck's rounds and the final value). -/
+queries, then a quarter of the program's cost (the count, the children's cells, the challenge,
+the sumcheck's rounds and the final value). -/
 def batchingQueryBound (bytecode : List K) (childCountBound : ℕ) : ℕ :=
   2 + (rateScalars + (childCountBound * (childWordCount (Nat.log2 bytecode.length) +
-    ratePadding (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2
-      bytecode.length + 1)) / 4
+    ratePadding (childWordCount (Nat.log2 bytecode.length))) + 4 + 6 * Nat.log2 bytecode.length +
+      1)) / 4
 
 open OracleComp OracleSpec in
 /-- **The batching on a stream, in the random-permutation model**, for any bytecode and count
@@ -118,8 +118,8 @@ def BatchingStreamSound : Prop :=
            runBatching Common.queryPermutation (boundedBatchingProgram M bytecode) output.2
          return (output, accepted))}[
       outcome.2 = true ∧ StreamChildClaimFalse bytecode M outcome.1.2] ≤
-      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 8 : ℕ) *
-          (2 : ℝ≥0∞)⁻¹ ^ 130 +
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 192 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end LeanVM.Guest.Batch
