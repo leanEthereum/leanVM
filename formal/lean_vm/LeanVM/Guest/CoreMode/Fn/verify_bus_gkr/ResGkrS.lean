@@ -74,10 +74,10 @@ noncomputable def loopB (f : FnId) : Bool :=
 def vbgLsArgs : List V := [val% «verify_bus_gkr» "layers", val% «verify_bus_gkr» "rounds", val% «verify_bus_gkr» "gkr_pts", val% «verify_bus_gkr» "n_four", val% «verify_bus_gkr» "rem_g", val% «verify_bus_gkr» "start_g", val% «verify_bus_gkr» "stream"].map .n
 
 /-- `gkr_layers__L{o}`'s loop's arguments to `gkr_layer__L{p}_L{o}`. -/
-def glLsLArgs (p : ℕ) : List V := [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m"), .n (glcXj 10 11 p), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "stream")]
+def glLsLArgs (p : ℕ) : List V := [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m"), .n (glcXj 8 9 p), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "stream")]
 
 /-- `gkr_last_layers`' arguments to `gkr_layer__L{p}_L{o}`. -/
-def glLastArgs (p : ℕ) : List V := [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four"), .n (glcXj 4 9 p), .n (valf% «gkr_last_layers» "start_g"), .n (valf% «gkr_last_layers» "stream")]
+def glLastArgs (p : ℕ) : List V := [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four"), .n (glcXj 4 7 p), .n (valf% «gkr_last_layers» "start_g"), .n (valf% «gkr_last_layers» "stream")]
 
 /-- The loop's counter's argument in the layer: the constant `1`. -/
 def glA0 (p : ℕ) : ℕ := glOne p + 2
@@ -90,7 +90,7 @@ def glLoopArgs (p : ℕ) : List V :=
 abbrev glName : ℕ → ℕ → FnId := glLayerName
 
 /-- `gkr_layer__L{p}_L{o}`'s parameters. -/
-def glParams : List V := glcPar9
+def glParams : List V := glcPar7
 
 /-- Its loop's parameters. -/
 def glLoopParams : List V := (List.range 6).map V.n
@@ -187,8 +187,8 @@ theorem gl_fnIs_loops (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
 theorem glLoopParams_eq : glLoopParams = [.n (valf% «gkr_layer» «_loop0» "y"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow")] := rfl
 
 /-- **The layer's index, its stream's cell and its loop's site.** -/
-theorem gl_idx : ∀ p < 4, ∀ o < 2, idxOf (glName p o) = some (glIdx p o) ∧ cellJ (glIdx p o) (.n (valf% «gkr_layer» "stream")) = 10 ∧
-    10 < fsN (glIdx p o) ∧ (siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩).isSome = true := by
+theorem gl_idx : ∀ p < 4, ∀ o < 2, idxOf (glName p o) = some (glIdx p o) ∧ cellJ (glIdx p o) (.n (valf% «gkr_layer» "stream")) = 8 ∧
+    8 < fsN (glIdx p o) ∧ (siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩).isSome = true := by
   decide +kernel
 
 /-- **The layer calls its loop only at its site**, its counter the constant `1`. -/
@@ -292,7 +292,7 @@ theorem gl_sites : ∀ o < 2,
       (glcLastBody rr o) = true := by
   decide +kernel
 
-theorem glcPar9_eq : glcPar9 = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8] := rfl
+theorem glcPar7_eq : glcPar7 = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] := rfl
 
 theorem glParams_eq : glParams = [.n (valf% «gkr_layer» "layers"), .n (valf% «gkr_layer» "rounds"), .n (valf% «gkr_layer» "gkr_pts"), .n (valf% «gkr_layer» "x_m"), .n (valf% «gkr_layer» "x_j"), .n (valf% «gkr_layer» "start_g"), .n (valf% «gkr_layer» "stream")] := rfl
 
@@ -428,7 +428,7 @@ theorem gls_holds {o : ℕ} (h : Stmt.HoldsList C rd σ (glcLsBody o) False kret
 /-- **`gkr_layers__L{o}`'s loop's body**: its four layers at `x_j = x_m^4·g^p`. -/
 theorem glsl_holds {o : ℕ} (h : Stmt.HoldsList C rd σ (glcLsLBody o) False kret) :
     σ (.n (valf% «gkr_layers» «_loop0» "x4")) = σ (.n (valf% «gkr_layers» «_loop0» "x_m")) * σ (.n (valf% «gkr_layers» «_loop0» "x_m")) * (σ (.n (valf% «gkr_layers» «_loop0» "x_m")) * σ (.n (valf% «gkr_layers» «_loop0» "x_m"))) ∧
-      (∀ p < 4, σ (.n (glcXj 10 11 p)) = σ (.n (valf% «gkr_layers» «_loop0» "x4")) * gen ^ p) ∧
+      (∀ p < 4, σ (.n (glcXj 8 9 p)) = σ (.n (valf% «gkr_layers» «_loop0» "x4")) * gen ^ p) ∧
       ∀ p < 4, C (glName p o) [σ (.n (valf% «gkr_layers» «_loop0» "layers")), σ (.n (valf% «gkr_layers» «_loop0» "rounds")), σ (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), σ (.n (valf% «gkr_layers» «_loop0» "x_m")), σ (.n (valf% «gkr_layers» «_loop0» "x4")) * gen ^ p, σ (.n (valf% «gkr_layers» «_loop0» "start_g")),
         σ (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := by
   rw [glcLsLBody, holdsList_append, holdsList_append,
@@ -443,7 +443,7 @@ theorem glsl_holds {o : ℕ} (h : Stmt.HoldsList C rd σ (glcLsLBody o) False kr
 
 /-- **`gkr_last_layers__L{r}_L{o}`'s body**: its `r` layers at `x_j = m4·g^p`. -/
 theorem glast_holds {rr o : ℕ} (h : Stmt.HoldsList C rd σ (glcLastBody rr o) False kret) :
-    (∀ p < rr, σ (.n (glcXj 4 9 p)) = σ (.n (valf% «gkr_last_layers» "m4")) * gen ^ p) ∧
+    (∀ p < rr, σ (.n (glcXj 4 7 p)) = σ (.n (valf% «gkr_last_layers» "m4")) * gen ^ p) ∧
       ∀ p < rr, C (glName p o) [σ (.n (valf% «gkr_last_layers» "layers")), σ (.n (valf% «gkr_last_layers» "rounds")), σ (.n (valf% «gkr_last_layers» "gkr_pts")), σ (.n (valf% «gkr_last_layers» "n_four")), σ (.n (valf% «gkr_last_layers» "m4")) * gen ^ p, σ (.n (valf% «gkr_last_layers» "start_g")),
         σ (.n (valf% «gkr_last_layers» "stream"))] [] := by
   rw [glcLastBody, holdsList_append, holdsList_noRet _ (glcChain_noRet ..)] at h
