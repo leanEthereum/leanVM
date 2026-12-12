@@ -69,8 +69,8 @@ structure LInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x8 : (st.regs.getXReg .X8).toNat = 8 * (nf m0 + i)
   x9 : (st.regs.getXReg .X9).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 32
 
-theorem frame_wf {m0 st : MachineData} {N : Nat} (hS : StackOk m0 N) (hF : 1840 ≤ N)
-    (hk : Kept m0.dmem st.dmem) : (Env.ofMachine st [(fb m0, 1840)]).WF :=
+theorem frame_wf {m0 st : MachineData} {N : Nat} (hS : StackOk m0 N) (hF : 1968 ≤ N)
+    (hk : Kept m0.dmem st.dmem) : (Env.ofMachine st [(fb m0, 1968)]).WF :=
   Bus.wf_frame hS hF hk
 
 variable [Host] {k : Nat}
@@ -88,9 +88,9 @@ abbrev Done (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData
 theorem fw_write {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st st' : MachineData} {j : Nat}
     (hpre : BusLayoutPre L bl m0) (hfr : Frm m0 st) (hsz : SizesAt st.dmem L bl m0 j)
     (hj : j < nf m0) {S S' : SState}
-    (hm : Match (Env.ofMachine st [(fb m0, 1840), (m0.regs.X1.toBitVec, 8 * (j + 1))]) S st)
-    (hm' : Match (Env.ofMachine st [(fb m0, 1840), (m0.regs.X1.toBitVec, 8 * (j + 1))]) S' st')
-    (hwf : (Env.ofMachine st [(fb m0, 1840), (m0.regs.X1.toBitVec, 8 * (j + 1))]).WF)
+    (hm : Match (Env.ofMachine st [(fb m0, 1968), (m0.regs.X1.toBitVec, 8 * (j + 1))]) S st)
+    (hm' : Match (Env.ofMachine st [(fb m0, 1968), (m0.regs.X1.toBitVec, 8 * (j + 1))]) S' st')
+    (hwf : (Env.ofMachine st [(fb m0, 1968), (m0.regs.X1.toBitVec, 8 * (j + 1))]).WF)
     (hsp : S.sp = .ptr 0 0) (hsp' : S'.sp = .ptr 0 0)
     (hkeep : ∀ r ∈ keep, ∃ v, S.reg r = some v ∧ S'.reg r = some v)
     (hw : ∀ t < 8, findWrite 0 (8 + 8 * j + t) S'.mem = some (.load 1 (8 * j) 8, t))
@@ -100,11 +100,11 @@ theorem fw_write {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st st' :
   obtain ⟨hS, hnf, -, hF, -, -, -, -, -, -, -, -, hO, hOF, -⟩ := hpre
   have hnfe : nf m0 = m0.regs.X2.toNat := rfl
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF1 : 1840 ≤ busLayoutStack := by decide
+  have hF1 : 1968 ≤ busLayoutStack := by decide
   have hj3 : j < 3 := by have : nf m0 ≤ 3 := hnf; omega
-  have hb := base_toNat (m0 := m0) (F := 1840) (by omega)
+  have hb := base_toNat (m0 := m0) (F := 1968) (by omega)
   have hlt := m0.regs.SP.toNat_lt
-  have hfb : (fb m0).toNat + 1840 ≤ 2 ^ 64 := by rw [hb]; omega
+  have hfb : (fb m0).toNat + 1968 ≤ 2 ^ 64 := by rw [hb]; omega
   have hW : ∀ w ∈ S'.mem, w.r = 0 ∧ 8 + 8 * j ≤ w.off ∧ w.off + w.n ≤ 16 + 8 * j := fun w hw' ↦ by
     have := List.all_eq_true.mp hall w hw'
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
@@ -137,7 +137,7 @@ theorem fw_write {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st st' :
     rw [hfw] at h
     simpa [UInt64.ofNat_toNat] using h
   · have hold := hsz j' (by omega)
-    exact wordAt_keep_out (sz := 1840) hfb hsame (by omega) (by omega) (by omega) (by omega)
+    exact wordAt_keep_out (sz := 1968) hfb hsame (by omega) (by omega) (by omega) (by omega)
       (by simpa using hold)
 
 omit [Host] in

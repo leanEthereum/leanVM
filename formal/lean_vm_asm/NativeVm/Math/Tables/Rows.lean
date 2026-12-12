@@ -18,7 +18,7 @@ namespace NativeVm.Math.Tables
 open NativeVm.Model LeanVM.Parameters
 
 /-- The tables' widths (`tableWidths`). -/
-def widths : List Nat := [13, 13, 7, 14, 14, 92]
+def widths : List Nat := [13, 13, 7, 14, 14, 128]
 
 theorem tablesW_size : tablesW.size = 6 := by
   rw [← Array.length_toList, tablesW_toList]; rfl
@@ -33,7 +33,7 @@ theorem tablesW_opcode {k : Nat} (hk : k < 6) : (tablesW.getD k default).opcode 
 
 theorem tablesW_width {k : Nat} (hk : k < 6) : (tablesW.getD k default).width = widths.getD k 0 := by
   rw [tablesW_get]
-  interval_cases k <;> decide
+  interval_cases k <;> decide +kernel
 
 theorem tablesW_nConstraints {k : Nat} (hk : k < 4) : (tablesW.getD k default).nConstraints = 0 := by
   rw [tablesW_get]

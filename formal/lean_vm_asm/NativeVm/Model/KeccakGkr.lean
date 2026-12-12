@@ -1,29 +1,14 @@
 module
 
 public import NativeVm.Model.PublicInput
-public import Statement.Verifier.Keccak
-
+public import Statement.Verifier.Lib
 /-!
 # Phase 6: `KECCAK`'s validity, by GKR over its rounds
 
-Models `keccakPhase` and `verifyKeccak` (`Statement/Verifier/Lib.lean`,
-`Statement/Verifier/Keccak.lean`, `keccak_gkr.rs`), with `verifyKeccakLayer`, `keccakLayers`,
-`keccakSlotWeights`, `keccakOpen`, `keccakFirstClaim`, `keccakLinearTranspose` and
-`keccakInstanceWeights`. As `keccak_gkr.rs` does, a layer's bit weights take their equality
-weights by `eqKernelScaled` and their products by `β` from `Scaled.fill β`, and the slot weights and
-each fold of the slot's sumcheck their products by one scalar from its `Scaled` tables.
-
-**Takes** the layout and the tables' evaluations; `KECCAK`'s point (`inst`) and its 25 output
-lanes' evaluations. **Reads** a grind, the segment and lane challenges, the committed outputs'
-claim, `KECCAK_DEPTH` layers (each: 47 product coefficients, a grind, `s`, an equality-mode
-sumcheck over the claim's point, a plain one over the 11 bit-position variables, three values, a
-grind, `β`), the opening of the committed outputs (a slot sumcheck and one word), a sumcheck over
-the pack's instances, the opening of the inputs (a slot sumcheck and 64 slices). **Returns**
-`(outputs, point, slices)`: the column claim on `q_keccak` of the committed outputs, and the point
-and the 64 slices of `q_keccak` that ring switching takes.
-
-The embedding's tables `RMFE_EMBED` and `RMFE_PROJECT` are the statement's `rmfeEmbed` and
-`rmfeProject` as words (`rmfeEmbedW`, `rmfeProjectW`).
+The table's claims on output and input words are batched by a single equality table. The output
+word windows give the bit weights of the first claim. Each layer reduces the claim on a round's
+output to a claim on its input. The final sumcheck batches the states reached by GKR, the committed
+outputs and the input word windows. It leaves one point and the slices of `q_keccak` there.
 -/
 
 @[expose] public section
@@ -111,65 +96,91 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaimW) : VM KeccakCl
 def keccakLayers (logSteps : Nat) (claim : KeccakClaimW) : VM KeccakClaimW :=
   (List.range keccakDepth).foldlM (fun claim step ↦ verifyKeccakLayer logSteps step claim) claim
 
-/-- `keccakSlotWeights`: the weight a claim puts on each `(slot, z)`. -/
-def keccakSlotWeights (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat) :
-    Array (Array EW) :=
+/-- The weight on each slice from the selected segment states, at the slot equality table. -/
+def keccakSlotRow (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat)
+    (slots : Array EW) : Array EW :=
   let segments := eqKernel (claim.point.extract (logSteps - 4) claim.point.size)
-  (List.range count).foldl (fun rows segment ↦
-    let scaled := Scaled.fill (segments.getD segment 0)
-    (List.range keccakBits).foldl (fun rows j ↦
-      rows.modify (25 * (first + segment) + j / 64) fun row ↦
-        row.setIfInBounds (j % 64) (scaled.mul (claim.weights.getD j 0))) rows)
-    (Array.replicate (2 ^ qkeccakSlotBits) (Array.replicate 64 0))
+  (Array.range 64).map fun z ↦ sumE ((Array.range count).flatMap fun segment ↦
+    (Array.range 25).map fun lane ↦ segments.getD segment 0 *
+      slots.getD (25 * (first + segment) + lane) 0 * claim.weights.getD (64 * lane + z) 0)
 
-/-- `open(transcript, shape, claim, first, count, value)`: a sumcheck over the slot; the slot
-point, the weight on each slice there, and what is left to match. -/
-def keccakOpen (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat) (value : EW) :
-    VM (Array EW × Array EW × EW) := do
-  let (slot, value) ← sumcheckPlain value 3 qkeccakSlotBits
-  let rows := slot.foldl (fun rows challenge ↦
-    let scaled := Scaled.fill challenge
-    (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + scaled.mul (lo + hi)) (rows.getD (2 * i) #[])
-        (rows.getD (2 * i + 1) #[])) (keccakSlotWeights logSteps claim first count)
-  pure (slot, rows.getD 0 #[], value)
+/-- The first `n` additions in one word window. -/
+def windowPrefix (row : Array EW) (base outBit n : Nat) (scale : EW) : Array EW :=
+  (List.range n).foldl
+    (fun row z ↦ row.modify (base + z) (· + scale * EW.ofNat (2 ^ (outBit + z)))) row
 
-/-- `keccakFirstClaim`: the claim on every segment's output at `inst` and `segment`. -/
-def keccakFirstClaim (inst segment lanePoint output : Array EW) (committed : EW) : KeccakClaimW :=
-  let lanes := eqKernel lanePoint
-  let weights := (Array.range keccakBits).map fun j ↦
-    lanes.getD (j / 64) 0 * EW.ofK ((1 : UInt64) <<< (j % 64).toUInt64)
-  let last := (eqKernel segment).getD (keccakSegments - 1) 0 * dot (lanes.extract 0 25) output
-  ⟨committed + last, eqKernel (inst.extract 0 4), inst.extract 4 inst.size ++ segment, weights⟩
+/-- Add the selected windows of one word, in order. -/
+def addWindows (row : Array EW) (windows : List Window) (base : Window → Nat)
+    (scale : Window → EW) : Array EW :=
+  windows.foldl (fun row win ↦ windowPrefix row (base win) win.toBit win.len (scale win)) row
 
-/-- `verify_keccak(transcript, shape, instance, output)`. -/
-def verifyKeccak (logSteps : Nat) (inst output : Array EW) :
-    VM (Array ColumnClaimW × Array EW × Array EW) := do
-  let packBits := logSteps - 4
-  let rLow := inst.extract 0 4
-  grind (grindingBits (keccakSegmentBits + keccakLaneBits))
-  let segment ← sampleChallenges keccakSegmentBits
-  let lanePoint ← sampleChallenges keccakLaneBits
-  let committed ← if 1 < keccakSegments then readScalar else pure 0
-  let first := keccakFirstClaim inst segment lanePoint output committed
-  let claim ← keccakLayers logSteps first
-  let outputs ← if 1 < keccakSegments then do
-      let (slot, weights, value) ← keccakOpen logSteps first 1 (keccakSegments - 1) committed
-      let word ← readScalar
-      require (weights.getD 0 0 * word == value)
-      pure #[(⟨qkeccak, rLow ++ inst.extract 4 inst.size ++ slot, word⟩ : ColumnClaimW)]
-    else pure #[]
-  let (low, value) ← sumcheckPlain claim.value 3 4
-  let (slot, weights, value) ← keccakOpen logSteps claim 0 keccakSegments value
+/-- The first `n` words' windows, added to an existing row. -/
+def wordsPrefix (row : Array EW) (n : Nat) (windows : Nat → List Window)
+    (base : Window → Nat) (scale : Nat → Window → EW) : Array EW :=
+  (List.range n).foldl (fun row w ↦ addWindows row (windows w) base (scale w)) row
+
+/-- The weights on the output states' bits from the output word windows. -/
+def keccakOutputWeights (words : Array EW) : Array EW :=
+  wordsPrefix (Array.replicate keccakBits 0) keccakOutputWords outputWordWindows
+    (fun win ↦ 64 * win.slot + win.fromBit) (fun w _ ↦ words.getD w 0)
+
+/-- The weights on the slices from the input word windows, at the slot equality table. -/
+def keccakInputSliceWeights (rho slots : Array EW) : Array EW :=
+  wordsPrefix (Array.replicate 64 0) keccakInputWords inputWordWindows (·.fromBit)
+    (fun v win ↦ rho.getD v 0 * slots.getD win.slot 0)
+
+/-- The claim on every segment's output at `inst` and `segment`. -/
+def keccakFirstClaim (inst segment : Array EW) (output : Array EW × EW)
+    (committed : EW) : KeccakClaimW :=
+  let last := (eqKernel segment).getD (keccakSegments - 1) 0 * output.2
+  ⟨committed + last, eqKernel (inst.extract 0 4), inst.extract 4 inst.size ++ segment, output.1⟩
+
+/-- One opening of the committed states and the input words, batched by powers of `gamma`. -/
+def keccakOpen (logSteps : Nat) (inst : Array EW) (first claim : KeccakClaimW)
+    (committed : EW) (inputs : Array EW × EW) : VM (Array EW × Array EW) := do
+  grind (grindingBits 2)
+  let gamma ← sampleChallenge
+  let (point, value) ← sumcheckPlain (claim.value + gamma * (committed + gamma * inputs.2)) 3
+    (logSteps + qkeccakSlotBits)
   let slices ← readScalars kBits
-  require (multilinearEval claim.mu low * dot weights slices == value)
-  pure (outputs, low ++ claim.point.extract 0 packBits ++ slot, slices)
+  let step := point.extract 0 logSteps
+  let slots := eqKernel (point.extract logSteps point.size)
+  let onInputs := multilinearEval claim.mu (step.extract 0 4) *
+    eqEval (claim.point.extract 0 (logSteps - 4)) (step.extract 4 step.size)
+  let onInstance := eqEval inst step
+  let inputsRow := keccakSlotRow logSteps claim 0 keccakSegments slots
+  let committedRow := keccakSlotRow logSteps first 1 (keccakSegments - 1) slots
+  let wordsRow := keccakInputSliceWeights inputs.1 slots
+  let weights := (Array.range kBits).map fun z ↦ onInputs * inputsRow.getD z 0 +
+    onInstance * gamma * (committedRow.getD z 0 + gamma * wordsRow.getD z 0)
+  require (dot weights slices == value)
+  pure (point, slices)
 
-/-- **Phase 6** (`keccakPhase`): `KECCAK`'s point and output lanes into `verifyKeccak`. -/
+/-- `verify_keccak`: the GKR reduction of the table's claims and the final opening. -/
+def verifyKeccak (logSteps : Nat) (inst : Array EW) (output inputs : Array EW × EW) :
+    VM (Array EW × Array EW) := do
+  grind (grindingBits keccakSegmentBits)
+  let segment ← sampleChallenges keccakSegmentBits
+  let committed ← readScalar
+  let first := keccakFirstClaim inst segment output committed
+  let claim ← keccakLayers logSteps first
+  keccakOpen logSteps inst first claim committed inputs
+
+/-- Batch the table's output and input word evaluations at one word-index challenge. -/
+def keccakClaims (out input : Array EW) : VM ((Array EW × EW) × (Array EW × EW)) := do
+  let weights := eqKernel (← sampleChallenges keccakWordBits)
+  let outputWeights := weights.extract 0 keccakOutputWords
+  let inputWeights := weights.extract keccakInputBase (keccakInputBase + keccakInputWords)
+  pure ((keccakOutputWeights outputWeights, dot outputWeights out),
+    (inputWeights, dot inputWeights input))
+
+/-- **Phase 6**: reduce the `KECCAK` table's word claims to a single opening of `q_keccak`. -/
 def keccakPhase (layout : LayoutW) (evaluations : Array (Array EW × Array EW)) :
-    VM (Array ColumnClaimW × Array EW × Array EW) :=
+    VM (Array EW × Array EW) := do
   let (point, values) := evaluations.getD opKeccak (#[], #[])
-  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point
-    ((Array.range 25).map fun lane ↦ values.getD (keccakOut + lane) 0)
+  let (output, inputs) ← keccakClaims
+    ((Array.range keccakOutputWords).map fun w ↦ values.getD (keccakOut + w) 0)
+    ((Array.range keccakInputWords).map fun v ↦ values.getD (keccakInw + v) 0)
+  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point output inputs
 
 end NativeVm.Model

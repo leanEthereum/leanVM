@@ -25,7 +25,7 @@ theorem fb_block [Labels] {m0 m st : MachineData} {A : Nat} {rs : List (BitVec 6
     {S : SState} (hSP : F ≤ m0.regs.SP.toNat)
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S st)
     (hwf : (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF)
-    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ (w.off + w.n ≤ 152 ∨ 6080 ≤ w.off)) {g : FormW}
+    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ (w.off + w.n ≤ 152 ∨ 5944 ≤ w.off)) {g : FormW}
     (hg : FormBufAt m.dmem (base m0 F + BitVec.ofNat 64 152) g) :
     FormBufAt st.dmem (base m0 F + BitVec.ofNat 64 152) g :=
   NativeRustcVm.Tables.FormBufAt.of_same hg (same_block hSP hm hwf (by decide) hw)
@@ -42,7 +42,7 @@ theorem turn29 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {j : Nat} {m : 
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b30Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b29Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hst.fr (St.lift (D := L29) hst (by decide) 0 [])
     hwf (matchF h hst.fr.sp) rfl (by decide) (D' := L30) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_
@@ -86,7 +86,7 @@ theorem turn30 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {j : Nat} (hj :
       [(m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j), 16)])) = bl[j].owner.toUInt64.toBitVec := by
     rw [load_rk rfl, add_zero', word_in h hfr h.blocksOk (NativeRustcVm.Apart.symm h.fB)
       (by omega), hown]
-  refine St.run h.stack (A := 0) (sz := [12096, 16]) rfl
+  refine St.run h.stack (A := 0) (sz := [11824, 16]) rfl
     (b30_in_code.trans hp.1 (by simp [b30])) run_b30 hfr hH0 hwf (matchR h hfr.sp h28) rfl
     (by decide) (D' := L30a) (E := [(.reg .X20, 96), (.reg .X28, 99)]) (by decide) (by decide)
     (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
@@ -129,7 +129,7 @@ theorem turn32 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {j : Nat} {m : 
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b33Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b32Offset)⟩ := by
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b32_in_code.trans hp.1 (by simp [b32])) run_b32 hst.fr (St.lift (D := L32) hst (by decide) 0 [])
     hwf (matchF h hst.fr.sp) rfl (by decide) (D' := L32) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_

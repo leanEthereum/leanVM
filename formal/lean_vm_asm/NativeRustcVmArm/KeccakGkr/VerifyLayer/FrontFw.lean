@@ -130,7 +130,7 @@ theorem offStack_loc (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0
 
 /-- A range of the scratch is readable in the front. -/
 theorem readable_scr (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) {o n : Nat}
-    (ho : o < 205824) (hon : o + n ≤ 205824) : Readable m (sA m0 + BitVec.ofNat 64 o) n := by
+    (ho : o < 144384) (hon : o + n ≤ 144384) : Readable m (sA m0 + BitVec.ofNat 64 o) n := by
   have g := geo_of h
   have pg := pgeo_of h
   have := g.hs
@@ -138,7 +138,7 @@ theorem readable_scr (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0
 
 /-- A range of the scratch is apart from a callee's stack. -/
 theorem offStack_scr (h : VerifyLayerPre a s c m0) {m : MachineData} (hb : FB m0 m) {o n N' : Nat}
-    (ho : o < 205824) (hon : o + n ≤ 205824) (hN : N' ≤ 1616) :
+    (ho : o < 144384) (hon : o + n ≤ 144384) (hN : N' ≤ 1616) :
     OffStack m (sA m0 + BitVec.ofNat 64 o) n N' := by
   have g := geo_of h
   have := g.hN; have := Geo.sp_lt m0; have := g.hs; have := g.hss

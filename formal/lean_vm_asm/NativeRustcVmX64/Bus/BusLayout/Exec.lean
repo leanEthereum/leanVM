@@ -14,19 +14,19 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
 @[expose] public section
 
 def slots : Slots :=
-  [(1800, .rbp), (1792, .r15), (1784, .r14), (1776, .r13), (1768, .r12), (1760, .rbx)]
+  [(1928, .rbp), (1920, .r15), (1912, .r14), (1904, .r13), (1896, .r12), (1888, .rbx)]
 
 def gotS (o : Nat) (l : Label) : SState :=
-  (init [1816, 8] [(.rsp, .ptr 0 o)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [1944, 8] [(.rsp, .ptr 0 o)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
-def entryS : SState := gotS 1808 "memset"
-def midS : SState := init [1816] [(.rsp, .ptr 0 8)]
-def fwS (k : Nat) : SState := init [1816, 8 * k] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
+def entryS : SState := gotS 1936 "memset"
+def midS : SState := init [1944] [(.rsp, .ptr 0 8)]
+def fwS (k : Nat) : SState := init [1944, 8 * k] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
 def keyP : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rcx) (.lit 8))
 def keyO : Sym := .bin .add .W64 (.reg .r13) (.bin .shl .W64 (.reg .rcx) (.lit 4))
-def plS : SState := init [1816] [(.rsp, .ptr 0 8), (.rax, .ptr 0 24)] [] [(.reg .rcx, 54)]
+def plS : SState := init [1944] [(.rsp, .ptr 0 8), (.rax, .ptr 0 24)] [] [(.reg .rcx, 58)]
 
 def keyF : Sym := .bin .add .W64 (.reg .rax) (.bin .shl .W64 (.reg .rdx) (.lit 4))
 def fS : SState := init [16] [] [] [] [(keyF, 0, 0)]
@@ -41,7 +41,7 @@ def sT : SState := init [16] [] [] [] [(keyP, 0, 0)]
 def sO : SState := init [16] [] [] [] [(keyO, 0, 0)]
 def sH17 : SState := init [80] [(.r12, .ptr 0 0), (.rdx, .var 0)] [] [(.var 0, 6)]
 
-def outS : SState := init [1816, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
+def outS : SState := init [1944, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 
 end
 
@@ -77,39 +77,39 @@ sym_block run_b33 := exec b33 (gotS 8 "memcpy")
 sym_block run_b34 := exec b34 outS
 sym_block run_b35 := exec b35 (after b34 outS)
 
-public theorem ok_b0 : ProOk 1808 0 slots (after b0 entryS) = true ∧
+public theorem ok_b0 : ProOk 1936 0 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0) ∧
-    (after b0 entryS).reg .rdi = some (.ptr 0 896) ∧ (after b0 entryS).reg .rdx = some (.lit 432) ∧
+    (after b0 entryS).reg .rdi = some (.ptr 0 960) ∧ (after b0 entryS).reg .rdx = some (.lit 464) ∧
     (after b0 entryS).reg .rsi = some (.lit 0) ∧ (after b0 entryS).reg .rbx = some (.reg .rdi) ∧
     (after b0 entryS).reg .rbp = some (.reg .r8) ∧ (after b0 entryS).reg .r12 = some (.reg .r9) ∧
     (after b0 entryS).reg .r13 = some (.reg .rcx) ∧ (after b0 entryS).reg .r14 = some (.reg .rdx) ∧
     (after b0 entryS).reg .r15 = some (.reg .rsi) := by
   decide +kernel
 
-public theorem ok_b1 : MidOk 1808 8 slots (after b1 midS) = true ∧ (after b1 midS).mem = [] ∧
+public theorem ok_b1 : MidOk 1936 8 slots (after b1 midS) = true ∧ (after b1 midS).mem = [] ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b1 midS) := by
   decide +kernel
 
-public theorem ok_b234 : MidOk 1808 8 slots (after b2 (fwS 1)) = true ∧
+public theorem ok_b234 : MidOk 1936 8 slots (after b2 (fwS 1)) = true ∧
     (∀ w ∈ (after b2 (fwS 1)).mem, w.r = 0) ∧
-    Wrote 0 [(896, .load 1 0 8)] (after b2 (fwS 1)) ∧
+    Wrote 0 [(960, .load 1 0 8)] (after b2 (fwS 1)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b2 (fwS 1)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b3 (fwS 2)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b4 (fwS 3)) ∧
-    (∀ w ∈ (after b2 (fwS 1)).mem, 896 ≤ w.off ∧ w.off + w.n ≤ 904) ∧
-    MidOk 1808 8 slots (after b3 (fwS 2)) = true ∧ (∀ w ∈ (after b3 (fwS 2)).mem, w.r = 0) ∧
-    Wrote 0 [(904, .load 1 8 8)] (after b3 (fwS 2)) ∧
-    (∀ w ∈ (after b3 (fwS 2)).mem, 904 ≤ w.off ∧ w.off + w.n ≤ 912) ∧
-    MidOk 1808 8 slots (after b4 (fwS 3)) = true ∧ (∀ w ∈ (after b4 (fwS 3)).mem, w.r = 0) ∧
-    Wrote 0 [(912, .load 1 16 8)] (after b4 (fwS 3)) ∧
-    (∀ w ∈ (after b4 (fwS 3)).mem, 912 ≤ w.off ∧ w.off + w.n ≤ 920) := by
+    (∀ w ∈ (after b2 (fwS 1)).mem, 960 ≤ w.off ∧ w.off + w.n ≤ 968) ∧
+    MidOk 1936 8 slots (after b3 (fwS 2)) = true ∧ (∀ w ∈ (after b3 (fwS 2)).mem, w.r = 0) ∧
+    Wrote 0 [(968, .load 1 8 8)] (after b3 (fwS 2)) ∧
+    (∀ w ∈ (after b3 (fwS 2)).mem, 968 ≤ w.off ∧ w.off + w.n ≤ 976) ∧
+    MidOk 1936 8 slots (after b4 (fwS 3)) = true ∧ (∀ w ∈ (after b4 (fwS 3)).mem, w.r = 0) ∧
+    Wrote 0 [(976, .load 1 16 8)] (after b4 (fwS 3)) ∧
+    (∀ w ∈ (after b4 (fwS 3)).mem, 976 ≤ w.off ∧ w.off + w.n ≤ 984) := by
   decide +kernel
 
-public theorem ok_b5 : MidOk 1808 8 slots (after b5 midS) = true ∧ (after b5 midS).mem = [] ∧
-    (after b5 midS).reg .rax = some (.bin .add .W64 (.lit 888)
+public theorem ok_b5 : MidOk 1936 8 slots (after b5 midS) = true ∧ (after b5 midS).mem = [] ∧
+    (after b5 midS).reg .rax = some (.bin .add .W64 (.lit 952)
       (.bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.reg .r14) (.lit 8)))) ∧
     (after b5 midS).reg .rcx = some (.lit 0) ∧
-    (after b5 midS).reg .rdx = some (.bin .and .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 62)) ∧
+    (after b5 midS).reg .rdx = some (.bin .and .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 54)) ∧
     (after b5 midS).reg .rsi = some (.bin .add .W64 (.reg .r13) (.lit 16)) ∧
     (after b5 midS).reg .r15 = some (.bin .add .W64 (.reg .r14) (.reg .rbp)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b5 midS) := by
@@ -173,49 +173,49 @@ public theorem ok_b19 : (∀ w ∈ (after b19 sT).mem, w.r = 0 ∧ w.off + w.n �
     Keeps [.rax, .rcx, .rbx, .rbp, .r12, .r13, .r14, .r15, .rsp] (after b19 sT) := by
   decide +kernel
 
-public theorem ok_b15 : MidOk 1808 8 slots (after b15 midS) = true ∧ (after b15 midS).mem = [] ∧
+public theorem ok_b15 : MidOk 1936 8 slots (after b15 midS) = true ∧ (after b15 midS).mem = [] ∧
     Keeps [.rax, .rcx, .rbx, .rbp, .r12, .r13, .r14, .r15] (after b15 midS) := by
   decide +kernel
 
-public theorem ok_b20 : MidOk 1808 0 slots (after b20 (gotS 8 "memset")) = true ∧
+public theorem ok_b20 : MidOk 1936 0 slots (after b20 (gotS 8 "memset")) = true ∧
     (∀ w ∈ (after b20 (gotS 8 "memset")).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (after b20 (gotS 8 "memset")).reg .rdi = some (.ptr 0 1328) ∧ (after b20 (gotS 8 "memset")).reg .rdx = some (.lit 432) ∧
-    (after b20 (gotS 8 "memset")).reg .rsi = some (.lit 0) ∧ (after b20 (gotS 8 "memset")).reg .r12 = some (.ptr 0 1328) ∧
+    (after b20 (gotS 8 "memset")).reg .rdi = some (.ptr 0 1424) ∧ (after b20 (gotS 8 "memset")).reg .rdx = some (.lit 464) ∧
+    (after b20 (gotS 8 "memset")).reg .rsi = some (.lit 0) ∧ (after b20 (gotS 8 "memset")).reg .r12 = some (.ptr 0 1424) ∧
     Keeps [.rbx, .rbp, .r13, .r14, .r15] (after b20 (gotS 8 "memset")) := by
   decide +kernel
 
-public theorem ok_b21 : MidOk 1808 0 slots (after b21 midS) = true ∧
+public theorem ok_b21 : MidOk 1936 0 slots (after b21 midS) = true ∧
     (∀ w ∈ (after b21 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (after b21 midS).reg .rdi = some (.ptr 0 896) ∧ (after b21 midS).reg .rcx = some (.lit 54) ∧
+    (after b21 midS).reg .rdi = some (.ptr 0 960) ∧ (after b21 midS).reg .rcx = some (.lit 58) ∧
     (after b21 midS).reg .rsi = some (.reg .r15) ∧ (after b21 midS).reg .rdx = some (.reg .r12) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b21 midS) := by
   decide +kernel
 
-public theorem ok_b22 : MidOk 1808 8 slots (after b22 midS) = true ∧ (after b22 midS).mem = [] ∧
+public theorem ok_b22 : MidOk 1936 8 slots (after b22 midS) = true ∧ (after b22 midS).mem = [] ∧
     Keeps [.rdx, .rbx, .rbp, .r12, .r13, .r14, .r15] (after b22 midS) := by
   decide +kernel
 
-public theorem ok_b23 : MidOk 1808 8 slots (after b23 midS) = true ∧
+public theorem ok_b23 : MidOk 1936 8 slots (after b23 midS) = true ∧
     (∀ w ∈ (after b23 midS).mem, w.r = 0) ∧
     Wrote 0 [(8, .reg .rdx), (72, .lit 0)] (after b23 midS) ∧
-    (∀ w ∈ (after b23 midS).mem, 8 ≤ w.off ∧ w.off + w.n ≤ 896) ∧
+    (∀ w ∈ (after b23 midS).mem, 8 ≤ w.off ∧ w.off + w.n ≤ 960) ∧
     (after b23 midS).reg .rax = some (.ptr 0 24) ∧ (after b23 midS).reg .rcx = some (.lit 0) ∧
     (after b23 midS).reg .rdx = some (.lit 0) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b23 midS) := by
   decide +kernel
 
-public theorem ok_b25 : MidOk 1808 8 slots (after b25 plS) = true ∧ (after b25 plS).mem = [] ∧
+public theorem ok_b25 : MidOk 1936 8 slots (after b25 plS) = true ∧ (after b25 plS).mem = [] ∧
     (after b25 plS).reg .rcx = some (.bin .add .W64 (.reg .rcx) (.lit 1)) ∧
     Keeps [.rdx, .rbx, .r14, .r15] (after b25 plS) ∧ (after b25 plS).reg .rax = some (.ptr 0 24) := by
   decide +kernel
 
-public theorem ok_b26 : MidOk 1808 8 slots (after b26 plS) = true ∧ (after b26 plS).mem = [] ∧
-    (after b26 plS).reg .rdi = some (.loadx 0 896 (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8) ∧
-    (after b26 plS).reg .rsi = some (.loadx 0 1328 (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8) ∧
+public theorem ok_b26 : MidOk 1936 8 slots (after b26 plS) = true ∧ (after b26 plS).mem = [] ∧
+    (after b26 plS).reg .rdi = some (.loadx 0 960 (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8) ∧
+    (after b26 plS).reg .rsi = some (.loadx 0 1424 (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8) ∧
     Keeps [.rcx, .rdx, .rbx, .r14, .r15] (after b26 plS) ∧ (after b26 plS).reg .rax = some (.ptr 0 24) := by
   decide +kernel
 
-public theorem ok_b27 : MidOk 1808 8 slots (after b27 plS) = true ∧ (after b27 plS).mem = [] ∧
+public theorem ok_b27 : MidOk 1936 8 slots (after b27 plS) = true ∧ (after b27 plS).mem = [] ∧
     Keeps [.rcx, .rdx, .rdi, .rsi, .rbx, .r14, .r15] (after b27 plS) ∧
     (after b27 plS).reg .rax = some (.ptr 0 24) := by
   decide +kernel
@@ -226,7 +226,7 @@ public theorem ok_b28 : (∀ w ∈ (after b28 fS).mem, w.r = 0 ∧ w.off + w.n �
     (after b28 fS).reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) := by
   decide +kernel
 
-public theorem ok_b30 : MidOk 1808 8 slots (after b30 midS) = true ∧ (after b30 midS).mem = [] ∧
+public theorem ok_b30 : MidOk 1936 8 slots (after b30 midS) = true ∧ (after b30 midS).mem = [] ∧
     (after b30 midS).reg .r8 = some (.load 0 72 8) ∧
     Keeps [.rax, .rcx, .rdx, .rdi, .rsi, .rbx, .r14, .r15] (after b30 midS) := by
   decide +kernel
@@ -238,25 +238,25 @@ public theorem ok_b31a : (∀ w ∈ (after (b31.take 4) tS).mem, w.r = 0 ∧ 56 
       (after (b31.take 4) tS) := by
   decide +kernel
 
-public theorem ok_b31b : MidOk 1808 8 slots (after (b31.drop 4) midS) = true ∧
+public theorem ok_b31b : MidOk 1936 8 slots (after (b31.drop 4) midS) = true ∧
     (∀ w ∈ (after (b31.drop 4) midS).mem, w.r = 0) ∧
     Wrote 0 [(72, .bin .add .W64 (.reg .r8) (.lit 1))] (after (b31.drop 4) midS) ∧
     (∀ w ∈ (after (b31.drop 4) midS).mem, 72 ≤ w.off ∧ w.off + w.n ≤ 80) ∧
     Keeps [.rax, .rcx, .rdx, .rbx, .r14, .r15] (after (b31.drop 4) midS) := by
   decide +kernel
 
-public theorem ok_b33 : MidOk 1808 0 slots (after b33 (gotS 8 "memcpy")) = true ∧
+public theorem ok_b33 : MidOk 1936 0 slots (after b33 (gotS 8 "memcpy")) = true ∧
     (∀ w ∈ (after b33 (gotS 8 "memcpy")).mem, w.r = 0) ∧ Wrote 0 [(16, .reg .rdx)] (after b33 (gotS 8 "memcpy")) ∧
     (∀ w ∈ (after b33 (gotS 8 "memcpy")).mem, w.off + w.n ≤ 8 ∨ 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
     (after b33 (gotS 8 "memcpy")).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.lit 8)) ∧
-    (after b33 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b33 (gotS 8 "memcpy")).reg .rdx = some (.lit 888) ∧
+    (after b33 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b33 (gotS 8 "memcpy")).reg .rdx = some (.lit 952) ∧
     Keeps [.rbx] (after b33 (gotS 8 "memcpy")) := by
   decide +kernel
 
 /-- After the tag and the epilogue. -/
 public abbrev eT : SState := after b35 (after b34 outS)
 
-public theorem ok_end : EpiOk 1808 slots eT = true ∧ (∀ w ∈ eT.mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
+public theorem ok_end : EpiOk 1936 slots eT = true ∧ (∀ w ∈ eT.mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     Wrote 1 [(0, .lit 1)] eT := by
   decide +kernel
 

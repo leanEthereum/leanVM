@@ -9,10 +9,10 @@ public meta import NativeRustcVmArm.Layout.Common
 # `FormBuf::add_term`'s blocks, run by the symbolic executor
 
 - `entryS`: region 0 the count word (X0), region 1 the term `t` (X1). `b0` loads the count `n`
-  (above `148`: `b11` returns `0`), `b1` the degree `d` and the end `x0 + 8 + 40 n` (X9); at
+  (above `formCap`: `b11` returns `0`), `b1` the degree `d` and the end `x0 + 8 + 24 n` (X9); at
   `n = 0` it branches to `b12`; `b2` sets up the search (X13 `t.cols`, X14 `d`, X15 the first
   term).
-- `headS`, at `.L4` (`b4`): region 0 term `i`'s degree word (X15). Unequal degrees go to `b3`
+- `headS`, at `.L4` (`b4`): region 0 term `i`'s degree halfword (X15). Unequal degrees go to `b3`
   (`regsS`: the next term, or the end, `b10`).
 - `regsS`: blocks that touch no memory (`b3`, `b5`, `b6`, `b8`, `b10`, `b11`).
 - `cmpS`, at `b7`: region 0 term `i`'s column `j` (X16), region 1 `t`'s (X18).
@@ -28,18 +28,18 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FormBufAddTerm
 @[expose] public section
 
 /-- At the entry: the count word (region 0, X0), the term (region 1, X1). -/
-def entryS : SState := init [(8, false), (40, false)] .sp [(.X0, .ptr 0 0), (.X1, .ptr 1 0)]
-/-- At `.L4`: term `i`'s degree word (region 0, X15). -/
-def headS : SState := init [(8, false)] .sp [(.X15, .ptr 0 0)]
+def entryS : SState := init [(8, false), (2, false)] .sp [(.X0, .ptr 0 0), (.X1, .ptr 1 0)]
+/-- At `.L4`: term `i`'s degree halfword (region 0, X15). -/
+def headS : SState := init [(2, false)] .sp [(.X15, .ptr 0 0)]
 /-- No memory. -/
 def regsS : SState := init [] .sp
 /-- At `b7`: term `i`'s column (region 0, X16), `t`'s (region 1, X18). -/
-def cmpS : SState := init [(8, false), (8, false)] .sp [(.X16, .ptr 0 0), (.X18, .ptr 1 0)]
+def cmpS : SState := init [(2, false), (2, false)] .sp [(.X16, .ptr 0 0), (.X18, .ptr 1 0)]
 /-- At `.L8`: the term found (region 0, X11). -/
-def foundS : SState := init [(40, false)] .sp [(.X11, .ptr 0 0)]
+def foundS : SState := init [(24, false)] .sp [(.X11, .ptr 0 0)]
 /-- At `.L11`: the count word (region 0, X0), the slot (region 1, X9), `t` (region 2, X1). -/
 def pushS : SState :=
-  init [(8, false), (40, false), (40, false)] .sp [(.X0, .ptr 0 0), (.X9, .ptr 1 0), (.X1, .ptr 2 0)]
+  init [(8, false), (24, false), (24, false)] .sp [(.X0, .ptr 0 0), (.X9, .ptr 1 0), (.X1, .ptr 2 0)]
 
 /-- The registers `add_term` keeps until it returns, but the callee-saved ones. -/
 def args : List XReg := [.X0, .X1, .X2, .X3, .X30]
@@ -81,27 +81,27 @@ public theorem b9_keeps : keeps foundS (after b9 foundS) = true := by decide +ke
 public theorem b12_keeps : keeps pushS (after b12 pushS) = true := by decide +kernel
 
 /-- `b9` writes the coefficient's two words. -/
-public theorem b9_mem : ∀ w ∈ (after b9 foundS).mem, w.r = 0 ∧ 24 ≤ w.off ∧ w.off + w.n ≤ 40 := by
+public theorem b9_mem : ∀ w ∈ (after b9 foundS).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 24 := by
   decide +kernel
-public theorem b9_w24 : ∀ i < 8, findWrite 0 (24 + i) (after b9 foundS).mem =
-    some (.bin .eor .W64 (.load 0 24 8) (.reg .X2), i) := by decide +kernel
-public theorem b9_w32 : ∀ i < 8, findWrite 0 (32 + i) (after b9 foundS).mem =
-    some (.bin .eor .W64 (.load 0 32 8) (.reg .X3), i) := by decide +kernel
+public theorem b9_w8 : ∀ i < 8, findWrite 0 (8 + i) (after b9 foundS).mem =
+    some (.bin .eor .W64 (.load 0 8 8) (.reg .X2), i) := by decide +kernel
+public theorem b9_w16 : ∀ i < 8, findWrite 0 (16 + i) (after b9 foundS).mem =
+    some (.bin .eor .W64 (.load 0 16 8) (.reg .X3), i) := by decide +kernel
 
 /-- `b12` writes the count word and the slot. -/
 public theorem b12_mem : ∀ w ∈ (after b12 pushS).mem,
-    (w.r = 0 ∧ w.off + w.n ≤ 8) ∨ (w.r = 1 ∧ w.off + w.n ≤ 40) := by decide +kernel
+    (w.r = 0 ∧ w.off + w.n ≤ 8) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
 public theorem b12_len : ∀ i < 8, findWrite 0 (0 + i) (after b12 pushS).mem =
     some (.bin .add .W64 (.reg .X8) (.lit 1), i) := by decide +kernel
-public theorem b12_deg : ∀ i < 8, findWrite 1 (0 + i) (after b12 pushS).mem =
+public theorem b12_deg : ∀ i < 2, findWrite 1 (0 + i) (after b12 pushS).mem =
     some (.reg .X10, i) := by decide +kernel
-public theorem b12_c0 : ∀ i < 8, findWrite 1 (8 + i) (after b12 pushS).mem =
-    some (.load 2 8 8, i) := by decide +kernel
-public theorem b12_c1 : ∀ i < 8, findWrite 1 (16 + i) (after b12 pushS).mem =
-    some (.load 2 16 8, i) := by decide +kernel
-public theorem b12_lo : ∀ i < 8, findWrite 1 (24 + i) (after b12 pushS).mem =
+public theorem b12_c0 : ∀ i < 2, findWrite 1 (2 + i) (after b12 pushS).mem =
+    some (.load 2 2 2, i) := by decide +kernel
+public theorem b12_c1 : ∀ i < 2, findWrite 1 (4 + i) (after b12 pushS).mem =
+    some (.load 2 4 2, i) := by decide +kernel
+public theorem b12_lo : ∀ i < 8, findWrite 1 (8 + i) (after b12 pushS).mem =
     some (.reg .X2, i) := by decide +kernel
-public theorem b12_hi : ∀ i < 8, findWrite 1 (32 + i) (after b12 pushS).mem =
+public theorem b12_hi : ∀ i < 8, findWrite 1 (16 + i) (after b12 pushS).mem =
     some (.reg .X3, i) := by decide +kernel
 
 end NativeRustcVmArm.Layout.FormBufAddTerm

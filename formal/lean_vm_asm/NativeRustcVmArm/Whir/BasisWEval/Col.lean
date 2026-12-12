@@ -5,7 +5,7 @@ public import NativeRustcVmArm.Whir.BasisWEval.First
 /-!
 # `BasisW::eval`: a column claim, up to its weight's call
 
-From `Loop i` (`b10`): a column of `158` or more has no placement, `b10` jumps to `b9`; else `b11`
+From `Loop i` (`b10`): a column of `194` or more has no placement, `b10` jumps to `b9`; else `b11`
 reads the placement entry, `b9` for none; else `b12` compares the next scale's address with the
 scales' end and takes the scale (`b13`) or `0` (`b14`): `AtB15` at `b15` (`col_head`).
 -/
@@ -31,7 +31,7 @@ structure AtB15 (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) (i 
   keep : Keep m0 ba st
   ilt : i < v.cs.size
   pl : (v.L.placements[v.cs[i].column]?).getD none = some pl
-  clt : v.cs[i].column < 158
+  clt : v.cs[i].column < 194
   x24 : st.regs.X24 = (dot b.scales (ws v (xpt m0) i)).c0
   x25 : st.regs.X25 = (dot b.scales (ws v (xpt m0) i)).c1
   x26 : st.regs.X26 = (sAt b.scales (ws v (xpt m0) i).size).c0
@@ -62,7 +62,7 @@ theorem In.claimAt (h : In m0 ba b v) {sl : List (Nat × XReg)} {st : MachineDat
     ColumnClaimAt st.dmem (cA ba i) v.cs[i] := (h.claimsAt hf).claims i hi
 
 omit [Host] in
-theorem In.placeIn (h : In m0 ba b v) {c : Nat} (hc : c < 158) :
+theorem In.placeIn (h : In m0 ba b v) {c : Nat} (hc : c < 194) :
     WhirIn m0 (pA ba c) 24 basisWEvalStack :=
   WhirIn.sub h.layoutIn (by unfold layoutBytes placementBytes columnCountW; omega)
 
@@ -90,7 +90,7 @@ omit [Host] in
 theorem AtB15.of {i : Nat} {st st' : MachineData} (hl : Loop m0 ba b v i st) (hf : Fr1 m0 st')
     (hr : ∀ r ∈ [XReg.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X29],
       st'.regs.getXReg r = st.regs.getXReg r) (hi : i < v.cs.size) {pl : Placement}
-    (hgd : (v.L.placements[v.cs[i].column]?).getD none = some pl) (hc : v.cs[i].column < 158)
+    (hgd : (v.L.placements[v.cs[i].column]?).getD none = some pl) (hc : v.cs[i].column < 194)
     (hx8 : st.regs.X8.toBitVec = pA ba v.cs[i].column)
     (h26 : st'.regs.X26 = (sAt b.scales (ws v (xpt m0) i).size).c0)
     (h27 : st'.regs.X27 = (sAt b.scales (ws v (xpt m0) i).size).c1)
@@ -126,7 +126,7 @@ theorem none_step {i : Nat} {st : MachineData} (hl : Loop m0 ba b v i st) (hi : 
 /-- From `b12`: the scale. -/
 theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b12Offset)) (hl : Loop m0 ba b v i st.data) (hi : i < v.cs.size)
-    (hc : v.cs[i].column < 158) {pl : Placement}
+    (hc : v.cs[i].column < 194) {pl : Placement}
     (hgd : (v.L.placements[v.cs[i].column]?).getD none = some pl)
     (hx8 : st.data.regs.X8.toBitVec = pA ba v.cs[i].column)
     {R : MachineState → Prop}
@@ -210,7 +210,7 @@ theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machin
 /-- From `b11`: the placement entry, then the scale. -/
 theorem col_place (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b11Offset)) (hl : Loop m0 ba b v i st.data) (hi : i < v.cs.size)
-    (hc : v.cs[i].column < 158)
+    (hc : v.cs[i].column < 194)
     (hx8 : (st.data.regs.getXReg .X8).toBitVec = BitVec.ofNat 64 v.cs[i].column)
     {R : MachineState → Prop}
     (hb9 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BasisWEval.b9Offset) → AtB9 m0 ba b v i st'.data →
@@ -337,7 +337,7 @@ theorem col_head (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machine
     rw [reg_val hm1 (r := .X8) rfl]
     simp only [Sym.eval]
     rw [l0]; rfl
-  by_cases hc : v.cs[i].column < 158
+  by_cases hc : v.cs[i].column < 194
   · simp only [hc, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [show k + NativeRustcVmArm.Vm.BasisWEval.b10Offset + b10.length = k + NativeRustcVmArm.Vm.BasisWEval.b11Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.BasisWEval.b10_next]] at hpc1
     exact col_place hp h hpc1 hl1 hi hc hx8 hb9 hb15

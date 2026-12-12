@@ -1,123 +1,96 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.SlotWeights.Store
-public import NativeRustcVmX64.Code.Vm.ScaledFill.Names
-public import NativeRustcVmX64.Code.Vm.ScaledMul.Names
-public import NativeRustcVmX64.Code.Vm.EqKernel.Names
-public import NativeRustcVmX64.Code.Vm.SlotWeights.Names
 
 /-!
 # `slot_weights` on x86-64
 
-**`slotWeights_spec`**: the prologue and `eq_kernel` (`prologue`), the rows zeroed (`zero_loop`),
-then for each segment `s < count` (`seg_loop`) its start (`seg_start`: `Scaled::fill` of its
-scale), its 1600 products (`bit_loop`: `bit_mul` by `Scaled::mul`, `bit_store`) and its end
-(`seg_end`, `b8`); the epilogue (`b16`) returns AL = `1`, `eq_kernel`'s result's low bit.
+The function computes the segment equality table, zeroes the slice row, then adds each lane's
+contribution. The outer loop computes one weight per lane, and the inner loop multiplies that
+weight by each of the lane's slice weights and adds the result to the corresponding slice.
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Arrays NativeVm.Model
 open NativeRustcVmX64.Vm.SlotWeights
-open NativeRustcVm (Region)
-open NativeRustcVm.Transcript (off off_zero off_off toNat_off inRange_iff' not_inRange_of_apart
-  Mapped.keeps bytesAt_congr inRange_off_self inRange_off_iff)
-open NativeRustcVm.KeccakGkr (rowsFlat rowsBytes weightsBytes WeightsAt)
-
-@[expose] public section
-
-/-- **The segments done**, at the epilogue. -/
-structure Done (m0 : MachineData) (c : KeccakClaimW) (st : MachineData) : Prop where
-  ctx : Ctx m0 c st
-  rows : ElemsAt st.dmem (rowsA m0)
-    (prog (reg m0 .rdi).toNat c (reg m0 .r8).toNat
-      (1600 * ((reg m0 .r8).toNat + (reg m0 .r9).toNat))) 4096
-
-end
 
 public section
 
-variable {c : KeccakClaimW} {m0 : MachineData} [Host] {k : Nat}
+variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
-/-- **A segment's bits**: from bit `0` to the segment's end. -/
-theorem bit_loop (hp : Placed code k) (h : PreOk m0 c)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
-    {s : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b13Offset))
-    (hI : Inner m0 c s 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b8Offset) ∧
-      SegEnd m0 c s s'.data) st :=
-  loop (fun n st ↦ ∃ j, n = 1600 - j ∧ j < 1600 ∧
-      st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b13Offset) ∧ Inner m0 c s j st.data)
-    (fun _ st ⟨j, hn, hj, hpc, hI⟩ ↦ (bit_mul hp h hmul hpc hI).bind fun s1 ⟨hpc1, hI1⟩ ↦
-      (bit_store hp h hpc1 hI1).mono fun s' h' ↦ by
-        rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hE⟩
-        · exact Or.inr ⟨1600 - (j + 1), by omega, j + 1, rfl, hlt, hpc', hI'⟩
-        · exact Or.inl ⟨hpc', hE⟩)
+private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
+    (hI : SliceHead m0 segment weights slots lane 0 st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b13Offset) ∧
+      LaneEnd m0 segment weights slots lane s.data) st :=
+  loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + b11Offset) ∧
+      SliceHead m0 segment weights slots lane z st.data)
+    (fun _ _ ⟨z, hn, hz, hpc, hI⟩ ↦ (slice_mul hp h hmul hz hpc hI).bind fun _ ⟨hpc', hi⟩ ↦
+      (slice_store hp h hz hpc' hi).mono fun _ hs ↦ by
+        rcases hs with hs | ⟨hlt, hp', hs⟩
+        · exact Or.inl hs
+        · exact Or.inr ⟨64 - (z + 1), by omega, z + 1, rfl, hlt, hp', hs⟩)
     ⟨0, rfl, by decide, hpc, hI⟩
 
-/-- **The segments**: from segment `0`'s head to the epilogue. -/
-theorem seg_loop (hp : Placed code k) (h : PreOk m0 c)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre
-      ScaledFillPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
-    {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b9Offset))
-    (hI : SegHead m0 c 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b16Offset) ∧
-      Done m0 c s'.data) st :=
-  loop (fun n st ↦ ∃ s, n = (reg m0 .r9).toNat - s ∧ s < (reg m0 .r9).toNat ∧
-      st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SlotWeights.b9Offset) ∧ SegHead m0 c s st.data)
-    (fun _ st ⟨s, hn, hs, hpc, hI⟩ ↦ (seg_start hp h hfill hpc hI).bind fun s1 ⟨hpc1, hI1⟩ ↦
-      (bit_loop hp h hmul hpc1 hI1).bind fun s2 ⟨hpc2, hI2⟩ ↦
-        (seg_end hp h hpc2 hI2).mono fun s' h' ↦ by
-          rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨hpc', hctx, hrows⟩
-          · exact Or.inr ⟨(reg m0 .r9).toNat - (s + 1), by omega, s + 1, rfl, hlt, hpc', hI'⟩
-          · exact Or.inl ⟨hpc', hctx, hrows⟩)
-    ⟨0, rfl, hI.s_lt, hpc, hI⟩
+private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
+    (hI : LaneHead m0 segment weights slots 0 st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
+      Done m0 segment weights slots s.data) st :=
+  loop (fun n st ↦ ∃ lane, n = 25 - lane ∧ st.pc = Host.addrOf (k + b3Offset) ∧
+      LaneHead m0 segment weights slots lane st.data)
+    (fun _ _ ⟨lane, hn, hpc, hI⟩ ↦ (lane_factor hp h hmul hpc hI).bind fun _ ⟨hpc', hi⟩ ↦
+      (slice_start hp h hpc' hi).bind fun _ ⟨hpc', hi⟩ ↦
+      (slice_loop hp h hmul hpc' hi).bind fun _ ⟨hpc', hi⟩ ↦
+      (next_lane hp h hpc' hi).mono fun _ hs ↦ by
+        rcases hs with hs | ⟨hp', hs⟩
+        · exact Or.inl hs
+        · exact Or.inr ⟨25 - (lane + 1), by have := hI.lane_lt; omega, lane + 1, rfl, hp', hs⟩)
+    ⟨0, rfl, hpc, hI⟩
 
-/-- **`slot_weights` meets its contract**, given `eq_kernel`'s, `Scaled::fill`'s and
-`Scaled::mul`'s. -/
+/-- `slot_weights` computes the factored model row and preserves the caller's frame. -/
 theorem slotWeights_spec (hp : Placed code k)
     (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre
-      ScaledFillPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
-    (c : KeccakClaimW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre c)
-      (SlotWeightsPost c) := by
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (segment weights slots : Array EW) :
+    Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre segment weights slots)
+      (SlotWeightsPost segment weights slots) := by
   intro m0 hpre
   have h := preOk hpre
   unfold NativeRustcVmX64.Vm.SlotWeights.entryLabel
   rw [hp.label NativeRustcVmX64.Vm.SlotWeights.entry_at]
-  refine (prologue hp hpre heq).bind fun s1 ⟨hpc1, hI1⟩ ↦ ?_
-  refine (zero_loop hp h hpc1 hI1).bind fun s2 ⟨hpc2, hI2⟩ ↦ ?_
-  refine (seg_loop hp h hfill hmul hpc2 hI2).bind fun s3 ⟨hpc3, hD⟩ ↦ ?_
-  have hwf := wf_body h hD.ctx.frame.kept (d := s3.data) (vars := fun _ ↦ 0) (ret := 0)
-  refine exec_at (infix_of b16_in_code (by simp [b16]) hp) exit_b16 hwf nofun hpc3
-    (match_callS hD.ctx.frame) fun s' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hepi, hmem, hrax⟩ := ok_b16
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue hD.ctx.frame hwf hm' hepi
-  have hd : s'.data.dmem = s3.data.dmem := hm'.dmem_eq hwf hmem
-  have h8 : (frameEnv m0 s3.data 144 [(argA m0, 16)] (fun _ ↦ 0) 0).load 0 8 8 = 1#64 := by
-    rw [load_of_wordAt hD.ctx.loc.ok]; rfl
+  refine (prologue hp h heq).bind fun _ ⟨hpc, hI⟩ ↦ ?_
+  refine (zero_row hp h hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
+  refine (lane_loop hp h hmul hpc hI).bind fun st ⟨hpc, hI⟩ ↦ ?_
+  have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
+  refine exec_at (infix_of b14_in_code (by simp [b14]) hp) exit_b14 hwf nofun hpc
+    (match_body hI.ctx.frame) fun st' hm hpc' ↦ .done _ ?_
+  obtain ⟨hepi, hmem, hrax⟩ := ok_b14
+  obtain ⟨hsv, hrsp⟩ := hI.ctx.frame.epilogue hwf hm hepi
+  have hd := hm.dmem_eq hwf hmem
   simp only [PcOk] at hpc'
-  refine ⟨by rw [hpc']; exact hD.ctx.frame.load_ret h.st (by rw [stack_eq]; decide), hrsp, ?_,
-    ?_, ?_, hsv⟩
-  · show (reg s'.data .rax).toNat % 256 = 1
-    rw [show reg s'.data .rax = _ from hm'.regs .rax _ hrax]
-    simp only [Sym.eval]
-    rw [h8]
+  refine ⟨hpc'.trans (hI.ctx.frame.load_ret h.st frame_le), hrsp, ?_, ?_, ?_, hsv⟩
+  · show (reg st'.data .rax).toNat % 256 = 1
+    rw [matchedReg hm hrax]
+    simp only [Sym.eval, fw_read (hI.loc .status)]
     rfl
   · rw [hd]
-    exact rows_final h.cnt2 hD.rows
+    apply ElemsAt.ewsAt
+    have hs := NativeRustcVm.KeccakGkr.slotRow_size segment weights slots
+    rw [Array.length_toList, hs]
+    intro i hi
+    dsimp only
+    rw [← NativeVm.Equiv.Keccak.getD_toArray, Array.toArray_toList]
+    exact hI.row i hi
   · intro q hq
     rw [hd]
-    refine hD.ctx.same q fun hO ↦ hq ?_
-    rcases hO with hO | hO | hO
-    · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hO⟩
-    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hO⟩
-    · exact ⟨_, List.mem_cons_self, hO⟩
+    apply hI.ctx.outside q
+    rintro (ho | ho)
+    · exact hq ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ho⟩
+    · exact hq ⟨_, List.mem_cons_self, ho⟩
 
 end
 

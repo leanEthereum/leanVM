@@ -38,12 +38,12 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     (cont : ∀ m2, St m0 (outs m0) (VT L rows bl Fm SL m0 j) D26c 8 m2 →
       FormsAt m2.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j + 1)).1 →
       ewRet m2 = tsel SL (ptA m0) j * pwA L rows bl m0 j * (evA L rows bl m0 j + 1) →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b27Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b28Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b25Offset)⟩ := by
   let V := VT L rows bl Fm SL m0 j
-  obtain ⟨hmid1, hw1, htr1⟩ := ok_b24
-  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24.length)).toBitVec)
-    rfl (infix_of b24_in_code (by simp [b24]) hp) exit_b24 (fun _ _ ↦ rfl) hst.fr hst.same
+  obtain ⟨hmid1, hw1, htr1⟩ := ok_b25
+  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b25Offset + b25.length)).toBitVec)
+    rfl (infix_of b25_in_code (by simp [b25]) hp) exit_b25 (fun _ _ ↦ rfl) hst.fr hst.same
     ((hst.hd.append (holds_reg (V := V) (i := 48) (ewRet_c0 hret)
       (holds_reg (i := 49) (ewRet_c1 hret) (holds_nil _ _ _)))).reg0 (by decide) rfl) (by decide)
     (wf0 h hst.fr.kept) (St.mt hst ⟨rfl, trivial⟩ trivial trivial trivial) hmid1 hw1 (by decide) htr1
@@ -62,19 +62,22 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   have hso2 := same_call (m0 := m0) hq2.2.2.1
   have hfb2 := call_fb h hs1 le_mul (by decide) (fun _ h ↦ h.elim) hso2 (KeepF.fbuf hk1 hfb)
   have hG2 := call_forms h hs1 le_mul (by decide) hso2 (KeepF.forms h hk1 hG)
-  show Eventually _ _ (⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b25Offset)⟩ : MachineState)
-  obtain ⟨hmid3, hw3, htr3⟩ := ok_b25
-  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b25Offset + b25.length)).toBitVec)
-    rfl (infix_of b25_in_code (by simp [b25]) hp) exit_b25 (fun _ _ ↦ rfl) hst2.fr hst2.same
-    ((hst2.hd.append (holds_reg (V := V) (i := 50) (ewRet_c0 hret2)
-      (holds_reg (i := 51) (ewRet_c1 hret2) (holds_nil _ _ _)))).reg0 (by decide) rfl) (by decide)
-    (wf0 h hst2.fr.kept) (St.mt hst2 ⟨rfl, trivial⟩ trivial trivial trivial) hmid3 hw3 (by decide) htr3
+  show Eventually _ _ (⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b26Offset)⟩ : MachineState)
+  obtain ⟨hmid3, hw3, htr3⟩ := ok_b26
+  have hwf26 := wf1 h hst2.fr.kept h.argsIn (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b26Offset + b26.length)).toBitVec)
+  refine St.run h (rest := [(rspOf m0 + 8#64, 88)]) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b26Offset + b26.length)).toBitVec)
+    rfl (infix_of b26_in_code (by simp [b26]) hp) exit_b26 (fun _ _ ↦ rfl) hst2.fr hst2.same
+    (((hst2.hd.append (holds_reg (V := V) (i := 50) (ewRet_c0 hret2)
+      (holds_reg (i := 51) (ewRet_c1 hret2) (holds_nil _ _ _)))).reg0
+      (rs' := [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]) (by decide) rfl).append
+      (St.holdsDA h hst2 outs_id)) (by decide) hwf26
+    (St.mt hst2 ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) hmid3 hw3 (by decide) htr3
     fun st3 hm3 hpc3 hst3 _ ↦ ?_
-  have hk3 := run_keep (wf0 h hst2.fr.kept) hm3 low_T.2.2.2.2.2.2.2.2.2.2.1 (writesIn_of_mid hmid3)
+  have hk3 := run_keep hwf26 hm3 low_T.2.2.2.2.2.2.2.2.2.2.1 (writesIn_of_mid hmid3)
   have hfb3 := KeepF.fbuf hk3 hfb2
   have hG3 := KeepF.forms h hk3 hG2
   have hs3 : rspOf st3.data = fb m0 := by rw [hst3.fr.sp, off_zero]
-  have edi3 : reg st3.data .rdi = off (fb m0) 6064 := hst3.hd.reg (r := .rdi) (i := 42) (by decide)
+  have edi3 : reg st3.data .rdi = off (fb m0) 5928 := hst3.hd.reg (r := .rdi) (i := 42) (by decide)
   have esi3 : reg st3.data .rsi = BitVec.ofNat 64 (fmA L rows bl m0 j).size :=
     hst3.hd.reg (r := .rsi) (i := 41) (by decide)
   have edx3 := hst3.hd.reg (r := .rdx) (i := 47) (by decide)
@@ -83,14 +86,14 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     change ((BA L rows bl).getD j default).owner < 6
     rw [BA_getD L rows bl hj]; exact (h.bown _ (List.getElem_mem hj)).1
   have hpad := padding_slice (St.rodata h hst3 outs_id le_ev) ho edx3 (congrArg BitVec.toNat ecx3)
-  have hsize : (fmA L rows bl m0 j).size ≤ 148 := hfb3.len_le
-  have hterms := inOk_prefix (frame_inOk h hst3.fr.kept hs3 le_ev (o := 6064) (n := 5920)
-    (by decide) (by decide) (by decide)) (show termBytes * (fmA L rows bl m0 j).size ≤ 5920 by
+  have hsize : (fmA L rows bl m0 j).size ≤ 241 := hfb3.len_le
+  have hterms := inOk_prefix (frame_inOk h hst3.fr.kept hs3 le_ev (o := 5928) (n := 5784)
+    (by decide) (by decide) (by decide)) (show termBytes * (fmA L rows bl m0 j).size ≤ 5784 by
       unfold termBytes; omega)
   have hpre : EvaluatePre (fmA L rows bl m0 j) st3.data := by
     refine ⟨St.stackOk h hst3 le_ev, ?_, ?_, ?_, ?_, hpad.1⟩
     · rw [esi3, toNat_ofNat_lt (by omega)]
-    · rw [edi3, ← off_off (fb m0) 6056 8]
+    · rw [edi3, ← off_off (fb m0) 5920 8]
       exact hfb3.terms
     · rw [edi3, esi3, toNat_ofNat_lt (by omega)]; exact hterms.1
     · rw [edi3, esi3, toNat_ofNat_lt (by omega)]; exact hterms.2
@@ -100,10 +103,10 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     fun m4 hst4 hq4 ↦ ?_
   have hr4 : ewRet m4 = evA L rows bl m0 j := hq4.1.trans (congrArg _ hpad.2)
   have hG4 := call_forms h hs3 le_ev (by decide) (changes_call hq4.2.1) hG3
-  show Eventually _ _ (⟨m4, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b26Offset)⟩ : MachineState)
-  obtain ⟨hmid5, hw5, htr5, hdx5⟩ := ok_b26
-  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b26Offset + b26.length)).toBitVec)
-    rfl (infix_of b26_in_code (by simp [b26]) hp) exit_b26 (fun _ _ ↦ rfl) hst4.fr hst4.same
+  show Eventually _ _ (⟨m4, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b27Offset)⟩ : MachineState)
+  obtain ⟨hmid5, hw5, htr5, hdx5⟩ := ok_b27
+  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b27Offset + b27.length)).toBitVec)
+    rfl (infix_of b27_in_code (by simp [b27]) hp) exit_b27 (fun _ _ ↦ rfl) hst4.fr hst4.same
     ((hst4.hd.append (holds_reg (V := V) (i := 53) (ewRet_c1 hr4) (holds_nil _ _ _))).reg0
       (by decide) rfl) (by decide) (wf0 h hst4.fr.kept)
     (St.mt hst4 ⟨rfl, trivial⟩ trivial trivial trivial) hmid5 hw5 (by decide) htr5

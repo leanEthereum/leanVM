@@ -16,7 +16,7 @@ public import NativeRustcVmArm.Layout.Common
 namespace NativeRustcVmArm.Layout.Forms
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Layout
-open NativeRustcVm (addr_add_add not_inRange_sub toNat_add_ofNat EWAt WordAt)
+open NativeRustcVm (addr_add_add not_inRange_sub toNat_add_ofNat EWAt WordAt shortBytes length_wordBytes)
 open NativeRustcVm.Transcript (off)
 
 public section
@@ -83,15 +83,15 @@ theorem same_of_outside2 {d d' : Mem 64} {a : BitVec 64} {N o k o₂ k₂ o' k' 
 theorem TermWAt.of_same {d d' : Mem 64} {a : BitVec 64} {t : TermW} (h : TermWAt d a t)
     (hs : Same d d' a termBytes) : TermWAt d' a t where
   degree_le := h.degree_le
-  degree := WordAt.of_same h.degree hs (by decide)
+  degree := BytesAt.of_same h.degree hs (by simp [shortBytes, termBytes, length_wordBytes])
   cols_lt := h.cols_lt
-  cols i hi := WordAt.of_same (h.cols i hi) (hs.sub (o := 8 + 8 * i) (k := 8)
-    (by have := h.degree_le; unfold termBytes; omega)) (Nat.le_refl _)
-  coeff := EWAt.of_same h.coeff (hs.sub (o := 24) (k := 16) (by decide)) (Nat.le_refl _)
+  cols i hi := BytesAt.of_same (h.cols i hi) (hs.sub (o := 2 + 2 * i) (k := 2)
+    (by have := h.degree_le; unfold termBytes; omega)) (by simp [shortBytes, length_wordBytes])
+  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 16) (by decide)) (Nat.le_refl _)
 
 /-- Term `i` of a form's terms. -/
 theorem term_addr (b : BitVec 64) (i : Nat) :
-    off (off b 8) (termBytes * i) = b + BitVec.ofNat 64 (8 + 40 * i) := by
+    off (off b 8) (termBytes * i) = b + BitVec.ofNat 64 (8 + 24 * i) := by
   simp only [off, termBytes]; rw [addr_add_add]
 
 /-- A form over bytes that stayed the same. -/
@@ -102,7 +102,7 @@ theorem FormBufAt.of_same {d d' : Mem 64} {b : BitVec 64} {f : FormW} (h : FormB
   refine ⟨h.len_le, WordAt.of_same h.len hs (by decide), fun i hi ↦ ?_⟩
   have ht := h.terms i hi
   rw [term_addr] at ht ⊢
-  exact TermWAt.of_same ht (hs.sub (o := 8 + 40 * i) (k := termBytes)
+  exact TermWAt.of_same ht (hs.sub (o := 8 + 24 * i) (k := termBytes)
     (by unfold termBytes formBufBytes formCap termBytes; omega))
 
 /-- **A coefficient changed**: term `i` of a form, its other bytes and the form's other bytes
@@ -110,12 +110,12 @@ the same, its coefficient now `(g f[i]).coeff`. -/
 theorem FormBufAt.modify {d d' : Mem 64} {b : BitVec 64} {f : FormW} {i : Nat} (hi : i < f.size)
     (h : FormBufAt d b f) (hN : NoWrap b formBufBytes) (g : TermW → TermW)
     (hg : (g f[i]).cols = f[i].cols)
-    (hs : SameOutside d d' (InRange (b + BitVec.ofNat 64 (8 + 40 * i + 24)) 16))
-    (hc : EWAt d' (b + BitVec.ofNat 64 (8 + 40 * i + 24)) (g f[i]).coeff) :
+    (hs : SameOutside d d' (InRange (b + BitVec.ofNat 64 (8 + 24 * i + 8)) 16))
+    (hc : EWAt d' (b + BitVec.ofNat 64 (8 + 24 * i + 8)) (g f[i]).coeff) :
     FormBufAt d' b (f.modify i g) := by
   have hle := h.len_le
   unfold formCap at hle
-  have hN' : NoWrap b 5928 := hN
+  have hN' : NoWrap b 5792 := hN
   refine ⟨by rw [Array.size_modify]; exact h.len_le, ?_, fun j hj ↦ ?_⟩
   · rw [Array.size_modify]
     exact WordAt.of_same h.len (by
@@ -131,17 +131,18 @@ theorem FormBufAt.modify {d d' : Mem 64} {b : BitVec 64} {f : FormW} {i : Nat} (
       have hu := ht
       obtain ⟨hdl, hdeg, hcl, hcols, -⟩ := hu
       rw [← hg] at hdl hdeg hcl
-      refine ⟨hdl, WordAt.of_same hdeg (same_of_outside (o' := 8 + 40 * i) (k' := 8) hs hN'
-          (by omega) (by omega) (by omega)) (Nat.le_refl _), hcl, fun c hc' ↦ ?_, ?_⟩
+      refine ⟨hdl, BytesAt.of_same hdeg (same_of_outside (o' := 8 + 24 * i) (k' := 8) hs hN'
+          (by omega) (by omega) (by omega)) (by simp [shortBytes, length_wordBytes]),
+        hcl, fun c hc' ↦ ?_, ?_⟩
       · have hc2 : c < f[i].cols.size := by rw [← hg]; exact hc'
         have hcw := hcols c hc2
         have e : (g f[i]).cols[c] = f[i].cols[c] := by simp [hg]
         rw [e]
         have hd2 : c < 2 := by have := h.terms i hi |>.degree_le; omega
-        refine WordAt.of_same (n := 8) (by simp only [off] at hcw ⊢; rw [addr_add_add] at hcw ⊢; exact hcw) ?_
-          (Nat.le_refl _)
+        refine BytesAt.of_same (n := 2) hcw ?_ (by simp [shortBytes, length_wordBytes])
         simp only [off]; rw [addr_add_add]
-        exact same_of_outside hs hN' (by omega) (by omega) (by omega)
+        exact same_of_outside (o' := 8 + 24 * i + (2 + 2 * c)) (k' := 2)
+          hs hN' (by omega) (by omega) (by omega)
       · simp only [off]; rw [addr_add_add]; exact hc
     · simp only [hij, ↓reduceIte]
       exact TermWAt.of_same ht (same_of_outside hs hN' (by omega) (by unfold termBytes; omega)
@@ -152,11 +153,11 @@ theorem FormBufAt.push {d d' : Mem 64} {b : BitVec 64} {f : FormW} {x : TermW}
     (h : FormBufAt d b f) (hn : f.size < formCap) (hN : NoWrap b formBufBytes)
     (hlen : WordAt d' b (f.size + 1).toUInt64)
     (hs : SameOutside d d' fun p ↦ InRange (b + BitVec.ofNat 64 0) 8 p ∨
-      InRange (b + BitVec.ofNat 64 (8 + 40 * f.size)) 40 p)
-    (hnew : TermWAt d' (b + BitVec.ofNat 64 (8 + 40 * f.size)) x) :
+      InRange (b + BitVec.ofNat 64 (8 + 24 * f.size)) 24 p)
+    (hnew : TermWAt d' (b + BitVec.ofNat 64 (8 + 24 * f.size)) x) :
     FormBufAt d' b (f.push x) := by
-  have hN' : NoWrap b 5928 := hN
-  have hn' : f.size < 148 := hn
+  have hN' : NoWrap b 5792 := hN
+  have hn' : f.size < 241 := hn
   refine ⟨by rw [Array.size_push]; exact hn, by rw [Array.size_push]; exact hlen, fun j hj ↦ ?_⟩
   rw [Array.size_push] at hj
   rw [term_addr]

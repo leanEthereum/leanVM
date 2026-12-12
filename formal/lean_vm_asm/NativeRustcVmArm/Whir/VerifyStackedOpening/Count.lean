@@ -7,9 +7,9 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.Basic
 
 `b0` (the prologue) reads the claims' count; none: `.LVerifyStackedOpening_8` (`b9`). Else `b1`
 starts the loop at `.LVerifyStackedOpening_3` (`b3`, `CntInv i`): `b3` reads claim `i`'s column,
-`b2` its placement's `present` word (a column below `158`), `b2`, `b4` count it and step to the
+`b2` its placement's `present` word (a column below `194`), `b2`, `b4` count it and step to the
 next claim or `.LVerifyStackedOpening_5` (`b5`) after the last (`cnt_step`). `onStack_isSome`: a
-claim is placed iff its column is below `158` and that word is nonzero.
+claim is placed iff its column is below `194` and that word is nonzero.
 -/
 
 namespace NativeRustcVmArm.Whir.VerifyStackedOpening
@@ -52,13 +52,13 @@ end
 
 public section
 
-/-- **A claim is placed** iff its column is below `158` and its placement's `present` word is
+/-- **A claim is placed** iff its column is below `194` and its placement's `present` word is
 nonzero. -/
 theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =
-      (decide (c.column < 158) && NativeRustcVm.wordOf d (off a (128 + 24 * c.column)) != 0) := by
+      (decide (c.column < 194) && NativeRustcVm.wordOf d (off a (128 + 24 * c.column)) != 0) := by
   unfold ColumnClaimW.onStack
-  by_cases hc : c.column < 158
+  by_cases hc : c.column < 194
   · have hc' : c.column < layout.placements.size := by rw [hl.placements_size]; exact hc
     rw [Array.getElem?_eq_getElem hc']
     have hw := hl.placements c.column hc'
@@ -71,7 +71,7 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : Lay
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
         (off a (128 + 24 * c.column)) 1 from hw.1)]
-  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 158 ≤ c.column; omega)]
+  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 194 ≤ c.column; omega)]
     simp [hc]
 
 section
@@ -108,13 +108,13 @@ theorem Parts.column_word {st : MachineData} (hf : VFr m0 st) {i : Nat} (hi : i 
   exact NativeRustcVm.Layout.WordAt.of_same (hc.claims i hi).column (hs.sub hk) le_rfl
 
 /-- A column's placement word, in a state of the frame. -/
-theorem Parts.place_word {st : MachineData} (hf : VFr m0 st) {c : Nat} (hc : c < 158) :
+theorem Parts.place_word {st : MachineData} (hf : VFr m0 st) {c : Nat} (hc : c < 194) :
     NativeRustcVm.wordOf st.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (128 + 24 * c)) =
       NativeRustcVm.wordOf m0.dmem (off m0.regs.X1.toBitVec (128 + 24 * c)) := by
   have hs := h.same_in hf mem_lay
   refine NativeRustcVm.wordOf_congr fun j hj ↦ ?_
   rw [NativeRustcVm.addr_add_add]
-  exact hs _ (by show _ < 3920; omega)
+  exact hs _ (by show _ < 4784; omega)
 
 end
 

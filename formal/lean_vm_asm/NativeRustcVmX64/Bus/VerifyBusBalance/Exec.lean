@@ -27,15 +27,15 @@ public meta import NativeRustcVmX64.Sumcheck.Common
 /-!
 # `verify_bus_balance`'s blocks, run by the symbolic executor (x86-64)
 
-Region 0 is the 5520-byte frame below the entry's RSP and the return address (`F = 5520`): RBP,
-R15, R14, R13, R12, RBX pushed at `5512` to `5472`; RSP at `104` in the body, a callee's return
+Region 0 is the 5712-byte frame below the entry's RSP and the return address (`F = 5712`): RBP,
+R15, R14, R13, R12, RBX pushed at `5704` to `5664`; RSP at `104` in the body, a callee's return
 address at `96` (`80` for the closure, `0` for `accumulate_side`, below their stack arguments).
 The locals (frame offsets): the bus's address at `112`, the point's address and length at `104`,
 `120`, the claimed bytecode value's low word at `128` (then the second tree value's), the counts at
 `136` to `160`, the β at `168`, `176`, the sides' totals at `184`, `624`, the framework sizes at
 `328`, the memory's scalars at `208`, the share at `352`, the closure's environment at `240`, the
 weights at `368`, callees' outputs at `240`, `672`, the `GkrStateW` at `1744`, the three side
-layouts at `2808`, `3696`, `4584`.
+layouts at `2808`, `3760`, `4712`.
 
 - `eS`: the entry, region 1 the layout's first 16 bytes (RSI);
 - `fS o`: RSP at `o` (`104` the body, `88` after a closure's call, `8` after `accumulate_side`'s);
@@ -54,7 +54,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus
 
 /-- The frame's slots. -/
 def slots : Slots :=
-  [(5512, .rbp), (5504, .r15), (5496, .r14), (5488, .r13), (5480, .r12), (5472, .rbx)]
+  [(5704, .rbp), (5696, .r15), (5688, .r14), (5680, .r13), (5672, .r12), (5664, .rbx)]
 
 /-- The callee-saved registers. -/
 def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
@@ -63,28 +63,28 @@ def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 def nsp : List Reg64 :=
   [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
-def l6 : Label := NativeRustcVmX64.Vm.Symbols.rodata6Label
-def l7 : Label := NativeRustcVmX64.Vm.Symbols.rodata7Label
-def l8 : Label := NativeRustcVmX64.Vm.Symbols.rodata8Label
-def l9 : Label := NativeRustcVmX64.Vm.Symbols.rodata9Label
+def l6 : Label := NativeRustcVmX64.Vm.Symbols.rodata8Label
+def l7 : Label := NativeRustcVmX64.Vm.Symbols.rodata9Label
+def l8 : Label := NativeRustcVmX64.Vm.Symbols.rodata10Label
+def l9 : Label := NativeRustcVmX64.Vm.Symbols.rodata11Label
 /-- The failure's label. -/
 def lF : Label := NativeRustcVmX64.Vm.VerifyBusBalance.label_27
 
-def eS : SState := init [5528, 16] [(.rsp, .ptr 0 5520), (.rsi, .ptr 1 0)]
-def fS (o : Nat) : SState := init [5528] [(.rsp, .ptr 0 (o : Int))]
+def eS : SState := init [5720, 16] [(.rsp, .ptr 0 5712), (.rsi, .ptr 1 0)]
+def fS (o : Nat) : SState := init [5720] [(.rsp, .ptr 0 (o : Int))]
 /-- The frame and loader slot for a raw indirect copy. -/
 def copyS : SState :=
-  (init [5528, 8] [(.rsp, .ptr 0 104)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [5720, 8] [(.rsp, .ptr 0 104)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
-def cS : SState := init [5528, 8] [(.rsp, .ptr 0 104), (.r12, .ptr 1 0)]
-def bS : SState := init [5528, 108864] [(.rsp, .ptr 0 104)] (aliases := [(.load 0 112 8, 1, 0)])
-def rS : SState := init [5528, 108864] [(.rsp, .ptr 0 104), (.r15, .ptr 1 0)]
+def cS : SState := init [5720, 8] [(.rsp, .ptr 0 104), (.r12, .ptr 1 0)]
+def bS : SState := init [5720, 106416] [(.rsp, .ptr 0 104)] (aliases := [(.load 0 112 8, 1, 0)])
+def rS : SState := init [5720, 106416] [(.rsp, .ptr 0 104), (.r15, .ptr 1 0)]
 def lS (B : Nat) : SState :=
-  init [5528] [(.rsp, .ptr 0 104), (.rax, .bin .mul .W64 (.var 0) (.lit 8))]
+  init [5720] [(.rsp, .ptr 0 104), (.rax, .bin .mul .W64 (.var 0) (.lit 8))]
     (bounds := [(.var 0, B)])
 
 /-- A block in the body, RSP at `o` at its end. -/
-abbrev Mid (o : Nat) (S : SState) : Prop := MidOk 5520 o slots S = true
+abbrev Mid (o : Nat) (S : SState) : Prop := MidOk 5712 o slots S = true
 
 /-- Every write of region `0` between `lo` and `hi`. -/
 def W0 (lo hi : Nat) (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi
@@ -191,12 +191,12 @@ set_option Elab.async false
 public theorem exit_b0 : exec b0 eS =
     some (after b0 eS, .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b0.trans (by rw [after_eq run_b0])
-public theorem ok_b0 : ProOk 5520 96 slots (after b0 eS) = true ∧ W0 96 5520 (after b0 eS) ∧
+public theorem ok_b0 : ProOk 5712 96 slots (after b0 eS) = true ∧ W0 96 5712 (after b0 eS) ∧
     Wrote 0 [(328, .lit 0), (336, .load 1 0 8), (344, .load 1 8 8)] (after b0 eS) ∧
     (after b0 eS).reg .rbx = some (.reg .rdx) ∧ (after b0 eS).reg .rcx = some (.label l6) ∧
     (after b0 eS).reg .rdx = some (.lit 3) ∧ (after b0 eS).reg .rsi = some (.ptr 0 328) ∧
     (after b0 eS).reg .rdi = some (.ptr 0 672) ∧ (after b0 eS).reg .rbp = some (.load 1 0 8) ∧
-    (after b0 eS).reg .r8 = some (.lit 51) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
+    (after b0 eS).reg .r8 = some (.lit 55) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
     (after b0 eS).reg .r12 = some (.reg .rcx) ∧ (after b0 eS).reg .r13 = some (.load 1 8 8) ∧
     (after b0 eS).reg .r14 = some (.ptr 1 0) ∧ (after b0 eS).reg .r15 = some (.reg .rdi) := by
   decide +kernel
@@ -211,7 +211,7 @@ public theorem ok_b2 : Mid 96 (after b2 copyS) ∧ W0 96 120 (after b2 copyS) �
     Wrote 0 [(112, .reg .rbx)] (after b2 copyS) ∧
     (after b2 copyS).reg .rdi = some (.ptr 0 2816) ∧
     (after b2 copyS).reg .rsi = some (.ptr 0 688) ∧
-    (after b2 copyS).reg .rdx = some (.lit 880) ∧
+    (after b2 copyS).reg .rdx = some (.lit 944) ∧
     (after b2 copyS).reg .rbx = some (.load 0 680 8) ∧
     Keeps [.rbp, .r12, .r13, .r14, .r15] (after b2 copyS) := by
   decide +kernel
@@ -225,7 +225,7 @@ public theorem ok_b3 : Mid 96 (after b3 (fS 104)) ∧ W0 96 2816 (after b3 (fS 1
     (after b3 (fS 104)).reg .rdx = some (.lit 3) ∧
     (after b3 (fS 104)).reg .rsi = some (.ptr 0 328) ∧
     (after b3 (fS 104)).reg .rdi = some (.ptr 0 672) ∧
-    (after b3 (fS 104)).reg .r8 = some (.lit 51) ∧
+    (after b3 (fS 104)).reg .r8 = some (.lit 55) ∧
     (after b3 (fS 104)).reg .r9 = some (.reg .r14) ∧ Keeps cs (after b3 (fS 104)) := by
   decide +kernel
 
@@ -236,9 +236,9 @@ public theorem ok_b4 : TestOk (after b4 (fS 104)) := by decide +kernel
 public theorem exit_b5 : exec b5 copyS = some (after b5 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : Mid 96 (after b5 copyS) ∧ W0 96 104 (after b5 copyS) ∧
-    (after b5 copyS).reg .rdi = some (.ptr 0 3696) ∧
+    (after b5 copyS).reg .rdi = some (.ptr 0 3760) ∧
     (after b5 copyS).reg .rsi = some (.ptr 0 680) ∧
-    (after b5 copyS).reg .rdx = some (.lit 888) ∧ Keeps cs (after b5 copyS) := by
+    (after b5 copyS).reg .rdx = some (.lit 952) ∧ Keeps cs (after b5 copyS) := by
   decide +kernel
 
 public theorem exit_b6 : exec b6 (fS 104) =
@@ -249,7 +249,7 @@ public theorem ok_b6 : Mid 96 (after b6 (fS 104)) ∧ W0 96 104 (after b6 (fS 10
     (after b6 (fS 104)).reg .rdx = some (.lit 0) ∧
     (after b6 (fS 104)).reg .rsi = some (.lit 8) ∧
     (after b6 (fS 104)).reg .rdi = some (.ptr 0 672) ∧
-    (after b6 (fS 104)).reg .r8 = some (.lit 45) ∧
+    (after b6 (fS 104)).reg .r8 = some (.lit 49) ∧
     (after b6 (fS 104)).reg .r9 = some (.reg .r14) ∧ Keeps cs (after b6 (fS 104)) := by
   decide +kernel
 
@@ -260,9 +260,9 @@ public theorem ok_b7 : TestOk (after b7 (fS 104)) := by decide +kernel
 public theorem exit_b8 : exec b8 copyS = some (after b8 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b8.trans (by rw [after_eq run_b8])
 public theorem ok_b8 : Mid 96 (after b8 copyS) ∧ W0 96 104 (after b8 copyS) ∧
-    (after b8 copyS).reg .rdi = some (.ptr 0 4584) ∧
+    (after b8 copyS).reg .rdi = some (.ptr 0 4712) ∧
     (after b8 copyS).reg .rsi = some (.ptr 0 680) ∧
-    (after b8 copyS).reg .rdx = some (.lit 888) ∧ Keeps cs (after b8 copyS) := by
+    (after b8 copyS).reg .rdx = some (.lit 952) ∧ Keeps cs (after b8 copyS) := by
   decide +kernel
 
 /-! ## The grind, the challenges, the GKR walk (`b9` to `b20`) -/
@@ -527,9 +527,9 @@ public theorem ok_b40 : Mid 104 (after b40 (fS 104)) ∧ W0 128 368 (after b40 (
 public theorem exit_b41 : exec b41 bS = some (after b41 bS,
     .call NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) :=
   run_b41.trans (by rw [after_eq run_b41])
-public theorem ok_b41 : Mid 96 (after b41 bS) ∧ W01 96 104 107768 107776 (after b41 bS) ∧
-    Wrote 1 [(107768, .lit 0)] (after b41 bS) ∧
-    (after b41 bS).reg .rdi = some (.bin .add .W64 (.load 0 112 8) (.lit 107768)) ∧
+public theorem ok_b41 : Mid 96 (after b41 bS) ∧ W01 96 104 105320 105328 (after b41 bS) ∧
+    Wrote 1 [(105320, .lit 0)] (after b41 bS) ∧
+    (after b41 bS).reg .rdi = some (.bin .add .W64 (.load 0 112 8) (.lit 105320)) ∧
     (after b41 bS).reg .rsi = some (.ptr 0 672) ∧
     Keeps [.rdx, .rbx, .rbp, .r12, .r13, .r14, .r15] (after b41 bS) := by
   decide +kernel
@@ -543,10 +543,10 @@ public theorem ok_b42 : TestOk (after b42 (fS 104)) := by decide +kernel
 public theorem exit_b43 : exec b43 bS =
     some (after b43 bS, .call NativeRustcVmX64.Vm.Kpow.entryLabel) :=
   run_b43.trans (by rw [after_eq run_b43])
-public theorem ok_b43 : Mid 96 (after b43 bS) ∧ W01 96 296 108848 108864 (after b43 bS) ∧
+public theorem ok_b43 : Mid 96 (after b43 bS) ∧ W01 96 296 106400 106416 (after b43 bS) ∧
     Wrote 0 [(240, .ptr 0 368), (248, .ptr 0 208), (256, .load 0 104 8), (264, .reg .rbp),
       (272, .load 0 104 8), (280, .reg .rbx), (288, .ptr 0 352)] (after b43 bS) ∧
-    Wrote 1 [(108848, .load 0 128 8), (108856, .reg .r12)] (after b43 bS) ∧
+    Wrote 1 [(106400, .load 0 128 8), (106408, .reg .r12)] (after b43 bS) ∧
     (after b43 bS).reg .rdi = some (.un .not .W64 (.bin .shl .W64
       (.lit 18446744073709551615) (.un .trunc .W32 (.reg .r13)))) ∧
     (after b43 bS).reg .r12 = some (.load 0 104 8) ∧
@@ -557,10 +557,10 @@ public theorem ok_b43 : Mid 96 (after b43 bS) ∧ W01 96 296 108848 108864 (afte
 public theorem exit_b44 : exec b44 rS =
     some (after b44 rS, .call NativeRustcVmX64.Vm.Kpow.entryLabel) :=
   run_b44.trans (by rw [after_eq run_b44])
-public theorem ok_b44 : Mid 96 (after b44 rS) ∧ W01 96 328 0 100784 (after b44 rS) ∧
+public theorem ok_b44 : Mid 96 (after b44 rS) ∧ W01 96 328 0 98472 (after b44 rS) ∧
     Wrote 0 [(128, .load 0 1760 8), (296, .load 0 1784 8), (304, .load 0 1776 8),
       (312, .load 0 1768 8), (320, .reg .rax)] (after b44 rS) ∧
-    Wrote 1 ((List.range 18).map fun i ↦ (5928 * i, .lit 0)) (after b44 rS) ∧
+    Wrote 1 ((List.range 18).map fun i ↦ (5792 * i, .lit 0)) (after b44 rS) ∧
     (after b44 rS).reg .rdi = some (.lit 0) ∧
     (after b44 rS).reg .rbp = some (.load 0 1752 8) ∧
     (after b44 rS).reg .r13 = some (.load 0 1744 8) ∧
@@ -593,7 +593,7 @@ public theorem ok_b46 : Mid 0 (after b46 (fS 88)) ∧ W0 0 96 (after b46 (fS 88)
     (after b46 (fS 88)).reg .rsi = some (.reg .r15) ∧
     (after b46 (fS 88)).reg .rdx = some (.lit 0) ∧
     (after b46 (fS 88)).reg .rcx = some (.label l6) ∧
-    (after b46 (fS 88)).reg .r8 = some (.lit 51) ∧
+    (after b46 (fS 88)).reg .r8 = some (.lit 55) ∧
     (after b46 (fS 88)).reg .r9 = some (.reg .r14) ∧ Keeps cs (after b46 (fS 88)) := by
   decide +kernel
 
@@ -623,14 +623,14 @@ public theorem exit_b49 : exec b49 (fS 88) = some (after b49 (fS 88),
     .call NativeRustcVmX64.Vm.AccumulateSide.entryLabel) :=
   run_b49.trans (by rw [after_eq run_b49])
 public theorem ok_b49 : Mid 0 (after b49 (fS 88)) ∧ W0 0 96 (after b49 (fS 88)) ∧
-    Wrote 0 [(8, .ptr 0 3696), (16, .reg .rbx), (24, .lit 3), (32, .ptr 0 368), (40, .lit 16),
+    Wrote 0 [(8, .ptr 0 3760), (16, .reg .rbx), (24, .lit 3), (32, .ptr 0 368), (40, .lit 16),
       (48, .load 0 176 8), (56, .load 0 168 8), (64, .load 0 104 8), (72, .load 0 120 8),
       (80, .load 0 128 8), (88, .load 0 312 8)] (after b49 (fS 88)) ∧
     (after b49 (fS 88)).reg .rdi = some (.ptr 0 184) ∧
     (after b49 (fS 88)).reg .rsi = some (.load 0 112 8) ∧
     (after b49 (fS 88)).reg .rdx = some (.lit 1) ∧
     (after b49 (fS 88)).reg .rcx = some (.label l7) ∧
-    (after b49 (fS 88)).reg .r8 = some (.lit 51) ∧
+    (after b49 (fS 88)).reg .r8 = some (.lit 55) ∧
     (after b49 (fS 88)).reg .r9 = some (.reg .r14) ∧ Keeps cs (after b49 (fS 88)) := by
   decide +kernel
 
@@ -644,14 +644,14 @@ public theorem exit_b51 : exec b51 (fS 104) = some (after b51 (fS 104),
     .call NativeRustcVmX64.Vm.AccumulateSide.entryLabel) :=
   run_b51.trans (by rw [after_eq run_b51])
 public theorem ok_b51 : Mid 0 (after b51 (fS 104)) ∧ W0 0 96 (after b51 (fS 104)) ∧
-    Wrote 0 [(8, .ptr 0 4584), (16, .lit 8), (24, .lit 0), (32, .label l9), (40, .lit 1),
+    Wrote 0 [(8, .ptr 0 4712), (16, .lit 8), (24, .lit 0), (32, .label l9), (40, .lit 1),
       (48, .lit 0), (56, .lit 0), (64, .load 0 104 8), (72, .load 0 120 8),
       (80, .load 0 304 8), (88, .load 0 296 8)] (after b51 (fS 104)) ∧
     (after b51 (fS 104)).reg .rdi = some (.ptr 0 624) ∧
     (after b51 (fS 104)).reg .rsi = some (.load 0 112 8) ∧
     (after b51 (fS 104)).reg .rdx = some (.lit 2) ∧
     (after b51 (fS 104)).reg .rcx = some (.label l8) ∧
-    (after b51 (fS 104)).reg .r8 = some (.lit 45) ∧
+    (after b51 (fS 104)).reg .r8 = some (.lit 49) ∧
     (after b51 (fS 104)).reg .r9 = some (.reg .r14) ∧
     (after b51 (fS 104)).reg .rbx = some (.load 0 192 8) ∧
     (after b51 (fS 104)).reg .r15 = some (.load 0 200 8) ∧
@@ -669,9 +669,9 @@ public theorem ok_b52 : Mid 104 (after b52 (fS 8)) ∧ (after b52 (fS 8)).mem = 
 public theorem exit_b53 : exec b53 bS = some (after b53 bS,
     .call NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) :=
   run_b53.trans (by rw [after_eq run_b53])
-public theorem ok_b53 : Mid 96 (after b53 bS) ∧ W01 96 104 106704 106712 (after b53 bS) ∧
-    Wrote 1 [(106704, .lit 0)] (after b53 bS) ∧
-    (after b53 bS).reg .rdi = some (.bin .add .W64 (.load 0 112 8) (.lit 106704)) ∧
+public theorem ok_b53 : Mid 96 (after b53 bS) ∧ W01 96 104 104256 104264 (after b53 bS) ∧
+    Wrote 1 [(104256, .lit 0)] (after b53 bS) ∧
+    (after b53 bS).reg .rdi = some (.bin .add .W64 (.load 0 112 8) (.lit 104256)) ∧
     (after b53 bS).reg .rsi = some (.load 0 104 8) ∧
     (after b53 bS).reg .rdx = some (.load 0 120 8) ∧
     (after b53 bS).reg .r14 = some (.load 0 632 8) ∧
@@ -686,9 +686,9 @@ public theorem ok_b54 : TestOk (after b54 (fS 104)) := by decide +kernel
 public theorem exit_b55 : exec b55 bS =
     some (after b55 bS, .jump NativeRustcVmX64.Vm.VerifyBusBalance.label_28) :=
   run_b55.trans (by rw [after_eq run_b55])
-public theorem ok_b55 : Mid 104 (after b55 bS) ∧ W01 0 0 107720 107768 (after b55 bS) ∧
-    Wrote 1 [(107720, .reg .r13), (107728, .reg .rbp), (107736, .reg .rbx),
-      (107744, .reg .r15), (107752, .reg .r14), (107760, .reg .r12)] (after b55 bS) ∧
+public theorem ok_b55 : Mid 104 (after b55 bS) ∧ W01 0 0 105272 105320 (after b55 bS) ∧
+    Wrote 1 [(105272, .reg .r13), (105280, .reg .rbp), (105288, .reg .rbx),
+      (105296, .reg .r15), (105304, .reg .r14), (105312, .reg .r12)] (after b55 bS) ∧
     (after b55 bS).reg .rax = some (.bin .merge .W8 (.load 0 112 8) (.lit 1)) ∧
     Keeps cs (after b55 bS) := by
   decide +kernel
@@ -699,9 +699,9 @@ public theorem ok_b56 : Mid 104 (after b56 (fS 104)) ∧ (after b56 (fS 104)).me
     (after b56 (fS 104)).reg .rax = some (.lit 0) ∧ Keeps cs (after b56 (fS 104)) := by
   decide +kernel
 
-public theorem exit_b57 : exec b57 (fS 104) = some (after b57 (fS 104), .ret (.load 0 5520 8)) :=
+public theorem exit_b57 : exec b57 (fS 104) = some (after b57 (fS 104), .ret (.load 0 5712 8)) :=
   run_b57.trans (by rw [after_eq run_b57])
-public theorem ok_b57 : EpiOk 5520 slots (after b57 (fS 104)) = true ∧
+public theorem ok_b57 : EpiOk 5712 slots (after b57 (fS 104)) = true ∧
     (after b57 (fS 104)).mem = [] ∧ Keeps [.rax] (after b57 (fS 104)) := by
   decide +kernel
 

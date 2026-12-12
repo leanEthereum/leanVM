@@ -35,9 +35,9 @@ def rm1 : Sym := .bin .sub .W64 (.reg .X2) (.lit 1)
 /-- `μ - 16`. -/
 def mu16 : Sym := .bin .sub .W64 (.reg .X1) (.lit 16)
 /-- Row `r - 1` of `QUERY_LEVELS`, as `b8` computes it. -/
-def lvRow : Sym := .bin .add .W64 (.bin .mul .W64 rm1 (.lit 120)) (.label NativeRustcVmArm.Vm.Symbols.rodata12Label)
+def lvRow : Sym := .bin .add .W64 (.bin .mul .W64 rm1 (.lit 120)) (.label NativeRustcVmArm.Vm.Symbols.rodata14Label)
 /-- Row X16 of `QUERY_TABLE`, as `b9` computes it. -/
-def qtRow : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X16) (.lit 720)) (.label NativeRustcVmArm.Vm.Symbols.rodata11Label)
+def qtRow : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X16) (.lit 720)) (.label NativeRustcVmArm.Vm.Symbols.rodata13Label)
 
 /-- Outside the window: the result (region 0, X0). -/
 def outS : SState := init [(160, false)] .sp [(.X0, .ptr 0 0)]

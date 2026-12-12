@@ -30,8 +30,8 @@ variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData
 theorem scr_blk (h : VerifyLayerPre a s c m0) {m m' : MachineData} {S : SState}
     (hm : Match (Env.ofMachine m [(base m0 2032, 2032)]) S m')
     (hwf : (Env.ofMachine m [(base m0 2032, 2032)]).WF)
-    (hmem : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2032) {o n : Nat} (ho : o < 205824)
-    (hon : o + n ≤ 205824) :
+    (hmem : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2032) {o n : Nat} (ho : o < 144384)
+    (hon : o + n ≤ 144384) :
     NativeRustcVm.Layout.Same m.dmem m'.dmem (sA m0 + BitVec.ofNat 64 o) n :=
   NativeRustcVm.Layout.Same.of_sameOutside (frame_only h (rs := []) hm hwf hmem) fun j hj hq ↦
     scr_not_frame (geo_of h) ho hon (NativeRustcVm.inRange_add hj (by omega)) hq
@@ -101,7 +101,7 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have u0 : st1.data.regs.X0.toBitVec = sA m0 + BitVec.ofNat 64 107520 := by
     show (st1.data.regs.getXReg .X0).toBitVec = _
     rw [hm1.regs .X0 _ rfl, ev_regU]
-    exact hl.x28
+    exact hl.x29
   have u1 : st1.data.regs.X1.toNat = 1600 := by
     show (st1.data.regs.getXReg .X1).toBitVec.toNat = _
     rw [hm1.regs .X1 _ rfl, litN 1600]
@@ -111,19 +111,19 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have u3 : st1.data.regs.X3.toNat = 1600 := by
     show (st1.data.regs.getXReg .X3).toBitVec.toNat = _
     rw [hm1.regs .X3 _ rfl, litN 1600]
-  have r25 : st1.data.regs.getXReg .X25 = (tv.getD 0 0).c0 := reg_val hm1 rfl (ldF tw0.1)
-  have r29 : st1.data.regs.getXReg .X29 = (tv.getD 0 0).c1 := reg_val hm1 rfl (ldF tw0.2)
+  have r24 : st1.data.regs.getXReg .X24 = (tv.getD 0 0).c0 := reg_val hm1 rfl (ldF tw0.1)
+  have r25 : st1.data.regs.getXReg .X25 = (tv.getD 0 0).c1 := reg_val hm1 rfl (ldF tw0.2)
   have r19 : st1.data.regs.getXReg .X19 = (tv.getD 1 0).c0 := reg_val hm1 rfl (ldF tw1.1)
   have r23 : st1.data.regs.getXReg .X23 = (tv.getD 1 0).c1 := reg_val hm1 rfl (ldF tw1.2)
   have r20 : st1.data.regs.getXReg .X20 = (tv.getD 2 0).c0 := reg_val hm1 rfl (ldF tw2.1)
-  have r22 : st1.data.regs.getXReg .X22 = (tv.getD 2 0).c1 := reg_val hm1 rfl (ldF tw2.2)
-  have w144 := Bus.wordAt_write (r := 0) (o := 144) hm1 rfl (by omega) (v := .reg .X20)
+  have r28 : st1.data.regs.getXReg .X28 = (tv.getD 2 0).c1 := reg_val hm1 rfl (ldF tw2.2)
+  have w144 := Bus.wordAt_write (r := 0) (o := 144) hm1 rfl (by omega) (v := .reg .X19)
     (fun i hi ↦ by interval_cases i <;> rfl)
-  rw [ev_regU, UInt64.ofBitVec_toBitVec, show st.data.regs.getXReg .X20 = _ from hl.x20] at w144
-  have w128 := Bus.wordAt_write (r := 0) (o := 128) hm1 rfl (by omega) (v := .reg .X22)
+  rw [ev_regU, UInt64.ofBitVec_toBitVec, show st.data.regs.getXReg .X19 = _ from hl.x19] at w144
+  have w128 := Bus.wordAt_write (r := 0) (o := 128) hm1 rfl (by omega) (v := .reg .X20)
     (fun i hi ↦ by interval_cases i <;> rfl)
-  rw [ev_regU, UInt64.ofBitVec_toBitVec, show st.data.regs.getXReg .X22 = _ from hl.x22] at w128
-  have k1 : Bus.KeepRegs [.X24, .X26, .X27, .X28] st.data st1.data :=
+  rw [ev_regU, UInt64.ofBitVec_toBitVec, show st.data.regs.getXReg .X20 = _ from hl.x20] at w128
+  have k1 : Bus.KeepRegs [.X22, .X26, .X27, .X29] st.data st1.data :=
     Bus.KeepRegs.of_block hm1 rfl
   have fw1 : Bus.FrameWords st1.data.dmem (base m0 2032)
       ((144, val.c1) :: (128, val.c0) :: eWords m0 c) :=
@@ -175,20 +175,20 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       hcs2 .X26 rfl, kg k1 .X27, kg k1 .X26]
     exact hl.kap
   have t03 : (⟨st3.data.regs.X2, st3.data.regs.X3⟩ : EW) = tv.getD 0 0 := by
-    rw [show st3.data.regs.X2 = _ from reg_of (r := .X2) hm3 (r' := .X25) rfl,
-      show st3.data.regs.X3 = _ from reg_of (r := .X3) hm3 (r' := .X29) rfl, hcs2 .X25 rfl,
-      hcs2 .X29 rfl, r25, r29]
+    rw [show st3.data.regs.X2 = _ from reg_of (r := .X2) hm3 (r' := .X24) rfl,
+      show st3.data.regs.X3 = _ from reg_of (r := .X3) hm3 (r' := .X25) rfl, hcs2 .X24 rfl,
+      hcs2 .X25 rfl, r24, r25]
   have s21 : st3.data.regs.getXReg .X21 = m2.regs.X0 := reg_of hm3 (r' := .X0) rfl
   have w112 := Bus.wordAt_write (r := 0) (o := 112) hm3 rfl (by omega) (v := .reg .X1)
     (fun i hi ↦ by interval_cases i <;> rfl)
-  have w64 := Bus.wordAt_write (r := 0) (o := 64) hm3 rfl (by omega) (v := .reg .X25)
+  have w64 := Bus.wordAt_write (r := 0) (o := 64) hm3 rfl (by omega) (v := .reg .X24)
     (fun i hi ↦ by interval_cases i <;> rfl)
-  have w56 := Bus.wordAt_write (r := 0) (o := 56) hm3 rfl (by omega) (v := .reg .X29)
+  have w56 := Bus.wordAt_write (r := 0) (o := 56) hm3 rfl (by omega) (v := .reg .X25)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ev_regU, UInt64.ofBitVec_toBitVec] at w112 w64 w56
-  rw [hcs2 .X25 rfl, r25] at w64
-  rw [hcs2 .X29 rfl, r29] at w56
-  have k3 : Bus.KeepRegs [.X19, .X20, .X22, .X23, .X24, .X26, .X27, .X28] m2 st3.data :=
+  rw [hcs2 .X24 rfl, r24] at w64
+  rw [hcs2 .X25 rfl, r25] at w56
+  have k3 : Bus.KeepRegs [.X19, .X20, .X22, .X23, .X26, .X27, .X28, .X29] m2 st3.data :=
     Bus.KeepRegs.of_block hm3 rfl
   have fw3 : Bus.FrameWords st3.data.dmem (base m0 2032)
       ((56, (tv.getD 0 0).c1) :: (64, (tv.getD 0 0).c0) :: (112, m2.regs.getXReg .X1) ::
@@ -213,15 +213,15 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have eq4 := ewsAt_same eq3 (scr_bel g hs4 (o := 107520) (n := 32768) (by omega) (by omega))
     (by rw [hesz])
   have ts4 := ts_bel h hk4 hs4 ts3
-  -- `b44`: `(κ + t1) t2`, `t1` and `t2` in the frame, the `Scaled`, `val`'s high word.
+  -- `b44`: `(κ + t1) t2`, `t1` and `t2` in the frame and `val`'s high word.
   have q19 : m4.regs.getXReg .X19 = (tv.getD 1 0).c0 := by
     rw [hcs4 .X19 rfl, kg k3 .X19, hcs2 .X19 rfl, r19]
   have q23 : m4.regs.getXReg .X23 = (tv.getD 1 0).c1 := by
     rw [hcs4 .X23 rfl, kg k3 .X23, hcs2 .X23 rfl, r23]
   have q20 : m4.regs.getXReg .X20 = (tv.getD 2 0).c0 := by
     rw [hcs4 .X20 rfl, kg k3 .X20, hcs2 .X20 rfl, r20]
-  have q22 : m4.regs.getXReg .X22 = (tv.getD 2 0).c1 := by
-    rw [hcs4 .X22 rfl, kg k3 .X22, hcs2 .X22 rfl, r22]
+  have q28 : m4.regs.getXReg .X28 = (tv.getD 2 0).c1 := by
+    rw [hcs4 .X28 rfl, kg k3 .X28, hcs2 .X28 rfl, r28]
   have q27 : m4.regs.getXReg .X27 = κ.c0 := by
     rw [hcs4 .X27 rfl, kg k3 .X27, ← reg_of (r := .X0) hm3 (r' := .X27) rfl]
     exact congrArg EW.c0 kap3
@@ -245,15 +245,15 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     rfl
   have s5b : (⟨st5.data.regs.X2, st5.data.regs.X3⟩ : EW) = tv.getD 2 0 := by
     rw [show st5.data.regs.X2 = _ from reg_of (r := .X2) hm5 (r' := .X20) rfl,
-      show st5.data.regs.X3 = _ from reg_of (r := .X3) hm5 (r' := .X22) rfl, q20, q22]
+      show st5.data.regs.X3 = _ from reg_of (r := .X3) hm5 (r' := .X28) rfl, q20, q28]
   have s25 : st5.data.regs.getXReg .X25 = m4.regs.X0 := reg_of hm5 (r' := .X0) rfl
-  have s29 : st5.data.regs.getXReg .X29 = m4.regs.X1 := reg_of hm5 (r' := .X1) rfl
-  have s20 : st5.data.regs.getXReg .X20 = val.c1 :=
+  have s24 : st5.data.regs.getXReg .X24 = m4.regs.X1 := reg_of hm5 (r' := .X1) rfl
+  have s19 : st5.data.regs.getXReg .X19 = val.c1 :=
     reg_val hm5 rfl (ldF (FrameWords.get fw4 (o := 144) (by simp)))
-  have s19 : (st5.data.regs.getXReg .X19).toBitVec = dA m0 := by
-    rw [hm5.regs .X19 _ rfl, ldF (FrameWords.get (v := m0.regs.X5) fw4 (o := 88)
-      (by simp [eWords]))]
-  have w16 := Bus.wordAt_write (r := 0) (o := 16) hm5 rfl (by omega) (v := .reg .X22)
+  have s28 : (st5.data.regs.getXReg .X28).toBitVec = sA m0 + BitVec.ofNat 64 107520 := by
+    rw [reg_of hm5 (r' := .X29) rfl, hcs4 .X29 rfl, kg k3 .X29, hcs2 .X29 rfl, kg k1 .X29]
+    exact hl.x29
+  have w16 := Bus.wordAt_write (r := 0) (o := 16) hm5 rfl (by omega) (v := .reg .X28)
     (fun i hi ↦ by interval_cases i <;> rfl)
   have w32 := Bus.wordAt_write (r := 0) (o := 32) hm5 rfl (by omega) (v := .reg .X20)
     (fun i hi ↦ by interval_cases i <;> rfl)
@@ -262,11 +262,11 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have w48 := Bus.wordAt_write (r := 0) (o := 48) hm5 rfl (by omega) (v := .reg .X19)
     (fun i hi ↦ by interval_cases i <;> rfl)
   rw [ev_regU, UInt64.ofBitVec_toBitVec] at w16 w32 w40 w48
-  rw [q22] at w16
+  rw [q28] at w16
   rw [q20] at w32
   rw [q23] at w40
   rw [q19] at w48
-  have k5 : Bus.KeepRegs [.X21, .X24, .X28] m4 st5.data := Bus.KeepRegs.of_block hm5 rfl
+  have k5 : Bus.KeepRegs [.X21, .X22] m4 st5.data := Bus.KeepRegs.of_block hm5 rfl
   have fw5 : Bus.FrameWords st5.data.dmem (base m0 2032)
       ((16, (tv.getD 2 0).c1) :: (32, (tv.getD 2 0).c0) :: (40, (tv.getD 1 0).c1) ::
         (48, (tv.getD 1 0).c0) :: (56, (tv.getD 0 0).c1) :: (64, (tv.getD 0 0).c0) ::
@@ -312,9 +312,9 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         reg_val (r := .X2) hm7 rfl (eorSym (ev_regU _ _ _) (ev_regU _ _ _)),
       show st7.data.regs.X3 = _ from
         reg_val (r := .X3) hm7 rfl (eorSym (ev_regU _ _ _) (ev_regU _ _ _)),
-      hcs6 .X25 rfl, hcs6 .X29 rfl, s25, s29, ← ew_mk_add,
+      hcs6 .X25 rfl, hcs6 .X24 rfl, s25, s24, ← ew_mk_add,
       show (⟨m6.regs.getXReg .X0, m6.regs.getXReg .X1⟩ : EW) = _ from B6, A4, ew_add_comm']
-  have k7 : Bus.KeepRegs [.X19, .X20, .X24, .X28] m6 st7.data := Bus.KeepRegs.of_block hm7 rfl
+  have k7 : Bus.KeepRegs [.X19, .X22, .X28] m6 st7.data := Bus.KeepRegs.of_block hm7 rfl
   refine fmul_call h hmul hfb7 hpc7 fun m8 hfb8 h80 h81 hcs8 hs8 hk8 ↦ ?_
   set R := dot ((eqKernel lp).extract 0 LeanVM.Protocol.Verifier.keccakBits) c.weights *
     (κ * tv.getD 0 0 + (κ + tv.getD 1 0) * tv.getD 2 0) with hR
@@ -332,8 +332,8 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have eq8 := ewsAt_same eq6 (scr_bel g hs8 (o := 107520) (n := 32768) (by omega) (by omega))
     (by rw [hesz])
   have ts8 := ts_bel h hk8 hs8 ts6
-  have x20 : m8.regs.getXReg .X20 = val.c1 := by
-    rw [hcs8 .X20 rfl, kg k7 .X20, hcs6 .X20 rfl]; exact s20
+  have x19 : m8.regs.getXReg .X19 = val.c1 := by
+    rw [hcs8 .X19 rfl, kg k7 .X19, hcs6 .X19 rfl]; exact s19
   -- `b46`: the low words.
   refine Fr.runBlock hS N_ge rfl hfb8 (blk hp b46_in_code (by simp [b46])) e46 rfl rfl
     (by decide) (by decide) fun st9 hfb9 hd9 hm9 hpc9 ↦ ?_
@@ -353,13 +353,13 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b46Offset + b46.length =
       k + NativeRustcVmArm.Vm.VerifyLayer.b47Offset from by
     rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b46_next]] at hpc9'
-  have k9 : Bus.KeepRegs [.X19, .X20, .X24, .X28] m8 st9.data := Bus.KeepRegs.of_block hm9 rfl
+  have k9 : Bus.KeepRegs [.X19, .X22, .X28] m8 st9.data := Bus.KeepRegs.of_block hm9 rfl
   -- `b47`: the high words.
   refine at_pc hpc9' (Fr.runBlock hS N_ge rfl hfb9 (blk hp b47_in_code (by simp [b47])) e47 rfl
     rfl (by decide) (by decide) fun st10 hfb10 hd10 hm10 hpc10 ↦ ?_)
   have hc10 : SBool.eval (Env.ofMachine st9.data [(base m0 2032, 2032)])
-      (.not (.cmp .eq .W64 (.reg .X1) (.reg .X20))) = !(R.c1 == val.c1) := by
-    rw [sb_not, sb_cmp, eq_apply, ev_regU, ev_regU, kg k9 .X20, x20,
+      (.not (.cmp .eq .W64 (.reg .X1) (.reg .X19))) = !(R.c1 == val.c1) := by
+    rw [sb_not, sb_cmp, eq_apply, ev_regU, ev_regU, kg k9 .X19, x19,
       reg_of hm9 (r := .X1) (r' := .X1) rfl, dec_u64]
     exact congrArg (fun x ↦ !(x == val.c1)) (congrArg EW.c1 R8)
   by_cases e1 : (R.c1 == val.c1) = false
@@ -372,21 +372,17 @@ theorem check2_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b47Offset + b47.length =
       k + NativeRustcVmArm.Vm.VerifyLayer.b48Offset from by
     rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b47_next]] at hpc10'
-  have k10 : Bus.KeepRegs [.X19, .X24, .X28] st9.data st10.data :=
+  have k10 : Bus.KeepRegs [.X22, .X28] st9.data st10.data :=
     Bus.KeepRegs.of_block hm10 rfl
   have hd : st10.data.dmem = m8.dmem := hd10.trans hd9
-  refine cont st10 hpc10' ⟨hfb10, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, hl.hps, hl.hlp, ?_⟩
-  · show st10.data.regs.getXReg .X24 = _
-    rw [kg k10 .X24, kg k9 .X24, hcs8 .X24 rfl, kg k7 .X24, hcs6 .X24 rfl, kg k5 .X24,
-      hcs4 .X24 rfl, kg k3 .X24, hcs2 .X24 rfl, kg k1 .X24]
-    exact hl.x24
-  · show (st10.data.regs.getXReg .X19).toBitVec = _
-    rw [kg k10 .X19, kg k9 .X19, hcs8 .X19 rfl, kg k7 .X19, hcs6 .X19 rfl]
-    exact s19
+  refine cont st10 hpc10' ⟨hfb10, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, hl.hps, hl.hlp, ?_⟩
+  · show st10.data.regs.getXReg .X22 = _
+    rw [kg k10 .X22, kg k9 .X22, hcs8 .X22 rfl, kg k7 .X22, hcs6 .X22 rfl, kg k5 .X22,
+      hcs4 .X22 rfl, kg k3 .X22, hcs2 .X22 rfl, kg k1 .X22]
+    exact hl.x22
   · show (st10.data.regs.getXReg .X28).toBitVec = _
-    rw [kg k10 .X28, kg k9 .X28, hcs8 .X28 rfl, kg k7 .X28, hcs6 .X28 rfl, kg k5 .X28,
-      hcs4 .X28 rfl, kg k3 .X28, hcs2 .X28 rfl, kg k1 .X28]
-    exact hl.x28
+    rw [kg k10 .X28, kg k9 .X28, hcs8 .X28 rfl, kg k7 .X28, hcs6 .X28 rfl]
+    exact s28
   · rw [hd]
     refine fw_sub fw8 fun q hq ↦ ?_
     simp only [tailWords0, eWords, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢

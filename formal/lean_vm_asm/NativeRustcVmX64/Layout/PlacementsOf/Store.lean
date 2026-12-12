@@ -22,11 +22,11 @@ theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
     plF κ c = some ⟨κ c, sumF κ (keyF κ 4) + s * 2 ^ κ c⟩ := by
   unfold plF; rw [h]
 
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : outF c = false) :
+theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
     plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
   unfold plF; rw [h]; simp [ho]
 
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : outF c = true) :
+theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
     plF κ c = none := by
   unfold plF; rw [h]; simp [ho]
 
@@ -36,7 +36,7 @@ variable [Labels] {m0 : MachineData}
 /-- **At `.L27`**: the third loop at column `c`, the placement's words in RSI, RCX, RDX. -/
 structure Ready3 (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
   i3 : I3 m0 c d
-  lt : c < 158
+  lt : c < 194
   rsi : (reg d .rsi).toNat = if (plF (κ m0) c).isSome then 1 else 0
   rcx : ∀ p, plF (κ m0) c = some p → (reg d .rcx).toNat = p.variableCount
   rdx : ∀ p, plF (κ m0) c = some p → (reg d .rdx).toNat = p.index
@@ -56,17 +56,17 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **`b21`**: column `c`'s placement stored. -/
 theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b21Offset)) (hR : Ready3 m0 c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 158 s.data))
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b22Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b29Offset) ∧ I3 m0 194 s.data))
       st := by
   have hI := hR.i3
   have hc := hR.lt
   have hpb := hF.pr
-  have hpn : (pp m0).toNat + 3792 ≤ 2 ^ 64 := hpb.2
+  have hpn : (pp m0).toNat + 4656 ≤ 2 ^ 64 := hpb.2
   set a := off (pp m0) (24 * c) with ha
   have han : a.toNat = (pp m0).toNat + 24 * c := toNat_off (by omega)
   have hma : NativeRustcVm.Mapped st.data.dmem a 24 :=
-    Mapped.keeps (mapped_off (N := 3792) hpb.1 (by omega)) hI.b.fr.kept
+    Mapped.keeps (mapped_off (N := 4656) hpb.1 (by omega)) hI.b.fr.kept
   have hna : NativeRustcVm.NoWrap a 24 := by unfold NativeRustcVm.NoWrap; omega
   let env := Env.ofMachine st.data [(a, 24)] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨hma, hna⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -88,16 +88,16 @@ theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
   have hinR : ∀ q, NativeRustcVm.InRange a 24 q → R m0 q := fun q h ↦ by
     rw [inRange_iff' hna, han] at h
     refine Or.inl ?_
-    show NativeRustcVm.InRange (pp m0) 3792 q
-    have hpb2 : NativeRustcVm.NoWrap (pp m0) 3792 := hpb.2
+    show NativeRustcVm.InRange (pp m0) 4656 q
+    have hpb2 : NativeRustcVm.NoWrap (pp m0) 4656 := hpb.2
     rw [inRange_iff' hpb2]
     omega
-  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 5088)
+  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 3952)
     (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨hinR q (hin q h), hF.R_frame (hinR q (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (NativeRustcVm.InRange a 24) :=
     fun q hq ↦ hm1.get?_mem0 hwf fun h ↦ hq (hin q h)
   -- the words kept: the frame's, the other columns'
-  have kf : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 5136 →
+  have kf : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4000 →
       WordAt st.data.dmem (off (fb m0) o) v → WordAt st1.data.dmem (off (fb m0) o) v :=
     fun ho h ↦ word_keep h hsame fun i hi h' ↦ hF.R_frame (hinR _ h')
       (fb_in hF.stack (by decide) (by omega))
@@ -169,8 +169,8 @@ theorem store (hp : Placed code k) (hF : Facts m0) {c : Nat} {st : MachineState}
         · obtain rfl : c' = c := by omega
           exact hnew⟩
   simp only [PcOk] at hpc1
-  obtain ⟨hy, hno⟩ := pc_of (P := c + 1 = 158) hpc1 (by rw [eq_eval, hc1]; rfl)
-  by_cases hl : c + 1 = 158
+  obtain ⟨hy, hno⟩ := pc_of (P := c + 1 = 194) hpc1 (by rw [eq_eval, hc1]; rfl)
+  by_cases hl : c + 1 = 194
   · exact .done _ (.inr ⟨hl, (hy hl).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_18_at), hl ▸ hI1⟩)
   · exact .done _ (.inl ⟨by omega, hno hl, hI1⟩)
 

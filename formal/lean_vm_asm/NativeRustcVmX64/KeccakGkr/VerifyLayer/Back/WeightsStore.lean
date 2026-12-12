@@ -32,10 +32,10 @@ theorem weights_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (hpt : pt.size ≤ 30) (hlp : lp.size = 11) (hj : j < 1600)
     {d : MachineData} (h : WMul m0 a c ch b pt lp t s6 j d) {R : MachineState → Prop}
     (more : ∀ d', WHead m0 a c ch b pt lp t s6 (j + 1) d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b75Offset)⟩)
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b74Offset)⟩)
     (done : ∀ d', Body m0 (wFront m0) 24 d' → WMem m0 a c ch b pt lp t s6 1600 d'.dmem →
-      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b74Offset)⟩ := by
+      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b73Offset)⟩ := by
   have g := geo_of hpre
   have hwf := wfScratch hpre h.body (p := 51200 + 16 * j) (n := 16) (by omega) (by omega) (ret := 0)
   have hw80 := h.mem.fw (80, .ofBitVec (sA m0)) (by apply List.mem_append_left; fw_mem)
@@ -43,13 +43,13 @@ theorem weights_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       (fun _ ↦ 0) 0) = sA m0 + BitVec.ofNat 64 (51200 + 16 * j) + BitVec.ofInt 64 (-51200) := by
     simp only [a72b, Sym.eval]
     rw [fload8 hw80, add64]
-    change sA m0 + reg d .r12 = _
-    rw [h.r12]
+    change sA m0 + reg d .rbp = _
+    rw [h.rbp]
     bv_omega
   have hm : Match (envB m0 d [(sA m0 + BitVec.ofNat 64 (51200 + 16 * j), 16)]
       (fun _ ↦ 0) 0) (fr 24 [16] [] [] [(a72b, 1, -51200)]) d :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial ⟨halias, trivial⟩
-  refine Body.blk (o' := 24) g h.body hwf (blk hp b74_in_code (by simp [b74])) e74 nofun hm
+  refine Body.blk (o' := 24) g h.body hwf (blk hp b73_in_code (by simp [b73])) e74 nofun hm
     (by decide +kernel) ?_ fun st hm' hpc hb _ ↦ ?_
   · intro w hw hr p n he q h1 h2
     exact scr_wFront hpre (by omega) (by omega)
@@ -84,20 +84,20 @@ theorem weights_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hw0 : NativeRustcVm.WordAt st.data.dmem
       (off (sA m0 + BitVec.ofNat 64 (51200 + 16 * j)) 0) (lwF (eqKernel lp) b j).c0 := by
     apply NativeRustcVmX64.Sumcheck.wordAt_written hm' (r := 1)
-      (v := .bin .xor .W64 (.reg .rax) (.reg .rbp)) rfl (by decide)
+      (v := .bin .xor .W64 (.reg .rax) (.reg .r13)) rfl (by decide)
       (by decide +kernel)
     simp only [Sym.eval]
-    change BinOp.apply .xor .W64 (reg d .rax) (reg d .rbp) = _
-    rw [h.rbp]
+    change BinOp.apply .xor .W64 (reg d .rax) (reg d .r13) = _
+    rw [h.r13]
     exact ewArg_c0 hvalue
   have hw8 : NativeRustcVm.WordAt st.data.dmem
       (off (sA m0 + BitVec.ofNat 64 (51200 + 16 * j)) 8) (lwF (eqKernel lp) b j).c1 := by
     apply NativeRustcVmX64.Sumcheck.wordAt_written hm' (r := 1)
-      (v := .bin .xor .W64 (.reg .rdx) (.reg .r13)) rfl (by decide)
+      (v := .bin .xor .W64 (.reg .rdx) (.reg .r12)) rfl (by decide)
       (by decide +kernel)
     simp only [Sym.eval]
-    change BinOp.apply .xor .W64 (reg d .rdx) (reg d .r13) = _
-    rw [h.r13]
+    change BinOp.apply .xor .W64 (reg d .rdx) (reg d .r12) = _
+    rw [h.r12]
     exact ewArg_c1 hvalue
   have hnew : NativeRustcVm.EWAt st.data.dmem
       (sA m0 + BitVec.ofNat 64 (51200 + 16 * j)) (lwF (eqKernel lp) b j) := by
@@ -126,32 +126,32 @@ theorem weights_store (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega), he] at hq
       omega
   have h8 : reg st.data .r8 = sA m0 := (hm'.regs .r8 _ rfl).trans (fload8 hw80)
-  have h14 : reg st.data .r14 = BitVec.ofNat 64 288230376151711742 := hm'.regs .r14 _ rfl
-  have h15 : reg st.data .r15 = BitVec.ofNat 64 (j + 1) := by
-    rw [show reg st.data .r15 = _ from hm'.regs .r15 _ rfl]
-    change BinOp.apply .add .W64 (reg d .r15) 1#64 = _
-    rw [add64, h.r15]
+  have h15 : reg st.data .r15 = BitVec.ofNat 64 288230376151711742 := hm'.regs .r15 _ rfl
+  have h14 : reg st.data .r14 = BitVec.ofNat 64 (j + 1) := by
+    rw [show reg st.data .r14 = _ from hm'.regs .r14 _ rfl]
+    change BinOp.apply .add .W64 (reg d .r14) 1#64 = _
+    rw [add64, h.r14]
     bv_omega
-  have h12 : reg st.data .r12 = BitVec.ofNat 64 (16 * (j + 1)) := by
-    rw [show reg st.data .r12 = _ from hm'.regs .r12 _ rfl]
-    change BinOp.apply .add .W64 16#64 (reg d .r12) = _
-    rw [add64, h.r12]
+  have hbp : reg st.data .rbp = BitVec.ofNat 64 (16 * (j + 1)) := by
+    rw [show reg st.data .rbp = _ from hm'.regs .rbp _ rfl]
+    change BinOp.apply .add .W64 16#64 (reg d .rbp) = _
+    rw [add64, h.rbp]
     bv_omega
-  have hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 16) (.reg .r12)) (.lit 25600)).eval
+  have hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 16) (.reg .rbp)) (.lit 25600)).eval
       (envB m0 d [(sA m0 + BitVec.ofNat 64 (51200 + 16 * j), 16)] (fun _ ↦ 0) 0) =
       decide (j + 1 = 1600) := by
     simp only [SBool.eval, Sym.eval]
-    change CmpOp.apply .eq .W64 (BinOp.apply .add .W64 16#64 (reg d .r12)) 25600#64 = _
-    rw [add64, h.r12, eq64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+    change CmpOp.apply .eq .W64 (BinOp.apply .add .W64 16#64 (reg d .rbp)) 25600#64 = _
+    rw [add64, h.rbp, eq64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
     bv_omega
   simp only [PcOk] at hpc
   rw [hc] at hpc
   by_cases he : j + 1 = 1600
   · simp only [he, decide_true, ↓reduceIte] at hpc
-    rw [lbl hp b80_in_code rfl] at hpc
+    rw [lbl hp b79_in_code rfl] at hpc
     exact at_pc hpc (done st.data hb (he ▸ hmem) h8)
   · simp only [decide_eq_false he, Bool.false_eq_true, ↓reduceIte] at hpc
-    exact at_pc hpc (more st.data ⟨hb, hmem, by omega, h15, h12, h8, h14⟩)
+    exact at_pc hpc (more st.data ⟨hb, hmem, by omega, h14, hbp, h8, h15⟩)
 
 end
 

@@ -7,8 +7,8 @@ public meta import NativeRustcVmArm.Code.Vm.BusLayout
 /-!
 # `bus_layout`'s blocks, run by the symbolic executor
 
-Region 0 is the 1840-byte frame: the sizes at `8` (54 words), the offsets at `440` (54 words), the
-`BusLayoutW` under construction at `872`, the saved registers from `1760`. `b0` saves them and
+Region 0 is the 1968-byte frame: the sizes at `8` (58 words), the offsets at `472` (58 words), the
+`BusLayoutW` under construction at `936`, the saved registers from `1888`. `b0` saves them and
 clears the sizes (`memset`); `b2`-`b4` copy the framework sizes (region 1 the framework sizes at
 X25); the loop `b7`, `b6` (`b7`: region 0 the block at X23) writes each block's height
 (`sL`: the byte offset X8 is `8 · var 0`, the heights region 1; every owner is a table's, so
@@ -25,29 +25,29 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BusLayout
 @[expose] public section
 
 /-- At the entry: the frame below SP. -/
-def s0 : SState := init [(1840, true)] (.ptr 0 1840)
+def s0 : SState := init [(1968, true)] (.ptr 0 1968)
 /-- In the frame. -/
-def sF : SState := init [(1840, true)] (.ptr 0 0)
+def sF : SState := init [(1968, true)] (.ptr 0 0)
 /-- Registers only. -/
 def sR : SState := init []
 /-- The framework sizes (`n` bytes) at X25. -/
-def sW (n : Nat) : SState := init [(1840, true), (n, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
+def sW (n : Nat) : SState := init [(1968, true), (n, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
 /-- The block at X23. -/
 def sB : SState := init [(16, false)] .sp [(.X23, .ptr 0 0)]
 /-- A block's height into the sizes: the byte offset X8 is `8 · var 0`, the heights at X9. -/
 def sL : SState :=
-  init [(1840, true), (48, false)] (.ptr 0 0)
+  init [(1968, true), (48, false)] (.ptr 0 0)
     [(.X26, .ptr 0 8), (.X9, .ptr 1 0), (.X8, .un (.shift .LSL 3) .W64 (.var 0))] []
-    [(.var 0, 54), (.reg .X10, 6)]
+    [(.var 0, 58), (.reg .X10, 6)]
 /-- The sizes and offsets read at X8. -/
 def sP : SState :=
-  init [(1840, true)] (.ptr 0 0) [(.X23, .ptr 0 8), (.X22, .ptr 0 440)] [] [(.reg .X8, 54)]
+  init [(1968, true)] (.ptr 0 0) [(.X23, .ptr 0 8), (.X22, .ptr 0 472)] [] [(.reg .X8, 58)]
 /-- A framework placement pushed at X9. -/
-def sF16 : SState := init [(1840, true)] (.ptr 0 0) [(.X10, .ptr 0 888)] [] [(.reg .X9, 3)]
+def sF16 : SState := init [(1968, true)] (.ptr 0 0) [(.X10, .ptr 0 952)] [] [(.reg .X9, 3)]
 /-- A table placement pushed at the tables' count X14. -/
-def sT : SState := init [(1840, true)] (.ptr 0 0) [(.X11, .ptr 0 944)] [] [(.reg .X14, 51)]
+def sT : SState := init [(1968, true)] (.ptr 0 0) [(.X11, .ptr 0 1008)] [] [(.reg .X14, 55)]
 /-- The output's tag at X19. -/
-def sO : SState := init [(1840, true), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def sO : SState := init [(1968, true), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

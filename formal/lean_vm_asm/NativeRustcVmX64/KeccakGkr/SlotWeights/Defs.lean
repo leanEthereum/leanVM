@@ -1,148 +1,130 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.Common
-public import NativeRustcVmX64.KeccakGkr.SlotWeights.Exec
+public import NativeRustcVmX64.KeccakGkr.SlotWeights.Pre
 public import NativeRustcVm.KeccakGkr.Open
-public import NativeVm.Math.Keccak.Facts
 
-/-!
-# `slot_weights`: the body's context (x86-64)
-
-The arguments (`rowsA` the rows and `scA` the `Scaled`, the stack arguments; `wA` the bit
-weights), the frame's base `fbA` (144 bytes below the entry's RSP), what the function may change
-(`Out`: the rows, the `Scaled` and its stack), the locals the prologue leaves (`Loc`:
-`eq_kernel`'s result, `first`, `count`, the segment kernel's first two elements), the body's
-context (`Ctx`: the frame, memory changed only in `Out`, the locals). The segment kernel (`segK`), what the loops leave in the rows
-(`prog`: the products of the segments' weights up to a flat index, zero elsewhere), and the rows
-at the end (`rows_final`: `keccakSlotWeights`, end to end).
--/
+/-! The fixed scratch words and the row's lane and slice prefixes. -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm (Region)
-open NativeRustcVm.Transcript (off)
-open NativeRustcVm.KeccakGkr (rowsFlat rowsBytes weightsBytes WeightsAt)
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Model
+open NativeRustcVm.KeccakGkr (slotLaneFactor slotRowPrefix slotRowPrefix_succ slotRowPrefix_zero)
+open NativeRustcVm.Transcript (off off_off)
 
 @[expose] public section
 
-/-- The rows. -/
-abbrev rowsA (m0 : MachineData) : BitVec 64 := slotRows m0
-/-- The `Scaled`. -/
-abbrev scA (m0 : MachineData) : BitVec 64 := slotScaled m0
-/-- The bit weights. -/
-abbrev wA (m0 : MachineData) : BitVec 64 := reg m0 .rcx
-/-- The point. -/
-abbrev ptA (m0 : MachineData) : BitVec 64 := reg m0 .rsi
-/-- The frame's base. -/
-abbrev fbA (m0 : MachineData) : BitVec 64 := stackBelow m0 144
-/-- The stack arguments' address. -/
-abbrev argA (m0 : MachineData) : BitVec 64 := rspOf m0 + 8#64
+abbrev segK (segment : Array EW) := eqKernel segment
+abbrev ew0 (segment : Array EW) := (segK segment).getD 0 0
+abbrev ew1 (segment : Array EW) := (segK segment).getD 1 0
 
-/-- The segment kernel. -/
-def segK (logSteps : Nat) (c : KeccakClaimW) : Array EW :=
-  eqKernel (c.point.extract (logSteps - 4) c.point.size)
+/-- The fixed locals, reloaded but unchanged throughout the two loops. -/
+inductive Local (m0 : MachineData) (segment slots : Array EW) : Nat → BitVec 64 → Prop where
+  | slots0 : Local m0 segment slots 16 (slA m0)
+  | status : Local m0 segment slots 56 1#64
+  | seg1hi : Local m0 segment slots 64 (ew1 segment).c1.toBitVec
+  | seg1lo : Local m0 segment slots 72 (ew1 segment).c0.toBitVec
+  | slots1 : Local m0 segment slots 80 (off (slA m0) 400)
+  | seg0hi : Local m0 segment slots 88 (ew0 segment).c1.toBitVec
+  | seg0lo : Local m0 segment slots 96 (ew0 segment).c0.toBitVec
+  | tail : Local m0 segment slots 104 (BitVec.ofNat 64 (slots.size - 25))
+  | count : Local m0 segment slots 112 (BitVec.ofNat 64 slots.size)
 
-/-- The product at flat index `i` of the rows. -/
-def V (logSteps : Nat) (c : KeccakClaimW) (first i : Nat) : EW :=
-  (segK logSteps c).getD (i / 1600 - first) 0 * c.weights.getD (i % 1600) 0
+abbrev Loc (m0 d : MachineData) (segment slots : Array EW) : Prop :=
+  ∀ {o v}, Local m0 segment slots o v → FWord m0 d o v
 
-/-- The rows after the products up to flat index `b`. -/
-def prog (logSteps : Nat) (c : KeccakClaimW) (first b i : Nat) : EW :=
-  if 1600 * first ≤ i ∧ i < b then V logSteps c first i else 0
+abbrev rowPrefix (segment weights slots : Array EW) (lane z : Nat) : EW :=
+  (slotRowPrefix (segK segment) weights slots lane).getD z 0
 
-/-- What the function may change: the rows, the `Scaled` and its stack. -/
-def Out (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange (rowsA m0) rowsBytes q ∨
-    NativeRustcVm.InRange (scA m0) NativeRustcVm.Field.scaledBytes q ∨
-    NativeRustcVm.InRange (stackBelow m0 slotWeightsStack) slotWeightsStack q
+abbrev factor (segment slots : Array EW) (lane : Nat) : EW :=
+  slotLaneFactor (segK segment) slots lane
 
-/-- **The locals** the prologue leaves in the frame. -/
-structure Loc (m0 : MachineData) (c : KeccakClaimW) (d : DataMem) : Prop where
-  ok : NativeRustcVm.WordAt d (off (fbA m0) 8) 1
-  first : NativeRustcVm.WordAt d (off (fbA m0) 16) (UInt64.ofBitVec (reg m0 .r8))
-  count : NativeRustcVm.WordAt d (off (fbA m0) 24) (UInt64.ofBitVec (reg m0 .r9))
-  seg : ∀ i < 2, NativeRustcVm.EWAt d (off (fbA m0) (32 + 16 * i))
-    ((segK (reg m0 .rdi).toNat c).getD i 0)
+/-- The row partway through one lane, with `z` slices already updated. -/
+def partialRow (segment weights slots : Array EW) (lane z i : Nat) : EW :=
+  rowPrefix segment weights slots (if i < z then lane + 1 else lane) i
 
-/-- **The body's context**: the frame, memory changed only in `Out`, the locals. -/
-structure Ctx (m0 : MachineData) (c : KeccakClaimW) (st : MachineData) : Prop where
-  frame : Frame m0 144 slots 8 st
-  same : NativeRustcVm.SameOutside m0.dmem st.dmem (Out m0)
-  loc : Loc m0 c st.dmem
+structure LaneHead (m0 : MachineData) (segment weights slots : Array EW) (lane : Nat)
+    (d : MachineData) : Prop where
+  ctx : Ctx m0 8 d
+  loc : Loc m0 d segment slots
+  lane_lt : lane < 25
+  rowReg : reg d .rbx = rowA m0
+  weightReg : reg d .r15 = off (wA m0) (1024 * lane)
+  laneReg : reg d .rbp = BitVec.ofNat 64 lane
+  leftReg : reg d .r12 = BitVec.ofNat 64 (64 * (25 - lane))
+  row : ElemsAt d.dmem (rowA m0) (rowPrefix segment weights slots lane) 64
+
+structure LaneFactor (m0 : MachineData) (segment weights slots : Array EW) (lane : Nat)
+    (d : MachineData) : Prop extends LaneHead m0 segment weights slots lane d where
+  lo : reg d .r14 = (factor segment slots lane).c0.toBitVec
+  hi : reg d .rsi = (factor segment slots lane).c1.toBitVec
+
+structure SliceHead (m0 : MachineData) (segment weights slots : Array EW) (lane z : Nat)
+    (d : MachineData) : Prop where
+  ctx : Ctx m0 8 d
+  loc : Loc m0 d segment slots
+  lane_lt : lane < 25
+  rowReg : reg d .rbx = rowA m0
+  weightReg : reg d .r15 = off (wA m0) (1024 * lane)
+  zReg : reg d .rbp = BitVec.ofNat 64 (16 * z + 8)
+  lo : reg d .r14 = (factor segment slots lane).c0.toBitVec
+  hi : reg d .rsi = (factor segment slots lane).c1.toBitVec
+  left : FWord m0 d 8 (BitVec.ofNat 64 (64 * (25 - (lane + 1))))
+  next : FWord m0 d 120 (off (wA m0) (1024 * (lane + 1)))
+  laneNext : FWord m0 d 128 (BitVec.ofNat 64 (lane + 1))
+  laneBase : FWord m0 d 136 (off (wA m0) (1024 * lane))
+  row : ElemsAt d.dmem (rowA m0) (partialRow segment weights slots lane z) 64
 
 end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
+variable {m0 d d' : MachineData} {segment weights slots : Array EW}
 
-theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by decide
+theorem Local.bounds {o v} (h : Local m0 segment slots o v) : 16 ≤ o ∧ o + 8 ≤ 120 := by
+  cases h <;> decide
 
-theorem prog_succ (logSteps : Nat) (c : KeccakClaimW) {first n : Nat} (h : 1600 * first ≤ n) :
-    (fun i ↦ if i = n then V logSteps c first n else prog logSteps c first n i) =
-      prog logSteps c first (n + 1) := by
+theorem Loc.keep [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
+    (h : Loc m0 d segment slots)
+    (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
+    (hin : writesIn s = true)
+    (hmiss : ∀ w ∈ s.mem, w.r = 0 → w.off + w.n ≤ 16 ∨ 120 ≤ w.off) :
+    Loc m0 d' segment slots := by
+  intro o v ho
+  have hb := ho.bounds
+  exact fw_keep hwf hm hin (by have : frameBytes + 8 = 200 := rfl; omega) (h ho) fun w hw hr ↦ by
+    rcases hmiss w hw hr with hh | hh
+    · exact Or.inl (by omega)
+    · exact Or.inr (by omega)
+
+theorem Loc.of_dmem_eq (loc : Loc m0 d segment slots) (he : d'.dmem = d.dmem) :
+    Loc m0 d' segment slots := by
+  intro o v ho
+  unfold FWord
+  rw [he]
+  exact loc ho
+
+theorem partialRow_zero (segment weights slots : Array EW) (lane : Nat) :
+    partialRow segment weights slots lane 0 = rowPrefix segment weights slots lane := by
   funext i
-  unfold prog
-  by_cases hi : i = n
-  · subst hi; simp [h]
-  · simp only [hi, ite_false]
-    congr 1
-    apply propext
-    omega
+  simp [partialRow]
 
-theorem prog_start (logSteps : Nat) (c : KeccakClaimW) (first : Nat) :
-    prog logSteps c first (1600 * first) = fun _ ↦ 0 := by
-  funext i
-  unfold prog
-  rw [ite_eq_right_iff.mpr fun h ↦ absurd h (by omega)]
+theorem partialRow_full (segment weights slots : Array EW) (lane : Nat) {i : Nat} (hi : i < 64) :
+    partialRow segment weights slots lane 64 i = rowPrefix segment weights slots (lane + 1) i := by
+  simp [partialRow, hi]
 
-/-- **The rows at the end**: `keccakSlotWeights`, end to end. -/
-theorem rows_final {logSteps : Nat} {c : KeccakClaimW} {first count : Nat} {d : DataMem}
-    {a : BitVec 64} (hc : first + count ≤ 2)
-    (h : ElemsAt d a (prog logSteps c first (1600 * (first + count))) 4096) :
-    NativeRustcVm.EWsAt d a (rowsFlat (keccakSlotWeights logSteps c first count)) := by
-  obtain ⟨hsz, hrow⟩ := NativeVm.Math.Keccak.slotWeights_size logSteps c first count
-  apply ElemsAt.ewsAt
-  rw [rowsFlat, NativeRustcVm.KeccakGkr.rowsFlat_length _ (fun r hr ↦ hrow r (by omega)), hsz]
-  intro i hi
-  obtain ⟨r, z, hz, rfl⟩ : ∃ r z, z < 64 ∧ i = 64 * r + z :=
-    ⟨i / 64, i % 64, Nat.mod_lt _ (by decide), by omega⟩
-  have e : (rowsFlat (keccakSlotWeights logSteps c first count)).getD (64 * r + z) 0 =
-      prog logSteps c first (1600 * (first + count)) (64 * r + z) := by
-    rw [rowsFlat, List.getD_eq_getElem?_getD, NativeRustcVm.KeccakGkr.rowsFlat_getElem? _
-      (fun r hr ↦ hrow r (by omega)) (by omega) hz, Option.getD_some,
-      NativeVm.Math.Keccak.slotWeights_getD logSteps c hc (by omega) hz, NativeVm.Math.Keccak.slotRow, prog,
-      V, segK]
-    have h1 : (64 * r + z) / 1600 = r / 25 := by omega
-    have h2 : (64 * r + z) % 1600 = 64 * (r % 25) + z := by omega
-    rw [h1, h2]
-    congr 1
-    apply propext
-    omega
-  have := h (64 * r + z) (by omega)
-  show NativeRustcVm.EWAt d _
-    ((rowsFlat (keccakSlotWeights logSteps c first count)).getD (64 * r + z) 0)
-  rw [e]
-  exact this
-
-/-- The locals kept where memory changed only off them. -/
-theorem Loc.keep {m0 : MachineData} {c : KeccakClaimW} {d d' : DataMem} (h : Loc m0 c d)
-    {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d d' R)
-    (hR : ∀ j, 8 ≤ j → j < 64 → ¬ R (off (fbA m0) j)) : Loc m0 c d' := by
-  have hw : ∀ (o : Nat) (bs : List UInt8), NativeRustcVm.BytesAt d (off (fbA m0) o) bs →
-      (∀ i < bs.length, 8 ≤ o + i ∧ o + i < 64) →
-      NativeRustcVm.BytesAt d' (off (fbA m0) o) bs := fun o bs hb hin ↦
-    NativeRustcVm.Transcript.bytesAt_congr hb fun i hi ↦ by
-      rw [NativeRustcVm.Transcript.off_add]
-      exact hs _ (hR _ (hin i hi).1 (hin i hi).2)
-  have h8 : ∀ w : UInt64, (NativeRustcVm.wordBytes w).length = 8 := NativeRustcVm.length_wordBytes
-  refine ⟨hw _ _ h.ok fun i hi ↦ ?_, hw _ _ h.first fun i hi ↦ ?_, hw _ _ h.count fun i hi ↦ ?_,
-    fun i hi ↦ hw _ _ (h.seg i hi) fun t ht ↦ ?_⟩
-  · rw [h8] at hi; omega
-  · rw [h8] at hi; omega
-  · rw [h8] at hi; omega
-  · rw [NativeRustcVm.length_ewBytes] at ht; omega
+theorem partialRow_succ (segment weights slots : Array EW) (lane z i : Nat) (hz : z < 64) :
+    partialRow segment weights slots lane (z + 1) i =
+      if i = z then partialRow segment weights slots lane z z +
+        factor segment slots lane * weights.getD (64 * lane + z) 0
+      else partialRow segment weights slots lane z i := by
+  by_cases h : i = z
+  · subst i
+    simp only [partialRow, Nat.lt_succ_self, Nat.lt_irrefl, ↓reduceIte]
+    exact slotRowPrefix_succ _ _ _ _ hz
+  · by_cases hi : i < z
+    · simp only [partialRow, hi, h, show i < z + 1 by omega, ↓reduceIte]
+    · simp only [partialRow, hi, h, show ¬ i < z + 1 by omega, ↓reduceIte]
 
 end
 

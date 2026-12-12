@@ -86,10 +86,11 @@ theorem ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     simp only at hpc1 hst1
     subst hpc1
     obtain ⟨-, -, -, hmid11, hw11, htr11, h14, h15, -⟩ := ok_b10
-    refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := 0) rfl
+    refine St.run h (rest := [(rspOf m0 + 8#64, 88)]) (vs := fun _ ↦ 0) (ret := 0) rfl
       (infix_of b11_in_code (by simp [b11]) hp) exit_b11 nofun hst1.fr hst1.same
-      (hst1.hd.reg0 (by decide) rfl) (by decide) (wf0 h hst1.fr.kept)
-      (St.mt hst1 ⟨rfl, trivial⟩ trivial trivial trivial) hmid11 hw11 (by decide) htr11
+      ((hst1.hd.reg0 (rs' := [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]) (by decide) rfl).append (St.holdsDA h hst1 Z_outs)) (by decide)
+      (wf1 h hst1.fr.kept h.argsIn)
+      (St.mt hst1 ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) hmid11 hw11 (by decide) htr11
       fun st2 hm2 hpc2 hst2 _ ↦ .done _ ⟨hpc2, ?_⟩
     have hon : onesF SL (ptA m0) SL.framework.size = 1 := by rw [hz]; rfl
     refine St.sub (St.add (V' := Vt SL m0 lp') hst2 (fun p hp ↦ Vt_lt (by revert p hp; decide))
@@ -112,10 +113,11 @@ theorem ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     obtain ⟨hmid7, hw7, htr7, h13', h14, hbx, h15⟩ := ok_b7
     have g12 := hst1.hd.reg (r := .r12) (i := 18) (by decide)
     have g13 := hst1.hd.reg (r := .r13) (i := 17) (by decide)
-    refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := 0) rfl
+    refine St.run h (rest := [(rspOf m0 + 8#64, 88)]) (vs := fun _ ↦ 0) (ret := 0) rfl
       (infix_of b7_in_code (by simp [b7]) hp) exit_b7 nofun hst1.fr hst1.same
-      (hst1.hd.reg0 (by decide) rfl) (by decide) (wf0 h hst1.fr.kept)
-      (St.mt hst1 ⟨rfl, trivial⟩ trivial trivial trivial) hmid7 hw7 (by decide) htr7
+      ((hst1.hd.reg0 (rs' := [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]) (by decide) rfl).append (St.holdsDA h hst1 Z_outs)) (by decide)
+      (wf1 h hst1.fr.kept h.argsIn)
+      (St.mt hst1 ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) hmid7 hw7 (by decide) htr7
       fun st2 hm2 hpc2 hst2 _ ↦ ?_
     have hD : St m0 Z (Vt SL m0 (lpO SL m0 0)) DO 8 st2.data := by
       refine St.sub (St.add hst2 (fun p hp ↦ Vt_lt (by revert p hp; decide))

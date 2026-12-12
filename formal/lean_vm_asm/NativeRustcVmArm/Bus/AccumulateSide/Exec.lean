@@ -8,13 +8,13 @@ public meta import NativeRustcVmArm.Code.Vm.AccumulateSide
 /-!
 # `accumulate_side`'s blocks, run by the symbolic executor
 
-Region 0 the 12096-byte frame (with the 72 bytes of stack arguments above it where a block reads
+Region 0 the 11824-byte frame (with the 72 bytes of stack arguments above it where a block reads
 them). Region 1, where a block reads one: the side layout at X6/X19 (`sl`), its framework
 placements at X21 (`sl + 16`); the framework fingerprints at X7/X26 (region 2); a table placement
 at X27 - 8 (`sP`); a block at X28 - 8 (`sB`); `TABLES` (`sT`, the owner X20 below `6`); the
 layout's heights and rows (`sQ`, through the frame words at 48 and 40); the output (`sO`, through
-the frame word at 16; `sE`, at X10). `zS` runs a turn of the zeroing loop: region 0 the 160 bytes
-it clears, at X9 + X8 + 5920, SP a variable.
+the frame word at 16; `sE`, at X10). `zS` runs a turn of the zeroing loop: region 0 the 24 bytes
+it clears, at X9 + X8 + 5784, SP a variable.
 -/
 
 namespace NativeRustcVmArm.Bus.AccumulateSide
@@ -24,44 +24,44 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
 @[expose] public section
 
 
-/-- At the entry: the frame and the stack arguments, SP 12096 bytes in; the side layout at X6. -/
-def s0 : SState := init [(12168, true), (888, false)] (.ptr 0 12096) [(.X6, .ptr 1 0)]
+/-- At the entry: the frame and the stack arguments, SP 11824 bytes in; the side layout at X6. -/
+def s0 : SState := init [(11896, true), (952, false)] (.ptr 0 11824) [(.X6, .ptr 1 0)]
 /-- In the frame. -/
-def sF : SState := init [(12096, true)] (.ptr 0 0)
+def sF : SState := init [(11824, true)] (.ptr 0 0)
 /-- In the frame and the stack arguments. -/
-def sA : SState := init [(12168, true)] (.ptr 0 0)
+def sA : SState := init [(11896, true)] (.ptr 0 0)
 /-- The framework placements at X21 (region 1, 64 bytes from `sl + 16`'s 16 before). -/
-def sW : SState := init [(12096, true), (64, false)] (.ptr 0 0) [(.X21, .ptr 1 16)]
+def sW : SState := init [(11824, true), (64, false)] (.ptr 0 0) [(.X21, .ptr 1 16)]
 /-- Placement `0` at X21, fingerprint `0` at X7. -/
 def s1 : SState :=
-  init [(12096, true), (64, false), (16, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X7, .ptr 2 0)]
+  init [(11824, true), (64, false), (16, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X7, .ptr 2 0)]
 /-- Placement `1` at X21 + 16, fingerprints `0`, `1` at X26. -/
 def s7 : SState :=
-  init [(12096, true), (64, false), (32, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X26, .ptr 2 0)]
+  init [(11824, true), (64, false), (32, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X26, .ptr 2 0)]
 /-- Placement `2` at X21 + 32, fingerprints `0` to `2` at X26. -/
 def s11 : SState :=
-  init [(12096, true), (64, false), (48, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X26, .ptr 2 0)]
+  init [(11824, true), (64, false), (48, false)] (.ptr 0 0) [(.X21, .ptr 1 16), (.X26, .ptr 2 0)]
 /-- The side layout at X19. -/
-def sL : SState := init [(12096, true), (888, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def sL : SState := init [(11824, true), (952, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 /-- A table placement at X27 - 8. -/
-def sP : SState := init [(12096, true), (16, false)] (.ptr 0 0) [(.X27, .ptr 1 8)]
+def sP : SState := init [(11824, true), (16, false)] (.ptr 0 0) [(.X27, .ptr 1 8)]
 /-- A block at X28 - 8. -/
-def sB : SState := init [(12096, true), (16, false)] (.ptr 0 0) [(.X28, .ptr 1 8)]
+def sB : SState := init [(11824, true), (16, false)] (.ptr 0 0) [(.X28, .ptr 1 8)]
 /-- `TABLES`, the owner X20 below `6`. -/
 def sT : SState :=
-  init [(12096, true), (240, false)] (.ptr 0 0) [] [(NativeRustcVmArm.Vm.Symbols.rodata4Label, 1)] [(.reg .X20, 6)]
+  init [(11824, true), (240, false)] (.ptr 0 0) [] [(NativeRustcVmArm.Vm.Symbols.rodata6Label, 1)] [(.reg .X20, 6)]
 /-- The layout's heights and rows, through the frame words at 48 and 40; the owner X20 below
 `6`. -/
 def sQ : SState :=
-  init [(12096, true), (128, false)] (.ptr 0 0) [] [] [(.reg .X20, 6)]
+  init [(11824, true), (128, false)] (.ptr 0 0) [] [] [(.reg .X20, 6)]
     [(.load 0 48 8, 1, 32), (.load 0 40 8, 1, 80)]
 /-- The output through the frame word at 16. -/
-def sO : SState := init [(12096, true), (24, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, 1, 0)]
+def sO : SState := init [(11824, true), (24, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, 1, 0)]
 /-- The output at X10. -/
-def sE : SState := init [(12096, true), (24, false)] (.ptr 0 0) [(.X10, .ptr 1 0)]
-/-- A turn of the zeroing loop: the 160 bytes at X9 + X8 + 5920. -/
+def sE : SState := init [(11824, true), (24, false)] (.ptr 0 0) [(.X10, .ptr 1 0)]
+/-- A turn of the zeroing loop: the 24 bytes at X9 + X8 + 5784. -/
 def zS : SState :=
-  init [(160, true)] (.var 0) [] [] [] [(.bin .add .W64 (.reg .X9) (.reg .X8), 0, -5920)]
+  init [(24, false)] (.var 0) [] [] [] [(.bin .add .W64 (.reg .X9) (.reg .X8), 0, -5784)]
 
 end
 

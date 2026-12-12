@@ -23,29 +23,29 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus
 
 @[expose] public section
 
-def l1S (k : Nat) : SState := init [5528] [(.rsp, .ptr 0 104), (.rax, .lit (40 + 48 * k))]
-def l2S (k : Nat) : SState := init [5528] [(.rsp, .ptr 0 104), (.rax, .lit (56 + 64 * k))]
+def l1S (k : Nat) : SState := init [5720] [(.rsp, .ptr 0 104), (.rax, .lit (40 + 48 * k))]
+def l2S (k : Nat) : SState := init [5720] [(.rsp, .ptr 0 104), (.rax, .lit (56 + 64 * k))]
 
 /-- `n` zero words from `o`. -/
 def zeros (o n : Nat) : List (Nat × Sym) := (List.range n).map fun i ↦ (o + 8 * i, .lit 0)
 
 def ok16 (k : Nat) : Bool :=
   match exec b16 (l1S k) with
-  | some (S, .cond (.lit b) l) => MidOk 5520 104 slots S && decide (W0 (672 + 48 * k) (720 + 48 * k) S) &&
+  | some (S, .cond (.lit b) l) => MidOk 5712 104 slots S && decide (W0 (672 + 48 * k) (720 + 48 * k) S) &&
       decide (Wrote 0 (zeros (672 + 48 * k) 6) S) && decide (Keeps cs S) &&
       (S.reg .rax == some (.lit (88 + 48 * k))) && (b == !decide (k = 20)) && (l == NativeRustcVmX64.Vm.VerifyBusBalance.label_6)
   | _ => false
 
 def ok36 (k : Nat) : Bool :=
   match exec b36 (l2S k) with
-  | some (S, .cond (.lit b) l) => MidOk 5520 104 slots S && decide (W0 (672 + 64 * k) (720 + 64 * k) S) &&
+  | some (S, .cond (.lit b) l) => MidOk 5712 104 slots S && decide (W0 (672 + 64 * k) (720 + 64 * k) S) &&
       decide (Wrote 0 (zeros (672 + 64 * k) 6) S) && decide (Keeps cs S) &&
       (S.reg .rax == some (.lit (56 + 64 * k))) && (b == decide (k = 16)) && (l == NativeRustcVmX64.Vm.VerifyBusBalance.label_19)
   | _ => false
 
 def ok37 (k : Nat) : Bool :=
   match exec b37 (l2S k) with
-  | some (S, .jump l) => MidOk 5520 104 slots S && decide (W0 (720 + 64 * k) (736 + 64 * k) S) &&
+  | some (S, .jump l) => MidOk 5712 104 slots S && decide (W0 (720 + 64 * k) (736 + 64 * k) S) &&
       decide (Wrote 0 (zeros (720 + 64 * k) 2) S) && decide (Keeps cs S) &&
       (S.reg .rax == some (.lit (120 + 64 * k))) && (l == NativeRustcVmX64.Vm.VerifyBusBalance.label_17)
   | _ => false

@@ -29,10 +29,10 @@ section
 variable {m0 : MachineData}
 
 /-- A frame byte outside the `n` frame bytes at `lo`. -/
-theorem frame_out (hF : 1840 ≤ m0.regs.SP.toNat) {lo n p i : Nat} (hlo : lo + n ≤ 1840)
-    (hpi : p + i < 1840) (hd : p + i < lo ∨ lo + n ≤ p + i) :
+theorem frame_out (hF : 1968 ≤ m0.regs.SP.toNat) {lo n p i : Nat} (hlo : lo + n ≤ 1968)
+    (hpi : p + i < 1968) (hd : p + i < lo ∨ lo + n ≤ p + i) :
     ¬InRange (fa m0 lo) n (fa m0 p + BitVec.ofNat 64 i) := by
-  have hb : (fb m0).toNat = m0.regs.SP.toNat - 1840 := base_toNat hF
+  have hb : (fb m0).toNat = m0.regs.SP.toNat - 1968 := base_toNat hF
   have hlt := m0.regs.SP.toNat_lt
   have ha : (fa m0 lo).toNat = (fb m0).toNat + lo := NativeRustcVm.toNat_add_ofNat (by omega)
   have hnw : NoWrap (fa m0 lo) n := by unfold NoWrap; rw [ha]; omega
@@ -51,19 +51,19 @@ variable [Labels] {env : Env} {S : SState} {st : MachineData}
 
 /-- A frame word outside the range `[lo, hi)` a block wrote. -/
 theorem keep_out (hm : Match env S st) (hwf : env.WF)
-    (hb : env.regions[0]? = some (fb m0, 1840)) (hF : 1840 ≤ m0.regs.SP.toNat) {lo hi : Nat}
-    (hlh : lo < hi) (hhi : hi ≤ 1840)
+    (hb : env.regions[0]? = some (fb m0, 1968)) (hF : 1968 ≤ m0.regs.SP.toNat) {lo hi : Nat}
+    (hlh : lo < hi) (hhi : hi ≤ 1968)
     (hall : (S.mem.all fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) =
       true)
-    {o : Nat} {w : UInt64} (ho : o + 8 ≤ 1840) (hd : o + 8 ≤ lo ∨ hi ≤ o)
+    {o : Nat} {w : UInt64} (ho : o + 8 ≤ 1968) (hd : o + 8 ≤ lo ∨ hi ≤ o)
     (h : WordAt env.mem0 (fa m0 o) w) : WordAt st.dmem (fa m0 o) w := by
-  have hfb : (fb m0).toNat + 1840 ≤ 2 ^ 64 := by
+  have hfb : (fb m0).toNat + 1968 ≤ 2 ^ 64 := by
     rw [base_toNat hF]; have := m0.regs.SP.toNat_lt; omega
   exact wordAt_keep_out hfb (same_of_writes_in hm hwf hb hfb hlh hhi hall) hlh hhi ho hd h
 
 /-- A frame word of a slot store, at another index: the old word. -/
-theorem slot_keep (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 1840)) {o : Nat}
-    (hle : o + 8 ≤ 1840) {x V : Sym} {kk : Nat}
+theorem slot_keep (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 1968)) {o : Nat}
+    (hle : o + 8 ≤ 1968) {x V : Sym} {kk : Nat}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem =
       some (.ite (.cmp .eq .W64 x (.lit kk)) V (.load 0 o 8), i))
     (hx : x.eval env ≠ BitVec.ofNat 64 kk) {w : UInt64} (h : WordAt env.mem0 (fa m0 o) w) :
@@ -74,8 +74,8 @@ theorem slot_keep (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 184
   exact h'
 
 /-- A frame word of a slot store, at its index: the stored value. -/
-theorem slot_new (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 1840)) {o : Nat}
-    (hle : o + 8 ≤ 1840) {x V : Sym} {kk : Nat}
+theorem slot_new (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 1968)) {o : Nat}
+    (hle : o + 8 ≤ 1968) {x V : Sym} {kk : Nat}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem =
       some (.ite (.cmp .eq .W64 x (.lit kk)) V (.load 0 o 8), i))
     (hx : x.eval env = BitVec.ofNat 64 kk) :
@@ -88,14 +88,14 @@ end
 /-- **The frame through a block** writing `[lo, hi)` of the frame, below the slots. -/
 theorem frm_block [Labels] {m0 st st' : MachineData} {S S' : SState}
     (hN : busLayoutStack ≤ m0.regs.SP.toNat) (hfr : Frm m0 st)
-    (hm : Match (Env.ofMachine st [(fb m0, 1840)]) S st)
-    (hm' : Match (Env.ofMachine st [(fb m0, 1840)]) S' st')
-    (hwf : (Env.ofMachine st [(fb m0, 1840)]).WF) (hsp : S'.sp = S.sp)
+    (hm : Match (Env.ofMachine st [(fb m0, 1968)]) S st)
+    (hm' : Match (Env.ofMachine st [(fb m0, 1968)]) S' st')
+    (hwf : (Env.ofMachine st [(fb m0, 1968)]).WF) (hsp : S'.sp = S.sp)
     (hkeep : ∀ r ∈ keep, ∃ v, S.reg r = some v ∧ S'.reg r = some v) {lo hi : Nat}
-    (hhi : hi ≤ 1760)
+    (hhi : hi ≤ 1888)
     (hall : (S'.mem.all fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) =
       true) : Frm m0 st' := by
-  have hsl : ∀ p ∈ slots, 1760 ≤ p.1 := by decide
+  have hsl : ∀ p ∈ slots, 1888 ≤ p.1 := by decide
   refine Fr.ofBlockW hfr hm hm' hwf rfl hsp hkeep rfl (by decide) hN slots_le fun w hw ↦ ?_
   have := List.all_eq_true.mp hall w hw
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
@@ -125,10 +125,10 @@ theorem pa_move {d d' : Mem 64} {m0 : MachineData} {o : Nat} {p : Placement}
 
 /-! ## The placements' loop -/
 
-/-- The offsets in the frame at `440`. -/
+/-- The offsets in the frame at `472`. -/
 def OffsAt (d : Mem 64) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) :
     Prop :=
-  ∀ j < nf m0 + bl.length, WordAt d (fa m0 (440 + 8 * j)) ((O L bl m0).1.getD j 0).toUInt64
+  ∀ j < nf m0 + bl.length, WordAt d (fa m0 (472 + 8 * j)) ((O L bl m0).1.getD j 0).toUInt64
 
 /-- **The placements' loop head** `.LBusLayout_11`, `j` placements pushed. -/
 structure PInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) (j : Nat)
@@ -141,11 +141,11 @@ structure PInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x19 : st.regs.getXReg .X19 = m0.regs.X0
   x8 : (st.regs.getXReg .X8).toNat = j
   x9 : (st.regs.getXReg .X9).toNat = min j (nf m0)
-  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 888
-  x11 : (st.regs.getXReg .X11).toBitVec = fa m0 944
+  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 952
+  x11 : (st.regs.getXReg .X11).toBitVec = fa m0 1008
   x20 : (st.regs.getXReg .X20).toNat = nf m0
   x21 : (st.regs.getXReg .X21).toNat = nf m0 + bl.length
-  x22 : (st.regs.getXReg .X22).toBitVec = fa m0 440
+  x22 : (st.regs.getXReg .X22).toBitVec = fa m0 472
   x23 : (st.regs.getXReg .X23).toBitVec = fa m0 8
 
 /-- **Every placement pushed** (`.LBusLayout_17`). -/
@@ -158,44 +158,44 @@ structure PEnd (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
 
 /-! ## The blocks' writes -/
 
-theorem b12_depth : ∀ t < 8, findWrite 0 (872 + t) (Bus.after b12 sF).mem = some (.reg .X1, t) := by
+theorem b12_depth : ∀ t < 8, findWrite 0 (936 + t) (Bus.after b12 sF).mem = some (.reg .X1, t) := by
   rw [Bus.after_eq run_b12]; decide +kernel
 
-theorem b12_count : ∀ t < 8, findWrite 0 (936 + t) (Bus.after b12 sF).mem = some (.lit 0, t) := by
+theorem b12_count : ∀ t < 8, findWrite 0 (1000 + t) (Bus.after b12 sF).mem = some (.lit 0, t) := by
   rw [Bus.after_eq run_b12]; decide +kernel
 
 theorem b12_mem : ((Bus.after b12 sF).mem.all fun w ↦
-    w.r == 0 && decide (872 ≤ w.off) && decide (w.off + w.n ≤ 1760)) = true := by
+    w.r == 0 && decide (936 ≤ w.off) && decide (w.off + w.n ≤ 1888)) = true := by
   rw [Bus.after_eq run_b12]; decide +kernel
 
-theorem b16_lo : ∀ j < 3, ∀ t < 8, findWrite 0 (888 + 16 * j + t) (Bus.after b16 sF16).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X13) (.load 0 (888 + 16 * j) 8), t) := by
+theorem b16_lo : ∀ j < 3, ∀ t < 8, findWrite 0 (952 + 16 * j + t) (Bus.after b16 sF16).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X13) (.load 0 (952 + 16 * j) 8), t) := by
   rw [Bus.after_eq run_b16]; decide +kernel
 
-theorem b16_hi : ∀ j < 3, ∀ t < 8, findWrite 0 (888 + 16 * j + 8 + t) (Bus.after b16 sF16).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X12) (.load 0 (888 + 16 * j + 8) 8),
+theorem b16_hi : ∀ j < 3, ∀ t < 8, findWrite 0 (952 + 16 * j + 8 + t) (Bus.after b16 sF16).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X12) (.load 0 (952 + 16 * j + 8) 8),
       t) := by
   rw [Bus.after_eq run_b16]; decide +kernel
 
 theorem b16_mem : ((Bus.after b16 sF16).mem.all fun w ↦
-    w.r == 0 && decide (888 ≤ w.off) && decide (w.off + w.n ≤ 936)) = true := by
+    w.r == 0 && decide (952 ≤ w.off) && decide (w.off + w.n ≤ 1000)) = true := by
   rw [Bus.after_eq run_b16]; decide +kernel
 
-theorem b18_lo : ∀ j < 51, ∀ t < 8, findWrite 0 (944 + 16 * j + t) (Bus.after b18 sT).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X13) (.load 0 (944 + 16 * j) 8), t) := by
+theorem b18_lo : ∀ j < 55, ∀ t < 8, findWrite 0 (1008 + 16 * j + t) (Bus.after b18 sT).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X13) (.load 0 (1008 + 16 * j) 8), t) := by
   rw [Bus.after_eq run_b18]; decide +kernel
 
-theorem b18_hi : ∀ j < 51, ∀ t < 8, findWrite 0 (944 + 16 * j + 8 + t) (Bus.after b18 sT).mem =
-    some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X12) (.load 0 (944 + 16 * j + 8) 8),
+theorem b18_hi : ∀ j < 55, ∀ t < 8, findWrite 0 (1008 + 16 * j + 8 + t) (Bus.after b18 sT).mem =
+    some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X12) (.load 0 (1008 + 16 * j + 8) 8),
       t) := by
   rw [Bus.after_eq run_b18]; decide +kernel
 
-theorem b18_count : ∀ t < 8, findWrite 0 (936 + t) (Bus.after b18 sT).mem =
+theorem b18_count : ∀ t < 8, findWrite 0 (1000 + t) (Bus.after b18 sT).mem =
     some (.bin .add .W64 (.reg .X14) (.lit 1), t) := by
   rw [Bus.after_eq run_b18]; decide +kernel
 
 theorem b18_mem : ((Bus.after b18 sT).mem.all fun w ↦
-    w.r == 0 && decide (936 ≤ w.off) && decide (w.off + w.n ≤ 1760)) = true := by
+    w.r == 0 && decide (1000 ≤ w.off) && decide (w.off + w.n ≤ 1888)) = true := by
   rw [Bus.after_eq run_b18]; decide +kernel
 
 end

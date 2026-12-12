@@ -1,126 +1,144 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Known
-public import NativeRustcVmX64.Sumcheck.Ctx
-
-/-!
-# `keccak_open`: the frame before the fold
-
-The body invariant tracks the saved registers and exact caller-visible write footprint.
-Its read regions, including the incoming stack arguments, round constants and raw GOT bytes, are preserved.
--/
+public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Exit
+public import NativeRustcVm.Transcript.Update
 
 namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm (Region InAny)
-open NativeRustcVm.Transcript (off off_zero off_add toNat_off inRange_iff' Mapped.keeps
-  bytesAt_congr tstateBytes TStateAt)
-
-@[expose] public section
-
-structure Body [Labels] (m0 : MachineData) (o : Nat) (d : MachineData) : Prop where
-  fr : Frame m0 2208 slots o d
-  same : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)
-
-end
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
+open NativeVm.Model
+open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 d d' : MachineData}
+variable [Labels] {a : Region} {s : TState} {inst inputWeights : Array EW} {first claim : KeccakClaimW}
+  {m0 d d' : MachineData}
 
-theorem context (h : PreOk a s c m0) :
-    Sumcheck.Ctx m0 (tA m0) a keccakOpenStack 2208 := by
-  refine ⟨h.st, h.rc, ⟨?_, ?_, ?_⟩, h.ts.footprint, by rw [stack_eq]; decide⟩
-  · exact Areas.apart_stack h.areas (.tail _ (.head _))
-  · exact Apart.symm' (Areas.stack_read h.areas (.head _))
-  · exact Areas.apart_read h.areas (.tail _ (.head _)) (.tail _ (.tail _ (.tail _ (.head _))))
+abbrev tRegion (m0 : MachineData) : Region := ⟨tA m0, tstateBytes⟩
+abbrev oRegion (m0 : MachineData) : Region := ⟨oA m0, NativeRustcVm.KeccakGkr.outBytes⟩
 
-theorem slot_out (h : PreOk a s c m0) : OutOk m0 (tA m0) a (slA m0) 96 keccakOpenStack := by
-  have hs : ewsRegion (slA m0) LeanVM.Protocol.Verifier.qkeccakSlotBits ∈ wsOf m0 :=
-    .tail _ (.tail _ (.head _))
-  have ho := Areas.ok h.areas (List.mem_append_left _ hs)
-  have ha := Areas.apart_read h.areas hs (.head _)
-  have hst := Areas.apart_stack h.areas hs
-  have hrc := Areas.apart_read h.areas hs (.tail _ (.tail _ (.tail _ (.head _))))
-  dsimp only [ewsRegion] at ho ha hst hrc
-  rw [NativeVm.Math.Keccak.qkeccakSlotBits_eq] at ho ha hst hrc
-  refine ⟨ho.1, ho.2, ?_, ha, hst, hrc⟩
-  have ht := (nums h).ts
-  change (slA m0).toNat + 96 ≤ (tA m0).toNat ∨ (tA m0).toNat + 688 ≤ (slA m0).toNat
+omit [Labels] in
+public theorem t_mem : tRegion m0 ∈ openWrites m0 := .head _
+omit [Labels] in
+public theorem o_mem : oRegion m0 ∈ openWrites m0 := .tail _ (.head _)
+
+public theorem context (h : PreOk a s inst first claim inputWeights m0) :
+    Sumcheck.Ctx m0 (tA m0) a N F :=
+  ⟨h.stack, h.rc, ⟨Areas.apart_stack h.areas t_mem, Apart.symm' (Areas.stack_read h.areas (.head _)),
+    Areas.apart_read h.areas t_mem (r := rcRegion) (by simp [reads])⟩, h.ts.footprint, by decide⟩
+
+public theorem BodyAt.at (h : PreOk a s inst first claim inputWeights m0) (hb : BodyAt m0 0 d) :
+    Sumcheck.At m0 F d :=
+  Sumcheck.At.of_frame hb.fr fun i hi ↦ by
+    apply read_kept h hb.same (r := rcRegion) (by simp [reads])
+    change NativeRustcVm.InRange rcAddr 192 (rcAddr + BitVec.ofNat 64 i)
+    exact inRange_off_self hi (by have := h.rc.2.1; omega)
+
+/-- The subregion used as a transcript call's external output. -/
+public theorem out_ok (h : PreOk a s inst first claim inputWeights m0) (hb : BodyAt m0 0 d)
+    {Sc off' n : Nat} (hSc : F + Sc ≤ N) (hn : 0 < n)
+    (hlen : off' + n ≤ NativeRustcVm.KeccakGkr.outBytes) :
+    OutOk d (tA m0) a (off (oA m0) off') n Sc := by
+  have hw := Areas.ok h.areas (List.mem_append_left _ o_mem)
+  have hap := List.rel_of_pairwise_cons (List.Pairwise.of_cons h.areas.2.1) (List.mem_cons_self (a := oRegion m0))
+  have ht : NativeRustcVm.Apart (oA m0) NativeRustcVm.KeccakGkr.outBytes (tA m0) tstateBytes := Apart.symm' hap
+  have hs := Areas.apart_stack h.areas o_mem
+  have ha := Areas.apart_read h.areas o_mem (List.mem_cons_self (a := a))
+  have hr := Areas.apart_read h.areas o_mem (r := rcRegion) (by simp [reads])
+  have hno : (oA m0).toNat + NativeRustcVm.KeccakGkr.outBytes ≤ 2 ^ 64 := hw.2
+  have hbase := toNat_off (b := oA m0) (j := off') (by omega)
+  refine (context h).outOk (hb.at h) hSc ⟨mapped_off hw.1 hlen, ?_, ?_, ?_, ?_, ?_⟩
+  · unfold NativeRustcX64.NoWrap; omega
+  · simp only [NativeRustcX64.Apart, NativeRustcVm.Apart] at ht ⊢; rw [hbase]; omega
+  · simp only [NativeRustcX64.Apart, NativeRustcVm.Apart] at ha ⊢; rw [hbase]; omega
+  · simp only [NativeRustcX64.Apart, NativeRustcVm.Apart] at hs ⊢; rw [hbase]; omega
+  · change NativeRustcVm.Apart (oA m0) NativeRustcVm.KeccakGkr.outBytes rcAddr 192 at hr
+    simp only [NativeRustcX64.Apart, NativeRustcVm.Apart] at hr ⊢
+    rw [hbase]; omega
+
+public theorem external_out (h : PreOk a s inst first claim inputWeights m0) {w : Region}
+    (hw : w ∈ openWrites m0) {q : BitVec 64} (hq : w.Holds q) :
+    Out m0 q ∧ ¬ NativeRustcVm.InRange (fbA m0) (F + 8) q := by
+  refine ⟨⟨w, .tail _ hw, hq⟩, fun hq' ↦ ?_⟩
+  have hn := (Areas.ok h.areas (List.mem_append_left _ hw)).2
+  have hs := Areas.apart_stack h.areas hw
+  have hf := (context h).fr
+  have hstk := (context h).stk
+  have hle : F ≤ N := by decide
+  rw [inRange_iff' (frame_noWrap h.stack hle), hf] at hq'
+  change NativeRustcVm.InRange w.addr w.size q at hq
+  rw [inRange_iff' hn] at hq
+  unfold NativeRustcVm.Apart at hs
+  rw [hstk] at hs
   omega
 
-theorem read_kept (h : PreOk a s c m0)
-    (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {r : Region}
-    (hr : r ∈ rsOf a c m0) {q : BitVec 64} (hq : r.Holds q) :
-    d.dmem.get? q = m0.dmem.get? q := by
-  have hrn := (Areas.ok h.areas (List.mem_append_right _ hr)).2
-  refine hs q fun ⟨w, hw, hwq⟩ ↦ ?_
-  rcases List.mem_cons.mp hw with rfl | hw
-  · exact NativeRustcVm.Transcript.not_inRange_of_apart
-      (Areas.stack_read h.areas hr) (noWrap_stackBelow h.st) hrn
-      (inRange_mono hwq (show keccakOpenStack ≤ keccakOpenStack + 8 by omega)) hq
-  · exact NativeRustcVm.Transcript.not_inRange_of_apart
-      (h.areas.2.2 w (List.mem_cons_of_mem _ hw) r hr)
-      (Areas.ok h.areas (List.mem_append_left _ hw)).2 hrn hwq hq
+public theorem external_sub (h : PreOk a s inst first claim inputWeights m0) {o n : Nat}
+    (hlen : o + n ≤ NativeRustcVm.KeccakGkr.outBytes) {q : BitVec 64}
+    (hq : NativeRustcVm.InRange (off (oA m0) o) n q) :
+    Out m0 q ∧ ¬ NativeRustcVm.InRange (fbA m0) (F + 8) q :=
+  external_out h o_mem (off_in (Areas.ok h.areas (List.mem_append_left _ o_mem)).2 hlen hq)
 
-theorem Body.at (h : PreOk a s c m0) (hb : Body m0 0 d) : Sumcheck.At m0 2208 d := by
-  refine Sumcheck.At.of_frame hb.fr fun i hi ↦ read_kept h hb.same
-    (.tail _ (.tail _ (.tail _ (.head _)))) ?_
-  change NativeRustcVm.InRange rcAddr 192 (rcAddr + BitVec.ofNat 64 i)
-  exact NativeRustcVm.Transcript.inRange_off_self hi (by have := (nums h).c; omega)
+omit [Labels] in
+public theorem protected_tail (hs : StackOk m0 N) {q : BitVec 64}
+    (hq : NativeRustcVm.InRange (off (fbA m0) 224) 56 q) :
+    NativeRustcVm.InRange (fbA m0) (F + 8) q :=
+  off_in (frame_noWrap hs (by decide)) (by decide) hq
 
-theorem body_match' {o : Nat} {S : SState} (h : PreOk a s c m0) (hb : Body m0 o d)
-    (hS : S = (init [2216, 96, 65536, 56, 8] [(.rsp, .ptr 0 o)] [] [] alsF).withKnownBytes
-      4 0 8 (.label "memcpy")) {ret : BitVec 64} :
-    Match (E m0 d (fun _ ↦ 0) ret) S d := by
-  subst hS
-  apply Match.withKnownBytes
-  · refine match_ofMachine ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial
-      ⟨arg_alias 0, arg_alias 1, arg_alias 2, arg_alias 3, arg_alias 4, arg_alias 5, arg_alias 6, ?_,
-        by simp [Sym.eval, RF, Env.base, gotAddr], trivial⟩
-    show (E m0 d (fun _ ↦ 0) ret).load 3 32 8 = (E m0 d (fun _ ↦ 0) ret).base 1 + BitVec.ofInt 64 0
-    rw [show (32 : Nat) = 8 * 4 from rfl, load_arg h hb.same (by decide), ofInt0, BitVec.add_zero]
-    rfl
-  · intro i hi
-    simp only [Nat.zero_add]
-    change d.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 i) =
-      some (byteOf (Labels.label "memcpy").toBitVec i)
-    exact got_byte h hb.same hi
+public theorem call_external (h : PreOk a s inst first claim inputWeights m0)
+    (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N) (hsv : Saved d d')
+    (hsp : rspOf d' = rspOf d + 8#64) {W : BitVec 64 → Prop}
+    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
+      (fun q ↦ NativeRustcVm.InRange (stackBelow d Sc) Sc q ∨ W q))
+    (hW : ∀ q, W q → Out m0 q ∧ ¬ NativeRustcVm.InRange (fbA m0) (F + 8) q) : Body m0 d' :=
+  hb.call h.stack hSc hsv hsp hso fun q hw ↦ ⟨(hW q hw).1, fun hq ↦ (hW q hw).2 (protected_tail h.stack hq)⟩
 
-theorem body_match (h : PreOk a s c m0) (hb : Body m0 24 d) {ret : BitVec 64} :
-    Match (E m0 d (fun _ ↦ 0) ret) (pS []) d :=
-  body_match' h hb rfl
+omit [Labels] in
+public theorem call_pure (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N)
+    (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64)
+    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (stackBelow d Sc) Sc)) :
+    Body m0 d' := hb.call (W := fun _ ↦ False) hs hSc hsv hsp
+      (fun q hq ↦ hso q fun h ↦ hq (Or.inl h)) nofun
 
-theorem body_match8 (h : PreOk a s c m0) (hb : Body m0 8 d) {ret : BitVec 64} :
-    Match (E m0 d (fun _ ↦ 0) ret) p8S d :=
-  body_match' h hb rfl
+omit [Labels] in
+public theorem frame_load {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64}
+    {o : Nat} {v : BitVec 64} (hw : frameWord m0 d o v) :
+    (frameEnv m0 d F rest vs ret).load 0 (o + 8) 8 = v := load_of_wordAt hw
 
-theorem touch_frame_out (h : PreOk a s c m0) {q : BitVec 64} {W : Nat → Prop}
-    (hW : ∀ j, W j → j < 2208) (hq : NativeRustcVm.Transcript.Touch (fbA m0) 2216 W q) :
-    Out m0 q := by
-  obtain ⟨j, _, hj, rfl⟩ := hq
-  refine ⟨_, List.mem_cons_self, (context h).inRange_frame ?_⟩
-  exact NativeRustcVm.Transcript.inRange_off_self (hW j hj)
-    (by have := frame_noWrap h.st (F := 2208) (by rw [stack_eq]; decide)
-        unfold NativeRustcVm.NoWrap at this; omega)
+omit [Labels] in
+public theorem frame_keep {o : Nat} {v : BitVec 64} (hw : frameWord m0 d o v)
+    (he : ∀ j, o + 8 ≤ j → j < o + 16 → d'.dmem.get? (off (fbA m0) j) = d.dmem.get? (off (fbA m0) j)) :
+    frameWord m0 d' o v := by
+  apply bytesAt_congr hw
+  intro i hi
+  have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+  rw [off_add]
+  exact he _ (by omega) (by omega)
 
-theorem body_block {o o' : Nat} (h : PreOk a s c m0) (hb : Body m0 o d)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hm : Match (E m0 d vars ret) S d') (hmid : MidOk 2208 o' slots S = true)
-    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2208) : Body m0 o' d' := by
-  have hwf := wf_fold h hb.fr.kept (vars := vars) (ret := ret)
-  have hs := sameOutside_touch hwf hm (r := 0) (b := fbA m0) (N := 2216)
-    (lo := 0) (hi := 2208) rfl (by decide) (fun w hw' ↦ by
-      have := hw w hw'; exact ⟨this.1, by omega⟩)
-  exact ⟨hb.fr.of_block hwf hm hmid slots_le', fun q hq ↦
-    (hs q fun ht ↦ hq (touch_frame_out h (fun _ hj ↦ hj.2) ht)).trans (hb.same q hq)⟩
+public theorem frame_block_keep {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64}
+    {S : SState} (hwf : (frameEnv m0 d F rest vs ret).WF) (hm : Match (frameEnv m0 d F rest vs ret) S d')
+    (hwr : writesIn S = true) {o : Nat} (ho : o + 16 ≤ F + 8)
+    (hmiss : ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ o + 8 ∨ o + 16 ≤ w.off) {v : BitVec 64}
+    (hw : frameWord m0 d o v) : frameWord m0 d' o v :=
+  frame_keep hw fun j hj hj' ↦ hm.get?_mem0 hwf (not_written0 hwf hm hwr (by omega) fun w hw hr ↦
+    (hmiss w hw hr).elim (fun h ↦ .inl (by omega)) (fun h ↦ .inr (by omega)))
 
-theorem body_unchanged {o o' : Nat} (h : PreOk a s c m0) (hb : Body m0 o d)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hm : Match (E m0 d vars ret) S d') (hmid : MidOk 2208 o' slots S = true)
-    (hw : S.mem = []) : Body m0 o' d' :=
-  body_block h hb hm hmid (by rw [hw]; simp)
+omit [Labels] in
+public theorem frame_call_keep (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N)
+    {W : BitVec 64 → Prop}
+    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦ NativeRustcVm.InRange (stackBelow d Sc) Sc q ∨ W q))
+    {o : Nat} (ho : o + 16 ≤ F + 8) (hW : ∀ j, o + 8 ≤ j → j < o + 16 → ¬ W (off (fbA m0) j))
+    {v : BitVec 64} (hw : frameWord m0 d o v) : frameWord m0 d' o v := by
+  have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hs (by decide)
+  refine frame_keep hw fun j hj hj' ↦ hso _ fun h ↦ h.elim ?_ (hW j hj hj')
+  intro hi
+  have hsp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
+  exact (inRange_callee hsp hs.2.1 hs.1 hSc hi).2 (inRange_off_self (by omega) (by omega))
+
+public theorem frame_store {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64}
+    {S : SState} (hm : Match (frameEnv m0 d F rest vs ret) S d') {o : Nat} (ho : o + 16 ≤ F + 8)
+    (v : Sym) (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (v, i)) :
+    frameWord m0 d' o (v.eval (frameEnv m0 d F rest vs ret)) :=
+  wordAt_write hm (r := 0) rfl (by omega) hw
 
 end
 

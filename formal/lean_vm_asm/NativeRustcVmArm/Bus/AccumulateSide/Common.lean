@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Ring.Track
 /-!
 # `accumulate_side`: what its proof shares
 
-The frame is `12096` bytes below the entry's SP, X19 to X30 saved at `12000` to `12096`
+The frame is `11824` bytes below the entry's SP, X19 to X30 saved at `11728` to `11824`
 (`slots`), the 72 bytes of stack arguments above it. Until the end the only output written is
 the forms (`outs`); the total goes to `out` last (`outsO`).
 
@@ -34,12 +34,12 @@ public section
 /-! ## The frame -/
 
 /-- The frame's bytes. -/
-abbrev F : Nat := 12096
+abbrev F : Nat := 11824
 
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
-  [(12000, .X29), (12008, .X30), (12016, .X28), (12024, .X27), (12032, .X26), (12040, .X25),
-    (12048, .X24), (12056, .X23), (12064, .X22), (12072, .X21), (12080, .X20), (12088, .X19)]
+  [(11728, .X29), (11736, .X30), (11744, .X28), (11752, .X27), (11760, .X26), (11768, .X25),
+    (11776, .X24), (11784, .X23), (11792, .X22), (11800, .X21), (11808, .X20), (11816, .X19)]
 
 /-- Every callee-saved register is saved. -/
 abbrev keep : List XReg := []
@@ -58,7 +58,7 @@ theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 
 abbrev N : Nat := accumulateSideStack
 
-theorem N_eq : N = 12800 := by decide
+theorem N_eq : N = 12528 := by decide
 theorem le_ee : F + eqEvalFnStack ≤ N := by decide
 theorem le_mul : F + ewMulStack ≤ N := by decide
 theorem le_bf : F + blockFormStack ≤ N := by decide
@@ -88,7 +88,7 @@ reads (`min` of the two counts); `20`, `21` the layout's heights and rows, `22` 
       else NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)
   | 20 => m0.regs.X5 + 32
   | 21 => m0.regs.X5 + 80
-  | 22 => m0.regs.X2 * 5928 + m0.regs.X1
+  | 22 => m0.regs.X2 * 5792 + m0.regs.X1
   | 23 => UInt64.ofBitVec (base m0 F + BitVec.ofNat 64 160)
   | _ => 0
 

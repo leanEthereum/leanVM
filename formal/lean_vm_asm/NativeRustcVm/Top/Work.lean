@@ -53,10 +53,10 @@ abbrev workScaledOff : Nat := workOff 11
 theorem workOffs_val :
     [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff, workRingOff,
       workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] =
-    [0, 3920, 4424, 113288, 125096, 222384, 223992, 225032, 227632, 311072, 516896, 779040] := by
+    [0, 4784, 5288, 111704, 126968, 224256, 225864, 226904, 229504, 312944, 457328, 719472] := by
   decide
 
-/-- The fields end at the area's end. -/
+/-- The fields and the reserved words fill the working area. -/
 theorem workOff_end : workOff workRegionWords.length = 8 * workWords := by
   rw [workOff, List.take_length]
   rfl

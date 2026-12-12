@@ -25,16 +25,15 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem verifyKeccak : ∀ a s cs inst output, Spec (label NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
-    (VerifyKeccakPre a s cs inst output) (VerifyKeccakPost a s cs inst output) :=
-  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (bitLength hP) (grind hP)
-    (sampleChallenges hP) (readScalar hP) (readScalars hP) (firstClaim hP) (memcpy hP)
-    (verifyLayer hP) (keccakOpen hP) (ewMul hP) (bufEW36Extend hP) (pushClaim hP)
-    (sumcheckPlain hP) (mleOfMultilinearEval hP) (dot hP)
+theorem verifyKeccak : ∀ a s inst values, Spec (label NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
+    (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) :=
+  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (memcpy hP)
+    (sampleChallenges hP) (eqKernel hP) (dot hP) (bitLength hP) (grind hP) (readScalar hP)
+    (firstClaim hP) (verifyLayer hP) (keccakOpen hP)
 
-theorem keccakPhase : ∀ a s cs layout evals, Spec (label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
-    (KeccakPhasePre a s cs layout evals) (KeccakPhasePost a s cs layout evals) :=
-  KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (memcpy hP) (verifyKeccak hP)
+theorem keccakPhase : ∀ a s layout evals, Spec (label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
+    (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) :=
+  KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (verifyKeccak hP)
 
 theorem verifyExecution : ∀ a s, Spec (label NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
     (VerifyExecutionPre a s) (VerifyExecutionPost a s) :=

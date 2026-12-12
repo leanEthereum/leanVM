@@ -29,7 +29,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 /-- A state of the zeroing loop's rounds. -/
 theorem match_l2 {d : MachineData} (fr : St m0 104 d) {i : Nat}
     (hrax : reg d .rax = BitVec.ofNat 64 (56 + 64 * i)) {ret : BitVec 64} :
-    Match (frameEnv m0 d 5520 [] (fun _ ↦ 0) ret) (l2S i) d :=
+    Match (frameEnv m0 d 5712 [] (fun _ ↦ 0) ret) (l2S i) d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.frame.rsp_eval, hrax, trivial⟩ trivial trivial trivial
 
 /-- **The bytecode point's zeroing**, from round `i` (`NativeRustcVmX64.Vm.VerifyBusBalance.label_17`, `k + NativeRustcVmX64.Vm.VerifyBusBalance.b36Offset`). -/

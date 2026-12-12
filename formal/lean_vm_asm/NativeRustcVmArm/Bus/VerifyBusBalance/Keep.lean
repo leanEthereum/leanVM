@@ -79,10 +79,10 @@ theorem inIv_apart {ivs : List (Nat × Nat)} {o n : Nat}
 /-- **A block's changes keep the intervals**: its writes in the frame (region `0`) apart from
 them, its other writes within their regions. -/
 theorem keepIv_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Env.ofMachine m ((base m0 5504, 5504) :: rs)) S m')
-    (hwf : (Env.ofMachine m ((base m0 5504, 5504) :: rs)).WF) {sizes : List Nat}
-    (hsz : (Env.ofMachine m ((base m0 5504, 5504) :: rs)).regions.map Prod.snd = sizes)
-    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5504)) = true)
+    (hm : Match (Env.ofMachine m ((base m0 5696, 5696) :: rs)) S m')
+    (hwf : (Env.ofMachine m ((base m0 5696, 5696) :: rs)).WF) {sizes : List Nat}
+    (hsz : (Env.ofMachine m ((base m0 5696, 5696) :: rs)).regions.map Prod.snd = sizes)
+    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5696)) = true)
     (hw : (S.mem.all fun w ↦ (w.r == 0 &&
         ivs.all (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) ||
       (w.r != 0 && decide (w.off + w.n ≤ (sizes[w.r]?).getD 0))) = true) :
@@ -101,24 +101,24 @@ theorem keepIv_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × N
 
 /-- **A call's changes keep the intervals**: below the frame and `X`, apart from them. -/
 theorem keepIv_call {m0 m d : MachineData} (hS : StackOk m0 verifyBusBalanceStack)
-    (hsp : m.regs.SP.toBitVec = base m0 5504) {N' : Nat} (hle : 5504 + N' ≤ verifyBusBalanceStack)
+    (hsp : m.regs.SP.toBitVec = base m0 5696) {N' : Nat} (hle : 5696 + N' ≤ verifyBusBalanceStack)
     {X : BitVec 64 → Prop}
     (hs : SameOutside m.dmem d.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ X q))
-    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5504)) = true)
+    {ivs : List (Nat × Nat)} (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5696)) = true)
     (hX : ∀ j, InIv ivs j → ¬X (loc m0 j)) : KeepIv ivs m0 m.dmem d.dmem := fun j hj ↦
   same_call hS hsp hle hs (o := j) (n := 1) (by have := inIv_lt hlt hj; omega) fun i hi ↦ by
     rw [show i = 0 by omega, Bus.add_zero']; exact hX j hj
 
 /-- A local of `n` bytes at `o` misses the intervals. -/
 theorem not_iv {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n : Nat}
-    (hon : o + n ≤ 5504) {ivs : List (Nat × Nat)}
-    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5504)) = true)
+    (hon : o + n ≤ 5696) {ivs : List (Nat × Nat)}
+    (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 5696)) = true)
     (hd : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true) :
     ∀ j, InIv ivs j → ¬InRange (loc m0 o) n (loc m0 j) := fun _ hj ↦
   loc_not_loc hS (inIv_lt hlt hj) hon (inIv_apart hd hj)
 
 /-- `Locs`'s intervals. -/
-abbrev locsIv : List (Nat × Nat) := [(96, 152), (176, 4192), (5264, 5336)]
+abbrev locsIv : List (Nat × Nat) := [(96, 152), (176, 4384), (5456, 5528)]
 
 /-- **The locals of `Locs` kept.** -/
 theorem KeepIv.locs {m0 : MachineData} {d d' : Mem 64} (h : KeepIv locsIv m0 d d') :
@@ -126,8 +126,8 @@ theorem KeepIv.locs {m0 : MachineData} {d d' : Mem 64} (h : KeepIv locsIv m0 d d
   unfold InLocs at hj
   rcases hj with hj | hj | hj
   · exact ⟨(96, 152), by simp, hj.1, hj.2⟩
-  · exact ⟨(176, 4192), by simp, hj.1, hj.2⟩
-  · exact ⟨(5264, 5336), by simp, hj.1, hj.2⟩)
+  · exact ⟨(176, 4384), by simp, hj.1, hj.2⟩
+  · exact ⟨(5456, 5528), by simp, hj.1, hj.2⟩)
 
 end
 
@@ -136,11 +136,11 @@ variable [Labels] {m0 : MachineData}
 
 /-- A register a block loaded from the frame's byte `o` (the frame region `0`). -/
 theorem reg_ld' {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState} {x : XReg}
-    {o : Nat} (hm : Match (Env.ofMachine m ((base m0 5504, 5504) :: rs)) S m')
+    {o : Nat} (hm : Match (Env.ofMachine m ((base m0 5696, 5696) :: rs)) S m')
     (hx : S.reg x = some (.load 0 o 8)) {w : UInt64}
     (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) w) : m'.regs.getXReg x = w :=
   UInt64.toBitVec_inj.mp ((hm.regs x _ hx).trans
-    (Transcript.load_ofMachine (b := base m0 5504) (n := 5504) rfl hw))
+    (Transcript.load_ofMachine (b := base m0 5696) (n := 5696) rfl hw))
 
 end
 

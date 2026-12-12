@@ -28,8 +28,8 @@ abbrev rowW (m0 : MachineData) (t : Nat) : UInt64 := wordOf m0.dmem (rp m0 + Bit
 variable [Host] {k : Nat}
 
 theorem frame_rows_wf {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {st : MachineData}
-    (hb : Bd m0 st) : (Env.ofMachine st [(fb m0, 1392), (rp m0, 48)]).WF := by
-  have hfr := Arrays.frame_ok hF.stack (F := 1392) (by decide)
+    (hb : Bd m0 st) : (Env.ofMachine st [(fb m0, 1680), (rp m0, 48)]).WF := by
+  have hfr := Arrays.frame_ok hF.stack (F := 1680) (by decide)
   exact Env.wf_of ⟨⟨fun i hi ↦ hb.kept _ (hfr.1 i hi), hfr.2.1⟩,
     ⟨fun i hi ↦ hb.kept _ (hF.rr.1 i hi), hF.rr.2⟩, trivial⟩
     (List.pairwise_pair.mpr (Layout.apart_frame hF.stack (by decide) hF.ro))
@@ -37,7 +37,7 @@ theorem frame_rows_wf {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {st : Mac
 /-- Row count `t` loaded in a body. -/
 theorem row_load {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {st : MachineData}
     (hb : Bd m0 st) {t : Nat} (ht : t < 6) :
-    (Env.ofMachine st [(fb m0, 1392), (rp m0, 48)]).load 1 (8 * t) 8 = (rowW m0 t).toBitVec := by
+    (Env.ofMachine st [(fb m0, 1680), (rp m0, 48)]).load 1 (8 * t) 8 = (rowW m0 t).toBitVec := by
   rw [Arrays.load8_eq]
   show (wordOf st.dmem (rp m0 + BitVec.ofNat 64 (8 * t))).toBitVec = _
   rw [NativeRustcVm.wordOf_congr (d := m0.dmem) fun i hi ↦ by
@@ -70,7 +70,7 @@ theorem checks (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc
     Eventually (step1 Host.exe) (Post bc m0) st := by
   have hS := hF.stack
   have hwf := frame_rows_wf hF hbd
-  have hm : Match (Env.ofMachine st.data [(fb m0, 1392), (rp m0, 48)]) rowsS st.data :=
+  have hm : Match (Env.ofMachine st.data [(fb m0, 1680), (rp m0, 48)]) rowsS st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ Arrays.frame_aligned hS (by decide) rfl, rfl, nofun, trivial⟩
       (by show _ = fb m0 + BitVec.ofInt 64 0; rw [Layout.ofInt_zero, BitVec.add_zero]; exact hbd.sp)
       ⟨by show _ = rp m0 + BitVec.ofInt 64 0; rw [Layout.ofInt_zero, BitVec.add_zero]
@@ -78,11 +78,11 @@ theorem checks (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc
   have ld := fun {t : Nat} (ht : t < 6) ↦ row_load hF hbd ht
   have L11 : Labels.label NativeRustcVmArm.Vm.BuildLayout.label_11 = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b20Offset) := hp.label (j := NativeRustcVmArm.Vm.BuildLayout.b20Offset) NativeRustcVmArm.Vm.BuildLayout.label_11_at
   have kb : ∀ {S' : SState} {st' : MachineData},
-      Match (Env.ofMachine st.data [(fb m0, 1392), (rp m0, 48)]) S' st' →
+      Match (Env.ofMachine st.data [(fb m0, 1680), (rp m0, 48)]) S' st' →
       keepsAll rowsS S' keptRegs = true → Bd m0 st' := fun hm' hk ↦
     hbd.of_block hm hm' hwf rfl hk
   have mem : ∀ {S : SState} {l : List SState}, S ∈ S :: l := List.mem_cons_self
-  let env := Env.ofMachine st.data [(fb m0, 1392), (rp m0, 48)]
+  let env := Env.ofMachine st.data [(fb m0, 1680), (rp m0, 48)]
   have l0 : env.load 1 0 8 = (rowW m0 0).toBitVec := ld (t := 0) (by decide)
   have l1 : env.load 1 8 8 = (rowW m0 1).toBitVec := ld (t := 1) (by decide)
   have l2 : env.load 1 16 8 = (rowW m0 2).toBitVec := ld (t := 2) (by decide)

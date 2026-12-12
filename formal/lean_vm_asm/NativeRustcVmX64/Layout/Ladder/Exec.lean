@@ -44,12 +44,12 @@ abbrev addS (r : Reg64) (c : Nat) : Sym := .bin .add .W64 (.reg r) (.lit c)
 def lvSym : Sym :=
   .bin .add .W64 (.bin .add .W64 (.bin .add .W64
     (.bin .mul .W64 (addS .rdx 18446744073709551615) (.lit 120))
-    (.label NativeRustcVmX64.Vm.Symbols.rodata12Label)) (.bin .mul .W64 (.reg .rsi) (.lit 8))) (.lit 18446744073709551488)
+    (.label NativeRustcVmX64.Vm.Symbols.rodata14Label)) (.bin .mul .W64 (.reg .rsi) (.lit 8))) (.lit 18446744073709551488)
 
 /-- `QUERY_TABLE`'s entry row `(r - 1, μ - 16)`, as `b9` computes it from R15 = `r - 1` and
 R14 = `μ - 16`. -/
 def qtSym : Sym :=
-  .bin .add .W64 (.bin .mul .W64 (.reg .r15) (.lit 720)) (.bin .add .W64 (.label NativeRustcVmX64.Vm.Symbols.rodata11Label)
+  .bin .add .W64 (.bin .mul .W64 (.reg .r15) (.lit 720)) (.bin .add .W64 (.label NativeRustcVmX64.Vm.Symbols.rodata13Label)
     (.bin .shl .W64 (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 2))) (.lit 4)))
 
 /-- `b0`'s window test: outside. -/

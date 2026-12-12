@@ -10,8 +10,8 @@ A form's monomials (`colsL`) do not depend on the coefficients: `addTerm` append
 is new (`colsL_addTerm`), `addScaled` merges another form's (`colsL_addScaled`), `blockForm` starts
 from the constant's (`colsL_blockForm`). So each block's form, and each table's form of a side
 after `accumulateSide`, has the monomials of a fold over the tuples only (`blockCols`,
-`slotCols`), computed from the statement's tables, where `decide` counts them: at most `formCap =
-148` (`blockCols_le`, `slotCols_le`; `KECCAK`'s push side has exactly `148`).
+`slotCols`), computed from the statement's tables. `blockCols_le` and `slotCols_le` bound their
+length by `formCapW`.
 -/
 
 namespace NativeRustcVm.Bus
@@ -49,7 +49,7 @@ def sideTuples (side : Nat) : List (Nat × List (List (List Nat))) :=
       else t.countColumns.map fun l ↦ [(Form.col l).terms.map (·.1)]).map (t.opcode, ·)
 
 /-- `FORM_CAP`. -/
-def formCapW : Nat := 148
+def formCapW : Nat := 241
 
 /-! ## The counts -/
 
@@ -108,7 +108,7 @@ theorem sideTuples_two :
     ↓reduceIte, List.map_map]
   rfl
 
-theorem sideTuples_two_length : (sideTuples 2).length = 45 := by
+theorem sideTuples_two_length : (sideTuples 2).length = 49 := by
   have h := congrArg (fun l ↦ (l.map Prod.snd).sum) NativeVm.Math.Bus.tables_count
   simp only [List.map_map, Function.comp_def] at h
   rw [sideTuples_two, List.length_flatMap]

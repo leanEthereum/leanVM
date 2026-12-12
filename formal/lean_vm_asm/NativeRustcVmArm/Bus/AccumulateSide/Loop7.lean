@@ -70,7 +70,7 @@ theorem turn33 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Holds.evc hh (s := .reg .X22) (i := 103) (by decide)
   have hguard := padding_guard hol h21 h22
   have haddr := padding_addr hol h22
-  refine St.runCallK h (.inl rfl) (sz := [12096, 128]) rfl
+  refine St.runCallK h (.inl rfl) (sz := [11824, 128]) rfl
     (b33_in_code.trans hp.1 (by simp [b33])) run_b33 hst.fr hh hwf (matchQ h hj hst)
     rfl (by decide) (D' := Qkept) (E := Qnew) (by decide) (by decide)
     (fun st hm' p hp' ↦ ?_) (N' := paddingWeightStack) le_pw (by decide) hpw
@@ -116,7 +116,7 @@ theorem turn33 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   all_goals
     have e0 : st.regs.X0 = stackArg m0 40 := by
       change st.regs.getXReg .X0 = _
-      exact argv (sz := [12096, 128]) rfl hh hm' (r := .X0) (a := 12) (by decide)
+      exact argv (sz := [11824, 128]) rfl hh hm' (r := .X0) (a := 12) (by decide)
     have e1 : st.regs.X1.toNat = min (blk (BA L rows bl) j).logRows (stackArg m0 48).toNat := by
       change (st.regs.getXReg .X1).toBitVec.toNat = _
       rw [hm'.regs .X1 _ rfl, eval_min, height,
@@ -153,7 +153,7 @@ theorem turn33 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [show k + NativeRustcVmArm.Vm.AccumulateSide.b33Offset + b33.length = k + NativeRustcVmArm.Vm.AccumulateSide.b34Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b33_next]]
     exact cont m2 ⟨hst2.fr, holds_ewRet (r0 := 106) (Holds.sub hst2.hd
       (D' := (Sym.reg .X23, 94) :: (Sym.reg .X24, 95) :: L34c) (by decide)) hr rfl rfl⟩
-      (NativeRustcVm.Tables.FormBufAt.of_same hg (hB 152 5928 (by decide) (by decide))) hF
+      (NativeRustcVm.Tables.FormBufAt.of_same hg (hB 152 5792 (by decide) (by decide))) hF
 
 end
 

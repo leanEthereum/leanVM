@@ -61,7 +61,7 @@ open NativeRustcVm (wordsOf wordOf EWsAt)
 
 /-- The stack `table_weights` uses: its 240-byte frame and `EW::mul`'s. -/
 def tableWeightsStack : Nat := 240 + ewMulStack
-/-- The stack `table_terms` uses: its 288-byte frame and `evaluate`'s (`80 + ewMulStack`), the
+/-- The stack `table_terms` uses: its 288-byte frame and `evaluate`'s (`96 + ewMulStack`), the
 largest of its callees' (`read_scalars`, `constraints_w`, `dot`, `Buf::extend`, `EW::mul`). -/
 def tableTermsStack : Nat := 288 + evaluateStack
 /-- The stack `table_sumcheck` uses: its 720-byte frame and its callees'. -/
@@ -69,8 +69,8 @@ def tableSumcheckStack : Nat := 720 + max sumcheckPlainStack (max tableWeightsSt
 /-- The stack `table_phase` uses: its 128-byte frame and its callees' (`bit_length` uses none). -/
 def tablePhaseStack : Nat :=
   128 + max grindStack (max squeezeStack (max powersStack (max dotStack tableSumcheckStack)))
-/-- The stack `table_column_claims` uses: its 64-byte frame and `push_claim`'s. -/
-def tableColumnClaimsStack : Nat := 64 + pushClaimStack
+/-- The stack `table_column_claims` uses: its 80-byte frame and `push_claim`'s. -/
+def tableColumnClaimsStack : Nat := 80 + pushClaimStack
 /-- The stack `public_input_phase` uses: its 608-byte frame and its callees' (`squeeze`,
 `multilinear_eval_by`, `push_claim`; `LayoutW::placement` uses none). -/
 def publicInputPhaseStack : Nat :=
@@ -212,14 +212,15 @@ def TablePhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (b
 
 /-! ## `table_column_claims` -/
 
-/-- `table_column_claims`'s precondition: the evaluations' entries (X0), the claims (X1). -/
+/-- `table_column_claims`'s precondition: the evaluations' entries (X0), the claims (X1), and the
+read-only virtual column flags. -/
 def TableColumnClaimsPre (evals : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m : MachineData) : Prop :=
   let N := tableColumnClaimsStack
   let e := m.regs.X0.toBitVec; let c := m.regs.X1.toBitVec
   StackOk m N ∧ ReadIn m e tableEvalsBytes N [⟨c, claimsBytes⟩] ∧
     TableEvalsAt m.dmem e evals ∧ Readable m c claimsBytes ∧ OffStack m c claimsBytes N ∧
-    ClaimsWAt m.dmem c cs
+    ClaimsWAt m.dmem c cs ∧ RodataAt m N ∧ RodataApart c claimsBytes
 
 /-- `table_column_claims`'s postcondition: the claims appended when they fit. -/
 def TableColumnClaimsPost (evals : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)

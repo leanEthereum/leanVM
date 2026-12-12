@@ -14,6 +14,13 @@ use crate::transcript::{TState, grinding_bits, require};
 /// The most table blocks on a side, the push side's.
 const MAX_BLOCKS: usize = PUSH_BLOCKS.len();
 
+// Each block has at most 2^30 rows, including the framework's three blocks.
+const _: () = {
+    assert!(PULL_BLOCKS.len() <= MAX_BLOCKS && COUNT_BLOCKS.len() <= MAX_BLOCKS);
+    assert!(3 + MAX_BLOCKS <= crate::layout::MAX_SIZES);
+    assert!(31 + (3 + MAX_BLOCKS - 1).ilog2() as usize <= BUS_POINT_CAP);
+};
+
 /// `BusLayoutW`: a side's depth, the framework blocks' placements, the table blocks'.
 #[repr(C)]
 struct BusLayoutW {

@@ -28,12 +28,12 @@ structure It [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o
   fr : Fr m0 288 N slots [] (outs m0) m
   cw : FW m0 m (cws m0)
   x21 : rg m .X21 = T + BitVec.ofNat 64 (8 + 40 * (i + 1))
-  x20 : rg m .X20 = rg m0 .X7 + BitVec.ofNat 64 (17784 * i)
+  x20 : rg m .X20 = rg m0 .X7 + BitVec.ofNat 64 (17376 * i)
   x27 : rg m .X27 = evi m0 i
   x29 : rg m .X29 = BitVec.ofNat 64 (240 - 40 * i)
   x26 : rg m .X26 = BitVec.ofNat 64 (cursorAt i)
   ts : TStateAt m.dmem m0.regs.X1.toBitVec a s'
-  vals : BufEWAt m.dmem (evi m0 i + BitVec.ofNat 64 488) 92 xs.toList
+  vals : BufEWAt m.dmem (evi m0 i + BitVec.ofNat 64 488) 128 xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt m.dmem (evi m0 j) o[j]
   osz : o.size = i
 
@@ -98,16 +98,16 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
   {m0 : MachineData}
 
 theorem e488_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
-    (hq : InRange (evi m0 i) 488 q) : InRange (evi m0 i) 1968 q :=
+    (hq : InRange (evi m0 i) 488 q) : InRange (evi m0 i) 2544 q :=
   NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono (evi_noWrap h hi) (by omega))
     (evi_noWrap h hi) le_rfl (by omega)
 
 /-- A byte from entry `i`'s byte `488` is not one of its first `488`. -/
-theorem not_e488 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 1480) :
+theorem not_e488 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 2056) :
     ¬InRange (evi m0 i) 488 (evi m0 i + BitVec.ofNat 64 488 + BitVec.ofNat 64 j) := by
   rw [NativeRustcVm.addr_add_add]
   have := NativeRustcVm.not_inRange_sub (a := evi m0 i) (o := 0) (m := 488) (evi_noWrap h hi)
-    (by omega) (show 488 + j < 1968 by omega) (.inr (by omega))
+    (by omega) (show 488 + j < 2544 by omega) (.inr (by omega))
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- **Across a change** of the stack and entry `i`'s first `488` bytes. -/
@@ -126,9 +126,9 @@ theorem It.step (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
   · rw [rg, r .X27 (by simp)]; exact H.x27
   · rw [rg, r .X29 (by simp)]; exact H.x29
   · rw [rg, r .X26 (by simp)]; exact H.x26
-  · refine BufEWAt.of_same H.vals (n := 1480) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
+  · refine BufEWAt.of_same H.vals (n := 2056) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
     rcases hW _ hq with hq | hq
-    · have hin : InRange (evi m0 i) 1968 (evi m0 i + BitVec.ofNat 64 488 + BitVec.ofNat 64 j) := by
+    · have hin : InRange (evi m0 i) 2544 (evi m0 i + BitVec.ofNat 64 488 + BitVec.ofNat 64 j) := by
         rw [NativeRustcVm.addr_add_add]
         exact NativeRustcVm.inRange_add (by omega) (by norm_num)
       exact NativeRustcVm.Apart.not_inRange (evi_out h hi).2.2.2.2.1 (evi_noWrap h hi)

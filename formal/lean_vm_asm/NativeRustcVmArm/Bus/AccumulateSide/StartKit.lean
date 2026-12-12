@@ -26,9 +26,9 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 /-- The entry's locations: the argument registers, the side layout, the stack arguments. -/
 def QE : List (Sym × Nat) :=
   [(.reg .X0, 0), (.reg .X1, 1), (.reg .X2, 2), (.reg .X3, 3), (.reg .X4, 4), (.reg .X5, 5),
-    (.reg .X6, 6), (.reg .X7, 7), (.ptr 1 0, 6), (.load 0 12096 8, 16), (.load 0 12120 8, 10),
-    (.load 0 12128 8, 11), (.load 0 12136 8, 12), (.load 0 12144 8, 13), (.load 0 12152 8, 14),
-    (.load 0 12160 8, 15)]
+    (.reg .X6, 6), (.reg .X7, 7), (.ptr 1 0, 6), (.load 0 11824 8, 16), (.load 0 11848 8, 10),
+    (.load 0 11856 8, 11), (.load 0 11864 8, 12), (.load 0 11872 8, 13), (.load 0 11880 8, 14),
+    (.load 0 11888 8, 15)]
 
 /-- The frame words `b0` stores but the tree's low limb. -/
 def Fw0 : List (Sym × Nat) :=
@@ -52,7 +52,7 @@ def QAe : List (Sym × Nat) := [(.reg .X20, 19), (.reg .X21, 18), (.reg .X22, 17
 def QA : List (Sym × Nat) := QAr ++ QAe
 
 /-- The stack arguments `b5` and `b15` copy: the weights. -/
-def QArgs : List (Sym × Nat) := [(.load 0 12104 8, 8), (.load 0 12112 8, 9)]
+def QArgs : List (Sym × Nat) := [(.load 0 11832 8, 8), (.load 0 11840 8, 9)]
 
 /-- `b1`'s registers kept. -/
 def Q1r : List (Sym × Nat) :=
@@ -265,10 +265,10 @@ theorem wf2 (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.
       subst he; exact hap) (List.pairwise_singleton _ _))
 
 omit [Labels] in
-theorem busLayoutBytes_eq : busLayoutBytes = 888 := by decide
+theorem busLayoutBytes_eq : busLayoutBytes = 952 := by decide
 
 /-- The side layout's first `n` bytes, a block's region. -/
-theorem rok_sl (h : Pre L rows bl Fm SL m0) {n : Nat} (hn : n ≤ 888) (hpos : 0 < n) :
+theorem rok_sl (h : Pre L rows bl Fm SL m0) {n : Nat} (hn : n ≤ 952) (hpos : 0 < n) :
     ROk m0 0 (m0.regs.X6.toBitVec, n) := by
   have := ROk.sub (o := 0) (n' := n) h.slOk (by rw [busLayoutBytes_eq]; omega) hpos
   rwa [add_zero'] at this
@@ -280,13 +280,13 @@ theorem rok_fp (h : Pre L rows bl Fm SL m0) {c : Nat} (hc : c ≤ nA m0) (hpos :
   rwa [add_zero'] at this
 
 /-- The side layout's first `n` bytes and the first `c` fingerprints are apart. -/
-theorem ap_sl_fp (h : Pre L rows bl Fm SL m0) {n c : Nat} (hn : n ≤ 888) (hc : c ≤ nA m0)
+theorem ap_sl_fp (h : Pre L rows bl Fm SL m0) {n c : Nat} (hn : n ≤ 952) (hc : c ≤ nA m0)
     (hpos : 0 < c) : Apart m0.regs.X6.toBitVec n m0.regs.X7.toBitVec (16 * c) :=
   apart_sub (h.slFp (by omega)) (by rw [busLayoutBytes_eq]; exact hn) (by omega)
 
 /-- A word of the side layout in a state of the body. -/
 theorem sl_word (h : Pre L rows bl Fm SL m0) {st : MachineData}
-    (hfr : Fr m0 F N slots keep (outs m0) st) {o : Nat} (ho : o + 8 ≤ 888) :
+    (hfr : Fr m0 F N slots keep (outs m0) st) {o : Nat} (ho : o + 8 ≤ 952) :
     NativeRustcVm.wordOf st.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 o) =
       NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 o) :=
   word_in h hfr h.slOk (NativeRustcVm.Apart.symm h.fSL) (by rw [busLayoutBytes_eq]; exact ho)
@@ -320,9 +320,9 @@ theorem args_same (h : Pre L rows bl Fm SL m0) {st : MachineData}
 theorem argT {st : MachineData} (rest : List (BitVec 64 × Nat)) (k : Nat)
     (hs : ∀ i < 8, st.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i)) =
       m0.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i))) :
-    tval ((base m0 F, F + 72) :: rest) st (.load 0 (12096 + k) 8) = stackArg m0 k := by
+    tval ((base m0 F, F + 72) :: rest) st (.load 0 (11824 + k) 8) = stackArg m0 k := by
   unfold tval
-  show UInt64.ofBitVec ((Env.ofMachine st _).load 0 (12096 + k) 8) = _
+  show UInt64.ofBitVec ((Env.ofMachine st _).load 0 (11824 + k) 8) = _
   rw [argLoad rest k hs]
 
 /-- **The weights' stack arguments** in a state of the frame. -/

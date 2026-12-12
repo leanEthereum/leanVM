@@ -66,10 +66,10 @@ theorem OutAt.keep {j : Nat} {d d' : Mem 64} (h : OutAt m0 j d) (hcap : n m0 ≤
     exact inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hno; omega)
 
 /-- **The order array, kept** by a change outside the frame. -/
-theorem ordw_keep (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {d d' : Mem 64}
+theorem ordw_keep (hst : StackOk m0 864) (hn : n m0 ≤ 99) {d d' : Mem 64}
     (h : WordsAt d (ob m0) (natWords (ord m0))) {X : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside d d' X)
-    (hX : ∀ q, X q → ¬ NativeRustcVm.InRange (stackBelow m0 1328) (1328 + 8) q) :
+    (hX : ∀ q, X q → ¬ NativeRustcVm.InRange (stackBelow m0 848) (848 + 8) q) :
     WordsAt d' (ob m0) (natWords (ord m0)) :=
   NativeRustcVm.Transcript.bytesAt_congr h fun t ht ↦ hs _ fun hx ↦ hX _ hx (by
     have : t < 8 * (natWords (ord m0)).length := by rwa [NativeRustcVm.length_wordsBytes] at ht
@@ -83,7 +83,7 @@ variable [Host] {k : Nat}
 theorem fail_end (hp : Placed code k) (hpre : StackOffsetsPre m0) {st : MachineState}
     (h : Fail k m0 st) : Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hb, hrax, hfit⟩ := h
-  have hst : StackOk m0 1344 := hpre.1
+  have hst : StackOk m0 864 := hpre.1
   obtain ⟨hok, hmem, hK⟩ := ok_b22
   refine step0 hst (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b22 nofun hpc hb hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
@@ -103,11 +103,11 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset)) (hL : Loop m0 j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨ End k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 (j + 1) s.data)) st := by
-  have hst : StackOk m0 1344 := hpre.1
-  have hn : n m0 ≤ 158 := hpre.2.1
-  have hoff : OffStack m0 (out m0) (8 * cap m0) 1344 := hpre.2.2.2.2.2.1
+  have hst : StackOk m0 864 := hpre.1
+  have hn : n m0 ≤ 99 := hpre.2.1
+  have hoff : OffStack m0 (out m0) (8 * cap m0) 864 := hpre.2.2.2.2.2.1
   have hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0) := hpre.2.2.2.2.1.2
-  have hsoff : OffStack m0 (reg m0 .rdi) (8 * n m0) 1344 := hpre.2.2.2.1
+  have hsoff : OffStack m0 (reg m0 .rdi) (8 * n m0) 864 := hpre.2.2.2.1
   have hsno : NativeRustcVm.NoWrap (reg m0 .rdi) (8 * n m0) := hpre.2.2.1.2
   have hfnw := fb_noWrap hst
   have hno' := hno
@@ -129,11 +129,11 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   simp only [PcOk] at hpc1
   obtain ⟨hy, hno1⟩ := pc_of (P := 8 * n m0 = 8 * j) hpc1 (by
     rw [eq_eval]
-    have e1 : ((Sym.reg .rbp).eval (frameEnv m0 st.data 1328 [] (fun _ ↦ 0) 0)).toNat =
+    have e1 : ((Sym.reg .rbp).eval (frameEnv m0 st.data 848 [] (fun _ ↦ 0) 0)).toNat =
         8 * n m0 := by
       show (reg st.data .rbp).toNat = _
       rw [hL.rbp, lit_toNat (by omega)]
-    have e2 : ((Sym.reg .rsi).eval (frameEnv m0 st.data 1328 [] (fun _ ↦ 0) 0)).toNat =
+    have e2 : ((Sym.reg .rsi).eval (frameEnv m0 st.data 848 [] (fun _ ↦ 0) 0)).toNat =
         8 * j := hL.rsi
     rw [e1, e2])
   by_cases hj : j = n m0
@@ -145,17 +145,17 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   have hi : (ord m0)[j] < n m0 := ord_lt hjo
   generalize hidef : (ord m0)[j] = i at hi
   -- `b19`: `i = order[j]`
-  have hm19 : Match (frameEnv m0 st1.data 1328 [] (fun _ ↦ 0) 0) ordS st1.data :=
+  have hm19 : Match (frameEnv m0 st1.data 848 [] (fun _ ↦ 0) 0) ordS st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb1.fr.rsp_eval, trivial⟩ trivial
-      ⟨by show (reg st1.data .rsi).toNat < 1264; rw [hsi1]; omega, trivial⟩ trivial
+      ⟨by show (reg st1.data .rsi).toNat < 792; rw [hsi1]; omega, trivial⟩ trivial
   obtain ⟨hok19, hmem19, hcx19, hK19⟩ := ok_b19
   refine run0 hst (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun
     (hno1 (by omega)) hb1 hm19 hok19 fun st2 hm2 hpc2 hb2 ↦ ?_
   have hwf19 := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hb1 hst (by decide)
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf19 hmem19
-  have hld : (Sym.loadx 0 16 (.reg .rsi) 8).eval (frameEnv m0 st1.data 1328 [] (fun _ ↦ 0) 0) =
+  have hld : (Sym.loadx 0 8 (.reg .rsi) 8).eval (frameEnv m0 st1.data 848 [] (fun _ ↦ 0) 0) =
       i.toUInt64.toBitVec := by
-    show (frameEnv m0 st1.data 1328 [] (fun _ ↦ 0) 0).load 0 (16 + (reg st1.data .rsi).toNat)
+    show (frameEnv m0 st1.data 848 [] (fun _ ↦ 0) 0).load 0 (8 + (reg st1.data .rsi).toNat)
       8 = _
     have hw := ord_word hordw1 hjo
     rw [ob_add, hidef] at hw
@@ -175,7 +175,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   simp only [PcOk] at hpc2
   obtain ⟨-, hno2⟩ := pc_of (P := ¬ i < cap m0) hpc2 (by
     rw [SBool.eval, ult_eval, decide_not]
-    have e1 : ((Sym.reg .rbx).eval (frameEnv m0 st1.data 1328 [] (fun _ ↦ 0) 0)).toNat =
+    have e1 : ((Sym.reg .rbx).eval (frameEnv m0 st1.data 848 [] (fun _ ↦ 0) 0)).toNat =
         cap m0 := congrArg BitVec.toNat hR1.rbx
     rw [hld, hi64, e1])
   -- `b20`: `offsets[i] = total`
@@ -185,10 +185,10 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
   have hfo := apart_fr hst hoff
   unfold NativeRustcVm.Apart at hfo
-  have hapf : NativeRustcVm.Apart (stackBelow m0 1328) (1328 + 8)
+  have hapf : NativeRustcVm.Apart (stackBelow m0 848) (848 + 8)
       (out m0 + BitVec.ofNat 64 (8 * i)) 8 := by
     unfold NativeRustcVm.Apart; rw [toNat_off (by omega)]; omega
-  have hm20 : Match (frameEnv m0 st2.data 1328 [(out m0 + BitVec.ofNat 64 (8 * i), 8)]
+  have hm20 : Match (frameEnv m0 st2.data 848 [(out m0 + BitVec.ofNat 64 (8 * i), 8)]
       (fun _ ↦ 0) 0) (oneS .r14 .rcx) st2.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb2.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨?_, trivial⟩
@@ -206,14 +206,14 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     sameOutside_region hwf3 hm3 (r := 1) rfl hws20
   have hw3 := wordAt_write hm3 (r := 1) (o := 0) rfl (by decide)
     (fun t ht ↦ by simpa using hw20 t ht)
-  have hv3 : ((Sym.reg .rdx).eval (frameEnv m0 st2.data 1328
+  have hv3 : ((Sym.reg .rdx).eval (frameEnv m0 st2.data 848
       [(out m0 + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = (P m0 j).2 := hdx2
   rw [off_zero, u64_of hv3] at hw3
   have hout3 : OutAt m0 (j + 1) st3.data.dmem := by
     rw [hd2] at hs3
     exact hout1.step hjo hno hcap (hidef ▸ hw3) (hidef ▸ hs3)
   have hX3 : ∀ q, NativeRustcVm.InRange (out m0 + BitVec.ofNat 64 (8 * i)) 8 q →
-      ¬ NativeRustcVm.InRange (stackBelow m0 1328) (1328 + 8) q := fun q h ↦
+      ¬ NativeRustcVm.InRange (stackBelow m0 848) (848 + 8) q := fun q h ↦
     R_not_frame hst hoff hno (R_sub hno (by omega) h)
   have hordw3 : WordsAt st3.data.dmem (ob m0) (natWords (ord m0)) := by
     rw [hd2] at hs3
@@ -229,9 +229,9 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   simp only [PcOk] at hpc3
   obtain ⟨-, hno3⟩ := pc_of (P := ¬ i < n m0) hpc3 (by
     rw [SBool.eval, ult_eval, decide_not]
-    have e1 : ((Sym.reg .rcx).eval (frameEnv m0 st2.data 1328
+    have e1 : ((Sym.reg .rcx).eval (frameEnv m0 st2.data 848
         [(out m0 + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = i := hcx2
-    have e2 : ((Sym.reg .r15).eval (frameEnv m0 st2.data 1328
+    have e2 : ((Sym.reg .r15).eval (frameEnv m0 st2.data 848
         [(out m0 + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = n m0 :=
       congrArg BitVec.toNat hR2.r15
     rw [e1, e2])
@@ -242,11 +242,11 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
   have hfs := apart_fr hst hsoff
   unfold NativeRustcVm.Apart at hfs
-  have hsf : NativeRustcVm.Apart (stackBelow m0 1328) (1328 + 8)
+  have hsf : NativeRustcVm.Apart (stackBelow m0 848) (848 + 8)
       (reg m0 .rdi + BitVec.ofNat 64 (8 * i)) 8 := by
     unfold NativeRustcVm.Apart; rw [toNat_off (by omega)]; omega
   have hwf21 := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb3 hst (by decide) hsa hsn hsf
-  have hm21 : Match (frameEnv m0 st3.data 1328 [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)]
+  have hm21 : Match (frameEnv m0 st3.data 848 [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)]
       (fun _ ↦ 0) 0) (oneS .r12 .rcx) st3.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb3.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨?_, trivial⟩
@@ -260,9 +260,9 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     (hno3 (by omega)) hm21 fun st4 hm4 hpc4 ↦ ?_
   have hb4 : B m0 8 st4.data := hb3.of_read hwf21 hm4 hok21 slots_le hmem21
   have hd4 : st4.data.dmem = st3.data.dmem := hm4.dmem_eq hwf21 hmem21
-  have hsz : ((Sym.load 1 0 8).eval (frameEnv m0 st3.data 1328
+  have hsz : ((Sym.load 1 0 8).eval (frameEnv m0 st3.data 848
       [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)] (fun _ ↦ 0) 0)).toNat = size m0 i := by
-    show ((frameEnv m0 st3.data 1328 [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)]
+    show ((frameEnv m0 st3.data 848 [(reg m0 .rdi + BitVec.ofNat 64 (8 * i), 8)]
       (fun _ ↦ 0) 0).load 1 0 8).toNat = _
     rw [Arrays.load8_eq]
     show (wordOf st3.data.dmem (reg m0 .rdi + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 0)).toNat
@@ -294,10 +294,10 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   refine step0 hst (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b17 nofun
     ((hy4 h63).trans (hp.label NativeRustcVmX64.Vm.StackOffsets.label_19_at)) hb4 hok17 hmem17 fun st5 hm5 hpc5 hb5 hd5 ↦ ?_
   have hshl : ((Sym.bin .shl .W64 (.lit 1) (.reg .rcx)).eval
-      (frameEnv m0 st4.data 1328 [] (fun _ ↦ 0) 0)).toNat = 2 ^ size m0 i := by
+      (frameEnv m0 st4.data 848 [] (fun _ ↦ 0) 0)).toNat = 2 ^ size m0 i := by
     show (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg st4.data .rcx)).toNat = _
     rw [shl1 _ (by rw [hcx4]; omega), hcx4]
-  have hdx4' : ((Sym.reg .rdx).eval (frameEnv m0 st4.data 1328 [] (fun _ ↦ 0) 0)).toNat =
+  have hdx4' : ((Sym.reg .rdx).eval (frameEnv m0 st4.data 848 [] (fun _ ↦ 0) 0)).toNat =
       (P m0 j).2 := hdx4
   simp only [PcOk] at hpc5
   obtain ⟨hy5, hno5⟩ := pc_of (P := 2 ^ 64 ≤ 2 ^ size m0 i + (P m0 j).2) hpc5 (by

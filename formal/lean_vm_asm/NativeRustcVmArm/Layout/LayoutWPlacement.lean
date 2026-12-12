@@ -33,7 +33,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       (LayoutWPlacementPost L) := by
   rintro m ⟨hc, hL, hmap, hnw⟩
   have hcs : m.regs.X1.toNat < L.placements.size := by rw [hL.placements_size]; exact hc
-  have hc158 : m.regs.X1.toNat < 158 := hc
+  have hc194 : m.regs.X1.toNat < 194 := hc
   have hP := hL.placements _ hcs
   have hpl := placement_eq L hcs
   generalize L.placements[m.regs.X1.toNat] = o at hP hpl

@@ -37,7 +37,7 @@ theorem PlacementWAt.of_same {p : Option LeanVM.Protocol.Verifier.Placement}
 /-- **The layout** over bytes that stayed the same. -/
 theorem LayoutWAt.of_same {L : LayoutW} (h : LayoutWAt d a L) (hs : Same d d' a layoutBytes) :
     LayoutWAt d' a L := by
-  have hb : layoutBytes = 3920 := rfl
+  have hb := layoutBytes_eq
   have hp : placementBytes = 24 := rfl
   obtain ⟨h1, h2, h3, h4, h5, h6, hl1, hl2, h7, h8, h9, ⟨rows, hr1, hr2, hr3, hr4⟩, h10, h11⟩ := h
   refine ⟨h1, WordAt.of_same h2 hs (by omega), h3,
@@ -47,7 +47,7 @@ theorem LayoutWAt.of_same {L : LayoutW} (h : LayoutWAt d a L) (hs : Same d d' a 
     WordsAt.of_same h9 (hs.sub (o := 32) (k := 48) (by omega)) (by simp [h7, nTables]),
     ⟨rows, hr1, hr2, WordsAt.of_same hr3 (hs.sub (o := 80) (k := 48) (by omega))
       (by simp [hr1, nTables]), hr4⟩, h10, fun c hc ↦ ?_⟩
-  have hc' : c < 158 := by rw [h10] at hc; exact hc
+  have hc' : c < 194 := by rw [h10] at hc; exact hc
   exact PlacementWAt.of_same (h11 c hc) (hs.sub (o := 128 + placementBytes * c) (k := 24)
     (by rw [hp]; omega))
 
@@ -72,11 +72,11 @@ theorem EWsAt.of_same {xs : List EW} {n : Nat} (h : EWsAt d a xs) (hs : Same d d
 theorem TermWAt.of_same {t : TermW} (h : TermWAt d a t) (hs : Same d d' a termBytes) :
     TermWAt d' a t where
   degree_le := h.degree_le
-  degree := WordAt.of_same h.degree hs (by decide)
+  degree := BytesAt.of_same h.degree hs (by simp [shortBytes, length_wordBytes, termBytes])
   cols_lt := h.cols_lt
-  cols i hi := WordAt.of_same (h.cols i hi) (hs.sub (o := 8 + 8 * i) (k := 8)
-    (by have := h.degree_le; unfold termBytes; omega)) (Nat.le_refl _)
-  coeff := EWAt.of_same h.coeff (hs.sub (o := 24) (k := 16) (by decide)) (Nat.le_refl _)
+  cols i hi := BytesAt.of_same (h.cols i hi) (hs.sub (o := 2 + 2 * i) (k := 2)
+    (by have := h.degree_le; unfold termBytes; omega)) (by simp [shortBytes, length_wordBytes])
+  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 16) (by decide)) (Nat.le_refl _)
 
 /-- A form over bytes that stayed the same. -/
 theorem FormBufAt.of_same {f : FormW} (h : FormBufAt d a f) (hs : Same d d' a formBufBytes) :
@@ -93,24 +93,24 @@ theorem FormBufAt.of_same {f : FormW} (h : FormBufAt d a f) (hs : Same d d' a fo
 /-- **The bus's result** over bytes that stayed the same. -/
 theorem BusWAt.of_same {r : BusResultW} (h : NativeRustcVm.Bus.BusWAt d a r)
     (hs : Same d d' a NativeRustcVm.Bus.busBytes) : NativeRustcVm.Bus.BusWAt d' a r := by
-  have hb : NativeRustcVm.Bus.busBytes = 108864 := rfl
-  have hf : formBufBytes = 5928 := rfl
+  have hb := NativeRustcVm.Bus.busBytes_eq
+  have hf := formBufBytes_eq
   refine ⟨h.forms_size, h.row_size, fun t ht s hs' ↦ ?_, ?_, h.totals_size, ?_,
-    BufEWAt.of_same h.bytecode_point (hs.sub (o := 107768) (k := 1080) (by rw [hb]; omega))
+    BufEWAt.of_same h.bytecode_point (hs.sub (o := 105320) (k := 1080) (by rw [hb]; omega))
       (by decide),
-    EWAt.of_same h.bytecode_value (hs.sub (o := 108848) (k := 16) (by rw [hb])) le_rfl⟩
+    EWAt.of_same h.bytecode_value (hs.sub (o := 106400) (k := 16) (by rw [hb])) le_rfl⟩
   · have h1 := h.row_size t ht
     have h2 := h.forms_size
     exact FormBufAt.of_same (h.forms t ht s hs') (hs.sub (by rw [hb, hf]; unfold nTables at h2; omega))
   · obtain ⟨hle, hw, he⟩ := h.point
     have hl : r.point.toList.length ≤ 63 := hle
-    refine ⟨hle, WordAt.of_same hw (hs.sub (o := 106704) (k := 8) (by rw [hb]; omega)) le_rfl,
+    refine ⟨hle, WordAt.of_same hw (hs.sub (o := 104256) (k := 8) (by rw [hb]; omega)) le_rfl,
       EWsAt.of_same he ?_ (Nat.le_refl _)⟩
-    · have := hs.sub (o := 106704 + 8) (k := 16 * r.point.toList.length) (by rw [hb]; omega)
+    · have := hs.sub (o := 104256 + 8) (k := 16 * r.point.toList.length) (by rw [hb]; omega)
       simp only [off] at this ⊢
       rwa [← addr_add_add] at this
   · have hl : r.totals.toList.length = 3 := by simp [h.totals_size]
-    exact EWsAt.of_same h.totals (hs.sub (o := 107720) (k := 48) (by rw [hb]; omega)) (by omega)
+    exact EWsAt.of_same h.totals (hs.sub (o := 105272) (k := 48) (by rw [hb]; omega)) (by omega)
 
 /-- **The tables' points and evaluations** over bytes that stayed the same. -/
 theorem TableEvalsAt.of_same {ev : Array (Array EW × Array EW)} (h : TableEvalsAt d a ev)
@@ -121,7 +121,7 @@ theorem TableEvalsAt.of_same {ev : Array (Array EW × Array EW)} (h : TableEvals
     hs.sub (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
   obtain ⟨hp, hv⟩ := h.2 i hi
   exact ⟨BufEWAt.of_same hp hsi (by decide),
-    BufEWAt.of_same hv (hsi.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
+    BufEWAt.of_same hv (hsi.sub (o := valuesOff) (k := 8 + 16 * widthCap) (by decide)) (by decide)⟩
 
 end
 

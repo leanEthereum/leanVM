@@ -19,6 +19,8 @@ open NativeRustcX64 (dataAt)
 
 /-- **Each item's bytes in the program's data.** -/
 public theorem data_eq : ∀ t : Item, dataAt (itemLabel t) Vm.rodata = some t.bytes
+  | .keccakOutputWindows => data_keccakOutputWindows
+  | .keccakInputWindows => data_keccakInputWindows
   | .rmfeProject => data_rmfeProject
   | .keccakRC => data_keccakRC
   | .keccakRho => data_keccakRho
@@ -35,6 +37,6 @@ public theorem data_eq : ∀ t : Item, dataAt (itemLabel t) Vm.rodata = some t.b
   | .forms => data_forms
   | .terms => data_terms
   | .keccakSlot => data_keccakSlot
-  | .keccakOutput => data_keccakOutput
+  | .keccakVirtual => data_keccakVirtual
 
 end NativeRustcVmX64.Rodata

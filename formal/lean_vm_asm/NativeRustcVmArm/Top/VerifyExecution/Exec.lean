@@ -7,7 +7,7 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyExecution
 /-!
 # `verify_execution`'s blocks, run by the symbolic executor
 
-The 112-byte frame holds saved registers from byte 32 on, the stacked-opening argument at
+The 128-byte frame holds saved registers from byte 32 on, the stacked-opening argument at
 SP, and the program evaluation's result at SP + 8. `entryS` describes the frame and the program
 header read by the prologue. `callS` describes the frame (SP) and the working area's first 80
 bytes (X20), which supply the stack dimensions and Keccak log-height. `frameS` describes the
@@ -21,25 +21,25 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 @[expose] public section
 
 /-- At the entry: the frame (region 0) and the program header (region 1, X1). -/
-def entryS : SState := init [(112, true), (40, false)] (.ptr 0 112) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(128, true), (40, false)] (.ptr 0 128) [(.X1, .ptr 1 0)]
 
 /-- Between the calls: the frame (region 0, SP) and the work header (region 1, X20). -/
-def callS : SState := init [(112, true), (80, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def callS : SState := init [(128, true), (80, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 /-- The frame (region 0, SP). -/
-def frameS : SState := init [(112, true)] (.ptr 0 0)
+def frameS : SState := init [(128, true)] (.ptr 0 0)
 
 /-- The prologue's slots in the frame. -/
 def slots : List (Nat × XReg) :=
-  [(32, .X30), (40, .X27), (48, .X26), (56, .X25), (64, .X24), (72, .X23), (80, .X22),
-    (88, .X21), (96, .X20), (104, .X19)]
+  [(32, .X30), (48, .X28), (56, .X27), (64, .X26), (72, .X25), (80, .X24), (88, .X23),
+    (96, .X22), (104, .X21), (112, .X20), (120, .X19)]
 
 /-- The callee-saved registers outside the slots. -/
-def nonslots : List XReg := [.X28, .X29]
+def nonslots : List XReg := [.X29]
 
 /-- The registers kept between calls: the program pointer and length, the work pointer, and the
 callee-saved registers outside the slots. -/
-def kept : List XReg := [.X19, .X20, .X21, .X28, .X29]
+def kept : List XReg := [.X19, .X20, .X21, .X29]
 
 end
 
@@ -72,7 +72,7 @@ public theorem b0_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by
   decide +kernel
 
-public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 112 := by
+public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 128 := by
   decide +kernel
 
 public theorem b0_regs : ∀ r ∈ nonslots, (after b0 entryS).reg r = some (.reg r) := by
@@ -96,10 +96,10 @@ public theorem b18_keeps : keepsRegs callS (after b18 callS) kept = true ∧
   decide +kernel
 
 public theorem b18_arg : ∀ i < 8,
-    findWrite 0 i (after b18 callS).mem = some (.ptr 1 227632, i) := by
+    findWrite 0 i (after b18 callS).mem = some (.ptr 1 229504, i) := by
   decide +kernel
 
-public theorem b24_restores : restores slots 112 (after b24 frameS) = true ∧
+public theorem b24_restores : restores slots 128 (after b24 frameS) = true ∧
     (after b24 frameS).mem = [] := by
   decide +kernel
 

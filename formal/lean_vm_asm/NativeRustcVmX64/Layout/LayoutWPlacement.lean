@@ -36,7 +36,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
       (LayoutWPlacementPost L) := by
   rintro m ⟨hst, hc, hL, hmap, hnw⟩
   have hcs : (reg m .rsi).toNat < L.placements.size := by rw [hL.placements_size]; exact hc
-  have hc158 : (reg m .rsi).toNat < 158 := hc
+  have hc158 : (reg m .rsi).toNat < 194 := hc
   have hP := hL.placements _ hcs
   have hpl := placement_eq L hcs
   generalize L.placements[(reg m .rsi).toNat] = o at hP hpl

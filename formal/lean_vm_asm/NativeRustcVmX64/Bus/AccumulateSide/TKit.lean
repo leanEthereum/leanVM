@@ -7,8 +7,8 @@ public import NativeRustcVmX64.Bus.AccumulateSide.FactsT
 # `accumulate_side`: what the table loop's turn needs (x86-64)
 
 Memory: the forms and the frame's `FormBuf` kept by a block writing the frame below its offset
-`6056` (`forms_run`, `fbuf_run`) and by a callee changing its stack, a part of the frame below
-`6056` and outputs apart from the frame (`forms_call`, `fbuf_call`). The data: block `j`'s words
+`5920` (`forms_run`, `fbuf_run`) and by a callee changing its stack, a part of the frame below
+`5920` and outputs apart from the frame (`forms_call`, `fbuf_call`). The data: block `j`'s words
 (`block_words`), `TABLES`' and `PADDING`'s (`tables_word`, `padding_slice`), `padding_weight`
 of the rows modulo `2 ^ 64` (`paddingWeight_mod64`). The model: block `j` (`BA_getD`), its form
 (`blockForm_coords`), the forms' shape and fit (`sta_shape`, `slot_fits`).
@@ -162,7 +162,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
   let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat
   let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
-  change start + len < 154 at hbound
+  change start + len < 190 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat := by
     decide +kernel
@@ -173,7 +173,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
     have hlen := congrArg List.length hdata
     simp only [List.length_take, List.length_drop, padding_length, Array.length_toList] at hlen
     omega
-  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 2448 := by decide +kernel
+  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 3024 := by decide +kernel
   have hpad : NativeRustcVm.EWsAt m.dmem (rodataAddr .padding) NativeRustcVm.Data.padding :=
     hr.bytesAt .padding
   have hw := (hpad.drop start).take len

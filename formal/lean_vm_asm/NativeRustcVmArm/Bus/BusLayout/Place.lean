@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Bus.BusLayout.Keep
 
 A turn from `.LBusLayout_11` (`place_step`): `b14` reads size and offset `j`; a framework block's
 placement (`j < nf`) is pushed by `b15`, `b16` (`push_fw`), a table block's by `b17`, `b18`
-(`push_tb`, the tables' count at `936`); `b13` (`b13_step`) leaves for `.LBusLayout_17` after the
+(`push_tb`, the tables' count at `1000`); `b13` (`b13_step`) leaves for `.LBusLayout_17` after the
 last (`PEnd`), else back to the head.
 -/
 
@@ -31,11 +31,11 @@ structure PMid (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   x19 : st.regs.getXReg .X19 = m0.regs.X0
   x8 : (st.regs.getXReg .X8).toNat = j
   x9 : (st.regs.getXReg .X9).toNat = min (j + 1) (nf m0)
-  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 888
-  x11 : (st.regs.getXReg .X11).toBitVec = fa m0 944
+  x10 : (st.regs.getXReg .X10).toBitVec = fa m0 952
+  x11 : (st.regs.getXReg .X11).toBitVec = fa m0 1008
   x20 : (st.regs.getXReg .X20).toNat = nf m0
   x21 : (st.regs.getXReg .X21).toNat = nf m0 + bl.length
-  x22 : (st.regs.getXReg .X22).toBitVec = fa m0 440
+  x22 : (st.regs.getXReg .X22).toBitVec = fa m0 472
   x23 : (st.regs.getXReg .X23).toBitVec = fa m0 8
 
 theorem eval_reg_eq [Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {r : XReg} {n : Nat}
@@ -110,8 +110,8 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) ∧ PMid L bl m0 j st'.data) st := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 1840 ≤ busLayoutStack := by decide
-  have hF' : 1840 ≤ m0.regs.SP.toNat := by omega
+  have hF : 1968 ≤ busLayoutStack := by decide
+  have hF' : 1968 ≤ m0.regs.SP.toNat := by omega
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hn := pre_n hpre
   -- `b15`: below three framework blocks.
@@ -127,10 +127,10 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     rw [eval_ult_lit _ _ _ .X9 (by decide), hI.x9]
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq]
     omega)
-  -- `b16`: the placement's words at `888 + 16 j`.
-  have hwf2 := Bus.wf_frame (F := 1840) hS hF hfr1.kept
+  -- `b16`: the placement's words at `952 + 16 j`.
+  have hwf2 := Bus.wf_frame (F := 1968) hS hF hfr1.kept
   have hx9 : (st1.data.regs.getXReg .X9).toNat = j := by rw [K1 .X9 (by simp), hI.x9]; omega
-  have hm2 : Match (Env.ofMachine st1.data [(fb m0, 1840)]) sF16 st1.data :=
+  have hm2 : Match (Env.ofMachine st1.data [(fb m0, 1968)]) sF16 st1.data :=
     match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned hS hF rfl, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
             Option.getD_some]; rw [hfr1.sp]; simp)
@@ -148,12 +148,12 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by decide)) (by decide) hall
   have K2 : Bus.KeepRegs [.X8, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st1.data st2.data :=
     KeepRegs.of_block' hm2 hm2' rfl
-  have hX9 := eval_reg_eq (rs := [(fb m0, 1840)]) hx9 (by omega)
-  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 888 ∨ 936 ≤ o → o + 8 ≤ 1840 →
+  have hX9 := eval_reg_eq (rs := [(fb m0, 1968)]) hx9 (by omega)
+  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 952 ∨ 1000 ≤ o → o + 8 ≤ 1968 →
       WordAt st.data.dmem (fa m0 o) w → WordAt st2.data.dmem (fa m0 o) w :=
     fun ho ho' h ↦ keep_out hm2' hwf2 rfl hF' (by decide) (by decide) hall ho' ho
       (by rw [Env.ofMachine_mem0, hd1]; exact h)
-  have hmem : (Env.ofMachine st1.data [(fb m0, 1840)]).mem0 = st.data.dmem := hd1
+  have hmem : (Env.ofMachine st1.data [(fb m0, 1968)]).mem0 = st.data.dmem := hd1
   have hpart : Part st2.data.dmem L bl m0 (j + 1) := by
     obtain ⟨hdep, htl, hfw, -⟩ := hI.part
     refine ⟨hko (by omega) (by omega) hdep, ?_, fun j' hj' ↦ ?_, fun j' hj' ↦ by omega⟩
@@ -162,18 +162,18 @@ theorem push_fw (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       · subst hjj
         refine pa_mk (pre_P_ok hpre j').1 (pre_P_ok hpre j').2 ?_ ?_
         · have h := slot_new hm2' rfl (by omega) (hlo j' (by omega)) hX9
-          rw [show UInt64.ofBitVec ((Sym.reg .X13).eval (Env.ofMachine st1.data [(fb m0, 1840)])) =
+          rw [show UInt64.ofBitVec ((Sym.reg .X13).eval (Env.ofMachine st1.data [(fb m0, 1968)])) =
             ((S L bl m0).getD j' 0).toUInt64 by
               show UInt64.ofBitVec (st1.data.regs.getXReg .X13).toBitVec = _
               rw [K1 .X13 (by simp), h13]] at h
           exact h
         · have h := slot_new hm2' rfl (by omega) (hhi j' (by omega)) hX9
-          rw [show UInt64.ofBitVec ((Sym.reg .X12).eval (Env.ofMachine st1.data [(fb m0, 1840)])) =
+          rw [show UInt64.ofBitVec ((Sym.reg .X12).eval (Env.ofMachine st1.data [(fb m0, 1968)])) =
             ((O L bl m0).1.getD j' 0).toUInt64 by
               show UInt64.ofBitVec (st1.data.regs.getXReg .X12).toBitVec = _
               rw [K1 .X12 (by simp), h12]] at h
           exact h
-      · have hne : (Sym.reg .X9).eval (Env.ofMachine st1.data [(fb m0, 1840)]) ≠
+      · have hne : (Sym.reg .X9).eval (Env.ofMachine st1.data [(fb m0, 1968)]) ≠
             BitVec.ofNat 64 j' := by
           rw [hX9]; exact ofNat_ne (by omega) (by omega) (Ne.symm hjj)
         refine pa_move (hfw j' (by omega)) (fun h ↦ ?_) (fun h ↦ ?_)

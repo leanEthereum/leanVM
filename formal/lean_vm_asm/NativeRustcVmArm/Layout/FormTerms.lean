@@ -8,8 +8,8 @@ public import NativeRustcVm.Layout.Forms
 /-!
 # `form_terms`
 
-One environment, region 0 `FORMS` at its label. A form above `592` (`b0`'s branch, `b2`): the
-empty slice, and `formAt` is empty there (`593` forms). Else `b1` loads the form's span
+One environment, region 0 `FORMS` at its label. A form above `634` (`b0`'s branch, `b2`): the
+empty slice, and `formAt` is empty there (`635` forms). Else `b1` loads the form's span
 (`forms_words`), which lies in `TERMS` (`formStart_add_le`), and returns its terms
 (`termsAt_formAt`).
 -/
@@ -22,7 +22,7 @@ open NativeRustcVm.Transcript (off)
 
 public section
 
-theorem formAt_of_ge {i : Nat} (h : 593 ≤ i) : formAt i = #[] := by
+theorem formAt_of_ge {i : Nat} (h : 635 ≤ i) : formAt i = #[] := by
   unfold formAt
   rw [List.getElem?_eq_none (by rw [allForms_length]; exact h)]
   rfl
@@ -37,10 +37,10 @@ theorem size_formAt {i : Nat} (h : i < NativeRustcVm.Data.allForms.length) :
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
 
-/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `770`. -/
-theorem span_ult (s l : Nat) (h : s + l ≤ 769) :
+/-- `b1`'s checks pass on a span inside `TERMS`: its end does not wrap, and is below `983`. -/
+theorem span_ult (s l : Nat) (h : s + l ≤ 982) :
     (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 s) = false ∧
-      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 770) = true := by
+      (BitVec.ofNat 64 l + BitVec.ofNat 64 s).ult (BitVec.ofNat 64 983) = true := by
   have hl : (BitVec.ofNat 64 l + BitVec.ofNat 64 s).toNat = l + s := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   constructor
@@ -65,7 +65,7 @@ theorem formTerms_spec (hp : Placed code k) :
   change BytesAt m.dmem (rodataAddr .terms) (NativeRustcVm.Data.terms.flatMap Term.bytes) at hT
   change NativeRustcVm.NoWrap _ (NativeRustcVm.Data.forms.flatMap Span.bytes).length at hFn
   rw [length_forms_bytes] at hFn
-  let env := Env.ofMachine m [(rodataAddr .forms, 9488)]
+  let env := Env.ofMachine m [(rodataAddr .forms, 10160)]
   have hwf : env.WF := Env.wf_of
     ⟨⟨by have := NativeRustcVm.BytesAt.mapped (d := m.dmem) hF; rwa [length_forms_bytes] at this,
       hFn⟩, trivial⟩
@@ -78,17 +78,17 @@ theorem formTerms_spec (hp : Placed code k) :
   simp only [PcOk] at hpc
   sym_simp at hpc
   have hx0 : env.regs .X0 = m.regs.X0.toBitVec := rfl
-  by_cases hi : 592 < m.regs.X0.toNat
+  by_cases hi : 634 < m.regs.X0.toNat
   · -- `b2`: the empty slice.
-    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 592)) &&
-        !(m.regs.X0.toBitVec == BitVec.ofNat 64 592)) = true := by
+    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 634)) &&
+        !(m.regs.X0.toBitVec == BitVec.ofNat 64 634)) = true := by
       simp only [BitVec.ult, BitVec.toNat_ofNat, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
         Bool.not_true, decide_eq_false_iff_not, beq_eq_false_iff_ne]
-      refine ⟨by show ¬ m.regs.X0.toNat < 592 % 2 ^ 64; omega, fun he ↦ ?_⟩
+      refine ⟨by show ¬ m.regs.X0.toNat < 634 % 2 ^ 64; omega, fun he ↦ ?_⟩
       have := congrArg BitVec.toNat he
       simp only [BitVec.toNat_ofNat] at this
       show False
-      have : m.regs.X0.toNat = 592 := this
+      have : m.regs.X0.toNat = 634 := this
       omega
     simp only [hx0, hc, ↓reduceIte] at hpc
     rw [hp.label (j := NativeRustcVmArm.Vm.FormTerms.b2Offset) NativeRustcVmArm.Vm.FormTerms.label_2_at] at hpc
@@ -107,20 +107,20 @@ theorem formTerms_spec (hp : Placed code k) :
     · exact Match.saved hm hm2 hwf rfl (by decide)
   · -- `b1`: the form's span.
     have hi' : m.regs.X0.toNat < NativeRustcVm.Data.allForms.length := by rw [allForms_length]; omega
-    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 592)) &&
-        !(m.regs.X0.toBitVec == BitVec.ofNat 64 592)) = false := by
+    have hc : (!(m.regs.X0.toBitVec.ult (BitVec.ofNat 64 634)) &&
+        !(m.regs.X0.toBitVec == BitVec.ofNat 64 634)) = false := by
       simp only [BitVec.ult, BitVec.toNat_ofNat, Bool.and_eq_false_imp, Bool.not_eq_eq_eq_not,
         Bool.not_true, decide_eq_false_iff_not, Bool.not_false, beq_iff_eq]
       intro h
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_ofNat]
-      show m.regs.X0.toNat = 592 % 2 ^ 64
-      have : ¬ m.regs.X0.toNat < 592 % 2 ^ 64 := h
+      show m.regs.X0.toNat = 634 % 2 ^ 64
+      have : ¬ m.regs.X0.toNat < 634 % 2 ^ 64 := h
       omega
     simp only [hx0, hc, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [NativeRustcVmArm.Vm.FormTerms.b0_length, NativeRustcVmArm.Vm.FormTerms.b0Length] at hpc
     have hm1' : Match env S1 st.data := by
-      have := hm1.addBound (x := .reg .X0) (n := 593) (by show m.regs.X0.toNat < 593; omega)
+      have := hm1.addBound (x := .reg .X0) (n := 635) (by show m.regs.X0.toNat < 635; omega)
       rwa [← after_eq run_b0] at this
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf hpc hm1'
       fun st2 hm2 hpc2 ↦ .done _ ?_
@@ -150,11 +150,11 @@ theorem formTerms_spec (hp : Placed code k) :
         off]
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, termBytes]
-      rw [show (rodataAddr .terms) = (Labels.label NativeRustcVmArm.Vm.Symbols.rodata14Label).toBitVec
+      rw [show (rodataAddr .terms) = (Labels.label NativeRustcVmArm.Vm.Symbols.rodata16Label).toBitVec
         from rfl]
-      show (formStart m.regs.X0.toNat % 2 ^ 64 * (40 % 2 ^ 64) % 2 ^ 64 +
+      show (formStart m.regs.X0.toNat % 2 ^ 64 * (24 % 2 ^ 64) % 2 ^ 64 +
           (rodataAddr .terms).toNat) % 2 ^ 64 =
-        ((rodataAddr .terms).toNat + 40 * formStart m.regs.X0.toNat % 2 ^ 64) % 2 ^ 64
+        ((rodataAddr .terms).toNat + 24 * formStart m.regs.X0.toNat % 2 ^ 64) % 2 ^ 64
       omega
     have hdm : st2.data.dmem = m.dmem := hm2.dmem_eq hwf rfl
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

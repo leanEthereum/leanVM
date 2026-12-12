@@ -11,28 +11,7 @@ Each item of `NativeRustcVmX64.Vm.rodata` is at its label (`itemLabel`, `rodataA
 `RodataAt m n` says every item's bytes are there, not wrapping around, apart from the `n` bytes
 below RSP and the return address at RSP (the `n + 8` bytes from `stackBelow m n`, those `StackOk`
 maps): the precondition of a function reading the data. The program's read-only data is the
-AArch64 program's, directive for directive, so the labels are the same arrays
-(`NativeRustcVmArm.itemLabel`'s table):
-
-| label `.Lanon.a75d6d9e6a8990b4224ef13f18552af8.` | array |
-|---|---|
-| `0` | `RMFE_PROJECT` |
-| `1` | `KECCAK_RC` |
-| `2` | `KECCAK_RHO` |
-| `3` | `TUPLES` |
-| `4` | `TABLES` |
-| `5` | `PADDING` |
-| `6` | `PUSH_BLOCKS` |
-| `7` | `PULL_BLOCKS` |
-| `8` | `COUNT_BLOCKS` |
-| `9` | `&[ONE]` (`bus.rs`) |
-| `10` | `PER_CHALLENGE` (`whir.rs`) |
-| `11` | `QUERY_TABLE` |
-| `12` | `QUERY_LEVELS` |
-| `13` | `FORMS` |
-| `14` | `TERMS` |
-| `15` | `KECCAK_SLOT` |
-| `16` | `KECCAK_OUTPUT` |
+AArch64 program's, directive for directive, with the same item order (`Item.all`).
 
 That the program's data is exactly these bytes: `NativeRustcVmX64.Rodata.data_eq`
 (`NativeRustcVmX64/Rodata/Items.lean`).
@@ -46,23 +25,25 @@ open NativeRustcX64 NativeRustcVm.Data
 
 /-- Each item's label in the x86-64 program. -/
 def itemLabel : Item → Label
-  | .rmfeProject => NativeRustcVmX64.Vm.Symbols.rodata0Label
-  | .keccakRC => NativeRustcVmX64.Vm.Symbols.rodata1Label
-  | .keccakRho => NativeRustcVmX64.Vm.Symbols.rodata2Label
-  | .tuples => NativeRustcVmX64.Vm.Symbols.rodata3Label
-  | .tables => NativeRustcVmX64.Vm.Symbols.rodata4Label
-  | .padding => NativeRustcVmX64.Vm.Symbols.rodata5Label
-  | .pushBlocks => NativeRustcVmX64.Vm.Symbols.rodata6Label
-  | .pullBlocks => NativeRustcVmX64.Vm.Symbols.rodata7Label
-  | .countBlocks => NativeRustcVmX64.Vm.Symbols.rodata8Label
-  | .one => NativeRustcVmX64.Vm.Symbols.rodata9Label
-  | .perChallenge => NativeRustcVmX64.Vm.Symbols.rodata10Label
-  | .queryTable => NativeRustcVmX64.Vm.Symbols.rodata11Label
-  | .queryLevels => NativeRustcVmX64.Vm.Symbols.rodata12Label
-  | .forms => NativeRustcVmX64.Vm.Symbols.rodata13Label
-  | .terms => NativeRustcVmX64.Vm.Symbols.rodata14Label
-  | .keccakSlot => NativeRustcVmX64.Vm.Symbols.rodata15Label
-  | .keccakOutput => NativeRustcVmX64.Vm.Symbols.rodata16Label
+  | .keccakOutputWindows => Vm.Symbols.rodata0Label
+  | .keccakInputWindows => Vm.Symbols.rodata1Label
+  | .rmfeProject => Vm.Symbols.rodata2Label
+  | .keccakRC => Vm.Symbols.rodata3Label
+  | .keccakRho => Vm.Symbols.rodata4Label
+  | .tuples => Vm.Symbols.rodata5Label
+  | .tables => Vm.Symbols.rodata6Label
+  | .padding => Vm.Symbols.rodata7Label
+  | .pushBlocks => Vm.Symbols.rodata8Label
+  | .pullBlocks => Vm.Symbols.rodata9Label
+  | .countBlocks => Vm.Symbols.rodata10Label
+  | .one => Vm.Symbols.rodata11Label
+  | .perChallenge => Vm.Symbols.rodata12Label
+  | .queryTable => Vm.Symbols.rodata13Label
+  | .queryLevels => Vm.Symbols.rodata14Label
+  | .forms => Vm.Symbols.rodata15Label
+  | .terms => Vm.Symbols.rodata16Label
+  | .keccakSlot => Vm.Symbols.rodata17Label
+  | .keccakVirtual => Vm.Symbols.rodata18Label
 
 section
 variable [Labels]

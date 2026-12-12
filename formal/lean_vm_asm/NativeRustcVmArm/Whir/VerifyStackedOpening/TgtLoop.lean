@@ -179,13 +179,13 @@ theorem tgt_step (hp : Placed code k)
       (by rw [hkd .X29 (by simp)]; exact ht.x29) (by rw [hkd .X20 (by simp)]; exact ht.x20)
       (by rw [hkd .X19 (by simp), hP1]; exact ht.x19) (by rw [hkd .X21 (by simp)]; exact ht.x21)
       (by rw [hkd .X27 (by simp), hkd .X26 (by simp), hP1]; exact ht.acc)
-  by_cases hle : cs[i].column ≤ 157
+  by_cases hle : cs[i].column ≤ 193
   swap
   · -- column out of range
-    have hc1' : (!decide (cs[i].column < 157) &&
-        !(cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 157)) = true := by
-      have h1 : ¬cs[i].column < 157 := by omega
-      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 157 := fun he ↦ by
+    have hc1' : (!decide (cs[i].column < 193) &&
+        !(cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 193)) = true := by
+      have h1 : ¬cs[i].column < 193 := by omega
+      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 193 := fun he ↦ by
         have := congrArg BitVec.toNat he
         rw [UInt64.toNat_toBitVec, hcolN] at this
         simp at this
@@ -201,22 +201,22 @@ theorem tgt_step (hp : Placed code k)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp)) e1x28 ?_
     rw [onStack_isSome h.lay cs[i]]
-    simp only [show decide (cs[i].column < 158) = false from decide_eq_false (by omega),
+    simp only [show decide (cs[i].column < 194) = false from decide_eq_false (by omega),
       Bool.false_and]
-  have hc1' : (!decide (cs[i].column < 157) &&
-      !(cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 157)) = false := by
-    by_cases hl157 : cs[i].column < 157
-    · simp [hl157]
-    · have : cs[i].column = 157 := by omega
+  have hc1' : (!decide (cs[i].column < 193) &&
+      !(cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 193)) = false := by
+    by_cases hl193 : cs[i].column < 193
+    · simp [hl193]
+    · have : cs[i].column = 193 := by omega
       rw [this]
       rfl
   simp only [hc1', Bool.false_eq_true, ↓reduceIte] at hpc1
   -- `b23`: the placement word
   have hlin := h.in_ok hc1.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 4784 := rfl
   rw [hlb] at hlin
-  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 3920)]
+  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 4784)]
   have hwf2 : env2.WF := Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hx8 : env2.regs .X8 = BitVec.ofNat 64 cs[i].column := by
     show (st1.data.regs.getXReg .X8).toBitVec = _
@@ -227,7 +227,7 @@ theorem tgt_step (hp : Placed code k)
       ⟨by
         show (st1.data.regs.getXReg .X20).toBitVec = _
         rw [k1 .X20 (by simp), ht.x20]; rfl, trivial⟩ trivial
-      ⟨by show ((t3 .X8).eval env2).toNat < 472; rw [t3_eval hx8 (by omega)]; omega, trivial⟩
+      ⟨by show ((t3 .X8).eval env2).toNat < 580; rw [t3_eval hx8 (by omega)]; omega, trivial⟩
       trivial
   have hk23 : b23.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b23Offset) := b23_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk23 run_b23 hwf2 hpc1 hm2 fun st2 hm2' hpc2 ↦ ?_
@@ -254,7 +254,7 @@ theorem tgt_step (hp : Placed code k)
     rw [Ring.load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word hc1.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
-  simp only [show decide (cs[i].column < 158) = true from decide_eq_true (by omega),
+  simp only [show decide (cs[i].column < 194) = true from decide_eq_true (by omega),
     Bool.true_and] at hsome
   simp only [PcOk] at hpc2
   sym_simp at hpc2

@@ -43,7 +43,7 @@ theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let V := Vt SL m0 (lpK SL m0 i)
   let env1 := frameEnv m0 st F [(rspOf m0 + 8#64, 88), (pl, 16)] (fun _ ↦ 0) 0
   have hwf1 : env1.WF := wf2 h hst.fr.kept h.argsIn hplIn hApl
-  have hl64 : env1.load 1 64 8 = stackArg m0 8 := St.arg h hst Z_outs (i := 8) (by decide)
+  have hl64 := hst.hd.reg (r := .rbx) (i := 14) (by decide)
   have hl20 : env1.load 2 0 8 = BitVec.ofNat 64 (fpl SL i).variableCount :=
     St.load h hst Z_outs h.slIn (r := 2) (j := 16 + 16 * i) rfl (o' := 0) (by omega)
       (by rw [Nat.add_zero]; exact hpl.2.2.1)
@@ -53,7 +53,7 @@ theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hr12 := hst.hd.reg (r := .r12) (i := 18) (by decide)
   have hrbp := hst.hd.reg (r := .rbp) (i := 32) (by decide)
   have hrdi := hst.hd.reg (r := .rdi) (i := 13) (by decide)
-  have hr9 := hst.hd.reg (r := .r9) (i := 26) (by decide)
+  have hr10 := hst.hd.reg (r := .r10) (i := 26) (by decide)
   have hm1 : Match env1 kAS st :=
     St.mt hst ⟨rfl, rfl, rfl, trivial⟩ trivial trivial (allOf_append argAliases_ok ⟨by
       show BinOp.apply .add .W64 (st.regs.get64 .r12) (st.regs.get64 .rbp) = pl + BitVec.ofInt 64 0
@@ -69,7 +69,7 @@ theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (by decide) htr fun st2 hm2 hpc2 hst2 _ ↦ ?_
   have hvc := hpl.1
   have hix := hpl.2.1
-  have s64 : (Sym.load 1 64 8).eval env1 = stackArg m0 8 := hl64
+  have s64 : (Sym.reg .rbx).eval env1 = stackArg m0 8 := hl64
   have s20 : (Sym.load 2 0 8).eval env1 = BitVec.ofNat 64 (fpl SL i).variableCount := hl20
   have s28 : (Sym.load 2 8 8).eval env1 = BitVec.ofNat 64 (fpl SL i).index := hl28
   have eSat : (satK.eval env1).toNat = (stackArg m0 8).toNat - (fpl SL i).variableCount := by
@@ -80,8 +80,8 @@ theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have eAbove : aboveK.eval env1 = if (stackArg m0 8).toNat < (fpl SL i).variableCount then 8#64
       else stackArg m0 7 + BitVec.ofNat 64 (16 * (fpl SL i).variableCount) := by
     unfold aboveK
-    rw [ev_above env1 _ _ (.reg .rdi) (.reg .r9) (by
-      show st.regs.get64 .r9 = _; rw [hr9]; rfl), s64, s20, toNat_ofNat_lt hvc]
+    rw [ev_above env1 _ _ (.reg .rdi) (.reg .r10) (by
+      show st.regs.get64 .r10 = _; rw [hr10]; rfl), s64, s20, toNat_ofNat_lt hvc]
     rw [show (Sym.reg .rdi).eval env1 = stackArg m0 7 from by
       show st.regs.get64 .rdi = _; rw [hrdi]; rfl]
   have e_di : st2.data.regs.get64 .rdi = (V 35).toBitVec := by
@@ -140,8 +140,8 @@ theorem turnKA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rfl
   have e_14 : st3.data.regs.get64 .r14 = (V 39).toBitVec := by
     rw [hm3.regs .r14 _ h14]
-    show BinOp.apply .xor .W64 (env2.load 1 8 8) (d2.regs.get64 .r8) = _
-    rw [xor64, hl18, hst2'.hd.reg (r := .r8) (i := 12) (by decide)]
+    show BinOp.apply .xor .W64 (env2.load 1 8 8) (d2.regs.get64 .r9) = _
+    rw [xor64, hl18, hst2'.hd.reg (r := .r9) (i := 12) (by decide)]
     show _ = ((betaA m0 + (fpsA m0).getD i 0).c1).toBitVec
     rw [hfpv, add_c1, UInt64.toBitVec_xor, BitVec.xor_comm]
     rfl

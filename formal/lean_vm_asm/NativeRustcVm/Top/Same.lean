@@ -31,7 +31,7 @@ theorem TableEvalsAt.of_same {ev : Array (Array EW × Array EW)} (h : TableEvals
   have hs' := hs.sub (o := tableEvalBytes * i) (k := tableEvalBytes) (by
     unfold tableEvalsBytes nTables tableEvalBytes; omega)
   exact ⟨BufEWAt.of_same h1 hs' (by decide),
-    BufEWAt.of_same h2 (hs'.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
+    BufEWAt.of_same h2 (hs'.sub (o := valuesOff) (k := 8 + 16 * widthCap) (by decide)) (by decide)⟩
 
 theorem KeccakOutAt.of_same {pt sl : Array EW} (h : KeccakGkr.KeccakOutAt d p pt sl)
     (hs : Same d d' p KeccakGkr.outBytes) : KeccakGkr.KeccakOutAt d' p pt sl := by

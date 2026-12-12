@@ -65,7 +65,7 @@ theorem back_run (hp : Placed code k)
     (hpre : VerifyLayerPre a s c m0) (h : AfterA m0 a c p s1 d)
     (hrun : runL s c m0 = ((grind (grindingBits (productBits - 1))).run s1).bind
       fun q ↦ rest2 c p q.2) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b44Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b43Offset)⟩ := by
   refine grindSq hp hpre hbl (hgr a) hsq h hrun fun ch s2 d2 h2 hr2 ↦ ?_
   refine inst hp hpre hiw hsum hpe h2 fun d3 h3 ↦ ?_
   refine layer hp hpre (hsl a) h3 hr2 fun pt v s3 d4 h4 hr4 ↦ ?_

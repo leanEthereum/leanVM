@@ -12,7 +12,7 @@ public import NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
 
 The front (`front`: the product's read), its projection (`proj`), the segment kernel (`segs`),
 ι's two loops (`b26Run`, `iotaLoop1`, `b32Run`, `iotaLoop2`), its terms (`mulPair`, `iotaMu`) and
-the first check (`checkARun`): at `b44` with `AfterA` and the rest of the
+the first check (`checkARun`): at `b43` with `AfterA` and the rest of the
 layer's run, or back at the caller on a rejected product or check (`toAfterA`).
 -/
 
@@ -32,7 +32,7 @@ theorem backWords_of {p : Array EW} {s1 : TState} {d : MachineData}
     (h : K0 m0 a c p s1 (spillsJ m0 c) d) : FWs m0 d.dmem (backWords m0 c) := fun q hq ↦
   h.sp q (by
     simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [spillsJ, spillsI, spills3])
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [spillsJ, spillsI, spills3, spills2])
 
 /-- **From the entry to the first check passed**, given `read_scalars`'s, `EW::mul`'s,
 `eq_kernel`'s and `sum_e`'s contracts. -/
@@ -45,7 +45,7 @@ theorem toAfterA (hp : Placed code k)
     (cont : ∀ p s1 d, AfterA m0 a c p s1 d →
       runL s c m0 = ((grind (grindingBits (productBits - 1))).run s1).bind
         (fun q ↦ rest2 c p q.2) →
-      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b44Offset)⟩) :
+      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b43Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s c m0) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b0Offset)⟩ := by
   refine front hp hrs hpre fun p s1 d hr hh ↦ ?_
   have hrun1 : runL s c m0 = rest1 (reg m0 .rsi).toNat (stepN m0) c p s1 := by
@@ -67,8 +67,9 @@ theorem toAfterA (hp : Placed code k)
   simp only at hpc hjx
   subst hpc
   refine mulPair hp hmul hpre hjx fun d7 hcb ↦ iotaMu hp hmul hsum hpre hcb fun d8 hcc ↦ ?_
-  refine checkARun hp hpre hcc hrun1 fun d9 hk hc hrbx ↦ ?_
-  exact cont p s1 d9 ⟨hk.body, hk.ts, hk.prod, hk.psize, backWords_of hk, hrbx⟩
+  refine checkARun hp hpre hcc hrun1 fun d9 hk hc ↦ ?_
+  have hptr := hk.sp (64, .ofBitVec (cA m0 + 288#64)) (by simp [spillsJ, spillsI, spills3, spills2])
+  exact cont p s1 d9 ⟨hk.body, hk.ts, hk.prod, hk.psize, backWords_of hk, hptr⟩
     (hrun1.trans (rest1_true hc))
 
 end

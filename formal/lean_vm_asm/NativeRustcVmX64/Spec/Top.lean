@@ -62,15 +62,10 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 return address and stack (`memset` and `memcpy` use only their return addresses). -/
 def seedStack : Nat := 16 + 200 + 8 + keccakFStack
 
-/-- The stack `verify_execution` uses: its 6 pushes, its 56-byte frame (the argument words of
-`keccak_phase`, `verify_stacked_opening` and `evaluate` at RSP, the program's count at RSP + 24,
-`evaluate`'s result at RSP + 32), then the return address and stack of the deepest of its
-callees. -/
-def verifyExecutionStack : Nat :=
-  104 + 8 + max (max (max readAnnouncedSizesStack commitStackStack) (max readOodStack
-    verifyBusBalanceStack)) (max (max (max tablePhaseStack tableColumnClaimsStack)
-    (max publicInputPhaseStack keccakPhaseStack)) (max (max ringSwitchStack
-    verifyStackedOpeningStack) programEvaluateStack))
+/-- The retained ABI stack budget for `verify_execution`. This covers its 88-byte prologue,
+each call's return address and callee stack, and the 32 or 16 outgoing bytes reserved for
+`verify_stacked_opening` or `evaluate`, respectively. -/
+def verifyExecutionStack : Nat := 17936
 
 /-- The stack `verify` uses: its 6 pushes, its 728-byte frame (the IV at RSP + 8, the `TState` at
 RSP + 40), then `seed`'s or `verify_execution`'s return address and stack. -/

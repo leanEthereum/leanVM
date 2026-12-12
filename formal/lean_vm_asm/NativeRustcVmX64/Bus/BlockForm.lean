@@ -10,7 +10,7 @@ public import NativeRustcVmX64.Code.Vm.FormTerms.Names
 # `block_form` on x86-64
 
 `b0` pushes RBP, R15, R14, R13, R12, RBX, keeps the weights' count at offset `24` of its frame and
-sets the form at R9 to the constant `side_beta`; the tuple is below `147`, so its branch past
+sets the form at R9 to the constant `side_beta`; the tuple is below `159`, so its branch past
 `TUPLES` is never taken; `b1` reads the tuple's span from `TUPLES`; `b3` keeps the span's end at
 offset `16`, the count in R14, and goes to the loop head `NativeRustcVmX64.Vm.BlockForm.label_4` (`b8`, `Inv`): the form
 at R9 is `bf` of the first `j` slots. A turn (`step`): `form_terms` of the span's next form
@@ -51,7 +51,7 @@ theorem tsp_eq {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.
   simp [tsp, List.getElem?_eq_getElem h]
 
 theorem tsp_end {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.tuples.length) :
-    (tsp m0).start + (tsp m0).len ≤ 593 := by
+    (tsp m0).start + (tsp m0).len ≤ 635 := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
 /-- **The loop head** `NativeRustcVmX64.Vm.BlockForm.label_4`, `j` slots added. -/
@@ -486,7 +486,7 @@ theorem blockForm_spec (hp : Placed code k)
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hst, hR, htu, hW, hFo, hFA, hFW⟩ := hpre
-  have htu' : (reg m0 .rdi).toNat < 147 := by have := tuples_length; omega
+  have htu' : (reg m0 .rdi).toNat < 159 := by have := tuples_length; omega
   have hend := tsp_end htu
   have hnwF := frame_noWrap hst hF
   -- `b0`: the prologue; the form the constant `side_beta`.
@@ -497,7 +497,7 @@ theorem blockForm_spec (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 nofun
     (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, known_ptr rfl rfl, trivial⟩ trivial trivial
       trivial) fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hpro1, hw1, hwr1, hwr0, hbx1, h15_1, hdi1⟩ := after_eq run_b0 ▸ ok_b0
+  obtain ⟨hpro1, hw1, hwr1, hdeg, hwr0, hbx1, h15_1, hdi1⟩ := after_eq run_b0 ▸ ok_b0
   have hfr1 : Frame m0 80 slots 8 st1.data :=
     Frame.of_prologue Frame.entry hwf0 hm1 hpro1 slots_le (by decide)
   have S1 : Same m0 blockFormStack (fo m0) formBufBytes st1.data.dmem :=
@@ -509,14 +509,18 @@ theorem blockForm_spec (hp : Placed code k)
     exact wordAt_write_eq hm1 (b := stackBelow m0 80) rfl (by omega) (.reg .rdx)
       (hwr0.find (by simp)) rfl
   have F1 : FormBufAt st1.data.dmem (fo m0) (g m0 0) := by
-    refine ⟨show 1 ≤ 148 by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ 241 by decide, ?_, fun i hi ↦ ?_⟩
     · rw [← off_zero (fo m0)]
       exact wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.lit 1) (hwr1.find (by simp)) rfl
     · have hi0 : i = 0 := by simpa [g, bf_zero, FormW.const] using hi
       subst hi0
       refine ⟨show 0 ≤ 2 by decide, ?_, nofun, nofun, ?_⟩
       · rw [show off (off (fo m0) 8) (termBytes * 0) = off (fo m0) 8 by rw [off_off]; rfl]
-        exact wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.lit 0) (hwr1.find (by simp)) rfl
+        have hd := hm1.bytesAt_write (r := 1) (o := 8) (n := 2) (b := fo m0) rfl (by decide) hdeg
+        have hbytes : (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 := by decide
+        change NativeRustcVm.BytesAt st1.data.dmem (off (fo m0) 8) (NativeRustcVm.shortBytes 0)
+        rw [← hbytes]
+        exact hd
       · rw [NativeRustcVm.Transcript.ewAt_iff, off_off, off_off, off_off]
         exact ⟨wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.reg .rcx)
             (hwr1.find (by simp)) rfl,
@@ -531,9 +535,9 @@ theorem blockForm_spec (hp : Placed code k)
     else _ at hpc1
   have hc0 : c0.eval (frameEnv m0 m0 80 [(fo m0, formBufBytes)] (fun _ ↦ 0) 0) = false := by
     simp only [c0, SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
-    rw [ult_of_toNat rfl (show (BitVec.ofNat 64 146).toNat = 146 from rfl),
-      beq_of_toNat rfl (show (BitVec.ofNat 64 146).toNat = 146 from rfl)]
-    rcases (show (reg m0 .rdi).toNat < 146 ∨ (reg m0 .rdi).toNat = 146 by omega) with h | h <;>
+    rw [ult_of_toNat rfl (show (BitVec.ofNat 64 158).toNat = 158 from rfl),
+      beq_of_toNat rfl (show (BitVec.ofNat 64 158).toNat = 158 from rfl)]
+    rcases (show (reg m0 .rdi).toNat < 158 ∨ (reg m0 .rdi).toNat = 158 by omega) with h | h <;>
       simp [h]
   rw [hc0] at hpc1
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -551,31 +555,31 @@ theorem blockForm_spec (hp : Placed code k)
   have hTm := hT.mapped
   rw [length_tuples_bytes] at hTm
   have hwf1 := frame_wf (m0 := m0) (d := st1.data) (F := 80)
-    (rest := [(rodataAddr .tuples, 2352)]) (vars := fun _ ↦ 0) (ret := 0)
+    (rest := [(rodataAddr .tuples, 2544)]) (vars := fun _ ↦ 0) (ret := 0)
     ⟨Mapped.keeps (frame_mapped hst hF) hfr1.kept, hnwF⟩
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst hx; exact ⟨hTm, hTn⟩)
     (List.pairwise_pair.mpr (Apart.symm' hTa))
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1 nofun
     (hpc1.trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.BlockForm.b0_next)))
     (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hfr1.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
-      ⟨by show (reg st1.data .rdi).toNat < 147; rw [e1di]; exact htu', trivial⟩ trivial)
+      ⟨by show (reg st1.data .rdi).toNat < 159; rw [e1di]; exact htu', trivial⟩ trivial)
     fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hmid2, hmem2, hbp2, h14_2, hk2⟩ := after_eq run_b1 ▸ ok_b1
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf1 hmem2
   have hfr2 : Frame m0 80 slots 8 st2.data := Frame.of_block hfr1 hwf1 hm2 hmid2 slots_le
   obtain ⟨hws, hwl⟩ := tuples_words hT _ htu
-  have hx : (Sym.reg .rdi).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2352)]
+  have hx : (Sym.reg .rdi).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2544)]
       (fun _ ↦ 0) 0) = BitVec.ofNat 64 ((Sym.reg .rdi).eval (frameEnv m0 st1.data 80
-        [(rodataAddr .tuples, 2352)] (fun _ ↦ 0) 0)).toNat :=
+        [(rodataAddr .tuples, 2544)] (fun _ ↦ 0) 0)).toNat :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (BitVec.isLt _)])
-  have hX : ((Sym.reg .rdi).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2352)]
+  have hX : ((Sym.reg .rdi).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2544)]
       (fun _ ↦ 0) 0)).toNat = (reg m0 .rdi).toNat := by
     show (reg st1.data .rdi).toNat = _; rw [e1di]
-  have hs0 : (spanWord 0).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2352)]
+  have hs0 : (spanWord 0).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2544)]
       (fun _ ↦ 0) 0) = (tsp m0).start.toUInt64.toBitVec := by
     rw [eval_spanWord hx (by rw [hX]; exact htu'), hX, Nat.zero_add, tsp_eq htu]
     exact load_ofMachine rfl hws
-  have hs8 : (spanWord 8).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2352)]
+  have hs8 : (spanWord 8).eval (frameEnv m0 st1.data 80 [(rodataAddr .tuples, 2544)]
       (fun _ ↦ 0) 0) = (tsp m0).len.toUInt64.toBitVec := by
     rw [eval_spanWord hx (by rw [hX]; exact htu'), hX, tsp_eq htu]
     refine load_ofMachine rfl ?_

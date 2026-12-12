@@ -8,7 +8,7 @@ public import NativeRustcVmX64.Code.Vm.EWMul.Names
 
 `masked`: from `NativeRustcVmX64.Vm.VerifyLayer.label_4` (`PHead j`) to `NativeRustcVmX64.Vm.VerifyLayer.label_3` with the masked sum at bit `j`
 (`MQ j`). `mulStep`: `b5`, `EW::mul` of it and the product's element `j`, `b6` adds the term:
-the next bit's head, or `NativeRustcVmX64.Vm.VerifyLayer.label_17` with the projection (`PEnd`). `proj`: the loop.
+the next bit's head, or `NativeRustcVmX64.Vm.VerifyLayer.label_18` with the projection (`PEnd`). `proj`: the loop.
 -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
@@ -21,7 +21,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- **The projection done**, at `NativeRustcVmX64.Vm.VerifyLayer.label_17`. -/
+/-- **The projection done**, at `NativeRustcVmX64.Vm.VerifyLayer.label_18`. -/
 structure PEnd [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
@@ -315,7 +315,7 @@ theorem mulStep (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
       simp only [Sym.eval, e3]
       rw [hcs2 .rbx (by simp), hcs .rbx (by simp), hc.rbx]
 
-/-- **The product's projection**, from `NativeRustcVmX64.Vm.VerifyLayer.label_4` to `NativeRustcVmX64.Vm.VerifyLayer.label_17`. -/
+/-- **The product's projection**, from `NativeRustcVmX64.Vm.VerifyLayer.label_4` to `NativeRustcVmX64.Vm.VerifyLayer.label_18`. -/
 theorem proj (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : PHead m0 a c p s1 0 d) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b24Offset) ∧ PEnd m0 a c p s1 st.data)

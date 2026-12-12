@@ -31,7 +31,7 @@ abbrev frW (m0 : MachineData) : List (Nat × UInt64) :=
 
 /-- A block's environment: the frame, the layout's first `128` bytes. -/
 abbrev envL (m0 d : MachineData) (ret : BitVec 64) : Env :=
-  frameEnv m0 d 1376 [(ll m0, 128)] (fun _ ↦ 0) ret
+  frameEnv m0 d 1664 [(ll m0, 128)] (fun _ ↦ 0) ret
 
 section
 variable [Labels]
@@ -57,7 +57,7 @@ variable {m0 : MachineData} {bc : Nat}
 theorem wsK_le {lm lb : Nat} {rows : Array Nat} : ∀ p ∈ wsK lm lb rows, p.1 + 8 ≤ 128 := by
   simp
 
-theorem frW_le : ∀ p ∈ frW m0, p.1 + 8 ≤ 1384 := by simp
+theorem frW_le : ∀ p ∈ frW m0, p.1 + 8 ≤ 1672 := by simp
 theorem frW_ge : ∀ p ∈ frW m0, 8 ≤ p.1 := by simp
 
 theorem Ws.nil {d : Mem 64} {b : BitVec 64} : Ws d b [] := nofun
@@ -104,14 +104,14 @@ theorem matchL {d : MachineData} {ret : BitVec 64} (hb : B m0 8 d) (h13 : reg d 
 
 omit [Labels] in
 theorem restL : ∀ x ∈ [(ll m0, 128)], ∀ q, NativeRustcVm.InRange x.1 x.2 q →
-    R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 7856) 7856 q := by
+    R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 6528) 6528 q := by
   intro x hx q hq
   rw [List.mem_singleton] at hx
   subst hx
   exact .inl (inRange_mono' hq (show 128 ≤ layoutBytes by decide))
 
 omit [Labels] in
-theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1376 o slots Sy = true) : writesIn Sy = true := by
+theorem writesIn_of {Sy : SState} {o : Nat} (h : MidOk 1664 o slots Sy = true) : writesIn Sy = true := by
   simp only [MidOk, Bool.and_eq_true] at h
   exact h.1.1.2
 
@@ -135,7 +135,7 @@ variable [Host] {k : Nat}
 theorem stepL (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 : Nat} {Sy1 : SState} {v1 : Sym} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
-    (hok : MidOk 1376 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
+    (hok : MidOk 1664 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
     (hmiss : Misses 1 (((wsK0 m0).take n).map (·.1)) Sy1 = true)
     (hw1 : W1 Sy1 o1 v1) (hw2 : W1 Sy1 o2 (.reg .rax)) (h13 : Sy1.reg .r13 = some (.ptr 1 0))
     (hbx : Sy1.reg .rbx = some (.reg .rbx))
@@ -264,7 +264,7 @@ theorem s11 (hp : Placed code k) (hbl : Spec (Labels.label NativeRustcVmX64.Vm.B
 theorem sF (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0)
     {ds : List Directive} {kk n o1 o2 fo t : Nat} {Sy1 : SState} {u1 u2 : UInt64}
     (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds layS = some (Sy1, .call NativeRustcVmX64.Vm.BitLength.entryLabel))
-    (hok : MidOk 1376 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
+    (hok : MidOk 1664 0 slots Sy1 = true) (h0 : ∀ w ∈ Sy1.mem, w.r = 0 → w.off + w.n ≤ 8)
     (hmiss : Misses 1 (((wsK0 m0).take n).map (·.1)) Sy1 = true)
     (hw1 : W1 Sy1 o1 (.reg .r15)) (hw2 : W1 Sy1 o2 (.reg .rax))
     (hdi : Sy1.reg .rdi = some (sat (.load 0 fo 8) (.reg .r12)))

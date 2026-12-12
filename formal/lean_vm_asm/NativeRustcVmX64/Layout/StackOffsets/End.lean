@@ -58,8 +58,8 @@ theorem finish (hp : Placed code k)
     (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h
-  have hst : StackOk m0 1344 := hpre.1
-  have hoff : OffStack m0 (out m0) (8 * cap m0) 1344 := hpre.2.2.2.2.2.1
+  have hst : StackOk m0 864 := hpre.1
+  have hoff : OffStack m0 (out m0) (8 * cap m0) 864 := hpre.2.2.2.2.2.1
   have hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0) := hpre.2.2.2.2.1.2
   obtain ⟨hok, hw23, hdi, hK⟩ := ok_b23
   refine run0 (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b23Offset + b23.length)).toBitVec) hst
@@ -68,7 +68,7 @@ theorem finish (hp : Placed code k)
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b23Offset + b23.length)).toBitVec)
     hL.b hst (by decide)
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
-      (NativeRustcVm.InRange (stackBelow m0 1328) 8) :=
+      (NativeRustcVm.InRange (stackBelow m0 848) 8) :=
     sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw23
   have hout1 := hL.out.keep hcap hno hs1 fun q h hr ↦
     R_not_frame hst hoff hno hr (inRange_mono h (by decide))

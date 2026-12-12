@@ -53,8 +53,7 @@ def verifyExecution (program : Program) (publicInput : Vector UInt64 4) : VM Uni
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
   -- 6] KECCAK validity, by GKR over the rounds
-  let (outputs, keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  let claims := claims ++ outputs
+  let (keccakPoint, keccakSlices) ← keccakPhase layout evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
   let (target, ringPoint, coefficients) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate

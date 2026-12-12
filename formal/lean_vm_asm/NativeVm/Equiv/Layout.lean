@@ -54,12 +54,14 @@ bytecode of `n` words is `2^(logBytecode + busBits)` words, at most `2^(30 + bus
 theorem buildLayout_shape {n lm : ℕ} {rows : Array ℕ} {lw : LayoutW}
     (h : buildLayout n lm rows = some lw) :
     lw.stackLanes ≤ 2 ^ Whir.initialFold ∧ 2 ^ (lw.logBytecode + Verifier.busBits) = n ∧
-      lw.logBytecode ≤ 30 := by
+      lw.logBytecode ≤ 30 ∧
+      (∀ c, isVirtualColumn c = true → (lw.placements[c]?).getD none = none) := by
+  have hvirtual := buildLayout_virtual h
   rw [Math.Layout.buildLayout_eq] at h
   split at h
   · rename_i hc
     obtain rfl := Option.some.inj h
-    refine ⟨Math.Layout.placementsOf_lanes_le _, ?_, hc.2.2.2.2.2.1⟩
+    refine ⟨Math.Layout.placementsOf_lanes_le _, ?_, hc.2.2.2.2.2.1, hvirtual⟩
     have hb : LeanVM.bitLength n - 1 = Nat.log2 n := by
       unfold LeanVM.bitLength
       split <;> omega
@@ -74,7 +76,8 @@ theorem Sim.readAnnouncedSizes (bytecode : List K) :
     Sim (Model.readAnnouncedSizes bytecode.length) (Verifier.readAnnouncedSizes bytecode)
       (fun a b ↦ a.1.toSpec bytecode = b.1 ∧ a.2 = b.2 ∧
         a.1.stackLanes ≤ 2 ^ Whir.initialFold ∧
-        2 ^ (a.1.logBytecode + Verifier.busBits) = bytecode.length ∧ a.1.logBytecode ≤ 30) := by
+        2 ^ (a.1.logBytecode + Verifier.busBits) = bytecode.length ∧ a.1.logBytecode ≤ 30 ∧
+        (∀ c, isVirtualColumn c = true → (a.1.placements[c]?).getD none = none)) := by
   unfold Model.readAnnouncedSizes Verifier.readAnnouncedSizes
   refine Sim.bind (Sim.readScalars _) fun a l ⟨hal, hlen⟩ ↦ ?_
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
@@ -100,7 +103,8 @@ theorem Sim.readAnnouncedSizes (bytecode : List K) :
   refine Sim.bind (Sim.require (by simp)) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.liftOpt (R := fun lw L ↦ lw.toSpec bytecode = L ∧
     (lw.stackLanes ≤ 2 ^ Whir.initialFold ∧
-      2 ^ (lw.logBytecode + Verifier.busBits) = bytecode.length ∧ lw.logBytecode ≤ 30)) ?_)
+      2 ^ (lw.logBytecode + Verifier.busBits) = bytecode.length ∧ lw.logBytecode ≤ 30 ∧
+      (∀ c, isVirtualColumn c = true → (lw.placements[c]?).getD none = none))) ?_)
     fun lw L hL ↦ ?_
   · rw [← buildLayout_toSpec]
     rcases hb : buildLayout bytecode.length _ _ with _ | lw

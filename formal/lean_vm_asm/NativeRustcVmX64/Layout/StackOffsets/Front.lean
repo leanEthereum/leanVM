@@ -20,7 +20,7 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **The eight-word loop**, to `b9` and on to `b13`. -/
-theorem loop8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {q : Nat}
+theorem loop8 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := At9 k m0)
@@ -33,7 +33,7 @@ theorem loop8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {
     exact Or.inr ⟨n m0 / 8 - (q + 1), by omega, hpc', q + 1, rfl, hI'⟩
 
 /-- `b7`: the eight-word loop's start. -/
-theorem l7 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {st : MachineState}
+theorem l7 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b7Offset)) (hI : Init m0 0 st.data) (h8 : 8 ≤ n m0)
     (hrdx : (reg st.data .rdx).toNat = n m0) (hrax : (reg st.data .rax).toNat = n m0 % 8) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
@@ -44,14 +44,14 @@ theorem l7 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {st 
   · show (st'.data.regs.get64 .rcx).toNat = _
     rw [hm'.regs .rcx _ hcx]; rfl
   · rw [show ob m0 + BitVec.ofNat 64 (64 * 0) = ob m0 by simp]
-    exact (hm'.regs .r13 _ h13).trans (eval_ptr0 16)
+    exact (hm'.regs .r13 _ h13).trans (eval_ptr0 8)
   · show (st'.data.regs.get64 .rdx).toNat = _
     rw [hm'.regs .rdx _ hdx]
     exact rdx7_eval hrdx hn
   · rw [kp hm' hK (rs' := [Reg64.rax]) (by simp) .rax (by simp)]; exact hrax
 
 /-- **The order array written and the sort's arguments set**: from `b3` to `b13`. -/
-theorem fill (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {st : MachineState}
+theorem fill (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {st : MachineState}
     (h : Start k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hpc, -, hb, hR, h13⟩ := h
   obtain ⟨hok, hmem, hbp, hK⟩ := ok_b3
@@ -76,7 +76,7 @@ theorem fill (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {s
       ⟨hpc2.trans (hp.label NativeRustcVmX64.Vm.StackOffsets.label_13_at), ?_, ?_, ?_, ?_, ?_⟩
     · rw [h0]
       exact hI1.step hb2 (kp hm2 hK6 (by simp [cs])) (ords_zero _ _) (Nat.zero_le _)
-    · exact (hm2.regs .rdi _ hx7).trans (eval_ptr0 16)
+    · exact (hm2.regs .rdi _ hx7).trans (eval_ptr0 8)
     · show (st2.data.regs.get64 .rsi).toNat = _
       rw [hm2.regs .rsi _ hx6, h0]; rfl
     · exact (hm2.regs .rdx _ hx2).trans hR1.r12

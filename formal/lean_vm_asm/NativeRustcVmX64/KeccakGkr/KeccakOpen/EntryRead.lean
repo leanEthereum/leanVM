@@ -1,0 +1,212 @@
+module
+
+public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Entry2
+public import NativeRustcVm.Layout.RepLemmas
+
+namespace NativeRustcVmX64.KeccakGkr.KeccakOpen
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
+open NativeVm.Model NativeRustcVmX64.Vm.KeccakOpen LeanVM.Protocol.Verifier
+open NativeRustcVm (Region)
+
+public section
+
+abbrev prefixRun (s : TState) (inst : Array EW) (claim : KeccakClaimW) (m0 : MachineData) : Option OpenData := do
+  let ((pt, v), s1) ← scRun s inst claim m0
+  let (sl, s2) ← (readScalars 64).run s1
+  pure ⟨s.sponge.squeeze.1, pt, sl, v, s2⟩
+
+variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+  {m0 : MachineData}
+
+/-- Read the slices after the plain sumcheck succeeds. Either transcript failure returns false. -/
+theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
+    (hrd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+      (ReadScalarsPre a s) (ReadScalarsPost a s))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset)) (hI : AfterSc a s inst claim m0 st.data) :
+    Eventually (step1 Host.exe) (fun u ↦
+      (prefixRun s inst claim m0 = none ∧ Returned m0 false u) ∨
+      ∃ x, prefixRun s inst claim m0 = some x ∧ u.pc = Host.addrOf (k + b10Offset) ∧ RowsInput a inst x m0 u.data) st := by
+  have hwf := frame_only_wf h.stack hI.body.fr.kept (vs := fun _ ↦ 0) (ret := 0)
+  have hfail : Labels.label label_3 = Host.addrOf (k + b20Offset) := hp.label label_3_at
+  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 hwf nofun hpc (mid_match hI.body) fun p hm hp' ↦ ?_
+  obtain ⟨hy, hn⟩ := NativeRustcVmX64.Arrays.pc_cond hp'
+  have hb : Body m0 p.data := hI.body.frameBlock h.stack hwf hm (by decide +kernel) (by decide +kernel)
+  have hd : p.data.dmem = st.data.dmem := hm.dmem_eq hwf rfl
+  have hreg : ∀ r, r ≠ .rsp → reg p.data r = reg st.data r := by
+    intro r hr
+    exact hm.regs r (.reg r) (by cases r <;> first | contradiction | decide +kernel)
+  cases hr : scRun s inst claim m0 with
+  | none =>
+    have ht : NativeRustcVm.WordAt st.data.dmem (valueA m0) 0 := by
+      have := hI.out.1
+      rw [hr] at this
+      exact this
+    have hl := load1_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 200) (.inl rfl) ht
+    have he := hy (by change CmpOp.apply .eq .W8 ((frameEnv m0 st.data F []).load 0 200 1) 0#64 = true; rw [hl]; decide)
+    exact (fail hp h.stack (he.trans hfail) hb).mono fun u hu ↦ Or.inl ⟨by simp [prefixRun, hr], hu⟩
+  | some result =>
+    obtain ⟨⟨pt, v⟩, s1⟩ := result
+    have hptSize : pt.size = inst.size + qkeccakSlotBits := NativeRustcVmX64.Bus.BytecodeShare.sumcheckPlain_size hr
+    have hop : NativeRustcVm.WordAt st.data.dmem (valueA m0) 1 ∧
+        NativeRustcVm.EWAt st.data.dmem (off (valueA m0) 8) v := by
+      have := hI.out.1
+      rw [hr] at this
+      exact this
+    have hpt : NativeRustcVm.EWsAt st.data.dmem (pointA m0) pt.toList := hI.out.2.1 pt v s1 hr
+    have hts : TStateAt st.data.dmem (tA m0) a s1 := hI.out.2.2 (pt, v) s1 hr
+    have hl := load1_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 200) (.inr rfl) hop.1
+    have hp8 := hn (by change ¬ CmpOp.apply .eq .W8 ((frameEnv m0 st.data F []).load 0 200 1) 0#64 = true; rw [hl]; decide)
+    have hp8' : p.pc = Host.addrOf (k + b8Offset) := by rwa [Nat.add_assoc, b7_next] at hp8
+    let env := frameEnv m0 p.data F [] (fun _ ↦ 0) (Host.addrOf (k + b8Offset + b8.length)).toBitVec
+    have hwf8 : env.WF := frame_only_wf h.stack hb.fr.kept
+    refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 hwf8 (fun _ _ ↦ rfl) hp8'
+      (mid_match hb) fun m hma hpa ↦ ?_
+    have hw8 := after_eq run_b8 ▸ (show FrameOnly (after b8 midS) from by unfold FrameOnly; decide +kernel)
+    have hba : BodyAt m0 0 m.data := hb.frameBlock h.stack hwf8 hma (by decide +kernel) hw8
+    have hso := stack_block h.stack hwf8 hw8 hma
+    have hSc : F + readScalarsStack ≤ N := by decide
+    have ctx := context h
+    have hat := hba.at h
+    have hta : reg m.data .rdi = tA m0 :=
+      (hma.regs .rdi (.reg .r13) (by decide +kernel)).trans ((hreg .r13 (by decide)).trans hI.r13)
+    have hra : reg p.data .r14 = oA m0 := (hreg .r14 (by decide)).trans hI.r14
+    have hsa : reg m.data .rsi = slicesA m0 := by
+      rw [show reg m.data .rsi = reg p.data .r14 + 584#64 from
+        hma.regs .rsi (.bin .add .W64 (.reg .r14) (.lit 584)) (by decide +kernel), hra]
+    have hda : reg m.data .rdx = 64#64 := hma.regs .rdx (.lit 64) (by decide +kernel)
+    have hptSize' : pt.size ≤ 36 := by have := h.instMax; change pt.size = inst.size + 6 at hptSize; omega
+    have hpre : ReadScalarsPre a s1 m.data := by
+      unfold ReadScalarsPre
+      rw [hta, hsa, hda]
+      refine ⟨ctx.stackOk hat hSc, ctx.rcAt hat hSc, ?_, ctx.tstateOk hat hSc,
+        out_ok h hba hSc (by decide) (by decide), protectedGot h hba hSc ?_⟩
+      · rw [← hd] at hts
+        exact hts.frame (hma.kept hwf8) (fun _ hq ↦ ctx.stack_not_t hq) hso
+      · intro l hl x hx
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl | rfl | rfl
+        · exact (h.got.1 l hl).2.2.2 _ (by simp [openWrites])
+        · exact (h.got.1 l hl).2.2.2 _ (by simp [reads])
+        · exact got_sub (o := 584) (n := 1024) (N₀ := 1608) (by decide) (by decide)
+            ((Areas.ok h.areas (List.mem_append_left _ o_mem)).2 : NativeRustcVm.NoWrap (oA m0) 1608)
+            ((h.got.1 l hl).2.2.2 (oA m0, 1608) (List.mem_map.mpr ⟨oRegion m0, List.mem_append_left _ o_mem, rfl⟩))
+        · exact (h.got.1 l hl).2.2.2 _ (by simp [reads, rcRegion])
+    refine call_then hpa (hrd a s1) hpre fun v1 hpc9 hsp hpost ↦ ?_
+    obtain ⟨hal, hsl, hstate, hmem, hsv⟩ := hpost
+    rw [hda] at hal
+    rw [hsa, hda] at hsl hmem
+    rw [hta, hda] at hstate
+    rw [hta] at hmem
+    change NativeRustcVm.SameOutside m.data.dmem v1.data.dmem
+      (fun q ↦ NativeRustcVm.InRange (slicesA m0) 1024 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q ∨
+        NativeRustcVm.InRange (stackBelow m.data readScalarsStack) readScalarsStack q) at hmem
+    have hmem' : NativeRustcVm.SameOutside m.data.dmem v1.data.dmem
+        (fun q ↦ NativeRustcVm.InRange (stackBelow m.data readScalarsStack) readScalarsStack q ∨
+          NativeRustcVm.InRange (slicesA m0) 1024 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q) :=
+      fun q hq ↦ hmem q fun hh ↦ hh.elim (fun h ↦ hq (.inr (.inl h)))
+        (fun hh ↦ hh.elim (fun h ↦ hq (.inr (.inr h))) (fun h ↦ hq (.inl h)))
+    have hW {q : BitVec 64} (hq : NativeRustcVm.InRange (slicesA m0) 1024 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q) :
+        Out m0 q ∧ ¬NativeRustcVm.InRange (fbA m0) (F + 8) q :=
+      hq.elim (external_sub h (by decide)) (external_out h t_mem)
+    have hb9 := call_external h hba hSc hsv hsp hmem' (fun _ ↦ hW)
+    have hp9 : v1.pc = Host.addrOf (k + b9Offset) := by rwa [Nat.add_assoc, b8_next] at hpc9
+    have hwf9 := frame_only_wf h.stack hb9.fr.kept (vs := fun _ ↦ 0) (ret := 0)
+    refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf9 nofun hp9 (mid_match hb9) fun u hmu hpu ↦ ?_
+    obtain ⟨hy, hn⟩ := NativeRustcVmX64.Arrays.pc_cond hpu
+    have hbu : Body m0 u.data := hb9.frameBlock h.stack hwf9 hmu (by decide +kernel) (by decide +kernel)
+    cases hrs : (readScalars 64).run s1 with
+    | none =>
+      have hbfalse : OkAl v1.data false := by change OkAl v1.data ((readScalars 64).run s1).isSome at hal; rwa [hrs] at hal
+      have hpu' := hy (by
+        change CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg v1.data .rax) (reg v1.data .rax)) 0#64 = true
+        rw [testAl hbfalse]; decide)
+      exact (fail hp h.stack (hpu'.trans hfail) hbu).mono fun u hu ↦ Or.inl ⟨by simp [prefixRun, hr, hrs], hu⟩
+    | some res =>
+      obtain ⟨sl, s2⟩ := res
+      have hp10 := hn (by
+        have hbtrue : OkAl v1.data true := by change OkAl v1.data ((readScalars 64).run s1).isSome at hal; rwa [hrs] at hal
+        change ¬ CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg v1.data .rax) (reg v1.data .rax)) 0#64 = true
+        rw [testAl hbtrue]; decide)
+      have hdu : u.data.dmem = v1.data.dmem := hmu.dmem_eq hwf9 rfl
+      have kept_point : NativeRustcVm.Layout.Same st.data.dmem u.data.dmem (oA m0) 584 := by
+        intro j hj
+        rw [hdu, ← hd]
+        have hno : NativeRustcVm.NoWrap (oA m0) 1608 := (Areas.ok h.areas (List.mem_append_left _ o_mem)).2
+        have hi : NativeRustcVm.InRange (oA m0) 1608 (off (oA m0) j) := inRange_off_self (by omega) (by decide)
+        have hstk : ¬ Stk m0 (off (oA m0) j) := fun hq ↦
+          not_inRange_of_apart (Areas.apart_stack h.areas o_mem) hno (noWrap_stackBelow h.stack)
+            hi (inRange_mono hq (Nat.le_add_right N 8))
+        refine (hmem' _ ?_).trans (hso _ hstk)
+        rintro (hc | hs | ht)
+        · exact hstk (stack_call h.stack hba hSc hc)
+        · have hOne : NativeRustcVm.InRange (off (oA m0) j) 1 (off (oA m0) j) := by
+            simpa only [off_zero] using
+              (inRange_off_self (b := off (oA m0) j) (N := 1) (j := 0) (by decide) (by decide))
+          exact off_disj (o := 584) (n := 1024) (o' := j) (n' := 1) hno (by decide) (by decide)
+            (by decide) (by omega) (Or.inr (by omega)) hs hOne
+        · exact (out_not_t h hi).1 ht
+      have hptBuf : NativeRustcVm.BufEWAt st.data.dmem (oA m0) 36 pt.toList := by
+        refine ⟨by simpa using hptSize', ?_, hpt⟩
+        rw [Array.length_toList, hptSize]
+        exact hI.pointLen
+      have hslSize : sl.size = 64 := NativeRustcVm.Sumcheck.readScalars_size hrs
+      have hout : NativeRustcVm.KeccakGkr.KeccakOutAt u.data.dmem (oA m0) pt sl := by
+        refine ⟨NativeRustcVm.Layout.BufEWAt.of_same hptBuf kept_point (by decide), hslSize, ?_⟩
+        rw [hdu]
+        exact hsl sl s2 hrs
+      have hw {o : Nat} (ho : o + 16 ≤ F + 8)
+          (hmiss : ∀ w ∈ (after b8 midS).mem, w.r = 0 → w.off + w.n ≤ o + 8 ∨ o + 16 ≤ w.off)
+          {w : BitVec 64} (hw : frameWord m0 st.data o w) : frameWord m0 u.data o w := by
+        have hw' : frameWord m0 p.data o w := by unfold frameWord; rwa [hd]
+        have hw'' := frame_block_keep hwf8 hma (by decide +kernel) ho (after_eq run_b8 ▸ hmiss) hw'
+        unfold frameWord
+        rw [hdu]
+        exact frame_call_keep h.stack hba hSc hmem' ho (fun j _ hj hh ↦ (hW hh).2
+          (inRange_off_self (by omega) (by have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := ctx.noWrap_frame; omega))) hw''
+      have hptr : frameWord m0 u.data 32 (pointA m0) := by
+        have hw := frame_store hma (o := 32) (by decide) (.reg .r15) (by decide +kernel)
+        change frameWord m0 m.data 32 (reg p.data .r15) at hw
+        rw [(hreg .r15 (by decide)).trans hI.r15] at hw
+        unfold frameWord
+        rw [hdu]
+        exact frame_call_keep h.stack hba hSc hmem' (by decide) (fun j _ hj hh ↦ (hW hh).2
+          (inRange_off_self (by have hF : F = 272 := rfl; omega) (by
+            have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := ctx.noWrap_frame
+            have hF : F = 272 := rfl
+            omega))) hw
+      have hre (r : Reg64) (hc : calleeSaved r = true) (hr : (after b8 midS).reg r = some (.reg r)) :
+          reg u.data r = reg st.data r :=
+        (hmu.regs r (.reg r) (by cases r <;> first | contradiction | decide +kernel)).trans
+          ((hsv.1 r hc).trans ((hma.regs r (.reg r) (after_eq run_b8 ▸ hr)).trans (hreg r (by
+            rintro rfl; contradiction))))
+      have hv : NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 208) v.c0 ∧
+          NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 216) v.c1 := by
+        rw [hd]
+        have hh := hop.2
+        rw [NativeRustcVm.ewAt_iff, off_off] at hh
+        refine ⟨hh.1, ?_⟩
+        have hh' : NativeRustcVm.WordAt st.data.dmem (off (off (fbA m0) 208) 8) v.c1 := hh.2
+        rwa [off_off] at hh'
+      refine .done _ (Or.inr ⟨⟨s.sponge.squeeze.1, pt, sl, v, s2⟩, by simp [prefixRun, hr, hrs],
+        by rwa [Nat.add_assoc, b9_next] at hp10, hbu, ?_, hout, hptSize,
+        (hre .rbx rfl (by decide +kernel)).trans hI.rbx, ?_, ?_,
+        (hre .r14 rfl (by decide +kernel)).trans hI.r14, ?_,
+        hw (by decide) (by decide +kernel) hI.firstPtr, hptr,
+        hw (by decide) (by decide +kernel) hI.gamma1, hw (by decide) (by decide +kernel) hI.gamma0,
+        hw (by decide) (by decide +kernel) hI.claimPtr, hw (by decide) (by decide +kernel) hI.instSize,
+        hw (by decide) (by decide +kernel) hI.instPtr⟩)
+      · rw [hdu]; exact hstate sl s2 hrs
+      · exact (hmu.regs .rbp (.reg .rbp) (by decide +kernel)).trans ((hsv.1 .rbp rfl).trans
+          ((hma.regs .rbp (.load 0 208 8) (by decide +kernel)).trans (load_of_wordAt hv.1)))
+      · exact (hmu.regs .r12 (.reg .r12) (by decide +kernel)).trans ((hsv.1 .r12 rfl).trans
+          ((hma.regs .r12 (.load 0 216 8) (by decide +kernel)).trans (load_of_wordAt hv.2)))
+      · have he : reg m.data .r15 = reg m.data .rsi :=
+          (hma.regs .r15 (.bin .add .W64 (.reg .r14) (.lit 584)) (by decide +kernel)).trans
+            (hma.regs .rsi (.bin .add .W64 (.reg .r14) (.lit 584)) (by decide +kernel)).symm
+        exact (hmu.regs .r15 (.reg .r15) (by decide +kernel)).trans
+          ((hsv.1 .r15 rfl).trans (he.trans hsa))
+
+end
+
+end NativeRustcVmX64.KeccakGkr.KeccakOpen

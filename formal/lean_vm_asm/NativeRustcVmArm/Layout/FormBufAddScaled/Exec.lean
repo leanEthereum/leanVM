@@ -10,7 +10,7 @@ public meta import NativeRustcVmArm.Arrays.Common
 
 - `entryS`, at the entry: region 0 the 48-byte frame below SP. `b0` branches on the count: `0`
   goes to `b7` (returns `1`), else `b1` saves X19-X23 and X30 and sets up the loop (X21 the term,
-  X22 the buffer, X20, X19 the weight, X8 `40` times the count less one).
+  X22 the buffer, X20, X19 the weight, X8 `24` times the count less one).
 - `termS`, at the loop head `.L2` (`b2`): region 0 the term (X21); its coefficient times the
   weight (`EW::mul`).
 - `regsS`: `b3` (the call of `add_term`), `b4` (its result), `b5` (the next term).
@@ -26,7 +26,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FormBufAddScaled Nati
 /-- At the entry: the frame. -/
 def entryS : SState := init [(48, true)] (.ptr 0 48)
 /-- At the loop head: the term (X21). -/
-def termS : SState := init [(40, false)] .sp [(.X21, .ptr 0 0)]
+def termS : SState := init [(24, false)] .sp [(.X21, .ptr 0 0)]
 /-- Registers only. -/
 def regsS : SState := init [] .sp
 /-- At the epilogue: the frame. -/

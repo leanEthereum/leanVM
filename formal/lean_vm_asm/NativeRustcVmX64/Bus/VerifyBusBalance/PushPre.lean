@@ -24,8 +24,8 @@ structure PushMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
     (beta mf bf share : EW) (d : Mem 64) : Prop where
   tail : TailMem m0 pt d
   push : BusLayoutWAt d (loc m0 2808) (pushL L)
-  pull : BusLayoutWAt d (loc m0 3696) (pullL L)
-  count : BusLayoutWAt d (loc m0 4584) (countL L)
+  pull : BusLayoutWAt d (loc m0 3760) (pullL L)
+  count : BusLayoutWAt d (loc m0 4712) (countL L)
   hw : NativeRustcVm.EWsAt d (loc m0 368) w.toList
   wsz : w.size = 16
   hmem : NativeRustcVm.EWsAt d (loc m0 208) mem.toList
@@ -41,7 +41,7 @@ structure PushMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   share : NativeRustcVm.EWAt d (loc m0 352) share
 
 /-- The locals' intervals at `b43`. -/
-abbrev pushIv : List (Nat × Nat) := [(104, 128), (136, 184), (208, 240), (352, 624), (1744, 5472)]
+abbrev pushIv : List (Nat × Nat) := [(104, 128), (136, 184), (208, 240), (352, 624), (1744, 5664)]
 
 theorem PushMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {beta mf bf share : EW} {d d' : Mem 64} (h : PushMem m0 L w pt tv mem beta mf bf share d)
@@ -51,7 +51,7 @@ theorem PushMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
   have i2 : (136, 184) ∈ pushIv := by simp
   have i3 : (208, 240) ∈ pushIv := by simp
   have i4 : (352, 624) ∈ pushIv := by simp
-  have i5 : (1744, 5472) ∈ pushIv := by simp
+  have i5 : (1744, 5664) ∈ pushIv := by simp
   have w2 : ∀ {o : Nat} {x : UInt64}, 136 ≤ o → o + 8 ≤ 184 →
       NativeRustcVm.WordAt d (loc m0 o) x → NativeRustcVm.WordAt d' (loc m0 o) x :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn i2 h1 h2) le_rfl
@@ -60,7 +60,7 @@ theorem PushMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
     rcases hp with rfl | rfl
     · exact ⟨_, i1, by simp only at h1 h2 ⊢; omega, by simp only at h1 h2 ⊢; omega⟩
     · exact ⟨_, i5, by simp only at h1 h2 ⊢; omega, by simp only at h1 h2 ⊢; omega⟩)
-  have hb : busLayoutBytes = 888 := busLayoutBytes_eq
+  have hb : busLayoutBytes = 952 := busLayoutBytes_eq
   refine ⟨h.tail.of_keep hk4,
     BusLayoutWAt.of_same h.push (hk.sameIn i5 (by omega) (by omega)),
     BusLayoutWAt.of_same h.pull (hk.sameIn i5 (by omega) (by omega)),
@@ -116,7 +116,7 @@ theorem slot_forms0 (t side : Nat) : (forms0.getD t #[]).getD side #[] = #[] := 
 
 /-- **The emptied forms**: a count `0` at each form's first word. -/
 theorem forms0_at {d : Mem 64} {a : BitVec 64}
-    (h : ∀ j < 18, NativeRustcVm.WordAt d (off a (5928 * j)) 0) : FormsAt d a forms0 := by
+    (h : ∀ j < 18, NativeRustcVm.WordAt d (off a (5792 * j)) 0) : FormsAt d a forms0 := by
   have hs : forms0.size = nTables := by simp [forms0, tablesW_size']
   have hrow : ∀ t (ht : t < forms0.size), forms0[t] = #[#[], #[], #[]] := fun t ht ↦ by
     simp [forms0]

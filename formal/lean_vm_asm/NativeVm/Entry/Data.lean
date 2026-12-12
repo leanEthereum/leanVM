@@ -6,10 +6,8 @@ public import NativeVm.Model.Field.ScaledParams
 /-!
 # The Rust entry's fixed memory sizes
 
-The context's words (`CTX_WORDS`) and the working area's (`WORK_WORDS`, `lib.rs`): `verify.rs`'s
-`Work`, `#[repr(C)]`, its regions in declaration order. The phases' regions are the sizes rustc
-gives their types; the last two are the model's: the equality weights of a block's low
-coordinates (`Program.evaluate`) and `Scaled`'s tables.
+The sizes of the context and the working area. `verify.rs`'s `Work`, `#[repr(C)]`, uses the
+regions in declaration order. The remaining words are reserved by the working area's ABI.
 -/
 
 @[expose] public section
@@ -28,11 +26,13 @@ def workLowWords : Nat := 2 * 2 ^ blockLog
 def workScaledWords : Nat := 2 * scaledWindows * 2 ^ scaledWindow * 2
 
 /-- The words of `Work`'s regions in declaration order: `layout`, `ood`, `bus`, `evals`, `claims`,
-`keccak`, `ring`, `scales`, `whir`, `scratch`, `low`, `scaled`. -/
+`keccak`, `ring`, `scales`, `whir`, `scratch`, `low`, `scaled`, then the reserved words. -/
 def workRegionWords : List Nat :=
-  [490, 63, 13608, 1476, 12161, 201, 130, 325, 10430, 25728, workLowWords, workScaledWords]
+  let used :=
+    [598, 63, 13302, 1908, 12161, 201, 130, 325, 10430, 18048, workLowWords, workScaledWords]
+  used ++ [100196 - used.sum]
 
-/-- `WORK_WORDS` in `rustc/vm/src/lib.rs`: the working area's words. -/
+/-- `WORK_WORDS` in `rustc/vm/src/lib.rs`: the working area's ABI size in words. -/
 def workWords : Nat := workRegionWords.sum
 
 end NativeVm.Entry

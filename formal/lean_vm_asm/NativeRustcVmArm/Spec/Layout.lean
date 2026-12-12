@@ -41,14 +41,14 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `FormBuf::add_scaled(self, other, weight)` (X0; X1, X2; X3, X4): `FormW.addScaled`, `None` past
   `formCap`.
 - `constraints_w(opcode, row, out)` (X0; X1, X2; X3): `constraintsW` at `out`, its count in X0.
-- `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 158`):
+- `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 194`):
   `LayoutW.placement` in X0, X1.
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
   to `66`): `stackPoint` at `out`, its length in X1, or `None` when longer than `66`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 158`): `stackOffsets`, or
+- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 99`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 158]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 194]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -80,8 +80,8 @@ open NativeRustcVm (wordsOf EWsAt WordsAt WordAt)
 
 /-- `form_terms` uses no stack. -/
 def formTermsStack : Nat := 0
-/-- The stack `evaluate` uses: its 80-byte frame and `EW::mul`'s. -/
-def evaluateStack : Nat := 80 + ewMulStack
+/-- The stack `evaluate` uses: its 96-byte frame and `EW::mul`'s. -/
+def evaluateStack : Nat := 96 + ewMulStack
 /-- `FormBuf::add_term` uses no stack. -/
 def formBufAddTermStack : Nat := 0
 /-- The stack `FormBuf::add_scaled` uses: its 48-byte frame and `EW::mul`'s (`add_term` uses
@@ -95,17 +95,17 @@ def layoutWPlacementStack : Nat := 0
 def stackPointStack : Nat := 16 + selectorPointStack
 /-- `insertion_sort` uses no stack. -/
 def insertionSortStack : Nat := 0
-/-- The stack `stack_offsets` uses: 64 bytes of saved registers and the 1264-byte `order` array
+/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 800 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
-def stackOffsetsStack : Nat := 64 + 1264 + insertionSortStack + bitLengthStack
+def stackOffsetsStack : Nat := 64 + 800 + insertionSortStack + bitLengthStack
 /-- `column_kappas` uses no stack. -/
 def columnKappasStack : Nat := 0
-/-- The stack `placements_of` uses: 96 bytes of saved registers, its four 1264-byte arrays, and
-`stack_offsets`'s. -/
-def placementsOfStack : Nat := 96 + 4 * 1264 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, its 1296-byte frame (`kappas`,
-`placements_of`'s result), and `placements_of`'s. -/
-def buildLayoutStack : Nat := 96 + 1296 + placementsOfStack
+/-- The stack `placements_of` uses: 80 bytes of saved registers, 3936 bytes of locals,
+and `stack_offsets`'s stack. -/
+def placementsOfStack : Nat := 80 + 3936 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, 1584 bytes of locals, and
+`placements_of`'s stack. -/
+def buildLayoutStack : Nat := 96 + 1584 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 208-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 208 + max readScalarsStack buildLayoutStack
@@ -132,7 +132,7 @@ def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 /-- `stack_point`'s output: `66` elements of `E`. -/
 def stackPointOut : Nat := 66
 
-/-- The `[usize; 158]` `column_kappas` returns, `placements_of` reads. -/
+/-- The `[usize; 194]` `column_kappas` returns and `placements_of` reads. -/
 def kappasBytes : Nat := 8 * columnCountW
 
 /-- `LayoutW.placements`' bytes. -/
@@ -214,7 +214,7 @@ def ConstraintsWPost (m m' : MachineData) : Prop :=
 /-! ## Placements -/
 
 /-- `LayoutW::placement`'s precondition: the layout at X0 represents `L`, readable, a column below
-`158`. -/
+`194`. -/
 def LayoutWPlacementPre (L : LayoutW) (m : MachineData) : Prop :=
   m.regs.X1.toNat < columnCountW ∧ LayoutWAt m.dmem m.regs.X0.toBitVec L ∧
     Readable m m.regs.X0.toBitVec layoutBytes
@@ -257,11 +257,11 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m m.regs.X0 m.regs.X1.toNat))) ∧
     Changes m m' insertionSortStack o (8 * m.regs.X1.toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `158` sizes (X0, X1), the offsets (X2, X3) apart. -/
+/-- `stack_offsets`' precondition: at most `99` sizes (X0, X1), the offsets (X2, X3) apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := m.regs.X0.toBitVec; let n := 8 * m.regs.X1.toNat
   let o := m.regs.X2.toBitVec; let k := 8 * m.regs.X3.toNat
-  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ columnCountW ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 99 ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k
 
@@ -275,7 +275,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `158` words at X0, the six heights at X3, the
+/-- `column_kappas`' precondition: the output's `194` words at X0, the six heights at X3, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
@@ -293,7 +293,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `158` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `194` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec

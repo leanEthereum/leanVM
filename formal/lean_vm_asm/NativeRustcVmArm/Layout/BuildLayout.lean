@@ -108,13 +108,13 @@ theorem buildLayout_spec (hp : Placed code k)
   have hF := Facts.of_pre hpre
   have hS := hF.stack
   have hsz := hF.size
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1392) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1680) (by decide) (by decide)
   rw [show Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
   sym_simp at hpc0
   obtain ⟨f0, t0⟩ := Arrays.pc_cond hpc0
-  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1392).regs .X0)
+  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1680).regs .X0)
   by_cases hpow : Pow2 m0.regs.X0.toNat
   swap
   · -- not a power of two: `b19` returns `0`

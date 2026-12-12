@@ -82,7 +82,7 @@ theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
   have hS := pre_stack h
   have psz := sm.tail.psz
   have hc := pre_cl h
-  have hle : 5520 - 96 + pushClaimStack ≤ NN := le_pc
+  have hle : 5712 - 96 + pushClaimStack ≤ NN := le_pc
   have ncx : (min j pt.size).toUInt64.toBitVec.toNat = min j pt.size := by
     rw [UInt64.toNat_toBitVec]
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
@@ -116,8 +116,8 @@ theorem pcCall (h : VerifyBusBalancePre a s0 L m0)
       fun j' hj' hq ↦ ?_)) (ts_keep h hsv.2 hs2 (fun q hq ↦ (hX q hq).elim .inl
         fun h' ↦ .inr (.inr h')) hts) hal hcl2 hcs2
     exact not_loc hS hc.2.2.2.2.1 hc.2.1 (j := j') (l := 1)
-      (by have := inIv_lt (B := 5472) (by decide) hj'; omega) hq
-      (loc_inR hS (by omega) (by omega) (by have := inIv_lt (B := 5472) (by decide) hj'; omega))
+      (by have := inIv_lt (B := 5664) (by decide) hj'; omega) hq
+      (loc_inR hS (by omega) (by omega) (by have := inIv_lt (B := 5664) (by decide) hj'; omega))
 
 /-- **A push block and its `push_claim`**: `push_claim(claims, id, point, j, v)` with `j` in
 `rc`, `v` the words at `o8`, `o9`. -/
@@ -153,7 +153,7 @@ theorem pushBlk (h : VerifyBusBalancePre a s0 L m0)
   have hts1 := ts_keep h (hm1.kept hwf) hs1 (fun q hq ↦ .inl (frame_stack hS hq)) A.ts
   have hcl1 := (tc_keep h (hm1.kept hwf) hs1 (fun q hq ↦ .inl (frame_stack hS hq)) A.ts A.cl).2
   have ld : ∀ {o : Nat} {x : UInt64}, NativeRustcVm.WordAt d.dmem (loc m0 o) x →
-      (frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o 8 =
+      (frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o 8 =
         x.toBitVec := fun hw ↦ load_loc hw
   simp only [PcOk] at hpc1
   rw [hlen] at hpc1
@@ -167,8 +167,8 @@ theorem pushBlk (h : VerifyBusBalancePre a s0 L m0)
     (by
       rw [show reg st1.data .r8 = _ from hm1.regs .r8 _ hr8,
         show reg st1.data .r9 = _ from hm1.regs .r9 _ hr9]
-      show ewArg ((frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o8 8)
-        ((frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o9 8) = v
+      show ewArg ((frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o8 8)
+        ((frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + j + bX.length)).toBitVec).load 0 o9 8) = v
       rw [ld h8, ld h9]
       rfl)
     fun m2 fr2 sm2 hts2 hal hcl2 hcs2 ↦ cont m2 (A.regs fr2 sm2 (fun r hr ↦

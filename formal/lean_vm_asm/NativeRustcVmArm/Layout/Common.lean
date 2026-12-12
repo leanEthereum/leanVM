@@ -72,6 +72,22 @@ theorem load_word {env : Env} {r off : Nat} {v : UInt64}
     env.load r off 8 = v.toBitVec := by
   rw [Env.load_of_bytesAt (NativeRustcVm.length_wordBytes v) h, ofInt_ofBytes_wordBytes]
 
+/-- **A halfword at a region's offset** is loaded zero-extended. -/
+theorem load_short {env : Env} {r off w : Nat} (hw : w < 2 ^ 16)
+    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) (NativeRustcVm.shortBytes w)) :
+    env.load r off 2 = BitVec.ofNat 64 w := by
+  have hl : (NativeRustcVm.shortBytes w).length = 2 := by
+    simp [NativeRustcVm.shortBytes, NativeRustcVm.length_wordBytes]
+  have hb : NativeRustcVm.shortBytes w =
+      (List.range 2).map (fun i ↦ byteOf (BitVec.ofNat 64 w) (0 + i)) := by
+    unfold NativeRustcVm.shortBytes NativeRustcVm.wordBytes
+    rw [show w.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 w) from rfl, Hasher.wordBytes_ofBitVec]
+    rfl
+  rw [Env.load_of_bytesAt hl h, hb, ofBytes_byteOf, BitVec.ofInt_natCast]
+  congr 1
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : w < 2 ^ 64)]
+  simpa only [Nat.mul_zero, Nat.pow_zero, Nat.div_one] using Nat.mod_eq_of_lt hw
+
 /-- **A word a block wrote**: an 8-byte write of `v` at offset `o` of region `r`. -/
 theorem Match.wordAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}

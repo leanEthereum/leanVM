@@ -200,7 +200,7 @@ structure PGeo [Labels] (m0 : MachineData) : Prop where
   pm : NativeRustcVm.Mapped m0.dmem projectAddr 128
   rm : NativeRustcVm.Mapped m0.dmem rcAddr 192
   cm : NativeRustcVm.Mapped m0.dmem (cA m0) 768
-  sm : NativeRustcVm.Mapped m0.dmem (sA m0) 205824
+  sm : NativeRustcVm.Mapped m0.dmem (sA m0) 144384
 
 section
 variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
@@ -330,7 +330,7 @@ theorem loc_bel (g : Geo m0) {d d' : DataMem} (hs : SameOutside d d' (Bel m0)) {
 
 /-- The scratch's bytes `o` to `o + n` stay the same. -/
 theorem scr_bel (g : Geo m0) {d d' : DataMem} (hs : SameOutside d d' (Bel m0)) {o n : Nat}
-    (ho : o < 205824) (hon : o + n ≤ 205824) : Same d d' (sA m0 + BitVec.ofNat 64 o) n := by
+    (ho : o < 144384) (hon : o + n ≤ 144384) : Same d d' (sA m0 + BitVec.ofNat 64 o) n := by
   have := g.hs; have := g.hss; have := g.hN
   exact same_bel g hs (by rw [g.sa ho]; omega) (by rw [g.sa ho]; omega)
 

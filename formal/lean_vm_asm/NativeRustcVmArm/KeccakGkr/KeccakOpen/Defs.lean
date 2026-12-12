@@ -1,119 +1,97 @@
 module
 
 public import NativeRustcVmArm.KeccakGkr.Common
-public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Model
-public import NativeRustcVmArm.KeccakGkr.KeccakOpen.States
-
-/-!
-# `keccak_open`: the context
-
-The entry's regions (`fbA` the 2208-byte frame, `slA` the slot point, `rwA` the rows, `scA` the
-`Scaled`, the regions written `wsOf` and read `rsOf`), the body (`Body`), the regions as numbers
-(`Nums`, `nums_of`), and the bytes a step of the fold may change (`Safe`: the stack below the
-frame's words, the frame's buffers, the rows, the `Scaled`).
--/
+public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Exec
+public import NativeRustcVmArm.Sumcheck.Ctx
+public import NativeRustcVm.KeccakGkr.Open
+public import NativeRustcVm.Transcript.Update
 
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Arrays
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open NativeRustcVmArm.Sumcheck (Ctx At frAt)
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Transcript (tstateBytes TStateAt)
-open NativeRustcVm.KeccakGkr (rowsBytes weightsBytes)
-open NativeRustcVm.Field (scaledBytes)
+open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff rowsOff eqOff wordEqOff outBytes off)
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The frame's base. -/
-abbrev fbA (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 2208
-/-- The slot point. -/
-abbrev slA (m0 : MachineData) : BitVec 64 := openSlot m0
-/-- The rows. -/
-abbrev rwA (m0 : MachineData) : BitVec 64 := openRows m0
-/-- The `Scaled`. -/
-abbrev scA (m0 : MachineData) : BitVec 64 := openScaled m0
-/-- The slot point's address, a word. -/
-abbrev slW (m0 : MachineData) : UInt64 := UInt64.ofBitVec (slA m0)
-/-- The `TState`. -/
-abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X1.toBitVec
-/-- The result. -/
-abbrev oA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
-/-- SP at the entry, a number. -/
-abbrev spN (m0 : MachineData) : Nat := m0.regs.SP.toBitVec.toNat
+abbrev fbA (m : MachineData) : BitVec 64 := m.regs.SP.toBitVec - 272#64
+abbrev loc (m : MachineData) (o : Nat) : BitVec 64 := fbA m + BitVec.ofNat 64 o
+abbrev tA (m : MachineData) : BitVec 64 := m.regs.X0.toBitVec
+abbrev oA (m : MachineData) : BitVec 64 := openOut m
+abbrev scA (m : MachineData) : BitVec 64 := openScratch m
+abbrev iwA (m : MachineData) : BitVec 64 := off (scA m) (wordEqOff + 16 * keccakInputBase)
+abbrev eqA (m : MachineData) : BitVec 64 := off (scA m) eqOff
+abbrev inRowA (m : MachineData) : BitVec 64 := off (scA m) rowsOff
+abbrev comRowA (m : MachineData) : BitVec 64 := off (scA m) (rowsOff + 1024)
 
-/-- The prologue's slots. -/
+/-- The prologue's callee-saved register slots. -/
 def slots : List (Nat × XReg) :=
-  [(2200, .X19), (2192, .X20), (2184, .X21), (2176, .X22), (2168, .X23), (2160, .X24),
-    (2152, .X25), (2144, .X26), (2136, .X27), (2128, .X28), (2112, .X29), (2120, .X30)]
+  [(264, .X19), (256, .X20), (248, .X21), (240, .X22), (232, .X23), (224, .X24),
+    (216, .X25), (208, .X26), (200, .X27), (192, .X28), (176, .X29), (184, .X30)]
 
-/-- The regions `keccak_open` writes. -/
-abbrev wsOf (m0 : MachineData) : List Region :=
-  [⟨oA m0, 24⟩, ⟨tA m0, tstateBytes⟩, ewsRegion (openSlot m0) qkeccakSlotBits,
-    ⟨openRows m0, rowsBytes⟩, ⟨openScaled m0, scaledBytes⟩]
+abbrev wsOf (m : MachineData) : List Region :=
+  [⟨tA m, tstateBytes⟩, ⟨oA m, outBytes⟩] ++ openScratchWrites (scA m)
 
-/-- The regions `keccak_open` reads. -/
-abbrev rsOf [Labels] (a : Region) (c : KeccakClaimW) (m0 : MachineData) : List Region :=
-  [a, ewsRegion m0.regs.X3.toBitVec c.point.size, ⟨m0.regs.X5.toBitVec, weightsBytes⟩,
-    rcRegion, ⟨m0.regs.SP.toBitVec, 40⟩]
+abbrev rsOf [Labels] (a : Region) (n : Nat) (m : MachineData) : List Region :=
+  [a, ewsRegion m.regs.X1.toBitVec n, ⟨m.regs.X3.toBitVec, claimBytes⟩,
+    ⟨m.regs.X4.toBitVec, claimBytes⟩, ⟨scA m, weightsBytes⟩,
+    ⟨off (scA m) weightsOff, weightsBytes⟩, ewsRegion (iwA m) keccakInputWords,
+    rcRegion, inputWindowsRegion, ⟨m.regs.SP.toBitVec, 24⟩]
 
-/-- The body: the 2208-byte frame, the outputs written. -/
-abbrev Body [Labels] (m0 st : MachineData) : Prop :=
-  Frame m0 2208 keccakOpenStack slots (wsOf m0) st
+abbrev Body (m0 st : MachineData) : Prop := Frame m0 272 keccakOpenStack slots (wsOf m0) st
 
-/-- **The regions as numbers**: none wraps; the stack, the outputs and the regions read apart. -/
-structure Nums (a : Region) (m0 : MachineData) : Prop where
-  hN : 3088 ≤ spN m0
-  al : spN m0 % 16 = 0
-  argW : spN m0 + 40 ≤ 2 ^ 64
-  oW : (oA m0).toNat + 24 ≤ 2 ^ 64
-  oS : (oA m0).toNat + 24 ≤ spN m0 - 3088 ∨ spN m0 ≤ (oA m0).toNat
-  tW : (tA m0).toNat + 688 ≤ 2 ^ 64
-  tS : (tA m0).toNat + 688 ≤ spN m0 - 3088 ∨ spN m0 ≤ (tA m0).toNat
-  sW : (slA m0).toNat + 96 ≤ 2 ^ 64
-  sS : (slA m0).toNat + 96 ≤ spN m0 - 3088 ∨ spN m0 ≤ (slA m0).toNat
-  rW : (rwA m0).toNat + 65536 ≤ 2 ^ 64
-  rS : (rwA m0).toNat + 65536 ≤ spN m0 - 3088 ∨ spN m0 ≤ (rwA m0).toNat
-  xW : (scA m0).toNat + 22528 ≤ 2 ^ 64
-  xS : (scA m0).toNat + 22528 ≤ spN m0 - 3088 ∨ spN m0 ≤ (scA m0).toNat
-  wW : a.addr.toNat + a.size ≤ 2 ^ 64
-  wS : a.addr.toNat + a.size ≤ spN m0 - 3088 ∨ spN m0 ≤ a.addr.toNat
-  o_t : (oA m0).toNat + 24 ≤ (tA m0).toNat ∨ (tA m0).toNat + 688 ≤ (oA m0).toNat
-  o_s : (oA m0).toNat + 24 ≤ (slA m0).toNat ∨ (slA m0).toNat + 96 ≤ (oA m0).toNat
-  o_r : (oA m0).toNat + 24 ≤ (rwA m0).toNat ∨ (rwA m0).toNat + 65536 ≤ (oA m0).toNat
-  o_x : (oA m0).toNat + 24 ≤ (scA m0).toNat ∨ (scA m0).toNat + 22528 ≤ (oA m0).toNat
-  t_s : (tA m0).toNat + 688 ≤ (slA m0).toNat ∨ (slA m0).toNat + 96 ≤ (tA m0).toNat
-  t_r : (tA m0).toNat + 688 ≤ (rwA m0).toNat ∨ (rwA m0).toNat + 65536 ≤ (tA m0).toNat
-  t_x : (tA m0).toNat + 688 ≤ (scA m0).toNat ∨ (scA m0).toNat + 22528 ≤ (tA m0).toNat
-  s_r : (slA m0).toNat + 96 ≤ (rwA m0).toNat ∨ (rwA m0).toNat + 65536 ≤ (slA m0).toNat
-  s_x : (slA m0).toNat + 96 ≤ (scA m0).toNat ∨ (scA m0).toNat + 22528 ≤ (slA m0).toNat
-  r_x : (rwA m0).toNat + 65536 ≤ (scA m0).toNat ∨ (scA m0).toNat + 22528 ≤ (rwA m0).toNat
-  o_w : (oA m0).toNat + 24 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (oA m0).toNat
-  s_w : (slA m0).toNat + 96 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (slA m0).toNat
-  r_w : (rwA m0).toNat + 65536 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (rwA m0).toNat
-  x_w : (scA m0).toNat + 22528 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (scA m0).toNat
-  t_a : (tA m0).toNat + 688 ≤ spN m0 ∨ spN m0 + 40 ≤ (tA m0).toNat
-  s_a : (slA m0).toNat + 96 ≤ spN m0 ∨ spN m0 + 40 ≤ (slA m0).toNat
-  x_a : (scA m0).toNat + 22528 ≤ spN m0 ∨ spN m0 + 40 ≤ (scA m0).toNat
+/-- The model's input values at entry. -/
+abbrev committed (m : MachineData) : EW := ⟨m.regs.X5, m.regs.X6⟩
 
-/-- The bytes a step of the fold may change: the stack below the frame's words, the frame's
-buffers, the rows, the `Scaled`. -/
-def Safe (m0 : MachineData) (q : BitVec 64) : Prop :=
-  (spN m0 - 3088 ≤ q.toNat ∧ q.toNat < spN m0 - 2208) ∨
-    (spN m0 - 2168 ≤ q.toNat ∧ q.toNat < spN m0 - 96) ∨
-    ((rwA m0).toNat ≤ q.toNat ∧ q.toNat < (rwA m0).toNat + 65536) ∨
-    ((scA m0).toNat ≤ q.toNat ∧ q.toNat < (scA m0).toNat + 22528)
+abbrev runOpen (s : TState) (inst : Array EW) (first claim : KeccakClaimW)
+    (iw : Array EW) (m : MachineData) :=
+  (keccakOpen inst.size inst first claim (committed m) (iw, openInputValue m)).run s
 
 end
 
 public section
 
-theorem stack_eq : keccakOpenStack = 3088 := by decide
 
-theorem slotBits_eq : qkeccakSlotBits = 6 := by decide
+/-- The saved words and output that the row update and the final check share. -/
+structure DataAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
+    (gamma value : EW) (st : MachineData) : Prop where
+  ts : TStateAt st.dmem (tA m0) a t
+  out : NativeRustcVm.KeccakGkr.KeccakOutAt st.dmem (oA m0) p sl
+  pointSize : p.size = m0.regs.X2.toNat + qkeccakSlotBits
+  w16 : NativeRustcVm.WordAt st.dmem (loc m0 16) (UInt64.ofBitVec (scA m0))
+  w24 : NativeRustcVm.WordAt st.dmem (loc m0 24)
+    (UInt64.ofBitVec (off m0.regs.X4.toBitVec 288))
+  w32 : NativeRustcVm.WordAt st.dmem (loc m0 32) value.c1
+  w40 : NativeRustcVm.WordAt st.dmem (loc m0 40) (m0.regs.X2 - 4)
+  w48 : NativeRustcVm.WordAt st.dmem (loc m0 48) (UInt64.ofBitVec (oA m0))
+  w56 : NativeRustcVm.WordAt st.dmem (loc m0 56) (UInt64.ofBitVec (iwA m0))
+  w88 : NativeRustcVm.WordAt st.dmem (loc m0 88) (UInt64.ofBitVec (eqA m0))
+  w96 : NativeRustcVm.WordAt st.dmem (loc m0 96) (UInt64.ofBitVec (comRowA m0))
+  w104 : NativeRustcVm.WordAt st.dmem (loc m0 104) value.c0
+  w112 : NativeRustcVm.WordAt st.dmem (loc m0 112) m0.regs.X1
+  w128 : NativeRustcVm.WordAt st.dmem (loc m0 128) gamma.c1
+  w136 : NativeRustcVm.WordAt st.dmem (loc m0 136) gamma.c0
+  w144 : NativeRustcVm.WordAt st.dmem (loc m0 144) m0.regs.X4
 
-theorem slots_le : ∀ p ∈ slots, 2112 ≤ p.1 ∧ p.1 + 8 ≤ 2208 := by decide
-
-theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 2208 := fun p hp ↦ (slots_le p hp).2
+/-- The first input word, at `b23`, with both slice rows initialized. -/
+structure WinAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
+    (gamma value : EW) (iw slots inputRow row : Array EW) (st : MachineData) : Prop where
+  body : Body m0 st
+  data : DataAt a m0 t p sl gamma value st
+  x9 : st.regs.X9 = 0
+  x19 : st.regs.X19 = m0.regs.X2
+  x22 : st.regs.X22.toBitVec = oA m0
+  x24 : st.regs.X24.toBitVec = off (oA m0) 8
+  x26 : st.regs.X26 = 1
+  x28 : st.regs.X28.toBitVec = eqA m0
+  iw : NativeRustcVm.EWsAt st.dmem (iwA m0) iw.toList
+  slots : NativeRustcVm.EWsAt st.dmem (eqA m0) slots.toList
+  inputRow : NativeRustcVm.EWsAt st.dmem (inRowA m0) inputRow.toList
+  row : NativeRustcVm.EWsAt st.dmem (comRowA m0) row.toList
+theorem slots_le : ∀ p ∈ slots, 176 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
 
 theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ ([] : List XReg) := by
   intro r hr hn
@@ -121,88 +99,139 @@ theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r
   apply hn
   cases r <;> simp_all [calleeSaved, slots]
 
-/-- An address as a number in a range from a base: inside, without wrapping. -/
-theorem inRange_nat {x p : BitVec 64} {n : Nat} (hx : x.toNat + n ≤ 2 ^ 64) :
-    InRange x n p ↔ x.toNat ≤ p.toNat ∧ p.toNat < x.toNat + n :=
-  Sym.inRange_iff hx
+theorem frame_le : 272 ≤ keccakOpenStack := by decide
 
-theorem apart_nat {x y : BitVec 64} {n m : Nat} :
-    Apart x n y m ↔ x.toNat + n ≤ y.toNat ∨ y.toNat + m ≤ x.toNat := Iff.rfl
+variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+  {m0 st : MachineData}
 
-theorem fb_toNat {m0 : MachineData} (h : 2208 ≤ spN m0) : (fbA m0).toNat = spN m0 - 2208 :=
-  toNat_sub_ofNat h
+/-- The opening's read and write footprints. -/
+theorem pre_areas (h : KeccakOpenPre a s inst first claim iw m0) :
+    Areas m0 keccakOpenStack (wsOf m0) (rsOf a inst.size m0) := by
+  unfold KeccakOpenPre at h
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := h
+  exact h
 
-theorem fb_add {m0 : MachineData} (h : 2208 ≤ spN m0) {o : Nat} (ho : o ≤ 2208) :
-    (fbA m0 + BitVec.ofNat 64 o).toNat = spN m0 - 2208 + o := by
-  have h2 : spN m0 < 2 ^ 64 := (m0.regs.SP.toBitVec).isLt
-  rw [toNat_add_ofNat' (by rw [fb_toNat h]; omega), fb_toNat h]
+theorem pre_ts (h : KeccakOpenPre a s inst first claim iw m0) : TStateAt m0.dmem (tA m0) a s :=
+  h.2.2.2.1
 
-/-- A region apart from the stack is apart from a part of it (`omega` alone loops here). -/
-theorem sep_stack {x n sp y m : Nat} (h : x + n ≤ sp - 3088 ∨ sp ≤ x) (hle : sp - 3088 ≤ y)
-    (hy : y + m ≤ sp) : x + n ≤ y ∨ y + m ≤ x := by
-  rcases h with h | h
-  · exact .inl (Nat.le_trans h hle)
-  · exact .inr (Nat.le_trans hy h)
+omit [Labels] in
+theorem mem_ts : (⟨tA m0, tstateBytes⟩ : Region) ∈ wsOf m0 := by simp
 
-theorem stackBelow_nat {m0 : MachineData} (h : 3088 ≤ spN m0) :
-    (stackBelow m0 keccakOpenStack).toNat = spN m0 - 3088 := by
-  rw [stack_eq]; exact toNat_sub_ofNat h
+omit [Labels] in
+theorem mem_out : (⟨oA m0, outBytes⟩ : Region) ∈ wsOf m0 := by simp
 
-section
-variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+omit [Labels] in
+theorem mem_eq : ewsRegion (eqA m0) 64 ∈ wsOf m0 := by simp [openScratchWrites]
 
-theorem pre_areas (h : KeccakOpenPre a s c m0) :
-    Areas m0 keccakOpenStack (wsOf m0) (rsOf a c m0) :=
-  h.2.2.2.2.2.2.2.2.2
+omit [Labels] in
+theorem mem_rows : ewsRegion (inRowA m0) 128 ∈ wsOf m0 := by simp [openScratchWrites]
 
-theorem wsOff (h : KeccakOpenPre a s c m0) : WsOff m0 keccakOpenStack (wsOf m0) :=
-  wsOff_of_areas (pre_areas h) h.1
+theorem mem_rc : rcRegion ∈ rsOf a inst.size m0 := by simp
 
-/-- **The regions as numbers** from the precondition. -/
-theorem nums_of (h : KeccakOpenPre a s c m0) : Nums a m0 := by
-  have hA := pre_areas h
-  have hS := h.1
-  have hN : 3088 ≤ spN m0 := by have := hS.2.1; rw [stack_eq] at this; exact this
-  have hsb := stackBelow_nat hN
-  have er : rowsBytes = 65536 := by decide
-  have et : tstateBytes = 688 := by decide
-  have ex : scaledBytes = 22528 := by decide
-  have es : 16 * qkeccakSlotBits = 96 := by rw [slotBits_eq]
-  have ws : ∀ w ∈ wsOf m0, w.addr.toNat + w.size ≤ 2 ^ 64 ∧
-      (w.addr.toNat + w.size ≤ spN m0 - 3088 ∨ spN m0 ≤ w.addr.toNat) := fun w hw ↦ by
-    have := Areas.apart_stack hA hw
-    rw [apart_nat, hsb, stack_eq] at this
-    exact ⟨(Areas.ok hA (.inl hw)).2, by omega⟩
-  have rs : ∀ r ∈ rsOf a c m0, r.addr.toNat + r.size ≤ 2 ^ 64 ∧
-      (r.addr.toNat + r.size ≤ spN m0 - 3088 ∨ spN m0 ≤ r.addr.toNat) := fun r hr ↦ by
-    have := Areas.stack_rs hA hr
-    rw [apart_nat, hsb, stack_eq] at this
-    exact ⟨(Areas.ok hA (.inr hr)).2, by omega⟩
-  have wr : ∀ w ∈ wsOf m0, ∀ r ∈ rsOf a c m0, Apart w.addr w.size r.addr r.size :=
-    fun w hw r hr ↦ Areas.apart_rs hA hw hr
-  have ww := fun i j hi hj hij ↦ Areas.apart_ws hA (i := i) (j := j) hi hj hij
-  simp only [wsOf, rsOf, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
-    forall_eq, ewsRegion, er, et, ex, es] at ws rs wr
-  obtain ⟨⟨oW, oS⟩, ⟨tW, tS⟩, ⟨sW, sS⟩, ⟨rW, rS⟩, ⟨xW, xS⟩⟩ := ws
-  obtain ⟨⟨wW, wS⟩, -, -, -, ⟨gW, -⟩⟩ := rs
-  obtain ⟨⟨o_w, -, -, -, -⟩, ⟨-, -, -, -, t_a⟩, ⟨s_w, -, -, -, s_a⟩, ⟨r_w, -, -, -, -⟩,
-    ⟨x_w, -, -, -, x_a⟩⟩ := wr
-  have o_t := ww 0 1 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have o_s := ww 0 2 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have o_r := ww 0 3 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have o_x := ww 0 4 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have t_s := ww 1 2 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have t_r := ww 1 3 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have t_x := ww 1 4 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have s_r := ww 2 3 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have s_x := ww 2 4 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  have r_x := ww 3 4 (by simp [wsOf]) (by simp [wsOf]) (by decide)
-  simp only [wsOf, List.getElem_cons_zero, List.getElem_cons_succ, ewsRegion, er, et, ex, es,
-    apart_nat] at o_t o_s o_r o_x t_s t_r t_x s_r s_x r_x
-  exact ⟨hN, hS.1, gW, oW, oS, tW, tS, sW, sS, rW, rS, xW, xS, wW, wS, o_t, o_s, o_r, o_x, t_s,
-    t_r, t_x, s_r, s_x, r_x, o_w, s_w, r_w, x_w, t_a, s_a, x_a⟩
+theorem mem_args : (⟨m0.regs.SP.toBitVec, 24⟩ : Region) ∈ rsOf a inst.size m0 := by simp
 
-end
+omit [Labels] in
+theorem writes_ts {q : BitVec 64} (h : InRange (tA m0) tstateBytes q) : InAny (wsOf m0) q :=
+  ⟨_, mem_ts, h⟩
+
+/-- The entry supplies the common transcript context. -/
+theorem ctx (h : KeccakOpenPre a s inst first claim iw m0) : Ctx m0 (tA m0) a keccakOpenStack 272 := by
+  have ha := pre_areas h
+  have ht := Areas.apart_stack ha mem_ts
+  have har := Areas.stack_rs ha (r := a) (by simp)
+  have hap := Areas.apart_rs ha mem_ts (r := a) (by simp)
+  exact ⟨h.1, h.2.1, ⟨ht, har.symm, Areas.apart_rs ha mem_ts mem_rc⟩,
+    ⟨Areas.ok ha (.inl mem_ts), Areas.ok ha (r := a) (.inr (by simp)), hap⟩, frame_le, by decide⟩
+
+/-- At the body the round constants still agree with the entry. -/
+theorem atBody (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st) : At m0 272 st := by
+  have ha := pre_areas h
+  have hr := mem_rc (m0 := m0) (a := a) (inst := inst)
+  refine ⟨hb.sp, hb.kept, fun p hp ↦ hb.same p ?_⟩
+  refine NativeRustcVm.not_inAny_of_apart (fun r hr' ↦ ?_) (Areas.ok ha (.inr hr)).2 hp
+  rcases List.mem_cons.mp hr' with rfl | hw
+  · exact ⟨(Areas.stack_rs ha hr).symm, noWrap_stackBelow h.1⟩
+  · exact ⟨(Areas.apart_rs ha hw hr).symm, (Areas.ok ha (.inl hw)).2⟩
+
+/-- The caller's argument area, still readable above the frame. -/
+theorem frame_args (h : KeccakOpenPre a s inst first claim iw m0) :
+    Mapped m0.dmem (fbA m0) 296 ∧ NoWrap (fbA m0) 296 := by
+  obtain ⟨hm, _, hn⟩ := frame_ok h.1 frame_le
+  have hargs := Areas.ok (pre_areas h) (.inr mem_args)
+  have e : loc m0 272 = m0.regs.SP.toBitVec := BitVec.sub_add_cancel _ _
+  refine ⟨show Mapped m0.dmem (fbA m0) (272 + 24) from
+    NativeRustcVm.mapped_append_iff.mpr ⟨hm, by rw [show fbA m0 + 272#64 = _ from e]; exact hargs.1⟩, ?_⟩
+  have hs : m0.regs.SP.toBitVec.toNat + 24 ≤ 2 ^ 64 := hargs.2
+  have hn' := h.1.2.1
+  unfold NoWrap
+  rw [hn]
+  omega
+
+/-- Match a block that reads from the frame, including incoming stack words. -/
+theorem match_body (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st) :
+    (Env.ofMachine st [(fbA m0, 296)]).WF ∧ Match (Env.ofMachine st [(fbA m0, 296)]) bodyS st := by
+  obtain ⟨hm, hn⟩ := frame_args h
+  exact ⟨wf_one (Mapped.kept' hm hb.kept) hn,
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le rfl, trivial⟩
+      (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
+
+/-- One of the three incoming stack words. -/
+theorem arg_word (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
+    {o : Nat} (ho : o + 8 ≤ 24) :
+    NativeRustcVm.WordAt st.dmem (loc m0 (272 + o))
+      (NativeRustcVm.wordOf m0.dmem (off m0.regs.SP.toBitVec o)) := by
+  have ha := Areas.ok (pre_areas h) (.inr mem_args)
+  have hw := NativeRustcVm.wordAt_of_mapped (NativeRustcVm.Mapped.sub ha.1 ho)
+  have e : loc m0 (272 + o) = off m0.regs.SP.toBitVec o := by
+    change fbA m0 + BitVec.ofNat 64 (272 + o) = m0.regs.SP.toBitVec + BitVec.ofNat 64 o
+    rw [← NativeRustcVm.addr_add_add]; exact congrArg (· + BitVec.ofNat 64 o) (BitVec.sub_add_cancel _ _)
+  rw [e]
+  exact hb.bytesAt (pre_areas h) h.1 mem_args (o := o) (by rw [NativeRustcVm.length_wordBytes]; exact ho) hw
+
+/-- Preserve the completed opening data across changes away from its frame words and outputs. -/
+theorem DataAt.keep (hpre : KeccakOpenPre a s inst first claim iw m0)
+    {t : TState} {p sl : Array EW} {gamma value : EW} {st' : MachineData} {R : BitVec 64 → Prop}
+    (h : DataAt a m0 t p sl gamma value st) (hk : Kept st.dmem st'.dmem)
+    (hs : SameOutside st.dmem st'.dmem R)
+    (hframe : ∀ o i, o ∈ [16, 24, 32, 40, 48, 56, 88, 96, 104, 112, 128, 136, 144] →
+      i < 8 → ¬ R (loc m0 o + BitVec.ofNat 64 i))
+    (ht : ∀ q, InRange (tA m0) tstateBytes q → ¬ R q)
+    (hout : ∀ q, InRange (oA m0) outBytes q → ¬ R q)
+    (ha : ∀ q, InRange a.addr a.size q → ¬ R q) :
+    DataAt a m0 t p sl gamma value st' := by
+  have hno := (Areas.ok (pre_areas hpre) (.inl mem_out)).2
+  have keepOut {off' : Nat} {bs : List UInt8}
+      (hw : NativeRustcVm.BytesAt st.dmem (off (oA m0) off') bs)
+      (hl : off' + bs.length ≤ outBytes) :
+      NativeRustcVm.BytesAt st'.dmem (off (oA m0) off') bs := by
+    refine NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦ ?_
+    change ¬ R (oA m0 + BitVec.ofNat 64 off' + BitVec.ofNat 64 i)
+    rw [NativeRustcVm.addr_add_add]
+    have hn : (oA m0).toNat + outBytes ≤ 2 ^ 64 := hno
+    exact hout _ (NativeRustcVm.inRange_add (by omega) (by omega))
+  have w {o : Nat} {v : UInt64}
+      (ho : o ∈ [16, 24, 32, 40, 48, 56, 88, 96, 104, 112, 128, 136, 144])
+      (hw : NativeRustcVm.WordAt st.dmem (loc m0 o) v) :
+      NativeRustcVm.WordAt st'.dmem (loc m0 o) v :=
+    NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦
+      hframe o i ho (by rwa [NativeRustcVm.length_wordBytes] at hi)
+  refine ⟨h.ts.frame hk (fun q hq ↦ ⟨fun hq' ↦ ht q hq' hq, fun hq' ↦ ha q hq' hq⟩) hs,
+    ?_, h.pointSize, w (by decide) h.w16, w (by decide) h.w24, w (by decide) h.w32,
+    w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w56, w (by decide) h.w88,
+    w (by decide) h.w96, w (by decide) h.w104, w (by decide) h.w112, w (by decide) h.w128,
+    w (by decide) h.w136, w (by decide) h.w144⟩
+  obtain ⟨⟨hpl, hpt, hp⟩, hsl, hse⟩ := h.out
+  refine ⟨⟨hpl, ?_, keepOut hp ?_⟩, hsl, keepOut hse ?_⟩
+  · have hw : NativeRustcVm.WordAt st.dmem (off (oA m0) 0) p.toList.length.toUInt64 := by
+      simpa only [off, NativeRustcVm.addr_add_zero] using hpt
+    have hw' : NativeRustcVm.WordAt st'.dmem (off (oA m0) 0) p.toList.length.toUInt64 :=
+      keepOut hw (by rw [NativeRustcVm.length_wordBytes]; decide)
+    simpa only [off, NativeRustcVm.addr_add_zero] using hw'
+  · rw [NativeRustcVm.length_ewsBytes]
+    unfold outBytes NativeRustcVm.KeccakGkr.outPointCap at *
+    omega
+  · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]
+    decide
 
 end
 

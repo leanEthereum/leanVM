@@ -33,7 +33,7 @@ open NativeRustcVmX64.Transcript (Slots ProOk MidOk EpiOk writesIn)
 def slots : Slots := [(120, .rbp), (112, .r15), (104, .r14), (96, .r13), (88, .r12), (80, .rbx)]
 
 /-- `PER_CHALLENGE`'s label. -/
-def perL : Label := NativeRustcVmX64.Vm.Symbols.rodata10Label
+def perL : Label := NativeRustcVmX64.Vm.Symbols.rodata12Label
 
 /-- At the entry: the frame, the buffer's count word at RCX. -/
 def entryS : SState := init [136, 8] [(.rsp, .ptr 0 128), (.rcx, .ptr 1 0)]

@@ -23,14 +23,14 @@ theorem b2a_in_code : b2a.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b2O
   List.IsInfixAt.trans (infix_take b2 15) b2_in_code (by simp [b2])
 theorem b2b_in_code : b2b.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b2Offset + b2a.length) :=
   List.IsInfixAt.trans (infix_drop b2 15) b2_in_code (by simp [b2b, b2])
-theorem b18a_in_code : b18a.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b18Offset) :=
-  List.IsInfixAt.trans (infix_take b18 4) b18_in_code (by simp [b18])
-theorem b18b_in_code : b18b.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b18Offset + b18a.length) :=
-  List.IsInfixAt.trans (infix_drop b18 4) b18_in_code (by simp [b18b, b18])
-theorem b23a_in_code : b23a.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b23Offset) :=
-  List.IsInfixAt.trans (infix_take b23 22) b23_in_code (by simp [b23])
-theorem b23b_in_code : b23b.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b23Offset + b23a.length) :=
-  List.IsInfixAt.trans (infix_drop b23 22) b23_in_code (by simp [b23b, b23])
+theorem b19a_in_code : b19a.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b19Offset) :=
+  List.IsInfixAt.trans (infix_take b19 4) b19_in_code (by simp [b19])
+theorem b19b_in_code : b19b.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b19Offset + b19a.length) :=
+  List.IsInfixAt.trans (infix_drop b19 4) b19_in_code (by simp [b19b, b19])
+theorem b24a_in_code : b24a.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b24Offset) :=
+  List.IsInfixAt.trans (infix_take b24 22) b24_in_code (by simp [b24])
+theorem b24b_in_code : b24b.IsInfixAt code (NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24a.length) :=
+  List.IsInfixAt.trans (infix_drop b24 22) b24_in_code (by simp [b24b, b24])
 
 /-- Part of a range apart from another. -/
 theorem apart_sub {a b : BitVec 64} {n N o l : Nat} (h : Apart a n b N)

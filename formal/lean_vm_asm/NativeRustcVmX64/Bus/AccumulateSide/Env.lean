@@ -149,7 +149,7 @@ theorem St.mt_copy (h : Pre L rows bl Fm SL m0)
     {vs : Nat → BitVec 64} {ret : BitVec 64} :
     Match (frameEnv m0 m F [(gotAddr "memcpy", 8)] vs ret) copyS m := by
   have hm := St.mt hst (rest := [(gotAddr "memcpy", 8)])
-    (vs := vs) (ret := ret) (sizes := [12040, 8])
+    (vs := vs) (ret := ret) (sizes := [11768, 8])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 1, 0)])
     ⟨rfl, rfl, trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "memcpy")

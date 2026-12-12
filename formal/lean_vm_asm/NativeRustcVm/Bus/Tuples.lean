@@ -7,7 +7,7 @@ public import NativeRustcVm.Bus.Blocks
 /-!
 # `TUPLES` in memory, and a tuple's block form as a fold
 
-`TUPLES` (`Data.tuples`) holds `147` spans of `16` bytes (`tuples_length`, `length_tuples_bytes`),
+`TUPLES` (`Data.tuples`) holds spans of `16` bytes (`tuples_length`, `length_tuples_bytes`),
 each inside `FORMS` (`tuples_end_le`); span `tu`'s words are its start and length
 (`tuples_words`). `block_form` folds the span's forms one slot at a time (`bf`): the model's
 `blockForm` of the tuple is `bf` of the span's length (`blockForm_eq_bf`), and the fold never
@@ -21,20 +21,20 @@ open NativeVm.Model NativeRustcVm.Data NativeRustcVm.Layout
 @[expose] public section
 
 set_option Elab.async false in
-theorem tuples_length : Data.tuples.length = 147 := by decide +kernel
+theorem tuples_length : Data.tuples.length = 159 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
-theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 593)) = true := by
+theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 635)) = true := by
   decide +kernel
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
-    Data.tuples[tu].start + Data.tuples[tu].len ≤ 593 := by
+    Data.tuples[tu].start + Data.tuples[tu].len ≤ 635 := by
   have := List.all_eq_true.mp tuples_end_le _ (List.getElem_mem h)
   simpa using this
 
-/-- `TUPLES`' bytes: `147` spans of `16` bytes. -/
-theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2352 := by
+/-- The byte length of `TUPLES`' spans. -/
+theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2544 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     tuples_length]
 
@@ -60,7 +60,7 @@ theorem allForms_pos : (Data.allForms.all fun f ↦ decide (0 < f.terms.length))
   decide +kernel
 
 /-- A form of the data's span has a term. -/
-theorem size_formAt_pos {i : Nat} (h : i < 593) : 0 < (formAt i).size := by
+theorem size_formAt_pos {i : Nat} (h : i < 635) : 0 < (formAt i).size := by
   have hi : i < Data.allForms.length := by rw [allForms_length]; exact h
   have := List.all_eq_true.mp allForms_pos _ (List.getElem_mem hi)
   simp only [decide_eq_true_eq] at this

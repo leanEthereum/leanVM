@@ -12,10 +12,10 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 
 | struct | bytes | fields | represents |
 |---|---|---|---|
-| `TermW` | `40` | `degree` `0`, `cols[2]` `8`, `coeff` `24` | `TermW` (`TermWAt`): the monomial's columns, at most two |
-| `FormBuf` | `5928` | `len` `0`, `terms[148]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
+| `TermW` | `24` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
+| `FormBuf` | `5792` | `len` `0`, `terms[241]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `3920` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[158]` `128` | `LayoutW` (`LayoutWAt`) |
+| `LayoutW` | `4784` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[194]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `608` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `592` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `97288` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
 | `EqClaimW` | `504` | `z: Buf<EW, 30>` `0`, `value` `488` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
@@ -35,15 +35,15 @@ open NativeRustcVm.Transcript (off)
 /-! ## Sizes -/
 
 /-- `TermW`'s bytes. -/
-def termBytes : Nat := 40
+def termBytes : Nat := 24
 /-- `FORM_CAP`: the most terms of a `FormBuf`. -/
-def formCap : Nat := 148
+def formCap : Nat := 241
 /-- `FormBuf`'s bytes. -/
 def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/
 def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
-def columnCountW : Nat := 158
+def columnCountW : Nat := 194
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
@@ -59,29 +59,29 @@ def stackCap : Nat := 30
 /-- `EqClaimW`'s bytes. -/
 def eqClaimBytes : Nat := 504
 
-theorem formBufBytes_eq : formBufBytes = 5928 := rfl
-theorem layoutBytes_eq : layoutBytes = 3920 := rfl
+theorem formBufBytes_eq : formBufBytes = 5792 := rfl
+theorem layoutBytes_eq : layoutBytes = 4784 := rfl
 theorem claimsBytes_eq : claimsBytes = 97288 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/
-theorem columnCount_eq : columnCount = columnCountW := by decide
+theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
 
 /-! ## Forms -/
 
-/-- **A term** at `a` (`TermW`, 40 bytes): its degree (the monomial's column count, at most `2`),
-its columns from byte `8`, its coefficient at byte `24`. -/
+/-- **A term** at `a`: its degree at byte `0`, up to two columns at byte `2`, its coefficient
+at byte `8`. The two padding bytes are unconstrained. -/
 structure TermWAt (d : Mem 64) (a : BitVec 64) (t : TermW) : Prop where
   degree_le : t.cols.size ≤ 2
-  degree : WordAt d a t.cols.size.toUInt64
-  cols_lt : ∀ i (h : i < t.cols.size), t.cols[i] < 2 ^ 64
-  cols : ∀ i (h : i < t.cols.size), WordAt d (off a (8 + 8 * i)) t.cols[i].toUInt64
-  coeff : EWAt d (off a 24) t.coeff
+  degree : BytesAt d a (shortBytes t.cols.size)
+  cols_lt : ∀ i (h : i < t.cols.size), t.cols[i] < 2 ^ 16
+  cols : ∀ i (h : i < t.cols.size), BytesAt d (off a (2 + 2 * i)) (shortBytes t.cols[i])
+  coeff : EWAt d (off a 8) t.coeff
 
 /-- The terms from `a`, end to end (a `&[TermW]` slice, or a `FormBuf`'s entries). -/
 def TermsAt (d : Mem 64) (a : BitVec 64) (f : FormW) : Prop :=
   ∀ i (h : i < f.size), TermWAt d (off a (termBytes * i)) f[i]
 
-/-- **A form** at `a` (`FormBuf`, 5928 bytes): at most `formCap` terms, the count, then the terms
+/-- **A form** at `a`: at most `formCap` terms, the count, then the terms
 from byte `8`. -/
 structure FormBufAt (d : Mem 64) (a : BitVec 64) (f : FormW) : Prop where
   len_le : f.size ≤ formCap
@@ -97,10 +97,9 @@ def PlacementWAt (d : Mem 64) (a : BitVec 64) : Option Placement → Prop
   | some p => WordAt d a 1 ∧ p.variableCount < 2 ^ 64 ∧ p.index < 2 ^ 64 ∧
       WordAt d (off a 8) p.variableCount.toUInt64 ∧ WordAt d (off a 16) p.index.toUInt64
 
-/-- **The layout** at `a` (`LayoutW`, 3920 bytes) represents `L`: the log-sizes (at most `30`, as
-`buildLayout` checks), the stack's log-size and committed lanes, the six tables' log-heights (at
-most `30`) and the row counts (at most `2 ^ 30`) the bus blocks are built from, and the `158`
-global columns' placements. -/
+/-- **The layout** at `a` represents `L`: the log-sizes (at most `30`, as `buildLayout` checks),
+the stack's log-size and committed lanes, the tables' log-heights (at most `30`), row counts
+(at most `2 ^ 30`), and the global columns' placements. -/
 structure LayoutWAt (d : Mem 64) (a : BitVec 64) (L : LayoutW) : Prop where
   log_memory_le : L.logMemory ≤ 30
   log_memory : WordAt d a L.logMemory.toUInt64

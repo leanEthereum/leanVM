@@ -34,13 +34,13 @@ def fok (S : SState) (os : List Nat) : Bool :=
 
 /-- What the iteration over table `i` changes but the `TState`: the stack, entry `i`, `out`. -/
 def Ch (m0 : MachineData) (i : Nat) (q : BitVec 64) : Prop :=
-  InRange (stackBelow m0 N) N q ∨ InRange (evi m0 i) 1968 q ∨ InRange m0.regs.X0.toBitVec 24 q
+  InRange (stackBelow m0 N) N q ∨ InRange (evi m0 i) 2544 q ∨ InRange m0.regs.X0.toBitVec 24 q
 
 end
 
 public section
 
-theorem N_eq : N = 960 := rfl
+theorem N_eq : N = 976 := rfl
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 288 := by decide
 
 /-- **A block's writes** as `Fr.ofBlockW` takes them. -/
@@ -148,18 +148,18 @@ theorem ev_noWrap (h : TableTermsPre a s heights forms m0) : NoWrap (ev m0) tabl
   (Pre.evs h).2.1
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    NoWrap (evi m0 i) 1968 :=
+    NoWrap (evi m0 i) 2544 :=
   NativeRustcVm.NoWrap.sub (ev_noWrap h) (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
-    (hq : InRange (evi m0 i) 1968 q) : InRange (ev m0) tableEvalsBytes q :=
+    (hq : InRange (evi m0 i) 2544 q) : InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
 
 /-- Entry `i` is outputs. -/
 theorem evi_outs (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {j : Nat}
-    (hj : j < 1968) : outs m0 (evi m0 i + BitVec.ofNat 64 j) :=
+    (hj : j < 2544) : outs m0 (evi m0 i + BitVec.ofNat 64 j) :=
   .inr (.inr (evi_in h hi (NativeRustcVm.inRange_add hj (by norm_num))))
 
 omit [Labels] in
@@ -169,7 +169,7 @@ theorem out_outs {j : Nat} (hj : j < 24) : outs m0 (m0.regs.X0.toBitVec + BitVec
 
 /-- Two entries are apart. -/
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
-    (hne : i ≠ j) : Apart (evi m0 i) 1968 (evi m0 j) 1968 :=
+    (hne : i ≠ j) : Apart (evi m0 i) 2544 (evi m0 j) 2544 :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega) (by omega)
@@ -196,9 +196,9 @@ theorem ts_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
 omit [Labels] in
 /-- An entry's point and evaluations over bytes that stayed the same. -/
 theorem TableEvalAt.of_same {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
-    (hx : TableEvalAt d p x) (hs : Same d d' p 1968) : TableEvalAt d' p x :=
+    (hx : TableEvalAt d p x) (hs : Same d d' p 2544) : TableEvalAt d' p x :=
   ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 2056) (by decide)) (by decide)⟩
 
 /-- **A finished entry** across changes of a later iteration and of the `TState`. -/
 theorem ev_keep (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hji : j < i)

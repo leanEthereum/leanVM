@@ -151,10 +151,10 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     rw [toNat_add_small (by omega), hcx, hbx, ← hlast, placedOf_succ', hlast]
     omega
   simp only [PcOk] at hpc1
-  rw [eval_gt157, hcol] at hpc1
+  rw [eval_gt193, hcol] at hpc1
   have hbx1 : (reg st1.data .rbx).toNat = placedOf layout cs (cs.size - 1) := by
     rw [hk1 .rbx (by simp), hA.rbx, ← hie]
-  by_cases hgt : 157 < cs[cs.size - 1].column
+  by_cases hgt : 193 < cs[cs.size - 1].column
   · simp only [hgt, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_14_at] at hpc1
     refine h.cbRun hp b18_in_code (List.cons_ne_nil _ _) hpc1 hc1 run_b18 (by decide +kernel) rfl
@@ -173,9 +173,9 @@ theorem tail_b16 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     have hm' : Match (cntEnv m0 st1.data (cs.size / 2)
         (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b17Offset + b17.length)).toBitVec) tail2S st1.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok1.fr.rsp_eval, trivial⟩ trivial
-        ⟨by show ((t3 (.reg .rcx)).eval _).toNat < 472
+        ⟨by show ((t3 (.reg .rcx)).eval _).toNat < 580
             rw [toNat_t3 _ (by show (reg st1.data .rcx).toNat < _; omega)]
-            show 3 * (reg st1.data .rcx).toNat < 472
+            show 3 * (reg st1.data .rcx).toNat < 580
             omega, trivial⟩
         ⟨by show reg st1.data .rax = _; rw [hk1 .rax (by simp), hA.rax]; rfl, trivial⟩
     refine h.run hp b17_in_code (List.cons_ne_nil _ _)

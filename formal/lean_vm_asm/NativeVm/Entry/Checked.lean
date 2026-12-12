@@ -11,7 +11,7 @@ namespace NativeVm.Entry
 open NativeRustcVm (Apart)
 open NativeVm.Transcript (Fits Disj)
 
-/-- `native_vm::WORK_WORDS`, as the Rust computes it (`size_of::<Work>().div_ceil(8)`). -/
+/-- `native_vm::WORK_WORDS`, the working area's ABI size. -/
 theorem workWords_val : workWords = 100196 := rfl
 
 theorem EntryPre.checked {mem : Mem 64} {ctx : UInt64} {a : Areas} {bytes : List UInt8}

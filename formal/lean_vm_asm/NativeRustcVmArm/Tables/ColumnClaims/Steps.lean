@@ -1,17 +1,13 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.TableColumnClaims.Names
-public import NativeRustcVmArm.Tables.ColumnClaims.Iter
 public import NativeRustcVmArm.Tables.ColumnClaims.Setup
 public import NativeRustcVmArm.Arrays.Common
+import NativeRustcVmArm.Bus.Frame
 
 /-!
-# `table_column_claims`: from the entry to the loops, between them, and the exits
+# Entering and leaving an ARM table scan
 
-`shapes_eval`: the loop registers a setup block sets (`Shapes`), read off the table's entry.
-`entry`: the prologue and table `0`'s setup (`b0`), to table `0`'s head. `next`: a table's setup
-after the previous table's loop, to its head. The exits: `exit25` (the epilogue keeping X0),
-`exit31` (X0 one: all claims pushed), `fail24` (X0 zero, then `exit25`), `failJ` (a jump to `b24`).
+Each count check either skips the empty table or reaches its point setup with the selected value slice. At the end of the function all paths share one epilogue.
 -/
 
 namespace NativeRustcVmArm.Tables.ColumnClaims
@@ -19,258 +15,252 @@ namespace NativeRustcVmArm.Tables.ColumnClaims
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.TableColumnClaims
 open NativeRustcVm.Tables
-open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap)
+open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap)
 
 @[expose] public section
 
-/-- What `table_column_claims` reaches. -/
 abbrev Goal [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW) (m0 : MachineData)
-    (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ TableColumnClaimsPost ev cs m0 st.data
+    (st : MachineState) : Prop := st.pc = retOf m0 ∧ TableColumnClaimsPost ev cs m0 st.data
 
 end
 
 public section
 
-theorem eval_ite_ult [Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym) :
+private theorem eval_ite_ult [Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym) :
     (Sym.ite (.cmp .ult .W64 c (.lit v)) a b).eval env =
       if CmpOp.ult.apply .W64 (c.eval env) (BitVec.ofNat 64 v) then a.eval env else b.eval env := by
   simp only [Sym.eval, SBool.eval]
   exact if_congr Iff.rfl rfl rfl
 
-section
-variable [Labels] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
-
-/-- **The loop registers of a setup block**, read off table `t`'s entry. -/
-theorem shapes_eval {m m' : MachineData} {fb e : BitVec 64} {S : SState} {R : Regs} {t c : Nat}
-    (hm : Match (Env.ofMachine m [(fb, 64), (e, 11808)]) S m') (hev : TableEvalsAt m.dmem e ev)
-    (ht : t < 6) (hc : c < 2 ^ 64) (hs : Shapes R t c S) :
-    (m'.regs.getXReg R.a).toBitVec = e + BitVec.ofNat 64 (1968 * t + 496) ∧
-    (m'.regs.getXReg R.n).toNat = 16 * (valsOf ev t).size ∧
-    (m'.regs.getXReg R.p).toBitVec = e + BitVec.ofNat 64 (1968 * t + 8) ∧
-    (m'.regs.getXReg R.l).toNat = (ptOf ev t).size ∧ (m'.regs.getXReg R.c).toNat = c := by
-  obtain ⟨ha, hn, hp, hl, hcc⟩ := hs
-  have hv := vals_le hev ht
-  have hpl := pt_le hev ht
-  have wv : (Sym.load 1 (1968 * t + 488) 8).eval (Env.ofMachine m [(fb, 64), (e, 11808)]) =
-      ((valsOf ev t).size.toUInt64).toBitVec := by
-    rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt (count_at hev ht)]
-  have wp : (Sym.load 1 (1968 * t) 8).eval (Env.ofMachine m [(fb, 64), (e, 11808)]) =
-      ((ptOf ev t).size.toUInt64).toBitVec := by
-    rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt (ptCount_at hev ht)]
-  have cv : CmpOp.ult.apply .W64 ((valsOf ev t).size.toUInt64).toBitVec (BitVec.ofNat 64 93) =
-      true := by
-    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega)]
-    simp only [decide_eq_true_eq]
-    omega
-  have cp : CmpOp.ult.apply .W64 ((ptOf ev t).size.toUInt64).toBitVec (BitVec.ofNat 64 31) =
-      true := by
-    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega)]
-    simp only [decide_eq_true_eq]
-    omega
-  have nv : ((valsOf ev t).size.toUInt64).toBitVec.toNat = (valsOf ev t).size :=
+private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
+    {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
+    let env := Env.ofMachine m [(fb, 80), (e, 15264)]
+    (countAddr i).eval env = e + BitVec.ofNat 64 (2544 * i + 496) ∧
+      (countBytes i).eval env = BitVec.ofNat 64 (16 * (valsOf ev i).size) := by
+  let env := Env.ofMachine m [(fb, 80), (e, 15264)]
+  have hv : (valsOf ev i).size ≤ 128 := vals_le hev hi
+  have hw := count_at hev hi
+  rw [show tableEvalBytes = 2544 from rfl] at hw
+  have wv : (valueCount i).eval env = (valsOf ev i).size.toUInt64.toBitVec := by
+    rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
+  have nv : ((valsOf ev i).size.toUInt64).toBitVec.toNat = (valsOf ev i).size :=
     toNat_toUInt64 (by omega)
-  have np : ((ptOf ev t).size.toUInt64).toBitVec.toNat = (ptOf ev t).size :=
-    toNat_toUInt64 (by omega)
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [hm.regs _ _ ha, eval_ite_ult, wv, cv]
+  have cv : CmpOp.ult.apply .W64 (valsOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 129) = true := by
+    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
+  refine ⟨?_, ?_⟩
+  · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
-    show e + BitVec.ofInt 64 ((1968 * t + 496 : Nat) : Int) = _
+    show e + BitVec.ofInt 64 ((2544 * i + 496 : Nat) : Int) = _
     rw [BitVec.ofInt_natCast]
-  · show (m'.regs.getXReg R.n).toBitVec.toNat = _
-    rw [hm.regs _ _ hn]
-    show (UnOp.apply (.ubfm 60 59) .W64 (Sym.eval _ (.ite _ _ _))).toNat = _
-    rw [eval_ite_ult, wv, cv]
+  · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
-    rw [Arrays.lsl4, nv, BitVec.toNat_ofNat]
-    omega
-  · rw [hm.regs _ _ hp, eval_ite_ult, wp, cp]
-    simp only [eq_self, ite_true]
-    show e + BitVec.ofInt 64 ((1968 * t + 8 : Nat) : Int) = _
-    rw [BitVec.ofInt_natCast]
-  · show (m'.regs.getXReg R.l).toBitVec.toNat = _
-    rw [hm.regs _ _ hl, eval_ite_ult, wp, cp]
-    simp only [eq_self, ite_true]
-    rw [np]
-  · show (m'.regs.getXReg R.c).toBitVec.toNat = _
-    rw [hm.regs _ _ hcc]
-    show (BitVec.ofNat 64 c).toNat = c
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
+    apply BitVec.eq_of_toNat_eq
+    show (UnOp.apply (.ubfm 60 59) .W64 ((valueCount i).eval env)).toNat = _
+    rw [Arrays.lsl4, wv, nv, BitVec.toNat_ofNat]
 
-end
+private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
+    {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
+    let env := Env.ofMachine m [(fb, 80), (e, 15264)]
+    (pointAddr i).eval env = e + BitVec.ofNat 64 (2544 * i + 8) ∧
+      ((pointLength i).eval env).toNat = (ptOf ev i).size := by
+  let env := Env.ofMachine m [(fb, 80), (e, 15264)]
+  have hv := pt_le hev hi
+  have hw := ptCount_at hev hi
+  rw [show tableEvalBytes = 2544 from rfl] at hw
+  have wv : (pointCount i).eval env = (ptOf ev i).size.toUInt64.toBitVec := by
+    rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
+  have nv : ((ptOf ev i).size.toUInt64).toBitVec.toNat = (ptOf ev i).size :=
+    toNat_toUInt64 (by omega)
+  have cv : CmpOp.ult.apply .W64 (ptOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 31) = true := by
+    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
+  refine ⟨?_, ?_⟩
+  · rw [eval_ite_ult, wv, cv]
+    simp only [eq_self, ite_true]
+    show e + BitVec.ofInt 64 ((2544 * i + 8 : Nat) : Int) = _
+    rw [BitVec.ofInt_natCast]
+  · rw [eval_ite_ult, wv, cv]
+    simp only [eq_self, ite_true]
+    exact nv
 
 section
-variable [Host] {k : Nat} {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW}
-  {m0 : MachineData}
+variable [Host] {k i j ja js je : Nat} {R : Regs} {ev : Array (Array EW × Array EW)}
+  {cs : Array ColumnClaimW} {m0 : MachineData} {Q : MachineState → Prop}
 
-/-- **The next table's setup**, after table `i`'s loop, to its head. -/
-theorem next (hpre : TableColumnClaimsPre ev cs m0) {i : Nat} (hi : i < 5) {R R' : Regs}
-    (S : SB k R' (i + 1)) {j' : Nat} (hj' : S.j + S.D.length = j') {Q : MachineState → Prop}
-    (cont : ∀ m', LoopAt R' ev cs m0 (i + 1) 0 m' →
-      Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + j')⟩)
-    {m : MachineData} (h : LoopAt R ev cs m0 i (valsOf ev i).size m) :
-    Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + S.j)⟩ := by
-  have hpre' := hpre
-  obtain ⟨hS, hin, -, -, -, -⟩ := hpre'
-  have hwf := Bus.wf_frame2 hS F_le h.fr.kept (a := m0.regs.X0.toBitVec) (n := 11808) hin.1
-    hin.2.1
-  have hm : Match (Env.ofMachine m [(base m0 64, 64), (m0.regs.X0.toBitVec, 11808)]) setS m := by
-    have := Bus.match_frame2 (r := .X20) (n := 11808) hS F_le rfl h.fr.sp
-    rwa [h.x20 hi] at this
-  refine exec_then S.inD S.run hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hmem, hsp, hall, hsh⟩ := S.ok
-  have hfr := Fr.ofBlock h.fr hm hm' hwf rfl hmem (by rw [hsp]; rfl) fun r hr ↦
-    ⟨.reg r, reg_all (S := setS) (L := keep) (by decide) hr,
-      reg_all hall (List.mem_cons_of_mem _ hr)⟩
-  have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf hmem
-  have hc66 : S.c < 2 ^ 64 := by have := S.hc; have := base_le (i + 1); omega
-  obtain ⟨ea, en, ep, el, ec⟩ := shapes_eval hm' (evals_in hpre h.fr) (by omega) hc66 hsh
-  simp only [PcOk] at hpc
-  rw [Nat.add_assoc, hj'] at hpc
-  refine Bus.Gkr.at_pc hpc (cont _ ⟨hfr, ?_, fun h5 ↦ ?_, ?_, ?_, ?_, ep, el, Nat.zero_le _, ?_⟩)
-  · rw [Bus.Gkr.reg_of hm' (reg_all hall (by simp))]; exact h.x19
-  · apply UInt64.toBitVec_inj.mp
-    rw [hm'.regs .X20 _ (S.x20 h5)]
+private theorem table_match (hS : StackOk m0 tableColumnClaimsStack) {m : MachineData}
+    (hf : InFrame m0 m) (h20 : m.regs.getXReg .X20 = m0.regs.X0) :
+    Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)]) setS m := by
+  have hm := Bus.match_frame2 (r := .X20) (n := 15264) hS F_le rfl hf.sp
+  rwa [h20] at hm
+
+/-- Read the point slice of a nonempty table and initialize the scan. -/
+theorem point_step (P : PointBlock k R i ja js) (hpre : TableColumnClaimsPre ev cs m0) (hi : i < 6)
+    {m : MachineData} (h : PrefixAt ev cs m0 i 0 m) (h20 : m.regs.getXReg .X20 = m0.regs.X0)
+    (ha : (m.regs.getXReg R.a).toBitVec = valueAddr m0 i 0)
+    (hn : (m.regs.getXReg .X8).toBitVec = BitVec.ofNat 64 (16 * (valsOf ev i).size))
+    (cont : ∀ m', LoopAt R ev cs m0 i 0 m' →
+      Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + js)⟩) :
+    Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + ja)⟩ := by
+  have hS := hpre.1
+  have hin := hpre.2.1
+  have hwf := Bus.wf_frame2 hS F_le h.fr.kept hin.1 hin.2.1
+  have hm := table_match hS h.fr h20
+  obtain ⟨hq, hk, he, hp, hl, hc⟩ := P.ok
+  refine P.block.runRead h.fr hm hwf rfl hq (hk.sub fun r hr ↦ by simp [hr]) (fun st hf hd hm' hpc ↦ ?_)
+  have hr := Bus.KeepRegs.of_block' hm hm' hk
+  obtain ⟨ep, el⟩ := point_eval (fb := base m0 80) (evals_in hpre h.fr) hi
+  simp only [PcOk, P.target] at hpc
+  refine Bus.Gkr.at_pc hpc (cont _ ⟨⟨hf, (hr _ (by simp)).trans h.x19, ?_, ?_, hd ▸ h.claims⟩,
+    ?_, ?_, ?_, (hm'.regs _ _ hp).trans ep, ?_⟩)
+  · intro hi'
+    apply UInt64.toBitVec_inj.mp
+    rw [hm'.regs _ _ (P.x20 hi')]
     show m0.regs.X0.toBitVec + BitVec.ofInt 64 0 = _
     simp
-  · rw [ea]
-  · rw [ec, S.hc]; rfl
-  · rw [en]; rfl
-  · rw [hd]
-    have hl : (valsOf ev i).size = (claimsOf ev i).length := (length_claimsOf i).symm
-    have := h.claims
-    rwa [hl, pre_next] at this
+  · rw [hr _ (by simp)]; exact h.x24
+  · rw [hr _ (by simp)]; exact ha
+  · show (st.data.regs.getXReg R.c).toBitVec.toNat = _
+    rw [hm'.regs _ _ hc]
+    show (BitVec.ofNat 64 (globalColumnBasesW.getD i 0)).toNat = _
+    exact NativeRustcVm.toNat_ofNat_of_lt (by have := base_le i; omega)
+  · rw [hm'.regs _ _ he]
+    simp only [Sym.eval, Env.ofMachine_regs, BinOp.apply, low_W64, ext_W64, ha, hn]
+    rw [NativeRustcVm.addr_add_add]
+  · show (st.data.regs.getXReg R.l).toBitVec.toNat = _
+    rw [hm'.regs _ _ hl]
+    exact el
 
-/-- **The entry**: the prologue and table `0`'s setup (`b0`), to table `0`'s head. -/
-theorem entry (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {Q : MachineState → Prop}
-    (cont : ∀ m, LoopAt R04 ev cs m0 0 0 m →
-      Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b1Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b0Offset)⟩ := by
+private theorem take_count {m : MachineData} {st : MachineState} {S : SState} {e : Label}
+    (hev : TableEvalsAt m.dmem m0.regs.X0.toBitVec ev) (hi : i < 6)
+    (hm : Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)]) S st.data)
+    (hshape : CountShape R i S) (h : PrefixAt ev cs m0 i 0 st.data)
+    (hpc : PcOk (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)])
+      (.cond (emptyTable i) e) (Host.addrOf (k + ja)) st)
+    (he : Labels.label e = Host.addrOf (k + je))
+    (hempty : ∀ m', PrefixAt ev cs m0 i (valsOf ev i).size m' →
+      Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + je)⟩)
+    (hmore : 0 < (valsOf ev i).size →
+      (st.data.regs.getXReg R.a).toBitVec = valueAddr m0 i 0 →
+      (st.data.regs.getXReg .X8).toBitVec = BitVec.ofNat 64 (16 * (valsOf ev i).size) →
+      Eventually (step1 Host.exe) Q ⟨st.data, Host.addrOf (k + ja)⟩) :
+    Eventually (step1 Host.exe) Q st := by
+  obtain ⟨ha, hn⟩ := count_eval (fb := base m0 80) hev hi
+  have hv : (valsOf ev i).size ≤ 128 := vals_le hev hi
+  have hc : (emptyTable i).eval (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)]) =
+      decide ((valsOf ev i).size = 0) := by
+    simp only [SBool.eval, hn, CmpOp.apply, low_W64, Bus.beq_toNat, BitVec.toNat_ofNat]
+    rw [show ((Sym.lit 0).eval (Env.ofMachine m
+      [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)])).toNat = 0 from rfl,
+      Nat.mod_eq_of_lt (show 16 * (valsOf ev i).size < 2 ^ 64 by omega), Bool.eq_iff_iff]
+    simp only [decide_eq_true_eq]
+    omega
+  by_cases hz : (valsOf ev i).size = 0
+  · have hp := (Bus.pc_of_cond hpc).1 (by rw [hc, decide_eq_true hz])
+    rw [he] at hp
+    exact Bus.Gkr.at_pc hp (hempty _ (hz ▸ h))
+  · have hp := (Bus.pc_of_cond hpc).2 (by rw [hc, decide_eq_false hz])
+    exact Bus.Gkr.at_pc hp (hmore (by omega) ((hm.regs _ _ hshape.1).trans ha)
+      ((hm.regs _ _ hshape.2).trans hn))
+
+/-- Set up each table after the first. -/
+theorem next (C : CountBlock k R (i + 1) j ja je) (P : PointBlock k R (i + 1) ja js)
+    (hpre : TableColumnClaimsPre ev cs m0) (hi : i < 5) {m : MachineData}
+    (h : PrefixAt ev cs m0 i (valsOf ev i).size m)
+    (hempty : ∀ m', PrefixAt ev cs m0 (i + 1) (valsOf ev (i + 1)).size m' →
+      Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + je)⟩)
+    (hmore : ∀ m', 0 < (valsOf ev (i + 1)).size → LoopAt R ev cs m0 (i + 1) 0 m' →
+      Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + js)⟩) :
+    Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + j)⟩ := by
+  have hS := hpre.1
+  have hin := hpre.2.1
+  have hwf := Bus.wf_frame2 hS F_le h.fr.kept hin.1 hin.2.1
+  have hm := table_match hS h.fr (h.x20 hi)
+  obtain ⟨hq, hk, hs⟩ := C.ok
+  refine C.block.runRead h.fr hm hwf rfl hq (hk.sub fun r hr ↦ by simp [hr]) (fun st hf hd hm' hpc ↦ ?_)
+  have hr := Bus.KeepRegs.of_block' hm hm' hk
+  have hx20 := (hr .X20 (by simp)).trans (h.x20 hi)
+  have hcs := h.claims
+  rw [show (valsOf ev i).size = (claimsOf ev i).length from (length_claimsOf i).symm, pre_next] at hcs
+  have hh : PrefixAt ev cs m0 (i + 1) 0 st.data :=
+    ⟨hf, (hr .X19 (by simp)).trans h.x19, fun _ ↦ hx20,
+      by rw [hr .X24 (by simp)]; exact h.x24, hd ▸ hcs⟩
+  exact take_count (evals_in hpre h.fr) (by omega) hm' hs hh hpc C.target hempty
+    (fun hn ha hb ↦ point_step P hpre (by omega) hh hx20 ha hb (hmore · hn))
+
+/-- Save the frame and set up table zero. -/
+theorem entry (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0)
+    (hempty : ∀ m, PrefixAt ev cs m0 0 (valsOf ev 0).size m →
+      Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + b8Offset)⟩)
+    (hmore : ∀ m, 0 < (valsOf ev 0).size → LoopAt R04 ev cs m0 0 0 m →
+      Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hpre' := hpre
-  obtain ⟨hS, hin, hev, hcR, hcO, hcs⟩ := hpre'
-  have hN := hS.2.1
+  obtain ⟨hS, hin, hev, hcR, hcO, hcs, -, -⟩ := hpre'
   have hwf := Bus.wf_frame2 hS F_le (m := m0) (fun _ h ↦ h) (a := m0.regs.X0.toBitVec)
-    (n := 11808) hin.1 hin.2.1
-  have hm : Match (Env.ofMachine m0 [(base m0 64, 64), (m0.regs.X0.toBitVec, 11808)]) entryS m0 :=
-    match_ofMachine (sregions := [(64, true), (11808, false)])
-      (regions := [(base m0 64, 64), (m0.regs.X0.toBitVec, 11808)])
+    (n := 15264) hin.1 hin.2.1
+  have hm : Match (Env.ofMachine m0 [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)]) entryS m0 :=
+    match_ofMachine (sregions := [(80, true), (15264, false)])
+      (regions := [(base m0 80, 80), (m0.regs.X0.toBitVec, 15264)])
       ⟨rfl, fun _ ↦ Bus.base_aligned hS F_le rfl, rfl, nofun, trivial⟩
-      (Bus.env0_sp (F := 64) [(m0.regs.X0.toBitVec, 11808)])
+      (Bus.env0_sp (F := 80) [(m0.regs.X0.toBitVec, 15264)])
       ⟨by show m0.regs.X0.toBitVec = m0.regs.X0.toBitVec + BitVec.ofInt 64 0; simp, trivial⟩
       trivial trivial trivial
-  refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm1 hpc ↦ ?_
-  have hm1' : Match (Env.ofMachine m0 [(base m0 64, 64), (m0.regs.X0.toBitVec, 11808)])
-      (Bus.after b0 entryS) st.data := by
-    rw [Bus.after_eq run_b0]; exact hm1
-  obtain ⟨hsp0, hsl0, hmem0, hk0, h19, h20, hsh⟩ := ok_b0
-  have hfrF : Fr m0 64 tableColumnClaimsStack slots keep (fun _ ↦ False) st.data :=
-    Fr.ofPrologue hN F_le hm1' hwf hsp0 hsl0 slots_le hmem0 hk0
-  have hfr := Bus.Fr.mono hfrF (outs' := outs m0) fun _ h ↦ h.elim
-  obtain ⟨ea, en, ep, el, ec⟩ := shapes_eval hm1' hev (by decide) (by decide) hsh
-  simp only [PcOk] at hpc
-  rw [NativeRustcVmArm.Vm.TableColumnClaims.b0_length, NativeRustcVmArm.Vm.TableColumnClaims.b0Length] at hpc
-  refine Bus.Gkr.at_pc hpc (cont _ ⟨hfr, ?_, fun _ ↦ ?_, ?_, ?_, ?_, ep, el, Nat.zero_le _, ?_⟩)
-  · exact Bus.Gkr.reg_of hm1' h19
-  · apply UInt64.toBitVec_inj.mp
-    rw [hm1'.regs .X20 _ h20]
+  let w := entryBlock hp
+  refine exec_then w.inCode w.run hwf hm (fun st hm' hpc ↦ ?_)
+  obtain ⟨hsp, hsl, hm0, hk, h19, h20, h24, hs⟩ := entryOk
+  have hf0 : Fr m0 80 tableColumnClaimsStack slots keep (fun _ ↦ False) st.data :=
+    Fr.ofPrologue hS.2.1 F_le hm' hwf hsp hsl slots_le hm0 hk
+  have hf : InFrame m0 st.data := Bus.Fr.mono hf0 fun _ h ↦ h.elim
+  have hx20 : st.data.regs.getXReg .X20 = m0.regs.X0 := by
+    apply UInt64.toBitVec_inj.mp
+    rw [hm'.regs _ _ h20]
     show m0.regs.X0.toBitVec + BitVec.ofInt 64 0 = _
     simp
-  · rw [ea]
-  · rw [ec, bases_eq]; rfl
-  · rw [en]; rfl
-  · have he : cs ++ (pre ev 0 0).toArray = cs := by simp [pre]
-    rw [he]
-    exact ClaimsWAt.of_same hcs (same_fr hfrF hS hcR.2 hcO)
+  have hh : PrefixAt ev cs m0 0 0 st.data :=
+    ⟨hf, Bus.Gkr.reg_of hm' h19, fun _ ↦ hx20, hm'.regs _ _ h24, by
+      rw [pre_zero, show ([] : List ColumnClaimW).toArray = #[] from rfl, Array.append_empty]
+      exact ClaimsWAt.of_same hcs (same_fr hf0 hS hcR.2 hcO)⟩
+  rw [Nat.add_assoc, w.len] at hpc
+  exact take_count hev (by decide) hm' hs hh hpc (hp.label (j := b8Offset) label_6_at) hempty
+    (fun hn ha hb ↦ point_step (point0 hp) hpre (by decide) hh hx20 ha hb (hmore · hn))
 
-/-- **The epilogue keeping X0** (`b25`). -/
-theorem exit25 (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
-    (hfr : Fr m0 64 tableColumnClaimsStack slots keep (outs m0) m)
+/-- The shared epilogue keeps X0 and restores the frame. -/
+theorem exit (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
+    (hf : InFrame m0 m)
     (h0 : m.regs.X0 = okWord (decide (cs.size + (tableColumnClaims ev).size ≤ claimCap)))
     (hc : cs.size + (tableColumnClaims ev).size ≤ claimCap →
       ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ tableColumnClaims ev)) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b25Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b49Offset)⟩ := by
   have hS := hpre.1
-  have hwf := Bus.wf_frame hS F_le hfr.kept
-  have hm := Bus.match_frame hS F_le rfl hfr.sp
-  refine exec_then (b25_in_code.trans hp.1 (by simp [b25])) run_b25 hwf hm fun st hm' hpc ↦ ?_
-  have hm'' : Match (Env.ofMachine m [(base m0 64, 64)]) (Bus.after b25 sF) st.data := by
-    rw [Bus.after_eq run_b25]; exact hm'
-  obtain ⟨hok, hmem, hx0⟩ := ok_b25
-  obtain ⟨hret, hsv⟩ := hfr.exit hm'' hwf hok
-  have hd : st.data.dmem = m.dmem := hm''.dmem_eq hwf hmem
-  have e0 : st.data.regs.X0 = m.regs.X0 := Bus.Gkr.reg_of hm'' hx0
-  refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], by rw [e0, h0], fun hf ↦ ?_, ?_, hsv⟩
-  · rw [hd]; exact hc hf
-  · show SameOutside m0.dmem st.data.dmem _
-    rw [hd]
-    exact NativeRustcVm.SameOutside.mono hfr.same fun q hq ↦ hq.elim .inr .inl
+  have hwf := Bus.wf_frame hS F_le hf.kept
+  have hm := Bus.match_frame hS F_le rfl hf.sp
+  refine exec_then (b49_in_code.trans hp.1 (by simp [b49])) run_b49 hwf hm (fun st hm' hpc ↦ ?_)
+  have hok : exitOk (Bus.after b49 sF) 80 slots keep = true ∧ (Bus.after b49 sF).mem = [] ∧
+      (Bus.after b49 sF).reg .X0 = some (.reg .X0) := by rw [Bus.after_eq run_b49]; decide
+  have hm'' : Match (Env.ofMachine m [(base m0 80, 80)]) (Bus.after b49 sF) st.data := by
+    rw [Bus.after_eq run_b49]; exact hm'
+  obtain ⟨hret, hsv⟩ := hf.exit hm'' hwf hok.1
+  have hd := hm''.dmem_eq hwf hok.2.1
+  have e0 : st.data.regs.X0 = m.regs.X0 := Bus.Gkr.reg_of hm'' hok.2.2
+  refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], e0.trans h0,
+    fun hfit ↦ hd ▸ hc hfit, ?_, hsv⟩
+  show SameOutside m0.dmem st.data.dmem _
+  rw [hd]
+  exact NativeRustcVm.SameOutside.mono hf.same fun q hq ↦ hq.elim .inr .inl
 
-/-- **The epilogue with X0 one** (`b31`): all claims pushed. -/
-theorem exit31 (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
-    (hfr : Fr m0 64 tableColumnClaimsStack slots keep (outs m0) m)
-    (hc : ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ tableColumnClaims ev)) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b31Offset)⟩ := by
-  have hS := hpre.1
-  have hwf := Bus.wf_frame hS F_le hfr.kept
-  have hm := Bus.match_frame hS F_le rfl hfr.sp
-  refine exec_then (b31_in_code.trans hp.1 (by simp [b31])) run_b31 hwf hm fun st hm' hpc ↦ ?_
-  have hm'' : Match (Env.ofMachine m [(base m0 64, 64)]) (Bus.after b31 sF) st.data := by
-    rw [Bus.after_eq run_b31]; exact hm'
-  obtain ⟨hok, hmem, hx0⟩ := ok_b31
-  obtain ⟨hret, hsv⟩ := hfr.exit hm'' hwf hok
-  have hd : st.data.dmem = m.dmem := hm''.dmem_eq hwf hmem
-  have hfit : cs.size + (tableColumnClaims ev).size ≤ claimCap := by
-    have := hc.len_le; simpa using this
-  refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], ?_, fun _ ↦ by rw [hd]; exact hc, ?_,
-    hsv⟩
-  · rw [decide_eq_true hfit]
-    exact UInt64.toBitVec_inj.mp (Bus.Gkr.reg_lit hm'' hx0)
-  · show SameOutside m0.dmem st.data.dmem _
-    rw [hd]
-    exact NativeRustcVm.SameOutside.mono hfr.same fun q hq ↦ hq.elim .inr .inl
-
-/-- **The failure** (`b24`): X0 zero, then the epilogue. -/
-theorem fail24 (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
-    (hfr : Fr m0 64 tableColumnClaimsStack slots keep (outs m0) m)
-    (hn : ¬cs.size + (tableColumnClaims ev).size ≤ claimCap) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b24Offset)⟩ := by
-  obtain ⟨hmem, hsp, hk, hx0⟩ := ok_b24
-  refine Bus.Gkr.Fr.runBlock hpre.1 F_le rfl hfr (b24_in_code.trans hp.1 (by simp [b24])) run_b24
-    hmem hsp hk (by decide) fun st hfr' _ hm hpc ↦ ?_
-  simp only [PcOk] at hpc
-  rw [NativeRustcVmArm.Vm.TableColumnClaims.b24_length, NativeRustcVmArm.Vm.TableColumnClaims.b24Length] at hpc
-  refine Bus.Gkr.at_pc hpc (exit25 hp hpre hfr' ?_ fun h ↦ absurd h hn)
-  rw [decide_eq_false hn]
-  exact UInt64.toBitVec_inj.mp (Bus.Gkr.reg_lit hm hx0)
-
-/-- **A jump to the failure** (`b4`, `b9`, `b14`, `b19`). -/
-theorem failJ (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {b : List Directive}
-    {j : Nat} (hb : b.IsInfixAt Host.prog (k + j))
-    (hx : exec b sF = some (Bus.after b sF, .jump NativeRustcVmArm.Vm.TableColumnClaims.label_15))
-    (hok : JumpOk (Bus.after b sF)) {m : MachineData}
-    (hfr : Fr m0 64 tableColumnClaimsStack slots keep (outs m0) m)
-    (hn : ¬cs.size + (tableColumnClaims ev).size ≤ claimCap) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + j)⟩ := by
-  obtain ⟨hmem, hsp, hk⟩ := hok
-  refine Bus.Gkr.Fr.runBlock hpre.1 F_le rfl hfr hb hx hmem hsp hk (by decide)
-    fun st hfr' _ _ hpc ↦ ?_
-  simp only [PcOk] at hpc
-  rw [hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b24Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_15_at] at hpc
-  exact Bus.Gkr.at_pc hpc (fail24 hp hpre hfr' hn)
-
-/-- **The jump to the epilogue** after table `5`'s failed push (`b30`). -/
-theorem fail30 (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
-    (hfr : Fr m0 64 tableColumnClaimsStack slots keep (outs m0) m) (h0 : m.regs.X0 = 0)
-    (hn : ¬cs.size + (tableColumnClaims ev).size ≤ claimCap) :
-    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableColumnClaims.b30Offset)⟩ := by
-  obtain ⟨hmem, hsp, hk, hx0⟩ := ok_b30
-  refine Bus.Gkr.Fr.runBlock hpre.1 F_le rfl hfr (b30_in_code.trans hp.1 (by simp [b30])) run_b30
-    hmem hsp hk (by decide) fun st hfr' _ hm hpc ↦ ?_
-  simp only [PcOk] at hpc
-  rw [hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b25Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_16_at] at hpc
-  refine Bus.Gkr.at_pc hpc (exit25 hp hpre hfr' ?_ fun h ↦ absurd h hn)
-  rw [decide_eq_false hn]
-  exact (Bus.Gkr.reg_of hm hx0).trans h0
+/-- All six scans completed: X0 becomes one before entering the shared epilogue. -/
+theorem success (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
+    (hf : InFrame m0 m) (hc : ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ tableColumnClaims ev)) :
+    Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b48Offset)⟩ := by
+  let w : Window k b48Offset b49Offset sF .fall := Window.ofRun hp b48_in_code (by decide) run_b48 (by decide)
+  have hok : Quiet w.result ∧ Preserves sF w.result keep ∧ w.result.reg .X0 = some (.lit 1) := by
+    simp only [w, Window.result, Window.ofRun, Bus.after_eq run_b48]
+    decide
+  refine w.runRegs hpre.1 hf hok.1 hok.2.1 (fun st hf' hd hm hpc ↦ ?_)
+  have hfit : cs.size + (tableColumnClaims ev).size ≤ claimCap := by simpa using hc.len_le
+  have h0 : st.data.regs.X0 = okWord (decide (cs.size + (tableColumnClaims ev).size ≤ claimCap)) := by
+    rw [decide_eq_true hfit]
+    exact UInt64.toBitVec_inj.mp (Bus.Gkr.reg_lit hm hok.2.2)
+  exact Bus.Gkr.at_pc hpc (exit hp hpre hf' h0 (fun _ ↦ hd ▸ hc))
 
 end
 

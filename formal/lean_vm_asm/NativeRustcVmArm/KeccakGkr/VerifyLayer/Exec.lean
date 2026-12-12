@@ -23,7 +23,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyLayer
 @[expose] public section
 
 /-- `KECCAK_RC`'s label. -/
-def rcL : Label := NativeRustcVmArm.Vm.Symbols.rodata1Label
+def rcL : Label := NativeRustcVmArm.Vm.Symbols.rodata3Label
 
 /-- `x << 4`. -/
 def shl4 (x : Sym) : Sym := .un (.shift .LSL 4) .W64 x

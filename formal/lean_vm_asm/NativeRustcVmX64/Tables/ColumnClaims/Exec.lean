@@ -2,70 +2,58 @@ module
 
 public import NativeRustcVmX64.Tables.Common
 public import NativeRustcVmX64.Code.Vm.TableColumnClaims
-public meta import NativeRustcVmX64.Code.Vm.TableColumnClaims
-public meta import NativeRustcVmX64.Tables.Common
+public import NativeRustcVmX64.Code.Vm.PushClaim.Names
+public import NativeRustcVmX64.Rodata
 
 /-!
-# `table_column_claims`'s blocks, run by the symbolic executor (x86-64)
+# `table_column_claims`'s blocks on x86-64
 
-Region 0 is the frame (`Field.frameS 64`, RSP at offset `8` in the body): the seven pushes at
-`8` to `56` (the evaluations' address stored over RAX's at `8`), the call's return-address slot at
-`0`, the return address at `64`. rustc unrolled the loop over the six tables; each table's loop
-keeps its registers in `R04` (tables `0` to `4`) or `R5` (table `5`): the next value's address
-`a`, `16 ×` the values left `n`, the point's address `p` and length `l`, the last column `c`.
-- the prologue `b0a` (`entryS`), table `0`'s setup `b0b` (`evS`, the evaluations region 1 at
-  RDI); the other tables' setups `b5`, `b10`, `b15`, `b20`, `b26` (`setS`, region 1 at the frame's
-  word `8`);
-- each loop's test (`b1`, `b6`, `b11`, `b16`, `b21`, `b27`), push block (`b2` … `b22`, `b28`;
-  `pushS`, the value region 1 at `a`), after-call block (`b3` … `b23`, `b29`), from `regsS`;
-- the exits: the failure jumps (`b4` … `b19`, `b30`), `b24` (AL zero), `b31` (AL one), the
-  epilogue `b25` (`midS 64`).
+Each table tests its value count, sets the point and the end pointer, and walks the values. A
+value is loaded before the bitmap bounds check. In-range columns are tested against the bitmap;
+only real columns reach `push_claim`. Both paths advance the value pointer and column counter.
 -/
 
 namespace NativeRustcVmX64.Tables.ColumnClaims
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.TableColumnClaims NativeRustcVmX64.Field
-open NativeRustcVmX64.Arrays
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Arrays
+open NativeRustcVmX64.Vm.TableColumnClaims
 
 @[expose] public section
 
-/-- A table loop's registers. -/
-structure Regs where
-  a : Reg64
-  n : Reg64
-  p : Reg64
-  l : Reg64
-  c : Reg64
-
-/-- Tables `0` to `4`. -/
-def R04 : Regs := ⟨.rcx, .rbp, .r12, .r15, .r13⟩
-/-- Table `5`. -/
-def R5 : Regs := ⟨.rdx, .r13, .rbp, .r15, .r12⟩
+/-- The caller's return address is at offset `80`; its callee's is at offset `0`. -/
+abbrev F : Nat := 80
 
 /-- The pushed registers' slots. -/
 def slots : List (Nat × Reg64) :=
-  [(56, .rbp), (48, .r15), (40, .r14), (32, .r13), (24, .r12), (16, .rbx)]
+  [(72, .rbp), (64, .r15), (56, .r14), (48, .r13), (40, .r12), (32, .rbx)]
 
-/-- The evaluations' bytes. -/
-abbrev evB : Nat := 11808
+/-- The three register layouts: a bitmap address loaded in the loop, held in RBX, or the final
+loop with its success flag held in BPL. -/
+inductive Regs where
+  | direct | held | last
+  deriving DecidableEq
 
-/-- At the entry. -/
-abbrev entryS : SState := frameS 64
-/-- Table `0`'s setup: the evaluations at RDI. -/
-def evS : SState := init [72, evB] [(.rsp, .ptr 0 8)] [] [] [(.reg .rdi, 1, 0)]
-/-- A later table's setup: the evaluations at the frame's word `8`. -/
-def setS : SState := init [72, evB] [(.rsp, .ptr 0 8)] [] [] [(.load 0 8 8, 1, 0)]
-/-- Registers only. -/
+def Regs.a : Regs → Reg64 | .direct => .rbp | _ => .r13
+def Regs.c : Regs → Reg64 | .held => .rbp | _ => .rbx
+def Regs.p : Regs → Reg64 | .direct => .r15 | _ => .r12
+def Regs.l : Regs → Reg64 | .direct => .r12 | _ => .r15
+
+def Regs.bitmap : Regs → Sym
+  | .held => .reg .rbx
+  | _ => .label (itemLabel .keccakVirtual)
+
+/-- The evaluations' byte length and the frame with the evaluations at its saved pointer. -/
+abbrev evB : Nat := 15264
+abbrev evPtr : Sym := .load 0 16 8
+abbrev clPtr : Sym := .load 0 24 8
+
+def evalS (x : Sym) (known : List (Reg64 × Sym) := []) : SState :=
+  init [F + 8, evB] ((.rsp, .ptr 0 8) :: known) [] [] [(x, 1, 0)]
+
 abbrev regsS : SState := init []
-/-- A push block: the value at `a`. -/
-abbrev pushS (R : Regs) : SState := elemS 64 (.reg R.a) 0
 
-/-- The prologue's pushes. -/
-def b0a : List Directive := b0.take 9
-/-- Table `0`'s setup. -/
-def b0b : List Directive := b0.drop 9
-
-/-! ## What a block's result says -/
+def prologue : List Directive := b0.take 8
+def firstCount : List Directive := b0.drop 8
 
 /-- The registers' symbolic values. -/
 def RegsAre (S : SState) (l : List (Reg64 × Sym)) : Prop := ∀ p ∈ l, S.reg p.1 = some p.2
@@ -79,162 +67,182 @@ def InFrame (S : SState) (L : Nat) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ w.off 
 instance (S : SState) (L : Nat) : Decidable (InFrame S L) := by
   unfold InFrame; infer_instance
 
-/-- Every register its atom but those of `rs`. -/
+/-- Every register outside `rs` is still its atom. -/
 def KeptBut (S : SState) (rs : List Reg64) : Prop :=
   (allRegs.all fun r ↦ rs.any (· == r) || S.reg r == some (.reg r)) = true
 
 instance (S : SState) (rs : List Reg64) : Decidable (KeptBut S rs) := by
   unfold KeptBut; infer_instance
 
-/-- `x + o`, or `o + x` (rustc's operand order varies). -/
+/-- The normal forms certified by the symbolic executor. -/
+def BlockOk (d : List Directive) (s : SState) (x : Exit) (P : SState → Prop) : Prop :=
+  match exec d s with
+  | some (s', x') => x' = x ∧ P s'
+  | none => False
+
+instance (d : List Directive) (s : SState) (x : Exit) (P : SState → Prop)
+    [∀ s', Decidable (P s')] : Decidable (BlockOk d s x P) := by
+  unfold BlockOk
+  split <;> infer_instance
+
+/-- A placed block and its symbolic certificate, with its fallthrough address explicit. -/
+def PlacedStep [Host] (s : SState) (x : Exit) (P : SState → Prop) (pc next : Int64) : Prop :=
+  ∃ (d : List Directive) (k : Nat), d.IsInfixAt Host.prog k ∧ pc = Host.addrOf k ∧
+    next = Host.addrOf (k + d.length) ∧ BlockOk d s x P
+
+/-- Symbolic length and count test of one table. -/
+def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
+
+def valBytes (t : Nat) : Sym :=
+  let off := 2544 * t + 488
+  .ite (ltW off 129) (.bin .shl .W64 (.load 1 off 8) (.lit 4)) (.lit 0)
+
+def emptyTest (t : Nat) : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (valBytes t) (valBytes t)) (.lit 0)
+
+/-- `x + o` or `o + x`, according to the instruction's operand order. -/
 def addE (x : Sym) (o : Nat) (sw : Bool) : Sym :=
   if sw then .bin .add .W64 (.lit o) x else .bin .add .W64 x (.lit o)
 
-/-- `count < bound` for the word at `o` of region 1. -/
-def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
+def valueStart (R : Regs) (t : Nat) (x : Sym) : Sym :=
+  let o := 2544 * t + 496
+  let lt := ltW (o - 8) 129
+  match R with
+  | .direct => .ite lt.not (.lit 8) (addE x o false)
+  | .held => .ite lt (addE x o true) (.reg .r13)
+  | .last => .ite lt (addE x o false) (.reg .r13)
 
-/-- **The loop registers a table's setup sets**: table `t`'s entry at `1968 t` of the evaluations
-(`x` their address), the column before its first `c`. -/
-def Shapes (R : Regs) (t c : Nat) (x : Sym) (sw : Bool) (S : SState) : Prop :=
-  RegsAre S [(R.a, .ite (.not (ltW (1968 * t + 488) 93)) (.lit 8) (addE x (1968 * t + 496) false)),
-    (R.n, .bin .shl .W64 (.ite (.not (ltW (1968 * t + 488) 93)) (.lit 0) (.load 1 (1968 * t + 488) 8))
-      (.lit 4)),
-    (R.p, .ite (.not (ltW (1968 * t) 31)) (.lit 8) (addE x (1968 * t + 8) sw)),
-    (R.l, .ite (ltW (1968 * t) 31) (.load 1 (1968 * t) 8) (.lit 0)),
-    (R.c, .lit c), (.rsp, .ptr 0 8)]
+def CountRegs (R : Regs) (t : Nat) (x : Sym) (S : SState) : Prop :=
+  RegsAre S ([(R.a, valueStart R t x), (.r14, valBytes t), (.rsp, .ptr 0 8)] ++
+    if R = .last then [(.rbp, .bin .merge .W8 (.reg .rbp) (.lit 1)), (.rsi, evPtr)] else [])
 
-instance (R : Regs) (t c : Nat) (x : Sym) (sw : Bool) (S : SState) :
-    Decidable (Shapes R t c x sw S) := by
-  unfold Shapes; infer_instance
+instance (R : Regs) (t : Nat) (x : Sym) (S : SState) : Decidable (CountRegs R t x S) := by
+  unfold CountRegs; infer_instance
 
-/-- What a push block leaves. -/
-def PushOk (R : Regs) (S : SState) : Prop :=
-  RegsAre S [(.rdi, .reg .rbx), (.rsi, .bin .add .W64 (.reg R.c) (.lit 1)), (.rdx, .reg R.p),
-    (.rcx, .reg R.l), (.r8, .load 1 0 8), (.r9, .load 1 8 8),
-    (R.c, .bin .add .W64 (.reg R.c) (.lit 1)),
-    (R.n, .bin .add .W64 (.lit 18446744073709551600) (.reg R.n)),
-    (.r14, .bin .add .W64 (.reg R.a) (.lit 16)), (.rsp, .ptr 0 0), (.rbx, .reg .rbx),
-    (R.p, .reg R.p), (R.l, .reg R.l)] ∧ InFrame S 8
+def CountOk (R : Regs) (t : Nat) (S : SState) : Prop :=
+  CountRegs R t evPtr S ∧ S.mem = []
 
-instance (R : Regs) (S : SState) : Decidable (PushOk R S) := by
-  unfold PushOk; infer_instance
+instance (R : Regs) (t : Nat) (S : SState) : Decidable (CountOk R t S) := by
+  unfold CountOk; infer_instance
 
-/-- A loop's test of `n`. -/
-def testN (R : Regs) : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg R.n) (.reg R.n)) (.lit 0)
+def FirstCountOk (S : SState) : Prop :=
+  CountRegs .direct 0 (.reg .rdi) S ∧ InFrame S 32 ∧
+    (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .rdi, i)) ∧
+    (∀ i < 8, findWrite 0 (24 + i) S.mem = some (.reg .rsi, i))
 
-/-- `testb %al, %al`'s `jne`. -/
-def alNZ (x : Sym) : SBool := .not (.cmp .eq .W8 (.bin .and .W8 x x) (.lit 0))
+instance (S : SState) : Decidable (FirstCountOk S) := by unfold FirstCountOk; infer_instance
+
+def PointS (R : Regs) : SState :=
+  evalS evPtr (if R = .last then [(.rsi, evPtr)] else [])
+
+def pointStart (R : Regs) (t : Nat) : Sym :=
+  let lt := ltW (2544 * t) 31
+  let p := addE evPtr (2544 * t + 8) (R = .last)
+  if R = .direct then .ite lt.not (.reg .r13) p else .ite lt p (.lit 8)
+
+def endPtr (R : Regs) : Sym := .bin .add .W64 (.reg R.a) (.reg .r14)
+
+def PointOk (R : Regs) (t : Nat) (S : SState) : Prop :=
+  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (2544 * t) 31).not (.lit 0) (.load 1 (2544 * t) 8)),
+    (.r14, endPtr R), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
+    match R with
+    | .direct => []
+    | .held => [(.rbx, .label (itemLabel .keccakVirtual))]
+    | .last => [(.rbp, .reg .rbp)]) ∧ S.mem = []
+
+instance (R : Regs) (t : Nat) (S : SState) : Decidable (PointOk R t S) := by
+  unfold PointOk; infer_instance
+
+def LoadS (R : Regs) : SState := elemS F (.reg R.a) 0
+
+def overBitmap (R : Regs) (b : Nat) : SBool :=
+  let c := Sym.reg R.c
+  let z := Sym.lit (193 - b)
+  (.cmp .ult .W64 c z : SBool).not.and (.cmp .eq .W64 c z : SBool).not
+
+def LoadOk (S : SState) : Prop :=
+  RegsAre S [(.r8, .load 1 0 8), (.r9, .load 1 8 8), (.rsp, .ptr 0 8)] ∧
+    KeptBut S [.r8, .r9, .rsp] ∧ S.mem = []
+
+instance (S : SState) : Decidable (LoadOk S) := by unfold LoadOk; infer_instance
+
+def bitmapExpr (R : Regs) (b : Nat) : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.reg R.c) R.bitmap) (.lit b)
+
+def BitmapS (R : Regs) (b : Nat) : SState := init [1] [] [] [] [(bitmapExpr R b, 0, 0)]
+
+def bitmapZero : SBool := .cmp .eq .W8 (.load 0 0 1) (.lit 0)
+
+def NoWrite (rs : List Reg64) (S : SState) : Prop := KeptBut S rs ∧ S.mem = []
+
+instance (rs : List Reg64) (S : SState) : Decidable (NoWrite rs S) := by unfold NoWrite; infer_instance
+
+def callColumn (R : Regs) (b : Nat) : Sym := .bin .add .W64 (.reg R.c) (.lit b)
+
+def PushOk (R : Regs) (b : Nat) (S : SState) : Prop :=
+  RegsAre S [(.rdi, clPtr), (.rsi, callColumn R b), (.rdx, .reg R.p), (.rcx, .reg R.l),
+    (.r8, .reg .r8), (.r9, .reg .r9), (.rsp, .ptr 0 0)] ∧
+    KeptBut S [.rdi, .rsi, .rdx, .rcx, .rsp] ∧ InFrame S 8
+
+instance (R : Regs) (b : Nat) (S : SState) : Decidable (PushOk R b S) := by unfold PushOk; infer_instance
+
+def failed : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
+
+def nextValue (R : Regs) : Sym := .bin .add .W64 (.lit 16) (.reg R.a)
+def nextIndex (R : Regs) : Sym := .bin .add .W64 (.reg R.c) (.lit 1)
+def atEnd (R : Regs) : SBool := .cmp .eq .W64 (nextValue R) (.reg .r14)
+
+def AdvanceOk (R : Regs) (S : SState) : Prop :=
+  RegsAre S [(R.a, nextValue R), (R.c, nextIndex R)] ∧ NoWrite [R.a, R.c] S
+
+instance (R : Regs) (S : SState) : Decidable (AdvanceOk R S) := by unfold AdvanceOk; infer_instance
+
+def EpilogueOk (S : SState) : Prop :=
+  restores slots F S = true ∧ S.mem = [] ∧ RegsAre S [(.rax, .un .trunc .W32 (.reg .rbp))]
+
+instance (S : SState) : Decidable (EpilogueOk S) := by unfold EpilogueOk; infer_instance
+
+def PrologueOk (S : SState) : Prop :=
+  (∀ p ∈ slots, p.1 + 8 ≤ F ∧ ∀ i < 8, findWrite 0 (p.1 + i) S.mem = some (.reg p.2, i)) ∧
+    InFrame S F ∧ RegsAre S [(.rsp, .ptr 0 8), (.rdi, .reg .rdi), (.rsi, .reg .rsi)]
+
+instance (S : SState) : Decidable (PrologueOk S) := by unfold PrologueOk; infer_instance
 
 end
 
-set_option Elab.async false
+public section
 
-sym_block run_b0a := exec b0a entryS
-sym_block run_b0b := exec b0b evS
-sym_block run_b1 := exec b1 regsS
-sym_block run_b2 := exec b2 (pushS R04)
-sym_block run_b3 := exec b3 regsS
-sym_block run_b4 := exec b4 regsS
-sym_block run_b5 := exec b5 setS
-sym_block run_b6 := exec b6 regsS
-sym_block run_b7 := exec b7 (pushS R04)
-sym_block run_b8 := exec b8 regsS
-sym_block run_b9 := exec b9 regsS
-sym_block run_b10 := exec b10 setS
-sym_block run_b11 := exec b11 regsS
-sym_block run_b12 := exec b12 (pushS R04)
-sym_block run_b13 := exec b13 regsS
-sym_block run_b14 := exec b14 regsS
-sym_block run_b15 := exec b15 setS
-sym_block run_b16 := exec b16 regsS
-sym_block run_b17 := exec b17 (pushS R04)
-sym_block run_b18 := exec b18 regsS
-sym_block run_b19 := exec b19 regsS
-sym_block run_b20 := exec b20 setS
-sym_block run_b21 := exec b21 regsS
-sym_block run_b22 := exec b22 (pushS R04)
-sym_block run_b23 := exec b23 regsS
-sym_block run_b24 := exec b24 regsS
-sym_block run_b25 := exec b25 (midS 64)
-sym_block run_b26 := exec b26 setS
-sym_block run_b27 := exec b27 regsS
-sym_block run_b28 := exec b28 (pushS R5)
-sym_block run_b29 := exec b29 regsS
-sym_block run_b30 := exec b30 regsS
-sym_block run_b31 := exec b31 regsS
+theorem BlockOk.run {d s x P} (h : BlockOk d s x P) : ∃ s', exec d s = some (s', x) ∧ P s' := by
+  unfold BlockOk at h
+  split at h
+  · obtain ⟨rfl, hp⟩ := h
+    exact ⟨_, ‹_›, hp⟩
+  · exact False.elim h
 
-public theorem ok_b0a : (∀ p ∈ slots, p.1 + 8 ≤ 64 ∧
-      ∀ i < 8, findWrite 0 (p.1 + i) (after b0a entryS).mem = some (.reg p.2, i)) ∧
-    InFrame (after b0a entryS) 64 ∧ (after b0a entryS).reg .rsp = some (.ptr 0 8) ∧
-    RegsAre (after b0a entryS) [(.rbx, .reg .rsi), (.rdi, .reg .rdi)] := by
-  decide +kernel
+theorem PlacedStep.run [Host] {s x P pc next} (h : PlacedStep s x P pc next)
+    {env : Env} {st : MachineState} {Q : MachineState → Prop}
+    (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = next.toBitVec)
+    (hm : Match env s st.data) (hpc : st.pc = pc)
+    (cont : ∀ st' S, Match env S st'.data → P S → PcOk env x next st' →
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+  obtain ⟨d, k, hk, rfl, rfl, hok⟩ := h
+  obtain ⟨S, hx, hp⟩ := hok.run
+  exact exec_at hk hx hwf hret hpc hm fun st' hm' hc ↦ cont st' S hm' hp hc
 
-public theorem ok_b0b : Shapes R04 0 4 (.reg .rdi) false (after b0b evS) ∧ InFrame (after b0b evS) 16 ∧
-    (∀ t < 8, findWrite 0 (8 + t) (after b0b evS).mem = some (.reg .rdi, t)) ∧
-    RegsAre (after b0b evS) [(.rbx, .reg .rbx)] := by
-  decide +kernel
+theorem slots_ok : ∀ p ∈ slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
-public theorem ok_set : Shapes R04 1 17 (.load 0 8 8) false (after b5 setS) ∧
-    Shapes R04 2 30 (.load 0 8 8) false (after b10 setS) ∧
-    Shapes R04 3 37 (.load 0 8 8) false (after b15 setS) ∧
-    Shapes R04 4 51 (.load 0 8 8) false (after b20 setS) ∧
-    Shapes R5 5 65 (.load 0 8 8) true (after b26 setS) ∧
-    (after b5 setS).mem = [] ∧ (after b10 setS).mem = [] ∧ (after b15 setS).mem = [] ∧
-    (after b20 setS).mem = [] ∧ (after b26 setS).mem = [] ∧
-    RegsAre (after b5 setS) [(.rbx, .reg .rbx)] ∧ RegsAre (after b10 setS) [(.rbx, .reg .rbx)] ∧
-    RegsAre (after b15 setS) [(.rbx, .reg .rbx)] ∧ RegsAre (after b20 setS) [(.rbx, .reg .rbx)] ∧
-    RegsAre (after b26 setS) [(.rbx, .reg .rbx)] := by
-  decide +kernel
+theorem freeRegs_slots : freeRegs slots = [] := by decide
 
-public theorem ok_push : PushOk R04 (after b2 (pushS R04)) ∧ PushOk R04 (after b7 (pushS R04)) ∧
-    PushOk R04 (after b12 (pushS R04)) ∧ PushOk R04 (after b17 (pushS R04)) ∧
-    PushOk R04 (after b22 (pushS R04)) ∧ PushOk R5 (after b28 (pushS R5)) := by
-  decide +kernel
+theorem KeptBut.reg_eq [Labels] {st st' : MachineData} {rs : List Reg64} {S : SState}
+    {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hk : KeptBut S rs) (hm : Match (Env.ofMachine st regions vars ret) S st')
+    {r : Reg64} (hr : r ∉ rs) : reg st' r = reg st r := by
+  have h := List.all_eq_true.mp hk r (mem_allRegs r)
+  have hnone : rs.any (· == r) = false := List.any_eq_false.mpr fun x hx he ↦
+    hr (Reg64.eq_of_beq he ▸ hx)
+  rw [hnone, Bool.false_or, beq_iff_eq] at h
+  exact hm.regs r _ h
 
-public theorem ok_test : (after b1 regsS).mem = [] ∧ (after b6 regsS).mem = [] ∧
-    (after b11 regsS).mem = [] ∧ (after b16 regsS).mem = [] ∧ (after b21 regsS).mem = [] ∧
-    (after b27 regsS).mem = [] ∧
-    KeptBut (after b1 regsS) [] ∧ KeptBut (after b6 regsS) [] ∧ KeptBut (after b11 regsS) [] ∧
-    KeptBut (after b16 regsS) [] ∧ KeptBut (after b21 regsS) [] ∧ KeptBut (after b27 regsS) [] := by
-  decide +kernel
-
-public theorem ok_after : RegsAre (after b3 regsS) [(R04.a, .reg .r14), (.rax, .reg .rax)] ∧
-    RegsAre (after b8 regsS) [(R04.a, .reg .r14), (.rax, .reg .rax)] ∧
-    RegsAre (after b13 regsS) [(R04.a, .reg .r14), (.rax, .reg .rax)] ∧
-    RegsAre (after b18 regsS) [(R04.a, .reg .r14), (.rax, .reg .rax)] ∧
-    RegsAre (after b23 regsS) [(R04.a, .reg .r14), (.rax, .reg .rax)] ∧
-    RegsAre (after b29 regsS) [(R5.a, .reg .r14), (.rax, .lit 0)] ∧
-    (after b3 regsS).mem = [] ∧ (after b8 regsS).mem = [] ∧ (after b13 regsS).mem = [] ∧
-    (after b18 regsS).mem = [] ∧ (after b23 regsS).mem = [] ∧ (after b29 regsS).mem = [] ∧
-    KeptBut (after b3 regsS) [R04.a, .rax, .rcx] ∧ KeptBut (after b8 regsS) [R04.a, .rax, .rcx] ∧
-    KeptBut (after b13 regsS) [R04.a, .rax, .rcx] ∧ KeptBut (after b18 regsS) [R04.a, .rax, .rcx] ∧
-    KeptBut (after b23 regsS) [R04.a, .rax, .rcx] ∧ KeptBut (after b29 regsS) [R5.a, .rax, .rcx] := by
-  decide +kernel
-
-public theorem ok_exit : (after b4 regsS).mem = [] ∧ (after b9 regsS).mem = [] ∧
-    (after b14 regsS).mem = [] ∧ (after b19 regsS).mem = [] ∧ (after b30 regsS).mem = [] ∧
-    (after b24 regsS).mem = [] ∧ (after b31 regsS).mem = [] ∧
-    KeptBut (after b4 regsS) [] ∧ KeptBut (after b9 regsS) [] ∧ KeptBut (after b14 regsS) [] ∧
-    KeptBut (after b19 regsS) [] ∧ KeptBut (after b30 regsS) [] ∧
-    KeptBut (after b24 regsS) [.rax] ∧ KeptBut (after b31 regsS) [.rax] ∧
-    RegsAre (after b24 regsS) [(.rax, .lit 0)] ∧
-    RegsAre (after b31 regsS) [(.rax, .bin .merge .W8 (.reg .rax) (.lit 1))] := by
-  decide +kernel
-
-public theorem ok_b25 : restores slots 64 (after b25 (midS 64)) = true ∧
-    (after b25 (midS 64)).mem = [] ∧ RegsAre (after b25 (midS 64)) [(.rax, .reg .rax)] := by
-  decide +kernel
-
-public theorem keeps_set : keepsRegs evS (after b0b evS) (.rsp :: freeRegs slots) = true ∧
-    keepsAll setS (after b5 setS) (freeRegs slots) = true ∧
-    keepsAll setS (after b10 setS) (freeRegs slots) = true ∧
-    keepsAll setS (after b15 setS) (freeRegs slots) = true ∧
-    keepsAll setS (after b20 setS) (freeRegs slots) = true ∧
-    keepsAll setS (after b26 setS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem slots_ok : ∀ p ∈ slots, 16 ≤ p.1 ∧ p.1 + 8 ≤ 64 := by decide
-
-public theorem freeRegs_slots : freeRegs slots = [] := by decide
+end
 
 end NativeRustcVmX64.Tables.ColumnClaims

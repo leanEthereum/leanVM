@@ -2,10 +2,12 @@
 //! instruction tables as data (`data.rs`, generated from `tablesW`), the placements and
 //! `stackOffsets`.
 
-use crate::data::{FORMS, GLOBAL_COLUMN_BASES, KECCAK_OUTPUT, KECCAK_SLOT, PADDING, TABLES, TERMS, TUPLES};
+use crate::data::{FORMS, GLOBAL_COLUMN_BASES, KECCAK_SLOT, KECCAK_VIRTUAL, PADDING, TABLES, TERMS, TUPLES};
 use crate::field::{EW, ONE, ZERO, eq_eval_fn, selector_point, shr};
 use crate::transcript::{TState, require};
 use crate::whir::INITIAL_FOLD;
+
+pub use crate::data::FORM_CAP;
 
 /// A run of a constant array: its first index and length.
 #[derive(Clone, Copy)]
@@ -19,15 +21,15 @@ pub struct Span {
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct TermW {
-    pub degree: usize,
-    pub cols: [usize; 2],
+    pub degree: u16,
+    pub cols: [u16; 2],
     pub coeff: EW,
 }
 
 impl TermW {
     #[inline(always)]
-    fn cols(&self) -> &[usize] {
-        self.cols.get(..self.degree).unwrap_or(&[])
+    fn cols(&self) -> &[u16] {
+        self.cols.get(..usize::from(self.degree)).unwrap_or(&[])
     }
 }
 
@@ -64,7 +66,7 @@ pub const NO_SLOT: u8 = 255;
 /// `nTables`.
 pub const N_TABLES: usize = 6;
 /// `columnCount`.
-pub const COLUMN_COUNT: usize = 158;
+pub const COLUMN_COUNT: usize = KECCAK_SLOT.len();
 /// `busBits`.
 pub const BUS_BITS: usize = 4;
 /// `opJump`, `opKeccak`.
@@ -83,8 +85,6 @@ pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, 9];
 /// `Whir.minLogStack`, `Whir.maxLogStack`.
 pub const MIN_LOG_STACK: usize = 16;
 pub const MAX_LOG_STACK: usize = 30;
-/// `formCap`: the most terms of a bus form.
-pub const FORM_CAP: usize = 148;
 
 /// A form of `data.rs` (`FormW`), by its index in `FORMS`.
 #[inline(never)]
@@ -108,7 +108,7 @@ pub fn tuple_forms(tuple: usize) -> core::ops::Range<usize> {
 #[inline(never)]
 pub fn evaluate(terms: &[TermW], row: &[EW]) -> EW {
     terms.iter().fold(ZERO, |sum, t| {
-        sum + t.cols().iter().fold(t.coeff, |acc, &i| acc * row.get(i).copied().unwrap_or(ZERO))
+        sum + t.cols().iter().fold(t.coeff, |acc, &i| acc * row.get(usize::from(i)).copied().unwrap_or(ZERO))
     })
 }
 
@@ -188,10 +188,10 @@ fn slot_of(c: usize) -> Option<usize> {
     }
 }
 
-/// `keccakOutputTable[c]`.
+/// `isVirtualColumn`: handled by the `KECCAK` reduction, not placed on the stack.
 #[inline(always)]
-fn is_output(c: usize) -> bool {
-    KECCAK_OUTPUT.get(c).copied().unwrap_or(false)
+pub fn is_virtual_column(c: usize) -> bool {
+    KECCAK_VIRTUAL.get(c).copied().unwrap_or(false)
 }
 
 /// `Placement`: the coordinates a point fills, and the selector of the rest.
@@ -267,7 +267,7 @@ pub fn log2_ceil(value: u64) -> usize {
 
 /// The most sizes `stackOffsets` takes: a bus side's three framework blocks and its blocks, or the
 /// committed columns.
-pub const MAX_SIZES: usize = COLUMN_COUNT;
+pub const MAX_SIZES: usize = crate::data::STACKED_COLUMN_COUNT;
 
 /// `stackOffsets`: blocks of `2^size` end to end, largest first, ties by index; the offsets into
 /// `offsets`, and the log-size of the total.
@@ -342,7 +342,7 @@ fn column_kappas(log_memory: usize, log_bytecode: usize, heights: &[usize; N_TAB
 }
 
 /// `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
-/// `q_keccak`'s block, an output lane nowhere; the stack's log-size, and the level-0 lanes its
+/// `q_keccak`'s block, a virtual column nowhere; the stack's log-size, and the level-0 lanes its
 /// commitment encodes (`committedLanes`): lane `l` holds the words from
 /// `l·2^(stackLog − initialFold)`, and the lanes past the placed words are zero.
 #[inline(never)]
@@ -350,17 +350,17 @@ fn placements_of(
     kappas: &[usize; COLUMN_COUNT],
     placements: &mut [PlacementAt; COLUMN_COUNT],
 ) -> Option<(usize, usize)> {
-    let mut block_cols = [0usize; COLUMN_COUNT];
-    let mut block_sizes = [0usize; COLUMN_COUNT];
+    let mut block_cols = [0usize; MAX_SIZES];
+    let mut block_sizes = [0usize; MAX_SIZES];
     let mut n = 0;
     for (c, &kappa) in kappas.iter().enumerate() {
-        if slot_of(c).is_none() && !is_output(c) {
+        if slot_of(c).is_none() && !is_virtual_column(c) {
             *block_cols.get_mut(n)? = c;
             *block_sizes.get_mut(n)? = kappa;
             n += 1;
         }
     }
-    let mut block_offsets = [0u64; COLUMN_COUNT];
+    let mut block_offsets = [0u64; MAX_SIZES];
     let total_log = stack_offsets(block_sizes.get(..n)?, &mut block_offsets)?;
     let mut offsets = [0u64; COLUMN_COUNT];
     for (&c, &o) in block_cols.get(..n)?.iter().zip(&block_offsets) {
@@ -372,7 +372,7 @@ fn placements_of(
                 let index = offsets[QKECCAK].checked_add((s as u64).checked_shl(u32::try_from(kappa).ok()?)?)?;
                 PlacementAt { present: 1, placement: Placement { variable_count: kappa, index } }
             }
-            None if is_output(column) => PlacementAt { present: 0, placement: Placement::default() },
+            None if is_virtual_column(column) => PlacementAt { present: 0, placement: Placement::default() },
             None => PlacementAt { present: 1, placement: Placement { variable_count: kappa, index: offsets[column] } },
         };
     }

@@ -59,13 +59,9 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 `memcpy` use none). -/
 def seedStack : Nat := 240 + keccakFStack
 
-/-- The stack `verify_execution` uses: its 112-byte frame (`evaluate`'s argument word at SP, its
-result at SP + 8) and the deepest of its callees'. -/
-def verifyExecutionStack : Nat :=
-  112 + max (max (max readAnnouncedSizesStack commitStackStack) (max readOodStack
-    verifyBusBalanceStack)) (max (max (max tablePhaseStack tableColumnClaimsStack)
-    (max publicInputPhaseStack keccakPhaseStack)) (max (max ringSwitchStack
-    verifyStackedOpeningStack) programEvaluateStack))
+/-- The stack bound for `verify_execution`: its 128-byte frame (the stacked-opening argument at
+SP and `evaluate`'s result at SP + 8) and at most 18,288 bytes for each callee. -/
+def verifyExecutionStack : Nat := 18416
 
 /-- The stack `verify` uses: 64 bytes of saved registers, its 720-byte frame (the `TState` at SP,
 the IV at SP + 688), then `seed`'s or `verify_execution`'s. -/

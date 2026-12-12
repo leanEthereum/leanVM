@@ -44,17 +44,17 @@ structure WMem (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) 
     (lwF (eqKernel lp) b i)
   sc : NativeRustcVm.Field.ScaledAt d (dA m0) (Scaled.fill b)
 
-/-- **The weights loop's head** (`b75`): `j` weights stored, the index in R15, `16 j` in R12, the
-scratch in R8, the constant `2^58 - 2` in R14. -/
+/-- **The weights loop's head** (`b74`): `j` weights stored, the index in R14, `16 j` in RBP, the
+scratch in R8, the constant `2^58 - 2` in R15. -/
 structure WHead (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch b : EW)
     (pt lp t : Array EW) (s6 : TState) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
   mem : WMem m0 a c ch b pt lp t s6 j d.dmem
   lt : j < 1600
-  r15 : reg d .r15 = BitVec.ofNat 64 j
-  r12 : reg d .r12 = BitVec.ofNat 64 (16 * j)
+  r14 : reg d .r14 = BitVec.ofNat 64 j
+  rbp : reg d .rbp = BitVec.ofNat 64 (16 * j)
   r8 : reg d .r8 = sA m0
-  r14 : reg d .r14 = BitVec.ofNat 64 288230376151711742
+  r15 : reg d .r15 = BitVec.ofNat 64 288230376151711742
 
 end
 
@@ -64,8 +64,8 @@ variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} 
   {ch b : EW} {pt lp t : Array EW} {j : Nat}
 
 theorem wfScratch (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
-    {d : MachineData} (hb : Body m0 W o d) {p n : Nat} (hp : p < 205824)
-    (hn : p + n ≤ 205824) {ret : BitVec 64} :
+    {d : MachineData} (hb : Body m0 W o d) {p n : Nat} (hp : p < 144384)
+    (hn : p + n ≤ 144384) {ret : BitVec 64} :
     (envB m0 d [(sA m0 + BitVec.ofNat 64 p, n)] (fun _ ↦ 0) ret).WF := by
   have g := geo_of hpre
   have h := scrOk hpre hb hp hn
@@ -92,7 +92,7 @@ theorem WMem.blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
       (by rw [Array.length_toList]; omega),
     scr_blk0E hpre hwf hm h0 hbr (by decide) (by rw [eqK_len hlp]; decide) h.eq, ?_, ?_⟩
   · intro i hi
-    exact scr_blk0 hpre hwf hm h0 hbr (by omega) (by change 51200 + 16 * i + 16 ≤ 205824; omega)
+    exact scr_blk0 hpre hwf hm h0 hbr (by omega) (by change 51200 + 16 * i + 16 ≤ 144384; omega)
       (h.lw i hi)
   · exact h.sc.keep (geo_of hpre).hd (hm.sameOutside hwf) fun q hq hw ↦
       (d_apart hpre (q := q) hq).1 0 2016 (by decide)

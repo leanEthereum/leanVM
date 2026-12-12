@@ -77,8 +77,8 @@ theorem c_not_frame (g : Geo m0) {j : Nat} (hj : j < 2032) {o n : Nat} (ho : o <
   exact notIn (by rw [e]; omega) (by rw [hb]; omega) (by rw [e, hb]; omega)
 
 /-- The scratch misses the frame. -/
-theorem s_not_frame (g : Geo m0) {j : Nat} (hj : j < 2032) {o n : Nat} (ho : o < 205824)
-    (hon : o + n ≤ 205824) :
+theorem s_not_frame (g : Geo m0) {j : Nat} (hj : j < 2032) {o n : Nat} (ho : o < 144384)
+    (hon : o + n ≤ 144384) :
     ¬InRange (sA m0 + BitVec.ofNat 64 o) n (base m0 2032 + BitVec.ofNat 64 j) := by
   have := g.hN; have := Geo.sp_lt m0; have hb := g.bN; have := g.hs; have := g.hss
   have e : (sA m0 + BitVec.ofNat 64 o).toNat = (sA m0).toNat + o :=
@@ -152,7 +152,7 @@ theorem dec_geo [Labels] (hpre : VerifyLayerPre a s c m0) :
     a.addr.toNat + a.size ≤ 2 ^ 64 ∧
       (a.addr.toNat + a.size ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ a.addr.toNat) ∧
       (a.addr.toNat + a.size ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ a.addr.toNat) ∧
-      (a.addr.toNat + a.size ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ a.addr.toNat) := by
+      (a.addr.toNat + a.size ≤ (sA m0).toNat ∨ (sA m0).toNat + 144384 ≤ a.addr.toNat) := by
   have g := geo_of hpre
   obtain ⟨hS, -, -, -, -, -, -, -, -, hA⟩ := hpre
   have hm : a ∈ [a, rcRegion, projectRegion, rhoRegion] := List.mem_cons_self

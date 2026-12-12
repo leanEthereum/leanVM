@@ -34,8 +34,8 @@ theorem verifyExecution_spec (hp : Placed code k)
       (TableColumnClaimsPre evals cs) (TableColumnClaimsPost evals cs))
     (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmX64.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
-    (hkp : ∀ a s cs layout evals, Spec (Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
-      (KeccakPhasePre a s cs layout evals) (KeccakPhasePost a s cs layout evals))
+    (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+      (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
     (hrs : ∀ a s point, Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel)
       (RingSwitchPre a s) (RingSwitchPost a s point))
     (hvso : ∀ a s layout target coefficients point slices cs z value,
@@ -50,13 +50,14 @@ theorem verifyExecution_spec (hp : Placed code k)
   intro m0 hpre
   rw [lbl_entry hp]
   refine Eventually.mono (readSizes hp hras hpre ?_) ?_
-  · intro L rate s' st g h hpc hrdx hr14 hbp hts hroots hL hsl hvc hP
+  · intro L rate s' st g h hpc hrdx hr14 hbp hts hroots hL hsl hvc hheight hP
     refine callCommit hp hcs hro hbb g h hpc hrdx hr14 hbp hts hroots hL hsl ?_
     intro ood st h hpc hrate hrbp hr14 hn s hts hroots hop hL bus hbus hcl hcs hood
     refine callTables hp htp htc hpi g h hpc hrate hrbp hr14 hn hP hts hroots hop hL
       (Nat.le_succ_of_le hvc) hbus hcl hcs hood ?_
-    intro st h hpc hrate hr14 hn hbus s hts hroots hop hL ev hev hk1 hk2 cs hcs hsize hood
-    exact callKeccak hp hkp hrs hvso hpe g h hpc hts hroots hop hrate hr14 hn hbus hL hev hk1 hk2 hcs hsize hood
+    intro st h hpc hrate hn hbus s hts hroots hop hL ev hev hk1 hk2 cs hcs hood
+    exact callKeccak hp hkp hrs hvso hpe g h hpc hts hroots hop hrate hn hbus hL
+      (Nat.le_trans (by decide) hheight) hev hk1 hk2 hcs hood
   · intro st h
     obtain ⟨hpc, hsp, hok, hnext, hsame, hsaved⟩ := h
     refine ⟨hpc, hsp, fun p hp ↦ ?_, hsame, hsaved⟩

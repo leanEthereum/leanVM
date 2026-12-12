@@ -13,10 +13,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Top NativeRustcVmArm.Vm.
 @[expose] public section
 
 /-- The frame and the working area prefix covering the bus's bytecode claim. -/
-def evalS : SState := init [(112, true), (113288, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def evalS : SState := init [(128, true), (111704, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 /-- The frame and the bus claim prefix, with X22 pointing into the latter. -/
-def cmpS : SState := init [(112, true), (113288, false)] (.ptr 0 0) [(.X22, .ptr 1 110592)]
+def cmpS : SState := init [(128, true), (111704, false)] (.ptr 0 0) [(.X22, .ptr 1 110592)]
 
 end
 

@@ -32,7 +32,7 @@ structure FwInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : Machine
 
 /-- A framework-size block's environment: the frame, the first `j + 1` framework sizes. -/
 abbrev envW (st m0 : MachineData) (j : Nat) : Env :=
-  Env.ofMachine st [(fb m0, 1840), (m0.regs.X1.toBitVec, 8 * (j + 1))]
+  Env.ofMachine st [(fb m0, 1968), (m0.regs.X1.toBitVec, 8 * (j + 1))]
 
 section
 variable [Host] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st : MachineData}
@@ -126,7 +126,7 @@ theorem sizes_run (hp : Placed code k)
     Eventually (step1 Host.exe) (Done L bl m0 k) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b0Offset)⟩ := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 1840 ≤ busLayoutStack := by decide
+  have hF : 1968 ≤ busLayoutStack := by decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hx4 : m0.regs.X4.toNat = bl.length := hpre.2.2.2.2.2.2.1
   have hbl := pre_n hpre
@@ -143,14 +143,14 @@ theorem sizes_run (hp : Placed code k)
   have e23 : st1.data.regs.getXReg .X23 = m0.regs.X3 := mov_reg (r' := .X3) hm1 rfl
   have e0 : st1.data.regs.X0.toBitVec = fa m0 8 := by
     rw [show st1.data.regs.X0 = st1.data.regs.getXReg .X0 from rfl, hm1.regs .X0 _ rfl]; rfl
-  have e2 : st1.data.regs.X2.toNat = 432 := by
+  have e2 : st1.data.regs.X2.toNat = 464 := by
     rw [show st1.data.regs.X2 = st1.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       hm1.regs .X2 _ rfl]; rfl
-  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 1840 := base_toNat (by omega)
+  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 1968 := base_toNat (by omega)
   have hlt := m0.regs.SP.toNat_lt
   have h8 : (fa m0 8).toNat = (fb m0).toNat + 8 := NativeRustcVm.toNat_add_ofNat (by omega)
   -- `memset` of the sizes.
-  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 8) 432)
+  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 8) 464)
     (fun m' h ↦ ⟨by rw [← e0, ← e2]; exact h.2.2.1, h.2.2.2⟩)
     (fun q hq ↦ .inl (inRange_local hN hF (by omega) hq))
     (fun p hp' i hi ↦ slot_not_local (by omega) (by revert p; decide) (by
@@ -165,7 +165,7 @@ theorem sizes_run (hp : Placed code k)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
     rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp)
   -- `b1`: the sizes' count; no framework sizes: to `b5`.
-  have hwf2 := Bus.wf_frame (F := 1840) hS hF hfr2.kept
+  have hwf2 := Bus.wf_frame (F := 1968) hS hF hfr2.kept
   have hm2 := Bus.match_frame (m := m2) hS hF rfl hfr2.sp
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2 rfl hm2
     fun st3 hm3 hpc3 ↦ ?_

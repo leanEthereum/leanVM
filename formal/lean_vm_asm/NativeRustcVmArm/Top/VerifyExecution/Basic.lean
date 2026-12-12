@@ -17,7 +17,7 @@ public import NativeRustcVm.RodataLemmas
 The facts `VerifyExecutionPre` gives as numbers (`Geo`, `geo_of`): the stack below the entry's SP
 (S), the `TState` (X0), the proof area, the public input (X3), the working area (X4), and the program
 (X1, X2 words), mapped and apart where needed. Between calls the frame's body (`At`) records SP
-at `S − 112`, the saved slots, X19 the program length, X20 the working area, X21 the program
+at `S − 128`, the saved slots, X19 the program length, X20 the working area, X21 the program
 pointer, and changes only in `Writable`. It supplies the callees' memory geometry
 (`At.stackOk`, `At.rodataAt`, `At.outOk`, …) and survives a call writing only those ranges
 (`At.call`, `wr_t`, `wr_w`, `wr_stk`).
@@ -121,14 +121,13 @@ theorem geo_of {a : Region} {s : TState} {m0 : MachineData} (hpre : VerifyExecut
 /-! ## The frame between the calls -/
 
 omit [Labels] in
-theorem slotsIn : SlotsIn slots 32 112 := by
-  intro p hp
-  simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with h | h | h | h | h | h | h | h | h | h <;> subst h <;> decide
+theorem slotsIn : SlotsIn slots 32 128 := by
+  unfold SlotsIn
+  decide +kernel
 
 /-- Between calls: the frame and the program length, work pointer and program pointer. -/
 structure At (m0 st : MachineData) : Prop where
-  body : Body m0 112 slots (Writable m0) st
+  body : Body m0 128 slots (Writable m0) st
   x19 : st.regs.X19 = m0.regs.X2
   x20 : st.regs.X20 = m0.regs.X4
   x21 : st.regs.X21 = m0.regs.X1
@@ -154,11 +153,11 @@ theorem Geo.writable (g : Geo a m0) {p : BitVec 64} (hp : Writable m0 p) :
   · exact .inr (.inr ((inRange_below hs).mp hp))
 
 theorem At.sp (h : At m0 st) (g : Geo a m0) :
-    st.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 112 := by
+    st.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 128 := by
   rw [h.body.sp]; exact toNat_subAddr (by have := g.s; omega)
 
-theorem At.sb (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) :
-    (stackBelow st N).toNat = m0.regs.SP.toBitVec.toNat - 112 - N := by
+theorem At.sb (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) :
+    (stackBelow st N).toNat = m0.regs.SP.toBitVec.toNat - 128 - N := by
   show (st.regs.SP.toBitVec - BitVec.ofNat 64 N).toNat = _
   rw [toNat_subAddr (by rw [h.sp g]; have := g.s; omega), h.sp g]
 
@@ -168,7 +167,7 @@ theorem At.mapped (h : At m0 st) {x : BitVec 64} {n : Nat} (hm : Mapped m0.dmem 
   Mapped.kept hm h.body.kept
 
 /-- The stack below SP is the entry's. -/
-theorem At.stackMapped (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) :
+theorem At.stackMapped (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) :
     Mapped st.dmem (stackBelow st N) N := by
   have hs := g.s
   have hsl := m0.regs.SP.toBitVec.isLt
@@ -178,7 +177,7 @@ theorem At.stackMapped (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304
   exact h.mapped (Mapped.within g.mS (by rw [hsb, verifyExecutionStack_eq]; omega)
     (by rw [hsb]; omega) (by rw [hsb, verifyExecutionStack_eq]; omega))
 
-theorem At.stackOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) : StackOk st N := by
+theorem At.stackOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) : StackOk st N := by
   have hsp := h.sp g
   have hal := g.al
   have hs := g.s
@@ -189,7 +188,7 @@ theorem At.stackOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) : 
     omega
 
 /-- **The read-only data** stays at its labels, apart from the stack below SP. -/
-theorem At.rodataAt (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) : RodataAt st N := by
+theorem At.rodataAt (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) : RodataAt st N := by
   intro it
   have hs := g.s
   have hsl := m0.regs.SP.toBitVec.isLt
@@ -235,7 +234,7 @@ theorem Geo.tRc (g : Geo a m0) :
   exact h
 
 /-- **The `TState`** apart from the stack below SP and the round constants. -/
-theorem At.tstateOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) :
+theorem At.tstateOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) :
     TStateOk st m0.regs.X0.toBitVec a N := by
   have hsb := h.sb g hN
   have := g.tS
@@ -245,7 +244,7 @@ theorem At.tstateOk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) :
 
 /-- The working area's bytes from `o` as an output beside the `TState`. -/
 theorem At.outOk (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 801568)
-    (hn : o + n ≤ 801568) (hN : N ≤ 18304) :
+    (hn : o + n ≤ 801568) (hN : N ≤ 18288) :
     OutOk st m0.regs.X0.toBitVec a (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n N := by
   have hsb := h.sb g hN
   have hw := g.wAddr ho
@@ -269,7 +268,7 @@ theorem At.readable (h : At m0 st) (g : Geo a m0) {o n : Nat} (ho : o < 801568)
 
 /-- The working area's bytes from `o` are apart from the stack below SP. -/
 theorem At.offStack (h : At m0 st) (g : Geo a m0) {o n N : Nat} (ho : o < 801568)
-    (hn : o + n ≤ 801568) (hN : N ≤ 18304) :
+    (hn : o + n ≤ 801568) (hN : N ≤ 18288) :
     OffStack st (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n N := by
   have hsb := h.sb g hN
   have hw := g.wAddr ho
@@ -297,7 +296,7 @@ theorem Geo.apartWT (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤
 theorem At.call (h : At m0 st) (g : Geo a m0) {st' : MachineData} {W : BitVec 64 → Prop}
     (hs : SameOutside st.dmem st'.dmem W) (hsv : Saved st st')
     (hW : ∀ p, W p → Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 112 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
     At m0 st' :=
   ⟨h.body.call slotsIn (by have := g.s; omega) hs hsv hW, (hsv.1 .X19 rfl).trans h.x19,
     (hsv.1 .X20 rfl).trans h.x20, (hsv.1 .X21 rfl).trans h.x21⟩
@@ -305,7 +304,7 @@ theorem At.call (h : At m0 st) (g : Geo a m0) {st' : MachineData} {W : BitVec 64
 /-- A write into the `TState`. -/
 theorem wr_t (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec tstateBytes p) :
     Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 112 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
   refine ⟨⟨_, List.mem_cons_self, hp⟩, ?_⟩
   have := (inRange_nat g.tN).mp hp
   have := g.tS
@@ -316,7 +315,7 @@ theorem wr_t (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec ts
 theorem wr_w (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) {p : BitVec 64}
     (hp : InRange (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n p) :
     Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 112 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
   have hw := g.wAddr ho
   have := g.wS
   have := g.s
@@ -328,10 +327,10 @@ theorem wr_w (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568
   omega
 
 /-- A write into the stack below SP. -/
-theorem wr_stk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18304) {p : BitVec 64}
+theorem wr_stk (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N ≤ 18288) {p : BitVec 64}
     (hp : InRange (stackBelow st N) N p) :
     Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 112 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat) := by
   have hsb := h.sb g hN
   have := g.s
   have hsl := m0.regs.SP.toBitVec.isLt

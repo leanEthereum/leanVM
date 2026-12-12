@@ -79,7 +79,7 @@ theorem Sim.verifyExecution (bc : List UInt64) (hbc : bc.length < 2 ^ 64)
   rw [Prepared.len_prepare bc hbc, ← List.length_map (f := K.ofLane)]
   refine Sim.bind (Sim.readAnnouncedSizes (bc.map K.ofLane))
     fun ⟨layout, rate⟩ ⟨layout', rate'⟩ h ↦ ?_
-  obtain ⟨rfl, rfl, hlanes, hlog, hlb⟩ := h
+  obtain ⟨rfl, rfl, hlanes, hlog, hlb, hvirtual⟩ := h
   refine Sim.bind (Sim.commitStack layout.stackLog layout.stackLanes rate hlanes) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.readOod layout.stackLog) fun ood ood' hood ↦ ?_
   refine Sim.bind (Sim.verifyBusBalance layout (bc.map K.ofLane)) fun bus bus' hbus ↦ ?_
@@ -88,30 +88,27 @@ theorem Sim.verifyExecution (bc : List UInt64) (hbc : bc.length < 2 ^ 64)
   refine Sim.bind (Sim.publicInputPhase layout (bc.map K.ofLane) publicInput)
     fun pc pc' hpc ↦ ?_
   refine Sim.bind (Keccak.sim_keccakPhase layout (bc.map K.ofLane) ev ev' hev)
-    fun ⟨outs, kp, ks⟩ ⟨outs', kp', ks'⟩ hk ↦ ?_
-  obtain ⟨ho, hkp, hks⟩ := hk
+    fun ⟨kp, ks⟩ ⟨kp', ks'⟩ ⟨hkp, hks⟩ ↦ ?_
   refine Sim.bind (Sim.ringSwitch hkp hks) fun ⟨t, rp, co⟩ ⟨t', w'⟩ hrs ↦ ?_
   refine Sim.bind (Sim.verifyStackedOpening layout.stackLog rate ?_) fun _ _ _ ↦ ?_
-  · have hclaims : (bus.claims ++ tableColumnClaims ev ++ pc ++ outs).toList.map
-        ColumnClaimW.toSpec =
-        bus.toSpec.claims ++ Verifier.tableColumnClaims ev' ++ pc' ++ outs' := by
-      simp only [Array.toList_append, List.map_append, tableColumnClaims_toSpec, hev, hpc, ho,
-        BusResultW.toSpec]
-    have hfm := forall₂_filterMap_onStack layout (bc.map K.ofLane)
-      (bus.claims ++ tableColumnClaims ev ++ pc ++ outs).toList
-    rw [hclaims, ← Array.toList_filterMap] at hfm
+  · have hfm := forall₂_filterMap_onStack layout (bc.map K.ofLane)
+      (bus.claims ++ tableColumnClaims ev ++ pc).toList
+    rw [← Array.toList_filterMap] at hfm
+    simp only [Array.toList_append, List.map_append, List.filterMap_append,
+      tableColumnClaims_filterMap_toSpec ev layout _ hvirtual, hev, hpc] at hfm
     have hl : (#[Model.ringSwitchClaim layout t rp co] ++
         Array.filterMap (fun x ↦ x.onStack layout)
-          (bus.claims ++ tableColumnClaims ev ++ pc ++ outs) ++ #[ood]).toList =
+          (bus.claims ++ tableColumnClaims ev ++ pc) ++ #[ood]).toList =
         Model.ringSwitchClaim layout t rp co ::
           ((Array.filterMap (fun x ↦ x.onStack layout)
-            (bus.claims ++ tableColumnClaims ev ++ pc ++ outs)).toList ++ [ood]) := by
+            (bus.claims ++ tableColumnClaims ev ++ pc)).toList ++ [ood]) := by
       simp only [Array.toList_append, List.cons_append, List.nil_append]
     rw [hl]
     dsimp only
     have hr := ringSwitchClaim_rel layout (bc.map K.ofLane) hrs
     dsimp only at hr
-    exact .cons hr (List.rel_append hfm (.cons hood .nil))
+    exact .cons hr (List.rel_append (by
+      simpa only [BusResultW.toSpec, List.filterMap_append] using hfm) (.cons hood .nil))
   have hlen : bc.length = 2 ^ bus.bytecodePoint.size := by
     rw [hbp, ← List.length_map (f := K.ofLane), ← hlog]
   have h4 : Verifier.busBits = 4 := rfl

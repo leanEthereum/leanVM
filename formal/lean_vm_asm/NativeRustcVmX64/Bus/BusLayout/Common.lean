@@ -8,9 +8,9 @@ public import Elf.X64.Got
 /-!
 # `bus_layout`'s proof: what its parts share (x86-64)
 
-The frame (`fb`, 1808 bytes below the entry's RSP): the layout under construction at `8` (its
+The frame (`fb`, 1936 bytes below the entry's RSP): the layout under construction at `8` (its
 depth, the framework's count at `16` and placements from `24`, the tables' count at `72` and
-placements from `80`), the sizes at `896`, the offsets at `1328`, the pushes from `1760`. The
+placements from `80`), the sizes at `960`, the offsets at `1424`, the pushes from `1888`. The
 sizes `S` (the framework's, then each block's owner's log-height), the offsets and depth `O`,
 placement `j` `P j` (`Model`). A block writing a range of the frame below the pushes keeps the
 function's body (`Body.of_sub`). Words read where memory changed only in the stack: the blocks'
@@ -42,18 +42,18 @@ abbrev P (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) (
     Placement :=
   pl (fws m0) L.tableLogHeights bl j
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1808
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 1936
 
 /-- The sizes' first `k` words. -/
 def SizesAt (d : DataMem) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
     (k : Nat) : Prop :=
-  ∀ j < k, NativeRustcVm.WordAt d (off (fb m0) (896 + 8 * j)) ((S L bl m0).getD j 0).toUInt64
+  ∀ j < k, NativeRustcVm.WordAt d (off (fb m0) (960 + 8 * j)) ((S L bl m0).getD j 0).toUInt64
 
 /-- The offsets' words. -/
 def OffsAt (d : DataMem) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) :
     Prop :=
   ∀ j < nf m0 + bl.length,
-    NativeRustcVm.WordAt d (off (fb m0) (1328 + 8 * j)) ((O L bl m0).1.getD j 0).toUInt64
+    NativeRustcVm.WordAt d (off (fb m0) (1424 + 8 * j)) ((O L bl m0).1.getD j 0).toUInt64
 
 /-- **The layout under construction** after `i` placements. -/
 structure Part (d : DataMem) (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
@@ -73,9 +73,9 @@ theorem S_length (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : Machin
     (S L bl m0).length = nf m0 + bl.length := by
   rw [length_szs, fws_size]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1808 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1936 := by decide
 
-theorem slots_lo : ∀ p ∈ slots, 1760 ≤ p.1 := by decide
+theorem slots_lo : ∀ p ∈ slots, 1888 ≤ p.1 := by decide
 
 theorem slots_all : ∀ r, calleeSaved r = true → slots.any (·.2 == r) = true := by
   intro r hr
@@ -123,7 +123,7 @@ theorem got_byte (h : BusLayoutPre L bl m0) {d : MachineData}
 theorem wf_got (h : BusLayoutPre L bl m0) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {l : Label} (hl : l ∈ ["memcpy", "memset"])
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (frameEnv m0 d 1808 [(gotAddr l, 8)] vars ret).WF :=
+    (frameEnv m0 d 1936 [(gotAddr l, 8)] vars ret).WF :=
   wf1 h.1 (by decide) hk ⟨(pre_got h).mapped hl, ((pre_got h).1 l hl).2.1⟩
     ((pre_got h).1 l hl).2.2.1
 
@@ -134,10 +134,10 @@ theorem match_got (h : BusLayoutPre L bl m0) {d : MachineData}
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {o : Nat}
     (hsp : reg d .rsp = off (fb m0) o)
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    Match (frameEnv m0 d 1808 [(gotAddr l, 8)] vars ret) (gotS o l) d := by
+    Match (frameEnv m0 d 1936 [(gotAddr l, 8)] vars ret) (gotS o l) d := by
   have hm := match_ofMachine (m := d)
-    (regions := [(fb m0, 1816), (gotAddr l, 8)]) (vars := vars) (ret := ret)
-    (sregions := [1816, 8]) (known := [(.rsp, .ptr 0 o)])
+    (regions := [(fb m0, 1944), (gotAddr l, 8)]) (vars := vars) (ret := ret)
+    (sregions := [1944, 8]) (known := [(.rsp, .ptr 0 o)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨hsp, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -150,7 +150,7 @@ theorem match_got (h : BusLayoutPre L bl m0) {d : MachineData}
 theorem pre_S_le (hpre : BusLayoutPre L bl m0) : ∀ s ∈ S L bl m0, s ≤ 30 :=
   szs_le hpre.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.1.heights_le
 
-theorem pre_n (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 54 := by
+theorem pre_n (hpre : BusLayoutPre L bl m0) : nf m0 + bl.length ≤ 58 := by
   have h1 : nf m0 ≤ 3 := hpre.2.1
   have h2 := hpre.2.2.2.2.2.1
   unfold maxBlocks at h2
@@ -161,7 +161,7 @@ theorem pre_O_lt (hpre : BusLayoutPre L bl m0) (j : Nat) :
   show (stackOffsets (S L bl m0).toArray).1.getD j 0 < 2 ^ 64
   have h1 := offset_le (l := S L bl m0) j
   have h2 := sum_pow_le (pre_S_le hpre)
-  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 54 * 2 ^ 30 :=
+  have h3 : (S L bl m0).length * 2 ^ 30 ≤ 58 * 2 ^ 30 :=
     Nat.mul_le_mul_right _ (by rw [S_length]; exact pre_n hpre)
   omega
 

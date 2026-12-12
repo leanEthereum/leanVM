@@ -72,19 +72,21 @@ theorem linearTranspose : ∀ ws, Spec (label NativeRustcVmArm.Vm.LinearTranspos
 theorem instanceWeights : Spec (label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost :=
   KeccakGkr.InstanceWeights.instanceWeights_spec (placed_InstanceWeights hP) (powers hP) (memcpy hP)
 
-theorem slotWeights : ∀ c, Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel) (SlotWeightsPre c) (SlotWeightsPost c) :=
-  KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP) (eqKernel hP) (scaledFill hP)
-    (scaledMul hP)
+theorem slotWeights : ∀ segment weights slots, Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    (SlotWeightsPre segment weights slots) (SlotWeightsPost segment weights slots) :=
+  KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP) (eqKernel hP) (ewMul hP)
 
-theorem firstClaim : ∀ inst segment lanePoint output, Spec (label NativeRustcVmArm.Vm.FirstClaim.entryLabel)
-    (FirstClaimPre inst segment lanePoint output) (FirstClaimPost inst segment lanePoint output) :=
+theorem firstClaim : ∀ inst segment outputWeights, Spec (label NativeRustcVmArm.Vm.FirstClaim.entryLabel)
+    (FirstClaimPre inst segment outputWeights) (FirstClaimPost inst segment outputWeights) :=
   KeccakGkr.FirstClaim.firstClaim_spec (placed_FirstClaim hP) (eqKernel hP) (ewMul hP)
-    (dot hP) (bufEW30Extend hP) (memcpy hP)
+    (bufEW30Extend hP) (memcpy hP)
 
-theorem keccakOpen : ∀ a s c, Spec (label NativeRustcVmArm.Vm.KeccakOpen.entryLabel) (KeccakOpenPre a s c)
-    (KeccakOpenPost a s c) :=
-  KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP) (scaledFill hP) (scaledMul hP)
-    (memcpy hP) (slotWeights hP) (sumcheckPlain hP)
+theorem keccakOpen : ∀ a s inst first claim inputWeights,
+    Spec (label NativeRustcVmArm.Vm.KeccakOpen.entryLabel)
+      (KeccakOpenPre a s inst first claim inputWeights) (KeccakOpenPost a s inst first claim inputWeights) :=
+  KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP) (bitLength hP) (grind hP)
+    (squeeze hP) (ewMul hP) (sumcheckPlain hP) (readScalars hP) (eqKernel hP) (slotWeights hP)
+    (mleOfMultilinearEval hP) (eqEval hP) (dot hP)
 
 theorem verifyLayer : ∀ a s c, Spec (label NativeRustcVmArm.Vm.VerifyLayer.entryLabel) (VerifyLayerPre a s c)
     (VerifyLayerPost a s c) :=

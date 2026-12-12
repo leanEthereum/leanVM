@@ -1,15 +1,27 @@
-import NativeVm.Model.Verify
+import NativeVm.Model.Layout
+import Statement.Verifier.Keccak
+import Statement.Verifier.Lib
 
 /-!
 Writes `src/data.rs`: the model's fixed data (`NativeVm.Model`'s `tablesW` with its bus tuples,
-`keccakSlotTable`, `keccakOutputTable`, `globalColumnBasesW`, `rmfeEmbedW`, `rmfeProjectW`,
-`keccakRCW`, `keccakRhoW`, `Whir.queryTable`), evaluated here so the Rust holds the model's values
-term for term, in the model's order.
+`keccakSlotTable`, `keccakVirtualTable`, `globalColumnBasesW`, the Keccak word windows and constants,
+and `Whir.queryTable`), evaluated here so the Rust holds their values term for term, in order.
 
 From `formal/lean_vm_asm`: `lake env lean --run rustc/vm/gen/Data.lean rustc/vm/src/data.rs`.
 -/
 
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol.Verifier
+
+/-- Two windows per word, with a zero-length window in each unused entry. -/
+def windows (count : Nat) (wordWindows : Nat → List Window) : IO String := do
+  let mut rows := #[]
+  for i in [:count] do
+    let runs := wordWindows i
+    if 2 < runs.length then throw (IO.userError s!"more than two windows at word {i}")
+    let fields := runs.map fun w ↦ s!"({w.slot}, {w.fromBit}, {w.len}, {w.toBit})"
+    let fields := fields ++ List.replicate (2 - fields.length) "(0, 0, 0, 0)"
+    rows := rows.push ("[" ++ ", ".intercalate fields ++ "]")
+  return ",\n    ".intercalate rows.toList
 
 def hex (w : UInt64) : String :=
   let s := String.ofList (Nat.toDigits 16 w.toNat)
@@ -25,15 +37,24 @@ def tuplesOf (t : TableW) : Nat → Array (Array FormW)
   | 1 => t.pull
   | _ => t.countColumns.map fun l ↦ #[FormW.ofForm (Form.col l)]
 
+/-- The monomials of a tuple, added to those already seen on this table and side. -/
+def addMonomials (seen : Array (Array Nat)) (tuple : Array FormW) : Array (Array Nat) :=
+  tuple.foldl (fun seen form ↦ form.foldl (fun seen term ↦
+    if seen.contains term.cols then seen else seen.push term.cols) seen) seen
+
 def main (args : List String) : IO Unit := do
   let path := args.headD "data.rs"
   let mut terms : Array String := #[]
   let mut forms : Array String := #[]
   let mut tuples : Array String := #[]
   let mut blocks : Array (Array String) := #[#[], #[], #[]]
+  let mut formCap := 0
   for t in tablesW do
     for side in [0, 1, 2] do
+      let mut sideMonomials : Array (Array Nat) := #[#[]]
       for tuple in tuplesOf t side do
+        if 2 ^ busBits < tuple.size then throw (IO.userError "a tuple wider than the bus")
+        sideMonomials := addMonomials sideMonomials tuple
         blocks := blocks.modify side (·.push s!"Block \{ owner: {t.opcode}, tuple: {tuples.size} }")
         let formFirst := forms.size
         for f in tuple do
@@ -42,10 +63,13 @@ def main (args : List String) : IO Unit := do
             let c0 := term.cols.getD 0 0
             let c1 := term.cols.getD 1 0
             if 2 < term.cols.size then throw (IO.userError "a monomial of degree above 2")
+            if t.width ≤ c0 || t.width ≤ c1 || 65535 < c0 || 65535 < c1 then
+              throw (IO.userError s!"invalid column index in table {t.opcode}")
             terms := terms.push
               s!"TermW \{ degree: {term.cols.size}, cols: [{c0}, {c1}], coeff: {ew term.coeff} }"
           forms := forms.push s!"Span \{ start: {termFirst}, len: {f.size} }"
         tuples := tuples.push s!"Span \{ start: {formFirst}, len: {tuple.size} }"
+      formCap := max formCap sideMonomials.size
   let mut padding : Array String := #[]
   let mut tables : Array String := #[]
   for t in tablesW do
@@ -56,7 +80,12 @@ def main (args : List String) : IO Unit := do
   let slot := keccakSlotTable.toList.map fun o ↦ match o with
     | some s => toString s
     | none => "NO_SLOT"
-  let output := keccakOutputTable.toList.map fun b ↦ if b then "true" else "false"
+  let virtual := keccakVirtualTable.toList.map fun b ↦ if b then "true" else "false"
+  let stacked := (keccakSlotTable.zip keccakVirtualTable).filter
+    fun (slot, virtual) ↦ slot.isNone && !virtual
+  let tableClaims := (keccakVirtualTable.extract globalColumnCount columnCount).filter (· == false)
+  let outputWindows ← windows keccakOutputWords outputWordWindows
+  let inputWindows ← windows keccakInputWords inputWordWindows
   let queries := Whir.queryTable.map fun row ↦
     "[" ++ list (row.map fun counts ↦
       "[" ++ list ((counts ++ List.replicate (6 - counts.length) 0).map toString) ++ "]") ++ "]"
@@ -86,18 +115,34 @@ def main (args : List String) : IO Unit := do
     s!"pub const TABLES: [TableW; {tables.size}] = [{list tables.toList}];",
     s!"/// `keccakSlotTable`.",
     s!"pub const KECCAK_SLOT: [u8; {slot.length}] = [{list slot}];",
-    s!"/// `keccakOutputTable`.",
-    s!"pub const KECCAK_OUTPUT: [bool; {output.length}] = [{list output}];",
+    s!"/// `keccakVirtualTable`.",
+    s!"pub const KECCAK_VIRTUAL: [bool; {virtual.length}] = [{list virtual}];",
     s!"/// `globalColumnBasesW`.",
     s!"pub const GLOBAL_COLUMN_BASES: [usize; {globalColumnBasesW.size}] = [{list (globalColumnBasesW.toList.map toString)}];",
-    s!"/// `rmfeEmbedW`.",
-    s!"pub const RMFE_EMBED: [u64; {rmfeEmbedW.size}] = [{list (rmfeEmbedW.toList.map hex)}];",
-    s!"/// `rmfeProjectW`.",
-    s!"pub const RMFE_PROJECT: [u64; {rmfeProjectW.size}] = [{list (rmfeProjectW.toList.map hex)}];",
-    s!"/// `keccakRCW`.",
-    s!"pub const KECCAK_RC: [u64; {keccakRCW.size}] = [{list (keccakRCW.toList.map hex)}];",
-    s!"/// `keccakRhoW`.",
-    s!"pub const KECCAK_RHO: [u32; {keccakRhoW.size}] = [{list (keccakRhoW.toList.map toString)}];",
+    s!"/// The largest union of monomials on any table and bus side, including the constant.",
+    s!"pub const FORM_CAP: usize = {formCap};",
+    s!"/// The widest table.",
+    s!"pub const WIDTH_CAP: usize = {tablesW.foldl (fun n t ↦ max n t.width) 0};",
+    s!"/// Columns stacked as their own blocks, excluding virtual columns and `QKECCAK` slots.",
+    s!"pub const STACKED_COLUMN_COUNT: usize = {stacked.size};",
+    s!"/// Table columns whose claims go to the stack.",
+    s!"pub const TABLE_CLAIM_COUNT: usize = {tableClaims.size};",
+    s!"/// `outputWordWindows`, each entry padded to two windows.",
+    s!"pub const KECCAK_OUTPUT_WINDOWS: [[(usize, usize, usize, usize); 2]; {keccakOutputWords}] = [{outputWindows}];",
+    s!"/// `inputWordWindows`, each entry padded to two windows.",
+    s!"pub const KECCAK_INPUT_WINDOWS: [[(usize, usize, usize, usize); 2]; {keccakInputWords}] = [{inputWindows}];",
+    s!"pub const KECCAK_OUT: usize = {keccakOut};",
+    s!"pub const KECCAK_INW: usize = {keccakInw};",
+    s!"pub const KECCAK_WORD_BITS: usize = {keccakWordBits};",
+    s!"pub const KECCAK_INPUT_BASE: usize = {keccakInputBase};",
+    s!"/// `rmfeEmbed`, as words.",
+    s!"pub const RMFE_EMBED: [u64; {rmfeEmbed.length}] = [{list (rmfeEmbed.map (hex ∘ Nat.toUInt64))}];",
+    s!"/// `rmfeProject`, as words.",
+    s!"pub const RMFE_PROJECT: [u64; {rmfeProject.length}] = [{list (rmfeProject.map (hex ∘ Nat.toUInt64))}];",
+    s!"/// `keccakRC`.",
+    s!"pub const KECCAK_RC: [u64; {keccakRC.length}] = [{list (keccakRC.map hex)}];",
+    s!"/// `keccakRho`.",
+    s!"pub const KECCAK_RHO: [u32; {keccakRho.length}] = [{list (keccakRho.map toString)}];",
     s!"/// `Whir.queryTable`, each entry padded with zeros to six levels.",
     s!"pub const QUERY_TABLE: [[[u64; 6]; 15]; 4] = [{list queries}];",
     s!"/// The levels of each entry of `Whir.queryTable`.",

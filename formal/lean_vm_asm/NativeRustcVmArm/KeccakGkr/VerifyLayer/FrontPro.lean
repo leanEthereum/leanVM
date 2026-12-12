@@ -82,25 +82,16 @@ theorem ts_frame (h : VerifyLayerPre a s c m0) {m m' : MachineData}
   ht.frame (hm.kept hwf) (fun _ hq ↦ Bus.Gkr.frame_not_tstate (ctx h) hq) (frame_only h hm hwf hmem)
 
 omit [Labels] in
-theorem packW_eq (m0 : MachineData) :
-    (if CmpOp.apply .ult .W64 m0.regs.X1.toBitVec (BitVec.ofNat 64 4) = true then
-      BitVec.ofNat 64 0 else BinOp.apply .sub .W64 m0.regs.X1.toBitVec (BitVec.ofNat 64 4)) =
-      (packW m0).toBitVec := by
-  rw [ult_apply, packW]
-  have hu : (UInt64.ofNat (m0.regs.X1.toNat - 4)).toBitVec =
-      BitVec.ofNat 64 (m0.regs.X1.toNat - 4) := rfl
-  rw [hu]
+theorem packW_eq (m0 : MachineData) (h : 4 ≤ m0.regs.X1.toNat) :
+    BinOp.apply .sub .W64 m0.regs.X1.toBitVec (BitVec.ofNat 64 4) = (packW m0).toBitVec := by
+  rw [show BinOp.apply .sub .W64 m0.regs.X1.toBitVec (BitVec.ofNat 64 4) =
+    m0.regs.X1.toBitVec - 4#64 by simp [BinOp.apply], packW]
   apply BitVec.eq_of_toNat_eq
-  have hx : m0.regs.X1.toNat = m0.regs.X1.toBitVec.toNat := rfl
-  have := m0.regs.X1.toBitVec.isLt
-  split
-  · rename_i hc
-    simp only [decide_eq_true_eq, BitVec.toNat_ofNat] at hc ⊢
-    omega
-  · rename_i hc
-    simp only [decide_eq_true_eq, BitVec.toNat_ofNat] at hc
-    rw [sub_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega
+  change (m0.regs.X1.toBitVec - BitVec.ofNat 64 4).toNat =
+    (BitVec.ofNat 64 (m0.regs.X1.toNat - 4)).toNat
+  rw [NativeRustcVm.toNat_sub_ofNat h, BitVec.toNat_ofNat]
+  have := m0.regs.X1.toNat_lt
+  exact (Nat.mod_eq_of_lt (by omega)).symm
 end
 
 
@@ -229,14 +220,14 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       rw [Bus.keep_reg hm4 rfl, kg k3 .X23, kg k2 .X23, hm1.regs .X23 _ rfl, ev_ptr]
       rfl
     -- the words `b2` writes.
-    have q21 : (Sym.reg .X21).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
-        sA m0 := by
-      rw [ev_regU, kg k3 .X21, kg k2 .X21]
-      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X4) rfl)
     have q24 : (Sym.reg .X24).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
-        (packW m0).toBitVec := by
-      rw [ev_regU, kg k3 .X24, kg k2 .X24, hm1.regs .X24 _ rfl]
-      exact packW_eq m0
+        sA m0 := by
+      rw [ev_regU, kg k3 .X24, kg k2 .X24]
+      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X4) rfl)
+    have q21 : (Sym.reg .X21).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
+        m0.regs.X1.toBitVec := by
+      rw [ev_regU, kg k3 .X21, kg k2 .X21]
+      exact congrArg UInt64.toBitVec (reg_of hm1 (r' := .X1) rfl)
     have q22 : (Sym.reg .X22).eval (Env.ofMachine st2.data [(base m0 2032, 2032), (cA m0, 768)]) =
         m0.regs.X0.toBitVec := by
       rw [ev_regU, kg k3 .X22, kg k2 .X22]
@@ -265,21 +256,21 @@ theorem pro_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       (v := .ite (.cmp .ult .W64 (.load 1 16 8) (.lit 17)) (.ptr 1 24) (.lit 8))
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [iteT hcnd, ev_ptr] at w144
-    have w120 := Bus.wordAt_write (r := 0) (o := 120) hm4 rfl (by omega) (v := .reg .X21)
+    have w120 := Bus.wordAt_write (r := 0) (o := 120) hm4 rfl (by omega) (v := .reg .X24)
       (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [q21] at w120
+    rw [q24] at w120
     have w80 := Bus.wordAt_write (r := 0) (o := 80) hm4 rfl (by omega)
-      (v := .bin .add .W64 (.reg .X21) (.lit 51200)) (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [ev_bin, q21, ev_lit, add_apply] at w80
+      (v := .bin .add .W64 (.reg .X24) (.lit 51200)) (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [ev_bin, q24, ev_lit, add_apply] at w80
     have w72 := Bus.wordAt_write (r := 0) (o := 72) hm4 rfl (by omega) (v := .ptr 1 16)
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [ev_ptr] at w72
     have w96 := Bus.wordAt_write (r := 0) (o := 96) hm4 rfl (by omega)
-      (v := .bin .add .W64 (.reg .X21) (.lit 107528)) (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [ev_bin, q21, ev_lit, add_apply] at w96
-    have w112 := Bus.wordAt_write (r := 0) (o := 112) hm4 rfl (by omega) (v := .reg .X24)
-      (fun i hi ↦ by interval_cases i <;> rfl)
-    rw [q24, UInt64.ofBitVec_toBitVec] at w112
+      (v := .bin .add .W64 (.reg .X24) (.lit 107528)) (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [ev_bin, q24, ev_lit, add_apply] at w96
+    have w112 := Bus.wordAt_write (r := 0) (o := 112) hm4 rfl (by omega)
+      (v := .bin .sub .W64 (.reg .X21) (.lit 4)) (fun i hi ↦ by interval_cases i <;> rfl)
+    rw [ev_bin, q21, ev_lit, packW_eq m0 (pre_seg h).2.2, UInt64.ofBitVec_toBitVec] at w112
     have w104 := Bus.wordAt_write (r := 0) (o := 104) hm4 rfl (by omega) (v := .reg .X22)
       (fun i hi ↦ by interval_cases i <;> rfl)
     rw [q22, UInt64.ofBitVec_toBitVec] at w104

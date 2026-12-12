@@ -66,27 +66,27 @@ variable [Host] {k : Nat}
 
 /-- **A block of registers only** from `bodyS`: the body, memory kept. -/
 theorem step0 {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit} {st : MachineState}
-    {Q : MachineState → Prop} (hst : StackOk m0 1344) (hk : ds.IsInfixAt Host.prog kk)
+    {Q : MachineState → Prop} (hst : StackOk m0 864) (hk : ds.IsInfixAt Host.prog kk)
     (hx : exec ds bodyS = some (Sy1, x))
     (hret : ∀ l, x = .call l → (0 : BitVec 64) = (Host.addrOf (kk + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data)
-    (hok : MidOk 1328 8 slots Sy1 = true) (hmem : Sy1.mem = [])
-    (cont : ∀ st', Match (frameEnv m0 st.data 1328 [] (fun _ ↦ 0) 0) Sy1 st'.data →
-      PcOk (frameEnv m0 st.data 1328 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
+    (hok : MidOk 848 8 slots Sy1 = true) (hmem : Sy1.mem = [])
+    (cont : ∀ st', Match (frameEnv m0 st.data 848 [] (fun _ ↦ 0) 0) Sy1 st'.data →
+      PcOk (frameEnv m0 st.data 848 [] (fun _ ↦ 0) 0) x (Host.addrOf (kk + ds.length)) st' →
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hst hk hx hret hpc hb (match0 hb) hok fun st' hm' hpc' hb' ↦
     cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hst (by decide)) hmem)
 
 /-- `b12`: the sort's arguments. -/
-theorem l12 (hp : Placed code k) (hst : StackOk m0 1344) {st : MachineState}
+theorem l12 (hp : Placed code k) (hst : StackOk m0 864) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset)) (hI : Init m0 (n m0) st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hok, hmem, hx7, hx6, hx2, hx1, hK⟩ := ok_b12
   refine step0 hst (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b12 nofun hpc hI.b hok
     hmem fun st' hm' hpc' hb' hd ↦ .done _ ⟨hpc', ?_⟩
   refine ⟨hI.step hb' (kp hm' hK (by simp [cs])) (hd ▸ hI.ords) hI.le, ?_, ?_, ?_, ?_⟩
-  · exact (hm'.regs .rdi _ hx7).trans (eval_ptr0 16)
+  · exact (hm'.regs .rdi _ hx7).trans (eval_ptr0 8)
   · show (st'.data.regs.get64 .rsi).toNat = _
     rw [hm'.regs .rsi _ hx6]
     exact congrArg BitVec.toNat hI.regs.r15
@@ -96,7 +96,7 @@ theorem l12 (hp : Placed code k) (hst : StackOk m0 1344) {st : MachineState}
     exact congrArg BitVec.toNat hI.regs.r15
 
 /-- **A turn of the one-word loop** `b11`: word `c + j` written. -/
-theorem step11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {c j : Nat}
+theorem step11 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧ Init m0 (n m0) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset) ∧ Inv11 m0 c (j + 1) s.data)) st := by
@@ -105,20 +105,20 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) 
   have hwf := wf_one (d := st.data) (vars := fun _ ↦ 0) (ret := 0) hok.1 hok.2
   have e13 : st.data.regs.get64 .r13 = ob m0 + BitVec.ofNat 64 (8 * c) := hI.r13
   have edx : (st.data.regs.get64 .rdx).toNat = j := hI.rdx
-  have hm : Match (Env.ofMachine st.data [(off (stackBelow m0 1328) (16 + 8 * (c + j)), 8)]
+  have hm : Match (Env.ofMachine st.data [(off (stackBelow m0 848) (8 + 8 * (c + j)), 8)]
       (fun _ ↦ 0) 0) ordOneS st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     beta_reduce
     rw [idx_eval]
     show st.data.regs.get64 .r13 + BitVec.ofNat 64 (8 * (st.data.regs.get64 .rdx).toNat) =
-      off (stackBelow m0 1328) (16 + 8 * (c + j)) + BitVec.ofInt 64 0
+      off (stackBelow m0 848) (8 + 8 * (c + j)) + BitVec.ofInt 64 0
     rw [e13, edx, ofInt_zero64, BitVec.add_zero, NativeRustcVm.addr_add, ob_add,
-      show 16 + (8 * c + 8 * j) = 16 + 8 * (c + j) by omega]
+      show 8 + (8 * c + 8 * j) = 8 + 8 * (c + j) by omega]
   refine exec_at (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b11 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hS, hw0, hrdx', hK⟩ := ok_b11
   have hb' : B m0 8 st'.data :=
-    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 1280) (by omega) (by decide) slots_ge slots_le
+    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 800) (by omega) (by decide) slots_ge slots_le
   have hsame := sub_same hwf hm' hS
   have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hw0 t ht)
   rw [u64_of (addReg_eval hI.rcx hI.rdx (by omega)), off_zero] at hw
@@ -130,9 +130,9 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) 
       exact hw
   have hK' := kp hm' hK (rs' := [Reg64.rbp, .rbx, .r12, .r14, .r15]) (by simp [cs])
   have hrax : ((Sym.reg .rax).eval (Env.ofMachine st.data
-      [(off (stackBelow m0 1328) (16 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)).toNat = n m0 - c := hI.rax
+      [(off (stackBelow m0 848) (8 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)).toNat = n m0 - c := hI.rax
   have hdx1 := addLit_eval (r := .rdx) (k := 1)
-    (env := Env.ofMachine st.data [(off (stackBelow m0 1328) (16 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)
+    (env := Env.ofMachine st.data [(off (stackBelow m0 848) (8 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)
     hI.rdx (by omega) (by decide)
   simp only [PcOk] at hpc'
   obtain ⟨hy, hno⟩ := pc_of (P := n m0 - c ≠ j + 1) hpc' (by
@@ -150,7 +150,7 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) 
       exact hdx1
 
 /-- **The one-word loop**, to `b12` and then `b13`. -/
-theorem loop11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {c j : Nat}
+theorem loop11 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {c j : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b11Offset)) (hI : Inv11 m0 c j st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b12Offset) ∧
@@ -164,7 +164,7 @@ theorem loop11 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) 
       hI'⟩
 
 /-- `b10`: the one-word loop's start. -/
-theorem l10 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {c : Nat}
+theorem l10 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {c : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b10Offset)) (hP : Pre10 m0 c st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hok, hmem, hrdx, hK⟩ := ok_b10
@@ -187,7 +187,7 @@ abbrev At9 (k : Nat) (m0 : MachineData) (s : MachineState) : Prop :=
     (reg s.data .rax).toNat = n m0 % 8
 
 /-- **A turn of the eight-word loop** `b8`: words `8 q` to `8 q + 7` written. -/
-theorem step8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {q : Nat}
+theorem step8 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (fun s ↦ At9 k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset) ∧ Inv8 m0 (q + 1) s.data)) st := by
@@ -196,26 +196,26 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {
   have hok := ord_ok (o := 64 * q) (l := 64) hst hI.init.b (by omega)
   have hwf := wf_one (d := st.data) (vars := fun _ ↦ 0) (ret := 0) hok.1 hok.2
   have e13 : st.data.regs.get64 .r13 = ob m0 + BitVec.ofNat 64 (64 * q) := hI.r13
-  have hm : Match (Env.ofMachine st.data [(off (stackBelow m0 1328) (16 + 64 * q), 64)]
+  have hm : Match (Env.ofMachine st.data [(off (stackBelow m0 848) (8 + 64 * q), 64)]
       (fun _ ↦ 0) 0) quadS st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show _ = off (stackBelow m0 1328) (16 + 64 * q) + BitVec.ofInt 64 0
+    show _ = off (stackBelow m0 848) (8 + 64 * q) + BitVec.ofInt 64 0
     rw [e13, ofInt_zero64, BitVec.add_zero, ob_add]
   refine exec_at (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b8 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hS, h0, hmid, h7, hrcx, hr13, hK⟩ := ok_b8
   have hb' : B m0 8 st'.data :=
-    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 1280) (by omega) (by decide) slots_ge slots_le
+    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 800) (by omega) (by decide) slots_ge slots_le
   have hsame := sub_same hwf hm' hS
   have e : (st.data.regs.get64 .rcx).toNat = 8 * q := hI.rcx
-  have hval : ∀ i < 8, WordAt st'.data.dmem (off (off (stackBelow m0 1328) (16 + 64 * q)) (8 * i))
+  have hval : ∀ i < 8, WordAt st'.data.dmem (off (off (stackBelow m0 848) (8 + 64 * q)) (8 * i))
       (8 * q + i).toUInt64 := by
     intro i hi
     rcases (show i = 0 ∨ i ∈ [1, 2, 3, 4, 5, 6] ∨ i = 7 by simp; omega) with rfl | hmem | rfl
     · have := wordAt_write hm' (r := 0) (o := 8 * 0) rfl (by decide)
         (fun t ht ↦ by simpa using h0 t ht)
       rwa [u64_of (show ((Sym.reg .rcx).eval (Env.ofMachine st.data
-        [(off (stackBelow m0 1328) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 0 from e)]
+        [(off (stackBelow m0 848) (8 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 0 from e)]
         at this
     · have hi' : 1 ≤ i ∧ i ≤ 6 := by simp at hmem; omega
       have := wordAt_write hm' (r := 0) (o := 8 * i) rfl (by omega) (hmid i hmem)
@@ -225,23 +225,23 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {
       rwa [u64_of (litAdd_eval e (by omega) (by decide))] at this
   have hords : Ords m0 (8 * q + 8) st'.data.dmem := by
     refine hI.init.ords.write hst (c := 8) (by omega) ?_ fun i hi ↦ ?_
-    · rw [ob_add, show 16 + 8 * (8 * q) = 16 + 64 * q by omega]; exact hsame
-    · rw [ob_add, show 16 + 8 * (8 * q) = 16 + 64 * q by omega]; exact hval i hi
+    · rw [ob_add, show 8 + 8 * (8 * q) = 8 + 64 * q by omega]; exact hsame
+    · rw [ob_add, show 8 + 8 * (8 * q) = 8 + 64 * q by omega]; exact hval i hi
   have hK' := kp hm' hK (rs' := [Reg64.rbp, .rbx, .r12, .r14, .r15]) (by simp)
   have hinit : Init m0 (8 * (q + 1)) st'.data := hI.init.step hb' hK' hords (by omega)
   have e8 : ((Sym.bin .add .W64 (.reg .rcx) (.lit 8)).eval (Env.ofMachine st.data
-      [(off (stackBelow m0 1328) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 8 :=
+      [(off (stackBelow m0 848) (8 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 8 :=
     addLit_eval e (by omega) (by decide)
   have edx : ((Sym.reg .rdx).eval (Env.ofMachine st.data
-      [(off (stackBelow m0 1328) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = n m0 / 8 * 8 := hI.rdx
+      [(off (stackBelow m0 848) (8 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = n m0 / 8 * 8 := hI.rdx
   have hrcx' : (reg st'.data .rcx).toNat = 8 * (q + 1) := by
     show (st'.data.regs.get64 .rcx).toNat = _
     rw [hm'.regs .rcx _ hrcx, e8]; omega
   have hr13' : reg st'.data .r13 = ob m0 + BitVec.ofNat 64 (64 * (q + 1)) := by
     show st'.data.regs.get64 .r13 = _
     rw [hm'.regs .r13 _ hr13]
-    show off (stackBelow m0 1328) (16 + 64 * q) + BitVec.ofInt 64 64 = _
-    rw [ofInt64, off_add, ob_add, show 16 + 64 * q + 64 = 16 + 64 * (q + 1) by omega]
+    show off (stackBelow m0 848) (8 + 64 * q) + BitVec.ofInt 64 64 = _
+    rw [ofInt64, off_add, ob_add, show 8 + 64 * q + 64 = 8 + 64 * (q + 1) by omega]
   have hrax' : (reg st'.data .rax).toNat = n m0 % 8 := by
     rw [kp hm' hK (rs' := [Reg64.rax]) (by simp) .rax (by simp)]; exact hI.rax
   have hrdx' : (reg st'.data .rdx).toNat = n m0 / 8 * 8 := by
@@ -258,7 +258,7 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {
       ⟨hinit, by omega, hrcx', hr13', hrdx', hrax'⟩⟩)
 
 /-- `b10` from `b9`'s fall-through, or `b12`. -/
-theorem l9 (hp : Placed code k) (hst : StackOk m0 1344) (hn : n m0 ≤ 158) {st : MachineState}
+theorem l9 (hp : Placed code k) (hst : StackOk m0 864) (hn : n m0 ≤ 99) {st : MachineState}
     (h : At9 k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hpc, hI, hrcx, hr13, hrax⟩ := h
   obtain ⟨hok, hmem, hK⟩ := ok_b9

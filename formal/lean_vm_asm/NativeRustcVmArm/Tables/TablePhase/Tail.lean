@@ -180,7 +180,7 @@ theorem tail (hp : Placed code k)
     rw [hm6'.regs .X0 _ f0]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [b23]
-  have e62 : st6.data.regs.X2.toBitVec = m0.regs.X2.toBitVec + BitVec.ofNat 64 107720 := by
+  have e62 : st6.data.regs.X2.toBitVec = m0.regs.X2.toBitVec + BitVec.ofNat 64 105272 := by
     show (st6.data.regs.getXReg .X2).toBitVec = _
     rw [hm6'.regs .X2 _ f2]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
@@ -193,9 +193,9 @@ theorem tail (hp : Placed code k)
     rw [Bus.Gkr.reg_lit hm6' f3]; rfl
   have hat6 := Bus.Gkr.Fr.at_ c hfr6 hor
   have hl48 := Bus.local_ok (o := 32) (n := 48) hS hle_d (by omega) hfr6.kept hfr6.sp
-  have hbt := ReadIn.fr hfr6 hS hle_d (ReadIn.sub hBin (o := 107720) (k := 48)
-    (by rw [show busBytes = 108864 from rfl]; decide)
-    (by rw [show busBytes = 108864 from rfl]; decide))
+  have hbt := ReadIn.fr hfr6 hS hle_d (ReadIn.sub hBin (o := 105272) (k := 48)
+    (by rw [show busBytes = 106416 from rfl]; decide)
+    (by rw [show busBytes = 106416 from rfl]; decide))
   have hpc6' : st6.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st6.data = Host.addrOf (k + NativeRustcVmArm.Vm.TablePhase.b6Offset) := hpc6
   refine Fr.leaf hfr6 hN hle_d keep_callee slots_le hof hdot
     (fun m m' hq ↦ ⟨Bus.changes_zero hq.2.1, hq.2.2⟩) hpc6'
@@ -212,7 +212,7 @@ theorem tail (hp : Placed code k)
   rw [htk] at hsplit
   have hB6 : BusWAt st6.data.dmem m0.regs.X2.toBitVec bus :=
     BusWAt.of_same hB (same_in hfr6 hS hBin.1.2 hBin.2.1 (hin hBin))
-  have htot : NativeRustcVm.ewsOf st6.data.dmem (m0.regs.X2.toBitVec + BitVec.ofNat 64 107720) 3 =
+  have htot : NativeRustcVm.ewsOf st6.data.dmem (m0.regs.X2.toBitVec + BitVec.ofNat 64 105272) 3 =
       bus.totals.toList := by
     have := NativeRustcVm.ewsOf_of_ewsAt hB6.totals
     rwa [show bus.totals.toList.length = 3 by simp [hB6.totals_size]] at this

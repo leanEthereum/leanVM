@@ -93,7 +93,7 @@ theorem ladder_b30 (hp : Placed code k)
   have hS := h.hS
   have hlin := h.in_ok hc.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 4784 := rfl
   rw [hlb] at hlin
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same h.lay (h.same_in hc.fr mem_lay)
   -- `b30`

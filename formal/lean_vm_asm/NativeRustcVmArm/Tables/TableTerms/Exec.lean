@@ -17,10 +17,10 @@ base:
 - `entryS` (`b0`): region 0 the frame and the 16 bytes of stack arguments above it (the weights'
   and the evaluations' addresses, at `288`, `296`).
 - `tabS` (`b1`, the loop head): region 1 table `i`'s 40-byte `TABLES` entry, X21 at its byte `8`.
-- `evS` (`b2`: the length, `bl read_scalars`): region 1 the `i`th `TableEvalW` (1968 bytes) at X27.
+- `evS` (`b2`: the length, `bl read_scalars`): region 1 the `i`th `TableEvalW` (2544 bytes) at X27.
 - `tab19S` (`b4`: `bl constraints_w`; `b5`: `bl dot`): region 1 the `TABLES` entry, X19 at its
   byte `8`.
-- `formS` (`b6` to `b8`: `bl evaluate`): region 1 the table's three `FormBuf`s (17784 bytes) at X20.
+- `formS` (`b6` to `b8`: `bl evaluate`): region 1 the table's three `FormBuf`s (17376 bytes) at X20.
 - `wS` (`b9`: `bl dot`): region 1 the table's weight, the word at `96` its end.
 - `ptS` (`b10`: `Buf::extend` of the point): region 1 the `TableEvalW` at X27, region 2 the height,
   at the word at `104`.
@@ -39,16 +39,16 @@ def entryS : SState := init [(304, true)] (.ptr 0 288)
 /-- At the loop head. -/
 def tabS : SState := init [(288, true), (40, false)] (.ptr 0 0) [] [] [] [(.reg .X21, (1, 8))]
 /-- At `b2`. -/
-def evS : SState := init [(288, true), (1968, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
+def evS : SState := init [(288, true), (2544, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
 /-- At `b4`, `b5`. -/
 def tab19S : SState := init [(288, true), (40, false)] (.ptr 0 0) [] [] [] [(.reg .X19, (1, 8))]
 /-- At `b6` to `b8`. -/
 def formS : SState :=
-  init [(288, true), (17784, false)] (.ptr 0 0) [] [] [] [(.reg .X20, (1, 0))]
+  init [(288, true), (17376, false)] (.ptr 0 0) [] [] [] [(.reg .X20, (1, 0))]
 /-- At `b9`. -/
 def wS : SState := init [(288, true), (16, false)] (.ptr 0 0) [] [] [] [(.load 0 96 8, (1, 8))]
 /-- At `b10`. -/
-def ptS : SState := init [(288, true), (1968, false), (8, false)] (.ptr 0 0) [] [] []
+def ptS : SState := init [(288, true), (2544, false), (8, false)] (.ptr 0 0) [] [] []
   [(.reg .X27, (1, 0)), (.load 0 104 8, (2, 0))]
 /-- At `b14`, `b15`. -/
 def outS : SState := init [(288, true), (24, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, (1, 0))]

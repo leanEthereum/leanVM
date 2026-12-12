@@ -124,9 +124,25 @@ def slotByte : Option Nat → UInt8
 /-- `KECCAK_SLOT`: `keccakSlotTable`. -/
 def keccakSlot : List UInt8 := (List.range columnCount).map fun c ↦ slotByte (LeanVM.Protocol.Verifier.keccakSlot c)
 
-/-- `KECCAK_OUTPUT`: `keccakOutputTable`. -/
-def keccakOutput : List Bool :=
-  (List.range columnCount).map fun c ↦ decide (c ∈ keccakOutputColumns)
+/-- `KECCAK_VIRTUAL`: whether a column is an uncommitted input or output word. -/
+def keccakVirtual : List Bool :=
+  (List.range columnCount).map fun c ↦ decide (c ∈ keccakVirtualColumns)
+
+/-- The four little-endian words of a window in the generated table. -/
+def windowWords (w : Window) : List UInt64 :=
+  [w.slot.toUInt64, w.fromBit.toUInt64, w.len.toUInt64, w.toBit.toUInt64]
+
+/-- The rows' words in assembly order, with two windows per row. -/
+def windowsWords (n : Nat) (windows : Nat → List Window) : List UInt64 :=
+  (List.range n).flatMap fun i ↦
+    let runs := windows i
+    (runs ++ List.replicate (2 - runs.length) default).flatMap windowWords
+
+/-- `KECCAK_OUTPUT_WINDOWS`, row by row, each of two windows. -/
+def keccakOutputWindows : List UInt64 := windowsWords keccakOutputWords outputWordWindows
+
+/-- `KECCAK_INPUT_WINDOWS`, row by row, each of two windows. -/
+def keccakInputWindows : List UInt64 := windowsWords keccakInputWords inputWordWindows
 
 /-- `RMFE_PROJECT`: `rmfeProjectW`. -/
 def rmfeProject : List UInt64 := LeanVM.Protocol.Verifier.rmfeProject.map (·.toUInt64)
@@ -200,26 +216,29 @@ def Span.bytes (s : Span) : List UInt8 := natBytes s.start ++ natBytes s.len
 def Block.bytes (b : Block) : List UInt8 := natBytes b.owner ++ natBytes b.tuple
 
 def Term.bytes (t : Term) : List UInt8 :=
-  natBytes t.degree ++ natBytes t.col0 ++ natBytes t.col1 ++ ewBytes t.coeff
+  shortBytes t.degree ++ shortBytes t.col0 ++ shortBytes t.col1 ++ [0, 0] ++ ewBytes t.coeff
 
 def Table.bytes (t : Table) : List UInt8 :=
   natBytes t.opcode ++ natBytes t.width ++ natBytes t.nConstraints ++ t.padding.bytes
 
 /-- The read-only data items. -/
 inductive Item where
+  | keccakOutputWindows | keccakInputWindows
   | rmfeProject | keccakRC | keccakRho | tuples | tables | padding | pushBlocks | pullBlocks
   | countBlocks | one | perChallenge | queryTable | queryLevels | forms | terms | keccakSlot
-  | keccakOutput
+  | keccakVirtual
   deriving DecidableEq, Repr
 
-/-- Every item, in the order of their labels (`.Lanon.….0` to `.16` on AArch64). -/
+/-- Every item, in the order of its label in the assembly. -/
 def Item.all : List Item :=
-  [.rmfeProject, .keccakRC, .keccakRho, .tuples, .tables, .padding, .pushBlocks, .pullBlocks,
-    .countBlocks, .one, .perChallenge, .queryTable, .queryLevels, .forms, .terms, .keccakSlot,
-    .keccakOutput]
+  [.keccakOutputWindows, .keccakInputWindows, .rmfeProject, .keccakRC, .keccakRho,
+    .tuples, .tables, .padding, .pushBlocks, .pullBlocks, .countBlocks, .one, .perChallenge,
+    .queryTable, .queryLevels, .forms, .terms, .keccakSlot, .keccakVirtual]
 
 /-- An item's bytes. -/
 def Item.bytes : Item → List UInt8
+  | .keccakOutputWindows => Data.keccakOutputWindows.flatMap wordBytes
+  | .keccakInputWindows => Data.keccakInputWindows.flatMap wordBytes
   | .rmfeProject => Data.rmfeProject.flatMap wordBytes
   | .keccakRC => Data.keccakRC.flatMap wordBytes
   | .keccakRho => Data.keccakRho.flatMap u32Bytes
@@ -236,7 +255,7 @@ def Item.bytes : Item → List UInt8
   | .forms => Data.forms.flatMap Span.bytes
   | .terms => Data.terms.flatMap Term.bytes
   | .keccakSlot => Data.keccakSlot
-  | .keccakOutput => Data.keccakOutput.map fun b ↦ if b then 1 else 0
+  | .keccakVirtual => Data.keccakVirtual.map fun b ↦ if b then 1 else 0
 
 end
 

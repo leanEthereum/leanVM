@@ -57,12 +57,12 @@ theorem InOk.sub {m0 : MachineData} {a : BitVec 64} {n o n' : Nat} (hok : InOk m
 
 /-- **The owner's form of the side**: its address. -/
 theorem slot_addr {a x2 : BitVec 64} {o s : Nat} (hx2 : x2.toNat = s) :
-    BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) (BitVec.ofNat 64 17784))
-      (BinOp.apply .add .W64 (BinOp.apply .mul .W64 x2 (BitVec.ofNat 64 5928)) a) =
+    BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) (BitVec.ofNat 64 17376))
+      (BinOp.apply .add .W64 (BinOp.apply .mul .W64 x2 (BitVec.ofNat 64 5792)) a) =
       a + BitVec.ofNat 64 (formBufBytes * (3 * o + s)) := by
   simp only [BinOp.apply, low_W64, ext_W64]
-  have : formsBytes = 106704 := rfl
-  have hf : formBufBytes = 5928 := rfl
+  have : formsBytes = 104256 := rfl
+  have hf : formBufBytes = 5792 := rfl
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hx2, hf,
     show MemWidth.W64.bits = 64 from rfl, Nat.reducePow]
@@ -80,8 +80,8 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = 5928 := rfl
-  have hfs : formsBytes = 106704 := rfl
+  have hf : formBufBytes = 5792 := rfl
+  have hfs : formsBytes = 104256 := rfl
   unfold nTables at hG
   have ho6 : o < 6 := by rw [hG] at ho; exact ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs
@@ -90,7 +90,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     intro t s' ht hs' hne j hj
     rw [hf] at hj
     refine hss _ fun hq ↦ hq.elim (fun hq ↦ ?_)
-      (fun hq ↦ hZ (5928 * (3 * t + s') + j) (by omega) ?_)
+      (fun hq ↦ hZ (5792 * (3 * t + s') + j) (by omega) ?_)
     · simp only [off, hf] at hq
       rw [NativeRustcVm.addr_add_add, Sym.inRange_iff (by
         rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega),

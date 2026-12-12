@@ -14,8 +14,9 @@ The crate's structs of `keccak_gkr.rs` (`#[repr(C)]`, offsets local to the crate
   `0`, the instance weights `mu`, a `Buf<EW, 16>` at `16`, the point, a `Buf<EW, 30>` at `280`.
 - `KeccakScratch` (`scratchBytes`): the first claim's bit weights at `0`, the running claim's at
   `25600`, a layer's weights before the transpose at `51200`, `linear_transpose`'s `g` at `76800`
-  and columns at `102400`, the local equality kernel (2048 elements) at `107520`, the slot weights
-  (64 rows of 64) at `140288`. A claim's bit weights are 1600 elements end to end (`WeightsAt`).
+  and columns at `102400`, the local equality kernel at `107520`, two opening rows at `rowsOff`,
+  and the word equality kernel at `wordEqOff`. A claim's bit weights are 1600 elements end to end
+  (`WeightsAt`).
 -/
 
 namespace NativeRustcVm.KeccakGkr
@@ -38,8 +39,7 @@ def slicesOff : Nat := 584
 /-- `KeccakOutW`'s bytes. -/
 def outBytes : Nat := 1608
 
-/-- **`KeccakOutW`** at `p` holds `q_keccak`'s point and its 64 slices (`verifyKeccak`'s second and
-third results). -/
+/-- **`KeccakOutW`** at `p` holds `q_keccak`'s point and its 64 slices (`verifyKeccak`'s results). -/
 def KeccakOutAt (d : Mem 64) (p : BitVec 64) (point slices : Array EW) : Prop :=
   BufEWAt d p outPointCap point.toList ∧ slices.size = 64 ∧ EWsAt d (off p slicesOff) slices.toList
 
@@ -88,11 +88,14 @@ def eqOff : Nat := 107520
 /-- `KeccakScratch.rows`. -/
 def rowsOff : Nat := 140288
 
-/-- The bytes of the slot weights: 64 rows of 64 elements. -/
-def rowsBytes : Nat := 65536
+/-- The bytes of the two opening rows. -/
+def rowsBytes : Nat := 2048
+
+/-- `KeccakScratch.word_eq`. -/
+def wordEqOff : Nat := rowsOff + rowsBytes
 
 /-- `KeccakScratch`'s bytes. -/
-def scratchBytes : Nat := 205824
+def scratchBytes : Nat := 144384
 
 /-- The slot weights' rows end to end. -/
 def rowsFlat (rows : Array (Array EW)) : List EW := rows.toList.flatMap (·.toList)

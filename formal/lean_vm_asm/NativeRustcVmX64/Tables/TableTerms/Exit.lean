@@ -142,11 +142,11 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   · cases h'
     refine ⟨by rw [H.osz]; rfl, fun j hj ↦ ?_⟩
     have hj6 : j < 6 := by rw [H.osz] at hj; exact hj
-    have hs := kev.sub (o := 1968 * j) (k := 1968)
+    have hs := kev.sub (o := 2544 * j) (k := 2544)
       (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
     have he := H.evs j hj
     exact ⟨BufEWAt.of_same he.1 hs (by decide),
-      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
+      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 2056) (by decide)) (by decide)⟩
   · cases h'
     exact kts H.ts
 

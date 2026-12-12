@@ -13,7 +13,7 @@ of them `placedOf … i`), the out-of-domain one; their count is `placedOf … c
 (`size_stackClaims`). The batched target `dot scales values` is a sum built claim by claim
 (`dotL`, `dotL_take_succ`), the `j`th value the `i`th column claim's when that claim is the
 `j`th placed (`vals_placed`). `vso_run`: the model's run, the batching challenge squeezed, then
-the ladder and `whirLevels`. `onStack_isSome`: a claim is placed iff its column is below `158`
+the ladder and `whirLevels`. `onStack_isSome`: a claim is placed iff its column is below `194`
 and its placement's `present` word is nonzero.
 -/
 
@@ -134,15 +134,15 @@ theorem vso_run (L R : Nat) (claims : Array StackClaimW) (h : claims.size ≤ 51
   rw [h']
   cases hl : Whir.ladder L R <;> rfl
 
-/-- **A claim is placed** iff its column is below `158` and its placement's `present` word is
+/-- **A claim is placed** iff its column is below `194` and its placement's `present` word is
 nonzero. -/
 theorem onStack_isSome {d : Mem 64} {a : BitVec 64}
     (hl : NativeRustcVm.Layout.LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =
-      (decide (c.column < 158) &&
+      (decide (c.column < 194) &&
         NativeRustcVm.wordOf d (NativeRustcVm.Transcript.off a (128 + 24 * c.column)) != 0) := by
   unfold ColumnClaimW.onStack
-  by_cases hc : c.column < 158
+  by_cases hc : c.column < 194
   · have hc' : c.column < layout.placements.size := by rw [hl.placements_size]; exact hc
     rw [Array.getElem?_eq_getElem hc']
     have hw := hl.placements c.column hc'
@@ -155,7 +155,7 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64}
       rw [hp] at hw
       simp [hc, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt d
         (NativeRustcVm.Transcript.off a (128 + 24 * c.column)) 1 from hw.1)]
-  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 158 ≤ c.column; omega)]
+  · rw [Array.getElem?_eq_none (by rw [hl.placements_size]; show 194 ≤ c.column; omega)]
     simp [hc]
 
 end

@@ -174,8 +174,8 @@ theorem P_le {m : MachineData} (j : Nat) : (P m j).2 ≤ (P m (n m)).2 := by
 
 /-! ## Memory -/
 
-/-- The order array: byte `16` of the frame. -/
-def ob (m : MachineData) : BitVec 64 := stackBelow m 1328 + BitVec.ofNat 64 16
+/-- The order array: byte `8` of the frame. -/
+def ob (m : MachineData) : BitVec 64 := stackBelow m 848 + BitVec.ofNat 64 8
 /-- `offsets`. -/
 abbrev out (m : MachineData) : BitVec 64 := reg m .rdx
 /-- `offsets`' length. -/
@@ -187,7 +187,7 @@ def Ords (m0 : MachineData) (j : Nat) (d : Mem 64) : Prop :=
 
 /-- **`c` more words of the order array**, written by a block into `8 c` bytes from word `j`. -/
 theorem Ords.step {m0 : MachineData} {j c : Nat} {d d' : Mem 64} (h : Ords m0 j d)
-    (hnw : NativeRustcVm.NoWrap (ob m0) 1264) (hle : 8 * (j + c) ≤ 1264)
+    (hnw : NativeRustcVm.NoWrap (ob m0) 792) (hle : 8 * (j + c) ≤ 792)
     (hs : ∀ p, ¬NativeRustcVm.InRange (ob m0 + BitVec.ofNat 64 (8 * j)) (8 * c) p →
       d'.get? p = d.get? p)
     (hnew : ∀ t, j ≤ t → t < j + c → WordAt d' (ob m0 + BitVec.ofNat 64 (8 * t)) t.toUInt64) :
@@ -196,7 +196,7 @@ theorem Ords.step {m0 : MachineData} {j c : Nat} {d d' : Mem 64} (h : Ords m0 j 
   · refine NativeRustcVm.Transcript.bytesAt_congr (h t htj) fun q hq ↦ hs _ ?_
     have hq8 : q < 8 := by simpa [NativeRustcVm.length_wordBytes] using hq
     rw [NativeRustcVm.addr_add]
-    exact NativeRustcVm.not_inRange_sub (a := ob m0) (N := 1264) (o := 8 * j) (m := 8 * c)
+    exact NativeRustcVm.not_inRange_sub (a := ob m0) (N := 792) (o := 8 * j) (m := 8 * c)
       (i := 8 * t + q) hnw (by omega) (by omega) (by omega)
   · exact hnew t (by omega) ht
 

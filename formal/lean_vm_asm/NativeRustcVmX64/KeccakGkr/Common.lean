@@ -221,4 +221,30 @@ theorem add_ofNat' (a b : Nat) :
 
 end
 
+public section
+
+/-- **Bytes copied**: what `memcpy` wrote at `dst` holds the bytes the source held. -/
+theorem bytes_copy {d d' : DataMem} {src dst : BitVec 64} {n o : Nat} {bs : List UInt8}
+    (h : NativeRustcVm.BytesAt d (src + BitVec.ofNat 64 o) bs)
+    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcX64.bytesOf d src n)) (hle : o + bs.length ≤ n) :
+    NativeRustcVm.BytesAt d' (dst + BitVec.ofNat 64 o) bs := by
+  intro i hi
+  have := hc (o + i) (by simp [NativeRustcX64.bytesOf]; omega)
+  rw [NativeRustcVm.addr_add_add, this]
+  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
+  rw [← NativeRustcVm.addr_add_add, h i hi, Option.getD_some]
+
+/-- **A `Buf<EW, N>` copied.** -/
+theorem BufEWAt.copy {d d' : DataMem} {src dst : BitVec 64} {N : Nat} {xs : List EW}
+    (h : NativeRustcVm.BufEWAt d src N xs)
+    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcX64.bytesOf d src (8 + 16 * N))) :
+    NativeRustcVm.BufEWAt d' dst N xs := by
+  obtain ⟨hl, hw, he⟩ := h
+  refine ⟨hl, ?_, ?_⟩
+  · have := bytes_copy (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact hw) hc
+      (by rw [NativeRustcVm.length_wordBytes]; omega)
+    rwa [NativeRustcVm.addr_add_zero] at this
+  · exact bytes_copy (o := 8) he hc (by rw [NativeRustcVm.length_ewsBytes]; omega)
+
+end
 end NativeRustcVmX64.KeccakGkr

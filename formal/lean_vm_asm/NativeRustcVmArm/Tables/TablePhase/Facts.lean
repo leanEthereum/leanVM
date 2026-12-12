@@ -77,7 +77,7 @@ theorem ok_b5 : (Bus.after b5 sF).sp = .ptr 0 0 ∧ (Bus.after b5 sF).mem = [] �
     mids.all (fun r ↦ (Bus.after b5 sF).reg r == some (.reg r)) = true ∧
     (Bus.after b5 sF).reg .X0 = some (.bin .add .W64 (.reg .X23) (.lit 32)) ∧
     (Bus.after b5 sF).reg .X1 = some (.lit 3) ∧
-    (Bus.after b5 sF).reg .X2 = some (.bin .add .W64 (.reg .X20) (.lit 107720)) ∧
+    (Bus.after b5 sF).reg .X2 = some (.bin .add .W64 (.reg .X20) (.lit 105272)) ∧
     (Bus.after b5 sF).reg .X3 = some (.lit 3) := by
   rw [Bus.after_eq run_b5]; decide
 

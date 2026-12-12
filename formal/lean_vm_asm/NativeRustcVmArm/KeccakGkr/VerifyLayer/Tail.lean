@@ -73,7 +73,7 @@ theorem lt_areas [Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData} (hb
   have e2 := g.sa (o := 102400) (by decide)
   have e3 := g.sa (o := 25600) (by decide)
   have e4 := g.sa (o := 51200) (by decide)
-  have hsub : ∀ o n, 0 < n → o + n ≤ 205824 →
+  have hsub : ∀ o n, 0 < n → o + n ≤ 144384 →
       Region.Ok m.dmem ⟨sA m0 + BitVec.ofNat 64 o, n⟩ := by
     intro o n hn h
     refine ⟨fun i hi ↦ ?_, ?_⟩
@@ -120,8 +120,8 @@ theorem tailWords_le (m0 : MachineData) (t0 t1 t2 beta : EW) (n : Nat) :
     simp
 
 /-- A range of the scratch misses the `TState` and its decoded area. -/
-theorem sc_miss [Labels] (hpre : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 205824)
-    (hon : o + n ≤ 205824) {q : BitVec 64}
+theorem sc_miss [Labels] (hpre : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 144384)
+    (hon : o + n ≤ 144384) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (sA m0 + BitVec.ofNat 64 o) n q) :
     ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have g := geo_of hpre

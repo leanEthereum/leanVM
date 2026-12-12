@@ -10,9 +10,8 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 The arrays `Model.verifyKeccak` builds, each as a closed form of its entries' values (`EW.toE`), the
 form the code tabulates them in: `eqKernel` (`eqKernel_getD`), `keccakInstanceWeights`
 (`instanceWeights_getD`), the layer's `projected` and `iota` (`projected_sum`, `iota_sum`),
-`keccakLinearTranspose` (`linearTranspose_getD`), `keccakSlotWeights` (`slotWeights_getD`) and the
-fold of `keccakOpen`'s rows (`openRows_getD`). The constant tables the code holds are literals
-(`keccakRCLit`, the lane tables), equal to the statement's.
+`keccakLinearTranspose` (`linearTranspose_getD`) and `keccakSlotRow` (`slotRow_sum`). The constant
+tables the code holds are literals (`keccakRCLit`, the lane tables), equal to the statement's.
 -/
 
 @[expose] public section
@@ -319,216 +318,25 @@ theorem linearTranspose_getD (w : Array EW) {lane z : Nat} (hl : lane < 25) (hz 
   rw [flatMap_range_getD 25 64 _ _ hl hz, Equiv.EW.toE_add, Equiv.EW.toE_add, hgv lane hl z hz,
     hcv _ (by omega) z hz, hcv _ (by omega) _ (Nat.mod_lt _ (by decide))]
 
-/-! ## The openings -/
-
-/-- The weight `keccakSlotWeights` puts on slot `r`, position `z`. -/
-def slotRow (logSteps : Nat) (claim : KeccakClaimW) (first count r z : Nat) : EW :=
-  if 25 * first ≤ r ∧ r < 25 * (first + count) then
-    (eqKernel (claim.point.extract (logSteps - 4) claim.point.size)).getD (r / 25 - first) 0 *
-      claim.weights.getD (64 * (r % 25) + z) 0
-  else 0
-
-/-- A write into one row keeps every row's size. -/
-theorem modifySet_size (rows : Array (Array EW)) (R Z : Nat) (v : EW) (r : Nat) :
-    ((rows.modify R fun row ↦ row.setIfInBounds Z v).getD r #[]).size =
-      (rows.getD r #[]).size := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_modify]
-  split
-  · cases rows[r]? <;> simp
-  · rfl
-
-/-- A write into one row, entry by entry. -/
-theorem modifySet_getD (rows : Array (Array EW)) (R Z : Nat) (v : EW) (r z : Nat) :
-    ((rows.modify R fun row ↦ row.setIfInBounds Z v).getD r #[]).getD z 0 =
-      if R = r ∧ Z = z ∧ z < (rows.getD r #[]).size then v else (rows.getD r #[]).getD z 0 := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_modify]
-  by_cases hR : R = r
-  · cases rows[r]? with
-    | none => simp
-    | some row =>
-      simp only [hR, ↓reduceIte, Option.map_some, Option.getD_some, Array.getElem?_setIfInBounds,
-        true_and]
-      by_cases hZ : Z = z
-      · by_cases hz : z < row.size <;> simp [hZ, hz]
-      · simp [hZ]
-  · simp [hR]
-
-/-- The inner loop of `keccakSlotWeights` keeps every row's size. -/
-theorem slotInner_size (B : Nat) (v : Nat → EW) : ∀ (J : Nat) (rows : Array (Array EW)),
-    ((List.range J).foldl (fun rows j ↦
-      rows.modify (B + j / 64) fun row ↦ row.setIfInBounds (j % 64) (v j)) rows).size =
-        rows.size ∧
-    ∀ r, (((List.range J).foldl (fun rows j ↦
-      rows.modify (B + j / 64) fun row ↦ row.setIfInBounds (j % 64) (v j)) rows).getD r #[]).size =
-        (rows.getD r #[]).size
-  | 0, _ => ⟨rfl, fun _ ↦ rfl⟩
-  | J + 1, rows => by
-    obtain ⟨hs, hr⟩ := slotInner_size B v J rows
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_modify, hs]
-    exact ⟨rfl, fun r ↦ by rw [modifySet_size, hr]⟩
-
-/-- The inner loop of `keccakSlotWeights`: rows from `B`, the bits `j < J`. -/
-theorem slotInner (B : Nat) (v : Nat → EW) : ∀ (J : Nat) (rows : Array (Array EW)),
-    (∀ r < 64, (rows.getD r #[]).size = 64) → ∀ r < 64, ∀ z < 64,
-    (((List.range J).foldl (fun rows j ↦
-      rows.modify (B + j / 64) fun row ↦ row.setIfInBounds (j % 64) (v j)) rows).getD r #[]).getD
-        z 0 =
-      if B ≤ r ∧ 64 * (r - B) + z < J then v (64 * (r - B) + z) else (rows.getD r #[]).getD z 0
-  | 0, rows, _, r, _, z, _ => by
-    simp only [List.range_zero, List.foldl_nil]
-    split <;> [omega; rfl]
-  | J + 1, rows, hw, r, hr, z, hz => by
-    have ih := slotInner B v J rows hw r hr z hz
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, modifySet_getD, ih,
-      (slotInner_size B v J rows).2, hw r hr]
-    by_cases hc : B + J / 64 = r ∧ J % 64 = z
-    · have h1 : B ≤ r ∧ 64 * (r - B) + z < J + 1 := by omega
-      have h2 : 64 * (r - B) + z = J := by omega
-      rw [h2]
-      split_ifs <;> first | rfl | omega
-    · split_ifs <;> first | rfl | omega
-
-/-- The outer loop of `keccakSlotWeights` keeps every row's size. -/
-theorem slotOuter_size (first : Nat) (seg wt : Array EW) : ∀ (S : Nat) (rows : Array (Array EW)),
-    ((List.range S).foldl (fun rows segment ↦ (List.range Verifier.keccakBits).foldl (fun rows j ↦
-      rows.modify (25 * (first + segment) + j / 64) fun row ↦
-        row.setIfInBounds (j % 64) (seg.getD segment 0 * wt.getD j 0)) rows) rows).size =
-        rows.size ∧
-    ∀ r, (((List.range S).foldl (fun rows segment ↦
-      (List.range Verifier.keccakBits).foldl (fun rows j ↦
-        rows.modify (25 * (first + segment) + j / 64) fun row ↦
-          row.setIfInBounds (j % 64) (seg.getD segment 0 * wt.getD j 0)) rows) rows).getD r
-            #[]).size = (rows.getD r #[]).size
-  | 0, _ => ⟨rfl, fun _ ↦ rfl⟩
-  | S + 1, rows => by
-    obtain ⟨hs, hr⟩ := slotOuter_size first seg wt S rows
-    rw [List.range_succ (n := S), List.foldl_append, List.foldl_cons, List.foldl_nil]
-    obtain ⟨hs', hr'⟩ := slotInner_size (25 * (first + S)) (fun j ↦ seg.getD S 0 * wt.getD j 0)
-      Verifier.keccakBits
-      ((List.range S).foldl (fun rows segment ↦ (List.range Verifier.keccakBits).foldl
-        (fun rows j ↦ rows.modify (25 * (first + segment) + j / 64) fun row ↦
-          row.setIfInBounds (j % 64) (seg.getD segment 0 * wt.getD j 0)) rows) rows)
-    exact ⟨hs'.trans hs, fun r ↦ (hr' r).trans (hr r)⟩
-
-/-- The outer loop of `keccakSlotWeights`: segments `first + s`, `s < S`. -/
-theorem slotOuter (first : Nat) (seg wt : Array EW) : ∀ (S : Nat) (rows : Array (Array EW)),
-    (∀ r < 64, (rows.getD r #[]).size = 64) → ∀ r < 64, ∀ z < 64,
-    (((List.range S).foldl (fun rows segment ↦ (List.range Verifier.keccakBits).foldl (fun rows j ↦
-      rows.modify (25 * (first + segment) + j / 64) fun row ↦
-        row.setIfInBounds (j % 64) (seg.getD segment 0 * wt.getD j 0)) rows) rows).getD r
-          #[]).getD z 0 =
-      if 25 * first ≤ r ∧ r < 25 * (first + S) then
-        seg.getD (r / 25 - first) 0 * wt.getD (64 * (r % 25) + z) 0
-      else (rows.getD r #[]).getD z 0
-  | 0, rows, _, r, _, z, _ => by
-    simp only [List.range_zero, List.foldl_nil]
-    split <;> [omega; rfl]
-  | S + 1, rows, hw, r, hr, z, hz => by
-    have ih := slotOuter first seg wt S rows hw r hr z hz
-    rw [List.range_succ (n := S), List.foldl_append, List.foldl_cons, List.foldl_nil]
-    rw [slotInner (25 * (first + S)) (fun j ↦ seg.getD S 0 * wt.getD j 0) Verifier.keccakBits _
-      (fun r hr ↦ by rw [(slotOuter_size first seg wt S rows).2 r, hw r hr]) r hr z hz, ih,
-      show Verifier.keccakBits = 1600 from rfl]
-    by_cases hc : 25 * (first + S) ≤ r ∧ 64 * (r - 25 * (first + S)) + z < 1600
-    · have h1 : 25 * first ≤ r ∧ r < 25 * (first + (S + 1)) := by omega
-      have h2 : r / 25 - first = S := by omega
-      have h3 : 64 * (r - 25 * (first + S)) + z = 64 * (r % 25) + z := by omega
-      rw [h2, h3]
-      split_ifs <;> first | rfl | omega
-    · split_ifs <;> first | rfl | omega
+/-! ## The batched opening -/
 
 /-- `2^6` slots. -/
 theorem qkeccakSlotBits_eq : Verifier.qkeccakSlotBits = 6 := by decide
 
-/-- A row of `keccakSlotWeights`'s start. -/
-theorem slotInit_getD {r : Nat} (hr : r < 64) :
-    (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 (0 : EW))).getD r #[] =
-      Array.replicate 64 0 := by
-  rw [qkeccakSlotBits_eq, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
-  simp [hr]
+theorem slotRow_size (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat)
+    (slots : Array EW) : (keccakSlotRow logSteps claim first count slots).size = 64 := by
+  simp [keccakSlotRow]
 
-theorem slotWeights_size (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat) :
-    (keccakSlotWeights logSteps claim first count).size = 64 ∧
-      ∀ r < 64, ((keccakSlotWeights logSteps claim first count).getD r #[]).size = 64 := by
-  obtain ⟨hs, hr⟩ := slotOuter_size first
-    (eqKernel (claim.point.extract (logSteps - 4) claim.point.size)) claim.weights count
-    (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 0))
-  simp only [keccakSlotWeights, Scaled.mul_fill]
-  refine ⟨by rw [hs, Array.size_replicate, qkeccakSlotBits_eq]; rfl, fun r h ↦ ?_⟩
-  rw [hr, slotInit_getD h, Array.size_replicate]
-
-theorem slotWeights_getD (logSteps : Nat) (claim : KeccakClaimW) {first count : Nat}
-    (_h : first + count ≤ 2) {r z : Nat} (hr : r < 64) (hz : z < 64) :
-    ((keccakSlotWeights logSteps claim first count).getD r #[]).getD z 0 =
-      slotRow logSteps claim first count r z := by
-  -- `r < 64` bounds every write: `first + count ≤ 2` is not needed.
-  simp only [keccakSlotWeights, Scaled.mul_fill]
-  rw [slotOuter first _ _ count _ (fun r h ↦ by
-    rw [slotInit_getD h, Array.size_replicate]) r hr z hz, slotInit_getD hr, slotRow]
-  simp [Array.getD_eq_getD_getElem?, hz]
-
-/-- `foldPairs` entry by entry. -/
-theorem foldPairs_eq (c : E) : ∀ (l : List E), Verifier.foldPairs c l =
-    (List.range (l.length / 2)).map fun i ↦ l.getD (2 * i) 0 * (1 + c) + l.getD (2 * i + 1) 0 * c
-  | [] => by simp [Verifier.foldPairs]
-  | [_] => by simp [Verifier.foldPairs]
-  | a :: b :: l => by
-    rw [Verifier.foldPairs, foldPairs_eq c l,
-      show (a :: b :: l).length / 2 = l.length / 2 + 1 by simp; omega, List.range_succ_eq_map]
-    simp [Nat.mul_add, Function.comp_def]
-
-/-- An entry of a list map over a range. -/
-theorem listGetD_map_range {α : Type} (n : Nat) (f : Nat → α) (d : α) {i : Nat} (hi : i < n) :
-    ((List.range n).map f).getD i d = f i := by
-  simp [List.getD_eq_getElem?_getD, hi]
-
-/-- An entry of `zipWith` within both arrays. -/
-theorem zipWith_getD (f : EW → EW → EW) (a b : Array EW) {z : Nat} (ha : z < a.size)
-    (hb : z < b.size) : (Array.zipWith f a b).getD z 0 = f (a.getD z 0) (b.getD z 0) := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_zipWith, Array.getElem?_eq_getElem ha,
-    Array.getElem?_eq_getElem hb]
-
-/-- The fold of `keccakOpen`'s rows over a list of challenges. -/
-theorem openRows_list {z : Nat} (hz : z < 64) : ∀ (L : List EW) (rows : Array (Array EW)),
-    rows.size = 2 ^ L.length → (∀ r < rows.size, (rows.getD r #[]).size = 64) →
-    (((L.foldl (fun rows challenge ↦ (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) #[])
-        (rows.getD (2 * i + 1) #[])) rows).getD 0 #[]).getD z 0).toE =
-    ((L.map EW.toE).foldl (fun cur r ↦ Verifier.foldPairs r cur)
-      ((List.range rows.size).map fun r ↦ ((rows.getD r #[]).getD z 0).toE)).headD 0
-  | [], rows, hs, _ => by
-    rw [List.length_nil, Nat.pow_zero] at hs
-    simp [hs]
-  | c :: L, rows, hs, hw => by
-    have hs' : rows.size / 2 = 2 ^ L.length := by
-      rw [hs, List.length_cons, Nat.pow_succ, Nat.mul_div_cancel _ (by decide)]
-    have h2 : ∀ i < rows.size / 2, 2 * i + 1 < rows.size := fun i hi ↦ by omega
-    rw [List.foldl_cons, List.map_cons, List.foldl_cons,
-      openRows_list hz L _ (by rw [Array.size_map, Array.size_range, hs']) fun r hr ↦ by
-        rw [Array.size_map, Array.size_range] at hr
-        rw [getD_map_range _ _ _ hr, Array.size_zipWith, hw _ (by have := h2 r hr; omega),
-          hw _ (h2 r hr), Nat.min_self]]
-    congr 2
-    rw [foldPairs_eq, List.length_map, List.length_range, Array.size_map, Array.size_range]
-    refine List.map_congr_left fun i hi ↦ ?_
-    have hi := List.mem_range.1 hi
-    have h2i := h2 i hi
-    rw [getD_map_range _ _ _ hi, zipWith_getD _ _ _ (by rw [hw _ (by omega)]; exact hz)
-      (by rw [hw _ h2i]; exact hz), listGetD_map_range _ _ _ (by omega),
-      listGetD_map_range _ _ _ h2i, Equiv.EW.toE_add, Equiv.EW.toE_mul, Equiv.EW.toE_add]
-    ring
-
-/-- **The fold of `keccakOpen`'s rows**: position `z` of the last row is the multilinear extension
-of the rows' column `z` at the slot. -/
-theorem openRows_getD (slot : Array EW) (rows : Array (Array EW)) (hs : rows.size = 2 ^ slot.size)
-    (hw : ∀ r < rows.size, (rows.getD r #[]).size = 64) {z : Nat} (hz : z < 64) :
-    (((slot.foldl (fun rows challenge ↦ (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) #[])
-        (rows.getD (2 * i + 1) #[])) rows).getD 0 #[]).getD z 0).toE =
-    Verifier.multilinearEval ((List.range rows.size).map fun r ↦ ((rows.getD r #[]).getD z 0).toE)
-      (slot.toList.map EW.toE) := by
-  rw [← Array.foldl_toList,
-    openRows_list hz slot.toList rows (by rw [Array.length_toList]; exact hs) hw]
-  rfl
+/-- The slot row at one slice, as a sum over segments and lanes. -/
+theorem slotRow_sum (logSteps : Nat) (claim : KeccakClaimW) (first count : Nat)
+    (slots : Array EW) {z : Nat} (hz : z < 64) :
+    ((keccakSlotRow logSteps claim first count slots).getD z 0).toE =
+      ∑ segment ∈ range count, ∑ lane ∈ range 25,
+        ((eqKernel (claim.point.extract (logSteps - 4) claim.point.size)).getD segment 0).toE *
+          (slots.getD (25 * (first + segment) + lane) 0).toE *
+          (claim.weights.getD (64 * lane + z) 0).toE := by
+  unfold keccakSlotRow
+  rw [getD_map_range _ _ _ hz, toE_sumE_flatMap_range]
+  simp only [Equiv.EW.toE_mul]
 
 end NativeVm.Math.Keccak

@@ -95,7 +95,7 @@ theorem forms_frame (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}
   refine FormsAt.of_same hG (Same.of_sameOutside hs fun j hj hq ↦ ?_)
   unfold OffStack Apart at hoff
   unfold NoWrap at hnw
-  have : formsBytes = 106704 := rfl
+  have : formsBytes = 104256 := rfl
   have e : (m0.regs.X1.toBitVec + BitVec.ofNat 64 j).toNat = m0.regs.X1.toBitVec.toNat + j :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   rcases hq with hq | hq
@@ -135,7 +135,7 @@ theorem in_frame (h : Pre L rows bl Fm SL m0) {a : BitVec 64} {n' : Nat}
   have : F ≤ N := by decide
   omega
 
-theorem bl_size (h : Pre L rows bl Fm SL m0) : bl.length ≤ 51 := by
+theorem bl_size (h : Pre L rows bl Fm SL m0) : bl.length ≤ 55 := by
   have := h.sl.tables.1; rw [h.sl_size] at this; exact this
 
 omit [Labels] in
@@ -182,7 +182,7 @@ theorem turn27 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hjt : j < SL.tables.size := by rw [h.sl_size]; exact hj
   obtain ⟨hvc, hix, hw0, hw1⟩ := tb_p h hjt
   have hok : ROk m0 0 (m0.regs.X6.toBitVec + BitVec.ofNat 64 (72 + 16 * j), 16) :=
-    ROk.sub h.slOk (by show _ ≤ 888; omega) (by decide)
+    ROk.sub h.slOk (by show _ ≤ 952; omega) (by decide)
   have hH0 : Holds ((base m0 F, F + 0) ::
       [(m0.regs.X6.toBitVec + BitVec.ofNat 64 (72 + 16 * j), 16)]) (TT SL m0 L rows bl Fm j)
       DL m := St.lift (D := DL) hst (by decide) 0 _
@@ -191,11 +191,11 @@ theorem turn27 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [Holds.regv hst.hd (r := .X27) (i := 98) (by decide), NativeRustcVm.addr_add_add]
     show (UInt64.ofBitVec (m0.regs.X6.toBitVec + BitVec.ofNat 64 (80 + 16 * j))).toBitVec = _
     rw [show 80 + 16 * j = 72 + 16 * j + 8 by omega]
-  have hwd : ∀ o, o + 8 ≤ 888 → NativeRustcVm.wordOf m.dmem
+  have hwd : ∀ o, o + 8 ≤ 952 → NativeRustcVm.wordOf m.dmem
       (m0.regs.X6.toBitVec + BitVec.ofNat 64 o) =
       NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 o) := fun o ho ↦
     word_in h hfr h.slOk (NativeRustcVm.Apart.symm h.fSL) ho
-  refine St.eqCall h hee (.inl rfl) (sz := [12096, 16]) rfl
+  refine St.eqCall h hee (.inl rfl) (sz := [11824, 16]) rfl
     (b27_in_code.trans hp.1 (by simp [b27])) run_b27 hfr hH0 (wf1 h hfr.kept hok)
     (matchR h hfr.sp h27) rfl (by decide) (D' := DLr27 ++ DLf) (E := [(.reg .X27, 98)])
     (by decide) (by decide) (fun st hm' ↦ holds_one ?_) (by decide)

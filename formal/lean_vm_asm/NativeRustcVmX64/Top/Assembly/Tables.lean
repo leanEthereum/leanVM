@@ -73,19 +73,33 @@ theorem linearTranspose : ∀ ws, Spec (label NativeRustcVmX64.Vm.LinearTranspos
 theorem instanceWeights : Spec (label NativeRustcVmX64.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost :=
   KeccakGkr.InstanceWeights.instanceWeights_spec (placed_InstanceWeights hP) (powers hP) (memcpy hP)
 
-theorem slotWeights : ∀ c, Spec (label NativeRustcVmX64.Vm.SlotWeights.entryLabel) (SlotWeightsPre c) (SlotWeightsPost c) :=
-  KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP) (eqKernel hP) (scaledFill hP)
-    (scaledMul hP)
+theorem slotWeights : ∀ segment weights slots, Spec (label NativeRustcVmX64.Vm.SlotWeights.entryLabel)
+    (SlotWeightsPre segment weights slots) (SlotWeightsPost segment weights slots) := by
+  apply KeccakGkr.SlotWeights.slotWeights_spec (placed_SlotWeights hP)
+  all_goals first | exact eqKernel hP | exact ewMul hP
 
-theorem firstClaim : ∀ inst segment lanePoint output, Spec (label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
-    (FirstClaimPre inst segment lanePoint output) (FirstClaimPost inst segment lanePoint output) :=
-  KeccakGkr.FirstClaim.firstClaim_spec (placed_FirstClaim hP) (eqKernel hP) (ewMul hP)
-    (dot hP) (bufEW30Extend hP) (memcpy hP)
+theorem firstClaim : ∀ inst segment outputWeights, Spec (label NativeRustcVmX64.Vm.FirstClaim.entryLabel)
+    (FirstClaimPre inst segment outputWeights) (FirstClaimPost inst segment outputWeights) := by
+  apply KeccakGkr.FirstClaim.firstClaim_spec (placed_FirstClaim hP)
+  all_goals first | exact eqKernel hP | exact ewMul hP | exact bufEW30Extend hP | exact memcpy hP
 
-theorem keccakOpen : ∀ a s c, Spec (label NativeRustcVmX64.Vm.KeccakOpen.entryLabel) (KeccakOpenPre a s c)
-    (KeccakOpenPost a s c) :=
-  KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP) (scaledFill hP) (scaledMul hP)
-    (memcpy hP) (slotWeights hP) (sumcheckPlain hP)
+theorem keccakOpen : ∀ a s inst first claim inputWeights,
+    Spec (label NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
+      (KeccakOpenPre a s inst first claim inputWeights)
+      (KeccakOpenPost a s inst first claim inputWeights) := by
+  apply KeccakGkr.KeccakOpen.keccakOpen_spec (placed_KeccakOpen hP)
+  all_goals first
+    | exact bitLength hP
+    | exact grind hP
+    | exact squeeze hP
+    | exact ewMul hP
+    | exact sumcheckPlain hP
+    | exact readScalars hP
+    | exact eqKernel hP
+    | exact slotWeights hP
+    | exact mleOfMultilinearEval hP
+    | exact eqEval hP
+    | exact dot hP
 
 theorem verifyLayer : ∀ a s c, Spec (label NativeRustcVmX64.Vm.VerifyLayer.entryLabel) (VerifyLayerPre a s c)
     (VerifyLayerPost a s c) :=
@@ -95,12 +109,20 @@ theorem verifyLayer : ∀ a s c, Spec (label NativeRustcVmX64.Vm.VerifyLayer.ent
     (linearTranspose hP) (memcpy hP) (polyEval hP) (squeeze hP) (sumE hP) (sumcheckPlain hP)
     (sumcheckLayer hP) (grind hP) (readScalars hP)
 
-theorem verifyKeccak : ∀ a s cs inst output, Spec (label NativeRustcVmX64.Vm.VerifyKeccak.entryLabel)
-    (VerifyKeccakPre a s cs inst output) (VerifyKeccakPost a s cs inst output) :=
-  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (bitLength hP) (grind hP)
-    (sampleChallenges hP) (readScalar hP) (readScalars hP) (firstClaim hP) (memcpy hP)
-    (verifyLayer hP) (keccakOpen hP) (ewMul hP) (bufEW36Extend hP) (pushClaim hP)
-    (sumcheckPlain hP) (mleOfMultilinearEval hP) (dot hP)
+theorem verifyKeccak : ∀ a s inst values, Spec (label NativeRustcVmX64.Vm.VerifyKeccak.entryLabel)
+    (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) := by
+  apply KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP)
+  all_goals first
+    | exact sampleChallenges hP
+    | exact eqKernel hP
+    | exact dot hP
+    | exact bitLength hP
+    | exact grind hP
+    | exact readScalar hP
+    | exact firstClaim hP
+    | exact memcpy hP
+    | exact verifyLayer hP
+    | exact keccakOpen hP
 
 end
 

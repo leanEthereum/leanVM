@@ -9,9 +9,8 @@ public import NativeVm.Equiv.LayoutSpec
 
 The functions of `NativeVm/Model/KeccakGkr.lean` that read no transcript, each equal to the
 statement's of the same name through `EW.toE` (an array of words read as the list of its elements'
-values): `keccakLinearTranspose_eq`, `keccakInstanceWeights_eq`, `keccakSlotWeights_eq`,
-`keccakFirstClaim_eq`, the fold of `keccakOpen`'s rows (`openRows_eq`), and the layer's
-`projected` and `iota` sums (`projected_eq`, `iota_eq`). `KeccakClaimW.toSpec` reads a claim.
+values). This covers the linear transpose, the instance weights, the slot and word windows, the
+first claim, and the layer's `projected` and `iota` sums. `KeccakClaimW.toSpec` reads a claim.
 
 Every proof maps `EW.toE` through the loops (`List.foldl_hom`, `List.map_map`, the arrays' `toList`
 lemmas) and never unfolds a loop bound: nothing here evaluates the constants `1600`, `25`, `64`.
@@ -112,15 +111,15 @@ theorem keccakInstanceWeights_eq (s : EW) :
   · rw [Option.map_some, toE_getD, toList_map_powers]
   · rfl
 
-/-! ## `keccakSlotWeights` -/
+/-! ## Opening weights -/
 
-theorem List.map_modify' {α β : Type} (g : α → β) {f : α → α} {f' : β → β}
-    (h : ∀ x, g (f x) = f' (g x)) (l : List α) (i : ℕ) :
-    (l.modify i f).map g = (l.map g).modify i f' := by
-  apply List.ext_getElem
+private theorem map_modify_toE (a : Array EW) (i : ℕ) (f : EW → EW) (g : E → E)
+    (h : ∀ x, (f x).toE = g x.toE) :
+    (a.modify i f).map EW.toE = (a.map EW.toE).modify i g := by
+  apply Array.ext
   · simp
   · intro j h1 h2
-    simp only [List.getElem_map, List.getElem_modify]
+    simp only [Array.getElem_map, Array.getElem_modify]
     split <;> simp [h]
 
 theorem eqKernel_drop (point : Array EW) (n : ℕ) :
@@ -131,94 +130,75 @@ theorem eqKernel_drop (point : Array EW) (n : ℕ) :
 theorem toArray_map_toE (a : Array EW) : (a.toList.map EW.toE).toArray = a.map EW.toE := by
   rw [← Array.toList_inj]; simp
 
-theorem keccakSlotWeights_eq (logSteps : ℕ) (claim : KeccakClaimW) (first count : ℕ) :
-    (Model.keccakSlotWeights logSteps claim first count).toList.map (fun r ↦ r.toList.map EW.toE) =
-      Verifier.keccakSlotWeights logSteps claim.toSpec first count := by
-  unfold Model.keccakSlotWeights Verifier.keccakSlotWeights KeccakClaimW.toSpec
+theorem keccakSlotRow_eq (logSteps : ℕ) (claim : KeccakClaimW) (first count : ℕ)
+    (slots : Array EW) :
+    (Model.keccakSlotRow logSteps claim first count slots).toList.map EW.toE =
+      Verifier.keccakSlotRow logSteps claim.toSpec first count (slots.toList.map EW.toE) := by
+  unfold Model.keccakSlotRow Verifier.keccakSlotRow KeccakClaimW.toSpec
   dsimp only
-  simp only [Scaled.mul_fill]
   rw [eqKernel_drop, toArray_map_toE]
-  generalize Model.eqKernel (claim.point.extract (logSteps - 4) claim.point.size) = seg
-  generalize hW : (List.range count).foldl (fun rows segment ↦
-    (List.range Verifier.keccakBits).foldl (fun rows j ↦
-      rows.modify (25 * (first + segment) + j / 64) fun row ↦
-        row.setIfInBounds (j % 64) (seg.getD segment 0 * claim.weights.getD j 0)) rows)
-    (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 0)) = rowsW
-  have hinit : Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 (0 : E)) =
-      (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 (0 : EW))).map
-        (·.map EW.toE) := by
-    simp only [Array.map_replicate, EW.toE_zero]
-  have hS : (List.range count).foldl (fun rows segment ↦
-      (List.range Verifier.keccakBits).foldl (fun rows j ↦
-        rows.modify (25 * (first + segment) + j / 64) fun row ↦
-          row.setIfInBounds (j % 64)
-            ((seg.toList.map EW.toE).getD segment 0 * (claim.weights.map EW.toE).getD j 0)) rows)
-      (Array.replicate (2 ^ Verifier.qkeccakSlotBits) (Array.replicate 64 (0 : E))) =
-      rowsW.map (·.map EW.toE) := by
-    rw [hinit, ← hW]
-    apply List.foldl_hom
-    intro rows segment
-    apply List.foldl_hom
-    intro rows j
-    rw [← Array.toList_inj, Array.toList_modify, Array.toList_map, Array.toList_map,
-      Array.toList_modify, List.map_modify' (fun row : Array EW ↦ row.map EW.toE)]
-    intro row
-    rw [Array.map_setIfInBounds, EW.toE_mul, getD_map_toE, toE_getD]
-  rw [hS]
-  simp only [Array.toList_map, List.map_map, Function.comp_def]
+  simp only [Array.toList_map, Array.toList_range, List.map_map, Function.comp_def, toE_sumE,
+    Array.toList_flatMap, List.map_flatMap, EW.toE_mul, toE_getD, getD_map_toE]
 
-/-! ## `keccakOpen`'s rows -/
+private theorem keccakWindowWeights_eq (words bits : ℕ) (windows : ℕ → List Verifier.Window)
+    (base : Verifier.Window → ℕ) (scale : ℕ → Verifier.Window → EW)
+    (scale' : ℕ → Verifier.Window → E) (hscale : ∀ w win, (scale w win).toE = scale' w win) :
+    (Model.wordsPrefix (Array.replicate bits 0) words windows base scale).toList.map EW.toE =
+      ((List.range words).foldl (fun (acc : Array E) w ↦
+        (windows w).foldl (fun acc win ↦
+          (List.range win.len).foldl (fun acc z ↦
+            acc.modify (base win + z)
+              (· + scale' w win * Verifier.eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+        (Array.replicate bits 0)).toList := by
+  unfold Model.wordsPrefix Model.addWindows Model.windowPrefix
+  rw [← Array.toList_map, Array.toList_inj]
+  have hinit : Array.replicate bits (0 : E) =
+      (Array.replicate bits (0 : EW)).map EW.toE := by
+    rw [Array.map_replicate, EW.toE_zero]
+  rw [hinit]
+  symm
+  refine List.foldl_hom (Array.map EW.toE) fun acc w ↦
+    List.foldl_hom (Array.map EW.toE) fun acc win ↦
+      List.foldl_hom (Array.map EW.toE) fun acc z ↦ ?_
+  symm
+  apply map_modify_toE
+  intro x
+  simp only [EW.toE_add, EW.toE_mul, EW.toE_ofNat, hscale]
 
-theorem getD_rows (rows : Array (Array EW)) (k : ℕ) :
-    (rows.toList.map fun r ↦ r.toList.map EW.toE).getD k [] =
-      (rows.getD k #[]).toList.map EW.toE := by
-  simp only [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, List.getElem?_map,
-    Array.getElem?_toList]
-  cases rows[k]? <;> rfl
+-- State the unfolding as a function equality so the kernel does not evaluate the fold.
+private theorem outputWeights_fold : Verifier.keccakOutputWeights = fun words ↦
+    ((List.range Verifier.keccakOutputWords).foldl (fun (acc : Array E) w ↦
+      (Verifier.outputWordWindows w).foldl (fun acc win ↦
+        (List.range win.len).foldl (fun acc z ↦
+          acc.modify (64 * win.slot + win.fromBit + z)
+            (· + words.getD w 0 * Verifier.eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+      (Array.replicate Verifier.keccakBits 0)).toList := rfl
 
-/-- The fold of `keccakOpen`'s rows by the slot's challenges. -/
-theorem openRows_eq (slot : Array EW) (rows : Array (Array EW)) :
-    (slot.foldl (fun rows challenge ↦ (Array.range (rows.size / 2)).map fun i ↦
-      Array.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) #[])
-        (rows.getD (2 * i + 1) #[])) rows).toList.map (fun r ↦ r.toList.map EW.toE) =
-    (slot.toList.map EW.toE).foldl (fun rows challenge ↦
-      (List.range (rows.length / 2)).map fun i ↦
-        List.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) [])
-          (rows.getD (2 * i + 1) [])) (rows.toList.map fun r ↦ r.toList.map EW.toE) := by
-  rw [← Array.foldl_toList, List.foldl_map]
-  refine (List.foldl_hom (fun rows : Array (Array EW) ↦ rows.toList.map fun r ↦
-    r.toList.map EW.toE) fun rows c ↦ ?_).symm
-  simp only [List.length_map, Array.length_toList, getD_rows, Array.toList_map, Array.toList_range,
-    List.map_map, Function.comp_def, Array.toList_zipWith, List.map_zipWith, List.zipWith_map,
-    EW.toE_add, EW.toE_mul]
+theorem keccakOutputWeights_eq (words : Array EW) :
+    (Model.keccakOutputWeights words).toList.map EW.toE =
+      Verifier.keccakOutputWeights (words.toList.map EW.toE) := by
+  have h := keccakWindowWeights_eq Verifier.keccakOutputWords Verifier.keccakBits
+    Verifier.outputWordWindows (fun win ↦ 64 * win.slot + win.fromBit)
+    (fun w _ ↦ words.getD w 0) (fun w _ ↦ (words.toList.map EW.toE).getD w 0)
+    (fun w _ ↦ toE_getD words w)
+  exact h.trans (congrFun outputWeights_fold _).symm
+
+theorem keccakInputSliceWeights_eq (rho slots : Array EW) :
+    (Model.keccakInputSliceWeights rho slots).toList.map EW.toE =
+      Verifier.keccakInputSliceWeights (rho.toList.map EW.toE) (slots.toList.map EW.toE) :=
+  keccakWindowWeights_eq _ _ _ _ _ _ fun v win ↦ by
+    rw [EW.toE_mul, toE_getD, toE_getD]
 
 /-! ## `keccakFirstClaim` -/
 
-theorem toE_ofK_shift {k : ℕ} (hk : k < 64) :
-    (EW.ofK ((1 : UInt64) <<< k.toUInt64)).toE = Verifier.eOfNat (2 ^ k) := by
-  have h : (1 : UInt64) <<< k.toUInt64 = (2 ^ k).toUInt64 := by
-    rw [← UInt64.toNat_inj, UInt64.toNat_shiftLeft, UInt64.toNat_ofNat', UInt64.toNat_ofNat',
-      Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega), Nat.mod_eq_of_lt hk]
-    simp [Nat.shiftLeft_eq]
-  rw [h, ← EW.toE_ofNat]
-  rfl
-
-theorem keccakFirstClaim_eq (inst segment lanePoint output : Array EW) (committed : EW) :
-    (Model.keccakFirstClaim inst segment lanePoint output committed).toSpec =
+theorem keccakFirstClaim_eq (inst segment : Array EW) (output : Array EW × EW)
+    (committed : EW) :
+    (Model.keccakFirstClaim inst segment output committed).toSpec =
       Verifier.keccakFirstClaim (inst.toList.map EW.toE) (segment.toList.map EW.toE)
-        (lanePoint.toList.map EW.toE) (output.toList.map EW.toE) committed.toE := by
+        (output.1.toList.map EW.toE, output.2.toE) committed.toE := by
   unfold Model.keccakFirstClaim Verifier.keccakFirstClaim KeccakClaimW.toSpec
-  dsimp only
-  simp only [Verifier.KeccakClaim.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [EW.toE_add, EW.toE_mul, toE_getD, toList_map_eqKernel, toE_dot, toList_extract_zero,
-      List.map_take, toList_map_eqKernel]
-  · rw [toList_map_eqKernel, toList_extract_zero, List.map_take]
-  · rw [Array.toList_append, List.map_append, toList_extract_size, List.map_drop]
-  · rw [Array.toList_map, Array.toList_range, List.map_map]
-    refine List.map_congr_left fun j _ ↦ ?_
-    rw [Function.comp_apply, EW.toE_mul, toE_getD, toList_map_eqKernel,
-      toE_ofK_shift (Nat.mod_lt _ (by decide))]
+  simp only [EW.toE_add, EW.toE_mul, toE_getD, toList_map_eqKernel, toList_extract_zero,
+    List.map_take, Array.toList_append, List.map_append, toList_extract_size, List.map_drop]
 
 /-! ## The layer's sums -/
 

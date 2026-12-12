@@ -14,7 +14,7 @@ public import NativeVm.Model.Verify
 Each function uses the stack below SP (`<fn>Stack` bytes, its callees' included; `StackOk` in its
 precondition) and returns with the callee-saved registers and SP kept, no byte
 changed outside its output and that stack (`stackBelow`). Those that permute read the round
-constants, 192 bytes at `NativeRustcVmArm.Vm.Symbols.rodata1Label` (`RcAt`). A state, a digest and a slice of `u64` are their
+constants at `rcAddr` (`RcAt`). A state, a digest and a slice of `u64` are their
 words end to end, little-endian (`NativeRustcVm.WordsAt`). Results are the model's
 (`NativeVm.Model`):
 
@@ -44,7 +44,7 @@ section
 variable [Labels]
 
 /-- The address of the round constants. -/
-def rcAddr : BitVec 64 := (label NativeRustcVmArm.Vm.Symbols.rodata1Label).toBitVec
+def rcAddr : BitVec 64 := (label NativeRustcVmArm.Vm.Symbols.rodata3Label).toBitVec
 
 /-- The round constants are at their label, apart from the `n` bytes below SP. -/
 def RcAt (m : MachineData) (n : Nat) : Prop :=

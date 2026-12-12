@@ -49,12 +49,12 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlen : tval [(base m0 F, F + 0), (NativeRustcVmArm.rodataAddr .tables, 240)] m (.load 0 152 8) =
       (gf m0 (BA L rows bl) j).size.toUInt64 := tval_load rfl hg.len
   have hsize := hg.len_le
-  change (gf m0 (BA L rows bl) j).size ≤ 148 at hsize
+  change (gf m0 (BA L rows bl) j).size ≤ 241 at hsize
   have hcmp : SBool.eval (Env.ofMachine m [(base m0 F, F + 0), (NativeRustcVmArm.rodataAddr .tables, 240)])
-      (.cmp .ult .W64 (.load 0 152 8) (.lit 149)) = true := by
+      (.cmp .ult .W64 (.load 0 152 8) (.lit 242)) = true := by
     have he := congrArg UInt64.toBitVec hlen
     change (Sym.load 0 152 8).eval _ = _ at he
-    rw [cmp_ult_lit _ he (by decide : 149 < 2 ^ 64)]
+    rw [cmp_ult_lit _ he (by decide : 242 < 2 ^ 64)]
     simp only [Nat.toUInt64, UInt64.toNat_ofNat_of_lt'
       (by unfold UInt64.size; omega : (gf m0 (BA L rows bl) j).size < UInt64.size)]
     simp only [decide_eq_true_eq]
@@ -68,7 +68,7 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hs : m0.regs.X2.toNat < (sta SL m0 (BA L rows bl) Fm j).1[(blk (BA L rows bl) j).owner].size := by
     rw [hrow _ ho]
     exact h.side
-  refine St.runCall h (A := 0) (sz := [12096, 240]) rfl
+  refine St.runCall h (A := 0) (sz := [11824, 240]) rfl
     (b31_in_code.trans hp.1 (by simp [b31])) run_b31 hst.fr hh hwf (matchT h hj hst) rfl
     (by decide) (D' := Tkept) (E := Tnew) (by decide) (by decide)
     (fun st hm' p hp' ↦ ?_) (N' := formBufAddScaledStack) (lo := 0) (n := 0) le_as
@@ -96,14 +96,14 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       change (st.regs.getXReg .X0).toBitVec = _
       rw [hm'.regs .X0 _ rfl]
       change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X20).eval _)
-        (BitVec.ofNat 64 17784)) ((Sym.load 0 56 8).eval _) = _
+        (BitVec.ofNat 64 17376)) ((Sym.load 0 56 8).eval _) = _
       rw [howner, Holds.evc hh (s := .load 0 56 8) (i := 22) (by decide)]
       rw [TT_sv (by decide)]
       change BinOp.apply .add .W64 (BinOp.apply .mul .W64
-        (BitVec.ofNat 64 (blk (BA L rows bl) j).owner) (BitVec.ofNat 64 17784))
-        (m0.regs.X2 * 5928 + m0.regs.X1).toBitVec = _
+        (BitVec.ofNat 64 (blk (BA L rows bl) j).owner) (BitVec.ofNat 64 17376))
+        (m0.regs.X2 * 5792 + m0.regs.X1).toBitVec = _
       simpa only [BinOp.apply, low_W64, ext_W64, UInt64.toBitVec_add, UInt64.toBitVec_mul,
-        show (5928 : UInt64).toBitVec = 5928#64 by decide +kernel] using
+        show (5792 : UInt64).toBitVec = 5792#64 by decide +kernel] using
         slot_addr (a := m0.regs.X1.toBitVec) (x2 := m0.regs.X2.toBitVec)
           (o := (blk (BA L rows bl) j).owner) (s := m0.regs.X2.toNat) rfl
     have e1 : st.regs.X1.toBitVec = base m0 F + BitVec.ofNat 64 160 := by
@@ -117,19 +117,19 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       change ((Sym.load 0 152 8).eval _).toNat = _ at he
       rw [he]
       exact UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
-    have e3 : st.regs.X3 = (tsl SL m0 j).c0 := argv (sz := [12096, 240]) rfl hh hm'
+    have e3 : st.regs.X3 = (tsl SL m0 j).c0 := argv (sz := [11824, 240]) rfl hh hm'
       (r := .X3) (a := 94) (by decide)
-    have e4 : st.regs.X4 = (tsl SL m0 j).c1 := argv (sz := [12096, 240]) rfl hh hm'
+    have e4 : st.regs.X4 = (tsl SL m0 j).c1 := argv (sz := [11824, 240]) rfl hh hm'
       (r := .X4) (a := 95) (by decide)
   · have hbuf := NativeRustcVm.Tables.FormBufAt.of_same hg
-      (same_block (F_le h) hm' hwf (o := 152) (n := 5928) (by decide) (by decide))
+      (same_block (F_le h) hm' hwf (o := 152) (n := 5792) (by decide) (by decide))
     have hforms := forms_wrOk h (.inl rfl) hm' hwf (by decide) hG
     have hterms := hbuf.terms
     change TermsAt st.dmem ((base m0 F + BitVec.ofNat 64 152) + BitVec.ofNat 64 8) _ at hterms
     rw [NativeRustcVm.addr_add_add] at hterms
     have ht : InOk st (base m0 F + BitVec.ofNat 64 160) (termBytes * (gf m0 (BA L rows bl) j).size)
         formBufAddScaledStack := Bus.local_ok h.stack le_as
-      (by change 160 + 40 * (gf m0 (BA L rows bl) j).size ≤ F; change 160 + 40 * (gf m0 (BA L rows bl) j).size ≤ 12096; omega)
+      (by change 160 + 24 * (gf m0 (BA L rows bl) j).size ≤ F; change 160 + 24 * (gf m0 (BA L rows bl) j).size ≤ 11824; omega)
       hst'.fr.kept hst'.fr.sp
     refine ⟨hst'.fr.stackOk h.stack (by decide) le_as, e2, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e0, slotOf_eq ho hs]
@@ -146,7 +146,7 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       exact ht.2
     · rw [e0, e1, e2]
       exact NativeRustcVm.Apart.symm (in_frame h hok.2 (by
-        change 160 + 40 * (gf m0 (BA L rows bl) j).size ≤ 12096; omega))
+        change 160 + 24 * (gf m0 (BA L rows bl) j).size ≤ 11824; omega))
   · refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hh ↦ ?_, hq.2.2⟩
     rw [e0] at hh
     exact hh.elim (fun hq ↦ .inr (.inr (slot_out h hol hq))) .inl
@@ -161,7 +161,7 @@ theorem turn31 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.SameOutside.mono hq.2.1 fun q hh ↦ by
         rw [e0] at hh
         exact hh.elim (fun hq ↦ .inr (.inr (slot_out h hol hq))) .inl
-    have hb := (same_block (F_le h) hm' hwf (o := 152) (n := 5928) (by decide) (by decide)).trans
+    have hb := (same_block (F_le h) hm' hwf (o := 152) (n := 5792) (by decide) (by decide)).trans
       (same_call hst'.fr.sp (by have := h.stack.2.1; have := le_as; omega) (outs_frame h) hch
         (by decide) (by decide) (.inr (by decide)))
     have hforms := forms_wrOk h (.inl rfl) hm' hwf (by decide) hG

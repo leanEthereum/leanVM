@@ -96,26 +96,6 @@ theorem wordsAt_keep {d d' : DataMem} {R : BitVec 64 → Prop} {a : BitVec 64} {
 theorem Mapped.kept {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n)
     (hk : Kept d d') : Mapped d' a n := fun i hi ↦ hk _ (h i hi)
 
-/-- Five regions pairwise apart. -/
-theorem disjoint_five {r₁ r₂ r₃ r₄ r₅ : NativeRustcVm.Region}
-    (h12 : NativeRustcVm.Apart r₁.addr r₁.size r₂.addr r₂.size)
-    (h13 : NativeRustcVm.Apart r₁.addr r₁.size r₃.addr r₃.size)
-    (h14 : NativeRustcVm.Apart r₁.addr r₁.size r₄.addr r₄.size)
-    (h15 : NativeRustcVm.Apart r₁.addr r₁.size r₅.addr r₅.size)
-    (h23 : NativeRustcVm.Apart r₂.addr r₂.size r₃.addr r₃.size)
-    (h24 : NativeRustcVm.Apart r₂.addr r₂.size r₄.addr r₄.size)
-    (h25 : NativeRustcVm.Apart r₂.addr r₂.size r₅.addr r₅.size)
-    (h34 : NativeRustcVm.Apart r₃.addr r₃.size r₄.addr r₄.size)
-    (h35 : NativeRustcVm.Apart r₃.addr r₃.size r₅.addr r₅.size)
-    (h45 : NativeRustcVm.Apart r₄.addr r₄.size r₅.addr r₅.size) :
-    NativeRustcVm.Disjoint [r₁, r₂, r₃, r₄, r₅] := by
-  refine .cons ?_ (.cons ?_ (.cons ?_ (.cons ?_ (.cons ?_ .nil)))) <;> intro r hr <;>
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  · rcases hr with rfl | rfl | rfl | rfl <;> assumption
-  · rcases hr with rfl | rfl | rfl <;> assumption
-  · rcases hr with rfl | rfl <;> assumption
-  · subst hr; assumption
-
 /-- Four regions pairwise apart. -/
 theorem disjoint_four {r₁ r₂ r₃ r₄ : NativeRustcVm.Region}
     (h12 : NativeRustcVm.Apart r₁.addr r₁.size r₂.addr r₂.size)

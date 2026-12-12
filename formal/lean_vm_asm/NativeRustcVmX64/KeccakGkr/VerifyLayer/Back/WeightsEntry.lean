@@ -13,7 +13,7 @@ open NativeRustcVm.Transcript (off)
 
 @[expose] public section
 
-/-- The frame's words of `weightWords` but the layer weights' address (`56`), which `b70` writes. -/
+/-- The frame's words of `weightWords` but the layer weights' address (`56`), which `b69` writes. -/
 def entryWords (m0 : MachineData) (c : KeccakClaimW) (b : EW) : List (Nat × UInt64) :=
   [(72, b.c0), (64, b.c1), (48, .ofBitVec (sA m0 + BitVec.ofNat 64 107520)),
     (80, .ofBitVec (sA m0)), (96, c.point.size.toUInt64), (104, .ofBitVec (dA m0)),
@@ -32,20 +32,20 @@ theorem weights_entry (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       ScaledFillPost)
     {d : MachineData} (h : C6 m0 a c ch b pt lp t s6 d) {R : MachineState → Prop}
     (cont : ∀ d', WHead m0 a c ch b pt lp t s6 0 d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b75Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b74Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b68Offset)⟩ := by
   have g := geo_of hpre
   have hWo := wFront_outs hpre
   have cx := ctx hpre (F := 2000) (by decide)
   have hpt : pt.size ≤ 30 := by rw [h.psz]; exact (claimPt hpre (fun _ h ↦ h) h.body).1
   have hlen : pt.toList.length ≤ 30 := by rw [Array.length_toList]; exact hpt
-  -- `b69`: `β` in the frame, `Scaled::fill(scaled, β)`.
+  -- `b68`: `β` in the frame, `Scaled::fill(scaled, β)`.
   have hwf := wf0 (pre_stack hpre) h.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset + b69.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b68Offset + b68.length)).toBitVec)
   have hm : Match (envB m0 d [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset + b69.length)).toBitVec) (fr 24) d :=
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b68Offset + b68.length)).toBitVec) (fr 24) d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g h.body hwf (blk hp b69_in_code (by simp [b69])) e69
+  refine Body.blk (o' := 16) g h.body hwf (blk hp b68_in_code (by simp [b68])) e69
     (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have hfr1 := frSame_blk (o := 1224) (n := 744) hwf hm1 (by decide +kernel)
     (by decide) (by decide +kernel)
@@ -83,8 +83,8 @@ theorem weights_entry (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hdi : reg st.data .rdi = dA m0 := (hm1.regs .rdi _ rfl).trans (fload8 hw104)
   have hsi : reg st.data .rsi = b.c0.toBitVec := (hm1.regs .rsi _ rfl).trans h.rax
   have hdx : reg st.data .rdx = b.c1.toBitVec := (hm1.regs .rdx _ rfl).trans h.rdx
-  have hr14 : reg st.data .r14 = BitVec.ofNat 64 288230376151711742 :=
-    (hm1.regs .r14 _ rfl).trans h.r14
+  have hr15 : reg st.data .r15 = BitVec.ofNat 64 288230376151711742 :=
+    (hm1.regs .r15 _ rfl).trans h.r15
   have hD := scaledArea hpre hWo hb1 (Sk := scaledFillStack) (by decide)
   refine call_then hpc1 hsf ⟨cx.stackOk (hb1.at_ hpre hWo (by decide)) (by decide),
     by rw [hdi, scaled_eq]; exact ⟨hD.1, hD.2.1⟩, by rw [hdi, scaled_eq]; exact hD.2.2⟩
@@ -106,22 +106,22 @@ theorem weights_entry (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (by rw [eqK_len h.lsz]; decide) (fun _ hq ↦ (d_apart hpre hq).2.2.2 _ _ (by rw [eqK_len h.lsz]; decide)) heq1
   have hL2 := FWs.keepR (os := [72, 64, 48, 80, 96, 104, 112, 120, 216, 224, 40, 88, 176, 184,
     192, 200]) rfl hfr2 (by decide +kernel) hL1
-  have hr14_2 := (hsv.1 .r14 rfl).trans hr14
+  have hr15_2 := (hsv.1 .r15 rfl).trans hr15
   have hmu2 := (hfr1.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu
   have hmu2 := (hfr2.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf hmu2
   have hpt2 := (hfr1.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.hpt (by omega)
   have hpt2 := (hfr2.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews hpt2 (by omega)
   obtain ⟨d2, pc2⟩ := st2
-  simp only at hpc2 hb2 hts2 hL2 hr14_2 hmu2 hpt2 heq2 hsc
+  simp only at hpc2 hb2 hts2 hL2 hr15_2 hmu2 hpt2 heq2 hsc
   subst hpc2
-  -- `b70`: the loop's registers, the layer weights' address.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset + b69.length =
-      k + NativeRustcVmX64.Vm.VerifyLayer.b70Offset from by
-    rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b69_next]]
+  -- `b69`: the loop's registers, the layer weights' address.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b68Offset + b68.length =
+      k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset from by
+    rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b68_next]]
   have hwf3 := wf0 (pre_stack hpre) hb2 (vars := fun _ ↦ 0) (ret := 0)
   have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) 0) (fr 24) d2 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 24) g hb2 hwf3 (blk hp b70_in_code (by simp [b70])) e70 nofun hm3
+  refine Body.blk (o' := 24) g hb2 hwf3 (blk hp b69_in_code (by simp [b69])) e70 nofun hm3
     (by decide +kernel) (hex0 (by decide +kernel)) fun st3 hm4 hpc4 hb4 _ ↦ ?_
   have hw80 := hL2 (80, .ofBitVec (sA m0))
     (by apply List.mem_append_left; unfold entryWords; fw_mem)
@@ -156,10 +156,10 @@ theorem weights_entry (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
           (by rw [NativeRustcVm.Transcript.off_zero]
               exact written0 g (by decide +kernel) (by decide +kernel) hw)⟩
   have hh : WHead m0 a c ch b pt lp t s6 0 st3.data :=
-    ⟨hb4, hmem, by decide, hm4.regs .r15 _ rfl, hm4.regs .r12 _ rfl,
-      (hm4.regs .r8 _ rfl).trans hl80, (hm4.regs .r14 _ rfl).trans hr14_2⟩
+    ⟨hb4, hmem, by decide, hm4.regs .r14 _ rfl, hm4.regs .rbp _ rfl,
+      (hm4.regs .r8 _ rfl).trans hl80, (hm4.regs .r15 _ rfl).trans hr15_2⟩
   simp only [PcOk] at hpc4
-  rw [lbl hp b75_in_code rfl] at hpc4
+  rw [lbl hp b74_in_code rfl] at hpc4
   exact at_pc hpc4 (cont st3.data hh)
 
 end

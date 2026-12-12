@@ -32,7 +32,7 @@ def sF : SState := init [(720, true)] (.ptr 0 0)
 /-- A swap: the elements at X9 (region 0) and X10 (region 1). -/
 def revS : SState := init [(16, false), (16, false)] .sp [(.X9, .ptr 0 0), (.X10, .ptr 1 0)]
 /-- In the frame, the bus's result (region 1) at X19. -/
-def busS : SState := init [(720, true), (108864, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def busS : SState := init [(720, true), (106416, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

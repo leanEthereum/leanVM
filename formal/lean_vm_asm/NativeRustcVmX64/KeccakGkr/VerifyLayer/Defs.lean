@@ -70,18 +70,18 @@ structure Geo (m0 : MachineData) : Prop where
   top : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   ht : (tA m0).toNat + 688 ≤ 2 ^ 64
   hc : (cA m0).toNat + 768 ≤ 2 ^ 64
-  hs : (sA m0).toNat + 205824 ≤ 2 ^ 64
+  hs : (sA m0).toNat + 144384 ≤ 2 ^ 64
   hts : (tA m0).toNat + 688 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 768 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
-  hss : (sA m0).toNat + 205824 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
+  hss : (sA m0).toNat + 144384 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
   htc : (tA m0).toNat + 688 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
-  hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (cA m0).toNat
+  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 144384 ≤ (tA m0).toNat
+  hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 144384 ≤ (cA m0).toNat
   hd : (dA m0).toNat + 22528 ≤ 2 ^ 64
   hds : (dA m0).toNat + 22528 ≤ (rspOf m0).toNat - 3232 ∨ (rspOf m0).toNat + 8 ≤ (dA m0).toNat
   htd : (tA m0).toNat + 688 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (tA m0).toNat
   hcd : (cA m0).toNat + 768 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (cA m0).toNat
-  hsd : (sA m0).toNat + 205824 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
+  hsd : (sA m0).toNat + 144384 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
 
 theorem stack_eq : verifyLayerStack = 3232 := by decide
 
@@ -116,7 +116,7 @@ theorem Geo.fa (g : Geo m0) {o : Nat} (ho : o < 2024) :
   rw [NativeRustcVm.toNat_add_ofNat (by rw [g.fbN]; omega), g.fbN]
 
 /-- An address of the scratch as a number. -/
-theorem Geo.sa (g : Geo m0) {o : Nat} (ho : o < 205824) :
+theorem Geo.sa (g : Geo m0) {o : Nat} (ho : o < 144384) :
     (sA m0 + BitVec.ofNat 64 o).toNat = (sA m0).toNat + o := by
   have := g.hs
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]

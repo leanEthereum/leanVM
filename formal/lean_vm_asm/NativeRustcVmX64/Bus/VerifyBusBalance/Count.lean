@@ -48,7 +48,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hopt : OptEWAt d.dmem (loc m0 184) (some (acc1 L w beta pt tv mem mf bf share).2))
     (hF : FormsAt d.dmem (reg m0 .rdx) (acc1 L w beta pt tv mem mf bf share).1)
     (hfits : FitsUpTo (acc1 L w beta pt tv mem mf bf share).1 2)
-    (hcount : BusLayoutWAt d.dmem (loc m0 4584) (countL L)) (tm : TailMem m0 pt d.dmem)
+    (hcount : BusLayoutWAt d.dmem (loc m0 4712) (countL L)) (tm : TailMem m0 pt d.dmem)
     (h304 : NativeRustcVm.WordAt d.dmem (loc m0 304) (tv.getD 2 0).c0)
     (h296 : NativeRustcVm.WordAt d.dmem (loc m0 296) (tv.getD 2 0).c1)
     (x14 : reg d .r14 = reg m0 .rsi)
@@ -79,21 +79,21 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hin2 := writesIn_of_mid hmid2
   have hs2 := blk_same hS hwf2 hm2 hw2 (by omega)
   have hsp2 : rspOf st2.data = loc m0 0 := fr2.frame.sp
-  have hd : ∀ {j n : Nat} {x : UInt64}, 96 ≤ j → j + n ≤ 5520 → 8 ≤ n →
+  have hd : ∀ {j n : Nat} {x : UInt64}, 96 ≤ j → j + n ≤ 5712 → 8 ≤ n →
       NativeRustcVm.WordAt d.dmem (loc m0 j) x → NativeRustcVm.WordAt st2.data.dmem (loc m0 j) x :=
     fun h1 h2 h3 hw ↦ NativeRustcVm.Layout.WordAt.of_same (hd1 ▸ hw)
       (keepB hwf2 hm2 hin2 (j := _) (n := 8) (by omega) (miss0 hw2 (by omega))) le_rfl
   have ld : ∀ {o : Nat} {x : UInt64}, NativeRustcVm.WordAt d.dmem (loc m0 o) x →
-      (frameEnv m0 st1.data 5520 [] (fun _ ↦ 0)
+      (frameEnv m0 st1.data 5712 [] (fun _ ↦ 0)
         (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b51Offset + b51.length)).toBitVec).load 0 o 8 = x.toBitVec :=
     fun hw ↦ load_loc (hd1 ▸ hw)
-  have sa : ∀ {i : Nat} {v : Sym}, 8 + 8 * i + 8 ≤ 5520 →
+  have sa : ∀ {i : Nat} {v : Sym}, 8 + 8 * i + 8 ≤ 5712 →
       (∀ t < 8, findWrite 0 (8 + 8 * i + t) (after b51 (fS 104)).mem = some (v, t)) →
-      stackArg st2.data i = v.eval (frameEnv m0 st1.data 5520 [] (fun _ ↦ 0)
+      stackArg st2.data i = v.eval (frameEnv m0 st1.data 5712 [] (fun _ ↦ 0)
         (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b51Offset + b51.length)).toBitVec) := fun hle hw ↦
     (stackArg_loc hsp2 (wordAt_write hm2 (r := 0) rfl (by omega) hw)).trans rfl
-  have e0 : stackArg st2.data 0 = loc m0 4584 :=
-    (sa (i := 0) (by omega) (wr2.find (List.Mem.head _))).trans (eval_ptr0 4584)
+  have e0 : stackArg st2.data 0 = loc m0 4712 :=
+    (sa (i := 0) (by omega) (wr2.find (List.Mem.head _))).trans (eval_ptr0 4712)
   have e1 : stackArg st2.data 1 = 8#64 :=
     sa (i := 1) (by omega) (wr2.find (List.Mem.tail _ (List.Mem.head _)))
   have e2 : stackArg st2.data 2 = 0#64 :=
@@ -129,7 +129,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hnsz : pt.size.toUInt64.toBitVec.toNat = pt.size := by
     rw [UInt64.toNat_toBitVec]
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
-  have hle : 5520 - 0 + accumulateSideStack ≤ NN := le_acc
+  have hle : 5712 - 0 + accumulateSideStack ≤ NN := le_acc
   have hR := cal_ro h fr2 (by omega) hle
   have tm2 : TailMem m0 pt st2.data.dmem := tm.of_keep (hd1 ▸ keepIv_block hwf2 hm2 hin2
     (W0.reg0 hw2) (by decide) (by decide))
@@ -141,19 +141,19 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [Array.length_toList] at this
     rw [this]
   obtain ⟨rows, -, -, -, hbb⟩ := (pre_lay h).rows
-  have hlen : (sideBlocks 2).length = 45 := by decide +kernel
-  have hcount2 : BusLayoutWAt st2.data.dmem (loc m0 4584) (countL L) :=
-    BusLayoutWAt.of_same hcount (hd1 ▸ keepB hwf2 hm2 hin2 (j := 4584) (n := 888) (by omega)
+  have hlen : (sideBlocks 2).length = 49 := by decide +kernel
+  have hcount2 : BusLayoutWAt st2.data.dmem (loc m0 4712) (countL L) :=
+    BusLayoutWAt.of_same hcount (hd1 ▸ keepB hwf2 hm2 hin2 (j := 4712) (n := 952) (by omega)
       (miss0 hw2 (by omega)))
   have hcs2 : (countL L).tables.size = (sideBlocks 2).length := by
     have e := sideOf_eq hbb 2
     rw [show sideOf L 2 = L.count from rfl] at e
     rw [busLayout_tables_size, ← e]
     simp
-  have hbusF : ∀ {x : Mem 64}, NativeRustcVm.SameOutside d.dmem x (NativeRustcVm.InRange (fb m0) 5520) →
+  have hbusF : ∀ {x : Mem 64}, NativeRustcVm.SameOutside d.dmem x (NativeRustcVm.InRange (fb m0) 5712) →
       Same d.dmem x (reg m0 .rdx) formsBytes := fun hs ↦ Same.of_sameOutside hs fun j hj hq ↦ by
-    have hfj : j < 106704 := hj
-    have := bus_notLoc h (o := j) (n := 1) (j := 0) (l := 5520) (by omega) (by omega)
+    have hfj : j < 104256 := hj
+    have := bus_notLoc h (o := j) (n := 1) (j := 0) (l := 5712) (by omega) (by omega)
       (q := off (reg m0 .rdx) j) (NativeRustcVm.inRange_self (by omega))
     rw [show loc m0 0 = fb m0 from off_zero _] at this
     exact this hq
@@ -177,7 +177,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.Apart.mono hbr (Nat.le_refl _) (by omega) (Nat.le_refl _) (Nat.le_refl _)⟩
   simp only [PcOk] at hpc2
   refine accCall h hacc fr2 hpc2 (side := 2) (by omega) (it := .countBlocks) rfl (by simp)
-    (o := 624) (ol := 4584) (by omega) (by omega) (by omega) (by omega) hcount2 hcs2 hF2 hfits
+    (o := 624) (ol := 4712) (by omega) (by omega) (by omega) (by omega) hcount2 hcs2 hF2 hfits
     x0 x1 (by rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx]; rfl)
     (by rw [show reg st2.data .rcx = _ from hm2.regs .rcx _ hrcx]; rfl)
     (by rw [show reg st2.data .r8 = _ from hm2.regs .r8 _ hr8, hlen]; rfl) x5 e0
@@ -234,7 +234,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨-, ht2⟩ := hopt3
   rw [ewAt_iff, off_off] at ht2
   have hall : NativeRustcVm.SameOutside d.dmem st4.data.dmem (fun q ↦
-      NativeRustcVm.InRange (fb m0) 5520 q ∨
+      NativeRustcVm.InRange (fb m0) 5712 q ∨
         (NativeRustcVm.InRange (stackBelow st2.data accumulateSideStack) accumulateSideStack q ∨
           (NativeRustcVm.InRange (loc m0 624) 24 q ∨
             NativeRustcVm.InRange (reg m0 .rdx) formsBytes q))) := by
@@ -242,7 +242,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     exact hs2.trans hs3
   have hkept : Kept d.dmem st4.data.dmem := by
     rw [hd4, ← hd1]; exact kept_trans (hm2.kept hwf2) hk3
-  have hX : ∀ q, (NativeRustcVm.InRange (fb m0) 5520 q ∨
+  have hX : ∀ q, (NativeRustcVm.InRange (fb m0) 5712 q ∨
       (NativeRustcVm.InRange (stackBelow st2.data accumulateSideStack) accumulateSideStack q ∨
         (NativeRustcVm.InRange (loc m0 624) 24 q ∨
           NativeRustcVm.InRange (reg m0 .rdx) formsBytes q))) →

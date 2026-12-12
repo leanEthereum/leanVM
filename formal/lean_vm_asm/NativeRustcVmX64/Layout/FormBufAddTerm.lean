@@ -7,9 +7,9 @@ public import NativeRustcVmX64.Code.Vm.FormBufAddTerm.Names
 /-!
 # `FormBuf::add_term` on x86-64
 
-`b0` reads the count `n` (at most `148`, so its `ja` is not taken); the prologue `b1` pushes
-RBX, R12-R15 and reads `t`'s degree `d`; no terms: on to `.L12`. The search (`.L5`, `Head j`)
-compares term `j`'s degree with `d` (`b5`), then its columns with `t`'s, one word a turn (`.L7`,
+`b0` reads the count `n` (at most `241`, so its `ja` is not taken); the prologue `b1` pushes
+RBP, R15, R14, R12 and RBX and reads `t`'s degree `d`; no terms: on to `.L12`. The search (`.L5`,
+`Head j`) compares term `j`'s degree with `d` (`b5`), then its 16-bit columns (`.L7`,
 `Inner j c`: `b7`, `b8`); a mismatch goes on to the next term (`.L9`, `b4`). A term with `t`'s
 columns gets `c` added to its coefficient (`.L13`, `b11`: `found`); past the last term (`.L10`,
 `b12`), the term is appended (`.L12`, `b14`: `push`) if there is room, else AL = `0` (`b13`). The
@@ -25,7 +25,7 @@ open NativeRustcVm.Layout NativeRustcVmX64.Layout.Forms
 open NativeRustcVmX64.Transcript (after after_eq exec_after infix_of Frame frameEnv)
 open NativeRustcVmX64.Arrays (pc_cond regs_eq_of keepsRegs)
 open NativeRustcVm.Transcript (off)
-open NativeRustcVm (WordAt EWAt)
+open NativeRustcVm (WordAt EWAt shortBytes length_wordBytes)
 
 public section
 
@@ -52,6 +52,45 @@ theorem addr_beq {b : BitVec 64} {x y : Nat} (hx' : x < 2 ^ 64) (hy' : y < 2 ^ 6
     omega
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
+
+private theorem shortBytes_eq (a : Nat) :
+    shortBytes a = (List.range 2).map (byteOf (BitVec.ofNat 64 a)) := by
+  have h := Hasher.wordBytes_ofBitVec (BitVec.ofNat 64 a)
+  change NativeRustcVm.wordBytes a.toUInt64 = _ at h
+  rw [shortBytes, h]
+  rfl
+
+private theorem load_short {env : Env} {r o a : Nat} (ha : a < 2 ^ 16)
+    (h : NativeRustcVm.BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (shortBytes a)) :
+    env.load r o 2 = BitVec.ofNat 64 a := by
+  rw [Env.load_of_bytesAt (by simp [shortBytes, length_wordBytes]) h, shortBytes_eq]
+  have hbytes := ofBytes_byteOf (BitVec.ofNat 64 a) 0 2
+  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one, BitVec.toNat_ofNat] at hbytes
+  rw [hbytes, BitVec.ofInt_natCast, Nat.mod_eq_of_lt (by omega : a < 2 ^ 64),
+    Nat.mod_eq_of_lt ha]
+
+private theorem trunc16_nat {a : Nat} (ha : a < 2 ^ 16) :
+    UnOp.apply .trunc .W16 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
+  apply BitVec.eq_of_toNat_eq
+  simp [UnOp.apply, low, ext, BitVec.toNat_ofNat]
+  omega
+
+private theorem trunc32_nat {a : Nat} (ha : a < 2 ^ 32) :
+    UnOp.apply .trunc .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
+  apply BitVec.eq_of_toNat_eq
+  simp [UnOp.apply, low, ext, BitVec.toNat_ofNat]
+  omega
+
+private theorem zext16_nat {a : Nat} (ha : a < 2 ^ 16) :
+    UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
+  apply BitVec.eq_of_toNat_eq
+  simp [UnOp.apply, low, ext, BitVec.toNat_ofNat]
+  omega
+
+private theorem cmp16_small {a : Nat} (ha : a ≤ 2) :
+    CmpOp.apply .ult .W16 (BitVec.ofNat 64 a) (BitVec.ofNat 64 3) = true := by
+  simp [CmpOp.apply, low, BitVec.ult]
+  omega
 
 /-- Sub-ranges of two apart ranges are apart. -/
 theorem apart_offs {a c : BitVec 64} {N M o n o' n' : Nat} (h : NativeRustcVm.Apart a N c M)
@@ -83,13 +122,13 @@ structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
   stack : StackOk m0 40
   form : FormBufAt m0.dmem (bb m0) f
   term : TermWAt m0.dmem (pp m0) t
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 5928
-  bn : NativeRustcVm.NoWrap (bb m0) 5928
-  bo : NativeRustcVm.Apart (bb m0) 5928 (fb m0) (40 + 8)
-  pm : NativeRustcVm.Mapped m0.dmem (pp m0) 40
-  pn : NativeRustcVm.NoWrap (pp m0) 40
-  po : NativeRustcVm.Apart (pp m0) 40 (fb m0) (40 + 8)
-  apart : NativeRustcVm.Apart (bb m0) 5928 (pp m0) 40
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 5792
+  bn : NativeRustcVm.NoWrap (bb m0) 5792
+  bo : NativeRustcVm.Apart (bb m0) 5792 (fb m0) (40 + 8)
+  pm : NativeRustcVm.Mapped m0.dmem (pp m0) 24
+  pn : NativeRustcVm.NoWrap (pp m0) 24
+  po : NativeRustcVm.Apart (pp m0) 24 (fb m0) (40 + 8)
+  apart : NativeRustcVm.Apart (bb m0) 5792 (pp m0) 24
 
 theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddTermPre f t m0) :
     Facts f t m0 := by
@@ -97,20 +136,20 @@ theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddT
   exact ⟨hS, hF, hT, bm, bn, bo, pm, pn, po, hA⟩
 
 theorem Facts.size_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    f.size ≤ 148 := h.form.len_le
+    f.size ≤ 241 := h.form.len_le
 
 theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     t.cols.size ≤ 2 := h.term.degree_le
 
 theorem Facts.bnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    (bb m0).toNat + 5928 ≤ 2 ^ 64 := h.bn
+    (bb m0).toNat + 5792 ≤ 2 ^ 64 := h.bn
 
 theorem Facts.fnw {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     NativeRustcVm.NoWrap (fb m0) (40 + 8) := Transcript.frame_noWrap h.stack le_rfl
 
 /-- A sub-range of the buffer is apart from the frame. -/
 theorem Facts.bfr {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) {o n : Nat}
-    (hon : o + n ≤ 5928) (hn : 0 < n) :
+    (hon : o + n ≤ 5792) (hn : 0 < n) :
     NativeRustcVm.Apart (fb m0) (40 + 8) (bb m0 + BitVec.ofNat 64 o) n := by
   have := apart_offs (o' := 0) (n' := 48) h.bo h.bn h.fnw hon (by omega) hn (by omega)
   rw [BitVec.add_zero] at this
@@ -118,7 +157,7 @@ theorem Facts.bfr {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) 
 
 /-- The term is apart from the frame. -/
 theorem Facts.pfr {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    NativeRustcVm.Apart (fb m0) (40 + 8) (pp m0) 40 := Transcript.Apart.symm' h.po
+    NativeRustcVm.Apart (fb m0) (40 + 8) (pp m0) 24 := Transcript.Apart.symm' h.po
 
 /-- **The body's registers and memory**: the frame, memory as at the entry outside the pushes,
 the arguments, the count, the end of the terms, `t`'s degree. -/
@@ -130,14 +169,14 @@ structure Ctx (f : FormW) (t : TermW) (m0 st : MachineData) : Prop where
   rdx : reg st .rdx = reg m0 .rdx
   rcx : reg st .rcx = reg m0 .rcx
   rax : reg st .rax = BitVec.ofNat 64 f.size
-  r8 : reg st .r8 = bb m0 + BitVec.ofNat 64 (8 + 40 * f.size)
+  r8 : reg st .r8 = bb m0 + BitVec.ofNat 64 (8 + 24 * f.size)
   r9 : reg st .r9 = BitVec.ofNat 64 t.cols.size
 
-/-- **The search's registers**: `t`'s columns (R11), its degree (RBX), `8` (R14). -/
+/-- **The search's registers**: `t`'s columns (R11), `2` (RBX), and the degree (R14). -/
 structure Srch (f : FormW) (t : TermW) (m0 st : MachineData) : Prop extends Ctx f t m0 st where
-  r11 : reg st .r11 = pp m0 + BitVec.ofNat 64 8
-  rbx : reg st .rbx = BitVec.ofNat 64 t.cols.size
-  r14 : reg st .r14 = BitVec.ofNat 64 8
+  r11 : reg st .r11 = pp m0 + BitVec.ofNat 64 2
+  rbx : reg st .rbx = BitVec.ofNat 64 2
+  r14 : reg st .r14 = BitVec.ofNat 64 t.cols.size
 
 /-- A quiet block keeps the context. -/
 theorem Ctx.quiet [Labels] {f : FormW} {t : TermW} {m0 st st' : MachineData}
@@ -182,8 +221,8 @@ theorem Facts.wf0 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
 
 /-- Term `j`'s region. -/
 theorem Facts.wf1 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 148) :
-    (frameEnv m0 st 40 [(bb m0 + BitVec.ofNat 64 (8 + 40 * j), 40)]).WF :=
+    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 241) :
+    (frameEnv m0 st 40 [(bb m0 + BitVec.ofNat 64 (8 + 24 * j), 24)]).WF :=
   hF.wf hk (by
       intro x hx
       simp only [List.mem_singleton] at hx
@@ -193,8 +232,8 @@ theorem Facts.wf1 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
 
 /-- Term `j`'s and `t`'s regions. -/
 theorem Facts.wf2 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 148) :
-    (frameEnv m0 st 40 [(bb m0 + BitVec.ofNat 64 (8 + 40 * j), 40), (pp m0, 40)]).WF :=
+    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 241) :
+    (frameEnv m0 st 40 [(bb m0 + BitVec.ofNat 64 (8 + 24 * j), 24), (pp m0, 24)]).WF :=
   hF.wf hk (by
       intro x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -202,19 +241,19 @@ theorem Facts.wf2 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
       · exact ⟨hF.bm.sub (by omega), hF.bn.sub (by omega)⟩
       · exact ⟨hF.pm, hF.pn⟩)
     (Transcript.pairwise3 (hF.bfr (by omega) (by omega)) hF.pfr (by
-      have := apart_offs (o := 8 + 40 * j) (n := 40) (o' := 0) (n' := 40) hF.apart hF.bn hF.pn
+      have := apart_offs (o := 8 + 24 * j) (n := 24) (o' := 0) (n' := 24) hF.apart hF.bn hF.pn
         (by omega) (by omega) (by omega) (by omega)
       rwa [BitVec.add_zero] at this))
 
 /-- Term `j` of the buffer, in a body's memory. -/
 theorem Ctx.termAt {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0)
     (hc : Ctx f t m0 st) {j : Nat} (hj : j < f.size) :
-    TermWAt st.dmem (bb m0 + BitVec.ofNat 64 (8 + 40 * j)) f[j] := by
+    TermWAt st.dmem (bb m0 + BitVec.ofNat 64 (8 + 24 * j)) f[j] := by
   have := hF.form.terms j hj
   rw [term_addr] at this
   have hn := hF.size_le
   refine TermWAt.of_same this fun i hi ↦ hc.same _ fun h ↦ ?_
-  have ha := hF.bfr (o := 8 + 40 * j + i) (n := 1) (by unfold termBytes at hi; omega) (by omega)
+  have ha := hF.bfr (o := 8 + 24 * j + i) (n := 1) (by unfold termBytes at hi; omega) (by omega)
   have hfn := hF.fnw
   unfold NativeRustcVm.NoWrap at hfn
   unfold NativeRustcVm.Apart at ha
@@ -228,7 +267,7 @@ theorem Ctx.tAt {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0
   refine TermWAt.of_same hF.term fun i hi ↦ hc.same _ fun h ↦ ?_
   have ha := hF.pfr
   have hfn := hF.fnw
-  have hpn : (pp m0).toNat + 40 ≤ 2 ^ 64 := hF.pn
+  have hpn : (pp m0).toNat + 24 ≤ 2 ^ 64 := hF.pn
   unfold NativeRustcVm.NoWrap at hfn
   unfold NativeRustcVm.Apart at ha
   unfold termBytes at hi
@@ -253,14 +292,14 @@ structure Head (f : FormW) (t : TermW) (m0 : MachineData) (j : Nat) (st : Machin
     extends Srch f t m0 st where
   lt : j < f.size
   ne : ∀ j' (hj : j' < j), (f[j']'(Nat.lt_trans hj lt)).cols ≠ t.cols
-  r10 : reg st .r10 = bb m0 + BitVec.ofNat 64 (8 + 40 * j)
+  r10 : reg st .r10 = bb m0 + BitVec.ofNat 64 (8 + 24 * j)
 
 /-- **At `.L9`**: terms up to `j` have other columns. -/
 structure Next (f : FormW) (t : TermW) (m0 : MachineData) (j : Nat) (st : MachineData) : Prop
     extends Srch f t m0 st where
   lt : j < f.size
   ne : ∀ j' (hj : j' < j + 1), (f[j']'(Nat.lt_of_lt_of_le hj lt)).cols ≠ t.cols
-  r10 : reg st .r10 = bb m0 + BitVec.ofNat 64 (8 + 40 * j)
+  r10 : reg st .r10 = bb m0 + BitVec.ofNat 64 (8 + 24 * j)
 
 /-- **The columns' comparison** `.L7`: term `j` has `t`'s degree, its first `c` columns are
 `t`'s. -/
@@ -270,7 +309,7 @@ structure Inner (f : FormW) (t : TermW) (m0 : MachineData) (j c : Nat) (st : Mac
   le : c ≤ t.cols.size
   pre : ∀ c' (hc : c' < c), (f[j]'lt).cols[c']'(by rw [deg]; omega) = t.cols[c']'(by omega)
   r12 : reg st .r12 = BitVec.ofNat 64 c
-  r15 : reg st .r15 = bb m0 + BitVec.ofNat 64 (8 + 40 * j + 8)
+  r15 : reg st .r15 = bb m0 + BitVec.ofNat 64 (8 + 24 * j + 2)
 
 /-- What the function leaves before its epilogue: the frame, AL and memory as the contract
 says. -/
@@ -337,10 +376,10 @@ theorem ptr_eval [Labels] {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 
     (Sym.ptr i (o : Int)).eval (Env.ofMachine m rs vars ret) = b + BitVec.ofNat 64 o := by
   rw [Sym.eval, Env.base_ofMachine m rs vars ret hb, BitVec.ofInt_natCast]
 
-/-- **No room**: `b13` sets AL = `0`; the model's form has `149` terms. -/
+/-- **No room**: `b13` sets AL = `0`; the model's form has `242` terms. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b13Offset)) (hc : Ctx f t m0 st.data)
-    (hn : f.size = 148) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
+    (hn : f.size = 241) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
     Eventually (step1 Host.exe) (Post f t m0) st := by
   have hwf := hF.wf0 hc.frame.kept (st := st.data)
   have hm : Match (frameEnv m0 st.data 40 []) regsS st.data :=
@@ -349,7 +388,7 @@ theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hq, hax⟩ := after_eq run_b13 ▸ b13_facts
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf hq.2
-  have hsize : (FormW.addTerm f t.cols (cc m0)).size = 149 := by
+  have hsize : (FormW.addTerm f t.cols (cc m0)).size = 242 := by
     rw [addTerm_none hne, Array.size_push, hn]
   simp only [PcOk] at hpc'
   refine finish hp hF (hpc'.trans (hp.label NativeRustcVmX64.Vm.FormBufAddTerm.label_15_at))
@@ -365,23 +404,23 @@ theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 /-- **Room, a new monomial**: `b14` appends the term, the count plus one. -/
 theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b14Offset)) (hc : Ctx f t m0 st.data)
-    (hlt : f.size < 148) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
+    (hlt : f.size < 241) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
     Eventually (step1 Host.exe) (Post f t m0) st := by
   have hb := hF.bnat
   set n := f.size with hn
-  set u := bb m0 + BitVec.ofNat 64 (8 + 40 * n) with hu
+  set u := bb m0 + BitVec.ofNat 64 (8 + 24 * n) with hu
   have hk := hc.frame.kept
-  let rest : List (BitVec 64 × Nat) := [(u, 40), (pp m0, 40), (bb m0, 8)]
-  have a12 : NativeRustcVm.Apart u 40 (pp m0) 40 := by
-    have := apart_offs (o := 8 + 40 * n) (n := 40) (o' := 0) (n' := 40) hF.apart hF.bn hF.pn
+  let rest : List (BitVec 64 × Nat) := [(u, 24), (pp m0, 24), (bb m0, 8)]
+  have a12 : NativeRustcVm.Apart u 24 (pp m0) 24 := by
+    have := apart_offs (o := 8 + 24 * n) (n := 24) (o' := 0) (n' := 24) hF.apart hF.bn hF.pn
       (by omega) (by omega) (by omega) (by omega)
     rwa [BitVec.add_zero] at this
-  have a13 : NativeRustcVm.Apart u 40 (bb m0) 8 := by
-    have := NativeRustcVm.apart_of_le (a := bb m0) (N := 5928) (o := 8 + 40 * n) (n := 40)
+  have a13 : NativeRustcVm.Apart u 24 (bb m0) 8 := by
+    have := NativeRustcVm.apart_of_le (a := bb m0) (N := 5792) (o := 8 + 24 * n) (n := 24)
       (o' := 0) (n' := 8) hF.bn (by omega) (by omega) (by omega)
     rwa [BitVec.add_zero] at this
-  have a23 : NativeRustcVm.Apart (pp m0) 40 (bb m0) 8 := by
-    have := apart_offs (o := 0) (n := 8) (o' := 0) (n' := 40) hF.apart hF.bn hF.pn
+  have a23 : NativeRustcVm.Apart (pp m0) 24 (bb m0) 8 := by
+    have := apart_offs (o := 0) (n := 8) (o' := 0) (n' := 24) hF.apart hF.bn hF.pn
       (by omega) (by omega) (by omega) (by omega)
     rw [BitVec.add_zero, BitVec.add_zero] at this
     exact Transcript.Apart.symm' this
@@ -407,24 +446,24 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
         Transcript.known_ptr rfl hc.rdi, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b14_in_code (by simp [b14]) hp) run_b14 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
-  obtain ⟨hmid, hw, hwc, hw0, hw8, hw16, hw24, hw32⟩ := after_eq run_b14 ▸ b14_facts
+  obtain ⟨hmid, hw, hwc, hw0, hwcols, hw8, hw16⟩ := after_eq run_b14 ▸ b14_facts
   have hf' := Frame.of_block hc.frame hwf hm' hmid slots_le
   have hadd := addTerm_none (c := cc m0) hne
   have hsize : (FormW.addTerm f t.cols (cc m0)).size = n + 1 := by rw [hadd, Array.size_push]
   -- what `b14` wrote
   have hws : SameOutside st.data.dmem st'.data.dmem fun q ↦
-      InRange (bb m0 + BitVec.ofNat 64 0) 8 q ∨ InRange (bb m0 + BitVec.ofNat 64 (8 + 40 * n)) 40 q :=
+      InRange (bb m0 + BitVec.ofNat 64 0) 8 q ∨ InRange (bb m0 + BitVec.ofNat 64 (8 + 24 * n)) 24 q :=
     fun q hq ↦ hm'.get?_mem0 hwf fun hW ↦ hq (by
-      obtain ⟨e, he, hin⟩ := written_in hwf (rs := [(1, 40), (3, 8)])
+      obtain ⟨e, he, hin⟩ := written_in hwf (rs := [(1, 24), (3, 8)])
         (by
           intro e he
           simp only [List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl
-          · exact ⟨40, rfl, le_rfl⟩
+          · exact ⟨24, rfl, le_rfl⟩
           · exact ⟨8, rfl, le_rfl⟩)
         (fun w hw' ↦ by
           rcases hw w hw' with ⟨h1, h2⟩ | ⟨h1, h2⟩
-          · exact ⟨(1, 40), by simp, h1, h2⟩
+          · exact ⟨(1, 24), by simp, h1, h2⟩
           · exact ⟨(3, 8), by simp, h1, h2⟩) hW
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl
@@ -439,35 +478,34 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     rw [show st.data.regs.get64 .rax = reg st.data .rax from rfl, hc.rax, toBitVec_toUInt64,
       BitVec.ofNat_add]
   have hT := hc.tAt hF
-  have hld : ∀ {o : Nat} {w : UInt64}, WordAt st.data.dmem (pp m0 + BitVec.ofNat 64 o) w →
-      (frameEnv m0 st.data 40 rest).load 2 o 8 = w.toBitVec := fun h ↦ Arrays.load_word h
-  have hwd : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 40 →
-      (∀ i < 8, findWrite 1 (o + i) (after b14 pushS).mem = some (v, i)) →
-      WordAt st'.data.dmem (u + BitVec.ofNat 64 o)
-        (UInt64.ofBitVec (v.eval (frameEnv m0 st.data 40 rest))) := fun hle hw ↦
-    Arrays.wordAt_of_write hm' (r := 1) rfl hle (after_eq run_b14 ▸ hw)
   have hnew : TermWAt st'.data.dmem u ⟨t.cols, 0 + cc m0⟩ := by
     refine ⟨hT.degree_le, ?_, hT.cols_lt, fun i hi ↦ ?_, ?_⟩
-    · have := hwd (o := 0) (by omega) hw0
-      rw [BitVec.add_zero] at this
-      convert this using 1
-      apply UInt64.toBitVec_inj.mp
-      exact hc.r9.symm
-    · have hd2 := hT.degree_le
-      have hi' : i < t.cols.size := hi
-      simp only [off]
-      rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl
-      · have := hwd (o := 8) (by omega) hw8
-        convert this using 1
-        apply UInt64.toBitVec_inj.mp
-        exact (hld (hT.cols 0 hi)).symm
-      · have := hwd (o := 16) (by omega) hw16
-        convert this using 1
-        apply UInt64.toBitVec_inj.mp
-        exact (hld (hT.cols 1 hi)).symm
+    · have hwrite := hm'.bytesAt_write (r := 1) (o := 0) (n := 2) (b := u) (sz := 24)
+        rfl (by omega) (after_eq run_b14 ▸ hw0)
+      have hd : t.cols.size < 2 ^ 16 := by have := hT.degree_le; omega
+      rw [BitVec.add_zero] at hwrite
+      simp only [Sym.eval, Env.ofMachine_regs, show st.data.regs.get64 .r9 = reg st.data .r9 from rfl,
+        hc.r9, trunc16_nat hd, ← shortBytes_eq] at hwrite
+      exact hwrite
+    · have hwrite := hm'.bytesAt_write (r := 1) (o := 2) (n := 4) (b := u) (sz := 24)
+        rfl (by omega) (after_eq run_b14 ▸ hwcols)
+      intro k hk'
+      have hk : k < 2 := by simpa [shortBytes, length_wordBytes] using hk'
+      have hi' := hT.degree_le
+      change i < t.cols.size at hi
+      have hw := hwrite (2 * i + k) (by simp; omega)
+      simp only [Sym.eval, List.getElem_map, List.getElem_range] at hw
+      rw [byteOf_load (by omega) (by decide)] at hw
+      have hv := hT.cols i hi k hk'
+      simp only [off, NativeRustcVm.addr_add_add] at hv ⊢
+      rw [show 2 + 2 * i + k = 2 + (2 * i + k) by omega] at hv ⊢
+      rw [show (frameEnv m0 st.data 40 rest).base 2 = pp m0 from rfl,
+        show (frameEnv m0 st.data 40 rest).mem0 = st.data.dmem from rfl, hv,
+        NativeRustcVm.addr_add_add] at hw
+      exact hw
     · rw [Forms.zero_add]
       simp only [off]
-      have := Arrays.ewAt_of_writes hm' (r := 1) (o := 24) rfl (by omega) hw24 hw32
+      have := Arrays.ewAt_of_writes hm' (r := 1) (o := 8) rfl (by omega) hw8 hw16
       simp only [Sym.eval, Env.ofMachine_regs] at this
       rw [show st.data.regs.get64 .rdx = reg st.data .rdx from rfl,
         show st.data.regs.get64 .rcx = reg st.data .rcx from rfl, hc.rdx, hc.rcx] at this
@@ -480,7 +518,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     hf' (by rw [hsize]; unfold formCap; omega) hg fun q hq ↦ ?_
   rw [hws q fun h ↦ hq (Or.inl ?_)]
   · exact hc.same q fun h ↦ hq (Or.inr h)
-  · show InRange (bb m0) 5928 q
+  · show InRange (bb m0) 5792 q
     rcases h with h | h
     · exact NativeRustcVm.InRange.of_sub h hF.bn (by omega)
     · exact NativeRustcVm.InRange.of_sub h hF.bn (by omega)
@@ -489,23 +527,23 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b11Offset)) (hc : Ctx f t m0 st.data) {j : Nat}
     (hj : j < f.size) (heq : f[j].cols = t.cols) (hne : ∀ j' (hj : j' < j), f[j'].cols ≠ t.cols)
-    (h10 : reg st.data .r10 = bb m0 + BitVec.ofNat 64 (8 + 40 * j)) :
+    (h10 : reg st.data .r10 = bb m0 + BitVec.ofNat 64 (8 + 24 * j)) :
     Eventually (step1 Host.exe) (Post f t m0) st := by
   have hb := hF.bnat
   have hn := hF.size_le
-  set u := bb m0 + BitVec.ofNat 64 (8 + 40 * j) with hu
+  set u := bb m0 + BitVec.ofNat 64 (8 + 24 * j) with hu
   have hwf := hF.wf1 hc.frame.kept (st := st.data) (j := j) (by omega)
-  have hm : Match (frameEnv m0 st.data 40 [(u, 40)]) foundS st.data :=
+  have hm : Match (frameEnv m0 st.data 40 [(u, 24)]) foundS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, Transcript.known_ptr rfl h10, trivial⟩
       trivial trivial trivial
   refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
-  obtain ⟨hmid, hw, hw24, hw32⟩ := after_eq run_b11 ▸ b11_facts
+  obtain ⟨hmid, hw, hw8, hw16⟩ := after_eq run_b11 ▸ b11_facts
   have hf' := Frame.of_block hc.frame hwf hm' hmid slots_le
   have hadd := addTerm_found (c := cc m0) hj heq hne
   have hT := hc.termAt hF hj
-  have hunw : NativeRustcVm.NoWrap u 40 := hF.bn.sub (by omega)
-  have hws : SameOutside st.data.dmem st'.data.dmem (InRange (u + BitVec.ofNat 64 24) 16) :=
+  have hunw : NativeRustcVm.NoWrap u 24 := hF.bn.sub (by omega)
+  have hws : SameOutside st.data.dmem st'.data.dmem (InRange (u + BitVec.ofNat 64 8) 16) :=
     fun q hq ↦ hm'.get?_mem0 hwf fun ⟨w, hw', b', sz', hb', h1, h2⟩ ↦ hq (by
       obtain ⟨hr, h3, h4⟩ := hw w hw'
       rw [hr] at hb'
@@ -513,9 +551,9 @@ theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (h
         Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact inRange_of_written hunw (by omega) h1 h2 h3 h4)
-  have hcoef : EWAt st'.data.dmem (bb m0 + BitVec.ofNat 64 (8 + 40 * j + 24))
+  have hcoef : EWAt st'.data.dmem (bb m0 + BitVec.ofNat 64 (8 + 24 * j + 8))
       (f[j].coeff + cc m0) := by
-    have := Arrays.ewAt_of_writes hm' (r := 1) (o := 24) rfl (by omega) hw24 hw32
+    have := Arrays.ewAt_of_writes hm' (r := 1) (o := 8) rfl (by omega) hw8 hw16
     rw [NativeRustcVm.addr_add_add] at this
     convert this using 1
     simp only [Sym.eval, Arrays.xor_eval, Env.ofMachine_regs]
@@ -536,7 +574,7 @@ theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (h
     (by rw [hadd, Array.size_modify]; exact hF.form.len_le) hg fun q hq ↦ ?_
   rw [hws q fun h ↦ hq (Or.inl ?_)]
   · exact hc.same q fun h ↦ hq (Or.inr h)
-  · show InRange (bb m0) 5928 q
+  · show InRange (bb m0) 5792 q
     rw [hu, NativeRustcVm.addr_add_add] at h
     exact NativeRustcVm.InRange.of_sub h hF.bn (by omega)
 
@@ -563,7 +601,7 @@ theorem next (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hq, hk, h10, hzf⟩ := after_eq run_b4 ▸ b4_facts
   have hs1 := hN.toSrch.quiet hwf hm hm1 hq hk
-  have hr10 : reg st1.data .r10 = bb m0 + BitVec.ofNat 64 (8 + 40 * (j + 1)) := by
+  have hr10 : reg st1.data .r10 = bb m0 + BitVec.ofNat 64 (8 + 24 * (j + 1)) := by
     rw [show reg st1.data .r10 = _ from hm1.regs .r10 _ h10]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .r10 = reg st.data .r10 from rfl, hN.r10, BitVec.add_comm,
@@ -591,27 +629,28 @@ theorem next (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs] at hy3 hn3
     rw [show st1.data.regs.get64 .rax = reg st1.data .rax from rfl, hs1.rax,
       ofNat_beq (by omega) (by omega)] at hy3 hn3
-    by_cases h148 : f.size = 148
-    · exact Eventually.mono (full hp hF ((hn3 (by simpa using h148)).trans
-        (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.FormBufAddTerm.b12_next))) hc2 h148 hne)
+    by_cases hcap : f.size = 241
+    · exact Eventually.mono (full hp hF ((hn3 (by simpa using hcap)).trans
+        (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.FormBufAddTerm.b12_next))) hc2 hcap hne)
         fun _ h ↦ Or.inl h
-    · exact Eventually.mono (push hp hF ((hy3 (by simpa using h148)).trans
+    · exact Eventually.mono (push hp hF ((hy3 (by simpa using hcap)).trans
         (hp.label NativeRustcVmX64.Vm.FormBufAddTerm.label_12_at)) hc2 (by omega) hne) fun _ h ↦ Or.inl h
   · have hpc2 := hn' (by simp; omega)
     exact .done _ (Or.inr ⟨hpc2.trans (congrArg Host.addrOf
       (by rw [Nat.add_assoc, NativeRustcVmX64.Vm.FormBufAddTerm.b4_next])), hs1, by omega, fun j' hj ↦ hN.ne j' hj, hr10⟩)
 
 omit [Host] in
-theorem toUInt64_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
-    (h : a.toUInt64 = b.toUInt64) : a = b := by
-  have := congrArg UInt64.toNat h
-  simp only [Nat.toUInt64, UInt64.toNat_ofNat'] at this
-  rwa [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-
-omit [Host] in
-theorem toBitVec_inj' {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (a.toUInt64.toBitVec == b.toUInt64.toBitVec) = decide (a = b) := by
-  rw [toBitVec_toUInt64, toBitVec_toUInt64, ofNat_beq ha hb]
+/-- Comparing two represented column indices at width 16 compares their natural values. -/
+private theorem cmp16_eq {a b : Nat} (ha : a < 2 ^ 16) (hb : b < 2 ^ 16) :
+    CmpOp.apply .eq .W16 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
+  simp only [CmpOp.apply]
+  by_cases h : a = b
+  · subst b; simp
+  · simp only [h, decide_false, beq_eq_false_iff_ne]
+    intro e
+    have he := congrArg BitVec.toNat e
+    simp [low] at he
+    exact h (by omega)
 
 /-- **A turn of the columns' comparison** `.L7`: all columns equal (`found`), a mismatch (`.L9`),
 or the next column. -/
@@ -636,7 +675,7 @@ theorem inner_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineDat
   simp only [PcOk] at hpc1
   obtain ⟨hy, hn'⟩ := pc_cond hpc1
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs] at hy hn'
-  rw [show st.data.regs.get64 .rbx = reg st.data .rbx from rfl, hI.rbx,
+  rw [show st.data.regs.get64 .r14 = reg st.data .r14 from rfl, hI.r14,
     show st.data.regs.get64 .r12 = reg st.data .r12 from rfl, hI.r12,
     ofNat_beq (by omega) (by have := hI.le; omega)] at hy hn'
   have hdeg := hI.deg
@@ -650,15 +689,15 @@ theorem inner_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineDat
   have hpc2 := hn' (by simpa using hend)
   -- `b8`: column `c`
   have hwf2 := hF.wf2 hs1.frame.kept (st := st1.data) (j := j) (by omega)
-  have hr15 : reg st1.data .r15 = (bb m0 + BitVec.ofNat 64 (8 + 40 * j)) + BitVec.ofNat 64 8 := by
+  have hr15 : reg st1.data .r15 = (bb m0 + BitVec.ofNat 64 (8 + 24 * j)) + BitVec.ofNat 64 2 := by
     rw [e1 .r15 (by simp), hI.r15, NativeRustcVm.addr_add_add]
   have hr12 : reg st1.data .r12 = BitVec.ofNat 64 c := (e1 .r12 (by simp)).trans hI.r12
-  have hm2 : Match (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40), (pp m0, 40)]) colS st1.data := by
+  have hm2 : Match (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24), (pp m0, 24)]) colS st1.data := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hs1.frame.rsp_eval, ?_, ?_, trivial⟩ trivial
       ⟨?_, trivial⟩ trivial
-    · show reg st1.data .r15 = (Sym.ptr 1 ((8 : Nat) : Int)).eval _
+    · show reg st1.data .r15 = (Sym.ptr 1 ((2 : Nat) : Int)).eval _
       rw [ptr_eval rfl]; exact hr15
-    · show reg st1.data .r11 = (Sym.ptr 2 ((8 : Nat) : Int)).eval _
+    · show reg st1.data .r11 = (Sym.ptr 2 ((2 : Nat) : Int)).eval _
       rw [ptr_eval rfl]; exact hs1.r11
     · show (reg st1.data .r12).toNat < 2
       rw [hr12, BitVec.toNat_ofNat]; omega
@@ -673,21 +712,21 @@ theorem inner_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineDat
   have hT := hs1.termAt hF hlt
   have htt := hs1.tAt hF
   have hidx : (BinOp.apply .mul .W64 ((frameEnv m0 st1.data 40
-      [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40), (pp m0, 40)]).regs .r12)
-      (BitVec.ofNat 64 8)).toNat = 8 * c := by
+      [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24), (pp m0, 24)]).regs .r12)
+      (BitVec.ofNat 64 2)).toNat = 2 * c := by
     simp only [BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, BitVec.toNat_mul,
       BitVec.toNat_ofNat]
     rw [show st1.data.regs.get64 .r12 = reg st1.data .r12 from rfl, hr12, BitVec.toNat_ofNat]
     omega
   have hcj : c < (f[j]'hlt).cols.size := by rw [hdeg]; exact hcl
-  have l1 : (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40), (pp m0, 40)]).load 1 (8 + 8 * c) 8 =
-      ((f[j]'hlt).cols[c]'hcj).toUInt64.toBitVec := Arrays.load_word (hT.cols c hcj)
-  have l2 : (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40), (pp m0, 40)]).load 2 (8 + 8 * c) 8 =
-      (t.cols[c]'hcl).toUInt64.toBitVec := Arrays.load_word (htt.cols c hcl)
+  have l1 : (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24), (pp m0, 24)]).load 1 (2 + 2 * c) 2 =
+      BitVec.ofNat 64 ((f[j]'hlt).cols[c]'hcj) := load_short (hT.cols_lt c hcj) (hT.cols c hcj)
+  have l2 : (frameEnv m0 st1.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24), (pp m0, 24)]).load 2 (2 + 2 * c) 2 =
+      BitVec.ofNat 64 (t.cols[c]'hcl) := load_short (htt.cols_lt c hcl) (htt.cols c hcl)
   simp only [PcOk] at hpc3
   obtain ⟨hy3, hn3⟩ := pc_cond hpc3
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hy3 hn3
-  rw [hidx, l1, l2, toBitVec_inj' (hT.cols_lt c hcj) (htt.cols_lt c hcl)] at hy3 hn3
+  simp only [SBool.eval, Sym.eval] at hy3 hn3
+  rw [hidx, l1, l2, zext16_nat (hT.cols_lt c hcj), cmp16_eq (hT.cols_lt c hcj) (htt.cols_lt c hcl)] at hy3 hn3
   have hr12' : reg st3.data .r12 = BitVec.ofNat 64 (c + 1) := by
     rw [show reg st3.data .r12 = _ from hm3.regs .r12 _ h12']
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
@@ -734,7 +773,7 @@ theorem head_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData
   have hd2 := hF.deg_le
   have hlt := hH.lt
   have hwf := hF.wf1 hH.frame.kept (st := st.data) (j := j) (by omega)
-  have hm : Match (frameEnv m0 st.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40)]) degS st.data :=
+  have hm : Match (frameEnv m0 st.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24)]) degS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hH.frame.rsp_eval, Transcript.known_ptr rfl hH.r10, trivial⟩
       trivial trivial trivial
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 hwf nofun hpc hm
@@ -745,17 +784,15 @@ theorem head_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData
   have hs1 := hH.toSrch.quiet hwf hm hm1 hq hk'
   have e1 := regs_eq_of hm hm1 hk
   have hT := hH.termAt hF hlt
-  have l0 : (frameEnv m0 st.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40)]).load 1 0 8 =
-      (f[j]'hlt).cols.size.toUInt64.toBitVec := Arrays.load_word (by
-    rw [show (frameEnv m0 st.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 40 * j)), 40)]).base 1 = (bb m0 + BitVec.ofNat 64 (8 + 40 * j)) from rfl, BitVec.add_zero]
-    exact hT.degree)
   have hdj := hT.degree_le
+  have l0 : (frameEnv m0 st.data 40 [((bb m0 + BitVec.ofNat 64 (8 + 24 * j)), 24)]).load 1 0 2 =
+      BitVec.ofNat 64 (f[j]'hlt).cols.size := load_short (by omega) (by simpa using hT.degree)
   simp only [PcOk] at hpc1
   obtain ⟨hy, hn'⟩ := pc_cond hpc1
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs] at hy hn'
-  rw [l0, show st.data.regs.get64 .r9 = reg st.data .r9 from rfl, hH.r9, ← toBitVec_toUInt64,
-    toBitVec_inj' (by omega) (by omega)] at hy hn'
-  have hr10 : reg st1.data .r10 = (bb m0 + BitVec.ofNat 64 (8 + 40 * j)) := (e1 .r10 (by simp)).trans hH.r10
+  simp only [SBool.eval, Sym.eval, Env.ofMachine_regs] at hy hn'
+  rw [l0, show st.data.regs.get64 .r9 = reg st.data .r9 from rfl, hH.r9,
+    cmp16_eq (by omega) (by omega)] at hy hn'
+  have hr10 : reg st1.data .r10 = (bb m0 + BitVec.ofNat 64 (8 + 24 * j)) := (e1 .r10 (by simp)).trans hH.r10
   by_cases hdeg : (f[j]'hlt).cols.size = t.cols.size
   · have hpc2 := hn' (by simpa using hdeg)
     -- `b6`
@@ -775,13 +812,11 @@ theorem head_step (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData
         (e3 .r10 (by simp)).trans hr10⟩, hdeg, by omega, fun c' hc' ↦ absurd hc' (by omega),
         hm3.regs .r12 _ h12, ?_⟩⟩)
     rw [show reg st3.data .r15 = _ from hm3.regs .r15 _ h15]
-    simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+    simp only [Sym.eval, SBool.eval, BinOp.apply, low_W64, ext_W64,
       Env.ofMachine_regs]
     rw [show st1.data.regs.get64 .r9 = reg st1.data .r9 from rfl, hs1.r9,
-      show st1.data.regs.get64 .r10 = reg st1.data .r10 from rfl, hr10,
-      ofNat_ult (by omega) (by omega)]
-    simp only [show t.cols.size < 3 by omega, decide_true, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte]
+      show st1.data.regs.get64 .r10 = reg st1.data .r10 from rfl, hr10, cmp16_small hd2]
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     rw [NativeRustcVm.addr_add_add]
   · have hpc2 := (hy (by simpa using hdeg)).trans (hp.label NativeRustcVmX64.Vm.FormBufAddTerm.label_9_at)
     exact Eventually.mono (next hp hF hpc2 ⟨hs1, hlt, fun j' hj ↦ by
@@ -814,12 +849,12 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
   have hn := hF.size_le
   have hd2 := hF.deg_le
   rw [show Labels.label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b0Offset) from hp.label NativeRustcVmX64.Vm.FormBufAddTerm.entry_at]
-  let rest : List (BitVec 64 × Nat) := [(bb m0, 8), (pp m0, 40)]
+  let rest : List (BitVec 64 × Nat) := [(bb m0, 8), (pp m0, 24)]
   have b0' : NativeRustcVm.Apart (fb m0) (40 + 8) (bb m0) 8 := by
     have := hF.bfr (o := 0) (n := 8) (by omega) (by omega)
     rwa [BitVec.add_zero] at this
-  have a12 : NativeRustcVm.Apart (bb m0) 8 (pp m0) 40 := by
-    have := apart_offs (o := 0) (n := 8) (o' := 0) (n' := 40) hF.apart hF.bn hF.pn
+  have a12 : NativeRustcVm.Apart (bb m0) 8 (pp m0) 24 := by
+    have := apart_offs (o := 0) (n := 8) (o' := 0) (n' := 24) hF.apart hF.bn hF.pn
       (by omega) (by omega) (by omega) (by omega)
     rwa [BitVec.add_zero, BitVec.add_zero] at this
   have hwf : (frameEnv m0 m0 40 rest).WF := hF.wf (fun _ h ↦ h) (by
@@ -836,8 +871,8 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
     refine (Arrays.load_word ?_).trans (toBitVec_toUInt64 _)
     rw [show (frameEnv m0 m0 40 rest).base 1 = bb m0 from rfl, BitVec.add_zero]
     exact hF.form.len
-  have hdeg : (frameEnv m0 m0 40 rest).load 2 0 8 = BitVec.ofNat 64 t.cols.size := by
-    refine (Arrays.load_word ?_).trans (toBitVec_toUInt64 _)
+  have hdeg : (frameEnv m0 m0 40 rest).load 2 0 2 = BitVec.ofNat 64 t.cols.size := by
+    refine load_short (by omega) ?_
     rw [show (frameEnv m0 m0 40 rest).base 2 = pp m0 from rfl, BitVec.add_zero]
     exact hF.term.degree
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
@@ -846,8 +881,8 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
   obtain ⟨-, hn0⟩ := pc_cond hpc0
   have hpc1 := hn0 (by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hcnt]
-    rw [ofNat_ult (x := f.size) (y := 148) (by omega) (by omega),
-      ofNat_beq (x := f.size) (y := 148) (by omega) (by omega)]
+    rw [ofNat_ult (x := f.size) (y := 241) (by omega) (by omega),
+      ofNat_beq (x := f.size) (y := 241) (by omega) (by omega)]
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_and, not_not]
     omega)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) (exec_after run_b0 run_b1) hwf nofun hpc1
@@ -870,7 +905,8 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
       simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat,
         show Width.W64.bits = 64 from rfl]
       omega
-    · rw [show reg st1.data .r9 = _ from hm1.regs .r9 _ h9]; exact hdeg
+    · rw [show reg st1.data .r9 = _ from hm1.regs .r9 _ h9]
+      simp only [Sym.eval, hdeg, zext16_nat (by omega : t.cols.size < 2 ^ 16)]
   simp only [PcOk] at hpc2
   obtain ⟨hy, hn'⟩ := pc_cond hpc2
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcnt,
@@ -888,22 +924,21 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
     fun st2 hm2' hpc4 ↦ ?_
   obtain ⟨hq, hk, h10, h11, hbx, h14⟩ := after_eq run_b2 ▸ b2_facts
   have hc2 := hc1.quiet hwf2 hm2 hm2' hq hk
-  have hlt3 : CmpOp.apply .ult .W64 ((frameEnv m0 st1.data 40 []).regs .r9)
+  have hlt3 : CmpOp.apply .ult .W16 ((frameEnv m0 st1.data 40 []).regs .r9)
       (BitVec.ofNat 64 3) = true := by
-    show CmpOp.apply .ult .W64 (reg st1.data .r9) _ = true
-    rw [hc1.r9]; simp only [CmpOp.apply, low_W64]
-    rw [ofNat_ult (x := t.cols.size) (y := 3) (by omega) (by omega)]
-    simpa using (show t.cols.size < 3 by omega)
+    show CmpOp.apply .ult .W16 (reg st1.data .r9) _ = true
+    rw [hc1.r9, cmp16_small hd2]
   have hH : Head f t m0 0 st2.data := by
-    refine ⟨⟨hc2, ?_, ?_, hm2'.regs .r14 _ h14⟩, Nat.pos_of_ne_zero hz, fun j' hj ↦ absurd hj (by omega), ?_⟩
+    refine ⟨⟨hc2, ?_, hm2'.regs .rbx _ hbx, ?_⟩, Nat.pos_of_ne_zero hz, fun j' hj ↦ absurd hj (by omega), ?_⟩
     · rw [show reg st2.data .r11 = _ from hm2'.regs .r11 _ h11]
       simp only [Sym.eval, SBool.eval, BinOp.apply, low_W64, ext_W64, hlt3, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte]
       show reg st1.data .rsi + _ = _
       rw [hc1.rsi]
-    · rw [show reg st2.data .rbx = _ from hm2'.regs .rbx _ hbx]
-      simp only [Sym.eval, SBool.eval, hlt3, ↓reduceIte]
-      exact hc1.r9
+    · rw [show reg st2.data .r14 = _ from hm2'.regs .r14 _ h14]
+      simp only [Sym.eval, SBool.eval, cmp16_small hd2, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+        Env.ofMachine_regs, show st1.data.regs.get64 .r9 = reg st1.data .r9 from rfl, hc1.r9,
+        trunc32_nat (by omega : t.cols.size < 2 ^ 32), zext16_nat (by omega : t.cols.size < 2 ^ 16)]
     · rw [show reg st2.data .r10 = _ from hm2'.regs .r10 _ h10]
       simp only [Sym.eval, Env.ofMachine_regs, BinOp.apply, low_W64, ext_W64]
       rw [show st1.data.regs.get64 .rdi = reg st1.data .rdi from rfl, hc1.rdi]

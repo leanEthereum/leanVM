@@ -34,8 +34,8 @@ structure ScalMem (m0 : MachineData) (L : LayoutW) (w pt tv : Array EW) (beta : 
     (d : Mem 64) : Prop where
   w112 : NativeRustcVm.WordAt d (loc m0 112) (UInt64.ofBitVec (reg m0 .rdx))
   push : BusLayoutWAt d (loc m0 2808) (pushL L)
-  pull : BusLayoutWAt d (loc m0 3696) (pullL L)
-  count : BusLayoutWAt d (loc m0 4584) (countL L)
+  pull : BusLayoutWAt d (loc m0 3760) (pullL L)
+  count : BusLayoutWAt d (loc m0 4712) (countL L)
   hw : NativeRustcVm.EWsAt d (loc m0 368) w.toList
   wsz : w.size = 16
   htv : NativeRustcVm.EWsAt d (loc m0 1744) tv.toList
@@ -47,7 +47,7 @@ structure ScalMem (m0 : MachineData) (L : LayoutW) (w pt tv : Array EW) (beta : 
   w168 : NativeRustcVm.WordAt d (loc m0 168) beta.c1
 
 /-- `ScalMem`'s intervals. -/
-abbrev scalIv : List (Nat × Nat) := [(112, 120), (168, 184), (368, 624), (1744, 5472)]
+abbrev scalIv : List (Nat × Nat) := [(112, 120), (168, 184), (368, 624), (1744, 5664)]
 
 theorem ScalMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv : Array EW} {beta : EW}
     {d d' : Mem 64} (h : ScalMem m0 L w pt tv beta d) (hk : KeepIv scalIv m0 d d') :
@@ -56,8 +56,8 @@ theorem ScalMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv : Array EW} {b
   have i1 : (112, 120) ∈ scalIv := by simp
   have i3 : (168, 184) ∈ scalIv := by simp
   have i4 : (368, 624) ∈ scalIv := by simp
-  have i5 : (1744, 5472) ∈ scalIv := by simp
-  have hb : busLayoutBytes = 888 := busLayoutBytes_eq
+  have i5 : (1744, 5664) ∈ scalIv := by simp
+  have hb : busLayoutBytes = 952 := busLayoutBytes_eq
   exact ⟨NativeRustcVm.Layout.WordAt.of_same h.w112 (hk.sameIn i1 (by omega) (by omega)) le_rfl,
     BusLayoutWAt.of_same h.push (hk.sameIn i5 (by omega) (by omega)),
     BusLayoutWAt.of_same h.pull (hk.sameIn i5 (by omega) (by omega)),
@@ -144,13 +144,13 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hin1 := writesIn_of_mid hmid1
   have hs1 := blk_same hS hwf1 hm1 hw1 (by omega)
   have hsp1 : rspOf st1.data = loc m0 96 := fr1.frame.sp
-  have e1792 : (frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec).load
+  have e1792 : (frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec).load
       0 1792 8 = BitVec.ofNat 64 pt.size := load_loc A.sm.w1792
-  have hlen : lenS.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0)
+  have hlen : lenS.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec) = BitVec.ofNat 64 pt.size := by
-    show (if CmpOp.apply .ult .W64 ((frameEnv m0 d 5520 [] (fun _ ↦ 0)
+    show (if CmpOp.apply .ult .W64 ((frameEnv m0 d 5712 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec).load 0 1792 8) (BitVec.ofNat 64 64) = true
-      then (frameEnv m0 d 5520 [] (fun _ ↦ 0)
+      then (frameEnv m0 d 5712 [] (fun _ ↦ 0)
         (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec).load 0 1792 8 else BitVec.ofNat 64 0) = _
     rw [e1792]
     simp only [CmpOp.apply, low_W64, ult_toNat, BitVec.toNat_ofNat]
@@ -159,19 +159,19 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     · rename_i hc
       simp only [decide_eq_true_eq, Nat.reducePow, Nat.reduceMod] at hc
       omega
-  have wW1 : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 5520 →
+  have wW1 : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 5712 →
       (∀ t < 8, findWrite 0 (o + t) (after b21 (fS 104)).mem = some (v, t)) →
       NativeRustcVm.WordAt st1.data.dmem (loc m0 o) (UInt64.ofBitVec (v.eval
-        (frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec))) :=
-    fun ho hw ↦ wordAt_write hm1 (r := 0) (b := fb m0) (sz := 5520 + 8) rfl (by omega) hw
+        (frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec))) :=
+    fun ho hw ↦ wordAt_write hm1 (r := 0) (b := fb m0) (sz := 5712 + 8) rfl (by omega) hw
   have w104 : NativeRustcVm.WordAt st1.data.dmem (loc m0 104) (UInt64.ofBitVec (loc m0 1800)) := by
     have := wW1 (o := 104) (by omega) (wr21.find (List.Mem.head _))
     have e : (Sym.ite (.cmp .ult .W64 (.load 0 1792 8) (.lit 64)) (.ptr 0 1800) (.lit 8)).eval
-        (frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec) =
+        (frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec) =
         loc m0 1800 := by
-      show (if CmpOp.apply .ult .W64 ((frameEnv m0 d 5520 [] (fun _ ↦ 0)
+      show (if CmpOp.apply .ult .W64 ((frameEnv m0 d 5712 [] (fun _ ↦ 0)
         (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec).load 0 1792 8) (BitVec.ofNat 64 64) = true
-        then (Sym.ptr 0 1800).eval (frameEnv m0 d 5520 [] (fun _ ↦ 0)
+        then (Sym.ptr 0 1800).eval (frameEnv m0 d 5712 [] (fun _ ↦ 0)
           (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec) else BitVec.ofNat 64 8) = _
       rw [e1792]
       simp only [CmpOp.apply, low_W64, ult_toNat, BitVec.toNat_ofNat]
@@ -186,16 +186,16 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rwa [hlen] at this
   have xbp1 : reg st1.data .rbp = (min L.logMemory pt.size).toUInt64.toBitVec := by
     rw [show reg st1.data .rbp = _ from hm1.regs .rbp _ hrbp1]
-    show (if (!CmpOp.apply .ult .W64 (reg d .rbp) (lenS.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec))) = true then lenS.eval (frameEnv m0 d 5520 []
+    show (if (!CmpOp.apply .ult .W64 (reg d .rbp) (lenS.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0)
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec))) = true then lenS.eval (frameEnv m0 d 5712 []
         (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec) else reg d .rbp) = _
     rw [hlen, A.xbp, toU64_bv, toU64_bv]
     exact ite_min1 (by omega) (by omega)
   have xbx1 : reg st1.data .rbx = (min L.logBytecode pt.size).toUInt64.toBitVec := by
     rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ hrbx1]
-    show (if CmpOp.apply .ult .W64 (reg d .r13) (lenS.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0)
+    show (if CmpOp.apply .ult .W64 (reg d .r13) (lenS.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec)) = true then reg d .r13 else
-        lenS.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec)) = _
+        lenS.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b21Offset + b21.length)).toBitVec)) = _
     rw [hlen, A.x13, toU64_bv, toU64_bv]
     exact ite_min2 (by omega) (by omega)
   have x1di : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi1).trans A.x15
@@ -203,7 +203,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have x1dx : (reg st1.data .rdx).toNat = 2 := by
     rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hrdx1]; rfl
   have hts1 := ts_keep h (hm1.kept hwf1) hs1 (fun q hq ↦ .inl (frame_stack hS hq)) A.ts
-  have hle : 5520 - 96 + readScalarsStack ≤ NN := le_rss
+  have hle : 5712 - 96 + readScalarsStack ≤ NN := le_rss
   simp only [PcOk] at hpc1
   refine callF h (c := 96) (Nc := readScalarsStack) (lo := 208) (len := 32)
     (X := fun q ↦ NativeRustcVm.InRange (loc m0 208) 32 q ∨
@@ -232,8 +232,8 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   rw [x1dx] at hal2
   rw [x1si, x1dx] at hxs2
   rw [x1di, x1dx] at hnx2
-  have hXg : ∀ {o n : Nat}, o + n ≤ 5520 → ∀ {ivs : List (Nat × Nat)},
-      ivs.all (fun p ↦ decide (p.2 ≤ 5472)) = true →
+  have hXg : ∀ {o n : Nat}, o + n ≤ 5712 → ∀ {ivs : List (Nat × Nat)},
+      ivs.all (fun p ↦ decide (p.2 ≤ 5664)) = true →
       ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true → ∀ j, InIv ivs j →
       ¬ (NativeRustcVm.InRange (loc m0 o) n (loc m0 j) ∨
         NativeRustcVm.InRange (reg m0 .rdi) tstateBytes (loc m0 j)) :=
@@ -304,7 +304,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have x4di : reg st4.data .rdi = loc m0 672 := (hm4.regs .rdi _ hrdi4).trans (eval_ptr0 672)
   have x4si : reg st4.data .rsi = reg m0 .rdi :=
     (hm4.regs .rsi _ hrsi4).trans ((g3' .r15 (by simp)).trans A.x15)
-  have hle4 : 5520 - 96 + readScalarStack ≤ NN := le_rs
+  have hle4 : 5712 - 96 + readScalarStack ≤ NN := le_rs
   simp only [PcOk] at hpc4
   refine callF h (c := 96) (Nc := readScalarStack) (lo := 672) (len := 24)
     (X := fun q ↦ NativeRustcVm.InRange (loc m0 672) 24 q ∨

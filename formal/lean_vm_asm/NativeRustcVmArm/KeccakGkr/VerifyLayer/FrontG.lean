@@ -25,13 +25,12 @@ open NativeRustcVmArm.Bus.Gkr (Fr.runBlock)
 @[expose] public section
 
 /-- **At the layer's weights** (`b52`), `β` in X0, X1: the values `t0`, `t1`, `t2`, the instance
-weights `mu`, the point, the local equality kernel `eq` (at X28), the `Scaled` (X19), the state `s'`. -/
+weights `mu`, the point, the local equality kernel `eq` (at X28), the state `s'`. -/
 structure AtLoop [Labels] (m0 : MachineData) (a : Region) (s : TState) (c : KeccakClaimW)
     (t0 t1 t2 beta : EW) (mu point eq : Array EW) (s' : TState) (m : MachineData) : Prop where
   fb : FB m0 m
   x0 : m.regs.X0 = beta.c0
   x1 : m.regs.X1 = beta.c1
-  x19 : m.regs.X19.toBitVec = dA m0
   x28 : m.regs.X28.toBitVec = sA m0 + BitVec.ofNat 64 107520
   fw : Bus.FrameWords m.dmem (base m0 2032) (tailWords0 m0 t0 t1 t2 point.size)
   f88 : NativeRustcVm.WordAt m.dmem (loc m0 88) m0.regs.X5
@@ -60,8 +59,7 @@ structure GMem (m0 : MachineData) (ch : EW) (pt lp tv : Array EW) (d : DataMem) 
 structure AtG [Labels] (m0 : MachineData) (a : Region) (s : TState) (c : KeccakClaimW)
     (ch : EW) (pt lp tv : Array EW) (sg : TState) (m : MachineData) : Prop where
   fb : FB m0 m
-  x24 : m.regs.X24 = m0.regs.X0
-  x19 : m.regs.X19.toBitVec = dA m0
+  x22 : m.regs.X22 = m0.regs.X0
   x28 : m.regs.X28.toBitVec = sA m0 + BitVec.ofNat 64 107520
   mem : GMem m0 ch pt lp tv m.dmem
   ts : TStateAt m.dmem (tA m0) a sg
@@ -139,7 +137,7 @@ theorem g_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
   refine Fr.runBlock hS N_ge rfl hg.fb (blk hp b48_in_code (by simp [b48])) e48 rfl rfl
     (by decide) (by decide) fun st1 hfb1 hd1 hm1 hpc1 ↦ ?_
   simp only [PcOk, NativeRustcVmArm.Vm.VerifyLayer.b48_length, NativeRustcVmArm.Vm.VerifyLayer.b48Length, show k + NativeRustcVmArm.Vm.VerifyLayer.b48Offset + 2 = k + NativeRustcVmArm.Vm.VerifyLayer.b49Offset by simpa only [NativeRustcVmArm.Vm.VerifyLayer.b48_length, NativeRustcVmArm.Vm.VerifyLayer.b48Length, Nat.add_assoc] using congrArg (k + ·) NativeRustcVmArm.Vm.VerifyLayer.b48_next] at hpc1
-  have k1 := Bus.KeepRegs.of_block (L := [.X19, .X24, .X28]) hm1 (by decide)
+  have k1 := Bus.KeepRegs.of_block (L := [.X22, .X28]) hm1 (by decide)
   refine leaf_call h le_bl hbl (fun _ _ hq ↦ ⟨hq.2.1, hq.2.2⟩) hfb1 hpc1 trivial
     fun m2 hfb2 hq2 hcs2 hs2 hk2 ↦ ?_
   have e0 : m2.regs.X0.toNat = 1 := by
@@ -151,15 +149,14 @@ theorem g_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
       hq.elim .inl False.elim) hg.hps hg.hlp (hd1 ▸ hg.mem)
   have hts2 : TStateAt m2.dmem (tA m0) a sg :=
     ts_call h hfb1.sp (by decide) hs2 hk2 (fun _ h' ↦ h'.elim) (hd1 ▸ hg.ts)
-  have r24 : m2.regs.getXReg .X24 = m0.regs.X0 := (hcs2 _ rfl).trans ((k1 _ (by simp)).trans hg.x24)
-  have r19 : m2.regs.getXReg .X19 = m.regs.X19 := (hcs2 _ rfl).trans (k1 _ (by simp))
+  have r22 : m2.regs.getXReg .X22 = m0.regs.X0 := (hcs2 _ rfl).trans ((k1 _ (by simp)).trans hg.x22)
   have r28 : m2.regs.getXReg .X28 = m.regs.X28 := (hcs2 _ rfl).trans (k1 _ (by simp))
   -- `b49`: `grind(t, 0)`.
   refine Fr.runBlock hS N_ge rfl hfb2 (blk hp b49_in_code (by simp [b49])) e49 rfl rfl
     (by decide) (by decide) fun st3 hfb3 hd3 hm3 hpc3 ↦ ?_
   simp only [PcOk, NativeRustcVmArm.Vm.VerifyLayer.b49_length, NativeRustcVmArm.Vm.VerifyLayer.b49Length, show k + NativeRustcVmArm.Vm.VerifyLayer.b49Offset + 4 = k + NativeRustcVmArm.Vm.VerifyLayer.b50Offset by simpa only [NativeRustcVmArm.Vm.VerifyLayer.b49_length, NativeRustcVmArm.Vm.VerifyLayer.b49Length, Nat.add_assoc] using congrArg (k + ·) NativeRustcVmArm.Vm.VerifyLayer.b49_next] at hpc3
-  have k3 := Bus.KeepRegs.of_block (L := [.X19, .X24, .X28]) hm3 (by decide)
-  have g0 : st3.data.regs.X0 = m0.regs.X0 := (reg_of hm3 (r := .X0) (r' := .X24) rfl).trans r24
+  have k3 := Bus.KeepRegs.of_block (L := [.X22, .X28]) hm3 (by decide)
+  have g0 : st3.data.regs.X0 = m0.regs.X0 := (reg_of hm3 (r := .X0) (r' := .X22) rfl).trans r22
   have g1 : grindBits st3.data = 0 := by
     have hx : (Env.ofMachine m2 [(base m0 2032, 2032)]).regs .X0 = BitVec.ofNat 64 1 :=
       BitVec.eq_of_toNat_eq (by rw [show (Env.ofMachine m2 [(base m0 2032, 2032)]).regs .X0 =
@@ -172,8 +169,7 @@ theorem g_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
     fun m4 hfb4 hx4 hnext4 hcs4 hs4 ↦ ?_
   have hm4 : GMem m0 ch pt lp tv m4.dmem :=
     GMem.call h hfb3.sp (by decide) hs4 hg.hps hg.hlp (hd3 ▸ hm2)
-  have r24' : m4.regs.getXReg .X24 = m0.regs.X0 := (hcs4 _ rfl).trans ((k3 _ (by simp)).trans r24)
-  have r19' : m4.regs.getXReg .X19 = m.regs.X19 := (hcs4 _ rfl).trans ((k3 _ (by simp)).trans r19)
+  have r22' : m4.regs.getXReg .X22 = m0.regs.X0 := (hcs4 _ rfl).trans ((k3 _ (by simp)).trans r22)
   have r28' : m4.regs.getXReg .X28 = m.regs.X28 := (hcs4 _ rfl).trans ((k3 _ (by simp)).trans r28)
   -- `b50`: the grind's result.
   refine Fr.runBlock hS N_ge rfl hfb4 (blk hp b50_in_code (by simp [b50])) e50 rfl rfl
@@ -183,7 +179,7 @@ theorem g_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
     show CmpOp.eq.apply .W32 (m4.regs.getXReg .X0).toBitVec (BitVec.ofNat 64 0) = _
     rw [show m4.regs.getXReg .X0 = m4.regs.X0 from rfl, hx4, okw_eq0]
   simp only [PcOk, hc5, NativeRustcVmArm.Vm.VerifyLayer.b50_length, NativeRustcVmArm.Vm.VerifyLayer.b50Length, show k + NativeRustcVmArm.Vm.VerifyLayer.b50Offset + 1 = k + NativeRustcVmArm.Vm.VerifyLayer.b51Offset by simpa only [NativeRustcVmArm.Vm.VerifyLayer.b50_length, NativeRustcVmArm.Vm.VerifyLayer.b50Length, Nat.add_assoc] using congrArg (k + ·) NativeRustcVmArm.Vm.VerifyLayer.b50_next] at hpc5
-  have k5 := Bus.KeepRegs.of_block (L := [.X19, .X24, .X28]) hm5 (by decide)
+  have k5 := Bus.KeepRegs.of_block (L := [.X22, .X28]) hm5 (by decide)
   cases hr0 : (grind 0).run sg with
   | none =>
     simp only [hr0, Option.isSome_none, Bool.not_false, ↓reduceIte] at hpc5
@@ -197,22 +193,18 @@ theorem g_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0
       (blk hp b51_in_code (by simp [b51])) e51
       rfl rfl (by decide) (by decide) fun st6 hfb6 hd6 hm6 hpc6 ↦ ?_)
     simp only [PcOk, NativeRustcVmArm.Vm.VerifyLayer.b51_length, NativeRustcVmArm.Vm.VerifyLayer.b51Length, show k + NativeRustcVmArm.Vm.VerifyLayer.b51Offset + 2 = k + NativeRustcVmArm.Vm.VerifyLayer.b52Offset by simpa only [NativeRustcVmArm.Vm.VerifyLayer.b51_length, NativeRustcVmArm.Vm.VerifyLayer.b51Length, Nat.add_assoc] using congrArg (k + ·) NativeRustcVmArm.Vm.VerifyLayer.b51_next] at hpc6
-    have k6 := Bus.KeepRegs.of_block (L := [.X19, .X24, .X28]) hm6 (by decide)
+    have k6 := Bus.KeepRegs.of_block (L := [.X22, .X28]) hm6 (by decide)
     have d6 : st6.data.dmem = m4.dmem := hd6.trans hd5
-    refine sq_call h hsq hfb6 hpc6 ((reg_of hm6 (r := .X0) (r' := .X24) rfl).trans
-      ((k5 _ (by simp)).trans r24')) (d6 ▸ hts4) fun m7 hfb7 hts7 hx70 hx71 hcs7 hs7 ↦ ?_
+    refine sq_call h hsq hfb6 hpc6 ((reg_of hm6 (r := .X0) (r' := .X22) rfl).trans
+      ((k5 _ (by simp)).trans r22')) (d6 ▸ hts4) fun m7 hfb7 hts7 hx70 hx71 hcs7 hs7 ↦ ?_
     have hm7 : GMem m0 ch pt lp tv m7.dmem :=
       GMem.call h hfb6.sp (by decide) hs7 hg.hps hg.hlp (d6 ▸ hm4)
-    have r19'' : m7.regs.getXReg .X19 = m.regs.X19 :=
-      (hcs7 _ rfl).trans ((k6 _ (by simp)).trans ((k5 _ (by simp)).trans r19'))
     have r28'' : m7.regs.getXReg .X28 = m.regs.X28 :=
       (hcs7 _ rfl).trans ((k6 _ (by simp)).trans ((k5 _ (by simp)).trans r28'))
     refine hloop ⟨m7, _⟩ (tv.getD 0 0) (tv.getD 1 0) (tv.getD 2 0) (sqS w.2).1
       (keccakInstanceWeights ch) pt (eqKernel lp) (sqS w.2).2 rfl
-      ⟨hfb7, hx70, hx71, ?_, ?_, hm7.fw, hm7.f88, hm7.f96, hm7.mu, hm7.pt, hm7.eq, hts7, ?_,
+      ⟨hfb7, hx70, hx71, ?_, hm7.fw, hm7.f88, hm7.f96, hm7.mu, hm7.pt, hm7.eq, hts7, ?_,
         hg.hps, ?_⟩
-    · show (m7.regs.getXReg .X19).toBitVec = _
-      rw [r19'']; exact hg.x19
     · show (m7.regs.getXReg .X28).toBitVec = _
       rw [r28'']; exact hg.x28
     · rw [NativeVm.Math.Keccak.eqKernel_size, hg.hlp]; rfl

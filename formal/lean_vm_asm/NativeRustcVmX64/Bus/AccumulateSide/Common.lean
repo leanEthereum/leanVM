@@ -149,7 +149,7 @@ theorem le_ev : F + evaluateStack ≤ N := by decide
 theorem le_mc : F + 0 ≤ N := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_ge : ∀ p ∈ slots, 11984 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 11712 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 theorem isLoc_of_loc0 {s : Sym} (h : loc0 s = true) : isLoc s = true := by
@@ -286,7 +286,7 @@ outputs `W` among `O` (apart from the frame) written, the description's location
 theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {Nc lo n : Nat} {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {O W : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Nat)}
-    (hst : St m0 O V D 0 st.data) (hle : F + Nc ≤ N) (hlo : lo + n ≤ 11984)
+    (hst : St m0 O V D 0 st.data) (hle : F + Nc ≤ N) (hlo : lo + n ≤ 11712)
     (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
     (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
     (hW : ∀ q, W q → O q ∧ ¬ NativeRustcVm.InRange (fb m0) (F + 8) q)
@@ -296,7 +296,7 @@ theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Pr
     (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hst.fr.sp, off_zero]
-  have hF : F = 12032 := rfl
+  have hF : F = 11760 := rfl
   have hnotR : ∀ j, j < F + 8 → (j < lo ∨ lo + n ≤ j) → ¬ (NativeRustcVm.InRange
       (stackBelow st.data Nc) Nc (off (fb m0) j) ∨
         NativeRustcVm.InRange (off (fb m0) lo) n (off (fb m0) j) ∨ W (off (fb m0) j)) :=

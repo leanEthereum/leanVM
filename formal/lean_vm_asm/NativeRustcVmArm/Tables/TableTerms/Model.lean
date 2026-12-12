@@ -10,7 +10,7 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 # `table_terms`: the model's side
 
 `TABLES` as words (`tablesWords`, five per table: opcode, width, constraint count, padding span),
-each table's words the model's (`tw_opcode`, `tw_width`, `tw_nc`); the widths at most `92`; the
+each table's words the model's (`tw_opcode`, `tw_width`, `tw_nc`); the widths at most `128`; the
 constraint cursor before table `i` (`cursorAt i`) with the table's constraints at most `2`;
 `constraintsW` of at most two elements; the fold over the first `i + 1` rows from the first `i`
 (`foldlM_take_succ`); the elements a slice's prefix and sub-slice read (`ewsOf_take`,
@@ -57,16 +57,16 @@ theorem tw_opcode {i : Nat} (hi : i < 6) : (tablesWords.getD (5 * i) 0).toNat = 
 
 theorem tw_width {i : Nat} (hi : i < 6) :
     (tablesWords.getD (5 * i + 1) 0).toNat = (tb i).width := by
-  rw [tb_eq]
-  interval_cases i <;> decide
+  rw [NativeVm.Math.Tables.tablesW_width hi]
+  interval_cases i <;> decide +kernel
 
 theorem tw_nc {i : Nat} (hi : i < 6) :
     (tablesWords.getD (5 * i + 2) 0).toNat = (tb i).nConstraints := by
   rw [tb_eq]
   interval_cases i <;> decide
 
-theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 92 := by
-  rw [tb_eq]
+theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 128 := by
+  rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide
 
 theorem cursor_le {i : Nat} (hi : i < 6) : cursorAt i + (tb i).nConstraints ≤ 2 := by

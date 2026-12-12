@@ -95,7 +95,7 @@ theorem turn37 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have h51 := bl_size h
   have hH0 := St.lift (D := L37) hst (by decide) 0 []
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b37_in_code.trans hp.1 (by simp [b37])) run_b37 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := L37kept) (E := L37new) (by decide) (by decide)
     (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_

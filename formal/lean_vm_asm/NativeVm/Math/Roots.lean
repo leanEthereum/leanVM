@@ -174,7 +174,7 @@ theorem tablePhase_roots (layout : LayoutW) (bus : BusResultW) :
 
 theorem keccakPhase_roots (layout : LayoutW) (ev : Array (Array EW × Array EW)) :
     KeepsRoots (keccakPhase layout ev) := by
-  unfold keccakPhase verifyKeccak keccakLayers verifyKeccakLayer keccakOpen
+  unfold keccakPhase keccakClaims verifyKeccak keccakLayers verifyKeccakLayer keccakOpen
   keeps
 
 /-- A step that adds at most `k` roots. -/

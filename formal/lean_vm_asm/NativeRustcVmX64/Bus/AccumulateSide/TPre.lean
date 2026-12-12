@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Bus.AccumulateSide.Keep
 
 The turn's table of values (`VT`); the frame apart from what is apart from the stack
 (`Pre.frame_apart`) and from the read-only data (`Pre.frame_roApart`); the read-only data for a
-callee (`St.rodata`); a prefix of a slice (`sliceOk_prefix`); the table blocks' count (`Pre.bl51`).
+callee (`St.rodata`); a prefix of a slice (`sliceOk_prefix`); the table blocks' count (`Pre.bl55`).
 -/
 
 namespace NativeRustcVmX64.Bus.AccumulateSide
@@ -52,12 +52,12 @@ theorem apart_shrink {a b : BitVec 64} {n m m' : Nat} (h : NativeRustcVm.Apart a
 theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
-/-- The address of the forms' slot of owner `o`, side `s`, as `b21` computes it. -/
+/-- The address of the forms' slot of owner `o`, side `s`, as `b22` computes it. -/
 theorem slot_addr (a d : BitVec 64) {s o : Nat} (hs : d.toNat = s) :
-    d * 5928#64 + a + BitVec.ofNat 64 o * BitVec.ofNat 64 17784 =
+    d * 5792#64 + a + BitVec.ofNat 64 o * BitVec.ofNat 64 17376 =
       off a (formBufBytes * (3 * o + s)) := by
   rw [bv_eq hs]
-  have hf : formBufBytes = 5928 := rfl
+  have hf : formBufBytes = 5792 := rfl
   rw [hf]
   apply BitVec.eq_of_toNat_eq
   simp only [off, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
@@ -87,7 +87,7 @@ end
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
-theorem Pre.bl51 (h : Pre L rows bl Fm SL m0) : bl.length ≤ 51 := by
+theorem Pre.bl55 (h : Pre L rows bl Fm SL m0) : bl.length ≤ 55 := by
   have := h.sl.tables.1
   rw [h.sl_size] at this
   exact this
@@ -97,7 +97,7 @@ theorem Pre.frame_apart (h : Pre L rows bl Fm SL m0) {a : BitVec 64} {l : Nat}
     (hA : NativeRustcVm.Apart a l (stackBelow m0 N) (N + 8)) {o n : Nat} (hon : o + n ≤ F + 8)
     (hn : 0 < n) : NativeRustcVm.Apart (off (fb m0) o) n a l := by
   have hnw : (fb m0).toNat + (F + 8) ≤ 2 ^ 64 := h.frame_nw
-  have hF : F = 12032 := rfl
+  have hF : F = 11760 := rfl
   have h1 : NativeRustcVm.Apart a l (fb m0) (F + 8) := apart_frame hA h.spN le_F
   have ho : (off (fb m0) o).toNat = (fb m0).toNat + o := toNat_off (by omega)
   unfold NativeRustcVm.Apart at h1 ⊢
@@ -130,8 +130,8 @@ theorem St.slotOk (h : Pre L rows bl Fm SL m0) {O : BitVec 64 → Prop} {V : Nat
     (hle : F + Nc ≤ N) {o s : Nat} (ho : o < 6) (hs : s < 3) :
     InOk m (off (reg m0 .rsi) (formBufBytes * (3 * o + s))) formBufBytes Nc := by
   have hnw : (reg m0 .rsi).toNat + formsBytes ≤ 2 ^ 64 := h.forms_nw
-  have hf : formBufBytes = 5928 := rfl
-  have hfs : formsBytes = 106704 := rfl
+  have hf : formBufBytes = 5792 := rfl
+  have hfs : formsBytes = 104256 := rfl
   have hol : formBufBytes * (3 * o + s) + formBufBytes ≤ formsBytes := by
     rw [hf, hfs]; omega
   have ho' : (off (reg m0 .rsi) (formBufBytes * (3 * o + s))).toNat =
@@ -146,8 +146,8 @@ theorem St.slotOk (h : Pre L rows bl Fm SL m0) {O : BitVec 64 → Prop} {V : Nat
 theorem Pre.slot_stack (h : Pre L rows bl Fm SL m0) {o s : Nat} (ho : o < 6) (hs : s < 3) :
     NativeRustcVm.Apart (off (reg m0 .rsi) (formBufBytes * (3 * o + s))) formBufBytes
       (stackBelow m0 N) (N + 8) := by
-  have hf : formBufBytes = 5928 := rfl
-  have hfs : formsBytes = 106704 := rfl
+  have hf : formBufBytes = 5792 := rfl
+  have hfs : formsBytes = 104256 := rfl
   exact Apart.symm' (apart_sub (Apart.symm' h.formsOk.2) h.forms_nw (by rw [hf, hfs]; omega)
     (by rw [hf]; decide))
 

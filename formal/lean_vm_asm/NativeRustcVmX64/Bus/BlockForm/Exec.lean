@@ -29,17 +29,17 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
 def slots : Slots := [(72, .rbp), (64, .r15), (56, .r14), (48, .r13), (40, .r12), (32, .rbx)]
 
 
-def entryS : SState := init [88, 5928] [(.rsp, .ptr 0 80), (.r9, .ptr 1 0)]
-def tupS : SState := init [88, 2352] [(.rsp, .ptr 0 8)] [(NativeRustcVmX64.Vm.Symbols.rodata3Label, 1)] [(.reg .rdi, 147)]
+def entryS : SState := init [88, 5792] [(.rsp, .ptr 0 80), (.r9, .ptr 1 0)]
+def tupS : SState := init [88, 2544] [(.rsp, .ptr 0 8)] [(NativeRustcVmX64.Vm.Symbols.rodata5Label, 1)] [(.reg .rdi, 159)]
 def midS : SState := init [88] [(.rsp, .ptr 0 8)]
 def wS : SState := init [88, 16] [(.rsp, .ptr 0 8), (.r15, .ptr 1 8)]
 
 /-- A span word of `TUPLES`, at the tuple RDI. -/
-def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 146
+def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 158
 
 /-- `b0`'s exit condition: past `TUPLES`. -/
 def c0 : SBool :=
-  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 146)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 146)).not
+  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 158)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 158)).not
 
 end
 
@@ -61,9 +61,9 @@ public theorem exit_b0 : (exec b0 entryS).map (·.2) = some (.cond c0 NativeRust
   rw [run_b0]; rfl
 
 public theorem ok_b0 : ProOk 80 8 slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∨ (w.r = 1 ∧ w.off + w.n ≤ 5928)) ∧
-    Wrote 1 [(0, .lit 1), (8, .lit 0), (16, .lit 0), (24, .lit 0), (32, .reg .rcx),
-      (40, .reg .r8)] (after b0 entryS) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∨ (w.r = 1 ∧ w.off + w.n ≤ 5792)) ∧
+    Wrote 1 [(0, .lit 1), (16, .reg .rcx), (24, .reg .r8)] (after b0 entryS) ∧
+    (∀ i < 2, findWrite 1 (8 + i) (after b0 entryS).mem = some (.lit 0, i)) ∧
     Wrote 0 [(24, .reg .rdx)] (after b0 entryS) ∧
     (after b0 entryS).reg .rbx = some (.ptr 1 0) ∧ (after b0 entryS).reg .r15 = some (.reg .rsi) ∧
     (after b0 entryS).reg .rdi = some (.reg .rdi) := by

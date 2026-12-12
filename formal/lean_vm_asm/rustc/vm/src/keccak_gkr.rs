@@ -2,10 +2,13 @@
 //! claim's 1600 bit weights live in the scratch (`KeccakScratch`), the rest of it on the stack.
 
 use crate::buf::Buf;
-use crate::data::{KECCAK_RC, KECCAK_RHO, RMFE_EMBED, RMFE_PROJECT};
-use crate::field::{EW, Scaled, ZERO, dot, eq_kernel, eq_kernel_scaled, multilinear_eval, poly_eval, powers, sum_e};
-use crate::layout::{LayoutW, OP_KECCAK, QKECCAK, QKECCAK_SLOT_BITS};
-use crate::stack::{ClaimsW, POINT_CAP, push_claim};
+use crate::data::{
+    KECCAK_INPUT_BASE, KECCAK_INPUT_WINDOWS, KECCAK_INW, KECCAK_OUT, KECCAK_OUTPUT_WINDOWS, KECCAK_RC, KECCAK_RHO,
+    KECCAK_WORD_BITS, RMFE_EMBED, RMFE_PROJECT,
+};
+use crate::field::{EW, Scaled, ZERO, dot, eq_eval, eq_kernel, eq_kernel_scaled, multilinear_eval, poly_eval, powers, sum_e};
+use crate::layout::{LayoutW, OP_KECCAK, QKECCAK_SLOT_BITS};
+use crate::stack::POINT_CAP;
 use crate::tables::{TABLE_POINT_CAP, TableEvalW};
 use crate::transcript::{TState, grinding_bits, require};
 
@@ -13,11 +16,11 @@ use crate::transcript::{TState, grinding_bits, require};
 const BITS: usize = 1600;
 /// `keccakLocalBits`.
 const LOCAL_BITS: usize = 11;
-/// `keccakDepth`, `keccakSegments`, `keccakSegmentBits`, `keccakLaneBits`.
+/// `keccakDepth`, `keccakSegments`, `keccakSegmentBits`.
 const DEPTH: usize = 12;
 const SEGMENTS: usize = 2;
 const SEGMENT_BITS: usize = 1;
-const LANE_BITS: usize = 5;
+const LANES: usize = 25;
 /// `embedBits`, `productBits`.
 const EMBED_BITS: usize = 24;
 const PRODUCT_BITS: usize = 2 * EMBED_BITS - 1;
@@ -25,8 +28,8 @@ const PRODUCT_BITS: usize = 2 * EMBED_BITS - 1;
 const MU: usize = RMFE_EMBED.len();
 /// `kBits`.
 const K_BITS: usize = 64;
-/// `keccakOut`: the local column of output lane `0`.
-const KECCAK_OUT: usize = 40;
+const OUTPUT_WORDS: usize = KECCAK_OUTPUT_WINDOWS.len();
+const INPUT_WORDS: usize = KECCAK_INPUT_WINDOWS.len();
 /// A claim's point: the pack index (`logSteps - 4` coordinates) and the segment.
 const CLAIM_POINT_CAP: usize = TABLE_POINT_CAP;
 /// The slots of `q_keccak`.
@@ -38,9 +41,7 @@ const fn keccak_pi(i: usize) -> usize {
     i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 }
 
-/// The phase's scratch (`scratchR`): the first claim's and the running claim's bit weights, a
-/// layer's weights before the transpose, `linear_transpose`'s `g` and columns, the local equality
-/// kernel, the slot weights.
+/// The first, running and pre-transpose bit weights, the transpose workspace, and the equality tables and slice weights for the layers and opening.
 #[repr(C)]
 pub struct KeccakScratch {
     first_weights: [EW; BITS],
@@ -49,7 +50,8 @@ pub struct KeccakScratch {
     g: [EW; BITS],
     columns: [EW; 5 * 64],
     eq: [EW; 1 << LOCAL_BITS],
-    rows: [[EW; 64]; SLOTS],
+    rows: [[EW; K_BITS]; 2],
+    word_eq: [EW; 1 << KECCAK_WORD_BITS],
 }
 
 /// `KeccakClaimW` but its bit weights: the value, the instance weights, the point.
@@ -184,169 +186,135 @@ fn verify_layer(
     Some(())
 }
 
-/// `keccakSlotWeights logSteps claim first count`: the weight a claim (its point, its bit weights
-/// `weights`) puts on each `(slot, z)`, into `rows`; `scaled` is working space.
-#[allow(clippy::too_many_arguments)]
+/// The claim's slice weights at the slot point. `slots` gives the equality weights of its segments' committed lanes in order.
 #[inline(never)]
-fn slot_weights(
-    log_steps: usize,
-    point: &[EW],
-    weights: &[EW; BITS],
-    first: usize,
-    count: usize,
-    rows: &mut [[EW; 64]; SLOTS],
-    scaled: &mut Scaled,
-) -> Option<()> {
-    let mut segments = [ZERO; 4];
-    segment_kernel(point, log_steps.saturating_sub(4), &mut segments)?;
-    for row in rows.iter_mut() {
-        *row = [ZERO; 64];
-    }
-    for segment in 0..count {
-        scaled.fill(segments.get(segment).copied().unwrap_or(ZERO));
-        for (j, &w) in weights.iter().enumerate() {
-            if let Some(row) = rows.get_mut(25 * (first + segment) + j / 64) {
-                row[j % 64] = scaled.mul(w);
-            }
+fn slot_weights(segment_point: &[EW], weights: &[EW; BITS], slots: &[EW], row: &mut [EW; K_BITS]) -> Option<()> {
+    let mut segments = [ZERO; 1 << SEGMENT_BITS];
+    eq_kernel(segment_point, &mut segments)?;
+    row.fill(ZERO);
+    for (lane, weights) in weights.chunks_exact(K_BITS).enumerate() {
+        let mut factor = ZERO;
+        for (slots, segment) in slots.chunks_exact(LANES).zip(segments) {
+            factor = factor + segment * *slots.get(lane)?;
+        }
+        for (out, &w) in row.iter_mut().zip(weights) {
+            *out = *out + factor * w;
         }
     }
     Some(())
 }
 
-/// `keccakOpen logSteps claim first count value`: a sumcheck over the slot into `slot`; the weight
-/// on each slice there (`rows[0]` after the fold), and what is left to match. Each fold multiplies
-/// by `scaled`, filled with its challenge.
+/// Add a window's bit weights to the corresponding run in a lane or opening row.
+#[inline(always)]
+fn add_window(row: &mut [EW], to: usize, weight: EW) {
+    for (z, out) in (to..).zip(row) {
+        *out = *out + weight * EW::of_k(1u64 << z);
+    }
+}
+
+/// Open the three claims on `q_keccak` together: the layers' inputs, the first claim's committed outputs, and the input words.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn keccak_open(
     t: &mut TState,
-    log_steps: usize,
-    point: &[EW],
-    weights: &[EW; BITS],
-    first: usize,
-    count: usize,
-    value: EW,
-    slot: &mut [EW; QKECCAK_SLOT_BITS],
-    rows: &mut [[EW; 64]; SLOTS],
-    scaled: &mut Scaled,
-) -> Option<EW> {
-    let value = t.sumcheck_plain(value, 3, slot)?;
-    slot_weights(log_steps, point, weights, first, count, rows, scaled)?;
-    let mut size = SLOTS;
-    for &challenge in slot.iter() {
-        scaled.fill(challenge);
-        for i in 0..size / 2 {
-            let (lo, hi) = (rows[2 * i], rows[2 * i + 1]);
-            for (k, out) in rows[i].iter_mut().enumerate() {
-                *out = lo[k] + scaled.mul(lo[k] + hi[k]);
+    inst: &[EW],
+    first: &KeccakClaimW,
+    claim: &KeccakClaimW,
+    committed: EW,
+    input_value: EW,
+    scratch: &mut KeccakScratch,
+    out: &mut KeccakOutW,
+) -> Option<()> {
+    t.grind(grinding_bits(2))?;
+    let gamma = t.sample_challenge();
+    let value = claim.value + gamma * (committed + gamma * input_value);
+    let at = out.point.resize(inst.len() + QKECCAK_SLOT_BITS)?;
+    let value = t.sumcheck_plain(value, 3, at)?;
+    t.read_scalars(&mut out.slices)?;
+
+    let (step, slot) = at.split_at_checked(inst.len())?;
+    let (low, pack) = step.split_at_checked(4)?;
+    let (claim_pack, claim_segment) = claim.point.as_slice().split_at_checked(pack.len())?;
+    let first_segment = first.point.as_slice().get(pack.len()..)?;
+    let slots = &mut scratch.eq[..SLOTS];
+    eq_kernel(slot, slots)?;
+    let [inputs_row, committed_row] = &mut scratch.rows;
+    slot_weights(claim_segment, &scratch.weights, slots.get(..LANES * SEGMENTS)?, inputs_row)?;
+    slot_weights(first_segment, &scratch.first_weights, slots.get(LANES..LANES * SEGMENTS)?, committed_row)?;
+
+    let input_weights = &scratch.word_eq[KECCAK_INPUT_BASE..KECCAK_INPUT_BASE + INPUT_WORDS];
+    for (&weight, windows) in input_weights.iter().zip(&KECCAK_INPUT_WINDOWS) {
+        let weight = gamma * weight;
+        for &(slot, from, len, to) in windows {
+            if len != 0 {
+                add_window(committed_row.get_mut(from..from + len)?, to, weight * *slots.get(slot)?);
             }
         }
-        size /= 2;
     }
-    Some(value)
+    let on_inputs = multilinear_eval(claim.mu.as_slice(), low) * eq_eval(claim_pack, pack);
+    let on_instance = eq_eval(inst, step);
+    require(on_inputs * dot(inputs_row, &out.slices) + on_instance * gamma * dot(committed_row, &out.slices) == value)
 }
 
-/// `keccakFirstClaim inst segment lanePoint output committed`, its bit weights into `weights`.
+/// `keccakFirstClaim`: initialize its bit weights from the output word weights.
 #[inline(never)]
 fn first_claim(
     inst: &[EW],
     segment: &[EW; SEGMENT_BITS],
-    lane_point: &[EW; LANE_BITS],
-    output: &[EW; 25],
+    output_weights: &[EW],
+    output_value: EW,
     committed: EW,
     weights: &mut [EW; BITS],
 ) -> Option<KeccakClaimW> {
-    let mut lanes = [ZERO; 1 << LANE_BITS];
-    eq_kernel(lane_point, &mut lanes)?;
-    for (j, w) in weights.iter_mut().enumerate() {
-        *w = lanes[(j / 64) % 32] * EW::of_k(1u64 << (j % 64));
+    weights.fill(ZERO);
+    for (&weight, windows) in output_weights.iter().zip(&KECCAK_OUTPUT_WINDOWS) {
+        for &(lane, from, len, to) in windows {
+            let start = K_BITS * lane + from;
+            add_window(weights.get_mut(start..start + len)?, to, weight);
+        }
     }
-    let mut segments = [ZERO; 1 << SEGMENT_BITS];
-    eq_kernel(segment, &mut segments)?;
-    let last = segments[SEGMENTS - 1] * dot(&lanes[..25], output);
     let mut mu = Buf { len: 0, items: [ZERO; MU] };
-    let low = inst.get(..4).unwrap_or(inst);
-    let n = eq_kernel(low, &mut mu.items)?;
-    mu.len = n;
+    mu.len = eq_kernel(inst.get(..4)?, &mut mu.items)?;
     let mut point = Buf { len: 0, items: [ZERO; CLAIM_POINT_CAP] };
-    point.set(inst.get(4..).unwrap_or(&[]))?;
+    point.set(inst.get(4..)?)?;
     point.extend(segment)?;
-    Some(KeccakClaimW { value: committed + last, mu, point })
+    Some(KeccakClaimW { value: committed + segment[0] * output_value, mu, point })
 }
 
-/// `verifyKeccak logSteps inst output`: the committed outputs' column claim appended to `claims`,
-/// `q_keccak`'s point and slices into `out`.
-#[allow(clippy::too_many_arguments)]
+/// `verifyKeccak`: batch the KECCAK table's words, run the layers, and open `q_keccak`.
 #[inline(never)]
 fn verify_keccak(
     t: &mut TState,
     log_steps: usize,
     inst: &[EW],
-    output: &[EW; 25],
+    values: &[EW],
     scratch: &mut KeccakScratch,
     scaled: &mut Scaled,
-    claims: &mut ClaimsW,
     out: &mut KeccakOutW,
 ) -> Option<()> {
-    let pack_bits = log_steps.saturating_sub(4);
-    let r_low = inst.get(..4).unwrap_or(inst);
-    let r_high = inst.get(4..).unwrap_or(&[]);
-    t.grind(grinding_bits((SEGMENT_BITS + LANE_BITS) as u64))?;
+    require(inst.len() == log_steps && log_steps >= 4)?;
+    let mut word_point = [ZERO; KECCAK_WORD_BITS];
+    t.sample_challenges(&mut word_point);
+    eq_kernel(&word_point, &mut scratch.word_eq)?;
+    let output_weights = &scratch.word_eq[..OUTPUT_WORDS];
+    let input_weights = &scratch.word_eq[KECCAK_INPUT_BASE..KECCAK_INPUT_BASE + INPUT_WORDS];
+    let output_value = dot(output_weights, values.get(KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS)?);
+    let input_value = dot(input_weights, values.get(KECCAK_INW..KECCAK_INW + INPUT_WORDS)?);
+
+    t.grind(grinding_bits(SEGMENT_BITS as u64))?;
     let mut segment = [ZERO; SEGMENT_BITS];
     t.sample_challenges(&mut segment);
-    let mut lane_point = [ZERO; LANE_BITS];
-    t.sample_challenges(&mut lane_point);
     let committed = t.read_scalar()?;
-    let first = first_claim(inst, &segment, &lane_point, output, committed, &mut scratch.first_weights)?;
-    // `keccakLayers`.
+    let first = first_claim(inst, &segment, output_weights, output_value, committed, &mut scratch.first_weights)?;
     let mut claim = first;
     scratch.weights = scratch.first_weights;
     for step in 0..DEPTH {
         verify_layer(t, log_steps, step, &mut claim, scratch, scaled)?;
     }
-    let mut slot = [ZERO; QKECCAK_SLOT_BITS];
-    let value = keccak_open(
-        t,
-        log_steps,
-        first.point.as_slice(),
-        &scratch.first_weights,
-        1,
-        SEGMENTS - 1,
-        committed,
-        &mut slot,
-        &mut scratch.rows,
-        scaled,
-    )?;
-    let word = t.read_scalar()?;
-    require(scratch.rows[0][0] * word == value)?;
-    let mut output_point = Buf { len: 0, items: [ZERO; POINT_CAP] };
-    output_point.set(r_low)?;
-    output_point.extend(r_high)?;
-    output_point.extend(&slot)?;
-    push_claim(claims, QKECCAK, output_point.as_slice(), word)?;
-    let mut low = [ZERO; 4];
-    let value = t.sumcheck_plain(claim.value, 3, &mut low)?;
-    let value = keccak_open(
-        t,
-        log_steps,
-        claim.point.as_slice(),
-        &scratch.weights,
-        0,
-        SEGMENTS,
-        value,
-        &mut slot,
-        &mut scratch.rows,
-        scaled,
-    )?;
-    t.read_scalars(&mut out.slices)?;
-    require(multilinear_eval(claim.mu.as_slice(), &low) * dot(&scratch.rows[0], &out.slices) == value)?;
-    let point = claim.point.as_slice();
-    out.point.set(&low)?;
-    out.point.extend(point.get(..pack_bits).unwrap_or(point))?;
-    out.point.extend(&slot)
+    keccak_open(t, inst, &first, &claim, committed, input_value, scratch, out)
 }
 
-/// **Phase 6** (`keccakPhase`): `KECCAK`'s point and output lanes into `verifyKeccak`.
+/// **Phase 6** (`keccakPhase`): `KECCAK`'s point and word evaluations into `verifyKeccak`.
 #[inline(never)]
 pub fn keccak_phase(
     t: &mut TState,
@@ -354,14 +322,8 @@ pub fn keccak_phase(
     evals: &[TableEvalW],
     scratch: &mut KeccakScratch,
     scaled: &mut Scaled,
-    claims: &mut ClaimsW,
     out: &mut KeccakOutW,
 ) -> Option<()> {
     let e = evals.get(OP_KECCAK)?;
-    let values = e.values.as_slice();
-    // `values.getD (keccakOut + lane) 0`: the lanes there copied, the others zero.
-    let mut output = [ZERO; 25];
-    let present = values.len().saturating_sub(KECCAK_OUT).min(25);
-    output.get_mut(..present)?.copy_from_slice(values.get(KECCAK_OUT..KECCAK_OUT + present)?);
-    verify_keccak(t, layout.table_log_heights[OP_KECCAK], e.point.as_slice(), &output, scratch, scaled, claims, out)
+    verify_keccak(t, layout.table_log_heights[OP_KECCAK], e.point.as_slice(), e.values.as_slice(), scratch, scaled, out)
 }

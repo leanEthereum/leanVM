@@ -42,17 +42,18 @@ theorem turnKB (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let V := Vt SL m0 (lpK SL m0 i)
   have hcA : cA SL m0 ≤ 3 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
   obtain ⟨hmid, hw, htr⟩ := ok_b3
-  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b3Offset + b3.length)).toBitVec)
+  refine St.run h (rest := [(rspOf m0 + 8#64, 88)]) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b3Offset + b3.length)).toBitVec)
     rfl (infix_of b3_in_code (by simp [b3]) hp) exit_b3 (fun _ _ ↦ rfl) hst.fr hst.same
-    ((hst.hd.append (holds_reg (V := V) (i := 40) (ewRet_c0 hret)
-      (holds_reg (i := 41) (ewRet_c1 hret) (holds_nil _ _ _)))).reg0 (by decide) rfl) (by decide)
-    (wf0 h hst.fr.kept) (St.mt hst ⟨rfl, trivial⟩ trivial trivial trivial) hmid hw (by decide) htr
+    (((hst.hd.append (holds_reg (V := V) (i := 40) (ewRet_c0 hret)
+      (holds_reg (i := 41) (ewRet_c1 hret) (holds_nil _ _ _)))).reg0 (rs' := [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]) (by decide) rfl).append
+      (St.holdsDA h hst Z_outs)) (by decide) (wf1 h hst.fr.kept h.argsIn)
+    (St.mt hst ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) hmid hw (by decide) htr
     fun st5 _ hpc5 hst5 _ ↦ ?_
   have r_di := hst5.hd.reg (r := .rdi) (i := 40) (by decide)
   have r_si := hst5.hd.reg (r := .rsi) (i := 41) (by decide)
   have r_dx := hst5.hd.reg (r := .rdx) (i := 38) (by decide)
   have r_cx := hst5.hd.reg (r := .rcx) (i := 39) (by decide)
-  have hst5c : St m0 Z V DKc 0 st5.data := St.sub hst5 (by decide)
+  have hst5c : St m0 Z V DKm 0 st5.data := St.sub hst5 (by decide)
   refine St.call h hst5c le_mul (lo := 0) (n := 0) (by decide) (by decide) hmul hpc5
     (St.stackOk h hst5c le_mul) (W := Z) (fun _ h ↦ h.elim)
     (fun _ hq ↦ ⟨same_call hq.2.2.1, hq.2.2.2⟩) fun m6 hst6 hq6 ↦ ?_

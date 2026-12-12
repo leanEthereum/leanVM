@@ -64,7 +64,7 @@ theorem PlacementsAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat}
 /-- **A side's layout** over bytes that stayed the same. -/
 theorem BusLayoutWAt.of_same {d d' : Mem 64} {a : BitVec 64} {SL : BusLayoutW}
     (h : BusLayoutWAt d a SL) (hs : Same d d' a busLayoutBytes) : BusLayoutWAt d' a SL := by
-  have hb : busLayoutBytes = 888 := rfl
+  have hb : busLayoutBytes = 952 := rfl
   refine ⟨h.depth_lt, WordAt.of_same h.depth hs (by rw [hb]; omega), ?_, ?_⟩
   · exact PlacementsAt.of_same h.framework
       (hs.sub (by unfold NativeRustcVm.Bus.placementBytes; rw [hb]; omega))
@@ -87,19 +87,19 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 
 /-- **A local of the frame** for a callee using `N'` bytes. -/
 theorem loc_inOk (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
-    (hle : 5504 + N' ≤ verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 5504) :
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
+    (hle : 5696 + N' ≤ verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 5696) :
     InOk m (loc m0 o) n N' :=
   Bus.local_ok (pre_stack h) hle hon hfr.kept hfr.sp
 
 /-- **The bus is apart from the frame's locals.** -/
 theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤ busBytes)
-    (hon : o + n' ≤ 5504) : Apart m0.regs.X2.toBitVec n (loc m0 o) n' := by
+    (hon : o + n' ≤ 5696) : Apart m0.regs.X2.toBitVec n (loc m0 o) n' := by
   have hS := pre_stack h
   have hbus := pre_bus h
   have hbap := hbus.2.2.2.2.1
   have hN := hS.2.1
-  have hstk : (stackBelow m0 verifyBusBalanceStack).toNat = m0.regs.SP.toNat - 18304 := by
+  have hstk : (stackBelow m0 verifyBusBalanceStack).toNat = m0.regs.SP.toNat - 18224 := by
     rw [Sumcheck.toNat_stackBelow hN, N_eq]
   rw [N_eq] at hbap hN hstk
   have hnw : m0.regs.X2.toBitVec.toNat + busBytes ≤ 2 ^ 64 := hbus.2.1
@@ -112,7 +112,7 @@ theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤
 omit [Labels] in
 /-- Two disjoint ranges of the frame are apart. -/
 theorem loc_apart' {m0 : MachineData} (hS : StackOk m0 verifyBusBalanceStack) {o n o' n' : Nat}
-    (h1 : o + n ≤ 5504) (h2 : o' + n' ≤ 5504) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
+    (h1 : o + n ≤ 5696) (h2 : o' + n' ≤ 5696) (hd : o + n ≤ o' ∨ o' + n' ≤ o) :
     Apart (loc m0 o) n (loc m0 o') n' := by
   have hN := hS.2.1
   have := N_ge
@@ -130,7 +130,7 @@ theorem length_blocks (bl : List NativeRustcVm.Data.Block) :
 
 /-- **The layout's bytes** as at the entry. -/
 theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m) :
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m) :
     Same m0.dmem m.dmem m0.regs.X1.toBitVec layoutBytes :=
   Same.of_sameOutside hfr.same fun j hj hq ↦ by
     have hnw := (pre_layOk h).1.2
@@ -142,12 +142,12 @@ theorem lay_same (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
     · exact NativeRustcVm.Apart.not_inRange_add (pre_clL h).symm hnw (pre_cl h).2.1 hj hq
 
 /-- **A local of the frame** is apart from the read-only data. -/
-theorem loc_rodataApart (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} (hon : o + n ≤ 5504) :
+theorem loc_rodataApart (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} (hon : o + n ≤ 5696) :
     RodataApart (loc m0 o) n := fun t ↦ by
   have hS := pre_stack h
   have hap := ((pre_ro h) t).2.2
   have hN := hS.2.1
-  have hstk : (stackBelow m0 verifyBusBalanceStack).toNat = m0.regs.SP.toNat - 18304 := by
+  have hstk : (stackBelow m0 verifyBusBalanceStack).toNat = m0.regs.SP.toNat - 18224 := by
     rw [Sumcheck.toNat_stackBelow hN, N_eq]
   rw [N_eq] at hap hN hstk
   have hl := m0.regs.SP.toNat_lt
@@ -157,8 +157,8 @@ theorem loc_rodataApart (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} (hon : o
 
 /-- **The read-only data's item** for a callee: readable, apart from its stack and the bus. -/
 theorem ro_ok (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
-    (hle : 5504 + N' ≤ verifyBusBalanceStack) (it : NativeRustcVm.Data.Item) :
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m) {N' : Nat}
+    (hle : 5696 + N' ≤ verifyBusBalanceStack) (it : NativeRustcVm.Data.Item) :
     NativeRustcVm.BytesAt m.dmem (NativeRustcVmArm.rodataAddr it) it.bytes ∧
       InOk m (NativeRustcVmArm.rodataAddr it) it.bytes.length N' ∧
       Apart m0.regs.X2.toBitVec busBytes (NativeRustcVmArm.rodataAddr it) it.bytes.length := by
@@ -172,7 +172,7 @@ theorem ro_ok (h : VerifyBusBalancePre a s0 L m0) {m : MachineData}
 
 omit [Labels] in
 /-- A word the frame holds at `o` is the stack argument `o`. -/
-theorem stackArg_of {m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 5504) {o : Nat}
+theorem stackArg_of {m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 5696) {o : Nat}
     {v : UInt64} (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) v) : stackArg m o = v := by
   unfold stackArg
   rw [hsp]
@@ -180,10 +180,10 @@ theorem stackArg_of {m : MachineData} (hsp : m.regs.SP.toBitVec = base m0 5504) 
 
 /-- **A word a block wrote** at the frame's byte `o`. -/
 theorem frame_write {m st : MachineData} {S : SState}
-    (hm : Match (Env.ofMachine m [(base m0 5504, 5504)]) S st) {o : Nat} (ho : o + 8 ≤ 5504)
+    (hm : Match (Env.ofMachine m [(base m0 5696, 5696)]) S st) {o : Nat} (ho : o + 8 ≤ 5696)
     {v : Sym} (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
     NativeRustcVm.WordAt st.dmem (loc m0 o)
-      (UInt64.ofBitVec (v.eval (Env.ofMachine m [(base m0 5504, 5504)]))) :=
+      (UInt64.ofBitVec (v.eval (Env.ofMachine m [(base m0 5696, 5696)]))) :=
   Transcript.wordAt_write hm rfl ho hw
 
 end
@@ -193,16 +193,16 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- **`accumulate_side(out, bus.forms, side, blocks, layout, side_layout, fps, …)`** from the
 frame: the output at `o`, the side's layout at `ol`, the blocks the read-only data's `it`, the
-fingerprints (`n` of them) at X7, the weights at `wa`, the point at `3152`. -/
+fingerprints (`n` of them) at X7, the weights at `wa`, the point at `3344`. -/
 theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    {o ol : Nat} (ho : o + 24 ≤ 5408) (hol : ol + 888 ≤ 5408)
+    {o ol : Nat} (ho : o + 24 ≤ 5600) (hol : ol + 952 ≤ 5600)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem m0.regs.X2.toBitVec F)
@@ -221,7 +221,7 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
     (hw : SliceOk st.data (stackArg st.data 8) (stackArg st.data 16) accumulateSideStack ∧
       Apart m0.regs.X2.toBitVec formsBytes (stackArg st.data 8).toBitVec
         (16 * (stackArg st.data 16).toNat))
-    (hp40 : (stackArg st.data 40).toBitVec = loc m0 3152)
+    (hp40 : (stackArg st.data 40).toBitVec = loc m0 3344)
     (hp48 : (stackArg st.data 48).toNat ≤ 63)
     {fps w pt : Array EW} {beta tree : EW}
     (hfps : (NativeRustcVm.ewsOf st.data.dmem st.data.regs.X7.toBitVec
@@ -230,7 +230,7 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
     (hbeta : (⟨stackArg st.data 24, stackArg st.data 32⟩ : EW) = beta)
     (hptv : slice st.data (stackArg st.data 40) (stackArg st.data 48) = pt)
     (htree : (⟨stackArg st.data 56, stackArg st.data 64⟩ : EW) = tree)
-    (cont : ∀ m2, Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m2 →
+    (cont : ∀ m2, Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m2 →
       OptEWAt m2.dmem (loc m0 o)
         (some (accumulateSide F side (sideOf L side) SL fps w beta pt tree).2) →
       FormsAt m2.dmem m0.regs.X2.toBitVec
@@ -283,7 +283,7 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
   have a3 : InOk st.data m0.regs.X1.toBitVec layoutBytes accumulateSideStack :=
     ⟨⟨fun i hi ↦ hfr.kept _ ((pre_layOk h).1.1 i hi), (pre_layOk h).1.2⟩,
       hfr.apart hN (pre_layOk h).2 hle⟩
-  have hlp : 3152 + 16 * (stackArg st.data 48).toNat ≤ 5504 := by omega
+  have hlp : 3344 + 16 * (stackArg st.data 48).toNat ≤ 5696 := by omega
   refine Fr.callLocal (o := o) (n := 24)
     (X := fun q ↦ InRange (loc m0 o) 24 q ∨ InRange m0.regs.X2.toBitVec formsBytes q)
     hfr hN hle keep_callee (slots_lo ho) (by omega) (outs_not_frame h)

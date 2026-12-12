@@ -23,17 +23,17 @@ theorem transpose (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (h : WMem m0 a c ch b pt lp t s6 1600 d.dmem) (h8 : reg d .r8 = sA m0)
     {R : MachineState → Prop}
     (cont : ∀ d', Body m0 (outs m0) 24 d' → TailLive m0 a c ch b pt lp t s6 d'.dmem →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩ := by
   have g := geo_of hpre
   have hb0 := hb.mono (wFront_outs hpre)
   have cx := ctx hpre (F := 2000) (by decide)
   have hwf := wf0 (pre_stack hpre) hb0 (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset + b79.length)).toBitVec)
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset + b79.length)).toBitVec)
       (fr 24) d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb0.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hb0 hwf (blk hp b80_in_code (by simp [b80])) e80
+  refine Body.blk (o' := 16) g hb0 hwf (blk hp b79_in_code (by simp [b79])) e80
     (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have hmem1 := h.blk hpre hpt hlp (by decide) hwf hm1 (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)

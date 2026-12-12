@@ -76,12 +76,12 @@ theorem tw_get (h : TableTermsPre a s heights forms m0) {m : MachineData}
 
 /-- Entry `i` of the evaluations. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    OutOk m0 m0.regs.X1.toBitVec a (evi m0 i) 1968 N :=
+    OutOk m0 m0.regs.X1.toBitVec a (evi m0 i) 2544 N :=
   outOk_sub (Pre.evs h) (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
 
 /-- Table `i`'s three forms. -/
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    ReadIn m0 (m0.regs.X7.toBitVec + BitVec.ofNat 64 (17784 * i)) 17784 N (wsL m0) :=
+    ReadIn m0 (m0.regs.X7.toBitVec + BitVec.ofNat 64 (17376 * i)) 17376 N (wsL m0) :=
   rin_sub (Pre.fs h) (by simp only [NativeRustcVm.Bus.formsBytes, formBufBytes_eq, nTables]; omega)
 
 /-- Table `i`'s weight. -/

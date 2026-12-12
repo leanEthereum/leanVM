@@ -7,16 +7,15 @@ public import NativeVm.Model.Tables
 # Phase 4's result in memory
 
 `table_phase` (`rustc/vm/src/tables.rs`) writes each table's point and evaluations into an array
-`[TableEvalW; N_TABLES]` (`#[repr(C)]`, `1968` bytes each), the model's `tablePhase` result
+`[TableEvalW; N_TABLES]` (`#[repr(C)]`, `tableEvalBytes` bytes each), the model's `tablePhase` result
 `Array (Array EW × Array EW)`:
 
 | offset | field | holds |
 |---|---|---|
 | `0` | `point` | `Buf<EW, 30>` (`488` bytes): the table's point, its first log-height coordinates |
-| `488` | `values` | `Buf<EW, 92>` (`1480` bytes): the table's evaluations, its width many |
+| `488` | `values` | `Buf<EW, WIDTH_CAP>`: the table's evaluations |
 
-Table `i`'s entry is at `1968 i` (`TableEvalsAt`); phase 6 reads `KECCAK`'s, `tableColumnClaims`
-every table's.
+Phase 6 reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
 
 Phase 4 reads besides the tables' log-heights, six words (`HeightsAt`: the layout's
 `table_log_heights`, each at most `30`), and the bus's forms (`NativeRustcVm.Bus.FormsAt`).
@@ -32,11 +31,11 @@ open NativeRustcVm.Transcript (off)
 /-- `TABLE_POINT_CAP`: a table's point holds at most `30` coordinates. -/
 def tablePointCap : Nat := 30
 
-/-- `WIDTH_CAP`: the widest table, `KECCAK`'s, `92` columns. -/
-def widthCap : Nat := 92
+/-- `WIDTH_CAP`: the widest table, `KECCAK`'s. -/
+def widthCap : Nat := 128
 
 /-- A `TableEvalW`'s bytes. -/
-def tableEvalBytes : Nat := 1968
+def tableEvalBytes : Nat := 2544
 
 /-- The bytes of the `N_TABLES` entries. -/
 def tableEvalsBytes : Nat := nTables * tableEvalBytes

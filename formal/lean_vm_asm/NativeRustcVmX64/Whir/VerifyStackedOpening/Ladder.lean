@@ -89,14 +89,14 @@ theorem ladder_b42 (h : Parts a s layout target coefficients point slices cs z v
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hA.ok
   have hl := (h.ins _ mem_lay).1
-  have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 4784 := rfl
   simp only [hlb] at hl
   have hlay := hok.lay h
   -- `b42`
   have hwf1 : ∀ ret, (frameEnv m0 st.data 512 [(layA m0, 24)] (fun _ ↦ 0) ret).WF := fun _ ↦
     hok.wf1 h (fun i hi ↦ hl.1.1 i (by omega))
       (by
-        have hh : (reg m0 .rsi).toNat + 3920 ≤ 2 ^ 64 := hl.1.2
+        have hh : (reg m0 .rsi).toNat + 4784 ≤ 2 ^ 64 := hl.1.2
         unfold NativeRustcVm.NoWrap; omega)
       (apart_shrink hl.2 (by omega) le_rfl)
   have hm1 : ∀ ret, Match (frameEnv m0 st.data 512 [(layA m0, 24)] (fun _ ↦ 0) ret) layS st.data :=

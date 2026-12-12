@@ -136,7 +136,7 @@ theorem St.eqCall (h : Pre L rows bl Fm SL m0)
   · have hS' := hst.fr.stackOk h.stack (by decide) le_ee
     refine eqAbove_pre hS' h.pn ⟨Bus.Fr.readable hst.fr h.pt.1,
       Bus.Fr.offStack hst.fr h.stack h.pt.2 le_ee⟩ ?_ (r0 st hm') (r2 st hm') (r3 st hm')
-    rw [stackBelow_toNat h hst.fr le_ee, ee_eq, show F = 12096 from rfl]
+    rw [stackBelow_toNat h hst.fr le_ee, ee_eq, show F = 11824 from rfl]
     omega
   · rw [eqAbove_ret (r0 st hm') (r1 st hm') (r2 st hm') (r3 st hm') hq, pt_eq h hst.fr]
 

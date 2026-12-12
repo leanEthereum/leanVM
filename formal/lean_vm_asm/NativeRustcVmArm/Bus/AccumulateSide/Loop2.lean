@@ -49,10 +49,10 @@ theorem turn28 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hwd : NativeRustcVm.wordOf m.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j + 8)) =
       bl[j].tuple.toUInt64 := by
     rw [word_in h hfr h.blocksOk (NativeRustcVm.Apart.symm h.fB) (by omega), htup]
-  refine St.runCall h (A := 0) (sz := [12096, 16]) rfl
+  refine St.runCall h (A := 0) (sz := [11824, 16]) rfl
     (b28_in_code.trans hp.1 (by simp [b28])) run_b28 hfr hH0 hwf (matchR h hfr.sp h28) rfl
     (by decide) (D' := L29a) (E := [(.reg .X28, 99)]) (by decide) (by decide)
-    (fun st hm' ↦ holds_one ?_) (N' := blockFormStack) (lo := 152) (n := 5928) le_bf
+    (fun st hm' ↦ holds_one ?_) (N' := blockFormStack) (lo := 152) (n := 5792) le_bf
     (by decide) (by decide) hbf (fun st hm' hst' ↦ ?_) (fun st m' hm' hq ↦ ?_)
     fun st m2 hm' hst' hst2 hq _ ↦ ?_
   · rw [tval_reg_of hm' rfl, ptr1_eval (oi := 8) (o := 8) _ _ _ _ _ rfl,
@@ -65,16 +65,16 @@ theorem turn28 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [show st.regs.X0 = st.regs.getXReg .X0 from rfl, hm'.regs .X0 _ rfl, load_rk rfl,
         NativeRustcVm.addr_add_add, hwd]
     have ex1 : st.regs.X1 = stackArg m0 8 :=
-      (argv (sz := [12096, 16]) rfl hH0 hm' (r := .X1) (a := 8) (by decide)).trans
+      (argv (sz := [11824, 16]) rfl hH0 hm' (r := .X1) (a := 8) (by decide)).trans
         (TT_sv (by decide))
     have ex2 : st.regs.X2 = stackArg m0 16 :=
-      (argv (sz := [12096, 16]) rfl hH0 hm' (r := .X2) (a := 9) (by decide)).trans
+      (argv (sz := [11824, 16]) rfl hH0 hm' (r := .X2) (a := 9) (by decide)).trans
         (TT_sv (by decide))
     have ex3 : st.regs.X3 = stackArg m0 24 :=
-      (argv (sz := [12096, 16]) rfl hH0 hm' (r := .X3) (a := 10) (by decide)).trans
+      (argv (sz := [11824, 16]) rfl hH0 hm' (r := .X3) (a := 10) (by decide)).trans
         (TT_sv (by decide))
     have ex4 : st.regs.X4 = stackArg m0 32 :=
-      (argv (sz := [12096, 16]) rfl hH0 hm' (r := .X4) (a := 11) (by decide)).trans
+      (argv (sz := [11824, 16]) rfl hH0 hm' (r := .X4) (a := 11) (by decide)).trans
         (TT_sv (by decide))
     have ex5 : st.regs.X5.toBitVec = base m0 F + BitVec.ofNat 64 152 := by
       rw [show st.regs.X5 = st.regs.getXReg .X5 from rfl, hm'.regs .X5 _ rfl,
@@ -108,7 +108,7 @@ theorem turn28 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [← hg]; exact hif
     rw [ite_eq_left_of_eq_true _ _ (eq_true (gf_size h hj)), ex5] at hif'
     refine cont m2 ⟨hst2.fr, Holds.sub hst2.hd (by decide)⟩ hif'.1 hif'.2 fun G hG ↦ ?_
-    refine forms_frame h hst'.fr.sp le_bf (lo := 152) (n := 5928) (by decide) ?_
+    refine forms_frame h hst'.fr.sp le_bf (lo := 152) (n := 5792) (by decide) ?_
       (forms_wrOk h (.inl rfl) hm' hwf (by decide) hG)
     rw [← ex5]
     exact hch

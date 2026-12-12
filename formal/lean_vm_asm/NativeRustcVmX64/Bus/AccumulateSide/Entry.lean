@@ -75,7 +75,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
 /-- The side layout's address as an input. -/
-theorem Pre.slIn (h : Pre L rows bl Fm SL m0) : In m0 (stackArg m0 0) 888 :=
+theorem Pre.slIn (h : Pre L rows bl Fm SL m0) : In m0 (stackArg m0 0) 952 :=
   In.of_inOk h.slOk (Apart.symm' h.fSL)
 
 /-- The framework's count. -/
@@ -84,7 +84,7 @@ theorem Pre.fw (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 3 ∧
   ⟨h.sl.framework.1, h.sl.framework.2.1⟩
 
 /-- The table blocks' count. -/
-theorem Pre.tb (h : Pre L rows bl Fm SL m0) : SL.tables.size ≤ 51 ∧
+theorem Pre.tb (h : Pre L rows bl Fm SL m0) : SL.tables.size ≤ 55 ∧
     NativeRustcVm.WordAt m0.dmem (off (stackArg m0 0) 64) SL.tables.size.toUInt64 :=
   ⟨h.sl.tables.1, h.sl.tables.2.1⟩
 
@@ -107,8 +107,8 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (lp : Nat → UI
   have hfw := h.fw
   have hsl := h.slIn
   have hA := h.argsIn
-  have hAS : Apart (rspOf m0 + 8#64) 88 (stackArg m0 0) 888 := Apart.symm' h.slArgs
-  let rs : List (BitVec 64 × Nat) := [(rspOf m0 + 8#64, 88), (stackArg m0 0, 888)]
+  have hAS : Apart (rspOf m0 + 8#64) 88 (stackArg m0 0) 952 := Apart.symm' h.slArgs
+  let rs : List (BitVec 64 × Nat) := [(rspOf m0 + 8#64, 88), (stackArg m0 0, 952)]
   let env := frameEnv m0 m0 F rs (fun _ ↦ 0) 0
   have hwf : env.WF := wf2 h (fun _ h ↦ h) hA hsl hAS
   have hl0 : env.load 1 0 8 = stackArg m0 0 := by
@@ -116,7 +116,7 @@ theorem entry (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (lp : Nat → UI
   have hl16 : env.load 1 16 8 = stackArg m0 2 := by
     rw [load_ofMachine (r := 1) (n := 88) (o := 16) rfl (argWord0 h (i := 2) (by decide))]
   have hl28 : env.load 2 8 8 = BitVec.ofNat 64 SL.framework.size :=
-    load_ofMachine (r := 2) (n := 888) (o := 8) rfl hfw.2
+    load_ofMachine (r := 2) (n := 952) (o := 8) rfl hfw.2
   have hm : Match env entryS m0 :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
       (allOf_append argAliases_ok ⟨by

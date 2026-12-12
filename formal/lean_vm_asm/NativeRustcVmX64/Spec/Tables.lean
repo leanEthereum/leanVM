@@ -84,8 +84,9 @@ arguments). -/
 def tablePhaseStack : Nat :=
   144 + max bitLengthStack (max grindStack (max squeezeStack (max powersStack
     (max dotStack (16 + tableSumcheckStack)))))
-/-- The stack `table_column_claims` uses: 7 pushes, `push_claim`'s return address and stack. -/
-def tableColumnClaimsStack : Nat := 64 + pushClaimStack
+/-- The stack `table_column_claims` uses: 6 pushes, a 24-byte frame, and `push_claim`'s return
+address and stack. -/
+def tableColumnClaimsStack : Nat := 80 + pushClaimStack
 /-- The stack `public_input_phase` uses: 6 pushes, its 552-byte frame, the return address and
 stack of its callees (`squeeze`, `LayoutW::placement`, `multilinear_eval_by`, `push_claim`). -/
 def publicInputPhaseStack : Nat :=
@@ -243,14 +244,25 @@ def TablePhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (b
 
 /-! ## `table_column_claims` -/
 
-/-- `table_column_claims`'s precondition: the evaluations' entries (RDI), the claims (RSI). -/
+/-- The virtual-column bitmap read by `table_column_claims`, apart from its frame. -/
+def VirtualColumnsAt (m : MachineData) (N : Nat) : Prop :=
+  let a := rodataAddr .keccakVirtual
+  let bs := NativeRustcVm.Data.Item.keccakVirtual.bytes
+  NativeRustcVm.BytesAt m.dmem a bs ∧ NativeRustcVm.NoWrap a bs.length ∧ OffStack m a bs.length N
+
+/-- The virtual-column bitmap is disjoint from a writable region. -/
+def VirtualColumnsApart (a : BitVec 64) (n : Nat) : Prop :=
+  Apart a n (rodataAddr .keccakVirtual) NativeRustcVm.Data.Item.keccakVirtual.bytes.length
+
+/-- `table_column_claims`'s precondition: the evaluations (RDI), claims (RSI), and the unchanged
+virtual-column bitmap at its label. -/
 def TableColumnClaimsPre (evals : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m : MachineData) : Prop :=
   let N := tableColumnClaimsStack
   let e := reg m .rdi; let c := reg m .rsi
   StackOk m N ∧ ReadIn m e tableEvalsBytes N [⟨c, claimsBytes⟩] ∧
     TableEvalsAt m.dmem e evals ∧ Readable m c claimsBytes ∧ OffStack m c claimsBytes N ∧
-    ClaimsWAt m.dmem c cs
+    ClaimsWAt m.dmem c cs ∧ VirtualColumnsAt m N ∧ VirtualColumnsApart c claimsBytes
 
 /-- `table_column_claims`'s postcondition: the claims appended when they fit. -/
 def TableColumnClaimsPost (evals : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)

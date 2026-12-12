@@ -82,14 +82,15 @@ theorem terms_window (i : Nat) (hi : i < Data.allForms.length) :
 /-! ## The data's sizes -/
 
 set_option Elab.async false in
-theorem allForms_length : Data.allForms.length = 593 := by decide +kernel
+theorem allForms_length : Data.allForms.length = 635 := by decide +kernel
 
 set_option Elab.async false in
-theorem terms_length : Data.terms.length = 769 := by decide +kernel
+theorem terms_length : Data.terms.length = 982 := by decide +kernel
 
 set_option Elab.async false in
-/-- Every monomial of the data has at most two columns, each below `158`. -/
-theorem allForms_terms : ∀ f ∈ Data.allForms, ∀ t ∈ f.terms, t.1.length ≤ 2 ∧ ∀ c ∈ t.1, c < 158 := by
+/-- Every monomial of the data has at most two columns, each fitting in its `u16` field. -/
+theorem allForms_terms : ∀ f ∈ Data.allForms, ∀ t ∈ f.terms, t.1.length ≤ 2 ∧
+    ∀ c ∈ t.1, c < 2 ^ 16 := by
   decide +kernel
 
 /-- Form `i`'s start in `TERMS`. -/
@@ -105,8 +106,8 @@ theorem formStart_add_le (i : Nat) (hi : i < Data.allForms.length) :
     List.drop_eq_getElem_cons (by simpa using hi), List.sum_cons]
   simp [formStart, List.map_take]
 
-/-- `FORMS`' bytes: `593` spans of `16` bytes. -/
-theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 9488 := by
+/-- The byte length of `FORMS`' spans. -/
+theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 10160 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     length_forms, allForms_length]
 
@@ -126,34 +127,30 @@ theorem forms_words {d : Mem 64} {a : BitVec 64} (h : BytesAt d a (Data.forms.fl
 /-! ## The terms in memory -/
 
 theorem length_term_bytes (t : Term) : t.bytes.length = termBytes := by
-  simp [Term.bytes, natBytes, length_wordBytes, length_ewBytes, termBytes]
+  simp [Term.bytes, shortBytes, length_wordBytes, length_ewBytes, termBytes]
 
 /-- A term's bytes represent the model's term of its monomial. -/
 theorem termWAt_ofMono {d : Mem 64} {a : BitVec 64} {mc : List Nat × E}
     (h : BytesAt d a (Term.ofMono mc).bytes) (hlen : mc.1.length ≤ 2)
-    (hcols : ∀ c ∈ mc.1, c < 158) :
+    (hcols : ∀ c ∈ mc.1, c < 2 ^ 16) :
     TermWAt d a ⟨mc.1.toArray, EW.ofE mc.2⟩ := by
   obtain ⟨m, c⟩ := mc
   dsimp only at hlen hcols ⊢
-  simp only [Term.bytes, Term.ofMono, natBytes, List.append_assoc] at h
+  simp only [Term.bytes, Term.ofMono, List.append_assoc] at h
   have h0 := h.left
   have h1 := h.right.left
   have h2 := h.right.right.left
-  have h3 := h.right.right.right
-  simp only [length_wordBytes, NativeRustcVm.addr_add_add] at h1 h2 h3
-  refine ⟨by simpa using hlen, by simpa [NativeRustcVm.WordAt] using h0, fun i hi ↦ ?_,
-    fun i hi ↦ ?_, h3⟩
+  have hc := h.right.right.right.right
+  simp only [shortBytes, List.length_take, length_wordBytes, Nat.min_eq_left (show 2 ≤ 8 by decide),
+    NativeRustcVm.addr_add_add] at h1 h2 hc
+  refine ⟨by simpa using hlen, by simpa using h0, fun i hi ↦ ?_, fun i hi ↦ ?_, hc⟩
   · simp only [List.size_toArray] at hi
-    have := hcols _ (List.getElem_mem hi)
-    simp only [List.getElem_toArray]
-    omega
+    exact hcols _ (List.getElem_mem hi)
   · simp only [List.size_toArray] at hi
     have hi' : i = 0 ∨ i = 1 := by omega
     rcases hi' with rfl | rfl
-    · simpa [NativeRustcVm.WordAt, off, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-        using h1
-    · simpa [NativeRustcVm.WordAt, off, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-        using h2
+    · simpa [shortBytes, off, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi] using h1
+    · simpa [shortBytes, off, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi] using h2
 
 /-- **Form `i`'s terms in memory**: where `TERMS`' bytes are at `a`, the span of form `i` holds
 `formAt i`. -/

@@ -76,7 +76,7 @@ def argS : SState :=
 def retS : SState := init [744] [(.rsp, .ptr 0 24)]
 def sF : SState := init [744] [(.rsp, .ptr 0 40)]
 def busS : SState :=
-  init [744, 106712] [(.rsp, .ptr 0 40)] [] [] [(.load 0 72 8, 1, 0)]
+  init [744, 104264] [(.rsp, .ptr 0 40)] [] [] [(.load 0 72 8, 1, 0)]
 def tS : SState := init [744] [(.rsp, .ptr 0 8)]
 def swapS : SState := init [32, 16, 16] [] [] [] [(.reg .r15, 0, 0), (.reg .rsi, 1, 0), (hiA, 2, 0)]
 def oneS : SState := init [16, 16] [] [] [] [(loA, 0, -72), (notA, 1, 0)]
@@ -219,10 +219,10 @@ public theorem ok_b10 : MidOk 736 32 slots (after b10 busS) = true ∧
     (∀ w ∈ (after b10 busS).mem, w.r = 0 ∧ w.off + w.n ≤ 56) ∧
     WordW 0 48 (.load 0 600 8) (after b10 busS) ∧
     (after b10 busS).reg .r14 = some (.load 0 608 8) ∧
-    (after b10 busS).reg .rcx = some (.ite (.cmp .ult .W64 (.load 1 106704 8) (.lit 64))
-      (.load 1 106704 8) (.lit 0)) ∧
-    (after b10 busS).reg .rdx = some (.ite (.cmp .ult .W64 (.load 1 106704 8) (.lit 64))
-      (.bin .add .W64 (.load 0 72 8) (.lit 106712)) (.lit 8)) ∧
+    (after b10 busS).reg .rcx = some (.ite (.cmp .ult .W64 (.load 1 104256 8) (.lit 64))
+      (.load 1 104256 8) (.lit 0)) ∧
+    (after b10 busS).reg .rdx = some (.ite (.cmp .ult .W64 (.load 1 104256 8) (.lit 64))
+      (.bin .add .W64 (.load 0 72 8) (.lit 104264)) (.lit 8)) ∧
     (after b10 busS).reg .rsi = some (.reg .rbx) ∧ (after b10 busS).reg .rdi = some (.ptr 0 592) ∧
     (after b10 busS).reg .rbp = some (.load 0 72 8) ∧ (after b10 busS).reg .r8 = some (.ptr 0 112) ∧
     (after b10 busS).reg .r9 = some (.reg .r13) ∧ (after b10 busS).reg .r12 = some (.ptr 0 592) ∧

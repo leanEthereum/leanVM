@@ -70,16 +70,16 @@ variable [Labels]
 
 /-- Placement `c`'s bytes. -/
 theorem pl_readable {m0 st : MachineData} (hF : Facts m0) (hb : Bd m0 st) {c : Nat}
-    (hc : c < 158) : Readable st (pp m0 + BitVec.ofNat 64 (24 * c)) 24 :=
+    (hc : c < 194) : Readable st (pp m0 + BitVec.ofNat 64 (24 * c)) 24 :=
   Layout.readable_sub hF.pr hb.kept (by unfold placementsBytes placementBytes columnCountW; omega)
 
-theorem pl_in {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158) {p : BitVec 64}
+theorem pl_in {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194) {p : BitVec 64}
     (h : InRange (pp m0 + BitVec.ofNat 64 (24 * c)) 24 p) : InRange (pp m0) placementsBytes p :=
   NativeRustcVm.InRange.of_sub h hF.pr.2
     (by unfold placementsBytes placementBytes columnCountW; omega)
 
 /-- **After a store** of placement `c`: the invariant at `c + 1`. -/
-theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158)
+theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
     (hI : I3 m0 c st) (hb : Bd m0 st')
     (hs : ∀ p, ¬InRange (pp m0 + BitVec.ofNat 64 (24 * c)) 24 p → st'.dmem.get? p = st.dmem.get? p)
     (hnew : PlacementWAt st'.dmem (pp m0 + BitVec.ofNat 64 (24 * c)) (plF (κ m0) c))
@@ -88,7 +88,7 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158
     (e : ∀ r ∈ [XReg.X8, .X20, .X22, .X23, .X24, .X25, .X26, .X21, .X19],
       st'.regs.getXReg r = st.regs.getXReg r) : I3 m0 (c + 1) st' := by
   have hnw := hF.pr.2
-  have hpb : placementsBytes = 24 * 158 := rfl
+  have hpb : placementsBytes = 24 * 194 := rfl
   refine ⟨hb, by omega, x9, x10, ?_, hI.keep.of (e .X20 (by simp)) (e .X22 (by simp))
     (e .X24 (by simp)) (e .X25 (by simp)), ?_, ?_, fun c' hc' ↦ ?_, fun c' hc' ↦ ?_, ?_,
     (e .X19 (by simp)).trans hI.x19, fun q hq ↦ ?_⟩
@@ -99,7 +99,7 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158
     refine NativeRustcVm.Layout.WordAt.of_same (hI.offs c' hc') (n := 8)
       (fun j hj ↦ hs _ fun hin ↦ ?_) (Nat.le_refl _)
     have hin2 := Arrays.inRange_add (NativeRustcVm.NoWrap.sub (fb_noWrap hF)
-      (o := 3792 + 8 * c') (m := 8) (by omega)) hj
+      (o := 2384 + 8 * c') (m := 8) (by omega)) hj
     obtain ⟨a1, -⟩ := frame_low hF (by omega) hin2
     exact not_both hF.po hnw (Arrays.stack_noWrap hF.stack) (pl_in hF hc hin) a1
   · rcases Nat.lt_or_ge c' c with h | h
@@ -111,9 +111,9 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158
   · rw [show st'.regs.X21 = st.regs.X21 from e .X21 (by simp)]; exact hI.x21
   · refine NativeRustcVm.Layout.WordAt.of_same (hI.sizes q hq) (n := 8)
       (fun j hj ↦ hs _ fun hin ↦ ?_) (Nat.le_refl _)
-    have hq94 : q < 94 := by rw [← blockList_length]; exact hq
+    have hq94 : q < 99 := by rw [← blockList_length]; exact hq
     have hin2 := Arrays.inRange_add (NativeRustcVm.NoWrap.sub (fb_noWrap hF)
-      (o := 1264 + 8 * q) (m := 8) (by omega)) hj
+      (o := 800 + 8 * q) (m := 8) (by omega)) hj
     obtain ⟨a1, -⟩ := frame_low hF (by omega) hin2
     exact not_both hF.po hnw (Arrays.stack_noWrap hF.stack) (pl_in hF hc hin) a1
 
@@ -122,13 +122,13 @@ end
 variable [Host] {k : Nat}
 
 /-- **`b24`**: a `q_keccak` slot's placement `some ⟨X11, X12⟩` stored. -/
-theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158)
+theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b24Offset)) (hI : I3 m0 c st.data) {idx : Nat}
     (hidx : idx < 2 ^ 64) (x11 : st.data.regs.X11.toNat = κ m0 c)
     (x12 : st.data.regs.X12.toNat = idx) (hpl : plF (κ m0) c = some ⟨κ m0 c, idx⟩) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
-      I3 m0 158 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
+      I3 m0 194 s.data)) st := by
   have hb := hI.body
   have hr := pl_readable hF hb hc
   have hwf := Arrays.wf_one hr.1 hr.2
@@ -199,7 +199,7 @@ theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
     (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
-  by_cases hl : c + 1 = 158
+  by_cases hl : c + 1 = 194
   · have hpc2 := pc_of (t (by simp [hl])) (show k + NativeRustcVmArm.Vm.PlacementsOf.b24Offset + b24.length = k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b24_next])
     refine regs_step (infix_of b25_in_code (by simp [b25]) hp) run_b25 (rk run_b25) hI'.body hpc2
       fun st2 hm2 hpc3 hb2 hd2 hr2 ↦ .done _ (.inr ⟨hl, ?_, ?_⟩)
@@ -208,13 +208,13 @@ theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
     · rw [← hl]; exact hI'.mono hb2 hd2 (regs_of hr2 _ rfl)
   · exact .done _ (.inl ⟨by omega, (f (by simp [hl])).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b21Offset) NativeRustcVmArm.Vm.PlacementsOf.label_16_at), hI'⟩)
 /-- **`b27`** (its store): a stacked column's placement `some ⟨X11, X12⟩` stored. -/
-theorem store27 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158)
+theorem store27 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + (NativeRustcVmArm.Vm.PlacementsOf.b27Offset + 1))) (hI : I3 m0 c st.data) {idx : Nat}
     (hidx : idx < 2 ^ 64) (x11 : st.data.regs.X11.toNat = κ m0 c)
     (x12 : st.data.regs.X12.toNat = idx) (hpl : plF (κ m0) c = some ⟨κ m0 c, idx⟩) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
-      I3 m0 158 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
+      I3 m0 194 s.data)) st := by
   have hb := hI.body
   have hr := pl_readable hF hb hc
   have hwf := Arrays.wf_one hr.1 hr.2
@@ -285,17 +285,17 @@ theorem store27 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
     (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
-  by_cases hl : c + 1 = 158
+  by_cases hl : c + 1 = 194
   · refine .done _ (.inr ⟨hl, pc_of (t (by simp [hl])) (show k + (NativeRustcVmArm.Vm.PlacementsOf.b27Offset + 1) + b27b.length = k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset from by rw [show b27b.length = 6 from rfl, Nat.add_assoc, Nat.add_assoc, ← NativeRustcVmArm.Vm.PlacementsOf.b27_next]; rfl), ?_⟩)
     rw [← hl]; exact hI'
   · exact .done _ (.inl ⟨by omega, (f (by simp [hl])).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b21Offset) NativeRustcVmArm.Vm.PlacementsOf.label_16_at), hI'⟩)
 /-- **`b20`**: placement `none` stored. -/
-theorem store20 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158)
+theorem store20 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset)) (hI : I3 m0 c st.data)
     (hpl : plF (κ m0) c = none) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
-      I3 m0 158 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧
+      I3 m0 194 s.data)) st := by
   have hb := hI.body
   have hr := pl_readable hF hb hc
   have hwf := Arrays.wf_one hr.1 hr.2
@@ -351,7 +351,7 @@ theorem store20 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
     (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
-  by_cases hl : c + 1 = 158
+  by_cases hl : c + 1 = 194
   · refine .done _ (.inr ⟨hl, (f (by simp [hl])).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b28Offset) NativeRustcVmArm.Vm.PlacementsOf.label_22_at), ?_⟩)
     rw [← hl]; exact hI'
   · exact .done _ (.inl ⟨by omega, pc_of (t (by simp [hl])) (show k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset + b20.length = k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b20_next]), hI'⟩)

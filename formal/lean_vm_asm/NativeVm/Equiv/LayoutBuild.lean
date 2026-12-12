@@ -13,8 +13,8 @@ through `LayoutW.toSpec`, `none` where it is `none`. Its parts:
 * the constant tables: `tablesW` is `tables` with every form's coefficients as lanes
   (`tablesW_toList`, `FormW.toForm_ofForm`), each table at its opcode (`zip_tables`, the tables'
   opcodes being their indices, read off the list's structure, no table evaluated), and the tabulated
-  `keccakSlot` and `keccakOutputColumns` read as the functions inside the global columns
-  (`keccakSlotTable_get`, `keccakOutputTable_get`; `columnCount_eq`);
+  `keccakSlot` and virtual column membership read inside the global columns
+  (`keccakSlotTable_get`, `isVirtualColumn_eq`; `columnCount_eq`);
 * `columnKappas_toSpec`, `busBlocks_toSpec`;
 * `placementsOf_toSpec`: the block columns are the statement's, laid by `stackOffsets_toSpec`, and
   the offsets the model scatters into an array by column (`offsets_getD`, by `foldl_set_getD`) are
@@ -43,17 +43,34 @@ theorem zip_tables {β γ : Type} (hs : List β) (ns : List γ) (dh : β) (dn : 
 theorem tablesW_toList : tablesW.toList = tables.map TableW.ofTable := by simp [tablesW]
 
 /-- The global columns. -/
-theorem columnCount_eq : columnCount = globalColumnCount + (tables.map Table.width).sum := rfl
+theorem columnCount_eq : columnCount = globalColumnCount + (tables.map Table.width).sum := by
+  unfold columnCount tableWidths
+  rfl
 
 /-- `keccakSlotTable` reads `keccakSlot` inside the global columns. -/
 theorem keccakSlotTable_get {c : ℕ} (h : c < columnCount) :
     (keccakSlotTable[c]?).getD none = keccakSlot c := by
   simp [keccakSlotTable, h]
 
-/-- `keccakOutputTable` reads membership of `keccakOutputColumns` inside the global columns. -/
-theorem keccakOutputTable_get {c : ℕ} (h : c < columnCount) :
-    (keccakOutputTable[c]?).getD false = decide (c ∈ keccakOutputColumns) := by
-  simp [keccakOutputTable, h]
+/-- `isVirtualColumn` reads membership of `keccakVirtualColumns` inside the global columns. -/
+theorem isVirtualColumn_eq {c : ℕ} (h : c < columnCount) :
+    isVirtualColumn c = decide (c ∈ keccakVirtualColumns) := by
+  simp [isVirtualColumn, keccakVirtualTable, h]
+
+private theorem virtual_slot_none : ∀ c < columnCount,
+    decide (c ∈ keccakVirtualColumns) = true → keccakSlot c = none := by
+  decide +kernel
+
+/-- A virtual column never has a placement, irrespective of its log-size. -/
+theorem placementsOf_virtual (kappas : Array ℕ) {c : ℕ} (h : isVirtualColumn c = true) :
+    ((placementsOf kappas).1[c]?).getD none = none := by
+  have hc : c < columnCount := by
+    by_contra hn
+    simp [isVirtualColumn, keccakVirtualTable, hn] at h
+  have hn := virtual_slot_none c hc ((isVirtualColumn_eq hc).symm.trans h)
+  unfold placementsOf
+  simp only [Array.getElem?_map, Array.getElem?_zipIdx]
+  cases kappas[c]? <;> simp [h, keccakSlotTable_get hc, hn]
 
 /-- Values set at distinct positions in turn: each position holds its own value. -/
 theorem foldl_set_getD (cols offs acc : List ℕ) (hnd : cols.Nodup)
@@ -122,25 +139,25 @@ theorem placementsOf_toSpec (kappas : Array ℕ) (h : kappas.size ≤ columnCoun
       (placementsOf kappas).2.2 = (LeanVM.Protocol.Verifier.placementsOf kappas.toList).2.2 := by
   have hsize : kappas.toList.length = kappas.size := Array.length_toList
   have hb : (Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
-        !keccakOutputTable[c]?.getD false) (Array.range kappas.size)).toList =
-      List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakOutputColumns))
+        !isVirtualColumn c) (Array.range kappas.size)).toList =
+      List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
         (List.range kappas.toList.length) := by
     rw [Array.toList_filter, Array.toList_range, hsize]
     refine List.filter_congr fun c hc ↦ ?_
     have hc' : c < columnCount := by simp at hc; omega
-    rw [keccakSlotTable_get hc', keccakOutputTable_get hc']
+    rw [keccakSlotTable_get hc', isVirtualColumn_eq hc']
     cases keccakSlot c <;> simp
   have hnd : (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakOutputColumns)) (List.range kappas.toList.length)).Nodup :=
+      c ∉ keccakVirtualColumns)) (List.range kappas.toList.length)).Nodup :=
     List.nodup_range.filter _
   have hlt : ∀ c ∈ List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakOutputColumns)) (List.range kappas.toList.length), c < kappas.size := by
+      c ∉ keccakVirtualColumns)) (List.range kappas.toList.length), c < kappas.size := by
     intro c hc; have := (List.mem_filter.1 hc).1; simp at this; omega
   unfold placementsOf LeanVM.Protocol.Verifier.placementsOf
   simp only []
   generalize Array.filter (fun c ↦ (keccakSlotTable[c]?.getD none).isNone &&
-        !keccakOutputTable[c]?.getD false) (Array.range kappas.size) = bw at hb ⊢
-  generalize List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakOutputColumns))
+        !isVirtualColumn c) (Array.range kappas.size) = bw at hb ⊢
+  generalize List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
     (List.range kappas.toList.length) = bs at hb hnd hlt ⊢
   subst hb
   obtain ⟨h1, h2⟩ := stackOffsets_toSpec (bw.map fun x ↦ kappas.getD x 0)
@@ -170,9 +187,9 @@ theorem placementsOf_toSpec (kappas : Array ℕ) (h : kappas.size ≤ columnCoun
   refine List.map_congr_left fun x hx ↦ ?_
   have hx' : x.2 < columnCount := by
     have := List.snd_lt_of_mem_zipIdx hx; simp at this; omega
-  rw [keccakSlotTable_get hx', keccakOutputTable_get hx']
+  rw [keccakSlotTable_get hx', isVirtualColumn_eq hx']
   rcases keccakSlot x.2 with _ | s
-  · by_cases hm : x.2 ∈ keccakOutputColumns <;> simp [hm, List.getD_eq_getElem?_getD]
+  · by_cases hm : x.2 ∈ keccakVirtualColumns <;> simp [hm, List.getD_eq_getElem?_getD]
   · simp [List.getD_eq_getElem?_getD]
 
 /-- A form of the statement as lanes, read back. -/
@@ -247,5 +264,18 @@ theorem buildLayout_toSpec (bytecode : List LeanVM.Parameters.K) (logMemory : �
   · have hc' := mt hcond.2 hc
     split_ifs
     rfl
+
+/-- Layouts produced by `buildLayout` leave each virtual column without a placement. -/
+theorem buildLayout_virtual {n lm : ℕ} {rows : Array ℕ} {layout : LayoutW}
+    (h : buildLayout n lm rows = some layout) :
+    ∀ c, isVirtualColumn c = true → (layout.placements[c]?).getD none = none := by
+  unfold buildLayout at h
+  split at h
+  · cases h
+  · split at h
+    · simp only [Option.some.injEq] at h
+      subst layout
+      exact fun _ hc ↦ placementsOf_virtual _ hc
+    · cases h
 
 end NativeVm.Model

@@ -16,8 +16,8 @@ variable count are at most `30`, and it reads no root (`readAnnouncedSizes_some`
 commitment adds one root (`commitStack_roots`), ring switching none (`ringSwitch_roots`). The bus
 returns four claims (`verifyBusBalance_claims`), the public input two (`publicInputPhase_size`);
 the table sumcheck six tables' points and evaluations, table `t`'s evaluations `widths[t]` long at
-its point's first `heights[t]` coordinates (`tablePhase_shape`), so `153` column claims
-(`tableColumnClaims_size`).
+its point's first `heights[t]` coordinates (`tablePhase_shape`), then one claim per committed table
+column (`tableColumnClaims_size`).
 -/
 
 namespace NativeRustcVm.Top
@@ -111,8 +111,33 @@ theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : 
     show ((((NativeVm.Math.Layout.layoutA n a).placements[0]?).getD none).getD default).variableCount ≤ 30
     rw [show NativeVm.Math.Layout.layoutA n a = NativeVm.Math.Layout.layoutF (NativeVm.Math.Layout.lmA a) (bitLength n - 5)
       (NativeVm.Math.Layout.rowsA a) from rfl, hp]
-    simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.slotF, NativeVm.Math.Layout.outF, NativeVm.Math.Layout.kapF]
+    simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.slotF, NativeVm.Math.Layout.virtualF,
+      NativeVm.Math.Layout.kapF]
     simpa using hlm
+
+/-- Every announced layout gives the `KECCAK` table at least its minimum log-height. -/
+theorem readAnnouncedSizes_keccakHeight {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
+    (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
+    9 ≤ L.tableLogHeights.getD opKeccak 0 := by
+  rw [NativeVm.Math.Layout.readAnnouncedSizes_run] at h
+  rcases hr : (readScalars (2 + nTables)).run s with _ | ⟨a, t⟩
+  · rw [hr] at h
+    cases h
+  rw [hr, Option.bind_some] at h
+  have ha : a.size = 8 := NativeRustcVm.Sumcheck.readScalars_size hr
+  rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
+  split_ifs at h
+  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨⟨rfl, -⟩, -⟩ := h
+    have hf := NativeVm.Math.Layout.layoutF_facts (NativeVm.Math.Layout.lmA a)
+      (bitLength n - 5) (NativeVm.Math.Layout.rowsA a)
+    rw [show NativeVm.Math.Layout.layoutA n a =
+        NativeVm.Math.Layout.layoutF (NativeVm.Math.Layout.lmA a) (bitLength n - 5)
+          (NativeVm.Math.Layout.rowsA a) from rfl, hf.2.2.1,
+      NativeVm.Math.Layout.heightsF_getD (NativeVm.Math.Layout.rowsA_size ha)
+        (by decide : opKeccak < 6)]
+    exact Nat.le_max_right _ _
+  · cases h
 
 /-- **Phase 2's commitment** reads one root. -/
 theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack logN lanes rate) := by
@@ -228,10 +253,10 @@ theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeight
   rw [NativeVm.Math.Tables.tablePhase_eq] at h
   exact (Gives.bind fun _ ↦ tableSumcheck_shape _ _ _ _ _ _ hh hf).gives _ _ _ h
 
-/-- The tables' column claims of evaluations as phase 4 returns them: `153`. -/
+/-- The table evaluations yield one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0) :
-    (tableColumnClaims ev).size = 153 :=
+    (tableColumnClaims ev).size = 133 :=
   NativeVm.Math.Tables.tableColumnClaims_size hev hwid
 
 theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by decide

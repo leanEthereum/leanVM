@@ -34,7 +34,7 @@ def slots : Slots :=
   [(56, .rbp), (48, .r15), (40, .r14), (32, .r13), (24, .r12), (16, .rbx)]
 
 /-- `KECCAK_RHO`'s label. -/
-abbrev rhoL : Label := NativeRustcVmX64.Vm.Symbols.rodata2Label
+abbrev rhoL : Label := NativeRustcVmX64.Vm.Symbols.rodata4Label
 
 /-- A position's byte offset in a lane: `16 ((x as u32) & 63)`. -/
 def posS (x : Sym) : Sym := .bin .shl .W32 (.bin .and .W32 (.un .trunc .W32 x) (.lit 63)) (.lit 4)

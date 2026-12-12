@@ -146,10 +146,10 @@ theorem c10_eval {N i : Nat} (hx : (env.regs .rbx).toNat = 608 * (N - i)) (hi : 
   simp only [decide_eq_decide]
   omega
 
-/-- `cmpq $158, %rax; jae`. -/
+/-- `cmpq $194, %rax; jae`. -/
 theorem c11_eval {c : Nat} (h1 : env.load 1 0 8 = c.toUInt64.toBitVec) (hc : c < 2 ^ 64) :
-    c11.eval env = !decide (c < 158) := by
-  simp only [c11, SBool.eval, Sym.eval, h1, ult_lit (show 158 < 2 ^ 64 by decide),
+    c11.eval env = !decide (c < 194) := by
+  simp only [c11, SBool.eval, Sym.eval, h1, ult_lit (show 194 < 2 ^ 64 by decide),
     toNat_bv_toUInt64 hc]
 
 /-- `cmpq $0, (%rcx,%rax,8); je`. -/
@@ -167,7 +167,7 @@ theorem cScale_eval {ba : BasisAddrs} {j : Nat} (h13 : env.regs .r13 = sA ba (mi
   exact scale_beq hnw hpos
 
 /-- `leaq (%rax,%rax,2), %rax`: three times the column. -/
-theorem col3_eval {c : Nat} (h : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 158) :
+theorem col3_eval {c : Nat} (h : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 194) :
     (col3.eval env).toNat = 3 * c := by
   simp only [col3, Sym.eval, BinOp.apply, low_W64, ext_W64, h]
   rw [BitVec.toNat_add, BitVec.toNat_mul, toNat_bv_toUInt64 (by omega), BitVec.toNat_ofNat]
@@ -183,7 +183,7 @@ theorem off_place {L x : BitVec 64} {c : Nat} (hx : x.toNat = 3 * c) :
 
 /-- The placement entry `b12` reads. -/
 theorem placeSym_eval {c : Nat} {L : BitVec 64} (h1 : env.regs .rcx = off L 128)
-    (h2 : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 158) :
+    (h2 : env.regs .rax = c.toUInt64.toBitVec) (hc : c < 194) :
     placeSym.eval env = off L (128 + 24 * c) := by
   simp only [placeSym, Sym.eval, BinOp.apply, low_W64, ext_W64, h1]
   exact off_place (col3_eval h2 hc)

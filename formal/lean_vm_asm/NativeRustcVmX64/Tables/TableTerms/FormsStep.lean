@@ -21,7 +21,7 @@ open NativeRustcVm (wordOf ewsOf ewOf)
 @[expose] public section
 
 /-- Table `i`'s forms' region. -/
-abbrev fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (17784 * i)
+abbrev fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (17376 * i)
 
 /-- Table `i`'s weight. -/
 def wt (m0 : MachineData) (i : Nat) : EW := (wts m0).getD i 0
@@ -37,7 +37,7 @@ theorem toNat_toUInt64' {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
   simpa [Nat.toUInt64] using h
 
 theorem fR_off (m0 : MachineData) (i j : Nat) :
-    off (fA m0) (formBufBytes * (3 * i + j)) = fR m0 i + BitVec.ofNat 64 (5928 * j) := by
+    off (fA m0) (formBufBytes * (3 * i + j)) = fR m0 i + BitVec.ofNat 64 (5792 * j) := by
   unfold off
   rw [NativeRustcVm.addr_add_add]
   congr 2
@@ -77,24 +77,24 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
 
 /-- The forms' region of table `i` in a block's environment: the alias of R13. -/
 theorem r13_alias {d : MachineData} {i : Nat} {ret : BitVec 64}
-    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i)) :
-    (Sym.reg .r13).eval (E m0 d [(fR m0 i, 17784)] ret) =
-      (E m0 d [(fR m0 i, 17784)] ret).base 1 + BitVec.ofInt 64 11864 := by
-  show reg d .r13 = fR m0 i + BitVec.ofInt 64 11864
-  rw [h13, show BitVec.ofInt 64 11864 = BitVec.ofNat 64 11864 from rfl, NativeRustcVm.addr_add_add,
+    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i)) :
+    (Sym.reg .r13).eval (E m0 d [(fR m0 i, 17376)] ret) =
+      (E m0 d [(fR m0 i, 17376)] ret).base 1 + BitVec.ofInt 64 11592 := by
+  show reg d .r13 = fR m0 i + BitVec.ofInt 64 11592
+  rw [h13, show BitVec.ofInt 64 11592 = BitVec.ofNat 64 11592 from rfl, NativeRustcVm.addr_add_add,
     Nat.add_comm]
 
 /-- **A form's length**, loaded from its region. -/
 theorem ld_form (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
     (hb : Bd m0 272 N slots (outs m0) o d) {i j : Nat} (hi : i < forms.size)
     (hj : j < forms[i].size) {ret : BitVec 64} :
-    (Sym.load 1 (5928 * j) 8).eval (E m0 d [(fR m0 i, 17784)] ret) =
+    (Sym.load 1 (5792 * j) 8).eval (E m0 d [(fR m0 i, 17376)] ret) =
       BitVec.ofNat 64 forms[i][j].size := by
   have hF := form_at h hb hi hj
   have hl := hF.len_le
   unfold formCap at hl
   rw [fR_off] at hF
-  show (E m0 d [(fR m0 i, 17784)] ret).load 1 (5928 * j) 8 = _
+  show (E m0 d [(fR m0 i, 17376)] ret).load 1 (5792 * j) 8 = _
   rw [load_of_wordAt' hF.len]
   apply BitVec.eq_of_toNat_eq
   rw [UInt64.toNat_toBitVec, toNat_ofNat_lt (by omega)]
@@ -104,13 +104,13 @@ theorem ld_form (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineD
 theorem cF_false (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
     (hb : Bd m0 272 N slots (outs m0) o d) {i j : Nat} (hi : i < forms.size)
     (hj : j < forms[i].size) {ret : BitVec 64} :
-    (cF (5928 * j)).eval (E m0 d [(fR m0 i, 17784)] ret) = false := by
+    (cF (5792 * j)).eval (E m0 d [(fR m0 i, 17376)] ret) = false := by
   have hl := (form_at h hb hi hj).len_le
   unfold formCap at hl
   unfold cF
   rw [eval_not', eval_ult, ld_form h hb hi hj]
   simp only [Sym.eval, toNat_ofNat_lt (show forms[i][j].size < 2 ^ 64 by omega),
-    toNat_ofNat_lt (show 149 < 2 ^ 64 by omega), decide_eq_true (show forms[i][j].size < 149 by omega),
+    toNat_ofNat_lt (show 242 < 2 ^ 64 by omega), decide_eq_true (show forms[i][j].size < 242 by omega),
     Bool.not_true]
 
 /-- **The weight words**, loaded from the weight's region. -/
@@ -158,13 +158,13 @@ theorem form_blk (h : TableTermsPre a s heights forms m0)
     (hcs : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13], Sy.reg r = some (.reg r))
     {d : MachineData} (hb : Bd m0 272 N slots (outs m0) 8 d) (H : It a m0 i o0 xs s' d)
     (hxs : xs.size = (tb i).width)
-    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i))
+    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i))
     (hbx : reg d .rbx = evi m0 i + BitVec.ofNat 64 496)
     (h12 : reg d .r12 = BitVec.ofNat 64 (tb i).width)
-    (hvdi : vdi.eval (E m0 d [(fR m0 i, 17784)] (Host.addrOf (kk + ds.length)).toBitVec) =
+    (hvdi : vdi.eval (E m0 d [(fR m0 i, 17376)] (Host.addrOf (kk + ds.length)).toBitVec) =
       off (fA m0) (formBufBytes * (3 * i + j)) + BitVec.ofNat 64 8)
     (hvsi : ∀ (hi' : i < forms.size) (hj' : j < forms[i].size),
-      vsi.eval (E m0 d [(fR m0 i, 17784)] (Host.addrOf (kk + ds.length)).toBitVec) =
+      vsi.eval (E m0 d [(fR m0 i, 17376)] (Host.addrOf (kk + ds.length)).toBitVec) =
         BitVec.ofNat 64 forms[i][j].size)
     {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280)
     (hLU : (L.map Prod.fst).all (fun o ↦ (UW ex).contains o) = true) (hfw : FW m0 d L)
@@ -180,14 +180,14 @@ theorem form_blk (h : TableTermsPre a s heights forms m0)
   have hi' : i < forms.size := by rw [forms_size h]; exact hi
   have hj' : j < forms[i].size := by rw [forms_row h hi']; exact hj
   let ra := (Host.addrOf (kk + ds.length)).toBitVec
-  have hwf : (E m0 d [(fR m0 i, 17784)] ra).WF := wf_form h hi hb.fr.kept
-  have hm : Match (E m0 d [(fR m0 i, 17784)] ra) formS d :=
+  have hwf : (E m0 d [(fR m0 i, 17376)] ra).WF := wf_form h hi hb.fr.kept
+  have hm : Match (E m0 d [(fR m0 i, 17376)] ra) formS d :=
     match_body hb ⟨rfl, rfl, trivial⟩ ⟨r13_alias h13, trivial⟩
   refine exec_then hk hx hwf (fun _ _ ↦ rfl) hm fun st hm' hpc ↦ ?_
   have hb1 := (blockB h hb hwf hm' hmid hW nofun).1
   have it1 := it_block h hi H hwf hm' hmid hW
   have rg : ∀ {r : Reg64} {v : Sym}, Sy.reg r = some v →
-      reg st.data r = v.eval (E m0 d [(fR m0 i, 17784)] ra) := fun hv ↦ hm'.regs _ _ hv
+      reg st.data r = v.eval (E m0 d [(fR m0 i, 17376)] ra) := fun hv ↦ hm'.regs _ _ hv
   have fw1 : FW m0 st.data (L ++ ewW o x) :=
     FW.append (fw_blockU hwf hm' (writesIn_of_mid hmid) hmiss hLU (fun p hp ↦ (hL p hp).2) hfw)
       (ewW_wrote hm' ho.2 h0 h1 hrax hrdx)

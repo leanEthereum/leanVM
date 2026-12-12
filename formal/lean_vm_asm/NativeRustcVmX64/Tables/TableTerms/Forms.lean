@@ -96,10 +96,10 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
   have hfr := form_rin h hi
   have hfl := hF.len_le
   unfold formCap at hfl
-  have hsub : 17784 * i + (formBufBytes * j + 8) + termBytes * f.size ≤ formsBytes := by
+  have hsub : 17376 * i + (formBufBytes * j + 8) + termBytes * f.size ≤ formsBytes := by
     unfold formsBytes formBufBytes termBytes formCap nTables at *; omega
   have e8 : off (fA m0) (formBufBytes * (3 * i + j)) + BitVec.ofNat 64 8 =
-      fA m0 + BitVec.ofNat 64 (17784 * i + (formBufBytes * j + 8)) := by
+      fA m0 + BitVec.ofNat 64 (17376 * i + (formBufBytes * j + 8)) := by
     unfold off
     rw [NativeRustcVm.addr_add_add]
     congr 2
@@ -107,7 +107,7 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
   have hterm := rin_sub (Pre.fs h) hsub
   have hwl := width_le hi
   have eo := evi_out h hi
-  have hsubv : 496 + 16 * (tb i).width ≤ 1968 := by omega
+  have hsubv : 496 + 16 * (tb i).width ≤ 2544 := by omega
   have hpre : EvaluatePre f st.data := by
     unfold EvaluatePre SliceOk
     rw [hrdi, hrsi, hrdx, hrcx, toNat_ofNat_lt (by omega)]

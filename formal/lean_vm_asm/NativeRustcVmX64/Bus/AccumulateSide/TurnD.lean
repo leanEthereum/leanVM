@@ -12,7 +12,7 @@ open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
 
- theorem okP_false [Labels] (env : Env) {a n : Nat} (hb : a + n < 154)
+ theorem okP_false [Labels] (env : Env) {a n : Nat} (hb : a + n < 190)
     (ha : env.regs .r12 = BitVec.ofNat 64 a) (hn : env.load 0 24 8 = BitVec.ofNat 64 n) :
     okP.eval env = false := by
   have hs : sumP.eval env = BitVec.ofNat 64 (a + n) := by
@@ -24,7 +24,7 @@ public section
     simp only [Nat.mod_eq_of_lt (by omega : a + n < 2 ^ 64),
       Nat.mod_eq_of_lt (by omega : a < 2 ^ 64), decide_eq_false_iff_not]
     omega
-  have hlt : CmpOp.apply .ult .W64 (sumP.eval env) (BitVec.ofNat 64 154) = true := by
+  have hlt : CmpOp.apply .ult .W64 (sumP.eval env) (BitVec.ofNat 64 190) = true := by
     rw [hs]
     simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega : a + n < 2 ^ 64)]
@@ -49,8 +49,8 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
       FormsAt m2.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j + 1)).1 →
       reg m2 .rsi = BitVec.ofNat 64 (bkA L rows bl j).logRows →
       reg m2 .rdx = BitVec.ofNat 64 (bkA L rows bl j).rows →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b23Offset + b23a.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b23Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24a.length)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset)⟩ := by
   let V := VT L rows bl Fm SL m0 j
   let o := (bkA L rows bl j).owner
   have hbx : bkA L rows bl j = blockW L.tableLogHeights rows bl[j] := BA_getD L rows bl hj
@@ -104,9 +104,9 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
       rw [hbx]; rfl
     rw [hb, hl]
     exact load_ofMachine (r := 1) rfl (St.word h hst outs_id hIn (by omega) hw)
-  obtain ⟨hmid, hw, htr, h14, h15, h12, h24, hsi, hdx⟩ := ok_b23a
+  obtain ⟨hmid, hw, htr, h14, h15, h12, h24, hsi, hdx⟩ := ok_b24a
   refine St.run h (rest := [(reg m0 .r9, 128)]) (vs := fun _ ↦ 0) (ret := 0) rfl
-    (infix_of b23a_in_code (by simp [b23a, b23]) hp) exit_b23a nofun hst.fr hst.same
+    (infix_of b24a_in_code (by simp [b24a, b24]) hp) exit_b24a nofun hst.fr hst.same
     (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm hmid hw (by decide) htr
     fun st hm' hpc hst' hc ↦ ?_
   have hk := run_keep hwf hm' low_T.2.2.2.2.2.2.2.1 (writesIn_of_mid hmid)
@@ -149,7 +149,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     rw [hm'.regs .rdx _ hdx]
     change env.load 1 (80 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
     rw [hidx]; exact hrows
-  have hpc' : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b23Offset + b23a.length) := hpc
+  have hpc' : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24a.length) := hpc
   obtain ⟨d, pc⟩ := st
   simp only at hpc' hst2 hk esi edx
   subst hpc'

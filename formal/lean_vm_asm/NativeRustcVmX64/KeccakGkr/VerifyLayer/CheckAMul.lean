@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Code.Vm.EWMul.Names
 /-!
 # `verify_layer` on x86-64: ι's two terms
 
-From `NativeRustcVmX64.Vm.VerifyLayer.label_28` (`JX`): `b38` multiplies the first segment's weight by its bits, `b39` the
-second's (from the frame's `40`, `64`) by theirs (`EW::mul` twice): `mulPair`, to `b40` with the
+From `NativeRustcVmX64.Vm.VerifyLayer.label_29` (`JX`): `b37` multiplies the first segment's weight by its bits, `b38` the
+second's (from the frame's `40`, `56`) by theirs (`EW::mul` twice): `mulPair`, to `b39` with the
 two products in R15, R13 and RAX, RDX (`CB`). ι's state across a leaf call (`K0.leaf`).
 -/
 
@@ -24,7 +24,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 /-- The second segment's weight. -/
 abbrev seg1 (m0 : MachineData) (c : KeccakClaimW) : EW := (segK m0 c).getD 1 0
 
-/-- **ι's two terms**, at `b40`. -/
+/-- **ι's two terms**, at `b39`. -/
 structure CB [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
     (s1 : TState) (d : MachineData) : Prop where
   k0 : K0 m0 a c p s1 (spillsJ m0 c) d
@@ -79,23 +79,23 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
   {p : Array EW} {s1 : TState} {k : Nat}
 
-/-- **ι's two terms**: `b38`, `EW::mul`, `b39`, `EW::mul`. -/
+/-- **ι's two terms**: `b37`, `EW::mul`, `b38`, `EW::mul`. -/
 theorem mulPair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : JX m0 a c p s1 d)
     {R : MachineState → Prop}
-    (cont : ∀ d', CB m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b40Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset)⟩ := by
+    (cont : ∀ d', CB m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b39Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b37Offset)⟩ := by
   have g := geo_of hpre
   have hWo := wFront_outs hpre
   have hk := h.k0
   have cx := ctx hpre (F := 2000) (by decide)
-  -- `b38`
+  -- `b37`
   have hwf := wf0 (pre_stack hpre) hk.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b37Offset + b37.length)).toBitVec)
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b37Offset + b37.length)).toBitVec)
       (fr 24) d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hk.body hwf (blk hp b38_in_code (by simp [b38])) e38 (fun _ _ ↦ rfl)
+  refine Body.blk (o' := 16) g hk.body hwf (blk hp b37_in_code (by simp [b37])) e38 (fun _ _ ↦ rfl)
     hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have hkr1 : ∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rbx, .r12, .r14, .rbp], reg st.data r = reg d r :=
     keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
@@ -118,20 +118,20 @@ theorem mulPair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
   obtain ⟨d2, pc2⟩ := st2
   simp only at hpc2 hk2 hm1v hcs2
   subst hpc2
-  -- `b39`
+  -- `b38`
   have hwf3 := wf0 (pre_stack hpre) hk2.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b39Offset + b39.length)).toBitVec)
-  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b39Offset + b39.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec)
+  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec)
       (fr 24) d2 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk2.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hk2.body hwf3 (blk hp b39_in_code (by simp [b39])) e39
+  refine Body.blk (o' := 16) g hk2.body hwf3 (blk hp b38_in_code (by simp [b38])) e39
     (fun _ _ ↦ rfl) hm3 (by decide +kernel) (hex0 (by decide +kernel)) fun st hm4 hpc4 hb4 _ ↦ ?_
   have hkr4 : ∀ r ∈ [Reg64.r14, .rbp], reg st.data r = reg d2 r :=
     keepR_regs hm4 (by decide +kernel) fun _ ↦ rfl
   have h24 : NativeRustcVm.WordAt d2.dmem (off (stackBelow m0 2016) 40) (seg1 m0 c).c0 :=
     hk2.sp (40, _) (by simp [spillsJ])
-  have h72 : NativeRustcVm.WordAt d2.dmem (off (stackBelow m0 2016) 64) (seg1 m0 c).c1 :=
-    hk2.sp (64, _) (by simp [spillsJ])
+  have h72 : NativeRustcVm.WordAt d2.dmem (off (stackBelow m0 2016) 56) (seg1 m0 c).c1 :=
+    hk2.sp (56, _) (by simp [spillsJ])
   have hA : ewArg (reg st.data .rdi) (reg st.data .rsi) = seg1 m0 c := by
     rw [show reg st.data .rdi = _ from hm4.regs .rdi _ rfl,
       show reg st.data .rsi = _ from hm4.regs .rsi _ rfl]
@@ -143,9 +143,9 @@ theorem mulPair (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64
     rw [show reg st.data .rdx = _ from hm4.regs .rdx _ rfl,
       show reg st.data .rcx = _ from hm4.regs .rcx _ rfl]
     simp only [Sym.eval]
-    rw [show (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b39Offset + b39.length)).toBitVec).regs .rbx =
+    rw [show (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec).regs .rbx =
         reg d2 .rbx from rfl,
-      show (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b39Offset + b39.length)).toBitVec).regs .r12 =
+      show (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b38Offset + b38.length)).toBitVec).regs .r12 =
         reg d2 .r12 from rfl, hcs2 .rbx (by simp), hcs2 .r12 (by simp)]
     exact h.b2
   have h14 : reg st.data .r15 = reg d2 .rax := hm4.regs .r15 _ rfl

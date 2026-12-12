@@ -30,9 +30,9 @@ variable [Labels]
 /-- **Between the pushes**: the locals, the registers, the transcript at `s3`, the claims `cs`. -/
 structure ClSt (L : LayoutW) (m0 : MachineData) (w pt tv mem : Array EW) (beta mf bf : EW)
     (a : NativeRustcVm.Region) (s3 : TState) (cs : Array ColumnClaimW) (m : MachineData) : Prop where
-  fr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m
+  fr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m
   mem' : ClaimsMem m0 L w pt tv m.dmem
-  hmem : NativeRustcVm.EWsAt m.dmem (loc m0 4160) mem.toList
+  hmem : NativeRustcVm.EWsAt m.dmem (loc m0 4352) mem.toList
   msz : mem.size = 2
   w120 : NativeRustcVm.WordAt m.dmem (loc m0 120) bf.c1
   w128 : NativeRustcVm.WordAt m.dmem (loc m0 128) bf.c0
@@ -40,7 +40,7 @@ structure ClSt (L : LayoutW) (m0 : MachineData) (w pt tv mem : Array EW) (beta m
   w144 : NativeRustcVm.WordAt m.dmem (loc m0 144) mf.c0
   x20 : m.regs.getXReg .X20 = m0.regs.X2
   x19 : m.regs.getXReg .X19 = m0.regs.X1
-  x25 : m.regs.getXReg .X25 = UInt64.ofBitVec (loc m0 3152)
+  x25 : m.regs.getXReg .X25 = UInt64.ofBitVec (loc m0 3344)
   x21 : m.regs.getXReg .X21 = beta.c0
   x22 : m.regs.getXReg .X22 = beta.c1
   x23 : m.regs.getXReg .X23 = m0.regs.X0
@@ -57,18 +57,18 @@ omit [Labels] in
 theorem ClSt.transfer {L : LayoutW} {m0 : MachineData} {w pt tv mem : Array EW}
     {beta mf bf : EW} {a : NativeRustcVm.Region} {s3 : TState} {cs cs' : Array ColumnClaimW}
     {m m' : MachineData} (A : ClSt L m0 w pt tv mem beta mf bf a s3 cs m)
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m')
-    (hk : KeepIv [(120, 4192)] m0 m.dmem m'.dmem) (hr : RegsEq csL m m')
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m')
+    (hk : KeepIv [(120, 4384)] m0 m.dmem m'.dmem) (hr : RegsEq csL m m')
     (hts : TStateAt m'.dmem m0.regs.X0.toBitVec a s3)
     (hcl : ClaimsWAt m'.dmem m0.regs.X3.toBitVec cs') :
     ClSt L m0 w pt tv mem beta mf bf a s3 cs' m' := by
-  have wd : ∀ {o : Nat} {v : UInt64}, 120 ≤ o → o + 8 ≤ 4192 →
+  have wd : ∀ {o : Nat} {v : UInt64}, 120 ≤ o → o + 8 ≤ 4384 →
       NativeRustcVm.WordAt m.dmem (loc m0 o) v → NativeRustcVm.WordAt m'.dmem (loc m0 o) v :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn (by simp) h1 h2) le_rfl
   have g : ∀ r ∈ csL, m'.regs.getXReg r = m.regs.getXReg r := hr
   exact ⟨hfr, A.mem'.of_keep (hk.mono (ivSub (by decide))),
-    NativeRustcVm.Tables.EWsAt.of_same A.hmem (hk.sameIn (lo := 120) (hi := 4192) (by simp)
-      (o := 4160) (n := 32) (by omega) (by omega)) (by rw [Array.length_toList, A.msz]), A.msz,
+    NativeRustcVm.Tables.EWsAt.of_same A.hmem (hk.sameIn (lo := 120) (hi := 4384) (by simp)
+      (o := 4352) (n := 32) (by omega) (by omega)) (by rw [Array.length_toList, A.msz]), A.msz,
     wd (by omega) (by omega) A.w120, wd (by omega) (by omega) A.w128,
     wd (by omega) (by omega) A.w136, wd (by omega) (by omega) A.w144,
     (g .X20 (by simp)).trans A.x20, (g .X19 (by simp)).trans A.x19,
@@ -83,7 +83,7 @@ omit [Labels] in
 theorem ClSt.block {L : LayoutW} {m0 : MachineData} {w pt tv mem : Array EW}
     {beta mf bf : EW} {a : NativeRustcVm.Region} {s3 : TState} {cs : Array ColumnClaimW}
     {m m' : MachineData} (A : ClSt L m0 w pt tv mem beta mf bf a s3 cs m)
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m') (hd : m'.dmem = m.dmem)
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m') (hd : m'.dmem = m.dmem)
     (hr : RegsEq csL m m') : ClSt L m0 w pt tv mem beta mf bf a s3 cs m' :=
   A.transfer hfr (KeepIv.rfl' hd) hr (by rw [hd]; exact A.ts) (by rw [hd]; exact A.cl)
 
@@ -101,7 +101,7 @@ theorem ClSt.push (h : VerifyBusBalancePre a s0 L m0)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel ∧ retOf st.data = next)
     {j id : Nat} {v : EW} (hj : j ≤ 30)
     (x0 : st.data.regs.X0 = m0.regs.X3) (x1 : st.data.regs.X1.toNat = id)
-    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3152))
+    (x2 : st.data.regs.X2 = UInt64.ofBitVec (loc m0 3344))
     (x3 : st.data.regs.X3 = (min j pt.size).toUInt64)
     (x4 : st.data.regs.X4 = v.c0) (x5 : st.data.regs.X5 = v.c1)
     (cont : ∀ m2, ClSt L m0 w pt tv mem beta mf bf a s3 (cs.push ⟨id, pt.extract 0 j, v⟩) m2 →
@@ -114,7 +114,7 @@ theorem ClSt.push (h : VerifyBusBalancePre a s0 L m0)
   · refine keepIv_call hS A.fr.sp le_pc (X := InRange m0.regs.X3.toBitVec claimsBytes)
       (NativeRustcVm.SameOutside.mono hs2 fun q hq ↦ hq.elim .inr .inl) (by decide)
       fun j hj hq ↦ ?_
-    have := inIv_lt (B := 4192) (by decide) hj
+    have := inIv_lt (B := 4384) (by decide) hj
     exact cl_not_loc h hq (o := j) (n := 1) (by omega) (NativeRustcVm.inRange_self (by omega))
   · exact regsEq_call hcs2 (by decide)
   · refine A.ts.frame hk2 (fun q hq ↦ ?_) hs2

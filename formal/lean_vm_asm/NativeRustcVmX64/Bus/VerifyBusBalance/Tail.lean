@@ -42,10 +42,10 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : M
 theorem match_bS {d : MachineData} (fr : St m0 104 d)
     (h112 : NativeRustcVm.WordAt d.dmem (loc m0 112) (UInt64.ofBitVec (reg m0 .rdx)))
     {ret : BitVec 64} :
-    Match (frameEnv m0 d 5520 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret) bS d :=
+    Match (frameEnv m0 d 5712 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret) bS d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨by
-      show (frameEnv m0 d 5520 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret).load 0 112 8 =
+      show (frameEnv m0 d 5712 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret).load 0 112 8 =
         reg m0 .rdx + BitVec.ofInt 64 0
       rw [load_ofMachine (r := 0) rfl h112, ofInt_zero64, BitVec.add_zero], trivial⟩
 
@@ -53,7 +53,7 @@ omit [Labels] in
 /-- A word a block loaded from the frame's byte `o`. -/
 theorem load_loc {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) w) :
-    (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).load 0 o 8 = w.toBitVec :=
+    (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 8 = w.toBitVec :=
   load_ofMachine (r := 0) rfl hw
 
 end
@@ -84,10 +84,10 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset)⟩ := by
   have hS := pre_stack h
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 108864 ≤ 2 ^ 64 := hbus.2.1
-  have hbo : ∀ o, o < 108864 → (off (reg m0 .rdx) o).toNat = (reg m0 .rdx).toNat + o :=
+  have hbnw : (reg m0 .rdx).toNat + 106416 ≤ 2 ^ 64 := hbus.2.1
+  have hbo : ∀ o, o < 106416 → (off (reg m0 .rdx) o).toNat = (reg m0 .rdx).toNat + o :=
     fun o ho ↦ toNat_off (by omega)
-  have hbIn : ∀ o n, o + n ≤ 107768 → ∀ q, NativeRustcVm.InRange (off (reg m0 .rdx) o) n q →
+  have hbIn : ∀ o n, o + n ≤ 105320 → ∀ q, NativeRustcVm.InRange (off (reg m0 .rdx) o) n q →
       NativeRustcVm.InRange (reg m0 .rdx) busBytes q := fun o n hon q hq ↦
     inRange_of_off hbus.2.1 (by rw [busBytes_eq]; omega) hq
   have hbusO : ∀ q, NativeRustcVm.InRange (reg m0 .rdx) busBytes q → outs m0 q :=
@@ -102,7 +102,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (fun q hq ↦ wr1 hS hw1 (by omega) (by rw [busBytes_eq]; omega) hbus.2.1 hbusO hq)
   have hin1 := writesIn_of_mid hmid1
   have hs1 : NativeRustcVm.SameOutside d.dmem st1.data.dmem (fun q ↦
-      NativeRustcVm.InRange (loc m0 96) 8 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 8 q) :=
+      NativeRustcVm.InRange (loc m0 96) 8 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 8 q) :=
     fun q hq ↦ hm1.get?_mem0 hwf1 fun hW ↦ hq (by
       obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hW
       rcases hw1 w hw with ⟨hr, hlo, hhi⟩ | ⟨hr, hlo, hhi⟩
@@ -117,9 +117,9 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         right
         rw [inRange_toNat (by rw [hbo _ (by omega)]; omega), hbo _ (by omega)]
         omega)
-  have e112 : (frameEnv m0 d 5520 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
+  have e112 : (frameEnv m0 d 5712 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset + b53.length)).toBitVec).load 0 112 8 = reg m0 .rdx := load_loc h112
-  have x1di : reg st1.data .rdi = off (reg m0 .rdx) 106704 := by
+  have x1di : reg st1.data .rdi = off (reg m0 .rdx) 104256 := by
     rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ hrdi]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, e112]
   have x1si : reg st1.data .rsi = loc m0 1800 := by
@@ -135,22 +135,22 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have hnsz : res.point.size.toUInt64.toBitVec.toNat = res.point.size := by
     rw [UInt64.toNat_toBitVec]
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
-  have w0' := wordAt_write hm1 (r := 1) (o := 106704) (b := reg m0 .rdx) (sz := busBytes) rfl
-    (by rw [busBytes_eq]; omega) (v := .lit 0) (wr1'.find (o := 106704) (List.mem_singleton.mpr rfl))
-  have w0 : NativeRustcVm.WordAt st1.data.dmem (off (reg m0 .rdx) 106704) 0 := w0'
+  have w0' := wordAt_write hm1 (r := 1) (o := 104256) (b := reg m0 .rdx) (sz := busBytes) rfl
+    (by rw [busBytes_eq]; omega) (v := .lit 0) (wr1'.find (o := 104256) (List.mem_singleton.mpr rfl))
+  have w0 : NativeRustcVm.WordAt st1.data.dmem (off (reg m0 .rdx) 104256) 0 := w0'
   have hpt1 : NativeRustcVm.EWsAt st1.data.dmem (loc m0 1800) res.point.toList :=
     NativeRustcVm.Tables.EWsAt.of_same hpt (keepB hwf1 hm1 hin1 (j := 1800)
       (n := 16 * res.point.size) (by omega) (miss01 hw1 (by omega))) (by simp)
   simp only [PcOk] at hpc1
-  have hle : 5520 - 96 + bufEWExtendStack ≤ NN := by decide
-  have hA1016 : NativeRustcVm.Apart (off (reg m0 .rdx) 106704) 1016 (stackBelow m0 NN) (NN + 8) :=
+  have hle : 5712 - 96 + bufEWExtendStack ≤ NN := by decide
+  have hA1016 : NativeRustcVm.Apart (off (reg m0 .rdx) 104256) 1016 (stackBelow m0 NN) (NN + 8) :=
     NativeRustcVm.Apart.mono hbus.2.2.2.2.1 (by rw [hbo _ (by omega)]; omega)
       (by rw [hbo _ (by omega), busBytes_eq]; omega) (Nat.le_refl _) (Nat.le_refl _)
-  have hN1016 : NativeRustcVm.NoWrap (off (reg m0 .rdx) 106704) 1016 := by
+  have hN1016 : NativeRustcVm.NoWrap (off (reg m0 .rdx) 104256) 1016 := by
     unfold NativeRustcVm.NoWrap; rw [hbo _ (by omega)]; omega
   refine callF h (c := 96) (Nc := bufEWExtendStack) (lo := 0) (len := 0)
-    (X := NativeRustcVm.InRange (off (reg m0 .rdx) 106704) (8 + 16 * 63)) (by omega) hle (by omega)
-    (fun q hq ↦ .inl (hbusO q (hbIn 106704 1016 (by omega) q hq))) hext fr1 hpc1 ?_
+    (X := NativeRustcVm.InRange (off (reg m0 .rdx) 104256) (8 + 16 * 63)) (by omega) hle (by omega)
+    (fun q hq ↦ .inl (hbusO q (hbIn 104256 1016 (by omega) q hq))) hext fr1 hpc1 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq' ↦ ?_, hq.2.2⟩)
     fun m2 fr2 hq2 hs2 hcs2 ↦ ?_
   · unfold BufEWExtendPre
@@ -174,7 +174,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [x1di, x1si, x1dx, NativeRustcVm.wordOf_of_wordAt w0, hnsz, UInt64.toNat_zero] at h2a
     simp only [show 0 + res.point.size ≤ 63 from by omega, ↓reduceIte] at h2a
     obtain ⟨h2al, h2buf⟩ := h2a
-    have hbe : NativeRustcVm.bufEWOf st1.data.dmem (off (reg m0 .rdx) 106704) = [] := by
+    have hbe : NativeRustcVm.bufEWOf st1.data.dmem (off (reg m0 .rdx) 104256) = [] := by
       unfold NativeRustcVm.bufEWOf; rw [NativeRustcVm.wordOf_of_wordAt w0]; rfl
     have hsl : (slice st1.data (loc m0 1800) res.point.size.toUInt64.toBitVec).toList =
         res.point.toList := by
@@ -186,7 +186,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [x1di] at h2c
     have hs2' : NativeRustcVm.SameOutside st1.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q ∨
-          NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 1016 q) :=
+          NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 1016 q) :=
       NativeRustcVm.SameOutside.mono h2c fun q hq ↦ hq.elim .inr .inl
     -- `b54`: `extend`'s result.
     have hal : boolRet m2 = 1 := h2al
@@ -222,7 +222,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     have fr5 : St m0 104 st5.data := St.blk fr4 hS hwf5 hm5 hmid5
       (fun q hq ↦ wr1 hS hw5 (by omega) (by rw [busBytes_eq]; omega) hbus.2.1 hbusO hq)
     have hs5 : NativeRustcVm.SameOutside d4.dmem st5.data.dmem
-        (NativeRustcVm.InRange (off (reg m0 .rdx) 107720) 48) :=
+        (NativeRustcVm.InRange (off (reg m0 .rdx) 105272) 48) :=
       fun q hq ↦ hm5.get?_mem0 hwf5 fun hW ↦ hq (by
         obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hW
         rcases hw5 w hw with ⟨hr, hlo, hhi⟩ | ⟨hr, hlo, hhi⟩
@@ -230,41 +230,41 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         · rw [hr] at hb; cases hb
           rw [inRange_toNat (by rw [hbo _ (by omega)]; omega), hbo _ (by omega)]
           omega)
-    have v : ∀ {o : Nat} {r : Reg64} {w : UInt64}, o + 8 ≤ 107768 →
+    have v : ∀ {o : Nat} {r : Reg64} {w : UInt64}, o + 8 ≤ 105320 →
         (∀ i < 8, findWrite 1 (o + i) (after b55 bS).mem = some (Sym.reg r, i)) →
         r ∈ [Reg64.rbx, .rbp, .r13, .r15, .r14, .r12] →
         reg st1.data r = w.toBitVec → NativeRustcVm.WordAt st5.data.dmem (off (reg m0 .rdx) o) w :=
       fun {o r w} ho hwr hr hw ↦ by
         have := wordAt_write hm5 (r := 1) (o := _) (b := reg m0 .rdx) (sz := busBytes) rfl
           (by rw [busBytes_eq]; omega) hwr
-        rwa [show (Sym.reg r).eval (frameEnv m0 d4 5520 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) 0) =
+        rwa [show (Sym.reg r).eval (frameEnv m0 d4 5712 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) 0) =
           w.toBitVec from (hcs r hr).trans hw, UInt64.ofBitVec_toBitVec] at this
     have htot5 : NativeRustcVm.EWsAt st5.data.dmem (off (reg m0 .rdx) busTotalsOff)
         res.totals.toList := by
       rw [htot]
       refine ews3 ?_ ?_ ?_ ?_ ?_ ?_ <;> rw [off_off, busTotalsOff_eq]
-      · exact v (by omega) (wr5.find (o := 107720) (v := .reg .r13) (List.Mem.head _)) (by simp)
+      · exact v (by omega) (wr5.find (o := 105272) (v := .reg .r13) (List.Mem.head _)) (by simp)
           ((k1 .r13 (by simp)).trans x13)
-      · exact v (by omega) (wr5.find (o := 107728) (v := .reg .rbp) (List.Mem.tail _ (List.Mem.head _))) (by simp)
+      · exact v (by omega) (wr5.find (o := 105280) (v := .reg .rbp) (List.Mem.tail _ (List.Mem.head _))) (by simp)
           ((k1 .rbp (by simp)).trans xbp)
-      · exact v (by omega) (wr5.find (o := 107736) (v := .reg .rbx) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))) (by simp)
+      · exact v (by omega) (wr5.find (o := 105288) (v := .reg .rbx) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))) (by simp)
           ((k1 .rbx (by simp)).trans xbx)
-      · exact v (by omega) (wr5.find (o := 107744) (v := .reg .r15) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))) (by simp)
+      · exact v (by omega) (wr5.find (o := 105296) (v := .reg .r15) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))) (by simp)
           ((k1 .r15 (by simp)).trans x15)
-      · exact v (by omega) (wr5.find (o := 107752) (v := .reg .r14) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))) (by simp) x1_14
-      · exact v (by omega) (wr5.find (o := 107760) (v := .reg .r12) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))) (by simp) x1_12
+      · exact v (by omega) (wr5.find (o := 105304) (v := .reg .r14) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))) (by simp) x1_14
+      · exact v (by omega) (wr5.find (o := 105312) (v := .reg .r12) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))) (by simp) x1_12
     have hall : NativeRustcVm.SameOutside d.dmem st5.data.dmem (fun q ↦
         (NativeRustcVm.InRange (loc m0 96) 8 q ∨
           NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q) ∨
-          NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 1064 q) := fun q hq ↦ by
+          NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 1064 q) := fun q hq ↦ by
       simp only [not_or] at hq
-      have h48 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 107720) 48 q := fun h' ↦ hq.2 (by
+      have h48 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 105272) 48 q := fun h' ↦ hq.2 (by
         rw [inRange_toNat (by rw [hbo _ (by omega)]; omega), hbo _ (by omega)] at h' ⊢
         omega)
-      have h1016 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 1016 q := fun h' ↦ hq.2 (by
+      have h1016 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 1016 q := fun h' ↦ hq.2 (by
         rw [inRange_toNat (by rw [hbo _ (by omega)]; omega), hbo _ (by omega)] at h' ⊢
         omega)
-      have h8 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 8 q := fun h' ↦ hq.2 (by
+      have h8 : ¬ NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 8 q := fun h' ↦ hq.2 (by
         rw [inRange_toNat (by rw [hbo _ (by omega)]; omega), hbo _ (by omega)] at h' ⊢
         omega)
       rw [hs5 q h48, hd4', hs2' q (by rintro (h' | h'); exacts [hq.1.2 h', h1016 h'])]
@@ -284,11 +284,11 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         omega
     have hnot : ∀ q, ((NativeRustcVm.InRange (loc m0 96) 8 q ∨
           NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q) ∨
-          NativeRustcVm.InRange (off (reg m0 .rdx) 106704) 1064 q) →
+          NativeRustcVm.InRange (off (reg m0 .rdx) 104256) 1064 q) →
         NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
           NativeRustcVm.InRange (reg m0 .rdx) busBytes q ∨
           NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q := fun q hq ↦
-      hq.elim (fun h' ↦ .inl (hstk q h')) fun h' ↦ .inr (.inl (hbIn 106704 1064 (by omega) q h'))
+      hq.elim (fun h' ↦ .inl (hstk q h')) fun h' ↦ .inr (.inl (hbIn 104256 1064 (by omega) q h'))
     simp only [PcOk] at hpc5
     refine at_pc (hpc5.trans (l28_eq hp)) (exit_spec hp h fr5 ?_ fun res' s'' he ↦ ?_)
     · rw [hr]
@@ -299,7 +299,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       rfl
     · rw [hr] at he
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj he)
-      have hbc : ∀ o n, 107768 ≤ o → o + n ≤ 108864 →
+      have hbc : ∀ o n, 105320 ≤ o → o + n ≤ 106416 →
           Same d.dmem st5.data.dmem (off (reg m0 .rdx) o) n := fun o n ho hon ↦
         Same.of_sameOutside hall fun j hj hq ↦ by
           rw [off_add] at hq
@@ -315,7 +315,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         (NativeRustcVm.Layout.EWAt.of_same hbv (hbc _ 16 (by decide) (by decide)) le_rfl),
         NativeRustcVm.Tables.ClaimsWAt.of_same hcl (Same.of_sameOutside hall fun j hj hq ↦ ?_)⟩
       · refine FormsAt.of_same hF (Same.of_sameOutside hall fun j hj hq ↦ ?_)
-        have hfj : j < 106704 := hj
+        have hfj : j < 104256 := hj
         rcases hq with hq | hq
         · exact NativeRustcVm.Apart.not_inRange_add hbus.2.2.2.2.1 hbus.2.1
             (noWrap_stackBelow hS) (by rw [busBytes_eq]; omega) (inRange_mono (hstk _ hq) (by omega))
@@ -334,7 +334,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         · exact NativeRustcVm.Apart.not_inRange_add (pre_cl h).2.2.2.2.1 (pre_cl h).2.1
             (noWrap_stackBelow hS) hj (inRange_mono (hstk _ hq) (by omega))
         · exact NativeRustcVm.Apart.not_inRange_add (pre_busCl h).symm (pre_cl h).2.1 hbus.2.1 hj
-            (hbIn 106704 1064 (by omega) _ hq)
+            (hbIn 104256 1064 (by omega) _ hq)
 
 end
 

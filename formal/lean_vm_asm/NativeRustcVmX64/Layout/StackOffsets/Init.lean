@@ -85,7 +85,7 @@ theorem addM8 {x : BitVec 64} (h : 8 ≤ x.toNat) :
 theorem shiftCount3 : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := rfl
 
 /-- `x >> 3 + 1` of `x = 8 n - 8`. -/
-theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ 158) :
+theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ 99) :
     (BinOp.apply .add .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 3))
       (BitVec.ofNat 64 1)).toNat = n := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
@@ -108,19 +108,19 @@ theorem e8n_eval {n : Nat} (h : (env.regs .r15).toNat = n) :
   omega
 
 theorem eM8_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 158) : (eM8.eval env).toNat = 8 * n - 8 := by
+    (hn : n ≤ 99) : (eM8.eval env).toNat = 8 * n - 8 := by
   have hr : (env.regs .rbp).toNat = 8 * n := by rw [h, lit_toNat (by omega)]
   show (BinOp.apply .add .W64 (env.regs .rbp) (BitVec.ofNat 64 18446744073709551608)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [addM8 (by omega), hr]
 
 theorem eN_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 158) : (eN.eval env).toNat = n := by
+    (hn : n ≤ 99) : (eN.eval env).toNat = n := by
   rw [eN_def]
   exact shr_add _ n (eM8_eval h h1 hn) h1 hn
 
 theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 158) :
+    (hn : n ≤ 99) :
     ((Sym.bin .and .W32 (.un .trunc .W32 eN) (.lit 7)).eval env).toNat = n % 8 := by
   have he := eN_eval h h1 hn
   show (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (eN.eval env)) (BitVec.ofNat 64 7)).toNat = _
@@ -130,7 +130,7 @@ theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 
     show 7 % 2 ^ 32 = 7 from rfl]
   exact and7 ⟨n, by omega⟩
 
-theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ 158) :
+theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ 99) :
     ((Sym.bin .and .W64 (.reg .rdx) (.lit 18446744073709551608)).eval env).toNat =
       n / 8 * 8 := by
   show (BinOp.apply .and .W64 (env.regs .rdx) (BitVec.ofNat 64 18446744073709551608)).toNat = _
@@ -166,12 +166,12 @@ theorem u64_of {v : BitVec 64} {t : Nat} (h : v.toNat = t) : UInt64.ofBitVec v =
 variable {m0 : MachineData}
 
 theorem ob_add (m0 : MachineData) (x : Nat) :
-    ob m0 + BitVec.ofNat 64 x = off (stackBelow m0 1328) (16 + x) := by
+    ob m0 + BitVec.ofNat 64 x = off (stackBelow m0 848) (8 + x) := by
   rw [ob_eq, off_add]
 
 /-- **`c` words written** into the order array from word `j`. -/
-theorem Ords.write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 1344) (h : Ords m0 j d)
-    (hle : 8 * (j + c) ≤ 1264)
+theorem Ords.write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 864) (h : Ords m0 j d)
+    (hle : 8 * (j + c) ≤ 792)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (ob m0 + BitVec.ofNat 64 (8 * j))
       (8 * c)))
     (hw : ∀ i < c, WordAt d' (ob m0 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 (8 * i))
@@ -198,10 +198,10 @@ theorem wf_one {d : MachineData} {a : BitVec 64} {l : Nat} {vars : Nat → BitVe
   Env.wf_of ⟨⟨hm, hn⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 /-- The order array's bytes from word `j`, mapped and not wrapping, in a body. -/
-theorem ord_ok {d : MachineData} {oo : Nat} (hst : StackOk m0 1344) (hb : B m0 oo d) {o l : Nat}
-    (hl : 16 + o + l ≤ 1328) :
-    NativeRustcVm.Mapped d.dmem (off (stackBelow m0 1328) (16 + o)) l ∧
-      NativeRustcVm.NoWrap (off (stackBelow m0 1328) (16 + o)) l := by
+theorem ord_ok {d : MachineData} {oo : Nat} (hst : StackOk m0 864) (hb : B m0 oo d) {o l : Nat}
+    (hl : 8 + o + l ≤ 848) :
+    NativeRustcVm.Mapped d.dmem (off (stackBelow m0 848) (8 + o)) l ∧
+      NativeRustcVm.NoWrap (off (stackBelow m0 848) (8 + o)) l := by
   have hnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hnw
   refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by decide)) (by omega)) hb.fr.kept, ?_⟩
@@ -220,7 +220,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset) ∧
       n m0 ≤ cap m0 ∧ B m0 8 s.data ∧ Regs m0 s.data ∧ reg s.data .r13 = ob m0))
       ⟨m0, label NativeRustcVmX64.Vm.StackOffsets.entryLabel⟩ := by
-  have hst : StackOk m0 1344 := hpre.1
+  have hst : StackOk m0 864 := hpre.1
   have hfnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hfnw
   have hfb := fb_toNat hst
@@ -230,14 +230,14 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   rw [show Labels.label NativeRustcVmX64.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.StackOffsets.entry_at]
   have hg := hpre.2.2.2.2.2.2.2
   have hslot := hg.1 "memset" (by simp)
-  have hap := apart_frame hslot.2.2.1 hst.1 (show 1328 ≤ stackOffsetsStack by decide)
-  have hwf0 : (frameEnv m0 m0 1328 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hap := apart_frame hslot.2.2.1 hst.1 (show 848 ≤ stackOffsetsStack by decide)
+  have hwf0 : (frameEnv m0 m0 848 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hg.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr hap.symm)
-  have hm0 : Match (frameEnv m0 m0 1328 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 848 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec) entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
@@ -256,35 +256,35 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     obtain ⟨hpro, hx7, hx6, hx2, hx3, hx12, hx13, hx14, hx15, -⟩ := ok_b2
     have hb2 : B m0 0 st2.data :=
       Bd.entry_frame hst (by decide) hwf0 hm2 hpro slots_le slots_cs (by decide +kernel)
-    have hrdi : reg st2.data .rdi = ob m0 := (hm2.regs .rdi _ hx7).trans (eval_ptr0 16)
-    have hrdx : (reg st2.data .rdx).toNat = 1264 := by
+    have hrdi : reg st2.data .rdi = ob m0 := (hm2.regs .rdi _ hx7).trans (eval_ptr0 8)
+    have hrdx : (reg st2.data .rdx).toNat = 792 := by
       show (st2.data.regs.get64 .rdx).toNat = _
       rw [hm2.regs .rdx _ hx2]; rfl
-    have hrsp2 : rspOf st2.data = stackBelow m0 1328 := hb2.rsp0
+    have hrsp2 : rspOf st2.data = stackBelow m0 848 := hb2.rsp0
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hrdi, hrdx]
-      have hok := ord_ok (o := 0) (l := 1264) hst hb2 (by decide)
-      rw [show 16 + 0 = 16 from rfl, ← ob_eq] at hok
+      have hok := ord_ok (o := 0) (l := 792) hst hb2 (by decide)
+      rw [show 8 + 0 = 8 from rfl, ← ob_eq] at hok
       refine ⟨hb2.stackOk hst (by decide), hok.1, hok.2, ?_⟩
-      · show (ob m0).toNat + 1264 ≤ (rspOf st2.data).toNat ∨
+      · show (ob m0).toNat + 792 ≤ (rspOf st2.data).toNat ∨
           (rspOf st2.data).toNat + 8 ≤ (ob m0).toNat
         rw [hrsp2, hfb, hob]; omega
     refine call_then hpc2 hms hpre2 fun st3 hpc3 hrsp3 hpost ↦ ?_
     obtain ⟨-, -, hso3, hsv3⟩ := hpost
     rw [hrdi, hrdx] at hso3
-    have hR : ∀ j, 1280 ≤ j → j < 1336 →
-        ¬ NativeRustcVm.InRange (ob m0) 1264 (off (stackBelow m0 1328) j) := fun j h1 h2 h ↦ by
+    have hR : ∀ j, 800 ≤ j → j < 856 →
+        ¬ NativeRustcVm.InRange (ob m0) 792 (off (stackBelow m0 848) j) := fun j h1 h2 h ↦ by
       rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h
       omega
     have hb3 : B m0 8 st3.data := hb2.call hsv3 hrsp3 hso3
-      (fun q h ↦ Or.inr (off_in_stack hst (o := 16) (l := 1264) (by decide) h))
+      (fun q h ↦ Or.inr (off_in_stack hst (o := 8) (l := 792) (by decide) h))
       (fun p hp i hi ↦ hR _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
       (fun j hj ↦ hR _ (by omega) (by omega))
     refine .done _ (Or.inr ⟨by rw [hpc3]; rfl, hc, hb3, ?_, ?_⟩)
     · exact Regs.saved ⟨hm2.regs .rbx _ hx3, hm2.regs .r12 _ hx12, hm2.regs .r14 _ hx14,
         hm2.regs .r15 _ hx15⟩ hsv3
-    · exact (hsv3.1 .r13 rfl).trans ((hm2.regs .r13 _ hx13).trans (eval_ptr0 16))
+    · exact (hsv3.1 .r13 rfl).trans ((hm2.regs .r13 _ hx13).trans (eval_ptr0 8))
   · -- `b1`: `None`
     refine exec_at (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b1 hwf0 nofun (hno (by omega)) hm1
       fun st2 hm2 hpc2 ↦ ?_

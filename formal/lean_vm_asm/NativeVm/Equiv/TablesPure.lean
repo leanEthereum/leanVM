@@ -12,7 +12,7 @@ Through `EW.toE`: a table's constraints (`constraintsW_toSpec`: `JUMP`'s are `ju
 others none, for each of the six tables of `tables`, the columns read by the same
 `columnIndexByName` on both sides, nothing evaluated), the constraint count (`nConstraints_eq`), the
 tables' weights at the point (`tableWeights_toSpec`) and the column claims of the tables'
-evaluations (`tableColumnClaims_toSpec`), a table's point and evaluations read by `convEval`.
+evaluations (`tableColumnClaims_filterMap_toSpec`), after dropping virtual claims with no placement.
 -/
 
 @[expose] public section
@@ -57,13 +57,33 @@ theorem tableWeights_toSpec (heights : Array ℕ) (eq point : Array EW) :
 def convEval (e : Array EW × Array EW) : List E × List E :=
   (e.1.toList.map EW.toE, e.2.toList.map EW.toE)
 
-/-- `tableColumnClaims`. -/
-theorem tableColumnClaims_toSpec (evaluations : Array (Array EW × Array EW)) :
-    (tableColumnClaims evaluations).toList.map ColumnClaimW.toSpec =
+/-- The model's unfiltered table claims are the statement's. -/
+theorem rawTableColumnClaims_toSpec (evaluations : Array (Array EW × Array EW)) :
+    (rawTableColumnClaims evaluations).toList.map ColumnClaimW.toSpec =
       Verifier.tableColumnClaims (evaluations.toList.map convEval) := by
-  simp [tableColumnClaims, Verifier.tableColumnClaims, globalColumnBasesW, ColumnClaimW.toSpec,
+  simp [rawTableColumnClaims, Verifier.tableColumnClaims, globalColumnBasesW, ColumnClaimW.toSpec,
     Array.toList_flatMap, List.map_flatMap, List.zip_map_right, List.flatMap_map,
     Array.toList_zipIdx, List.zipIdx_map, Function.comp_def, convEval]
+
+/-- Skipping a virtual table's claim before stacking does not change the stack claims. -/
+theorem tableColumnClaims_filterMap_toSpec (evaluations : Array (Array EW × Array EW))
+    (layout : LayoutW) (bytecode : List K)
+    (hvirtual : ∀ c, isVirtualColumn c = true → (layout.placements[c]?).getD none = none) :
+    ((tableColumnClaims evaluations).toList.map ColumnClaimW.toSpec).filterMap
+        (·.onStack (layout.toSpec bytecode)) =
+      (Verifier.tableColumnClaims (evaluations.toList.map convEval)).filterMap
+        (·.onStack (layout.toSpec bytecode)) := by
+  rw [← rawTableColumnClaims_toSpec, tableColumnClaims, Array.toList_filter]
+  generalize (rawTableColumnClaims evaluations).toList = claims
+  induction claims with
+  | nil => rfl
+  | cons c cs ih =>
+    cases hv : isVirtualColumn c.column
+    · simp [hv, List.filterMap_cons, ih]
+    · have hnone : c.toSpec.onStack (layout.toSpec bytecode) = none := by
+        simp [Verifier.ColumnClaim.onStack, LayoutW.toSpec, ColumnClaimW.toSpec,
+          List.getD_eq_getElem?_getD, hvirtual c.column hv]
+      simp [hv, hnone, ih]
 
 /-- `extract` as `drop` then `take`. -/
 theorem toList_extract' {α : Type} (a : Array α) (i j : ℕ) :

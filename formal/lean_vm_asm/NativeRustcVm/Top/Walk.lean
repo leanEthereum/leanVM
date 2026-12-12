@@ -35,8 +35,8 @@ public section
 @[expose] def walkKeccak (program : Program) (bus : BusResultW) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) (cs : Array ColumnClaimW) (ev : Array (Array EW × Array EW)) :
     VM Unit := do
-  let (outputs, kp, ks) ← keccakPhase L ev
-  walkRing program bus L rate ood (cs ++ outputs) kp ks
+  let (kp, ks) ← keccakPhase L ev
+  walkRing program bus L rate ood cs kp ks
 
 /-- From phase 5 on. -/
 @[expose] def walkPublic (program : Program) (P : Vector UInt64 4) (bus : BusResultW)

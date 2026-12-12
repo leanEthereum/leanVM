@@ -25,11 +25,11 @@ theorem plF_slot {κ : Nat → Nat} {c s : Nat} (h : slotF c = some s) :
     plF κ c = some ⟨κ c, sumF κ (keyF κ 4) + s * 2 ^ κ c⟩ := by
   unfold plF; rw [h]
 
-theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : outF c = false) :
+theorem plF_block {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = false) :
     plF κ c = some ⟨κ c, sumF κ (keyF κ c)⟩ := by
   unfold plF; rw [h]; simp [ho]
 
-theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : outF c = true) :
+theorem plF_out {κ : Nat → Nat} {c : Nat} (h : slotF c = none) (ho : virtualF c = true) :
     plF κ c = none := by
   unfold plF; rw [h]; simp [ho]
 
@@ -51,11 +51,11 @@ variable [Host] {k : Nat}
 
 /-- Where a turn of the third loop ends. -/
 abbrev Next3 (k : Nat) (m0 : MachineData) (c : Nat) (s : MachineState) : Prop :=
-  (c + 1 < 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I3 m0 (c + 1) s.data) ∨
-    (c + 1 = 158 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 158 s.data)
+  (c + 1 < 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I3 m0 (c + 1) s.data) ∨
+    (c + 1 = 194 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 194 s.data)
 
 /-- **A `q_keccak` slot** `s` (`b22`, `b23`, `b24`). -/
-theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat} (hc : c < 158)
+theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat} (hc : c < 194)
     (hs : slotF c = some s) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b22Offset))
     (hI : I3 m0 c st.data) (x11 : st.data.regs.X11.toNat = κ m0 c)
     (x12 : st.data.regs.X12.toNat = s) :

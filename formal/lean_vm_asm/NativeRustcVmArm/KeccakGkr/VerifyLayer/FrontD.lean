@@ -52,7 +52,7 @@ structure AtK [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (ch : 
   v0 : NativeRustcVm.WordAt st.dmem (loc m0 1720) v.c0
   v1 : NativeRustcVm.WordAt st.dmem (loc m0 1728) v.c1
   ts : TStateAt st.dmem (tA m0) a s3
-  x24 : st.regs.X24 = m0.regs.X0
+  x22 : st.regs.X22 = m0.regs.X0
   psz : pt.size = c.point.size
   kap : (⟨st.regs.X27, st.regs.X26⟩ : EW) = sumE (keccakInstanceWeights ch)
 
@@ -116,7 +116,7 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     rfl
   have r21 : st1.data.regs.getXReg .X21 = ch.c0 := (reg_of hm1 (r' := .X0) rfl).trans hh.x0
   have r23 : st1.data.regs.getXReg .X23 = ch.c1 := (reg_of hm1 (r' := .X1) rfl).trans hh.x1
-  have k1 : Bus.KeepRegs [.X24] st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
+  have k1 : Bus.KeepRegs [.X22] st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
   have hiwN : instanceWeightsStack ≤ 1616 := by have := le_iw; rw [stack_eq] at this; omega
   refine local_call h le_iw (X := InRange (loc m0 968) 264) (o := 968) (n := 264) (by omega)
     (fun q hq ↦ .inr hq) hiw hfb1 hpc1 ?_
@@ -186,7 +186,7 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     show (st3.data.regs.getXReg .X1).toBitVec.toNat = _
     rw [hm3.regs .X1 _ rfl, iteT hc3, l968]
     rfl
-  have k3 : Bus.KeepRegs [.X21, .X23, .X24] m2 st3.data := Bus.KeepRegs.of_block hm3 rfl
+  have k3 : Bus.KeepRegs [.X21, .X23, .X22] m2 st3.data := Bus.KeepRegs.of_block hm3 rfl
   refine fleaf h le_sum hsum (fun _ _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq' ↦
       hq'.elim (fun h' ↦ absurd h' (Bus.not_inRange_zero _ _)) id, hq.2.2⟩) hfb3 hpc3
     ⟨by rw [x31], by rw [x30, x31]; exact readable_loc h hfb3 (by omega)⟩
@@ -233,7 +233,7 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       r23]
   have r27 : st5.data.regs.getXReg .X27 = m4.regs.X0 := reg_of hm5 (r' := .X0) rfl
   have r26 : st5.data.regs.getXReg .X26 = m4.regs.X1 := reg_of hm5 (r' := .X1) rfl
-  have k5 : Bus.KeepRegs [.X24] m4 st5.data := Bus.KeepRegs.of_block hm5 rfl
+  have k5 : Bus.KeepRegs [.X22] m4 st5.data := Bus.KeepRegs.of_block hm5 rfl
   have fw5 := fw_blk hm5 hwf5 eOffs (eWords_map m0 c) (by decide) fw4
   have w16 := fw_blk hm5 hwf5 (ws := [(16, UInt64.ofBitVec (cA m0 + BitVec.ofNat 64 288))])
     [16] rfl (by decide) (fun q hq ↦ by
@@ -275,14 +275,14 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     show (st7.data.regs.getXReg .X0).toBitVec = _
     rw [hm7.regs .X0 _ rfl, ev_ptr]
     rfl
-  have y24 : st7.data.regs.getXReg .X24 = m0.regs.X0 := by
-    rw [reg_of hm7 (r' := .X24) rfl, hcs6 .X24 rfl, kg k5 .X24, hcs4 .X24 rfl, kg k3 .X24,
-      hcs2 .X24 rfl, kg k1 .X24]
-    exact hh.x24
+  have y22 : st7.data.regs.getXReg .X22 = m0.regs.X0 := by
+    rw [reg_of hm7 (r' := .X22) rfl, hcs6 .X22 rfl, kg k5 .X22, hcs4 .X22 rfl, kg k3 .X22,
+      hcs2 .X22 rfl, kg k1 .X22]
+    exact hh.x22
   have y1 : st7.data.regs.X1.toBitVec = tA m0 := by
     show (st7.data.regs.getXReg .X1).toBitVec = _
-    rw [reg_of hm7 (r' := .X24) rfl, hcs6 .X24 rfl, kg k5 .X24, hcs4 .X24 rfl, kg k3 .X24,
-      hcs2 .X24 rfl, kg k1 .X24, show st.data.regs.getXReg .X24 = _ from hh.x24]
+    rw [reg_of hm7 (r' := .X22) rfl, hcs6 .X22 rfl, kg k5 .X22, hcs4 .X22 rfl, kg k3 .X22,
+      hcs2 .X22 rfl, kg k1 .X22, show st.data.regs.getXReg .X22 = _ from hh.x22]
   have y23 : (⟨st7.data.regs.X2, st7.data.regs.X3⟩ : EW) = polyEval p ch := by
     rw [show st7.data.regs.X2 = _ from reg_of (r := .X2) hm7 (r' := .X0) rfl,
       show st7.data.regs.X3 = _ from reg_of (r := .X3) hm7 (r' := .X1) rfl]
@@ -307,7 +307,7 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     rw [hm7.regs .X7 _ rfl, ldF w24]
     show (UInt64.ofNat c.point.size).toNat = _
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  have k7 : Bus.KeepRegs [.X24, .X27, .X26] m6 st7.data := Bus.KeepRegs.of_block hm7 rfl
+  have k7 : Bus.KeepRegs [.X22, .X27, .X26] m6 st7.data := Bus.KeepRegs.of_block hm7 rfl
   have hslN : sumcheckLayerStack ≤ 1616 := by have := le_sl; rw [stack_eq] at this; omega
   have hat := FB.at_ h hfb7
   refine local_call h le_sl
@@ -387,7 +387,7 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   -- `b35`: `None` from the sumcheck?
   refine Fr.runBlock hS N_ge rfl hfb8 (blk hp b35_in_code (by simp [b35])) e35 rfl rfl
     (by decide) (by decide) fun st9 hfb9 hd9 hm9 hpc9 ↦ ?_
-  have k9 : Bus.KeepRegs [.X24, .X27, .X26] m8 st9.data := Bus.KeepRegs.of_block hm9 rfl
+  have k9 : Bus.KeepRegs [.X22, .X27, .X26] m8 st9.data := Bus.KeepRegs.of_block hm9 rfl
   cases hr : (sumcheck (polyEval p ch) 3 (c.point.map some)).run s2 with
   | none =>
     rw [hr] at hopt
@@ -419,9 +419,9 @@ theorem layer_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       ?_, ?_, ?_⟩ ?_
     · rw [hd9]; exact hv'.1
     · rw [hd9]; exact hv'.2
-    · show st9.data.regs.getXReg .X24 = _
-      rw [kg k9 .X24, hcs8 .X24 rfl]
-      exact y24
+    · show st9.data.regs.getXReg .X22 = _
+      rw [kg k9 .X22, hcs8 .X22 rfl]
+      exact y22
     · exact hpsz
     · show (⟨st9.data.regs.getXReg .X27, st9.data.regs.getXReg .X26⟩ : EW) = _
       rw [kg k9 .X27, kg k9 .X26, hcs8 .X27 rfl, hcs8 .X26 rfl, kg k7 .X27, kg k7 .X26,

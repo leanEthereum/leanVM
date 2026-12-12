@@ -23,7 +23,7 @@ public section
 /-- **The placements' loop head** `NativeRustcVmX64.Vm.BusLayout.label_19`, `j` placements pushed. -/
 structure PInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData) (j : Nat)
     (st : MachineData) : Prop where
-  bd : Body m0 1808 busLayoutStack slots 8 st
+  bd : Body m0 1936 busLayoutStack slots 8 st
   rbx : reg st .rbx = reg m0 .rdi
   r14 : reg st .r14 = reg m0 .rdx
   r15 : (reg st .r15).toNat = nf m0 + bl.length
@@ -37,14 +37,14 @@ structure PInv (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
 
 /-- Words of the frame kept where memory changed only in a range apart from them. -/
 theorem frameWord_keep {m0 : MachineData} {d d' : DataMem} {a n o : Nat} {w : UInt64}
-    (hst : StackOk m0 busLayoutStack) (ho : o + 8 ≤ 1808)
+    (hst : StackOk m0 busLayoutStack) (ho : o + 8 ≤ 1936)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n))
-    (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1808)
+    (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1936)
     (h : NativeRustcVm.WordAt d (off (fb m0) o) w) : NativeRustcVm.WordAt d' (off (fb m0) o) w := by
-  have hN : 1808 ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
-  have hb : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hb : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   refine bytesAt_congr h fun i hi ↦ ?_
   have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
   rw [off_add]
@@ -55,15 +55,15 @@ theorem frameWord_keep {m0 : MachineData} {d d' : DataMem} {a n o : Nat} {w : UI
 /-- Words of the frame kept by a callee writing a range of the frame apart from them and its
 stack. -/
 theorem frameWord_keep_call {m0 d d' : MachineData} {a n o S' : Nat} {w : UInt64}
-    (hst : StackOk m0 busLayoutStack) (hb : Body m0 1808 busLayoutStack slots 0 d)
-    (hFS : 1808 + S' ≤ busLayoutStack) (ho : o + 8 ≤ 1808)
-    (hs : Changes d d' S' (off (fb m0) a) n) (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1808)
+    (hst : StackOk m0 busLayoutStack) (hb : Body m0 1936 busLayoutStack slots 0 d)
+    (hFS : 1936 + S' ≤ busLayoutStack) (ho : o + 8 ≤ 1936)
+    (hs : Changes d d' S' (off (fb m0) a) n) (hd : o + 8 ≤ a ∨ a + n ≤ o) (han : a + n ≤ 1936)
     (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) w) :
     NativeRustcVm.WordAt d'.dmem (off (fb m0) o) w := by
-  have hN : 1808 ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
-  have hb' : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hb' : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   refine bytesAt_congr h fun i hi ↦ ?_
   have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
   rw [off_add]
@@ -76,14 +76,14 @@ theorem frameWord_keep_call {m0 d d' : MachineData} {a n o S' : Nat} {w : UInt64
 
 theorem sizes_keep' {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     {d d' : DataMem} {k a n : Nat} (hst : StackOk m0 busLayoutStack) (h : SizesAt d L bl m0 k)
-    (hk : k ≤ 54) (hd : a + n ≤ 896 ∨ 896 + 8 * k ≤ a) (han : a + n ≤ 1808)
+    (hk : k ≤ 58) (hd : a + n ≤ 960 ∨ 960 + 8 * k ≤ a) (han : a + n ≤ 1936)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n)) :
     SizesAt d' L bl m0 k := fun j hj ↦
   frameWord_keep hst (by omega) hs (by omega) han (h j hj)
 
 theorem offs_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
-    {d d' : DataMem} {a n : Nat} (hst : StackOk m0 busLayoutStack) (hn : nf m0 + bl.length ≤ 54)
-    (h : OffsAt d L bl m0) (hd : a + n ≤ 1328) (han : a + n ≤ 1808)
+    {d d' : DataMem} {a n : Nat} (hst : StackOk m0 busLayoutStack) (hn : nf m0 + bl.length ≤ 58)
+    (h : OffsAt d L bl m0) (hd : a + n ≤ 1424) (han : a + n ≤ 1936)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n)) :
     OffsAt d' L bl m0 := fun j hj ↦
   frameWord_keep hst (by omega) hs (by omega) han (h j hj)
@@ -91,7 +91,7 @@ theorem offs_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Machi
 /-- The sizes `stack_offsets` reads. -/
 theorem natsOf_S [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) {m : MachineData}
-    (hs : SizesAt m.dmem L bl m0 (nf m0 + bl.length)) {a : BitVec 64} (ha : a = off (fb m0) 896) :
+    (hs : SizesAt m.dmem L bl m0 (nf m0 + bl.length)) {a : BitVec 64} (ha : a = off (fb m0) 960) :
     natsOf m a (nf m0 + bl.length) = (S L bl m0).toArray := by
   unfold natsOf
   rw [ha]
@@ -100,7 +100,7 @@ theorem natsOf_S [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0
   intro i hi1 hi2
   simp only [List.length_map, NativeRustcVm.length_wordsOf] at hi1
   simp only [List.getElem_map, NativeRustcVm.wordsOf, List.getElem_range]
-  rw [show off (fb m0) 896 + BitVec.ofNat 64 (8 * i) = off (fb m0) (896 + 8 * i) from off_add _ _ _,
+  rw [show off (fb m0) 960 + BitVec.ofNat 64 (8 * i) = off (fb m0) (960 + 8 * i) from off_add _ _ _,
     NativeRustcVm.wordOf_of_wordAt (hs i hi1),
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi2, Option.getD_some, Nat.toUInt64_eq,
     UInt64.toNat_ofNat_of_lt' (lt_of_le_of_lt (pre_S_le hpre _ (List.getElem_mem hi2))
@@ -108,7 +108,7 @@ theorem natsOf_S [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0
 
 /-- The offsets `stack_offsets` wrote. -/
 theorem offsAt_of {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
-    {d : DataMem} (h : NativeRustcVm.WordsAt d (off (fb m0) 1328) (natWords (O L bl m0).1)) :
+    {d : DataMem} (h : NativeRustcVm.WordsAt d (off (fb m0) 1424) (natWords (O L bl m0).1)) :
     OffsAt d L bl m0 := fun j hj ↦ by
   have hsz : (O L bl m0).1.size = nf m0 + bl.length := by rw [size_so, fws_size]
   have h' := NativeRustcVm.WordsAt.getElem h (i := j) (by simp [natWords, hsz, hj])
@@ -121,13 +121,13 @@ theorem toNat_toUInt64' {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toBitVec.toNat =
 
 /-- A range of the frame below the slots, for a callee: readable, apart from its stack. -/
 theorem frame_ok {m0 d : MachineData} (hst : StackOk m0 busLayoutStack)
-    (hb : Body m0 1808 busLayoutStack slots 0 d) {a n S' : Nat} (h8 : 8 ≤ a) (han : a + n ≤ 1808)
-    (hFS : 1808 + S' ≤ busLayoutStack) :
+    (hb : Body m0 1936 busLayoutStack slots 0 d) {a n S' : Nat} (h8 : 8 ≤ a) (han : a + n ≤ 1936)
+    (hFS : 1936 + S' ≤ busLayoutStack) :
     Readable d (off (fb m0) a) n ∧ OffStack d (off (fb m0) a) n S' := by
-  have hN : 1808 ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
-  have hb' : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hb' : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   have hoff : (off (fb m0) a).toNat = (fb m0).toNat + a := toNat_off (by omega)
   refine ⟨⟨fun t ht ↦ ?_, ?_⟩, ?_⟩
   · rw [off_add]; exact hb.fr.kept _ (frame_mapped hst hN (a + t) (by omega))
@@ -135,7 +135,7 @@ theorem frame_ok {m0 d : MachineData} (hst : StackOk m0 busLayoutStack)
     unfold NativeRustcVm.NoWrap; rw [hoff]; omega
   · show NativeRustcVm.Apart _ _ _ _
     rw [stackBelow_callee hb.sp0 (by omega)]
-    have h2 := stackBelow_toNat (m := m0) (n := 1808 + S') (by omega)
+    have h2 := stackBelow_toNat (m := m0) (n := 1936 + S') (by omega)
     unfold NativeRustcVm.Apart
     rw [hoff, h2]
     omega
@@ -152,13 +152,14 @@ theorem offsets_run (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧
       PInv L bl m0 0 st'.data) st := by
   have hst := hpre.1
-  have hN : 1808 ≤ busLayoutStack := by decide
-  have hSO : 1808 + stackOffsetsStack ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
+  have hSO : 1936 + stackOffsetsStack ≤ busLayoutStack := by decide
   have hn54 := pre_n hpre
-  have hbl2 := hpre.2.2.2.2.1
+  have hblLen := hpre.2.2.2.2.1
+  have hbl2 : 2 ≤ bl.length := by omega
   have hrsp := hst.1
   have htop := hst.2.1
-  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   have hbd := hD.bd
   -- `b20`: `memset` of the offsets.
   have hwf0 := wf_got hpre hbd.fr.kept (l := "memset") (by simp) (vars := fun _ ↦ 0)
@@ -177,23 +178,23 @@ theorem offsets_run (hp : Placed code k)
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact inRange_off_self (by omega) (by omega))
-  have edi : reg st1.data .rdi = off (fb m0) 1328 := (hm1.regs .rdi _ hdi1).trans (eval_ptr0 1328)
-  have edx : (reg st1.data .rdx).toNat = 432 := by
+  have edi : reg st1.data .rdi = off (fb m0) 1424 := (hm1.regs .rdi _ hdi1).trans (eval_ptr0 1424)
+  have edx : (reg st1.data .rdx).toNat = 464 := by
     rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hdx1]; rfl
-  have e12 : reg st1.data .r12 = off (fb m0) 1328 := (hm1.regs .r12 _ h12_1).trans (eval_ptr0 1328)
-  obtain ⟨hR1, hO1⟩ := frame_ok hst bd1 (a := 1328) (n := 432) (S' := 0) (by omega) (by omega) (by omega)
+  have e12 : reg st1.data .r12 = off (fb m0) 1424 := (hm1.regs .r12 _ h12_1).trans (eval_ptr0 1424)
+  obtain ⟨hR1, hO1⟩ := frame_ok hst bd1 (a := 1424) (n := 464) (S' := 0) (by omega) (by omega) (by omega)
   have hpreM : MemsetPre st1.data := by
     refine ⟨bd1.stackOk hst (by omega), ?_, ?_, ?_⟩
     · show NativeRustcVm.Mapped _ _ _; rw [edi, edx]; exact hR1.1
     · show NativeRustcVm.NoWrap _ _; rw [edi, edx]; exact hR1.2
     · show NativeRustcVm.Apart _ _ _ _
       rw [edi, edx, bd1.sp0]
-      have hoff : (off (fb m0) 1328).toNat = (fb m0).toNat + 1328 := toNat_off (by omega)
-      have hfb : (stackBelow m0 1808).toNat = (fb m0).toNat := rfl
+      have hoff : (off (fb m0) 1424).toNat = (fb m0).toNat + 1424 := toNat_off (by omega)
+      have hfb : (stackBelow m0 1936).toNat = (fb m0).toNat := rfl
       unfold NativeRustcVm.Apart; rw [hoff, hfb]; omega
   refine call_then hpc1 hms hpreM fun st2 hpc2 hrsp2 ⟨_, _, hso2, hsv2⟩ ↦ ?_
   rw [edi, edx] at hso2
-  have bd2 := Body.call_frame (S' := 0) hst hN bd1 (a := 1328) (n := 432) (by omega) (by omega)
+  have bd2 := Body.call_frame (S' := 0) hst hN bd1 (a := 1424) (n := 464) (by omega) (by omega)
     hsv2 hrsp2 (NativeRustcVm.Transcript.SameOutside.mono hso2 fun _ h ↦ .inl h)
   have hsz2 : SizesAt st2.data.dmem L bl m0 (nf m0 + bl.length) :=
     sizes_keep' hst (sizes_keep' hst hD.sizes hn54 (.inl (by omega)) (by omega)
@@ -224,31 +225,31 @@ theorem offsets_run (hp : Placed code k)
         (NativeRustcVm.InRange (off (fb m0) 0) 8) by rw [off_zero]; exact hs3)
   have e15_2 : reg st2.data .r15 = reg st.data .r15 :=
     (hsv2.1 .r15 rfl).trans (hk1.reg' hm1 (by simp))
-  have edi3 : reg st3.data .rdi = off (fb m0) 896 := (hm3.regs .rdi _ hdi3).trans (eval_ptr0 896)
+  have edi3 : reg st3.data .rdi = off (fb m0) 960 := (hm3.regs .rdi _ hdi3).trans (eval_ptr0 960)
   have esi3 : (reg st3.data .rsi).toNat = nf m0 + bl.length := by
     rw [show reg st3.data .rsi = _ from hm3.regs .rsi _ hsi3]
     show (reg st2.data .r15).toNat = _
     rw [e15_2]; exact hD.r15
-  have ecx3 : (reg st3.data .rcx).toNat = 54 := by
+  have ecx3 : (reg st3.data .rcx).toNat = 58 := by
     rw [show reg st3.data .rcx = _ from hm3.regs .rcx _ hcx3]; rfl
-  have edx3 : reg st3.data .rdx = off (fb m0) 1328 := by
+  have edx3 : reg st3.data .rdx = off (fb m0) 1424 := by
     rw [show reg st3.data .rdx = _ from hm3.regs .rdx _ hdx3]
     exact (hsv2.1 .r12 rfl).trans e12
-  obtain ⟨hRs, hOs⟩ := frame_ok hst bd3 (a := 896) (n := 8 * (nf m0 + bl.length))
+  obtain ⟨hRs, hOs⟩ := frame_ok hst bd3 (a := 960) (n := 8 * (nf m0 + bl.length))
     (S' := stackOffsetsStack) (by omega) (by omega) hSO
-  obtain ⟨hRo, hOo⟩ := frame_ok hst bd3 (a := 1328) (n := 8 * 54)
+  obtain ⟨hRo, hOo⟩ := frame_ok hst bd3 (a := 1424) (n := 8 * 58)
     (S' := stackOffsetsStack) (by omega) (by omega) hSO
   have hpreS : StackOffsetsPre st3.data := by
     refine ⟨bd3.stackOk hst hSO, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [esi3]; unfold columnCountW; omega
+    · rw [esi3]; omega
     · rw [edi3, esi3]; exact hRs
     · rw [edi3, esi3]; exact hOs
     · rw [edx3, ecx3]; exact hRo
     · rw [edx3, ecx3]; exact hOo
     · show NativeRustcVm.Apart _ _ _ _
       rw [edi3, esi3, edx3, ecx3]
-      have h1 : (off (fb m0) 896).toNat = (fb m0).toNat + 896 := toNat_off (by omega)
-      have h2 : (off (fb m0) 1328).toNat = (fb m0).toNat + 1328 := toNat_off (by omega)
+      have h1 : (off (fb m0) 960).toNat = (fb m0).toNat + 960 := toNat_off (by omega)
+      have h2 : (off (fb m0) 1424).toNat = (fb m0).toNat + 1424 := toNat_off (by omega)
       unfold NativeRustcVm.Apart; rw [h1, h2]; omega
     · have hg := (pre_got hpre).symbols (show ["memset"].Sublist ["memcpy", "memset"] by decide)
       refine got_callee hg (fun l hl i hi ↦
@@ -269,7 +270,7 @@ theorem offsets_run (hp : Placed code k)
     offsetsFit (pre_S_le hpre) (by rw [S_length]; exact hn54)
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by omega, hfit⟩)] at hres4
   obtain ⟨hax4, hdx4, hoffs4⟩ := hres4
-  have bd4 := Body.call_frame hst hN bd3 (a := 1328) (n := 8 * 54) (by omega) hSO
+  have bd4 := Body.call_frame hst hN bd3 (a := 1424) (n := 8 * 58) (by omega) hSO
     hsv4 hrsp4 hch4
   have hoffs : OffsAt st4.data.dmem L bl m0 := offsAt_of hoffs4
   have hsz4 : SizesAt st4.data.dmem L bl m0 (nf m0 + bl.length) := fun j hj ↦
@@ -288,14 +289,14 @@ theorem offsets_run (hp : Placed code k)
     fun st5 hm5 hpc5 ↦ ?_
   obtain ⟨hmid5, hmem5, hk5⟩ := after_eq run_b22 ▸ ok_b22
   have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq hwf4 hmem5
-  have bd5 : Body m0 1808 busLayoutStack slots 8 st5.data :=
+  have bd5 : Body m0 1936 busLayoutStack slots 8 st5.data :=
     ⟨Frame.of_block bd4.fr hwf4 hm5 hmid5 slots_le, by rw [hd5]; exact bd4.same⟩
   simp only [PcOk] at hpc5
   change st5.pc = if (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not.eval
-    (Env.ofMachine st4.data [(stackBelow m0 1808, 1808 + 8)] (fun _ ↦ 0) 0) = true then _
+    (Env.ofMachine st4.data [(stackBelow m0 1936, 1936 + 8)] (fun _ ↦ 0) 0) = true then _
     else _ at hpc5
   have hc5 : (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not.eval
-      (Env.ofMachine st4.data [(stackBelow m0 1808, 1808 + 8)] (fun _ ↦ 0) 0) = false := by
+      (Env.ofMachine st4.data [(stackBelow m0 1936, 1936 + 8)] (fun _ ↦ 0) 0) = false := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st4.data.regs.get64 .rax = 1#64 from hax4]
     rfl
@@ -309,9 +310,9 @@ theorem offsets_run (hp : Placed code k)
     fun st6 hm6 hpc6 ↦ ?_
   obtain ⟨hmid6, hw6, hwr6, hbd6, hax6, hcx6, hdx6, hk6⟩ := after_eq run_b23 ▸ ok_b23
   have bd6 := Body.of_block hst hN bd5 hwf5 hm6 hmid6 hw6 slots_le
-  have hs6 := sameOutside_sub hwf5 hm6 (r := 0) rfl (show 896 ≤ 1808 + 8 by omega) (lo := 8)
+  have hs6 := sameOutside_sub hwf5 hm6 (r := 0) rfl (show 960 ≤ 1936 + 8 by omega) (lo := 8)
     fun w hw ↦ ⟨hw6 w hw, hbd6 w hw⟩
-  rw [show 896 - 8 = 888 by rfl] at hs6
+  rw [show 960 - 8 = 952 by rfl] at hs6
   simp only [PcOk] at hpc6
   have K6 : ∀ r ∈ [Reg64.rbx, .r14, .r15], reg st6.data r = reg st.data r := fun r hr ↦
     (hk6.reg' hm6 (by

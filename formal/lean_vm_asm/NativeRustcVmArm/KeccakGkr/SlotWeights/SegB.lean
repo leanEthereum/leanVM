@@ -1,265 +1,198 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.ScaledMul.Names
-public import NativeRustcVmArm.Spec.Scaled
-public import NativeRustcVmArm.KeccakGkr.SlotWeights.Step
+public import NativeRustcVmArm.KeccakGkr.SlotWeights.SegA
 
-/-!
-# `slot_weights`: the second segment's loop
-
-When `count = 2` (so `first = 0`): `.LSlotWeights_11` (`b15`) to `.LSlotWeights_10` (`b14`), as
-the first segment's loop with the `Scaled` holding segment `1`'s kernel entry's tables, the bit
-index in X24, the row base `25` in X23, the bit weights' pointer in X22, the bytes left in X25
-(`SegB`, `segB_step`, `segB_loop`); after the last bit, out to `.LSlotWeights_8`.
--/
+/-! Select the available segments, apply the 64 slice updates, and advance to the next lane. -/
 
 namespace NativeRustcVmArm.KeccakGkr.SlotWeights
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model
-open NativeRustcVmArm.Vm.SlotWeights NativeRustcVmArm.Arrays NativeRustcVmArm.Sumcheck
-open NativeRustcVm (Region)
-open NativeRustcVm.KeccakGkr (rowsBytes weightsBytes)
-open NativeRustcVm.Field (scaledBytes ScaledAt)
-
-@[expose] public section
-
-/-- **The second segment's loop head** at bit `j`. -/
-structure SegB [Labels] (m0 : MachineData) (c : KeccakClaimW) (j : Nat) (st : MachineData) :
-    Prop where
-  body : Body m0 st
-  first0 : m0.regs.X4.toNat = 0
-  x19 : st.regs.X19 = m0.regs.X7
-  x20 : st.regs.X20 = m0.regs.X6
-  x21 : st.regs.X21 = 1
-  j_lt : j < 1600
-  x24 : st.regs.X24.toNat = j
-  x23 : st.regs.X23.toNat = 25
-  x22 : st.regs.X22.toBitVec = wA m0 + BitVec.ofNat 64 (8 + 16 * j)
-  x25 : st.regs.X25.toNat = 25600 - 16 * j
-  sc : ScaledAt st.dmem (scA m0) (Scaled.fill ((segK m0.regs.X0.toNat c).getD 1 0))
-  rows : ElemsAt st.dmem (rowsA m0) (prog m0.regs.X0.toNat c m0.regs.X4.toNat (1600 + j)) 4096
-
-end
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
+open NativeRustcVm.KeccakGkr (slotLaneFactor slotLaneFactor_one slotLaneFactor_two slotRowPrefix)
+open NativeRustcVmArm.Vm.SlotWeights
+open NativeRustcVmArm.Bus.Gkr (at_pc reg_of)
 
 public section
 
-variable [NativeRustcArm.Host] {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
+variable {m0 m : MachineData} {segment segments weights slots : Array EW} {lane : Nat}
 
-/-- **A turn of the second segment's loop**. -/
-theorem segB_step (hp : Placed code k) (hpre : SlotWeightsPre c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre
-      ScaledMulPost) {j : Nat} {s : MachineState}
-    (hpc : s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b15Offset)) (hI : SegB m0 c j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b15Offset) ∧ SegB m0 c (j + 1) s'.data) ∨
-      (s'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b11Offset) ∧ Body m0 s'.data ∧ s'.data.regs.X21 = 1 ∧
-        ElemsAt s'.data.dmem (rowsA m0) (prog m0.regs.X0.toNat c m0.regs.X4.toNat 3200) 4096)) s := by
-  have hS := hpre.1
-  have hj := hI.j_lt
-  have hf := hI.first0
-  have hA := pre_areas hpre
-  -- `b15`: the row
-  refine exec_at (b15_in_code.trans hp.1 (by simp [b15])) e15 (Env.wf_nil _) hpc (match_nil _)
-    fun s1 hm1 hpc1 ↦ ?_
-  have hb1 : Body m0 s1.data :=
-    hI.body.of_block (match_nil _) hm1 (Env.wf_nil _) rfl all_slots (by decide)
-  have k1 := KeccakGkr.Match.regs_keep (match_nil _) hm1
-    [.X19, .X20, .X21, .X22, .X23, .X24, .X25] (by decide)
-  have hd1 : s1.data.dmem = s.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
-  have h26 := hm1.regs .X26 _ rfl
-  have hx24 : (s.data.regs.getXReg .X24).toBitVec.toNat = j := hI.x24
-  have hx23 : (s.data.regs.getXReg .X23).toBitVec.toNat = 25 := hI.x23
-  have hrow : (s.data.regs.getXReg .X23).toBitVec + (s.data.regs.getXReg .X24).toBitVec.ushiftRight 6 =
-      BitVec.ofNat 64 (25 + j / 64) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_add, BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, hx24, hx23,
-      BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
-  sym_simp at h26
-  simp only [Env.ofMachine_regs] at h26
-  rw [hrow] at h26
-  simp only [PcOk] at hpc1
-  sym_simp at hpc1
-  simp only [Env.ofMachine_regs, hrow] at hpc1
-  have hu : (BitVec.ofNat 64 (25 + j / 64)).ult 63#64 = true := by
-    simp only [BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq]
-    rw [Nat.mod_eq_of_lt (by omega)]
+private theorem word_keep {m' : MachineData} (p : Lane m0 m segments weights slots lane)
+    (hb : Body m0 m') (hd : m'.dmem = m.dmem) (hk : Bus.KeepRegs [.X19, .X20, .X21, .X29] m m') :
+    Lane m0 m' segments weights slots lane :=
+  p.keep hb (fun _ _ ↦ by rw [hd]) hk (hd.symm ▸ p.row)
+
+private theorem xor_limbs (a b : EW) : (⟨b.c0 ^^^ a.c0, b.c1 ^^^ a.c1⟩ : EW) = a + b := by
+  rw [UInt64.xor_comm b.c0, UInt64.xor_comm b.c1]
+  rfl
+
+private theorem reg_xor [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+    (hm : Match (Env.ofMachine m rs) S m') (r rl rh : XReg)
+    (hr : S.reg r = some (.bin .eor .W64 (.reg rl) (.reg rh))) :
+    m'.regs.getXReg r = m.regs.getXReg rl ^^^ m.regs.getXReg rh := by
+  apply UInt64.toBitVec_inj.mp
+  rw [hm.regs r _ hr, UInt64.toBitVec_xor]
+  sym_simp
+  simp only [Env.ofMachine_regs]
+
+variable [Host] {k : Nat}
+
+/-- The factor on the current lane, in X27 and X28 at `b9`. -/
+theorem lane_factor (hp : Placed code k) (h : Context m0 segment weights slots)
+    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (p : Lane m0 m segments weights slots lane) (hlane : lane < 25) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b9Offset) ∧
+      Lane m0 st.data segments weights slots lane ∧
+      (⟨st.data.regs.X27, st.data.regs.X28⟩ : EW) = slotLaneFactor segments slots lane)
+      ⟨m, Host.addrOf (k + b3Offset)⟩ := by
+  have hS := h.stack
+  have hl : lane < slots.size := by rcases h.slotSizes with e | e <;> omega
+  refine Bus.Gkr.Fr.runBlock hS frame_le rfl p.frame (b3_in_code.trans hp.1 (by simp [b3])) e3 rfl rfl rfl rfl
+    fun st hb hd hm hpc ↦ ?_
+  let env := Env.ofMachine m [(fb m0, 208)]
+  have w72 := p.words (72, slots.size.toUInt64) (by simp [locals])
+  have lc : env.load 0 72 8 = BitVec.ofNat 64 slots.size := load_word w72
+  have hlt : SBool.eval env (.not (.cmp .ult .W64 (.load 0 72 8) (.lit 25))) = true := by
+    sym_simp
+    rw [lc]
+    rcases h.slotSizes with e | e <;> rw [e] <;> decide
+  dsimp only [env, fb] at hlt
+  have hlabel : Labels.label ".LSlotWeights_4" = Host.addrOf (k + b5Offset) := hp.label label_4_at
+  have hpc' : st.pc = Host.addrOf (k + b5Offset) := by simpa only [PcOk, hlt, ite_true, hlabel] using hpc
+  have p' := word_keep p hb hd (Bus.KeepRegs.of_block hm rfl)
+  refine at_pc hpc' ((first_factor hp h hmul p' hl).bind fun st1 ⟨pc1, p1, _, f1⟩ ↦ ?_)
+  refine at_pc pc1 (Bus.Gkr.Fr.runBlock hS frame_le rfl p1.frame (b6_in_code.trans hp.1 (by simp [b6]))
+    e6 rfl rfl rfl rfl fun st2 hb2 hd2 hm2 pc2 ↦ ?_)
+  have p2 := word_keep p1 hb2 hd2 (Bus.KeepRegs.of_block hm2 rfl)
+  have f2 : (⟨st2.data.regs.X27, st2.data.regs.X28⟩ : EW) = segments.getD 0 0 * slots.getD lane 0 := by
+    change (⟨st2.data.regs.getXReg .X27, st2.data.regs.getXReg .X28⟩ : EW) = _
+    rw [reg_of hm2 (r := .X27) (r' := .X0) rfl, reg_of hm2 (r := .X28) (r' := .X1) rfl]
+    exact f1
+  let env2 := Env.ofMachine st1.data [(fb m0, 208)]
+  have w40 := p1.words (40, (slots.size - 25).toUInt64) (by simp [locals])
+  have lc2 : env2.load 0 40 8 = BitVec.ofNat 64 (slots.size - 25) := load_word w40
+  have hc : SBool.eval env2 (.cmp .ult .W64 (.load 0 40 8) (.lit 25)) = decide (slots.size = 25) := by
+    sym_simp
+    rw [lc2]
+    rcases h.slotSizes with e | e <;> rw [e] <;> decide
+  dsimp only [env2, fb] at hc
+  have hlabel6 : Labels.label ".LSlotWeights_6" = Host.addrOf (k + b9Offset) := hp.label label_6_at
+  have hnext6 : k + b6Offset + b6.length = k + b7Offset := by rw [Nat.add_assoc, b6_next]
+  rcases h.slotSizes with he | he
+  · have hx : decide (slots.size = 25) = true := decide_eq_true he
+    have pc : st2.pc = Host.addrOf (k + b9Offset) := by simpa only [PcOk, hc, hx, ite_true, hlabel6] using pc2
+    exact .done _ ⟨pc, p2, f2.trans (slotLaneFactor_one _ _ _ he).symm⟩
+  · have hx : decide (slots.size = 25) = false := decide_eq_false (by rw [he]; decide)
+    have pc : st2.pc = Host.addrOf (k + b7Offset) := by simpa only [PcOk, hc, hx, Bool.false_eq_true,
+      ite_false, hnext6] using pc2
+    refine at_pc pc ((second_factor hp h hmul p2 (by omega)).bind fun st3 ⟨pc3, p3, hkeep, f3⟩ ↦ ?_)
+    refine at_pc pc3 (Bus.Gkr.Fr.runBlock hS frame_le rfl p3.frame (b8_in_code.trans hp.1 (by simp [b8]))
+      e8 rfl rfl rfl rfl fun st4 hb4 hd4 hm4 pc4 ↦ ?_)
+    have p4 := word_keep p3 hb4 hd4 (Bus.KeepRegs.of_block hm4 rfl)
+    have fa : (⟨st3.data.regs.X27, st3.data.regs.X28⟩ : EW) = segments.getD 0 0 * slots.getD lane 0 := by
+      change (⟨st3.data.regs.getXReg .X27, st3.data.regs.getXReg .X28⟩ : EW) = _
+      rw [hkeep .X27 (by simp), hkeep .X28 (by simp)]
+      exact f2
+    refine .done _ ⟨by simpa only [PcOk, Nat.add_assoc, b8_next] using pc4, p4, ?_⟩
+    change (⟨st4.data.regs.getXReg .X27, st4.data.regs.getXReg .X28⟩ : EW) = _
+    rw [reg_xor hm4 .X27 .X0 .X27 rfl, reg_xor hm4 .X28 .X1 .X28 rfl]
+    let a : EW := ⟨st3.data.regs.X27, st3.data.regs.X28⟩
+    let b : EW := ewRet st3.data
+    change (⟨b.c0 ^^^ a.c0, b.c1 ^^^ a.c1⟩ : EW) = _
+    rw [xor_limbs, show a = _ from fa, show b = _ from f3, slotLaneFactor_two _ _ _ he]
+
+/-- The remaining loop of this lane and the branch to the next lane or the epilogue. -/
+theorem lane_step (hp : Placed code k) (h : Context m0 segment weights slots)
+    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (p : Lane m0 m segments weights slots lane) (hlane : lane < 25) :
+    Eventually (step1 Host.exe) (fun st ↦ Lane m0 st.data segments weights slots (lane + 1) ∧
+      st.pc = Host.addrOf (k + (if lane + 1 = 25 then b13Offset else b3Offset)))
+      ⟨m, Host.addrOf (k + b3Offset)⟩ := by
+  refine (lane_factor hp h hmul p hlane).bind fun st ⟨pc, p, f⟩ ↦ ?_
+  refine at_pc pc (Bus.Gkr.Fr.runBlock h.stack frame_le rfl p.frame (b9_in_code.trans hp.1 (by simp [b9]))
+    e9 rfl rfl rfl rfl fun st1 hb hd hm pc1 ↦ ?_)
+  have h21 : st1.data.regs.X21.toBitVec = cell (wA m0) (64 * lane) :=
+    (congrArg UInt64.toBitVec (reg_of hm (r := .X21) (r' := .X21) rfl)).trans p.x21
+  have r20 : (st.data.regs.getXReg .X20).toBitVec.toNat = 1600 - 64 * lane := p.x20
+  have r29 : (st.data.regs.getXReg .X29).toBitVec.toNat = lane := p.x29
+  have x20 : st1.data.regs.X20.toNat = 1600 - 64 * (lane + 1) := by
+    change (st1.data.regs.getXReg .X20).toBitVec.toNat = _
+    rw [hm.regs .X20 _ rfl]
+    sym_simp
+    rw [NativeRustcVm.toNat_sub_ofNat (by simpa only [Env.ofMachine_regs, r20] using
+      (show 64 ≤ 1600 - 64 * lane by omega)), Env.ofMachine_regs, r20]
     omega
-  simp only [hu, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false] at hpc1
-  -- `b16`: the bit weight, `Scaled::mul`
-  have hwok := Areas.ok hA (r := ⟨wA m0, weightsBytes⟩) (Or.inr (by simp))
-  obtain ⟨hwm, hwn⟩ := sub_ok hwok (o := 16 * j) (n := 16) (by show 16 * j + 16 ≤ 25600; omega)
-  have hwf2 := wf_one (m := s1.data) (Mapped.kept' hwm hb1.kept) hwn
-  have hm2 : Match (Env.ofMachine s1.data [(wA m0 + BitVec.ofNat 64 (16 * j), 16)]) (loadS .X22)
-      s1.data :=
-    match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
-      ⟨by
-        show (s1.data.regs.getXReg .X22).toBitVec =
-          (wA m0 + BitVec.ofNat 64 (16 * j)) + BitVec.ofInt 64 8
-        rw [k1 .X22 (by simp), show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl,
-          NativeRustcVm.addr_add_add]
-        exact hI.x22.trans (by congr 2; omega), trivial⟩ trivial trivial trivial
-  refine exec_at (b16_in_code.trans hp.1 (by simp [b16])) e16 hwf2 hpc1 hm2 fun s2 hm2' hpc2 ↦ ?_
-  have hb2 : Body m0 s2.data := hb1.of_block hm2 hm2' hwf2 rfl all_slots (by decide)
-  have k2 := KeccakGkr.Match.regs_keep hm2 hm2'
-    [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26] (by decide)
-  have hd2 : s2.data.dmem = s1.data.dmem := hm2'.dmem_eq hwf2 rfl
-  have hwj := w_at hpre hb1 hj
-  rw [← NativeRustcVm.addr_add_zero (wA m0 + _)] at hwj
-  obtain ⟨hw0, hw1⟩ := load_ew (env := Env.ofMachine s1.data [(wA m0 + BitVec.ofNat 64 (16 * j), 16)])
-    (r := 0) hwj
-  have e0 : s2.data.regs.X0.toBitVec = scA m0 := by
-    show (s2.data.regs.getXReg .X0).toBitVec = _
-    rw [hm2'.regs .X0 _ rfl]
-    show (s1.data.regs.getXReg .X19).toBitVec = _
-    rw [k1 .X19 (by simp)]
-    exact congrArg UInt64.toBitVec hI.x19
-  have e1 : s2.data.regs.X1 = (c.weights.getD j 0).c0 := by
-    apply UInt64.toBitVec_inj.mp
-    show (s2.data.regs.getXReg .X1).toBitVec = _
-    rw [hm2'.regs .X1 _ rfl]; exact hw0
-  have e2 : s2.data.regs.X2 = (c.weights.getD j 0).c1 := by
-    apply UInt64.toBitVec_inj.mp
-    show (s2.data.regs.getXReg .X2).toBitVec = _
-    rw [hm2'.regs .X2 _ rfl]; exact hw1
-  have hsc2 : ScaledAt s2.data.dmem (scA m0) (Scaled.fill ((segK m0.regs.X0.toNat c).getD 1 0)) := by
-    rw [hd2, hd1]; exact hI.sc
-  refine call_then hpc2 hmul (by rw [ScaledMulPre, e0]; exact ⟨Mapped.kept' (sc_ok hpre).1 hb2.kept,
-    (sc_ok hpre).2⟩) fun s3 hpc3 hpost3 ↦ ?_
-  obtain ⟨hpm, hsame3, hsv3⟩ := hpost3
-  have hb3 : Body m0 s3.data :=
-    hb2.call hS (n := scaledMulStack) (by decide) slots_le' (wsOff hpre) hsame3 (fun _ h ↦ Or.inl h)
-      hsv3
-  have hprod : (⟨s3.data.regs.X0, s3.data.regs.X1⟩ : EW) =
-      V m0.regs.X0.toNat c m0.regs.X4.toNat (1600 + j) := by
-    obtain ⟨hp0, hp1⟩ := hpm _ (by rw [e0]; exact hsc2)
-    rw [hp0, hp1, e1, e2, V, hf, show (1600 + j) / 1600 - 0 = 1 by omega,
-      show (1600 + j) % 1600 = j by omega, Scaled.mul_fill]
-  have hz : ∀ p, ¬ InRange (stackBelow s2.data scaledMulStack) scaledMulStack p := fun p h ↦ by
-    unfold InRange scaledMulStack at h; omega
-  have hsc3 : ScaledAt s3.data.dmem (scA m0) (Scaled.fill ((segK m0.regs.X0.toNat c).getD 1 0)) :=
-    NativeRustcVm.Field.ScaledAt.keep hsc2 (sc_ok hpre).2 hsame3 fun p _ h ↦ hz p h
-  -- `b17`: the store
-  have hrok := rows_ok hpre
-  have hn : 1600 + j < 4096 := by omega
-  obtain ⟨hrm, hrn⟩ := sub_ok hrok (o := 16 * (1600 + j)) (n := 16)
-    (by show 16 * (1600 + j) + 16 ≤ 65536; omega)
-  have hwf4 := wf_one (m := s3.data) (Mapped.kept' hrm hb3.kept) hrn
-  have hk3 : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25],
-      s3.data.regs.getXReg r = s.data.regs.getXReg r := by
-    intro r hr
-    have h1 := k1 r hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      exact (hsv3.1 _ rfl).trans ((k2 _ (by simp)).trans h1)
-  have hm4 : Match (Env.ofMachine s3.data [(rowsA m0 + BitVec.ofNat 64 (16 * (1600 + j)), 16)])
-      (storeS .X26 .X24) s3.data :=
-    match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial trivial trivial
-      ⟨by
-        show (storeAddr .X26 .X24).eval _ = _ + BitVec.ofInt 64 0
-        rw [store_addr _ .X26 .X24 (r := 25 + j / 64) (j := j) (n := 1600 + j)
-          (show (s3.data.regs.getXReg .X20).toBitVec = rowsA m0 by
-            rw [hk3 .X20 (by simp)]; exact congrArg UInt64.toBitVec hI.x20)
-          (show (s3.data.regs.getXReg .X26).toBitVec.toNat = _ by
-            rw [hsv3.1 .X26 rfl, k2 .X26 (by simp)]
-            show (s1.data.regs.getXReg .X26).toBitVec.toNat = _
-            rw [h26, BitVec.toNat_ofNat]; omega)
-          (show (s3.data.regs.getXReg .X24).toBitVec.toNat = j by
-            rw [hk3 .X24 (by simp)]; exact hx24)
-          (by omega)]
-        rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl, trivial⟩
-  refine exec_at (b17_in_code.trans hp.1 (by simp [b17])) e17 hwf4 hpc3 hm4 fun s4 hm4' hpc4 ↦ ?_
-  have hv := KeccakGkr.Match.ewAt_write2 hm4' (pre := []) rfl rfl nofun (r := 0) rfl (by decide)
-  rw [NativeRustcVm.addr_add_zero] at hv
-  have hv' : NativeRustcVm.EWAt s4.data.dmem (rowsA m0 + BitVec.ofNat 64 (16 * (1600 + j)))
-      (V m0.regs.X0.toNat c m0.regs.X4.toNat (1600 + j)) := by
-    rw [← hprod]
-    convert hv using 2 <;> exact (UInt64.ofBitVec_toBitVec _).symm
-  have hso : SameOutside s3.data.dmem s4.data.dmem
-      (InRange (rowsA m0 + BitVec.ofNat 64 (16 * (1600 + j))) 16) :=
-    NativeRustcVm.SameOutside.mono (hm4'.sameOutside hwf4) fun p h ↦
-      Written.inRange (r := 0) rfl hrn (by decide) h
-  have hb4 : Body m0 s4.data :=
-    hb3.write hS (by decide) slots_le' (wsOff hpre) hm4 hm4' hwf4 rfl all_slots (by decide)
-      fun p h ↦ ⟨⟨rowsA m0, rowsBytes⟩, by simp,
-        inRange_mono (Written.inRange (r := 0) rfl hrn (by decide) h)
-          (by show 16 * (1600 + j) + 16 ≤ 65536; omega)⟩
-  have k4 := KeccakGkr.Match.regs_keep hm4 hm4'
-    [.X19, .X20, .X21, .X22, .X23, .X24, .X25] (by decide)
-  have hrows2 : ElemsAt s2.data.dmem (rowsA m0)
-      (prog m0.regs.X0.toNat c m0.regs.X4.toNat (1600 + j)) 4096 := by
-    rw [hd2, hd1]; exact hI.rows
-  have hrows4 : ElemsAt s4.data.dmem (rowsA m0)
-      (prog m0.regs.X0.toNat c m0.regs.X4.toNat (1600 + j + 1)) 4096 := by
-    rw [← prog_succ _ _ (by omega)]
-    exact store_rows hpre hn (rows_keep_call hpre hb2 (n := scaledMulStack) (by decide) hrows2
-      hsame3) hso hv'
-  have hsc4 := sc_keep_rows hpre hsc3 (by show 16 * (1600 + j) + 16 ≤ 65536; omega) hso
-  -- `b14`: the counters
-  simp only [PcOk] at hpc4
-  refine exec_at (b14_in_code.trans hp.1 (by simp [b14])) e14 (Env.wf_nil _)
-    (hpc4.trans (hp.label (j := NativeRustcVmArm.Vm.SlotWeights.b14Offset) NativeRustcVmArm.Vm.SlotWeights.label_10_at)) (match_nil _) fun s5 hm5 hpc5 ↦ ?_
-  have hb5 : Body m0 s5.data :=
-    hb4.of_block (match_nil _) hm5 (Env.wf_nil _) rfl all_slots (by decide)
-  have k5 := KeccakGkr.Match.regs_keep (match_nil _) hm5 [.X19, .X20, .X21, .X23] (by decide)
-  have hd5 : s5.data.dmem = s4.data.dmem := hm5.dmem_eq (Env.wf_nil _) rfl
-  have hx25 : (s4.data.regs.getXReg .X25).toBitVec.toNat = 25600 - 16 * j := by
-    rw [k4 .X25 (by simp), hk3 .X25 (by simp)]; exact hI.x25
-  have hx21 : s5.data.regs.X21 = 1 := by
-    rw [show s5.data.regs.X21 = s5.data.regs.getXReg .X21 from rfl, k5 .X21 (by simp),
-      k4 .X21 (by simp), hk3 .X21 (by simp)]; exact hI.x21
-  have h24 := hm5.regs .X24 _ rfl
-  have h22 := hm5.regs .X22 _ rfl
-  have h25 := hm5.regs .X25 _ rfl
-  sym_simp at h24 h22 h25
-  simp only [Env.ofMachine_regs] at h24 h22 h25
-  simp only [PcOk] at hpc5
-  sym_simp at hpc5
-  simp only [Env.ofMachine_regs] at hpc5
-  by_cases hlast : j = 1599
-  · subst hlast
-    have hc : ((s4.data.regs.getXReg .X25).toBitVec == 16#64) = true := by
-      rw [beq_iff_eq]; apply BitVec.eq_of_toNat_eq; rw [hx25]; rfl
-    simp only [hc, ite_true] at hpc5
-    exact .done _ (Or.inr ⟨hpc5.trans (hp.label (j := NativeRustcVmArm.Vm.SlotWeights.b11Offset) NativeRustcVmArm.Vm.SlotWeights.label_8_at), hb5, hx21,
-      by rw [hd5]; exact hrows4⟩)
-  · have hc : ((s4.data.regs.getXReg .X25).toBitVec == 16#64) = false := by
-      rw [beq_eq_false_iff_ne]; intro h; have := congrArg BitVec.toNat h; rw [hx25] at this
-      simp at this; omega
-    simp only [hc, Bool.false_eq_true, ite_false, NativeRustcVmArm.Vm.SlotWeights.b14_length, NativeRustcVmArm.Vm.SlotWeights.b14Length] at hpc5
-    refine .done _ (Or.inl ⟨hpc5, hb5, hf, ?_, ?_, hx21, by omega, ?_, ?_, ?_, ?_,
-      by rw [hd5]; exact hsc4, ?_⟩)
-    · rw [show s5.data.regs.X19 = s5.data.regs.getXReg .X19 from rfl, k5 .X19 (by simp),
-        k4 .X19 (by simp), hk3 .X19 (by simp)]; exact hI.x19
-    · rw [show s5.data.regs.X20 = s5.data.regs.getXReg .X20 from rfl, k5 .X20 (by simp),
-        k4 .X20 (by simp), hk3 .X20 (by simp)]; exact hI.x20
-    · show (s5.data.regs.getXReg .X24).toBitVec.toNat = j + 1
-      rw [h24, k4 .X24 (by simp), hk3 .X24 (by simp), toNat_add_ofNat' (by rw [hx24]; omega), hx24]
-    · show (s5.data.regs.getXReg .X23).toBitVec.toNat = _
-      rw [k5 .X23 (by simp), k4 .X23 (by simp), hk3 .X23 (by simp)]; exact hx23
-    · show (s5.data.regs.getXReg .X22).toBitVec = _
-      rw [h22, k4 .X22 (by simp), hk3 .X22 (by simp),
-        show (s.data.regs.getXReg .X22).toBitVec = _ from hI.x22,
-        show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, NativeRustcVm.addr_add_add,
-        show 8 + 16 * j + 16 = 8 + 16 * (j + 1) by omega]
-    · show (s5.data.regs.getXReg .X25).toBitVec.toNat = _
-      rw [h25, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hx25]; simp; omega), hx25]
-      simp; omega
-    · rw [hd5, show 1600 + (j + 1) = 1600 + j + 1 by omega]
-      exact hrows4
+  have x25 : st1.data.regs.X25.toBitVec = cell (wA m0) (64 * (lane + 1)) := by
+    rw [show st1.data.regs.X25 = st1.data.regs.getXReg .X25 from rfl, hm.regs .X25 _ rfl]
+    sym_simp
+    rw [Env.ofMachine_regs, show (st.data.regs.getXReg .X21).toBitVec = _ from p.x21]
+    change cell (wA m0) (64 * lane) + BitVec.ofNat 64 1024 = cell (wA m0) (64 * (lane + 1))
+    rw [cell, cell, NativeRustcVm.addr_add_add]
+    congr 2
+  have x29 : st1.data.regs.X29.toNat = lane + 1 := by
+    change (st1.data.regs.getXReg .X29).toBitVec.toNat = _
+    rw [hm.regs .X29 _ rfl]
+    sym_simp
+    rw [Env.ofMachine_regs, BitVec.toNat_add, r29]
+    change (lane + 1) % 2 ^ 64 = lane + 1
+    exact Nat.mod_eq_of_lt (by omega)
+  have b : Inner m0 st1.data segments weights slots lane 0 := by
+    refine ⟨hb, (congrArg UInt64.toBitVec (reg_of hm (r := .X19) (r' := .X19) rfl)).trans p.x19, x20,
+      h21, x25, congrArg BitVec.toNat (hm.regs .X26 _ rfl), ?_, x29, ?_⟩
+    · change (⟨st1.data.regs.getXReg .X27, st1.data.regs.getXReg .X28⟩ : EW) = _
+      rw [reg_of hm (r := .X27) (r' := .X27) rfl, reg_of hm (r := .X28) (r' := .X28) rfl]
+      exact f
+    · intro i hi
+      rw [partialRow, ite_eq_right (Nat.not_lt_zero i), hd]
+      exact p.row i hi
+  have pc1' : st1.pc = Host.addrOf (k + b10Offset) := by simpa only [PcOk, Nat.add_assoc, b9_next] using pc1
+  refine at_pc pc1' ((inner_loop hp h hmul hlane 64 0 st1.data (by omega) rfl b).bind
+    fun st2 ⟨pc2, b2, hsame⟩ ↦ ?_)
+  refine at_pc pc2 (Bus.Gkr.Fr.runBlock h.stack frame_le rfl b2.frame (b12_in_code.trans hp.1 (by simp [b12]))
+    e12 rfl rfl rfl rfl fun st3 hb3 hd3 hm3 pc3 ↦ .done _ ?_)
+  have r20' : (st2.data.regs.getXReg .X20).toBitVec.toNat = 1600 - 64 * (lane + 1) := b2.x20
+  refine ⟨⟨hb3, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · rw [hd3]; exact keep_words (hd.symm ▸ p.words) hsame
+  · exact (congrArg UInt64.toBitVec (reg_of hm3 (r := .X19) (r' := .X19) rfl)).trans b2.x19
+  · exact (congrArg UInt64.toNat (reg_of hm3 (r := .X20) (r' := .X20) rfl)).trans r20'
+  · exact (congrArg UInt64.toBitVec (reg_of hm3 (r := .X21) (r' := .X25) rfl)).trans b2.x25
+  · exact (congrArg UInt64.toNat (reg_of hm3 (r := .X29) (r' := .X29) rfl)).trans b2.x29
+  · intro j hj
+    have hj' := b2.row j hj
+    rw [partialRow, ite_eq_left hj] at hj'
+    rw [hd3]; exact hj'
+  · have hc : SBool.eval (Env.ofMachine st2.data [(base m0 208, 208)]) (.not (.cmp .eq .W64 (.reg .X20) (.lit 0))) =
+        decide (lane + 1 ≠ 25) := by
+      sym_simp
+      rw [Bool.eq_iff_iff, Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_iff]
+      apply not_congr
+      rw [← BitVec.toNat_inj, Env.ofMachine_regs, r20']
+      change 1600 - 64 * (lane + 1) = 0 ↔ lane + 1 = 25
+      omega
+    have hnext : k + b12Offset + b12.length = k + b13Offset := by rw [Nat.add_assoc, b12_next]
+    have hlabel : Labels.label ".LSlotWeights_2" = Host.addrOf (k + b3Offset) := hp.label label_2_at
+    by_cases hdone : lane + 1 = 25
+    · have hdec : decide (lane + 1 ≠ 25) = false := decide_eq_false (fun hne ↦ hne hdone)
+      simp only [PcOk, hc, hdec, hnext, Bool.false_eq_true, ite_false] at pc3
+      simpa only [hdone, ite_true] using pc3
+    · have hdec : decide (lane + 1 ≠ 25) = true := decide_eq_true hdone
+      simpa only [PcOk, hc, hdec, hlabel, hdone, ite_true, ite_false] using pc3
 
-/-- **The second segment's loop**, to its end. -/
-theorem segB_loop (hp : Placed code k) (hpre : SlotWeightsPre c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre
-      ScaledMulPost) {j : Nat} {s : MachineState}
-    (hpc : s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b15Offset)) (hI : SegB m0 c j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b11Offset) ∧ Body m0 s'.data ∧
-      s'.data.regs.X21 = 1 ∧
-      ElemsAt s'.data.dmem (rowsA m0) (prog m0.regs.X0.toNat c m0.regs.X4.toNat 3200) 4096) s :=
-  Sym.loop (fun n s ↦ ∃ j, n = 1600 - j ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SlotWeights.b15Offset) ∧ SegB m0 c j s.data)
-    (fun _ s ⟨j, hn, hpc, hI⟩ ↦ (segB_step hp hpre hmul hpc hI).mono fun s' h ↦ by
-      rcases h with ⟨hpc', hI'⟩ | h
-      · exact Or.inr ⟨1600 - (j + 1), by have := hI.j_lt; omega, j + 1, rfl, hpc', hI'⟩
-      · exact Or.inl h)
-    ⟨j, rfl, hpc, hI⟩
+/-- Process the remaining lanes and stop at the epilogue. -/
+theorem lane_loop (hp : Placed code k) (h : Context m0 segment weights slots)
+    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    ∀ n lane (m : MachineData), lane < 25 → 25 - lane = n → Lane m0 m segments weights slots lane →
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b13Offset) ∧
+        Lane m0 st.data segments weights slots 25) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
+  intro n
+  induction n with
+  | zero => intro lane m h hn; omega
+  | succ n ih =>
+    intro lane m hl hn p
+    refine (lane_step hp h hmul p hl).bind fun st ⟨q, pc⟩ ↦ ?_
+    by_cases hdone : lane + 1 = 25
+    · rw [hdone] at q
+      exact .done _ ⟨by simpa only [hdone, ite_true] using pc, q⟩
+    · have pc' : st.pc = Host.addrOf (k + b3Offset) := by simpa only [hdone, ite_false] using pc
+      exact at_pc pc' (ih (lane + 1) st.data (by omega) (by omega) q)
 
 end
 

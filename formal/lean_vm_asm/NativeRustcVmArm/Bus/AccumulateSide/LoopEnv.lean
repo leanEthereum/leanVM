@@ -84,17 +84,17 @@ theorem padding_guard {env : Env} {o : Nat} (ho : o < 6)
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toBitVec) :
     SBool.eval env (.not (.ite
       (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X21) (.reg .X22)) (.reg .X22)))
-      (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X21) (.reg .X22)) (.lit 154)))
+      (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X21) (.reg .X22)) (.lit 190)))
       (.lit true))) = true := by
   simp only [SBool.eval, Sym.eval, h21, h22]
   rcases (by omega : o = 0 ∨ o = 1 ∨ o = 2 ∨ o = 3 ∨ o = 4 ∨ o = 5) with
-    rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+    rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 /-- The padding start's scaled address. -/
 theorem padding_addr {env : Env} {o : Nat} (ho : o < 6)
     (h22 : env.regs .X22 =
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toBitVec) :
-    (Sym.bin .add .W64 (.label NativeRustcVmArm.Vm.Symbols.rodata5Label)
+    (Sym.bin .add .W64 (.label NativeRustcVmArm.Vm.Symbols.rodata7Label)
       (.un (.shift .LSL 4) .W64 (.reg .X22))).eval env =
       NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (16 *
         (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat) := by

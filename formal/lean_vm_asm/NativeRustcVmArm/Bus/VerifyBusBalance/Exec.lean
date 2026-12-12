@@ -7,7 +7,7 @@ public meta import NativeRustcVmArm.Code.Vm.VerifyBusBalance
 /-!
 # `verify_bus_balance`'s blocks, run by the symbolic executor
 
-`entryS`: region 0 the 5504-byte frame below SP, region 1 the layout at X1 (`b0`). `frS`: in the
+`entryS`: region 0 the 5696-byte frame below SP, region 1 the layout at X1 (`b0`). `frS`: in the
 frame, SP its base. `frC`: region 1 the claims at X26 (`b24`). `frB`: region 1 the bus at X20
 (`b35`). `frF`: as `frB`, the forms' offsets in registers (`b38`). `frA`: region 1 the bus, the
 frame's word at `112` its point's address (`b37`, `b47`, `b49`).
@@ -20,25 +20,25 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 @[expose] public section
 
 /-- At the entry: the frame (region 0) below SP, the layout at X1. -/
-def entryS : SState := init [(5504, true), (3920, false)] (.ptr 0 5504) [(.X1, .ptr 1 0)]
+def entryS : SState := init [(5696, true), (4784, false)] (.ptr 0 5696) [(.X1, .ptr 1 0)]
 
 /-- In the frame: region 0 at SP. -/
-def frS : SState := init [(5504, true)] (.ptr 0 0)
+def frS : SState := init [(5696, true)] (.ptr 0 0)
 
 /-- In the frame, region 1 the claims at X26. -/
-def frC : SState := init [(5504, true), (97288, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
+def frC : SState := init [(5696, true), (97288, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
 
 /-- In the frame, region 1 the bus at X20. -/
-def frB : SState := init [(5504, true), (108864, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def frB : SState := init [(5696, true), (106416, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 /-- As `frB`, the forms' offsets `b37` set in X28, X29, X27, X23, X26. -/
-def frF : SState := init [(5504, true), (108864, false)] (.ptr 0 0)
-  [(.X20, .ptr 1 0), (.X28, .lit 35568), (.X29, .lit 41496), (.X27, .lit 47424),
-    (.X23, .lit 53352), (.X26, .lit 59280)]
+def frF : SState := init [(5696, true), (106416, false)] (.ptr 0 0)
+  [(.X20, .ptr 1 0), (.X28, .lit 34752), (.X29, .lit 40544), (.X27, .lit 46336),
+    (.X23, .lit 52128), (.X26, .lit 57920)]
 
 /-- In the frame, region 1 the bus, the frame's word at `112` its point's address. -/
-def frA : SState := init [(5504, true), (108864, false)] (.ptr 0 0)
-  (aliases := [(.load 0 112 8, 1, 106704)])
+def frA : SState := init [(5696, true), (106416, false)] (.ptr 0 0)
+  (aliases := [(.load 0 112 8, 1, 104256)])
 
 end
 

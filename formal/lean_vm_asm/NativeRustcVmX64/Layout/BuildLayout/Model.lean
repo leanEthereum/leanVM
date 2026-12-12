@@ -237,7 +237,7 @@ theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm
     ∀ x ∈ columnKappas lm lb (heightsF rows), x ≤ 36 := by
   intro x hx
   obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have hi' : i < 158 := by rw [columnKappas_size'] at hi; exact hi
+  have hi' : i < 194 := by rw [columnKappas_size'] at hi; exact hi
   rw [getElem_getD hi, columnKappas_getD _ _ _ hi']
   exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 

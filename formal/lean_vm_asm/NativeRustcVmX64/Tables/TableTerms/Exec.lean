@@ -27,8 +27,8 @@ frame's offsets `280` to `312` (aliases).
 
 - `entryS` (`b0`): the frame, the arguments.
 - `tabS` (`b1`, `b4`): region 1 table `i`'s 40-byte `TABLES` entry, R14 + RBP its byte `16`.
-- `evS` (`b2`): region 1 table `i`'s evaluations' entry (1968 bytes), the word at `16`.
-- `formS` (`b6` to `b8`): region 1 table `i`'s three forms (17784 bytes), R13 their byte `11864`.
+- `evS` (`b2`): region 1 table `i`'s evaluations' entry (2544 bytes), the word at `16`.
+- `formS` (`b6` to `b8`): region 1 table `i`'s three forms (17376 bytes), R13 their byte `11592`.
 - `wS` (`b9`): region 1 the arguments, region 2 the table's weight (16 bytes) at the weights plus
   twice the word at `136`.
 - `ptS` (`b10`): region 1 the arguments, region 2 the entry's first word (the word at `16`), region
@@ -48,13 +48,13 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Tabl
 def slots : Slots := [(264, .rbp), (256, .r15), (248, .r14), (240, .r13), (232, .r12), (224, .rbx)]
 
 /-- `TABLES`' label. -/
-abbrev tablesL : Label := NativeRustcVmX64.Vm.Symbols.rodata4Label
+abbrev tablesL : Label := NativeRustcVmX64.Vm.Symbols.rodata6Label
 
 /-- `test %al, %al`, zero. -/
 def cAl : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 
-/-- `b1`'s exit: the width at least `93`. -/
-def c1 : SBool := .not (.cmp .ult .W64 (.load 1 8 8) (.lit 93))
+/-- `b1`'s exit: the width at least `129`. -/
+def c1 : SBool := .not (.cmp .ult .W64 (.load 1 8 8) (.lit 129))
 
 /-- `b13`'s exit: not the sixth table. -/
 def c13 : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 40) (.reg .rbp)) (.lit 256))
@@ -69,8 +69,8 @@ def rdi5 : Sym := .ite (.not (.cmp .ult .W64 (.reg .r15) (.lit 3))) (.lit 8)
 /-- `b5`'s count: the table's constraints, at most `2 - cursor`. -/
 def rsi5 : Sym := .ite (.cmp .ult .W64 (.reg .r14) sub2) (.reg .r14) sub2
 
-/-- A form's length at least `149`. -/
-def cF (o : Nat) : SBool := .not (.cmp .ult .W64 (.load 1 o 8) (.lit 149))
+/-- A form's length at least `242`. -/
+def cF (o : Nat) : SBool := .not (.cmp .ult .W64 (.load 1 o 8) (.lit 242))
 
 /-- `b10`'s count: the height, at most the point's length. -/
 def rdx10 : Sym := .ite (.not (.cmp .ult .W64 (.load 3 0 8) (.load 0 48 8))) (.load 0 48 8) (.load 3 0 8)
@@ -87,8 +87,8 @@ def hAS : Sym := .bin .add .W64 (.load 1 0 8) (.reg .r12)
 def entryS : SState :=
   init [280, 32] [(.rsp, .ptr 0 272)] [] [] [(.ptr 0 288, 1, 8), (.ptr 0 304, 1, 24)]
 def tabS : SState := init [280, 40] [(.rsp, .ptr 0 8)] [] [] [(tabA, 1, 16)]
-def evS : SState := init [280, 1968] [(.rsp, .ptr 0 8)] [] [] [(.load 0 16 8, 1, 0)]
-def formS : SState := init [280, 17784] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 11864)]
+def evS : SState := init [280, 2544] [(.rsp, .ptr 0 8)] [] [] [(.load 0 16 8, 1, 0)]
+def formS : SState := init [280, 17376] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 11592)]
 def wS : SState := init [280, 32, 16] [(.rsp, .ptr 0 8)] [] [] [(.ptr 0 296, 1, 16), (wAS, 2, 0)]
 def ptS : SState := init [280, 32, 8, 8] [(.rsp, .ptr 0 8)] [] []
   [(.ptr 0 280, 1, 0), (.load 0 16 8, 2, 0), (hAS, 3, 0)]
@@ -147,7 +147,7 @@ public theorem ok_b0 : ProOk 272 8 slots (after b0 entryS) = true ∧
     WordW 0 24 (.reg .rdx) (after b0 entryS) ∧ WordW 0 32 (.reg .rcx) (after b0 entryS) ∧
     WordW 0 40 (.reg .r8) (after b0 entryS) ∧ WordW 0 48 (.reg .r9) (after b0 entryS) ∧
     WordW 0 56 (.reg .rsi) (after b0 entryS) ∧
-    (after b0 entryS).reg .r13 = some (.bin .add .W64 (.load 1 8 8) (.lit 11864)) ∧
+    (after b0 entryS).reg .r13 = some (.bin .add .W64 (.load 1 8 8) (.lit 11592)) ∧
     (after b0 entryS).reg .r14 = some (.lit 16) ∧
     (after b0 entryS).reg .rbp = some (.label tablesL) ∧
     (after b0 entryS).reg .rax = some (.lit 0) ∧ (after b0 entryS).reg .rcx = some (.lit 0) ∧
@@ -221,7 +221,7 @@ public theorem ok_b6 : missO (after b6 formS) (UW [80, 88]) = true ∧
     WordW 0 80 (.reg .rax) (after b6 formS) ∧ WordW 0 88 (.reg .rdx) (after b6 formS) ∧
     (after b6 formS).reg .rsi = some (.ite (cF 0) (.reg .r15) (.load 1 0 8)) ∧
     (after b6 formS).reg .rdi =
-      some (.ite (cF 0) (.lit 8) (.bin .add .W64 (.reg .r13) (.lit 18446744073709539760))) ∧
+      some (.ite (cF 0) (.lit 8) (.bin .add .W64 (.reg .r13) (.lit 18446744073709540032))) ∧
     (after b6 formS).reg .rdx = some (.reg .rbx) ∧ (after b6 formS).reg .rcx = some (.reg .r12) ∧
     (after b6 formS).reg .r14 = some (.lit 8) ∧
     Keeps (after b6 formS) [.rbx, .rbp, .r12, .r13, .r15] = true := by
@@ -235,9 +235,9 @@ public theorem ok_b7 : missO (after b7 formS) (UW [176, 184]) = true ∧
     WrOk (after b7 formS) [] = true ∧
     (∀ w ∈ (after b7 formS).mem, w.off + w.n ≤ 8 ∨ 176 ≤ w.off ∧ w.off + w.n ≤ 192) ∧
     WordW 0 176 (.reg .rax) (after b7 formS) ∧ WordW 0 184 (.reg .rdx) (after b7 formS) ∧
-    (after b7 formS).reg .rsi = some (.ite (cF 5928) (.reg .r15) (.load 1 5928 8)) ∧
+    (after b7 formS).reg .rsi = some (.ite (cF 5792) (.reg .r15) (.load 1 5792 8)) ∧
     (after b7 formS).reg .rdi =
-      some (.ite (cF 5928) (.reg .r14) (.bin .add .W64 (.reg .r13) (.lit 18446744073709545688))) ∧
+      some (.ite (cF 5792) (.reg .r14) (.bin .add .W64 (.reg .r13) (.lit 18446744073709545824))) ∧
     (after b7 formS).reg .rdx = some (.reg .rbx) ∧ (after b7 formS).reg .rcx = some (.reg .r12) ∧
     Keeps (after b7 formS) csR = true := by
   decide +kernel
@@ -250,9 +250,9 @@ public theorem ok_b8 : missO (after b8 formS) (UW [192, 200]) = true ∧
     WrOk (after b8 formS) [] = true ∧
     (∀ w ∈ (after b8 formS).mem, w.off + w.n ≤ 8 ∨ 192 ≤ w.off ∧ w.off + w.n ≤ 208) ∧
     WordW 0 192 (.reg .rax) (after b8 formS) ∧ WordW 0 200 (.reg .rdx) (after b8 formS) ∧
-    (after b8 formS).reg .rsi = some (.ite (cF 11856) (.reg .r15) (.load 1 11856 8)) ∧
+    (after b8 formS).reg .rsi = some (.ite (cF 11584) (.reg .r15) (.load 1 11584 8)) ∧
     (after b8 formS).reg .rdi =
-      some (.ite (.cmp .ult .W64 (.load 1 11856 8) (.lit 149)) (.reg .r13) (.lit 8)) ∧
+      some (.ite (.cmp .ult .W64 (.load 1 11584 8) (.lit 242)) (.reg .r13) (.lit 8)) ∧
     (after b8 formS).reg .rdx = some (.reg .rbx) ∧ (after b8 formS).reg .rcx = some (.reg .r12) ∧
     Keeps (after b8 formS) csR = true := by
   decide +kernel
@@ -312,15 +312,15 @@ public theorem exit_b13 : exec b13 sF = some (after b13 sF, .cond c13 NativeRust
 public theorem ok_b13 : missO (after b13 sF) (UW [16]) = true ∧
     MidOk 272 8 slots (after b13 sF) = true ∧ WrOk (after b13 sF) [] = true ∧
     (∀ w ∈ (after b13 sF).mem, 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
-    WordW 0 16 (.bin .add .W64 (.lit 1968) (.reg .rbx)) (after b13 sF) ∧
+    WordW 0 16 (.bin .add .W64 (.lit 2544) (.reg .rbx)) (after b13 sF) ∧
     (after b13 sF).reg .rcx = some (.bin .xor .W64 (.load 0 128 8) (.reg .rdx)) ∧
     (after b13 sF).reg .rdx = some (.bin .xor .W64 (.load 0 120 8) (.reg .rax)) ∧
     (after b13 sF).reg .r15 = some (.bin .add .W64 (.load 0 96 8) (.load 0 104 8)) ∧
     (after b13 sF).reg .rax = some (.bin .add .W64 (.lit 8) (.reg .r12)) ∧
     (after b13 sF).reg .r12 = some (.bin .add .W64 (.lit 8) (.reg .r12)) ∧
-    (after b13 sF).reg .r13 = some (.bin .add .W64 (.lit 17784) (.reg .r15)) ∧
+    (after b13 sF).reg .r13 = some (.bin .add .W64 (.lit 17376) (.reg .r15)) ∧
     (after b13 sF).reg .r14 = some (.bin .add .W64 (.lit 40) (.reg .rbp)) ∧
-    (after b13 sF).reg .rbx = some (.bin .add .W64 (.lit 1968) (.reg .rbx)) ∧
+    (after b13 sF).reg .rbx = some (.bin .add .W64 (.lit 2544) (.reg .rbx)) ∧
     (after b13 sF).reg .rbp = some (.label tablesL) := by
   decide +kernel
 

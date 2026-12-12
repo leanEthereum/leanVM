@@ -127,32 +127,32 @@ theorem ev_noWrap (h : TableTermsPre a s heights forms m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    NativeRustcVm.NoWrap (evi m0 i) 1968 :=
+    NativeRustcVm.NoWrap (evi m0 i) 2544 :=
   NativeRustcVm.NoWrap.sub (ev_noWrap h) (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (evi m0 i) 1968 q) : NativeRustcVm.InRange (ev m0) tableEvalsBytes q :=
+    (hq : NativeRustcVm.InRange (evi m0 i) 2544 q) : NativeRustcVm.InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
 
 /-- Two entries are apart. -/
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
-    (hne : i ≠ j) : NativeRustcVm.Apart (evi m0 i) 1968 (evi m0 j) 1968 :=
+    (hne : i ≠ j) : NativeRustcVm.Apart (evi m0 i) 2544 (evi m0 j) 2544 :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
     (by unfold tableEvalsBytes nTables tableEvalBytes; omega) (by omega)
 
 /-- Entry `i` as an output. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    OutOk m0 (tA m0) a (evi m0 i) 1968 N := by
+    OutOk m0 (tA m0) a (evi m0 i) 2544 N := by
   have e := Pre.evs h
-  have hk : 1968 * i + 1968 ≤ tableEvalsBytes := by
+  have hk : 2544 * i + 2544 ≤ tableEvalsBytes := by
     unfold tableEvalsBytes nTables tableEvalBytes; omega
   have hnw : NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := e.2.1
   have sub : ∀ {b : BitVec 64} {nb : Nat}, NativeRustcVm.Apart (ev m0) tableEvalsBytes b nb →
-      NativeRustcVm.Apart (evi m0 i) 1968 b nb := fun hA ↦ by
-    have := NativeRustcVm.toNat_add_ofNat_le (a := ev m0) (i := 1968 * i)
+      NativeRustcVm.Apart (evi m0 i) 2544 b nb := fun hA ↦ by
+    have := NativeRustcVm.toNat_add_ofNat_le (a := ev m0) (i := 2544 * i)
       (by unfold NativeRustcVm.NoWrap at hnw; omega)
     unfold NativeRustcVm.NoWrap at hnw
     unfold NativeRustcVm.Apart at hA ⊢

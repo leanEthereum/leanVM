@@ -221,7 +221,7 @@ theorem segA_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
   have g := geo_of h
-  obtain ⟨hP, hP2⟩ := pre_seg h
+  obtain ⟨hP, hP2, -⟩ := pre_seg h
   have hc0 := claimAt_fb h hi.fb
   have hL : c.point.size ≤ 30 := by have := hc0.2.2.1; rwa [Array.length_toList] at this
   have hLw := hc0.2.2.2.1

@@ -254,7 +254,7 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
   targetLen > 0 && go off targetLen targetLen
 
 /-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
-Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes, the `0xF3` prefix but for `rep movsb`/`movsl`/`movsq`, and the `0x66` prefix but for `mov m16, r16` and `mov m16, imm16`. -/
+Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes. Only the string moves allow `0xF3`, and only the documented NOP, 16-bit store and compare forms allow `0x66`. -/
 def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"x86-64 decode error at {hexNat pc} (off {off}): {msg}"
@@ -264,14 +264,22 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if let some nopLen := tryDecodeNop bs off then
     return (.regular .W64 .W64 (.nop nopLen), nopLen)
 
-  -- The operand-size-prefixed forms: MOV m16, r16 (0x66, optional REX without W, 0x89 /r) and
-  -- MOV m16, imm16 (0x66, optional REX without W, 0xC7 /0), both with a memory operand
+  -- The operand-size-prefixed forms rustc emits for 16-bit stores and compares.
   if firstByte.toNat == 0x66 then
     let (rex, pos0) := parseRex bs (off + 1)
     let some op16 := readU8 bs pos0 | err "truncated opcode after 0x66"
-    if op16 != 0x89 && op16 != 0xC7 then err s!"disallowed prefix byte {hexNat 0x66}"
+    if op16 != 0x89 && op16 != 0xC7 && op16 != 0x39 && op16 != 0x3B && op16 != 0x83 then
+      err s!"disallowed prefix byte {hexNat 0x66}"
     if rex.w then err "REX.W with the 0x66 prefix"
     let m ← decodeModRM .W16 rex bs (pos0 + 1)
+    if op16 == 0x83 then
+      if (m.regField &&& 7) != 7 then err s!"unsupported 83 /{(m.regField &&& 7)} with 0x66"
+      let (imm, next) ← readS8 bs m.nextOff
+      return (.regular .W64 .W16 (.cmp m.rm (.imm (.int64 imm))), next - off)
+    if op16 == 0x39 || op16 == 0x3B then
+      let some r := decodeReg .W16 rex.present m.regField | err "invalid cmp16 register"
+      let cmp := if op16 == 0x39 then .cmp m.rm (.reg r) else .cmp (.reg r) (.regOrMem m.rm)
+      return (.regular .W64 .W16 cmp, m.nextOff - off)
     let .mem _ := m.rm | err "register destination of the 16-bit mov"
     if op16 == 0x89 then
       let some src := decodeReg .W16 rex.present m.regField | err "invalid mov16 src"

@@ -41,7 +41,7 @@ def ev (m0 : MachineData) : BitVec 64 := stackWord m0 8
 def wp (m0 : MachineData) : BitVec 64 := stackWord m0 0
 
 /-- Table `i`'s evaluations' entry. -/
-def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (1968 * i)
+def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (2544 * i)
 
 /-- The outputs: `out`, the `TState`, the evaluations' entries. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -110,7 +110,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   fw : FW m0 m (cws m0 ++ lws m0 i)
   x19 : rg m .X19 = T + BitVec.ofNat 64 (8 + 40 * i)
   x21 : rg m .X21 = T + BitVec.ofNat 64 (8 + 40 * i)
-  x20 : rg m .X20 = rg m0 .X7 + BitVec.ofNat 64 (17784 * i)
+  x20 : rg m .X20 = rg m0 .X7 + BitVec.ofNat 64 (17376 * i)
   x27 : rg m .X27 = evi m0 i
   x29 : rg m .X29 = BitVec.ofNat 64 (240 - 40 * i)
   x26 : rg m .X26 = BitVec.ofNat 64 (cursorAt i)

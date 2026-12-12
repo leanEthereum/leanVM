@@ -21,9 +21,9 @@ public section
 
 /-- An entry's point and evaluations over bytes that stayed the same. -/
 theorem TableEvalAt.of_same' {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
-    (hx : TableEvalAt d p x) (hs : Same d d' p 1968) : TableEvalAt d' p x :=
+    (hx : TableEvalAt d p x) (hs : Same d d' p 2544) : TableEvalAt d' p x :=
   ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 1480) (by decide)) (by decide)⟩
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 2056) (by decide)) (by decide)⟩
 
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
@@ -65,25 +65,25 @@ theorem callee_stack (h : TableTermsPre a s heights forms m0) {d : MachineData}
 
 /-- A byte from entry `i`'s byte `488` is not one of its first `488`. -/
 theorem not_e488 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6)
-    (hj : j < 1480) :
+    (hj : j < 2056) :
     ¬ NativeRustcVm.InRange (evi m0 i) 488 (evi m0 i + BitVec.ofNat 64 488 + BitVec.ofNat 64 j) := by
   rw [NativeRustcVm.addr_add_add]
   have := NativeRustcVm.not_inRange_sub (a := evi m0 i) (o := 0) (m := 488) (evi_noWrap h hi)
-    (by omega) (show 488 + j < 1968 by omega) (.inr (by omega))
+    (by omega) (show 488 + j < 2544 by omega) (.inr (by omega))
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- **The finished entries** across a change of the stack, entry `i` and the `TState`. -/
 theorem evs_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d d' : Mem 64}
     {W : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d d' W)
     (hW : ∀ q, W q → NativeRustcVm.InRange (stackBelow m0 N) N q ∨
-      NativeRustcVm.InRange (evi m0 i) 1968 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q)
+      NativeRustcVm.InRange (evi m0 i) 2544 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q)
     {o : Array (Array EW × Array EW)} (ho : o.size ≤ i)
     (hx : ∀ j (hj : j < o.size), TableEvalAt d (evi m0 j) o[j]) :
     ∀ j (hj : j < o.size), TableEvalAt d' (evi m0 j) o[j] := by
   intro j hj
   refine TableEvalAt.of_same' (hx j hj) (Same.of_sameOutside hs fun l hl hq ↦ ?_)
   have hj6 : j < 6 := by omega
-  have hin : NativeRustcVm.InRange (evi m0 j) 1968 (evi m0 j + BitVec.ofNat 64 l) :=
+  have hin : NativeRustcVm.InRange (evi m0 j) 2544 (evi m0 j + BitVec.ofNat 64 l) :=
     NativeRustcVm.inRange_add hl (by norm_num)
   have hev := evi_in h hj6 hin
   rcases hW _ hq with hq | hq | hq
@@ -97,7 +97,7 @@ theorem evs_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
 theorem ts_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d d' : Mem 64}
     {W : BitVec 64 → Prop} (hk : Kept d d') (hs : NativeRustcVm.SameOutside d d' W)
     (hW : ∀ q, W q → NativeRustcVm.InRange (stackBelow m0 N) N q ∨
-      NativeRustcVm.InRange (evi m0 i) 1968 q) {s' : TState}
+      NativeRustcVm.InRange (evi m0 i) 2544 q) {s' : TState}
     (hts : TStateAt d (tA m0) a s') : TStateAt d' (tA m0) a s' :=
   hts.frame hk (fun q hq ↦ (hW q hq).elim (ctx h).stack_not_t
     fun hq ↦ (ctx h).out_not_t (evi_out h hi) hq) hs
@@ -110,13 +110,13 @@ theorem It.step (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
     (hW : ∀ q, W q → NativeRustcVm.InRange (stackBelow m0 N) N q ∨
       NativeRustcVm.InRange (evi m0 i) 488 q) : It a m0 i o xs s' d' := by
   have hW' : ∀ q, W q → NativeRustcVm.InRange (stackBelow m0 N) N q ∨
-      NativeRustcVm.InRange (evi m0 i) 1968 q := fun q hq ↦ (hW q hq).imp_right fun h' ↦
+      NativeRustcVm.InRange (evi m0 i) 2544 q := fun q hq ↦ (hW q hq).imp_right fun h' ↦
     inRange_mono h' (by omega)
   refine ⟨ts_keep h hi hk hs hW' H.ts, ?_, evs_keep h hi hs (fun q hq ↦ (hW' q hq).imp_right .inl)
     (by rw [H.osz]) H.evs, H.osz⟩
-  refine BufEWAt.of_same H.vals (n := 1480) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
+  refine BufEWAt.of_same H.vals (n := 2056) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
   rcases hW _ hq with hq | hq
-  · have hin : NativeRustcVm.InRange (evi m0 i) 1968
+  · have hin : NativeRustcVm.InRange (evi m0 i) 2544
         (evi m0 i + BitVec.ofNat 64 488 + BitVec.ofNat 64 j) := by
       rw [NativeRustcVm.addr_add_add]
       exact NativeRustcVm.inRange_add (by omega) (by norm_num)

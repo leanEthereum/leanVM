@@ -10,8 +10,8 @@ public import NativeVm.Equiv.Transcript
 result read as the statement's (`LayoutW.toSpec`, `BusResultW.toSpec`), each table's point and
 evaluations related by `convEval`. The tables' loop (`Sim.tableTerms_loop`) runs over one list
 of the statement's tables, heights, forms and weights, read by `TableW.ofTable` on the model's side
-and through `FormW.toForm` and `EW.toE` on the statement's; the claims are then
-`tableColumnClaims_toSpec` (`NativeVm/Equiv/TablesPure.lean`).
+and through `FormW.toForm` and `EW.toE` on the statement's; claims on the stack are then
+`tableColumnClaims_filterMap_toSpec` (`NativeVm/Equiv/TablesPure.lean`).
 -/
 
 @[expose] public section

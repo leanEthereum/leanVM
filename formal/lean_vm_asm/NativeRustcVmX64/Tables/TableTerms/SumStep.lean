@@ -49,7 +49,7 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hpt : NativeRustcVm.BufEWAt d.dmem (evi m0 i) 30 (ptI heights m0 i).toList)
     (h14 : reg d .r14 = (dotF m0 (forms.getD i #[]) xs).c0.toBitVec)
     (h13 : reg d .r13 = (dotF m0 (forms.getD i #[]) xs).c1.toBitVec)
-    (h15 : reg d .r15 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i))
+    (h15 : reg d .r15 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i))
     (hbx : reg d .rbx = evi m0 i) (hbp : reg d .rbp = BitVec.ofNat 64 (16 + 40 * i))
     (h12 : reg d .r12 = BitVec.ofNat 64 (8 * i))
     {R : MachineState → Prop}
@@ -147,11 +147,11 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have fwn := FW.left (FW.left (FW.right fw2))
   have r2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r15], reg st2.data r = reg d r := fun r hr ↦ by
     rw [cs2 r (by simp at hr; rcases hr with rfl | rfl | rfl | rfl <;> rfl), kr1 r hr]
-  have e16 : (Sym.bin .add .W64 (.lit 1968) (.reg .rbx)).eval (E m0 st2.data [] ra3) =
+  have e16 : (Sym.bin .add .W64 (.lit 2544) (.reg .rbx)).eval (E m0 st2.data [] ra3) =
       evi m0 (i + 1) := by
     rw [eval_lit_add, eval_reg, r2 .rbx (by simp), hbx]
     unfold evi
-    rw [NativeRustcVm.addr_add_add, show 1968 * i + 1968 = 1968 * (i + 1) by ring]
+    rw [NativeRustcVm.addr_add_add, show 2544 * i + 2544 = 2544 * (i + 1) by ring]
   have hcl := cursor_le hi
   have hc : c13.eval (E m0 st2.data [] ra3) = decide (i + 1 < 6) := by
     unfold c13
@@ -177,7 +177,7 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         show 16 + 40 * i + 40 = 16 + 40 * (i + 1) by ring]
     · rw [rg3 rbp3]; rfl
     · rw [rg3 r13_3, eval_lit_add, eval_reg, r2 .r15 (by simp), h15, NativeRustcVm.addr_add_add,
-        show 11864 + 17784 * i + 17784 = 11864 + 17784 * (i + 1) by ring]
+        show 11592 + 17376 * i + 17376 = 11592 + 17376 * (i + 1) by ring]
     · rw [rg3 rax3, eval_lit_add, eval_reg, r2 .r12 (by simp), h12, ofNat_add',
         show 8 * i + 8 = 8 * (i + 1) by ring]
     · rw [rg3 r15_3, eval_add',

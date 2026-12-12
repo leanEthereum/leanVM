@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Code.Vm.Names
 /-!
 # The round constants from the read-only data
 
-The round constants `KECCAK_RC` the permuting functions read: 192 bytes at `NativeRustcVmX64.Vm.Symbols.rodata1Label`, the item
-`keccakRC` (`RcAt`, apart from the `n` bytes below RSP and the return address at RSP, as
+The round constants `KECCAK_RC`, the read-only item `keccakRC` (`RcAt`, apart from the `n` bytes
+below RSP and the return address at RSP, as
 `RodataAt`). `RodataAt m n` gives `RcAt m n` (`RodataAt.rcAt`).
 -/
 
@@ -22,7 +22,7 @@ section
 variable [Labels]
 
 /-- The address of the round constants. -/
-def rcAddr : BitVec 64 := (label NativeRustcVmX64.Vm.Symbols.rodata1Label).toBitVec
+def rcAddr : BitVec 64 := rodataAddr .keccakRC
 
 /-- The round constants are at their label, apart from the `n` bytes below RSP and the return
 address at RSP. -/

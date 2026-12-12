@@ -36,10 +36,10 @@ theorem wfE (h : Pre L rows bl Fm SL m0) : (Env.ofMachine m0 (rsE m0)).WF :=
     (List.pairwise_singleton _ _)
 
 theorem matchE (h : Pre L rows bl Fm SL m0) : Match (Env.ofMachine m0 (rsE m0)) s0 m0 :=
-  match_ofMachine (sregions := [(12168, true), (888, false)]) (regions := rsE m0)
+  match_ofMachine (sregions := [(11896, true), (952, false)]) (regions := rsE m0)
     ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, busLayoutBytes_eq.symm, nofun,
       trivial⟩
-    (by rw [ptr_eval (rs := rsE m0) (oi := 12096) (o := 12096) rfl rfl]
+    (by rw [ptr_eval (rs := rsE m0) (oi := 11824) (o := 11824) rfl rfl]
         exact (base_add_eq (m0 := m0) (F := F)).symm)
     ⟨by dsimp only; rw [ptr_eval (rs := rsE m0) (oi := 0) (o := 0) rfl rfl, add_zero']; rfl,
       trivial⟩
@@ -83,7 +83,7 @@ theorem start0 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {R : MachineSta
   have ev8 : (Sym.load 1 8 8).eval (Env.ofMachine m0 (rsE m0)) = (sv m0 17).toBitVec := by
     rw [load_rk rfl]
     rfl
-  have ev0 : (Sym.load 0 12096 8).eval (Env.ofMachine m0 (rsE m0)) = (sv m0 16).toBitVec :=
+  have ev0 : (Sym.load 0 11824 8).eval (Env.ofMachine m0 (rsE m0)) = (sv m0 16).toBitVec :=
     congrArg UInt64.toBitVec (argT (st := m0) [(m0.regs.X6.toBitVec, busLayoutBytes)] 0
       fun _ _ ↦ rfl)
   have hlt4 : SBool.eval (Env.ofMachine m0 (rsE m0)) (.cmp .ult .W64 (.load 1 8 8) (.lit 4)) =
@@ -100,8 +100,8 @@ theorem start0 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {R : MachineSta
       (Env.ofMachine m0 (rsE m0)) = (sv m0 18).toBitVec := by
     rw [ev_ite, hlt4, ite_eq_left_of_eq_true _ _ (eq_true rfl), ptr_eval (rs := rsE m0) (oi := 16) (o := 16) rfl rfl]
     rfl
-  have x20 : (Sym.ite (.cmp .ult .W64 (.load 0 12096 8)
-      (.ite (.cmp .ult .W64 (.load 1 8 8) (.lit 4)) (.load 1 8 8) (.lit 0))) (.load 0 12096 8)
+  have x20 : (Sym.ite (.cmp .ult .W64 (.load 0 11824 8)
+      (.ite (.cmp .ult .W64 (.load 1 8 8) (.lit 4)) (.load 1 8 8) (.lit 0))) (.load 0 11824 8)
       (.ite (.cmp .ult .W64 (.load 1 8 8) (.lit 4)) (.load 1 8 8) (.lit 0))).eval
       (Env.ofMachine m0 (rsE m0)) = (sv m0 19).toBitVec := by
     rw [ev_ite, cmp_ult _ ev0 x22, x22, ev0]
@@ -110,8 +110,8 @@ theorem start0 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {R : MachineSta
       (if (stackArg m0 0).toNat < (sv m0 17).toNat then stackArg m0 0 else sv m0 17).toBitVec
     by_cases hc : (stackArg m0 0).toNat < (sv m0 17).toNat <;> simp [hc]
   have hA : Holds (rsE m0) (sv m0) (QAr ++ QAe) st.data := by
-    refine Holds.append (Holds.after (sz := [12168, 888])
-      (by show [F + 72, busLayoutBytes] = [12168, 888]; rw [busLayoutBytes_eq]) holds_QE hm'
+    refine Holds.append (Holds.after (sz := [11896, 952])
+      (by show [F + 72, busLayoutBytes] = [11896, 952]; rw [busLayoutBytes_eq]) holds_QE hm'
       (by decide)) ?_
     intro p hp
     simp only [QAe, List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -169,7 +169,7 @@ theorem k1 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   obtain ⟨hv1, hv2, hw0, hw1⟩ := fw_p h (i := 0) hfw
   simp only [Nat.reduceMul, Nat.reduceAdd] at hw0 hw1
   refine St.eqCall h hee (.inl rfl) (rs := [(m0.regs.X6.toBitVec, 64), (m0.regs.X7.toBitVec, 16)])
-    (sz := [12096, 64, 16]) rfl (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hfr hH0 hwf
+    (sz := [11824, 64, 16]) rfl (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hfr hH0 hwf
     (matchRR h hfr.sp h21 h7) rfl (by decide) (D' := Q1r) (E := Q1e) (by decide) (by decide)
     (fun st hm' ↦ ?_) (by decide) (n := .reg .X25) (pa := .reg .X28) (z := .lit 8)
     (vs := .load 1 16 8) (is := .load 1 24 8) (p := SL.framework[0]'hfw) rfl rfl rfl rfl ?_ ?_
@@ -208,13 +208,13 @@ theorem k2 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b3Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b2Offset)⟩ := by
   have hH0 := St.lift (D := Q2) hst (by decide) 0 []
-  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [12096]) rfl
+  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [11824]) rfl
     (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hst.fr hH0 (wf0 h hst.fr.kept)
     (matchF h hst.fr.sp) rfl (by decide) (D' := Q1r) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) (by decide) fun st m2 hm' hst2 hret hKF _ ↦ ?_
   rw [show k + NativeRustcVmArm.Vm.AccumulateSide.b2Offset + b2.length = k + NativeRustcVmArm.Vm.AccumulateSide.b3Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b2_next]]
-  have e0 := argv (sz := [12096]) rfl hH0 hm' (r := .X0) (a := 40) (by decide)
-  have e1 := argv (sz := [12096]) rfl hH0 hm' (r := .X1) (a := 41) (by decide)
+  have e0 := argv (sz := [11824]) rfl hH0 hm' (r := .X0) (a := 40) (by decide)
+  have e1 := argv (sz := [11824]) rfl hH0 hm' (r := .X1) (a := 41) (by decide)
   have e2 := reg_eor hH0 hm' (r := .X2) rfl (i := 30) (j := 10) (by decide) (by decide)
   have e3 := reg_eor hH0 hm' (r := .X3) rfl (i := 31) (j := 11) (by decide) (by decide)
   refine cont m2 ⟨hst2.fr, Holds.sub (holds_ewRet hst2.hd (r0 := 50) (x := term SL m0 0) ?_
@@ -235,7 +235,7 @@ theorem k3 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b3Offset)⟩ := by
   have hH0 := St.lift (D := Q3) hst (by decide) 0 []
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q3r) (E := [(.reg .X19, 60), (.reg .X28, 61)]) (by decide)
     (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
@@ -282,7 +282,7 @@ theorem k4 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h1 : cK SL m0 = 1)
     · show (kn SL m0 1).c0 = (kn SL m0 (cK SL m0)).c0
       rw [h1]
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q15) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_
@@ -326,7 +326,7 @@ theorem k7 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   obtain ⟨hv1, hv2, hw0, hw1⟩ := fw_p h (i := 1) hfw
   simp only [Nat.reduceMul, Nat.reduceAdd] at hw0 hw1
   refine St.eqCall h hee (.inl rfl) (rs := [(m0.regs.X6.toBitVec, 64), (m0.regs.X7.toBitVec, 32)])
-    (sz := [12096, 64, 32]) rfl (b7_in_code.trans hp.1 (by simp [b7])) run_b7 hfr hH0 hwf
+    (sz := [11824, 64, 32]) rfl (b7_in_code.trans hp.1 (by simp [b7])) run_b7 hfr hH0 hwf
     (matchRR h hfr.sp h21 h26) rfl (by decide) (D' := Q7r) (E := Q7e) (by decide) (by decide)
     (fun st hm' ↦ ?_) (by decide) (n := .reg .X25) (pa := .reg .X24) (z := .lit 8)
     (vs := .load 1 32 8) (is := .load 1 40 8) (p := SL.framework[1]'hfw) rfl rfl rfl rfl ?_ ?_
@@ -365,13 +365,13 @@ theorem k8 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b9Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b8Offset)⟩ := by
   have hH0 := St.lift (D := Q8) hst (by decide) 0 []
-  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [12096]) rfl
+  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [11824]) rfl
     (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hst.fr hH0 (wf0 h hst.fr.kept)
     (matchF h hst.fr.sp) rfl (by decide) (D' := Q7r) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) (by decide) fun st m2 hm' hst2 hret hKF _ ↦ ?_
   rw [show k + NativeRustcVmArm.Vm.AccumulateSide.b8Offset + b8.length = k + NativeRustcVmArm.Vm.AccumulateSide.b9Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b8_next]]
-  have e0 := argv (sz := [12096]) rfl hH0 hm' (r := .X0) (a := 42) (by decide)
-  have e1 := argv (sz := [12096]) rfl hH0 hm' (r := .X1) (a := 43) (by decide)
+  have e0 := argv (sz := [11824]) rfl hH0 hm' (r := .X0) (a := 42) (by decide)
+  have e1 := argv (sz := [11824]) rfl hH0 hm' (r := .X1) (a := 43) (by decide)
   have e2 := reg_eor hH0 hm' (r := .X2) rfl (i := 32) (j := 10) (by decide) (by decide)
   have e3 := reg_eor hH0 hm' (r := .X3) rfl (i := 33) (j := 11) (by decide) (by decide)
   refine cont m2 ⟨hst2.fr, Holds.sub (holds_ewRet hst2.hd (r0 := 52) (x := term SL m0 1) ?_
@@ -392,7 +392,7 @@ theorem k9 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b9Offset)⟩ := by
   have hH0 := St.lift (D := Q9) hst (by decide) 0 []
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q9r) (E := [(.reg .X19, 62), (.reg .X28, 63)]) (by decide)
     (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
@@ -442,7 +442,7 @@ theorem k10 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h2 : cK SL m0 = 2
     · show (kn SL m0 2).c0 = (kn SL m0 (cK SL m0)).c0
       rw [h2]
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q14) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_
@@ -483,7 +483,7 @@ theorem k11 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   obtain ⟨hv1, hv2, hw0, hw1⟩ := fw_p h (i := 2) hfw
   simp only [Nat.reduceMul, Nat.reduceAdd] at hw0 hw1
   refine St.eqCall h hee (.inl rfl) (rs := [(m0.regs.X6.toBitVec, 64), (m0.regs.X7.toBitVec, 48)])
-    (sz := [12096, 64, 48]) rfl (b11_in_code.trans hp.1 (by simp [b11])) run_b11 hfr hH0 hwf
+    (sz := [11824, 64, 48]) rfl (b11_in_code.trans hp.1 (by simp [b11])) run_b11 hfr hH0 hwf
     (matchRR h hfr.sp h21 h26) rfl (by decide) (D' := Q11r) (E := Q11e) (by decide)
     (by decide) (fun st hm' ↦ ?_) (by decide) (n := .reg .X25) (pa := .reg .X24) (z := .lit 8)
     (vs := .load 1 48 8) (is := .load 1 56 8) (p := SL.framework[2]'hfw) rfl rfl rfl rfl ?_ ?_
@@ -522,13 +522,13 @@ theorem k12 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b13Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b12Offset)⟩ := by
   have hH0 := St.lift (D := Q12) hst (by decide) 0 []
-  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [12096]) rfl
+  refine St.mulCall h hmul (.inl rfl) (rs := []) (sz := [11824]) rfl
     (b12_in_code.trans hp.1 (by simp [b12])) run_b12 hst.fr hH0 (wf0 h hst.fr.kept)
     (matchF h hst.fr.sp) rfl (by decide) (D' := Q12r) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) (by decide) fun st m2 hm' hst2 hret hKF _ ↦ ?_
   rw [show k + NativeRustcVmArm.Vm.AccumulateSide.b12Offset + b12.length = k + NativeRustcVmArm.Vm.AccumulateSide.b13Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b12_next]]
-  have e0 := argv (sz := [12096]) rfl hH0 hm' (r := .X0) (a := 44) (by decide)
-  have e1 := argv (sz := [12096]) rfl hH0 hm' (r := .X1) (a := 45) (by decide)
+  have e0 := argv (sz := [11824]) rfl hH0 hm' (r := .X0) (a := 44) (by decide)
+  have e1 := argv (sz := [11824]) rfl hH0 hm' (r := .X1) (a := 45) (by decide)
   have e2 := reg_eor hH0 hm' (r := .X2) rfl (i := 34) (j := 10) (by decide) (by decide)
   have e3 := reg_eor hH0 hm' (r := .X3) rfl (i := 35) (j := 11) (by decide) (by decide)
   refine cont m2 ⟨hst2.fr, Holds.sub (holds_ewRet hst2.hd (r0 := 54) (x := term SL m0 2) ?_
@@ -546,7 +546,7 @@ theorem k13 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h3 : cK SL m0 = 3
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b13Offset)⟩ := by
   have hH0 := St.lift (D := Q13) hst (by decide) 0 []
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b13_in_code.trans hp.1 (by simp [b13])) run_b13 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q13r) (E := [(.reg .X19, 66), (.reg .X28, 67)]) (by decide)
     (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
@@ -577,7 +577,7 @@ theorem k14 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b14Offset)⟩ := by
   have hH0 := St.lift (D := Q14) hst (by decide) 0 []
   have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b14_in_code.trans hp.1 (by simp [b14])) run_b14 hst.fr hH0 hwf (matchF h hst.fr.sp)
     rfl (by decide) (D' := Q15) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_

@@ -11,8 +11,8 @@ public import Elf.X64.Got
 /-!
 # `verify_bus_balance`'s frame, its exits (x86-64)
 
-The 5520-byte frame below the entry's RSP (`fb m0`, its byte `j` at `loc m0 j`), the slots from
-`5472`; RSP at `104` in the body. The outputs (`outs`): the `TState` (RDI), the bus (RDX), the
+The 5712-byte frame below the entry's RSP (`fb m0`, its byte `j` at `loc m0 j`), the slots from
+`5664`; RSP at `104` in the body. The outputs (`outs`): the `TState` (RDI), the bus (RDX), the
 claims (RCX). A state of the body is `St m0 o d` (`Gkr.Fr`: the frame, memory changed only in the
 stack and the outputs).
 
@@ -40,43 +40,43 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
     NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 5520
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 5712
 
 /-- The frame's byte `j`. -/
 abbrev loc (m0 : MachineData) (j : Nat) : BitVec 64 := off (fb m0) j
 
 /-- A state of the body, RSP at the frame's offset `o`. -/
 abbrev St (m0 : MachineData) (o : Nat) (d : MachineData) : Prop :=
-  Fr m0 5520 NN slots (outs m0) o d
+  Fr m0 5712 NN slots (outs m0) o d
 
 end
 
 public section
 
-theorem N_ge : 5520 ≤ NN := by decide
-theorem le_bl : 5424 + busLayoutStack ≤ NN := by decide
-theorem le_len : 5424 + bitLengthStack ≤ NN := by decide
-theorem le_grind : 5424 + grindStack ≤ NN := by decide
-theorem le_samp : 5424 + sampleChallengesStack ≤ NN := by decide
-theorem le_sq : 5424 + squeezeStack ≤ NN := by decide
-theorem le_gkr : 5424 + verifyGkrStack ≤ NN := by decide
-theorem le_rss : 5424 + readScalarsStack ≤ NN := by decide
-theorem le_rs : 5424 + readScalarStack ≤ NN := by decide
-theorem le_pc : 5424 + pushClaimStack ≤ NN := by decide
-theorem le_share : 5424 + bytecodeShareStack ≤ NN := by decide
-theorem le_kpow : 5424 + kpowStack ≤ NN := by decide
-theorem le_fp : 5440 + fpClosureStack ≤ NN := by decide
-theorem le_acc : 5520 + accumulateSideStack ≤ NN := by decide
-theorem le_ext : 5424 + bufEWExtendStack ≤ NN := by decide
-theorem le_mem : 5424 + 0 ≤ NN := by decide
+theorem N_ge : 5712 ≤ NN := by decide
+theorem le_bl : 5616 + busLayoutStack ≤ NN := by decide
+theorem le_len : 5616 + bitLengthStack ≤ NN := by decide
+theorem le_grind : 5616 + grindStack ≤ NN := by decide
+theorem le_samp : 5616 + sampleChallengesStack ≤ NN := by decide
+theorem le_sq : 5616 + squeezeStack ≤ NN := by decide
+theorem le_gkr : 5616 + verifyGkrStack ≤ NN := by decide
+theorem le_rss : 5616 + readScalarsStack ≤ NN := by decide
+theorem le_rs : 5616 + readScalarStack ≤ NN := by decide
+theorem le_pc : 5616 + pushClaimStack ≤ NN := by decide
+theorem le_share : 5616 + bytecodeShareStack ≤ NN := by decide
+theorem le_kpow : 5616 + kpowStack ≤ NN := by decide
+theorem le_fp : 5632 + fpClosureStack ≤ NN := by decide
+theorem le_acc : 5712 + accumulateSideStack ≤ NN := by decide
+theorem le_ext : 5616 + bufEWExtendStack ≤ NN := by decide
+theorem le_mem : 5616 + 0 ≤ NN := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 5520 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 5712 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 5472 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 5664 ≤ p.1 := by decide
 
 /-- The slots above a call at `c` and a local `[lo, lo + len)`. -/
-theorem slots_call {c lo len : Nat} (h1 : c ≤ 5472) (h2 : lo + len ≤ 5472) :
-    ∀ p ∈ slots, c ≤ p.1 ∧ lo + len ≤ p.1 ∧ p.1 + 8 ≤ 5520 := fun p hp ↦
+theorem slots_call {c lo len : Nat} (h1 : c ≤ 5664) (h2 : lo + len ≤ 5664) :
+    ∀ p ∈ slots, c ≤ p.1 ∧ lo + len ≤ p.1 ∧ p.1 + 8 ≤ 5712 := fun p hp ↦
   ⟨by have := slots_ge p hp; omega, by have := slots_ge p hp; omega, slots_le p hp⟩
 
 /-- A block's leading label is the code's directive at the block's index. -/
@@ -154,17 +154,17 @@ theorem got_same {d : MachineData} {o : Nat} (fr : St m0 o d) :
 /-- A raw copy call's frame and read-only loader slot. -/
 theorem wf_copy {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (frameEnv m0 d 5520 [(gotAddr "memcpy", 8)] vars ret).WF :=
+    (frameEnv m0 d 5712 [(gotAddr "memcpy", 8)] vars ret).WF :=
   Bus.wf1 (pre_stack h) N_ge hk
     ⟨(pre_got h).mapped (by simp), ((pre_got h).1 "memcpy" (by simp)).2.1⟩
     ((pre_got h).1 "memcpy" (by simp)).2.2.1
 
 theorem match_copy {d : MachineData} (fr : St m0 104 d)
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    Match (frameEnv m0 d 5520 [(gotAddr "memcpy", 8)] vars ret) copyS d := by
+    Match (frameEnv m0 d 5712 [(gotAddr "memcpy", 8)] vars ret) copyS d := by
   have hm := match_ofMachine (m := d)
-    (regions := [(fb m0, 5528), (gotAddr "memcpy", 8)]) (vars := vars) (ret := ret)
-    (sregions := [5528, 8]) (known := [(.rsp, .ptr 0 104)])
+    (regions := [(fb m0, 5720), (gotAddr "memcpy", 8)]) (vars := vars) (ret := ret)
+    (sregions := [5720, 8]) (known := [(.rsp, .ptr 0 104)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -176,7 +176,7 @@ theorem match_copy {d : MachineData} (fr : St m0 104 d)
   exact (pre_got h).byte (by simp) hi
 
 /-- The entry's context. -/
-theorem ctx : Ctx m0 (reg m0 .rdi) a NN 5520 :=
+theorem ctx : Ctx m0 (reg m0 .rdi) a NN 5712 :=
   ⟨pre_stack h, pre_rc h, pre_tok h, (pre_ts h).footprint, N_ge⟩
 
 theorem outs_not_rc : ∀ q, outs m0 q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
@@ -187,7 +187,7 @@ theorem outs_not_rc : ∀ q, outs m0 q → ¬ NativeRustcVm.InRange rcAddr 192 q
   · exact c.out_not_rc (pre_bus h) hq
   · exact c.out_not_rc (pre_cl h) hq
 
-theorem outs_not_frame : ∀ q, outs m0 q → ¬ NativeRustcVm.InRange (fb m0) (5520 + 8) q := by
+theorem outs_not_frame : ∀ q, outs m0 q → ¬ NativeRustcVm.InRange (fb m0) (5712 + 8) q := by
   intro q hq
   have c := ctx h
   rcases hq with hq | hq | hq
@@ -221,12 +221,12 @@ theorem ts_keep {d d' : Mem 64} {R : BitVec 64 → Prop} (hk : Kept d d')
 
 /-- The frame's environment, no other region. -/
 theorem wf0 {d : MachineData} (hk : Kept m0.dmem d.dmem) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : (frameEnv m0 d 5520 [] vars ret).WF :=
+    {ret : BitVec 64} : (frameEnv m0 d 5712 [] vars ret).WF :=
   Bus.wf0 (pre_stack h) N_ge hk
 
 /-- The frame's environment with the bus as region 1. -/
 theorem wfBus {d : MachineData} (hk : Kept m0.dmem d.dmem) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : (frameEnv m0 d 5520 [(reg m0 .rdx, busBytes)] vars ret).WF :=
+    {ret : BitVec 64} : (frameEnv m0 d 5712 [(reg m0 .rdx, busBytes)] vars ret).WF :=
   Bus.wf1 (pre_stack h) N_ge hk ⟨(pre_bus h).1, (pre_bus h).2.1⟩ (pre_bus h).2.2.2.2.1
 
 end
@@ -236,28 +236,28 @@ end
 /-- **A block keeps `St`**: its writes in the frame below the slots' top or the outputs. -/
 theorem St.blk {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {o o' : Nat}
     {d d' : MachineData} (fr : St m0 o d) (hS : StackOk m0 NN)
-    (hwf : (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) S d')
-    (hmid : MidOk 5520 o' slots S = true)
-    (hW : ∀ q, Written (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) S q →
-      NativeRustcVm.InRange (fb m0) 5520 q ∨ outs m0 q) : St m0 o' d' :=
+    (hwf : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S d')
+    (hmid : MidOk 5712 o' slots S = true)
+    (hW : ∀ q, Written (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S q →
+      NativeRustcVm.InRange (fb m0) 5712 q ∨ outs m0 q) : St m0 o' d' :=
   (fr.block hS N_ge hwf hm hmid slots_le hW).1
 
 omit [Labels] in
 /-- A block's writes in region `0`, within the frame. -/
 theorem wr0 [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {d : MachineData}
-    (hS : StackOk m0 NN) {lo hi : Nat} (h0 : W0 lo hi S) (hhi : hi ≤ 5520) {q : BitVec 64}
-    (hq : Written (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) S q) :
-    NativeRustcVm.InRange (fb m0) 5520 q ∨ outs m0 q :=
+    (hS : StackOk m0 NN) {lo hi : Nat} (h0 : W0 lo hi S) (hhi : hi ≤ 5712) {q : BitVec 64}
+    (hq : Written (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S q) :
+    NativeRustcVm.InRange (fb m0) 5712 q ∨ outs m0 q :=
   .inl (written_fb hS N_ge (fun w hw ↦ ⟨(h0 w hw).1, by have := h0 w hw; omega⟩) hq)
 
 omit [Labels] in
 /-- A block's writes in region `0`, within the frame, and in region `1`, an output. -/
 theorem wr1 [Labels] {x : BitVec 64} {n : Nat} {ret : BitVec 64} {S : SState} {d : MachineData}
-    (hS : StackOk m0 NN) {lo hi lo1 n' : Nat} (h0 : W01 lo hi lo1 n' S) (hhi : hi ≤ 5520) (hn : n' ≤ n)
+    (hS : StackOk m0 NN) {lo hi lo1 n' : Nat} (h0 : W01 lo hi lo1 n' S) (hhi : hi ≤ 5712) (hn : n' ≤ n)
     (hx : x.toNat + n ≤ 2 ^ 64) (hout : ∀ q, NativeRustcVm.InRange x n q → outs m0 q) {q : BitVec 64}
-    (hq : Written (frameEnv m0 d 5520 [(x, n)] (fun _ ↦ 0) ret) S q) :
-    NativeRustcVm.InRange (fb m0) 5520 q ∨ outs m0 q := by
+    (hq : Written (frameEnv m0 d 5712 [(x, n)] (fun _ ↦ 0) ret) S q) :
+    NativeRustcVm.InRange (fb m0) 5712 q ∨ outs m0 q := by
   rcases written_fb1 hS N_ge (fun w hw ↦ (h0 w hw).elim (fun h ↦ .inl ⟨h.1, by omega⟩)
     fun h ↦ .inr ⟨h.1, by omega⟩) hx hq with h | h
   · exact .inl h
@@ -266,9 +266,9 @@ theorem wr1 [Labels] {x : BitVec 64} {n : Nat} {ret : BitVec 64} {S : SState} {d
 omit [Labels] in
 /-- **The frame's bytes a block misses** are kept. -/
 theorem keepB [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
-    {d d' : MachineData} (hwf : (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
-    {j n : Nat} (hjn : j + n ≤ 5528)
+    {d d' : MachineData} (hwf : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
+    {j n : Nat} (hjn : j + n ≤ 5720)
     (hmiss : ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ j ∨ j + n ≤ w.off) :
     Same d.dmem d'.dmem (loc m0 j) n := fun i hi ↦ by
   rw [off_add]
@@ -291,27 +291,27 @@ theorem miss01 {S : SState} {lo hi lo1 n' j n : Nat} (h0 : W01 lo hi lo1 n' S) (
 
 omit [Labels] in
 /-- The frame's byte `j` as a number. -/
-theorem loc_toNat (hS : StackOk m0 NN) {j : Nat} (hj : j < 5528) :
-    (loc m0 j).toNat = (rspOf m0).toNat - 5520 + j :=
+theorem loc_toNat (hS : StackOk m0 NN) {j : Nat} (hj : j < 5720) :
+    (loc m0 j).toNat = (rspOf m0).toNat - 5712 + j :=
   fb_off_toNat hS N_ge hj
 
 omit [Labels] in
 /-- **The frame's bytes a call misses** are kept: the call at the frame's offset `c`, its stack
 below it, its other changes `X`. -/
 theorem keepC (hS : StackOk m0 NN) {c Nc : Nat} {st m2 : MachineData}
-    (hsp : rspOf st = loc m0 c) (hc : c ≤ 5520) (hle : 5520 - c + Nc ≤ NN) {X : BitVec 64 → Prop}
+    (hsp : rspOf st = loc m0 c) (hc : c ≤ 5712) (hle : 5712 - c + Nc ≤ NN) {X : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside st.dmem m2.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨ X q))
-    {j n : Nat} (hj : c ≤ j) (hjn : j + n ≤ 5528) (hX : ∀ i < n, ¬ X (loc m0 (j + i))) :
+    {j n : Nat} (hj : c ≤ j) (hjn : j + n ≤ 5720) (hX : ∀ i < n, ¬ X (loc m0 (j + i))) :
     Same st.dmem m2.dmem (loc m0 j) n := fun i hi ↦ by
   rw [off_add]
   refine hs _ ?_
   rintro (h' | h')
   · have e1 := hS.1
     have e2 := hS.2.1
-    have hsp' : (rspOf st).toNat = (rspOf m0).toNat - 5520 + c := by
+    have hsp' : (rspOf st).toNat = (rspOf m0).toNat - 5712 + c := by
       rw [hsp, loc_toNat hS (by omega)]
-    have hcb : (stackBelow st Nc).toNat = (rspOf m0).toNat - 5520 + c - Nc := by
+    have hcb : (stackBelow st Nc).toNat = (rspOf m0).toNat - 5712 + c - Nc := by
       rw [stackBelow_toNat (by omega), hsp']
     rw [inRange_toNat (by rw [hcb]; omega), hcb, loc_toNat hS (by omega)] at h'
     omega
@@ -340,8 +340,8 @@ theorem l28_eq (hp : Placed code k) :
 
 /-- A state of the body in the frame's environment. -/
 theorem match_fS {d : MachineData} {o : Nat} (fr : St m0 o d) {rest : List (BitVec 64 × Nat)}
-    {ret : BitVec 64} : Match (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) (fS o) d :=
-  match_ofMachine (sregions := [5528]) (by
+    {ret : BitVec 64} : Match (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) (fS o) d :=
+  match_ofMachine (sregions := [5720]) (by
       refine ⟨rfl, ?_⟩
       cases rest <;> trivial)
     ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial trivial
@@ -394,11 +394,11 @@ theorem test_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {bX :
     {j n : Nat} (hin : bX.IsInfixAt Host.prog (k + j)) (hn : bX.length = n) {c : SBool}
     (hx : exec bX (fS 104) = some (after bX (fS 104), .cond c lF))
     (hok : TestOk (after bX (fS 104))) {d : MachineData} (fr : St m0 104 d)
-    (hfail : c.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0) 0) = true →
+    (hfail : c.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0) 0) = true →
       (verifyBusBalance L).run s0 = none)
     (cont : ∀ d' : MachineData, St m0 104 d' → d'.dmem = d.dmem →
       (∀ r ∈ nsp, reg d' r = reg d r) →
-      c.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0) 0) = false →
+      c.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0) 0) = false →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j + n)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
@@ -407,7 +407,7 @@ theorem test_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {bX :
   have fr1 := (fr.block0 (pre_stack h) N_ge hwf hm1 hmid slots_le (by simp [hmem])).1
   have hd : st.data.dmem = d.dmem := hm1.dmem_eq hwf hmem
   simp only [PcOk] at hpc1
-  cases hc : c.eval (frameEnv m0 d 5520 [] (fun _ ↦ 0) 0) with
+  cases hc : c.eval (frameEnv m0 d 5712 [] (fun _ ↦ 0) 0) with
   | true =>
     rw [hc] at hpc1
     simp only [↓reduceIte] at hpc1

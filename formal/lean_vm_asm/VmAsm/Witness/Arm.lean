@@ -7,7 +7,7 @@ import NativeRustcVm.WordView
 /-!
 # Non-vacuity of the AArch64 leanVM verifier contract
 
-The host uses the layout recovered by the linked-ELF checker from an AArch64 verifier harness.
+The host uses the layout recovered by the linked-ELF checker from the AArch64 bindings library.
 The caller supplies a prepared program, one proof byte, a full working area and an aligned stack.
 The witness checks placement and the caller's obligations, including the verifier's own entry
 checks. It does not assert that the proof byte is accepted as a proof.
@@ -45,15 +45,28 @@ private theorem load_holds {bs : List Buffer} (horder : (bs.map range).Pairwise 
       exact holdsAt_storeBytes_other hkeep hbFit hcFit
         (.inr (hbefore (range b) (List.mem_map_of_mem hb)))
 
-private def tableBuffers : List Buffer :=
+private def rawTableBuffers : List Buffer :=
   List.ofFn (n := NativeRustcVmArm.tableLabels.length) fun i =>
     (BitVec.ofNat 64 (lay.rodataAddrs.getD i 0), tableBytes NativeRustcVmArm.tableLabels[i])
+
+/-- In the linked library, the table at index 11 precedes all the other tables. -/
+private def tableBuffers : List Buffer :=
+  (rawTableBuffers.drop 11).take 1 ++ rawTableBuffers.take 11 ++ (rawTableBuffers.drop 11).drop 1
 
 private theorem tableBuffer_mem (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
     ((label l).toBitVec, tableBytes l) ∈ tableBuffers := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hl
   rw [tableAddress i hi]
-  exact List.mem_ofFn.mpr ⟨⟨i, hi⟩, rfl⟩
+  have hm : _ ∈ rawTableBuffers := List.mem_ofFn.mpr ⟨⟨i, hi⟩, rfl⟩
+  have hsplit : rawTableBuffers = rawTableBuffers.take 11 ++
+      ((rawTableBuffers.drop 11).take 1 ++ (rawTableBuffers.drop 11).drop 1) := by
+    rw [List.take_append_drop, List.take_append_drop]
+  rw [hsplit] at hm
+  simp only [tableBuffers, List.mem_append] at hm ⊢
+  rcases hm with h | h | h
+  · exact .inl (.inr h)
+  · exact .inl (.inl h)
+  · exact .inr h
 
 private abbrev sp : UInt64 := 0x70000000
 private abbrev ctxBuffer : Buffer := (Caller.ctx.toBitVec, Caller.context.flatMap wordBytes)
@@ -117,7 +130,7 @@ private theorem in_stack : stackBuffer ∈ buffers :=
   List.mem_append_right _ List.mem_cons_self
 
 private def state : MachineData :=
-  { regs := { SP := sp, X0 := Caller.ctx, X30 := 0x100000 }, dmem := load buffers }
+  { regs := { SP := sp, X0 := Caller.ctx, X30 := 0x10000 }, dmem := load buffers }
 
 private theorem caller_entry : NativeVm.Entry.EntryPre state.dmem (ctxOf state) Caller.areas
     Caller.proofBytes Caller.program Caller.pubWords :=
@@ -137,7 +150,7 @@ private theorem stack_ok : StackOk state stackSize := by
 private theorem state_ret_outside (j : Nat) : retOf state ≠ Host.addrOf j := by
   intro h
   have heq := congrArg (fun x : Int64 => x.toBitVec.toNat) h
-  have hret : (retOf state).toBitVec.toNat = 0x100000 := by decide
+  have hret : (retOf state).toBitVec.toNat = 0x10000 := by decide
   rw [hret] at heq
   have hbound := addrLowerBound j
   omega

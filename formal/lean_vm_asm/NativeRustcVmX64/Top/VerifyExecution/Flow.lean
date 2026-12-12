@@ -20,7 +20,7 @@ open NativeRustcVm (Region)
 
 /-- The environment of the blocks reading the working area. -/
 public abbrev wenv [Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
-  frameEnv m0 d 112 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
+  frameEnv m0 d 128 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
 
 public section
 
@@ -28,9 +28,9 @@ section
 variable [Labels] {a : Region} {m0 d : MachineData}
 
 /-- **The blocks' start** between the calls. -/
-theorem At.env (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
-    (frameEnv m0 d 112 [] (fun _ ↦ 0) ret).WF ∧
-      Match (frameEnv m0 d 112 [] (fun _ ↦ 0) ret) bodyS d :=
+theorem At.env {o : Nat} (h : At m0 d o) (g : Geo a m0) {ret : BitVec 64} :
+    (frameEnv m0 d 128 [] (fun _ ↦ 0) ret).WF ∧
+      Match (frameEnv m0 d 128 [] (fun _ ↦ 0) ret) (bodyAt o) d :=
   ⟨frame_wf ⟨Mapped.keeps g.fmapped h.frame.kept, g.fnw⟩ (by simp) (List.pairwise_singleton _ _),
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.frame.rsp_eval, trivial⟩ trivial trivial trivial⟩
 
@@ -63,30 +63,32 @@ omit [Labels] in
 /-- A word of the frame loaded. -/
 theorem fload {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     {v : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) v) :
-    (frameEnv m0 d 112 rest (fun _ ↦ 0) ret).load 0 o 8 = v.toBitVec :=
-  load_ofMachine (r := 0) (b := fb m0) (n := 120) rfl h
+    (frameEnv m0 d 128 rest (fun _ ↦ 0) ret).load 0 o 8 = v.toBitVec :=
+  load_ofMachine (r := 0) (b := fb m0) (n := 136) rfl h
 
 /-- The caller's frame contains the arguments just written by the call block. -/
-theorem AtCall.stackArg_written {d0 : MachineData} {ret : BitVec 64} {S : SState}
-    (h : AtCall m0 d) (hm : Match (wenv m0 d0 ret) S d) {i : Nat} {v : Sym}
-    (hi : 8 + 8 * i + 8 ≤ 120)
-    (hw : ∀ j < 8, findWrite 0 (8 + 8 * i + j) S.mem = some (v, j)) :
+theorem AtCall.stackArg_written {c : Nat} {d0 : MachineData} {ret : BitVec 64} {S : SState}
+    (h : AtCall m0 d c) (hm : Match (wenv m0 d0 ret) S d) {i : Nat} {v : Sym}
+    (hi : c + (8 + 8 * i) + 8 ≤ 136)
+    (hw : ∀ j < 8, findWrite 0 (c + (8 + 8 * i) + j) S.mem = some (v, j)) :
     stackArg d i = v.eval (wenv m0 d0 ret) := by
-  have hv := wordAt_write (r := 0) (b := fb m0) (sz := 120) hm rfl hi hw
+  have hv := wordAt_write (r := 0) (b := fb m0) (sz := 136) hm rfl hi hw
   unfold stackArg
-  rw [h.sp, show fb m0 + BitVec.ofNat 64 (8 + 8 * i) = off (fb m0) (8 + 8 * i) from rfl,
-    NativeRustcVm.wordOf_of_wordAt hv]
+  rw [h.sp, show off (fb m0) c + BitVec.ofNat 64 (8 + 8 * i) =
+    off (off (fb m0) c) (8 + 8 * i) from rfl, off_off, NativeRustcVm.wordOf_of_wordAt hv]
 
 /-- Stack arguments fitting in the frame are readable and do not wrap. -/
-theorem AtCall.argsOk (h : AtCall m0 d) (g : Geo a m0) {i : Nat} (hi : 8 + 8 * i ≤ 120) :
-    ArgsOk d i := by
+theorem AtCall.argsOk {c : Nat} (h : AtCall m0 d c) (g : Geo a m0)
+    {i : Nat} (hi : c + 8 + 8 * i ≤ 136) : ArgsOk d i := by
   unfold ArgsOk
-  rw [h.sp, g.F]
-  exact ⟨mapped_off (Mapped.keeps g.fmapped h.frame.kept) (o := 8) hi, by have := g.e8; omega⟩
+  refine ⟨?_, by rw [h.sp_nat g]; have := g.e8; omega⟩
+  rw [h.sp, show off (fb m0) c + 8#64 = off (off (fb m0) c) 8 from rfl, off_off]
+  exact mapped_off (Mapped.keeps g.fmapped h.frame.kept) hi
 
 /-- A test block keeps `At`, the memory and the callee-saved registers. -/
-theorem At.block (h : At m0 d) (g : Geo a m0) {d' : MachineData} {S : SState} {ret : BitVec 64}
-    (hm : Match (frameEnv m0 d 112 [] (fun _ ↦ 0) ret) S d') (hk : TestOk S = true) :
+theorem At.block {o : Nat} (h : At m0 d o) (g : Geo a m0)
+    {d' : MachineData} {S : SState} {ret : BitVec 64}
+    (hm : Match (frameEnv m0 d 128 [] (fun _ ↦ 0) ret) S d') (hk : TestOk S = true) :
     At m0 d' ∧ d'.dmem = d.dmem ∧
       ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg d' r = reg d r := by
   simp only [TestOk, Bool.and_eq_true, List.isEmpty_iff] at hk
@@ -115,11 +117,11 @@ theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b
 in the frame below its offset `hi`. -/
 theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (h : At m0 st.data) {b : List Directive} {j : Nat}
-    (hin : b.IsInfixAt code j) (hne : b ≠ []) {l : Label} {hi : Nat}
-    (hx : exec b workS = some (after b workS, .call l)) (hok : CallOk hi (after b workS) = true)
-    (hhi : hi ≤ 64) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
+    (hin : b.IsInfixAt code j) (hne : b ≠ []) {l : Label} {c hi : Nat}
+    (hx : exec b workS = some (after b workS, .call l)) (hok : CallOk c hi (after b workS) = true)
+    (hc : c ≤ 32) (hhi : hi ≤ 80) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
     (cont : ∀ st1, Match (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec)
-        (after b workS) st1.data → AtCall m0 st1.data →
+        (after b workS) st1.data → AtCall m0 st1.data c →
       Keeps st.data.dmem st1.data.dmem →
       NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) →
       PcOk (wenv m0 st.data (Host.addrOf (k + j + b.length)).toBitVec) (.call l)
@@ -137,20 +139,20 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
       exact ⟨by simpa using this.1, this.2⟩
   have hs1' : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (ChgS m0 hi 0 0) :=
     hs1.mono fun q hq ↦ Or.inl (by have := g.inF0 (by omega) hq; omega)
-  refine cont st1 hm1 ⟨Frame.of_block h.frame hwf hm1 hmid slots_le, fun q hq ↦ ?_,
+  refine cont st1 hm1 ⟨Frame.of_block h.frame hwf hm1 hmid slots_le, hc, fun q hq ↦ ?_,
     (hm1.regs .rbx _ hrbx).trans (eval_ptr rfl), (hm1.regs .r12 _ hr12).trans h.r12,
     (hm1.regs .r15 _ hr15).trans h.r15⟩ (fun p hp ↦ hm1.kept hwf p hp) hs1' hpc1
   rw [hs1' q fun h' ↦ hq (g.writable_of (L := hi) (by omega) (Nat.zero_le _) h'.chg)]
   exact h.same q hq
 
-/-- **The epilogue** (`b24`), RSP at offset `8`, RAX kept. -/
+/-- **The epilogue** (`b24`), RSP at offset `40`, RAX kept. -/
 theorem exit24 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b24Offset))
-    (hf : Frame m0 112 slots 8 st.data) :
+    (hf : Frame m0 128 slots 40 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
-  have hwf := frame_wf (m0 := m0) (d := st.data) (F := 112) (rest := []) (vars := fun _ ↦ 0)
+  have hwf := frame_wf (m0 := m0) (d := st.data) (F := 128) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps g.fmapped hf.kept, g.fnw⟩ (by simp) (List.pairwise_singleton _ _)
   refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
@@ -169,7 +171,7 @@ theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
   refine exec_at (infix_of b23_in_code (by simp [b23]) hp) exit_b23 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hmid, hmem, hrax⟩ := ok_b23
-  have hf' : Frame m0 112 slots 8 st'.data := Frame.of_block h.frame hwf hm' hmid slots_le
+  have hf' : Frame m0 128 slots 40 st'.data := Frame.of_block h.frame hwf hm' hmid slots_le
   have hd := hm'.dmem_eq hwf hmem
   simp only [PcOk] at hpc'
   refine Eventually.mono (exit24 hp g (hpc'.trans (by rw [Nat.add_assoc, b23_next])) hf')
@@ -180,22 +182,22 @@ theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
 
 /-- **The test after a call** (`test %al, %al; je .LVerifyExecution_12`): to `fail` when the call
 returned `None`, else on, `At` kept, the memory and the callee-saved registers unchanged. -/
-theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
-    {b : List Directive} {j : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ [])
-    (hb : b ∈ [b3, b5, b7, b9, b11, b13, b15, b17, b19])
-    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {ok : Bool}
+theorem branchAt (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {b : List Directive} {j o : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ [])
+    (hx : exec b (bodyAt o) = some (after b (bodyAt o), testExit))
+    (hk : TestOk (after b (bodyAt o)) = true)
+    {st : MachineState} (h : At m0 st.data o) (hpc : st.pc = Host.addrOf (k + j)) {ok : Bool}
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
       st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
     Eventually (step1 Host.exe) (Done a m0 R) st := by
-  obtain ⟨hx, hk⟩ := exit_test b hb
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
   refine exec_at (infix_of hin hne hp) hx hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
   obtain ⟨h', hd, hkr⟩ := h.block g hm' hk
   simp only [PcOk, testExit] at hpc'
   have hc : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval
-      (frameEnv m0 st.data 112 [] (fun _ ↦ 0) 0) = !ok := by
+      (frameEnv m0 st.data 128 [] (fun _ ↦ 0) 0) = !ok := by
     simp only [SBool.eval, Sym.eval]
     exact testAl_okAl hok
   rw [hc] at hpc'
@@ -207,6 +209,18 @@ theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m
   | true =>
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc'
     exact cont st' rfl h' hd hkr hpc'
+
+/-- A test after a call without outgoing stack arguments. -/
+theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {b : List Directive} {j : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ [])
+    (hb : b ∈ [b3, b5, b7, b9, b11, b13, b15, b17])
+    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {ok : Bool}
+    (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
+    (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →
+      (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], reg st'.data r = reg st.data r) →
+      st'.pc = Host.addrOf (k + j + b.length) → Eventually (step1 Host.exe) (Done a m0 R) st') :
+    Eventually (step1 Host.exe) (Done a m0 R) st :=
+  branchAt hp g hin hne (exit_test b hb).1 (exit_test b hb).2 h hpc hok hnone cont
 
 end
 

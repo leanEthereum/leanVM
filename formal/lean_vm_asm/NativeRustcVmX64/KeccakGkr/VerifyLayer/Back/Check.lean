@@ -9,10 +9,10 @@ public import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled.Names
 /-!
 # `verify_layer` on x86-64: the second check
 
-From `C4` (`b57`): the local equality kernel into the scratch at `107520` (`eq_kernel_scaled`,
-the `Scaled` its working space, `b57`, `b58`), its first 1600 entries against the claim's bit
-weights (`dot`, `b59`), `κ t₀ + (κ + t₁) t₂` and its product with the dot (three `EW::mul`, `b60`
-to `b62`), the comparison with the plain sumcheck's claim (`b63`, `b64`): at `b65` with `C5`:
+From `C4` (`b56`): the local equality kernel into the scratch at `107520` (`eq_kernel_scaled`,
+the `Scaled` its working space, `b56`, `b57`), its first 1600 entries against the claim's bit
+weights (`dot`, `b58`), `κ t₀ + (κ + t₁) t₂` and its product with the dot (three `EW::mul`, `b59`
+to `b61`), the comparison with the plain sumcheck's claim (`b62`, `b63`): at `b64` with `C5`:
 `check`.
 -/
 
@@ -31,8 +31,8 @@ def twl (t : Array EW) : List (Nat × UInt64) :=
   [(40, (t.getD 2 0).c0), (88, (t.getD 2 0).c1), (176, (t.getD 1 0).c1), (184, (t.getD 1 0).c0),
     (192, (t.getD 0 0).c0), (200, (t.getD 0 0).c1)]
 
-/-- **After the second check** (`b65`): the local equality kernel in the scratch at `107520` (its
-address at the frame's `48`), the values' words, the `TState` in R15. -/
+/-- **After the second check** (`b64`): the local equality kernel in the scratch at `107520` (its
+address at the frame's `48`), the values' words, the `TState` in R14. -/
 structure C5 (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch : EW) (pt lp t : Array EW)
     (s5 : TState) (d : MachineData) : Prop where
   body : Body m0 (wFront m0) 24 d
@@ -47,7 +47,7 @@ structure C5 (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (c
   w48 : NativeRustcVm.WordAt d.dmem (off (stackBelow m0 2016) 48)
     (.ofBitVec (sA m0 + BitVec.ofNat 64 107520))
   tw : FWs m0 d.dmem (twl t)
-  r15 : reg d .r15 = tA m0
+  r14 : reg d .r14 = tA m0
 
 end
 
@@ -138,7 +138,7 @@ public section
 
 variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
 
-/-- **The second check**, from `b57` to `b65`. -/
+/-- **The second check**, from `b56` to `b64`. -/
 theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (hek : Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel) EqKernelScaledPre
       EqKernelScaledPost)
@@ -148,8 +148,8 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (h : C4 m0 a c ch pt lp t val s5 d)
     (hrun : runL s c m0 = (if checkB c (kap ch) lp t val then rest6 ch pt lp t s5 else none))
     (cont : ∀ d', C5 m0 a c ch pt lp t s5 d' → runL s c m0 = rest6 ch pt lp t s5 →
-      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b65Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset)⟩ := by
+      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b64Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset)⟩ := by
   have g := geo_of hpre
   have hWo := wFront_outs hpre
   have hS := pre_stack hpre
@@ -157,19 +157,19 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hN := g.hN; have htop := g.top; have hss := g.hss; have hs := g.hs
   have hd := g.hd; have hds := g.hds; have hsd := g.hsd
   have eL := eqK_len h.lsz
-  -- `b57`: `eq_kernel_scaled(local point, 11, scratch.eq, 2048, scaled)`.
+  -- `b56`: `eq_kernel_scaled(local point, 11, scratch.eq, 2048, scaled)`.
   have hwf := wf0 hS h.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length)).toBitVec)
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length)).toBitVec)
       (fr 24) d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   have hl80 : (envB m0 d [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length)).toBitVec).load 0 80 8 =
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length)).toBitVec).load 0 80 8 =
       sA m0 := fload8 (bw80 h.fw)
   have hl104 : (envB m0 d [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length)).toBitVec).load 0 104 8 =
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length)).toBitVec).load 0 104 8 =
       dA m0 := fload8 (bw104 h.fw)
-  refine Body.blk (o' := 16) g h.body hwf (blk hp b57_in_code (by simp [b57])) e57
+  refine Body.blk (o' := 16) g h.body hwf (blk hp b56_in_code (by simp [b56])) e57
     (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
   have hts1 := ts_blk0 hpre hwf hm1 (by decide +kernel) (by decide +kernel) h.ts
   have hfw1 : FWs m0 st.data.dmem (backWords m0 c) :=
@@ -178,7 +178,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hfr1 := frSame_blk (o := 56) (n := 1968) hwf hm1 (by decide +kernel) (by decide)
     (by decide +kernel)
   have hE : BinOp.apply .add .W64 ((envB m0 d [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length)).toBitVec).load 0 80 8)
+      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length)).toBitVec).load 0 80 8)
       (BitVec.ofNat 64 107520) = sA m0 + BitVec.ofNat 64 107520 := by rw [add64, hl80]
   have hw48 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 2016) 48)
       (.ofBitVec (sA m0 + BitVec.ofNat 64 107520)) :=
@@ -190,7 +190,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hrsi1 : reg st.data .rsi = BitVec.ofNat 64 11 := hm1.regs .rsi _ rfl
   have hrcx1 : reg st.data .rcx = BitVec.ofNat 64 2048 := hm1.regs .rcx _ rfl
   have hr81 : reg st.data .r8 = dA m0 := (hm1.regs .r8 _ rfl).trans hl104
-  have hk1 : ∀ r ∈ [Reg64.r12, .r13, .r14, .rbx, .rbp], reg st.data r = reg d r :=
+  have hk1 : ∀ r ∈ [Reg64.r12, .r13, .r14, .rbx, .r15], reg st.data r = reg d r :=
     keepR_regs hm1 (by decide +kernel) fun _ ↦ rfl
   have hlp1 := (hfr1.sub (o' := 296) (n' := 176) (by decide) (by decide)).ews h.hlp
     (by rw [Array.length_toList, h.lsz])
@@ -251,12 +251,12 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   obtain ⟨d2, pc2⟩ := st2
   simp only at hpc2 hb2 hts2 hfr2 hcs2 hrax2 hker
   subst hpc2
-  -- `b58`: the kernel exists.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length = k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b57_next]]
+  -- `b57`: the kernel exists.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b56Offset + b56.length = k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b56_next]]
   have hwf3 := wf0 hS hb2 (vars := fun _ ↦ 0) (ret := 0)
   have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) 0) (fr 24) d2 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 24) g hb2 hwf3 (blk hp b58_in_code (by simp [b58])) e58 nofun hm3
+  refine Body.blk (o' := 24) g hb2 hwf3 (blk hp b57_in_code (by simp [b57])) e58 nofun hm3
     (by decide +kernel) (hex0 (by decide +kernel)) fun st3 hm4 hpc4 hb4 _ ↦ ?_
   simp only [PcOk] at hpc4
   rw [show (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0)).eval
@@ -266,20 +266,20 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     exact test_al1] at hpc4
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc4
   have hd4 : st3.data.dmem = d2.dmem := hm4.dmem_eq hwf3 rfl
-  have hk4 : ∀ r ∈ [Reg64.r12, .r13, .r14, .rbx, .rbp], reg st3.data r = reg d2 r :=
+  have hk4 : ∀ r ∈ [Reg64.r12, .r13, .r14, .rbx, .r15], reg st3.data r = reg d2 r :=
     keepR_regs hm4 (by decide +kernel) fun _ ↦ rfl
   obtain ⟨d3, pc3⟩ := st3
   simp only at hpc4 hb4 hd4 hk4
   subst hpc4
-  have hr14_3 : reg d3 .r14 = val.c0.toBitVec :=
-    (hk4 .r14 (by simp)).trans ((hcs2 .r14 rfl).trans ((hk1 .r14 (by simp)).trans h.r14))
+  have hr14_3 : reg d3 .r12 = val.c0.toBitVec :=
+    (hk4 .r12 (by simp)).trans ((hcs2 .r12 rfl).trans ((hk1 .r12 (by simp)).trans h.r12))
   have hrbx_3 : reg d3 .rbx = val.c1.toBitVec :=
     (hk4 .rbx (by simp)).trans ((hcs2 .rbx rfl).trans ((hk1 .rbx (by simp)).trans h.rbx))
-  have hkap3 : ewArg (reg d3 .rbp) (reg d3 .r12) = kap ch := by
-    have e1 : reg d3 .rbp = reg d .rbp :=
-      (hk4 .rbp (by simp)).trans ((hcs2 .rbp rfl).trans (hk1 .rbp (by simp)))
-    have e2 : reg d3 .r12 = reg d .r12 :=
-      (hk4 .r12 (by simp)).trans ((hcs2 .r12 rfl).trans (hk1 .r12 (by simp)))
+  have hkap3 : ewArg (reg d3 .r14) (reg d3 .r15) = kap ch := by
+    have e1 : reg d3 .r14 = reg d .r14 :=
+      (hk4 .r14 (by simp)).trans ((hcs2 .r14 rfl).trans (hk1 .r14 (by simp)))
+    have e2 : reg d3 .r15 = reg d .r15 :=
+      (hk4 .r15 (by simp)).trans ((hcs2 .r15 rfl).trans (hk1 .r15 (by simp)))
     rw [e1, e2]; exact h.kap
   have hfw3 : FWs m0 d3.dmem (backWords m0 c) := by
     rw [hd4]; exact FWs.keepR (os := [72, 80, 96, 104, 112, 120, 216, 224]) rfl hfr2
@@ -293,23 +293,23 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hw48' : NativeRustcVm.WordAt d3.dmem (off (stackBelow m0 2016) 48)
       (.ofBitVec (sA m0 + BitVec.ofNat 64 107520)) := by
     rw [hd4]; exact (hfr2.sub (o' := 48) (n' := 8) (by decide) (by decide)).word hw48 (by decide)
-  -- `b59`: the values loaded, the claim spilled, `dot(eq[..1600], weights)`.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length = k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b58_next]]
+  -- `b58`: the values loaded, the claim spilled, `dot(eq[..1600], weights)`.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b57Offset + b57.length = k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b57_next]]
   have hwf5 := wf0 hS hb4 (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec)
-  have hm5 : Match (envB m0 d3 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length)).toBitVec)
+  have hm5 : Match (envB m0 d3 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length)).toBitVec)
       (fr 24) d3 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb4.rsp, trivial⟩ trivial trivial trivial
   have tL0 := ewsLoad (ex := []) (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec) ht3 (i := 0) (by rw [h.tsz]; decide)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length)).toBitVec) ht3 (i := 0) (by rw [h.tsz]; decide)
     (o0 := 128) (o1 := 136) rfl rfl
   have tL1 := ewsLoad (ex := []) (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec) ht3 (i := 1) (by rw [h.tsz]; decide)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length)).toBitVec) ht3 (i := 1) (by rw [h.tsz]; decide)
     (o0 := 144) (o1 := 152) rfl rfl
   have tL2 := ewsLoad (ex := []) (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec) ht3 (i := 2) (by rw [h.tsz]; decide)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length)).toBitVec) ht3 (i := 2) (by rw [h.tsz]; decide)
     (o0 := 160) (o1 := 168) rfl rfl
-  refine Body.blk (o' := 16) g hb4 hwf5 (blk hp b59_in_code (by simp [b59])) e59
+  refine Body.blk (o' := 16) g hb4 hwf5 (blk hp b58_in_code (by simp [b58])) e59
     (fun _ _ ↦ rfl) hm5 (by decide +kernel) (hex0 (by decide +kernel)) fun st5 hm6 hpc6 hb6 _ ↦ ?_
   have hts6 := ts_blk0 hpre hwf5 hm6 (by decide +kernel) (by decide +kernel)
     (by rw [hd4]; exact hts2)
@@ -324,18 +324,18 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     · exact fwW hm6 (o := 40) (v := .load 0 160 8) rfl rfl (by decide) (by decide +kernel) tL2.1
     · exact fwW hm6 (o := 88) (v := .load 0 168 8) rfl rfl (by decide) (by decide +kernel) tL2.2
     · exact fwW hm6 (o := 32) (v := .reg .rbx) rfl rfl (by decide) (by decide +kernel) hrbx_3
-    · exact fwW hm6 (o := 64) (v := .reg .r14) rfl rfl (by decide) (by decide +kernel) hr14_3
+    · exact fwW hm6 (o := 64) (v := .reg .r12) rfl rfl (by decide) (by decide +kernel) hr14_3
   have hfr6 := frSame_blk (o := 96) (n := 1928) hwf5 hm6 (by decide +kernel) (by decide)
     (by decide +kernel)
   have h48_6 := (frSame_blk (o := 48) (n := 8) hwf5 hm6 (by decide +kernel)
     (by decide) (by decide +kernel)).word hw48' (by decide)
   have heq6 := scr_blk0E hpre hwf5 hm6 (by decide +kernel) (by decide +kernel) (o := 107520)
     (by decide) (by rw [eL]; decide) heq3
-  have hrbx_6 : reg st5.data .rbx = (t.getD 0 0).c0.toBitVec := (hm6.regs .rbx _ rfl).trans tL0.1
+  have hrbx_6 : reg st5.data .rbp = (t.getD 0 0).c0.toBitVec := (hm6.regs .rbp _ rfl).trans tL0.1
   have hr13_6 : reg st5.data .r13 = (t.getD 0 0).c1.toBitVec := (hm6.regs .r13 _ rfl).trans tL0.2
-  have hr15_6 : reg st5.data .r15 = (t.getD 1 0).c0.toBitVec := (hm6.regs .r15 _ rfl).trans tL1.1
-  have hr14_6 : reg st5.data .r14 = (t.getD 1 0).c1.toBitVec := (hm6.regs .r14 _ rfl).trans tL1.2
-  have hk6 : ∀ r ∈ [Reg64.rbp, .r12], reg st5.data r = reg d3 r :=
+  have hr15_6 : reg st5.data .rbx = (t.getD 1 0).c0.toBitVec := (hm6.regs .rbx _ rfl).trans tL1.1
+  have hr14_6 : reg st5.data .r12 = (t.getD 1 0).c1.toBitVec := (hm6.regs .r12 _ rfl).trans tL1.2
+  have hk6 : ∀ r ∈ [Reg64.r14, .r15], reg st5.data r = reg d3 r :=
     keepR_regs hm6 (by decide +kernel) fun _ ↦ rfl
   have hrdi6 : reg st5.data .rdi = sA m0 + BitVec.ofNat 64 107520 :=
     (hm6.regs .rdi _ rfl).trans (fload8 hw48')
@@ -363,8 +363,8 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
         rw [Array.size_extract, NativeVm.Math.Keccak.eqKernel_size, h.lsz]; rfl),
       slice_of hwts.2 (by rw [hwts.1]; rfl)] at this
     exact this
-  -- `b60`: `κ t₀`.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length = k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b59_next]]
+  -- `b59`: `κ t₀`.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b58Offset + b58.length = k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b58_next]]
   let vdot := dot ((eqKernel lp).extract 0 keccakBits) c.weights
   let L7 := backWords m0 c ++
     [(48, .ofBitVec (sA m0 + BitVec.ofNat 64 107520)),
@@ -393,20 +393,20 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       scr_call hpre hWo hb6 (Sk := dotStack) (by decide)
         (NativeRustcVm.SameOutside.mono hso7 fun _ hq ↦ Or.inl hq)
         (X := fun _ ↦ False) (by decide) (by rw [eL]; decide) (fun _ hq ↦ hq.elim) heq6⟩
-  have hbx_7 := (hcs7 .rbx rfl).trans hrbx_6
+  have hbx_7 := (hcs7 .rbp rfl).trans hrbx_6
   have h13_7 := (hcs7 .r13 rfl).trans hr13_6
-  have h15_7 := (hcs7 .r15 rfl).trans hr15_6
-  have h14_7 := (hcs7 .r14 rfl).trans hr14_6
-  have hkap7 : ewArg (reg d7 .rbp) (reg d7 .r12) = kap ch := by
-    have e1 : reg d7 .rbp = reg d3 .rbp := (hcs7 .rbp rfl).trans (hk6 .rbp (by simp))
-    have e2 : reg d7 .r12 = reg d3 .r12 := (hcs7 .r12 rfl).trans (hk6 .r12 (by simp))
+  have h15_7 := (hcs7 .rbx rfl).trans hr15_6
+  have h14_7 := (hcs7 .r12 rfl).trans hr14_6
+  have hkap7 : ewArg (reg d7 .r14) (reg d7 .r15) = kap ch := by
+    have e1 : reg d7 .r14 = reg d3 .r14 := (hcs7 .r14 rfl).trans (hk6 .r14 (by simp))
+    have e2 : reg d7 .r15 = reg d3 .r15 := (hcs7 .r15 rfl).trans (hk6 .r15 (by simp))
     rw [e1, e2]; exact hkap3
   have hwf8 := wf0 hS hk7.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length)).toBitVec)
-  have hm8 : Match (envB m0 d7 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec)
+  have hm8 : Match (envB m0 d7 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length)).toBitVec)
       (fr 24) d7 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk7.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hk7.body hwf8 (blk hp b60_in_code (by simp [b60])) e60
+  refine Body.blk (o' := 16) g hk7.body hwf8 (blk hp b59_in_code (by simp [b59])) e60
     (fun _ _ ↦ rfl) hm8 (by decide +kernel) (hex0 (by decide +kernel)) fun st8 hm9 hpc9 hb9 _ ↦ ?_
   have hA9 : ewArg (reg st8.data .rdi) (reg st8.data .rsi) = kap ch := by
     rw [show reg st8.data .rdi = _ from hm9.regs .rdi _ rfl,
@@ -415,7 +415,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hB9 : ewArg (reg st8.data .rdx) (reg st8.data .rcx) = t.getD 0 0 := by
     rw [show reg st8.data .rdx = _ from hm9.regs .rdx _ rfl,
       show reg st8.data .rcx = _ from hm9.regs .rcx _ rfl]
-    change ewArg (reg d7 .rbx) (reg d7 .r13) = _
+    change ewArg (reg d7 .rbp) (reg d7 .r13) = _
     rw [hbx_7, h13_7, ewArg_ew]
   let L9 := L7 ++ [(56, vdot.c0), (208, vdot.c1), (192, (t.getD 0 0).c0), (200, (t.getD 0 0).c1)]
   have hf9 : FWs m0 st8.data.dmem L9 := by
@@ -427,14 +427,14 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       rcases hq with rfl | rfl | rfl | rfl
       · exact fwW hm9 (o := 56) (v := .reg .rax) rfl rfl (by decide) (by decide +kernel) (ewArg_c0 hdot7)
       · exact fwW hm9 (o := 208) (v := .reg .rdx) rfl rfl (by decide) (by decide +kernel) (ewArg_c1 hdot7)
-      · exact fwW hm9 (o := 192) (v := .reg .rbx) rfl rfl (by decide) (by decide +kernel) hbx_7
+      · exact fwW hm9 (o := 192) (v := .reg .rbp) rfl rfl (by decide) (by decide +kernel) hbx_7
       · exact fwW hm9 (o := 200) (v := .reg .r13) rfl rfl (by decide) (by decide +kernel) h13_7
-  have hkap9 : ewArg (reg st8.data .rbp) (reg st8.data .r12) = kap ch := by
-    rw [show reg st8.data .rbp = _ from hm9.regs .rbp _ rfl,
-      show reg st8.data .r12 = _ from hm9.regs .r12 _ rfl]
+  have hkap9 : ewArg (reg st8.data .r14) (reg st8.data .r15) = kap ch := by
+    rw [show reg st8.data .r14 = _ from hm9.regs .r14 _ rfl,
+      show reg st8.data .r15 = _ from hm9.regs .r15 _ rfl]
     exact hkap7
-  have h15_9 : reg st8.data .r15 = (t.getD 1 0).c0.toBitVec := (hm9.regs .r15 _ rfl).trans h15_7
-  have h14_9 : reg st8.data .r14 = (t.getD 1 0).c1.toBitVec := (hm9.regs .r14 _ rfl).trans h14_7
+  have h15_9 : reg st8.data .rbx = (t.getD 1 0).c0.toBitVec := (hm9.regs .rbx _ rfl).trans h15_7
+  have h14_9 : reg st8.data .r12 = (t.getD 1 0).c1.toBitVec := (hm9.regs .r12 _ rfl).trans h14_7
   refine call_then hpc9 hmul (cx.stackOk (hb9.at_ hpre hWo (by decide)) (by decide))
     fun st10 hpc10 hrsp10 hq10 ↦ ?_
   have hm10 := mulE hq10
@@ -444,25 +444,25 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     hq10.2.2.2 hrsp10 hq10.2.2.1
     (fw_bounds (os := [72, 80, 96, 104, 112, 120, 216, 224, 48, 40, 88, 32, 64,
       56, 208, 192, 200]) rfl (by decide +kernel))
-  have hkap10 : ewArg (reg st10.data .rbp) (reg st10.data .r12) = kap ch := by
-    rw [show reg st10.data .rbp = _ from hq10.2.2.2.1 .rbp rfl,
-      show reg st10.data .r12 = _ from hq10.2.2.2.1 .r12 rfl]
+  have hkap10 : ewArg (reg st10.data .r14) (reg st10.data .r15) = kap ch := by
+    rw [show reg st10.data .r14 = _ from hq10.2.2.2.1 .r14 rfl,
+      show reg st10.data .r15 = _ from hq10.2.2.2.1 .r15 rfl]
     exact hkap9
-  have h15_10 : reg st10.data .r15 = (t.getD 1 0).c0.toBitVec :=
-    (hq10.2.2.2.1 .r15 rfl).trans h15_9
-  have h14_10 : reg st10.data .r14 = (t.getD 1 0).c1.toBitVec :=
-    (hq10.2.2.2.1 .r14 rfl).trans h14_9
+  have h15_10 : reg st10.data .rbx = (t.getD 1 0).c0.toBitVec :=
+    (hq10.2.2.2.1 .rbx rfl).trans h15_9
+  have h14_10 : reg st10.data .r12 = (t.getD 1 0).c1.toBitVec :=
+    (hq10.2.2.2.1 .r12 rfl).trans h14_9
   obtain ⟨d10, pc10⟩ := st10
   simp only at hpc10 hm10 hk10 hkap10 h15_10 h14_10
   subst hpc10
-  -- `b61`: `(κ + t₁) t₂`.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length = k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b60_next]]
+  -- `b60`: `(κ + t₁) t₂`.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b59Offset + b59.length = k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b59_next]]
   have hwf11 := wf0 hS hk10.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length)).toBitVec)
-  have hm11 : Match (envB m0 d10 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length)).toBitVec)
+  have hm11 : Match (envB m0 d10 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length)).toBitVec)
       (fr 24) d10 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk10.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hk10.body hwf11 (blk hp b61_in_code (by simp [b61])) e61
+  refine Body.blk (o' := 16) g hk10.body hwf11 (blk hp b60_in_code (by simp [b60])) e61
     (fun _ _ ↦ rfl) hm11 (by decide +kernel) (hex0 (by decide +kernel)) fun st11 hm12 hpc12 hb12 _ ↦ ?_
   have hw40 := hk10.fw (40, (t.getD 2 0).c0)
     (by apply List.mem_append_left; apply List.mem_append_right; fw_mem)
@@ -472,7 +472,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     rw [show reg st11.data .rdi = _ from hm12.regs .rdi _ rfl,
       show reg st11.data .rsi = _ from hm12.regs .rsi _ rfl]
     simp only [Sym.eval, NativeRustcVmX64.Arrays.xor_eval]
-    change ewArg (reg d10 .rbp ^^^ reg d10 .r15) (reg d10 .r12 ^^^ reg d10 .r14) = _
+    change ewArg (reg d10 .r14 ^^^ reg d10 .rbx) (reg d10 .r15 ^^^ reg d10 .r12) = _
     rw [NativeRustcVmX64.Arrays.ewArg_xor, hkap10, h15_10, h14_10, ewArg_ew]
   have hB12 : ewArg (reg st11.data .rdx) (reg st11.data .rcx) = t.getD 2 0 := by
     rw [show reg st11.data .rdx = _ from hm12.regs .rdx _ rfl,
@@ -487,11 +487,15 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     · intro q hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
-      · exact fwW hm12 (o := 184) (v := .reg .r15) rfl rfl (by decide) (by decide +kernel) h15_10
-      · exact fwW hm12 (o := 176) (v := .reg .r14) rfl rfl (by decide) (by decide +kernel) h14_10
-  have hp12 : ewArg (reg st11.data .rbx) (reg st11.data .r13) = kap ch * t.getD 0 0 := by
-    rw [show reg st11.data .rbx = _ from hm12.regs .rbx _ rfl,
-      show reg st11.data .r13 = _ from hm12.regs .r13 _ rfl]
+      · exact fwW hm12 (o := 184) (v := .reg .rbx) rfl rfl (by decide) (by decide +kernel) h15_10
+      · exact fwW hm12 (o := 176) (v := .reg .r12) rfl rfl (by decide) (by decide +kernel) h14_10
+  have hw32 := hk10.fw (32, val.c1)
+    (by apply List.mem_append_left; apply List.mem_append_right; fw_mem)
+  have hbx12 : reg st11.data .rbx = val.c1.toBitVec :=
+    (hm12.regs .rbx _ rfl).trans (fload8 hw32)
+  have hp12 : ewArg (reg st11.data .r13) (reg st11.data .rbp) = kap ch * t.getD 0 0 := by
+    rw [show reg st11.data .r13 = _ from hm12.regs .r13 _ rfl,
+      show reg st11.data .rbp = _ from hm12.regs .rbp _ rfl]
     exact hm10
   refine call_then hpc12 hmul (cx.stackOk (hb12.at_ hpre hWo (by decide)) (by decide))
     fun st13 hpc13 hrsp13 hq13 ↦ ?_
@@ -502,28 +506,26 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     hq13.2.2.2 hrsp13 hq13.2.2.1
     (fw_bounds (os := [72, 80, 96, 104, 112, 120, 216, 224, 48, 40, 88, 32, 64,
       56, 208, 192, 200, 184, 176]) rfl (by decide +kernel))
-  have hp13 : ewArg (reg st13.data .rbx) (reg st13.data .r13) = kap ch * t.getD 0 0 := by
-    rw [show reg st13.data .rbx = _ from hq13.2.2.2.1 .rbx rfl,
-      show reg st13.data .r13 = _ from hq13.2.2.2.1 .r13 rfl]
+  have hp13 : ewArg (reg st13.data .r13) (reg st13.data .rbp) = kap ch * t.getD 0 0 := by
+    rw [show reg st13.data .r13 = _ from hq13.2.2.2.1 .r13 rfl,
+      show reg st13.data .rbp = _ from hq13.2.2.2.1 .rbp rfl]
     exact hp12
   obtain ⟨d13, pc13⟩ := st13
   simp only at hpc13 hm13 hk13 hp13
   subst hpc13
-  -- `b62`: the product with the dot.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length = k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b61_next]]
+  -- `b61`: the product with the dot.
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b60Offset + b60.length = k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b60_next]]
   have hwf14 := wf0 hS hk13.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset + b62.length)).toBitVec)
-  have hm14 : Match (envB m0 d13 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset + b62.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length)).toBitVec)
+  have hm14 : Match (envB m0 d13 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length)).toBitVec)
       (fr 24) d13 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk13.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hk13.body hwf14 (blk hp b62_in_code (by simp [b62])) e62
+  refine Body.blk (o' := 16) g hk13.body hwf14 (blk hp b61_in_code (by simp [b61])) e62
     (fun _ _ ↦ rfl) hm14 (by decide +kernel) (hex0 (by decide +kernel)) fun st14 hm15 hpc15 hb15 _ ↦ ?_
   have hw56 := hk13.fw (56, vdot.c0)
     (by apply List.mem_append_left; apply List.mem_append_right; fw_mem)
   have hw208 := hk13.fw (208, vdot.c1)
     (by apply List.mem_append_left; apply List.mem_append_right; fw_mem)
-  have hw32 := hk13.fw (32, val.c1)
-    (by apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right; fw_mem)
   have hw72 : NativeRustcVm.WordAt d13.dmem (off (stackBelow m0 2016) 72) (.ofBitVec (tA m0)) :=
     bw72 (fun q hq ↦ hk13.fw q (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ hq))))
@@ -538,13 +540,14 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       show reg st14.data .rcx = _ from hm15.regs .rcx _ rfl]
     simp only [Sym.eval, NativeRustcVmX64.Arrays.xor_eval]
     rw [NativeRustcVmX64.Arrays.ewArg_xor]
-    change ewArg (reg d13 .rbx) (reg d13 .r13) + ewArg (reg d13 .rax) (reg d13 .rdx) = _
+    change ewArg (reg d13 .r13) (reg d13 .rbp) + ewArg (reg d13 .rax) (reg d13 .rdx) = _
     rw [hp13, hm13]
   have hf15 := FWs.blkO (os := [72, 80, 96, 104, 112, 120, 216, 224, 48, 40, 88, 32, 64,
       56, 208, 192, 200, 184, 176]) rfl hwf14 hm15 (by decide +kernel)
       (by decide +kernel) hk13.fw
-  have h15_15 : reg st14.data .r15 = tA m0 := (hm15.regs .r15 _ rfl).trans (fload8 hw72)
-  have hbx15 : reg st14.data .rbx = val.c1.toBitVec := (hm15.regs .rbx _ rfl).trans (fload8 hw32)
+  have ht15 : reg st14.data .r14 = tA m0 := (hm15.regs .r14 _ rfl).trans (fload8 hw72)
+  have hbx15 : reg st14.data .rbx = val.c1.toBitVec :=
+    (hm15.regs .rbx _ rfl).trans ((hq13.2.2.2.1 .rbx rfl).trans hbx12)
   refine call_then hpc15 hmul (cx.stackOk (hb15.at_ hpre hWo (by decide)) (by decide))
     fun st16 hpc16 hrsp16 hq16 ↦ ?_
   have hm16 := mulE hq16
@@ -554,12 +557,12 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     hq16.2.2.2 hrsp16 hq16.2.2.1
     (fw_bounds (os := [72, 80, 96, 104, 112, 120, 216, 224, 48, 40, 88, 32, 64,
       56, 208, 192, 200, 184, 176]) rfl (by decide +kernel))
-  have h15_16 : reg st16.data .r15 = tA m0 := (hq16.2.2.2.1 .r15 rfl).trans h15_15
+  have h15_16 : reg st16.data .r14 = tA m0 := (hq16.2.2.2.1 .r14 rfl).trans ht15
   have hbx16 : reg st16.data .rbx = val.c1.toBitVec := (hq16.2.2.2.1 .rbx rfl).trans hbx15
   obtain ⟨d16, pc16⟩ := st16
   simp only at hpc16 hm16 hk16 h15_16 hbx16
   subst hpc16
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset + b62.length = k + NativeRustcVmX64.Vm.VerifyLayer.b63Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b62_next]]
+  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b61Offset + b61.length = k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b61_next]]
   have hcB : checkB c (kap ch) lp t val =
       ((UInt64.ofBitVec (reg d16 .rax) == val.c0) &&
         (UInt64.ofBitVec (reg d16 .rdx) == val.c1)) := by
@@ -569,7 +572,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   have hwf17 := wf0 hS hk16.body (vars := fun _ ↦ 0) (ret := 0)
   have hm17 : Match (envB m0 d16 [] (fun _ ↦ 0) 0) (fr 24) d16 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hk16.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 24) g hk16.body hwf17 (blk hp b63_in_code (by simp [b63])) e63 nofun
+  refine Body.blk (o' := 24) g hk16.body hwf17 (blk hp b62_in_code (by simp [b62])) e63 nofun
     hm17 (by decide +kernel) (hex0 (by decide +kernel)) fun st17 hm18 hpc18 hb18 _ ↦ ?_
   have hd18 : st17.data.dmem = d16.dmem := hm18.dmem_eq hwf17 rfl
   have hregs18 : ∀ r, reg st17.data r = reg d16 r := by
@@ -593,17 +596,17 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   cases hb0 : (UInt64.ofBitVec (reg d16 .rax) == val.c0) with
   | false =>
     simp only [hb0, Bool.not_false, ↓reduceIte] at hpc18
-    rw [lbl hp b87_in_code rfl] at hpc18
+    rw [lbl hp b86_in_code rfl] at hpc18
     subst hpc18
     exact exit49 hp hpre hWo hb18 (by rw [hrun, hcB, hb0]; rfl)
   | true =>
     simp only [hb0, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc18
     subst hpc18
-    rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b63Offset + b63.length = k + NativeRustcVmX64.Vm.VerifyLayer.b64Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b63_next]]
+    rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b62Offset + b62.length = k + NativeRustcVmX64.Vm.VerifyLayer.b63Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b62_next]]
     have hwf19 := wf0 hS hb18 (vars := fun _ ↦ 0) (ret := 0)
     have hm19 : Match (envB m0 d18 [] (fun _ ↦ 0) 0) (fr 24) d18 :=
       match_ofMachine ⟨rfl, trivial⟩ ⟨hb18.rsp, trivial⟩ trivial trivial trivial
-    refine Body.blk (o' := 24) g hb18 hwf19 (blk hp b64_in_code (by simp [b64])) e64 nofun
+    refine Body.blk (o' := 24) g hb18 hwf19 (blk hp b63_in_code (by simp [b63])) e64 nofun
       hm19 (by decide +kernel) (hex0 (by decide +kernel)) fun st19 hm20 hpc20 hb20 _ ↦ ?_
     have hd20 : st19.data.dmem = d16.dmem := (hm20.dmem_eq hwf19 rfl).trans hd18
     have hregs20 : ∀ r, reg st19.data r = reg d16 r := by
@@ -628,7 +631,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     cases hb1 : (UInt64.ofBitVec (reg d16 .rdx) == val.c1) with
     | false =>
       simp only [hb1, Bool.not_false, ↓reduceIte] at hpc20
-      rw [lbl hp b87_in_code rfl] at hpc20
+      rw [lbl hp b86_in_code rfl] at hpc20
       subst hpc20
       exact exit49 hp hpre hWo hb20 (by rw [hrun, hcB, hb0, hb1]; rfl)
     | true =>
@@ -637,7 +640,7 @@ theorem check (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
       refine cont d20 ⟨hb20, by rw [hd20]; exact hk16.ts, ?_,
         by rw [hd20]; exact hk16.mu, by rw [hd20]; exact hk16.hpt,
         h.psz, h.lsz, by rw [hd20]; exact hk16.eq, ?_, ?_,
-        (hregs20 .r15).trans h15_16⟩
+        (hregs20 .r14).trans h15_16⟩
         (by rw [hrun, hcB, hb0, hb1]; rfl)
       · rw [hd20]
         exact fun q hq ↦ hk16.fw q (List.mem_append_left _ (List.mem_append_left _

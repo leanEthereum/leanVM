@@ -21,12 +21,12 @@ end
 
 public section
 
- theorem track_end : trackOk [12040] (after b28 fS) DT DT = true ∧
-    trackOk [12040, 24] (after b30 outS) DT [(Lw 80, 0)] = true := by
-  rw [after_eq run_b28, after_eq run_b30]; decide +kernel
+ theorem track_end : trackOk [11768] (after b29 fS) DT DT = true ∧
+    trackOk [11768, 24] (after b31 outS) DT [(Lw 80, 0)] = true := by
+  rw [after_eq run_b29, after_eq run_b31]; decide +kernel
 
-theorem tag_write : ∀ i < 8, findWrite 0 (32 + i) (after b30 outS).mem = some (.lit 1, i) := by
-  rw [after_eq run_b30]; decide +kernel
+theorem tag_write : ∀ i < 8, findWrite 0 (32 + i) (after b31 outS).mem = some (.lit 1, i) := by
+  rw [after_eq run_b31]; decide +kernel
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
@@ -35,11 +35,11 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     {m : MachineData} (hth : TH L rows bl Fm SL m0 bl.length m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b28Offset)⟩ := by
+      ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b29Offset)⟩ := by
   obtain ⟨hst, hG⟩ := hth
-  obtain ⟨hmid28, hw28, _⟩ := ok_b28
+  obtain ⟨hmid28, hw28, _⟩ := ok_b29
   refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := 0) rfl
-    (infix_of b28_in_code (by simp [b28]) hp) exit_b28 nofun hst.fr hst.same
+    (infix_of b29_in_code (by simp [b29]) hp) exit_b29 nofun hst.fr hst.same
     (hst.hd.reg0 (by decide) rfl) (by decide) (wf0 h hst.fr.kept)
     (St.mt hst ⟨rfl, trivial⟩ trivial trivial trivial) hmid28 (by rw [hw28]; rfl)
     (by decide) track_end.1 fun st1 hm1 hpc1 hs1 _ ↦ ?_
@@ -48,7 +48,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
       obtain ⟨w, hw, _⟩ := hw
       rw [hw28] at hw
       contradiction
-  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b30Offset) := hpc1.trans (hp.label NativeRustcVmX64.Vm.AccumulateSide.label_12_at)
+  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b31Offset) := hpc1.trans (hp.label NativeRustcVmX64.Vm.AccumulateSide.label_13_at)
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1' hs1 hG1
   subst hpc1'
@@ -60,11 +60,11 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
   have hm : Match env outS d1 := St.mt hs1 ⟨rfl, rfl, trivial⟩ trivial trivial
     ⟨by change env.load 0 80 8 = out + 0#64
         rw [BitVec.add_zero]; exact g80, trivial⟩
-  obtain ⟨hmid30, hw30, _, h32, h8, h16⟩ := ok_b30
-  refine exec_then (infix_of b30_in_code (by simp [b30]) hp) exit_b30 hwf nofun hm
+  obtain ⟨hmid30, hw30, _, h32, h8, h16⟩ := ok_b31
+  refine exec_then (infix_of b31_in_code (by simp [b31]) hp) exit_b31 hwf nofun hm
     fun st2 hm2 hpc2 ↦ ?_
   have hfr2 := Frame.of_block hs1.fr hwf hm2 hmid30 slots_le
-  have hhd2 := Holds.after (show ((fb m0, F + 8) :: [(out, 24)]).map Prod.snd = [12040, 24] from rfl)
+  have hhd2 := Holds.after (show ((fb m0, F + 8) :: [(out, 24)]).map Prod.snd = [11768, 24] from rfl)
     (hs1.hd.reg0 (rs' := [(fb m0, F + 8), (out, 24)]) (by decide) rfl) (by decide) hm2 track_end.2
   have hso2 : NativeRustcVm.SameOutside d1.dmem st2.data.dmem
       (fun q ↦ NativeRustcVm.InRange (fb m0) F q ∨ NativeRustcVm.InRange out 24 q) :=
@@ -75,12 +75,12 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     apply wordAt_write_eq hm2 (r := 0) (b := fb m0) (o := 32) (sz := F + 8) rfl (by decide) (.lit 1)
     · exact tag_write
     · rfl
-  have hval0 : (Sym.bin .xor .W64 (.bin .xor .W64 (.load 0 64 8) (.reg .r14)) (.reg .rsi)).eval env =
+  have hval0 : (Sym.bin .xor .W64 (.bin .xor .W64 (.load 0 64 8) (.reg .r14)) (.reg .rax)).eval env =
       (totalA L rows bl Fm SL m0).c0.toBitVec := by
     change BinOp.apply .xor .W64 (BinOp.apply .xor .W64
-      ((Env.ofMachine d1 [(fb m0, F + 8)]).load 0 64 8) (d1.regs.get64 .r14)) (d1.regs.get64 .rsi) = _
+      ((Env.ofMachine d1 [(fb m0, F + 8)]).load 0 64 8) (d1.regs.get64 .r14)) (d1.regs.get64 .rax) = _
     rw [xor64, xor64, hs1.hd.load (r := 0) (o := 64) (i := 20) (by decide),
-      hs1.hd.reg (r := .r14) (i := 35) (by decide), hs1.hd.reg (r := .rsi) (i := 33) (by decide)]
+      hs1.hd.reg (r := .r14) (i := 35) (by decide), hs1.hd.reg (r := .rax) (i := 33) (by decide)]
     simp only [totalA, add_c0, UInt64.toBitVec_xor]; rfl
   have hval1 : (Sym.bin .xor .W64 (.bin .xor .W64 (.load 0 72 8) (.reg .r15)) (.reg .rdx)).eval env =
       (totalA L rows bl Fm SL m0).c1.toBitVec := by
@@ -103,9 +103,9 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     ⟨hfr2.rsp_eval, trivial⟩ trivial trivial ⟨by
       change env3.load 0 80 8 = out + 0#64
       rw [BitVec.add_zero]; exact g80', trivial⟩
-  refine exec_at (infix_of b31_in_code (by simp [b31]) hp) exit_b31 hwf3 nofun hpc2 hm3
+  refine exec_at (infix_of b32_in_code (by simp [b32]) hp) exit_b32 hwf3 nofun hpc2 hm3
     fun st3 hm3' hpc3 ↦ ?_
-  obtain ⟨hepi, h0, hw31⟩ := ok_b31
+  obtain ⟨hepi, h0, hw31⟩ := ok_b32
   obtain ⟨hsv, hsp⟩ := Frame.epilogue hfr2 hwf3 hm3' hepi
   have hso3 : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem (NativeRustcVm.InRange out 8) :=
     sameOutside_low hwf3 hm3' (r := 1) (N := 24) rfl (by decide) fun w hw ↦ by
@@ -140,7 +140,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     have hfps : (fpsA m0).size = nA m0 := by simp [fpsA, NativeRustcVm.ewsOf]
     rw [hfps, Nat.min_comm]
   refine .done _ ⟨?_, hsp, ?_⟩
-  · change st3.pc = Int64.ofBitVec (env3.load 0 12032 8) at hpc3
+  · change st3.pc = Int64.ofBitVec (env3.load 0 11760 8) at hpc3
     rw [hpc3]; exact hfr2.load_ret h.stack le_F
   · change OptEWAt st3.data.dmem out (some (accumulateSide Fm (reg m0 .rdx).toNat (BA L rows bl)
       SL (fpsA m0) (wA m0) (betaA m0) (ptA m0) (treeA m0)).2) ∧

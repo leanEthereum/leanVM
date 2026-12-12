@@ -73,13 +73,13 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hfw : FW m0 d (ncW i ++ ewW 80 g ++ wW (wt m0 i)))
     (hrax : reg d .rax = f.c0.toBitVec) (hrdx : reg d .rdx = f.c1.toBitVec)
     (h12 : reg d .r12 = BitVec.ofNat 64 (8 * i))
-    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i))
+    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i))
     (cont : ∀ d', Bd m0 272 N slots (outs m0) 8 d' →
       FW m0 d' (LA m0 i acc.2.1 ++ (ncW i ++ ewW 80 g ++ wW (wt m0 i))) →
       It a m0 i acc.2.2 xs s' d' →
       NativeRustcVm.BufEWAt d'.dmem (evi m0 i) 30 (ptI heights m0 i).toList →
       reg d' .r14 = f.c0.toBitVec → reg d' .r13 = f.c1.toBitVec →
-      reg d' .r15 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i) →
+      reg d' .r15 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i) →
       reg d' .rbx = evi m0 i → reg d' .rbp = BitVec.ofNat 64 (16 + 40 * i) →
       reg d' .r12 = BitVec.ofNat 64 (8 * i) →
       Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b12Offset)⟩) :
@@ -120,7 +120,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       Option.some.injEq] at hx
     subst hx
     exact hq
-  have hev8 : ∀ q, NativeRustcVm.InRange (evi m0 i) 8 q → NativeRustcVm.InRange (evi m0 i) 1968 q :=
+  have hev8 : ∀ q, NativeRustcVm.InRange (evi m0 i) 8 q → NativeRustcVm.InRange (evi m0 i) 2544 q :=
     fun q hq ↦ inRange_mono hq (by omega)
   have hb1 := (blockB h H.bd hwf hm1 mid1 W1 fun r hr x hx q hq ↦
     .inr (.inr (evi_in h hi (hev8 q (hR2 r hr x hx q hq))))).1
@@ -171,10 +171,10 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hap : NativeRustcVm.Apart (evi m0 i) (8 + 16 * 30) (reg m0 .r8)
       (16 * min (heights.getD i 0) (reg m0 .r9).toNat) :=
     apart_sub (ev_noWrap h) (Apart.symm' (hpt.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])))
-      (show 1968 * i + (8 + 16 * 30) ≤ tableEvalsBytes by
+      (show 2544 * i + (8 + 16 * 30) ≤ tableEvalsBytes by
         unfold tableEvalsBytes nTables tableEvalBytes; omega)
   have hb1' : Bd m0 272 N slots (outs m0) 0 st1.data := hb1
-  have hsub : 8 + 16 * 30 ≤ 1968 := by omega
+  have hsub : 8 + 16 * 30 ≤ 2544 := by omega
   have hpre : BufEWExtendPre 30 st1.data := by
     unfold BufEWExtendPre
     rw [erdi, ersi, hmin, NativeRustcVm.wordOf_of_wordAt hz]

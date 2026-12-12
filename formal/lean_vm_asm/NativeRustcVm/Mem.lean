@@ -11,6 +11,9 @@ open NativeVm.Model
 
 @[expose] public section
 
+/-- The two low bytes of `w`, as in Rust's `u16` fields. -/
+def shortBytes (w : Nat) : List UInt8 := (wordBytes w.toUInt64).take 2
+
 /-- An `E` element's sixteen bytes: limb `0`'s word, then limb `1`'s. -/
 def ewBytes (x : EW) : List UInt8 := wordBytes x.c0 ++ wordBytes x.c1
 

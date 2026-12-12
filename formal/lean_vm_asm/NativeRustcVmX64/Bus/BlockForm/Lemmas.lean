@@ -134,11 +134,11 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
     exact NativeRustcVm.length_flatMap_const length_term_bytes _
   have hmap := hT.mapped
   rw [hlen] at hTn hTa hTb hmap
-  have h40 : termBytes = 40 := rfl
+  have h40 : termBytes = 24 := rfl
   rw [h40] at ha hTn hTa hTb hmap ⊢
   rw [terms_length] at hTn hTa hTb hmap hk
   unfold NativeRustcVm.NoWrap at hTn
-  have hat : a.toNat = (rodataAddr .terms).toNat + 40 * k := by
+  have hat : a.toNat = (rodataAddr .terms).toNat + 24 * k := by
     rw [ha, NativeRustcVm.toNat_add_ofNat (by omega)]
   refine ⟨⟨fun i hi ↦ ?_, ?_⟩, ?_, ?_⟩
   · rw [ha, NativeRustcVm.addr_add_add]; exact hmap _ (by omega)
@@ -199,13 +199,13 @@ theorem test_al (x : BitVec 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-/-- **A span word of `TUPLES`**, at the tuple RDI below `147`. -/
+/-- **A span word of `TUPLES`**, at the tuple RDI below `159`. -/
 theorem eval_spanWord [Labels] {env : Env} {o : Nat}
     (hx : (Sym.reg .rdi).eval env = BitVec.ofNat 64 ((Sym.reg .rdi).eval env).toNat)
-    (hX : ((Sym.reg .rdi).eval env).toNat < 147) :
+    (hX : ((Sym.reg .rdi).eval env).toNat < 159) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by
   unfold spanWord
-  rw [eval_slotLoad hx (by omega) 146 0 (Nat.zero_le _) (by omega)]
+  rw [eval_slotLoad hx (by omega) 158 0 (Nat.zero_le _) (by omega)]
   rfl
 
 end

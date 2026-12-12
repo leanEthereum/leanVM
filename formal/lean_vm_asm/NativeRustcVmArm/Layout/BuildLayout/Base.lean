@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Layout.BuildLayout.Lemmas
 # `build_layout`: the state, the epilogue, the failures, the stores of the sizes
 
 `b0` tests the bytecode's length `n` a power of two (`b19`: `0`). The prologue (`b1`) saves
-X19-X30 above the 1296-byte frame and calls `bit_length(n)`; `b2` to `b8` check the sizes (a failure,
+X19-X30 above the 1584-byte frame and calls `bit_length(n)`; `b2` to `b8` check the sizes (a failure,
 `b20`, `b21`: `0`, `fail`). Then the layout's sizes, heights and rows are stored (`b9` to `b15`,
 each height a call of `bit_length`, `blk`), `column_kappas` fills the frame's `kappas`,
 `placements_of` the layout's placements, `b18` stores the stack's log-size and lanes and `b21` returns `1`:
@@ -38,16 +38,16 @@ abbrev rp (m0 : MachineData) : BitVec 64 := m0.regs.X2.toBitVec
 /-- The row counts. -/
 abbrev rowsOf (m0 : MachineData) : Array Nat := natsOf m0 m0.regs.X2 nTables
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 1392
+abbrev fb (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 1680
 /-- The frame's `kappas`. -/
 abbrev kb (m0 : MachineData) : BitVec 64 := fb m0 + BitVec.ofNat 64 8
 /-- A body of `build_layout`. -/
-abbrev Bd (m0 st : MachineData) : Prop := Body m0 1392 SS slots (ll m0) layoutBytes st
+abbrev Bd (m0 st : MachineData) : Prop := Body m0 1680 SS slots (ll m0) layoutBytes st
 
 omit [Host] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1392 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1680 := by decide
 omit [Host] in
-theorem slots_top : ∀ p ∈ slots, 1392 - 96 ≤ p.1 ∧ p.1 + 8 ≤ 1392 := by decide
+theorem slots_top : ∀ p ∈ slots, 1680 - 96 ≤ p.1 ∧ p.1 + 8 ≤ 1680 := by decide
 
 /-- `build_layout`'s postcondition, reached. -/
 abbrev Post (bc : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -71,9 +71,9 @@ theorem Facts.of_pre {bc : Nat} {m0 : MachineData} (h : BuildLayoutPre bc m0) :
     h.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2⟩
 
 theorem Facts.sp {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) :
-    1392 ≤ m0.regs.SP.toNat := by
+    1680 ≤ m0.regs.SP.toNat := by
   have := hF.stack.2.1
-  have : 1392 ≤ SS := by decide
+  have : 1680 ≤ SS := by decide
   omega
 
 theorem pc_of {pc : Int64} {a b : Nat} (h : pc = Host.addrOf a) (e : a = b) : pc = Host.addrOf b :=
@@ -89,7 +89,7 @@ theorem epi (hp : Placed code k) {bc : Nat} {m0 : MachineData} (hF : Facts bc m0
   obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by decide) (by decide)
   refine exec_at (infix_of b21_in_code (by simp [b21]) hp) run_b21 hwf hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf (List.mem_map.mpr ⟨(1304, .X30), by simp [slots], rfl⟩)
+  obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hm' hwf (List.mem_map.mpr ⟨(1592, .X30), by simp [slots], rfl⟩)
     (Arrays.after_eq run_b21 ▸ b21_restores).1 (Arrays.after_eq run_b21 ▸ b21_restores).2
   refine ⟨?_, ?_, fun q hq ↦ by rw [hdm]; exact hb.same q hq, hsaved, hdm⟩
   · simp only [PcOk] at hpc'

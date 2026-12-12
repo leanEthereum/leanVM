@@ -61,7 +61,7 @@ fn verify_execution(t: &mut TState, program: Program, public_input: &[u64; 4], w
     // 5] the public input
     public_input_phase(t, layout, public_input, &mut w.claims)?;
     // 6] KECCAK validity, by GKR over the rounds
-    keccak_phase(t, layout, &w.evals, &mut w.scratch, &mut w.scaled, &mut w.claims, &mut w.keccak)?;
+    keccak_phase(t, layout, &w.evals, &mut w.scratch, &mut w.scaled, &mut w.keccak)?;
     // 7] ring switching, then one opening of the stack for every claim with a placement
     ring_switch(t, &w.keccak.slices, &mut w.ring)?;
     verify_stacked_opening(t, layout, log_inverse_rate, &w.ring, &w.keccak, &w.claims, &w.ood, &mut w.scales, &mut w.whir)?;

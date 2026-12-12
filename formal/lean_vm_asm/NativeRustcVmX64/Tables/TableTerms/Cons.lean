@@ -88,7 +88,7 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       FW m0 d' [(96, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)),
         (104, .ofBitVec (BitVec.ofNat 64 (cursorAt i)))] →
       reg d' .r12 = BitVec.ofNat 64 (tb i).width → reg d' .rbx = evi m0 i + BitVec.ofNat 64 496 →
-      reg d' .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i) →
+      reg d' .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i) →
       Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b6Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b4Offset)⟩ := by
   have hS := Pre.stack h
@@ -140,7 +140,7 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [rg1 rcx1]; exact eval_ptr0 144
   -- `constraints_w`.
   have hle1 : 272 + constraintsWStack ≤ N := by rw [N_eq]; decide
-  have hsub : 496 + 16 * (tb i).width ≤ 1968 := by omega
+  have hsub : 496 + 16 * (tb i).width ≤ 2544 := by omega
   have hvals := rd_callee h hb1 hle1 (NativeRustcVm.Mapped.sub eo.1 hsub)
     (NativeRustcVm.NoWrap.sub eo.2.1 hsub) (apart_sub eo.2.1 eo.2.2.2.2.1 hsub)
   have hloc := fr_callee h hb1 hle1 (j := 144) (l := 32) (by omega) (by omega) (by omega)

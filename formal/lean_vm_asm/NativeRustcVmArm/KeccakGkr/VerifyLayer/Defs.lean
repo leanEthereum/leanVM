@@ -67,18 +67,18 @@ structure Geo (m0 : MachineData) : Prop where
   hal : m0.regs.SP.toNat % 16 = 0
   ht : (tA m0).toNat + 688 ≤ 2 ^ 64
   hc : (cA m0).toNat + 768 ≤ 2 ^ 64
-  hs : (sA m0).toNat + 205824 ≤ 2 ^ 64
+  hs : (sA m0).toNat + 144384 ≤ 2 ^ 64
   hts : (tA m0).toNat + 688 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 768 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (cA m0).toNat
-  hss : (sA m0).toNat + 205824 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (sA m0).toNat
+  hss : (sA m0).toNat + 144384 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (sA m0).toNat
   htc : (tA m0).toNat + 688 ≤ (cA m0).toNat ∨ (cA m0).toNat + 768 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (tA m0).toNat
-  hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 205824 ≤ (cA m0).toNat
+  htsc : (tA m0).toNat + 688 ≤ (sA m0).toNat ∨ (sA m0).toNat + 144384 ≤ (tA m0).toNat
+  hcsc : (cA m0).toNat + 768 ≤ (sA m0).toNat ∨ (sA m0).toNat + 144384 ≤ (cA m0).toNat
   hd : (dA m0).toNat + 22528 ≤ 2 ^ 64
   hds : (dA m0).toNat + 22528 ≤ m0.regs.SP.toNat - 3648 ∨ m0.regs.SP.toNat ≤ (dA m0).toNat
   htd : (tA m0).toNat + 688 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (tA m0).toNat
   hcd : (cA m0).toNat + 768 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (cA m0).toNat
-  hsd : (sA m0).toNat + 205824 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
+  hsd : (sA m0).toNat + 144384 ≤ (dA m0).toNat ∨ (dA m0).toNat + 22528 ≤ (sA m0).toNat
 
 theorem Geo.sp_lt (m0 : MachineData) : m0.regs.SP.toNat < 2 ^ 64 := m0.regs.SP.toBitVec.isLt
 
@@ -96,7 +96,7 @@ theorem Geo.fa {m0 : MachineData}
 
 /-- An address of the scratch as a number. -/
 theorem Geo.sa {m0 : MachineData}
-    (g : Geo m0) {o : Nat} (ho : o < 205824) :
+    (g : Geo m0) {o : Nat} (ho : o < 144384) :
     (sA m0 + BitVec.ofNat 64 o).toNat = (sA m0).toNat + o := by
   have := g.hs
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]

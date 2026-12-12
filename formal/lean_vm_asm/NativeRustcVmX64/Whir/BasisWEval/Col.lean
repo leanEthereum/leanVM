@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Whir.BasisWEval.First
 /-!
 # `BasisW::eval`: a column claim, up to its weight's call (x86-64)
 
-From `Mid i i` (`b11`): a column of `158` or more has no placement, `b11` jumps to `b10`; else
+From `Mid i i` (`b11`): a column of `194` or more has no placement, `b11` jumps to `b10`; else
 `b12` reads the placement entry, `b10` for none (`Mid i (i + 1)`); else `b13` reads the placement
 and compares the next scale's address with the scales' end, `b14` takes the scale or `b15` `0`:
 `A16` at `NativeRustcVmX64.Vm.BasisWEval.label_13` (`b16`) (`col_head`).
@@ -58,12 +58,12 @@ theorem In.claimAt (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o 
     (hi : i < v.cs.size) : ColumnClaimAt d.dmem (cA ba i) v.cs[i] :=
   (h.claimsAt hf).claims i hi
 
-theorem In.placeIn (h : In m0 ba b v) {c : Nat} (hc : c < 158) :
+theorem In.placeIn (h : In m0 ba b v) {c : Nat} (hc : c < 194) :
     WhirIn m0 (pA ba c) 24 basisWEvalStack :=
   WhirIn.sub h.layoutIn (by unfold layoutBytes placementBytes columnCountW; omega)
 
 theorem In.placeAt (h : In m0 ba b v) {o : Nat} {d : MachineData} (hf : Fb m0 o d) {c : Nat}
-    (hc : c < 158) : PlacementWAt d.dmem (pA ba c) (v.L.placements[c]'(by
+    (hc : c < 194) : PlacementWAt d.dmem (pA ba c) (v.L.placements[c]'(by
       rw [(h.layoutAt hf).placements_size]; exact hc)) :=
   (h.layoutAt hf).placements c _
 
@@ -176,7 +176,7 @@ theorem col_head (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machine
   have hclt := hcl.column_lt
   simp only [PcOk, c11_eval l0 hclt] at hpc1
   have hpls := (h.layoutAt hf).placements_size
-  by_cases hc : v.cs[i].column < 158
+  by_cases hc : v.cs[i].column < 194
   · simp only [hc, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [show k + NativeRustcVmX64.Vm.BasisWEval.b11Offset + b11.length = k + NativeRustcVmX64.Vm.BasisWEval.b12Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.BasisWEval.b11_next]] at hpc1
     have hc' : v.cs[i].column < v.L.placements.size := by rw [hpls]; exact hc

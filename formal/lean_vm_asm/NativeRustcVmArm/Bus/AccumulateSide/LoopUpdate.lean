@@ -99,7 +99,7 @@ theorem slot_ok (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     InOk m0 (m0.regs.X1.toBitVec + BitVec.ofNat 64 (formBufBytes * (3 * o + m0.regs.X2.toNat)))
       formBufBytes N := by
   have hs := h.side
-  exact InOk.sub h.formsOk (by change 5928 * (3 * o + m0.regs.X2.toNat) + 5928 ≤ 106704; omega)
+  exact InOk.sub h.formsOk (by change 5792 * (3 * o + m0.regs.X2.toNat) + 5792 ≤ 104256; omega)
     (by decide)
 
 /-- A byte written to the selected form is in the accumulator's output footprint. -/
@@ -108,15 +108,15 @@ theorem slot_out (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) {q : BitVec
       formBufBytes q) : outs m0 q := by
   have hs := h.side
   have hn := h.formsOk.1.2
-  change m0.regs.X1.toBitVec.toNat + 106704 ≤ 2 ^ 64 at hn
+  change m0.regs.X1.toBitVec.toNat + 104256 ≤ 2 ^ 64 at hn
   rw [Sym.inRange_iff (slot_ok h ho).1.2,
     NativeRustcVm.toNat_add_ofNat (by change m0.regs.X1.toBitVec.toNat +
-      5928 * (3 * o + m0.regs.X2.toNat) < 2 ^ 64; omega)] at hq
+      5792 * (3 * o + m0.regs.X2.toNat) < 2 ^ 64; omega)] at hq
   change InRange m0.regs.X1.toBitVec formsBytes q
   rw [Sym.inRange_iff h.formsOk.1.2]
-  change m0.regs.X1.toBitVec.toNat ≤ q.toNat ∧ q.toNat < m0.regs.X1.toBitVec.toNat + 106704
-  change m0.regs.X1.toBitVec.toNat + 5928 * (3 * o + m0.regs.X2.toNat) ≤ q.toNat ∧
-    q.toNat < m0.regs.X1.toBitVec.toNat + 5928 * (3 * o + m0.regs.X2.toNat) + 5928 at hq
+  change m0.regs.X1.toBitVec.toNat ≤ q.toNat ∧ q.toNat < m0.regs.X1.toBitVec.toNat + 104256
+  change m0.regs.X1.toBitVec.toNat + 5792 * (3 * o + m0.regs.X2.toNat) ≤ q.toNat ∧
+    q.toNat < m0.regs.X1.toBitVec.toNat + 5792 * (3 * o + m0.regs.X2.toNat) + 5792 at hq
   omega
 
 end

@@ -28,7 +28,7 @@ theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     {d : MachineData} (hb : Body m0 (wFront m0) 24 d)
     (h : WMem m0 a c ch b pt lp t s6 1600 d.dmem) (h8 : reg d .r8 = sA m0)
     (hrun : runL s c m0 = some (newClaim ch pt lp t b, s6)) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩ := by
   refine transpose hp hpre hlt hpt hlp hb h h8 fun d1 hb1 h1 ↦ ?_
   refine claim_value hp hpre hmul hpt hb1 h1 fun d2 hb2 h2 hv2 ↦ ?_
   refine claim_copy hp hpre hmemcpy hpt hb2 h2 hv2 fun d3 hb3 h3 hbx3 hv3 hmu3 ↦ ?_

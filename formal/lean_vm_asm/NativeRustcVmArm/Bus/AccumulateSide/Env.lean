@@ -27,8 +27,8 @@ theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = 5928 := rfl
-  have hb : formsBytes = 106704 := rfl
+  have hf : formBufBytes = 5792 := rfl
+  have hb : formsBytes = 104256 := rfl
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -51,10 +51,10 @@ theorem wfB (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.
     (hd : rs.Pairwise fun e e' ↦ Apart e.1 e.2 e'.1 e'.2) :
     (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF := by
   have hN := h.stack.2.1
-  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 12096 ≤ _; omega)
+  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 11824 ≤ _; omega)
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
-  have hF : F = 12096 := rfl
+  have hF : F = 11824 := rfl
   have hNe := N_eq
   refine Env.wf_of ⟨?_, allOf_of fun e he ↦
     ⟨fun i hi ↦ hk _ ((hrs e he).2.1.1 i hi), (hrs e he).2.1.2⟩⟩
@@ -85,8 +85,8 @@ theorem forms_block (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) : FormsAt st.dmem m0.regs.X1.toBitVec G := by
   have hN := h.stack.2.1
   have hNe := N_eq
-  have hF : F = 12096 := rfl
-  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 12096 ≤ _; omega)
+  have hF : F = 11824 := rfl
+  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 11824 ≤ _; omega)
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
   have hoff := h.formsOk.2
@@ -100,7 +100,7 @@ theorem forms_block (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
   unfold OffStack Apart at hoff
   unfold Apart at hfa
   unfold NoWrap at hnw
-  have : formsBytes = 106704 := rfl
+  have : formsBytes = 104256 := rfl
   rw [NativeRustcVm.toNat_add_ofNat (by omega)] at hin
   rcases hA with rfl | rfl <;> omega
 
@@ -114,7 +114,7 @@ theorem forms_wrOk (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
   forms_block h hA hm hwf (fun w hw' ↦ by
     have := List.all_eq_true.mp hw w hw'
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-    exact ⟨this.1, by have hF : F = 12096 := rfl; omega⟩) hG
+    exact ⟨this.1, by have hF : F = 11824 := rfl; omega⟩) hG
 
 /-- **The forms through a call** writing its `N'` bytes of stack below the frame. -/
 theorem forms_call (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}

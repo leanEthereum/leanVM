@@ -1,112 +1,93 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.SlotWeights.Exec
+public import NativeRustcVmX64.KeccakGkr.SlotWeights.Defs
+public import NativeRustcVmX64.Arrays.Common
 
-/-!
-# `slot_weights`: the blocks' arithmetic (x86-64)
-
-The values of the symbolic expressions `SlotWeights.Exec` names (`packS`, `ptrS`, `lenS`: the
-segment coordinates `eq_kernel` takes; `rbxS`, `rowS`, `colS`: a product's row and column), the
-loops' tests as comparisons of numbers, and AL at the return.
--/
+/-! Addresses of the sixteen-byte fields used by the hot loops. -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Arrays NativeVm.Model
+open NativeRustcVm (Region EWAt)
+open NativeRustcVm.Transcript (off off_off toNat_off Mapped.keeps)
 
 public section
 
-variable [Labels] (env : Env)
+variable {m0 d : MachineData} {segment weights slots : Array EW}
 
-omit [Labels] in
-theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+theorem off_apart {a b : BitVec 64} {N M o p n k : Nat}
+    (ha : NativeRustcVm.NoWrap a N) (hb : NativeRustcVm.NoWrap b M)
+    (h : NativeRustcVm.Apart a N b M) (ho : o + n ≤ N) (hp : p + k ≤ M)
+    (hn : 0 < n) (hk : 0 < k) : NativeRustcVm.Apart (off a o) n (off b p) k := by
+  unfold NativeRustcVm.NoWrap at ha hb
+  unfold NativeRustcVm.Apart at h ⊢
+  rw [toNat_off (by omega), toNat_off (by omega)]
+  omega
 
-omit [Labels] in
-/-- Two small numbers as words are equal when they are. -/
-theorem beq_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (BitVec.ofNat 64 a == BitVec.ofNat 64 b) = decide (a = b) := by
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq, toNat_ofNat_lt ha,
-    toNat_ofNat_lt hb]
+theorem frame_apart_off {a : BitVec 64} {N o n : Nat} (h : PreOk m0 segment weights slots)
+    (ha : NativeRustcVm.NoWrap a N)
+    (hap : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) a N)
+    (ho : o + n ≤ N) (hn : 0 < n) : NativeRustcVm.Apart (fb m0) 200 (off a o) n := by
+  have hfa := Apart.symm' (apart_frame (Apart.symm' hap) h.st.1 frame_le)
+  simpa only [NativeRustcVm.Transcript.off_zero] using
+    off_apart (frame_noWrap h.st frame_le) ha hfa (o := 0) (p := o) (n := 200) (k := n)
+      (by decide) ho (by decide) hn
 
-omit [Labels] in
-/-- Small numbers added as words. -/
-theorem add_ofNat (a b : Nat) :
-    BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
-  rw [BitVec.ofNat_add]
+theorem ok_off {a : BitVec 64} {N o n : Nat} (h : Region.Ok m0.dmem ⟨a, N⟩)
+    (hk : Kept m0.dmem d.dmem) (ho : o + n ≤ N) (hn : 0 < n) :
+    NativeRustcVm.Mapped d.dmem (off a o) n ∧ NativeRustcVm.NoWrap (off a o) n := by
+  refine ⟨Mapped.keeps (mapped_off h.1 ho) hk, ?_⟩
+  have ha : a.toNat + N ≤ 2 ^ 64 := h.2
+  unfold NativeRustcVm.NoWrap
+  rw [toNat_off (by omega)]
+  omega
 
-theorem packS_eval :
-    packS.eval env = BitVec.ofNat 64 ((env.regs .rdi).toNat - 4) := by
-  have := (env.regs .rdi).isLt
-  unfold packS
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+theorem wf_elem {a : BitVec 64} {N o : Nat} {ret : BitVec 64} (h : PreOk m0 segment weights slots)
+    (hk : Kept m0.dmem d.dmem) (ha : Region.Ok m0.dmem ⟨a, N⟩)
+    (hap : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) a N)
+    (ho : o + 16 ≤ N) : (frameEnv m0 d frameBytes [(off a o, 16)] (fun _ ↦ 0) ret).WF :=
+  wf h hk (fun x hx ↦ by
+    rw [List.mem_singleton] at hx
+    subst x
+    exact ok_off ha hk ho (show 0 < 16 by decide))
+    (List.pairwise_pair.mpr (frame_apart_off h ha.2 hap ho (show 0 < 16 by decide)))
+
+theorem load_lo [Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : EW}
+    (hr : env.base r = a) (hx : EWAt env.mem0 a x) : env.load r 0 8 = x.c0.toBitVec := by
+  rw [NativeRustcVm.ewAt_iff] at hx
+  apply load_of_wordAt
+  simpa only [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using hx.1
+
+theorem load_hi [Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : EW}
+    (hr : env.base r = a) (hx : EWAt env.mem0 a x) : env.load r 8 8 = x.c1.toBitVec := by
+  rw [NativeRustcVm.ewAt_iff] at hx
+  apply load_of_wordAt
+  simpa only [hr, off] using hx.2
+
+theorem shift_lane {lane : Nat} (h : lane < 25) :
+    BitVec.ofNat 64 lane <<< (4 : Nat) = BitVec.ofNat 64 (16 * lane) := by
   apply BitVec.eq_of_toNat_eq
-  split <;> rename_i h <;> simp_all [BitVec.ult] <;> omega
+  rw [BitVec.toNat_shiftLeft, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), Nat.shiftLeft_eq]
+  rw [show (2 : Nat) ^ 4 = 16 by decide, Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
 
-theorem ptrS_eval (h : (env.regs .rdi).toNat - 4 ≤ (env.regs .rdx).toNat) :
-    ptrS.eval env = env.regs .rsi + BitVec.ofNat 64 (16 * ((env.regs .rdi).toNat - 4)) := by
-  have := (env.regs .rdi).isLt
-  have := (env.regs .rdx).isLt
-  unfold ptrS
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, packS_eval]
-  split
-  · congr 1
-    apply BitVec.eq_of_toNat_eq
-    rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 by decide, BitVec.toNat_shiftLeft,
-      toNat_ofNat_lt (by omega), Nat.shiftLeft_eq, BitVec.toNat_ofNat]
-    simp only [Width.bits]
-    omega
-  · rename_i hc
-    simp [BitVec.ult] at hc
-    omega
+theorem ewArg_limbs (x : EW) : ewArg x.c0.toBitVec x.c1.toBitVec = x := by cases x; simp [ewArg]
 
-theorem lenS_eval (h : (env.regs .rdi).toNat - 4 ≤ (env.regs .rdx).toNat) :
-    (lenS.eval env).toNat = (env.regs .rdx).toNat - ((env.regs .rdi).toNat - 4) := by
-  have := (env.regs .rdi).isLt
-  have := (env.regs .rdx).isLt
-  unfold lenS
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, packS_eval]
-  split
-  · rw [BitVec.toNat_sub, toNat_ofNat_lt (by omega)]
-    omega
-  · rename_i hc
-    simp [BitVec.ult] at hc
-    omega
+theorem mul_limbs {d' : MachineData} {a b : EW} (h : EWMulPost d d')
+    (ha : ewArg (reg d .rdi) (reg d .rsi) = a) (hb : ewArg (reg d .rdx) (reg d .rcx) = b) :
+    reg d' .rax = (a * b).c0.toBitVec ∧ reg d' .rdx = (a * b).c1.toBitVec := by
+  have hp : EW.mul (ewArg (reg d .rdi) (reg d .rsi)) (ewArg (reg d .rdx) (reg d .rcx)) = a * b := by
+    rw [ha, hb]
+    rfl
+  exact ⟨h.1.trans (congrArg (fun x : EW ↦ x.c0.toBitVec) hp),
+    h.2.1.trans (congrArg (fun x : EW ↦ x.c1.toBitVec) hp)⟩
 
-/-- `25 (segment + first)`. -/
-theorem rbxS_eval {s f : Nat} (hs : (env.regs .r12).toNat = s) (hf : (env.load 0 16 8).toNat = f)
-    (h : s + f < 4) : (rbxS.eval env).toNat = 25 * (s + f) := by
-  unfold rbxS
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_mul, hs, hf,
-    BitVec.toNat_ofNat]
-  omega
+theorem add_lo (a b : EW) : a.c0.toBitVec ^^^ b.c0.toBitVec = (a + b).c0.toBitVec := by
+  change _ = (a.c0 ^^^ b.c0).toBitVec
+  rw [UInt64.toBitVec_xor]
 
-/-- A product's row: `25 (first + segment) + j / 64`. -/
-theorem rowS_eval {a j : Nat} (h14 : (env.regs .rbx).toNat = a) (h15 : (env.regs .r13).toNat = j)
-    (ha : a < 2 ^ 32) (hj : j < 2 ^ 32) : (rowS.eval env).toNat = a + j / 64 := by
-  unfold rowS
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, h14,
-    show shiftCount .W64 (BitVec.ofNat 64 6) = 6 by decide]
-  rw [show ((env.regs .r13).ushiftRight 6).toNat = j / 64 by
-    rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, h15, Nat.shiftRight_eq_div_pow]]
-  omega
-
-omit [Labels] in
-theorem and63 (y : Nat) : (y &&& 63) = y % 64 := by
-  rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-
-/-- A product's offset in its row: `16 (j % 64)`. -/
-theorem colS_eval {j : Nat} (h15 : (env.regs .r13).toNat = j) :
-    (colS.eval env).toNat = 16 * (j % 64) := by
-  unfold colS
-  simp only [Sym.eval, BinOp.apply, UnOp.apply, toNat_ext, show shiftCount .W32 (BitVec.ofNat 64 4) = 4
-    by decide]
-  rw [BitVec.toNat_shiftLeft, low, BitVec.toNat_setWidth, toNat_ext, BitVec.toNat_and, low,
-    BitVec.toNat_setWidth, toNat_ext, low, BitVec.toNat_setWidth, h15, low, BitVec.toNat_setWidth,
-    BitVec.toNat_ofNat]
-  simp only [Width.bits]
-  rw [show 63 % 2 ^ 64 % 2 ^ 32 = 63 from rfl, and63, Nat.shiftLeft_eq]
-  omega
+theorem add_hi (a b : EW) : a.c1.toBitVec ^^^ b.c1.toBitVec = (a + b).c1.toBitVec := by
+  change _ = (a.c1 ^^^ b.c1).toBitVec
+  rw [UInt64.toBitVec_xor]
 
 end
 

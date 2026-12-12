@@ -43,7 +43,7 @@ theorem natsOf_S [Labels] (hpre : BusLayoutPre L bl m0) {m : MachineData}
       (by decide))]
 
 /-- The offsets `stack_offsets` wrote. -/
-theorem offsAt_of [Labels] {d : Mem 64} (h : WordsAt d (fa m0 440) (natWords (O L bl m0).1)) :
+theorem offsAt_of [Labels] {d : Mem 64} (h : WordsAt d (fa m0 472) (natWords (O L bl m0).1)) :
     OffsAt d L bl m0 := fun j hj ↦ by
   have hsz : (O L bl m0).1.size = nf m0 + bl.length := by rw [size_so, fws_size]
   have h' := NativeRustcVm.WordsAt.getElem h (i := j) (by simp [natWords, hsz, hj])
@@ -66,27 +66,27 @@ theorem offsets_run (hp : Placed code k)
   obtain ⟨hpc, hfr, hregs, hx21, hsz⟩ := hD
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 1840 ≤ busLayoutStack := by decide
-  have hF' : 1840 ≤ m0.regs.SP.toNat := by omega
+  have hF : 1968 ≤ busLayoutStack := by decide
+  have hF' : 1968 ≤ m0.regs.SP.toNat := by omega
   have hn := pre_n hpre
-  have hle : 1840 + stackOffsetsStack ≤ busLayoutStack := le_refl _
+  have hle : 1968 + stackOffsetsStack ≤ busLayoutStack := le_refl _
   -- `b9`: `memset` of the offsets.
-  have hwf := Bus.wf_frame (F := 1840) hS hF hfr.kept
+  have hwf := Bus.wf_frame (F := 1968) hS hF hfr.kept
   have hm := Bus.match_frame (m := st.data) hS hF rfl hfr.sp
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hfr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have K1 : Bus.KeepRegs [.X19, .X20, .X21] st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
-  have e0 : st1.data.regs.X0.toBitVec = fa m0 440 := by
+  have e0 : st1.data.regs.X0.toBitVec = fa m0 472 := by
     rw [show st1.data.regs.X0 = st1.data.regs.getXReg .X0 from rfl, hm1.regs .X0 _ rfl]; rfl
-  have e2 : st1.data.regs.X2.toNat = 432 := by
+  have e2 : st1.data.regs.X2.toNat = 464 := by
     rw [show st1.data.regs.X2 = st1.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       hm1.regs .X2 _ rfl]; rfl
-  have e22 : (st1.data.regs.getXReg .X22).toBitVec = fa m0 440 := by rw [hm1.regs .X22 _ rfl]; rfl
-  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 1840 := base_toNat hF'
+  have e22 : (st1.data.regs.getXReg .X22).toBitVec = fa m0 472 := by rw [hm1.regs .X22 _ rfl]; rfl
+  have hfb : (fb m0).toNat = m0.regs.SP.toNat - 1968 := base_toNat hF'
   have hlt := m0.regs.SP.toNat_lt
-  have h440 : (fa m0 440).toNat = (fb m0).toNat + 440 := NativeRustcVm.toNat_add_ofNat (by omega)
-  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 440) 432)
+  have h440 : (fa m0 472).toNat = (fb m0).toNat + 472 := NativeRustcVm.toNat_add_ofNat (by omega)
+  refine Fr.callW hfr1 keep_callee hms (W := InRange (fa m0 472) 464)
     (fun m' h ↦ ⟨by rw [← e0, ← e2]; exact h.2.2.1, h.2.2.2⟩)
     (fun q hq ↦ .inl (inRange_local hN hF (by omega) hq))
     (fun p hp' i hi ↦ slot_not_local hF' (by revert p; decide) (by
@@ -96,13 +96,13 @@ theorem offsets_run (hp : Placed code k)
         exact hfr1.kept _ ((Bus.frame_mapped hS hF).1 _ (by omega)),
       by unfold NoWrap; rw [e0, e2, h440]; omega⟩ fun m2 hfr2 hq2 hcs2 ↦ ?_
   have K2 : Bus.KeepRegs [.X19, .X20, .X21, .X22] st1.data m2 := Bus.KeepRegs.of_call hcs2 rfl
-  have hs2 : SameOutside st1.data.dmem m2.dmem (InRange (fa m0 440) 432) := by
+  have hs2 : SameOutside st1.data.dmem m2.dmem (InRange (fa m0 472) 464) := by
     rw [← e0, ← e2]; exact hq2.2.2.1
   have hsz2 : SizesAt m2.dmem L bl m0 (nf m0 + bl.length) := fun j hj ↦
     word_keep hs2 (fun i hi ↦ frame_out hF' (by omega) (by omega) (.inl (by omega)))
       (by rw [hd1]; exact hsz j hj)
   -- `b10`: `stack_offsets` of the sizes.
-  have hwf2 := Bus.wf_frame (F := 1840) hS hF hfr2.kept
+  have hwf2 := Bus.wf_frame (F := 1968) hS hF hfr2.kept
   have hm2 := Bus.match_frame (m := m2) hS hF rfl hfr2.sp
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf2 rfl hm2
     fun st3 hm3 hpc3 ↦ ?_
@@ -114,25 +114,25 @@ theorem offsets_run (hp : Placed code k)
   have e3x1 : st3.data.regs.X1.toNat = nf m0 + bl.length := by
     rw [show st3.data.regs.X1 = st3.data.regs.getXReg .X1 from rfl, mov_reg (r' := .X21) hm3 rfl,
       K2 .X21 (by simp), K1 .X21 (by simp), hx21]
-  have e3x2 : st3.data.regs.X2.toBitVec = fa m0 440 := by
+  have e3x2 : st3.data.regs.X2.toBitVec = fa m0 472 := by
     rw [show st3.data.regs.X2 = st3.data.regs.getXReg .X2 from rfl, hm3.regs .X2 _ rfl]; rfl
-  have e3x3 : st3.data.regs.X3.toNat = 54 := by
+  have e3x3 : st3.data.regs.X3.toNat = 58 := by
     rw [show st3.data.regs.X3 = st3.data.regs.getXReg .X3 from rfl, ← UInt64.toNat_toBitVec,
       hm3.regs .X3 _ rfl]; rfl
   have e3x23 : (st3.data.regs.getXReg .X23).toBitVec = fa m0 8 := by rw [hm3.regs .X23 _ rfl]; rfl
-  have hl8 := Bus.local_ok (F := 1840) (N' := stackOffsetsStack) (o := 8)
+  have hl8 := Bus.local_ok (F := 1968) (N' := stackOffsetsStack) (o := 8)
     (n := 8 * (nf m0 + bl.length)) hS hle (by omega) hfr3.kept hfr3.sp
-  have hl440 := Bus.local_ok (F := 1840) (N' := stackOffsetsStack) (o := 440) (n := 432) hS hle
+  have hl440 := Bus.local_ok (F := 1968) (N' := stackOffsetsStack) (o := 472) (n := 464) hS hle
     (by omega) hfr3.kept hfr3.sp
   have hpre3 : StackOffsetsPre st3.data := by
     simp only [StackOffsetsPre, e3x0, e3x1, e3x2, e3x3]
-    refine ⟨hfr3.stackOk hS rfl hle, by unfold columnCountW; omega, hl8.1, hl8.2, hl440.1, hl440.2,
+    refine ⟨hfr3.stackOk hS rfl hle, by omega, hl8.1, hl8.2, hl440.1, hl440.2,
       ?_⟩
     unfold Apart
     have h8 : (fa m0 8).toNat = (fb m0).toNat + 8 := NativeRustcVm.toNat_add_ofNat (by omega)
     rw [h8, h440]
     omega
-  refine Fr.leafIn hfr3 hN hle (by omega : 440 + 432 ≤ 1840) keep_callee
+  refine Fr.leafIn hfr3 hN hle (by omega : 472 + 464 ≤ 1968) keep_callee
     (fun p hp' ↦ ⟨slots_le p hp', .inr (by revert p; decide)⟩) (outs_frame hpre) hso hpc3 hpre3
     (fun m' h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.1 fun q hq ↦ hq.elim
       (fun h' ↦ .inr (.inl (by rw [e3x2, e3x3] at h'; exact h'))) .inl, h.2.2⟩)
@@ -142,7 +142,7 @@ theorem offsets_run (hp : Placed code k)
   obtain ⟨hres, hch4, -⟩ := hq4
   rw [hnats] at hres
   simp only [e3x1, e3x3, e3x2] at hres hch4
-  have hfit : nf m0 + bl.length ≤ 54 ∧ OffsetsFit (S L bl m0).toArray :=
+  have hfit : nf m0 + bl.length ≤ 58 ∧ OffsetsFit (S L bl m0).toArray :=
     ⟨hn, offsetsFit (pre_S_le hpre) (by rw [S_length]; exact hn)⟩
   rw [ite_eq_left_of_eq_true _ _ (eq_true hfit)] at hres
   obtain ⟨hx0, hx1, hoffs⟩ := hres
@@ -165,7 +165,7 @@ theorem offsets_run (hp : Placed code k)
     rw [eval_eq_lit _ _ _ .X0 (by decide), show m4.regs.getXReg .X0 = 1 from hx0]
     rfl)
   -- `b12`: the depth, the layout cleared.
-  have hwf6 := Bus.wf_frame (F := 1840) hS hF hfr5.kept
+  have hwf6 := Bus.wf_frame (F := 1968) hS hF hfr5.kept
   have hm6 := Bus.match_frame (m := st5.data) hS hF rfl hfr5.sp
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf6 hpc5' hm6
     fun st6 hm6' hpc6 ↦ ?_
@@ -177,14 +177,14 @@ theorem offsets_run (hp : Placed code k)
     frm_block hN hfr5 hm6 hm6' hwf6 rfl (ofBlock_keep (by decide)) (by decide) hall
   have K6 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X23] st5.data st6.data :=
     Bus.KeepRegs.of_block hm6' rfl
-  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 872 → WordAt m4.dmem (fa m0 o) w →
+  have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 936 → WordAt m4.dmem (fa m0 o) w →
       WordAt st6.data.dmem (fa m0 o) w :=
     fun ho h ↦ keep_out hm6' hwf6 rfl hF' (by decide) (by decide) hall (by omega) (.inl ho)
       (by rw [Env.ofMachine_mem0, hd5]; exact h)
   have hpart : Part st6.data.dmem L bl m0 0 := by
     refine ⟨?_, ?_, fun j hj ↦ absurd hj (by omega), fun j hj ↦ absurd hj (by omega)⟩
-    · have h := Bus.wordAt_write hm6' (r := 0) (o := 872) rfl (by omega) hdep
-      rw [show UInt64.ofBitVec ((Sym.reg .X1).eval (Env.ofMachine st5.data [(fb m0, 1840)])) =
+    · have h := Bus.wordAt_write hm6' (r := 0) (o := 936) rfl (by omega) hdep
+      rw [show UInt64.ofBitVec ((Sym.reg .X1).eval (Env.ofMachine st5.data [(fb m0, 1968)])) =
           (O L bl m0).2.toUInt64 by
         apply UInt64.toNat_inj.mp
         rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (pre_depth_lt hpre)]
@@ -192,7 +192,7 @@ theorem offsets_run (hp : Placed code k)
         rw [UInt64.toNat_toBitVec, K5 .X1 (by simp)]
         exact hx1] at h
       exact h
-    · have h := Bus.wordAt_write hm6' (r := 0) (o := 936) rfl (by omega) hct
+    · have h := Bus.wordAt_write hm6' (r := 0) (o := 1000) rfl (by omega) hct
       rw [Nat.zero_sub]
       exact h
   simp only [PcOk] at hpc6

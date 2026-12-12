@@ -37,14 +37,14 @@ registers and SP kept. -/
 
 /-- The environment between calls: the frame (region 0) and the work header (region 1). -/
 @[expose] def envOf (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 112, 112), (m0.regs.X4.toBitVec, 80)]
+  Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128), (m0.regs.X4.toBitVec, 80)]
 
 theorem frame_toNat (g : Geo a m0) :
-    (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat = m0.regs.SP.toBitVec.toNat - 112 :=
+    (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat = m0.regs.SP.toBitVec.toNat - 128 :=
   toNat_subAddr (by have := g.s; omega)
 
 theorem At.frameMapped (h : At m0 st) (g : Geo a m0) :
-    Mapped st.dmem (m0.regs.SP.toBitVec - BitVec.ofNat 64 112) 112 := by
+    Mapped st.dmem (m0.regs.SP.toBitVec - BitVec.ofNat 64 128) 128 := by
   have hs := g.s
   have hsl := m0.regs.SP.toBitVec.isLt
   have hsb : (stackBelow m0 verifyExecutionStack).toNat = m0.regs.SP.toBitVec.toNat - 18416 :=
@@ -61,15 +61,15 @@ theorem At.env (h : At m0 st) (g : Geo a m0) : (envOf m0 st).WF ∧ Match (envOf
   have hal := g.al
   have := g.wS
   have := g.wN
-  refine ⟨Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat + 112 ≤
+  refine ⟨Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
       2 ^ 64 by rw [hF]; omega⟩,
       ⟨h.mapped (Mapped.within (a' := m0.regs.X4.toBitVec) (n' := 80) g.mW (by omega) le_rfl
         (by omega)),
         show m0.regs.X4.toBitVec.toNat + 80 ≤ 2 ^ 64 by omega⟩,
-      trivial⟩ (List.pairwise_pair.mpr (show (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat + 112 ≤
+      trivial⟩ (List.pairwise_pair.mpr (show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
         m0.regs.X4.toBitVec.toNat ∨ m0.regs.X4.toBitVec.toNat + 80 ≤
-        (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat by rw [hF]; omega)),
-    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat % 16 = 0 by
+        (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat by rw [hF]; omega)),
+    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat % 16 = 0 by
       rw [hF]; omega, rfl, fun h ↦ absurd h (by decide),
       trivial⟩ (show st.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
       ⟨show (st.regs.getXReg .X20).toBitVec = _ + BitVec.ofInt 64 0 by
@@ -81,7 +81,7 @@ theorem At.env (h : At m0 st) (g : Geo a m0) : (envOf m0 st).WF ∧ Match (envOf
 theorem At.blockW (h : At m0 st) (g : Geo a m0) {st' : MachineData} {S₁ : SState}
     (hm : Match (envOf m0 st) S₁ st') (hk : keepsRegs callS S₁ kept = true)
     (hW : ∀ p, Written (envOf m0 st) S₁ p → Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 112 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
     At m0 st' := by
   obtain ⟨hwf, hm₀⟩ := h.env g
   have hk' := hk
@@ -193,13 +193,13 @@ theorem exitRet (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At 
   have hsl := m0.regs.SP.toBitVec.isLt
   have hF := frame_toNat g
   have hal := g.al
-  have hwf : (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 112, 112)]).WF :=
-    Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat + 112 ≤
+  have hwf : (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128)]).WF :=
+    Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
       2 ^ 64 by rw [hF]; omega⟩, trivial⟩
       (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 112, 112)]) frameS
+  have hm : Match (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128)]) frameS
       st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 112).toNat % 16 = 0 by
+    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat % 16 = 0 by
       rw [hF]; omega, trivial⟩
       (show st.data.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
       trivial trivial trivial trivial

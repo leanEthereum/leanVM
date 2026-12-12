@@ -4,10 +4,9 @@ public import NativeRustcVmArm.Code.Vm.TableColumnClaims.Names
 public import NativeRustcVmArm.Tables.ColumnClaims.Loop
 
 /-!
-# `table_column_claims`: each table's loop blocks
+# Placement of the six column scans
 
-`lb0` to `lb5`: each table's head, body and after-call blocks at their places in the code
-(`LB`), with what the executor says of them.
+Each scan has the same six stages. The last uses a different set of registers because X20 is then available for the point pointer.
 -/
 
 namespace NativeRustcVmArm.Tables.ColumnClaims
@@ -20,200 +19,179 @@ set_option Elab.async false
 
 variable [Host] {k : Nat}
 
-/-- Table `0`'s loop: `b1`, `b2`, `b3`; `b4` after it, `b5` the next table's. -/
-def lb0 (hp : Placed code k) : LB k R04 where
-  H := b1
-  B := b2
-  A := b3
-  jH := 20
-  jN := 34
-  jF := 33
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_3
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_1
-  cA := .bit .W32 (.reg .X0) 0
-  inH := b1_in_code.trans hp.1 (by simp [b1])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b1_length, NativeRustcVmArm.Vm.TableColumnClaims.b1Length]; exact b2_in_code.trans hp.1 (by simp [b2])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b1_length, NativeRustcVmArm.Vm.TableColumnClaims.b1Length, NativeRustcVmArm.Vm.TableColumnClaims.b2_length, NativeRustcVmArm.Vm.TableColumnClaims.b2Length]
-    exact b3_in_code.trans hp.1 (by simp [b3])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b1_length, NativeRustcVmArm.Vm.TableColumnClaims.b1Length, NativeRustcVmArm.Vm.TableColumnClaims.b2_length, NativeRustcVmArm.Vm.TableColumnClaims.b2Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b3_length, NativeRustcVmArm.Vm.TableColumnClaims.b3Length]
-  runH := by rw [Bus.after_eq run_b1]; exact run_b1
-  runB := by
-    show exec b2 bodyS = some (Bus.after b2 bodyS, _)
-    rw [Bus.after_eq run_b2]; exact run_b2
-  runA := by rw [Bus.after_eq run_b3]; exact run_b3
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b5Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_3_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b1Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_1_at
-  okH := by rw [Bus.after_eq run_b1]; decide
-  okB := by rw [show bodyOf R04.a = bodyS from rfl, Bus.after_eq run_b2]; decide
-  okA := by rw [Bus.after_eq run_b3]; decide
-  kB := by decide
-  saved := by decide
-  evalA _ := rfl
+/-- Table 0's scan. -/
+def lb0 (hp : Placed code k) : LB k R04 0 b5Offset b8Offset where
+  jf := b3Offset
+  jp := b2Offset
+  ja := b4Offset
+  jv := b6Offset
+  jl := b7Offset
+  ls := label_4
+  lp := label_2
+  la := label_3
+  le := label_6
+  scan := Window.ofRun hp b5_in_code (by decide) run_b5 (by decide)
+  flag := Window.ofRun hp b6_in_code (by decide) run_b6 (by decide)
+  skip := Window.ofRun hp b7_in_code (by decide) run_b7 (by decide)
+  push := Window.ofRun hp b2_in_code (by decide) run_b2 (by decide)
+  result := Window.ofRun hp b3_in_code (by decide) run_b3 (by decide)
+  advance := Window.ofRun hp b4_in_code (by decide) run_b4 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b5]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b6]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b7]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b2]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b3]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b4]; decide
+  callee := by decide
+  labelScan := hp.label (j := b5Offset) label_4_at
+  labelPush := hp.label (j := b2Offset) label_2_at
+  labelAdvance := hp.label (j := b4Offset) label_3_at
+  labelEnd := hp.label (j := b8Offset) label_6_at
 
-/-- Table `1`'s loop: `b6`, `b7`, `b8`; `b9` after it, `b10` the next table's. -/
-def lb1 (hp : Placed code k) : LB k R04 where
-  H := b6
-  B := b7
-  A := b8
-  jH := 48
-  jN := 62
-  jF := 61
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_6
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_4
-  cA := .bit .W32 (.reg .X0) 0
-  inH := b6_in_code.trans hp.1 (by simp [b6])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b6_length, NativeRustcVmArm.Vm.TableColumnClaims.b6Length]; exact b7_in_code.trans hp.1 (by simp [b7])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b6_length, NativeRustcVmArm.Vm.TableColumnClaims.b6Length, NativeRustcVmArm.Vm.TableColumnClaims.b7_length, NativeRustcVmArm.Vm.TableColumnClaims.b7Length]
-    exact b8_in_code.trans hp.1 (by simp [b8])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b6_length, NativeRustcVmArm.Vm.TableColumnClaims.b6Length, NativeRustcVmArm.Vm.TableColumnClaims.b7_length, NativeRustcVmArm.Vm.TableColumnClaims.b7Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b8_length, NativeRustcVmArm.Vm.TableColumnClaims.b8Length]
-  runH := by rw [Bus.after_eq run_b6]; exact run_b6
-  runB := by
-    show exec b7 bodyS = some (Bus.after b7 bodyS, _)
-    rw [Bus.after_eq run_b7]; exact run_b7
-  runA := by rw [Bus.after_eq run_b8]; exact run_b8
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b10Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_6_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b6Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_4_at
-  okH := by rw [Bus.after_eq run_b6]; decide
-  okB := by rw [show bodyOf R04.a = bodyS from rfl, Bus.after_eq run_b7]; decide
-  okA := by rw [Bus.after_eq run_b8]; decide
-  kB := by decide
-  saved := by decide
-  evalA _ := rfl
+/-- Table 1's scan. -/
+def lb1 (hp : Placed code k) : LB k R04 1 b13Offset b16Offset where
+  jf := b11Offset
+  jp := b10Offset
+  ja := b12Offset
+  jv := b14Offset
+  jl := b15Offset
+  ls := label_10
+  lp := label_8
+  la := label_9
+  le := label_12
+  scan := Window.ofRun hp b13_in_code (by decide) run_b13 (by decide)
+  flag := Window.ofRun hp b14_in_code (by decide) run_b14 (by decide)
+  skip := Window.ofRun hp b15_in_code (by decide) run_b15 (by decide)
+  push := Window.ofRun hp b10_in_code (by decide) run_b10 (by decide)
+  result := Window.ofRun hp b11_in_code (by decide) run_b11 (by decide)
+  advance := Window.ofRun hp b12_in_code (by decide) run_b12 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b13]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b14]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b15]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b10]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b11]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b12]; decide
+  callee := by decide
+  labelScan := hp.label (j := b13Offset) label_10_at
+  labelPush := hp.label (j := b10Offset) label_8_at
+  labelAdvance := hp.label (j := b12Offset) label_9_at
+  labelEnd := hp.label (j := b16Offset) label_12_at
 
-/-- Table `2`'s loop: `b11`, `b12`, `b13`; `b14` after it, `b15` the next table's. -/
-def lb2 (hp : Placed code k) : LB k R04 where
-  H := b11
-  B := b12
-  A := b13
-  jH := 77
-  jN := 91
-  jF := 90
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_9
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_7
-  cA := .bit .W32 (.reg .X0) 0
-  inH := b11_in_code.trans hp.1 (by simp [b11])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b11_length, NativeRustcVmArm.Vm.TableColumnClaims.b11Length]; exact b12_in_code.trans hp.1 (by simp [b12])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b11_length, NativeRustcVmArm.Vm.TableColumnClaims.b11Length, NativeRustcVmArm.Vm.TableColumnClaims.b12_length, NativeRustcVmArm.Vm.TableColumnClaims.b12Length]
-    exact b13_in_code.trans hp.1 (by simp [b13])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b11_length, NativeRustcVmArm.Vm.TableColumnClaims.b11Length, NativeRustcVmArm.Vm.TableColumnClaims.b12_length, NativeRustcVmArm.Vm.TableColumnClaims.b12Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b13_length, NativeRustcVmArm.Vm.TableColumnClaims.b13Length]
-  runH := by rw [Bus.after_eq run_b11]; exact run_b11
-  runB := by
-    show exec b12 bodyS = some (Bus.after b12 bodyS, _)
-    rw [Bus.after_eq run_b12]; exact run_b12
-  runA := by rw [Bus.after_eq run_b13]; exact run_b13
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b15Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_9_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b11Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_7_at
-  okH := by rw [Bus.after_eq run_b11]; decide
-  okB := by rw [show bodyOf R04.a = bodyS from rfl, Bus.after_eq run_b12]; decide
-  okA := by rw [Bus.after_eq run_b13]; decide
-  kB := by decide
-  saved := by decide
-  evalA _ := rfl
+/-- Table 2's scan. -/
+def lb2 (hp : Placed code k) : LB k R04 2 b21Offset b24Offset where
+  jf := b19Offset
+  jp := b18Offset
+  ja := b20Offset
+  jv := b22Offset
+  jl := b23Offset
+  ls := label_16
+  lp := label_14
+  la := label_15
+  le := label_18
+  scan := Window.ofRun hp b21_in_code (by decide) run_b21 (by decide)
+  flag := Window.ofRun hp b22_in_code (by decide) run_b22 (by decide)
+  skip := Window.ofRun hp b23_in_code (by decide) run_b23 (by decide)
+  push := Window.ofRun hp b18_in_code (by decide) run_b18 (by decide)
+  result := Window.ofRun hp b19_in_code (by decide) run_b19 (by decide)
+  advance := Window.ofRun hp b20_in_code (by decide) run_b20 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b21]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b22]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b23]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b18]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b19]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b20]; decide
+  callee := by decide
+  labelScan := hp.label (j := b21Offset) label_16_at
+  labelPush := hp.label (j := b18Offset) label_14_at
+  labelAdvance := hp.label (j := b20Offset) label_15_at
+  labelEnd := hp.label (j := b24Offset) label_18_at
 
-/-- Table `3`'s loop: `b16`, `b17`, `b18`; `b19` after it, `b20` the next table's. -/
-def lb3 (hp : Placed code k) : LB k R04 where
-  H := b16
-  B := b17
-  A := b18
-  jH := 107
-  jN := 121
-  jF := 120
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_12
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_10
-  cA := .bit .W32 (.reg .X0) 0
-  inH := b16_in_code.trans hp.1 (by simp [b16])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b16_length, NativeRustcVmArm.Vm.TableColumnClaims.b16Length]; exact b17_in_code.trans hp.1 (by simp [b17])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b16_length, NativeRustcVmArm.Vm.TableColumnClaims.b16Length, NativeRustcVmArm.Vm.TableColumnClaims.b17_length, NativeRustcVmArm.Vm.TableColumnClaims.b17Length]
-    exact b18_in_code.trans hp.1 (by simp [b18])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b16_length, NativeRustcVmArm.Vm.TableColumnClaims.b16Length, NativeRustcVmArm.Vm.TableColumnClaims.b17_length, NativeRustcVmArm.Vm.TableColumnClaims.b17Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b18_length, NativeRustcVmArm.Vm.TableColumnClaims.b18Length]
-  runH := by rw [Bus.after_eq run_b16]; exact run_b16
-  runB := by
-    show exec b17 bodyS = some (Bus.after b17 bodyS, _)
-    rw [Bus.after_eq run_b17]; exact run_b17
-  runA := by rw [Bus.after_eq run_b18]; exact run_b18
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b20Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_12_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b16Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_10_at
-  okH := by rw [Bus.after_eq run_b16]; decide
-  okB := by rw [show bodyOf R04.a = bodyS from rfl, Bus.after_eq run_b17]; decide
-  okA := by rw [Bus.after_eq run_b18]; decide
-  kB := by decide
-  saved := by decide
-  evalA _ := rfl
+/-- Table 3's scan. -/
+def lb3 (hp : Placed code k) : LB k R04 3 b29Offset b32Offset where
+  jf := b27Offset
+  jp := b26Offset
+  ja := b28Offset
+  jv := b30Offset
+  jl := b31Offset
+  ls := label_22
+  lp := label_20
+  la := label_21
+  le := label_24
+  scan := Window.ofRun hp b29_in_code (by decide) run_b29 (by decide)
+  flag := Window.ofRun hp b30_in_code (by decide) run_b30 (by decide)
+  skip := Window.ofRun hp b31_in_code (by decide) run_b31 (by decide)
+  push := Window.ofRun hp b26_in_code (by decide) run_b26 (by decide)
+  result := Window.ofRun hp b27_in_code (by decide) run_b27 (by decide)
+  advance := Window.ofRun hp b28_in_code (by decide) run_b28 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b29]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b30]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b31]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b26]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b27]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b28]; decide
+  callee := by decide
+  labelScan := hp.label (j := b29Offset) label_22_at
+  labelPush := hp.label (j := b26Offset) label_20_at
+  labelAdvance := hp.label (j := b28Offset) label_21_at
+  labelEnd := hp.label (j := b32Offset) label_24_at
 
-/-- Table `4`'s loop: `b21`, `b22`, `b23`; `b24` after it (the failure), `b26` the next
-table's. -/
-def lb4 (hp : Placed code k) : LB k R04 where
-  H := b21
-  B := b22
-  A := b23
-  jH := 137
-  jN := 158
-  jF := 150
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_17
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_13
-  cA := .bit .W32 (.reg .X0) 0
-  inH := b21_in_code.trans hp.1 (by simp [b21])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b21_length, NativeRustcVmArm.Vm.TableColumnClaims.b21Length]; exact b22_in_code.trans hp.1 (by simp [b22])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b21_length, NativeRustcVmArm.Vm.TableColumnClaims.b21Length, NativeRustcVmArm.Vm.TableColumnClaims.b22_length, NativeRustcVmArm.Vm.TableColumnClaims.b22Length]
-    exact b23_in_code.trans hp.1 (by simp [b23])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b21_length, NativeRustcVmArm.Vm.TableColumnClaims.b21Length, NativeRustcVmArm.Vm.TableColumnClaims.b22_length, NativeRustcVmArm.Vm.TableColumnClaims.b22Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b23_length, NativeRustcVmArm.Vm.TableColumnClaims.b23Length]
-  runH := by rw [Bus.after_eq run_b21]; exact run_b21
-  runB := by
-    show exec b22 bodyS = some (Bus.after b22 bodyS, _)
-    rw [Bus.after_eq run_b22]; exact run_b22
-  runA := by rw [Bus.after_eq run_b23]; exact run_b23
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b26Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_17_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b21Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_13_at
-  okH := by rw [Bus.after_eq run_b21]; decide
-  okB := by rw [show bodyOf R04.a = bodyS from rfl, Bus.after_eq run_b22]; decide
-  okA := by rw [Bus.after_eq run_b23]; decide
-  kB := by decide
-  saved := by decide
-  evalA _ := rfl
+/-- Table 4's scan. -/
+def lb4 (hp : Placed code k) : LB k R04 4 b37Offset b40Offset where
+  jf := b35Offset
+  jp := b34Offset
+  ja := b36Offset
+  jv := b38Offset
+  jl := b39Offset
+  ls := label_28
+  lp := label_26
+  la := label_27
+  le := label_30
+  scan := Window.ofRun hp b37_in_code (by decide) run_b37 (by decide)
+  flag := Window.ofRun hp b38_in_code (by decide) run_b38 (by decide)
+  skip := Window.ofRun hp b39_in_code (by decide) run_b39 (by decide)
+  push := Window.ofRun hp b34_in_code (by decide) run_b34 (by decide)
+  result := Window.ofRun hp b35_in_code (by decide) run_b35 (by decide)
+  advance := Window.ofRun hp b36_in_code (by decide) run_b36 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b37]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R04, Bus.after_eq run_b38]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b39]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b34]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b35]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b36]; decide
+  callee := by decide
+  labelScan := hp.label (j := b37Offset) label_28_at
+  labelPush := hp.label (j := b34Offset) label_26_at
+  labelAdvance := hp.label (j := b36Offset) label_27_at
+  labelEnd := hp.label (j := b40Offset) label_30_at
 
-/-- Table `5`'s loop: `b27`, `b28`, `b29` (X0 zeroed); `b30` after it, `b31` the success. -/
-def lb5 (hp : Placed code k) : LB k R5 where
-  H := b27
-  B := b28
-  A := b29
-  jH := 174
-  jN := 190
-  jF := 189
-  lN := NativeRustcVmArm.Vm.TableColumnClaims.label_20
-  lH := NativeRustcVmArm.Vm.TableColumnClaims.label_18
-  cA := .bit .W32 (.un .trunc .W32 (.reg .X0)) 0
-  inH := b27_in_code.trans hp.1 (by simp [b27])
-  inB := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b27_length, NativeRustcVmArm.Vm.TableColumnClaims.b27Length]; exact b28_in_code.trans hp.1 (by simp [b28])
-  inA := by
-    rw [NativeRustcVmArm.Vm.TableColumnClaims.b27_length, NativeRustcVmArm.Vm.TableColumnClaims.b27Length, NativeRustcVmArm.Vm.TableColumnClaims.b28_length, NativeRustcVmArm.Vm.TableColumnClaims.b28Length]
-    exact b29_in_code.trans hp.1 (by simp [b29])
-  fA := by rw [NativeRustcVmArm.Vm.TableColumnClaims.b27_length, NativeRustcVmArm.Vm.TableColumnClaims.b27Length, NativeRustcVmArm.Vm.TableColumnClaims.b28_length, NativeRustcVmArm.Vm.TableColumnClaims.b28Length,
-    NativeRustcVmArm.Vm.TableColumnClaims.b29_length, NativeRustcVmArm.Vm.TableColumnClaims.b29Length]
-  runH := by rw [Bus.after_eq run_b27]; exact run_b27
-  runB := by
-    show exec b28 bodyS5 = some (Bus.after b28 bodyS5, _)
-    rw [Bus.after_eq run_b28]; exact run_b28
-  runA := by rw [Bus.after_eq run_b29]; exact run_b29
-  lblN := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b31Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_20_at
-  lblH := hp.label (j := NativeRustcVmArm.Vm.TableColumnClaims.b27Offset) NativeRustcVmArm.Vm.TableColumnClaims.label_18_at
-  okH := by rw [Bus.after_eq run_b27]; decide
-  okB := by rw [show bodyOf R5.a = bodyS5 from rfl, Bus.after_eq run_b28]; decide
-  okA := by rw [Bus.after_eq run_b29]; decide
-  kB := by decide
-  saved := by decide
-  evalA env := by
-    show (low .W32 (UnOp.apply .trunc .W32 (env.regs .X0))).getLsbD 0 = _
-    rw [UnOp.apply, low_ext]
+/-- Table 5's scan. -/
+def lb5 (hp : Placed code k) : LB k R5 5 b45Offset b48Offset where
+  jf := b43Offset
+  jp := b42Offset
+  ja := b44Offset
+  jv := b46Offset
+  jl := b47Offset
+  ls := label_34
+  lp := label_32
+  la := label_33
+  le := label_36
+  scan := Window.ofRun hp b45_in_code (by decide) run_b45 (by decide)
+  flag := Window.ofRun hp b46_in_code (by decide) run_b46 (by decide)
+  skip := Window.ofRun hp b47_in_code (by decide) run_b47 (by decide)
+  push := Window.ofRun hp b42_in_code (by decide) run_b42 (by decide)
+  result := Window.ofRun hp b43_in_code (by decide) run_b43 (by decide)
+  advance := Window.ofRun hp b44_in_code (by decide) run_b44 (by decide)
+  scanOk := by simp only [Window.result, Window.ofRun, R5, Bus.after_eq run_b45]; decide
+  flagOk := by simp only [Window.result, Window.ofRun, R5, Bus.after_eq run_b46]; decide
+  skipOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b47]; decide
+  pushOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b42]; decide
+  resultOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b43]; decide
+  advanceOk := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b44]; decide
+  callee := by decide
+  labelScan := hp.label (j := b45Offset) label_34_at
+  labelPush := hp.label (j := b42Offset) label_32_at
+  labelAdvance := hp.label (j := b44Offset) label_33_at
+  labelEnd := hp.label (j := b48Offset) label_36_at
 
 end
 

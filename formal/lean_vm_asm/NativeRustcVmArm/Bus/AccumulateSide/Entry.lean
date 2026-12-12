@@ -31,9 +31,9 @@ abbrev rsA (m0 : MachineData) : List (BitVec 64 × Nat) := [(base m0 F, F + 72)]
 
 /-- The stack arguments' words. -/
 def DArgs : List (Sym × Nat) :=
-  [(.load 0 12096 8, 16), (.load 0 12104 8, 8), (.load 0 12112 8, 9), (.load 0 12120 8, 10),
-    (.load 0 12128 8, 11), (.load 0 12136 8, 12), (.load 0 12144 8, 13), (.load 0 12152 8, 14),
-    (.load 0 12160 8, 15)]
+  [(.load 0 11824 8, 16), (.load 0 11832 8, 8), (.load 0 11840 8, 9), (.load 0 11848 8, 10),
+    (.load 0 11856 8, 11), (.load 0 11864 8, 12), (.load 0 11872 8, 13), (.load 0 11880 8, 14),
+    (.load 0 11888 8, 15)]
 
 /-- The entry: the argument registers, the stack arguments, the side layout's base. -/
 def DE : List (Sym × Nat) :=
@@ -51,7 +51,7 @@ def DA : List (Sym × Nat) :=
 def DA' : List (Sym × Nat) := [(.reg .X20, 19), (.reg .X21, 18), (.reg .X22, 17)]
 
 theorem base_args (m0 : MachineData) (k : Nat) :
-    base m0 F + BitVec.ofNat 64 (12096 + k) = m0.regs.SP.toBitVec + BitVec.ofNat 64 k := by
+    base m0 F + BitVec.ofNat 64 (11824 + k) = m0.regs.SP.toBitVec + BitVec.ofNat 64 k := by
   rw [← NativeRustcVm.addr_add_add, base_add_eq]
 
 section
@@ -59,7 +59,7 @@ variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 theorem F_le (h : Pre L rows bl Fm SL m0) : F ≤ m0.regs.SP.toNat := by
-  have := h.stack.2.1; rw [N_eq] at this; show 12096 ≤ _; omega
+  have := h.stack.2.1; rw [N_eq] at this; show 11824 ≤ _; omega
 
 theorem N_le (h : Pre L rows bl Fm SL m0) : N ≤ m0.regs.SP.toNat := h.stack.2.1
 
@@ -74,7 +74,7 @@ omit [Labels] in
 theorem argLoad {st : MachineData} (rest : List (BitVec 64 × Nat)) (k : Nat)
     (hs : ∀ i < 8, st.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i)) =
       m0.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i))) (vars : Nat → BitVec 64) :
-    (Env.ofMachine st ((base m0 F, F + 72) :: rest) vars).load 0 (12096 + k) 8 =
+    (Env.ofMachine st ((base m0 F, F + 72) :: rest) vars).load 0 (11824 + k) 8 =
       (stackArg m0 k).toBitVec := by
   rw [load_eq_wordOf]
   simp only [Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some, Option.getD_some,
@@ -90,10 +90,10 @@ theorem holds_args_of {st : MachineData} (rest : List (BitVec 64 × Nat))
       st.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i)) =
         m0.dmem.get? (m0.regs.SP.toBitVec + BitVec.ofNat 64 (k + i))) :
     Holds ((base m0 F, F + 72) :: rest) (sv m0) DArgs st := by
-  have e : ∀ k, k + 8 ≤ 72 → tval ((base m0 F, F + 72) :: rest) st (.load 0 (12096 + k) 8) =
+  have e : ∀ k, k + 8 ≤ 72 → tval ((base m0 F, F + 72) :: rest) st (.load 0 (11824 + k) 8) =
       stackArg m0 k := fun k hk ↦ by
     unfold tval
-    show UInt64.ofBitVec ((Env.ofMachine st _).load 0 (12096 + k) 8) = _
+    show UInt64.ofBitVec ((Env.ofMachine st _).load 0 (11824 + k) 8) = _
     rw [argLoad rest k (hsame k hk)]
   intro p hp
   simp only [DArgs, List.mem_cons, List.mem_nil_iff, or_false] at hp
@@ -130,7 +130,7 @@ theorem mappedA (h : Pre L rows bl Fm SL m0) {d : DataMem} (hk : Kept m0.dmem d)
   have hb := base_toNat (m0 := m0) (F := F) hFl
   have hsp := sp_toNat m0
   have hNW := argsNW h
-  have hF : F = 12096 := rfl
+  have hF : F = 11824 := rfl
   refine ⟨fun i hi ↦ hk _ ?_, by unfold NoWrap; rw [hb]; omega⟩
   by_cases hi' : i < F
   · exact (Bus.frame_mapped h.stack (by decide)).1 i hi'

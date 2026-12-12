@@ -71,7 +71,7 @@ def sv : Nat → UInt64
   | 21 => (treeA m0 + knA SL m0 (cA SL m0)).c1
   | 22 => (onesF SL (ptA m0) SL.framework.size).c0
   | 23 => (onesF SL (ptA m0) SL.framework.size).c1
-  | 24 => .ofBitVec (reg m0 .rdx * 5928#64 + reg m0 .rsi)
+  | 24 => .ofBitVec (reg m0 .rdx * 5792#64 + reg m0 .rsi)
   | 25 => (16 * (reg m0 .r8).toNat).toUInt64
   | 26 => 8
   | 27 => 0
@@ -140,28 +140,32 @@ def FWb : List (Sym × Nat) := FWc ++ [(Lw 16, 2), (Lw 40, 4), (Lw 64, 20), (Lw 
 
 /-- After the prologue. -/
 def D0 : List (Sym × Nat) :=
-  [(Rg .rax, 11), (Rg .rdi, 13), (Rg .r8, 12), (Rg .rbp, 14), (Rg .r9, 26)] ++ FWa ++ Dl
+  [(Rg .rax, 11), (Rg .rdi, 13), (Rg .r9, 12), (Rg .rbx, 14), (Rg .r10, 26)] ++ FWa ++ Dl
 
 /-- The known part's frame words. -/
 def FK : List (Sym × Nat) := FWa ++ [(Lw 56, 17), (Lw 24, 19)] ++ Dl
 /-- The known part's head, but its loop values. -/
 def DKf : List (Sym × Nat) :=
-  [(Rg .rax, 11), (Rg .rdi, 13), (Rg .r8, 12), (Rg .r9, 26), (Rg .r12, 18)] ++ FK
+  [(Rg .rax, 11), (Rg .rdi, 13), (Rg .r9, 12), (Rg .r10, 26), (Rg .rbx, 14), (Rg .r12, 18)] ++ FK
 /-- The known part's loop values: the offset, the sum. -/
 def LK : List (Sym × Nat) := [(Rg .rbp, 32), (Rg .r15, 33), (Rg .r13, 34)]
 /-- The known part's head. -/
 def DK : List (Sym × Nat) := DKf ++ LK
 /-- After `b2a`, but `eq_above`'s arguments. -/
 def D2 : List (Sym × Nat) :=
-  [(Rg .rax, 11), (Rg .r8, 12), (Rg .r12, 18), (Rg .rcx, 7)] ++ LK ++ FK
+  [(Rg .rax, 11), (Rg .r9, 12), (Rg .r12, 18), (Rg .rcx, 7)] ++ LK ++ FK
 /-- `eq_above`'s arguments. -/
 def E2 : List (Sym × Nat) := [(Rg .rdi, 35), (Rg .rsi, 36), (Rg .rdx, 37)]
 /-- At `b2b`'s call. -/
 def DKc : List (Sym × Nat) :=
   [(Rg .r12, 18)] ++ LK ++ FK ++ [(Rg .rbx, 38), (Rg .r14, 39)]
 
+/-- The known part after preparing multiplication: the point length is restored in RBX. -/
+def DKm : List (Sym × Nat) :=
+  [(Rg .r12, 18)] ++ LK ++ FK ++ [(Rg .rbx, 14), (Rg .r14, 39)]
+
 /-- The ones' head (from `b6`). -/
-def D6 : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .r12, 18), (Rg .rbp, 14), (Rg .r13, 17)] ++ FWb ++ Dl
+def D6 : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .r12, 18), (Rg .r13, 17)] ++ FWb ++ Dl
 /-- The framework ones' loop, but its loop values. -/
 def DOf : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .rbp, 14), (Rg .rbx, 27), (Rg .r13, 29)] ++ FWb ++ Dl
 /-- The ones' loop values: the placement's address, the sum. -/
@@ -180,15 +184,15 @@ def D11 : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .rbp, 14)] ++ FWb ++ Dl
 def D12 : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .rbp, 14), (Rg .r14, 22), (Rg .r15, 23)] ++ FWb ++ Dl
 /-- At `memcpy`'s call and after it. -/
 def D14 : List (Sym × Nat) := [(Rg .rbp, 14), (Rg .r14, 22), (Rg .r15, 23)] ++ FWb ++ Dl
-/-- After `b15`: and the blocks' count in RCX. -/
+/-- After `b16`: and the blocks' count in RCX. -/
 def D15 : List (Sym × Nat) := D14 ++ [(Rg .rcx, 4)]
 /-- The table loop's frame words. -/
 def FT : List (Sym × Nat) :=
   [(Lw 40, 25), (Lw 88, 24), (Lw 96, 3), (Lw 104, 5), (Lw 80, 0), (Lw 64, 20), (Lw 72, 21)] ++ Dl
 /-- The table loop's head, but its loop values. -/
-def DTf : List (Sym × Nat) := [(Rg .rdi, 13), (Rg .rbp, 14), (Rg .r8, 27), (Rg .r9, 26)] ++ FT
+def DTf : List (Sym × Nat) := [(Rg .rbx, 13), (Rg .rbp, 14), (Rg .r8, 27), (Rg .r9, 26)] ++ FT
 /-- The table loop's values: the offset, the padding rows, the ones. -/
-def LT : List (Sym × Nat) := [(Rg .r12, 32), (Rg .rsi, 33), (Rg .rdx, 34), (Rg .r14, 35), (Rg .r15, 36)]
+def LT : List (Sym × Nat) := [(Rg .r12, 32), (Rg .rax, 33), (Rg .rdx, 34), (Rg .r14, 35), (Rg .r15, 36)]
 /-- The table loop's head. -/
 def DT : List (Sym × Nat) := DTf ++ LT
 

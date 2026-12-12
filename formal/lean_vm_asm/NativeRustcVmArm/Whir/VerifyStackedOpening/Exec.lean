@@ -29,10 +29,10 @@ def t3 (r : XReg) : Sym := .bin .add .W64 (.reg r) (.un (.shift .LSL 1) .W64 (.r
 def entryS : SState := init [(512, true), (8, false)] (.ptr 0 512) [(.X5, .ptr 1 0)]
 /-- Registers only. -/
 def regS : SState := init [] .sp
-/-- `b2`: the layout at X9 − 128, a column below `158` in X12. -/
-def placeS : SState := init [(3920, false)] .sp [(.X9, .ptr 0 128)] [] [(t3 .X12, 472)]
-/-- `b23`: the layout at X20 − 128, a column below `158` in X8. -/
-def place2S : SState := init [(3920, false)] .sp [(.X20, .ptr 0 128)] [] [(t3 .X8, 472)]
+/-- `b2`: the layout at X9 − 128, a column below `194` in X12. -/
+def placeS : SState := init [(4784, false)] .sp [(.X9, .ptr 0 128)] [] [(t3 .X12, 580)]
+/-- `b23`: the layout at X20 − 128, a column below `194` in X8. -/
+def place2S : SState := init [(4784, false)] .sp [(.X20, .ptr 0 128)] [] [(t3 .X8, 580)]
 /-- `b3`: the claim at X10. -/
 def claimS : SState := init [(608, false)] .sp [(.X10, .ptr 0 0)]
 /-- `b19`, `b22`: the claim at X28. -/

@@ -12,7 +12,7 @@ public import NativeRustcVmX64.Code.Vm.StackOffsets.Names
 **`stackOffsets_spec`**: rustc's `stack_offsets(sizes, offsets)`, placed anywhere in the program,
 meets `StackOffsetsPre`/`StackOffsetsPost` given `memset`'s, `insertion_sort`'s and
 `bit_length`'s contracts. `b0` returns `None` (`b1`) when `offsets` is shorter than `sizes`
-(`entry`). Else the prologue `b2` pushes six registers below the 1264-byte order array and zeroes
+(`entry`). Else the prologue `b2` pushes six registers below the 792-byte order array and zeroes
 it (`memset`); `b3` to `b12` write `0, …, n - 1` into it (`fill`), `b13` sorts it
 (`insertion_sort`: the model's `ord`, `sorted`), the main loop places the blocks along the order
 (`P`, `loop`) or fails (the blocks not fitting a `u64`, `fail_end`), `b23` takes the total's

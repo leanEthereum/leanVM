@@ -136,7 +136,7 @@ theorem mid4 (hp : Placed code k)
   refine blk h fr2 (st := ⟨m2, _⟩) (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hmid5 h05
     (by show Host.addrOf (k + NativeRustcVmX64.Vm.TablePhase.b4Offset + b4.length) = _; rfl) fun st3 fr3 hm3 hs3 hpc3 ↦ ?_
   have hwf3 := wfF h fr2 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TablePhase.b5Offset + b5.length)).toBitVec)
-  have gr3 : ∀ r v, (r, v) ∈ ([(.rdx, .bin .add .W64 (.reg .r14) (.lit 107720)), (.rsi, .lit 3),
+  have gr3 : ∀ r v, (r, v) ∈ ([(.rdx, .bin .add .W64 (.reg .r14) (.lit 105272)), (.rsi, .lit 3),
       (.rcx, .lit 3), (.rdi, .reg .r13), (.rbp, .reg .rbp), (.r13, .reg .r13), (.rbx, .reg .rbx),
       (.r12, .reg .r12), (.r14, .reg .r14), (.r15, .reg .r15)] : List (Reg64 × Sym)) →
       reg st3.data r = v.eval (frameEnv m0 m2 160 [] (fun _ ↦ 0)
@@ -145,8 +145,8 @@ theorem mid4 (hp : Placed code k)
     (gr3 .rdi (.reg .r13) (by simp)).trans h2r13
   have e3si : (reg st3.data .rsi).toNat = 3 := by rw [gr3 .rsi (.lit 3) (by simp)]; rfl
   have e3cx : (reg st3.data .rcx).toNat = 3 := by rw [gr3 .rcx (.lit 3) (by simp)]; rfl
-  have e3dx : reg st3.data .rdx = reg m0 .rdx + BitVec.ofNat 64 107720 := by
-    rw [gr3 .rdx (.bin .add .W64 (.reg .r14) (.lit 107720)) (by simp),
+  have e3dx : reg st3.data .rdx = reg m0 .rdx + BitVec.ofNat 64 105272 := by
+    rw [gr3 .rdx (.bin .add .W64 (.reg .r14) (.lit 105272)) (by simp),
       NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_lit]
     show reg m2 .r14 + _ = _
     rw [hr2 .r14 rfl (by simp), r14]
@@ -162,7 +162,7 @@ theorem mid4 (hp : Placed code k)
   have hB3 : BusWAt st3.data.dmem (reg m0 .rdx) bus :=
     NativeRustcVm.Tables.BusWAt.of_same p.2.2.2.2.2.2.2.2.2.2.2
       (same_in h fr3 p.2.2.2.2.2.2.2.2.2.2.1)
-  have hbt := ReadIn.sub p.2.2.2.2.2.2.2.2.2.2.1 (o := 107720) (k := 48) (by decide) (by decide)
+  have hbt := ReadIn.sub p.2.2.2.2.2.2.2.2.2.2.1 (o := 105272) (k := 48) (by decide) (by decide)
   have hpre3 : DotPre st3.data := by
     have hO := local_out h (c := 16) (by omega) hat3 hle_d (o := 64) (n := 48) (by omega) (by omega)
     have hbt' := readIn_call h fr3 (by omega) hle_d hbt
@@ -193,9 +193,9 @@ theorem mid4 (hp : Placed code k)
     rw [off_add] at hd
     have htot := NativeRustcVm.ewsOf_of_ewsAt hB3.totals
     rw [show bus.totals.toList.length = 3 by simp [hB3.totals_size]] at htot
-    have htot' : (ewsOf st3.data.dmem (reg m0 .rdx + BitVec.ofNat 64 107720) 3).toArray =
+    have htot' : (ewsOf st3.data.dmem (reg m0 .rdx + BitVec.ofNat 64 105272) 3).toArray =
         bus.totals := by
-      rw [show reg m0 .rdx + BitVec.ofNat 64 107720 = off (reg m0 .rdx)
+      rw [show reg m0 .rdx + BitVec.ofNat 64 105272 = off (reg m0 .rdx)
         NativeRustcVm.Bus.busTotalsOff from rfl, htot, Array.toArray_toList]
     unfold slice
     rw [e3di, e3si, e3dx, e3cx, ewsOf_take hd (by simp [hP5]), List.take_of_length_le (by simp [hP5]),

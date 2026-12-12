@@ -25,19 +25,19 @@ public section
 structure ShareMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
     (mf bf : EW) (d : Mem 64) : Prop where
   push : BusLayoutWAt d (loc m0 176) (pushL L)
-  pull : BusLayoutWAt d (loc m0 1064) (pullL L)
-  count : BusLayoutWAt d (loc m0 1952) (countL L)
-  hw : NativeRustcVm.EWsAt d (loc m0 2840) w.toList
+  pull : BusLayoutWAt d (loc m0 1128) (pullL L)
+  count : BusLayoutWAt d (loc m0 2080) (countL L)
+  hw : NativeRustcVm.EWsAt d (loc m0 3032) w.toList
   wsz : w.size = 16
-  t0a : NativeRustcVm.WordAt d (loc m0 3096) (tv.getD 0 0).c0
-  t0b : NativeRustcVm.WordAt d (loc m0 3104) (tv.getD 0 0).c1
-  t1a : NativeRustcVm.WordAt d (loc m0 3112) (tv.getD 1 0).c0
-  t1b : NativeRustcVm.WordAt d (loc m0 3120) (tv.getD 1 0).c1
-  t2a : NativeRustcVm.WordAt d (loc m0 3128) (tv.getD 2 0).c0
-  t2b : NativeRustcVm.WordAt d (loc m0 3136) (tv.getD 2 0).c1
-  hpt : NativeRustcVm.EWsAt d (loc m0 3152) pt.toList
+  t0a : NativeRustcVm.WordAt d (loc m0 3288) (tv.getD 0 0).c0
+  t0b : NativeRustcVm.WordAt d (loc m0 3296) (tv.getD 0 0).c1
+  t1a : NativeRustcVm.WordAt d (loc m0 3304) (tv.getD 1 0).c0
+  t1b : NativeRustcVm.WordAt d (loc m0 3312) (tv.getD 1 0).c1
+  t2a : NativeRustcVm.WordAt d (loc m0 3320) (tv.getD 2 0).c0
+  t2b : NativeRustcVm.WordAt d (loc m0 3328) (tv.getD 2 0).c1
+  hpt : NativeRustcVm.EWsAt d (loc m0 3344) pt.toList
   psz : pt.size ≤ 63
-  hmem : NativeRustcVm.EWsAt d (loc m0 4160) mem.toList
+  hmem : NativeRustcVm.EWsAt d (loc m0 4352) mem.toList
   msz : mem.size = 2
   w120 : NativeRustcVm.WordAt d (loc m0 120) bf.c1
   w128 : NativeRustcVm.WordAt d (loc m0 128) bf.c0
@@ -45,40 +45,40 @@ structure ShareMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   w144 : NativeRustcVm.WordAt d (loc m0 144) mf.c0
 
 /-- `ShareMem`'s intervals. -/
-abbrev shareIv : List (Nat × Nat) := [(120, 152), (176, 4192)]
+abbrev shareIv : List (Nat × Nat) := [(120, 152), (176, 4384)]
 
 /-- **`ShareMem` through what keeps it.** -/
 theorem ShareMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {mf bf : EW} {d d' : Mem 64} (h : ShareMem m0 L w pt tv mem mf bf d)
     (hk : KeepIv shareIv m0 d d') : ShareMem m0 L w pt tv mem mf bf d' := by
   have i1 : ((120, 152) : Nat × Nat) ∈ shareIv := by simp
-  have i3 : ((176, 4192) : Nat × Nat) ∈ shareIv := by simp
+  have i3 : ((176, 4384) : Nat × Nat) ∈ shareIv := by simp
   have wd : ∀ {lo hi o : Nat} {v : UInt64}, (lo, hi) ∈ shareIv → lo ≤ o → o + 8 ≤ hi →
       NativeRustcVm.WordAt d (loc m0 o) v → NativeRustcVm.WordAt d' (loc m0 o) v :=
     fun hm h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn hm h1 h2) le_rfl
-  have hb : busLayoutBytes = 888 := rfl
+  have hb : busLayoutBytes = 952 := rfl
   have hp := h.psz
   refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.pull (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.count (hk.sameIn i3 (by omega) (by rw [hb]; omega)),
-    NativeRustcVm.Tables.EWsAt.of_same h.hw (hk.sameIn i3 (o := 2840) (n := 256) (by omega)
+    NativeRustcVm.Tables.EWsAt.of_same h.hw (hk.sameIn i3 (o := 3032) (n := 256) (by omega)
       (by omega)) (by rw [Array.length_toList, h.wsz]), h.wsz,
     wd i3 (by omega) (by omega) h.t0a, wd i3 (by omega) (by omega) h.t0b,
     wd i3 (by omega) (by omega) h.t1a, wd i3 (by omega) (by omega) h.t1b,
     wd i3 (by omega) (by omega) h.t2a, wd i3 (by omega) (by omega) h.t2b,
-    NativeRustcVm.Tables.EWsAt.of_same h.hpt (hk.sameIn i3 (o := 3152) (n := 1008) (by omega)
+    NativeRustcVm.Tables.EWsAt.of_same h.hpt (hk.sameIn i3 (o := 3344) (n := 1008) (by omega)
       (by omega)) (by rw [Array.length_toList]; omega), h.psz,
-    NativeRustcVm.Tables.EWsAt.of_same h.hmem (hk.sameIn i3 (o := 4160) (n := 32) (by omega)
+    NativeRustcVm.Tables.EWsAt.of_same h.hmem (hk.sameIn i3 (o := 4352) (n := 32) (by omega)
       (by omega)) (by rw [Array.length_toList, h.msz]), h.msz,
     wd i1 (by omega) (by omega) h.w120, wd i1 (by omega) (by omega) h.w128,
     wd i1 (by omega) (by omega) h.w136, wd i1 (by omega) (by omega) h.w144⟩
 
-/-- **The locals at `b37`**, the bus point's address at `112`, the share at `5264`. -/
+/-- **The locals at `b37`**, the bus point's address at `112`, the share at `5456`. -/
 theorem ShareMem.push' {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {mf bf share : EW} {d : Mem 64} (h : ShareMem m0 L w pt tv mem mf bf d)
     (h112 : NativeRustcVm.WordAt d (loc m0 112)
-      (UInt64.ofBitVec (m0.regs.X2.toBitVec + BitVec.ofNat 64 106704)))
-    (hs : NativeRustcVm.EWAt d (loc m0 5264) share) :
+      (UInt64.ofBitVec (m0.regs.X2.toBitVec + BitVec.ofNat 64 104256)))
+    (hs : NativeRustcVm.EWAt d (loc m0 5456) share) :
     PushMem m0 L w pt tv mem mf bf share d :=
   ⟨h.push, h.pull, h.count, h.hw, h.wsz, h.t0a, h.t0b, h.t1a, h.t1b, h.t2a, h.t2b, h.hpt, h.psz,
     h.hmem, h.msz, h112, h.w120, h.w128, h.w136, h.w144, hs⟩
@@ -114,7 +114,7 @@ theorem fail_at (hp : Placed code k) :
 theorem fail_cond (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {env : Env}
     {c : SBool} {next : Int64} {st : MachineState}
     (hpc : PcOk env (.cond c NativeRustcVmArm.Vm.VerifyBusBalance.label_22) next st) (hc : c.eval env = true)
-    (hfr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) st.data)
+    (hfr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) st.data)
     (hr : (verifyBusBalance L).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) st :=
   at_pc (((pc_of_cond hpc).1 hc).trans (fail_at hp)) (fail_spec hp h hfr hr)
@@ -134,7 +134,7 @@ variable [Labels]
 share to check. -/
 structure AtShare (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (w pt tv mem : Array EW) (beta mf bf : EW) (s3 : TState) (m : MachineData) : Prop where
-  fr : Fr m0 5504 verifyBusBalanceStack slots keep (outs m0) m
+  fr : Fr m0 5696 verifyBusBalanceStack slots keep (outs m0) m
   run : (verifyBusBalance L).run s0 =
     ((bytecodeShare w (pt.extract 0 L.logBytecode)).run s3).bind fun y4 ↦
       some (resultOf L w beta pt tv mem mf bf y4.1.1 y4.1.2.1 y4.1.2.2, y4.2)
@@ -144,7 +144,7 @@ structure AtShare (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : M
   x21 : m.regs.getXReg .X21 = beta.c0
   x22 : m.regs.getXReg .X22 = beta.c1
   x23 : m.regs.getXReg .X23 = m0.regs.X0
-  x25 : (m.regs.getXReg .X25).toBitVec = loc m0 3152
+  x25 : (m.regs.getXReg .X25).toBitVec = loc m0 3344
   x24 : (m.regs.getXReg .X24).toNat = pt.size
   x27 : m.regs.getXReg .X27 = (min L.logMemory pt.size).toUInt64
   x29 : m.regs.getXReg .X29 = (min L.logBytecode pt.size).toUInt64

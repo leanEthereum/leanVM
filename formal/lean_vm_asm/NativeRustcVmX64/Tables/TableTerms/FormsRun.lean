@@ -39,12 +39,12 @@ theorem FW.sub {m0 d : MachineData} {L L' : List (Nat × UInt64)} (h : FW m0 d L
 
 theorem form_rdi (m0 : MachineData) (i j : Nat) :
     off (fA m0) (formBufBytes * (3 * i + j)) + BitVec.ofNat 64 8 =
-      fA m0 + BitVec.ofNat 64 (17784 * i + 5928 * j + 8) := by
+      fA m0 + BitVec.ofNat 64 (17376 * i + 5792 * j + 8) := by
   rw [fR_off, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add, Nat.add_assoc]
 
-theorem r13_sub (x : BitVec 64) (i c : Nat) (hc : c ≤ 11864) :
-    x + BitVec.ofNat 64 (11864 + 17784 * i) + BitVec.ofNat 64 (2 ^ 64 - c) =
-      x + BitVec.ofNat 64 (11864 + 17784 * i - c) :=
+theorem r13_sub (x : BitVec 64) (i c : Nat) (hc : c ≤ 11592) :
+    x + BitVec.ofNat 64 (11592 + 17376 * i) + BitVec.ofNat 64 (2 ^ 64 - c) =
+      x + BitVec.ofNat 64 (11592 + 17376 * i - c) :=
   addr_sub x (by omega) (by omega)
 
 /-- The three values of a form row `fs` of three forms. -/
@@ -93,13 +93,13 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hnc : FW m0 d (ncW i))
     (h12 : reg d .r12 = BitVec.ofNat 64 (tb i).width)
     (hbx : reg d .rbx = evi m0 i + BitVec.ofNat 64 496)
-    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i))
+    (h13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i))
     (cont : ∀ d', Cm a s heights forms m0 i acc si xs s' d' →
       FW m0 d' (ncW i ++ ewW 80 (dotC m0 i (cursorAt i) xs) ++ wW (wt m0 i)) →
       reg d' .rax = (dotF m0 (forms.getD i #[]) xs).c0.toBitVec →
       reg d' .rdx = (dotF m0 (forms.getD i #[]) xs).c1.toBitVec →
       reg d' .r12 = BitVec.ofNat 64 (8 * i) →
-      reg d' .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i) →
+      reg d' .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i) →
       Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b10Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b6Offset)⟩ := by
   have hS := Pre.stack h
@@ -123,13 +123,13 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     H.bd H.it hxs h13 hbx h12 ?_ ?_ (L := cws m0 ++ lw m0 i acc.2.1 ++ tw112 i ++ ncW i) L0
     (by rw [mapL0]; decide)
     (FW.append H.fw hnc) hrax hrdx fun d1 hb1 fw1 it1 ev1 r13a rbxa r12a _ ↦ ?_
-  · rw [eval_ite, show cF 0 = cF (5928 * 0) from rfl, cF_false h H.bd hi' (by omega)]
+  · rw [eval_ite, show cF 0 = cF (5792 * 0) from rfl, cF_false h H.bd hi' (by omega)]
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [eval_add_lit, eval_reg, h13, show (18446744073709539760 : Nat) = 2 ^ 64 - 11856 from rfl,
-      r13_sub _ _ _ (by omega), form_rdi, show 11864 + 17784 * i - 11856 = 17784 * i + 5928 * 0 + 8
+    rw [eval_add_lit, eval_reg, h13, show (18446744073709540032 : Nat) = 2 ^ 64 - 11584 from rfl,
+      r13_sub _ _ _ (by omega), form_rdi, show 11592 + 17376 * i - 11584 = 17376 * i + 5792 * 0 + 8
       by omega]
   · intro hi'' hj''
-    rw [eval_ite, show cF 0 = cF (5928 * 0) from rfl, cF_false h H.bd hi'' hj'']
+    rw [eval_ite, show cF 0 = cF (5792 * 0) from rfl, cF_false h H.bd hi'' hj'']
     exact ld_form h H.bd hi'' hj''
   -- `b7`: form `1`.
   obtain ⟨miss7, mid7, W7, -, w176, w184, rsi7, rdi7, rdx7, rcx7, k7⟩ := ok_b7
@@ -137,7 +137,7 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     intro r hr
     have := List.all_eq_true.mp k7 r (by simp at hr ⊢; rcases hr with rfl | rfl | rfl | rfl <;> simp)
     simpa using this
-  have h13' : reg d1 .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i) := r13a.trans h13
+  have h13' : reg d1 .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i) := r13a.trans h13
   have L1 := le_app (x := dotC m0 i (cursorAt i) xs) L0 (o := 80) (by omega) (by omega)
   rw [Nat.add_assoc, NativeRustcVmX64.Vm.TableTerms.b6_next]
   refine form_blk h hev hi (j := 1) (by omega) (infix_of b7_in_code (by simp [b7]) hp)
@@ -145,13 +145,13 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     hb1 it1 hxs h13' (rbxa.trans hbx) (r12a.trans h12) ?_ ?_ L1
     (by rw [List.map_append, mapL0, map_ewW]; decide) fw1 (ewRet_c0 ev1)
     (ewRet_c1 ev1) fun d2 hb2 fw2 it2 ev2 r13b rbxb r12b _ ↦ ?_
-  · rw [eval_ite, show cF 5928 = cF (5928 * 1) from rfl, cF_false h hb1 hi' (by omega)]
+  · rw [eval_ite, show cF 5792 = cF (5792 * 1) from rfl, cF_false h hb1 hi' (by omega)]
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [eval_add_lit, eval_reg, h13', show (18446744073709545688 : Nat) = 2 ^ 64 - 5928 from rfl,
-      r13_sub _ _ _ (by omega), form_rdi, show 11864 + 17784 * i - 5928 = 17784 * i + 5928 * 1 + 8
+    rw [eval_add_lit, eval_reg, h13', show (18446744073709545824 : Nat) = 2 ^ 64 - 5792 from rfl,
+      r13_sub _ _ _ (by omega), form_rdi, show 11592 + 17376 * i - 5792 = 17376 * i + 5792 * 1 + 8
       by omega]
   · intro hi'' hj''
-    rw [eval_ite, show cF 5928 = cF (5928 * 1) from rfl, cF_false h hb1 hi'' hj'']
+    rw [eval_ite, show cF 5792 = cF (5792 * 1) from rfl, cF_false h hb1 hi'' hj'']
     exact ld_form h hb1 hi'' hj''
   -- `b8`: form `2`.
   obtain ⟨miss8, mid8, W8, -, w192, w200, rsi8, rdi8, rdx8, rcx8, k8⟩ := ok_b8
@@ -159,7 +159,7 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     intro r hr
     have := List.all_eq_true.mp k8 r (by simp at hr ⊢; rcases hr with rfl | rfl | rfl | rfl <;> simp)
     simpa using this
-  have h13'' : reg d2 .r13 = fA m0 + BitVec.ofNat 64 (11864 + 17784 * i) := r13b.trans h13'
+  have h13'' : reg d2 .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i) := r13b.trans h13'
   have L2 := le_app (x := ((forms.getD i #[]).getD 0 #[]).evaluate xs) L1 (o := 176)
     (by omega) (by omega)
   rw [Nat.add_assoc, NativeRustcVmX64.Vm.TableTerms.b7_next]
@@ -168,8 +168,8 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     hb2 it2 hxs h13'' (rbxb.trans (rbxa.trans hbx)) (r12b.trans (r12a.trans h12)) ?_ ?_ L2
     (by rw [List.map_append, List.map_append, mapL0, map_ewW, map_ewW]; decide) fw2
     (ewRet_c0 ev2) (ewRet_c1 ev2) fun d3 hb3 fw3 it3 ev3 r13c rbxc r12c _ ↦ ?_
-  · have hc : (SBool.cmp .ult .W64 (.load 1 11856 8) (.lit 149)).eval
-        (E m0 d2 [(fR m0 i, 17784)] (Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b8Offset + b8.length)).toBitVec) = true := by
+  · have hc : (SBool.cmp .ult .W64 (.load 1 11584 8) (.lit 242)).eval
+        (E m0 d2 [(fR m0 i, 17376)] (Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b8Offset + b8.length)).toBitVec) = true := by
       have := cF_false h hb2 hi' (j := 2) (by omega)
         (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b8Offset + b8.length)).toBitVec)
       unfold cF at this
@@ -177,9 +177,9 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       simpa using this
     rw [eval_ite, hc]
     simp only [↓reduceIte]
-    rw [eval_reg, h13'', form_rdi, show 11864 + 17784 * i = 17784 * i + 5928 * 2 + 8 by omega]
+    rw [eval_reg, h13'', form_rdi, show 11592 + 17376 * i = 17376 * i + 5792 * 2 + 8 by omega]
   · intro hi'' hj''
-    rw [eval_ite, show cF 11856 = cF (5928 * 2) from rfl, cF_false h hb2 hi'' hj'']
+    rw [eval_ite, show cF 11584 = cF (5792 * 2) from rfl, cF_false h hb2 hi'' hj'']
     exact ld_form h hb2 hi'' hj''
   -- `b9`: the last value, the weight, `dot`.
   have L3 := le_app (x := ((forms.getD i #[]).getD 1 #[]).evaluate xs) L2 (o := 192)

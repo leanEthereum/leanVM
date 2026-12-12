@@ -40,7 +40,7 @@ contract says nothing more than the frame.
   `|bytecode_low| ≤ 63`): `bytecodeShare` as the `Option<(EW, usize, EW)>` at `out`, the bytecode
   point at `point`.
 - `bus_layout(out, framework_log_rows, blocks, layout)` (X0 to X5; at most 3 framework sizes, 1 to
-  51 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
+  55 blocks, every size at most 30): `busLayout` of the sizes and the blocks (`blockW`, at the
   layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
 - `block_form(tuple, side_weights, side_beta, form)` (X0 to X5; rustc passes the block's tuple
   alone): `blockForm` of the tuple's forms (`tupleOf`) at `form` if it fits a `FormBuf`, X0 = `1`;
@@ -260,19 +260,19 @@ end
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: its 1840-byte frame and `stack_offsets`'s (`memset`'s and
+/-- The stack `bus_layout` uses: its 1968-byte frame and `stack_offsets`'s (`memset`'s and
 `memcpy`'s none). -/
-def busLayoutStack : Nat := 1840 + stackOffsetsStack
+def busLayoutStack : Nat := 1968 + stackOffsetsStack
 /-- The stack `block_form` uses. -/
 def blockFormStack : Nat := 64 + max formTermsStack formBufAddScaledStack
-/-- The stack `accumulate_side` uses: its 12096-byte frame and its callees' largest. -/
+/-- The stack `accumulate_side` uses: its 11824-byte frame and its callees' largest. -/
 def accumulateSideStack : Nat :=
-  12096 + maxOf [eqEvalFnStack, ewMulStack, formBufAddScaledStack, blockFormStack,
+  11824 + maxOf [eqEvalFnStack, ewMulStack, formBufAddScaledStack, blockFormStack,
     paddingWeightStack, evaluateStack]
-/-- The stack `verify_bus_balance` uses: its 5504-byte frame and its callees' largest
+/-- The stack `verify_bus_balance` uses: its 5696-byte frame and its callees' largest
 (`accumulate_side`'s). -/
 def verifyBusBalanceStack : Nat :=
-  5504 + maxOf [busLayoutStack, bitLengthStack, grindStack, sampleChallengesStack, squeezeStack,
+  5696 + maxOf [busLayoutStack, bitLengthStack, grindStack, sampleChallengesStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, bytecodeShareStack,
     kpowStack, fpClosureStack, accumulateSideStack, bufExtendStack]
 
@@ -286,7 +286,7 @@ section
 variable [Labels]
 
 /-- `bus_layout`'s precondition: at most 3 framework sizes (X1, X2), each at most 30; the blocks
-`bl` (X3, X4), 1 to 51 of them, each of a table; the layout at X5 represents `L`; the output (X0)
+`bl` (X3, X4), 1 to 55 of them, each of a table; the layout at X5 represents `L`; the output (X0)
 apart from them. -/
 def BusLayoutPre (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let f := m.regs.X1.toBitVec; let b := m.regs.X3.toBitVec
@@ -410,7 +410,7 @@ def VerifyBusBalancePost (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
 
 end
 
-theorem verifyBusBalanceStack_eq : verifyBusBalanceStack = 18304 := by decide
+theorem verifyBusBalanceStack_eq : verifyBusBalanceStack = 18224 := by decide
 
 end
 

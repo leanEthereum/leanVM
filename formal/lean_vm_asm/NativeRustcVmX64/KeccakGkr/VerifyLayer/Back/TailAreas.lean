@@ -46,7 +46,7 @@ theorem transpose_areas (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop
   have e2 := g.sa (o := 102400) (by decide)
   have e3 := g.sa (o := 25600) (by decide)
   have e4 := g.sa (o := 51200) (by decide)
-  have hsub : ∀ o n, 0 < n → o + n ≤ 205824 →
+  have hsub : ∀ o n, 0 < n → o + n ≤ 144384 →
       Region.Ok d.dmem ⟨sA m0 + BitVec.ofNat 64 o, n⟩ := by
     intro o n hn hon
     exact scrOk hpre hb (by omega) hon

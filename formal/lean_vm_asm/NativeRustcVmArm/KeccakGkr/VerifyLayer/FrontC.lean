@@ -42,7 +42,7 @@ structure AtH [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (p : A
   ts : TStateAt st.dmem (tA m0) a s2
   x0 : st.regs.X0 = ch.c0
   x1 : st.regs.X1 = ch.c1
-  x24 : st.regs.X24 = m0.regs.X0
+  x22 : st.regs.X22 = m0.regs.X0
 
 end
 
@@ -364,7 +364,7 @@ theorem check_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have w104 : NativeRustcVm.WordAt m12.dmem (base m0 2032 + BitVec.ofNat 64 104) m0.regs.X0 :=
     FrameWords.get cm12.fw (by simp [iWords, pWords])
   have g0 : st13.data.regs.X0 = m0.regs.X0 := reg_val (r := .X0) hm13 rfl (ldF w104)
-  have g24 : st13.data.regs.getXReg .X24 = m0.regs.X0 := reg_val hm13 rfl (ldF w104)
+  have g22 : st13.data.regs.getXReg .X22 = m0.regs.X0 := reg_val hm13 rfl (ldF w104)
   have g1 : grindBits st13.data = 3 := by
     have hx : (Env.ofMachine m12 [(base m0 2032, 2032)]).regs .X0 = BitVec.ofNat 64 6 :=
       BitVec.eq_of_toNat_eq (by
@@ -386,7 +386,7 @@ theorem check_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     show CmpOp.eq.apply .W32 (m14.regs.getXReg .X0).toBitVec (BitVec.ofNat 64 0) = _
     rw [show m14.regs.getXReg .X0 = m14.regs.X0 from rfl, hx14, okw_eq0]
   have x15 : st15.data.regs.getXReg .X0 = m14.regs.X0 := reg_of hm15 (r' := .X0) rfl
-  have k15 : Bus.KeepRegs [.X24] m14 st15.data := Bus.KeepRegs.of_block hm15 rfl
+  have k15 : Bus.KeepRegs [.X22] m14 st15.data := Bus.KeepRegs.of_block hm15 rfl
   cases hr : (grind 3).run s1 with
   | none =>
     have hpc15' := (pc_true hpc15 (by rw [hc15, hr]; rfl)).trans (label38 hp)
@@ -405,17 +405,17 @@ theorem check_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     refine at_pc hpc15' (Fr.runBlock hS N_ge rfl hfb15 (blk hp b30_in_code (by simp [b30])) e30
       rfl rfl (by decide) (by decide) fun st16 hfb16 hd16 hm16 hpc16 ↦ ?_)
     rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b30Offset + b30.length = k + NativeRustcVmArm.Vm.VerifyLayer.b31Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b30_next]] at hpc16
-    have k16 : Bus.KeepRegs [.X24] st15.data st16.data := Bus.KeepRegs.of_block hm16 rfl
-    have r24 : st15.data.regs.getXReg .X24 = m0.regs.X0 := by
-      rw [kg k15 .X24, hcs14 .X24 rfl]; exact g24
-    refine sq_call h hsq hfb16 hpc16 ((reg_of hm16 (r := .X0) (r' := .X24) rfl).trans r24)
+    have k16 : Bus.KeepRegs [.X22] st15.data st16.data := Bus.KeepRegs.of_block hm16 rfl
+    have r22 : st15.data.regs.getXReg .X22 = m0.regs.X0 := by
+      rw [kg k15 .X22, hcs14 .X22 rfl]; exact g22
+    refine sq_call h hsq hfb16 hpc16 ((reg_of hm16 (r := .X0) (r' := .X22) rfl).trans r22)
       (by rw [hd16, hd15]; exact ts14) fun m17 hfb17 hts17 hx170 hx171 hcs17 hs17 ↦ ?_
     rw [← hd15, ← hd16] at cm14
     refine cont ⟨m17, _⟩ (sqS w.2).1 (sqS w.2).2 rfl
       ⟨hfb17, CM.call h hfb16.sp (by decide) hs17 cm14,
       hts17, hx170, hx171, ?_⟩ ?_
-    · show m17.regs.getXReg .X24 = _
-      rw [hcs17 .X24 rfl, kg k16 .X24]; exact r24
+    · show m17.regs.getXReg .X22 = _
+      rw [hcs17 .X22 rfl, kg k16 .X22]; exact r22
     · rw [hrun]; unfold rest1; rw [hAt, grindingBits_46, hr]; rfl
 
 end

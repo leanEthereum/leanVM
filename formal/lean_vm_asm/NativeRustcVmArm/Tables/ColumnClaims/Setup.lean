@@ -3,149 +3,151 @@ module
 public import NativeRustcVmArm.Tables.ColumnClaims.Loop
 
 /-!
-# `table_column_claims`: the tables' setup blocks and the exits
+# The table setup blocks
 
-Each table's setup (`b0` from the entry, `b5`, `b10`, `b15`, `b20`, `b26` in the frame with the
-evaluations at X20) reads its point's length and its values' count from its entry, and sets the
-loop's registers (`Shapes`): the first value's address, `16 ×` the count (both only below `93`),
-the point's address and length (only below `31`), the column before the first. `SB` collects a
-setup block with what the executor says of it (`sb1` to `sb5`; `ok_b0` for the prologue). The exits:
-the failure (`b24`: X0 zero), the epilogues (`b25`, `b31`: X0 one).
+The count block chooses the value slice and skips an empty table. The point block chooses the point slice, computes the end pointer and initializes the global column counter.
 -/
 
 namespace NativeRustcVmArm.Tables.ColumnClaims
 
-open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring
-open NativeRustcVmArm.Vm.TableColumnClaims
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.TableColumnClaims
+open NativeVm.Model
 
 set_option Elab.async false
 
 @[expose] public section
 
-/-- The loop registers a table's setup sets: table `t`'s entry at offset `1968 t` of region 1, the
-column before its first `c`. -/
-abbrev Shapes (R : Regs) (t c : Nat) (S : SState) : Prop :=
-  S.reg R.a = some (.ite (.cmp .ult .W64 (.load 1 (1968 * t + 488) 8) (.lit 93))
-    (.ptr 1 ((1968 * t + 496 : Nat) : Int)) (.lit 8)) ∧
-  S.reg R.n = some (.un (.ubfm 60 59) .W64 (.ite (.cmp .ult .W64 (.load 1 (1968 * t + 488) 8)
-    (.lit 93)) (.load 1 (1968 * t + 488) 8) (.lit 0))) ∧
-  S.reg R.p = some (.ite (.cmp .ult .W64 (.load 1 (1968 * t) 8) (.lit 31))
-    (.ptr 1 ((1968 * t + 8 : Nat) : Int)) (.lit 8)) ∧
-  S.reg R.l = some (.ite (.cmp .ult .W64 (.load 1 (1968 * t) 8) (.lit 31))
-    (.load 1 (1968 * t) 8) (.lit 0)) ∧
-  S.reg R.c = some (.lit c)
+abbrev valueCount (i : Nat) : Sym := .load 1 (2544 * i + 488) 8
+abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit 129)
+abbrev countAddr (i : Nat) : Sym :=
+  .ite (validCount i) (.ptr 1 ((2544 * i + 496 : Nat) : Int)) (.lit 8)
+abbrev countBytes (i : Nat) : Sym :=
+  .ite (validCount i) (.un (.ubfm 60 59) .W64 (valueCount i)) (.lit 0)
+abbrev emptyTable (i : Nat) : SBool := .cmp .eq .W64 (countBytes i) (.lit 0)
 
-/-- **A table's setup block** at its place, with what the executor says of it. -/
-structure SB [Host] (k : Nat) (R : Regs) (t : Nat) where
-  D : List Directive
-  j : Nat
-  c : Nat
-  hc : c + 1 = NativeVm.Model.globalColumnBasesW.getD t 0
-  inD : D.IsInfixAt Host.prog (k + j)
-  run : exec D setS = some (Bus.after D setS, .fall)
-  ok : (Bus.after D setS).mem = [] ∧ (Bus.after D setS).sp = .ptr 0 0 ∧
-    [XReg.X19, .X26, .X27, .X28, .X29].all
-      (fun r ↦ (Bus.after D setS).reg r == some (.reg r)) = true ∧
-    Shapes R t c (Bus.after D setS)
-  x20 : t < 5 → (Bus.after D setS).reg .X20 = some (.ptr 1 0)
+abbrev pointCount (i : Nat) : Sym := .load 1 (2544 * i) 8
+abbrev validPoint (i : Nat) : SBool := .cmp .ult .W64 (pointCount i) (.lit 31)
+abbrev pointAddr (i : Nat) : Sym :=
+  .ite (validPoint i) (.ptr 1 ((2544 * i + 8 : Nat) : Int)) (.lit 8)
+abbrev pointLength (i : Nat) : Sym := .ite (validPoint i) (pointCount i) (.lit 0)
 
-/-- A block without writes keeping SP and the kept registers. -/
-abbrev JumpOk (S : SState) : Prop :=
-  S.mem = [] ∧ S.sp = .ptr 0 0 ∧ keep.all (fun r ↦ S.reg r == some (.reg r)) = true
+abbrev CountShape (R : Regs) (i : Nat) (S : SState) : Prop :=
+  S.reg R.a = some (countAddr i) ∧ S.reg .X8 = some (countBytes i)
 
-end
+abbrev PointShape (R : Regs) (i : Nat) (S : SState) : Prop :=
+  S.reg R.e = some (.bin .add .W64 (.reg R.a) (.reg .X8)) ∧
+  S.reg R.p = some (pointAddr i) ∧ S.reg R.l = some (pointLength i) ∧
+  S.reg R.c = some (.lit (globalColumnBasesW.getD i 0))
 
-public section
+/-- The nonentry count block. -/
+structure CountBlock [Host] (k : Nat) (R : Regs) (i j ja je : Nat) where
+  le : Label
+  block : Window k j ja setS (.cond (emptyTable i) le)
+  ok : Quiet block.result ∧ Preserves setS block.result (carryRegs ++ keep) ∧ CountShape R i block.result
+  target : Labels.label le = Host.addrOf (k + je)
 
-theorem ok_b0 : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 entryS) slots = true ∧
-    (∀ w ∈ (Bus.after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 64) ∧
-    (∀ r ∈ keep, (Bus.after b0 entryS).reg r = some (.reg r)) ∧
-    (Bus.after b0 entryS).reg .X19 = some (.reg .X1) ∧
-    (Bus.after b0 entryS).reg .X20 = some (.ptr 1 0) ∧ Shapes R04 0 4 (Bus.after b0 entryS) := by
-  rw [Bus.after_eq run_b0]; decide
-
-theorem ok_b24 : (Bus.after b24 sF).mem = [] ∧ (Bus.after b24 sF).sp = .ptr 0 0 ∧
-    keep.all (fun r ↦ (Bus.after b24 sF).reg r == some (.reg r)) = true ∧
-    (Bus.after b24 sF).reg .X0 = some (.lit 0) := by
-  rw [Bus.after_eq run_b24]; decide
-
-theorem ok_b25 : exitOk (Bus.after b25 sF) 64 slots keep = true ∧ (Bus.after b25 sF).mem = [] ∧
-    (Bus.after b25 sF).reg .X0 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b25]; decide
-
-theorem ok_b31 : exitOk (Bus.after b31 sF) 64 slots keep = true ∧ (Bus.after b31 sF).mem = [] ∧
-    (Bus.after b31 sF).reg .X0 = some (.lit 1) := by
-  rw [Bus.after_eq run_b31]; decide
-
-theorem ok_b4 : JumpOk (Bus.after b4 sF) := by rw [Bus.after_eq run_b4]; decide
-theorem ok_b9 : JumpOk (Bus.after b9 sF) := by rw [Bus.after_eq run_b9]; decide
-theorem ok_b14 : JumpOk (Bus.after b14 sF) := by rw [Bus.after_eq run_b14]; decide
-theorem ok_b19 : JumpOk (Bus.after b19 sF) := by rw [Bus.after_eq run_b19]; decide
-theorem ok_b30 : (Bus.after b30 sF).mem = [] ∧ (Bus.after b30 sF).sp = .ptr 0 0 ∧
-    keep.all (fun r ↦ (Bus.after b30 sF).reg r == some (.reg r)) = true ∧
-    (Bus.after b30 sF).reg .X0 = some (.reg .X0) := by
-  rw [Bus.after_eq run_b30]; decide
-
-end
-
-@[expose] public section
+/-- The nonempty table's point block. -/
+structure PointBlock [Host] (k : Nat) (R : Regs) (i ja js : Nat) where
+  z : Nat
+  ls : Label
+  block : Window k ja z setS (.jump ls)
+  ok : Quiet block.result ∧ Preserves setS block.result ([XReg.X19, .X24, R.a] ++ keep) ∧ PointShape R i block.result
+  x20 : i < 5 → block.result.reg .X20 = some (.ptr 1 0)
+  target : Labels.label ls = Host.addrOf (k + js)
 
 variable [Host] {k : Nat}
 
-/-- Table `1`'s setup. -/
-def sb1 (hp : Placed code k) : SB k R04 1 where
-  D := b5
-  j := 34
-  c := 17
-  hc := by rw [NativeRustcVm.Tables.bases_eq]; rfl
-  inD := b5_in_code.trans hp.1 (by simp [b5])
-  run := by rw [Bus.after_eq run_b5]; exact run_b5
-  ok := by rw [Bus.after_eq run_b5]; decide
-  x20 _ := by rw [Bus.after_eq run_b5]; decide
+/-- The prologue and the first table's count check. -/
+def entryBlock (hp : Placed code k) : Window k b0Offset b1Offset entryS (.cond (emptyTable 0) label_6) :=
+  Window.ofRun hp b0_in_code (by decide) run_b0 (by decide)
 
-/-- Table `2`'s setup. -/
-def sb2 (hp : Placed code k) : SB k R04 2 where
-  D := b10
-  j := 62
-  c := 30
-  hc := by rw [NativeRustcVm.Tables.bases_eq]; rfl
-  inD := b10_in_code.trans hp.1 (by simp [b10])
-  run := by rw [Bus.after_eq run_b10]; exact run_b10
-  ok := by rw [Bus.after_eq run_b10]; decide
-  x20 _ := by rw [Bus.after_eq run_b10]; decide
+omit [Host] in
+theorem entryOk : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 entryS) slots = true ∧
+    (∀ w ∈ (Bus.after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 80) ∧
+    (∀ r ∈ keep, (Bus.after b0 entryS).reg r = some (.reg r)) ∧
+    (Bus.after b0 entryS).reg .X19 = some (.reg .X1) ∧
+    (Bus.after b0 entryS).reg .X20 = some (.ptr 1 0) ∧
+    (Bus.after b0 entryS).reg .X24 = some (.label NativeRustcVmArm.Vm.Symbols.rodata18Label) ∧
+    CountShape R04 0 (Bus.after b0 entryS) := by
+  rw [Bus.after_eq run_b0]; decide
 
-/-- Table `3`'s setup. -/
-def sb3 (hp : Placed code k) : SB k R04 3 where
-  D := b15
-  j := 91
-  c := 37
-  hc := by rw [NativeRustcVm.Tables.bases_eq]; rfl
-  inD := b15_in_code.trans hp.1 (by simp [b15])
-  run := by rw [Bus.after_eq run_b15]; exact run_b15
-  ok := by rw [Bus.after_eq run_b15]; decide
-  x20 _ := by rw [Bus.after_eq run_b15]; decide
+def point0 (hp : Placed code k) : PointBlock k R04 0 b1Offset b5Offset where
+  z := b2Offset
+  ls := label_4
+  block := Window.ofRun hp b1_in_code (by decide) run_b1 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b1]; decide
+  x20 _ := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b1]; decide
+  target := hp.label (j := b5Offset) label_4_at
 
-/-- Table `4`'s setup. -/
-def sb4 (hp : Placed code k) : SB k R04 4 where
-  D := b20
-  j := 121
-  c := 51
-  hc := by rw [NativeRustcVm.Tables.bases_eq]; rfl
-  inD := b20_in_code.trans hp.1 (by simp [b20])
-  run := by rw [Bus.after_eq run_b20]; exact run_b20
-  ok := by rw [Bus.after_eq run_b20]; decide
-  x20 _ := by rw [Bus.after_eq run_b20]; decide
+def count1 (hp : Placed code k) : CountBlock k R04 1 b8Offset b9Offset b16Offset where
+  le := label_12
+  block := Window.ofRun hp b8_in_code (by decide) run_b8 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b8]; decide
+  target := hp.label (j := b16Offset) label_12_at
 
-/-- Table `5`'s setup. -/
-def sb5 (hp : Placed code k) : SB k R5 5 where
-  D := b26
-  j := 158
-  c := 65
-  hc := by rw [NativeRustcVm.Tables.bases_eq]; rfl
-  inD := b26_in_code.trans hp.1 (by simp [b26])
-  run := by rw [Bus.after_eq run_b26]; exact run_b26
-  ok := by rw [Bus.after_eq run_b26]; decide
+def point1 (hp : Placed code k) : PointBlock k R04 1 b9Offset b13Offset where
+  z := b10Offset
+  ls := label_10
+  block := Window.ofRun hp b9_in_code (by decide) run_b9 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b9]; decide
+  x20 _ := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b9]; decide
+  target := hp.label (j := b13Offset) label_10_at
+
+def count2 (hp : Placed code k) : CountBlock k R04 2 b16Offset b17Offset b24Offset where
+  le := label_18
+  block := Window.ofRun hp b16_in_code (by decide) run_b16 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b16]; decide
+  target := hp.label (j := b24Offset) label_18_at
+
+def point2 (hp : Placed code k) : PointBlock k R04 2 b17Offset b21Offset where
+  z := b18Offset
+  ls := label_16
+  block := Window.ofRun hp b17_in_code (by decide) run_b17 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b17]; decide
+  x20 _ := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b17]; decide
+  target := hp.label (j := b21Offset) label_16_at
+
+def count3 (hp : Placed code k) : CountBlock k R04 3 b24Offset b25Offset b32Offset where
+  le := label_24
+  block := Window.ofRun hp b24_in_code (by decide) run_b24 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b24]; decide
+  target := hp.label (j := b32Offset) label_24_at
+
+def point3 (hp : Placed code k) : PointBlock k R04 3 b25Offset b29Offset where
+  z := b26Offset
+  ls := label_22
+  block := Window.ofRun hp b25_in_code (by decide) run_b25 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b25]; decide
+  x20 _ := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b25]; decide
+  target := hp.label (j := b29Offset) label_22_at
+
+def count4 (hp : Placed code k) : CountBlock k R04 4 b32Offset b33Offset b40Offset where
+  le := label_30
+  block := Window.ofRun hp b32_in_code (by decide) run_b32 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b32]; decide
+  target := hp.label (j := b40Offset) label_30_at
+
+def point4 (hp : Placed code k) : PointBlock k R04 4 b33Offset b37Offset where
+  z := b34Offset
+  ls := label_28
+  block := Window.ofRun hp b33_in_code (by decide) run_b33 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b33]; decide
+  x20 _ := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b33]; decide
+  target := hp.label (j := b37Offset) label_28_at
+
+def count5 (hp : Placed code k) : CountBlock k R5 5 b40Offset b41Offset b48Offset where
+  le := label_36
+  block := Window.ofRun hp b40_in_code (by decide) run_b40 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b40]; decide
+  target := hp.label (j := b48Offset) label_36_at
+
+def point5 (hp : Placed code k) : PointBlock k R5 5 b41Offset b45Offset where
+  z := b42Offset
+  ls := label_34
+  block := Window.ofRun hp b41_in_code (by decide) run_b41 (by decide)
+  ok := by simp only [Window.result, Window.ofRun, Bus.after_eq run_b41]; decide
   x20 h := absurd h (by decide)
+  target := hp.label (j := b45Offset) label_34_at
 
 end
 

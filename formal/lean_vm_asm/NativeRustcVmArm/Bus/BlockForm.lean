@@ -11,12 +11,12 @@ public import NativeRustcVm.Bus.Tuples
 # `block_form`
 
 `b0` saves X19-X25 and X30 in its 64-byte frame and sets the form to the constant `side_beta`;
-`b1` reads the tuple's span from `TUPLES` (the tuple is below `147`, so `b0`'s branch past it is
-never taken); `b2` sets the count. The loop head `.LBlockForm_5` (`b6`, `Inv`): the form at X5 is
-`bf` of the first `j` slots. A turn (`step`): `form_terms` of the span's next form (`b7`), its
-weight from `side_weights` or `0` (`b8`, `b3`/`b9`), `FormBuf::add_scaled` (`b4`); a failure
-(the form outgrows its `FormBuf`) leaves the loop with X0 `0`, else back to the head (`b5`). The
-epilogue `b10` returns `1` where the loop ran to the span's end (`finish`).
+`b1` reads the tuple's span from `TUPLES` (the tuple is below `159`, so `b0`'s branch past it is
+never taken); `b3` sets the count. The loop head `.LBlockForm_6` (`b7`, `Inv`): the form at X5 is
+`bf` of the first `j` slots. A turn (`step`): `form_terms` of the span's next form (`b8`), its
+weight from `side_weights` or `0` (`b9`, `b4`/`b10`), `FormBuf::add_scaled` (`b5`); a failure
+(the form outgrows its `FormBuf`) leaves the loop with X0 `0`, else back to the head (`b6`). The
+epilogue `b11` returns `1` where the loop ran to the span's end (`finish`).
 -/
 
 namespace NativeRustcVmArm.Bus.BlockForm
@@ -56,13 +56,13 @@ theorem tsp_eq {m0 : MachineData} (h : m0.regs.X0.toNat < NativeRustcVm.Data.tup
   simp [tsp, List.getElem?_eq_getElem h]
 
 theorem tsp_end {m0 : MachineData} (h : m0.regs.X0.toNat < NativeRustcVm.Data.tuples.length) :
-    (tsp m0).start + (tsp m0).len ≤ 593 := by
+    (tsp m0).start + (tsp m0).len ≤ 635 := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
 theorem stack_le : 64 + formTermsStack ≤ blockFormStack ∧
     64 + formBufAddScaledStack ≤ blockFormStack := by decide
 
-/-- **The loop head** `.LBlockForm_5`, `j` slots added. -/
+/-- **The loop head** `.LBlockForm_6`, `j` slots added. -/
 structure Inv (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   fr : Fr m0 64 blockFormStack slots keep (outs m0) st
   le : j ≤ (tsp m0).len
@@ -77,16 +77,16 @@ structure Inv (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
 
 variable [Host] {k : Nat}
 
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b2Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b2Offset) NativeRustcVmArm.Vm.BlockForm.label_2_at
 theorem lbl_3 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b3Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BlockForm.b3Offset) NativeRustcVmArm.Vm.BlockForm.label_3_at
 theorem lbl_4 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b4Offset) :=
   hp.label (j := NativeRustcVmArm.Vm.BlockForm.b4Offset) NativeRustcVmArm.Vm.BlockForm.label_4_at
-theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b6Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b6Offset) NativeRustcVmArm.Vm.BlockForm.label_5_at
-theorem lbl_8 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b10Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b10Offset) NativeRustcVmArm.Vm.BlockForm.label_8_at
+theorem lbl_5 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b5Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b5Offset) NativeRustcVmArm.Vm.BlockForm.label_5_at
+theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_6 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b7Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b7Offset) NativeRustcVmArm.Vm.BlockForm.label_6_at
+theorem lbl_9 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.BlockForm.label_9 = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b11Offset) :=
+  hp.label (j := NativeRustcVmArm.Vm.BlockForm.b11Offset) NativeRustcVmArm.Vm.BlockForm.label_9_at
 
 /-- `block_form`'s postcondition, reached. -/
 abbrev Post (m0 : MachineData) (st : MachineState) : Prop :=
@@ -98,9 +98,9 @@ theorem outs_rodata {m0 : MachineData} (hpre : BlockFormPre m0) :
       ¬outs m0 (NativeRustcVmArm.rodataAddr t + BitVec.ofNat 64 i) :=
   fun t i hi ↦ rodataApart_out hpre.2.2.2.2.2.1 hpre.2.1 hpre.2.2.2.2.1.1.2 t i hi
 
-/-- **The epilogue** `b10`: X0 `1` where the loop ran to the end. -/
+/-- **The epilogue** `b11`: X0 `1` where the loop ran to the end. -/
 theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : BlockFormPre m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b10Offset))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b11Offset))
     (hfr : Fr m0 64 blockFormStack slots keep (outs m0) st.data)
     (hres : if (g m0 (tsp m0).len).size ≤ formCap then
         (st.data.regs.getXReg .X22).toNat ≤ (st.data.regs.getXReg .X21).toNat ∧
@@ -111,7 +111,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : BlockFormPre m0)
   have hF : 64 ≤ blockFormStack := by decide
   have hwf := Bus.wf_frame (F := 64) hS hF hfr.kept
   have hm := Bus.match_frame (m := st.data) hS hF rfl hfr.sp
-  refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf hpc hm
+  refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwf hpc hm
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hret, hsaved⟩ := hfr.exit hm' hwf (by decide)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
@@ -138,7 +138,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : BlockFormPre m0)
     rw [hd]
     exact Bus.Fr.changes hfr (fun _ h ↦ h) p hp'
 
-/-- The registers a turn keeps from `b6` on. -/
+/-- The registers a turn keeps from `b7` on. -/
 abbrev L' : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25]
 
 /-- The form is apart from the frame. -/
@@ -161,17 +161,17 @@ theorem step (hp : Placed code k)
     (hadd : ∀ f o, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o)
       (FormBufAddScaledPost f o))
     {m0 : MachineData} (hpre : BlockFormPre m0) {j : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b6Offset)) (hI : Inv m0 j st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b7Offset)) (hI : Inv m0 j st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
-      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b6Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st := by
+      (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b7Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st := by
   have hpre' := hpre
   obtain ⟨hS, hR, htu, hW, hFo, hFA, hFW⟩ := hpre
   have hN : blockFormStack ≤ m0.regs.SP.toNat := hS.2.1
   obtain ⟨hle1, hle2⟩ := stack_le
   have hend := tsp_end htu
   have hjl := hI.le
-  -- `b6`: `x21 = x8`; out at the span's end.
-  refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 (Env.wf_nil _) hpc (match_nil _)
+  -- `b7`: `x21 = x8`; out at the span's end.
+  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 (Env.wf_nil _) hpc (match_nil _)
     fun st1 hm1 hpc1 ↦ ?_
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have hfr1 := Fr.ofBlock hI.fr (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl
@@ -186,7 +186,7 @@ theorem step (hp : Placed code k)
       sym_simp
       simp only [Env.ofMachine_regs, beq_toNat, UInt64.toNat_toBitVec, hI.x24, hI.x23]
       simp [hc])
-    rw [lbl_8 hp] at hpc1
+    rw [lbl_9 hp] at hpc1
     refine Eventually.mono (finish hp hpre' hpc1 hfr1 ?_) fun _ h ↦ Or.inl h
     have hform : FormBufAt st1.data.dmem m0.regs.X5.toBitVec (g m0 (tsp m0).len) := by
       rw [hd1, hc]; exact hI.form
@@ -199,7 +199,7 @@ theorem step (hp : Placed code k)
       simp only [Env.ofMachine_regs, beq_toNat, UInt64.toNat_toBitVec, hI.x24, hI.x23]
       simp [hc])
     have hjl' : j < (tsp m0).len := by omega
-    refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 (Env.wf_nil _) hpc1
+    refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 (Env.wf_nil _) hpc1
       (match_nil _) fun st2 hm2 hpc2 ↦ ?_
     have hd2 : st2.data.dmem = st.data.dmem := (hm2.dmem_eq (Env.wf_nil _) rfl).trans hd1
     have hfr2 := Fr.ofBlock hfr1 (match_nil _) hm2 (Env.wf_nil _) rfl rfl rfl
@@ -216,8 +216,8 @@ theorem step (hp : Placed code k)
     rw [hx0] at hq3n hq3t hq3i
     have hd3 : m3.dmem = st.data.dmem := (dmem_eq_of_same hq3s).trans hd2
     have K3 : Bus.KeepRegs L' st1.data m3 := K2.trans (Bus.KeepRegs.of_call hcs3 rfl)
-    -- `b8`: the terms' address and count; the slot's weight or `0`.
-    refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 (Env.wf_nil _) rfl
+    -- `b9`: the terms' address and count; the slot's weight or `0`.
+    refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 (Env.wf_nil _) rfl
       (match_nil _) fun st4 hm4 hpc4 ↦ ?_
     have hd4 : st4.data.dmem = st.data.dmem := (hm4.dmem_eq (Env.wf_nil _) rfl).trans hd3
     have hfr4 := Fr.ofBlock hfr3 (match_nil _) hm4 (Env.wf_nil _) rfl rfl rfl
@@ -225,16 +225,16 @@ theorem step (hp : Placed code k)
     have K4 : Bus.KeepRegs L' st1.data st4.data := K3.trans (Bus.KeepRegs.of_block hm4 rfl)
     have e4x2 : st4.data.regs.getXReg .X2 = m3.regs.getXReg .X0 := mov_reg hm4 rfl
     have e4x5 : st4.data.regs.getXReg .X5 = m3.regs.getXReg .X1 := mov_reg hm4 rfl
-    -- From `.LBlockForm_4` on: `add_scaled`, then `b5`.
-    have tail : ∀ st5 : MachineState, st5.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b4Offset) →
+    -- From `.LBlockForm_5` on: `add_scaled`, then `b6`.
+    have tail : ∀ st5 : MachineState, st5.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b5Offset) →
         Fr m0 64 blockFormStack slots keep (outs m0) st5.data → st5.data.dmem = st.data.dmem →
         Bus.KeepRegs (.X2 :: .X5 :: L') st4.data st5.data →
         ewArg (st5.data.regs.getXReg .X3) (st5.data.regs.getXReg .X4) =
           (slice m0 m0.regs.X1 m0.regs.X2).getD j 0 →
         Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨
-          (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b6Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st5 := by
+          (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b7Offset) ∧ Inv m0 (j + 1) st'.data ∧ j < (tsp m0).len)) st5 := by
       intro st5 hpc5 hfr5 hd5 K5 hw5
-      refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 (Env.wf_nil _) hpc5
+      refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (Env.wf_nil _) hpc5
         (match_nil _) fun st6 hm6 hpc6 ↦ ?_
       have hd6 : st6.data.dmem = st.data.dmem := (hm6.dmem_eq (Env.wf_nil _) rfl).trans hd5
       have hfr6 := Fr.ofBlock hfr5 (match_nil _) hm6 (Env.wf_nil _) rfl rfl rfl
@@ -291,8 +291,8 @@ theorem step (hp : Placed code k)
         ((K4.trans fun r hr ↦ K5 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans
           fun r hr ↦ K6 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans
           (Bus.KeepRegs.of_call hcs7 rfl)
-      -- `b5`: the next slot; out where `add_scaled` failed.
-      refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 (Env.wf_nil _) rfl
+      -- `b6`: the next slot; out where `add_scaled` failed.
+      refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 (Env.wf_nil _) rfl
         (match_nil _) fun st8 hm8 hpc8 ↦ ?_
       have hd8 : st8.data.dmem = m7.dmem := hm8.dmem_eq (Env.wf_nil _) rfl
       have hfr8 := Fr.ofBlock hfr7 (match_nil _) hm8 (Env.wf_nil _) rfl rfl rfl
@@ -337,14 +337,14 @@ theorem step (hp : Placed code k)
           simp only [Env.ofMachine_regs]
           rw [show m7.regs.getXReg .X0 = 0 from hres7]
           decide)
-        rw [lbl_8 hp] at hpc8
+        rw [lbl_9 hp] at hpc8
         refine Eventually.mono (finish hp hpre' hpc8 hfr8 ?_) fun _ h ↦ Or.inl h
         rw [ite_eq_right_of_eq_false _ _ (eq_false fun h ↦ hfit ((size_le_bf _ _ _ hjl').trans h)), hx21,
           hx22]
         omega
     obtain ⟨hpcT4, hpcF4⟩ := pc_of_cond hpc4
     by_cases hc' : j < m0.regs.X2.toNat
-    · -- `b3`: the slot's weight.
+    · -- `b4`: the slot's weight.
       have hpc4 := hpcT4 (by
         sym_simp
         simp only [Env.ofMachine_regs, ult_toNat, UInt64.toNat_toBitVec, (K3 .X23 (by simp)),
@@ -370,8 +370,8 @@ theorem step (hp : Placed code k)
             rw [(K4 .X25 (by simp)), (K1 .X25 (by simp)), hI.x25,
               show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add],
            trivial⟩ trivial trivial trivial
-      refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf5
-        (hpc4.trans (lbl_3 hp)) hm5 fun st5 hm5' hpc5 ↦ ?_
+      refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf5
+        (hpc4.trans (lbl_4 hp)) hm5 fun st5 hm5' hpc5 ↦ ?_
       refine tail st5 hpc5 (Fr.ofBlock hfr4 hm5 hm5' hwf5 rfl rfl rfl (ofBlock_keep (by decide)))
         ((hm5'.dmem_eq hwf5 rfl).trans hd4) (KeepRegs.of_block' hm5 hm5' rfl) ?_
       have h3 := hm5'.regs .X3 _ rfl
@@ -394,16 +394,16 @@ theorem step (hp : Placed code k)
       simp only [NativeRustcVm.ewOf, Env.ofMachine_mem0, Env.base_ofMachine_eq,
         List.getElem?_cons_zero, Option.map_some, Option.getD_some, add_zero']
 
-    · -- `b9`: no weight, `0`.
+    · -- `b10`: no weight, `0`.
       have hpc4 := hpcF4 (by
         sym_simp
         simp only [Env.ofMachine_regs, ult_toNat, UInt64.toNat_toBitVec, (K3 .X23 (by simp)),
           (K3 .X20 (by simp)), (K1 .X23 (by simp)), (K1 .X20 (by simp)), hI.x23, hI.x20]
         simp [hc'])
-      refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 (Env.wf_nil _) hpc4
+      refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 (Env.wf_nil _) hpc4
         (match_nil _) fun st5 hm5 hpc5 ↦ ?_
       simp only [PcOk] at hpc5
-      refine tail st5 (hpc5.trans (lbl_4 hp))
+      refine tail st5 (hpc5.trans (lbl_5 hp))
         (Fr.ofBlock hfr4 (match_nil _) hm5 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide)))
         ((hm5.dmem_eq (Env.wf_nil _) rfl).trans hd4) (Bus.KeepRegs.of_block hm5 rfl) ?_
       have h3 := hm5.regs .X3 _ rfl
@@ -426,14 +426,14 @@ theorem blockForm_spec (hp : Placed code k)
   obtain ⟨hS, hR, htu, hW, hFo, hFA, hFW⟩ := hpre
   have hN : blockFormStack ≤ m0.regs.SP.toNat := hS.2.1
   have hF : 64 ≤ blockFormStack := by decide
-  have htu' : m0.regs.X0.toNat < 147 := tuples_length ▸ htu
+  have htu' : m0.regs.X0.toNat < 159 := tuples_length ▸ htu
   have hend := tsp_end htu
   -- `b0`: the prologue; the form the constant `side_beta`.
   have hwf0 : (Env.ofMachine m0 [(base m0 64, 64), (m0.regs.X5.toBitVec, formBufBytes)]).WF :=
     Bus.wf_frame2 hS hF (fun _ h ↦ h) hFo.1 hFo.2
   have hm0 : Match (Env.ofMachine m0 [(base m0 64, 64), (m0.regs.X5.toBitVec, formBufBytes)])
       s0 m0 :=
-    match_ofMachine (sregions := [(64, true), (5928, false)])
+    match_ofMachine (sregions := [(64, true), (5792, false)])
       (regions := [(base m0 64, 64), (m0.regs.X5.toBitVec, formBufBytes)])
       ⟨rfl, fun _ ↦ Bus.base_aligned hS hF rfl, rfl, nofun, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
@@ -459,19 +459,24 @@ theorem blockForm_spec (hp : Placed code k)
           (m0.regs.X5.toBitVec, formBufBytes)]))) := fun o v ho hw ↦
     Bus.wordAt_write hm1 (r := 1) (o := o) rfl ho (by rw [← Bus.after_eq run_b0]; exact hw)
   have hform1 : FormBufAt st1.data.dmem m0.regs.X5.toBitVec (g m0 0) := by
-    refine ⟨show 1 ≤ 148 by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ 241 by decide, ?_, fun i hi ↦ ?_⟩
     · have h := hW1 0 (.lit 1) (by decide) (by decide)
       rw [add_zero'] at h
       exact h
     · have hi0 : i = 0 := by simpa [g, bf_zero, FormW.const] using hi
       subst hi0
       refine ⟨by simp [g, bf_zero, FormW.const], ?_, nofun, nofun, ?_⟩
-      · have h := hW1 8 (.lit 0) (by decide) (by decide)
+      · have h := hm1.bytesAt_write (r := 1) (o := 8) (n := 2) (v := .lit 0) rfl
+          (by decide) (by decide)
         simp only [off, NativeRustcVm.addr_add_add, Nat.mul_zero, Nat.add_zero]
-        exact h
+        change NativeRustcVm.BytesAt _ _ ((List.range 2).map (byteOf (0 : BitVec 64))) at h
+        have hz : (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 := by
+          decide
+        rw [hz] at h
+        simpa [g, bf_zero, FormW.const] using h
       · rw [NativeRustcVm.ewAt_iff]
-        have h3 := hW1 32 (.reg .X3) (by decide) (by decide)
-        have h4 := hW1 40 (.reg .X4) (by decide) (by decide)
+        have h3 := hW1 16 (.reg .X3) (by decide) (by decide)
+        have h4 := hW1 24 (.reg .X4) (by decide) (by decide)
         simp only [off, NativeRustcVm.addr_add_add, Nat.mul_zero, Nat.add_zero, Nat.reduceAdd]
         exact ⟨h3, h4⟩
   have hpc1 := (pc_of_cond hpc1).2 (by
@@ -490,12 +495,12 @@ theorem blockForm_spec (hp : Placed code k)
   rw [length_tuples_bytes] at hTn
   have hTm := hT.mapped
   rw [length_tuples_bytes] at hTm
-  have hwf1 : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2352)]).WF :=
+  have hwf1 : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2544)]).WF :=
     Env.wf_of ⟨⟨hTm, hTn⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm1' : Match (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2352)]) s1
+  have hm1' : Match (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2544)]) s1
       st1.data :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial ⟨rfl, trivial⟩
-      ⟨by show (st1.data.regs.getXReg .X0).toBitVec.toNat < 147; rw [(K1 .X0 (by simp))]; exact htu',
+      ⟨by show (st1.data.regs.getXReg .X0).toBitVec.toNat < 159; rw [(K1 .X0 (by simp))]; exact htu',
        trivial⟩ trivial
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1 hpc1 hm1'
     fun st2 hm2 hpc2 ↦ ?_
@@ -507,11 +512,11 @@ theorem blockForm_spec (hp : Placed code k)
     rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
     show m0.regs.X0.toNat * 2 ^ 4 % 2 ^ 64 = _
     omega
-  have hls : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2352)]).load 0
+  have hls : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2544)]).load 0
       (0 + ((m0.regs.getXReg .X0).toBitVec <<< 4).toNat) 8 =
       BitVec.ofNat 64 (tsp m0).start := by
     rw [hidx, Nat.zero_add, tsp_eq htu]; exact load_word hws
-  have hll : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2352)]).load 0
+  have hll : (Env.ofMachine st1.data [(NativeRustcVmArm.rodataAddr .tuples, 2544)]).load 0
       (8 + ((m0.regs.getXReg .X0).toBitVec <<< 4).toNat) 8 =
       BitVec.ofNat 64 (tsp m0).len := by
     rw [hidx, Nat.add_comm, tsp_eq htu]
@@ -523,9 +528,10 @@ theorem blockForm_spec (hp : Placed code k)
   simp only [Env.ofMachine_regs, (K1 .X0 (by simp))] at h8 h22
   rw [hls] at h8
   rw [hls, hll] at h22
-  -- `b2`: the count; to the loop head.
+  -- `b3`: the count; to the loop head.
   simp only [PcOk] at hpc2
-  refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 (Env.wf_nil _) hpc2
+  refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 (Env.wf_nil _)
+    (hpc2.trans (lbl_3 hp))
     (match_nil _) fun st3 hm3 hpc3 ↦ ?_
   have hfr3 := Fr.ofBlock hfr2 (match_nil _) hm3 (Env.wf_nil _) rfl rfl rfl
     (ofBlock_keep (by decide))
@@ -557,8 +563,8 @@ theorem blockForm_spec (hp : Placed code k)
     · rw [(K3 .X8 (by simp)), hx8]; rfl
     · rw [h25]; rfl
     · rw [hd3, hd2]; exact hform1
-  refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b6Offset) ∧ ∃ j, (tsp m0).len - j = n ∧
-    Inv m0 j st.data) (fun n st ⟨hpc, j, hn, hI⟩ ↦ ?_) ⟨hpc3.trans (lbl_5 hp), 0, rfl, hI0⟩
+  refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BlockForm.b7Offset) ∧ ∃ j, (tsp m0).len - j = n ∧
+    Inv m0 j st.data) (fun n st ⟨hpc, j, hn, hI⟩ ↦ ?_) ⟨hpc3.trans (lbl_6 hp), 0, rfl, hI0⟩
   refine Eventually.mono (step hp hft hadd hpre' hpc hI) fun st' h ↦ ?_
   rcases h with h | ⟨hpc', hI', hlt⟩
   · exact Or.inl h

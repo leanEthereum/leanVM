@@ -81,47 +81,47 @@ theorem walk (hp : Placed code k) (hR : Rest)
   have hal := g.al
   have hsl := m0.regs.SP.toBitVec.isLt
   have hF := frame_toNat g
-  set F := m0.regs.SP.toBitVec - BitVec.ofNat 64 112 with hFdef
+  set F := m0.regs.SP.toBitVec - BitVec.ofNat 64 128 with hFdef
   have hsb0 : (stackBelow m0 verifyExecutionStack).toNat = m0.regs.SP.toBitVec.toNat - 18416 :=
     toNat_subAddr hs
-  have hFm : Mapped m0.dmem F 112 :=
+  have hFm : Mapped m0.dmem F 128 :=
     Mapped.within g.mS (by rw [hsb0, verifyExecutionStack_eq]; omega)
       (by rw [hsb0, hF]; omega) (by rw [hsb0, hF, verifyExecutionStack_eq]; omega)
   have h40 : 40 ≤ 8 * m0.regs.X2.toNat := by have := g.hdr; omega
   have hPm : Mapped m0.dmem m0.regs.X1.toBitVec 40 :=
     Mapped.within g.mB g.bN le_rfl (by omega)
   have hPn : m0.regs.X1.toBitVec.toNat + 40 ≤ 2 ^ 64 := by have := g.bN; omega
-  have hFP : F.toNat + 112 ≤ m0.regs.X1.toBitVec.toNat ∨
+  have hFP : F.toNat + 128 ≤ m0.regs.X1.toBitVec.toNat ∨
       m0.regs.X1.toBitVec.toNat + 40 ≤ F.toNat := by
     rw [hF]
     have := g.bS
     omega
-  let E := Env.ofMachine m0 [(F, 112), (m0.regs.X1.toBitVec, 40)]
+  let E := Env.ofMachine m0 [(F, 128), (m0.regs.X1.toBitVec, 40)]
   have hwf0 : E.WF :=
-    Env.wf_of ⟨⟨hFm, show F.toNat + 112 ≤ 2 ^ 64 by rw [hF]; omega⟩, ⟨hPm, hPn⟩, trivial⟩
+    Env.wf_of ⟨⟨hFm, show F.toNat + 128 ≤ 2 ^ 64 by rw [hF]; omega⟩, ⟨hPm, hPn⟩, trivial⟩
       (List.pairwise_pair.mpr hFP)
   have hm0 : Match E entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ show F.toNat % 16 = 0 by rw [hF]; omega, rfl, nofun, trivial⟩
-      (show m0.regs.SP.toBitVec = F + BitVec.ofInt 64 112 by
-        rw [show BitVec.ofInt 64 112 = BitVec.ofNat 64 112 from rfl, hFdef, BitVec.sub_add_cancel])
+      (show m0.regs.SP.toBitVec = F + BitVec.ofInt 64 128 by
+        rw [show BitVec.ofInt 64 128 = BitVec.ofNat 64 128 from rfl, hFdef, BitVec.sub_add_cancel])
       ⟨by show m0.regs.X1.toBitVec = m0.regs.X1.toBitVec + BitVec.ofInt 64 0; simp, trivial⟩
       trivial trivial trivial
   refine exec_then (hb0 hp) run_b0 hwf0 hm0 fun st1 hm1 hpc1 ↦ ?_
   have hW0 : ∀ q, Written E (after b0 entryS) q →
-      m0.regs.SP.toBitVec.toNat - 112 + 32 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toBitVec.toNat := by
+      m0.regs.SP.toBitVec.toNat - 128 + 32 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toBitVec.toNat := by
     intro q hq
     have hb0m := b0_mem
     have := written_sub (env := E) (r := 0) rfl hb0m hq
-    have hFn : F.toNat = m0.regs.SP.toBitVec.toNat - 112 := hF
+    have hFn : F.toNat = m0.regs.SP.toBitVec.toNat - 128 := hF
     omega
   have hm1' : Match E (after b0 entryS) st1.data := by
     rw [after_eq run_b0]; exact hm1
-  have hB1 : Body m0 112 slots (Writable m0) st1.data := by
+  have hB1 : Body m0 128 slots (Writable m0) st1.data := by
     refine ⟨?_, fun p hp ↦ ?_, fun r hr hn ↦ ?_, fun q hq ↦ ?_, hm1.kept hwf0⟩
     · rw [hm1.sp]; show F + BitVec.ofInt 64 0 = F; simp
     · have hw := b0_slots p hp
       rw [after_eq run_b0] at hw
-      exact hm1.bytesAt_write (r := 0) (b := F) (sz := 112) rfl ((slotsIn p hp).2) hw
+      exact hm1.bytesAt_write (r := 0) (b := F) (sz := 128) rfl ((slotsIn p hp).2) hw
     · have hr' : r ∈ nonslots := by cases r <;> simp [calleeSaved, slots, nonslots] at hr hn ⊢
       have h := b0_regs r hr'
       rw [after_eq run_b0] at h
@@ -166,7 +166,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
       · have := (inRange_nat g.tN).mp hi; omega
       · have := (inRange_nat g.aN).mp hi; omega) hs1
   -- `read_announced_sizes`.
-  have hN : readAnnouncedSizesStack ≤ 18304 := by decide
+  have hN : readAnnouncedSizesStack ≤ 18288 := by decide
   have hRo := h1.rodataAt g hN
   have hpre1 : ReadAnnouncedSizesPre (progOf m0 m0.regs.X1 m0.regs.X2).len.toNat a s st1.data := by
     unfold ReadAnnouncedSizesPre
@@ -208,6 +208,7 @@ theorem walk (hp : Placed code k) (hR : Rest)
     (by rw [show st3.data.regs.X1 = st2.data.regs.X1 from hreg3 .X1]; exact hrate)
     (by rw [e22, k22]) (by rw [e24, k24]) (wordsAt_pubE g.mP) (hd3 ▸ hts')
     (by rw [hroots']; exact hroots) (hd3 ▸ hL) hsl hvc
+    (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight hr)
 
 /-- **`verify_execution` meets its contract.** -/
 theorem verifyExecution_spec (hp : Placed code k)
@@ -223,8 +224,8 @@ theorem verifyExecution_spec (hp : Placed code k)
       (TableColumnClaimsPost evals cs))
     (hpi : ∀ a s layout pub cs, Spec (Labels.label NativeRustcVmArm.Vm.PublicInputPhase.entryLabel)
       (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs))
-    (hkp : ∀ a s cs layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
-      (KeccakPhasePre a s cs layout evals) (KeccakPhasePost a s cs layout evals))
+    (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
+      (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
     (hrs : ∀ a s point, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
       (RingSwitchPost a s point))
     (hvso : ∀ a s layout target coefficients point slices cs z value,

@@ -1,8 +1,7 @@
 module
 
 public import NativeRustcVmX64.Code.Vm.KeccakOpen.Names
-public import NativeRustcVmX64.Code.Vm.KeccakOpen.Part0
-public import NativeRustcVmX64.Code.Vm.KeccakOpen.Part1
+public import Kraken.X64.Syntax
 public import Elf.Infix
 public meta import RustcIngest.X64
 

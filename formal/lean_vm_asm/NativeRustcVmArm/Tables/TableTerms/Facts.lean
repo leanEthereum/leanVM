@@ -20,7 +20,7 @@ open NativeRustcVmArm.Bus (after)
 @[expose] public section
 
 /-- `TABLES`' label. -/
-abbrev tablesL : Label := NativeRustcVmArm.Vm.Symbols.rodata4Label
+abbrev tablesL : Label := NativeRustcVmArm.Vm.Symbols.rodata6Label
 
 /-- All callee-saved registers but X30. -/
 abbrev cs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
@@ -108,27 +108,27 @@ theorem ok_b5 : (after b5 tab19S).sp = .ptr 0 0 ∧ (after b5 tab19S).mem = [] �
 /-- An `evaluate` call's arguments: the form at `o` of region 1. -/
 abbrev evalArgs (S : SState) (o : Nat) : Prop :=
   S.sp = .ptr 0 0 ∧ keeps S cs = true ∧
-    S.reg .X0 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 149))
+    S.reg .X0 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 242))
       (.bin .add .W64 (.reg .X20) (.lit (o + 8))) (.reg .X23)) ∧
-    S.reg .X1 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 149)) (.load 1 o 8) (.lit 0)) ∧
+    S.reg .X1 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 242)) (.load 1 o 8) (.lit 0)) ∧
     S.reg .X2 = some (.bin .add .W64 (.reg .X27) (.lit 496)) ∧ S.reg .X3 = some (.reg .X28)
 
 theorem ok_b6 : evalArgs (after b6 formS) 0 ∧
-    wok (after b6 formS) [288, 17784] [false, false] = true ∧
+    wok (after b6 formS) [288, 17376] [false, false] = true ∧
     fok (after b6 formS) [16, 24, 32, 40, 48, 56, 80, 88, 96, 104] = true ∧
     loadSym (after b6 formS).mem 0 64 8 = .reg .X1 ∧
     loadSym (after b6 formS).mem 0 72 8 = .reg .X0 := by
   rw [Bus.after_eq run_b6]; decide
 
-theorem ok_b7 : evalArgs (after b7 formS) 5928 ∧
-    wok (after b7 formS) [288, 17784] [false, false] = true ∧
+theorem ok_b7 : evalArgs (after b7 formS) 5792 ∧
+    wok (after b7 formS) [288, 17376] [false, false] = true ∧
     fok (after b7 formS) [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104] = true ∧
     loadSym (after b7 formS).mem 0 144 8 = .reg .X0 ∧
     loadSym (after b7 formS).mem 0 152 8 = .reg .X1 := by
   rw [Bus.after_eq run_b7]; decide
 
-theorem ok_b8 : evalArgs (after b8 formS) 11856 ∧
-    wok (after b8 formS) [288, 17784] [false, false] = true ∧
+theorem ok_b8 : evalArgs (after b8 formS) 11584 ∧
+    wok (after b8 formS) [288, 17376] [false, false] = true ∧
     fok (after b8 formS) [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 144, 152] = true ∧
     loadSym (after b8 formS).mem 0 160 8 = .reg .X0 ∧
     loadSym (after b8 formS).mem 0 168 8 = .reg .X1 := by
@@ -147,7 +147,7 @@ theorem ok_b9 : (after b9 wS).sp = .ptr 0 0 ∧
   rw [Bus.after_eq run_b9]; decide
 
 theorem ok_b10 : (after b10 ptS).sp = .ptr 0 0 ∧
-    wok (after b10 ptS) [288, 1968, 8] [false, true, false] = true ∧
+    wok (after b10 ptS) [288, 2544, 8] [false, true, false] = true ∧
     fok (after b10 ptS) [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96] = true ∧
     loadSym (after b10 ptS).mem 0 104 8 = .bin .add .W64 (.load 0 104 8) (.lit 8) ∧
     loadSym (after b10 ptS).mem 1 0 8 = .lit 0 ∧
@@ -176,11 +176,11 @@ theorem ok_b12 : (after b12 sF).sp = .ptr 0 0 ∧
 theorem ok_b13 : (after b13 sF).sp = .ptr 0 0 ∧ (after b13 sF).mem = [] ∧
     keeps (after b13 sF) [.X21, .X24, .X25, .X28] = true ∧
     (after b13 sF).reg .X19 = some (.reg .X21) ∧
-    (after b13 sF).reg .X20 = some (.bin .add .W64 (.reg .X20) (.lit 17784)) ∧
+    (after b13 sF).reg .X20 = some (.bin .add .W64 (.reg .X20) (.lit 17376)) ∧
     (after b13 sF).reg .X22 = some (.bin .eor .W64 (.reg .X0) (.load 0 88 8)) ∧
     (after b13 sF).reg .X23 = some (.bin .eor .W64 (.reg .X1) (.load 0 80 8)) ∧
     (after b13 sF).reg .X26 = some (.bin .add .W64 (.reg .X22) (.reg .X26)) ∧
-    (after b13 sF).reg .X27 = some (.bin .add .W64 (.reg .X27) (.lit 1968)) ∧
+    (after b13 sF).reg .X27 = some (.bin .add .W64 (.reg .X27) (.lit 2544)) ∧
     (after b13 sF).reg .X29 = some (.bin .sub .W64 (.reg .X29) (.lit 40)) := by
   rw [Bus.after_eq run_b13]; decide
 

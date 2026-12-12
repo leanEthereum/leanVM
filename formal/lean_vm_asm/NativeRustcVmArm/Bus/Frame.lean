@@ -115,11 +115,11 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
     exact NativeRustcVm.length_flatMap_const NativeRustcVm.Layout.length_term_bytes _
   have hmap := hT.mapped
   rw [hlen] at hTn hTa hTb hmap
-  have h40 : NativeRustcVm.Layout.termBytes = 40 := rfl
-  rw [h40] at ha hTn hTa hTb hmap ⊢
+  have hterm : NativeRustcVm.Layout.termBytes = 24 := rfl
+  rw [hterm] at ha hTn hTa hTb hmap ⊢
   rw [NativeRustcVm.Layout.terms_length] at hTn hTa hTb hmap hk
   unfold NativeRustcVm.NoWrap at hTn
-  have hat : a.toNat = (NativeRustcVmArm.rodataAddr .terms).toNat + 40 * k := by
+  have hat : a.toNat = (NativeRustcVmArm.rodataAddr .terms).toNat + 24 * k := by
     rw [ha, NativeRustcVm.toNat_add_ofNat (by omega)]
   refine ⟨⟨fun i hi ↦ ?_, ?_⟩, ?_, ?_⟩
   · rw [ha, NativeRustcVm.addr_add_add]; exact hmap _ (by omega)

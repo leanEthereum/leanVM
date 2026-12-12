@@ -51,6 +51,31 @@ theorem toE_dot_range (a b : Array EW) :
   simp [List.getD_eq_getElem?_getD, List.getElem?_zipWith, Array.getElem?_eq_getElem ha,
     Array.getElem?_eq_getElem hb]
 
+/-- Sum a generated array by index. -/
+theorem toE_sumE_map_range (n : Nat) (f : Nat → EW) :
+    (sumE ((Array.range n).map f)).toE = ∑ i ∈ range n, (f i).toE := by
+  rw [toE_sumE_range, Array.size_map, Array.size_range]
+  refine sum_congr rfl fun i hi ↦ ?_
+  simp [Array.getD_eq_getD_getElem?, mem_range.1 hi]
+
+/-- Sum a generated array of blocks by block and entry. -/
+theorem toE_sumE_flatMap_range (n m : Nat) (f : Nat → Nat → EW) :
+    (sumE ((Array.range n).flatMap fun i ↦ (Array.range m).map (f i))).toE =
+      ∑ i ∈ range n, ∑ j ∈ range m, (f i j).toE := by
+  have hblock (i : Nat) : ((List.range m).map fun j ↦ (f i j).toE).sum =
+      ∑ j ∈ range m, (f i j).toE := by
+    simpa only [NativeVm.Equiv.toE_sumE, LeanVM.Protocol.Verifier.sumE, ← List.sum_eq_foldl,
+      Array.toList_map, Array.toList_range, List.map_map, Function.comp_def] using
+      toE_sumE_map_range m (f i)
+  simp only [NativeVm.Equiv.toE_sumE, LeanVM.Protocol.Verifier.sumE, ← List.sum_eq_foldl,
+    Array.toList_flatMap, Array.toList_map, Array.toList_range, List.map_flatMap, List.map_map,
+    Function.comp_def]
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.sum_append, ih, hblock,
+      sum_range_succ]
+
 /-- **A masked sum over a range.** -/
 theorem toE_sumE_filterMap (n : Nat) (p : Nat → Bool) (g : Nat → EW) :
     (sumE ((Array.range n).filterMap fun z ↦ if p z then some (g z) else none)).toE =

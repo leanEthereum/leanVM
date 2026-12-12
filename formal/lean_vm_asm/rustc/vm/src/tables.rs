@@ -3,19 +3,22 @@
 
 use crate::buf::Buf;
 use crate::bus::BusW;
-use crate::data::TABLES;
+use crate::data::{TABLE_CLAIM_COUNT, TABLES, WIDTH_CAP};
 use crate::field::{EW, ONE, ZERO, dot, multilinear_eval, powers};
 use crate::gkr::N_TREES;
-use crate::layout::{FormBuf, LayoutW, MEMORY_0, MEMORY_1, N_TABLES, constraints_w, evaluate, global_column_base};
-use crate::stack::{ClaimsW, push_claim};
+use crate::layout::{
+    FormBuf, LayoutW, MEMORY_0, MEMORY_1, N_TABLES, constraints_w, evaluate, global_column_base, is_virtual_column,
+};
+use crate::stack::{CLAIM_CAP, ClaimsW, push_claim};
 use crate::transcript::{TState, grinding_bits, require};
 
 /// `tablePointCap`: a table's point, at most `30` coordinates.
 pub const TABLE_POINT_CAP: usize = 30;
-/// `widthCap`: the widest table, `KECCAK`'s.
-pub const WIDTH_CAP: usize = 92;
 /// The constraints of every table (`JUMP`'s two).
 const N_CONSTRAINTS: usize = 2;
+
+// Four bus claims and two public input claims precede stack opening.
+const _: () = assert!(4 + TABLE_CLAIM_COUNT + 2 <= CLAIM_CAP);
 
 /// `EvalsAt`'s entry: a table's point and its evaluations.
 #[repr(C)]
@@ -111,13 +114,16 @@ pub fn table_phase(t: &mut TState, layout: &LayoutW, bus: &BusW, evals: &mut [Ta
     table_sumcheck(t, &layout.table_log_heights, bus, constraint_powers, form_powers, target, evals)
 }
 
-/// `tableColumnClaims`: each table's evaluations at its point, on its global columns, appended.
+/// `tableColumnClaims`: append each table claim except the virtual words bound in phase 6.
 #[inline(never)]
 pub fn table_column_claims(evals: &[TableEvalW; N_TABLES], claims: &mut ClaimsW) -> Option<()> {
     for (t, e) in evals.iter().enumerate() {
         let base = global_column_base(t);
         for (column, &value) in e.values.as_slice().iter().enumerate() {
-            push_claim(claims, base + column, e.point.as_slice(), value)?;
+            let column = base + column;
+            if !is_virtual_column(column) {
+                push_claim(claims, column, e.point.as_slice(), value)?;
+            }
         }
     }
     Some(())

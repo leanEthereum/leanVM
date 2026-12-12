@@ -37,7 +37,7 @@ theorem claim_not_t (hpre : VerifyLayerPre a s c m0) {q : BitVec 64}
     rw [Sym.inRange_iff hdn] at h'
     omega
 
-theorem claim_not_scratch (hpre : VerifyLayerPre a s c m0) {o n : Nat} (hon : o + n ≤ 205824)
+theorem claim_not_scratch (hpre : VerifyLayerPre a s c m0) {o n : Nat} (hon : o + n ≤ 144384)
     {q : BitVec 64} (hq : InRange (cA m0) 768 q) :
     ¬InRange (sA m0 + BitVec.ofNat 64 o) n q := by
   have g := geo_of hpre

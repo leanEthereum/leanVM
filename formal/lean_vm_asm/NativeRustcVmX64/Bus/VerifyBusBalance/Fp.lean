@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
 /-!
 # The sides' locals, the closure's call (x86-64)
 
-From `b45` to the count side the frame's locals at `[104, 184)`, `[208, 624)`, `[1800, 5472)`
+From `b45` to the count side the frame's locals at `[104, 184)`, `[208, 624)`, `[1800, 5664)`
 stay (`SideMem`): the bus's and the point's addresses, the point's length, the counts, the β, the
 memory's scalars, the closure's environment, the trees' second and third values, the `pc_final`,
 the share, the weights, the point, the pull and count sides' layouts.
@@ -28,8 +28,8 @@ public section
 structure SideMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
     (beta mf bf share : EW) (d : Mem 64) : Prop where
   tail : TailMem m0 pt d
-  pull : BusLayoutWAt d (loc m0 3696) (pullL L)
-  count : BusLayoutWAt d (loc m0 4584) (countL L)
+  pull : BusLayoutWAt d (loc m0 3760) (pullL L)
+  count : BusLayoutWAt d (loc m0 4712) (countL L)
   hw : NativeRustcVm.EWsAt d (loc m0 368) w.toList
   wsz : w.size = 16
   hmem : NativeRustcVm.EWsAt d (loc m0 208) mem.toList
@@ -55,7 +55,7 @@ structure SideMem (m0 : MachineData) (L : LayoutW) (w pt tv mem : Array EW)
   e6 : NativeRustcVm.WordAt d (loc m0 288) (UInt64.ofBitVec (loc m0 352))
 
 /-- The sides' locals' intervals. -/
-abbrev sideIv : List (Nat × Nat) := [(104, 184), (208, 624), (1800, 5472)]
+abbrev sideIv : List (Nat × Nat) := [(104, 184), (208, 624), (1800, 5664)]
 
 theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW}
     {beta mf bf share : EW} {d d' : Mem 64} (h : SideMem m0 L w pt tv mem beta mf bf share d)
@@ -63,7 +63,7 @@ theorem SideMem.of_keep {m0 : MachineData} {L : LayoutW} {w pt tv mem : Array EW
   have psz := h.tail.psz
   have i1 : (104, 184) ∈ sideIv := by simp
   have i3 : (208, 624) ∈ sideIv := by simp
-  have i4 : (1800, 5472) ∈ sideIv := by simp
+  have i4 : (1800, 5664) ∈ sideIv := by simp
   have w1 : ∀ {o : Nat} {x : UInt64}, 104 ≤ o → o + 8 ≤ 184 →
       NativeRustcVm.WordAt d (loc m0 o) x → NativeRustcVm.WordAt d' (loc m0 o) x :=
     fun h1 h2 hw ↦ NativeRustcVm.Layout.WordAt.of_same hw (hk.sameIn i1 h1 h2) le_rfl
@@ -151,7 +151,7 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
-  have hle : 5520 - 80 + fpClosureStack ≤ NN := le_fp
+  have hle : 5712 - 80 + fpClosureStack ≤ NN := le_fp
   have psz := hl.tail.psz
   have lm := (pre_lay h).log_memory_le
   have lb := (pre_lay h).log_bytecode_le
@@ -169,7 +169,7 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
   have n5 : (min L.logBytecode pt.size).toUInt64.toBitVec.toNat = min L.logBytecode pt.size := by
     rw [UInt64.toNat_toBitVec]
     exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
-  have io : ∀ {j n : Nat}, 88 ≤ j → j + n ≤ 5520 → InOk st.data (loc m0 j) n fpClosureStack :=
+  have io : ∀ {j n : Nat}, 88 ≤ j → j + n ≤ 5712 → InOk st.data (loc m0 j) n fpClosureStack :=
     fun h1 h2 ↦ cal_localIn h fr (by omega) hle h1 h2
   refine callF h (c := 80) (Nc := fpClosureStack) (lo := 624) (len := 48)
     (X := NativeRustcVm.InRange (loc m0 624) 48) (by omega) hle (by omega) (fun q hq ↦ .inr hq)

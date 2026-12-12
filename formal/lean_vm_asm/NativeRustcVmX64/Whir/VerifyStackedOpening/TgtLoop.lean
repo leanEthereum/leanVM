@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.EWMul.Names
 /-!
 # `verify_stacked_opening`: the target's loop (x86-64)
 
-`tgt_step`: from the loop's head (`b34`, `Tgt i`): `b34` reads claim `i`'s column; above `157` the
+`tgt_step`: from the loop's head (`b34`, `Tgt i`): `b34` reads claim `i`'s column; above `193` the
 claim is not placed (to `b33`); else `b35` reads its placement's `present` word; zero, not placed
 (to `b33`); else `b36` (the scales never run out), `b37` loads the next scale, `b31` the claim's
 value, `EW::mul`, `b32` adds the product (`placed_b36`): `Done i` at `b33`. `tgt_run`: the loop to
@@ -259,36 +259,36 @@ theorem tgt_step (h : Parts a s layout target coefficients point slices cs z val
   have hax1 : (reg st1.data .rax).toNat = cs[i].column := by
     rw [show reg st1.data .rax = _ from hm1.regs .rax _ rfl]; exact hcol
   simp only [PcOk] at hpc1
-  rw [eval_gt157] at hpc1
+  rw [eval_gt193] at hpc1
   rw [show ((Sym.load 1 0 8).eval (clEnv m0 st.data i (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b34Offset + b34.length)).toBitVec)).toNat
     = cs[i].column from hcol] at hpc1
-  by_cases hgt : 157 < cs[i].column
+  by_cases hgt : 193 < cs[i].column
   · simp only [hgt, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_25_at] at hpc1
     refine cont st1 hpc1 (Done.skip hc1 hw961 hi hbp1 h151 ?_)
     rw [hok1.bit_eq h hi]
-    simp only [show ¬ cs[i].column ≤ 157 by omega, ↓reduceIte]
+    simp only [show ¬ cs[i].column ≤ 193 by omega, ↓reduceIte]
   · simp only [hgt, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     -- `b35`: the placement's `present` word
     have hl := (h.ins _ mem_lay).1
-    have hlb : NativeRustcVm.Layout.layoutBytes = 3920 := rfl
+    have hlb : NativeRustcVm.Layout.layoutBytes = 4784 := rfl
     simp only [hlb] at hl
-    have hwf2 : ∀ ret, (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret).WF :=
+    have hwf2 : ∀ ret, (frameEnv m0 st1.data 512 [(layA m0, 4784)] (fun _ ↦ 0) ret).WF :=
       fun _ ↦ hok1.wf1 h hl.1.1 hl.1.2 hl.2
-    have hm2 : ∀ ret, Match (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret) place2S
+    have hm2 : ∀ ret, Match (frameEnv m0 st1.data 512 [(layA m0, 4784)] (fun _ ↦ 0) ret) place2S
         st1.data := fun _ ↦
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok1.fr.rsp_eval, trivial⟩ trivial
-        ⟨by show ((t3 (.reg .rax)).eval _).toNat < 472
+        ⟨by show ((t3 (.reg .rax)).eval _).toNat < 580
             rw [toNat_t3 _ (by show (reg st1.data .rax).toNat < _; omega)]
-            show 3 * (reg st1.data .rax).toNat < 472
+            show 3 * (reg st1.data .rax).toNat < 580
             omega, trivial⟩
         ⟨by show (frameEnv m0 st1.data 512 _ (fun _ ↦ 0) _).load 0 96 8 = _
             rw [load_ofMachine (r := 0) rfl hw961]
             rfl, trivial⟩
-    have hcle : cs[i].column ≤ 157 := by omega
+    have hcle : cs[i].column ≤ 193 := by omega
     have hpl : ∀ ret, ((Sym.loadx 1 128 (.bin .mul .W64 (.bin .add .W64 (.reg .rax)
         (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 8)) 8).eval
-        (frameEnv m0 st1.data 512 [(layA m0, 3920)] (fun _ ↦ 0) ret)) =
+        (frameEnv m0 st1.data 512 [(layA m0, 4784)] (fun _ ↦ 0) ret)) =
           (NativeRustcVm.wordOf st1.data.dmem (off (layA m0) (128 + 24 * cs[i].column))).toBitVec
         := fun _ ↦ by
       show ((Sym.loadx 1 128 (.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)) 8).eval _) = _
@@ -310,7 +310,7 @@ theorem tgt_step (h : Parts a s layout target coefficients point slices cs z val
       rw [regKeep hm2' .r15 rfl]; exact h151
     have hd2 : st2.data.dmem = st1.data.dmem := hm2'.dmem_eq (hwf2 _) rfl
     simp only [PcOk] at hpc2
-    rw [eval_eq64, hpl, show ((Sym.lit 0).eval (frameEnv m0 st1.data 512 [(layA m0, 3920)]
+    rw [eval_eq64, hpl, show ((Sym.lit 0).eval (frameEnv m0 st1.data 512 [(layA m0, 4784)]
       (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b35Offset + b35.length)).toBitVec)).toNat = 0 from rfl] at hpc2
     have hbit := hok1.bit_eq h hi (layout := layout)
     simp only [hcle, ↓reduceIte] at hbit

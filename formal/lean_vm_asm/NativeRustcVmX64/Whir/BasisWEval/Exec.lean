@@ -96,8 +96,8 @@ def r127 : Sym :=
 def c7 : SBool := .cmp .eq .W64 (.bin .and .W64 rbx7 rbx7) (.lit 0)
 /-- `addq $-608, %rbx; je`: the last claim. -/
 def c10 : SBool := .cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551008) (.reg .rbx)) (.lit 0)
-/-- `cmpq $158, %rax; jae`: no such column. -/
-def c11 : SBool := .not (.cmp .ult .W64 (.load 1 0 8) (.lit 158))
+/-- `cmpq $194, %rax; jae`: no such column. -/
+def c11 : SBool := .not (.cmp .ult .W64 (.load 1 0 8) (.lit 194))
 /-- `cmpq $0, (%rcx,%rax,8); je`: no placement. -/
 def c12 : SBool := .cmp .eq .W64 (.load 1 0 8) (.lit 0)
 /-- `cmpq %rbp, %r13; je`: the scales run out. -/

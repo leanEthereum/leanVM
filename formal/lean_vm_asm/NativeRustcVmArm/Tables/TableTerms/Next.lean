@@ -236,11 +236,11 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     · unfold rg; rw [rk hm3' (keeps_get k13 (by simp))]; exact It2.x21
     · rw [ev3 s20, eval_add_lit]
       show rg m2 .X20 + _ = _
-      rw [It2.x20, NativeRustcVm.addr_add_add, show 17784 * i + 17784 = 17784 * (i + 1) by ring]
+      rw [It2.x20, NativeRustcVm.addr_add_add, show 17376 * i + 17376 = 17376 * (i + 1) by ring]
     · rw [ev3 s27, eval_add_lit]
       show rg m2 .X27 + _ = _
       rw [It2.x27, evi, evi, NativeRustcVm.addr_add_add,
-        show 1968 * i + 1968 = 1968 * (i + 1) by ring]
+        show 2544 * i + 2544 = 2544 * (i + 1) by ring]
     · rw [ev3 s29]
       apply BitVec.eq_of_toNat_eq
       show (BinOp.apply .sub .W64 (rg m2 .X29) (BitVec.ofNat 64 40)).toNat = _

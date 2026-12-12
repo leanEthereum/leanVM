@@ -21,7 +21,7 @@ open NativeVm NativeVm.Entry
 
 @[expose] public section
 
-/-- The working area's bytes the crate uses (`size_of::<Work>()`). -/
+/-- The working area's ABI size in bytes. -/
 def workAreaBytes : Nat := 8 * workWords
 
 /-- The exact regions used after the entry checks succeed: the context, the proof's `L` bytes, the

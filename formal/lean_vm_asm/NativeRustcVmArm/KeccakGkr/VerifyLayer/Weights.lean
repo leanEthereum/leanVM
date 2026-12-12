@@ -96,7 +96,7 @@ theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
   refine exec_at (blk hp b52_in_code (by simp [b52])) e52 hW hpc hM fun st1 hm1 hpc1 ↦ ?_
   have hb1 := fb_blkW hpre h.fb hm1 hW rfl (by decide)
   have x0 : st1.data.regs.X0.toBitVec = dA m0 :=
-    (congrArg UInt64.toBitVec (reg_of hm1 (r := .X0) (r' := .X19) rfl)).trans h.x19
+    hm1.regs .X0 _ rfl |>.trans (ldF h.f88)
   have x1 : st1.data.regs.X1 = beta.c0 := (reg_of hm1 (r := .X1) (r' := .X0) rfl).trans h.x0
   have x2 : st1.data.regs.X2 = beta.c1 := (reg_of hm1 (r := .X2) (r' := .X1) rfl).trans h.x1
   have p28 : st1.data.regs.X28.toBitVec = eqA m0 :=

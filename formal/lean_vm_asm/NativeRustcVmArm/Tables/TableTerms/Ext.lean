@@ -100,7 +100,7 @@ theorem wf2 (hS : StackOk m0 N) {m : MachineData} (hk : Kept m0.dmem m.dmem) {b 
   have hbs' := hbs
   have hcs' := hcs
   unfold OffStack Apart at hbs' hcs'
-  have hN' : N = 960 := N_eq
+  have hN' : N = 976 := N_eq
   have h1 := base_toNat (m0 := m0) (F := 288) (by omega)
   have h2 : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   refine Env.wf_of ⟨⟨fun i hi ↦ hk _ ((Bus.frame_mapped hS (by decide)).1 i hi),
@@ -133,7 +133,7 @@ theorem pt_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ q, W q → InRange (stackBelow m0 N) N q) {l : List EW}
     (hb : BufEWAt d (evi m0 i) 30 l) : BufEWAt d' (evi m0 i) 30 l :=
-  NativeRustcVm.Layout.BufEWAt.of_same hb (n := 1968)
+  NativeRustcVm.Layout.BufEWAt.of_same hb (n := 2544)
     (Same.of_sameOutside hs fun j hj hq ↦ NativeRustcVm.Apart.not_inRange_add
       (evi_out h hi).2.2.2.2.1 (evi_noWrap h hi) (Bus.stack_noWrap (Pre.stack h)) hj (hW _ hq))
     (by omega)
@@ -162,22 +162,22 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hN := spN h
   have eo := evi_out h hi
   have hr := h_rin h hi
-  have hec : Apart (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8 :=
-    (apart_sub (o := 1968 * i) (k := 1968)
+  have hec : Apart (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8 :=
+    (apart_sub (o := 2544 * i) (k := 2544)
       (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])).symm (ev_noWrap h)
-      (by show 1968 * i + 1968 ≤ tableEvalsBytes
+      (by show 2544 * i + 2544 ≤ tableEvalsBytes
           unfold tableEvalsBytes nTables tableEvalBytes; omega) : _)
-  have hwf : (E2 m0 m (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8).WF :=
+  have hwf : (E2 m0 m (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8).WF :=
     wf2 hS H.fr.kept ⟨eo.1, eo.2.1⟩ hr.1 eo.2.2.2.2.1 hr.2.1 hec
   have f104 : fw m0 m 104 = rg m0 .X6 + BitVec.ofNat 64 (8 * i) := hw (104, _) (by simp [Lb, lws])
-  have hm : Match (E2 m0 m (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) ptS m :=
+  have hm : Match (E2 m0 m (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) ptS m :=
     match2 hS H.fr.sp (by show rg m .X27 = _; rw [H.x27]; exact (BitVec.add_zero _).symm)
       (by rw [ld0, f104]; exact (BitVec.add_zero _).symm)
   refine exec_then (hb10 hp) run_b10 hwf hm fun st hma0 hpc ↦ ?_
-  have hma : Match (E2 m0 m (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8)
+  have hma : Match (E2 m0 m (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8)
       (after b10 ptS) st.data := by rw [Bus.after_eq run_b10]; exact hma0
   obtain ⟨sp10, wok10, fok10, l104, l10, k10, r0, r1, r2, r24, r25⟩ := ok_b10
-  have hfr10 := fr_block (szs := [288, 1968, 8]) H.fr hN hm hma hwf (sp10.trans rfl) rfl
+  have hfr10 := fr_block (szs := [288, 2544, 8]) H.fr hN hm hma hwf (sp10.trans rfl) rfl
     (hout_mid fun _ hj ↦ evi_outs h hi hj) wok10
   have hsplit : ∀ w ∈ (after b10 ptS).mem, (w.r = 0 ∧ w.off + w.n ≤ 288) ∨
       (w.r = 1 ∧ w.off + w.n ≤ 8) := by
@@ -231,11 +231,11 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     have hh : (wordOf m.dmem (rg m0 .X6 + BitVec.ofNat 64 (8 * i))).toBitVec.toNat =
         heights.getD i 0 := height_word h H.fr hi
     have l2 : (Sym.load 2 0 8).eval
-        (E2 m0 m (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) =
+        (E2 m0 m (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) =
         (wordOf m.dmem (rg m0 .X6 + BitVec.ofNat 64 (8 * i))).toBitVec := by
       rw [ld2, NativeRustcVm.addr_add_zero]
     have l48 : (Sym.load 0 48 8).eval
-        (E2 m0 m (evi m0 i) 1968 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) = m0.regs.X5.toBitVec :=
+        (E2 m0 m (evi m0 i) 2544 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) = m0.regs.X5.toBitVec :=
       by rw [ld0, H.cw (48, rg m0 .X5) (by simp [cws])]; rfl
     have h5 : m0.regs.X5.toBitVec.toNat = m0.regs.X5.toNat := rfl
     rw [rv hma r2, eval_min, l2, l48]
@@ -249,9 +249,9 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [e0, e1, e2, hw0]
     refine ⟨by omega, Bus.Fr.readable hfr10 ⟨NativeRustcVm.Mapped.mono eo.1 (by omega),
       NativeRustcVm.NoWrap.mono eo.2.1 (by omega)⟩, Bus.Fr.readable hfr10 pr.1, ?_⟩
-    exact (apart_sub (o := 1968 * i) (k := 488)
+    exact (apart_sub (o := 2544 * i) (k := 488)
       (pr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp)).symm (ev_noWrap h)
-      (by show 1968 * i + 488 ≤ tableEvalsBytes
+      (by show 2544 * i + 488 ≤ tableEvalsBytes
           unfold tableEvalsBytes nTables tableEvalBytes; omega) : _)
   have hin : ∀ q, InRange (evi m0 i) (8 + 16 * 30) q → outs m0 q := fun q hq ↦
     .inr (.inr (evi_in h hi (NativeRustcVm.InRange.mono hq

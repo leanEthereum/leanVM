@@ -69,7 +69,7 @@ variable {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- **A scratch range** `n` bytes from offset `o` as an environment's second region. -/
 theorem wf_s [Labels] (hpre : VerifyLayerPre a s c m0) {m : MachineData} (hb : Body m0 m)
-    {o n : Nat} (hn : 0 < n) (hon : o + n ≤ 205824) :
+    {o n : Nat} (hn : 0 < n) (hon : o + n ≤ 144384) :
     (Env.ofMachine m [(base m0 2032, 2032), (sA m0 + BitVec.ofNat 64 o, n)]).WF := by
   have g := geo_of hpre
   have hS := hpre.1
@@ -153,7 +153,7 @@ theorem WMem.keep [Labels] (hpre : VerifyLayerPre a s c m0) {s' : TState} {t0 t1
     (h : WMem m0 a s' t0 t1 t2 beta mu point eq j d) (hk : Kept d d') (hs : SameOutside d d' R)
     (hfr : ∀ o < 2032, (16 ≤ o ∧ o < 96 ∨ 104 ≤ o ∧ o < 152 ∨ 968 ≤ o ∧ o < 1712) →
       ¬R (base m0 2032 + BitVec.ofNat 64 o))
-    (hsc : ∀ o < 205824, (51200 ≤ o ∧ o < 51200 + 16 * j ∨ 107520 ≤ o ∧ o < 140288) →
+    (hsc : ∀ o < 144384, (51200 ≤ o ∧ o < 51200 + 16 * j ∨ 107520 ≤ o ∧ o < 140288) →
       ¬R (sA m0 + BitVec.ofNat 64 o))
     (ht : ∀ q, R q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q)
     (hd : ∀ q, InRange (dA m0) NativeRustcVm.Field.scaledBytes q → ¬R q) :
@@ -165,7 +165,7 @@ theorem WMem.keep [Labels] (hpre : VerifyLayerPre a s c m0) {s' : TState} {t0 t1
     fun hi hon ↦ NativeRustcVm.Layout.Same.of_sameOutside hs fun i hin ↦ by
       rw [NativeRustcVm.addr_add_add]; exact hfr _ (by omega) (hi i hin)
   have hssame : ∀ {o n : Nat}, (∀ i < n, 51200 ≤ o + i ∧ o + i < 51200 + 16 * j ∨
-      107520 ≤ o + i ∧ o + i < 140288) → o + n ≤ 205824 → Same d d' (sA m0 + BitVec.ofNat 64 o) n :=
+      107520 ≤ o + i ∧ o + i < 140288) → o + n ≤ 144384 → Same d d' (sA m0 + BitVec.ofNat 64 o) n :=
     fun hi hon ↦ NativeRustcVm.Layout.Same.of_sameOutside hs fun i hin ↦ by
       rw [NativeRustcVm.addr_add_add]; exact hsc _ (by omega) (hi i hin)
   have hnw : NativeRustcVm.NoWrap (dA m0) NativeRustcVm.Field.scaledBytes := by

@@ -22,7 +22,7 @@ public section
 /-- At `NativeRustcVmX64.Vm.BusLayout.label_16`: every size written. -/
 structure SzDone (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
     (st : MachineData) : Prop where
-  bd : Body m0 1808 busLayoutStack slots 8 st
+  bd : Body m0 1936 busLayoutStack slots 8 st
   rg : Rg m0 st
   r15 : (reg st .r15).toNat = nf m0 + bl.length
   sizes : SizesAt st.dmem L bl m0 (nf m0 + bl.length)
@@ -49,13 +49,14 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset) ∧
       SzDone L bl m0 st'.data) st := by
   have hpre' := hpre
-  obtain ⟨hst, hnf3, -, -, hbl2, hblmax, -, hown, -, hBok, -, hLok, -⟩ := hpre
-  have hN : 1808 ≤ busLayoutStack := by decide
+  obtain ⟨hst, hnf3, -, -, hblLen, hblmax, -, hown, -, hBok, -, hLok, -⟩ := hpre
+  have hbl2 : 2 ≤ bl.length := by omega
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hn54 := pre_n hpre'
-  have hmb : bl.length ≤ 51 := hblmax
-  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hmb : bl.length ≤ 55 := hblmax
+  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
   have hlay : (reg m0 .r9).toNat + layoutBytes ≤ 2 ^ 64 := hLok.1.2
@@ -71,14 +72,14 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   obtain ⟨hmid1, hmem1, hk1⟩ := after_eq run_b15 ▸ ok_b15
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf0 hmem1
   have hfr1 := Frame.of_block hbd.fr hwf0 hm1 hmid1 slots_le
-  have bd1 : Body m0 1808 busLayoutStack slots 8 st1.data := ⟨hfr1, by rw [hd1]; exact hbd.same⟩
+  have bd1 : Body m0 1936 busLayoutStack slots 8 st1.data := ⟨hfr1, by rw [hd1]; exact hbd.same⟩
   have K1 : ∀ r ∈ [Reg64.rax, .rcx, .rbx, .rbp, .r12, .r13, .r14, .r15],
       reg st1.data r = reg st.data r := fun r hr ↦ hk1.reg' hm1 hr
   have hrbp : (reg st.data .rbp).toNat = bl.length := by
     rw [hE.rg.rbp]; exact hpre'.2.2.2.2.2.2.1
   simp only [PcOk] at hpc1
   rw [show (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rbp) (.lit 1)) (.lit 0)).eval
-    (Env.ofMachine st.data [(stackBelow m0 1808, 1808 + 8)] (fun _ ↦ 0) 0) =
+    (Env.ofMachine st.data [(stackBelow m0 1936, 1936 + 8)] (fun _ ↦ 0) 0) =
       decide (bl.length % 2 = 0) from by
     rw [test_bit0 (reg st.data .rbp) rfl, hrbp]] at hpc1
   by_cases hev : bl.length % 2 = 0
@@ -184,14 +185,14 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   simp only [PcOk] at hpc3
   -- `b19`: written.
   set i0 := nf m0 + j with hi0
-  have frR : NativeRustcVm.Mapped st3.data.dmem (off (fb m0) (896 + 8 * i0)) 16 ∧
-      NativeRustcVm.NoWrap (off (fb m0) (896 + 8 * i0)) 16 := by
-    have hoff : (off (fb m0) (896 + 8 * i0)).toNat = (fb m0).toNat + (896 + 8 * i0) :=
+  have frR : NativeRustcVm.Mapped st3.data.dmem (off (fb m0) (960 + 8 * i0)) 16 ∧
+      NativeRustcVm.NoWrap (off (fb m0) (960 + 8 * i0)) 16 := by
+    have hoff : (off (fb m0) (960 + 8 * i0)).toNat = (fb m0).toNat + (960 + 8 * i0) :=
       toNat_off (by omega)
     exact ⟨fun t ht ↦ by
-      rw [off_add]; exact bd3.fr.kept _ (frame_mapped hst hN (896 + 8 * i0 + t) (by omega)),
+      rw [off_add]; exact bd3.fr.kept _ (frame_mapped hst hN (960 + 8 * i0 + t) (by omega)),
       by unfold NativeRustcVm.NoWrap; rw [hoff]; omega⟩
-  have hwf4 : (Env.ofMachine st3.data [(off (fb m0) (896 + 8 * i0), 16)] (fun _ ↦ 0) 0).WF :=
+  have hwf4 : (Env.ofMachine st3.data [(off (fb m0) (960 + 8 * i0), 16)] (fun _ ↦ 0) 0).WF :=
     Env.wf_of ⟨frR, trivial⟩ (List.pairwise_singleton _ _)
   have K3 : ∀ r ∈ [Reg64.rax, .rcx, .rbx, .rbp, .r13, .r14, .r15],
       reg st3.data r = reg st.data r := by
@@ -199,15 +200,15 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact (hk3.reg' hm3 (by simp)).trans ((hk2.reg' hm2 (by simp)).trans (K1 _ (by simp)))
-  have hkeyP : keyP.eval (Env.ofMachine st3.data [(off (fb m0) (896 + 8 * i0), 16)]
-      (fun _ ↦ 0) 0) = (Env.ofMachine st3.data [(off (fb m0) (896 + 8 * i0), 16)]
+  have hkeyP : keyP.eval (Env.ofMachine st3.data [(off (fb m0) (960 + 8 * i0), 16)]
+      (fun _ ↦ 0) 0) = (Env.ofMachine st3.data [(off (fb m0) (960 + 8 * i0), 16)]
       (fun _ ↦ 0) 0).base 0 + BitVec.ofInt 64 ((0 : Nat) : Int) := by
     rw [Env.base_ofMachine _ _ _ _ rfl]
     simp only [keyP, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st3.data.regs.get64 .rax = _ from (K3 .rax (by simp)).trans hE.rax,
       show st3.data.regs.get64 .rcx = _ from (K3 .rcx (by simp)).trans (hE.rcx.trans (by rw [hj])),
       BitVec.ofNat_mul_ofNat, off_add, Nat.cast_zero, ofInt_zero64, BitVec.add_zero,
-      show 896 + 8 * nf m0 + j * 8 = 896 + 8 * i0 by omega]
+      show 960 + 8 * nf m0 + j * 8 = 960 + 8 * i0 by omega]
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) run_b19 hwf4 nofun
     (hpc3.trans (hp.label NativeRustcVmX64.Vm.BusLayout.label_15_at))
     (match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨hkeyP, trivial⟩)
@@ -216,12 +217,12 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hs4 := sameOutside_sub hwf4 hm4 (r := 0) rfl (le_refl 16) (lo := 0)
     fun w hw ↦ ⟨(hw4 w hw).1, Nat.zero_le _, by have := (hw4 w hw).2; omega⟩
   rw [off_zero, Nat.sub_zero] at hs4
-  have bd4 := Body.of_sub hst hN bd3 (a := 896 + 8 * i0) (n := 16) (by omega)
+  have bd4 := Body.of_sub hst hN bd3 (a := 960 + 8 * i0) (n := 16) (by omega)
     (fun p hp ↦ by have := slots_lo p hp; omega) slots_le hs4 (hk4.reg' hm4 (by simp))
     (hm4.kept hwf4) (hrv _ _)
-  have hW4 : NativeRustcVm.WordAt st4.data.dmem (off (fb m0) (896 + 8 * i0))
+  have hW4 : NativeRustcVm.WordAt st4.data.dmem (off (fb m0) (960 + 8 * i0))
       ((S L bl m0).getD i0 0).toUInt64 := by
-    have := wordAt_write_eq hm4 (b := off (fb m0) (896 + 8 * i0)) (o := 0) rfl (by decide)
+    have := wordAt_write_eq hm4 (b := off (fb m0) (960 + 8 * i0)) (o := 0) rfl (by decide)
       (.reg .rdx) (hwr4.find (by simp)) hh3
     rwa [off_zero] at this
   simp only [PcOk] at hpc4

@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 # `bus_layout`: the layout copied out, the epilogue (x86-64)
 
 From `NativeRustcVmX64.Vm.BusLayout.label_26` (`finish`): `b33` stores the framework's count at `16` (the layout at `8` is
-then `busLayout`'s, `built`) and copies its 888 bytes out with `memcpy`
+then `busLayout`'s, `built`) and copies its 952 bytes out with `memcpy`
 (`busLayoutWAt_transfer`); `b34` sets the tag `1`; `b35` returns.
 -/
 
@@ -38,9 +38,9 @@ theorem placementAt_transfer {d d' : DataMem} {a b : BitVec 64} {n o : Nat} {p :
   rw [off_off] at h4 ⊢
   exact wordAt_transfer htr (by omega) h4
 
-/-- **A side's layout moved** with its 888 bytes. -/
+/-- **A side's layout moved** with its 952 bytes. -/
 theorem busLayoutWAt_transfer {d d' : DataMem} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 888, ∀ x, d.get? (off a i) = some x → d'.get? (off b i) = some x)
+    (htr : ∀ i < 952, ∀ x, d.get? (off a i) = some x → d'.get? (off b i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h
   refine ⟨hdl, ?_, ⟨hfs, wordAt_transfer htr (by omega) hfl, fun i hi ↦ ?_⟩,
@@ -64,7 +64,7 @@ theorem built [Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data
     BusLayoutWAt d (off (fb m0) 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
   have hnf : nf m0 ≤ 3 := hpre.2.1
-  have hbl : bl.length ≤ 51 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ 55 := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
   · rw [busLayout_depth]; exact hp.depth
@@ -96,21 +96,21 @@ theorem built [Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data
 /-- Words of the frame kept where memory changed only at `[0, 8)` and `[16, 24)`. -/
 theorem part_keep16 {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     {d d' : DataMem} {i : Nat} (hst : StackOk m0 busLayoutStack) (hnf : nf m0 ≤ 3)
-    (hbl : bl.length ≤ 51) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
+    (hbl : bl.length ≤ 55) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (off (fb m0) 0) 8 q ∨
       NativeRustcVm.InRange (off (fb m0) 16) 8 q)) : Part d' L bl m0 i := by
-  have hN : 1808 ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hrsp := hst.1
   have htop := hst.2.1
-  have hb : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
-  have kw : ∀ {o : Nat} {w : UInt64}, 8 ≤ o ∧ o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 1808 →
+  have hb : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
+  have kw : ∀ {o : Nat} {w : UInt64}, 8 ≤ o ∧ o + 8 ≤ 16 ∨ 24 ≤ o ∧ o + 8 ≤ 1936 →
       NativeRustcVm.WordAt d (off (fb m0) o) w → NativeRustcVm.WordAt d' (off (fb m0) o) w :=
     fun {o} {w} ho h ↦ bytesAt_congr h fun t ht ↦ by
       have ht' : t < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using ht
       rw [off_add]
       refine hs _ fun hq ↦ ?_
       rcases hq with hq | hq <;> rw [inRange_off_iff (by omega) (by omega)] at hq <;> omega
-  have kp : ∀ {o : Nat} {p : Placement}, 24 ≤ o → o + 16 ≤ 1808 →
+  have kp : ∀ {o : Nat} {p : Placement}, 24 ≤ o → o + 16 ≤ 1936 →
       PlacementAt d (off (fb m0) o) p → PlacementAt d' (off (fb m0) o) p :=
     fun {o} {p} h1 h2 h ↦ ⟨h.1, h.2.1, kw (.inr ⟨h1, by omega⟩) h.2.2.1, by
       rw [off_off]
@@ -130,18 +130,18 @@ theorem finish (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ BusLayoutPost L bl m0 st'.data) st := by
   have hst := hpre.1
-  have hN : 1808 ≤ busLayoutStack := by decide
+  have hN : 1936 ≤ busLayoutStack := by decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
-  have hmb : bl.length ≤ 51 := hpre.2.2.2.2.2.1
+  have hmb : bl.length ≤ 55 := hpre.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1
-  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1808 := stackBelow_toNat (by omega)
+  have hbase : (fb m0).toNat = (rspOf m0).toNat - 1936 := stackBelow_toNat (by omega)
   have hO : InOk m0 (reg m0 .rdi) optBusLayoutBytes busLayoutStack :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hOB : optBusLayoutBytes = 896 := by decide
+  have hOB : optBusLayoutBytes = 960 := by decide
   rw [hOB] at hO
-  have hOn : (reg m0 .rdi).toNat + 896 ≤ 2 ^ 64 := hO.1.2
-  have hA : NativeRustcVm.Apart (reg m0 .rdi) 896 (fb m0) (1808 + 8) :=
+  have hOn : (reg m0 .rdi).toNat + 960 ≤ 2 ^ 64 := hO.1.2
+  have hA : NativeRustcVm.Apart (reg m0 .rdi) 960 (fb m0) (1936 + 8) :=
     apart_frame hO.2 (by omega) hN
   unfold NativeRustcVm.Apart at hA
   have ho8 : (off (reg m0 .rdi) 8).toNat = (reg m0 .rdi).toNat + 8 := toNat_off (by omega)
@@ -182,9 +182,9 @@ theorem finish (hp : Placed code k)
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .rbx = _ from hE.rbx]
   have esi1 : reg st1.data .rsi = off (fb m0) 8 := (hm1.regs .rsi _ hsi1).trans (eval_ptr0 8)
-  have edx1 : (reg st1.data .rdx).toNat = 888 := by
+  have edx1 : (reg st1.data .rdx).toNat = 952 := by
     rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hdx1]; rfl
-  have hreg := frame_region hst bd1.fr.kept (o := 8) (n := 888) (by omega)
+  have hreg := frame_region hst bd1.fr.kept (o := 8) (n := 952) (by omega)
   have hpreM : MemcpyPre st1.data := by
     refine ⟨bd1.stackOk hst (by omega), ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show NativeRustcVm.Mapped _ _ _
@@ -199,22 +199,22 @@ theorem finish (hp : Placed code k)
     · show NativeRustcVm.Apart _ _ _ _
       unfold NativeRustcVm.Apart; rw [edi1, esi1, edx1, ho8, hf8]; omega
     · show NativeRustcVm.Apart _ _ _ _
-      have hfb : (stackBelow m0 1808).toNat = (fb m0).toNat := rfl
+      have hfb : (stackBelow m0 1936).toNat = (fb m0).toNat := rfl
       unfold NativeRustcVm.Apart
       rw [edi1, edx1, ho8, bd1.sp0, hfb]
       omega
   refine call_then hpc1 hmc hpreM fun st2 hpc2 hrsp2 ⟨_, hcp2, hso2, hsv2⟩ ↦ ?_
   rw [edi1, esi1, edx1] at hcp2
   rw [edi1, edx1] at hso2
-  have hout : ∀ q, NativeRustcVm.InRange (off (reg m0 .rdi) 8) 888 q →
-      NativeRustcVm.InRange (reg m0 .rdi) 896 q := fun q h ↦ inRange_of_off hOn (by omega) h
-  have hnwF : NativeRustcVm.NoWrap (fb m0) (1808 + 8) := frame_noWrap hst hN
-  have hOF : ∀ q, NativeRustcVm.InRange (reg m0 .rdi) 896 q →
-      ¬NativeRustcVm.InRange (fb m0) (1808 + 8) q := fun q h1 h2 ↦ by
+  have hout : ∀ q, NativeRustcVm.InRange (off (reg m0 .rdi) 8) 952 q →
+      NativeRustcVm.InRange (reg m0 .rdi) 960 q := fun q h ↦ inRange_of_off hOn (by omega) h
+  have hnwF : NativeRustcVm.NoWrap (fb m0) (1936 + 8) := frame_noWrap hst hN
+  have hOF : ∀ q, NativeRustcVm.InRange (reg m0 .rdi) 960 q →
+      ¬NativeRustcVm.InRange (fb m0) (1936 + 8) q := fun q h1 h2 ↦ by
     rw [inRange_iff' (show NativeRustcVm.NoWrap _ _ from hOn)] at h1
     rw [inRange_iff' hnwF] at h2
     omega
-  have hfr2 : Frame m0 1808 slots 8 st2.data :=
+  have hfr2 : Frame m0 1936 slots 8 st2.data :=
     Frame.call bd1.fr hsv2 hrsp2 hso2 (fun q hq ↦ hOF q (hout q hq)) hnwF slots_le
   have hBL2 : ∀ rows, BusLayoutWAt st2.data.dmem (off (reg m0 .rdi) 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := fun rows ↦
@@ -276,7 +276,7 @@ theorem finish (hp : Placed code k)
       rw [hOB, inRange_iff' (show NativeRustcVm.NoWrap _ _ from hOn)]
       rw [inRange_iff' (show NativeRustcVm.NoWrap _ 8 by unfold NativeRustcVm.NoWrap; omega)] at h
       omega)
-    have hq2 : ¬NativeRustcVm.InRange (off (reg m0 .rdi) 8) 888 q := fun h ↦ hq.1 (by
+    have hq2 : ¬NativeRustcVm.InRange (off (reg m0 .rdi) 8) 952 q := fun h ↦ hq.1 (by
       show NativeRustcVm.InRange _ _ _
       rw [hOB]
       exact hout q h)

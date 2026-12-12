@@ -20,7 +20,7 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 @[expose] public section
 
 /-- A block's writes: frame bytes below the slots. -/
-def wrOk (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 12000)
+def wrOk (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 11728)
 
 /-- A location a call writing the frame's `n` bytes from `lo` keeps. -/
 def callOk (lo n : Nat) : Sym → Bool
@@ -38,7 +38,7 @@ end
 
 public section
 
-theorem slots_ge : ∀ p ∈ slots, 12000 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 11728 ≤ p.1 := by decide
 
 /-- A description's other table. -/
 theorem Holds.congrV [Labels] {rs : List (BitVec 64 × Nat)} {V V' : Nat → UInt64}
@@ -174,7 +174,7 @@ theorem St.run (hS : StackOk m0 N) {A : Nat} {rs : List (BitVec 64 × Nat)} {sz 
     ⟨Fr.blockA hfr hS.2.1 (by decide) hm' hwf hsp (fun w hw' ↦ by
         have := List.all_eq_true.mp hw w hw'
         simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-        exact ⟨this.1, by have hF : F = 12096 := rfl; omega,
+        exact ⟨this.1, by have hF : F = 11824 := rfl; omega,
           fun p hp ↦ .inl (by have := slots_ge p hp; omega)⟩),
       Holds.reg0 (Holds.append (Holds.after hsz hH hm' htr) (hE _ hm')) hD' rfl⟩
 
@@ -197,7 +197,7 @@ theorem St.call {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     {Fm : Array (Array FormW)} {SL : BusLayoutW} (h : Pre L rows bl Fm SL m0) {l : Label}
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {N' lo n : Nat}
     {st : MachineState} {next : Int64} {R : MachineState → Prop} {V : Nat → UInt64}
-    {D : List (Sym × Nat)} (hst : St m0 V D st.data) (hle : F + N' ≤ N) (hlo : lo + n ≤ 12000)
+    {D : List (Sym × Nat)} (hst : St m0 V D st.data) (hle : F + N' ≤ N) (hlo : lo + n ≤ 11728)
     (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
     (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
@@ -209,7 +209,7 @@ theorem St.call {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
     Eventually (step1 Host.exe) R st := by
   have hN := h.stack.2.1
   have hSP := m0.regs.SP.toNat_lt
-  have hF0 : F = 12096 := rfl
+  have hF0 : F = 11824 := rfl
   refine Fr.leafIn hst.fr hN hle (by omega) keep_callee
     (fun p hp ↦ ⟨slots_le p hp, .inr (by have := slots_ge p hp; omega)⟩) (outs_frame h) hspec hpc
     hP hQ fun m2 hfr2 hq hcs ↦ cont m2 ⟨hfr2, ?_⟩ hq hcs
@@ -251,7 +251,7 @@ theorem St.runCall {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Dat
     (hD' : (D' ++ E).all (fun p ↦ loc0 p.1) = true) (htr : trackOk sz S' D D' = true)
     (hE : ∀ st : MachineData, Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S' st →
       Holds ((base m0 F, F + A) :: rs) V E st)
-    (hle : F + N' ≤ N) (hlo : lo + n ≤ 12000)
+    (hle : F + N' ≤ N) (hlo : lo + n ≤ 11728)
     (hok : (D' ++ E).all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
     (hP : ∀ st : MachineData, Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S' st →
       St m0 V (D' ++ E) st → P st)

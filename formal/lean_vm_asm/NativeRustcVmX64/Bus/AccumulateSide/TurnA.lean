@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 /-!
 # `accumulate_side`: the table loop's turn, to `eq_above` (x86-64)
 
-`b17` keeps the padding rows in the frame, reads table placement `j` and calls `eq_eval_fn` for
+`b18` keeps the padding rows in the frame, reads table placement `j` and calls `eq_eval_fn` for
 `eq_above`: `turnA`, from the loop's head at turn `j` to the call's return with the selector in
 RAX, RDX.
 -/
@@ -30,11 +30,11 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (cont : ∀ m2, St m0 (outs m0) (VT L rows bl Fm SL m0 j) D17 8 m2 →
       ewRet m2 = tsel SL (ptA m0) j →
       FormsAt m2.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b18Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b17Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b19Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b18Offset)⟩ := by
   obtain ⟨hst, hG⟩ := hth
   have hlen := h.sl_size
-  have hj51 := h.bl51
+  have hj51 := h.bl55
   have hjS : j < SL.tables.size := by omega
   have hpl := tb_place h hjS
   let pl := off (stackArg m0 0) (16 * j)
@@ -43,7 +43,7 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     apart_sub (Apart.symm' h.slArgs) h.slIn.2.1 (by rw [busLayoutBytes_eq]; omega) (by decide)
   let V := VT L rows bl Fm SL m0 j
   let env1 := frameEnv m0 st F [(rspOf m0 + 8#64, 88), (pl, 88)] (fun _ ↦ 0)
-    (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b17Offset + b17.length)).toBitVec
+    (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b18Offset + b18.length)).toBitVec
   have hwf1 : env1.WF := wf2 h hst.fr.kept h.argsIn hplIn hApl
   have hl0 : env1.load 1 0 8 = stackArg m0 0 := St.arg h hst outs_id (i := 0) (by decide)
   have hl72 : env1.load 2 72 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
@@ -55,7 +55,7 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       (by rw [show 16 * j + 80 = 72 + 16 * j + 8 by omega, ← off_off]; exact hpl.2.2.2)
   have hr12 := hst.hd.reg (r := .r12) (i := 32) (by decide)
   have hrbp := hst.hd.reg (r := .rbp) (i := 14) (by decide)
-  have hrdi := hst.hd.reg (r := .rdi) (i := 13) (by decide)
+  have hrbx := hst.hd.reg (r := .rbx) (i := 13) (by decide)
   have hr8 := hst.hd.reg (r := .r8) (i := 27) (by decide)
   have hr9 := hst.hd.reg (r := .r9) (i := 26) (by decide)
   have hm1 : Match env1 pS st :=
@@ -63,9 +63,9 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       show BinOp.apply .add .W64 (env1.load 1 0 8) (st.regs.get64 .r12) = pl + BitVec.ofInt 64 0
       rw [add64, hl0, hr12, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       rfl, trivial⟩)
-  obtain ⟨hmid, hw, htr, hdi, hcx, hsi, hdx⟩ := ok_b17
+  obtain ⟨hmid, hw, htr, hdi, hcx, hsi, hdx⟩ := ok_b18
   refine St.run h (rest := [(rspOf m0 + 8#64, 88), (pl, 88)]) rfl
-    (infix_of b17_in_code (by simp [b17]) hp) exit_b17 (fun _ _ ↦ rfl) hst.fr hst.same
+    (infix_of b18_in_code (by simp [b18]) hp) exit_b18 (fun _ _ ↦ rfl) hst.fr hst.same
     ((hst.hd.reg0 (rs' := (fb m0, F + 8) :: [(rspOf m0 + 8#64, 88), (pl, 88)]) (by decide)
       rfl).append (St.holdsDA h hst outs_id)) (by decide) hwf1 hm1 hmid hw (by decide) htr
     fun st2 hm2 hpc2 hst2 _ ↦ ?_
@@ -85,10 +85,10 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have eAbove : aboveT.eval env1 = if (stackArg m0 8).toNat < (tpl SL j).variableCount then 8#64
       else stackArg m0 7 + BitVec.ofNat 64 (16 * (tpl SL j).variableCount) := by
     unfold aboveT
-    rw [ev_above env1 _ _ (.reg .rdi) (.reg .r9) (by
+    rw [ev_above env1 _ _ (.reg .rbx) (.reg .r9) (by
       show st.regs.get64 .r9 = _; rw [hr9]; rfl), sbp, s72, toNat_ofNat_lt hvc]
-    rw [show (Sym.reg .rdi).eval env1 = stackArg m0 7 from by
-      show st.regs.get64 .rdi = _; rw [hrdi]; rfl]
+    rw [show (Sym.reg .rbx).eval env1 = stackArg m0 7 from by
+      show st.regs.get64 .rbx = _; rw [hrbx]; rfl]
   have g0 : (reg st2.data .rdi).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
     rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hdi]; exact eSat
   have g1 : (reg st2.data .rsi).toNat = (tpl SL j).index >>> (tpl SL j).variableCount := by

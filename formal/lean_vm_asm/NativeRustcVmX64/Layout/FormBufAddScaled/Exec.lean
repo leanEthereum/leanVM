@@ -27,17 +27,17 @@ open NativeRustcVmX64.Arrays (after freeRegs keepsAll keepsRegs restores)
 /-- At the entry. -/
 abbrev entryS : SState := frameS 48
 /-- At `.L4`: the frame, term `i` (region 1, R15). -/
-def termS : SState := init [56, 40] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
+def termS : SState := init [56, 24] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 /-- Registers only. -/
 def regsS : SState := init []
 
 /-- The pushed registers' slots. -/
 def slots : List (Nat × Reg64) := [(40, .r15), (32, .r14), (24, .r13), (16, .r12), (8, .rbx)]
 
-/-- `b1`'s R13: `40` times the count, less `40`. -/
+/-- `b1`'s R13: `24` times the count, less `24`. -/
 def r13S : Sym :=
-  .bin .add .W64 (.lit 18446744073709551576) (.bin .add .W64 (.bin .shl .W64 (.reg .rdx) (.lit 3))
-    (.bin .mul .W64 (.bin .shl .W64 (.reg .rdx) (.lit 3)) (.lit 4)))
+  .bin .add .W64 (.lit 18446744073709551592) (.bin .add .W64 (.bin .shl .W64 (.reg .rdx) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.reg .rdx) (.lit 3)) (.lit 2)))
 
 end
 
@@ -74,8 +74,8 @@ public theorem b2_call : keepsRegs termS (after b2 termS) (freeRegs slots) = tru
     (after b2 termS).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b2 termS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 termS).reg .rdi = some (.reg .r14) ∧ (after b2 termS).reg .rsi = some (.reg .rbx) ∧
-    (after b2 termS).reg .rdx = some (.load 1 24 8) ∧
-    (after b2 termS).reg .rcx = some (.load 1 (24 + 8) 8) := by
+    (after b2 termS).reg .rdx = some (.load 1 8 8) ∧
+    (after b2 termS).reg .rcx = some (.load 1 (8 + 8) 8) := by
   decide +kernel
 
 public theorem b3_call : keepsRegs (midS 48) (after b3 (midS 48)) (freeRegs slots) = true ∧
@@ -94,8 +94,8 @@ public theorem b4_facts : keepsAll regsS (after b4 regsS) (freeRegs slots) = tru
 
 public theorem b5_facts : keepsAll regsS (after b5 regsS) (freeRegs slots) = true ∧
     keepsRegs regsS (after b5 regsS) [.rax, .rbx, .r12, .r14] = true ∧
-    (after b5 regsS).reg .r15 = some (.bin .add .W64 (.lit 40) (.reg .r15)) ∧
-    (after b5 regsS).reg .r13 = some (.bin .add .W64 (.reg .r13) (.lit 18446744073709551576)) := by
+    (after b5 regsS).reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧
+    (after b5 regsS).reg .r13 = some (.bin .add .W64 (.reg .r13) (.lit 18446744073709551592)) := by
   decide +kernel
 
 public theorem b6_restores : restores slots 48 (after b6 (midS 48)) = true ∧

@@ -20,7 +20,7 @@ public section
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
-theorem sp_ge (h : Pre L rows bl Fm SL m0) : 12800 ≤ m0.regs.SP.toNat := by
+theorem sp_ge (h : Pre L rows bl Fm SL m0) : 12528 ≤ m0.regs.SP.toNat := by
   have := h.stack.2.1; rw [N_eq] at this; exact this
 
 /-- A callee's stack below the frame. -/

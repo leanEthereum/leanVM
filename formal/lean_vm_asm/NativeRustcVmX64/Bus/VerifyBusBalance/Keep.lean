@@ -88,8 +88,8 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Arra
     (hX : ∀ q, X q → NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
       NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q) : BcAt m0 bp bv d' := by
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 108864 ≤ 2 ^ 64 := hbus.2.1
-  have hS : ∀ o n, 107768 ≤ o → o + n ≤ 108864 → Same d d' (off (reg m0 .rdx) o) n :=
+  have hbnw : (reg m0 .rdx).toNat + 106416 ≤ 2 ^ 64 := hbus.2.1
+  have hS : ∀ o n, 105320 ≤ o → o + n ≤ 106416 → Same d d' (off (reg m0 .rdx) o) n :=
     fun o n ho hon ↦ Same.of_sameOutside hs fun j hj hq ↦ by
       rw [off_add] at hq
       rcases hX _ hq with hq | hq
@@ -108,21 +108,21 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Arra
 omit [Labels] in
 /-- **A block writing only the frame** changes nothing else. -/
 theorem blk_same [Labels] (hS : StackOk m0 NN) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} {d d' : MachineData} (hwf : (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) S d') {lo hi : Nat} (h0 : W0 lo hi S)
-    (hhi : hi ≤ 5520) : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 5520) :=
+    {S : SState} {d d' : MachineData} (hwf : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S d') {lo hi : Nat} (h0 : W0 lo hi S)
+    (hhi : hi ≤ 5712) : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 5712) :=
   fun _ hq ↦ hm.get?_mem0 hwf fun hw ↦ hq (written_fb hS N_ge (fun w hw ↦
     ⟨(h0 w hw).1, by have := h0 w hw; omega⟩) hw)
 
 omit [Labels] in
 theorem frame_stack (hS : StackOk m0 NN) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (fb m0) 5520 q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
+    (hq : NativeRustcVm.InRange (fb m0) 5712 q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
   inRange_frame_stack (rsp_top hS) (rsp_ge hS) N_ge hq
 
 omit [Labels] in
 /-- A callee's stack below the frame's offset `c` is in the stack. -/
 theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
-    (hsp : rspOf st = loc m0 c) (hc : c ≤ 5520) (hle : 5520 - c + Nc ≤ NN) {q : BitVec 64}
+    (hsp : rspOf st = loc m0 c) (hc : c ≤ 5712) (hle : 5712 - c + Nc ≤ NN) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow st Nc) Nc q) :
     NativeRustcVm.InRange (stackBelow m0 NN) NN q := by
   have := callee_iv hS hsp hc hle hq
@@ -133,17 +133,17 @@ theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
 
 omit [Labels] in
 /-- A range of the frame is in the stack. -/
-theorem loc_stack (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 5520) {q : BitVec 64}
+theorem loc_stack (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 5712) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
   frame_stack hS (inRange_of_off (NativeRustcVm.NoWrap.mono (frame_noWrap hS N_ge) (by omega))
     hjn hq)
 
 /-- The bus apart from a range of the frame. -/
-theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 108864)
-    (hjl : j + l ≤ 5520) {q : BitVec 64} (hq : NativeRustcVm.InRange (off (reg m0 .rdx) o) n q) :
+theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 106416)
+    (hjl : j + l ≤ 5712) {q : BitVec 64} (hq : NativeRustcVm.InRange (off (reg m0 .rdx) o) n q) :
     ¬ NativeRustcVm.InRange (loc m0 j) l q := by
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 108864 ≤ 2 ^ 64 := hbus.2.1
+  have hbnw : (reg m0 .rdx).toNat + 106416 ≤ 2 ^ 64 := hbus.2.1
   rcases Nat.eq_zero_or_pos n with h0 | h0
   · subst h0; exact absurd hq (by unfold NativeRustcVm.InRange; omega)
   have ho : (off (reg m0 .rdx) o).toNat = (reg m0 .rdx).toNat + o := toNat_off (by omega)
@@ -160,10 +160,10 @@ variable [Labels] {m0 : MachineData}
 /-- A `Some` tag's low byte is not `0`. -/
 theorem tag8_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) 1) :
-    (tag8 o).eval (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) = false := by
-  have hl : (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).load 0 o 1 = BitVec.ofNat 64 1 :=
+    (tag8 o).eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
+  have hl : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 1 = BitVec.ofNat 64 1 :=
     load1_of_tag (w := 1) (.inr rfl) hw
-  show CmpOp.apply .eq .W8 ((frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).load 0 o 1)
+  show CmpOp.apply .eq .W8 ((frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 1)
     (BitVec.ofNat 64 0) = false
   rw [hl]
   rfl
@@ -171,17 +171,17 @@ theorem tag8_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : Bit
 /-- A `Some` tag's low half is `1`. -/
 theorem tag32_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) 1) :
-    (tag32 o).eval (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) = false := by
-  have hl : (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).load 0 o 4 = BitVec.ofNat 64 1 :=
+    (tag32 o).eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
+  have hl : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 4 = BitVec.ofNat 64 1 :=
     load4_of_tag (w := 1) (.inr rfl) hw
-  show (!CmpOp.apply .eq .W32 ((frameEnv m0 d 5520 rest (fun _ ↦ 0) ret).load 0 o 4)
+  show (!CmpOp.apply .eq .W32 ((frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 4)
     (BitVec.ofNat 64 1)) = false
   rw [hl]
   rfl
 
 /-- AL = `1`: `testb %al, %al` is not zero. -/
 theorem alZ_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    (hal : boolRet d = 1) : alZ.eval (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) = false := by
+    (hal : boolRet d = 1) : alZ.eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d .rax) (reg d .rax))
     (BitVec.ofNat 64 0) = false
   rw [testAl_eq]
@@ -190,7 +190,7 @@ theorem alZ_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitV
 
 /-- AL = `0`: `testb %al, %al` is zero. -/
 theorem alZ_true {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    (hal : boolRet d = 0) : alZ.eval (frameEnv m0 d 5520 rest (fun _ ↦ 0) ret) = true := by
+    (hal : boolRet d = 0) : alZ.eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = true := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d .rax) (reg d .rax))
     (BitVec.ofNat 64 0) = true
   rw [testAl_eq]

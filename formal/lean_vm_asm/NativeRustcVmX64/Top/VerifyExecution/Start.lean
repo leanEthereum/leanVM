@@ -12,7 +12,7 @@ open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordsAt wordOf wordsOf)
 open NativeRustcVm.Top (walkCommit run_bind_eq readAnnouncedSizes_some)
 open NativeRustcVm.Layout (LayoutWAt layoutBytes)
-open LeanVM.Protocol.Verifier (memory0)
+open LeanVM.Protocol.Verifier (memory0 opKeccak)
 
 public section
 
@@ -54,7 +54,7 @@ theorem readSizes (hp : Placed code k)
       (reg st.data .rdx).toNat = rate → reg st.data .r14 = reg m0 .rdx → reg st.data .rbp = reg m0 .rcx →
       TStateAt st.data.dmem (reg m0 .rdi) a s' → s'.roots.size = 0 →
       LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L → L.stackLog ≤ 30 →
-      (L.placement memory0).variableCount ≤ 30 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
+      (L.placement memory0).variableCount ≤ 30 → 9 ≤ L.tableLogHeights.getD opKeccak 0 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
       Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
         (pubE m0) L rate).run s')) st) :
     Eventually (step1 Host.exe)
@@ -69,30 +69,30 @@ theorem readSizes (hp : Placed code k)
     unfold NativeRustcVm.NoWrap
     have := g.bN
     omega
-  have ha40 : NativeRustcVm.Apart (fb m0) 120 (reg m0 .rsi) 40 := by
+  have ha40 : NativeRustcVm.Apart (fb m0) 136 (reg m0 .rsi) 40 := by
     unfold NativeRustcVm.Apart
     rw [g.F]
     have := g.bS
     omega
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
-  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 112) (rest := [(reg m0 .rsi, 40)])
+  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 128) (rest := [(reg m0 .rsi, 40)])
     (vars := fun _ ↦ 0) (ret := ret) ⟨g.fmapped, g.fnw⟩
     (by intro x hx; rcases List.mem_singleton.mp hx with rfl; exact ⟨hm40, hn40⟩)
     (List.pairwise_cons.mpr ⟨by intro x hx; rcases List.mem_singleton.mp hx with rfl; exact ha40,
       List.pairwise_singleton _ _⟩)
-  have hm0 : Match (frameEnv m0 m0 112 [(reg m0 .rsi, 40)] (fun _ ↦ 0) ret) entryS m0 :=
+  have hm0 : Match (frameEnv m0 m0 128 [(reg m0 .rsi, 40)] (fun _ ↦ 0) ret) entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, by
-      show m0.regs.get64 .rsi = (Sym.ptr 1 0).eval (frameEnv m0 m0 112 [(reg m0 .rsi, 40)] (fun _ ↦ 0) ret)
+      show m0.regs.get64 .rsi = (Sym.ptr 1 0).eval (frameEnv m0 m0 128 [(reg m0 .rsi, 40)] (fun _ ↦ 0) ret)
       rw [eval_ptr rfl], trivial⟩ trivial trivial trivial
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hw1, hrdi, hrsi, hrdx, hrbx, hrbp, hr12, hr14, hr15⟩ := ok_b0
-  have hs0 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fb m0) 112) :=
+  have hs0 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fb m0) 128) :=
     sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hw1
-  have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (ChgS m0 112 0 0) :=
+  have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (ChgS m0 128 0 0) :=
     hs0.mono fun _ hq ↦ Or.inl (by have := g.inF0 (by decide) hq; omega)
   have hC : AtCall m0 st1.data :=
-    ⟨Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le slots_cs,
+    ⟨Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le slots_cs, by decide,
       hs1.mono fun _ hq ↦ g.writable_of (by decide) (by decide) hq.chg,
       hm1.regs .rbx _ hrbx, hm1.regs .r12 _ hr12, (hm1.regs .r15 _ hr15).trans (eval_ptr rfl)⟩
   have eRdi : reg st1.data .rdi = reg m0 .rdi := hm1.regs .rdi _ hrdi
@@ -105,7 +105,7 @@ theorem readSizes (hp : Placed code k)
     exact NativeRustcVm.wordAt_of_mapped (hm40.sub (by decide))
   have eRsi : (reg st1.data .rsi).toNat = (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat :=
     congrArg BitVec.toNat ((hm1.regs .rsi _ hrsi).trans (load_ofMachine (r := 1) (b := reg m0 .rsi) (n := 40) rfl hlen))
-  have hN : readAnnouncedSizesStack ≤ 17824 := by decide
+  have hN : readAnnouncedSizesStack ≤ 17840 := by decide
   have hRo := hC.rodataAt g hN
   have ht1 := g.keepT hts0 (fun p hh ↦ hm1.kept hwf0 p hh) hs1 (by decide) (by decide)
   have hpr : ReadAnnouncedSizesPre (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat a s st1.data := by
@@ -135,12 +135,12 @@ theorem readSizes (hp : Placed code k)
   have hR : ∀ q, (NativeRustcVm.InRange (off (reg m0 .r8) 0) layoutBytes q ∨
       NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow st1.data readAnnouncedSizesStack) readAnnouncedSizesStack q) →
-      Chg m0 0 0 layoutBytes q := by
+      Chg m0 32 0 layoutBytes q := by
     rintro q (hq | hq | hq)
     · have hq' := g.inW (by decide) (by decide) hq
       exact Or.inl (Or.inr (by omega))
     · exact Or.inr (g.inT hq)
-    · exact hC.chgS g hN hq 0 0 layoutBytes
+    · exact hC.chgS g hN hq 32 0 layoutBytes
   have h2 := hC.ret g hsv hrsp2 hch (by decide) (by decide) hR
   rw [NativeRustcVm.Top.verifyExecution_eq, run_bind_eq]
   generalize he : (readAnnouncedSizes (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat).run s = r at hrax hres ⊢
@@ -149,9 +149,9 @@ theorem readSizes (hp : Placed code k)
     (hpc2.trans (by rw [Nat.add_assoc, b0_next])) hm2 fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨h3, hd, hkeep⟩ := h2.block g hm3 ok_b1.1
   have hc : (SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not.eval
-      (frameEnv m0 st2.data 112 [] (fun _ ↦ 0) 0) = !r.isSome := by
+      (frameEnv m0 st2.data 128 [] (fun _ ↦ 0) 0) = !r.isSome := by
     simp only [SBool.eval]
-    rw [show (Sym.reg .rax).eval (frameEnv m0 st2.data 112 [] (fun _ ↦ 0) 0) = reg st2.data .rax from rfl, hrax]
+    rw [show (Sym.reg .rax).eval (frameEnv m0 st2.data 128 [] (fun _ ↦ 0) 0) = reg st2.data .rax from rfl, hrax]
     cases r.isSome <;> rfl
   simp only [PcOk, hc] at hpc3
   cases r with
@@ -167,7 +167,8 @@ theorem readSizes (hp : Placed code k)
     exact cont g h3 hpc (by rw [show reg st3.data .rdx = reg st2.data .rdx from hm3.regs .rdx _ ok_b1.2]; exact hrate)
       ((hkeep .r14 (by simp)).trans ((hsv.1 .r14 rfl).trans eR14))
       ((hkeep .rbp (by simp)).trans ((hsv.1 .rbp rfl).trans eRbp))
-      (by rw [hd]; exact hts) (by rw [hr]; exact hroots) (by rw [hd]; exact hL) hsl hvc (wordsAt_pubE g.mP)
+      (by rw [hd]; exact hts) (by rw [hr]; exact hroots) (by rw [hd]; exact hL) hsl hvc
+      (NativeRustcVm.Top.readAnnouncedSizes_keccakHeight he) (wordsAt_pubE g.mP)
 
 end
 end NativeRustcVmX64.Top.VerifyExecution

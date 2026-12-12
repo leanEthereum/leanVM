@@ -101,11 +101,11 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     · exact wroteW hm' (by omega) w48 rfl
     · exact wroteW hm' (by omega) w56 rfl
   · refine wroteW hm' (by omega) w16 ?_
-    show _ = stackArg m0 3 + BitVec.ofNat 64 (1968 * 0)
+    show _ = stackArg m0 3 + BitVec.ofNat 64 (2544 * 0)
     rw [Nat.mul_zero, NativeRustcVm.addr_add_zero, ← ld_arg]
   · rw [rg r13]
     show BinOp.apply .add .W64 ((Sym.load 1 (8 * 1) 8).eval (E m0 m0 [(argA m0, 32)] 0))
-      (BitVec.ofNat 64 11864) = _
+      (BitVec.ofNat 64 11592) = _
     rw [ld_arg]
     simp only [BinOp.apply, low_W64, ext_W64]
   · exact (Pre.ts h).frame (hm'.kept hwf) (fun q hq ↦ c.stack_not_t (hq.elim (hFst q) False.elim))

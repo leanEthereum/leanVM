@@ -9,30 +9,10 @@ public import NativeRustcArm.Spec.Keccak
 
 Each item of `NativeRustcVmArm.Vm.rodata` is at its label (`itemLabel`, `rodataAddr`).
 `RodataAt m n` says every item's bytes are there, not wrapping around, apart from the `n` bytes
-below SP: the precondition of a function reading the data. The labels, by the arrays rustc made
-them of (matched by their bytes against `rustc/vm/src/data.rs`, and by the code addressing them):
+below SP: the precondition of a function reading the data. The labels follow `Item.all`, in
+assembly order.
 
-| label `.Lanon.a75d6d9e6a8990b4224ef13f18552af8.` | array | read by |
-|---|---|---|
-| `0` | `RMFE_PROJECT` | `verify_layer` |
-| `1` | `KECCAK_RC` | `keccak_f`, `verify_layer` |
-| `2` | `KECCAK_RHO` | `linear_transpose` |
-| `3` | `TUPLES` | `block_form` |
-| `4` | `TABLES` | `accumulate_side`, `table_terms` |
-| `5` | `PADDING` | `accumulate_side` |
-| `6` | `PUSH_BLOCKS` | `verify_bus_balance` |
-| `7` | `PULL_BLOCKS` | `verify_bus_balance` |
-| `8` | `COUNT_BLOCKS` | `verify_bus_balance` |
-| `9` | `&[ONE]` (`bus.rs`) | `verify_bus_balance` |
-| `10` | `PER_CHALLENGE` (`whir.rs`) | `sample_queries` |
-| `11` | `QUERY_TABLE` | `ladder` |
-| `12` | `QUERY_LEVELS` | `ladder` |
-| `13` | `FORMS` | `form_terms` |
-| `14` | `TERMS` | `form_terms` |
-| `15` | `KECCAK_SLOT` | `placements_of` |
-| `16` | `KECCAK_OUTPUT` | `placements_of` |
-
-That the program's data is exactly these bytes: `NativeRustcVmArm.Rodata.items_eq`
+The program's data is exactly these bytes by `NativeRustcVmArm.Rodata.data_eq`
 (`NativeRustcVmArm/Rodata/Items.lean`).
 -/
 
@@ -44,23 +24,25 @@ open NativeRustcArm NativeRustcVm.Data
 
 /-- Each item's label in the AArch64 program. -/
 def itemLabel : Item → Label
-  | .rmfeProject => NativeRustcVmArm.Vm.Symbols.rodata0Label
-  | .keccakRC => NativeRustcVmArm.Vm.Symbols.rodata1Label
-  | .keccakRho => NativeRustcVmArm.Vm.Symbols.rodata2Label
-  | .tuples => NativeRustcVmArm.Vm.Symbols.rodata3Label
-  | .tables => NativeRustcVmArm.Vm.Symbols.rodata4Label
-  | .padding => NativeRustcVmArm.Vm.Symbols.rodata5Label
-  | .pushBlocks => NativeRustcVmArm.Vm.Symbols.rodata6Label
-  | .pullBlocks => NativeRustcVmArm.Vm.Symbols.rodata7Label
-  | .countBlocks => NativeRustcVmArm.Vm.Symbols.rodata8Label
-  | .one => NativeRustcVmArm.Vm.Symbols.rodata9Label
-  | .perChallenge => NativeRustcVmArm.Vm.Symbols.rodata10Label
-  | .queryTable => NativeRustcVmArm.Vm.Symbols.rodata11Label
-  | .queryLevels => NativeRustcVmArm.Vm.Symbols.rodata12Label
-  | .forms => NativeRustcVmArm.Vm.Symbols.rodata13Label
-  | .terms => NativeRustcVmArm.Vm.Symbols.rodata14Label
-  | .keccakSlot => NativeRustcVmArm.Vm.Symbols.rodata15Label
-  | .keccakOutput => NativeRustcVmArm.Vm.Symbols.rodata16Label
+  | .keccakOutputWindows => Vm.Symbols.rodata0Label
+  | .keccakInputWindows => Vm.Symbols.rodata1Label
+  | .rmfeProject => Vm.Symbols.rodata2Label
+  | .keccakRC => Vm.Symbols.rodata3Label
+  | .keccakRho => Vm.Symbols.rodata4Label
+  | .tuples => Vm.Symbols.rodata5Label
+  | .tables => Vm.Symbols.rodata6Label
+  | .padding => Vm.Symbols.rodata7Label
+  | .pushBlocks => Vm.Symbols.rodata8Label
+  | .pullBlocks => Vm.Symbols.rodata9Label
+  | .countBlocks => Vm.Symbols.rodata10Label
+  | .one => Vm.Symbols.rodata11Label
+  | .perChallenge => Vm.Symbols.rodata12Label
+  | .queryTable => Vm.Symbols.rodata13Label
+  | .queryLevels => Vm.Symbols.rodata14Label
+  | .forms => Vm.Symbols.rodata15Label
+  | .terms => Vm.Symbols.rodata16Label
+  | .keccakSlot => Vm.Symbols.rodata17Label
+  | .keccakVirtual => Vm.Symbols.rodata18Label
 
 section
 variable [Labels]

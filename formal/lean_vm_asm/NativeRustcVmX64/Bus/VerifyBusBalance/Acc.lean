@@ -68,7 +68,7 @@ theorem PlacementsAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat}
 /-- **A side's layout** over bytes that stayed the same. -/
 theorem BusLayoutWAt.of_same {d d' : Mem 64} {a : BitVec 64} {SL : BusLayoutW}
     (h : BusLayoutWAt d a SL) (hs : Same d d' a busLayoutBytes) : BusLayoutWAt d' a SL := by
-  have hb : busLayoutBytes = 888 := rfl
+  have hb : busLayoutBytes = 952 := rfl
   refine ⟨h.depth_lt, WordAt.of_same h.depth hs (by rw [hb]; omega), ?_, ?_⟩
   · exact PlacementsAt.of_same h.framework
       (hs.sub (by unfold NativeRustcVm.Bus.placementBytes; rw [hb]; omega))
@@ -78,8 +78,8 @@ theorem BusLayoutWAt.of_same {d d' : Mem 64} {a : BitVec 64} {SL : BusLayoutW}
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)}
     (h : FormsAt d a F) (hs : Same d d' a formsBytes) : FormsAt d' a F := by
-  have hf : formBufBytes = 5928 := rfl
-  have hb : formsBytes = 106704 := rfl
+  have hf : formBufBytes = 5792 := rfl
+  have hb : formsBytes = 104256 := rfl
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -118,7 +118,7 @@ theorem lay_at (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {o : Nat}
 
 /-- The bus's first `n` bytes for a callee. -/
 theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n : Nat}
-    (fr : St m0 c d) (hc : c ≤ 5472) (hle : 5520 - c + Nc ≤ NN) (hn : n ≤ busBytes) :
+    (fr : St m0 c d) (hc : c ≤ 5664) (hle : 5712 - c + Nc ≤ NN) (hn : n ≤ busBytes) :
     InOk d (reg m0 .rdx) n Nc :=
   have hb := cal_out h fr hc hle (pre_bus h)
   ⟨⟨fun i hi ↦ hb.1 i (by omega), NativeRustcVm.NoWrap.mono hb.2.1 hn⟩,
@@ -127,12 +127,12 @@ theorem bus_inOk (h : VerifyBusBalancePre a s0 L m0) {d : MachineData} {c Nc n :
 
 /-- The bus is apart from the frame's locals. -/
 theorem bus_loc (h : VerifyBusBalancePre a s0 L m0) {n j l : Nat} (hn : n ≤ busBytes)
-    (hjl : j + l ≤ 5520) : NativeRustcVm.Apart (reg m0 .rdx) n (loc m0 j) l :=
+    (hjl : j + l ≤ 5712) : NativeRustcVm.Apart (reg m0 .rdx) n (loc m0 j) l :=
   NativeRustcVm.Apart.mono (apart_loc (pre_stack h) (pre_bus h).2.2.2.2.1 hjl) (Nat.le_refl _)
     (by omega) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- A local of the frame is apart from the read-only data. -/
-theorem loc_ro (h : VerifyBusBalancePre a s0 L m0) {j l : Nat} (hjl : j + l ≤ 5520) :
+theorem loc_ro (h : VerifyBusBalancePre a s0 L m0) {j l : Nat} (hjl : j + l ≤ 5712) :
     RodataApart (loc m0 j) l := fun t ↦
   (apart_loc (pre_stack h) ((pre_ro h) t).2.2 hjl).symm
 
@@ -154,7 +154,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     {side : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (hitgot : it ∈ [.pushBlocks, .pullBlocks, .countBlocks])
-    {o ol : Nat} (ho8 : 96 ≤ o) (ho : o + 24 ≤ 5472) (hol8 : 96 ≤ ol) (hol : ol + 888 ≤ 5472)
+    {o ol : Nat} (ho8 : 96 ≤ o) (ho : o + 24 ≤ 5664) (hol8 : 96 ≤ ol) (hol : ol + 952 ≤ 5664)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rdx) F)
@@ -199,7 +199,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     Eventually (step1 Host.exe) R st := by
   have hS := pre_stack h
   have hle := le_acc
-  have hle' : 5520 - 0 + accumulateSideStack ≤ NN := hle
+  have hle' : 5712 - 0 + accumulateSideStack ≤ NN := hle
   have hbus := pre_bus h
   obtain ⟨rows, hrs, -, hrw, hbb⟩ := (pre_lay h).rows
   have hsl := lay_same h fr
@@ -226,8 +226,8 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
     (slice st.data (stackArg st.data 7) (stackArg st.data 8))
     (ewArg (stackArg st.data 9) (stackArg st.data 10))
   have hfb := formsBytes_le
-  have hFb : formsBytes = 106704 := rfl
-  have hpt : 1800 + 16 * (stackArg st.data 8).toNat ≤ 5520 := by omega
+  have hFb : formsBytes = 104256 := rfl
+  have hpt : 1800 + 16 * (stackArg st.data 8).toNat ≤ 5712 := by omega
   refine callF h (c := 0) (Nc := accumulateSideStack) (lo := o) (len := 24)
     (X := fun q ↦ NativeRustcVm.InRange (loc m0 o) 24 q ∨
       NativeRustcVm.InRange (reg m0 .rdx) formsBytes q)

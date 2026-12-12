@@ -62,8 +62,8 @@ variable {m0 : MachineData}
 
 /-- The frame's bytes from `8` are not its first `8`. -/
 theorem fb_not_low {j : Nat} (h1 : 8 ≤ j) (h2 : j < 2 ^ 64) :
-    ¬ NativeRustcVm.InRange (stackBelow m0 1328) 8 (off (stackBelow m0 1328) j) := by
-  have := inRange_off_iff (b := stackBelow m0 1328) (o := 0) (n := 8) (j := j) h2 (by omega)
+    ¬ NativeRustcVm.InRange (stackBelow m0 848) 8 (off (stackBelow m0 848) j) := by
+  have := inRange_off_iff (b := stackBelow m0 848) (o := 0) (n := 8) (j := j) h2 (by omega)
   rw [off_zero] at this
   rw [this]
   omega
@@ -71,23 +71,23 @@ theorem fb_not_low {j : Nat} (h1 : 8 ≤ j) (h2 : j < 2 ^ 64) :
 /-- The sizes' bytes are not the output's nor the stack's. -/
 theorem sizes_out [Labels] (hpre : StackOffsetsPre m0) {q : BitVec 64}
     (h : NativeRustcVm.InRange (reg m0 .rdi) (8 * n m0) q) :
-    ¬ (R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 1344) 1344 q) := by
+    ¬ (R m0 q ∨ NativeRustcVm.InRange (stackBelow m0 864) 864 q) := by
   rintro (h' | h')
   · exact not_inRange_of_apart hpre.2.2.2.2.2.2.1 hpre.2.2.1.2 hpre.2.2.2.2.1.2 h h'
   · exact not_inRange_of_apart hpre.2.2.2.1 hpre.2.2.1.2 (noWrap_stackBelow hpre.1) h
-      (inRange_mono h' (show 1344 ≤ stackOffsetsStack + 8 by decide))
+      (inRange_mono h' (show 864 ≤ stackOffsetsStack + 8 by decide))
 
 /-- **The sizes in a body**: as at the entry. -/
 theorem sizes_same [Labels] (hpre : StackOffsetsPre m0) {o : Nat} {d : MachineData} (hb : B m0 o d) :
     natsOf d (reg m0 .rdi) (n m0) = sizes m0 := by
   simp only [natsOf, sizes]
   rw [NativeRustcVm.wordsOf_congr fun t ht ↦ hb.same _ (sizes_out hpre
-    (inRange_off_self ht (by have hn : n m0 ≤ 158 := hpre.2.1; omega)))]
+    (inRange_off_self ht (by have hn : n m0 ≤ 99 := hpre.2.1; omega)))]
 
 /-- The order array's bytes are not the output's. -/
-theorem ob_not_R [Labels] (hpre : StackOffsetsPre m0) {o : Nat} (ho : o < 1264) :
+theorem ob_not_R [Labels] (hpre : StackOffsetsPre m0) {o : Nat} (ho : o < 792) :
     ¬ R m0 (ob m0 + BitVec.ofNat 64 o) := fun h ↦ by
-  have hst : StackOk m0 1344 := hpre.1
+  have hst : StackOk m0 864 := hpre.1
   refine R_not_frame hst hpre.2.2.2.2.2.1 hpre.2.2.2.2.1.2 h ?_
   rw [ob_add]
   exact fb_in hst (by decide) (by omega)
@@ -100,8 +100,8 @@ theorem sorted (hp : Placed code k)
     (hpre : StackOffsetsPre m0) {st : MachineState} (h : At13 k m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
-  have hst : StackOk m0 1344 := hpre.1
-  have hn : n m0 ≤ 158 := hpre.2.1
+  have hst : StackOk m0 864 := hpre.1
+  have hn : n m0 ≤ 99 := hpre.2.1
   have hs1 := hst.1
   have hs2 := hst.2.1
   have hfb := fb_toNat hst
@@ -132,8 +132,8 @@ theorem sorted (hp : Placed code k)
     unfold InsertionSortPre
     rw [x7, x2, x6, x1]
     have hok := ord_ok (o := 0) (l := 8 * n m0) hst hb1 (by omega)
-    rw [show 16 + 0 = 16 from rfl, ← ob_eq] at hok
-    have hcal : (stackBelow st1.data 16).toNat = (rspOf m0).toNat - 1344 := by
+    rw [show 8 + 0 = 8 from rfl, ← ob_eq] at hok
+    have hcal : (stackBelow st1.data 16).toNat = (rspOf m0).toNat - 864 := by
       rw [stackBelow_callee hrsp1 (by omega), stackBelow_toNat (by omega)]
     refine ⟨hb1.stackOk hst (by decide), hok, ?_, ⟨Mapped.keeps hpre.2.2.1.1 hb1.fr.kept,
       hpre.2.2.1.2⟩, apart_callee hpre.2.2.2.1 hrsp1 hs1 (by decide), ?_⟩
@@ -155,7 +155,7 @@ theorem sorted (hp : Placed code k)
   rw [x7, x6] at hso2
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun q h ↦ by
       rcases h with h | h
-      · exact Or.inr (off_in_stack hst (o := 16) (l := 8 * n m0) (by omega) h)
+      · exact Or.inr (off_in_stack hst (o := 8) (l := 8 * n m0) (by omega) h)
       · exact Or.inr (hb1.callee hst (by decide) h).1)
     (fun p hp i hi h ↦ by
       have := slots_ge p hp

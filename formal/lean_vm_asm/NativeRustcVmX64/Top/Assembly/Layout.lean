@@ -46,7 +46,7 @@ theorem layoutWPlacement :
   Layout.LayoutWPlacement.layoutWPlacement_spec (placed_LayoutWPlacement hP)
 
 theorem columnKappas : Spec (label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost :=
-  Layout.ColumnKappas.columnKappas_spec (placed_ColumnKappas hP)
+  Layout.ColumnKappas.columnKappas_spec (placed_ColumnKappas hP) (memset hP) (memcpy hP)
 
 theorem ladder : Spec (label NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost :=
   Layout.Ladder.ladder_spec (placed_Ladder hP)

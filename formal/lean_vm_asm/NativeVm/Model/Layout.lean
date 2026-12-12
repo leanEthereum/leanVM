@@ -11,7 +11,7 @@ Models `readAnnouncedSizes` and `buildLayout` (`Statement/Verifier/Lib.lean`,
 
 **Takes** the bytecode's word count and the transcript at the proof's start. **Reads** `2 + 6`
 scalars. **Returns** `(LayoutW, logInverseRate)`: the memory's and the bytecode's log-sizes, the
-three bus sides' blocks, every global column's placement (`none` for a `KECCAK` output lane), the
+three bus sides' blocks, every global column's placement (`none` for a `KECCAK` virtual column), the
 stack's log-size and the lanes its commitment encodes, and the tables' log-heights. The bytecode
 itself is the program's (`Program`), which only the last check reads.
 
@@ -107,9 +107,12 @@ def columnCount : Nat := globalColumnCount + tableWidths.sum
 /-- `keccakSlot`, tabulated over the global columns. -/
 def keccakSlotTable : Array (Option Nat) := (Array.range columnCount).map keccakSlot
 
-/-- Whether a global column is a `KECCAK` output lane (`keccakOutputColumns`), tabulated. -/
-def keccakOutputTable : Array Bool :=
-  (Array.range columnCount).map fun c ↦ decide (c ∈ keccakOutputColumns)
+/-- Whether a global column is a `KECCAK` virtual column, tabulated. -/
+def keccakVirtualTable : Array Bool :=
+  (Array.range columnCount).map fun c ↦ decide (c ∈ keccakVirtualColumns)
+
+/-- Whether the `KECCAK` reduction, rather than a stack placement, binds this column. -/
+def isVirtualColumn (c : Nat) : Bool := (keccakVirtualTable[c]?).getD false
 
 /-- `GLOBAL_COLUMN_BASES`. -/
 def globalColumnBasesW : Array Nat := globalColumnBases.toArray
@@ -190,13 +193,12 @@ def columnKappas (logMemory logBytecode : Nat) (heights : Array Nat) : Array Nat
     tablesW.flatMap fun t ↦ Array.replicate t.width (heights.getD t.opcode 0)
 
 /-- `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
-`q_keccak`'s block, an output lane nowhere; the stack's log-size, and the level-0 lanes its
+`q_keccak`'s block, a virtual column nowhere; the stack's log-size, and the level-0 lanes its
 commitment encodes (`committedLanes`): lane `l` holds the words from `l·2^(stackLog − initialFold)`,
 and the lanes past the placed words are zero. -/
 def placementsOf (kappas : Array Nat) : Array (Option Placement) × Nat × Nat :=
   let slotOf := fun c ↦ (keccakSlotTable[c]?).getD none
-  let isOutput := fun c ↦ (keccakOutputTable[c]?).getD false
-  let blockCols := (Array.range kappas.size).filter fun c ↦ (slotOf c).isNone && !isOutput c
+  let blockCols := (Array.range kappas.size).filter fun c ↦ (slotOf c).isNone && !isVirtualColumn c
   let blockSizes := blockCols.map (kappas.getD · 0)
   let (blockOffsets, totalLog) := stackOffsets blockSizes
   let offsets := (blockCols.zip blockOffsets).foldl (fun (acc : Array Nat) (c, o) ↦ acc.set! c o)
@@ -207,7 +209,7 @@ def placementsOf (kappas : Array Nat) : Array (Option Placement) × Nat × Nat :
     | some slot =>
       some ({ variableCount := kappa, index := offsetOf qkeccak + slot * 2 ^ kappa } : Placement)
     | none =>
-      if isOutput column then none else some { variableCount := kappa, index := offsetOf column }
+      if isVirtualColumn column then none else some { variableCount := kappa, index := offsetOf column }
   let stackLog := max LeanVM.Parameters.Whir.minLogStack totalLog
   let placed := blockSizes.foldl (fun placed kappa ↦ placed + 2 ^ kappa) 0
   let shift := stackLog - LeanVM.Parameters.Whir.initialFold

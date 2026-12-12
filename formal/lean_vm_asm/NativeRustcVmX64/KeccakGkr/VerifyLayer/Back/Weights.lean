@@ -19,9 +19,9 @@ theorem weights_loop (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (hsm : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     (hpt : pt.size ≤ 30) (hlp : lp.size = 11) {R : MachineState → Prop}
     (done : ∀ d', Body m0 (wFront m0) 24 d' → WMem m0 a c ch b pt lp t s6 1600 d'.dmem →
-      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩) :
+      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩) :
     ∀ n j d, 1600 - j = n → WHead m0 a c ch b pt lp t s6 j d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b75Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b74Offset)⟩ := by
   intro n
   induction n with
   | zero =>
@@ -49,8 +49,8 @@ theorem weights_run (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
     (hsm : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {d : MachineData} (h : C6 m0 a c ch b pt lp t s6 d) {R : MachineState → Prop}
     (done : ∀ d', Body m0 (wFront m0) 24 d' → WMem m0 a c ch b pt lp t s6 1600 d'.dmem →
-      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b69Offset)⟩ :=
+      reg d' .r8 = sA m0 → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b79Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b68Offset)⟩ :=
   weights_entry hp hpre hsf h fun d' h' ↦ weights_loop hp hpre hsm
     (by rw [h.psz]; exact (claimPt hpre (fun _ h ↦ h) h.body).1) h.lsz done 1600 0 d' rfl h'
 

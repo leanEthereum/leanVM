@@ -102,7 +102,7 @@ theorem ctx (h : VerifyLayerPre a s c m0) : Ctx m0 (tA m0) a verifyLayerStack 20
 
 omit [Labels] in
 /-- A range of the scratch is not the frame's. -/
-theorem scr_not_frame (g : Geo m0) {o n : Nat} (ho : o < 205824) (hon : o + n ≤ 205824)
+theorem scr_not_frame (g : Geo m0) {o n : Nat} (ho : o < 144384) (hon : o + n ≤ 144384)
     {q : BitVec 64}
     (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) : ¬InRange (base m0 2032) 2032 q := by
   have := g.hN; have := Geo.sp_lt m0; have hb := g.bN; have := g.hs; have := g.hss
@@ -111,8 +111,8 @@ theorem scr_not_frame (g : Geo m0) {o n : Nat} (ho : o < 205824) (hon : o + n �
   omega
 
 /-- A range of the scratch is not the round constants'. -/
-theorem scr_not_rc (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 205824)
-    (hon : o + n ≤ 205824)
+theorem scr_not_rc (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 144384)
+    (hon : o + n ≤ 144384)
     {q : BitVec 64} (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) : ¬InRange rcAddr 192 q := by
   have g := geo_of h
   have hA := pre_areas h
@@ -280,7 +280,7 @@ theorem fr_same (h : VerifyLayerPre a s c m0) {m m' : MachineData}
 theorem scr_same (h : VerifyLayerPre a s c m0) {m : MachineData} {d' : DataMem}
     (hsp : m.regs.SP.toBitVec = base m0 2032) {N' : Nat} (hle : N' ≤ 1616) {W : BitVec 64 → Prop}
     (hs : SameOutside m.dmem d' fun q ↦ InRange (stackBelow m N') N' q ∨ W q) {o n : Nat}
-    (ho : o < 205824) (hon : o + n ≤ 205824)
+    (ho : o < 144384) (hon : o + n ≤ 144384)
     (hW : ∀ j < n, ¬W (sA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 j)) :
     NativeRustcVm.Layout.Same m.dmem d' (sA m0 + BitVec.ofNat 64 o) n := by
   have g := geo_of h
@@ -289,8 +289,8 @@ theorem scr_same (h : VerifyLayerPre a s c m0) {m : MachineData} {d' : DataMem}
   exact notIn (by rw [hst]; omega) (by rw [g.sa ho]; omega) (by rw [hst, g.sa ho]; omega) hq
 
 /-- A range of the scratch misses the `TState`. -/
-theorem scr_not_ts (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 205824)
-    (hon : o + n ≤ 205824) {j : Nat} (hj : j < n) :
+theorem scr_not_ts (h : VerifyLayerPre a s c m0) {o n : Nat} (ho : o < 144384)
+    (hon : o + n ≤ 144384) {j : Nat} (hj : j < n) :
     ¬InRange (tA m0) tstateBytes (sA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 j) :=
   (sc_miss h (o := o) (n := n) ho hon (NativeRustcVm.inRange_add hj (by omega))).1
 

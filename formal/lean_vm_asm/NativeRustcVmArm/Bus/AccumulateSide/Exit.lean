@@ -147,7 +147,7 @@ theorem exit_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machine
       ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b38Offset)⟩ := by
   -- `b38`: the jump to `b40`.
   have hwf0 := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [12096]) rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
     (b38_in_code.trans hp.1 (by simp [b38])) run_b38 hst.fr (St.lift (D := DL) hst (by decide) 0 [])
     hwf0 (matchF h hst.fr.sp) rfl (by decide) (D' := DL) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) fun st1 hm1 hpc1 hst1 ↦ ?_

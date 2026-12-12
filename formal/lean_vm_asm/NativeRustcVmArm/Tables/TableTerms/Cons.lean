@@ -111,7 +111,7 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [rv hm4' r3, eval_ptr0]
     rfl
   have hle := cw_le
-  have hsub : 496 + 16 * (tb i).width ≤ 1968 := by have := width_le hi; omega
+  have hsub : 496 + 16 * (tb i).width ≤ 2544 := by have := width_le hi; omega
   have eos := outOk_sub (evi_out h hi) hsub
   have hpre : ConstraintsWPre st4.data := by
     refine ⟨hfr4.stackOk hS rfl hle, ?_, ?_⟩

@@ -6,13 +6,13 @@ public import NativeVm.Model.Bus
 # Phase 4: the table sumcheck
 
 Models `tablePhase`, `tableSumcheck`, `tableWeights`, `tableTerms` and `tableColumnClaims`
-(`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `bus.rs`, `lib.rs`).
+(`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `tables.rs`).
 
 **Takes** the layout and the bus's result. **Reads** a grind and `ξ`, a plain sumcheck of degree
-three over the tallest table's log-height (its challenges reversed the point), then every table's
+four over the tallest table's log-height (its challenges reversed the point), then every table's
 row of evaluations, in opcode order. **Returns** each table's point (the point's first
-log-height coordinates) and evaluations, `Array (Array EW × Array EW)`, which `tableColumnClaims`
-turns into column claims on the tables' global columns, and from which phase 6 takes `KECCAK`'s.
+log-height coordinates) and evaluations, `Array (Array EW × Array EW)`. Phase 6 uses `KECCAK`'s
+virtual evaluations directly; `tableColumnClaims` turns the rest into column claims on the stack.
 -/
 
 @[expose] public section
@@ -75,9 +75,13 @@ def tablePhase (layout : LayoutW) (bus : BusResultW) : VM (Array (Array EW × Ar
   let target := dot formPowers bus.totals
   tableSumcheck layout.tableLogHeights bus.forms constraintPowers formPowers bus.point target
 
-/-- `tableColumnClaims`: each table's evaluations at its point, on its global columns. -/
-def tableColumnClaims (evaluations : Array (Array EW × Array EW)) : Array ColumnClaimW :=
+/-- The statement's `tableColumnClaims`: one claim per evaluation, including virtual columns. -/
+def rawTableColumnClaims (evaluations : Array (Array EW × Array EW)) : Array ColumnClaimW :=
   (globalColumnBasesW.zip evaluations).flatMap fun (base, point, values) ↦
     values.zipIdx.map fun (value, column) ↦ ⟨base + column, point, value⟩
+
+/-- The table claims stored by Rust, in their original order, without the `KECCAK` virtual words. -/
+def tableColumnClaims (evaluations : Array (Array EW × Array EW)) : Array ColumnClaimW :=
+  (rawTableColumnClaims evaluations).filter fun c ↦ !isVirtualColumn c.column
 
 end NativeVm.Model

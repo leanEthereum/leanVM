@@ -31,14 +31,14 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The third loop**, from `.L16` at column `c` to `.L22` with every placement written. -/
-theorem loop3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 158)
+theorem loop3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset)) (hI : I3 m0 c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 158 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 158 ∧ 158 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 194 s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < 194 ∧ 194 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
       I3 m0 c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   refine Eventually.mono (turn3 hp hF hc hpc hI) fun s h ↦ ?_
   rcases h with ⟨hlt, hpc', hI'⟩ | ⟨_, hpc', hI'⟩
-  · exact Or.inr ⟨158 - (c + 1), by omega, c + 1, hlt, rfl, hpc', hI'⟩
+  · exact Or.inr ⟨194 - (c + 1), by omega, c + 1, hlt, rfl, hpc', hI'⟩
   · exact Or.inl ⟨hpc', hI'⟩
 
 /-- **`placements_of` meets its contract.** -/

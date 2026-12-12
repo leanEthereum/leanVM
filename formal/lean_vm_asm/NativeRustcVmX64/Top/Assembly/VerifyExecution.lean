@@ -24,9 +24,9 @@ public section
 variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
-theorem keccakPhase : ∀ a s cs layout evals, Spec (label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
-    (KeccakPhasePre a s cs layout evals) (KeccakPhasePost a s cs layout evals) :=
-  KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (memcpy hP) (verifyKeccak hP)
+theorem keccakPhase : ∀ a s layout evals, Spec (label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+    (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) :=
+  KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (verifyKeccak hP)
 
 theorem verifyExecution : ∀ a s, Spec (label NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
     (VerifyExecutionPre a s) (VerifyExecutionPost a s) :=

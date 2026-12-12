@@ -19,10 +19,10 @@ the program (RSI, RDX words). The addresses it may change (`Writable`). A change
 numbers (`Chg L lo hi`: the stack up to the frame's offset `L`, the working area's bytes `lo` to
 `hi`, the `TState`; `ChgS` without the `TState`) keeps the working area's other bytes
 (`Geo.keep`), the frame's words above `L` (`Geo.keepFrame`), a `TState` it misses
-(`Geo.keepT`). Between the calls (`At`: the frame, RSP at offset `8`, the changes `Writable`, RBX
-the working area, R12 the `TState`, R15 the program); at a call (`AtCall`: RSP at offset `0`, a
-callee's stack below it) the facts a callee's precondition asks (`AtCall.stackOk`, `rodataAt`,
-`tstateOk`, `outOk`, `got`, …) and the frame after it (`AtCall.ret`).
+(`Geo.keepT`). Between the calls (`At`: the frame, normally RSP at offset `40`, the changes
+`Writable`, RBX the working area, R12 the `TState`, R15 the program); at a call (`AtCall`,
+usually RSP at offset `32`) the facts a callee's precondition asks and the frame after it
+(`AtCall.ret`), before the caller releases any outgoing stack arguments.
 -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
@@ -35,8 +35,8 @@ open NativeRustcVm (Region)
 /-- The stack's bottom: the `17936` bytes below the entry's RSP start here. -/
 @[expose] public def vsb (m0 : MachineData) : Nat := (stackBelow m0 17936).toNat
 
-/-- The frame's base: the callees' RSP. -/
-public abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 112
+/-- The frame's base: RSP at the call to `verify_stacked_opening`. -/
+public abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 128
 
 public section
 
@@ -49,7 +49,7 @@ theorem tstateBytes_eq : tstateBytes = 688 := rfl
 
 /-- A change: the stack up to the frame's offset `L`, the working area's bytes `lo` to `hi`. -/
 @[expose] def ChgS (m0 : MachineData) (L lo hi : Nat) (q : BitVec 64) : Prop :=
-  (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17824 + L) ∨
+  (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + L) ∨
     ((reg m0 .r8).toNat + lo ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + hi)
 
 /-- A change: `ChgS` or the `TState`. -/
@@ -165,24 +165,25 @@ theorem geo_of [Labels] {a : Region} {s : TState} {m0 : MachineData}
     by omega, by omega, by omega, h12, h13, h14, h15, h23, h24, h34, h45, hst.2.2, hpM, hwM, hbM,
     hrod, hrt, hra, hrp, hrw, hrb, hgot⟩
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
-theorem slots_ge : ∀ p ∈ slots, 64 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+theorem slots_ge : ∀ p ∈ slots, 80 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 end
 
-/-- Between the calls: the frame, RSP at offset `8`; the changes `Writable`; RBX the working area,
+/-- In the body, RSP normally at offset `40`; `Writable` changes only; RBX the working area,
 R12 the `TState`, R15 the program. -/
-public structure At [Labels] (m0 d : MachineData) : Prop where
-  frame : Frame m0 112 slots 8 d
+public structure At [Labels] (m0 d : MachineData) (o : Nat := 40) : Prop where
+  frame : Frame m0 128 slots o d
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (Writable m0)
   rbx : reg d .rbx = reg m0 .r8
   r12 : reg d .r12 = reg m0 .rdi
   r15 : reg d .r15 = reg m0 .rsi
 
-/-- At a call: RSP at offset `0`, the callee's return address there. -/
-public structure AtCall [Labels] (m0 d : MachineData) : Prop where
-  frame : Frame m0 112 slots 0 d
+/-- At a call: RSP at offset `c`, the callee's return address there. -/
+public structure AtCall [Labels] (m0 d : MachineData) (c : Nat := 32) : Prop where
+  frame : Frame m0 128 slots c d
+  le : c ≤ 32
   same : NativeRustcVm.SameOutside m0.dmem d.dmem (Writable m0)
   rbx : reg d .rbx = reg m0 .r8
   r12 : reg d .r12 = reg m0 .rdi
@@ -190,16 +191,16 @@ public structure AtCall [Labels] (m0 d : MachineData) : Prop where
 
 public section
 
-variable [Labels] {a : Region} {m0 d : MachineData}
+variable [Labels] {a : Region} {m0 d : MachineData} {c : Nat}
 
 /-! ## Numbers -/
 
 /-- The frame's base as a number. -/
-theorem Geo.F (g : Geo a m0) : (fb m0).toNat = vsb m0 + 17824 := by
+theorem Geo.F (g : Geo a m0) : (fb m0).toNat = vsb m0 + 17808 := by
   rw [stackBelow_toNat (by have := g.R; omega)]; have := g.R; omega
 
-theorem Geo.fo (g : Geo a m0) {o : Nat} (ho : o < 120) :
-    (off (fb m0) o).toNat = vsb m0 + 17824 + o := by
+theorem Geo.fo (g : Geo a m0) {o : Nat} (ho : o < 136) :
+    (off (fb m0) o).toNat = vsb m0 + 17808 + o := by
   rw [toNat_off (by rw [g.F]; have := g.e8; omega), g.F]
 
 /-- A working-area address as a number. -/
@@ -207,10 +208,10 @@ theorem Geo.wo (g : Geo a m0) {o : Nat} (ho : o < 801568) :
     (off (reg m0 .r8) o).toNat = (reg m0 .r8).toNat + o :=
   toNat_off (by have := g.wN; omega)
 
-theorem Geo.fnw (g : Geo a m0) : NativeRustcVm.NoWrap (fb m0) (112 + 8) := by
+theorem Geo.fnw (g : Geo a m0) : NativeRustcVm.NoWrap (fb m0) (128 + 8) := by
   unfold NativeRustcVm.NoWrap; rw [g.F]; have := g.e8; omega
 
-theorem Geo.fmapped (g : Geo a m0) : NativeRustcVm.Mapped m0.dmem (fb m0) (112 + 8) :=
+theorem Geo.fmapped (g : Geo a m0) : NativeRustcVm.Mapped m0.dmem (fb m0) (128 + 8) :=
   frame_mapped ⟨by have := g.R; omega, by have := g.R; have := g.e8; omega, g.mS⟩ (by omega)
 
 theorem Geo.stackOk (g : Geo a m0) : StackOk m0 verifyExecutionStack :=
@@ -231,22 +232,22 @@ theorem Geo.inT (g : Geo a m0) {q : BitVec 64}
   (inR g.tN).mp hq
 
 /-- A frame range: its addresses as numbers. -/
-theorem Geo.inF (g : Geo a m0) {o n : Nat} (ho : o < 120) (hn : o + n ≤ 120) {q : BitVec 64}
+theorem Geo.inF (g : Geo a m0) {o n : Nat} (ho : o < 136) (hn : o + n ≤ 136) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (fb m0) o) n q) :
-    vsb m0 + 17824 + o ≤ q.toNat ∧ q.toNat < vsb m0 + 17824 + o + n := by
+    vsb m0 + 17808 + o ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + o + n := by
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [g.fo (by omega)]; have := g.e8; omega),
     g.fo (by omega)] at hq
   exact hq
 
 /-- The frame's first bytes: its addresses as numbers. -/
-theorem Geo.inF0 (g : Geo a m0) {n : Nat} (hn : n ≤ 120) {q : BitVec 64}
+theorem Geo.inF0 (g : Geo a m0) {n : Nat} (hn : n ≤ 136) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fb m0) n q) :
-    vsb m0 + 17824 ≤ q.toNat ∧ q.toNat < vsb m0 + 17824 + n := by
+    vsb m0 + 17808 ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + n := by
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [g.F]; have := g.e8; omega), g.F] at hq
   exact hq
 
-/-- A change below the frame's offset `L ≤ 112` is writable. -/
-theorem Geo.writable_of (g : Geo a m0) {L lo hi : Nat} (hL : L ≤ 112) (hhi : hi ≤ 801568)
+/-- A change below the frame's offset `L ≤ 128` is writable. -/
+theorem Geo.writable_of (g : Geo a m0) {L lo hi : Nat} (hL : L ≤ 128) (hhi : hi ≤ 801568)
     {q : BitVec 64} (h : Chg m0 L lo hi q) : Writable m0 q := by
   rcases h with (h | h) | h
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), ?_⟩
@@ -263,7 +264,7 @@ theorem Geo.writable_of (g : Geo a m0) {L lo hi : Nat} (hL : L ≤ 112) (hhi : h
 
 /-- A writable address as numbers. -/
 theorem Geo.writable (g : Geo a m0) {p : BitVec 64} (hp : Writable m0 p) :
-    Chg m0 112 0 801568 p := by
+    Chg m0 128 0 801568 p := by
   rcases inAny3 hp with hp | hp | hp
   · exact Or.inr ((inR g.tN).mp hp)
   · have hnw : NativeRustcVm.NoWrap (reg m0 .r8) workAreaBytes := by
@@ -282,7 +283,7 @@ theorem Geo.writable (g : Geo a m0) {p : BitVec 64} (hp : Writable m0 p) :
 
 /-- **The working area's bytes a change misses** stay the same. -/
 theorem Geo.keep (g : Geo a m0) {d d' : DataMem} {L lo hi : Nat}
-    (hs : NativeRustcVm.SameOutside d d' (Chg m0 L lo hi)) (hL : L ≤ 112) {o n : Nat}
+    (hs : NativeRustcVm.SameOutside d d' (Chg m0 L lo hi)) (hL : L ≤ 128) {o n : Nat}
     (hn : o + n ≤ 801568) (hd : o + n ≤ lo ∨ hi ≤ o) :
     NativeRustcVm.Layout.Same d d' (off (reg m0 .r8) o) n :=
   NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ by
@@ -295,7 +296,7 @@ theorem Geo.keep (g : Geo a m0) {d d' : DataMem} {L lo hi : Nat}
 /-- **The frame's words above a change** stay the same. -/
 theorem Geo.keepFrame (g : Geo a m0) {d d' : DataMem} {L lo hi : Nat}
     (hs : NativeRustcVm.SameOutside d d' (Chg m0 L lo hi)) (hhi : hi ≤ 801568) {o : Nat}
-    (hL : L ≤ o) (ho : o + 8 ≤ 120) {v : UInt64} (h : NativeRustcVm.WordAt d (off (fb m0) o) v) :
+    (hL : L ≤ o) (ho : o + 8 ≤ 136) {v : UInt64} (h : NativeRustcVm.WordAt d (off (fb m0) o) v) :
     NativeRustcVm.WordAt d' (off (fb m0) o) v :=
   keep_off h hs fun j h1 h2 hq ↦ by
     rw [NativeRustcVm.length_wordBytes] at h2
@@ -308,7 +309,7 @@ theorem Geo.keepFrame (g : Geo a m0) {d d' : DataMem} {L lo hi : Nat}
 /-- **A `TState` a change misses** stays. -/
 theorem Geo.keepT (g : Geo a m0) {d d' : DataMem} {s : TState}
     (hts : TStateAt d (reg m0 .rdi) a s) (hk : Keeps d d') {L lo hi : Nat}
-    (hs : NativeRustcVm.SameOutside d d' (ChgS m0 L lo hi)) (hL : L ≤ 112)
+    (hs : NativeRustcVm.SameOutside d d' (ChgS m0 L lo hi)) (hL : L ≤ 128)
     (hhi : hi ≤ 801568) : TStateAt d' (reg m0 .rdi) a s :=
   hts.frame hk (fun q hq ↦ by
     have := g.aS
@@ -341,34 +342,45 @@ theorem Geo.keepRO (g : Geo a m0) {d : DataMem} (hs : NativeRustcVm.SameOutside 
 /-! ## A callee's facts -/
 
 /-- The callee's RSP. -/
-theorem AtCall.sp (h : AtCall m0 d) : rspOf d = fb m0 := by
-  rw [h.frame.sp, off_zero]
+theorem AtCall.sp (h : AtCall m0 d c) : rspOf d = off (fb m0) c := h.frame.sp
 
-theorem AtCall.sb (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) :
-    (stackBelow d N).toNat = vsb m0 + 17824 - N := by
-  rw [stackBelow_callee h.sp (by have := g.R; omega), stackBelow_toNat (by have := g.R; omega),
-    g.R]
-  omega
+theorem AtCall.sp_nat (h : AtCall m0 d c) (g : Geo a m0) :
+    (rspOf d).toNat = vsb m0 + 17808 + c := by
+  rw [h.sp, g.fo (by have := h.le; omega)]
 
-theorem AtCall.stackOk (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) :
-    StackOk d N :=
-  stackOk_callee g.stackOk h.frame.kept h.sp (by rw [verifyExecutionStack_eq]; omega)
+theorem AtCall.sb (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
+    (stackBelow d N).toNat = vsb m0 + 17808 + c - N := by
+  have hr := h.sp_nat g
+  rw [stackBelow_toNat (by omega), hr]
+
+theorem AtCall.stackOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
+    StackOk d N := by
+  have hc := h.le
+  have hr := h.sp_nat g
+  have he : rspOf d = stackBelow m0 (128 - c) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hr, stackBelow_toNat (by have := g.R; omega), g.R]
+    omega
+  exact stackOk_callee g.stackOk h.frame.kept he (by rw [verifyExecutionStack_eq]; omega)
 
 /-- A callee's stack: its addresses as numbers. -/
-theorem AtCall.inS (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (stackBelow d N) N q) :
-    vsb m0 + 17824 - N ≤ q.toNat ∧ q.toNat < vsb m0 + 17824 := by
+theorem AtCall.inS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
+    {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d N) N q) :
+    vsb m0 + 17808 + c - N ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + c := by
+  have hc := h.le
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [h.sb g hN]; have := g.e8; omega), h.sb g hN] at hq
   omega
 
 /-- A callee's stack is a change. -/
-theorem AtCall.chgS (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (stackBelow d N) N q) (L lo hi : Nat) : Chg m0 L lo hi q :=
+theorem AtCall.chgS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
+    {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d N) N q) (L lo hi : Nat)
+    (hL : c ≤ L := by decide) : Chg m0 L lo hi q :=
   Or.inl (Or.inl (by have := h.inS g hN hq; omega))
 
 /-- **The read-only data** for a callee. -/
-theorem AtCall.rodataAt (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) :
+theorem AtCall.rodataAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
     RodataAt d N := by
+  have hc := h.le
   refine rodataAt_keep g.rod h.same (fun p hp t hi ↦ ?_) ?_ ?_
   · have hn := g.rod.noWrap t
     have hap := g.rod.apart t
@@ -383,7 +395,7 @@ theorem AtCall.rodataAt (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 1
   · rw [vsb_eq, h.sb g hN]; omega
   · rw [vsb_eq, h.sb g hN]; omega
 
-theorem AtCall.rcAt (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) : RcAt d N :=
+theorem AtCall.rcAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) : RcAt d N :=
   (h.rodataAt g hN).rcAt
 
 omit [Labels] in
@@ -411,29 +423,32 @@ theorem Geo.wRc (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o
   rwa [rc_len, ← rcAddr_eq] at h
 
 /-- **The `TState`** apart from a callee's stack and the round constants. -/
-theorem AtCall.tstateOk (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824) :
+theorem AtCall.tstateOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
     TStateOk d (reg m0 .rdi) a N := by
   have hsb := h.sb g hN
+  have hc := h.le
   have := g.tS
   have := g.aS
   refine ⟨?_, ?_, g.tRc⟩ <;> show _ ∨ _ <;> rw [hsb] <;> (try unfold tstateBytes) <;> omega
 
-theorem AtCall.readable (h : AtCall m0 d) (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega) :
+theorem AtCall.readable (h : AtCall m0 d c) (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega) :
     Readable d (off (reg m0 .r8) o) n :=
   ⟨Mapped.keeps (mapped_off g.mW hn) h.frame.kept, by
     show _ ≤ _; rw [g.wo (by omega)]; have := g.wN; omega⟩
 
-theorem AtCall.offStack (h : AtCall m0 d) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
-    (hN : N ≤ 17824) : OffStack d (off (reg m0 .r8) o) n N := by
+theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
+    (hN : N ≤ 17808 + c) : OffStack d (off (reg m0 .r8) o) n N := by
+  have hc := h.le
   show _ ∨ _
   rw [h.sb g hN, g.wo (by omega)]
   have := g.wS
   omega
 
 /-- A working-area range as a callee's output beside the `TState`. -/
-theorem AtCall.outOk (h : AtCall m0 d) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
-    (hN : N ≤ 17824) : OutOk d (reg m0 .rdi) a (off (reg m0 .r8) o) n N := by
+theorem AtCall.outOk (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
+    (hN : N ≤ 17808 + c) : OutOk d (reg m0 .rdi) a (off (reg m0 .r8) o) n N := by
   have hsb := h.sb g hN
+  have hc := h.le
   have hw := g.wo (o := o) (by omega)
   have := g.wS
   have := g.tw
@@ -476,7 +491,7 @@ theorem Geo.apartWP (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn
 /-! ## The loader's slots -/
 
 /-- The loader's slots stay the entry's. -/
-theorem AtCall.gotBytes (h : AtCall m0 d) (g : Geo a m0) :
+theorem AtCall.gotBytes (h : AtCall m0 d c) (g : Geo a m0) :
     ∀ l ∈ ["memcpy", "memset"], ∀ i < 8,
       d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) = m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) := by
   intro l hl i hi
@@ -506,10 +521,11 @@ theorem AtCall.gotBytes (h : AtCall m0 d) (g : Geo a m0) :
     b.1.toNat ≤ x.1.toNat ∧ x.1.toNat + x.2 ≤ b.1.toNat + b.2
 
 /-- **The loader slots** for a callee: its areas covered. -/
-theorem AtCall.got (h : AtCall m0 d) (g : Geo a m0) {N : Nat} (hN : N ≤ 17824)
+theorem AtCall.got (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
     {areas : List (BitVec 64 × Nat)} (hc : ∀ x ∈ areas, Covered m0 a x) :
     GotAt d N areas ["memcpy", "memset"] := by
   have hsb := h.sb g hN
+  have hle := h.le
   apply GotAt.callee g.got (h.gotBytes g) (by rw [hsb, vsb_eq]; omega)
     (by rw [hsb, vsb_eq]; omega)
   intro x hx
@@ -537,7 +553,7 @@ theorem covRod {x : BitVec 64 × Nat} (hx : x ∈ rodataAreas) : Covered m0 a x 
 
 theorem covRc : Covered m0 a (rcAddr, 192) := covRod rc_mem_rodataAreas
 
-theorem Geo.covF (g : Geo a m0) {o n : Nat} (ho : o < 120) (hn : o + n ≤ 120) :
+theorem Geo.covF (g : Geo a m0) {o n : Nat} (ho : o < 136) (hn : o + n ≤ 136) :
     Covered m0 a (off (fb m0) o, n) :=
   ⟨(stackBelow m0 17936, 17936 + 8), List.mem_cons_self, by
     dsimp only; rw [vsb_eq, g.fo (by omega)]; omega, by
@@ -545,13 +561,13 @@ theorem Geo.covF (g : Geo a m0) {o n : Nat} (ho : o < 120) (hn : o + n ≤ 120) 
 
 /-! ## Into and out of a call -/
 
-/-- **After a call** whose changes are a `Chg` below the frame's offset `L ≤ 64`: between the
-calls again. -/
-theorem AtCall.ret (h : AtCall m0 d) (g : Geo a m0) {d' : MachineData} (hs : Saved d d')
+/-- **After a call** whose changes are a `Chg` below the saved registers, RSP is eight bytes
+above the callee's RSP. -/
+theorem AtCall.ret (h : AtCall m0 d c) (g : Geo a m0) {d' : MachineData} (hs : Saved d d')
     (hrsp : rspOf d' = rspOf d + 8#64) {R : BitVec 64 → Prop}
-    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem R) {L lo hi : Nat} (hL : L ≤ 64)
-    (hhi : hi ≤ 801568) (hR : ∀ q, R q → Chg m0 L lo hi q) : At m0 d' := by
-  have hf := Frame.call_low (L := L) h.frame hs hrsp hso (fun q hq ↦ by
+    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem R) {L lo hi : Nat} (hL : L ≤ 80)
+    (hhi : hi ≤ 801568) (hR : ∀ q, R q → Chg m0 L lo hi q) : At m0 d' (c + 8) := by
+  have hf := Frame.call_low_at (L := L) h.frame hs hrsp hso (fun q hq ↦ by
     rw [g.F]
     have := g.tS
     have := g.wS

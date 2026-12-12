@@ -11,7 +11,7 @@ public import NativeRustcVmArm.KeccakGkr.VerifyLayer.FrontD
 From `b36` (`k + NativeRustcVmArm.Vm.VerifyLayer.b36Offset`, `AtK`): the plain sumcheck over the `11` local bits into the frame at
 `1712` and `1888` (`sumcheck<sumcheck_plain>`), the three values into the frame at `1888`
 (`read_scalars`), the equality kernel of the local point into the scratch at `107520`
-(`eq_kernel_scaled`, the `Scaled` in X19), to `b42` (`k + NativeRustcVmArm.Vm.VerifyLayer.b42Offset`, `AtL`, `plain_run`).
+(`eq_kernel_scaled`), to `b42` (`k + NativeRustcVmArm.Vm.VerifyLayer.b42Offset`, `AtL`, `plain_run`).
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.VerifyLayer
@@ -26,8 +26,8 @@ open NativeRustcVmArm.Bus.Gkr (Fr.runBlock at_pc)
 @[expose] public section
 
 /-- **After the local kernel** (`b42`, `k + NativeRustcVmArm.Vm.VerifyLayer.b42Offset`): the local point `lp` and its kernel in the
-scratch at `107520` (X28), the three values `tv` in the frame at `1888`, the plain sumcheck's
-claim `val` in X22, X20, the `Scaled` in X19, the state `s5`. -/
+scratch at `107520` (X29), the three values `tv` in the frame at `1888`, the plain sumcheck's
+claim `val` in X20, X19, and the state `s5`. -/
 structure AtL [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (ch : EW)
     (pt lp tv : Array EW) (val : EW) (s5 : TState) (st : MachineData) : Prop where
   fb : FB m0 st
@@ -40,14 +40,13 @@ structure AtL [Labels] (m0 : MachineData) (a : Region) (c : KeccakClaimW) (ch : 
   htv : NativeRustcVm.EWsAt st.dmem (loc m0 1888) tv.toList
   tsz : tv.size = 3
   ts : TStateAt st.dmem (tA m0) a s5
-  x24 : st.regs.X24 = m0.regs.X0
+  x22 : st.regs.X22 = m0.regs.X0
   psz : pt.size = c.point.size
   kap : (⟨st.regs.X27, st.regs.X26⟩ : EW) = sumE (keccakInstanceWeights ch)
-  x22 : st.regs.X22 = val.c0
-  x20 : st.regs.X20 = val.c1
+  x20 : st.regs.X20 = val.c0
+  x19 : st.regs.X19 = val.c1
   x21 : st.regs.X21.toBitVec = sA m0
-  x19 : st.regs.X19.toBitVec = dA m0
-  x28 : st.regs.X28.toBitVec = sA m0 + BitVec.ofNat 64 107520
+  x29 : st.regs.X29.toBitVec = sA m0 + BitVec.ofNat 64 107520
 
 end
 
@@ -103,11 +102,11 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
     show (st1.data.regs.getXReg .X0).toBitVec = _
     rw [hm1.regs .X0 _ rfl, ev_ptr]
     rfl
-  have y22 : st1.data.regs.getXReg .X24 = m0.regs.X0 :=
-    (reg_of hm1 (r' := .X24) rfl).trans hk.x24
+  have y22 : st1.data.regs.getXReg .X22 = m0.regs.X0 :=
+    (reg_of hm1 (r' := .X22) rfl).trans hk.x22
   have y1 : st1.data.regs.X1.toBitVec = tA m0 := by
     show (st1.data.regs.getXReg .X1).toBitVec = _
-    rw [reg_of hm1 (r' := .X24) rfl, show st.data.regs.getXReg .X24 = _ from hk.x24]
+    rw [reg_of hm1 (r' := .X22) rfl, show st.data.regs.getXReg .X22 = _ from hk.x22]
   have y23 : (⟨st1.data.regs.X2, st1.data.regs.X3⟩ : EW) = v := by
     rw [show st1.data.regs.X2 = _ from reg_val (r := .X2) hm1 rfl (ldF hk.v0),
       show st1.data.regs.X3 = _ from reg_val (r := .X3) hm1 rfl (ldF hk.v1)]
@@ -121,7 +120,7 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   have y6 : st1.data.regs.X6.toNat = 11 := by
     show (st1.data.regs.getXReg .X6).toBitVec.toNat = _
     rw [hm1.regs .X6 _ rfl, litN 11]
-  have k1 : Bus.KeepRegs [.X24, .X27, .X26] st.data st1.data :=
+  have k1 : Bus.KeepRegs [.X22, .X27, .X26] st.data st1.data :=
     Bus.KeepRegs.of_block hm1 rfl
   have fw1 := fw_blk hm1 hwf1 eOffs (eWords_map m0 c) (by decide) hk.fw
   have mu1 := NativeRustcVm.Layout.BufEWAt.of_same hk.mu
@@ -186,7 +185,7 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
   -- `b37`: `None` from the plain sumcheck?
   refine Fr.runBlock hS N_ge rfl hfb2 (blk hp b37_in_code (by simp [b37])) e37 rfl rfl
     (by decide) (by decide) fun st3 hfb3 hd3 hm3 hpc3 ↦ ?_
-  have k3 : Bus.KeepRegs [.X24, .X27, .X26] m2 st3.data := Bus.KeepRegs.of_block hm3 rfl
+  have k3 : Bus.KeepRegs [.X22, .X27, .X26] m2 st3.data := Bus.KeepRegs.of_block hm3 rfl
   cases hr : (sumcheckPlain v 4 LeanVM.Protocol.Verifier.keccakLocalBits).run s3 with
   | none =>
     rw [hr] at hopt
@@ -231,13 +230,13 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       fun st4 hm4 hpc4 ↦ ?_
     have hfb4 := fb_blkW h hfb3 hm4 hwf4 rfl (by decide)
     rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b38Offset + b38.length = k + NativeRustcVmArm.Vm.VerifyLayer.b39Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b38_next]] at hpc4
-    have z20 : st4.data.regs.getXReg .X22 = val.c0 :=
+    have z20 : st4.data.regs.getXReg .X20 = val.c0 :=
       reg_val hm4 rfl (ldF (by rw [hd3]; exact hv'.1))
-    have z19 : st4.data.regs.getXReg .X20 = val.c1 :=
+    have z19 : st4.data.regs.getXReg .X19 = val.c1 :=
       reg_val hm4 rfl (ldF (by rw [hd3]; exact hv'.2))
-    have z22 : st4.data.regs.getXReg .X24 = m0.regs.X0 := by
-      rw [reg_of hm4 (r' := .X24) rfl, kg k3 .X24, hcs2 .X24 rfl]; exact y22
-    have k4 : Bus.KeepRegs [.X24, .X27, .X26] st3.data st4.data :=
+    have z22 : st4.data.regs.getXReg .X22 = m0.regs.X0 := by
+      rw [reg_of hm4 (r' := .X22) rfl, kg k3 .X22, hcs2 .X22 rfl]; exact y22
+    have k4 : Bus.KeepRegs [.X22, .X27, .X26] st3.data st4.data :=
       Bus.KeepRegs.of_block hm4 rfl
     rw [← hd3] at fw2 mu2 pt2 lp2 ts2
     have fw4 := fw_blk hm4 hwf4 eOffs (eWords_map m0 c) (by decide) fw2
@@ -249,8 +248,8 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       (by decide)) (by rw [Array.length_toList, hlp])
     have ts4 := ts_frame h hm4 hwf4 (by decide) ts2
     refine rs_call h hrs (o := 1888) (n := 3) (by omega) hfb4 hpc4
-      ((reg_of hm4 (r := .X0) (r' := .X24) rfl).trans (by
-        rw [kg k3 .X24, hcs2 .X24 rfl]; exact y22))
+      ((reg_of hm4 (r := .X0) (r' := .X22) rfl).trans (by
+        rw [kg k3 .X22, hcs2 .X22 rfl]; exact y22))
       (by show (st4.data.regs.getXReg .X1).toBitVec = _; rw [hm4.regs .X1 _ rfl, ev_ptr]; rfl)
       (by show (st4.data.regs.getXReg .X2).toBitVec.toNat = _; rw [hm4.regs .X2 _ rfl, litN 3])
       ts4 fun m5 hfb5 hx5 hok5 hcs5 hs5 ↦ ?_
@@ -273,7 +272,7 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         (.not (.bit .W32 (.reg .X0) 0)) = !((readScalars 3).run s4).isSome := by
       show (!(low .W32 (m5.regs.getXReg .X0).toBitVec).getLsbD 0) = _
       rw [show m5.regs.getXReg .X0 = m5.regs.X0 from rfl, hx5, NativeRustcVmArm.Bus.Gkr.okWord_bit]
-    have k6 : Bus.KeepRegs [.X20, .X22, .X24, .X27, .X26] m5 st6.data :=
+    have k6 : Bus.KeepRegs [.X19, .X20, .X22, .X27, .X26] m5 st6.data :=
       Bus.KeepRegs.of_block hm6 rfl
     cases hr2 : (readScalars 3).run s4 with
     | none =>
@@ -291,8 +290,6 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       have htsz : tv.size = 3 := NativeRustcVm.Sumcheck.readScalars_size hr2
       have z21 : (st6.data.regs.getXReg .X21).toBitVec = sA m0 :=
         hm6.regs .X21 _ rfl |>.trans (ldF (FrameWords.get fw5 (o := 120) (by simp [eWords])))
-      have zd : (st6.data.regs.getXReg .X19).toBitVec = dA m0 :=
-        hm6.regs .X19 _ rfl |>.trans (ldF (FrameWords.get fw5 (o := 88) (by simp [eWords])))
       -- `b40`: `eq_kernel(local point, 11, scratch + 107520, 2048)`.
       have hb6 := FB.body h hfb6
       have hwf7 := wf_fr h hb6
@@ -307,8 +304,8 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
       have u1 : st7.data.regs.X1.toNat = 11 := by
         show (st7.data.regs.getXReg .X1).toBitVec.toNat = _
         rw [hm7.regs .X1 _ rfl, litN 11]
-      have u28 : (st7.data.regs.getXReg .X28).toBitVec = sA m0 + BitVec.ofNat 64 107520 := by
-        rw [hm7.regs .X28 _ rfl, ev_bin, ev_regU, z21, ev_lit, add_apply]
+      have u29 : (st7.data.regs.getXReg .X29).toBitVec = sA m0 + BitVec.ofNat 64 107520 := by
+        rw [hm7.regs .X29 _ rfl, ev_bin, ev_regU, z21, ev_lit, add_apply]
       have u2 : st7.data.regs.X2.toBitVec = sA m0 + BitVec.ofNat 64 107520 := by
         show (st7.data.regs.getXReg .X2).toBitVec = _
         rw [hm7.regs .X2 _ rfl, ev_bin, ev_regU, z21, ev_lit, add_apply]
@@ -317,8 +314,9 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         rw [hm7.regs .X3 _ rfl, litN 2048]
       have u4 : st7.data.regs.X4.toBitVec = dA m0 := by
         show (st7.data.regs.getXReg .X4).toBitVec = _
-        rw [hm7.regs .X4 _ rfl, ev_regU, zd]
-      have k7 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X24, .X27, .X26] st6.data st7.data :=
+        have hsd := FrameWords.get fw5 (o := 88) (v := m0.regs.X5) (by simp [eWords])
+        rw [hm7.regs .X4 _ rfl, ldF (hd6.symm ▸ hsd)]
+      have k7 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X27, .X26] st6.data st7.data :=
         Bus.KeepRegs.of_block hm7 rfl
       rw [← hd6] at fw5 mu5 pt5 lp5 tv5 ts5
       have fw7 := fw_blk hm7 hwf7 eOffs (eWords_map m0 c) (by decide) fw5
@@ -391,9 +389,9 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         rfl
       have hpc9' := pc_false hpc9 hc9
       rw [show k + NativeRustcVmArm.Vm.VerifyLayer.b41Offset + b41.length = k + NativeRustcVmArm.Vm.VerifyLayer.b42Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyLayer.b41_next]] at hpc9'
-      have k9 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X24, .X27, .X26, .X28] m8 st9.data :=
+      have k9 : Bus.KeepRegs [.X19, .X20, .X21, .X22, .X27, .X26, .X29] m8 st9.data :=
         Bus.KeepRegs.of_block hm9 rfl
-      have kk : ∀ r ∈ [XReg.X20, .X22, .X24, .X27, .X26],
+      have kk : ∀ r ∈ [XReg.X19, .X20, .X22, .X27, .X26],
           st9.data.regs.getXReg r = st4.data.regs.getXReg r := by
         intro r hr
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -405,7 +403,7 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
           fun ha ↦ (sc_miss h (o := 107520) (n := 32768) (by omega) (by omega) hq).2 ha⟩)
           (d_miss h)) ts7
       refine cont st9 lp tv val s5 hpc9' ⟨hfb9, ?_, ?_, ?_, hps, ?_, hlp, ?_, htsz, ?_, ?_,
-        hk.psz, ?_, ?_, ?_, ?_, ?_, ?_⟩ ?_
+        hk.psz, ?_, ?_, ?_, ?_, ?_⟩ ?_
       · rw [hd9]
         exact fun q hq ↦ same_word (fw7 q hq) (keep8 (by have := eWords_le m0 c q hq; omega))
       · rw [hd9]
@@ -419,22 +417,20 @@ theorem plain_run (hp : Placed code k) (h : VerifyLayerPre a s c m0)
         exact ewsAt_same tv7 (keep8 (o' := 1888) (n' := 48) (by omega))
           (by rw [Array.length_toList, htsz])
       · rw [hd9]; exact tsk
-      · show st9.data.regs.getXReg .X24 = _
-        rw [kk .X24 (by simp)]; exact z22
+      · show st9.data.regs.getXReg .X22 = _
+        rw [kk .X22 (by simp)]; exact z22
       · show (⟨st9.data.regs.getXReg .X27, st9.data.regs.getXReg .X26⟩ : EW) = _
         rw [kk .X27 (by simp), kk .X26 (by simp), kg k4 .X27, kg k4 .X26, kg k3 .X27,
           kg k3 .X26, hcs2 .X27 rfl, hcs2 .X26 rfl, kg k1 .X27, kg k1 .X26]
         exact hk.kap
-      · show st9.data.regs.getXReg .X22 = _
-        rw [kk .X22 (by simp)]; exact z20
       · show st9.data.regs.getXReg .X20 = _
-        rw [kk .X20 (by simp)]; exact z19
+        rw [kk .X20 (by simp)]; exact z20
+      · show st9.data.regs.getXReg .X19 = _
+        rw [kk .X19 (by simp)]; exact z19
       · show (st9.data.regs.getXReg .X21).toBitVec = _
         rw [kg k9 .X21, hcs8 .X21 rfl, kg k7 .X21]; exact z21
-      · show (st9.data.regs.getXReg .X19).toBitVec = _
-        rw [kg k9 .X19, hcs8 .X19 rfl, kg k7 .X19]; exact zd
-      · show (st9.data.regs.getXReg .X28).toBitVec = _
-        rw [kg k9 .X28, hcs8 .X28 rfl]; exact u28
+      · show (st9.data.regs.getXReg .X29).toBitVec = _
+        rw [kg k9 .X29, hcs8 .X29 rfl]; exact u29
       · rw [hrun, rest4, hr]
         show rest5 c ch pt lp val s4 = _
         rw [rest5, hr2]

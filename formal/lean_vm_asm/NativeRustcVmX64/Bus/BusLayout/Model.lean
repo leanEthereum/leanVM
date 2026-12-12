@@ -10,7 +10,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.List
 `bus_layout` lays out the sizes `szs` (the framework's, then each block's owner's log-height) with
 `stack_offsets` (`so`); placement `j` is `pl j`. `busLayout` of the framework sizes and the blocks is
 then the depth and the placements split at the framework's count (`busLayout_depth`,
-`busLayout_framework`, `busLayout_tables`). The sizes are at most `30`, at most `54` of them, so
+`busLayout_framework`, `busLayout_tables`). The sizes are at most `30`, at most `58` of them, so
 `stack_offsets` succeeds (`offsetsFit`) and every offset and the depth fit a word.
 -/
 
@@ -104,11 +104,11 @@ theorem sum_pow_le {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) :
     rw [Nat.succ_mul]
     omega
 
-theorem offsetsFit {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 54) :
+theorem offsetsFit {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 58) :
     OffsetsFit l.toArray := by
   refine ⟨fun s hs ↦ by have := hl s (by simpa using hs); omega, ?_⟩
   have := sum_pow_le hl
-  have : l.length * 2 ^ 30 ≤ 54 * 2 ^ 30 := Nat.mul_le_mul_right _ hn
+  have : l.length * 2 ^ 30 ≤ 58 * 2 ^ 30 := Nat.mul_le_mul_right _ hn
   rw [List.toList_toArray]
   omega
 
@@ -129,15 +129,16 @@ theorem offset_le {l : List Nat} (j : Nat) :
   · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
     simp
 
-theorem depth_le {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 54) :
+theorem depth_le {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 58) :
     (stackOffsets l.toArray).2 ≤ 64 := by
   rw [(NativeVm.Math.Layout.stackOffsets_spec _).1, sum_range_pow]
   have := sum_pow_le hl
-  have : l.length * 2 ^ 30 ≤ 54 * 2 ^ 30 := Nat.mul_le_mul_right _ hn
+  have : l.length * 2 ^ 30 ≤ 58 * 2 ^ 30 := Nat.mul_le_mul_right _ hn
   exact NativeVm.Math.Layout.bitLength_le (by omega)
 
-/-- `n &&& 62` for fewer than `64`: the even part. -/
-theorem and62 : ∀ n < 64, n &&& 62 = 2 * (n / 2) := by decide
+/-- The machine's size mask extracts the even part for each of the deployed block counts. -/
+theorem and54 (n : Nat) (h : n = 49 ∨ n = 55) : n &&& 54 = 2 * (n / 2) := by
+  rcases h with rfl | rfl <;> decide
 
 end
 
