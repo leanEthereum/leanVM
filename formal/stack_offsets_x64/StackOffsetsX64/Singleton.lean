@@ -22,15 +22,18 @@ to the `ret` at `0x400291`. For `k = 0` the source of the `bsr` at `0x400269` is
 * `singletonPremisesSatisfiable`: for every `k` below 64, one state with `fixtureText` meets `SingletonEntry` with
   room for both blocks.
 
-`SingletonReturned` states that the result is owned without further premises: the `offsets` block is aligned, lies in
-the free arena at the entry, from the cursor to the new `NEXT`, and every byte outside the stack frame, `NEXT` with
-the result buffer, and the two blocks is unchanged, so the block is apart from all other memory that the caller holds.
+`SingletonReturned` gives the block of the result with no further premise: it is aligned, starts at or above the
+entry cursor and ends at the new `NEXT`, and every byte outside the stack frame, `NEXT` with the result buffer, and
+the two blocks is unchanged. That the block is apart from every live object of the caller needs the runtime's
+invariant that no live object lies at or above the cursor, which no theorem states and `SingletonEntry` does not
+assume.
 
 The premises are explicit and local to this entry: the fixture's RSP `0x10010ff8` with the return address `0x400449`
 above the 96 present bytes below it, the result pointer `0x405008` in RDI with its 32 bytes present, the length 1 in
 RDX, the input word at RSI holding `k` below the GOT slot, the cursor in `NEXT` from `0x20000000` to `0x78000000`, the
 arena qwords from the rounded cursor present, and `memset`'s address in the GOT slot. They do not follow from the
-loader or from `_start`, and the input lengths of the production callers, 2 and more, take the sort.
+loader or from `_start`. The empty input, an exponent of 64 or more, and the input lengths of the production
+callers, 2 and more, which take the sort, are outside this module.
 -/
 
 @[expose] public section
@@ -586,41 +589,48 @@ private theorem zeroedReturnReturns {e : Executable} (body : Body.BodyAt e) (w :
 /-- The premises on the state `s` at the entry of `stack_offsets` for the input `[k]`, at the fixture's addresses
 (`Admission.stockFixtureEntryAbi`), with the cursor `cursor` in `NEXT`. -/
 structure SingletonEntry (s : MachineData) (cursor k : Nat) : Prop where
-  /-- RSP is the fixture's entry RSP. -/
+  /-- RSP is the fixture's entry RSP, which fixes the addresses of the frame and keeps it apart from `NEXT`, the
+  result buffer and the arena. -/
   stackPointer : s.regs.rsp = 0x10010ff8
-  /-- The eight bytes at RSP hold the return address `0x400449`. -/
+  /-- The eight bytes at RSP hold the return address `0x400449`, which the `ret` at `0x400291` reads. -/
   returnSlot : s.dmem.loadInt 0x10010ff8#64 8 = some 0x400449
-  /-- The 96 bytes below RSP are present: the frame, the two calls' return slots and a panic path's stores. -/
+  /-- The 96 bytes below RSP are present: the frame, the two calls' return slots and a panic path's stores, which
+  the run writes. -/
   stack : (s.dmem.loadInt 0x10010f98#64 96).isSome
-  /-- RDI is the result buffer `0x405008`. -/
+  /-- RDI is the result buffer `0x405008`, the fixture's, apart from `NEXT`, the stack and the arena. -/
   resultPointer : s.regs.rdi = 0x405008
-  /-- The 32 bytes of the result buffer are present. -/
+  /-- The 32 bytes of the result buffer are present, so that the body's four stores there write. -/
   result : (s.dmem.loadInt 0x405008#64 32).isSome
-  /-- RDX is the length 1. -/
+  /-- RDX is the length 1, which selects the path without the sort. -/
   length : s.regs.rdx = 1
-  /-- The exponent is below 64. -/
+  /-- The exponent is below 64, so that `shl %cl,%r8` shifts by `k` itself, the total is `2 ^ k` and the log size is
+  `k`; the Rust shift masks larger exponents. -/
   exponent : k < 64
-  /-- The input word at RSI holds `k`. -/
+  /-- The input word at RSI holds `k`, which the body reads. -/
   input : s.dmem.loadInt s.regs.rsi.toBitVec 8 = some (k : Int)
-  /-- The input word lies below the GOT slot of `memset`, as the fixture's case inputs do. -/
+  /-- The input word ends at or below the GOT slot of `memset`, as the fixture's case inputs do, so that it lies apart
+  from the stack, `NEXT` and the two blocks, which the run writes before the body reads the word. -/
   inputBelow : s.regs.rsi.toNat + 8 ≤ 0x404d10
-  /-- The eight bytes of `NEXT` hold the cursor. -/
+  /-- The eight bytes of `NEXT` hold the cursor, which `__rust_alloc` reads. -/
   nextSlot : s.dmem.loadInt 0x405000#64 8 = some (cursor : Int)
-  /-- The cursor lies in the arena, from `HEAP_START` to `HEAP_END`. -/
+  /-- The cursor lies in the arena, from `HEAP_START` to `HEAP_END`, as the allocator call theorems require; the
+  lower bound keeps the blocks apart from `NEXT`, the result buffer and the GOT slot. -/
   arena : 0x20000000 ≤ cursor ∧ cursor ≤ 0x78000000
-  /-- Each of the two qwords from the cursor rounded up to 8 that ends at or below `0x78000000` is present. -/
+  /-- Each of the two qwords from the cursor rounded up to 8 that ends at or below `0x78000000` is present, so that
+  the body's store into `order` and `memset`'s into `offsets` write. -/
   arenaPresent : ∀ j < 2, alignUp8 cursor + 8 * (j + 1) ≤ 0x78000000 →
     (s.dmem.loadInt (BitVec.ofNat 64 (alignUp8 cursor + 8 * j)) 8).isSome
-  /-- The GOT slot at `0x404d10` holds `memset`'s address. -/
+  /-- The GOT slot at `0x404d10` holds `memset`'s address, which the tail jump of `__rust_alloc_zeroed` reads. -/
   gotSlot : s.dmem.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int)
 
 /-- `stack_offsets` has returned to `0x400449` from `s` for the input `[k]`, with the cursor `cursor` in `NEXT` at
 the entry. Let `p` be the cursor rounded up to 8, where `order` lies, and `p + 8` the block of the result vector.
 RSP is eight bytes up, and RBX, RBP and R12 to R15 hold their entry values. The result buffer at `0x405008` holds
-the capacity 1, the data pointer `p + 8`, the length 1 and the log size `k`. The block is aligned and lies in the
-free arena at the entry, from the cursor to the new `NEXT`, `p + 16`, which is at most `0x78000000`; its eight bytes
-and those of `order` are zero. Every byte outside the stack frame `[0x10010fa8, 0x10010ff8)`, `NEXT` with the result
-buffer `[0x405000, 0x405028)` and the two blocks `[p, p + 16)` is unchanged. -/
+the capacity 1, the data pointer `p + 8`, the length 1 and the log size `k`. The block is aligned, `p` is at or
+above the entry cursor, and the block ends at the new `NEXT`, `p + 16`, which is at most `0x78000000`; its eight
+bytes and those of `order` are zero. Every byte outside the stack frame `[0x10010fa8, 0x10010ff8)`, from the calls'
+return slot to the entry RSP, which covers every stack byte the run writes, `NEXT` with the result buffer
+`[0x405000, 0x405028)` and the two blocks `[p, p + 16)` is unchanged. -/
 def SingletonReturned (s : MachineData) (cursor k : Nat) (t : MachineState) : Prop :=
   t.pc = 0x400449 ∧ t.data.regs.rsp = 0x10011000 ∧
     t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r12 = s.regs.r12 ∧
@@ -899,7 +909,7 @@ local macro "keep_witness_loads" : tactic => `(tactic|
 
 /-- The witness memory for the input `[k]`: the 104 bytes below `0x10011000` present, with the return address
 `0x400449` at `0x10010ff8`; `NEXT` and the result buffer present, with `0x20000000` in `NEXT`; `memset`'s address in
-the GOT slot; `k` at `0x403d80`, the first case input of the fixture; and the 16 bytes at `0x20000000` present. -/
+the GOT slot; `k` at `0x403d80`, the input of the fixture's case 1; and the 16 bytes at `0x20000000` present. -/
 private def singletonWitnessMemory (k : Nat) : DataMem :=
   ((((((((∅ : DataMem).storeInt 0x10010f98#64 104 0).storeInt 0x10010ff8#64 8 0x400449).storeInt 0x405000#64 40
     0).storeInt 0x405000#64 8 0x20000000).storeInt 0x404d10#64 8 0x400640).storeInt 0x403d80#64 8 k).storeInt
@@ -913,7 +923,7 @@ private def singletonWitnessState (k : Nat) : MachineData where
 
 /-- The premises of `singletonReturns` hold together for every exponent `k` below 64, `0` and `63` included: with
 `fixtureText`, the cursor `0x20000000` (the runtime's `HEAP_START`) and the state with RSP `0x10010ff8`, RDI
-`0x405008`, RSI `0x403d80` (the first case input of the fixture), RDX 1, and memory holding the 104 bytes below
+`0x405008`, RSI `0x403d80` (the input of the fixture's case 1), RDX 1, and memory holding the 104 bytes below
 `0x10011000` with the return address at the top, `NEXT` and the result buffer, the GOT slot of `memset`, `k` at
 `0x403d80` and the 16 bytes at `0x20000000`. -/
 theorem singletonPremisesSatisfiable : ∀ k < 64, ∃ (e : Executable) (s : MachineData) (cursor : Nat),

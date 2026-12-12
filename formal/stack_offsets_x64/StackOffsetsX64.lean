@@ -61,10 +61,11 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
 - The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the
   length 1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result
   buffer, `NEXT`, the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved
-  registers restored and the vector of the one offset 0 with log size `k` written through RDI, its block aligned, in
-  the free arena and apart from every other byte, which is unchanged, or, when the arena has no room for the two
-  blocks, reaches the first `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the
-  premises for each `k` (`singletonPremisesSatisfiable`).
+  registers restored and the vector of the one offset 0 with log size `k` written through RDI, its block aligned, at
+  or above the entry cursor and ending at the new `NEXT`, and every byte outside the stack frame, `NEXT` with the
+  result buffer, and the two blocks unchanged, or, when the arena has no room for the two blocks, reaches the first
+  `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the premises for each `k`
+  (`singletonPremisesSatisfiable`).
 
 ## What is trusted
 
@@ -74,14 +75,18 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 
 ## What is not proved
 
-What `stack_offsets` computes; a safety property of every prefix of a run, since each theorem states what a run
-reaches or what a step gives; page permissions, which Kraken does not check, and the loader; that the body reaches
-its calls of `__rust_alloc` and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it
-does after they return, for an input of two or more entries, which the production callers pass and which takes the
-sort; the composition of the entry stub with the run for one entry, whose premises on `NEXT`, the GOT slot, the
-input word and the result buffer no premise on the image gives; the composition of its call of `driftsort_main` with the theorems about the sort entry; the
+What `stack_offsets` computes for the empty input, for an input `[k]` with `k` of 64 or more, and for an input of
+two or more entries; the ownership of the block returned for one entry, which needs the runtime's invariant that no
+live object lies at or above the cursor; a safety property of every prefix of a run, since each theorem states what
+a run reaches or what a step gives; page permissions, which Kraken does not check, and the loader; that the body
+reaches its calls of `__rust_alloc` and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and
+what it does after they return, for an input of two or more entries, which the production callers pass and which
+takes the sort; the composition of the entry stub with the run for one entry, whose premises on the memory of
+`NEXT`, the GOT slot, the input word, the result buffer, the stack and the arena, on `k` and on the input word's
+bound no theorem about the stub gives, nor the entry values of the callee-saved registers that the checks after the
+return compare; the composition of its call of `driftsort_main` with the theorems about the sort entry; the
 `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of the sort code after the
-divide of `drift::sort`.
+divide of `drift::sort`; and a stack bound.
 
 ## Checks
 
