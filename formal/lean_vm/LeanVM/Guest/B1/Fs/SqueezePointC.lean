@@ -110,32 +110,26 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
-  | 1 => 34
-  | 6 => 66
-  | 8 => 81
-  | 12 => 106
-  | 20 => 156
-  | _ => 256
+  | 4 => 93
+  | 8 => 142
+  | 16 => 240
+  | _ => 436
 
 /-- Each deployed `opening_message__L{n}_L1` is a straight leaf loading the cursor below `n + 1`, the
 output below `n` and the input run, returning the run of its last permutation third. -/
 theorem om_ok : ∀ n, (n, 1) ∈ omDeployed → RunLeafOk (omName (n, 1)) [(1, n + 1), (2, n), (0, 13)] (omRunP n)
-    (omRunP n - 15) (omRunP n + 1) 2 13 := by
+    (omRunP n - 22) (omRunP n + 1) 2 13 := by
   intro n hn
   simp only [omDeployed, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, and_true] at hn
-  rcases hn with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact runLeafOk_of (coreProgram_find?_at (n := omName (1, 1)) (j := idx% «opening_message__L1_L1»)
-      (f := Fn.«opening_message__L1_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := omName (6, 1)) (j := idx% «opening_message__L6_L1»)
-      (f := Fn.«opening_message__L6_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
+  rcases hn with rfl | rfl | rfl | rfl
+  · exact runLeafOk_of (coreProgram_find?_at (n := omName (4, 1)) (j := idx% «opening_message__L4_L1»)
+      (f := Fn.«opening_message__L4_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
   · exact runLeafOk_of (coreProgram_find?_at (n := omName (8, 1)) (j := idx% «opening_message__L8_L1»)
       (f := Fn.«opening_message__L8_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := omName (12, 1)) (j := idx% «opening_message__L12_L1»)
-      (f := Fn.«opening_message__L12_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := omName (20, 1)) (j := idx% «opening_message__L20_L1»)
-      (f := Fn.«opening_message__L20_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
-  · exact runLeafOk_of (coreProgram_find?_at (n := omName (36, 1)) (j := idx% «opening_message__L36_L1»)
-      (f := Fn.«opening_message__L36_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
+  · exact runLeafOk_of (coreProgram_find?_at (n := omName (16, 1)) (j := idx% «opening_message__L16_L1»)
+      (f := Fn.«opening_message__L16_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
+  · exact runLeafOk_of (coreProgram_find?_at (n := omName (32, 1)) (j := idx% «opening_message__L32_L1»)
+      (f := Fn.«opening_message__L32_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
 
 private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
     ReadsAt rd p xs ∧ LoadHolds rd p xs.length x := by

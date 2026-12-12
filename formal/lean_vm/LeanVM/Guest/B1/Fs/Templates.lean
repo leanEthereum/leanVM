@@ -21,8 +21,8 @@ are uniform (`Expand.lean`, the compiler's `builtins.rs`), so each is a template
 and its first value `b`; a caller's body is checked equal to its composition of templates by
 kernel evaluation (`stmtsEqb_sound`).
 
-* `fsPackT x b t` (`fs_pack`, with `top_limb`): `x`'s limbs hinted into `b … b + 2`, the top one
-  in `K`, the rate cells `b + 5 = x + y²·top` and `b + 7 = top + y·t`; `fsPackT_top`,
+* `fsPackT x b t` (`fs_pack`, with `top_limb`): the low limb of `x·y` (`x`'s top limb) hinted into
+  `b + 2`, in `K`, the rate cells `b + 5 = x + y²·top` and `b + 7 = top + y·t`; `fsPackT_top`,
   `fsPackT_cells`: once the first is a `KECCAK` cell (top limb zero), `top` is `x`'s top limb and
   the cells are `Keccak.scalarCells x t` (`top_pin_iff`).
 * `fsPackCellT x b t` (`fs_pack_cell`, for `x` with a zero top limb): the cells `b = x` (a copy)
@@ -62,18 +62,22 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-! ## `fs_pack` -/
 
-/-- `fs_pack(rate, k, x, tag)`'s atoms from the value `b`: `top_limb(x)`, the three limbs of `x`
-hinted into `b … b + 2` and the top one checked in `K`, then `rate[2k] = x + Y_SQ * top` at
-`b + 5` (the constant `y²` at `b + 3`, the product at `b + 4`) and `rate[2k + 1] = top +
-Y_TOWER * tag` at `b + 7` (the constant `word 0 t` at `b + 6`). -/
+/-- `fs_pack(rate, k, x, tag)`'s atoms from the value `b`: `top_limb(x)`, the low limb of
+`x·Y_TOWER` (the constant `y` at `b`, the product at `b + 1`), which is `x`'s top limb, hinted into
+`b + 2` and checked in `K`; then `rate[2k] = x + Y_SQ * top` at `b + 5` (the constant `y²` at
+`b + 3`, the product at `b + 4`) and `rate[2k + 1] = top + Y_TOWER * tag` at `b + 7` (the constant
+`word 0 t` at `b + 6`). -/
 def fsPackT (x : V) (b t : ℕ) : List Stmt :=
-  [.atom (.hint (.limbs x [.n b, .n (b + 1), .n (b + 2)])),
+  [.atom (.const (.n b) (word 0 1)), .atom (.mul (.n (b + 1)) x (.n b)),
+    .atom (.hint (.limbs (.n (b + 1)) [.n (b + 2)])),
     .atom (.assertInK (.n (b + 2)) (.n (b + 2))), .atom (.const (.n (b + 3)) (word 0 0 1)),
     .atom (.mul (.n (b + 4)) (.n (b + 3)) (.n (b + 2))), .atom (.add (.n (b + 5)) x (.n (b + 4))),
     .atom (.const (.n (b + 6)) (word 0 t)), .atom (.add (.n (b + 7)) (.n (b + 2)) (.n (b + 6)))]
 
-/-- What `fsPackT` asks of a valuation: the hinted top limb in `K`, and the two cells it builds. -/
+/-- What `fsPackT` asks of a valuation: the product, the hinted top limb in `K`, and the two cells
+it builds. -/
 def FsPackOk (σ : Val) (x : V) (b t : ℕ) : Prop :=
+  σ (.n b) = word 0 1 ∧ σ (.n (b + 1)) = σ x * σ (.n b) ∧
   IsInK (σ (.n (b + 2))) ∧ σ (.n (b + 3)) = word 0 0 1 ∧
     σ (.n (b + 4)) = σ (.n (b + 3)) * σ (.n (b + 2)) ∧ σ (.n (b + 5)) = σ x + σ (.n (b + 4)) ∧
     σ (.n (b + 6)) = word 0 t ∧ σ (.n (b + 7)) = σ (.n (b + 2)) + σ (.n (b + 6))
@@ -87,7 +91,7 @@ theorem holds_fsPackT (x : V) (b t : ℕ) (next : Prop) (kret : List E → Prop)
 zero, as the permutation reading it requires): `top_pin_iff`. -/
 theorem fsPackT_top {x : V} {b t : ℕ} (h : FsPackOk σ x b t) (hz : (σ (.n (b + 5))).limb 2 = 0) :
     σ (.n (b + 2)) = ofK ((σ x).limb 2) := by
-  obtain ⟨hk, h3, h4, h5, -, -⟩ := h
+  obtain ⟨-, -, hk, h3, h4, h5, -, -⟩ := h
   rw [h5, h4, h3, word_y_sq] at hz
   exact (top_pin_iff _ _).mp ⟨hk, hz⟩
 
@@ -96,13 +100,14 @@ theorem fsPackT_top {x : V} {b t : ℕ} (h : FsPackOk σ x b t) (hz : (σ (.n (b
 theorem fsPackT_cells {x : V} {b t : ℕ} (h : FsPackOk σ x b t) (hz : (σ (.n (b + 5))).limb 2 = 0) :
     (σ (.n (b + 5)), σ (.n (b + 7))) = Keccak.scalarCells (σ x) t := by
   have htop := fsPackT_top h hz
-  obtain ⟨-, h3, h4, h5, h6, h7⟩ := h
+  obtain ⟨-, -, -, h3, h4, h5, h6, h7⟩ := h
   rw [h5, h4, h3, h7, h6, htop, scalarCells_eq]
 
-/-- The honest values of `fsPackT` on the word `x`: its limbs, then the cells' terms. -/
+/-- The honest values of `fsPackT` on the word `x`: `x·y`, its low limb (`x`'s top limb), then the
+cells' terms. -/
 def fsPackVals (x : E) (t : ℕ) : ℕ → E
-  | 0 => ofK (x.limb 0)
-  | 1 => ofK (x.limb 1)
+  | 0 => word 0 1
+  | 1 => x * word 0 1
   | 2 => ofK (x.limb 2)
   | 3 => word 0 0 1
   | 4 => word 0 0 1 * ofK (x.limb 2)
@@ -110,10 +115,17 @@ def fsPackVals (x : E) (t : ℕ) : ℕ → E
   | 6 => word 0 t
   | _ => (Keccak.scalarCells x t).2
 
+/-- The low limb of `x·y`, `top_limb`'s hint, is `x`'s top limb. -/
+theorem mul_y_limb0 (x : E) : (x * word 0 1).limb 0 = x.limb 2 := by
+  rw [word_y, eq_ofLimbs x, ofLimbs_mul_y]
+  rfl
+
 theorem fsPackOk_of_vals {x : V} {b t : ℕ} (h : ∀ i < 8, σ (.n (b + i)) = fsPackVals (σ x) t i) :
     FsPackOk σ x b t := by
   have e : ∀ i, i < 8 → σ (.n (b + i)) = fsPackVals (σ x) t i := h
-  refine ⟨?_, e 3 (by omega), ?_, ?_, e 6 (by omega), ?_⟩
+  have e0 : σ (.n b) = fsPackVals (σ x) t 0 := e 0 (by omega)
+  refine ⟨e0, ?_, ?_, e 3 (by omega), ?_, ?_, e 6 (by omega), ?_⟩
+  · rw [e 1 (by omega), e0]; rfl
   · rw [e 2 (by omega)]; exact ofK_isInK _
   · rw [e 4 (by omega), e 3 (by omega), e 2 (by omega)]; rfl
   · rw [e 5 (by omega), e 4 (by omega)]
