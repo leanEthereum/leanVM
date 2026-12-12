@@ -185,7 +185,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     rw [vs_w hl (a := 372) (by decide), vsWo_alloc _ _ _ _ (i := 7) (a := 372) (by norm_num) rfl]
     exact hown 7 (by norm_num)
   -- the sponge: `λ`, and the run `942` the batching's permutation reads
-  have H := vs_spongeIn hbl S ho hlen hLo hS hl hpi hiv hs3
+  have H := vs_spongeIn S ho hlen hLo hS hl hpi hiv hs3
   have Ch := vs_chain H
   have hM := vsMapsT_good (rd := rd) (w := vsWo S.kw bs ra outs) hl
   obtain ⟨hr15, -, -⟩ := maps_loop (C := fun _ _ _ ↦ True) (rd := rd) (kret := fun _ ↦ True)

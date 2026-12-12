@@ -92,7 +92,7 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
   obtain ⟨r3, r90, r91, r95⟩ := vs_slotRets S ho hlen hwl hcew
   have hS : ReadsAt rd (ptr ((vsBases fs fp).getD 1 0)) (S.ownW.getD 1 []) :=
     (Main.memL_append.mp hB).2 _ (vs_own_memV rfl (i := 1) (by norm_num))
-  have Ch : VsChain S (vsσAt fs cert args rd fp S.kw outs) := vs_chain (vs_spongeIn hbl S ho hlen hLo hS hl hpi hiv hs3)
+  have Ch : VsChain S (vsσAt fs cert args rd fp S.kw outs) := vs_chain (vs_spongeIn S ho hlen hLo hS hl hpi hiv hs3)
   have hβ : vsσAt fs cert args rd fp S.kw outs (.n 589) = S.wb.2 := by
     rw [S.wb_beta hd hs3]
     have := congrArg (·.getD 0 0) Ch.bus
