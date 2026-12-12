@@ -5,7 +5,6 @@ import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.B1.Whir.Round
 import LeanVM.Guest.B1.Whir.RoundComplete
 import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Whir.SqLoop
@@ -110,7 +109,6 @@ import LeanVM.Guest.B1.Whir.Config
 import LeanVM.Guest.B1.Whir.FinishSplit
 import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Whir.Flatness
-import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
@@ -294,7 +292,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CHead, []),
     (`LeanVM.Guest.B1.Whir.CInv, []),
     (`LeanVM.Guest.B1.Whir.CInvLadder, []),
-    (`LeanVM.Guest.B1.Whir.CInvLast, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CInvLast, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.CInvLevel, []),
     (`LeanVM.Guest.B1.Whir.CInvRound, []),
     (`LeanVM.Guest.B1.Whir.CLevel, []),
@@ -306,7 +304,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CRounds, []),
     (`LeanVM.Guest.B1.Whir.CRoundsA, []),
     (`LeanVM.Guest.B1.Whir.CSqLoop, []),
-    (`LeanVM.Guest.B1.Whir.CTail, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CTail, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.CVal, []),
     (`LeanVM.Guest.B1.Whir.Commit, []),
     (`LeanVM.Guest.B1.Whir.CompleteIface, []),
@@ -314,12 +312,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.FinishSplit, []),
     (`LeanVM.Guest.B1.Whir.Flat, []),
     (`LeanVM.Guest.B1.Whir.Flatness, []),
-    (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),
-    (`LeanVM.Guest.B1.Whir.LastRun, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.LastRun, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.LevelB, []),
     (`LeanVM.Guest.B1.Whir.LevelRun, []),
     (`LeanVM.Guest.B1.Whir.LevelSpec, []),
@@ -340,7 +337,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.TailRun, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.Template, []),
     (`LeanVM.Guest.B1.Whir.Vanish, []),
     (`LeanVM.Guest.B1.Whir.VanishCert, []),

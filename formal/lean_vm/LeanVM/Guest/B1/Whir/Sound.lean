@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.Whir.FactsSound
 import LeanVM.Guest.B1.Opening.QueriesAllW
 public import LeanVM.Guest.B1.Whir.InterfaceAt
-import LeanVM.Guest.B1.Whir.RoundSound
 import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.B1.Whir.SlowSound
@@ -20,7 +19,7 @@ import LeanVM.Guest.B1.Bits.QueryWindowsAll
 import LeanVM.Guest.B1.Merkle.CapLinksAll
 import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.Fs.SqueezePoint
-import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Fs.PlainRound
 import LeanVM.Guest.B1.Whir.LanePin
 import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Whir.HelperAll
@@ -35,7 +34,7 @@ import LeanVM.Guest.B1.Whir.RateFree
 `whirOpen μ r target` (the stacked WHIR opening up to its terminal check, `verifyWhir_split`), and
 it returns the terminal's claim, point, glued weight and residual. From the size's core IR
 (`osData_all`), its body at the rate's levels (`osBody_rate`), its checked facts at the rate
-(`candB_all`), its semantic facts (`vanish_allR`, `hsScale_mid`, `hsScale_final`), B1-a's
+(`candB_all`), its semantic facts (`vanish_allR`, `hsScale_final`), B1-a's
 callees, the helpers' tables and `open_generic`.
 -/
 
@@ -45,6 +44,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
+
+/-- Every `final_folds` specialization folds at least one column. -/
+theorem ffTable_mu1 : ∀ e ∈ ffTable, 1 ≤ e.2.1 := by decide
 
 theorem openName_eq {μ : ℕ} (_h : μ - minOpenLog < ligNSizes) :
     openName μ = openStackedName (μ - minOpenLog) := rfl
@@ -69,14 +71,15 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
       have := decode_query_windows_all_holds p hp hκ L rd hrd a r (by rw [← hrd]; exact ha) hc
       rwa [← hrd] at this,
     fun p hp a r hc ↦ (verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc),
-    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
+    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst alphas heq hal ↦ by
       obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
       exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
-        hfind hpar hhold h7 hrec hst,
+        hfind hpar hhold h7 hrec hst alphas heq hal,
     fun n h1 hn a r hc ↦ lrp_sound hκ L hrd lrp_fn.1 lrp_fn.2 h1
       (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
-    fun e he h1 hb a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 h1 hb (hle _ _ _ hc),
-    fun a r hc ↦ (opening_tail_round_holds rd a r).mp (hle _ _ _ hc),
+    fun e he a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 (ffTable_mu1 e he)
+      (hle _ _ _ hc),
+    fun a r hc ↦ (plain_round_holds rd a r).mp (hle _ _ _ hc),
     fun p hp a r hc ↦ (fold_final_msg_holds p hp rd a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (is_zero_iff rd a r).mp (hle _ _ _ hc),
     fun e he a r hc Q h8 ho ↦ lrsTable_sound rd he (hle _ _ _ hc) h8 ho⟩
@@ -86,13 +89,12 @@ theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
     (hC : CandOk m ri μ r cfg) : SemOk (osCfgR m ri) := by
   obtain ⟨-, -, -, -, hn2, hyr, -⟩ := hC
   have hlen := osCfgR_levels_length m ri
-  refine ⟨fun l hl ↦ ?_, fun l hl c' hc ↦ ?_, fun i hi ↦ ?_⟩
+  refine ⟨fun l hl ↦ ?_, fun i _ ↦ ?_⟩
   · rw [osCfgR_levels_getD (by omega)]; exact vanish_allR hm (by omega)
-  · rw [osCfgR_levels_getD (by omega)] at hc ⊢; exact hsScale_mid hm (by omega) hc
   · have hy : (osCfgR m ri).yrLevel < osNLevels m := by
       have := (osCfgR m ri).levels.length; omega
-    rw [osCfgR_levels_getD hy] at hi ⊢
-    exact hsScale_final hm hi
+    rw [osCfgR_levels_getD hy]
+    exact hsScale_final hm i
 
 /-- **`open_stacked` is sound with its witness named**, at every size and rate. -/
 theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
