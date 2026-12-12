@@ -154,9 +154,9 @@ theorem glLQ_step (hr : r.Ok) :
     -- the stream at the layer's frame
     have hfb := inst_fb hr hI (by rw [hIt]) hidx
     have hF0 := inst_frame hr hI hIt hidx hw'
-    have hp8 : V.n 8 ∈ (coreOf (glIdx p o)).params := by rw [hcj, hpL, glParams_eq]; simp
+    have hp8 : V.n (valf% «gkr_layer» "stream") ∈ (coreOf (glIdx p o)).params := by rw [hcj, hpL, glParams_eq]; simp
     obtain ⟨hlt10, hm10⟩ := ref_read hr (by rw [hcell]; omega)
-      (hF0.val (.n 8) (List.mem_append_left _ (List.mem_append_left _ hp8)) (by rw [hcell]; omega)
+      (hF0.val (.n (valf% «gkr_layer» "stream")) (List.mem_append_left _ (List.mem_append_left _ hp8)) (by rw [hcell]; omega)
         (by rw [hcell]; omega))
     rw [hcell] at hlt10 hm10
     -- the layer's slot and its head record
