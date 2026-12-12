@@ -328,6 +328,29 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
         obtain ⟨-, rfl⟩ := h
         exact ⟨x0, x1, rfl, rfl, rfl, rfl, rfl⟩
 
+/-- **The stack's commitment reads two `KECCAK` cells**: the run checks the halves' top limbs. -/
+theorem commitStack_limbs {μ r lanes : ℕ} {st : TypedState} {u : Unit}
+    {st' : TypedState} (h : runId (commitStack μ r lanes) st = some (u, st')) :
+    ∃ x0 x1 : E, st.stream = x0 :: x1 :: st'.stream ∧ x0.limb 2 = 0 ∧ x1.limb 2 = 0 := by
+  obtain ⟨x0, x1, hs, -⟩ := commitStack_runId h
+  refine ⟨x0, x1, hs, ?_⟩
+  by_contra hz
+  cases hc : Whir.ladder μ r with
+  | none => unfold commitStack at h; rw [hc] at h; exact absurd h (by rintro ⟨⟩)
+  | some cfg =>
+    cases cfg with
+    | nil => unfold commitStack at h; rw [hc] at h; exact absurd h (by rintro ⟨⟩)
+    | cons level rest =>
+      rw [Whir.commitStack_eq lanes hc] at h
+      obtain ⟨⟨S, P, g⟩, stream, os, R⟩ := st
+      simp only at hs
+      subst hs
+      cases g with
+      | some _ => exact absurd h (by rintro ⟨⟩)
+      | none =>
+        simp only [VerifierProgram.readCommitment, runId, runTyped, hz, ↓reduceIte] at h
+        exact absurd h (by rintro ⟨⟩)
+
 /-! ## The segments -/
 
 /-- The carried sponge the child's run starts from. -/
@@ -370,6 +393,8 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   x1 : E
   root : Digest256
   hroot : digestFromHalves (x0, x1) = root
+  /-- The root's halves are `KECCAK` cells. -/
+  hx01 : x0.limb 2 = 0 ∧ x1.limb 2 = 0
   /-- The out-of-domain sample. -/
   xsO : List E
   ood : StackClaim
@@ -496,6 +521,12 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the stack's root
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
   obtain ⟨x0, x1, hsB, -, hspB, hrB, hoB⟩ := commitStack_runId hB
+  obtain ⟨y0, y1, hsB', hy0, hy1⟩ := commitStack_limbs hB
+  have hx01 : x0.limb 2 = 0 ∧ x1.limb 2 = 0 := by
+    rw [hsB] at hsB'
+    simp only [List.cons.injEq] at hsB'
+    rw [hsB'.1, hsB'.2.1]
+    exact ⟨hy0, hy1⟩
   have hg2 : st2.sponge.ground = none := by
     rw [hspB, absorb_ground, absorb_ground]; exact hg1
   have hc2 : (((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve).Carries st2.sponge := by
@@ -598,7 +629,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     rw [hsq, queryStepsOf_bind _ _ _ _ _ hW]
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
-    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
+    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
     runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,

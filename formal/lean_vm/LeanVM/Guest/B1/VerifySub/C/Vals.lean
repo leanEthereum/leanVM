@@ -107,47 +107,89 @@ local notation "ς" => vsσ rd w args
 /-- The tail but its `ret`. -/
 def vsTailP : List Stmt := vsTailT.dropLast
 
+theorem vsHeadT_mem : ∀ s ∈ vsHeadT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 0) (by decide +kernel) hs
+
 theorem vsHeadT_good (hl : args.length = 6) : ∀ s ∈ vsHeadT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 0) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsHeadT_mem s hs)
+
+theorem vsReadsT_mem : ∀ s ∈ vsReadsT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 10) (by decide +kernel) hs
 
 theorem vsReadsT_good (hl : args.length = 6) : ∀ s ∈ vsReadsT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 10) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsReadsT_mem s hs)
+
+theorem vsSizesT_mem : ∀ s ∈ vsSizesT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 97) (by decide +kernel) hs
 
 theorem vsSizesT_good (hl : args.length = 6) : ∀ s ∈ vsSizesT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 97) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsSizesT_mem s hs)
+
+theorem vsPushT_mem : ∀ s ∈ vsPushT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 129) (by decide +kernel) hs
 
 theorem vsPushT_good (hl : args.length = 6) : ∀ s ∈ vsPushT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 129) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsPushT_mem s hs)
+
+theorem vsRootsT_mem : ∀ s ∈ vsRootsT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 304) (by decide +kernel) hs
 
 theorem vsRootsT_good (hl : args.length = 6) : ∀ s ∈ vsRootsT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 304) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsRootsT_mem s hs)
+
+theorem vsPlaceT_mem : ∀ s ∈ vsPlaceT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 311) (by decide +kernel) hs
 
 theorem vsPlaceT_good (hl : args.length = 6) : ∀ s ∈ vsPlaceT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 311) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsPlaceT_mem s hs)
+
+theorem vsOodT_mem : ∀ s ∈ vsOodT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 317) (by decide +kernel) hs
 
 theorem vsOodT_good (hl : args.length = 6) : ∀ s ∈ vsOodT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 317) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsOodT_mem s hs)
+
+theorem vsDepthT_mem : ∀ s ∈ vsDepthT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 343) (by decide +kernel) hs
 
 theorem vsDepthT_good (hl : args.length = 6) : ∀ s ∈ vsDepthT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 343) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsDepthT_mem s hs)
+
+theorem vsFpwT_mem : ∀ s ∈ vsFpwT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 347) (by decide +kernel) hs
 
 theorem vsFpwT_good (hl : args.length = 6) : ∀ s ∈ vsFpwT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 347) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsFpwT_mem s hs)
+
+theorem vsCallsT_mem : ∀ s ∈ vsCallsT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 429) (by decide +kernel) hs
 
 theorem vsCallsT_good (hl : args.length = 6) : ∀ s ∈ vsCallsT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 429) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsCallsT_mem s hs)
+
+theorem vsMapsT_mem : ∀ s ∈ vsMapsT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 517) (by decide +kernel) hs
 
 theorem vsMapsT_good (hl : args.length = 6) : ∀ s ∈ vsMapsT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 517) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsMapsT_mem s hs)
+
+theorem vsCtabT_mem : ∀ s ∈ vsCtabT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 615) (by decide +kernel) hs
 
 theorem vsCtabT_good (hl : args.length = 6) : ∀ s ∈ vsCtabT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 615) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsCtabT_mem s hs)
+
+theorem vsLamT_mem : ∀ s ∈ vsLamT, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 1193) (by decide +kernel) hs
 
 theorem vsLamT_good (hl : args.length = 6) : ∀ s ∈ vsLamT, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 1193) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsLamT_mem s hs)
+
+theorem vsTailP_mem : ∀ s ∈ vsTailP, s ∈ vsCPre :=
+  fun _ hs ↦ vs_mem_slice (n := 1787) (by decide +kernel) hs
 
 theorem vsTailP_good (hl : args.length = 6) : ∀ s ∈ vsTailP, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 1787) (by decide +kernel)
+  fun s hs ↦ vs_goodS hl (vsTailP_mem s hs)
 
 /-! ## The values -/
 
