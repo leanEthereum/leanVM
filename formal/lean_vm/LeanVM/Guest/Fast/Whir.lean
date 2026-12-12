@@ -148,12 +148,13 @@ theorem levelOsN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) {c : OsCfg} {r : Os
   obtain ⟨lvl, lv, args, rets⟩ := q
   obtain ⟨sh, lq, fn, first, loop, queries, base, depth, cd, rargs, rrets⟩ := r
   simp only [callMatch, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hlq⟩, hn⟩, hf⟩, hl⟩, hq⟩, hb⟩, hdep⟩, hcd⟩, hra⟩, hrr⟩, ha⟩, hr⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hlq⟩, hn⟩, hf⟩, hl⟩, hq⟩, hb⟩, hdep⟩, hcd⟩, hfo⟩, hra⟩, hrr⟩, ha⟩, hr⟩ := h
   subst hq hb hdep hcd hra hrr
   have hs' : oqShapeAt sh = oqShapeOf (osOqName lvl lv) := eq_of_shapeBEq hs
-  dsimp only [levelOsN, osLevelW, osOpenedW, OsCall.shape, lqOddOf, lqItersOf]
+  have hfo' : (oqShapeOf (osOqName lvl lv)).folds = lv.folds := hs' ▸ hfo
+  dsimp only [levelOsN, osLevelW, osOpenedW, OsCall.shape, lqOddOf, lqItersOf, lqArgsOf, osOqArgs, lqCapV]
   rw [oqsOfN_eq]
-  simp only [map_vIdx ha, map_vIdx hr, hn, hf, hl, hlq, hs']
+  simp only [map_vIdx ha, map_vIdx hr, hn, hf, hl, hlq, hs', hfo']
 
 theorem map_zip_eq {α β γ : Type} {g : α → γ} {h : β → γ} :
     ∀ {l₁ : List α} {l₂ : List β}, l₁.length = l₂.length →
