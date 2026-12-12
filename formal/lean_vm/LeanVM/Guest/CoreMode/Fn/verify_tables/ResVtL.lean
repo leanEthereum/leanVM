@@ -224,7 +224,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     simp only [l10ArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     have hcE : Tables.nColEvals = 195 := rfl
-    refine ⟨I.fp, 0, n, p + 14, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
+    refine ⟨I.fp, 0, n, p + 15, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
       Nat.zero_le _, hn, ?_, by omega⟩
     rw [p2, p0, e2638, one_pow, mul_one, hm22]
     rw [e5, mul_assoc, ← pow_add] at hrec0

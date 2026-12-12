@@ -141,8 +141,8 @@ ram_rewrite osMaxCalls_eq
 
 /-- The shapes of `openingQueriesLoops`, without their names (strings have no encoding). -/
 def oqShapeTab : Array B1.OqShape :=
-  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 16, 12⟩, ⟨0, 4, 16, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 16, 18⟩,
-    ⟨1, 6, 32, 24⟩, ⟨0, 4, 16, 24⟩]
+  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 24, 12⟩, ⟨0, 4, 24, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 24, 18⟩,
+    ⟨1, 6, 32, 24⟩, ⟨0, 4, 24, 24⟩]
 
 /-- A query shape, from the table. -/
 theorem oqShapeAt_eq (i : ℕ) : B1.Whir.oqShapeAt i = oqShapeTab.getD i B1.Whir.oqShapeZero := by
@@ -254,14 +254,14 @@ ram_rewrite sphincsOfBytes_eq
 def vec36Of (bs : Array UInt8) (a b : ℕ) : Vector UInt8 36 :=
   Vector.ofFn fun i ↦ bs.getD (if i.val < 18 then a + i.val else b + (i.val - 18)) 0
 
-theorem length_flat_cells (cells : List E) : (cells.flatMap E.toBytes).length = 16 * cells.length := by
-  have h : ∀ x : E, (E.toBytes x).length = 16 := fun _ ↦ rfl
+theorem length_flat_cells (cells : List E) : (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length = 16 * cells.length := by
+  have h : ∀ x : E, (K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 := fun _ ↦ rfl
   simp [List.length_flatMap, h, Nat.mul_comm]
 
 theorem getD_cellsBytesRange {cells : List E} {a b i : ℕ} (hi : i < b - a) :
-    (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap E.toBytes).getD (a + i) 0 := by
-  simp only [Node.cellsBytesRange, List.getD_eq_getElem?_getD, List.getElem?_take, hi, ↓reduceIte,
-    List.getElem?_drop]
+    (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).getD (a + i) 0 := by
+  simp only [Node.cellsBytesRange, List.getD_eq_getElem?_getD,
+    List.getElem?_take, hi, ↓reduceIte, List.getElem?_drop]
 
 theorem length_cellsBytesRange {cells : List E} {a b : ℕ} (ha : a ≤ b) (hb : b ≤ 16 * cells.length) :
     (Node.cellsBytesRange cells a b).length = b - a := by
@@ -271,7 +271,7 @@ theorem length_cellsBytesRange {cells : List E} {a b : ℕ} (ha : a ≤ b) (hb :
 /-- Eight cells' two ranges of `18` bytes, as a vector: off their bytes' array. -/
 theorem bytesVector_ranges {cells : List E} (h : 8 ≤ cells.length) {a b : ℕ} (ha : a + 18 ≤ 128) :
     Node.bytesVector 36 (Node.cellsBytesRange cells a (a + 18) ++ Node.cellsBytesRange cells b (b + 18)) =
-      vec36Of (cells.flatMap E.toBytes).toArray a b := by
+      vec36Of (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray a b := by
   have hl : (Node.cellsBytesRange cells a (a + 18)).length = 18 := by
     rw [length_cellsBytesRange (by omega) (by omega)]; omega
   apply Vector.ext
@@ -286,7 +286,7 @@ theorem bytesVector_ranges {cells : List E} (h : 8 ≤ cells.length) {a b : ℕ}
 /-- **A leanXMSS claim of cells**, their bytes read once (`xmssOfCells_eq`). -/
 def xmssOfCells (cells : List E) : Node.LeanXmssClaim :=
   if 8 ≤ cells.length then
-    let bs := (cells.flatMap E.toBytes).toArray
+    let bs := (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray
     (⟨vec36Of bs 52 0⟩, ⟨vec36Of bs 82 100⟩)
   else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 52 70 ++ Node.cellsBytesRange cells 0 18)⟩,
     ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 82 118)⟩)
@@ -294,7 +294,7 @@ def xmssOfCells (cells : List E) : Node.LeanXmssClaim :=
 /-- **A leanSPHINCS claim of cells**, their bytes read once (`sphincsOfCells_eq`). -/
 def sphincsOfCells (cells : List E) : Node.LeanSphincsClaim :=
   if 8 ≤ cells.length then
-    let bs := (cells.flatMap E.toBytes).toArray
+    let bs := (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray
     (⟨vec36Of bs 0 52⟩, ⟨vec36Of bs 80 98⟩)
   else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 0 18 ++ Node.cellsBytesRange cells 52 70)⟩,
     ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 80 116)⟩)

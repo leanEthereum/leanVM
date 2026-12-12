@@ -139,7 +139,19 @@ theorem flatEPairs_c0_le : ∀ (l : List (E × E)) (tail : List ℕ),
     simp only [flatEPairs, flatE, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h3 h4 ⊢
     constructor <;> dl_omega
 
-theorem flatRows_c0_le : ∀ (l : List (List E)) (tail : List ℕ),
+theorem flatSymbols_c0_le : ∀ (l : List LeanDa.Symbol) (tail : List ℕ),
+    flatSymbols.c0.price l tail + 150 * l.length + 600 * tail.length ≤
+        600 * (flatSymbols l tail).length + 54 ∧ l.length + tail.length ≤ (flatSymbols l tail).length
+  | [], tail => by
+    rw [flatSymbols.c0.price_eq]; simp only [flatSymbols, List.length_nil]
+    constructor <;> dl_omega
+  | x :: l, tail => by
+    obtain ⟨h1, h2⟩ := flatSymbols_c0_le l tail
+    rw [flatSymbols.c0.price_eq]
+    simp only [flatSymbols, flatSymbol, List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    constructor <;> dl_omega
+
+theorem flatRows_c0_le : ∀ (l : List (List LeanDa.Symbol)) (tail : List ℕ),
     (flatRows l tail).length < 2 ^ 64 →
     flatRows.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatRows l tail).length + 54 ∧ l.length + tail.length ≤ (flatRows l tail).length
@@ -148,7 +160,7 @@ theorem flatRows_c0_le : ∀ (l : List (List E)) (tail : List ℕ),
     constructor <;> dl_omega
   | x :: l, tail, hw => by
     simp only [flatRows, List.length_cons] at hw
-    obtain ⟨h3, h4⟩ := flatEs_c0_le x (flatRows l tail)
+    obtain ⟨h3, h4⟩ := flatSymbols_c0_le x (flatRows l tail)
     obtain ⟨h1, h2⟩ := flatRows_c0_le l tail (by omega)
     have h5 := length_c0_le x (by omega)
     rw [flatRows.c0.price_eq]
@@ -197,7 +209,7 @@ theorem flatChildren_c0_le : ∀ (l : List Child) (tail : List ℕ),
           (flatProof x.proof (flatChildren l tail)))).length + 1 := by
       simp [flatBytecodeClaim]
     have hEl : (flatE x.freshClaim.bytecodeValue (flatProof x.proof (flatChildren l tail))).length =
-        (flatProof x.proof (flatChildren l tail)).length + 2 := by simp [flatE]
+        (flatProof x.proof (flatChildren l tail)).length + 3 := by simp [flatE]
     have hsl : (flatBytecodeClaim x.freshClaim (flatProof x.proof (flatChildren l tail))).length ≤
         (flatStatement x.statement (flatBytecodeClaim x.freshClaim
           (flatProof x.proof (flatChildren l tail)))).length := by
@@ -275,20 +287,6 @@ theorem flatDaMatrix_c0_le (o : Option (DaClaim × Da.MatrixWitness)) (tail : Li
     simp only [flatDaMatrix, flatDigest, flatE, List.length_cons] at h3 h4 ⊢
     dl_omega
 
-theorem flatHints_c0_le (h : BatchingHints) (tail : List ℕ)
-    (hw : (flatHints h tail).length < 2 ^ 64) :
-    flatHints.c0.price h tail + 500 + 600 * tail.length ≤ 600 * (flatHints h tail).length := by
-  simp only [flatHints, flatE, List.length_cons] at hw
-  have h1 := flatE_c0_le h.finalBytecodeValue tail
-  obtain ⟨h2, h3⟩ := flatEPairs_c0_le h.sumcheckMessages (flatE h.finalBytecodeValue tail)
-  have h4 := flatE_c0_le h.lambdaGrindNonce (h.sumcheckMessages.length ::
-    flatEPairs h.sumcheckMessages (flatE h.finalBytecodeValue tail))
-  simp only [flatE, List.length_cons] at h1 h2 h3 h4
-  have l1 := length_c0_le h.sumcheckMessages (by omega)
-  rw [flatHints.c0.price_eq]
-  simp only [flatHints, flatE, List.length_cons]
-  dl_omega
-
 theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
     (hw : (flatWitness w tail).length < 2 ^ 64) :
     flatWitness.c0.price w tail + 500 + 600 * tail.length ≤
@@ -311,7 +309,14 @@ theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
         (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))) (by omega)
   simp only [List.length_cons] at c1 c2
   have hd := flatDaMatrix_c0_le w.daMatrix (flatHints w.batchingHints tail) (by omega)
-  have hh := flatHints_c0_le w.batchingHints tail (by omega)
+  have hh1 := flatE_c0_le w.batchingHints.finalBytecodeValue tail
+  obtain ⟨hh2, hh3⟩ := flatEPairs_c0_le w.batchingHints.sumcheckMessages
+    (flatE w.batchingHints.finalBytecodeValue tail)
+  have hfh : (flatHints w.batchingHints tail).length = (flatEPairs w.batchingHints.sumcheckMessages
+      (flatE w.batchingHints.finalBytecodeValue tail)).length + 1 := by simp [flatHints]
+  have hh4 := length_c0_le w.batchingHints.sumcheckMessages (by omega)
+  have hlE : (flatE w.batchingHints.finalBytecodeValue tail).length = tail.length + 3 := by
+    simp [flatE]
   have l1 := length_c0_le w.children (by omega)
   have l2 := length_c0_le w.xmssSignatures (by omega)
   have l3 := length_c0_le w.sphincsSignatures (by omega)

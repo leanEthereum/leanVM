@@ -34,7 +34,7 @@ size `leanIsaμ prog s ≤ maxMu` (`MAX_STACKED_LOG`; its floor holds by constru
 announcement and used by the commitment, not by the instance.
 
 **The tables.** Nine, in the order of the Rust's global columns
-(`crates/lean_vm_core/src/cpu/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS`
+(`crates/verifier/src/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS`
 at height `2^logMem`; the bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak
 reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six
 opcode tables at their log-heights, each `Component.toM3` of its Clean component with leanISA's
@@ -50,7 +50,7 @@ the program's entries (`bytecodeTable`, with the program's thirteen entry column
 parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`). The index column is the
 verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 
-**The stack** (`crates/lean_vm_core/src/witness.rs`). Every committed column has a
+**The stack** (`stack`, `crates/verifier/src/layout.rs`). Every committed column has a
 log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 96` have none
 (`IsVirtual`: the fourteen columns riding `QKECCAK`'s spare slots, the twenty-five input lanes, and
 the derived columns; `keccakCommitted`, `Statement/Verifier/Layout.lean`), so `47` of its `128`
@@ -343,7 +343,7 @@ variable (prog : LeanIsaProgram) (s : Sizes)
 abbrev kappa (c : Col) : ℕ := height prog s c.1
 
 /-- The committed columns in stacking order: largest first, ties in global order
-(`witness.rs`; `List.mergeSort` is stable). -/
+(`stack_offsets`; `List.mergeSort` is stable). -/
 def stackOrder : List Col :=
   committedColumns.mergeSort fun a b ↦ decide (kappa prog s b ≤ kappa prog s a)
 
@@ -371,7 +371,7 @@ def minMu : ℕ := 16
 def maxMu : ℕ := 30
 
 /-- The stack's number of variables: the blocks' total, rounded up to a power of two, at least
-`2 ^ MIN_MU` (`placements_of`, `witness.rs`). -/
+`2 ^ MIN_MU` (`stack`, `crates/verifier/src/layout.rs`). -/
 def leanIsaμ : ℕ := max (Nat.clog 2 (blocks prog s).total) minMu
 
 /-- The blocks fit on the stack. -/

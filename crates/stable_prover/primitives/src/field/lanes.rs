@@ -48,7 +48,7 @@ pub use backend::{
     transpose_words,
 };
 
-/// The carry-less product of two 64-bit polynomials: PMULL on aarch64, PCLMULQDQ on x86-64, the portable schoolbook
+/// The carry-less product of two 64-bit polynomials: PMULL on aarch64, PCLMULQDQ on x86-64, the verifier's product
 /// elsewhere. Its own arms rather than the backend's, as x86-64 has PCLMULQDQ well before VPCLMULQDQ.
 #[inline(always)]
 pub fn mul_wide(a: u64, b: u64) -> u128 {

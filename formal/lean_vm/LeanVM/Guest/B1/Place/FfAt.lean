@@ -17,9 +17,10 @@ import LeanVM.Guest.B1.Da.LevelsComplete
 /-!
 # `final_folds`, placed exactly
 
-At a final level of `n` queries at `queries = g^eq`, the lane's coefficients at `hs = g^ehs`, their
-cells among the caller's words (`FfReg`), on memories holding every query's position and the lane's
-value there in its fold cell:
+At a final level of `n` queries at `queries = g^eq`, the final polynomial's `2^mu` coefficients at
+`hs = g^ehs`, their
+cells among the caller's words (`FfReg`), on memories holding every query's position and the final
+polynomial's value there in its fold cell:
 
 * `ffPre_chk`: the loop's block is a pure block in order (`ffDefs_ssa`), an assertion and the step,
   so it has a loop helper's shape, places and pops nothing, and loads the query's position and
@@ -52,7 +53,7 @@ theorem ffLoopA_eq (mu : ℕ) :
 
 /-- **What the placement reads of `final_folds`' loop's block**: the next counter `x·g` and the
 test `x·g + N` at its end, flat atoms placing and popping nothing, and the loads of the query's
-position and fold and of the lane's coefficients. -/
+position and fold and of the final polynomial's coefficients. -/
 theorem ffPre_chk {mu : ℕ} :
     genMulOk (atomsIn (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2))
         (.n ((ffNe mu).2.2 + 4)) (.n 0) = true ∧
@@ -103,9 +104,9 @@ theorem ffPre_chk {mu : ℕ} :
     · exact Or.inr ⟨by rw [hq1, h3], h⟩
 
 /-- **The cells `final_folds` reads lie in `Rg`**: every query's position and fold, in the queries'
-buffer at word `eq`, and the lane's `nhs` coefficients at word `ehs`. -/
-def FfReg (Rg : ℕ → Prop) (eq ehs n nhs : ℕ) : Prop :=
-  (∀ s < n, Rg (eq + s) ∧ Rg (eq + s + qFold)) ∧ ∀ c < nhs, Rg (ehs + c)
+buffer at word `eq`, and the final polynomial's `2^mu` coefficients at word `ehs`. -/
+def FfReg (Rg : ℕ → Prop) (eq ehs n mu : ℕ) : Prop :=
+  (∀ s < n, Rg (eq + s) ∧ Rg (eq + s + qFold)) ∧ ∀ c < 2 ^ mu, Rg (ehs + c)
 
 /-- **The loop's block at the counter `g^j`**, popping nothing. -/
 theorem ff_blocks {mu : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
@@ -116,14 +117,14 @@ theorem ff_blocks {mu : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
         (ffVal mu hsv (Pos s))) ∧
       ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
+    (hreg : FfReg (RegionL Lin) eq ehs n mu) :
     ∀ j < n, LoopBlockInP κ fn Lin j (gen ^ n)
       [ofK (addressOfIndex eq), ofK (addressOfIndex ehs)] [] := by
   intro j hj rd hlow hLin
   obtain ⟨hpos, hfold, hH⟩ := hmem rd hlow hLin
   obtain ⟨σ, e1, e2, -, -⟩ := ffLoop_iter hmu hlen (N := gen ^ n) hj hpos hfold hH
   obtain ⟨-, -, -, -, -, -, cP, cL⟩ := ffPre_chk (mu := mu)
-  -- the query's pointer and the lane's
+  -- the query's pointer and the coefficients'
   have h0 : σ (.n 0) = gen ^ j := by simpa [osParams] using congrArg (fun l ↦ l.getD 0 0) e1
   have h2 : σ (.n 2) = ofK (addressOfIndex eq) := by
     simpa [osParams] using congrArg (fun l ↦ l.getD 2 0) e1
@@ -164,7 +165,7 @@ theorem ffLoop_completeAtEP {mu : ℕ} {loop : FnId}
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
         (ffVal mu hsv (Pos s))) ∧
       ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
+    (hreg : FfReg (RegionL Lin) eq ehs n mu) :
     CompleteAtEP fs cert κ loop Lin [1, gen ^ n, ofK (addressOfIndex eq), ofK (addressOfIndex ehs)]
       (Returns []) (n * fs loop + fs (tailKey loop)) (fun _ ↦ []) := by
   obtain ⟨fn, hf, hps, hb'⟩ := hl
@@ -194,7 +195,7 @@ theorem final_folds_completeAtEP {κ mu : ℕ} {name loop : FnId}
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
         (ffVal mu hsv (Pos s))) ∧
       ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
+    (hreg : FfReg (RegionL Lin) eq ehs n mu) :
     CompleteAtEP fs cert κ name Lin [ofK (addressOfIndex eq), ofK (addressOfIndex ehs), gen ^ n]
       (Returns []) (ffN fs name loop n) (fun _ ↦ []) := by
   -- the two functions differ: their parameters do

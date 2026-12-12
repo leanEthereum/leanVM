@@ -445,7 +445,7 @@ theorem xGrid_tip (hgrp : ∀ g < 18, Cmd.SatList rd ρ (lxGroup g (xArm ρ g)))
     rw [show 4 * (i.val / 4) + i.val % 4 = i.val from Nat.div_add_mod _ _] at hc
     have e := xChain_end hlt hc rfl (hpre i.val hi)
     have hv : (xSigOf ρ).chainValues i = HashSig.ofLittleEndianBytes 18
-        (slotValue (ρ (.cv i.val (xArm ρ (i.val / 4)) 0)) (ρ (.cv i.val (xArm ρ (i.val / 4)) 1))) := by
+        (slotValue (ρ (.start (2 * i.val))) (ρ (.start (2 * i.val + 1)))) := by
       show HashSig.ofLittleEndianBytes 18 (xChainValue ρ i) = _
       rw [xChainValue, ite_eq_right h3]
     rw [hv, hd]

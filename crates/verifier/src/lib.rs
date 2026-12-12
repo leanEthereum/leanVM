@@ -22,7 +22,7 @@ mod transcript;
 mod whir;
 
 pub use bytecode::{Bytecode, KECCAK_BYTECODE_FLAG_SLOT, keccak_flags_are_valid};
-pub use field::{E, K};
+pub use field::{E, K, clmul};
 pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
     min_execution_stacked_log,
@@ -35,12 +35,12 @@ pub use whir::{
 };
 
 // What the provers and the aggregation's guest constants and witness read of the protocol.
-pub use bus::N_TREES as N_BUS_TREES;
+pub use bus::{N_TREES as N_BUS_TREES, n_xi_powers, xi_form_base, xi_offsets};
 pub use hash::Digest;
-pub use multilinear::stack_offsets;
+pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
-use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
+use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::{ROUNDS, STATE_LANES};
 use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
@@ -301,8 +301,8 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // 4] One batched (back-loaded) "table sumcheck" over every table, at the bus point, proving the target the
     // trees' leaf claims derive and that constraints vanish. Every table takes a disjoint range of xi powers for its
     // constraints, then one power per bus tree, shared by every table.
-    let n_constraints: usize = layout.tables.iter().map(|table| table.n_constraints()).sum();
-    let n_powers = n_constraints + N_TREES;
+    let n_constraints = xi_form_base(&layout.tables);
+    let n_powers = n_xi_powers(&layout.tables);
     let xi = transcript.sample();
     let xi_powers = powers(xi, n_powers);
     let (constraint_powers, form_powers) = xi_powers.split_at(n_constraints);

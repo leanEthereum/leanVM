@@ -57,7 +57,7 @@ def xChainR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (a i 
   if byteDigit a (i % 4) = 3 then
     windowDigR ((4 + i) % 8) (xGridR T d L fo ((8 + 18 * i) / 16))
       (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
-  else windowDigR 0 (xwR T d L fo (xCvIdx i a 0)) (xwR T d L fo (xCvIdx i a 1))
+  else windowDigR 0 (xwR T d L fo (xStartIdx (2 * i))) (xwR T d L fo (xStartIdx (2 * i + 1)))
 
 /-- Chains `i, i + 1, …`, `n` of them, each at its group's arm (`arms`). -/
 def xChainsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (arms : Array ℕ) :
@@ -97,7 +97,7 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
   (addThird (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo xC15Idx),
     ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
         LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-      HashSig.ofLittleEndianBytes 18 ((xwR T d L fo 112).toBytes ++
+      HashSig.ofLittleEndianBytes 18 (Value.Keccak.cellBytes (xwR T d L fo 112) ++
         [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]),
       fun i ↦ chains.getD i.val 0,
       fun z ↦ sibs.getD z.val 0⟩)
@@ -131,12 +131,12 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
   have hwin : ∀ w < 4, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 4 8)).toArray).getD
       w 0 = xWinA xmssTabs σ w := fun w hw' ↦ by
     rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hw', Function.comp_apply,
-      hlg _ (by unfold xWordsSize xCvIdx; omega)]
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
     rfl
   have harm : ∀ g < 18, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 18 12)).toArray).getD
       g 0 = xArmA xmssTabs σ g := fun g hg' ↦ by
     rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hg', Function.comp_apply,
-      hlg _ (by unfold xWordsSize xCvIdx; omega)]
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
     rfl
   unfold xmssCheckR
   dsimp only
@@ -148,7 +148,7 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
     have hj := List.mem_range.1 hj
     split
     · exact congrArg₂ (· + ·) (hw 2 (by decide)) (hw xC15Idx (by decide))
-    · exact hw j (by unfold xWordsSize xCvIdx; omega)
+    · exact hw j (by unfold xWordsSize xC15Idx xStartIdx; omega)
   · unfold xmssSigOfA
     refine xSigFields_congr ?_ ?_ (funext fun i ↦ ?_) (funext fun z ↦ ?_)
     · simp only [xIdxA, hwin 0 (by omega), hwin 1 (by omega), hwin 2 (by omega),
@@ -169,13 +169,13 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
           | some j => exact hw j (xNameIdx_spec hj).1
         rw [← windowDigR_eq _ (Nat.mod_lt _ (by decide)), xGridR_eq, xGridR_eq, hxn]
         rfl
-      · rw [← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xCvIdx; omega),
-          hw _ (by unfold xWordsSize xCvIdx; omega)]
+      · rw [← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+          hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
         rfl
     · have hz : z.val < 32 := z.isLt
       rw [xSibsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hz,
-        ← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xCvIdx; omega),
-        hw _ (by unfold xWordsSize xCvIdx; omega)]
+        ← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+        hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
       rfl
 
 end

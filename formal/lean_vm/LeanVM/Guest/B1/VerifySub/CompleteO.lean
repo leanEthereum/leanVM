@@ -79,13 +79,13 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
           (kidAt (vsKidsAt S fs cert sqE Q fp) [] outs j) (outs.getD j ([], [])))) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs S.d ncp nvt nos nterm) (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b)
+          (namedP fs (vsNamesA S.μs ncp nvt nos nterm) (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧ vsQnV S fs cert sqE Q own args rd σ) ∧ ExE rd t)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b).sum) :=
+      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) :=
   verify_sub_completeE H hfit hap hinj (by omega) sqE Q own hown Lin args _ W hg hl14 hT htk hτ hτ64 b P hQ hk hPE
     (vsObl_of S hl hkr hkm (vsBodyOk_hon S H F hl h0 h1 ha4 hκ hOw hol hexp h))
-    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_grindExact hq)
+    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_limbExact hq)
 
 end
 end LeanVM.Guest.B1.VerifySub

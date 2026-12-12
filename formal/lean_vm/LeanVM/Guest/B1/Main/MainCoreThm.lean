@@ -14,6 +14,8 @@ import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Da.VerifyDefs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Tactic.Ring
 
 /-!
@@ -23,8 +25,8 @@ The evaluated block's equations (`Fwd.ev_spec`) give the oracle's values and the
 and constants the proof reads; the atoms hold block by block (`atoms_holds_stores`): the range
 checks and the counts' `assert_gpow` on the memory defined below the counts (`rc_side`), the reads
 of the last running count, the
-published DA digest and the header, the equality checks on the honest words, the direct DA check's
-`KECCAK` on its zero slots; then the stores: the first running count, the own DA digest (the checked
+published DA digest and the header, the equality checks on the honest words, `top_limb(z)`'s
+`assert_in_k` and the direct DA check's `KECCAK` on words with zero top limbs and its zero slots; then the stores: the first running count, the own DA digest (the checked
 claim's, which its `KECCAK` computes, or zeros) and the leaf's deferred claim.
 -/
 
@@ -65,13 +67,19 @@ theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = som
       cases h'
       exact List.mem_cons_self
 
-/-- **A `KECCAK` without `val` or a placed write, its slots zero, has its side condition** when it
-writes its flags' count of outputs. -/
-theorem keccak_side {rd : Reader} {S : List Atom} {σ : Val} {ins outs : List V} {f : KeccakFlags}
-    (hl : ins.length = 17) (hv : f.val = false) (hp : f.place = none) (ho : outs.length = keccakOutCount f)
-    (hz : ∀ v ∈ ins.drop 13, σ v = 0) : Side rd S σ (.keccak ins outs f) := by
-  obtain ⟨input, hk⟩ : ∃ input, keccakInput f (cellsOf (ins.map σ)) = some input := by
-    refine ⟨_, (keccakInput_noVal hv _ _).mpr ⟨fun k => ?_, rfl⟩⟩
+/-- **A `KECCAK` without `val` reading words with zero top limbs, its slots zero, has an input.** Stated on
+`keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
+evaluate `keccakInput`. -/
+theorem keccak_isSome {σ : Val} {ins : List V} {f : KeccakFlags} (hl : ins.length = 17) (hv : f.val = false)
+    (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hz : ∀ v ∈ ins.drop 13, σ v = 0) :
+    (keccakInput f (cellsOf (ins.map σ))).isSome = true := by
+  have htz : TopsZero (cellsOf (ins.map σ)) := fun c => by
+    have hc : c.val < ins.length := by rw [hl]; exact c.isLt
+    show ((ins.map σ).getD c.val 0).limb 2 = 0
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc, Option.map_some,
+      Option.getD_some]
+    exact ht _ (List.getElem_mem hc)
+  have hsl : ∀ k : Fin 4, cellsOf (ins.map σ) (Fin.natAdd 13 k) = 0 := fun k => by
     have hk : 13 + k.val < ins.length := by rw [hl]; omega
     have hm : ins[13 + k.val] ∈ ins.drop 13 := by
       have h := List.getElem_mem (show k.val < (ins.drop 13).length by simp only [List.length_drop, hl]; omega)
@@ -80,8 +88,7 @@ theorem keccak_side {rd : Reader} {S : List Atom} {σ : Val} {ins outs : List V}
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
       Option.getD_some]
     exact hz _ hm
-  simp only [Side, hk, hp]
-  exact ho
+  exact Option.isSome_iff_exists.mpr ⟨_, (keccakInput_noVal hv (cellsOf (ins.map σ)) _).mpr ⟨htz, hsl, rfl⟩⟩
 
 set_option maxRecDepth 20000 in
 /-- **`main`'s honest valuation holds** on a memory defined below `M` words, at least `17`, holding
@@ -228,6 +235,47 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rdL (val% «main» "s63#1") (val% «main» "s63#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
   have r485 : σ (.n (val% «main» "s64#1")) = (digestHalves m.sdg).2 :=
     rdL (val% «main» "s64#1") (val% «main» "s64#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
+  -- `top_limb(z)`, `z`'s low limbs and the direct DA check's words
+  have inDa : ∀ {a : Atom}, a ∈ atomsIn mDa → a ∈ atomsIn mFlat := fun ha => mem_atomsIn' (by
+    have h := atom_mem_of_atomsIn' ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
+  have hDa0 := da_ok
+  simp only [daOk, Bool.and_eq_true, decide_eq_true_eq] at hDa0
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hc1⟩, hm1⟩, htl⟩, -⟩, hc2⟩, hm2⟩, ha⟩, -⟩ := hDa0
+  have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by decide)]; simp [mOrc]
+  have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by decide)]; simp [mOrc]
+  have vz : σ (.n (val% «main» "z")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
+  have c83 : σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#0")) = word 0 1 := hgA _ (inDa hc1)
+  have m84 : σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#1")) =
+      σ (.n (val% «main» "z")) * σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#0")) :=
+    good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm1))
+  have vtop : σ (.n (val% «main» "top[0]")) = ofK ((m.daR.getD 2 0).limb 2) := by
+    have h : σ (.n (val% «main» "top[0]")) = limbAt (σ (.n (val% «main» "s47.t.s1.i0:top_limb.s1#1"))) 0 :=
+      (hgA _ (inDa htl) : Good rd mStores (mOrc m) σ mTop) 0 (by decide)
+    rw [h, m84, c83, vz]
+    exact congrArg ofK (mul_y_limb0 _)
+  have c86 : σ (.n (val% «main» "s47.t.s2#0")) = word 0 0 1 := hgA _ (inDa hc2)
+  have m87 : σ (.n (val% «main» "s47.t.s2#1")) = σ (.n (val% «main» "s47.t.s2#0")) * σ (.n (val% «main» "top[0]")) :=
+    good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm2))
+  have vlow : σ (.n (val% «main» "z_low")) =
+      E.ofLimbs ((m.daR.getD 2 0).limb 0) ((m.daR.getD 2 0).limb 1) 0 := by
+    rw [(hgA _ (inDa ha) : σ _ = σ _ + σ _), m87, c86, vtop, vz, word_y_sq, top_pin_eq]
+  have z90 : σ (.n (val% «main» "s47.t.s3#1[1]")) = 0 := by rw [gC _ _ (mD rfl), word_zero]
+  have z91 : σ (.n (val% «main» "s47.t.s3#1[2]")) = 0 := by rw [gC _ _ (mD rfl), word_zero]
+  have hslots : ∀ v ∈ mDaIns.drop 13, σ v = 0 := by
+    intro v hv
+    simp only [mDaIns, List.drop, List.mem_cons, List.not_mem_nil, or_false] at hv
+    rcases hv with rfl | rfl | rfl | rfl <;> assumption
+  have htops : ∀ v ∈ mDaIns, (σ v).limb 2 = 0 := by
+    have t89 : (σ (.n (val% «main» "s47.t.s3#1"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
+    have t92 : (σ (.n (val% «main» "s47.t.s3#1[3]"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
+    have t93 : (σ (.n (val% «main» "s47.t.s3#1[4]"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
+    have t94 : (σ (.n (val% «main» "s47.t.s3#2"))).limb 2 = 0 := by rw [gC _ _ (mD rfl)]; rfl
+    have t90 : (σ (.n (val% «main» "s47.t.s3#1[1]"))).limb 2 = 0 := by rw [z90]; rfl
+    have t91 : (σ (.n (val% «main» "s47.t.s3#1[2]"))).limb 2 = 0 := by rw [z91]; rfl
+    simp only [mDaIns, List.forall_mem_cons]
+    exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2, by rw [vlow]; rfl,
+      by rw [vtop]; exact (ofK_isInK _).2, t89, t90, t91, t92, t94, t90, t91, t92, t93, t90, t91, t90, t91,
+      by simp⟩
   -- the side conditions
   have hS : ∀ a ∈ atomsIn mFlat, a ∉ mStores → needsSide a = true →
       a.Holds rd σ ∨ Side rd mStores σ a := by
@@ -305,16 +353,21 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
             zero_mul]
       · rw [r481, hO (by decide)]; simp [mOrc]
       · rw [r485, hO (by decide)]; simp [mOrc]
+    | assertInK x y =>
+      simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+      obtain ⟨rfl, rfl⟩ := hok
+      simp only [Side]
+      rw [vtop]
+      exact ⟨ofK_isInK _, ofK_isInK _⟩
     | keccak ins outs f =>
-      simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Option.isNone_iff_eq_none,
-        List.all_eq_true] at hok
-      obtain ⟨⟨⟨⟨hl17, hv⟩, hp⟩, ho⟩, hz⟩ := hok
-      refine keccak_side hl17 hv hp ho fun v hv' => ?_
-      have hz' := hz v hv'
-      simp only [mZeroVs, List.mem_cons, List.not_mem_nil, or_false] at hz'
-      rcases hz' with rfl | rfl
-      · rw [gC (val% «main» "s47.t.s1#1[1]") (word 0 0) (mD rfl), word_zero]
-      · rw [gC (val% «main» "s47.t.s1#1[2]") (word 0 0) (mD rfl), word_zero]
+      simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Option.isNone_iff_eq_none] at hok
+      have hi : ins = mDaIns := hok.1.1.1
+      have hin := keccak_isSome (σ := σ) (by rw [hi]; rfl) hok.1.1.2 (fun v h => htops v (hi ▸ h))
+        (fun v h => hslots v (hi ▸ h))
+      show KecSide rd σ ins outs f
+      unfold KecSide
+      rw [ite_eq_left ⟨hin, hok.1.2⟩]
+      exact hok.2
     | _ => simp [mSideOk] at hok
   -- the stores' words
   have hleafc : ∀ k < 23, σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = 0 := by
@@ -359,31 +412,26 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     have hown := hm.own
     simp only [MainIn.ownDa, h1, ↓reduceIte] at hown
     -- the pair hash's outputs, from the atoms but the stores
-    have hpv : pairHashVOk (noStores mDa) (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z"))
-        (.n (val% «main» "s47.t.s1#1[1]")) (.n (val% «main» "s47.t.s1#0")) (.n (val% «main» "s47.t.s1#0[1]")) = true := by
+    have hpv : pairHashVOk (noStores mDa) (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low"))
+        (.n (val% «main» "top[0]")) (.n (val% «main» "s47.t.s3#0")) (.n (val% «main» "s47.t.s3#0[1]")) = true := by
       have := daSpec_ok
       simp only [daSpec] at this
       simp only [pairHashVOk, this.1, this.2, decide_true, Bool.and_self]
     have hph := pairHashV_sound hpv fun x hx => by
       obtain ⟨hx1, hx2⟩ := List.mem_filter.mp hx
       exact hns x hx1 (by simpa using hx2)
-    obtain ⟨a0, b0, c0, hd⟩ : ∃ a b c, m.daR = [a, b, c] := by
-      match m.daR, hb.daR h1 with
-      | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
-    rw [hO (j := val% «main» "root_0") (by decide), hO (j := val% «main» "root_1") (by decide),
-      hO (j := val% «main» "z") (by decide), gC (val% «main» "s47.t.s1#1[1]") _ (mD rfl)] at hph
-    simp only [mOrc, hd, word_zero] at hph
-    have e0 : σ (.n (val% «main» "s47.t.s1#0")) = (digestHalves (keccak256 (cellsBytes (m.daR ++ [0])))).1 := by
-      rw [hd]; exact (Prod.ext_iff.mp hph).1
-    have e1 : σ (.n (val% «main» "s47.t.s1#0[1]")) = (digestHalves (keccak256 (cellsBytes (m.daR ++ [0])))).2 := by
-      rw [hd]; exact (Prod.ext_iff.mp hph).2
+    rw [v80, v81, vlow, vtop] at hph
+    have e0 : σ (.n (val% «main» "s47.t.s3#0")) = (digestHalves (keccak256 (cellsBytes (daPre m.daR)))).1 :=
+      (Prod.ext_iff.mp hph).1
+    have e1 : σ (.n (val% «main» "s47.t.s3#0[1]")) = (digestHalves (keccak256 (cellsBytes (daPre m.daR)))).2 :=
+      (Prod.ext_iff.mp hph).2
     have := mem_storesIn sDa ha haS
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl
-    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s47.t.s1#0")))
+    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s47.t.s3#0")))
       rw [v387, e0]
       simpa [digestCells] using hown 0 (by simp [digestCells])
-    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s47.t.s1#0[1]")))
+    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s47.t.s3#0[1]")))
       rw [v387, e1]
       simpa [digestCells] using hown 1 (by simp [digestCells])
   have hDaZ : m.nd ≠ 1 → ∀ a ∈ atomsIn mDaZ, a.Holds rd σ := by
@@ -428,7 +476,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       σ (.n d) = m.tabsW := fun d c hc hd h1 h2 => by
     rw [gM d _ c h1 h2 hd, gC c _ hc, hO (by decide)]
     simp [mOrc, MainIn.tabsW]
-  have v465 := tw (val% «main» "s60.e.s0#1") (val% «main» "s60.e.s0#0") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have w43 := tw (val% «main» "s43#4") (val% «main» "s43#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have w44 := tw (val% «main» "s44#4") (val% «main» "s44#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have wDa := tw (val% «main» "s47.t.s0#4") (val% «main» "s47.t.s0#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
@@ -444,7 +491,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     w43, w44, wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s53#1") (val% «main» "s53#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s53#2") (mD rfl),
-    v436, v448, v451, v465, r476, r477, v480, v484⟩
+    v436, v448, v451, r476, r477, v480, v484⟩
 
 end
 end LeanVM.Guest.B1.Main

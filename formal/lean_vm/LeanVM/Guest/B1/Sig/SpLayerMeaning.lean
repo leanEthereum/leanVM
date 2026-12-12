@@ -66,7 +66,7 @@ theorem sl_digit_arm {i : ℕ}
 
 /-- An arm's commands: its chain, its encoding and its product. -/
 theorem sl_digit_eqs {i v : ℕ} (h : Cmd.SatList rd ρ (slDigit i v)) :
-    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i v u)) slSt i v spSteps) ∧
+    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i v) slSt i v spSteps) ∧
       ρ (.prod i) = (slProdTerm i v).eval ρ ∧ ρ (.encd i) = (slEncTerm i v).eval ρ := by
   simp only [slDigit, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     Tm.eval] at h
@@ -341,7 +341,7 @@ theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
         (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧
-        Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i (spDigit ρ i)
+        Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (spDigit ρ i)) slSt i (spDigit ρ i)
           spSteps) := by
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
   obtain ⟨⟨⟨⟨hbytes, henc, -⟩, -⟩, hdig⟩, -⟩ := hs
@@ -397,7 +397,7 @@ theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf i
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
       P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j)
     (hk : spDigit ρ i < 16)
-    (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i
+    (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (spDigit ρ i)) slSt i
       (spDigit ρ i) spSteps)) :
     Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       gridValue (fun k => (slSt k).eval ρ) i := by
@@ -409,7 +409,7 @@ theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf i
     have hd : spDigit ρ i < spSteps := by simp only [spSteps]; omega
     have hw := wotsChain_sound hd hs
     have e := sp_chain_kWalk hP l tree leaf i (15 - spDigit ρ i) (spDigit ρ i)
-      (slotValue (ρ (.cv i (spDigit ρ i) 0)) (ρ (.cv i (spDigit ρ i) 1))) (length_slotValue _ _)
+      (slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1)))) (length_slotValue _ _)
     rw [show spDigit ρ i + (15 - spDigit ρ i) = 15 by omega] at e
     rw [e]
     show _ = gridAt slSt ρ i

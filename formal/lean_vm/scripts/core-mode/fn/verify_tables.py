@@ -405,6 +405,58 @@ CONTRACTS = {'verify_tables_loop0': S.sig(
     [S.run(S.cell(0, [(5, 1)]), S.ex(2), S.ex(3), 1, 0), S.run(S.cell(0, [(6, 1)]), S.ex(2), S.ex(3), 1, 1)],
     postLP=[S.prun(_NXT, _SP)])}
 
+# `verify_tables`' contract (parameter `i` its frame cell `2 + i`): the cursor (3), `zeta` (6), `dims_g` (8),
+# `table_rows` (9), `g_squares` (10) with its exponent tables at `g^dims_g[j]`, `fp_w` (11), `gkr_leaves` (16) read; it
+# returns its rounds' cursor, `g^n` and the public claims' pool slots (13), `bc_point` (17) written. The sponge's cells
+# are `SPONGE`'s.
+_NB = guest_const('N_BUS_CLAIMS')
+_NP = guest_const('N_BUS_CLAIMS') + guest_const('N_COL_EVALS')
+_NE = guest_const('N_COL_EVALS')
+
+
+def _hc(k, *ts):
+    return '⟨0, %d, [%s]⟩' % (k, ', '.join('(%s, 1)' % t for t in ts))
+
+
+def _fr(n):
+    return '(.fr %d)' % n
+
+
+def _sqd(k):
+    """`g_squares·g^k` and its exponent tables at `g_squares·g^k·dims_g[j]`."""
+    return [_hc(k, _fr(10))] + [_hc(k, _fr(10), '(.hp 8 %d)' % j) for j in range(1 + NT)]
+
+
+def _run(c, hi):
+    return '⟨%s, (.num 0), %s, 1, 0⟩' % (_hc(0, _fr(c)), hi)
+
+
+def _ex(t, c=0):
+    return '(.ex %s %d)' % (t, c)
+
+
+_VT_PRE = ([_hc(0, _fr(c)) for c in (3, 6, 8, 9)] + _sqd(0) + [_hc(0, _fr(c)) for c in (11, 16)] +
+           [_hc(k, _fr(c)) for k in (1, 2) for c in (3, 6, 8, 9, 11, 16)] +
+           [_hc(k, _fr(c)) for k in (3, 4, 5) for c in (3, 6, 8, 9, 11)] +
+           [_hc(6, _fr(c)) for c in (3, 6, 8, 11)] +
+           [_hc(k, _fr(c)) for k in range(7, 13) for c in (3, 6, 11)] +
+           [_hc(k, _fr(3)) for k in (13, 14, 15)] + [_hc(k, _fr(c)) for k in (13, 14, 15) for c in (6, 11)] +
+           [_hc(k, _fr(6)) for k in (16, 17, 18)] + [_hc(19, _fr(10))] + _sqd(178) + [_hc(197, _fr(10))])
+_VT_POST = ([_hc(0, _fr(c)) for c in (8, 9)] + _sqd(0)[:1] + _sqd(0)[1:] + [_hc(0, _fr(c)) for c in (16, 17)] +
+            [_hc(k, _fr(c)) for k in (1, 2) for c in (8, 9, 16, 17)] + [_hc(3, _fr(c)) for c in (8, 9, 17)] +
+            [_hc(k, _fr(c)) for k in (4, 5) for c in (8, 9)] + [_hc(6, _fr(8)), _hc(19, _fr(10))] + _sqd(178) +
+            [_hc(197, _fr(10))] + [_hc(k, _fr(13)) for k in list(range(_NB)) + [_NP, _NP + 1, _NP + 2]])
+_VT_POSTR = ([_run(3, '(.num 15)')] + [_run(6, _ex(t)) for t in ['(.fr 7)'] + ['(.hp 8 %d)' % j for j in range(1 + NT)]] +
+             [_run(6, S.num(k)) for k in range(8, 20)] +
+             [_run(10, _ex('(.fr 7)')), _run(11, '(.num 16)'), _run(14, _ex('(.fr 21)')),
+              _run(18, _ex('(.fr 7)', 8159))] +
+             [_run(18, _ex('(.hp 8 %d)' % j, 8159 if j == 0 else 8162)) for j in range(1 + NT)] +
+             [_run(18, '(.num 8192)'), _run(24, S.num(_NE))])
+CONTRACTS['verify_tables'] = S.sig(
+    range(19), None, range(19, 25), pre=_VT_PRE,
+    preR=[_run(6, _ex('(.fr 7)')), _run(10, _ex('(.fr 7)')), _run(18, '(.num 8192)'), _run(15, '(.num 34)')],
+    post=_VT_POST, postR=_VT_POSTR)
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [

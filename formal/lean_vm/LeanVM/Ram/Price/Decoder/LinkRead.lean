@@ -41,10 +41,10 @@ structure ReadOK {κ : ℕ} (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
   ent : ∀ k, d.get (Guest.DecodeR.callAddr k) ≤ 2 ^ 64
   lanes : LanesSmall d
 
-/-- **The reads at the core's numbers**, at every memory: a word `1074`, a logarithm `306` and
+/-- **The reads at the core's numbers**, at every memory: a word `1086`, a logarithm `306` and
 the fallback's `Dl`. -/
 abbrev Reads (d : Dict) (κ : ℕ) (dl₀ : K → Option ℕ) (pdl₀ : K → ℕ) (Dl : ℕ) : Prop :=
-  ∀ L : MemoryImage κ, ReadOK d L dl₀ pdl₀ 1074 (306 + Dl)
+  ∀ L : MemoryImage κ, ReadOK d L dl₀ pdl₀ 1086 (306 + Dl)
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
