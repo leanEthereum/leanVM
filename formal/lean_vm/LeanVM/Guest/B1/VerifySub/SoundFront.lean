@@ -200,6 +200,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hwords : vsWords σ = eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir]
   h328 : HalfAt rd σ 8 328
   h331 : HalfAt rd σ 9 331
+  hz328 : (σ (.n 328)).limb 2 = 0
+  hz331 : (σ (.n 331)).limb 2 = 0
   hkb : ReadsAt rd (σ (.n 131)) (1 :: gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
   hdims : ReadsAt rd (σ (.n 119)) (gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
   -- the placement and the stack's log
@@ -327,7 +329,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
     (fun x hx ↦ by have := hhs31 x hx; omega) (by omega) hkbv' hpush
   -- the out-of-domain sample
   rw [holdsList_append] at hb
-  obtain ⟨z, v, T, hO, hzL, hz, hvL, h362, hr376, h391, hb⟩ :=
+  obtain ⟨z, v, T, hO, hzL, hz, hvL, h362, hr376, h391, hz328, hz331, hb⟩ :=
     vsOodT_holds hC hpad hM20 hM30 h338 h328 h331 hr315 hb
   rw [vsOodFs, ← absorb_roots (s := ⟨S1, vsChunk σ 1⟩) hlen4 (σ (.n 328)) (σ (.n 331))] at hO
   -- the bus's depth and challenges
@@ -404,7 +406,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
       iv := iv, pi := pi, hiv := hiv, hpi := hpi, hpad := hpad,
       logMem := logMem, lir := lir, rowsN := rowsN, hrowsL := hrowsL, hh31 := hh31,
       hτ24 := hhs5, hm1 := hm1, hm30 := hm30, hl1 := hl1, hl4 := hl4, h114 := h114,
-      h120 := h120, hw := hw, hwords := hwords, h328 := h328, h331 := h331, hkb := hk131,
+      h120 := h120, hw := hw, hwords := hwords, h328 := h328, h331 := h331, hz328 := hz328, hz331 := hz331, hkb := hk131,
       hdims := hdims,
       hP := by rw [h335]; exact hPC,
       hKB := Tables.hypKappa_holds _ (Tables.columnKappas_length _ _ _) h30,

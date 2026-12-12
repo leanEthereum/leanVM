@@ -114,7 +114,8 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
       RunsTo (readOod m) (vsOodFs S σ) [v] (fun x ↦ eqEval z x, v) ⟨T, [(v, dsObserve)]⟩ ∧
       z.length = m ∧ ReadsAt rd (σ (.n 359)) z ∧ LoadHolds rd (σ (.n 25)) 10 v ∧ σ (.n 362) = v ∧
       RunOf σ (vRun 376 13) (⟨T, [(v, dsObserve)]⟩ : Fs).perm ∧
-      σ (.n 391) = challengeOf (⟨T, [(v, dsObserve)]⟩ : Fs).perm ∧ next := by
+      σ (.n 391) = challengeOf (⟨T, [(v, dsObserve)]⟩ : Fs).perm ∧
+      (σ (.n 328)).limb 2 = 0 ∧ (σ (.n 331)).limb 2 = 0 ∧ next := by
   rw [vsOodT] at h
   simp only [holdsList_append] at h
   -- the root's halves' permutation and the point's first coordinate
@@ -124,6 +125,8 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
   have hr0 : RunOf σ (vRun 343 13) s0.perm :=
     Tables.perm_next_of (b := 315) (vs_rootRate hz7 h1 h2 (fun v hv ↦ z0 v (List.mem_append_left _ hv)) S)
       ht p0
+  have zr1 : (σ (.n 328)).limb 2 = 0 := by rw [← h1.2.1]; exact z0 _ (by simp [rateIns])
+  have zr2 : (σ (.n 331)).limb 2 = 0 := by rw [← h2.2.1]; exact z0 _ (by simp [rateIns])
   obtain ⟨hc0, h⟩ := (holds_challengeT _ _ _ _ _).1 h
   have c358 : σ (.n 358) = challengeOf s0.perm := Tables.runOf_challenge hr0 hc0
   simp only [Stmt.HoldsList, Stmt.Holds, vsAlloc, addrT, Atom.Holds, List.map_cons, List.map_nil] at h
@@ -161,7 +164,7 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
     Tables.perm_ptr_of (p := .n 361) hrate (by rw [hret]; exact hp'.ptrOf) hsl p1
   have c391 := Tables.runOf_challenge hr1 hc1
   refine ⟨challengeOf s0.perm :: ((⟨s0.perm, []⟩ : Fs).squeezeN k).1, σ (.n 362), t.state, ?_,
-    by simp [vs_squeezeN_length], by rw [c358] at hzr; exact hzr, l362, rfl, hr1, c391, hn⟩
+    by simp [vs_squeezeN_length], by rw [c358] at hzr; exact hzr, l362, rfl, hr1, c391, zr1, zr2, hn⟩
   -- the run
   have ht2 : t.absorb (σ (.n 362)) dsObserve = ⟨t.state, [(σ (.n 362), dsObserve)]⟩ := by
     simp [Fs.absorb, htp, rateScalars]
