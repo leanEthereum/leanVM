@@ -18,18 +18,21 @@ import LeanVM.Guest.Value.Tower
 # `opening_message`
 
 `opening_message__L{n}_L1(fs0, cursor, out)` (`guests/lean_ethereum.py`) reads the `n` stream
-words at the cursor, stores each at `out`, absorbs them (`fs_next`), permuting each full block of
-four before the next word (`fs_perm(sp, rate, 4)`), then absorbs the nonce after them with its own
-tag, a full block permuted first, and returns the last permutation's challenge cell, second cell
-and a pointer to its run, and the cursor past the nonce.
+words at the cursor, stores each at `out`, absorbs them (`fs_next`, each word's top limb hinted),
+permuting each full block of four before the next word (`fs_perm(sp, rate, 4)`), then absorbs the
+nonce after them with its own tag, a full block permuted first, and returns the last permutation's
+challenge and proof-of-work lane (`challenge_lanes`), a pointer to its run, and the cursor past the
+nonce.
 
 `vc` computes each deployed function's condition with each permutation's output run named
-(`KeccakWrites`, as for `squeeze_point_from`): word by word, the two loads, each block's
-permutation (`OmPerm`, the first over the five words loaded through `fs0`, the next over `runCap` of
-the run before it), then the nonce's, then the returned run. `OmW` is that condition from word `p`,
-the block `blk` waiting, `rem` words left and the source `src` (`none`, or the run before), which
-the kernel compares with the computed one (`kernel_rfl`); `omPerm_iff` reads a permutation as
-`Fs.perm` and `omW_iff` the condition as its meaning (`omState`), by induction on `rem`.
+(`KeccakWrites`, as for `squeeze_point_from`): word by word, the load, the hinted top limb, the
+store, each block's permutation (`OmPerm`, the first over the five words loaded through `fs0`, the
+next over `runCap` of the run before it, its read cells `KECCAK` cells), then the nonce's, then
+`challenge_lanes` and the returned run. `OmW` is that condition from word `p`, the block `blk`
+waiting (words with their hints), `rem` words left and the source `src` (`none`, or the run
+before), which the kernel compares with the computed one (`kernel_rfl`); `omPerm_iff` reads a
+permutation as `Fs.perm`, its hints as the words' top limbs (`packCells_iff`), and `omW_iff` the
+condition as its meaning (`omState`), by induction on `rem`.
 -/
 
 namespace LeanVM.Guest.B1

@@ -46,11 +46,11 @@ theorem pr_runs : runs (prAtoms.map Ev.atom) = [(.n 31, 13)] := rfl
 
 theorem pr_addrs : addrs (prAtoms.map Ev.atom) = [(.n 47, .n 31)] := rfl
 
-theorem pr_copy : prAtoms[31]? = some (.copy (.n 48) (.n 47)) := rfl
+theorem pr_copy : prAtoms[35]? = some (.copy (.n 48) (.n 47)) := rfl
 
 theorem pr_frame : Atom.frameAddr (.n 47) [.n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39,
     .n 40, .n 41, .n 42, .n 43] ∈ Lift.blockAtoms (fn% «plain_round»).body :=
-  List.mem_of_getElem? (i := 30) (by rfl)
+  List.mem_of_getElem? (i := 34) (by rfl)
 
 theorem pr_loads (σ : Val) : loadAddrs σ (prAtoms.map Ev.atom) =
     [(σ (.n 1)).limb 0 * addressOfIndex 0, (σ (.n 1)).limb 0 * addressOfIndex 1,
