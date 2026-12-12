@@ -98,24 +98,30 @@ def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims :
   keccak256 (claimListPreimage claimBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
-its two limbs and two zero words, little-endian (the guest program's
-`keccak([root_0, root_1], [z, 0])`, `lean_ethereum.py`). -/
+its three limbs and a zero word, little-endian (the guest program's DA digest,
+`lean_ethereum.py`). -/
 def daClaimDigest (claim : DaClaim) : Digest256 :=
-  keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 16 0)
+  keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
 
 /-- The DA digest of a statement without a DA claim: zeros (`own_da`'s zero cells,
 `lean_ethereum.py`). -/
 def zeroDigest : Digest256 := Vector.replicate 4 0
 
+/-- The deferred words' bytes: each word's three limbs, little-endian, zero-padded to a multiple
+of `16` bytes (the guest program's `pack_pair`, `lean_ethereum.py`). -/
+def deferredBytes (words : List E) : List UInt8 :=
+  let bytes := words.flatMap E.toBytes
+  bytes ++ List.replicate ((16 - bytes.length % 16) % 16) 0
+
 /-- The bytes `statementDigest iv statement` hashes: the IV, the leanXMSS and leanSPHINCS
-claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.toWords`), each
-as its two lanes. Each list's digest binds its length through Keccak's padding. -/
+claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.toWords`,
+`deferredBytes`). Each list's digest binds its length through Keccak's padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
     digestBytes (claimListDigest LeanXmssClaim.bytes statement.claims.xmss) ++
     digestBytes (claimListDigest LeanSphincsClaim.bytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
-    statement.deferredClaim.toWords.flatMap E.toBytes
+    deferredBytes statement.deferredClaim.toWords
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
 `lean_ethereum.py`). -/
@@ -132,7 +138,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 
 /-- What holds a DA claim: a matrix of codewords. -/
 structure MatrixWitness where
-  rows : List (List E)
+  rows : List (List LeanDa.Symbol)
 
 /-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
 `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
@@ -290,7 +296,7 @@ blocks, joined. Irreducible, so that elaboration never unfolds the whole code. -
 /-- **The deployed leanISA guest program**: `2^19` slots, the guest's instructions from pc `0`, then
 the padding `SET fp[0] = 0`. -/
 def guestProgram : LeanVM.Semantics.LeanIsaProgram :=
-  ⟨19, by decide, fun i ↦ guestCode.getD i.val (.setConstant (Data.a 0) (Data.k 0 0))⟩
+  ⟨19, by decide, fun i ↦ guestCode.getD i.val (.setConstant (Data.a 0) (Data.k 0 0 0))⟩
 
 end LeanVM.Guest
 
@@ -317,7 +323,8 @@ def batchingGame (adversary : BatchingAdversary) :
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
 and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
 permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
-claim is false with probability at most `(Q + 2^9) / 2^125 + 5 (Q + 2^9)² / 2^256`. -/
+claim is false with probability at most `(Q + 2^9) / 2^187 + 5 (Q + 2^9)² / 2^256`: each of its
+challenges escapes with probability at most `(2 · maxRecursions - 3) / |E| ≤ 2^-187`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
   ∀ (adversary : BatchingAdversary) (Q : Nat),
@@ -325,7 +332,7 @@ def BatchingSound : Prop :=
     Rpm.Pr (Rpm.run (batchingGame adversary))
         (fun (children, deferred) ↦ (∃ claim ∈ deferred, claim.Holds bytecode) ∧
           ¬ ChildBytecodeClaimsHold bytecode children) ≤
-      ((Q : Rat) + 2 ^ 9) / 2 ^ 125 + 5 * ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 256
+      ((Q : Rat) + 2 ^ 9) / 2 ^ 187 + 5 * ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 256
 
 end LeanVM.Guest.Batch
 
@@ -348,12 +355,12 @@ instance : Encode LeanXmss.Signature := .via (·.bytes)
 instance : Encode Sphincs.Signature := .via (·.bytes)
 instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeValue)
 instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
+instance : Encode LeanDa.Symbol := .via fun s ↦ (s.lo, s.hi)
 instance : Encode Da.MatrixWitness := .via (·.rows)
 instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.daDigest)
 instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
 instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
-instance : Encode BatchingHints :=
-  .via fun h ↦ (h.lambdaGrindNonce, h.sumcheckMessages, h.finalBytecodeValue)
+instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode NodeWitness := .via fun w ↦
   (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)

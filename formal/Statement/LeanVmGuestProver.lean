@@ -70,9 +70,9 @@ def queryWindowBits : Nat := 6
 /-- A number in the exponent, `g^n`, as the guest reads counts and indices. -/
 def count (n : Nat) : E := gpow n
 
-/-- 16 bytes as a cell, limb `0` the first 8. -/
+/-- 16 bytes as a cell, limb `0` the first 8, limb `1` the next 8, limb `2` zero. -/
 def cellOfBytes (b : List UInt8) : E :=
-  E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1))
+  E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1)) 0
 
 def cellsOfBytes (b : List UInt8) : List E :=
   (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
@@ -173,7 +173,7 @@ values' first 8 bytes) and, where the values end halfway through a cell, that ce
 def keyGrid (values : List UInt8) : Entry × Entry :=
   let lane (l : Nat) : K := K.ofLane (littleEndianLane values l)
   let stop := 8 + values.length
-  ((List.range (stop / 16 - 1)).map (fun k ↦ E.ofLimbs (lane (2 * k + 1)) (lane (2 * k + 2))),
+  ((List.range (stop / 16 - 1)).map (fun k ↦ E.ofLimbs (lane (2 * k + 1)) (lane (2 * k + 2)) 0),
     ofK (lane 0) :: if stop % 16 = 8 then [ofK (lane (2 * (stop / 16) - 1))] else [])
 
 /-- A leaf index window's part of the address words of the nodes `1` to `nodes` of a window
@@ -201,9 +201,10 @@ def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
   let block := if x.length < rate then padBlock x else x
   let lane (l : Nat) : K := K.ofLane (littleEndianLane block l)
   let pLane (l : Nat) : K := K.ofLane (littleEndianLane p l)
-  [E.ofLimbs (pLane 0) (pLane 1), E.ofLimbs (pLane 2) 0, E.ofLimbs (lane 2) (lane 3),
-    E.ofLimbs (lane 4) (lane 5), E.ofLimbs (lane 6) (lane 7), E.ofLimbs (lane m) (lane (m + 1)),
-    E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
+  [E.ofLimbs (pLane 0) (pLane 1) 0, E.ofLimbs (pLane 2) 0 0, E.ofLimbs (lane 2) (lane 3) 0,
+    E.ofLimbs (lane 4) (lane 5) 0, E.ofLimbs (lane 6) (lane 7) 0,
+    E.ofLimbs (lane m) (lane (m + 1)) 0, E.ofLimbs (lane (m + 2)) (lane (m + 3)) 0,
+    E.ofLimbs (lane (m + 4)) (lane (m + 5)) 0]
 
 /-- A leanXMSS claim's cells: from the key's public parameter and the message digest's input
 `R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.digestInput`), its
@@ -233,7 +234,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 def piece16 (limb : UInt64) : E := ofK (K.ofLane (limb &&& 0xffff))
 
 /-- A limb's low 32 bits as a value read's message cell `4` holds them: `(0, x^32 u)`. -/
-def piece32 (limb : UInt64) : E := E.ofLimbs 0 (K.ofLane ((limb &&& 0xffffffff) <<< 32))
+def piece32 (limb : UInt64) : E := E.ofLimbs 0 (K.ofLane ((limb &&& 0xffffffff) <<< 32)) 0
 
 /-- **A raw signature's claim hint**, either scheme's, from its claim's cells `c`
 (`canonical_claim`, `lean_ethereum.py`): the cells, the third plus `z`'s low 16 bits (`piece16`);
@@ -245,8 +246,8 @@ def claimHint (c : List E) (b4 : E) (rest : Entry) : Entry :=
   let cell (i : Nat) : E := c.getD i 0
   let z := (cell 4).c0.lane
   [cell 0, cell 1, cell 2 + piece16 z, cell 3, cell 4, cell 5, cell 6, cell 7,
-    E.ofLimbs 0 (K.ofLane ((cell 3).c0.lane >>> 32 <<< 32)), E.ofLimbs (cell 3).c1 (cell 4).c0,
-    E.ofLimbs (cell 4).c1 (cell 5).c0, E.ofLimbs (cell 5).c1 0, piece32 (z >>> 16), b4, 0,
+    E.ofLimbs 0 (K.ofLane ((cell 3).c0.lane >>> 32 <<< 32)) 0, E.ofLimbs (cell 3).c1 (cell 4).c0 0,
+    E.ofLimbs (cell 4).c1 (cell 5).c0 0, E.ofLimbs (cell 5).c1 0 0, piece32 (z >>> 16), b4, 0,
     piece16 z] ++ rest
 
 /-- A raw leanXMSS signature's claim hint (`lx_claim`, `verify_lean_xmss`), from its claim's cells
@@ -399,12 +400,14 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
 /-! ## LeanDA -/
 
 /-- A blob matrix's hints: the claim's membership challenge (`da_challenge`), the blob count
-(`da_n_blobs`), and every blob's cells, blob by blob (`da_symbols`). -/
+(`da_n_blobs`), and every blob's cells, blob by blob, each symbol its memory word (`da_symbols`,
+`LeanDa.Symbol.toE`). -/
 def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
   [("da_challenge", [c.membershipChallenge]), ("da_n_blobs", [count w.rows.length])] ++
     w.rows.flatMap fun row ↦
       (List.range LeanDa.cellsPerRow).map fun j ↦
-        ("da_symbols", (row.drop (j * LeanDa.cellSymbols)).take LeanDa.cellSymbols)
+        ("da_symbols",
+          ((row.drop (j * LeanDa.cellSymbols)).take LeanDa.cellSymbols).map LeanDa.Symbol.toE)
 
 /-! ## A child -/
 
@@ -428,12 +431,12 @@ def climbSteps : Nat → Digest256 → List Digest256 → List (Nat × Digest256
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
-/-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
-of two `K` words each. -/
+/-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's two `K` words
+each, limb `2` zero, three cells for every two of the leaf's `E` lanes. -/
 def leafCells (first : Bool) (leaf : List K) : Entry :=
   if first then leaf.map ofK
   else (List.range (leaf.length / 2)).map fun i ↦
-    E.ofLimbs (leaf.getD (2 * i) 0) (leaf.getD (2 * i + 1) 0)
+    E.ofLimbs (leaf.getD (2 * i) 0) (leaf.getD (2 * i + 1) 0) 0
 
 /-- A level's cap depth: whole windows below the root, the last ending from
 `log2 count - 5` to five levels below that, and at least two levels deep. -/
@@ -539,10 +542,10 @@ def committedColumns (layout : Layout) : List Nat :=
   (List.range layout.placements.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
 
-/-- A global column's kappa source, as a key: the memory's two limbs and its final counts `0`, the
+/-- A global column's kappa source, as a key: the memory's three limbs and its final counts `0`, the
 bytecode's final counts `1`, `q_keccak` `2`, a table's columns their table. -/
 def colKey (c : Nat) : Nat :=
-  if c < 3 then 0 else if c < 5 then c - 2 else 3 + (globalColumnBases.filter (· ≤ c)).length
+  if c < 4 then 0 else if c < 6 then c - 3 else 3 + (globalColumnBases.filter (· ≤ c)).length
 
 /-- The committed columns' groups in stack order, each as `g` to its index, once per group,
 whose columns are consecutive (`col_group_order`): a group is a maximal run of committed columns,
@@ -592,11 +595,10 @@ def childSlotPushes (offsets : List Nat) : List (String × Entry) :=
         ("child_mono", [count 1]) :: (slotGaps 0 offsets).map fun d ↦ ("child_claim_gap", [count d])
       else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count o])
 
-/-- The batching's hints: the proof of work's nonce (`batchLambdaGrindBits` is nonzero) and each
-round's `(g(1), g(∞))`, a round grinding `0` bits (`bc_sumcheck_msgs`), and the bytecode's value at
-the end (`bc_star_hint`). -/
+/-- The batching's hints: each round's `(g(1), g(∞))` (`bc_sumcheck_msgs`), and the bytecode's
+value at the end (`bc_star_hint`). -/
 def batchPushes (h : BatchingHints) : List (String × Entry) :=
-  [("bc_sumcheck_msgs", h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun g ↦ [g.1, g.2]),
+  [("bc_sumcheck_msgs", h.sumcheckMessages.flatMap fun g ↦ [g.1, g.2]),
     ("bc_star_hint", [h.finalBytecodeValue])]
 
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`): its own
