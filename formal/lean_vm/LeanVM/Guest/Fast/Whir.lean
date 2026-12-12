@@ -239,7 +239,7 @@ def oqIter1At (s : Oq) (rd : Reader) (σ : Val) (z : ℕ) (fr : Val) : List QW :
 /-- A level-0 iteration's positions, its zero lanes `z` given: its rows' frame read once
 (`oqRowsFrame`). -/
 def oqIter1Z (s : Oq) (rd : Reader) (Vn : NFrames) (σ : Val) (z : ℕ) : List QW :=
-  oqIter1At s rd σ z (Vn (level0RowsFns.getD z 1) [σ (.n oqCoefs), σ (.n 17), σ (.n 24)]
+  oqIter1At s rd σ z (Vn (level0RowsFns.getD z 1) [σ (.n oqEqw), σ (.n 17), σ (.n 24)]
     [σ (.n 26), σ (.n 27), σ (.n 28), σ (.n 29)])
 
 /-- A loop iteration's positions, from its frame (`oqIterOf`): at level 0 its zero lanes read once
@@ -274,7 +274,7 @@ theorem oqItersFrom_gen (s : Oq) (loop : ℕ) (rd : Reader) (Vn : NFrames) (la :
 its row's frame read once (`oqFirstW`). -/
 def oqFirstZ (s : Oq) (rd : Reader) (Vn : NFrames) (σ : Val) (z : ℕ) : QW :=
   oqQuery1W s rd (σ (.n 13))
-    (l0Row z 2 (Vn (level0RowFns.getD z 1) [σ (.n oqFCoefs), σ (.n 13)]
+    (l0Row z 2 (Vn (level0RowFns.getD z 1) [σ (.n oqFEqw), σ (.n 13)]
       [σ (.n 15), σ (.n 16)])) oqAf σ
 
 /-- The first position of level 0 (`oqFirstW`), its zero lanes read once off the lanes. -/
