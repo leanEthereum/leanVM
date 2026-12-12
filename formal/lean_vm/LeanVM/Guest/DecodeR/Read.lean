@@ -202,7 +202,7 @@ theorem gLogList_eq (d : Dict) (dl₀ : K → Option ℕ) :
 def cursorLenR (d : Dict) (dl₀ : K → Option ℕ) (p q : E) : ℕ :=
   let a := limbQuot p q
   ((dlR d dl₀ a).filter fun n ↦
-    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a)).getD 0
+    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a) (p.limb 2 * a)).getD 0
 
 theorem cursorLenR_eq (d : Dict) (dl₀ : K → Option ℕ) (p q : E) :
     cursorLenR d dl₀ p q = cursorLenWith (dlR d dl₀) p q := rfl
