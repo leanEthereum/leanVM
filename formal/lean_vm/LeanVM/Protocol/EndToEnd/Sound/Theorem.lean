@@ -131,23 +131,16 @@ theorem commits_map_read (xs : List E) : commits (xs.map Ev.read) = [] := by
 
 /-! ### The doom after the stack's root -/
 
-/-- The front phases start with the bus's depth check and challenges: they do not return without
-an event. -/
-theorem frontProg_ne_ret (ev : List K → List E → E → VerifierProgram Unit)
-    (layout : Verifier.Layout) (pd : Digest256) (c : List Verifier.ColumnClaim × List E × List E) :
-    frontProg ev layout pd ≠ .ret c := by
+/-- The stack's OOD sample starts with its point's challenges: it does not return without an
+event. -/
+theorem readOod_ne_ret {μ : ℕ} (hμ : μ ≠ 0) (c : StackClaim) : readOod μ ≠ .ret c := by
   intro hc
-  simp only [frontProg, verifyBusBalanceEv, verifyBusBalance, VerifierProgram.bind_eq,
-    VerifierProgram.bind_assoc] at hc
-  obtain ⟨u, hu, hc⟩ := bind_eq_ret_iff hc
-  unfold VerifierProgram.require at hu
-  split at hu
-  · obtain ⟨ws, hws, -⟩ := bind_eq_ret_iff hc
-    have hst := Moves.startsSample_sampleChallenges (R := fun _ : List E ↦ False)
-      (show 2 ^ busBits ≠ 0 by decide) VerifierProgram.ret
-    rw [VerifierProgram.bind_eq, VerifierProgram.bind_ret, hws] at hst
-    exact hst
-  · cases hu
+  rw [Front.readOod_eq] at hc
+  obtain ⟨z, hz, -⟩ := bind_eq_ret_iff hc
+  have hst := Moves.startsSample_sampleChallenges (R := fun _ : List E ↦ False) hμ
+    VerifierProgram.ret
+  rw [VerifierProgram.bind_eq, VerifierProgram.bind_ret, hz] at hst
+  exact hst
 
 /-- The doom of `verify_execution` after the announced sizes, right after the stack's root: the
 root's postcondition. -/
@@ -173,7 +166,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       some (.ret ()))
     (hpost : RootDoom O prog s ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
-  -- After the root, the ghost body is at the bus phase, which does not return at once.
+  -- After the root, the ghost body is at its OOD sample, which does not return at once.
   set pd := publicInputDigest input
   have hbody : ∀ {γ : Type} (g : Whir.Sound.WhirTrace → VerifierProgram γ),
       ∃ q, ((veBodyG computedBytecodeValue pd (verifierLayout prog s) ρ).bind g).after [e] =
@@ -185,7 +178,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       cases p <;> rfl
     refine ⟨_, hnil _, fun c hc ↦ ?_⟩
     obtain ⟨a, ha, -⟩ := bind_eq_ret_iff hc
-    exact frontProg_ne_ret _ _ _ a ha
+    exact readOod_ne_ret (μs_ne_zero (s := s) (by rw [μs, ← hg.1]; exact hg.2.2)) a ha
   have hveG : ∀ {γ : Type} (g : (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace → VerifierProgram γ),
       ∃ q, ((verifyExecutionClaimsG computedBytecodeValue (bytecodeWords prog) pd).bind g).after
         (l₁ ++ [e]) = some q ∧ ∀ c, q ≠ .ret c := by
