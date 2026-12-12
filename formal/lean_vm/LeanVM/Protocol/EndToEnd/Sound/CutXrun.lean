@@ -40,11 +40,10 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram WhirTrace := do
   commitStack layout.stackLog ρ layout.stackLanes
-  let ood ← readOod layout.stackLog
-  let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
+  let (claims, keccakPoint, keccakSlices) ← EndToEnd.Front.frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpeningCut layout.stackLog ρ
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
+    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout))
 
 /-- `verifyExecutionClaimsG` cut at the final polynomial. -/
 def verifyExecutionClaimsCut (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
@@ -157,9 +156,8 @@ theorem noCommitQ_sumcheck (claim : E) (count : ℕ) :
       NoCommitQ.bind (ih _) fun _ ↦ trivial
     cases e <;> unfold sumcheckRoundPoly <;> simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     · exact NoCommitQ.bind (fun _ ↦ trivial) fun _ ↦ NoCommitQ.bind (noCommitQ_readScalars _)
-        fun _ ↦ NoCommitQ.bind (noCommitQ_grindProofOfWork _) fun _ ↦ trivial
-    · exact NoCommitQ.bind (noCommitQ_readScalars _) fun _ ↦
-        NoCommitQ.bind (noCommitQ_grindProofOfWork _) fun _ ↦ trivial
+        fun _ ↦ trivial
+    · exact NoCommitQ.bind (noCommitQ_readScalars _) fun _ ↦ trivial
 
 theorem noCommitQ_sampleQueriesAux (depth : ℕ) :
     ∀ (fuel remaining : ℕ), NoCommitQ (sampleQueriesAux depth fuel remaining)
@@ -174,7 +172,7 @@ theorem noCommitQ_sampleQueriesAux (depth : ℕ) :
 
 /-- **The rest of the final level commits nothing.** -/
 theorem noCommitQ_finRest (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
-    (s : WhirState) (rounds : List FoldRound) (tr : WhirTrace) :
+    (s : WhirState) (rounds : List E) (tr : WhirTrace) :
     NoCommitQ ((finRest logN laneFolds eb index level s rounds tr).bind fun _ ↦
       VerifierProgram.ret tr) := by
   refine NoCommitQ.bind ?_ fun _ ↦ trivial
@@ -252,7 +250,7 @@ theorem XCut.mapRet {α β : Type} {p q : VerifierProgram α} (hpq : XCut H F p 
 
 /-- The full final step's run returns where the cut's does, with the same trace. -/
 theorem xcut_fin (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) {level : Whir.Level}
-    (s : WhirState) (rounds : List FoldRound) :
+    (s : WhirState) (rounds : List E) :
     XCut H F
       (finFull logN laneFolds eb index level s rounds) (finCut logN index level s rounds) := by
   intro st h a s' hist hx
@@ -276,14 +274,14 @@ theorem xcut_whirLevelsGF (logN laneFolds : ℕ) (eb : List E → E) :
   | _, [], _ => fun _ _ _ _ _ hx ↦ by simp [whirLevelsGF, xrun] at hx
   | index, [level], s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    exact XCut.bind _ fun r _ ↦ xcut_fin logN laneFolds eb index r.1 r.2
+    exact XCut.bind _ fun r _ ↦ xcut_fin logN laneFolds eb index (roundsSt s r) r.1
   | index, level :: next :: rest, s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
     refine XCut.bind _ fun r _ ↦ ?_
     rw [midTailC_eq_pre, midTailC_eq_pre]
     exact XCut.bind _ fun p _ ↦
-      (xcut_whirLevelsGF logN laneFolds eb (index + 1) (next :: rest) p.2).mapRet
-        (fun tr ↦ WhirTrace.mid r.2 p.1 tr)
+      (xcut_whirLevelsGF logN laneFolds eb (index + 1) (next :: rest) p).mapRet
+        (fun tr ↦ WhirTrace.mid r.1 tr)
 
 theorem xcut_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List StackClaim) :
     XCut H F
@@ -302,7 +300,7 @@ theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (pu
       (veBodyCut ev publicInput layout ρ) := by
   unfold veBodyG veBodyCut
   simp only [VerifierProgram.bind_eq]
-  refine XCut.bind _ fun _ _ ↦ XCut.bind _ fun ood _ ↦ XCut.bind _ fun r _ ↦ ?_
+  refine XCut.bind _ fun _ _ ↦ XCut.bind _ fun r _ ↦ ?_
   obtain ⟨cl, kp, ks⟩ := r
   refine XCut.bind _ fun y _ ↦ ?_
   obtain ⟨t, w⟩ := y
@@ -318,32 +316,30 @@ theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
 
 /-- A level with a next one: its commitment carries whole leaves. -/
 theorem rows_midTailC {α : Type} {Q : α → Prop} (logN index : ℕ) (level next : Whir.Level)
-    {k : List E → WhirState → VerifierProgram α} (hk : ∀ high s', Rows Q (k high s'))
-    (s : WhirState) (rounds : List FoldRound) :
-    Rows Q (midTailC logN index level next k s rounds) :=
+    {k : WhirState → VerifierProgram α} (hk : ∀ s', Rows Q (k s'))
+    (s : WhirState) (alphas : List E) :
+    Rows Q (midTailC logN index level next k s alphas) :=
   Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
-    Rows.bind (Moves.rows (Moves.readN _)) fun _ _ ↦
-      Rows.bind (Rows.grindP _) fun _ _ ↦
-        Rows.bind (Moves.rows (Moves.sampleN _)) fun _ _ ↦
-          Rows.bind (Moves.rows Moves.readE) fun _ _ ↦
-            Rows.bind (Rows.grindP _) fun _ _ ↦
-              Rows.bind (Moves.rows (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
-                Rows.bind (Moves.rows Moves.sampleE) fun _ _ ↦
-                  Rows.bind (Moves.rows (Moves.queryP _ _)) fun _ _ ↦ hk _ _
+    Rows.bind (Moves.rows (Moves.sampleN _)) fun _ _ ↦
+      Rows.bind (Moves.rows Moves.readE) fun _ _ ↦
+        Rows.bind (Rows.grindP _) fun _ _ ↦
+          Rows.bind (Moves.rows (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
+            Rows.bind (Moves.rows Moves.sampleE) fun _ _ ↦
+              Rows.bind (Moves.rows (Moves.queryP _ _)) fun _ _ ↦ hk _
 
 /-- The cut levels: every level's commitment carries whole leaves. -/
 theorem rows_whirLevelsCut (logN : ℕ) :
     ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
       Rows (fun _ ↦ True) (whirLevelsGF logN (finCut logN) index levels s)
   | _, [], _ => trivial
-  | _, [level], s =>
-    Rows.bind (Moves.rows (moves_foldRounds level.fold s)) fun _ _ ↦
+  | _, [_], _ =>
+    Rows.bind (Moves.rows (moves_sumcheck _ _ _)) fun _ _ ↦
       Rows.bind (Moves.rows (Moves.readN _)) fun _ _ ↦ Rows.ret trivial
-  | index, level :: next :: rest, s =>
-    Rows.bind (Moves.rows (moves_foldRounds level.fold s)) fun r _ ↦
-      rows_midTailC logN index level next (fun _ s' ↦
+  | index, level :: next :: rest, _ =>
+    Rows.bind (Moves.rows (moves_sumcheck _ _ _)) fun r _ ↦
+      rows_midTailC logN index level next (fun s' ↦
         Rows.bind (rows_whirLevelsCut logN (index + 1) (next :: rest) s') fun _ _ ↦
-          Rows.ret trivial) r.1 r.2
+          Rows.ret trivial) _ r.1
 
 theorem rows_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List StackClaim) :
     Rows (fun _ ↦ True) (verifyStackedOpeningCut stackLog logInvRate claims) :=
@@ -354,11 +350,10 @@ theorem rows_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List 
 -- `Rows` and `Moves` are kept folded: unfolding them on the program would run the phases.
 attribute [local irreducible] Rows Moves in
 theorem rows_veBodyCut (pd : Digest256) {layout : Verifier.Layout} (ρ : ℕ)
-    (h0 : layout.stackLog ≠ 0) (hl : layout.stackLanes ≤ 2 ^ Whir.initialFold) :
+    (hl : layout.stackLanes ≤ 2 ^ Whir.initialFold) :
     Rows (fun _ ↦ True) (veBodyCut computedBytecodeValue pd layout ρ) := by
   refine Rows.bind (rows_commitStack _ _ hl) fun _ _ ↦
-    Rows.bind (Moves.rows (moves_readOod_le (B := 64) (by decide) h0)) fun _ _ ↦
-      Rows.bind (Moves.rows (moves_frontProg moves_computedBytecodeValue layout pd)) fun r _ ↦ ?_
+    Rows.bind (Moves.rows (moves_frontProg moves_computedBytecodeValue layout pd)) fun r _ ↦ ?_
   obtain ⟨cl, kp, ks⟩ := r
   refine Rows.bind (Moves.rows (moves_ringSwitch kp ks)) fun y _ ↦ ?_
   obtain ⟨t, w⟩ := y
@@ -371,12 +366,8 @@ theorem rowsFit_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
   have hbody : Rows (fun _ ↦ True)
       (verifyExecutionClaimsCut computedBytecodeValue bytecode pd) := by
     refine Rows.bind (Moves.rows (moves_readSizes_le bytecode)) fun a ha ↦ ?_
-    obtain ⟨hmin, -, logMemory, tableRows, hbuild⟩ := ha
-    have h0 : a.1.stackLog ≠ 0 := by
-      have : Whir.minLogStack ≤ a.1.stackLog := hmin
-      simp only [Whir.minLogStack] at this
-      omega
-    exact Rows.bind (rows_veBodyCut pd a.2 h0 (buildLayout_stackLanes_le hbuild)) fun _ _ ↦
+    obtain ⟨-, -, logMemory, tableRows, hbuild⟩ := ha
+    exact Rows.bind (rows_veBodyCut pd a.2 (buildLayout_stackLanes_le hbuild)) fun _ _ ↦
       Rows.ret trivial
   exact (Rows.bind (Q' := fun _ ↦ True) hbody fun _ _ ↦ Rows.ret trivial).rowsFit
 

@@ -64,8 +64,8 @@ open LeanVM.Prover.Exec
 
 /-! ## What a `JUMP` does -/
 
-theorem ofK_limbs {x : E} (h1 : x.limb 1 = 0) : x = ofK (x.limb 0) :=
-  E.ext fun l ↦ by fin_cases l <;> simp [h1]
+theorem ofK_limbs {x : E} (h : IsInK x) : x = ofK (x.limb 0) :=
+  E.ext fun l ↦ by fin_cases l <;> simp [h.1, h.2]
 
 /-- A `JUMP` reads three written cells, and falls through on `0` or goes where its target and frame
 cells name. -/

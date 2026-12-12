@@ -62,14 +62,6 @@ theorem novelAt_two_pow_sub (k s : ℕ) (hks : k ≤ s) (hs : s ≤ 64) (x : K) 
     · next h => exact absurd (by simpa using h) hi
     · rfl
 
-/-! ### Index arithmetic -/
-
-theorem two_pow_succ_div_two (m : ℕ) : 2 ^ (m + 1) / 2 = 2 ^ m := by
-  rw [pow_succ, Nat.mul_div_cancel _ (by norm_num)]
-
-theorem getD_of_size_le {a : Array E} {i : ℕ} (h : a.size ≤ i) : a.getD i 0 = 0 := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
-
 /-! ### Lanes -/
 
 /-- Lane `l` of a table of `2^m` lanes at the domain point `x`. -/

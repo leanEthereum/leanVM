@@ -36,12 +36,12 @@ def drive {α β : Type} (chal : ℕ → E) : VerifierProgram α → Script β �
   | .ret a, _, _ => some a
   | .read k, .send x s, n => drive chal (k x) s n
   | .sample k, .sample s, n => drive chal (k (chal n)) (s (chal n)) (n + 1)
-  | .grind _ k, .grind _ s, n => drive chal k s n
+  | .grind _ k, .grind s, n => drive chal k s n
   | _, _, _ => none
 
 /-- A pseudo-random element of `E`. -/
 def el (n : ℕ) : E :=
-  E.ofLimbs (K.ofBits (n * 2654435761 + 1)) (K.ofBits (n * 40503 + 5))
+  E.ofLimbs (K.ofBits (n * 2654435761 + 1)) (K.ofBits (n * 40503 + 5)) (K.ofBits (n * 97 + 11))
 
 def chal (n : ℕ) : E := el (1000 + n)
 
@@ -115,7 +115,7 @@ def msg8 : Array K := ((List.range 8).map fun i ↦ K.ofBits (3 * i + 5)).toArra
 
 /-- A table of `E` entries. -/
 def tab8 : Array E :=
-  ((List.range 8).map fun i ↦ E.ofLimbs (K.ofBits (i + 1)) (K.ofBits (7 * i))).toArray
+  ((List.range 8).map fun i ↦ E.ofLimbs (K.ofBits (i + 1)) (K.ofBits (7 * i)) (K.ofBits (3 * i))).toArray
 
 test_runs runs := [
   ("the additive NTT at κ = 3, R = 1 is the encoder's formula at every one of the 16 positions",
@@ -131,11 +131,13 @@ test_runs runs := [
     (List.range 10).all fun p ↦ levelWordFast 2 1 1 tab8 p == levelWord 2 1 1 tab8.toList p),
   ("the query table: entry i is Σ_q w_q·X_i(x_q)", fun _ ↦
     let qs := [3, 9, 14]
-    let ws := [E.ofLimbs (K.ofBits 2) 0, E.ofLimbs (K.ofBits 5) (K.ofBits 1), ofK (K.ofBits 9)]
+    let ws := [E.ofLimbs (K.ofBits 2) 0 0, E.ofLimbs (K.ofBits 5) (K.ofBits 1) (K.ofBits 4),
+      ofK (K.ofBits 9)]
     (List.range 8).all fun i ↦ (queryTableA 3 qs ws).getD i 0 ==
       ((List.zip ws qs).map fun wq ↦ wq.1 * ofK (novelAt i (K.ofBits wq.2))).sum),
   ("the equality kernel and the folds against the verifier's lists", fun _ ↦
-    let z := [E.ofLimbs (K.ofBits 2) 0, E.ofLimbs (K.ofBits 5) (K.ofBits 1), ofK (K.ofBits 9)]
+    let z := [E.ofLimbs (K.ofBits 2) 0 0, E.ofLimbs (K.ofBits 5) (K.ofBits 1) (K.ofBits 4),
+      ofK (K.ofBits 9)]
     (eqTable z).toList == eqKernel z && mleA tab8 z == multilinearEval tab8.toList z &&
       (foldPairsA (z.headD 0) tab8).toList == foldPairs (z.headD 0) tab8.toList)]
 

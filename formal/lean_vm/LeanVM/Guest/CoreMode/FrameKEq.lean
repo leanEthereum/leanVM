@@ -152,7 +152,8 @@ theorem immNzK_eq (k0 k1 k2 : ℕ) : immNzK k0 k1 k2 = Mode.immNz k0 k1 k2 := by
   have e1 : (k1 != 0) = !decide (k1 = 0) := by cases h : decide (k1 = 0) <;> simp_all
   have e2 : (k2 != 0) = !decide (k2 = 0) := by cases h : decide (k2 = 0) <;> simp_all
   rw [e0, e1, e2]
-  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k2 = 0 <;> simp [h0, h1, h2]
+  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k2 = 0 <;>
+    simp [h0, h1, h2, Bool.or_assoc]
 
 theorem symOfK_eq (F : Facts) (k0 k1 k2 : ℕ) : symOfK F k0 k1 k2 = F.symOf k0 k1 k2 := by
   simp only [symOfK, Facts.symOf, Trie.rec_eq_cond, findK_eq, beq_dec]
