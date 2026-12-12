@@ -87,12 +87,14 @@ theorem digestOfScalars_digestScalars (d : Digest256) : digestFromHalves (digest
   match l, hl with
   | [_, _, _, _], _ => simp [digestFromHalves, digestHalves, limb_ofLimbs]
 
-/-- Encoding a decoded pair gives the pair back: the encoding is a bijection between digests and
-pairs of field elements. -/
-theorem digestScalars_digestOfScalars (s : E × E) : digestHalves (digestFromHalves s) = s := by
-  obtain ⟨a, b⟩ := s
-  simp only [digestHalves, digestFromHalves, Vector.getElem_mk, List.getElem_toArray,
-    List.getElem_cons_zero, List.getElem_cons_succ, K.ofLane_lane, ofLimbs_limb]
+/-- Encoding a decoded pair with zero top limbs gives the pair back: the encoding is a bijection
+between digests and pairs of field elements with zero top limbs. -/
+theorem digestScalars_digestOfScalars (s : E × E) (h1 : s.1.limb 2 = 0) (h2 : s.2.limb 2 = 0) :
+    digestHalves (digestFromHalves s) = s := by
+  obtain ⟨⟨a0, a1, a2⟩, ⟨b0, b1, b2⟩⟩ := s
+  obtain rfl : a2 = 0 := h1
+  obtain rfl : b2 = 0 := h2
+  rfl
 
 end KeccakHash
 

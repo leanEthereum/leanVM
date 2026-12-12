@@ -126,7 +126,7 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   | some .xor => if v[4] = 0 ∧ Spare5 v then some (.xor v[1] v[2] v[3]) else none
   | some .mulNative => if v[4] = 0 ∧ Spare5 v then some (.mulNative v[1] v[2] v[3]) else none
   | some .setConstant =>
-      if v[4] = 0 ∧ Spare5 v then some (.setConstant v[1] (E.ofLimbs v[2] v[3])) else none
+      if Spare5 v then some (.setConstant v[1] (E.ofLimbs v[2] v[3] v[4])) else none
   | some .deref =>
       match derefMode? v[4] v[5] with
       | some mode =>

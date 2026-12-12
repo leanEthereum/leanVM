@@ -8,8 +8,8 @@ public meta import Lean.Compiler.NoncomputableAttr
 
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
-the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
-becomes `.set o k0 k1`, a `KECCAK`'s `quad (a m₀) … (a m₃)` and `pair (a x₀) (a x₁)` and a
+the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1 k2)`
+becomes `.set o k0 k1 k2`, a `KECCAK`'s `quad (a m₀) … (a m₃)` and `pair (a x₀) (a x₁)` and a
 `RANGE`'s vector literal `#v[a i, …]` their offsets,
 and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
@@ -68,8 +68,8 @@ def toOffset (e : Expr) : Except String Expr := do
     return off c (← (← argsOf n 3 e).mapM operand)
   if n == isa ++ `setConstant then
     let xs ← argsOf n 2 e
-    let ks ← argsOf `LeanVM.Guest.Data.k 2 xs[1]!
-    return off `set #[← operand xs[0]!, ks[0]!, ks[1]!]
+    let ks ← argsOf `LeanVM.Guest.Data.k 3 xs[1]!
+    return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
   if n == isa ++ `deref then
     let xs ← argsOf n 4 e
     return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)

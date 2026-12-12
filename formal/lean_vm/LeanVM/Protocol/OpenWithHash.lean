@@ -62,14 +62,15 @@ theorem takeWord_eq_some {bytes rest : Bytes} {w : K} (h : takeWord bytes = some
     exact ⟨pre, takeBytes_eq_some hb⟩
 
 theorem takeScalar_eq_some {bytes rest : Bytes} {x : E} (h : takeScalar bytes = some (x, rest)) :
-    ∃ pre : Bytes, pre.length = 16 ∧ bytes = pre ++ rest := by
+    ∃ pre : Bytes, pre.length = 24 ∧ bytes = pre ++ rest := by
   simp only [takeScalar, bind, Option.bind_eq_some_iff, pure] at h
-  obtain ⟨⟨c0, b0⟩, h0, ⟨c1, b1⟩, h1, h⟩ := h
+  obtain ⟨⟨c0, b0⟩, h0, ⟨c1, b1⟩, h1, ⟨c2, b2⟩, h2, h⟩ := h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨-, rfl⟩ := h
   obtain ⟨p0, hl0, rfl⟩ := takeWord_eq_some h0
   obtain ⟨p1, hl1, rfl⟩ := takeWord_eq_some h1
-  exact ⟨p0 ++ p1, by simp [hl0, hl1], by simp⟩
+  obtain ⟨p2, hl2, rfl⟩ := takeWord_eq_some h2
+  exact ⟨p0 ++ p1 ++ p2, by simp [hl0, hl1, hl2], by simp⟩
 
 theorem takeWords_eq_some : ∀ (n : ℕ) {bytes rest : Bytes} {ws : List K},
     takeWords n bytes = some (ws, rest) →
@@ -112,6 +113,15 @@ theorem takeRowBack_eq_some {n : ℕ} {bytes rest : Bytes} {ws : List K}
     exact List.eq_nil_of_length_eq_zero (by omega)
   rw [List.append_nil] at hl hw
   exact ⟨hlen, p, hp, by simp, hw⟩
+
+theorem takeDigest_eq_some {bytes rest : Bytes} {d : Digest256}
+    (h : takeDigest bytes = some (d, rest)) : ∃ pre : Bytes, pre.length = 32 ∧ bytes = pre ++ rest := by
+  unfold takeDigest at h
+  rcases hb : takeBytes 32 bytes with _ | ⟨pre, rest'⟩
+  · simp [hb] at h
+  · simp only [hb, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    exact ⟨pre, takeBytes_eq_some hb⟩
 
 theorem takeDigestBack_eq_some {bytes rest : Bytes} {d : Digest256}
     (h : takeDigestBack bytes = some (d, rest)) :

@@ -30,7 +30,7 @@ reading them from the back.
 
 * the bytes read back: `takeWord_toBytes_append`, `takeScalar_toBytes_append`,
   `takeWords_toBytes_append` from the front, `takeBytesBack_append`, `takeRowBack_toBytes`,
-  `takeDigestBack_digestBytes` from the back; `digestBytes_eq_halves`;
+  `takeDigestBack_digestBytes` from the back, `takeDigest_digestBytes_append` from the front;
 * `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
 * `climbLevelsWithHash_pruned`: the levels' siblings are read back, the climb reaching the
   labelling's top nodes;
@@ -64,13 +64,6 @@ theorem takeScalar_toBytes_append (x : E) (rest : Bytes) :
     takeScalar (x.toBytes ++ rest) = some (x, rest) := by
   simp only [takeScalar, E.toBytes, List.append_assoc, takeWord_toBytes_append, bind,
     Option.bind_some, pure, ofLimbs_limb]
-
-/-- A digest's bytes are its two halves', as a root is sent and read. -/
-theorem digestBytes_eq_halves (d : Digest256) :
-    digestBytes d = (digestHalves d).1.toBytes ++ (digestHalves d).2.toBytes := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _], _ => simp [digestBytes, digestHalves, E.toBytes, K.toBytes, limb_ofLimbs]
 
 theorem takeWords_toBytes_append : ∀ (ws : List K) (rest : Bytes),
     takeWords ws.length (ws.flatMap K.toBytes ++ rest) = some (ws, rest)
@@ -111,18 +104,31 @@ theorem takeRowBack_toBytes (ws : List K) (rest : Bytes) :
   simp only [takeRowBack, takeBytesBack_append rest (length_flatMap_toBytes ws), bind,
     Option.bind_some, h, pure]
 
-theorem takeDigestBack_digestBytes (d : Digest256) (rest : Bytes) :
-    takeDigestBack (rest ++ digestBytes d) = some (d, rest) := by
-  rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some]
+/-- A digest's four lanes, read back off its bytes. -/
+private theorem lanes_digestBytes (d : Digest256) :
+    #v[littleEndianLane (digestBytes d) 0, littleEndianLane (digestBytes d) 1,
+      littleEndianLane (digestBytes d) 2, littleEndianLane (digestBytes d) 3] = d := by
   have hl (k : ℕ) (hk : k < 4) : littleEndianLane (digestBytes d) k = d[k] := by
     have := lane_flatMap_wordBytes d.toList [] k (by simpa using hk)
     rwa [List.append_nil, Vector.getElem_toList] at this
-  refine congrArg some (Prod.ext (Vector.ext fun i hi ↦ ?_) rfl)
+  refine Vector.ext fun i hi ↦ ?_
   match i, hi with
   | 0, _ => exact hl 0 (by norm_num)
   | 1, _ => exact hl 1 (by norm_num)
   | 2, _ => exact hl 2 (by norm_num)
   | 3, _ => exact hl 3 (by norm_num)
+
+theorem takeDigestBack_digestBytes (d : Digest256) (rest : Bytes) :
+    takeDigestBack (rest ++ digestBytes d) = some (d, rest) := by
+  rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some,
+    lanes_digestBytes]
+
+/-- A root's 32 bytes, read off the front of the proof as it is sent. -/
+theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
+    takeDigest (digestBytes d ++ rest) = some (d, rest) := by
+  have h := takeBytes_append (pre := digestBytes d) rest
+  rw [digestBytes_length] at h
+  rw [takeDigest, h, Option.map_some, lanes_digestBytes]
 
 /-! ## The pruned opening -/
 
