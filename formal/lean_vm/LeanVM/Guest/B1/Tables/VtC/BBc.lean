@@ -53,13 +53,13 @@ theorem vtB_list16 (w : List E) (hw : w.length = 16) :
   intro i h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1]
 
-theorem vt_addAt (hl : args.length = 18) (n : ℕ) {d x y : V}
+theorem vt_addAt (hl : args.length = 17) (n : ℕ) {d x y : V}
     (heq : stmtsEqb [.atom (.add d x y)] ((vtAt n).take 1) = true) : σv d = σv x + σv y :=
   vt_goodAt (rd := rd) (w := wo) hl n _ heq
 
 set_option maxRecDepth 10000 in
 /-- **The weights' fold** at the slot point, times the value: `dot (eqKernel point) weights · x`. -/
-theorem vtB_bcFold (hl : args.length = 18) (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))
+theorem vtB_bcFold (hl : args.length = 17) (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))
     {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σv (.n 9)) weights) :
     σv (.n 1678) = dot (eqKernel (vtBcPt σv)) weights * σv (.n 1610) := by
   have hw : ∀ i (hi : i < 16), LoadHolds rd (σv (.n 9)) i (weights.getD i 0) := fun i hi ↦ by
@@ -165,7 +165,7 @@ seven words, the first permutation's run at the `frameAddr` pointer, the slot po
 the sixteen weights at `fp_w` and a word at the last returned cursor, the three
 `opening_tail_round` calls' returns their meaning, and the last claim the accepted one, statements
 `1598 ..< 1714` hold. -/
-theorem vtB_bc (hl : args.length = 18) {C : ℕ → E} (hcur : ∀ i < 7, LoadHolds rd (σv (.n 1)) i (C i))
+theorem vtB_bc (hl : args.length = 17) {C : ℕ → E} (hcur : ∀ i < 7, LoadHolds rd (σv (.n 1)) i (C i))
     (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n 1595)) k (σv (.n (1576 + k))))
     (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))

@@ -289,7 +289,7 @@ noncomputable def pcW : List E :=
 
 /-- `claim_pool`'s words: the bus's `N_BUS_CLAIMS`, `N_COL_EVALS` slots `verify_tables` leaves
 unwritten, the public input's two. -/
-noncomputable def poolW : List E := H.xs4 ++ List.replicate nColEvals 0 ++ H.pcW
+noncomputable def poolW : List E := H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW
 
 /-- `chi`'s words: the challenges, last first. -/
 noncomputable def chiW : List E := zcChis H.Sz H.target H.xsR H.n

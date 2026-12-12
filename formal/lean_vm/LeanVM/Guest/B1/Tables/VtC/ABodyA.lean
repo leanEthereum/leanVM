@@ -51,7 +51,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd w args
 
 /-- **Statements `1598 ..< 1628`**: `fs0`'s capacity cells and the cursor's words `4 ..< 7` read. -/
-theorem vtB_share0 (hl : args.length = 18) (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
+theorem vtB_share0 (hl : args.length = 17) (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
     (hc : ∀ i < 3, ∃ v, LoadHolds rd (σv (.n 1)) (4 + i) v) :
     ∀ s ∈ (vtPre.drop 1598).take 30, VSH (coreProgram.Rel rd) rd σv s := by
   have hz : σv (.n 1543) = 0 ∧ σv (.n (1543 + 1)) = 0 :=
@@ -127,22 +127,22 @@ end
 challenge round `0`'s, on the stream's words from a state with `H.S`'s capacity. -/
 theorem vt_share_run {H : VtHonest} (h : H.OkR) {rd : Reader} {σ : Val} (hs : VtHS 0 1628 rd σ)
     {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) (ht : PtrOf rd (σ (.n 0)) S₀)
-    (hcur : ReadsAt rd (σ (.n 1)) (H.xs4 ++ H.bcW)) :
+    (hcur : ReadsAt rd (σ (.n 1)) (H.xs5 ++ H.bcW)) :
     σ (.n 1576) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧ RunOf σ (vRun 1576 13) (H.bcR 1).1.state ∧
-      vtFreshWords σ = H.xs4 ++ H.bcW.take 3 := by
+      vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
   obtain ⟨hr, hc, hrun⟩ := vt_freshR hs ht
-  have hw : vtFreshWords σ = H.xs4 ++ H.bcW.take 3 := by
-    have hl7 : (H.xs4 ++ H.bcW.take 3).length = 7 := by simp [h.hx4, h.hbcW]
+  have hw : vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
+    have hl7 : (H.xs5 ++ H.bcW.take 3).length = 7 := by simp [h.hx5, h.hbcW]
     apply List.ext_getElem (by simp [vtFreshWords, hl7])
     intro i h1 h2
     have a := (hr i h1).2
-    have b := (hcur i (by simp [h.hx4, h.hbcW] at h2 ⊢; omega)).2
+    have b := (hcur i (by simp [h.hx5, h.hbcW] at h2 ⊢; omega)).2
     rw [b] at a
-    have e : (H.xs4 ++ H.bcW)[i]'(by simp [h.hx4, h.hbcW] at h2 ⊢; omega) = (H.xs4 ++ H.bcW.take 3)[i] := by
+    have e : (H.xs5 ++ H.bcW)[i]'(by simp [h.hx5, h.hbcW] at h2 ⊢; omega) = (H.xs5 ++ H.bcW.take 3)[i] := by
       simp only [List.getElem_append, List.getElem_take]
     rw [← e]
     exact (Option.some.inj a).symm
-  have hsim : (vtFreshFs S₀ σ).Sim (H.s0.absorbAll (H.xs4 ++ H.bcW.take 3) dsObserve) := by
+  have hsim : (vtFreshFs S₀ σ).Sim (H.s0.absorbAll (H.xs5 ++ H.bcW.take 3) dsObserve) := by
     rw [vtFreshFs, hw]
     exact Fs.Sim.absorbAll (s := ⟨S₀, []⟩) (t := H.s0) ⟨hS₀, rfl⟩ _ _
   obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, hb⟩ :

@@ -222,15 +222,16 @@ theorem vt_tail {rd : Reader} {σ : Val} (h : VtH rd σ) :
 
 /-- The last permutation's rate: the last three evaluations', the third's cells copied into the
 tail run, `KECCAK` cells. -/
-theorem vt_lastRate {rd : Reader} {σ : Val} (h : VtH rd σ)
+theorem vt_lastRate {rd : Reader} {σ : Val} (hF : VtF rd σ)
+    (ht : Tail3Ok σ ((vtRate (4 * vtNPerm) vtNLast).getD 4 default)
+      ((vtRate (4 * vtNPerm) vtNLast).getD 5 default) vtTail)
     (hl : ∀ v ∈ rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtTail, (σ v).limb 2 = 0) :
     (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtTail).map σ =
       rateOf ((vtLastEvs σ).map (·, dsObserve)) := by
   have h3 : vtNLast = 3 := by decide
-  have ht := vt_tail h
   simp only [h3] at hl ht ⊢
   have e := vt_rate_words_three (bs := (List.range 3).map fun i ↦ vtEvB (4 * vtNPerm + i))
-    (by simp) (by simpa [vtRate] using ht) (vt_evalPacks h.toF (by decide)) (by simpa [vtRate] using hl)
+    (by simp) (by simpa [vtRate] using ht) (vt_evalPacks hF (by decide)) (by simpa [vtRate] using hl)
   simpa [vtRate, vtLastEvs, h3, List.map_map, Function.comp_def] using e
 
 /-- The first permutation's state cells, read through the table sumcheck's sponge pointer naming
@@ -261,7 +262,7 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   rw [vtLastT] at hk
   have hl := permLimbs_of (length_vtIns (by decide) _) hk
   have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
-    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h (fun v hv ↦
+    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF (vt_tail h) (fun v hv ↦
       hl v (List.mem_append_left _ hv)), hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1
   rw [← he] at hr

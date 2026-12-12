@@ -91,7 +91,7 @@ local notation "σh" => vtσ rd (vtWo H B cert fs fp fps) (H.args B)
 /-- **The allocations' sizes** are `sizes`. -/
 theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σh s)) = H.sizes := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, -, -, -, -, -, -, -, -, sSz⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   have hm1 : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σh s)) =
@@ -122,7 +122,7 @@ theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
 /-- The GKR leaves' values. -/
 theorem vtAB_leaves (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     σh (.n 2170) = H.values.getD 0 0 ∧ σh (.n 2216) = H.values.getD 1 0 ∧ σh (.n 2275) = H.values.getD 2 0 := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have m : ReadsAt rd (σh (.n 14)) H.values := by
     rw [vtAB_param (by norm_num)]
     exact M.linR (q := (B.leaves, H.values)) (by simp [VtHonest.linLAt, VtHonest.linL])
@@ -149,8 +149,8 @@ theorem vtAB_cur5 (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have e : σh (.n 2367) = ptr B.cur * gen ^ H.cewAt := by
     rw [z67, e1607, VtHonest.cewAt]; ring
   refine ⟨e, ?_⟩
-  have hlen : (H.xs4 ++ H.bcW ++ H.xsR).length = H.cewAt := by
-    simp only [List.length_append, h.hx4, h.hbcW, h.hxR, VtHonest.cewAt]
+  have hlen : (H.xs5 ++ H.bcW ++ H.xsR).length = H.cewAt := by
+    simp only [List.length_append, h.hx5, h.hbcW, h.hxR, VtHonest.cewAt]
   rw [e, ← hlen]
   exact (tbReadsAt_append.mp M.cur).2
 
@@ -160,7 +160,7 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop 2386).take 3328, VSH (coreProgram.Rel rd) rd σh s) ∧ VtF rd σh ∧
       vtEvs σh = H.sentW := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have hr := hs.hr
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, skb, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
@@ -218,8 +218,8 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   have hevsT := vtAB_evsT_eq h hr hevs
   -- the final check
   obtain ⟨l0, l1, l2⟩ := vtAB_leaves hs M
-  obtain ⟨a, b, c, d, hx⟩ : ∃ a b c d, H.xs4 = [a, b, c, d] := by
-    match H.xs4, h.hx4 with
+  obtain ⟨a, b, c, d, hx⟩ : ∃ a b c d, H.xs5 = [a, b, c, d] := by
+    match H.xs5, h.hx5 with
     | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
   have bX' : [σh (.n 822), σh (.n 826), σh (.n 1148), σh (.n 1162)] = [a, b, c, d] := bX.trans hx
   obtain ⟨x1, x2, x3, x4⟩ : σh (.n 822) = a ∧ σh (.n 826) = b ∧ σh (.n 1148) = c ∧ σh (.n 1162) = d := by
@@ -245,7 +245,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop 5714).take 28, VSH (coreProgram.Rel rd) rd σh s) ∧ ZtOut σh ∧ σh (.n 6261) = H.rm ∧
       σh (.n 6288) = ptr (vtRunAt cert 6261 fp) := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
   have hz := vt_padRunS hS (by decide)
@@ -289,7 +289,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     intro c hc
     have := vt_readsGetD m (k := c) (by simp [VtHonest.pcW]; omega)
     rw [loadHolds_mul_gen_pow] at this
-    simp only [List.length_append, List.length_replicate, h.hx4, hnc] at this
+    simp only [List.length_append, List.length_replicate, h.hx5, hnc] at this
     rw [vtAB_param (i := 11) (by norm_num)]
     exact this
   have e2 : σh (.n 2) = (digestHalves H.pi).1 := vtAB_param (by norm_num)
@@ -308,7 +308,7 @@ theorem vtAB_rets (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   obtain ⟨ec, -⟩ := vtAB_cur5 h hs hn hS₀ M
   have hsl := vtAB_sentW_length h hs.hr
   have hwl : H.words.length = H.cewAt + vtNEv := by
-    simp only [VtHonest.words, List.length_append, h.hx4, h.hbcW, h.hxR, hsl, VtHonest.cewAt]
+    simp only [VtHonest.words, List.length_append, h.hx5, h.hbcW, h.hxR, hsl, VtHonest.cewAt]
   simp only [vtRets, List.map_cons, List.map_nil, VtHonest.retsF, List.cons.injEq, and_true]
   refine ⟨t0.trans e88, t1.trans ?_, t2.trans z0, t3.trans e1610, t4.trans e61, t5.trans ec⟩
   rw [ec, hwl, pow_add, mul_assoc]

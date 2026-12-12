@@ -25,7 +25,7 @@ needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checki
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
 Two weaker readings, each what a family of lemmas needs, so that soundness and completeness share
-those lemmas: `VtF`, every block inside the window `x@9 ..< air_acc@6+1` holds (the forms, the
+those lemmas: `VtF`, every block inside the window `x@10 ..< air_acc@6+1` holds (the forms, the
 evaluations, the air terms); `VtP`, every pure atom and every read of the bus weights holds (the bus
 sides' totals). `VtH.toF` and `VtH.toP` give them from `VtH`; the completeness proof gives them of
 the honest valuation (`vtF_of_vsh`, `vtP_honest`).
@@ -265,7 +265,7 @@ theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
 /-! ## The window and the pure atoms -/
 
 /-- The window's first statement. -/
-abbrev vtFLo : ℕ := pos% «verify_tables» "x@9"
+abbrev vtFLo : ℕ := pos% «verify_tables» "x@10"
 
 /-- The window's end: the final check (`assert air_acc == claim`). -/
 abbrev vtFHi : ℕ := pos% «verify_tables» "air_acc@6" + 1

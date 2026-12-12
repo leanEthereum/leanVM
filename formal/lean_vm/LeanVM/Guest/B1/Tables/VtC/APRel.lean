@@ -182,7 +182,7 @@ structure VtInP (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
     gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0
   sh : ∀ t < 6, vtσ rd w (H.args B) (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)
 
-theorem vt_p {i : ℕ} (hi : i < 18) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
+theorem vt_p {i : ℕ} (hi : i < 17) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
 theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by

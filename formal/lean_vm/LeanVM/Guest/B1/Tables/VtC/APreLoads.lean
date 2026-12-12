@@ -100,15 +100,15 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
     ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   set bufs : List (E × ℕ) := (H.linP B fs S₀ fp).map fun q ↦ (ptr q.1, q.2.length) with hbufs
   have mem : ∀ q ∈ H.linP B fs S₀ fp, ∀ n ≤ q.2.length, ∃ q' ∈ bufs, q'.1 = ptr q.1 ∧ n ≤ q'.2 :=
     fun q hq n hn ↦ ⟨_, List.mem_map_of_mem hq, rfl, hn⟩
   have lin : ∀ q ∈ (H.linL B).tail, q ∈ H.linP B fs S₀ fp := fun q hq ↦
     List.mem_append_left _ (vt_linL_mem hq)
-  have p : ∀ i < 18, vtσ rd w (H.args B) (.n i) = (H.args B).getD i 0 := fun i hi ↦ vt_param hl hi
+  have p : ∀ i < 17, vtσ rd w (H.args B) (.n i) = (H.args B).getD i 0 := fun i hi ↦ vt_param hl hi
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
-  have hx4 := h.hx4
+  have hx5 := h.hx5
   have hbcW := h.hbcW
   -- the allocations through the oracle
   have own : ∀ {j v n : ℕ}, j < 125 → vtAllocVars.getD j 0 = v → n ≤ (H.ownW0 B j).length →
@@ -176,12 +176,12 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
         13 (by simp [cellsList])
       exact ⟨q', h1, by rw [h2, p 0 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.cur, H.curW) (by simp [VtHonest.linL])) 14
-        (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW]; omega)
+        (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW]; omega)
       exact ⟨q', h1, by rw [h2, p 1 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.fpw, H.weights) (by simp [VtHonest.linL])) 16 (by simp only; omega)
       exact ⟨q', h1, by rw [h2, p 9 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.pool, H.poolW) (by simp [VtHonest.linL])) 4
-        (by simp [VtHonest.poolW, hx4])
+        (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 165) (by norm_num) a17
         (by rw [VtHonest.ownW0_mid H B (k := 1) (by norm_num)]; simp [vtIdxBufW])

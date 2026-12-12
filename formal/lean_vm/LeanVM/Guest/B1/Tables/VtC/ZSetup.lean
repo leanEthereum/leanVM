@@ -155,7 +155,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd w args
 
 /-- A product read as a quotient: `x = d / y`. -/
-theorem vt_divAt (hl : args.length = 18) (n : ℕ) {d x y : ℕ} (hd : ¬(x < d ∧ y < d))
+theorem vt_divAt (hl : args.length = 17) (n : ℕ) {d x y : ℕ} (hd : ¬(x < d ∧ y < d))
     (heq : stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vtAt n).take 1) = true) :
     σv (.n x) = σv (.n d) * (σv (.n y))⁻¹ := by
   have h := vt_goodAt (rd := rd) (w := w) hl n _ heq
@@ -164,7 +164,7 @@ theorem vt_divAt (hl : args.length = 18) (n : ℕ) {d x y : ℕ} (hd : ¬(x < d 
   exact h
 
 /-- A range check's equations. -/
-theorem vt_rcAt (hl : args.length = 18) (n : ℕ) {x y t1 t2 k : ℕ} (hk : k < y)
+theorem vt_rcAt (hl : args.length = 17) (n : ℕ) {x y t1 t2 k : ℕ} (hk : k < y)
     (heq : stmtsEqb [.atom (.rangeCheck (.n x) (.n y) (.n t1) (.n t2) (.n k))] ((vtAt n).take 1) = true) :
     σv (.n t1) = rdAt rd (σv (.n x)) 0 ∧ σv (.n t2) = rdAt rd (σv (.n y)) 0 ∧
       σv (.n y) = σv (.n k) * (σv (.n x))⁻¹ := by
@@ -173,17 +173,17 @@ theorem vt_rcAt (hl : args.length = 18) (n : ℕ) {x y t1 t2 k : ℕ} (hk : k < 
   rw [ite_pos' hk] at h
   exact h
 
-theorem zM (hl : args.length = 18) (p d x y : ℕ) (hx : x < d) (hy : y < d)
+theorem zM (hl : args.length = 17) (p d x y : ℕ) (hx : x < d) (hy : y < d)
     (heq : stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vtAt p).take 1) = true) :
     σv (.n d) = σv (.n x) * σv (.n y) :=
   vt_mulAt hl p hx hy heq
 
-theorem zA (hl : args.length = 18) (p d x y : ℕ)
+theorem zA (hl : args.length = 17) (p d x y : ℕ)
     (heq : stmtsEqb [.atom (.add (.n d) (.n x) (.n y))] ((vtAt p).take 1) = true) :
     σv (.n d) = σv (.n x) + σv (.n y) :=
   vt_goodAt (rd := rd) (w := w) hl p _ heq
 
-theorem zK (hl : args.length = 18) (p d : ℕ) (e : E)
+theorem zK (hl : args.length = 17) (p d : ℕ) (e : E)
     (heq : stmtsEqb [.atom (.const (.n d) e)] ((vtAt p).take 1) = true) : σv (.n d) = e :=
   vt_constAt hl p heq
 
@@ -194,7 +194,7 @@ theorem vt_store {p d : V} {off : ℕ} {v : E} (hp : LoadHolds rd (σv p) off v)
   rw [hd]; exact hp
 
 /-- **Statements `2312 ..< 2386`, completely.** -/
-theorem vtZ_complete (hl : args.length = 18) {m n : ℕ} {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t ≤ n)
+theorem vtZ_complete (hl : args.length = 17) {m n : ℕ} {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t ≤ n)
     (hτn : ∃ t < 6, τ t = n) (hnm : n ≤ m) (hm : m ≤ 32) (h5 : σv (.n 5) = gen ^ m)
     (hkb : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t)
     (hlow : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome) (hwn : w 2277 = gen ^ n)

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.ZTail
 
-  `verify_tables`' statements `nxt[0]@51 ..< ret` (positions `5714 ..< 5742`), completely: the
+  `verify_tables`' statements `nxt[0]@52 ..< ret` (positions `5714 ..< 5742`), completely: the
   last permutation, the public input's binding, the `frameAddr` of the last run and the returns.
 -/
 
@@ -62,7 +62,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd w args
 
 /-- **Statements `5714 ..< 5742`, completely.** -/
-theorem vtZt_complete (hl : args.length = 18)
+theorem vtZt_complete (hl : args.length = 17)
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n 6288)) k (σv (.n (6261 + k))))
     (hp0 : LoadHolds rd (σv (.n 11)) 193 (multilinearEval
       [ofK ((σv (.n 2)).limb 0), ofK ((σv (.n 3)).limb 0)] [σv (.n 6261)]))

@@ -68,7 +68,7 @@ variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId →
 local notation "σh" => vtσ rd (vtWo H B cert fs fp fps) (H.args B)
 
 theorem VtMem.cur (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr B.cur) (H.xs4 ++ H.bcW ++ H.xsR ++ H.sentW) :=
+    ReadsAt rd (ptr B.cur) (H.xs5 ++ H.bcW ++ H.xsR ++ H.sentW) :=
   M.linR (q := (B.cur, H.curW)) (by simp [VtHonest.linLAt, VtHonest.linL])
 
 theorem VtMem.fs0 (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.fsE) (cellsList S₀) :=
@@ -81,20 +81,20 @@ theorem VtMem.bcp (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.bcp
 theorem VtMem.bcWord (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {i : ℕ} (hi : i < 10) :
     LoadHolds rd (ptr B.cur) (4 + i) (H.bcW.getD i 0) := by
   have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
-  have := m (4 + i) (by simp [h.hx4, h.hbcW]; omega)
-  rw [List.getElem_append_right (by simp [h.hx4])] at this
-  simp only [h.hx4, Nat.add_sub_cancel_left] at this
+  have := m (4 + i) (by simp [h.hx5, h.hbcW]; omega)
+  rw [List.getElem_append_right (by simp [h.hx5])] at this
+  simp only [h.hx5, Nat.add_sub_cancel_left] at this
   rw [List.getD_eq_getElem _ _ (by rw [h.hbcW]; exact hi)]
   exact this
 
-theorem vtAB_param {i : ℕ} (hi : i < 18) : σh (.n i) = (H.args B).getD i 0 := vt_param rfl hi
+theorem vtAB_param {i : ℕ} (hi : i < 17) : σh (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
 /-- **Statements `0 ..< 1628`**, and the share's second permutation's run. -/
 theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ vtPre.take 1628, VSH (coreProgram.Rel rd) rd σh s) ∧ VtHS 0 1628 rd σh ∧
       σh (.n 1576) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
       RunOf σh (vRun 1576 13) (H.bcR 1).1.state := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have P0 := vtP_holds H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   have m0 := M.fs0
@@ -105,7 +105,7 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
     (fun i hi ↦ ⟨_, by rw [p1]; exact M.bcWord h (by omega)⟩)
   have hall := forall_slice_join (a := 0) (l1 := 1598) (l2 := 30) (by simpa using P0) S1
   have hS : VtHS 0 1628 rd σh := VtHS.of_vsh (by simpa using hall)
-  have hcur : ReadsAt rd (σh (.n 1)) (H.xs4 ++ H.bcW) := by
+  have hcur : ReadsAt rd (σh (.n 1)) (H.xs5 ++ H.bcW) := by
     rw [p1]; exact (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
   obtain ⟨e1576, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (vt_stateAt_cells m0).ptrOf) hcur
   exact ⟨by simpa using hall, hS, e1576, hrun⟩
@@ -113,7 +113,7 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
 /-- The tail rounds' returns: the oracle's. -/
 theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :
     σh (.n (1598 + 4 * k + c)) = (H.otrRets B fs cert (fps.getD (122 + k) 0) k).getD c 0 := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have g1 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1638
     (.call fn_idx% «plain_round» [.n 1595, .n 1597, .n 1594, .n 15] [.n 1598, .n 1599, .n 1600, .n 1601])
     (by decide +kernel)
@@ -196,7 +196,7 @@ theorem vtAB_shareVals (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H
     σh (.n 1595) = ptr (vtRunAt cert 1576 fp) ∧ σh (.n 1597) = ptr (B.cur + 7) ∧
       σh (.n 1594) = (H.bcR 1).2 ∧ σh (.n 1576) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
       σh (.n 1607) = ptr B.cur * gen ^ 13 ∧ σh (.n 1610) = H.bv := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, -, e1576, -⟩ := vtAB_share h hs hS₀ M
   have p1 : σh (.n 1) = ptr B.cur := vtAB_param (by norm_num)
   have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1635
@@ -277,7 +277,7 @@ set_option maxRecDepth 10000 in
 /-- **The bus sides' hypotheses** on a memory holding `verify_tables`' words. -/
 theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     VtBHyp rd (vtWo H B cert fs fp fps) (H.args B)
-      ⟨H.point, H.lm, H.rows, H.weights, H.xs4, H.bcW, H.values, H.bc⟩ := by
+      ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bcW, H.values, H.bc⟩ := by
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have A := vtP_hypA H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   obtain ⟨-, -, -, -, -, -, -, sPad, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw

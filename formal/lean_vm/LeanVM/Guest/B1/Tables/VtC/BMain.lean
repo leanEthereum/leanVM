@@ -216,7 +216,7 @@ theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
 /-- **What the bus sides need before the tail rounds**: `VtBHyp`'s facts but the tail rounds', the share's
 first permutation's and the totals' words. -/
 structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Prop where
-  hl : args.length = 18
+  hl : args.length = 17
   hlow : LowDefB 14 rd
   hml : D.point.length < 33
   hlmμ : D.lm ≤ D.point.length
@@ -281,7 +281,7 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- **`index_mle`'s arm, complete**, at the words `point` its argument `z` names. -/
-theorem vtB_indexArm (hl : args.length = 18) {x r z : V} {point : List E} {κ : ℕ}
+theorem vtB_indexArm (hl : args.length = 17) {x r z : V} {point : List E} {κ : ℕ}
     (hm : Stmt.dispatch x vtImNames [z] [r] ∈ vtPre) (hx : σv x = gen ^ κ)
     (hκ : κ < 34) (hκμ : κ ≤ point.length) (hz : ReadsAt rd (σv z) point)
     (hr : wo r.idx = indexMle (point.take κ)) :
@@ -301,7 +301,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     ∀ s ∈ (vtPre.drop 743).take 855, VSH (coreProgram.Rel rd) rd σv s := by
   obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hxl, hbl, hcur, hpool, hidxc, ekb, eoP, eoC, eSh, e699, eSp,
     hz1, hrun, hidxB, hfitP, hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI⟩ := H
-  have p : ∀ i < 18, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
+  have p : ∀ i < 17, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the selectors
   obtain ⟨vF0, vF1, vF2, vP, vC, s0, s1, s2, b0, b1, b2, hS, hsum, hSC, hsumC⟩ :=
     vtc_sels (wo := wo) (lm := D.lm) (τ := vtHt D.rows) hl hlow (point := D.point)
@@ -405,7 +405,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hwl, hW, hxl, hbl, hcur, hpool, hll,
     hleaves, hidxc, hcap, hfa, hpt, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
     hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hT1, hT2, hT3, hacc, hc4, hbc⟩ := H
-  have p : ∀ i < 18, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
+  have p : ∀ i < 17, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the weights
   set W : ℕ → E := fun i ↦ D.weights.getD i 0 with hWd
   have hWσ : ReadsAt rd (σv (.n (val% «verify_tables» "fp_w"))) D.weights := by rw [p 9 (by norm_num)]; exact hW

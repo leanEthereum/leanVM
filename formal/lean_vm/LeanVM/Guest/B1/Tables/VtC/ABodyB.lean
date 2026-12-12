@@ -52,7 +52,7 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i ∨
           RegionL (H.outsL B cert fs fps) i)) ∧
       VtTailArgs H B cert fs fp fps (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   obtain ⟨hZ, z0, -⟩ := vtAB_zsetup h hs hn hS₀ M
   obtain ⟨hF, -, -⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨hT, -, -, -⟩ := vtAB_tail h hs hn hS₀ M

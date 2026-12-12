@@ -142,7 +142,7 @@ theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t :
 theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
     σ (.n 2277) = gen ^ H.n ∧ σ (.n 2361) = 1 + gen ^ H.n ∧ σ (.n 2362) = 1 := by
   rw [hq.1]
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   set w := vtWo H B cert fs fp fps
   have g0 := vt_goodAt (rd := rd) (w := w) hl 2312 (.atom (.hint (.witness "zc_tau_max" (.stack [.n 2277]))))
     (by decide +kernel)

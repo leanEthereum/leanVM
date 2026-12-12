@@ -152,14 +152,14 @@ theorem epcL_sub {q : ℕ × List E} (hq : q ∈ H.epcL B fs fp) :
 /-! ## The stream words -/
 
 theorem words_length (h : H.Ok) : H.words.length = 14 + 3 * H.n + H.sentW.length := by
-  simp only [VtHonest.words, List.length_append, h.hx4, h.hbcW, h.hxR]
+  simp only [VtHonest.words, List.length_append, h.hx5, h.hbcW, h.hxR]
 
 /-- Tail round `k`'s two words in the stream. -/
 theorem words_round (h : H.Ok) {k : ℕ} (hk : k < 3) :
     (H.words.drop (7 + 2 * k)).take 2 =
       [((bcWs H.bcW).drop 2).getD (2 * k) 0, ((bcWs H.bcW).drop 2).getD (2 * k + 1) 0] := by
-  obtain ⟨a0, a1, a2, a3, ha⟩ : ∃ a0 a1 a2 a3, H.xs4 = [a0, a1, a2, a3] := by
-    match H.xs4, h.hx4 with
+  obtain ⟨a0, a1, a2, a3, ha⟩ : ∃ a0 a1 a2 a3, H.xs5 = [a0, a1, a2, a3] := by
+    match H.xs5, h.hx5 with
     | [a0, a1, a2, a3], _ => exact ⟨a0, a1, a2, a3, rfl⟩
   obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, hb⟩ :
       ∃ b0 b1 b2 b3 b4 b5 b6 b7 b8 b9, H.bcW = [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9] := by
@@ -170,8 +170,8 @@ theorem words_round (h : H.Ok) {k : ℕ} (hk : k < 3) :
 
 /-- The rounds loop's words in the stream. -/
 theorem words_drop14 (h : H.Ok) : H.words.drop 14 = H.xsR ++ H.sentW := by
-  rw [show H.words = (H.xs4 ++ H.bcW) ++ (H.xsR ++ H.sentW) by simp [VtHonest.words]]
-  exact List.drop_left' (by simp [h.hx4, h.hbcW])
+  rw [show H.words = (H.xs5 ++ H.bcW) ++ (H.xsR ++ H.sentW) by simp [VtHonest.words]]
+  exact List.drop_left' (by simp [h.hx5, h.hbcW])
 
 theorem cur_mem : (B.cur, H.words) ∈ H.linLAt B S₀ := by
   simp [VtHonest.linLAt, VtHonest.linL, VtHonest.curW]
@@ -316,7 +316,7 @@ theorem vtPreB_mem {f : FnId} {a r : List V} (h : (none, f, a, r) ∈ vtPreB.fil
   | _ => simp [Main.Stmt.callS] at e
 
 /-- **The tail rounds' returns are the oracle's.** -/
-theorem vt_tail_rets {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {c : ℕ} (hc : c < 12) :
+theorem vt_tail_rets {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {c : ℕ} (hc : c < 12) :
     vtσ rd w args (.n (1598 + c)) = w (1598 + c) := by
   have g0 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
     (a := [.n 1595, .n 1597, .n 1594, .n 15]) (r := [.n 1598, .n 1599, .n 1600, .n 1601])

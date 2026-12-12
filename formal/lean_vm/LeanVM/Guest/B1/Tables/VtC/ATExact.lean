@@ -95,7 +95,7 @@ theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group
     vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by decide
 
 /-- The allocations hold the oracle's words. -/
-theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) :
+theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ x ∈ vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
   intro x hx
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
@@ -115,7 +115,7 @@ theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.
     | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
   | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
 
-theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {v : ℕ}
+theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : ℕ}
     (hv : v ∈ vtAllocVars) : vtσ rd w args (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
     rw [vt_allocs]; exact List.mem_map.mpr ⟨v, hv, rfl⟩
@@ -131,7 +131,7 @@ section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
   {fps : List ℕ} {rd : Reader} {σ : Val}
 
-theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 18) : σ (.n i) = (H.args B).getD i 0 := by
+theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 17) : σ (.n i) = (H.args B).getD i 0 := by
   rw [hq.1]; exact vt_param rfl hi
 
 /-- **An allocation is the allocator's pointer.** -/
@@ -169,8 +169,8 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
       (∀ x < 49, σ (.n (vtBoffV (116 + x))) = gen ^ H.offC.getD x 0) := by
   have hq' := hq
   obtain ⟨rfl, hlow, -, -, -, -⟩ := hq'
-  have hl : (H.args B).length = 18 := rfl
-  have p : ∀ i < 18, (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) (.n i) = (H.args B).getD i 0 :=
+  have hl : (H.args B).length = 17 := rfl
+  have p : ∀ i < 17, (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) (.n i) = (H.args B).getD i 0 :=
     fun i hi ↦ vt_param hl hi
   have mDims : ReadsAt rd (ptr B.dims) H.dimsW := vtQ_lin hq (q := (B.dims, H.dimsW)) (by simp [VtHonest.linL])
   have mSq : ReadsAt rd (ptr B.sq) expTableWordsW := vtQ_lin hq (q := (B.sq, expTableWordsW)) (by simp [VtHonest.linL])
@@ -269,7 +269,7 @@ theorem bitsExp_exactT {rd : Reader} {σ : Val} {v p : V} {off : ℕ} {P : E} (h
   exact List.map_congr_left fun j _ ↦ bitE_eq_bitWord _
 
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
-theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) :
+theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
   have g1 := vt_goodAt (rd := rd) (w := w) hl 5715 (.atom (.hint (.limbs (.n 2) [.n 6274]))) (by decide +kernel)
   have g2 := vt_goodAt (rd := rd) (w := w) hl 5720 (.atom (.hint (.limbs (.n 3) [.n 6278]))) (by decide +kernel)
