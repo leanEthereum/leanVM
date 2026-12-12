@@ -1,8 +1,9 @@
 name: Stack offsets x86-64 proofs
 
 # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), and their checks,
-# in one job: the scanners, the build, the replays that check the Lean stub bytes against the linked stub's digest,
-# the instruction encodings against GNU binutils and the written stack table against its pinned digest, the axiom
+# in one job: the scanners, the check that `check-image.py`, the Lean replays and `replay/README.md` give the linked
+# ranges the same digests, the build, the replays that check the Lean stub bytes against the linked stub's digest, the
+# instruction encodings against GNU binutils and the written stack table against its pinned digest, the axiom
 # footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml` calls it
 # (job `lean-stack-offsets-x64-formalization`).
 on:
@@ -38,6 +39,8 @@ jobs:
         run: |
           python3 -I formal/tools/escape-scan.py formal/stack_offsets_x64
           python3 -I formal/tools/lakefile-scan.py formal
+      - name: Check that the linked ranges' digests agree
+        run: python3 -I formal/stack_offsets_x64/replay/check-digests.py
       - name: Restore the Lake build
         if: env.COLD != 'true'
         id: lake-cache

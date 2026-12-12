@@ -10,27 +10,57 @@ public import StackOffsetsX64.Allocator
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
 
-Under the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockEntryImage`, and a
-file slice that `stockStubOfSlice` accepts, every run of the entry stub of a linked x86-64 image reaches the stub's
-`fail` label at `0x40050f`, reaches the rejection address for the selected case's length (`0x4004fa` or
-`0x400501`), or reaches leanVM's `verifier::multilinear::stack_offsets` at `0x400120` with RDI `0x405008`, RSI the
-case's input pointer, RDX its length, RSP `0x10010ff8` and the return address `0x400449` at RSP
-(`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`). That
-`stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from these
-proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked `stack_offsets` body
-is laid out as Kraken directives (`StackOffsetsX64.Body`), the three linked divides of `__rust_alloc` and
-`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`), and the
-panic paths that the body calls as Kraken directives, whose runs from the body's two panic calls reach the first
-`ud2` of `rust_begin_unwind` at `0x400580` (`StackOffsetsX64.PanicPaths`). From `driftsort_main`, for a length from 1
-to 512 and a present stack, a run reaches `drift::sort` and runs through its divide, with RAX `2^62 / n` and RDX
-`2^62 % n` (`StackOffsetsX64.SortEntry.sortEntryRunsDivide`). The linked `__rust_alloc`, `__rust_alloc_zeroed` and
-`memset` are laid out the same way, with their straight-line runs under explicit premises on the state
-(`StackOffsetsX64.Allocator`). The bytes of each directive rest on the encoding replays: `README.md` says what is
-proved, assumed and not proved.
+The proofs are about one linked x86-64 test image that calls leanVM's `verifier::multilinear::stack_offsets`, over
+Kraken's x86-64 semantics. `README.md` gives each result with its premises.
 
-The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
-footprint check, which also checks that every `StackOffsetsX64` declaration depends on Lean's three standard axioms
-at most: a deleted or renamed result fails the build and that check.
+## What is proved
+
+- The entry stub (`StackOffsetsX64.Admission`, in `EntrySetup`, `StubFileBinding` and `AdmissionRun`): under the
+  host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockEntryImage`, and a file slice
+  that `stockStubOfSlice` accepts, every run of the stub reaches its `fail` label at `0x40050f`, reaches the
+  rejection address for the selected case's length (`0x4004fa` or `0x400501`), or reaches `stack_offsets` at
+  `0x400120` with RDI `0x405008`, RSI the case's input pointer, RDX its length, RSP `0x10010ff8` and the return
+  address `0x400449` at RSP (`stockStubFileEntryOutcome`, `stockFixtureEntryAbi`). Synthetic witnesses show that the
+  premises can hold together (`stockEntrySatisfiable`, `stockEntryFileSatisfiable`, `stockEntrySucceeds`).
+- The body (`StackOffsetsX64.Body`): the 116 rows of the linked `stack_offsets` are where `bodyText` places them, a
+  step at a row's address is that row's step, its jumps and calls go to the linked targets, and the step of its
+  `bsr` is given for a zero and a nonzero source.
+- The divides (`StackOffsetsX64.DivSteps`): the steps of the three linked divides of `__rust_alloc` and
+  `drift::sort`, in any executable that places them, for a nonzero divisor whose quotient fits, and their faults
+  otherwise.
+- The panic paths (`StackOffsetsX64.PanicPaths`): from the entry of `panic_nounwind_fmt`, `panic_bounds_check` or
+  `capacity_overflow`, or from the body's two panic calls, when memory holds the stack bytes that the run writes,
+  the run reaches the first `ud2` of `rust_begin_unwind` at `0x400580`.
+- The sort entry (`StackOffsetsX64.SortEntry`): from `driftsort_main`, for a length `n` from 1 to 512 with the stack
+  bytes below RSP present, a run reaches `drift::sort` and runs through its divide, with RAX `2^62 / n` and RDX
+  `2^62 % n` (`sortEntryRunsDivide`).
+- The allocator (`StackOffsetsX64.Allocator`): for an arena cursor at most `0x78000000` in `NEXT`, `__rust_alloc`
+  with alignment 8 returns the cursor rounded up to 8 and sets `NEXT` to that plus the size, or returns zero; for a
+  nonzero such cursor, a size that does not wrap past the rounded cursor (`noWrap`) and, when the block fits,
+  `memset`'s address in the GOT slot, `__rust_alloc_zeroed` sets `NEXT` to the rounded cursor plus the size and
+  reaches `memset` with the block, zero and the size, or returns zero; `memset` fills an eight-byte aligned
+  destination whose length is a multiple of 8; and one state meets the premises of all three.
+
+## What is trusted
+
+Kraken's instruction semantics, its parser, which reads the AT&T text of the modules, and its AT&T printer; GNU as,
+which ties each directive to the linked bytes in the encoding replays; and the linkers, GNU ld and LLD, whose
+images `replay/check-image.py` checks outside Lean. The host calls of the stub are a premise, not a model of Linux.
+
+## What is not proved
+
+What `stack_offsets` computes; a safety property of every prefix of a run, since each theorem states what a run
+reaches or what a step gives; page permissions, which Kraken does not check, and the loader; the composition of the
+body's calls of `__rust_alloc`, `__rust_alloc_zeroed` and `driftsort_main` with the theorems about these callees; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path;
+the insertion sort; and the rest of the sort code after the divide of `drift::sort`.
+
+## Checks
+
+The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
+`replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
+compare them with the linked bytes. The 50 results that `README.md` presents are pinned below, and `check-all.sh`
+names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
+on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
 
 /-- info: 'StackOffsetsX64.Admission.stockStubFileEntryOutcome' depends on axioms:

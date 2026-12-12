@@ -16,6 +16,12 @@ rev = "564d8fb1392e2393ed289a0e01733eded7eac349"
 name = "StackOffsetsX64"
 globs = ["StackOffsetsX64", "StackOffsetsX64.+"]
 
+# The steps that the encoding replays share, outside the proof library: no theorem imports it.
+[[lean_lib]]
+name = "EncodingReplay"
+srcDir = "cli"
+roots = ["StackOffsetsX64.EncodingReplay"]
+
 [[lean_exe]]
 name = "stack-table"
 root = "StackTable"

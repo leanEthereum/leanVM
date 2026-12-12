@@ -1,7 +1,7 @@
 module
 
 import StackOffsetsX64.DivSteps
-import Kraken.X64.PrintATT
+import StackOffsetsX64.EncodingReplay
 
 /-!
 # The encoding replay of the linked divide rows
@@ -23,57 +23,29 @@ different bytes.
 
 namespace StackOffsetsX64.DivSteps
 
+open EncodingReplay
+
 /-- The linked bytes at each row's address, the same in the GNU ld and LLD images. -/
 private def linkedBytes : List (Int64 × List UInt8) :=
   [(0x400535, [0x48, 0xf7, 0xf6]), (0x40053e, [0xf7, 0xf6]), (0x400802, [0x48, 0xf7, 0xf6])]
-
-private def rowStart (index : Nat) : String := s!".Lrow_{index}"
-private def rowEnd (index : Nat) : String := s!".Lafter_{index}"
 
 private def renderAssembly (rows : List (Int64 × Kraken.Sized Directive)) : String :=
   let lines := rows.zipIdx.flatMap fun ((_, instruction), index) =>
     [s!"{rowStart index}:", Kraken.X64.ATT.directive instruction.directive, s!"{rowEnd index}:"]
   "\n".intercalate (".text" :: lines) ++ "\n"
 
-private def runTool (directory : System.FilePath) (cmd : String) (args : Array String) :
-    IO String := do
-  let result ← IO.Process.output { cmd, args, cwd := some directory, env := #[("LC_ALL", some "C")] }
-  unless result.exitCode == 0 do
-    throw (IO.userError s!"{cmd} exited {result.exitCode}\n{result.stderr}")
-  return result.stdout
-
-private def symbolOffset (symbols : String) (name : String) : IO Nat := do
-  for line in symbols.splitOn "\n" do
-    match (line.splitOn " ").filter (· != "") with
-    | symbol :: _ :: value :: _ =>
-      if symbol == name then
-        let some offset := value.toNat? | throw (IO.userError s!"Invalid offset for {name}")
-        return offset
-    | _ => pure ()
-  throw (IO.userError s!"Missing assembly symbol {name}")
-
-private def instructionCount (listing : String) : Nat :=
-  (listing.splitOn "\n").filter (fun line => line.startsWith " " && (line.splitOn ":\t").length ≥ 2) |>.length
-
 /-- Assembles the rows and returns each row's bytes, between the labels around it, and the number of
 instructions that `objdump` decodes in the whole. -/
 private def assembleRows (directory : System.FilePath) (rows : List (Int64 × Kraken.Sized Directive)) :
     IO (List (List UInt8) × Nat) := do
-  IO.FS.writeFile (directory / "div.s") (renderAssembly rows)
-  let _ ← runTool directory "as" #["--64", "--keep-locals", "--fatal-warnings", "-o", "div.o", "div.s"]
-  let relocations ← runTool directory "readelf" #["-rW", "div.o"]
-  unless relocations.trimAscii.toString == "There are no relocations in this file." do
-    throw (IO.userError s!"Unexpected assembly relocations\n{relocations}")
-  let _ ← runTool directory "objcopy" #["-O", "binary", "-j", ".text", "div.o", "div.bin"]
-  let bytes := (← IO.FS.readBinFile (directory / "div.bin")).toList
-  let symbols ← runTool directory "nm" #["--format=posix", "--radix=d", "div.o"]
+  let bytes ← assemble directory "div" (renderAssembly rows)
+  let symbols ← symbols directory "div"
   let mut rowBytes := []
   for index in List.range rows.length do
     let start ← symbolOffset symbols (rowStart index)
     let stop ← symbolOffset symbols (rowEnd index)
     rowBytes := rowBytes ++ [(bytes.drop start).take (stop - start)]
-  let listing ← runTool directory "objdump" #["-d", "--no-show-raw-insn", "div.o"]
-  return (rowBytes, instructionCount listing)
+  return (rowBytes, (← decodedStarts directory "div" 0).length)
 
 /-- Each row has its `Sized` size and the linked bytes at its address. -/
 private def matchesLinked (rows : List (Int64 × Kraken.Sized Directive)) (rowBytes : List (List UInt8)) :
@@ -82,7 +54,7 @@ private def matchesLinked (rows : List (Int64 × Kraken.Sized Directive)) (rowBy
     ((rows.zip rowBytes).zip linkedBytes).all fun (((pc, instruction), bytes), (linkedPc, linked)) =>
       pc == linkedPc && bytes.length == instruction.size && bytes == linked
 
-private def changedOnlyRow (changed assembled : List (List UInt8)) (index : Nat) : Bool :=
+private def changedOnlyIndex (changed assembled : List (List UInt8)) (index : Nat) : Bool :=
   changed[index]? != assembled[index]? && changed.eraseIdx index == assembled.eraseIdx index
 
 private def replaceRow (rows : List (Int64 × Kraken.Sized Directive)) (pc : Int64)
@@ -99,7 +71,7 @@ private def checkControl (directory : System.FilePath) (assembled : List (List U
   if sameBytes then
     unless changed == assembled do
       throw (IO.userError s!"The {description} must leave the bytes unchanged")
-  else unless changedOnlyRow changed assembled index do
+  else unless changedOnlyIndex changed assembled index do
     throw (IO.userError s!"The {description} must change only its own row")
   if matchesLinked rows changed then
     throw (IO.userError s!"The {description} must not match the linked bytes")

@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the seven Lean replays, `replay-admission.sh`, `replay-body.sh`, `replay-div.sh`, `replay-panic.sh`, `replay-sort-entry.sh`, `replay-allocator-encoding.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the seven Lean replays, `replay-admission.sh`, `replay-body.sh`, `replay-div.sh`, `replay-panic.sh`, `replay-sort-entry.sh`, `replay-allocator-encoding.sh` and `replay-stack-table.sh`, and `check-digests.py`, which checks that `check-image.py`, the Lean replays and the table in "Linked byte ranges" give the linked ranges the same digests (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -179,7 +179,7 @@ Both linkers pass the alias and slot checks, an aligned allocation, word and byt
 
 `__rust_alloc` takes alignment 8 because `stack_offsets` passes 8 in RSI. In the linked helper, a zero upper half of `NEXT` selects `div esi`, and every allowed cursor meets that condition. The divisor comes from ESI, which is zero for an alignment of `2^32`: a separate process calls the helper with that alignment, outside the contract, and receives SIGFPE.
 
-Not proved: the ownership, return state and write footprint of every allocator run.
+These are tests of the linked code. In Lean, `StackOffsetsX64.Allocator` proves the runs that the project README lists. Not proved there: who owns a returned block, `memset`'s byte path, and the run of `__rust_alloc_zeroed` through `memset`.
 
 ## The sort's stack path
 
@@ -203,7 +203,7 @@ ld.lld.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 
 ## Linked byte ranges
 
-The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT, and the whole of `drift::sort` and `stable::quicksort`, which hold those calls. These three are checked by their digests only: no Lean module models them as a whole and no Lean replay compares them. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
+The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT, and the whole of `drift::sort` and `stable::quicksort`, which hold those calls. These three are checked by their digests only: no Lean module models them as a whole and no Lean replay compares them. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`, and `check-digests.py`, in the gate, checks that this table, `check-image.py` and the Lean replays agree.
 
 | range (virtual address) | file offset | bytes | SHA-256 | Lean |
 | --- | --- | --- | --- | --- |

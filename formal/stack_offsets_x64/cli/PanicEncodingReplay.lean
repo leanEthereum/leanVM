@@ -1,7 +1,7 @@
 module
 
 import StackOffsetsX64.PanicPaths
-import Kraken.X64.PrintATT
+import StackOffsetsX64.EncodingReplay
 
 /-!
 # The encoding replay of the panic rows
@@ -23,6 +23,8 @@ not pass with different bytes.
 
 namespace StackOffsetsX64.PanicPaths
 
+open EncodingReplay
+
 /-- A linked range: its first address, its end, and the SHA-256 of its bytes. -/
 private structure PanicRange where
   start : Nat
@@ -35,90 +37,33 @@ private def panicRanges : List PanicRange :=
   , ⟨0x4006b0, 0x4006c2, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"⟩
   , ⟨0x4006d0, 0x4006d9, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"⟩ ]
 
-private def rowStart (index : Nat) : String := s!".Lrow_{index}"
-private def rowEnd (index : Nat) : String := s!".Lafter_{index}"
 private def address (pc : Int64) : Nat := pc.toBitVec.toNat
-private def sectionOffset (addr : Nat) : Nat := addr - 0x400000
 
 private def inRange (range : PanicRange) (pc : Int64) : Bool :=
   range.start ≤ address pc && address pc < range.stop
 
-private def renderRow (instruction : Kraken.Sized Directive) (index : Nat) : String :=
-  let printed := Kraken.X64.ATT.directive instruction.directive
-  if printed.startsWith "call " then s!"call {rowEnd index}+({(printed.drop 5).toString})"
-  else printed
-
 private def renderAssembly (range : PanicRange) (rows : List (Int64 × Kraken.Sized Directive)) : String :=
   let lines := rows.zipIdx.flatMap fun ((_, instruction), index) =>
-    [s!"{rowStart index}:", renderRow instruction index, s!"{rowEnd index}:"]
-  "\n".intercalate ([".text", s!".org {sectionOffset range.start}"] ++ lines) ++ "\n"
-
-private def runTool (directory : System.FilePath) (cmd : String) (args : Array String) :
-    IO String := do
-  let result ← IO.Process.output { cmd, args, cwd := some directory, env := #[("LC_ALL", some "C")] }
-  unless result.exitCode == 0 do
-    throw (IO.userError s!"{cmd} exited {result.exitCode}\n{result.stderr}")
-  return result.stdout
-
-private def symbolOffset (symbols : String) (name : String) : IO Nat := do
-  for line in symbols.splitOn "\n" do
-    match (line.splitOn " ").filter (· != "") with
-    | symbol :: _ :: value :: _ =>
-      if symbol == name then
-        let some offset := value.toNat? | throw (IO.userError s!"Invalid offset for {name}")
-        return offset
-    | _ => pure ()
-  throw (IO.userError s!"Missing assembly symbol {name}")
-
-private def hexValue (text : String) : Option Nat :=
-  text.foldl (fun value c => value.bind fun n =>
-    if '0' ≤ c && c ≤ '9' then some (16 * n + (c.toNat - '0'.toNat))
-    else if 'a' ≤ c && c ≤ 'f' then some (16 * n + (c.toNat - 'a'.toNat + 10))
-    else none) (some 0)
-
-private def disassembledStarts (listing : String) : IO (List Nat) := do
-  let mut starts := []
-  for line in listing.splitOn "\n" do
-    if line.startsWith " " then
-      match line.splitOn ":\t" with
-      | address :: _ :: _ =>
-        let some offset := hexValue address.trimAscii.toString
-          | throw (IO.userError s!"Unexpected disassembly line: {line}")
-        starts := starts ++ [offset]
-      | _ => pure ()
-  return starts
+    [s!"{rowStart index}:", renderCall (Kraken.X64.ATT.directive instruction.directive) index, s!"{rowEnd index}:"]
+  "\n".intercalate ([".text", s!".org {range.start - 0x400000}"] ++ lines) ++ "\n"
 
 /-- Assembles the rows of one range and returns the range's bytes, after checking each row's start and size,
 the end of the bytes and the decoded instruction starts. -/
 private def assembleRange (directory : System.FilePath) (range : PanicRange)
     (rows : List (Int64 × Kraken.Sized Directive)) : IO (List UInt8) := do
-  IO.FS.writeFile (directory / "panic.s") (renderAssembly range rows)
-  let _ ← runTool directory "as" #["--64", "--keep-locals", "--fatal-warnings", "-o", "panic.o", "panic.s"]
-  let relocations ← runTool directory "readelf" #["-rW", "panic.o"]
-  unless relocations.trimAscii.toString == "There are no relocations in this file." do
-    throw (IO.userError s!"Unexpected assembly relocations\n{relocations}")
-  let _ ← runTool directory "objcopy" #["-O", "binary", "-j", ".text", "panic.o", "panic.bin"]
-  let bytes := (← IO.FS.readBinFile (directory / "panic.bin")).toList
-  let symbols ← runTool directory "nm" #["--format=posix", "--radix=d", "panic.o"]
-  for ((pc, instruction), index) in rows.zipIdx do
-    let start ← symbolOffset symbols (rowStart index)
-    let stop ← symbolOffset symbols (rowEnd index)
-    unless start == sectionOffset (address pc) && stop == start + instruction.size do
-      throw (IO.userError s!"Assembly row {index} at {address pc} has a different start or size")
-  unless bytes.length == sectionOffset range.stop do
+  let bytes ← assemble directory "panic" (renderAssembly range rows)
+  checkRows (← symbols directory "panic") rows
+  unless bytes.length == range.stop - 0x400000 do
     throw (IO.userError s!"Assembly bytes do not end at {range.stop}")
-  let listing ← runTool directory "objdump" #["-d", "--no-show-raw-insn",
-    s!"--start-address={sectionOffset range.start}", "panic.o"]
-  let starts := (← disassembledStarts listing).filter (sectionOffset range.start ≤ ·)
-  unless starts == rows.map (sectionOffset <| address ·.1) do
+  let start := range.start - 0x400000
+  let starts := (← decodedStarts directory "panic" start).filter (start ≤ ·)
+  unless starts == rows.map (sectionOffset ·.1) do
     throw (IO.userError "Disassembled instruction starts differ from the directive rows")
-  return bytes.drop (sectionOffset range.start)
+  return bytes.drop start
 
-private def matchesDigest (directory : System.FilePath) (range : PanicRange) (bytes : List UInt8) :
+private def matchesRangeDigest (directory : System.FilePath) (range : PanicRange) (bytes : List UInt8) :
     IO Bool := do
-  IO.FS.writeBinFile (directory / "panic.text") ⟨bytes.toArray⟩
-  let digest ← runTool directory "sha256sum" #["panic.text"]
-  return bytes.length == range.stop - range.start && digest == s!"{range.digest}  panic.text\n"
+  return bytes.length == range.stop - range.start && (← matchesDigest directory "panic.text" bytes range.digest)
 
 private def rangeOf (pc : Int64) : IO PanicRange := do
   let some range := panicRanges.find? (inRange · pc)
@@ -139,10 +84,10 @@ private def checkControl (directory : System.FilePath) (pc : Int64) (kept : Nat)
   let assembled ← assembleRange directory range rows
   let changed ← assembleRange directory range (rows.set index (pc, ← change instruction))
   let start := address pc - range.start
-  unless changed != assembled && changed.take (start + kept) == assembled.take (start + kept) &&
-      changed.drop (start + instruction.size) == assembled.drop (start + instruction.size) do
+  unless changedOnlyRow changed assembled start instruction.size &&
+      changed.take (start + kept) == assembled.take (start + kept) do
     throw (IO.userError s!"The changed {description} must change only its own row")
-  if ← matchesDigest directory range changed then
+  if ← matchesRangeDigest directory range changed then
     throw (IO.userError s!"The changed {description} must not match the pinned digest")
   IO.println s!"The changed {description} is rejected and changes only its own row."
 
@@ -151,7 +96,7 @@ private def replayPanicEncoding : IO Unit := IO.FS.withTempDir fun directory => 
     throw (IO.userError "Every panic row must lie in exactly one range")
   for range in panicRanges do
     let assembled ← assembleRange directory range (rangeRows range)
-    unless ← matchesDigest directory range assembled do
+    unless ← matchesRangeDigest directory range assembled do
       throw (IO.userError s!"Reassembled range at {range.start} differs from the pinned digest")
   IO.println s!"All {panicCode.length} printed rows match the pinned digests of the four panic ranges."
 
