@@ -17,6 +17,10 @@ FRAME_WIN = int(os.environ.get('FRAME_WIN', 7000))
 CORE_STMTS, CORE_CODE = 12000, 8192
 # the alignment's and the pairing's windows (`bridge-cert/align.py`, `core-mode/pair.py`), in instructions
 ALIGN_WIN = 4096
+# the hint bridge's checks (`bridge-cert/alloc.py`, `wit.py`): a function with a context of its own and more top-level
+# statements than this has its allocation checks and its witness, computed and jump cells' checks in two modules, not
+# one `bridge_chk%`
+BRIDGE_STMTS = 6500
 # the heap certificates' windows (`core-mode/heapwin.py`): a check estimated above `HEAP_BUDGET` thousand heartbeats is
 # windowed, each window estimated at most `HEAP_WIN` and at most `HEAP_ATOMS` atoms (the kernel's memory grows with the
 # atoms a window's pass and ghost check go through); a window's statements' share of its estimate at most
