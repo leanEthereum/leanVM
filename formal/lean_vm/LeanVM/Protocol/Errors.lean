@@ -27,17 +27,17 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- The verifier's oracle queries, at most, on every statement and proof: `12737` queries to
+/-- The verifier's oracle queries, at most, on every statement and proof: `12767` queries to
 Keccak-256 and Keccak-f together (the IV, the seed's
 permutation, the sponge's permutations, one per challenge and one per four absorbed scalars, and
 every Merkle hash of the openings), the bound the proof establishes over every admissible shape
 (`LeanVM.Protocol.Verifier.leanVmQueryBound`). The bound is not tight: it charges every WHIR
 opening at the largest commitment height, and bounds the bus depth, the table heights and the
 Keccak reduction's point by the window of the announced sizes. -/
-def verifierQueries : ℕ := 12737
+def verifierQueries : ℕ := 12767
 
 /-- The permutation calls of the verifier, at most, on every statement and proof: its
-`verifierQueries = 12737` queries, each a permutation or a Keccak-256 hash of at most
+`verifierQueries = 12767` queries, each a permutation or a Keccak-256 hash of at most
 `2^37 + 9` bytes (the IV's preimage: the `9`-byte version tag, then the bytecode, `16` words of `8`
 bytes per instruction, at most `2^30` instructions), which is at most `⌊(2^37 + 9) / 136⌋ + 1 ≤
 2^30` blocks, one permutation each. -/
@@ -52,9 +52,9 @@ noncomputable def rpmError (q : ℕ) : ℝ≥0∞ := (q ^ 2 : ℝ≥0∞) / 2 ^ 
 
 /-- The oracle queries of the honest prover and the verifier together, at most, at a fuel of `fuel`
 nonces per proof of work: the seed's hash and permutation, then per quarter of the program's cost
-(`leanVmCost = 50942`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
+(`leanVmCost = 51063`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
 queries each (`proverFactor`), and the verifier's `verifierQueries`. -/
-def completenessQueries (fuel : ℕ) : ℕ := 2 + verifierQueries + 50942 * (2 ^ 29 + 2 * fuel + 2)
+def completenessQueries (fuel : ℕ) : ℕ := 2 + verifierQueries + 51063 * (2 ^ 29 + 2 * fuel + 2)
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work, with two independent
 random functions: each of the queries of the honest prover and the verifier may complete a proof

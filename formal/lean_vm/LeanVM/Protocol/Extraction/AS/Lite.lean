@@ -84,14 +84,14 @@ theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length
 
 /-- The body's skeleton on the lite layout. -/
 def skBodyL (lay : LayoutLite) (ρ : ℕ) : List Op :=
-  skCommitStack lay.stackLog ρ lay.stackLanes ++
+  skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
       skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ ([.sample] ++ skWhir lay.stackLog ρ)
 
 /-- The body's skeleton before the opening's trace, on the lite layout. -/
 def skBodyHeadL (lay : LayoutLite) (ρ : ℕ) : List Op :=
-  skCommitStack lay.stackLog ρ lay.stackLanes ++
+  skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
       skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ [.sample]

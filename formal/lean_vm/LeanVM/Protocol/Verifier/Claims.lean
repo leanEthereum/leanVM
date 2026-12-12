@@ -105,6 +105,7 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
     (publicInput : Digest256) : VerifierProgram Unit := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   commitStack layout.stackLog logInverseRate layout.stackLanes
+  let ood ← readOod layout.stackLog
   let bus ← verifyBusBalance layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
@@ -112,7 +113,7 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
   let (claims, point, slices) ← keccakPhaseClaims layout claims
   let (target, weight) ← ringSwitch point slices
   verifyStackedOpening layout.stackLog logInverseRate
-    (ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout))
+    (ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood])
   ev layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ## Every value a program returns -/
@@ -656,6 +657,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   simp only [VerifierProgram.bind_eq]
   refine bind_congr (Q := fun x ↦ LayoutOk x.1) (fun x hl ↦ ?_) _ (allRet_readSizes bytecode)
   refine bind_congr (Q := fun _ ↦ True) (fun _ _ ↦ ?_) _ (allRet_true _)
+  refine bind_congr (Q := fun _ ↦ True) (fun ood _ ↦ ?_) _ (allRet_true _)
   refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance x.1)
   rw [tablePhaseClaims_eq, VerifierProgram.bind_assoc]
   refine bind_congr (fun rows hr ↦ ?_) _ (allRet_tablePhase hl hb)

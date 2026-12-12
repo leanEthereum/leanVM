@@ -114,7 +114,7 @@ theorem skel_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List St
 
 /-- The skeleton of the verifier's body at a layout and a rate. -/
 def skBodyFull (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
     skRing ++ ([.sample] ++ skWhirFull layout.stackLog ρ)
 
 /-- **The verifier's body's skeleton**, fixed by the layout and the rate, the bytecode's value
@@ -124,7 +124,7 @@ theorem skel_veBodyG (ev : List K → List E → E → VerifierProgram Unit)
     (ρ : ℕ) : SkelP (veBodyG ev pd layout ρ) (skBodyFull layout ρ) fun _ ↦ True := by
   unfold veBodyG
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_commitStack _ _ _).bind fun _ _ ↦
+  exact ((skel_commitStack _ _ _).bind fun _ _ ↦ (skel_readOod _).bind fun _ _ ↦
     (skel_frontProg ev hev layout pd).bind fun r _ ↦ (skel_ringSwitch _ _).bind fun y _ ↦
     skel_verifyStackedOpeningG _ _ _).mono (by simp [skBodyFull, List.append_assoc]) fun _ h ↦ h
 

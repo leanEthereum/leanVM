@@ -214,10 +214,11 @@ after the bus phase, returning the opening's trace. -/
 def veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram Whir.Sound.WhirTrace := do
   commitStack layout.stackLog ρ layout.stackLanes
+  let ood ← readOod layout.stackLog
   let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   Whir.Sound.verifyStackedOpeningG layout.stackLog ρ
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout))
+    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
 
 /-! ## Moves of the claim-list phases -/
 
@@ -313,34 +314,40 @@ def RootDoom (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (cs : List (ℕ × �
 def WordShape (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) (h : List Ev) : Prop :=
   firstWordC (commits h) = some W ∧ O.ShapeOK₀ (μs prog s) ρ (commits h)
 
-/-- **The bad candidates** of the root's word: the front phases face all of them, the root being
-list binding. -/
-abbrev badCands (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ) (W : Word) :
+/-- The candidate left by the OOD sample. -/
+abbrev left (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) (z : List E) (y : E) :
     Set (Column (μs prog s)) :=
-  cands₀ O prog s ρ W ∩ {q | badOf prog input s q}
+  oodCands (cands₀ O prog s ρ W) z y
 
-theorem badCands_finite (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) :
-    (badCands O prog input s ρ W).Finite :=
-  (O.candidates_finite W hadm).subset Set.inter_subset_left
+/-- The candidate left by the OOD sample, if it is bad. -/
+abbrev leftBad (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ) (W : Word)
+    (z : List E) (y : E) : Set (Column (μs prog s)) :=
+  left O prog s ρ W z y ∩ {q | badOf prog input s q}
 
-theorem badCands_ncard_le (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) :
-    (badCands O prog input s ρ W).ncard ≤ O.listMax₀ (μs prog s) ρ :=
-  (Set.ncard_le_ncard Set.inter_subset_left (O.candidates_finite W hadm)).trans
-    (O.card_candidates_le W hadm)
+theorem leftBad_finite (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E) :
+    (leftBad O prog input s ρ W z y).Finite :=
+  ((O.candidates_finite W hadm).subset (oodCands_subset _ z y)).subset Set.inter_subset_left
+
+theorem leftBad_ncard_le (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E) :
+    (leftBad O prog input s ρ W z y).ncard ≤ 1 :=
+  (Set.ncard_le_ncard Set.inter_subset_left
+    ((O.candidates_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
 
 /-- The ring claim's reading on a candidate. -/
 def ringRC (prog : LeanIsaProgram) (s : Sizes) (r : E × (List E → E)) (q : Column (μs prog s)) :
     Prop :=
   StackClaim.Holds (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2) q
 
-/-- The opening's claims. -/
-def openClaims (layout : Verifier.Layout) (cl : List Verifier.ColumnClaim) (y : E × (List E → E)) :
-    List StackClaim :=
-  ringSwitchClaim layout y.1 y.2 :: cl.map (·.stackClaim layout)
+/-- The opening's claims: the ring claim, the column claims, the OOD claim last. -/
+def openClaims (layout : Verifier.Layout) (cl : List Verifier.ColumnClaim) (y : E × (List E → E))
+    (ood : StackClaim) : List StackClaim :=
+  ringSwitchClaim layout y.1 y.2 :: cl.map (·.stackClaim layout) ++ [ood]
 
 theorem length_openClaims (layout : Verifier.Layout) (cl : List Verifier.ColumnClaim)
-    (y : E × (List E → E)) : (openClaims layout cl y).length = cl.length + 1 := by
-  simp only [openClaims, List.length_cons, List.length_map]
+    (y : E × (List E → E)) (ood : StackClaim) :
+    (openClaims layout cl y ood).length = cl.length + 2 := by
+  simp only [openClaims, List.cons_append, List.length_cons, List.length_append, List.length_map,
+    List.length_nil]
 
 /-- An accepting opening's trace is good from the bad stacks. -/
 abbrev goodTr (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ)
@@ -353,24 +360,29 @@ theorem eBatchOf_mono {J J' : ℕ} (h : J ≤ J') (L : ℕ) : eBatchOf J L ≤ e
   gcongr
 
 open Classical in
-/-- **The stacked opening**, from ring switching's postcondition on the bad candidates and the
-stack's word and shape: every bad candidate violates the ring claim or a column claim. -/
-noncomputable def openingPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word)
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ maxStackedClaims - 2) (r : E × (List E → E)) :
-    Spec (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ (openClaims (verifierLayout prog s) cl r))
-      (fun h ↦ (RingPost (badCands O prog input s ρ W)
+/-- **The stacked opening**, from ring switching's postcondition on the bad candidate left, the
+separation of the candidates and the stack's word and shape: the candidate left violates the ring
+claim or a column claim, every other the OOD claim (`exists_violated_of_ood`). -/
+noncomputable def openingPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E)
+    (y : E) (hsep : OodSep (cands₀ O prog s ρ W) z) (cl : List Verifier.ColumnClaim)
+    (hcl : cl.length ≤ maxStackedClaims - 2) (r : E × (List E → E)) :
+    Spec (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
+        (openClaims (verifierLayout prog s) cl r (oodClaim z y)))
+      (fun h ↦ (RingPost (leftBad O prog input s ρ W z y)
           (fun q ↦ ColumnClaimsHold (verifierLayout prog s) cl q) (ringRC prog s) r h ∧
           IsMultilinearFn (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2).1) ∧
         WordShape O prog s ρ W h)
       (goodTr O prog input s ρ) εmsg (eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) 0 :=
   if hq : IsMultilinearFn (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2).1 then
-    (O.stackedSpec hadm (openClaims (verifierLayout prog s) cl r)
+    (O.stackedSpec hadm (openClaims (verifierLayout prog s) cl r (oodClaim z y))
       (by rw [length_openClaims]; simp only [maxStackedClaims] at hcl ⊢; omega)
       (by
         intro c hc
-        simp only [openClaims, List.mem_cons, List.mem_map] at hc
-        rcases hc with rfl | ⟨c', -, rfl⟩
+        simp only [openClaims, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
+          List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | ⟨c', -, rfl⟩ | rfl
         · exact O.multiaffine_of_multilinear hq
+        · exact isMultiaffine_eqEval_any O _ _
         · exact isMultiaffine_eqEval_any O _ _) (badOf prog input s)).mono
       (fun h hp ↦ by
         obtain ⟨⟨hring, -⟩, hW, hshape⟩ := hp
@@ -381,11 +393,15 @@ noncomputable def openingPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word
           exact (Option.some.inj this).symm
         rw [hw]
         intro q hq' hbad
-        by_contra hall
-        push Not at hall
-        exact hring q ⟨hq', hbad⟩
-          ⟨fun c hc ↦ hall _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc)),
-            hall _ List.mem_cons_self⟩)
+        have hv := exists_violated_of_ood
+          (hsep.mono (Set.inter_subset_left (t := {q | badOf prog input s q})))
+          (ringSwitchClaim (verifierLayout prog s) r.1 r.2 ::
+            cl.map (·.stackClaim (verifierLayout prog s)))
+          (fun q hq hall ↦ hring q
+            ⟨mem_oodCands_of_sep hsep hq.1.1 hq.2.1, hq.1.2⟩
+            ⟨fun c hc ↦ hall _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc)),
+              hall _ List.mem_cons_self⟩) q ⟨hq', hbad⟩
+        simpa only [openClaims, List.cons_append] using hv)
       (fun _ _ h ↦ h) le_rfl
       (eBatchOf_mono (by rw [length_openClaims]; simp only [maxStackedClaims] at hcl ⊢; omega) _)
       le_rfl
@@ -410,35 +426,33 @@ theorem ringSwitch_multilinear (layout : Verifier.Layout) (point sv : List E) :
   subst hcs
   exact isMultilinearFn_ringSwitchClaim layout t point cs
 
-/-- The lead of ring switching and the opening's `λ`, one group: `L₀ · 2/|E|` for the ring's
-challenges, `(maxStackedClaims − 1)·L₀/|E|` for `λ`. -/
+/-- The lead of ring switching and the opening's `λ`, one group: `2/|E|` for the ring's challenges
+on the one candidate left, `(maxStackedClaims − 1)·L₀/|E|` for `λ` on level 0's list. -/
 noncomputable def ringLead (L : ℕ) : ℝ≥0∞ :=
-  (L : ℝ≥0∞) * (2 / Fintype.card E) + eBatchOf maxStackedClaims L
+  ((1 : ℕ) : ℝ≥0∞) * (2 / Fintype.card E) + eBatchOf maxStackedClaims L
 
 /-- **The ring's group with the opening's `λ` is within `2^-128`** (`lambda_row`). -/
 theorem ringLead_le (hadm : Whir.Admissible (μs prog s) ρ) :
     ringLead (O.listMax₀ (μs prog s) ρ) ≤ εmsg := by
   have hrow := O.lambda_row hadm
   have hsum : ringLead (O.listMax₀ (μs prog s) ρ) =
-      ((2 * O.listMax₀ (μs prog s) ρ + (maxStackedClaims - 1) * O.listMax₀ (μs prog s) ρ : ℕ) :
-        ℝ≥0∞) / Fintype.card E := by
-    rw [ringLead, eBatchOf, ← mul_div_assoc, ENNReal.div_add_div_same]
-    refine congrArg (· / (Fintype.card E : ℝ≥0∞)) ?_
-    push_cast
-    ring
+      ((2 + (maxStackedClaims - 1) * O.listMax₀ (μs prog s) ρ : ℕ) : ℝ≥0∞) / Fintype.card E := by
+    rw [ringLead, eBatchOf, Nat.cast_one, one_mul, ENNReal.div_add_div_same, Nat.cast_add,
+      Nat.cast_ofNat]
   rw [hsum]
-  refine le_εmsg_of_le (le_trans ?_ hrow)
-  simp only [maxStackedClaims]
+  refine le_εmsg_of_le ?_
+  simp only [maxStackedClaims] at hrow ⊢
   omega
 
 open Classical in
 /-- **Ring switching, then the stacked opening**, for the front phases' result `r`, the ring's
 group and `λ` its lead. -/
-noncomputable def ringPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word)
-    (r : List Verifier.ColumnClaim × List E × List E) :
+noncomputable def ringPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E)
+    (hsep : OodSep (cands₀ O prog s ρ W) z) (r : List Verifier.ColumnClaim × List E × List E) :
     Spec ((ringSwitch r.2.1 r.2.2).bind fun y' ↦
-        Whir.Sound.verifyStackedOpeningG (μs prog s) ρ (openClaims (verifierLayout prog s) r.1 y'))
-      (fun h ↦ FrontPost prog s (badCands O prog input s ρ W) r h ∧ WordShape O prog s ρ W h)
+        Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
+          (openClaims (verifierLayout prog s) r.1 y' (oodClaim z y)))
+      (fun h ↦ FrontPost prog s (leftBad O prog input s ρ W z y) r h ∧ WordShape O prog s ρ W h)
       (goodTr O prog input s ρ) εmsg (ringLead (O.listMax₀ (μs prog s) ρ)) 0 :=
   if hr : r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 then
     have hsv : List.ofFn (fun i : Fin 64 ↦ r.2.2.getD i 0) = r.2.2 := by
@@ -447,49 +461,42 @@ noncomputable def ringPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word)
       rw [List.getElem_ofFn]
       simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
     (Spec.frame (Spec.retInv
-      ((ringSpec (badCands O prog input s ρ W)
+      ((ringSpec (leftBad O prog input s ρ W z y)
         (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q)
         (fun q i ↦ sliceExt (s.τ 5) (qkAt (qkOff prog s) q) r.2.1 i) (fun i ↦ r.2.2.getD i 0)
         (ringRC prog s) (ringClaimBad_stack (ringLayoutHyp_verifierLayout prog s) hr.1 _)
-        (badCands_finite O hadm W) (badCands_ncard_le O hadm W)
-        (by
-          have h2 : (O.listMax₀ (μs prog s) ρ : ℝ≥0∞) * (2 / Fintype.card E) =
-              ((2 * O.listMax₀ (μs prog s) ρ : ℕ) : ℝ≥0∞) / Fintype.card E := by
-            rw [← mul_div_assoc]
-            refine congrArg (· / (Fintype.card E : ℝ≥0∞)) ?_
-            push_cast
-            ring
-          rw [h2]
-          exact div_card_lt_one (le_trans (Nat.mul_le_mul_left 2 (O.listMax₀_le hadm)) (by norm_num)))
+        (leftBad_finite O hadm W z y) (leftBad_ncard_le O hadm W z y)
+        (by simpa using div_card_lt_one (N := 2) (by norm_num))
         (εmax := εmsg) (T := eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ))).congr
         (by rw [hsv]))
       _ (ringSwitch_multilinear (verifierLayout prog s) r.2.1 r.2.2))
       (WordShape O prog s ρ W) (fun h₀ l hl hJ ↦
         ⟨keep_commits (moves_ringSwitch r.2.1 r.2.2) (fun cs ↦ firstWordC cs = some W) h₀ l hl hJ.1,
           keep_commits (moves_ringSwitch r.2.1 r.2.2) (O.ShapeOK₀ (μs prog s) ρ) h₀ l hl hJ.2⟩)
-      ).mono (Pre' := fun h ↦ FrontPost prog s (badCands O prog input s ρ W) r h ∧
+      ).mono (Pre' := fun h ↦ FrontPost prog s (leftBad O prog input s ρ W z y) r h ∧
         WordShape O prog s ρ W h)
       (fun h hp ↦ ⟨fun q hq hG ↦ hp.1.2.2.2 q hq ⟨hG.1, fun i ↦ congrFun hG.2 i⟩, hp.2⟩)
       (fun _ _ h ↦ h) le_rfl le_rfl le_rfl |>.bind' fun y' ↦
-      openingPart O hadm W r.1 hr.2.2 y'
+      openingPart O hadm W z y hsep r.1 hr.2.2 y'
   else Spec.dead.mono (fun _ hp ↦ hr ⟨hp.1.1, hp.1.2.1, hp.1.2.2.1⟩) (fun _ _ h ↦ h) le_rfl
     le_rfl le_rfl
 
 open Classical in
-/-- **The front phases, ring switching and the opening**, on the root's word `W`, against all its
-bad candidates. -/
-noncomputable def afterRootPart (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
-    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) :
+/-- **The front phases, ring switching and the opening**, on the bad candidate the OOD sample
+left. -/
+noncomputable def afterOodPart (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E)
+    (hsep : OodSep (cands₀ O prog s ρ W) z) :
     Spec (frontProg ev (verifierLayout prog s) pd >>= fun r ↦ match r with
         | (claims, keccakPoint, keccakSlices) => ringSwitch keccakPoint keccakSlices >>= fun y' ↦
           match y' with
           | (ringTarget, ringWeight) => Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
             (ringSwitchClaim (verifierLayout prog s) ringTarget ringWeight ::
-              claims.map (·.stackClaim (verifierLayout prog s))))
+              claims.map (·.stackClaim (verifierLayout prog s)) ++ [oodClaim z y]))
       (WordShape O prog s ρ W) (goodTr O prog input s ρ) εmsg εmsg 0 :=
-  (Spec.frame (F.frontSpec s ρ hs hadm (badCands O prog input s ρ W)
-      (badCands_finite O hadm W)
-      ((badCands_ncard_le O hadm W).trans (O.listMax₀_le hadm)) (ringLead_le O hadm))
+  (Spec.frame (F.frontSpec s ρ hs hadm (leftBad O prog input s ρ W z y)
+      (leftBad_finite O hadm W z y) ((leftBad_ncard_le O hadm W z y).trans (by norm_num))
+      (ringLead_le O hadm))
     (WordShape O prog s ρ W) (fun h₀ l hl hJ ↦
       ⟨keep_commits (moves_frontProg hev _ pd) (fun cs ↦ firstWordC cs = some W) h₀ l hl hJ.1,
         keep_commits (moves_frontProg hev _ pd) (O.ShapeOK₀ (μs prog s) ρ) h₀ l hl hJ.2⟩)).mono
@@ -497,7 +504,34 @@ noncomputable def afterRootPart (hev : ∀ w p v, Moves G64 False (fun _ ↦ Tru
     (fun _ hp ↦ ⟨⟨⟨W, hp.1⟩, fun q hq ↦ hq.2⟩, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl |>.bind'
     fun r ↦ by
       obtain ⟨claims, keccakPoint, keccakSlices⟩ := r
-      exact (ringPart O hadm W (claims, keccakPoint, keccakSlices)).congr (by congr 1)
+      exact (ringPart O hadm W z y hsep (claims, keccakPoint, keccakSlices)).congr (by congr 1)
+
+open Classical in
+/-- **After the OOD sample**: the claim it returned, the separation of the candidates at its point,
+and the root's doom. -/
+noncomputable def oodThen (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) (ood : StackClaim) :
+    Spec (frontProg ev (verifierLayout prog s) pd >>= fun r ↦ match r with
+        | (claims, keccakPoint, keccakSlices) => ringSwitch keccakPoint keccakSlices >>= fun y' ↦
+          match y' with
+          | (ringTarget, ringWeight) => Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
+            (ringSwitchClaim (verifierLayout prog s) ringTarget ringWeight ::
+              claims.map (·.stackClaim (verifierLayout prog s)) ++ [ood]))
+      (OodPost (firstCands (μs prog s) ρ (O.thr₀ (μs prog s) ρ)) (RootDoom O prog s ρ) ood)
+      (goodTr O prog input s ρ) εmsg εmsg 0 :=
+  (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
+      OodSep (cands₀ O prog s ρ i.1) i.2.1 ∧ WordShape O prog s ρ i.1 h) fun i ↦
+    if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (cands₀ O prog s ρ i.1) i.2.1 then
+      (afterOodPart O F hev hs hadm i.1 i.2.1 i.2.2 hc.2).congr (by rw [hc.1]) |>.mono
+        (fun _ hp ↦ hp.2.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+    else Spec.dead.mono (fun _ hp ↦ hc ⟨hp.1, hp.2.1⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
+    (fun h hp ↦ by
+      obtain ⟨z, y, hood, -, ⟨hshape, W, hW⟩, hsep⟩ := hp
+      have hc : firstCands (μs prog s) ρ (O.thr₀ (μs prog s) ρ) (commits h) = cands₀ O prog s ρ W :=
+        firstCands_eq hW
+      rw [hc] at hsep
+      exact ⟨(W, z, y), hood, hsep, hW, hshape⟩)
+    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-- The stack has at least one variable. -/
 theorem μs_ne_zero (hadm : Whir.Admissible (μs prog s) ρ) : μs prog s ≠ 0 := by
@@ -505,20 +539,20 @@ theorem μs_ne_zero (hadm : Whir.Admissible (μs prog s) ρ) : μs prog s ≠ 0 
   simp only [Whir.minLogStack] at this
   omega
 
-/-- **`verify_execution` after the announced sizes, at admissible sizes**: the stack's root, then
-`afterRootPart` on its word. -/
+/-- **`verify_execution` after the announced sizes, at admissible sizes**: the stack's root, its OOD
+sample, then `oodThen`. -/
 noncomputable def realSpec (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
     (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
     Spec (veBodyG ev pd (verifierLayout prog s) ρ) (fun _ ↦ False) (goodTr O prog input s ρ) εmsg
       0 0 :=
   (commitSpec (fun _ h ↦ RootDoom O prog s ρ (commits h)) (μs prog s) ρ
-      (verifierLayout prog s).stackLanes (le_refl εmsg)).bind' fun _ ↦
-    (Spec.exPre (ι := Word) (Pre := fun W h ↦ WordShape O prog s ρ W h) fun W ↦
-      afterRootPart O F hev hs hadm W).mono
-      (fun h hp ↦ by
-        obtain ⟨hshape, W, hW⟩ := hp
-        exact ⟨W, hW, hshape⟩)
-      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+      (verifierLayout prog s).stackLanes
+      (Front.oodError_le (O.listMax₀_le hadm) hadm.2.1)).bind' fun _ ↦
+    (commitOodSpec (A := O.thr₀) (μs_ne_zero hadm)
+        (fun W ↦ ⟨O.candidates_finite W hadm, O.card_candidates_le W hadm⟩)
+        (RootDoom O prog s ρ) (Front.oodError_lt_one (O.listMax₀_le hadm) hadm.2.1)
+        (le_refl εmsg)).bind' fun ood ↦
+      oodThen O F hev hs hadm ood
 
 end Phases
 
@@ -581,29 +615,32 @@ end Whole
 
 /-! ## The bytecode check, early and last -/
 
-/-- `verify_execution` up to the bus phase: the announced value and the bus's result. -/
-def vePre (bytecode : List K) : VerifierProgram ((Verifier.Layout × ℕ) × BusResult) := do
+/-- `verify_execution` up to the bus phase: the announced value, the OOD claim and the bus's
+result. -/
+def vePre (bytecode : List K) :
+    VerifierProgram ((Verifier.Layout × ℕ) × StackClaim × BusResult) := do
   let a ← readAnnouncedSizes bytecode
   commitStack a.1.stackLog a.2 a.1.stackLanes
+  let ood ← readOod a.1.stackLog
   let bus ← verifyBusBalance a.1
-  return (a, bus)
+  return (a, ood, bus)
 
 /-- `verify_execution` after the bus phase, the opening returning its trace. -/
-def veRestG (pd : Digest256) (x : (Verifier.Layout × ℕ) × BusResult) :
+def veRestG (pd : Digest256) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
     VerifierProgram Whir.Sound.WhirTrace := do
-  let claims ← tablePhaseClaims x.1.1 x.2
+  let claims ← tablePhaseClaims x.1.1 x.2.2
   let publicClaims ← publicInputPhase x.1.1 pd
   let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims x.1.1 (claims ++ publicClaims)
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   Whir.Sound.verifyStackedOpeningG x.1.1.stackLog x.1.2
-    (ringSwitchClaim x.1.1 ringTarget ringWeight :: claims.map (·.stackClaim x.1.1))
+    (ringSwitchClaim x.1.1 ringTarget ringWeight :: claims.map (·.stackClaim x.1.1) ++ [x.2.1])
 
 /-- The bus's bytecode claim, checked by `ev`. -/
 def veCheck (ev : List K → List E → E → VerifierProgram Unit)
-    (x : (Verifier.Layout × ℕ) × BusResult) : VerifierProgram Unit :=
-  ev x.1.1.bytecode x.2.bytecodePoint x.2.bytecodeValue
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) : VerifierProgram Unit :=
+  ev x.1.1.bytecode x.2.2.bytecodePoint x.2.2.bytecodeValue
 
-theorem vePre_ne_ret (bytecode : List K) (x : (Verifier.Layout × ℕ) × BusResult) :
+theorem vePre_ne_ret (bytecode : List K) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
     vePre bytecode ≠ .ret x := by
   intro h
   obtain ⟨a, ha, -⟩ := bind_eq_ret_iff h
@@ -711,7 +748,7 @@ theorem leanVmVerifierProgram_eq (bytecode : List K) (pd : Digest256) :
 /-- **The check moved last** changes the verifier after the bus phase only where it fails, to a
 continuation that never returns. -/
 theorem leanVmVerifierProgram_cont (pd : Digest256)
-    (x : (Verifier.Layout × ℕ) × BusResult) :
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
     ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
         VerifierProgram.ret true) =
       ((veCheck computedBytecodeValue x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
