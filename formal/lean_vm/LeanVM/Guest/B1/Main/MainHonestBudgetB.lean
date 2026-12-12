@@ -62,7 +62,6 @@ end LeanVM.Guest.B1.Main
 # `aggregate_claims` on an honest run
 
 `hkids_words`: `main`'s words hold each child's words where `aggregate_claims` reads them.
-`hLmain_winTabs`: they hold the grind's window tables.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -103,22 +102,6 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
     rwa [loadHolds_mul_gen_pow, Nat.add_zero] at this
   · have := p6 1 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow] at this
-
-/-- **`main`'s words hold the bit windows at `tabs`**, the exponent table's window section. -/
-theorem hLmain_winTabs {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
-    WinTabs rd (hm fs fp iv s w).tabsW := by
-  rw [hm_tabsW, hTab, pow_add]
-  exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM et_mem)).2.1
-
-/-- **`main`'s words hold the bit windows' words at `tabs`**, in the exponent table's entry. -/
-theorem hLmain_tabsIn : ∀ e < 2 ^ 11, ∃ i,
-    ((hm fs fp iv s w).tabsW * gen ^ e).limb 0 * addressOfIndex 0 =
-      addressOfIndex i ∧ B1.Main.RegionL (hLmain fs fp iv s w) i := by
-  intro e he
-  refine ⟨etB fs (mK0 (hData iv s w) fs fp) + (winTabAt + e + 0), ?_,
-    Da.regionL_of_mem et_mem (by rw [length_expTabAllWords]; simp only [winTabAt]; omega)⟩
-  rw [hm_tabsW, hTab, ← pow_add, Da.limb0_gen_pow_mul]
-  exact congrArg _ (by omega)
 
 end
 end LeanVM.Guest.B1.Main
@@ -169,7 +152,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
     (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
-    (fun rd _ hM => hLmain_winTabs fs fp hM) (hLmain_tabsIn fs fp) hdst
+    hdst
   exact this.lowMono (by norm_num)
 
 end
