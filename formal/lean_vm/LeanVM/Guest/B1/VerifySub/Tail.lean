@@ -46,6 +46,7 @@ theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
 /-- The cursor's offset past the eleven words read before the bus. -/
 theorem word_2048 : word 2048 0 = gen ^ 11 := by
   rw [word_eOfNat, gen_pow_eq_eOfNat (by norm_num)]
+  norm_num
 
 /-- Each index factor's word is the square of the one before. -/
 theorem vsIdxWords_sq : ∀ t < 33, K.ofBits (vsIdxWords.getD (t + 1) 0) =
@@ -82,7 +83,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
   rw [Tables.tb_holdsList_range_flatten 34 _ (fun _ ↦ rfl)] at h
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, vsLd, vsConst, vsMul, vsAdd,
     Atom.Holds, true_and, and_true] at h
-  obtain ⟨c656, m657, cG, hidx, cT, l704, c708, a709, c710, hloop, c712, m713, cC, cK, hn⟩ := h
+  obtain ⟨c656, m657, cG, hidx, cT, l704, c708, a709, c710, -, hloop, c712, m713, cC, cK, hn⟩ := h
   refine ⟨by rw [m657, c656, word_2048], cG, fun t ht ↦ ?_, cT, l704, by rw [a709, c708, word_one],
     by rw [c710, word_one], fun h0 ↦ by simpa using hloop h0, by rw [m713, c712, vsOutWord_eq], cC,
     cK, hn⟩
@@ -117,6 +118,8 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
   obtain ⟨ha, c2103, m2104, ⟨j, hj, hj338, hc⟩, cT, hz, hb, l701, hr⟩ := h
   have h2104 : σ (.n 2104) = σ (.n 4) * gen ^ winTabAt := by rw [m2104, c2103, vsWinWord_eq]
   -- the size's arm
+  have hlen : vsOpenNames.length = 11 := by rw [vsOpenNames_eq]; simp [Whir.openNames]
+  have hM : Whir.minOpenLog = 20 := rfl
   have hjc : j = m - Whir.minOpenLog := by
     rw [h338] at hj338
     exact (gen_pow_inj (by omega) (by omega) (by rw [hj338, gen_pow_eq_ofK])).symm
