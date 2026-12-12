@@ -69,14 +69,14 @@ def stop : ℕ := word + case + body + call 3 + closure cap
 /-- `K`'s product, a call of the compiled product. -/
 def kmul : ℕ := kMul + body + call 2
 
-/-- `E`'s sum: four limbs read, two `xor`s, the pair. -/
-def eAdd : ℕ := 4 * field + 2 * word + ctor 2
+/-- `E`'s sum: six limbs read, three `xor`s, the triple. -/
+def eAdd : ℕ := 6 * field + 3 * word + ctor 3
 
-/-- `E`'s product: four limbs read, five products in `K`, three sums, the `let`s, the pair. -/
-def eMul : ℕ := 4 * field + 5 * kmul + 3 * word + 5 * letIn + ctor 2
+/-- `E`'s product: six limbs read, nine products in `K`, eight sums, the `let`s, the triple. -/
+def eMul : ℕ := 6 * field + 9 * kmul + 8 * word + 8 * letIn + ctor 3
 
-/-- `E`'s equality: the limbs compared, the conjunction. -/
-def eEq : ℕ := 4 * field + 3 * word + case
+/-- `E`'s equality: the limbs compared, the conjunctions. -/
+def eEq : ℕ := 6 * field + 5 * word + case
 
 /-- The inverse in `K` (Itoh-Tsujii): at most `72` rounds of a product and a loop's round. -/
 def kInv : ℕ := 72 * (kmul + step)
@@ -178,7 +178,7 @@ theorem ofFn_mono {n n' c c' : ℕ} (hn : n ≤ n') (hc : c ≤ c') : ofFn n c �
 
 /-- The kit at `A = 3`. -/
 theorem kit_eq : word = 22 ∧ arrGet = 41 ∧ lam = 223 ∧ natCase = 85 ∧ step = 439 ∧ stop = 249 ∧
-    kmul = 214 ∧ eAdd = 153 ∧ eMul = 1305 ∧ eEq = 167 ∧ kInv = 47016 ∧ testBit = 136 ∧
+    kmul = 214 ∧ eAdd = 223 ∧ eMul = 2355 ∧ eEq = 247 ∧ kInv = 47016 ∧ testBit = 136 ∧
     get = 63 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
