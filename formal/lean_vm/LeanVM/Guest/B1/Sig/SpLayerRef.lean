@@ -27,9 +27,10 @@ key on the slot `(m0, m1)` the hash below wrote.
   table (`byte_value`); the counter slot is `[counter + 2^32, 0]`, the padding byte at slot byte 4.
 * The encoding's row hashes the signed slot and the counter slot into `enc` (`place_0`).
 * The key's grid `stream` is hinted but its first cell, `y·lane` with `lane` in `K`.
-* The 36 digits are hinted in the exponent, range checked below `16`, and dispatched one at a time
-  (`sp_digit`): chain `i` from its digit to its end (`wotsChain`), the digit folded into the product
-  in the exponent and into the encoding's nibble. The encoding's two cells are the nibbles, the
+* The 36 digits are hinted in the exponent, then every chain's start (`starts`), the digits range
+  checked below `16` and dispatched one at a time (`sp_digit`): chain `i` from its digit to its end
+  (`wotsChain`) from its start `starts[2 i..2 i + 2]`, the digit folded into the product in the
+  exponent and into the encoding's nibble. The encoding's two cells are the nibbles, the
   product the target sum.
 * The key's blocks (`spKey`): block `0` the even row over `EP0`, `tpk` and the grid's first seven
   cells; block `b` the grid's nine cells from `17 b / 2 - 2` XORed into the previous state's rate,
@@ -134,9 +135,13 @@ def slProdTerm (i v : ℕ) : Tm LName :=
   else if v = 0 then lv (.prod (i - 1))
   else .mul (lv (.prod (i - 1))) (gk v)
 
+/-- Chain `i`'s slot cell `u` in arm `v`: its start `starts[2 i + u]` at `u = 0, 1`, then each
+step's fresh slot. -/
+def slSlot (i v u : ℕ) : Tm LName := if u < 2 then lv (.start (2 * i + u)) else lv (.cv i v u)
+
 /-- **Arm `v` of digit `i`** (`sp_digit`): chain `i` from `v`, then the encoding and the product. -/
 def slDigit (i v : ℕ) : List (Cmd LName) :=
-  wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i v u)) slSt i v spSteps ++
+  wotsChain (lv .c0) (slT 0) (slSlot i v) slSt i v spSteps ++
     [.eq (lv (.encd i)) (slEncTerm i v), .eq (lv (.prod i)) (slProdTerm i v)]
 
 /-- The digits' dispatches, then the encoding's cells and the target sum. -/

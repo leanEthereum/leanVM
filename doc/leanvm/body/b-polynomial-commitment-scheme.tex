@@ -15,6 +15,7 @@ $\nlev$        & $r$          & number of levels\\
 $\ell_i$       & $\ell_i$, $\nu$ & fold factor, and the interleaving exponent\\
 $\rate_i$      & $\rho_i$     & code rate\\
 $\rexp_i$      & $R_i$        & rate exponent, $\rate_i=2^{-\rexp_i}$\\
+$\rrate_i$     & $\rho_i$ in \cite{BCHKS25} & reduced rate, $\rrate_i=(2^{\kappa_i}-1)/\blen_i$\\
 $\rad_i$       & $\gamma_i$   & proximity radius\\
 $\slack_i$     & $\eta_i$     & Johnson slack\\
 $\mcapar$      & $\theta$     & MCA parameter (denoted $m$ in \cite{BCHKS25})\\
@@ -47,7 +48,7 @@ $\mpoly$       & $P$          & message polynomial ($P_i$ is a committed column)
 
 \subsubsection{Codes, interleaving, and list decoding}\label{sec:codes}
 
-We use the Reed-Solomon code $\RS[\E,\dom,\kdim]$ of Definition~\ref{def:rs-code}, with $|\dom|=\blen$, dimension $\kdim=2^\kappa$, and rate $\rate=\kdim/\blen$. Messages are indexed by $\cube{\kappa}$; the linear encoder $\Enc$ of \S\ref{sec:binary-rs} maps them onto the code and preserves $\K$-valued words.
+We use the Reed-Solomon code $\RS[\E,\dom,\kdim]$ of Definition~\ref{def:rs-code}, with $|\dom|=\blen$, dimension $\kdim=2^\kappa$, and rate $\rate=\kdim/\blen$. Two distinct codewords agree on at most $\kdim-1$ points, so the list bounds use the \emph{reduced rate} $\rrate:=(\kdim-1)/\blen$. Messages are indexed by $\cube{\kappa}$; the linear encoder $\Enc$ of \S\ref{sec:binary-rs} maps them onto the code and preserves $\K$-valued words.
 
 \begin{definition}[Interleaved words, lists, folds]\label{def:interleaved}
 An \emph{interleaved word} is a matrix $\orc \in \E^{\cube{\ell} \times \dom}$, of $2^\ell$ \emph{lanes}; it is an \emph{interleaved codeword} if every lane $\orc[u, \cdot]$ is a codeword $(u \in \cube{\ell})$. $\orc$ \emph{agrees} with an interleaved codeword $U$ on $\aset \subseteq \dom$ if $\orc[u,x] = U[u,x]$ for all $u \in \cube{\ell}$ and all $x \in \aset$; it is \emph{$\rad$-close} to $U$ if they agree on some $\aset$ with $|\aset| \ge (1-\rad)\blen$; and $\lst_\rad(\orc)$ is the set of interleaved codewords $\rad$-close to $\orc$. A single word \emph{agrees with the code} on $\aset$ if some codeword equals it there, and $\orc$ \emph{agrees with the interleaved code} on $\aset$ if some interleaved codeword equals its lanes there. An interleaved codeword $U$ \emph{decodes} to the multilinear $g_U : \cube{\ell + \kappa} \to \E$ with $U[u, \cdot] = \Enc(g_U(u, \cdot))$; distinct $U$ decode to distinct $g_U$, hence distinct $\mle{g_U}$. For $\fc \in \E^{j}$, $j \le \ell$, the \emph{fold} $\orc_\fc \in \E^{\cube{\ell - j} \times \dom}$ is $\orc_\fc[u, x] := \sum_{\iota \in \cube{j}} \eq(\fc, \iota)\, \orc[(\iota, u), x]$ (for $j = \ell$, a single word in $\E^{\dom}$).
@@ -58,7 +59,7 @@ If $U$ is an interleaved codeword then so is $U_\fc$, with $\mle{g_{U_\fc}} = \m
 \end{fact}
 
 \begin{theorem}[Johnson bound]\label{thm:johnson-interleaved}
-For every interleaved word $\orc$ of $\RS[\E,\dom,2^\kappa]$ (rate $\rate$) and every $\slack \in (0, 1-\sqrt{\rate})$: $\ |\lst_{1-\sqrt{\rate}-\slack}(\orc)| \le \frac{1}{2\slack\sqrt{\rate}}$ (\S\ref{app:johnson} proves it).
+For every interleaved word $\orc$ of $\RS[\E,\dom,2^\kappa]$ (reduced rate $\rrate$) and every $\slack \in (0, 1-\sqrt{\rrate})$: $\ |\lst_{1-\sqrt{\rrate}-\slack}(\orc)| \le \frac{1}{2\slack\sqrt{\rrate}}$ (\S\ref{app:johnson} proves it).
 \end{theorem}
 
 \subsubsection{List binding}\label{sec:iopcs}
@@ -124,10 +125,10 @@ Fix a commitment $\mathsf{cm} = \orc^{(0)}$ and input claims $\{(W_t, c_t)\}_t$,
 \[
 \relopen \;:=\; \Bigl\{ \bigl(\orc^{(0)}, \{(W_t, c_t)\}_t\bigr) \;:\; \exists\, U \in \lst_{\rad_0}(\orc^{(0)}) \text{ with } \inner{W_t}{g_U} = c_t \text{ for all } t \Bigr\}.
 \]
-The commitment binds the prover to the list $\polyset_{\mathsf{cm}} := \{\mle{g_U} : U \in \lst_{\rad_0}(\orc^{(0)})\}$, of size at most $L_0 := \tfrac{1}{2\slack_0\sqrt{\rate_0}}$ for $\rad_0 = 1 - \sqrt{\rate_0} - \slack_0$, by the Johnson bound (Theorem~\ref{thm:johnson-interleaved}). The OOD sample narrows the list to one: it is fixed before $z_0$, so except with probability $\binom{L_0}{2}\nv_0/|\E|$ its members have pairwise distinct values at $z_0$ (Lemma~\ref{lem:ood}), and at most one of them, $U^\ast$, satisfies the OOD claim. The commitment and its OOD answer then determine at most one polynomial, $\mle{g_{U^\ast}}$: the PCS is binding ($L = 1$ in Definition~\ref{def:listbinding}). A protocol drawing its challenges after $\cood$ faces one candidate, so an error it would pay per candidate it pays once (\S\ref{sec:grinding}): the statement the opening receives lies outside $\relopen$ as soon as $U^\ast$, if it exists, violates one of the other input claims.
+The commitment binds the prover to the list $\polyset_{\mathsf{cm}} := \{\mle{g_U} : U \in \lst_{\rad_0}(\orc^{(0)})\}$, of size at most $L_0 := \tfrac{1}{2\slack_0\sqrt{\rrate_0}}$ for $\rad_0 = 1 - \sqrt{\rrate_0} - \slack_0$, by the Johnson bound (Theorem~\ref{thm:johnson-interleaved}). The OOD sample narrows the list to one: it is fixed before $z_0$, so except with probability $\binom{L_0}{2}\nv_0/|\E|$ its members have pairwise distinct values at $z_0$ (Lemma~\ref{lem:ood}), and at most one of them, $U^\ast$, satisfies the OOD claim. The commitment and its OOD answer then determine at most one polynomial, $\mle{g_{U^\ast}}$: the PCS is binding ($L = 1$ in Definition~\ref{def:listbinding}). A protocol drawing its challenges after $\cood$ faces one candidate, so an error it would pay per candidate it pays once (\S\ref{sec:grinding}): the statement the opening receives lies outside $\relopen$ as soon as $U^\ast$, if it exists, violates one of the other input claims.
 
 \begin{theorem}[RBR soundness]\label{thm:rbr}
-Suppose that for every level $i$: $\rad_i = 1 - \sqrt{\rate_i} - \slack_i$ with $\slack_i \in (0, 1-\sqrt{\rate_i})$, $L_i := \tfrac{1}{2\slack_i\sqrt{\rate_i}}$, and $\epsilon_i := \mcanumi{i}/|\E|$ is the mutual correlated agreement error of Theorem~\ref{thm:mca-johnson} below for $\mathcal{C}_i$ at radius $\rad_i$. Then Protocol~\ref{fig:protocol} is a binding PCS, its OOD challenge $z_0$ failing to separate the level-0 list with probability $\varepsilon^{\mathrm{ood}}_0$ below, and its opening phase for $\relopen$ has the following RBR soundness error at each verifier message:
+Suppose that for every level $i$, with $\rrate_i := (2^{\kappa_i}-1)/\blen_i$: $\rad_i = 1 - \sqrt{\rrate_i} - \slack_i$ with $\slack_i \in (0, 1-\sqrt{\rrate_i})$, $L_i := \tfrac{1}{2\slack_i\sqrt{\rrate_i}}$, and $\epsilon_i := \mcanumi{i}/|\E|$ is the mutual correlated agreement error of Theorem~\ref{thm:mca-johnson} below for $\mathcal{C}_i$ at radius $\rad_i$. Then Protocol~\ref{fig:protocol} is a binding PCS, its OOD challenge $z_0$ failing to separate the level-0 list with probability $\varepsilon^{\mathrm{ood}}_0$ below, and its opening phase for $\relopen$ has the following RBR soundness error at each verifier message:
 \[
 \begin{array}{llcl}
 \textnormal{OOD challenge of level } i \textnormal{ (} z_0 \textnormal{ for } i = 0\textnormal{)}: & \varepsilon^{\mathrm{ood}}_i &=& \dbinom{L_i}{2} \cdot \dfrac{\nv_i}{|\E|} , \\[2ex]
@@ -276,7 +277,7 @@ Both costs are thus proportional to $\nstack$, not to its next power of two. The
 \subsection{The Johnson bound}\label{app:johnson}
 %=====================================================================
 
-We prove Theorem~\ref{thm:johnson-interleaved} in its general form, for an arbitrary code. The interleaved codewords of $\RS[\E,\dom,\kdim]$ are such a code over $\Sigma=\E^{2^\ell}$: two distinct ones differ in some lane, and two distinct codewords agree on fewer than $\kdim=\rate\blen$ points.
+We prove Theorem~\ref{thm:johnson-interleaved} in its general form, for an arbitrary code. The interleaved codewords of $\RS[\E,\dom,\kdim]$ are such a code over $\Sigma=\E^{2^\ell}$: two distinct ones differ in some lane, and two distinct codewords agree on at most $\kdim-1=\rrate\blen$ points, so the theorem below with $\rrate$ for $\rate$ is Theorem~\ref{thm:johnson-interleaved}.
 
 \begin{theorem}[Johnson bound, agreement form]\label{thm:johnson-general}
 Let $\mathcal{C} \subseteq \Sigma^\blen$ be a code, over any alphabet $\Sigma$, in which two distinct codewords agree on at most $\rate \blen$ coordinates, and let $\slack \in (0, 1 - \sqrt{\rate})$. Then every word $\mathbf{c} \in \Sigma^\blen$ has at most $\tfrac{1}{2\slack\sqrt{\rate}}$ codewords agreeing with it on at least $(\sqrt{\rate} + \slack)\, \blen$ coordinates.
