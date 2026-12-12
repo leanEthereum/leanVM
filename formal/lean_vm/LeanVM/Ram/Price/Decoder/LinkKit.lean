@@ -18,8 +18,7 @@ The tactics and the small bounds every link of the decoder's prices uses:
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
-* a digest of two cells (`digestOfCells_le`) or of two halves
-  (`digestFromHalves_le`).
+* a digest of two cells (`digestOfCells_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -180,13 +179,6 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
 theorem digestOfCells_le (a b : E) :
     Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price a b ≤ 379 := by
   rw [Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price_eq]
-  link_norm
-  omega
-
-/-- A digest of its two halves (`digestFromHalves`). -/
-theorem digestFromHalves_le (p : E × E) :
-    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   omega
 

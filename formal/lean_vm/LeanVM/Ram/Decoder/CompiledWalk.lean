@@ -369,6 +369,8 @@ ram_compile decoderSkelNC := decoderSkelN
 
 ram_compile eBytesOntoC := eBytesOnto
 
+ram_compile rootBytesOntoC := rootBytesOnto
+
 ram_compile skelBytesKC measure fun sk _ _ _ _ ↦ sk.length := skelBytesK
 
 ram_compile kidOutsKC measure fun _ _ _ _ _ _ _ n _ ↦ n := @kidOutsK

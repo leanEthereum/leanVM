@@ -135,7 +135,7 @@ the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`, the
 obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl + readersWord·2^κ`,
 `2^κ` the memory's words:
 
-* the replay keeps the tables (`ReplayOK.replay`), so a word costs `1074`, a logarithm `306` and
+* the replay keeps the tables (`ReplayOK.replay`), so a word costs `1086`, a logarithm `306` and
   the fallback's price (`readOK_replayDict`);
 * the counts `main` declares are below `2^κ`, at most `16` children (`counts_valid`), each
   scheme's raw signatures at most its slots (`raws_le_slots`), and the children's claims together
@@ -203,7 +203,7 @@ theorem replayOK_replayDict (hv : ValidExecution guestProgram input t) :
   exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_empty tagLanes)
     (fresh_empty tagEntries) (by rw [guest_logSize]; omega))
 
-/-- **The reads on the replay's dictionary**: a word `1074`, a logarithm `306` and the
+/-- **The reads on the replay's dictionary**: a word `1086`, a logarithm `306` and the
 fallback's price. -/
 theorem readOK_replayDict (hv : ValidExecution guestProgram input t) {pdl₀ : K → ℕ} {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) : Reads (replayDict t) t.logMemorySize dlFallback pdl₀ Dl :=
@@ -366,7 +366,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
       omega
     have e6 := Nat.mul_le_mul_right 926000 hf.count
     have e7 := Nat.mul_le_mul hf.count hf.count
-    have e8 := Nat.mul_le_mul_right (1074 + 1100) e4
+    have e8 := Nat.mul_le_mul_right (1086 + 1100) e4
     rw [kidOutsKC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
@@ -487,10 +487,10 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       omega
   generalize (nx + ns).log2 + 1 = B at *
   have p1 := Nat.mul_le_mul_left (nx + ns)
-    (show 1074 + 306 + 1800 * B + 8100 ≤ 63480 by omega)
+    (show 1086 + 306 + 1800 * B + 8100 ≤ 63480 by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
-  have p4 := Nat.mul_le_mul_left (5 * 1074 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
+  have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 2850000 hraw.1
   have p7 := Nat.mul_le_mul_right 7000000 hraw.2
   have p8 := Nat.mul_le_mul_left (63480 + kidClaim + 7000000) (show nx + ns ≤ M by omega)

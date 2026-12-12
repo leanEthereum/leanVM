@@ -67,7 +67,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
       (by simp [S.rchs_length, ringMapWidth])]
   simp only [ChildSegs.ownW, vsSizes]
   refine .cons O.pool.le <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <|
-    .cons le_rfl <| .cons (S.wb_length hbl).le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
+    .cons le_rfl <| .cons S.wb_length.le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
     .cons S.kcS_length.le <| .cons ?_ <| .cons ?_ <| .cons S.rchs_length.le <| .cons hct.le .nil
   · simp only [vsStreamW, List.length_append, List.length_replicate]; omega
   · rw [List.length_map, S.hrowsL]
