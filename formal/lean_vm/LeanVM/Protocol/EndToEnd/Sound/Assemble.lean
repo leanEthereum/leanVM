@@ -13,6 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
+public import LeanVM.Protocol.EndToEnd.Front.Spec
 public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 import LeanVM.Protocol.EndToEnd.Front.RingMultilinear
 public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
@@ -188,32 +189,6 @@ theorem isMultiaffine_eqEval_any (O : OpeningIface) (z : List E) (n : ℕ) :
     exact this l hl k hk X
 
 /-! ## The front phases' interface -/
-
-/-- The front phases after the stack's root: the bus, the table sumcheck, the public input and the
-Keccak reduction, returning the column claims left, and the point and slices of `q_keccak`. -/
-def frontProg (ev : List K → List E → E → VerifierProgram Unit) (layout : Verifier.Layout)
-    (publicInput : Digest256) : VerifierProgram (List Verifier.ColumnClaim × List E × List E) := do
-  let bus ← verifyBusBalanceEv ev layout
-  let claims ← tablePhaseClaims layout bus
-  let publicClaims ← publicInputPhase layout publicInput
-  keccakPhaseClaims layout (claims ++ publicClaims)
-
-section Sizes
-
-variable (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
-
-/-- `q_keccak`'s offset on the verifier's layout. -/
-abbrev qkOff : ℕ := (blocks prog s).offset (keccakBlock prog s)
-
-/-- **After the front phases**: the point and slices have their lengths, the claims fit the
-opening, and no candidate of `S` meets the column claims with true slices. -/
-def FrontPost (S : Set (Column (verifierLayout prog s).stackLog))
-    (r : List Verifier.ColumnClaim × List E × List E) (_ : List Ev) : Prop :=
-  r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 ∧
-    ∀ q ∈ S, ¬ (ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
-      ∀ i : Fin 64, sliceExt (s.τ 5) (qkAt (qkOff prog s) q) r.2.1 i = r.2.2.getD i 0)
-
-end Sizes
 
 /-- **What the assembly takes of the front phases** (the bus, table, public-input and Keccak
 specifications composed): for admissible sizes, any finite candidate set of at most `2^12` stacks
