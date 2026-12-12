@@ -250,14 +250,11 @@ theorem powOk_of_replayU {α : Type} : ∀ (p : VerifierProgram α) (s : Verifie
       simp only [opStep] at hstep
       simp only [replayU] at hx
       split at hstep
-      · rename_i x0 rest0 hs hg
-        split at hstep
-        · rename_i x1 rest hs1
-          obtain ⟨sp0, hsp0, hstep⟩ := Option.bind_eq_some_iff.mp hstep
-          obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hstep
-          simp only [hs, hg, hs1, hsp0, hsp1, Option.bind_some] at hx
-          exact key _ hx (by simp [VerifierProgram.after])
-        · cases hstep
+      · rename_i root rest hs hg
+        obtain ⟨sp0, hsp0, hstep⟩ := Option.bind_eq_some_iff.mp hstep
+        obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hstep
+        simp only [hs, hg, hsp0, hsp1, Option.bind_some] at hx
+        exact key _ hx (by simp [VerifierProgram.after])
       · cases hstep
     | query i ps k =>
       cases op <;> try exact hop.elim
@@ -343,7 +340,7 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
     (ht : opChalIn (lookF ℓ) op s₁ = some t) (hu : lookF ℓ t = some u) {xm : KeccakState}
     (hxm : xm ∈ skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn op s₁ ++ [t])
     (hmiss : lookF ℓ₀ xm = none) (bad : List Ev → Finset E)
-    (hpow : powOk (opBits op) (Keccak.lane u 2) = true) (hbad : challengeOf u ∈ bad h₁)
+    (hpow : powOk (opBits op) (Keccak.lane u 3) = true) (hbad : challengeOf u ∈ bad h₁)
     {ι : Type} (T : Log → ι → Option GrindTarget) (i : ι)
     (hT : ∀ ℓ', ℓ₀ <+: ℓ' → T ℓ' i = skTarget (lookF ℓ') sk cs s m bad) :
     HitPastG (GrindTargetHit T) ℓ₀.length ℓ := by
