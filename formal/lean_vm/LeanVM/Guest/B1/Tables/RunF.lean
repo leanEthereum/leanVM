@@ -69,10 +69,12 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .commit height width rr k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
-      runT k { s with
-        sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
-        stream := xs
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then
+        runT k { s with
+          sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
+          stream := xs
+          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      else none
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width, row), phase :: rest =>
@@ -111,7 +113,11 @@ theorem runT_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierPr
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
-    | _ :: _ :: _, none => exact ih _
+    | x0 :: x1 :: _, none =>
+      simp only [VerifierProgram.bind, runT]
+      split
+      · exact ih _
+      · rfl
     | _ :: _ :: _, some _ => rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, runT]
@@ -179,10 +185,15 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
-      obtain ⟨pre, opre, h1, h2, hf⟩ := ih _ a st' h
-      refine ⟨x0 :: x1 :: pre, opre, by simp only [List.cons_append] at h1 ⊢; rw [h1], h2,
-        fun zs orest => ?_⟩
-      exact hf zs orest
+      simp only [runT] at h
+      split at h
+      · rename_i hz
+        obtain ⟨pre, opre, h1, h2, hf⟩ := ih _ a st' h
+        refine ⟨x0 :: x1 :: pre, opre, by simp only [List.cons_append] at h1 ⊢; rw [h1], h2,
+          fun zs orest => ?_⟩
+        simp only [runT, List.cons_append, hz, and_self, ↓reduceIte]
+        exact hf zs orest
+      · simp at h
   | query i ps k ih =>
     intro st a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -294,8 +305,15 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       subst G
       have c1 := carries_absorb (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ x0 dsObserve
       have c2 := carries_absorb c1 x1 dsObserve
-      exact ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-        R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a st' h
+      simp only [runT] at h
+      split at h
+      · rename_i hz
+        obtain ⟨sp', c3, c4⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
+          R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a st' h
+        refine ⟨sp', c3, ?_⟩
+        simp only [runId, runTyped, hz, and_self, ↓reduceIte, bind]
+        exact c4
+      · simp at h
   | query i ps k ih =>
     intro st sp hs a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -405,8 +423,15 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | x0 :: x1 :: xs, none, h =>
       have c1 := carries_absorb (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ x0 dsObserve
       have c2 := carries_absorb c1 x1 dsObserve
-      exact ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-        roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a t h
+      simp only [runId, runTyped, bind] at h
+      split at h
+      · rename_i hz
+        obtain ⟨s', e, e'⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
+          roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a t h
+        refine ⟨s', ?_, e'⟩
+        simp only [runT, hz, and_self, ↓reduceIte]
+        exact e
+      · simp [pure] at h
   | query i ps k ih =>
     intro st sp hs a t h
     obtain ⟨s, g, stream, os, roots⟩ := st
@@ -472,6 +497,10 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
+      simp only [runT] at h
+      split at h
+      swap
+      · simp at h
       obtain ⟨C, hC⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os, R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ a st' h
       exact ⟨[(digestFromHalves (x0, x1), hh, ww, rr)] ++ C, by
         simp only at hC ⊢; rw [hC, List.append_assoc]⟩
@@ -538,6 +567,10 @@ theorem runT_noRoots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : 
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
+      simp only [runT] at h
+      split at h
+      swap
+      · simp at h
       have h' : runT k ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
           R0 ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some (a, st') := h
       obtain ⟨C, hC⟩ := runT_roots _ _ a st' h'

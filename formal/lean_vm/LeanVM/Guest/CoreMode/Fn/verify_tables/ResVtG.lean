@@ -26,7 +26,7 @@ import Mathlib.Data.List.GetD
 `vtG_side`: a side's ranks each read a group of the side (the side table) and its key `g^KN`; the
 keys strictly decrease along the ranks (the range-checked differences), so the ranks' groups are
 distinct, and as many as the side's groups: every group is some rank's. `vt_groups`: both sides
-(the push side's ranks from value `103`, the count side's from `405`), the keys `KN` from the groups' rank keys
+(the push side's ranks from value `vtPushV0`, the count side's from `vtCountV0`), the keys `KN` from the groups' rank keys
 (`vt_grps`, the exponent tables), `kappa_base` from the dims and the tables' heights (`vt_kb`, `vt_pads`); every
 rank's key is nonzero. `vt_groups_at_of`: at every honest instance, from its body and precondition (`VtPQAll`).
 `nzVal_vtKey_of`: the ranks' keys' `NzVal`; `nzVal_vtKb`: the divisors `kb[2 + t]`'s, powers of `g`.
@@ -77,7 +77,7 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
       rw [← (ho r (by omega)).2.2.2, ← (ho (r + 1) hr).2.2.2, hdv, mul_assoc]
     have k1 := (hkey _ (ho r (by omega)).1 (ho r (by omega)).2.1).1
     have k2 := (hkey _ (ho (r + 1) hr).1 (ho (r + 1) hr).2.1).1
-    have := tb_gen_pow_eq_mul k1 k2 (by omega) e1
+    have := tb_gen_pow_eq_mul k1 k2 (by simp only [Tables.rankKeyBound] at hd; omega) e1
     omega
   have hdec : ∀ a k, a + k + 1 < m → KN (o (a + k + 1)) < KN (o a) := by
     intro a k
@@ -127,10 +127,10 @@ nonzero. -/
 theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd σ) {lm : ℕ} (hlm : lm ≤ 32)
     {ds : List E} (hds : ReadsAt rd (σ (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: ds))
     (hE : ExpTablesAt rd (σ (.n (val% «verify_tables» "g_squares")))) :
-    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 103 r)) = gen ^ g) ∧
+    (∀ g < 9, ∃ r < 9, σ (.n (vtRv vtPushV0 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv vtCountV0 r)) = gen ^ (18 + g)) ∧
-      (∀ r < 9, σ (.n (vtRv 103 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv vtCountV0 r + 8)) ≠ 0) ∧
-      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 103 r)) = gen ^ e) ∧
+      (∀ r < 9, σ (.n (vtRv vtPushV0 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv vtCountV0 r + 8)) ≠ 0) ∧
+      (∀ r < 9, ∃ e < 9, σ (.n (vtRv vtPushV0 r)) = gen ^ e) ∧
       (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv vtCountV0 r)) = gen ^ e) := by
   obtain ⟨k0, kl⟩ := vt_kb h
   have hpads := vt_pads hμ Lm hrd σ h
@@ -163,9 +163,9 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
   have hb165 : ∀ k < 15, vtB0 k < 165 := by decide +kernel
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hb165 k hk)
   -- the groups' keys, past `g^165`
-  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * 264 + 165 - vtB0 k < 2 ^ 62 ∧
+  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * Tables.rankStride + 165 - vtB0 k < 2 ^ 62 ∧
       ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-        key * gen ^ 165 = gen ^ (vtKap lm τ (vtB0 k) * 264 + 165 - vtB0 k) := by
+        key * gen ^ 165 = gen ^ (vtKap lm τ (vtB0 k) * Tables.rankStride + 165 - vtB0 k) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, -⟩ := vt_grps h k hk
     rw [hkx k hk, loadHolds_mul_gen_pow] at hrk1
@@ -175,11 +175,11 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
     have e1 := loadHolds_unique hrk1 (by rw [Nat.add_comm]; exact r1)
     simp only [rankKeysList, List.getElem_map, List.getElem_range] at e1
     have hb := hb165 k hk
-    refine ⟨by omega, key, hk1, ?_⟩
+    refine ⟨by simp only [Tables.rankStride]; omega, key, hk1, ?_⟩
     rw [show key * gen ^ 165 = key * gen ^ vtB0 k * gen ^ (165 - vtB0 k) by
       rw [mul_assoc, ← pow_add, Nat.add_sub_cancel' hb.le], hke, e1, ← pow_add]
     congr 1
-    rw [show Tables.rankStride = 264 from rfl]
+    simp only [Tables.rankStride]
     omega
   have hsideT : ∀ e < 24, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0) :=
     fun e he ↦ by
@@ -187,25 +187,25 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       rw [loadHolds_mul_gen_pow] at this
       rw [← vt_sideTab_getD e he, List.getD_eq_getElem _ _ (by simp [sideTabList]; exact he)]
       exact this
-  have hP : ∀ r < 9, VtRankFacts rd σ 103 0 r := fun r hr ↦ by
+  have hP : ∀ r < 9, VtRankFacts rd σ vtPushV0 0 r := fun r hr ↦ by
     rcases Nat.eq_zero_or_pos r with rfl | hr0
-    · obtain ⟨k, hs⟩ := h.sliceAt 104 _ vtPush0_check
+    · obtain ⟨k, hs⟩ := h.sliceAt vtPushP0 _ vtPush0_check
       exact vt_rank0 hμ Lm hrd hs
     · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtPush_check r hr hr0)
       exact vt_rank hμ Lm hrd hr0 hs
-  have hC : ∀ r < 6, VtRankFacts rd σ 405 2 r := fun r hr ↦ by
+  have hC : ∀ r < 6, VtRankFacts rd σ vtCountV0 2 r := fun r hr ↦ by
     rcases Nat.eq_zero_or_pos r with rfl | hr0
-    · obtain ⟨k, hs⟩ := h.sliceAt 402 _ vtCount0_check
+    · obtain ⟨k, hs⟩ := h.sliceAt vtCountP0 _ vtCount0_check
       exact vt_rank0 hμ Lm hrd hs
     · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtCount_check r hr hr0)
       exact vt_rank hμ Lm hrd hr0 hs
   have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by decide
   have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by decide
-  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * 264 + 165 - vtB0 e) hP hsideT hS0
+  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + 165 - vtB0 e) hP hsideT hS0
     (by decide) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 9 by omega] using this)
-  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * 264 + 165 - vtB0 (e - 9)) hC
+  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * Tables.rankStride + 165 - vtB0 (e - 9)) hC
     hsideT hS2 (by decide) (fun e he1 he2 ↦ by
       have := hkeyK (e - 9) (by omega)
       simpa [vtGi, show ¬(e - 9 < 9) by omega, show e - 9 + 9 = e by omega] using this)
@@ -244,10 +244,10 @@ theorem vt_args (σ : Core.Val) : (List.range 17).map (fun k ↦ σ (.n k)) = [�
 theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}
     (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
-    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 103 r)) = gen ^ g) ∧
+    (∀ g < 9, ∃ r < 9, σ (.n (vtRv vtPushV0 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv vtCountV0 r)) = gen ^ (18 + g)) ∧
-      (∀ r < 9, σ (.n (vtRv 103 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv vtCountV0 r + 8)) ≠ 0) ∧
-      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 103 r)) = gen ^ e) ∧
+      (∀ r < 9, σ (.n (vtRv vtPushV0 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv vtCountV0 r + 8)) ≠ 0) ∧
+      (∀ r < 9, ∃ e < 9, σ (.n (vtRv vtPushV0 r)) = gen ^ e) ∧
       (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv vtCountV0 r)) = gen ^ e) := by
   obtain ⟨hH, pi, lm, w, pt, vals, hPre⟩ := vt_inst_of hP hr hJ hJt
   rw [vt_args] at hPre
@@ -256,9 +256,9 @@ theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}
   exact vt_groups (by omega) r.img rfl hH hlm hds hE
 
 /-- **A rank's key is nonzero** at every honest instance, given `verify_tables`' precondition (`VtPQAll`): the push
-side's rank `r < 9` (value `vtRv 103 r + 8`), the count side's `r < 6` (`vtRv vtCountV0 r + 8`). -/
+side's rank `r < 9` (value `vtRv vtPushV0 r + 8`), the count side's `r < 6` (`vtRv vtCountV0 r + 8`). -/
 theorem nzVal_vtKey_of (hP : VtPQAll) {v : ℕ}
-    (hv : (∃ r < 9, v = vtRv 103 r + 8) ∨ ∃ r < 6, v = vtRv vtCountV0 r + 8) :
+    (hv : (∃ r < 9, v = vtRv vtPushV0 r + 8) ∨ ∃ r < 6, v = vtRv vtCountV0 r + 8) :
     NzVal fn_idx% «verify_tables» (.n v) := by
   intro r hr J hJ σ bufs kids hJt
   obtain ⟨-, -, hp, hc, -⟩ := vt_groups_at_of hP hr hJ hJt

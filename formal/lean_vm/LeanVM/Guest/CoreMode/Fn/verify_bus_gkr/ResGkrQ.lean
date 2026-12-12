@@ -77,7 +77,7 @@ def VbgQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ vbgCurOff
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
-def vbgArgsV : List V := [val% «verify_sub» "fs0@1~4", val% «verify_sub» "fs0@1~6", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "stream"].map .n
+def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "fs0@2~6", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "stream"].map .n
 
 /-- **`gkr_layers__L{o}`'s depth and root slot**: `n_four = g^n`, `rem_g = g^r`, `start_g = g^(2 - o)`,
 the root-most slot's cursor `q ≤ 28` words into the stream. -/
