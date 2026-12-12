@@ -318,7 +318,7 @@ theorem gcInlineO_vals_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w
       rw [show W + 9 * (i + 1) - 1 = W + 9 * i + 8 by omega]
       exact ih (by omega) 8 (by omega)
   -- the tail
-  have htail : ∀ r < 7, τ (10 * W + 9 + r) = G (10 * W + 9 + r) := by
+  have htail : ∀ r < 2, τ (10 * W + 9 + r) = G (10 * W + 9 + r) := by
     have gt : ∀ r, G (10 * W + 9 + r) = gcTailVal b (σ w) r := fun r ↦ by
       rw [← hG, ← hWd]; exact gv_tail
     have ea : τ (10 * W + 8) = eOfNat (gcV b (σ w) W) := by
@@ -327,27 +327,12 @@ theorem gcInlineO_vals_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w
     have e0 : τ (10 * W + 9) = word (2 ^ b) 0 := gconst _ _ (mT _ (by simp [gcTailPre, hWd]))
     have e1 : τ (10 * W + 10) = τ (10 * W + 8) * τ (10 * W + 9) :=
       gmul _ _ _ (by omega) (by omega) (by omega) (mT _ (by simp [gcTailPre, hWd]))
-    have e2 : τ (10 * W + 11) = τ 0 + τ (10 * W + 10) := gadd _ _ _ (mT _ (by simp [gcTailPre, hWd]))
-    have e3 : τ (10 * W + 12) = word 2 1 := gconst _ _ (mT _ (by simp [gcTailPre, hWd]))
-    have e4 : τ (10 * W + 13) = τ (10 * W + 11) * τ (10 * W + 12) :=
-      gmul _ _ _ (by omega) (by omega) (by omega) (mT _ (by simp [gcTailPre, hWd]))
-    have e5 : τ (10 * W + 14) = word (2 ^ b) 0 := gconst _ _ (mT _ (by simp [gcTailPre, hWd]))
-    have e6 : τ (10 * W + 15) = τ (10 * W + 8) * τ (10 * W + 14) :=
-      gmul _ _ _ (by omega) (by omega) (by omega) (mT _ (by simp [gcTailPre, hWd]))
     rw [ea, e0] at e1
-    rw [τ0, e1] at e2
-    rw [e2, e3] at e4
-    rw [ea, e5] at e6
     intro r hr
     rw [gt r]
     interval_cases r
     · rw [Nat.add_zero, e0]; rfl
     · rw [e1]; simp only [gcTailVal, hWd]
-    · rw [e2]; simp only [gcTailVal, hWd]
-    · rw [e3]; rfl
-    · rw [e4]; simp only [gcTailVal, hWd]
-    · rw [e5]; rfl
-    · rw [e6]; simp only [gcTailVal, hWd]
   -- every own value
   intro k hk2 hkL
   rw [gcLen, hWd] at hkL
@@ -447,9 +432,9 @@ theorem gcInline_holds_of_good {C : CallRel} {b o : ℕ} (hb : b ∈ grindBitsDe
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     (ht : WinTabs rd (σ tabs))
     (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j)
-    (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0) {next : Prop} (hn : next)
+    (hwk : IsInK (σ w)) (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0) {next : Prop} (hn : next)
     {kret : List E → Prop} : Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret :=
-  gcInline_complete_of hrc hb ht hlow
+  gcInline_complete_of hrc hb ht hwk hlow
     (gcInline_vals_of_good hb hwo hto hg hS hrc ht hwin) hn
 
 end

@@ -279,7 +279,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Witness, []),
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
-    (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Fs.PlainRoundP, [`plain_round]),
     (`LeanVM.Guest.B1.Fs.Templates, []),
     (`LeanVM.Guest.B1.Whir.Bases, []),
     (`LeanVM.Guest.B1.Whir.CAtoms, []),
