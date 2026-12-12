@@ -189,7 +189,8 @@ theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryIma
   have hw : σ (.n 0) = eOfNat (2 ^ b * N) := by
     rw [← hL]; exact (e_add_eq_zero_iff.mp t3).symm
   show kToNat ((σ (.n 0)).limb 0) % 2 ^ b = 0
-  rw [hw, eOfNat, ofK_eq_ofLimbs, limb_ofLimbs, kToNat_ofBits, Nat.mod_eq_of_lt hbN, Nat.mul_mod_right]
+  have hl : (eOfNat (2 ^ b * N)).limb 0 = K.ofBits (2 ^ b * N) := by simp [eOfNat, ofK_eq_ofLimbs]
+  rw [hw, hl, kToNat_ofBits, Nat.mod_eq_of_lt hbN, Nat.mul_mod_right]
 
 /-! ## Completeness -/
 
@@ -398,7 +399,8 @@ theorem gc_complete_of {rd : Reader}
     rw [GcTailOk, et 0, show 10 * gcW b + 10 = 10 * gcW b + 9 + 1 by ring, et 1, ea, e0]
     refine ⟨rfl, rfl, ?_⟩
     show eOfNat (gcV b (ofK c) (gcW b)) * word (2 ^ b) 0 + ofK c = 0
-    rw [hL, e_add_eq_zero_iff, ofK_eq_ofLimbs c, limb_ofLimbs]
+    rw [hL, e_add_eq_zero_iff]
+    simp [ofK_eq_ofLimbs]
 
 /-! ## Inlined -/
 
