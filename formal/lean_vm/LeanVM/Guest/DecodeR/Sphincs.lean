@@ -132,10 +132,14 @@ def spTopR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
 def spTree0LoR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
   snR T d L fo (.hx 4) + word (2 ^ 8) 0 * (snR T d L fo (.hx 3) + word (2 ^ 8) 0 * snR T d L fo (.hx 4))
 
+/-- The innermost part of `tree0`'s high part at `main_loop3`'s names: a body of at most two
+products, which the compiler checks within the kernel's recursion depth. -/
+def spTree0MidR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  snR T d L fo (.hx 2) + word (2 ^ 3) 0 * snR T d L fo (.hx 3)
+
 /-- `tree0`'s high part (`spTree0`'s second summand) at `main_loop3`'s names. -/
 def spTree0HiR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
-  word (2 ^ 16) 0 * (snR T d L fo (.hx 1) + word (2 ^ 5) 0 * (snR T d L fo (.hx 2) +
-    word (2 ^ 3) 0 * snR T d L fo (.hx 3)))
+  word (2 ^ 16) 0 * (snR T d L fo (.hx 1) + word (2 ^ 5) 0 * spTree0MidR T d L fo)
 
 /-- `tree0` (`spTree0`) at `main_loop3`'s names, in two parts: the compiler's check of the whole
 term in one body exceeds the kernel's recursion depth. -/
@@ -160,8 +164,8 @@ def layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l
 
 theorem layerArgsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
     layerArgsR T d L fo l = (spLayerArgs l).map (Tm.eval (snR T d L fo)) := by
-  unfold layerArgsR spLayerArgs spEpR spEpTm spKeyR spKeyTm spTree0R spTree0LoR spTree0HiR spTree0 spTopR
-    spTop
+  unfold layerArgsR spLayerArgs spEpR spEpTm spKeyR spKeyTm spTree0R spTree0LoR spTree0HiR spTree0MidR
+    spTree0 spTopR spTop
   split_ifs <;> rfl
 
 /-- Names' words (`snR`). -/
