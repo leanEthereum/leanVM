@@ -268,7 +268,7 @@ theorem sl_enc_bytes {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
     sl_enc_cell hk henc (s0 := 0) (.inl rfl) (N := 32) (by decide) le_rfl 31 (by omega)
   have hi : ∀ t < 16, eB (ρ (.encd 35)) t = UInt8.ofNat (encByte d 32 3 t) :=
     sl_enc_cell hk henc (s0 := 32) (.inr rfl) (N := 4) (by decide) (by omega) 3 (by omega)
-  rw [slotValue, placedBytes, toBytes_eB, toBytes_eB, Fin.val_zero, Nat.mul_zero, List.drop_zero,
+  rw [slotValue, placedBytes_cellBytes, toBytes_eB, toBytes_eB, Fin.val_zero, Nat.mul_zero, List.drop_zero,
     show (18 : ℕ) = 16 + 2 from rfl, List.take_add, List.take_left' (by simp), List.drop_left' (by simp),
     ← List.map_take, List.take_range, show min 2 16 = 2 from rfl, List.range_add, List.map_append,
     List.map_map]
@@ -466,28 +466,26 @@ structure SpLayerCells (ρ : LName → E) (P : HashSig.HashInput) (l tree leaf :
   keyT : ∀ t < 256, K.toBytes ((ρ .key).limb 0 + K.ofBits (t * 2 ^ 24)) =
     HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf
 
-private theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
-  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
-  simp
+private theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
+  rw [show word 0 1 = y from rfl, mul_comm, Value.ofLimbs_mul_y, add_zero]
 
 /-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
 theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
     ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
       ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
-  have hk : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 := by
+  have hk : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 0 := by
     rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hc.key
   have hX : (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ =
-      E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 := by
+      E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 0 := by
     split
     · rename_i h
       subst h
       show ρ .key = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
       exact hk
-    · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) = _
+    · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) (K.ofBits 0) = _
       nth_rewrite 1 [hk]
-      show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) = _
+      show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) (0 + K.ofBits 0) = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
   have e : (slT T).eval ρ = ρ .ep1 + word 0 1 * (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ :=
     rfl

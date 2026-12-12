@@ -165,6 +165,11 @@ theorem wordBytes_valLanes_append {p q r s c : UInt64} (hp : p >>> 16 = 0) (hs :
 
 /-! ## Value slots -/
 
+/-- The bytes a placed write holds: the two cells' bytes from byte `2 c`. -/
+theorem placedBytes_cellBytes (c : Fin 8) (a b : E) :
+    placedBytes c a b = ((cellBytes a ++ cellBytes b).drop (2 * c.val)).take 18 := by
+  simp only [placedBytes, cellBytes, List.append_assoc]
+
 /-- A slot's value: its first cell's sixteen bytes, then its second cell's first two. -/
 theorem slotValue_eq (a b : E) :
     slotValue a b = K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++ (K.toBytes (b.limb 0)).take 2 := by
