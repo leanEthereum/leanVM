@@ -12,9 +12,8 @@ A round polynomial of `count` coefficients is sent with one coefficient left out
 verifier derives from the running claim: in plain mode (no equality factor)
 `q(0) + q(1) = claim` fixes `c1`; in equality mode (equality factor `r`)
 `(1 + r)·q(0) + r·q(1) = claim` fixes `c0`
-(characteristic two). Each round's challenge follows a grind for the degree of the whole round
-polynomial, the equality factor included: `grindingBits (count - 1 + [eq])`, zero bits at every
-round the verifier runs (`count ≤ 5`).
+(characteristic two). No round grinds: its error, the degree of the whole round polynomial over
+`|E|`, is far below `2^-securityBits`.
 -/
 
 @[expose] public section
@@ -29,18 +28,15 @@ def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
   | some a => VerifierProgram.ret a
 
-/-- Read a round polynomial of `count` coefficients, deriving the one the claim fixes, then grind
-for its degree; its coefficients, constant first. The last argument is the equality factor,
-`none` in plain mode. -/
+/-- Read a round polynomial of `count` coefficients, deriving the one the claim fixes; its
+coefficients, constant first. The last argument is the equality factor, `none` in plain mode. -/
 def sumcheckRoundPoly (count : Nat) (claim : E) : Option E → VerifierProgram (List E)
   | none => do
     let constant ← VerifierProgram.readScalar
     let tail ← VerifierProgram.readScalars (count - 2)
-    VerifierProgram.grindProofOfWork (grindingBits (count - 1))
     return constant :: (claim + sumE tail) :: tail
   | some eqFactor => do
     let tail ← VerifierProgram.readScalars (count - 1)
-    VerifierProgram.grindProofOfWork (grindingBits (count - 1 + 1))
     return (claim + eqFactor * sumE tail) :: tail
 
 /-- A sumcheck from `claim`, a round per equality factor (`none` in plain mode), each reading its
@@ -56,8 +52,7 @@ def sumcheck (claim : E) (count : Nat) : List (Option E) → VerifierProgram (Li
 /-!
 ## The bus phase
 
-After a grind for the push tree's depth, the fingerprint is sixteen independent slot weights and
-`β`. The three GKR trees (push, pull, count) are batched, their roots read as `shared, count`
+The fingerprint is sixteen independent slot weights and `β`. The three GKR trees (push, pull, count) are batched, their roots read as `shared, count`
 (push and pull share their root, which is the balance), the layers walked two at a time, one first
 when the depth is odd. The bytecode's share of the bytecode leaf is then reduced by a sumcheck over
 the tuple slot to one value of the stacked bytecode, at a point the verifier checks it at (or, an
@@ -69,21 +64,15 @@ side, and the side's total is the GKR value less the framework and the padding.
 /-- The trees the bus GKR batches: push, pull and count. -/
 def nTrees : Nat := 3
 
-/-- The grind before the fingerprint, unequal push and pull multisets passing the product check
-with probability at most `2^mu / |E|`, `mu` the push depth. -/
-def busGrindingBits (mu : Nat) : Nat := grindingBits (2 ^ mu)
-
 /-- The state of the GKR walk: the push, pull and count trees' values at `point`. -/
 structure GkrState where
   /-- The push, pull and count trees' values. -/
   values : List E
   point : List E
 
-/-- One step of `step` levels of the GKR walk: a grind and the combiner, the sumcheck, every
-tree's children, then a grind for the children's degree `step` in `y`, doubled on the `last`
-layer, whose `y` the table sumcheck's zerocheck reads too. -/
-def gkrStep (step : Nat) (last : Bool) (state : GkrState) : VerifierProgram GkrState := do
-  VerifierProgram.grindProofOfWork (grindingBits (nTrees - 1))
+/-- One step of `step` levels of the GKR walk: the combiner, the sumcheck, every tree's children,
+then `y`. -/
+def gkrStep (step : Nat) (state : GkrState) : VerifierProgram GkrState := do
   let combiner ← VerifierProgram.sampleChallenge
   let claim := polyEval state.values combiner
   let (x, claim) ← sumcheck claim (2 ^ step + 1) (state.point.map some)
@@ -93,24 +82,22 @@ def gkrStep (step : Nat) (last : Bool) (state : GkrState) : VerifierProgram GkrS
   let children := [child0, child1, child2]
   let products := children.map prodE
   VerifierProgram.require (claim = polyEval products combiner)
-  VerifierProgram.grindProofOfWork (grindingBits (if last then 2 * step else step))
   let y ← VerifierProgram.sampleChallenges step
   let values := children.map (multilinearEval · y)
   return ⟨values, y ++ x⟩
 
-/-- The GKR walk down the remaining depth: one level when it is odd, two otherwise; the step
-that ends the walk is the last. -/
+/-- The GKR walk down the remaining depth: one level when it is odd, two otherwise. -/
 def gkrLayers : Nat → GkrState → VerifierProgram GkrState
   | 0, s => return s
   | 1, s => do
-    let s ← gkrStep 1 true s
+    let s ← gkrStep 1 s
     gkrLayers 0 s
   | n + 2, s =>
     if n % 2 = 1 then do
-      let s ← gkrStep 1 false s
+      let s ← gkrStep 1 s
       gkrLayers (n + 1) s
     else do
-      let s ← gkrStep 2 (n = 0) s
+      let s ← gkrStep 2 s
       gkrLayers n s
 
 /-- The GKR walk over trees of depth `depth`: the count root, the GKR point, and the three
@@ -137,12 +124,12 @@ structure BusResult where
   deriving Inhabited
 
 /-- The three framework fingerprints of a side, each its tuple's coordinates weighted by the
-slot weights: the boundary state, the memory cell (the two limbs of `memory`), and the bytecode
+slot weights: the boundary state, the memory cell (the three limbs of `memory`), and the bytecode
 tuple, the program's share of it `bytecodeShare`. -/
 def fingerprints (weights memory memoryLow bytecodeLow : List E) (bytecodeShare : E)
     (pc memoryCount bytecodeCount : E) : List E :=
   [dot (weights.take 3) [sepState, pc, gpow 0],
-    dot (weights.take 5) ([sepMem, indexMle memoryLow, memoryCount] ++ memory),
+    dot (weights.take 6) ([sepMem, indexMle memoryLow, memoryCount] ++ memory),
     dot (weights.take 3) [sepBytecode, indexMle bytecodeLow, bytecodeCount] + bytecodeShare]
 
 /-- One table block's form on a side: `sideBeta` plus the block's fingerprint, one tuple slot at
@@ -183,7 +170,7 @@ def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E 
   VerifierProgram.require (claim = dot (eqKernel slotPoint) weights * value)
   return (share, bytecodeLow ++ slotPoint, value)
 
-/-- The bus phase: the grind, the fingerprint, the GKR walk, the framework claims and the leaf
+/-- The bus phase: the fingerprint, the GKR walk, the framework claims and the leaf
 decomposition of each side. -/
 def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
   let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
@@ -191,18 +178,18 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
   VerifierProgram.require (pushLayout.depth < 64)
-  VerifierProgram.grindProofOfWork (busGrindingBits pushLayout.depth)
   let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
   let beta ← VerifierProgram.sampleChallenge
   let (countRoot, point, treeValues) ← verifyGkrGrandProducts pushLayout.depth
   VerifierProgram.require (countRoot ≠ 0)
   let memoryLow := point.take layout.logMemory
   let bytecodeLow := point.take layout.logBytecode
-  let memory ← VerifierProgram.readScalars 2
+  let memory ← VerifierProgram.readScalars 3
   let memoryFinal ← VerifierProgram.readScalar
   let bytecodeFinal ← VerifierProgram.readScalar
   let claims : List ColumnClaim :=
-    (List.zipWith (fun column value ↦ ⟨column, memoryLow, value⟩) [memory0, memory1] memory) ++
+    (List.zipWith (fun column value ↦ ⟨column, memoryLow, value⟩) [memory0, memory1, memory2]
+      memory) ++
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
   let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow

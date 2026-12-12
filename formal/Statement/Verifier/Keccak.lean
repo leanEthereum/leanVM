@@ -105,8 +105,7 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaim) :
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `productBits - 1`.
-  VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
+  -- claim.
   let s ← VerifierProgram.sampleChallenge
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
@@ -122,8 +121,7 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaim) :
   VerifierProgram.require
     (dot (eq.take keccakBits) claim.weights * (kappa * t0 + (kappa + t1) * t2) = value)
   -- 5] `t[k] = Σ_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's
-  -- input through the linear map. The next claim is quadratic in `beta`.
-  VerifierProgram.grindProofOfWork (grindingBits 2)
+  -- input through the linear map.
   let beta ← VerifierProgram.sampleChallenge
   let weights := (List.range keccakBits).map fun j ↦
     eq.getD j 0 + beta * (eq.getD (keccakAlong j 4) 0 + beta * eq.getD (keccakAlong j 3) 0)
@@ -193,13 +191,11 @@ def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) 
     VerifierProgram (List E × List E) := do
   let packBits := logSteps - 4
   -- The first claim, at a random segment, is multilinear in it.
-  VerifierProgram.grindProofOfWork (grindingBits keccakSegmentBits)
   let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
   let committed ← VerifierProgram.readScalar
   let first := keccakFirstClaim inst segment output committed
   let claim ← keccakLayers logSteps (List.range keccakDepth) first
-  -- The batch is quadratic in `gamma`; each round of the sumcheck has degree `2`.
-  VerifierProgram.grindProofOfWork (grindingBits 2)
+  -- Three claims, batched by the powers of `gamma`; each round of the sumcheck has degree `2`.
   let gamma ← VerifierProgram.sampleChallenge
   let (point, value) ← sumcheck (claim.value + gamma * (committed + gamma * inputs.2)) 3
     (List.replicate (logSteps + qkeccakSlotBits) none)

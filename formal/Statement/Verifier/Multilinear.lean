@@ -25,10 +25,10 @@ open LeanVM.Semantics
 
 def kToNat (a : K) : Nat := a.lane.toNat
 
-/-- The two limbs of `e` as one 128-bit integer, limb `0` lowest: the bits `sampleQueries`
+/-- The three limbs of `e` as one 192-bit integer, limb `0` lowest: the bits `sampleQueries`
 reads. -/
 def eToNat (e : E) : Nat :=
-  kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1)
+  kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1) + 2 ^ 128 * kToNat (e.limb 2)
 
 /-- `g^index`: `Parameters.addressOfIndex index`, the same power in `K`, in limb `0`. -/
 def gpow (index : Nat) : E := gen ^ index
