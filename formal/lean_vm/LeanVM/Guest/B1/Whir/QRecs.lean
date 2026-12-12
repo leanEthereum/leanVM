@@ -61,17 +61,25 @@ theorem levelsOk_pos {logN : ℕ} : ∀ (lvl : ℕ) (lvs : List OsLv) (cfg : Lis
   | _, _ :: _ :: _, [], h, _, _ => by simp [LevelsOk] at h
   | _, _ :: _ :: _, [_], h, _, _ => by simp [LevelsOk] at h
 
+/-- The fold rounds keep the level's queries' cells and its `level_rate` values. -/
+theorem osRounds_lp_rts (c : OsCfg) : ∀ (i n : ℕ) (s : OsSt),
+    (osRounds c i n s).2.lp = s.lp ∧ (osRounds c i n s).2.rts = s.rts
+  | _, 0, _ => ⟨rfl, rfl⟩
+  | i, n + 1, s => by
+    obtain ⟨h1, h2⟩ := osRounds_lp_rts c (i + 1) n (osRound c i s).2
+    simp only [osRounds, h1, h2]
+    exact ⟨rfl, rfl⟩
+
 /-- A level's state at its positions keeps the cells and the values its `level_rate` set. -/
 theorem lvPosSt_st (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (Arm.lvPosSt c lvl lv s).lp = (osRates c lvl s).2.lp ∧
       (Arm.lvPosSt c lvl lv s).rts = (osRates c lvl s).2.rts := by
-  obtain ⟨_, _, _, _, _, _, h⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds (osRates c lvl s).2
+  obtain ⟨h1, h2⟩ := osRounds_lp_rts c lv.foldsOff lv.folds (osRates c lvl s).2
   unfold Arm.lvPosSt
   dsimp only
-  rw [h]
   split_ifs
-  · exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
+  · exact ⟨h1, h2⟩
+  · exact ⟨h1, h2⟩
 
 /-- A level's `level_queries` call receives the cells its `level_rate` set. -/
 theorem osPreQ_lp (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
