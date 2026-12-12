@@ -82,9 +82,8 @@ end
 /-!
 ## The batching's soundness
 
-* `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
-  `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
+* `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`, and in the
+  random-permutation model `batch_rpm` and the transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
   has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
@@ -121,17 +120,9 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rom
 
-/-- info: 'LeanVM.Guest.Batch.batch_rom_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Batch.batch_rom_bits
-
 /-- info: 'LeanVM.Guest.Batch.batch_rpm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm
-
-/-- info: 'LeanVM.Guest.Batch.batch_rpm_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
 /-- info: 'LeanVM.RpmVcv.detRun_le_rom' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

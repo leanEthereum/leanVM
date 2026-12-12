@@ -41,7 +41,7 @@ theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = l
 
 /-- A cell of 16 bytes or more, its limbs read by `kOfBytes`. -/
 theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
-    Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) := by
+    Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) 0 := by
   rw [Prover.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
     littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 

@@ -24,8 +24,8 @@ limb are the hints `top p` and `lo p`, asserted in `K` by `pack64x2`), and
 `keccak_cells(cells, st)` into the two cells of `st` is `sponge`, its blocks' states the names
 `state j`.
 
-`pair_pins`: a `KECCAK` cell's zero top limb binds the hints to the words' limbs, so the three
-cells are the words' 48 bytes (`pairCells_eq`, `cellsBytes_pair`). `sdRef_sem` is the meaning;
+`pair_pins`: a `KECCAK` cell's zero top limb binds the hints to the words' limbs (`sdRef_pins` on the commands), so
+the three cells are the words' 48 bytes (`pairCells_eq`, `cellsBytes_pair`). `sdRef_sem` is the meaning;
 `Statement.lean` ties the compiled function to it.
 -/
 
@@ -183,22 +183,30 @@ private def sdVal (args cells : List E) (d0 d1 : E) (f : ℕ → E) : SdName →
   | .state j => f j
   | .out j => if j = 0 then d0 else d1
 
+/-- **`sdRef`'s commands pin its hints**: on names satisfying them, pair `p`'s hints are its first word's top limb
+and its second word's low limb. -/
+theorem sdRef_pins {rd : Reader} {ρ : SdName → E} (hb : Cmd.SatList rd ρ sdRef.body) :
+    ∀ p < stmtPairs, ρ (.top p) = ofK ((ρ (.cell (2 * p))).limb 2) ∧
+      ρ (.lo p) = ofK ((ρ (.cell (2 * p + 1))).limb 0) := fun p hp => by
+  rw [sdRef, Cmd.satList_append, Cmd.satList_unroll] at hb
+  have ht := HashR.tops (sponge_hashR sdMsg_length hb.2)
+  rw [sdMsg_eval] at ht
+  obtain ⟨-, -, ⟨hk1, hk2⟩, -⟩ := hb.1 p (Nat.zero_le _) hp
+  have hm : ∀ x ∈ pairVals ρ p, x.limb 2 = 0 := fun x hx =>
+    ht x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, List.mem_range.mpr hp, hx⟩))
+  exact pair_pins hk1 hk2 (hm _ (by simp [pairVals])) (hm _ (by simp [pairVals]))
+
 /-- **`statement_digest`'s reference function is its meaning.** -/
 theorem sdRef_sem (rd : Reader) (args rets : List E) :
     sdRef.Sem rd args rets ↔ MeaningStatementDigest rd args rets := by
   constructor
   · rintro ⟨ρ, rfl, hb, rfl⟩
+    have hp := sdRef_pins hb
     rw [sdRef, Cmd.satList_append, Cmd.satList_unroll] at hb
     obtain ⟨hl, hs⟩ := hb
     have hH := sponge_hashR sdMsg_length hs
     have ht := HashR.tops hH
     rw [sdMsg_eval] at ht hH
-    have hp : ∀ p < stmtPairs, ρ (.top p) = ofK ((ρ (.cell (2 * p))).limb 2) ∧
-        ρ (.lo p) = ofK ((ρ (.cell (2 * p + 1))).limb 0) := fun p hp => by
-      obtain ⟨-, -, ⟨hk1, hk2⟩, -⟩ := hl p (Nat.zero_le _) hp
-      have hm : ∀ x ∈ pairVals ρ p, x.limb 2 = 0 := fun x hx =>
-        ht x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨p, List.mem_range.mpr hp, hx⟩))
-      exact pair_pins hk1 hk2 (hm _ (by simp [pairVals])) (hm _ (by simp [pairVals]))
     refine ⟨(List.range deferStmtCells).map (ρ <| .cell ·), by simp, fun k hk => ?_,
       fun c hc => ht c (List.mem_append_left _ hc), ?_⟩
     · simp only [List.length_map, List.length_range] at hk

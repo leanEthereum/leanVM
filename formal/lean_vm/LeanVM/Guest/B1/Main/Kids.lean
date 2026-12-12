@@ -461,7 +461,7 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd)
   refine ⟨⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, ox, cellsx, os, cellss, defer, mx, ms⟩,
     ?_⟩
   refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx, hcanx, hls, hrecs, hmonos, hdigs, hcans,
-    ?_, ?_, hdlen, ?_, hpdig, ?_, ?_, ?_⟩
+    ?_, ?_, hdlen, ?_, hpdig.2, ?_, ?_, ?_⟩
   · have := loadHolds_gen_pow_iff.mp hb; simpa using this
   · have := loadHolds_gen_pow_iff.mp hnext; exact this
   · rw [gen_pow_pow] at hd0

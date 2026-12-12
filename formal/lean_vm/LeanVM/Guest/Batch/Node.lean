@@ -69,10 +69,8 @@ theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β
 /-- The stream of the batching, its parts. -/
 theorem batchStream_eq (cs : List ChildClaims) (h : BatchingHints) :
     batchingStream cs h = cellsBeforeChallenge cs ++
-      (h.lambdaGrindNonce :: (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++
-        [h.finalBytecodeValue])) := by
-  simp only [batchingStream, lambdaGrindNonceCells_eq, sumcheckRoundCells_eq, List.append_assoc,
-    List.cons_append, List.nil_append]
+      (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]) := by
+  simp only [batchingStream, sumcheckRoundCells_eq, List.append_assoc]
 
 theorem length_rounds_flat (rounds : List (E × E)) :
     (rounds.flatMap fun g ↦ [g.1, g.2]).length = 2 * rounds.length := by
@@ -137,12 +135,7 @@ theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : Li
       (B1.streamBytes (batchingStream cs h))) = true) :
     h.sumcheckMessages.length = Nat.log2 bytecode.length := by
   rw [runBatching_eq (noCommitA_nodeBatching _ _ _)] at hacc
-  rw [batchStream_eq, runD_batchOf check, batchingAfterChildren,
-    runD_grind_bind (by decide) _ (batchSponge_ground cs)] at hacc
-  by_cases hp : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce).1
-  swap
-  · simp [hp] at hacc
-  simp only [hp, ↓reduceIte] at hacc
+  rw [batchStream_eq, runD_batchOf check, batchingAfterChildren] at hacc
   rw [← List.nil_append (List.flatMap _ _ ++ _), runD_bind_of_runsTo (runsTo_sampleE _)] at hacc
   generalize hR : runD (sumcheckRoundsProgram _ _ >>= _) _ = R at hacc
   rcases R with _ | ⟨_ | _, s⟩
@@ -164,19 +157,14 @@ theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : 
     Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
       (B1.streamBytes (batchingStream cs h))) = true ↔ batchCore cs h = some d := by
   rw [runBatching_eq (noCommitA_nodeBatching _ _ _)]
-  rw [batchStream_eq, runD_batchOf _, batchingAfterChildren,
-    runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
-  rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
-  by_cases hp : powOk batchLambdaGrindBits (powB cs h).1
-  · simp only [hp, ↓reduceIte]
-    rw [← List.nil_append (List.flatMap _ _ ++ _),
-      runD_bind_of_runsTo (runsTo_sampleE _),
-      runD_bind_of_runsTo (runsTo_roundsProg h.sumcheckMessages _ (sq_ground _) hr),
-      ← List.append_nil [h.finalBytecodeValue],
-      runD_bind_of_runsTo (runsTo_readE (rsRun_ground _ _ (sq_ground _)) _), runD_require_true]
-    simp only [lambdasB, claimB, spB, sqL]
-    split_ifs <;> simp_all
-  · simp only [hp, Bool.false_eq_true, ↓reduceIte, reduceCtorEq]
+  rw [batchStream_eq, runD_batchOf _, batchingAfterChildren, batch_eq']
+  rw [← List.nil_append (List.flatMap _ _ ++ _),
+    runD_bind_of_runsTo (runsTo_sampleE _),
+    runD_bind_of_runsTo (runsTo_roundsProg h.sumcheckMessages _ (sq_ground _) hr),
+    ← List.append_nil [h.finalBytecodeValue],
+    runD_bind_of_runsTo (runsTo_readE (rsRun_ground _ _ (sq_ground _)) _), runD_require_true]
+  simp only [lambdasB, claimB, spB, sqL]
+  split_ifs <;> simp_all
 
 /-- `batch` defers a claim at a point of as many coordinates as the hints have rounds. -/
 theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : BytecodeClaim}
