@@ -25,8 +25,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 
 * `rel_iff_sem`, `relN_succ_iff`: a function's relation is its body's (`Program.Rel` is a fixed
   point, `rel_iff`), and at a finite depth its calls are one level shallower.
-* `word_*`: the constants the data writes as `word c0 c1`, as the Spec's words (`y`, `y⁻¹`,
-  `y·E(t)`, `E(n)`, `g^a`).
+* `word_*`: the constants the data writes as `word c0 c1 c2`, as the Spec's words (`y`, `y²`,
+  `y⁻¹`, `E(n)`, `g^a`).
 * `ReadsAt rd p xs`: the words `xs` lie in memory from the pointer `p`, word `k` at `p·g^k`;
   `loadHolds_mul_gen_pow`: a load through `p·g^j` at offset `k` is the load at offset `j + k`;
   `loadHolds_unique`.
@@ -88,7 +88,10 @@ theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
 
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 
-/-- `Y_INV = 1 + y^2`, the data's `word 1 0 1`. -/
+/-- `Y_SQ = y²`, the data's `word 0 0 1`. -/
+theorem word_y_sq : word 0 0 1 = y * y := by rw [y_mul_y]; rfl
+
+/-- `Y_INV = 1 + y²`, the data's `word 1 0 1`. -/
 theorem word_y_inv : word 1 0 1 = y⁻¹ := by rw [y_inv]; rfl
 
 /-! ## Words in `K` -/
