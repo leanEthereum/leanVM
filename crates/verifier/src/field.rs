@@ -22,7 +22,7 @@ const fn clmul_low(a: u64, b: u64) -> u64 {
 }
 
 /// 64x64 carry-less product: the high half is the low half of the bit-reversed operands' product, reversed back.
-const fn clmul(a: u64, b: u64) -> u128 {
+pub const fn clmul(a: u64, b: u64) -> u128 {
     let low = clmul_low(a, b);
     let high = clmul_low(a.reverse_bits(), b.reverse_bits()).reverse_bits() >> 1;
     (high as u128) << 64 | low as u128
