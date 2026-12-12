@@ -79,7 +79,7 @@ theorem vt_kbList_getD {lm : ℕ} {τ : ℕ → ℕ} {i : ℕ} (hi : i < 7) :
 
 set_option maxRecDepth 100000 in
 /-- **`verify_tables`' statements `0 ..< s16.u0.s0#0`, honestly.** -/
-theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ : ℕ → ℕ}
+theorem vtS_sort (hl : args.length = 17) (hlow : LowDefB 14 rd) {lm : ℕ} {τ : ℕ → ℕ}
     (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33)
     (hdims : ReadsAt rd (σv (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
     (hE : ExpTablesAt rd (σv (.n (val% «verify_tables» "g_squares"))))
@@ -108,7 +108,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   -- `kappa_base`
   have hdimsL : ∀ i < 7, LoadHolds rd (σv (.n (val% «verify_tables» "dims_g"))) i (gen ^ ([lm] ++ vtTauList τ).getD i 0) := by
     intro i hi
-    have := hdims i (by simp [vtTauList]; omega)
+    have := hdims i (by simp [vtTauList, nTables]; omega)
     rwa [← List.getD_eq_getElem _ 0, vt_kbList_getD hi] at this
   have hkbR : ∀ i < 7, σv (.n ((val% «verify_tables» "kb[1]") + i)) = gen ^ ([lm] ++ vtTauList τ).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n ((val% «verify_tables» "kb[1]") + i)) (.n (val% «verify_tables» "dims_g")) i)) := by
@@ -127,7 +127,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     · rw [vt_constAt hl 0 (e := word 1 0) (by decide +kernel), word_one]; simp
     · have := (hkbR i (by omega)).1
       rw [show val% «verify_tables» "kb[0]" + (i + 1) = val% «verify_tables» "kb[1]" + i by
-        show 18 + (i + 1) = 19 + i; omega, this]
+        show 17 + (i + 1) = 18 + i; omega, this]
       rfl
   have hpro : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "s12.u0.s1.u0.s2#0"), VSH (coreProgram.Rel rd) rd σv s := by
     refine vt_blockR hl 0 13 [.atom (.load (.n (val% «verify_tables» "kb[1]")) (.n (val% «verify_tables» "dims_g")) 0), .atom (.load (.n (val% «verify_tables» "kb[2]")) (.n (val% «verify_tables» "dims_g")) 1),
@@ -147,7 +147,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
   have hb165 : ∀ k < 15, vtB0 k < 165 := by decide +kernel
   have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ (hb165 k hk)
-  have hrkK : ∀ κ < 34, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ κ) 178 (gen ^ (κ * 264)) := by
+  have hrkK : ∀ κ < 34, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ κ) 178 (gen ^ (κ * rankStride)) := by
     intro κ hκ
     have r1 := hrk κ (by simp [rankKeysList]; exact hκ)
     rw [loadHolds_mul_gen_pow] at r1 ⊢
@@ -168,7 +168,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   rw [← e39] at hordW
   have hgi24 : ∀ k < 15, vtGi k < 24 := by decide +kernel
   have hkeyG : ∀ k < 15, LoadHolds rd (σv (.n (val% «verify_tables» "group_key"))) (vtGi k)
-      (gen ^ (vtKap lm τ (vtB0 k) * 264) * (gen ^ vtB0 k)⁻¹) := by
+      (gen ^ (vtKap lm τ (vtB0 k) * rankStride) * (gen ^ vtB0 k)⁻¹) := by
     intro k hk
     have := hkeyW (vtGi k) (by simp [vtGKeyW]; exact hgi24 k hk)
     simp only [vtGKeyW, List.getElem_map, List.getElem_range] at this
@@ -211,7 +211,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     rcases hs0 with rfl | rfl <;> simp [vtG0, vtGm, vtGroupSide] at hp ⊢ <;> omega
   have hkeyR : ∀ s0 ∈ [0, 2], ∀ r < vtGm s0, LoadHolds rd
       (σv (.n (val% «verify_tables» "group_key")) * gen ^ (vtG0 s0 + vtPi lm τ s0 r)) 0
-      (gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 r) * 264) *
+      (gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 r) * rankStride) *
         (gen ^ blockGroupStart.getD (vtG0 s0 + vtPi lm τ s0 r) 0)⁻¹) := by
     intro s0 hs0 r hr
     have hp := vtPi_lt (lm := lm) (τ := τ) hr
@@ -258,10 +258,10 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       simp only [vtG0, show (2 : ℕ) ≠ 0 by norm_num, ↓reduceIte] at hrho ⊢
       rw [hrho, vtGP] at this
       simpa only [vtG0, show (2 : ℕ) ≠ 0 by norm_num, ↓reduceIte] using this
-  have hstepR : ∀ s0 ∈ [0, 2], ∀ r, r + 1 < vtGm s0 → ∃ d ≤ 8975,
-      gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 r) * 264) *
+  have hstepR : ∀ s0 ∈ [0, 2], ∀ r, r + 1 < vtGm s0 → ∃ d ≤ (rankKeyBound - 1),
+      gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 r) * rankStride) *
         (gen ^ blockGroupStart.getD (vtG0 s0 + vtPi lm τ s0 r) 0)⁻¹ =
-      gen ^ (d + 1) * (gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 (r + 1)) * 264) *
+      gen ^ (d + 1) * (gen ^ (vtKg lm τ (vtG0 s0 + vtPi lm τ s0 (r + 1)) * rankStride) *
         (gen ^ blockGroupStart.getD (vtG0 s0 + vtPi lm τ s0 (r + 1)) 0)⁻¹) := by
     intro s0 hs0 r hr
     have hp1 := vtPi_lt (lm := lm) (τ := τ) (s := s0) (r := r) (by omega)
@@ -294,16 +294,16 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
     generalize vtKg lm τ (vtG0 s0 + vtPi lm τ s0 (r + 1)) = B at *
     generalize blockGroupStart.getD (vtG0 s0 + vtPi lm τ s0 r) 0 = a at *
     generalize blockGroupStart.getD (vtG0 s0 + vtPi lm τ s0 (r + 1)) 0 = b at *
-    refine ⟨A * 264 + b - (B * 264 + a) - 1, ?_, gpow_inv_step ?_⟩
+    refine ⟨A * rankStride + b - (B * rankStride + a) - 1, ?_, gpow_inv_step ?_⟩
     · rcases hcase with h | h
-      · omega
-      · have : (B + 1) * 264 ≤ A * 264 := Nat.mul_le_mul_right _ h
-        omega
+      · simp only [rankStride, rankKeyBound] at *; omega
+      · have : (B + 1) * rankStride ≤ A * rankStride := Nat.mul_le_mul_right _ h
+        simp only [rankStride, rankKeyBound] at *; omega
     · rcases hcase with h | h
-      · omega
-      · have : (B + 1) * 264 ≤ A * 264 := Nat.mul_le_mul_right _ h
-        omega
-  have hk0 : ∀ gi : ℕ, gen ^ (vtKg lm τ gi * 264) * (gen ^ blockGroupStart.getD gi 0)⁻¹ ≠ 0 :=
+      · simp only [rankStride] at *; omega
+      · have : (B + 1) * rankStride ≤ A * rankStride := Nat.mul_le_mul_right _ h
+        simp only [rankStride] at *; omega
+  have hk0 : ∀ gi : ℕ, gen ^ (vtKg lm τ gi * rankStride) * (gen ^ blockGroupStart.getD gi 0)⁻¹ ≠ 0 :=
     fun gi ↦ mul_ne_zero (gen_pow_ne_zero _) (inv_ne_zero (gen_pow_ne_zero _))
   have hordP : ∀ r < 9, LoadHolds rd (σv (.n (val% «verify_tables» "group_order"))) (0 + r) (gen ^ (vtG0 0 + vtPi lm τ 0 r)) := by
     intro r hr
@@ -327,14 +327,14 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
   obtain ⟨rP, fP⟩ := side_ok (m := 9) hl hlow (by norm_num) (by norm_num) vtPush0_check
     vtPush_check (by decide +kernel) (by decide +kernel)
     (fun r ↦ vtG0 0 + vtPi lm τ 0 r)
-    (fun r ↦ gen ^ (vtKg lm τ (vtG0 0 + vtPi lm τ 0 r) * 264) *
+    (fun r ↦ gen ^ (vtKg lm τ (vtG0 0 + vtPi lm τ 0 r) * rankStride) *
       (gen ^ blockGroupStart.getD (vtG0 0 + vtPi lm τ 0 r) 0)⁻¹)
     (fun r ↦ vtGsz lm τ (vtG0 0 + vtPi lm τ 0 r)) hordP (hgiR 0 m0) (hside 0 m0) (hkeyR 0 m0)
     (hszR 0 m0) (hbaseR 0 m0) (hstepR 0 m0) (fun _ _ ↦ hk0 _)
   obtain ⟨rC, fC⟩ := side_ok (m := 6) hl hlow (by norm_num) (by norm_num) vtCount0_check
     vtCount_check (by decide +kernel) (by decide +kernel)
     (fun r ↦ vtG0 2 + vtPi lm τ 2 r)
-    (fun r ↦ gen ^ (vtKg lm τ (vtG0 2 + vtPi lm τ 2 r) * 264) *
+    (fun r ↦ gen ^ (vtKg lm τ (vtG0 2 + vtPi lm τ 2 r) * rankStride) *
       (gen ^ blockGroupStart.getD (vtG0 2 + vtPi lm τ 2 r) 0)⁻¹)
     (fun r ↦ vtGsz lm τ (vtG0 2 + vtPi lm τ 2 r)) hordC (hgiR 2 m2) (hside 2 m2) (hkeyR 2 m2)
     (hszR 2 m2) (hbaseR 2 m2) (hstepR 2 m2) (fun _ _ ↦ hk0 _)
@@ -388,7 +388,7 @@ theorem vtS_sort (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
       show ∑ k ∈ range 6, (vtLen (9 + k) + 2) = 61 by decide +kernel] at this
   -- the offsets
   have hG : ∀ k < 15, (∃ key, LoadHolds rd (σv (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * 264)) ∧
+      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * rankStride)) ∧
       LoadHolds rd (σv (.n (val% «verify_tables» "group_size"))) (vtGi k) (gen ^ (vtLen k * 2 ^ vtKap lm τ (vtB0 k))) := fun k hk ↦
     ⟨⟨_, hkeyG k hk, by rw [mul_assoc, inv_mul_cancel₀ (gen_pow_ne_zero _), mul_one]⟩, hszG k hk⟩
   have hB : ∀ k < 15, LoadHolds rd (σv (.n (val% «verify_tables» "group_base"))) (vtGi k)

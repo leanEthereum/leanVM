@@ -15,11 +15,13 @@ public import LeanVM.Guest.B1.Whir.Calls
 /-!
 # `level_queries`, placed
 
-`level_queries__L{q}_L{base}_…_L{d}_L{cd}_…(lam, coefs, hs, queries, zeros, tabs)` (`lqBody`) hints
-the cap (`4·2^cd` cells) and its active flags (`2·2^cd`) into two `HeapBuf`s of its own, hints the
+`level_queries__L{q}_L{base}_…_L{d}_L{cd}_…(lam, alphas, hs, queries, zeros, tabs)` (`lqBody`) builds
+the eq table of its `folds` challenges in a `HeapBuf` of its own (`eqTreeT`), hints the cap
+(`4·2^cd` cells) and its active flags (`2·2^cd`) into two more, hints the
 count of distinct positions (`g^N`, at level 0 also `g^odd`, `D = odd + 2N` positions), checks the
 cap up to the root `(r0, r1)` by `verify_merkle_cap__L{cd}`, opens the `D` positions on the cap's
-leaves (`opening_queries`, the specialization `lqOqN …` of shape `lqOqS`), ties the `q - D` other
+leaves at the eq table's last row (`opening_queries`, the specialization `lqOqN …` of shape
+`lqOqS`), ties the `q - D` other
 queries to their openers (`level_repeats`), at the final level checks every query's fold
 (`final_folds`), and returns the root and `λ^q`.
 
@@ -34,9 +36,9 @@ repeat `r < q - D`: the query `other r` and its opener `opener r`.
 * `LqStatic`: the opened positions' static facts, their records (mark `1`, the row's fold), the
   repeats' (mark `g^(r + 1)`, the opener's position and fold), and at the final level every
   fold the final polynomial's value (`ffVal`);
-* `LqReg`, `LqMem`: the caller's words `Lin` hold the rounds at `coefs`, the final level's high
-  part at `hs`, the split tables at `tabs` and every query's record at `queries` with its
-  windows.
+* `LqReg`, `LqMem`: the caller's words `Lin` hold the challenges `alphas` at `alphas`, the final
+  level's `2^mu` coefficients at `hs`, the split tables at `tabs` and every query's record at
+  `queries` with its windows.
 -/
 
 namespace LeanVM.Guest.B1
@@ -87,29 +89,29 @@ def LqCaps (s : Oq) (cd D : ℕ) (capW flW : List E) (r0 r1 : E) (qs : ℕ → �
 record its slot's (the position, the mark `1`, the row's fold); repeat `r`'s query marked
 `g^(r + 1)`, with the position and the fold of its opener, which is marked `1`; at the final
 level (`fin = 1`) every query's fold the final polynomial's value at its position. -/
-def LqStatic (s : Oq) (cd q mu nhs hbits fin : ℕ) (rounds : List FoldRound) (hsv : List E)
+def LqStatic (s : Oq) (cd q mu fin : ℕ) (alphas : List E) (hsv : List E)
     (pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ) : Prop :=
   1 ≤ D ∧ D ≤ q ∧ OqStatic s cd q slot tie qs rows sibs D ∧
     (∀ j < D, pq (slot j) = qs j ∧ mk (slot j) = 1 ∧
-      fd (slot j) = qwFold s.base rounds (oqQW qs rows sibs j)) ∧
+      fd (slot j) = qwFold s.base alphas (oqQW qs rows sibs j)) ∧
     (∀ r < q - D, other r < q ∧ opener r < q ∧ mk (opener r) = 1 ∧ mk (other r) = gen ^ (r + 1) ∧
       pq (other r) = pq (opener r) ∧ fd (other r) = fd (opener r)) ∧
-    (fin = 1 → hsv.length = nhs ∧ ∀ k < q, fd k = ffVal mu nhs hbits hsv (eOfNat (pq k)))
+    (fin = 1 → hsv.length = 2 ^ mu ∧ ∀ k < q, fd k = ffVal mu hsv (eOfNat (pq k)))
 
-/-- Where the caller's words `level_queries` reads lie: the rounds' coefficients from `ecoefs`,
-the final level's high part from `ehs`, the split tables from `etabs`, the queries' records from
+/-- Where the caller's words `level_queries` reads lie: the challenges from `ealphas`, the final
+level's coefficients from `ehs`, the split tables from `etabs`, the queries' records from
 `equeries`, query `k`'s windows from `eb k`. -/
-def LqReg (R : ℕ → Prop) (s : Oq) (cd q nhs fin ecoefs ehs equeries etabs : ℕ) (eb : ℕ → ℕ) : Prop :=
-  (∀ l < 2 * s.folds, R (ecoefs + l)) ∧ (fin = 1 → ∀ l < nhs, R (ehs + l)) ∧
+def LqReg (R : ℕ → Prop) (s : Oq) (cd q mu fin ealphas ehs equeries etabs : ℕ) (eb : ℕ → ℕ) : Prop :=
+  (∀ l < s.folds, R (ealphas + l)) ∧ (fin = 1 → ∀ l < 2 ^ mu, R (ehs + l)) ∧
     (∀ e < 2 * splitTabLen, R (etabs + splitTab + e)) ∧
     ∀ k < q, R (equeries + k) ∧ R (equeries + (qWins + k)) ∧ R (equeries + (qMark + k)) ∧
       R (equeries + (qFold + k)) ∧ ∀ i < qwN (s.pd + cd) cd, R (eb k + i)
 
 /-- The caller's words `level_queries` reads, on a memory. -/
-def LqMem (rd : Reader) (s : Oq) (cd q fin ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+def LqMem (rd : Reader) (s : Oq) (cd q fin ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) : Prop :=
-  RoundsAt rd (ofK (addressOfIndex ecoefs)) rounds ∧
+  ReadsAt rd (ofK (addressOfIndex ealphas)) alphas ∧
     (fin = 1 → WordsAt rd (ofK (addressOfIndex ehs)) hsv) ∧
     SplitTabs rd (ofK (addressOfIndex etabs)) ∧
     ∀ k < q, LoadHolds rd (ofK (addressOfIndex equeries)) k (eOfNat (pq k)) ∧

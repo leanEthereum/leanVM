@@ -54,10 +54,10 @@ of `S`'s cells at `g^fsE`, the rounds' stream words `ms` at `g^curE` and their c
 words on and the final claim. -/
 theorem keccak_plain_rounds_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {n : ℕ} (hn : n ∈ [4, 6]) (S : KeccakState) (ms : List (E × E)) (hm : ms.length = n)
-    (v tabs : E) (fsE curE ptE : ℕ) :
+    (v : E) (fsE curE ptE : ℕ) :
     CompleteAtDTB fs cert κ (plainName n)
       [(fsE, cellsList S), (curE, ms.flatMap fun m ↦ [m.1, m.2]), (ptE, (plainRun ms v ⟨S, []⟩).1)]
-      [ofK (addressOfIndex fsE), ofK (addressOfIndex curE), v, ofK (addressOfIndex ptE), tabs]
+      [ofK (addressOfIndex fsE), ofK (addressOfIndex curE), v, ofK (addressOfIndex ptE)]
       (RunOut (plainRun ms v ⟨S, []⟩).2.2.state []
         [ofK (addressOfIndex curE) * gen ^ (2 * n), (plainRun ms v ⟨S, []⟩).2.1])
       (fun _ => True) (fs (plainName n)) := by

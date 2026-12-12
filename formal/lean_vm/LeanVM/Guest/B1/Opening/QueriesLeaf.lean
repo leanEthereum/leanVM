@@ -70,7 +70,7 @@ structure LeafShape (s : Oq) : Prop where
   w81 : oqW81 s = word 1 0 + oqW80 s
 
 theorem leafShape_of (s : Oq) (hs : s.RowShape) : LeafShape s := by
-  have key : (s.ncells = 32 ∧ s.B = 4) ∨ (s.ncells = 16 ∧ s.B = 2) := by
+  have key : (s.ncells = 32 ∧ s.B = 4) ∨ (s.ncells = 24 ∧ s.B = 3) := by
     rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
     · left; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
     · right; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
@@ -192,6 +192,63 @@ theorem getD_map_range {f : ℕ → V} {N c : ℕ} (h : c < N) :
     (((List.range N).map f).map σ).getD c 0 = σ (f c) := by
   simp [List.getD_eq_getElem?_getD, h]
 
+/-- Block `k`'s state cells' top limbs are zero: its `KECCAK` reads them. -/
+theorem oqBlock_tops {s : Oq} {pk : ℕ → ℕ} {pr kL k : ℕ} (hk : k < s.B)
+    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk pr kL → a.Holds rd σ) (c : Fin 13) :
+    (oqLeafI s pk pr kL σ k c).limb 2 = 0 := by
+  obtain ⟨ins, hc, hv⟩ := oqBlock_keccak hk hA
+  rw [← hc c]
+  exact ((keccakHolds_noVal (oqBlockFlags_val s k)).mp hv).1 ⟨c.val, by omega⟩
+
+/-- A block before the last writes the state's thirteen cells, their top limbs zero. -/
+theorem oqOut_tops {s : Oq} {pk : ℕ → ℕ} {pr kL k : ℕ} (hk : k + 1 < s.B)
+    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk pr kL → a.Holds rd σ) {c : ℕ} (hc : c < 13) :
+    (σ (.n (oqOut s kL k c))).limb 2 = 0 := by
+  obtain ⟨ins, -, hv⟩ := oqBlock_keccak (by omega : k < s.B) hA
+  have hw := ((keccakHolds_noVal (oqBlockFlags_val s k)).mp hv).2.2
+  have hN : oqOutN s k = 13 := by simp [oqOutN, show ¬ k + 1 = s.B by omega]
+  simp only [KeccakWrites, oqBlockFlags_place] at hw
+  have h := hw ⟨c, hc⟩ (by
+    rw [show (oqBlockFlags s k).written = keccakOutCount (oqBlockFlags s k) from rfl,
+      keccakOutCount_oqBlockFlags, hN]; exact hc)
+  rw [getD_map_range (by rw [hN]; exact hc)] at h
+  rw [h]
+  rfl
+
+/-- **The leaf's cells' top limbs are zero**: each is a read cell of a block's `KECCAK`, or one
+added to a block's output to form one. -/
+theorem oqLeaf_tops {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {pr kL : ℕ}
+    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk pr kL → a.Holds rd σ) :
+    ∀ m < s.ncells, (σ (.n (pk m))).limb 2 = 0 := by
+  intro m hm
+  have key : (s.ncells = 32 ∧ s.B = 4) ∨ (s.ncells = 24 ∧ s.B = 3) := by
+    rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
+    · left; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
+    · right; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
+  by_cases h9 : m < 9
+  · have := oqBlock_tops (k := 0) (by omega) hA ⟨m, by omega⟩
+    simpa [oqLeafI, h9] using this
+  · -- block `k + 1` reads cell `m` as its cell `c`
+    obtain ⟨k, hk⟩ : ∃ k, 2 * m / 17 = k + 1 := ⟨2 * m / 17 - 1, by omega⟩
+    have hlo : 17 * (k + 1) / 2 ≤ m := by omega
+    have hhi : m < 17 * (k + 1) / 2 + 9 := by omega
+    have hkB : k + 1 < s.B := by omega
+    set c := m - 17 * (k + 1) / 2 with hc
+    have hcm : 17 * (k + 1) / 2 + c = m := by omega
+    have hxor : ∀ a, Stmt.atom a ∈ oqXorT s pk pr kL (k + 1) c → a.Holds rd σ :=
+      fun a ha => hA a (mem_oqLeafT (k := k + 1) hkB (by
+        simp only [oqBlockT, Nat.succ_ne_zero, ↓reduceIte, List.mem_append]
+        exact Or.inl (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨c, List.mem_range.mpr (by omega),
+          rfl⟩, ha⟩)))
+    have hx := hxor _ (by simp [oqXorT, hcm, hm] : Stmt.atom (.add (.n (oqBs kL (k + 1) + c))
+      (.n (oqOut s kL k c)) (.n (pk (17 * (k + 1) / 2 + c)))) ∈ _)
+    simp only [Atom.Holds] at hx
+    have h3 : oqTwo s (k + 1) c = false := by simp [oqTwo]; omega
+    have ht := oqBlock_tops hkB hA ⟨c, by omega⟩
+    simp only [oqLeafI, show c < 9 by omega, ↓reduceIte, oqIn, h3, Bool.false_eq_true] at ht
+    rw [hx, limb_add, oqOut_tops (by omega) hA (by omega), zero_add, hcm] at ht
+    exact ht
+
 /-- The states of the leaf hash: block `k` absorbs the padded cells' block `k` into the state
 before it. -/
 def oqLeafS (P : List E) : ℕ → KeccakState
@@ -207,7 +264,7 @@ theorem oqLeafS_eq (P : List E) (k : ℕ) :
 
 /-- The packed cells' bytes are the row's words' bytes. -/
 theorem cellsBytes_packed (row : List K) (n : ℕ) (hn : row.length = 2 * n) :
-    cellsBytes ((List.range n).map fun j ↦ E.ofLimbs (row.getD (2 * j) 0) (row.getD (2 * j + 1) 0)) =
+    cellsBytes ((List.range n).map fun j ↦ E.ofLimbs (row.getD (2 * j) 0) (row.getD (2 * j + 1) 0) 0) =
       row.flatMap K.toBytes := by
   induction n generalizing row with
   | zero => simp_all
@@ -229,8 +286,8 @@ theorem cellsBytes_packed (row : List K) (n : ℕ) (hn : row.length = 2 * n) :
       simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (show 2 * j < front.length by omega),
         List.getElem?_append_left (show 2 * j + 1 < front.length by omega)]
     have hmap : (List.range n).map (fun j ↦ E.ofLimbs ((front ++ [x, y]).getD (2 * j) 0)
-        ((front ++ [x, y]).getD (2 * j + 1) 0)) =
-        (List.range n).map (fun j ↦ E.ofLimbs (front.getD (2 * j) 0) (front.getD (2 * j + 1) 0)) :=
+        ((front ++ [x, y]).getD (2 * j + 1) 0) 0) =
+        (List.range n).map (fun j ↦ E.ofLimbs (front.getD (2 * j) 0) (front.getD (2 * j + 1) 0) 0) :=
       List.map_congr_left (fun j hj => by
         rw [(e j (List.mem_range.mp hj)).1, (e j (List.mem_range.mp hj)).2])
     have h1 : (front ++ [x, y]).getD (2 * n) 0 = x := by

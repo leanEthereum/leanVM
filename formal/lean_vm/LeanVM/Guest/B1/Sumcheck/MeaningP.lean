@@ -52,7 +52,7 @@ words loaded through `t`, then the challenge `y` squeezed; the next record (`rd�
 pointer to the squeeze's state; the function returns the cursor three words on, the polynomial at
 `y` (`polyEval`) and `y`. -/
 def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
-  | [rec, cur, claim, _], rets =>
+  | [rec, cur, claim], rets =>
       ∃ (t c0 c2 c3 : E), LoadHolds rd rec 0 t ∧ ReadsAt rd cur [c0, c2, c3] ∧ ∃ ws, CapAt rd t ws ∧
         let q := ((Fs.ofWords ws).absorbAll [c0, c2, c3] dsObserve).squeeze
         ∃ p, StateAt rd p q.2.state ∧ LoadHolds rd rec 3 p ∧
@@ -60,8 +60,8 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- **`sumcheck_round4` through a record's pointer naming `S`**: the round on `⟨S, []⟩`. -/
-theorem MeaningSumcheckRound4.sound {rd : Reader} {rec cur claim tabs : E} {rets : List E}
-    (h : MeaningSumcheckRound4 rd [rec, cur, claim, tabs] rets) :
+theorem MeaningSumcheckRound4.sound {rd : Reader} {rec cur claim : E} {rets : List E}
+    (h : MeaningSumcheckRound4 rd [rec, cur, claim] rets) :
     ∃ (t c0 c2 c3 : E), LoadHolds rd rec 0 t ∧ ReadsAt rd cur [c0, c2, c3] ∧
       ∀ S : KeccakState, PtrOf rd t S →
         let q := ((⟨S, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve).squeeze

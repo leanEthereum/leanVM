@@ -55,12 +55,12 @@ theorem pairs_of_readsAt {rd : K → Option E} {p : E} : ∀ (ms : List (E × E)
 /-- **`keccak_plain_rounds`' meaning on an honest memory**: `n > 0` rounds of stream words at the
 cursor, from the sponge `⟨S, []⟩` whose capacity is at `fs0`, the challenges `plainRun` squeezes at
 the point, and a run of the last state at `p`. -/
-theorem meaningPlainRounds_of {rd : Reader} {n : ℕ} (hn : 0 < n) {fs0 cur value point tabs p : E}
+theorem meaningPlainRounds_of {rd : Reader} {n : ℕ} (hn : 0 < n) {fs0 cur value point p : E}
     {S : KeccakState} {rounds : List (E × E)} (hrl : rounds.length = n)
     (hcur : ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2])) (hfs : PtrAt rd fs0 S)
     (hpt : ReadsAt rd point (plainRun rounds value ⟨S, []⟩).1)
     (hp : StateAt rd p (plainRun rounds value ⟨S, []⟩).2.2.state) :
-    MeaningPlainRounds n rd [fs0, cur, value, point, tabs]
+    MeaningPlainRounds n rd [fs0, cur, value, point]
       [p, cur * gen ^ (2 * n), (plainRun rounds value ⟨S, []⟩).2.1] := by
   obtain ⟨c, rest, rfl⟩ : ∃ c rest, rounds = c :: rest :=
     match rounds, hrl with
@@ -75,11 +75,11 @@ cursor, the capacity of `S` at `fs0`, `plainRun`'s challenges at the point and a
 state at `p`, both specializations relate their arguments to `p`, the cursor `2n` words on and the
 final claim. -/
 theorem keccak_plain_rounds_complete {n : ℕ} (hn : n ∈ [4, 6]) {rd : Reader}
-    {fs0 cur value point tabs p : E} {S : KeccakState} {rounds : List (E × E)}
+    {fs0 cur value point p : E} {S : KeccakState} {rounds : List (E × E)}
     (hrl : rounds.length = n) (hcur : ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]))
     (hfs : PtrAt rd fs0 S) (hpt : ReadsAt rd point (plainRun rounds value ⟨S, []⟩).1)
     (hp : StateAt rd p (plainRun rounds value ⟨S, []⟩).2.2.state) :
-    coreProgram.Rel rd (plainName n) [fs0, cur, value, point, tabs]
+    coreProgram.Rel rd (plainName n) [fs0, cur, value, point]
       [p, cur * gen ^ (2 * n), (plainRun rounds value ⟨S, []⟩).2.1] :=
   (keccak_plain_rounds_holds n hn rd _ _).mpr
     (meaningPlainRounds_of (by simp at hn; omega) hrl hcur hfs hpt hp)

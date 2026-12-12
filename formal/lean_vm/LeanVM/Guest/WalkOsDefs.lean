@@ -42,8 +42,8 @@ open LeanVM.Guest.B1.Whir
 /-- The decode's numbers the records `0 .. n` at depth `d` and cap depth `cd` need of `sq`
 squeezes. -/
 def lpCovers (sq n d cd : ℕ) : Bool :=
-  Nat.ble (n + 1) (sq * (128 / d)) && Nat.ble 1 (128 / d) &&
-    digitsVal (osPowDigits (128 / d)) 1 == 128 / d && Nat.blt 0 sq && Nat.blt sq ordG &&
+  Nat.ble (n + 1) (sq * (192 / d)) && Nat.ble 1 (192 / d) &&
+    digitsVal (osPowDigits (192 / d)) 1 == 192 / d && Nat.blt 0 sq && Nat.blt sq ordG &&
     queryWindowsShapes.contains (dqwName d cd, d, cd)
 
 /-- An arm of a match sets value `sv` to `g^S`: a constant `g^S` copied into it. -/

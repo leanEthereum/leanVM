@@ -106,16 +106,15 @@ private theorem opened_slots {sh : OqShape} {cd n : ℕ} {ws : List QW} {queries
 
 /-- **The opened paths are at most the queries**: each is a query's, and no two one's. -/
 theorem opened_le {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
-    {cap flags capL flagsL coefs queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
+    {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
-      [capL, flagsL, coefs, queries, tabs, nG, oddG, nLast, zeros] rets)
+      [capL, flagsL, eqw, queries, tabs, nG, oddG, nLast, zeros] rets)
     (hcapL : capL = cap * gen ^ 2 ^ (cd + 1)) (hflagsL : flagsL = flags * gen ^ 2 ^ cd)
     (hcap : MeaningVerifyMerkleCap cd rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) (hcd : 2 ≤ cd) (hd : sh.pd + cd ≤ 64) :
     ws.length ≤ n := by
-  obtain ⟨rounds, slots, -, -, -, hinc, -, hop, hsl, -⟩ :=
-    level_opened hm hcapL hflagsL hcap hroot hcd
+  obtain ⟨slots, -, hinc, -, hop, hsl, -⟩ := level_opened hm hcapL hflagsL hcap hroot hcd
   obtain ⟨-, -, -, hinj⟩ := opened_slots hd hinc (fun o ho ↦ (hop o ho).2.1)
     (fun k hk ↦ ⟨(hsl k hk).1, (hsl k hk).2.1⟩)
   exact slots_le (o := fun j ↦ slots.getD j 0) (fun j hj ↦ (hsl j hj).1) hinj
@@ -124,37 +123,36 @@ theorem opened_le {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
 check to the root and `level_repeats`' meaning on `g^n / g^D`, `D` the opened paths, at the
 positions `qs` the queries' cells hold, the openings of the sampled queries (each the opened path
 at its position, with the cap's siblings) are at `qs`, of path length `pd + cd`, pass
-`openOneWithHash` against the root and agree where they meet; for some rounds read at `coefs`,
-query `s`'s fold cell holds its row's fold at its position; at level 0 every row leads with the
+`openOneWithHash` against the root and agree where they meet; at challenges `alphas` whose eq
+table `eqw` holds, query `s`'s fold cell holds its row's fold; at level 0 every row leads with the
 zeros `zeros` names. -/
 theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
-    {cap flags capL flagsL coefs queries tabs nG oddG nLast zeros r0 r1 repG : E}
+    {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 repG : E}
     {rets : List E} {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
-      [capL, flagsL, coefs, queries, tabs, nG, oddG, nLast, zeros] rets)
+      [capL, flagsL, eqw, queries, tabs, nG, oddG, nLast, zeros] rets)
     (hcapL : capL = cap * gen ^ 2 ^ (cd + 1)) (hflagsL : flagsL = flags * gen ^ 2 ^ cd)
     (hcap : MeaningVerifyMerkleCap cd rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) (hcd : 2 ≤ cd) (hd : sh.pd + cd ≤ 64)
-    (hn0 : 0 < n) (hno : n < ordG) (hall : gen ^ n = repG * gen ^ ws.length)
+    (hno : n < ordG) (hall : gen ^ n = repG * gen ^ ws.length)
     (hrep : MeaningLevelRepeats n rd [queries, repG, gen ^ (n - 1)] [])
     (qs : List ℕ) (hqs : qs.length = n) (hq64 : ∀ q ∈ qs, q < 2 ^ 64)
-    (hq : ∀ s < n, LoadHolds rd queries s (eOfNat (qs.getD s 0))) :
+    (hq : ∀ s < n, LoadHolds rd queries s (eOfNat (qs.getD s 0))) {alphas : List E}
+    (hal : alphas.length = sh.folds) (hE : EqwAt rd eqw alphas) :
     let os := (List.range n).map fun s ↦
       toOpening rd cap cd (sh.pd + cd) (osOpenedAt ws (osQPos rd queries s))
-    ∃ rounds : List FoldRound, rounds.length = sh.folds ∧ RoundsAt rd coefs rounds ∧
-      os.map (·.leafIndex) = qs ∧
+    os.map (·.leafIndex) = qs ∧
       (∀ o ∈ os, o.path.length = sh.pd + cd ∧
         Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd)
           (rowLen sh.base sh.folds) o.leafIndex o) = true) ∧
       PhaseAgrees keccak256 os ∧
       (∀ s < n, LoadHolds rd queries (qFold + s)
-        (foldRow (lanesOf sh.base ((os.map (·.leaf)).getD s [])) (K.ofBits (qs.getD s 0)) rounds)) ∧
+        (foldRow (lanesOf sh.base ((os.map (·.leaf)).getD s [])) alphas)) ∧
       (sh.base = 1 → ∀ o ∈ os, ∃ z < l0Zeros, zeros = gen ^ z ∧
         o.leaf.take z = List.replicate z 0) := by
   intro os
   have hle := opened_le hm hcapL hflagsL hcap hroot hcd hd
-  obtain ⟨rounds, slots, hrl, -, hRA, hinc, hchain, hop, hsl, hz⟩ :=
-    level_opened hm hcapL hflagsL hcap hroot hcd
+  obtain ⟨slots, -, hinc, hchain, hop, hsl, hz⟩ := level_opened hm hcapL hflagsL hcap hroot hcd
   obtain ⟨hpw, h64, hget, -⟩ := opened_slots hd hinc (fun o ho ↦ (hop o ho).2.1)
     (fun k hk ↦ ⟨(hsl k hk).1, (hsl k hk).2.1⟩)
   -- the repeats, `n - D` of them
@@ -165,10 +163,10 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
   have hreps : ∀ d < n - ws.length, RepeatHolds rd queries n d := hrep rfl _ hR hrg
   -- every query's position is an opened one's, whose fold its cell holds
   obtain ⟨-, hfold⟩ := level_folds (slot := fun j ↦ slots.getD j 0)
-    (F := fun j ↦ qwFold sh.base rounds (ws.getD j default)) hR hqs hq64 hq
+    (F := fun j ↦ qwFold sh.base alphas (ws.getD j default)) hR hqs hq64 hq
     (List.length_map _) hpw h64
     (fun j hj ↦ ⟨(hsl j hj).1, (hsl j hj).2.2.1, by rw [hget j hj]; exact (hsl j hj).2.1,
-      (hsl j hj).2.2.2⟩) hreps (by omega)
+      (hsl j hj).2.2.2 alphas hal hE⟩) hreps (by omega)
   have hnd : ws.Pairwise fun a b ↦ a.1 ≠ b.1 :=
     (List.pairwise_map.mp hpw).imp fun h ↦ Nat.ne_of_lt h
   have hqmem : ∀ s < n, qs.getD s 0 ∈ qs := fun s hs ↦ by
@@ -176,7 +174,7 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     exact List.getElem_mem _
   -- query `s`'s opened path
   have hat : ∀ s < n, ∃ w ∈ ws, osOpenedAt ws (osQPos rd queries s) = w ∧ w.1 = qs.getD s 0 ∧
-      LoadHolds rd queries (qFold + s) (qwFold sh.base rounds w) := fun s hs ↦ by
+      LoadHolds rd queries (qFold + s) (qwFold sh.base alphas w) := fun s hs ↦ by
     obtain ⟨j, hj, hp, hf⟩ := hfold s hs
     rw [hget j hj] at hp
     have hmem : ws.getD j default ∈ ws := by
@@ -193,10 +191,7 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
   have hin : ∀ o ∈ os, o ∈ ws.map (toOpening rd cap cd (sh.pd + cd)) := fun o ho ↦ by
     obtain ⟨-, -, w, hw, rfl, -⟩ := hos o ho
     exact List.mem_map_of_mem hw
-  have hD : 0 < ws.length := by
-    obtain ⟨w, hw, -⟩ := hat 0 hn0
-    exact List.length_pos_of_mem hw
-  refine ⟨rounds, hrl, hRA hD, ?_, fun o ho ↦ ⟨(hop o (hin o ho)).1, (hop o (hin o ho)).2.2⟩, ?_,
+  refine ⟨?_, fun o ho ↦ ⟨(hop o (hin o ho)).1, (hop o (hin o ho)).2.2⟩, ?_,
     fun s hs ↦ ?_, fun hb o ho ↦ ?_⟩
   · refine List.ext_getElem (by simp [os, hqs]) fun s h1 h2 ↦ ?_
     obtain ⟨w, -, e, hp, -⟩ := hat s (by omega)
@@ -209,12 +204,12 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     rw [← hmap] at hpw
     exact phaseAgrees_of_chain ((List.pairwise_map.mp hpw).imp fun h ↦ Nat.le_of_lt h) hchain hin
       fun o ho ↦ (hop o (hin o ho)).1
-  · obtain ⟨w, -, e, hp, hf⟩ := hat s hs
+  · obtain ⟨w, -, e, -, hf⟩ := hat s hs
     have hleaf : (os.map (·.leaf)).getD s [] = w.2.1 := by
       rw [List.getD_eq_getElem _ _ (by simp [os]; exact hs)]
       simp only [os, List.getElem_map, List.getElem_range, e]
       rfl
-    rw [hleaf, ← hp]
+    rw [hleaf]
     exact hf
   · obtain ⟨-, -, w, hw, rfl, -⟩ := hos o ho
     exact hz hb w hw

@@ -166,7 +166,7 @@ def oqSibMax : ℕ := 48
 
 /-- The loop's arguments' values (`oqLoopArgs`). -/
 def oqArgs (s : Oq) : List ℕ :=
-  [oqMN, oqMLoopLinks s, oqMQueries, oqMNLast, oqMZeros, oqMCoefs, oqMTabs, oqMCap, oqMFlags]
+  [oqMN, oqMLoopLinks s, oqMQueries, oqMNLast, oqMZeros, oqMEqw, oqMTabs, oqMCap, oqMFlags]
 
 /-- The loop's arguments' value `t` (`oqLoopArgs`). -/
 def oqArgVal (s : Oq) (t : ℕ) : ℕ := (oqArgs s).getD t 0
@@ -174,15 +174,15 @@ def oqArgVal (s : Oq) (t : ℕ) : ℕ := (oqArgs s).getD t 0
 /-- The first position's function's arguments' values in `opening_queries`' frame
 (`oqFirstArgs`). -/
 def oqFirstVals : List ℕ :=
-  [oqMCap, oqMFlags, oqMCoefs, oqMQueries, 14, oqMTabs, oqMNLast, oqMZeros]
+  [oqMCap, oqMFlags, oqMEqw, oqMQueries, 14, oqMTabs, oqMNLast, oqMZeros]
 
 /-- The first position's words in its function's frame (`oqFirstW`): its zero lanes, its row's
 call's arguments (the challenges, its record) and returns. -/
-def oqOddVals : List ℕ := [oqFZeros, oqFCoefs, 13, 15, 16]
+def oqOddVals : List ℕ := [oqFZeros, oqFEqw, 13, 15, 16]
 
 /-- A level-0 iteration's words in the loop's frame (`oqIterOf`): its zero lanes, its rows'
 call's arguments (the challenges, the two records) and returns. -/
-def oqL0Vals : List ℕ := [oqZeros, oqCoefs, 17, 24, 26, 27, 28, 29]
+def oqL0Vals : List ℕ := [oqZeros, oqEqw, 17, 24, 26, 27, 28, 29]
 
 /-- A loop iteration's position `q`: its record's value and its run's address' (`oqIterOf`). -/
 def oqQ (s : Oq) (q : ℕ) : ℕ × ℕ :=

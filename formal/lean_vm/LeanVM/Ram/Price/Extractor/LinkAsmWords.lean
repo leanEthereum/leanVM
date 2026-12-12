@@ -488,14 +488,15 @@ theorem commitShapes_skGkrLayers : ∀ n L, commitShapes (skGkrLayers n L) = []
     split <;> simp [skGkrStep, commitShapes_append, commitShapes_skSum, commitShapes, h1, h0]
 
 theorem commitShapes_front (lay : Fast.LayoutLite) :
-    commitShapes ((skBus (AS.pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
+    commitShapes (skOod lay.stackLog ++
+      (skBus (AS.pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
         AS.skTablePhaseL lay.tableLogHeights ++ [.sample] ++
         skKeccak (kLen lay.tableLogHeights)) ++ skRing ++ [.sample]) = [] := by
   have ht : ∀ k, commitShapes (AS.skTablesL k) = [] := fun k ↦
     commitShapes_flatMap _ (fun _ ↦ commitShapes_replicate (by simp) _) _
   have hl : ∀ P, commitShapes (skLayer P) = [] := fun P ↦ by
     simp [skLayer, commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes]
-  simp [skBus, skBytecodeShare, AS.skTablePhaseL, skKeccak, skReduction, skRing,
+  simp [skOod, skBus, skBytecodeShare, AS.skTablePhaseL, skKeccak, skReduction, skRing,
     commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes_skGkrLayers,
     commitShapes_flatMap _ (fun _ ↦ hl _), ht, commitShapes]
 

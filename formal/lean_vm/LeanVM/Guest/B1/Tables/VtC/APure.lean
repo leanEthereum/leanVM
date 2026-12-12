@@ -42,9 +42,9 @@ theorem vt_epcOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : Vt
 
 /-- **The tail rounds' frames within their bounds.** -/
 theorem vt_otrB (_hfit : Lift.RunsFit fs cert) (W : VtWords fs) (n : ℕ) :
-    fs fn_idx% «opening_tail_round» ≤ (vtBsW W n).getD 122 0 ∧
-      fs fn_idx% «opening_tail_round» ≤ (vtBsW W n).getD 123 0 ∧
-      fs fn_idx% «opening_tail_round» ≤ (vtBsW W n).getD 124 0 :=
+    fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 122 0 ∧
+      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 123 0 ∧
+      fs fn_idx% «plain_round» ≤ (vtBsW W n).getD 124 0 :=
   vt_otrB' W n
 
 /-- **The rounds loop's run within its bound.** -/

@@ -23,8 +23,7 @@ import Mathlib.Data.List.GetD
 * `layRunAt cert first fp`: the cell of the layer's frame where `β`'s run starts, whose address
   the layer returns; `LayerData.betaSt`: the state there; `sRunAt`: where `s`'s run starts.
 * `layerLin`: the caller's words: the sponge's run at `spE`, the next claim's record at `out`
-  pointing into `layerBufs`, the stream at `cur`, the claim's layout and the grind's window tables
-  (`winTabWords`, at `tbE`).
+  pointing into `layerBufs`, the stream at `cur` and the claim's layout.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -106,7 +105,7 @@ def layRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ := fp + cert (la
 
 /-- The cell of the frame at `fp` where `s`'s run starts. -/
 def sRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ :=
-  fp + cert (layerName first) (.n (layOff first + 533))
+  fp + cert (layerName first) (.n (layOff first + 813))
 
 /-- The sizes of the layer's buffers. -/
 def layerSizes (D : LayerData) : List ℕ := [D.y, 33, 11, 25, 7]
@@ -133,13 +132,12 @@ theorem recWords_length (D : LayerData) (first : ℕ) (cur : E) (rp : ℕ → E)
     (D.recWords first cur rp).length = 33 := by simp [LayerData.recWords]
 
 /-- **The caller's words**: the sponge's run at `spE`, the next claim's record at `out` (its
-pointers into `layerBufs` from `b`), the stream at `cur`, the claim's layout, the window tables at
-`tbE`. -/
-noncomputable def layerLin (D : LayerData) (first : ℕ) (CL : ClaimLay) (spE bcur bout tbE b : ℕ) :
+pointers into `layerBufs` from `b`), the stream at `cur`, the claim's layout. -/
+noncomputable def layerLin (D : LayerData) (first : ℕ) (CL : ClaimLay) (spE bcur bout b : ℕ) :
     Main.Layout :=
   [(spE, cellsList D.S),
     (bout, D.outW first (ptr b) (ptr (b + D.y + 44)) (ptr (b + D.y + 33)) (ptr (b + D.y + 69))),
-    (bcur, D.xs)] ++ CL.L first D.c ++ [(tbE, winTabWords)]
+    (bcur, D.xs)] ++ CL.L first D.c
 
 end
 end LeanVM.Guest.B1.VerifySub

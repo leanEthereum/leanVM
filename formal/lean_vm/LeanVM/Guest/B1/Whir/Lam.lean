@@ -17,7 +17,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 # The batching challenge
 
 `squeeze`: the query message's last squeeze, a permutation of the carried state (the zero run's
-cells for the rate), `λ` its first cell and `μ` constrained by `(λ + is_zero(λ))·μ = 1`.
+cells for the rate), `λ` its challenge (`challenge_from_state`) and `μ` constrained by
+`(λ + is_zero(λ))·μ = 1`.
 `osLam_sound`: that is `Fs.squeeze` from the state loaded through the sponge's pointer, the pointer
 after it naming its state, and `λ·μ = 1` where `λ ≠ 0`.
 -/
@@ -58,11 +59,13 @@ theorem osLam_sound {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
   have hz' : PadRunOk σ (p + 1 - 1) := by simpa using hz
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_const, holds_mul,
     holds_add, osCst, osMul, osAdd] at hok
-  obtain ⟨hK, one, hiz0, hadd, hinv⟩ := hok
-  have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp) hz' (by omega) (osStIn_cap hst ht) hK
-  refine ⟨(runOf_osRun rK 0 (by omega)).trans (cellsOfState_zero _), rK,
+  obtain ⟨hK, c13, m14, a15, one, hiz0, hadd, hinv⟩ := hok
+  have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp [pendCells]) hz' (by omega)
+    (osStIn_cap hst ht) hK
+  refine ⟨challengeT_value (s0 := .n j) (s1 := .n (j + 1)) (b := j + 13) ⟨c13, m14, a15⟩
+      (by simpa using runOf_osRun rK 0 (by omega)) (by simpa using runOf_osRun rK 1 (by omega)), rK,
     fun _ h ↦ by cases Option.some.inj h; exact hz, ?_, rfl, rfl, rfl, rfl⟩
-  show σ (.n j) ≠ 0 → σ (.n j) * σ (.n (j + 16)) = 1
+  show σ (.n (j + 15)) ≠ 0 → σ (.n (j + 15)) * σ (.n (j + 19)) = 1
   intro h0
   have hz0 := zeroOf_of_meaning (hiz _ _ (by simpa using hiz0))
   simp only [zeroOf, h0, ↓reduceIte] at hz0

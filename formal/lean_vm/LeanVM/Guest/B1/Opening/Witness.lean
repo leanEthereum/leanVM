@@ -66,7 +66,7 @@ def oqQuery1W (s : Oq) (rd : Reader) (query : E) (row : List K) (A : ℕ) (σ : 
 /-- The frame of a level-0 iteration's rows: the call of `rows`' arm `log zeros` on the challenges
 and the pair's records. -/
 def oqRowsFrame (rows : List FnId) (V : FrameMap) (σ : Val) : Val :=
-  V (rows.getD (gLog7 (σ (.n oqZeros))) 1) [σ (.n oqCoefs), σ (.n 17), σ (.n 24)]
+  V (rows.getD (gLog7 (σ (.n oqZeros))) 1) [σ (.n oqEqw), σ (.n 17), σ (.n 24)]
     [σ (.n 26), σ (.n 27), σ (.n 28), σ (.n 29)]
 
 /-- A loop iteration's positions, from its frame: two at level 0 (`base = 1`), their rows in their
@@ -84,18 +84,18 @@ arm `log zeros` on the challenges and its record. -/
 def oqFirstW (s : Oq) (row : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : QW :=
   oqQuery1W s rd (σ (.n 13))
     (l0Row (gLog7 (σ (.n oqFZeros))) 2
-      (V (row.getD (gLog7 (σ (.n oqFZeros))) 1) [σ (.n oqFCoefs), σ (.n 13)]
+      (V (row.getD (gLog7 (σ (.n oqFZeros))) 1) [σ (.n oqFEqw), σ (.n 13)]
         [σ (.n 15), σ (.n 16)])) oqAf σ
 
 /-- `opening_first`'s arguments in the function's frame (`oqMainA`'s call). -/
 def oqFirstArgs (σ : Val) : List E :=
-  [σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMCoefs), σ (.n oqMQueries), σ (.n 14), σ (.n oqMTabs),
+  [σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMEqw), σ (.n oqMQueries), σ (.n 14), σ (.n oqMTabs),
     σ (.n oqMNLast), σ (.n oqMZeros)]
 
 /-- The loop's arguments after its counter (`oqMainT`'s call). -/
 def oqLoopArgs (s : Oq) (σ : Val) : List E :=
   [σ (.n oqMN), σ (.n (oqMLoopLinks s)), σ (.n oqMQueries), σ (.n oqMNLast), σ (.n oqMZeros),
-    σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)]
+    σ (.n oqMEqw), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)]
 
 /-- **The opened positions of `opening_queries`**, in opening order, from its frame `σ`: the odd
 first position's off `first`'s frame (level 0, `odd = 1`), then its `N` iterations', the level-0

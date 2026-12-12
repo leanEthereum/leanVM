@@ -199,13 +199,13 @@ end GkStepD
 
 /-- **One step of the walk, read back** from the carried run (two levels, or one from a state
 without a point). -/
-theorem gkrStep_invT {n : ℕ} (hs : n ≤ 2) (last : Bool) {st st' : GkrState} {s : Fs}
+theorem gkrStep_invT {n : ℕ} {st st' : GkrState} {s : Fs}
     {zs : List E} {X : TSt}
-    (e : runT (gkrStep n last st) ⟨s, none, zs, [], []⟩ = some (st', X))
+    (e : runT (gkrStep n st) ⟨s, none, zs, [], []⟩ = some (st', X))
     (hn : n = 2 ∨ st.point = []) :
     ∃ (D : GkStepD) (rest : List E), D.Ok s st n ∧ zs = D.xs ++ rest ∧ st' = D.st' s st n ∧
       X = ⟨D.s' s st n, none, rest, [], []⟩ := by
-  rw [gkrStep_eq hs] at e
+  unfold gkrStep at e
   obtain ⟨c, st1, h1, h2⟩ := runT_bind_some e
   rw [runT_sampleE] at h1
   simp only [Option.some.injEq, Prod.mk.injEq] at h1

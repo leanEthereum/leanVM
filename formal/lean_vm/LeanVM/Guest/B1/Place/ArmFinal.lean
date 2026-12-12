@@ -157,7 +157,7 @@ positions before the queries' windows' pointers. -/
 theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 8 ≤ κ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
-    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
+    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (192 / e.2.2.1) ≤ qWins → ∀ B,
       TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
       LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B) := by
   intro e he S hS hSB hSQ B hT
@@ -356,7 +356,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- **The helpers within the bounds of their trees**: each entry of `lpTable` and `lrTable` is complete
 placed within any `B` bounding its valid trees, each of `lqTable` within any `B` bounding its words `lqNB`. -/
 def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
-  (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
+  (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (192 / e.2.2.1) ≤ qWins → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
     LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
@@ -488,7 +488,7 @@ theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
       rw [hrow l hl]
       exact List.mem_flatMap.mpr ⟨ri, List.mem_range.mpr (by unfold ligNRates; omega),
         List.mem_map.mpr ⟨l, List.mem_range.mpr (hlen ▸ hl), rfl⟩⟩
-    have hSQ : (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
+    have hSQ : (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
       le_trans (le_trans (Nat.le_add_left _ _) (osPos_take_add_le hl)) (armPos_ok m hm ri hri)
     refine hHB.1 _ he _ hS1 hS64 hSQ _ (totalLeOn_mono (hTotOn _ hn ?_) fun a ha ↦ ?_)
     · exact hN.notLq (List.mem_append_left _ (List.mem_append_left _ hmem))

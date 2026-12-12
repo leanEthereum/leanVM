@@ -41,7 +41,7 @@ def fam(k, r):
     return r[0] == 'sub' and sub(k, r[1]) == r
 
 
-# The radix-four layers (`gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream, par, odd)`,
+# The radix-four layers (`gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, stream, par, odd)`,
 # layer `j = 4m + par` at `x_m = g^m`, `x_j = g^j`). Its record `layers·x_j^(2 LS)·start_g^LS`, the next one `2 LS` words on;
 # its point in row `j + 1` of `gkr_pts` (`gkr_pts·x_j^40·g^40`), its cells `[0, 2 par)`, then `8` a step of the loop,
 # `m` steps, then the last `2 - odd`; it writes row `j + 2` alike, from `2 par + 2`. Each record's sponge slot has the
@@ -55,17 +55,17 @@ def _layer(p, o):
     tail = [(4, 1), (5, 8), (6, 40)]
     fs, fs1 = (run(cell(r + LFS, rec), num(0), num(1), 1, 0) for r in (0, 2 * REC))
     return sig(
-        range(11), None, [],
+        range(9), None, [],
         pre=[cell(k, rec) for k in range(REC)] + [cell(ROW0 + c, row) for c in range(2 * p)] +
         [cell(ROW0 + 2 * p + q, tail) for q in range(2 - o)],
-        preR=[run(cell(ROW0, row), num(0), ex(5), 8, 2 * p + q) for q in range(8)] + [stream(10), fs],
+        preR=[run(cell(ROW0, row), num(0), ex(5), 8, 2 * p + q) for q in range(8)] + [stream(8), fs],
         post=[cell(2 * REC + k, rec) for k in range(REC)] + [cell(2 * ROW0 + c, row) for c in range(2 * p + 2)] +
         [cell(2 * ROW0 + 2 * p + 2 + q, tail) for q in range(2)],
         postR=[run(cell(2 * ROW0, row), num(0), ex(5), 8, 2 * p + 2 + q) for q in range(8)],
         preP=[prun(fs, _SP)], postP=[prun(fs1, _SP)])
 
 
-# `gkr_layer`'s loop (`y, x_m, head, qrow, nqrow, tabs`): `8` rounds from the record `head·y^SLOTS` (`SLOTS` words, its
+# `gkr_layer`'s loop (`y, x_m, head, qrow, nqrow`): `8` rounds from the record `head·y^SLOTS` (`SLOTS` words, its
 # cursor the second), the point `qrow·y^8`, the record `head·y^SLOTS·g^SLOTS` and the cells `nqrow·y^8·g^q` written; the stream
 # is its caller's cell `2 + stream` (`CoreMode.stLoops`). Each record's sponge slot has the sponge's cells past it.
 def _layer_loop():
@@ -73,7 +73,7 @@ def _layer_loop():
     fs = run(cell(RFS, rd), num(0), num(1), 1, 0)
     fs1 = run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + RFS)
     return sig(
-        range(8), 8, [],
+        range(7), 7, [],
         pre=[cell(f, rd) for f in range(SLOTS)],
         preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 8, q) for q in range(8)] +
         ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + GL_STREAM), fs],

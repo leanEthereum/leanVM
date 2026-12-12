@@ -17,7 +17,7 @@ public import LeanVM.Guest.Renumber
 /-!
 # The templates of `opening_queries`
 
-`opening_queries(cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros)`
+`opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`
 (`guests/lean_ethereum.py`) has a specialization per level shape (`Oq`), the cap and flags offset
 by the caller to the cap's leaves. It allocates `links`, the paths' runs in position order after
 `0`, and loops over the opened positions; at level 0 (`base = 1`) an odd count's first position is
@@ -29,8 +29,10 @@ An opened position (`open_query`, `opening_query`, `walk_path`, `walk_link`, all
   query's record `queries·g^slot`, its mark set to `1`;
 * at level 0 the row's leaf digest from a dispatch on `zeros` to `level0_row` (`level0_rows` for
   an iteration's pair), which leaves the fold in the record; deeper (`oqRowT`, `oqPadT`,
-  `oqLeafT`, `oqFoldT`): `I = 2^folds` hinted words, the zero/padding run, the leaf hash in
-  `B = 16·ncells/136 + 1` blocks, the fold round by round, stored in the record's fold cell;
+  `oqLeafT`, `oqSplitT`, `dotT`): the leaf's `ncells = 3·I/2` hinted cells (`I = 2^folds` lanes,
+  two `K` words a cell), the zero/padding run, the leaf hash in `B = 16·ncells/136 + 1` blocks, the
+  lanes rebuilt three cells for every two (the middle cell split, `split_limbs`), the fold as the
+  lanes' dot product with the eq table at `eqw`, stored in the record's fold cell;
 * the walk (`oqWalkT`), the run's address at `A`, its cells after it: the address, stored in
   `links` for the next path; the windows read through the record's pointer, the `2·pd` siblings
   hinted, the tie range checked below `pd + 2`, the padding run where the walk emits it, a
@@ -71,11 +73,12 @@ structure Oq where
 
 namespace Oq
 
-/-- The row's hinted words, the lanes: `2^folds`. -/
+/-- The row's lanes: `2^folds`. -/
 def I (s : Oq) : ℕ := 2 ^ s.folds
 
-/-- The leaf's cells: the packed pairs at level 0, the row's words deeper. -/
-def ncells (s : Oq) : ℕ := if s.base = 1 then s.I / 2 else s.I
+/-- The leaf's cells: the packed pairs of words of `K` at level 0, three for every two lanes
+deeper. -/
+def ncells (s : Oq) : ℕ := if s.base = 1 then s.I / 2 else 3 * s.I / 2
 
 /-- The leaf hash's blocks. -/
 def B (s : Oq) : ℕ := 16 * s.ncells / rate + 1
@@ -92,12 +95,12 @@ def l0Zeros : ℕ := 32
 
 /-! ## The row -/
 
-/-- The row's hint: `I` words from `b`. -/
+/-- The row's hint: `I` cells from `b`. -/
 def oqRowT (b I : ℕ) : List Stmt :=
   [.atom (.hint (.witness "merkle_leaf_rows" (.stack ((List.range I).map fun j ↦ .n (b + j)))))]
 
-/-- The first value after the row. -/
-def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.I
+/-- The first value after a deeper row's cells. -/
+def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.ncells
 
 /-! ## The padding run and the leaf hash -/
 
@@ -339,43 +342,45 @@ def oqPv (s : Oq) (A : ℕ) : V := .n (oqWp s A + 1)
 /-- The first value after a walk. -/
 def oqEnd (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqTi s A pad + 17 + 4 * s.pd
 
-/-! ## The fold -/
+/-! ## The dot product with the eq table and the deeper row's lanes -/
 
-/-- The first value of fold round `j`, the fold starting at `F`: a round takes four values and
-two per output, `2^(folds - 1 - j)` outputs. -/
-def oqRK (s : Oq) (F : ℕ) : ℕ → ℕ
-  | 0 => F
-  | j + 1 => oqRK s F j + 4 + 2 * 2 ^ (s.folds - 1 - j)
+/-- Step `l` of a dot product with the eq table at `eqw` from `D`, lane `l` at `v l`: entry `l`
+loaded and multiplied by the lane, then added to the sum so far, which step `0` starts. -/
+def dotStepT (eqw : V) (D : ℕ) (v : ℕ → ℕ) (l : ℕ) : List Stmt :=
+  if l = 0 then [.atom (.load (.n D) eqw 0), .atom (.mul (.n (D + 1)) (.n D) (.n (v 0)))]
+  else
+    [.atom (.load (.n (D + 3 * l - 1)) eqw l),
+      .atom (.mul (.n (D + 3 * l)) (.n (D + 3 * l - 1)) (.n (v l))),
+      .atom (.add (.n (D + 3 * l + 1)) (.n (D + 3 * l - 2)) (.n (D + 3 * l)))]
 
-/-- The first output value of fold round `j`. -/
-def oqRO (s : Oq) (F j : ℕ) : ℕ := oqRK s F j + 4
+/-- The dot product of the `n` lanes at `v` with the eq table at `eqw`, from `D`. -/
+def dotT (eqw : V) (D : ℕ) (v : ℕ → ℕ) (n : ℕ) : List Stmt :=
+  ((List.range n).map (dotStepT eqw D v)).flatten
 
-/-- Lane `m` after round `j`. -/
-def oqAcc (s : Oq) (F j m : ℕ) : ℕ := oqRO s F j + 2 * m + 1
+/-- The sum after step `l` of a dot product from `D`. -/
+def dotAcc (D l : ℕ) : ℕ := D + 3 * l + 1
 
-/-- The lanes `(lo, hi)` round `j` folds into its output `m`: the row's, then the previous
-round's. -/
-def oqLoHi (s : Oq) (b F j m : ℕ) : ℕ × ℕ :=
-  if j = 0 then (b + 2 * m, b + 2 * m + 1)
-  else (oqAcc s F (j - 1) (2 * m), oqAcc s F (j - 1) (2 * m + 1))
+/-- `Y⁻¹ = y² + 1`, by which `split_limbs` divides. -/
+def yInvW : E := word 1 0 1
 
-/-- Fold round `j` at the point `x`, the challenges at `coefs`: `t = α + β·x`, the outputs
-`hi + t·lo`. -/
-def oqRoundT (s : Oq) (coefs x : V) (b F j : ℕ) : List Stmt :=
-  let K := oqRK s F j
-  let O := oqRO s F j
-  [.atom (.load (.n K) coefs (2 * j)), .atom (.load (.n (K + 1)) coefs (2 * j + 1)),
-    .atom (.mul (.n (K + 2)) (.n (K + 1)) x), .atom (.add (.n (K + 3)) (.n K) (.n (K + 2)))] ⧺
-  ((List.range (2 ^ (s.folds - 1 - j))).map fun m ↦
-    [.atom (.mul (.n (O + 2 * m)) (.n (K + 3)) (.n (oqLoHi s b F j m).1)),
-      .atom (.add (.n (O + 2 * m + 1)) (.n (oqLoHi s b F j m).2) (.n (O + 2 * m)))]).flatten
+/-- Pair `p`'s lanes from `k`, its cells from `b + 3p` (`split_limbs` of the middle one): the
+middle cell's low limb hinted at `k`, its high limb `(c + lo)·Y⁻¹` at `k + 3`, both in `K`;
+lane `2p`, `c₀ + y²·lo`, at `k + 6`; lane `2p + 1`, `hi + y·c₂`, at `k + 9`. -/
+def oqSplitT (b p k : ℕ) : List Stmt :=
+  let c := b + 3 * p
+  [.atom (.hint (.limbs (.n (c + 1)) [.n k])), .atom (.add (.n (k + 1)) (.n (c + 1)) (.n k)),
+    .atom (.const (.n (k + 2)) yInvW), .atom (.mul (.n (k + 3)) (.n (k + 1)) (.n (k + 2))),
+    .atom (.assertInK (.n k) (.n (k + 3))), .atom (.const (.n (k + 4)) (word 0 0 1)),
+    .atom (.mul (.n (k + 5)) (.n (k + 4)) (.n k)), .atom (.add (.n (k + 6)) (.n c) (.n (k + 5))),
+    .atom (.const (.n (k + 7)) (word 0 1)), .atom (.mul (.n (k + 8)) (.n (k + 7)) (.n (c + 2))),
+    .atom (.add (.n (k + 9)) (.n (k + 3)) (.n (k + 8)))]
 
-/-- The fold's value: the last lane. -/
-def oqVal (s : Oq) (F : ℕ) : ℕ := oqAcc s F (s.folds - 1) 0
+/-- A deeper row's lanes from `S`, its cells from `b`. -/
+def oqSplitsT (s : Oq) (b S : ℕ) : List Stmt :=
+  ((List.range (s.I / 2)).map fun p ↦ oqSplitT b p (S + 10 * p)).flatten
 
-/-- The fold of the row from `b` at `x`, from the value `F`. -/
-def oqFoldT (s : Oq) (coefs x : V) (b F : ℕ) : List Stmt :=
-  ((List.range s.folds).map (oqRoundT s coefs x b F)).flatten
+/-- Lane `l`'s value, the lanes from `S`. -/
+def oqLane (S l : ℕ) : ℕ := S + 10 * (l / 2) + (if l % 2 = 0 then 6 else 9)
 
 /-! ## A deeper position (`opening_query`) -/
 
@@ -385,7 +390,7 @@ def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK1 s b + (if emit then 5 el
 /-- The padding run's first value. -/
 def oqPr (s : Oq) (b : ℕ) (emit : Bool) (pr : ℕ) : ℕ := if emit then oqK1 s b else pr
 
-/-- The first value after the leaf hash: the position's point. -/
+/-- The first value after the leaf hash. -/
 def oqCh (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqKL s b emit + s.chainLen
 
 /-- The leaf digest's first value. -/
@@ -394,18 +399,21 @@ def oqDig (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqOut s (oqKL s b emit) (s.B
 /-- A deeper iteration's row, hinted from `18`. -/
 abbrev oqB0 : ℕ := 18
 
-/-- A deeper iteration's point, the record's first cell. -/
-def oqX0 (s : Oq) : ℕ := oqCh s oqB0 true
+/-- A deeper iteration's lanes' first value: after the leaf hash. -/
+def oqS0 (s : Oq) : ℕ := oqCh s oqB0 true
 
-/-- A deeper iteration's fold value. -/
-def oqV0 (s : Oq) : ℕ := oqVal s (oqX0 s + 1)
+/-- A deeper iteration's dot product's first value: after the lanes. -/
+def oqD0 (s : Oq) : ℕ := oqS0 s + 10 * (s.I / 2)
+
+/-- A deeper iteration's fold value: the dot product's last sum. -/
+def oqV0 (s : Oq) : ℕ := dotAcc (oqD0 s) (s.I - 1)
 
 /-- A deeper iteration's run's address: after the fold's value. -/
 def oqA0 (s : Oq) : ℕ := oqV0 s + 1
 
 /-! ## The loops, the first position and the function -/
 
-/-- The loop helper's parameters: `x, N, links, queries, n_last, zeros, coefs, tabs, cap,
+/-- The loop helper's parameters: `x, N, links, queries, n_last, zeros, eqw, tabs, cap,
 flags`. -/
 abbrev oqX : ℕ := 0
 abbrev oqN : ℕ := 1
@@ -413,7 +421,7 @@ abbrev oqLinks : ℕ := 2
 abbrev oqQueries : ℕ := 3
 abbrev oqNLast : ℕ := 4
 abbrev oqZeros : ℕ := 5
-abbrev oqCoefs : ℕ := 6
+abbrev oqEqw : ℕ := 6
 abbrev oqTabs : ℕ := 7
 abbrev oqCap : ℕ := 8
 abbrev oqFlags : ℕ := 9
@@ -429,16 +437,15 @@ def oqNextT (g : ℕ) (name : FnId) : List Stmt :=
   [.callIf (.n (g + 2)) name ((g + 4) :: (List.range 9).map (· + 1) |>.map V.n), .ret []]
 
 /-- **The loop helper's body deeper** but its next call (`base = 0`, one position an iteration):
-its link `links·x`; the slot; the row, the padding run, the leaf hash; the fold at the record's
-point, stored in the record's fold cell; the walk, its run stored at `link[1]`, from the previous
-run `link[0]`; the guard. -/
+its link `links·x`; the slot; the row's cells, the padding run, the leaf hash; the lanes and their
+dot product with the eq table, stored in the record's fold cell; the walk, its run stored at
+`link[1]`, from the previous run `link[0]`; the guard. -/
 def oqLoop0A (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) 11 ⧺
-    oqRowT oqB0 s.I ⧺ oqPadT (oqK1 s oqB0) ⧺
+    oqRowT oqB0 s.ncells ⧺ oqPadT (oqK1 s oqB0) ⧺
     oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
-    [.atom (.load (.n (oqX0 s)) (.n 16) 0)] ⧺
-    oqFoldT s (.n oqCoefs) (.n (oqX0 s)) oqB0 (oqX0 s + 1) ⧺
+    oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)] ⧺
     oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0
       (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false ⧺
@@ -466,7 +473,7 @@ address; the guard. -/
 def oqLoop1A (s : Oq) (rows : List FnId) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) 12 ⧺ oqSlotT (.n oqQueries) (.n oqNLast) 19 ⧺
-    [.dispatch (.n oqZeros) rows [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ⧺
+    [.dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ⧺
     oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
       (oqBd s oqAa + 4) oqAa true ⧺
     oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
@@ -477,10 +484,10 @@ def oqLoop1A (s : Oq) (rows : List FnId) : List Stmt :=
 def oqLoop1T (s : Oq) (rows : List FnId) (name : FnId) : List Stmt :=
   oqLoop1A s rows ⧺ oqNextT (oqEnd s (oqAbt s) false) name
 
-/-- `opening_first`'s parameters: `cap, flags, coefs, queries, links, tabs, n_last, zeros`. -/
+/-- `opening_first`'s parameters: `cap, flags, eqw, queries, links, tabs, n_last, zeros`. -/
 abbrev oqFCap : ℕ := 0
 abbrev oqFFlags : ℕ := 1
-abbrev oqFCoefs : ℕ := 2
+abbrev oqFEqw : ℕ := 2
 abbrev oqFQueries : ℕ := 3
 abbrev oqFLinks : ℕ := 4
 abbrev oqFTabs : ℕ := 5
@@ -495,14 +502,14 @@ digest from the dispatch on `zeros` to `row` (`level0_row`); the walk, its run s
 `links[1]`, from `links[0]`. -/
 def oqFirstT (s : Oq) (row : List FnId) : List Stmt :=
   oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ⧺
-    [.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]] ⧺
+    [.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]] ⧺
     oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
       true 0 15 (oqBd s oqAf + 4) oqAf true ⧺ [.ret []]
 
-/-- The function's parameters: `cap, flags, coefs, queries, tabs, N, odd_g, n_last, zeros`. -/
+/-- The function's parameters: `cap, flags, eqw, queries, tabs, N, odd_g, n_last, zeros`. -/
 abbrev oqMCap : ℕ := 0
 abbrev oqMFlags : ℕ := 1
-abbrev oqMCoefs : ℕ := 2
+abbrev oqMEqw : ℕ := 2
 abbrev oqMQueries : ℕ := 3
 abbrev oqMTabs : ℕ := 4
 abbrev oqMN : ℕ := 5
@@ -515,7 +522,7 @@ def oqMLoopLinks (s : Oq) : ℕ := if s.base = 1 then 19 else 11
 
 /-- The loop's call on the counter at `k`. -/
 def oqMCallArgs (s : Oq) (k : ℕ) : List V :=
-  [.n k, .n oqMN, .n (oqMLoopLinks s), .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMCoefs,
+  [.n k, .n oqMN, .n (oqMLoopLinks s), .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMEqw,
     .n oqMTabs, .n oqMCap, .n oqMFlags]
 
 /-- **The function's start**: `links` allocated, its first cell `0`; at level 0 the odd first
@@ -530,7 +537,7 @@ def oqMainA (s : Oq) (first : FnId) : List Stmt :=
       .atom (.const (.n 16) (word 1 0)), .atom (.add (.n 17) (.n oqMOdd) (.n 16)),
       .ite (.n 17) []
         [.atom (.const (.n 18) (word 2 0)), .atom (.assertEq (.n oqMOdd) (.n 18)),
-          .call first [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs,
+          .call first [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs,
             .n oqMNLast, .n oqMZeros] []],
       .atom (.mul (.n 19) (.n 14) (.n oqMOdd)), .atom (.const (.n 20) (word 1 0)),
       .atom (.add (.n 21) (.n 20) (.n oqMN)), .atom (.const (.n 22) (word 1 0))]

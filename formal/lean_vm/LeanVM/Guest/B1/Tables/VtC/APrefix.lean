@@ -17,9 +17,9 @@ import Mathlib.Data.List.GetD
 # The prefix, on any memory holding its words
 
 `ev_append`, `ev_congr_w`: the evaluator over a concatenation, and on two oracles agreeing below
-the checker's bound. `vtEvA`, `vtEvRestL`: the evaluation list of `vtPreA` (values `18 ..< 1598`) and of
+the checker's bound. `vtEvA`, `vtEvRestL`: the evaluation list of `vtPreA` (values `17 ..< 1650`) and of
 the rest. `vt_prefix_agree`: on two memories agreeing where the prefix loads and two oracles
-agreeing below `1598`, the valuations agree at every value below `1598` but the range checks' reads.
+agreeing below `1650`, the valuations agree at every value below `1650` but the range checks' reads.
 
 `VtHonest.linP`: what the prefix reads: the caller's buffers and the own buffers but the round
 records. `VtHonest.σS`: the prefix's valuation at frame pointer `fp`, on some memory holding them
@@ -162,7 +162,7 @@ noncomputable def vtEvRestL : List Stmt := (flatIte vtPreB).map fixNe
 theorem vtEvL_split : vtEvL = vtEvA ++ vtEvRestL := by
   rw [vtEvL, vtEvA, vtEvRestL, ← List.map_append, ← flatIte_append, vtPreA, vtPreB, List.take_append_drop]
 
-theorem vtA_chk : chk 18 vtEvA = some 1598 := by unfold vtEvA vtPreA; decide +kernel
+theorem vtA_chk : chk 17 vtEvA = some 1650 := by unfold vtEvA vtPreA; decide +kernel
 
 theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A).bind fun c' ↦ chk c' B
   | _, [], _ => rfl
@@ -172,14 +172,14 @@ theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A)
     · exact chk_append _ A B
     · rfl
 
-theorem vtRestL_chk : chk 1598 vtEvRestL = some 6297 := by
+theorem vtRestL_chk : chk 1650 vtEvRestL = some 7767 := by
   have := vt_chk
   rw [vtEvL_split, chk_append, vtA_chk, Option.bind_some] at this
   exact this
 
-/-- **The valuation below `1598` is the prefix's evaluation.** -/
-theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {v : V}
-    (hv : v.idx < 1598) : vtσ rd w args v = B1.Val.ofArgs (ev rd w args vtEvA) v := by
+/-- **The valuation below `1650` is the prefix's evaluation.** -/
+theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : V}
+    (hv : v.idx < 1650) : vtσ rd w args v = B1.Val.ofArgs (ev rd w args vtEvA) v := by
   obtain ⟨hA, -, -⟩ := ev_spec rd w vtEvA args (by rw [hl]; exact vtA_chk)
   obtain ⟨-, ⟨m, hm⟩, -⟩ := ev_spec rd w vtEvRestL (ev rd w args vtEvA) (by rw [hA]; exact vtRestL_chk)
   rw [vtσ, vtEvL_split, ev_append, hm, ofArgs_old (by rw [hA]; exact hv)]
@@ -193,17 +193,17 @@ theorem vtA_auxs : ∀ i ∈ auxIdx vtEvA, vtAux i = true := fun i hi ↦ by
   simp [vtAux, hi]
 
 /-- **The prefix's valuations agree** on two memories agreeing where its loads read and two oracles
-agreeing below `1598`: at every value below `1598` but the range checks' reads. -/
-theorem vt_prefix_agree {rd1 rd2 : Reader} {w1 w2 : ℕ → E} {args : List E} (hl : args.length = 18)
-    (hw : ∀ i < 1598, w1 i = w2 i)
+agreeing below `1650`: at every value below `1650` but the range checks' reads. -/
+theorem vt_prefix_agree {rd1 rd2 : Reader} {w1 w2 : ℕ → E} {args : List E} (hl : args.length = 17)
+    (hw : ∀ i < 1650, w1 i = w2 i)
     (hrd : ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA →
       rd1 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off) = rd2 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off))
-    {v : V} (hv : v.idx < 1598) (ha : vtAux v.idx = false) : vtσ rd1 w1 args v = vtσ rd2 w2 args v := by
-  have hc : chk args.length vtEvA = some 1598 := by rw [hl]; exact vtA_chk
+    {v : V} (hv : v.idx < 1650) (ha : vtAux v.idx = false) : vtσ rd1 w1 args v = vtσ rd2 w2 args v := by
+  have hc : chk args.length vtEvA = some 1650 := by rw [hl]; exact vtA_chk
   have e1 : ev rd1 w1 args vtEvA = ev rd1 w2 args vtEvA := ev_congr_w rd1 vtEvA args hc hw
   have hag := ev_agree rd1 rd2 w2 vtAux vtEvA args args hc rfl (fun _ _ ↦ rfl) vtA_dead vtA_auxs
     fun d p off hm ↦ by
-      have hp : p.idx < 1598 := chk_vals vtEvA hc _ hm p (by simp [Stmt.vals, Atom.vals])
+      have hp : p.idx < 1650 := chk_vals vtEvA hc _ hm p (by simp [Stmt.vals, Atom.vals])
       have := hrd d p off hm
       rwa [vtσ_prefix hl hp, e1] at this
   rw [vtσ_prefix hl hv, vtσ_prefix hl hv, e1]
@@ -228,13 +228,13 @@ noncomputable def σS (cert : FnId → V → ℕ) (fs : FnId → ℕ) (κ : ℕ)
 end VtHonest
 
 /-- **Every memory holding what the prefix reads gives its valuation**, on an oracle agreeing with
-`vtWb` below `1598`, when the prefix's loads read inside it. -/
+`vtWb` below `1650`, when the prefix's loads read inside it. -/
 theorem vt_σS_agree (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ}
     (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i)
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i)
     (hld : ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i)
-    {v : V} (hv : v.idx < 1598) (ha : vtAux v.idx = false) :
+    {v : V} (hv : v.idx < 1650) (ha : vtAux v.idx = false) :
     vtσ rd w (H.args B) v = H.σS B cert fs κ S₀ fp v := by
   have hex : ∃ rd, LowDef κ rd ∧ MemL rd (H.linP B fs S₀ fp) := ⟨rd, hlow, hm⟩
   simp only [VtHonest.σS, hex, ↓reduceDIte]
@@ -296,8 +296,8 @@ theorem flatCalls_vals {σ : Val} : ∀ {pre : List Stmt} {c : Call}, c ∈ flat
       obtain ⟨s', hs', h1, h2⟩ := flatCalls_vals h'
       exact ⟨s', List.mem_cons_of_mem _ hs', h1, h2⟩
 
-/-- The prefix's calls name values below `1598` and no range check's read. -/
-theorem vtA_callVals : vtPreA.all (fun s ↦ !callB s || s.vals.all fun v ↦ decide (v.idx < 1598) && !vtAux v.idx) =
+/-- The prefix's calls name values below `1650` and no range check's read. -/
+theorem vtA_callVals : vtPreA.all (fun s ↦ !callB s || s.vals.all fun v ↦ decide (v.idx < 1650) && !vtAux v.idx) =
     true := by unfold vtPreA vtAux; decide +kernel
 
 end
