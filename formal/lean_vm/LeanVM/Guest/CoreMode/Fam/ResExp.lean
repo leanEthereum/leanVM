@@ -26,7 +26,7 @@ theorem powOf1_sound {c : E} {z : ℕ} (h : powOf1 c = some z) : c = ofK (Parame
   unfold powOf1 at h
   split_ifs at h with h1
   · obtain rfl := (Option.some.inj h).symm
-    rw [eq_ofK_limb h1.1, h1.2, pow_zero]
+    rw [eq_ofK_limb ⟨h1.1, h1.2.1⟩, h1.2.2, pow_zero]
   · exact powOf_sound h
 
 end
