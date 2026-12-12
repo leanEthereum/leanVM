@@ -25,8 +25,8 @@ import LeanVM.Guest.B1.Common.Vc
   permutes the waiting scalars, then each block, and leaves the last block waiting; `perm_block`:
   a block's permutation as `vc` writes it.
 * `RowR rd p s`: the nine words at `p` carry the sponge `s` with four waiting scalars: a pointer
-  naming its state, then the scalars' rate cells (`fs_store`, `fs_pack`), as `aggregate_claims`
-  keeps it between children.
+  naming its state, then cells that are the scalars' rate cells once the permutation reading them
+  pins their top limbs (`fs_store`, `fs_pack`), as `aggregate_claims` keeps it between children.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -173,10 +173,13 @@ theorem perm_block (S : KeccakState) (a b c e : E) (t : ℕ) :
 /-! ## A row of the sponge -/
 
 /-- **The row at `p` carries the sponge `s`** with four waiting scalars: word `0` a pointer
-naming its state (`fs_store`), words `1 .. 8` the scalars' rate cells (`fs_pack`). -/
+naming its state (`fs_store`), words `1 .. 8` eight cells that are the scalars' rate cells once
+their top limbs are zero (`fs_pack`'s hinted top limbs are pinned by the permutation that reads
+the row). -/
 def RowR (rd : Reader) (p : E) (s : Fs) : Prop :=
   s.pend.length = 4 ∧ (∃ q, LoadHolds rd p 0 q ∧ PtrOf rd q s.state) ∧
-    ReadsAt rd (p * gen) (rateOf s.pend)
+    ∃ cells, cells.length = 8 ∧ ReadsAt rd (p * gen) cells ∧
+      ((∀ w ∈ cells, w.limb 2 = 0) → cells = rateOf s.pend)
 
 end
 end LeanVM.Guest.B1.Main
