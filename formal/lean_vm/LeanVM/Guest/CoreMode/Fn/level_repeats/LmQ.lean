@@ -13,6 +13,7 @@ import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Whir.LqMarks
+public import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
 public import LeanVM.Guest.B1.Whir.Facts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
@@ -60,9 +61,9 @@ theorem lrpLoop_eq : Whir.lrpLoop = fn_idx% «level_repeats_loop0» := by decide
 /-- **`level_queries` calls `level_repeats` on its queries and the two values after `g^q`.** -/
 theorem lq_lrp_sites : ∀ e ∈ Whir.lqTable,
     Res.sitesB (fun f args _ ↦ f != fn_idx% «level_repeats» ||
-        args == [.n 3, .n (Whir.lqAll e.2.2.1 + 1), .n (Whir.lqAll e.2.2.1 + 2)])
+        args == CoreMode.Own.level_queries.lqLrpArgs e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1)
       (Whir.lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2) = true := by
+        e.2.2.2.2.2.2.2.2) = true := by
   decide +kernel
 
 /-- **`level_repeats` enters its loop on `repeats_g`, `n_last`, `queries`.** -/
@@ -112,9 +113,10 @@ theorem lmQ_step (hr : r.Ok) :
     obtain ⟨fnL, hfL, hpsL, -⟩ := Whir.lrp_fn.1
     obtain rfl : fn = fnL := Option.some.inj (hfn.symm.trans hfL)
     rw [hpsL, osParams3_eq, hs] at hpar
-    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+    simp only [CoreMode.Own.level_queries.lqLrpArgs, List.map_cons, List.map_nil, List.cons.injEq,
+      and_true] at hpar
     obtain ⟨p0, p1, p2⟩ := hpar
-    exact ⟨e.2.1, R, hq1, hq11, hRn, by rw [p1, hR], by rw [p2, hlast], by rw [p0]; exact hM⟩
+    exact ⟨e.2.1, R, hq1, hq11, hRn, by rw [p1]; exact hR, by rw [p2]; exact hlast, by rw [p0]; exact hM⟩
   · -- the loop
     obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
     have hcf : c.f = fn_idx% «level_repeats_loop0» := by rw [← hname, hJt]; rfl

@@ -20,7 +20,7 @@ import LeanVM.Guest.B1.Place.LqProof
 import LeanVM.Guest.B1.Whir.Sound
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.B1.Whir.LqSound
+public import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Opening.Level
 import LeanVM.Guest.Value.Bits
 import Clean.Air.Verifier
@@ -119,7 +119,7 @@ theorem iter0_rec (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} {pd cd : ℕ} (
 /-- **A level-0 iteration's second record** (cell `24`) holds its position, its windows' pointer read. -/
 theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd = L.read)
     {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
-    (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {row rows : List FnId}
+    (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap} (_hU : UnfoldsVP P rd C V) {row rows : List FnId}
     (hL0 : L0All P row rows) (hA : BlockOkC C rd σ (oqLoop1A s rows)) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (pd + cd) cd) :
     ∃ sl < n, LoadHolds rd (σ (.n oqQueries)) sl (eOfNat (recPos rd (σ (.n 24)))) ∧
@@ -140,7 +140,7 @@ theorem iter1_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd = L.read)
 theorem first_rec {P : Program} (hκ : κ ≤ 32) (hrd : rd = L.read)
     {s : Oq} {pd cd : ℕ} (hd : pd + cd ≤ 64) (hn1 : 1 ≤ n)
     (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {row rows : List FnId}
-    (hL0 : L0All P row rows) {first : FnId} {ff : Fn} (hff : P.find? first = some ff)
+    (_hL0 : L0All P row rows) {first : FnId} {ff : Fn} (hff : P.find? first = some ff)
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s row)
     {cap flags coefs queries links tabs nLast zeros : E}
     (hc : C first [cap, flags, coefs, queries, links, tabs, nLast, zeros] []) (hnl : nLast = gen ^ (n - 1))
@@ -275,19 +275,20 @@ entry of `lqTable` holds at `σ`, over decoded records and the split tables, `n_
 theorem lq_marksAt {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd))
-    {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
+    {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) {fn : Fn} (hfn : coreProgram.find? e.1 = some fn) {σ : Val} {rets : List E}
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets))
     (hrec : QueryRecsOk rd (σ (.n 3)) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1)
     (hst : SplitTabs rd (σ (.n 5))) :
-    ∃ N odd, N < ordG ∧ σ (.n lqItersG) = gen ^ N ∧ odd ≤ e.2.2.1 ∧
-      (e.2.2.1 = 1 → σ (.n (lqOddG e.2.2.1)) = gen ^ odd) ∧ oqCount odd e.2.2.1 N ≤ e.2.1 ∧
+    ∃ N odd, N < ordG ∧ σ (.n (lqItersG (eqEnd e.2.2.2.1))) = gen ^ N ∧ odd ≤ e.2.2.1 ∧
+      (e.2.2.1 = 1 → σ (.n (lqOddG e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1)) = gen ^ odd) ∧
+      oqCount odd e.2.2.1 N ≤ e.2.1 ∧
       (marked rd (σ (.n 3)) e.2.1).card ≤ oqCount odd e.2.2.1 N ∧ MarkUniq rd (σ (.n 3)) e.2.1 := by
-  obtain ⟨hent, hbase, -, -, hcd8, -, hdig, hq1, -, -, -⟩ := lqTable_facts e he
+  obtain ⟨hent, hbase, -, -, hcd8, -, hdig, hq1, -, -, hfo, hfo', -⟩ := lqTable_facts e he
   obtain ⟨hpd, hcd2, hd64, hq11⟩ := lq_shape e he
   have hFn := lqTable_ok e he
-  obtain ⟨name, q, base, folds, leaf, d, cd, mu, nhs, hbits, fin⟩ := e
-  dsimp only at hent hbase hcd8 hdig hq1 hpd hcd2 hd64 hq11 hFn hfn hrec ⊢
+  obtain ⟨name, q, base, folds, leaf, d, cd, mu, fin⟩ := e
+  dsimp only at hent hbase hcd8 hdig hq1 hfo hfo' hpd hcd2 hd64 hq11 hFn hfn hrec ⊢
   obtain ⟨fn', hf', hps, hb⟩ := id hFn
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   have hqu : q < u128Bound := lt_of_le_of_lt hq11 (by decide)
@@ -297,27 +298,26 @@ theorem lq_marksAt {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
   obtain ⟨V, hU, hV⟩ := frameMap_at hfn rfl hh'
   have hc : coreProgram.Rel rd name (fn.params.map σ) rets := (rel_iff_sem hfn _ _).mpr ⟨σ, rfl, hh'⟩
   have hun := lq_unfold hU hFn hqu
-    (lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (show cd + 1 ≤ 9 by omega)) (by decide)) hdig hc
+    (lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (show cd + 1 ≤ 9 by omega)) (by decide)) hfo hfo'
+    hdig hc
   simp only [hV] at hun
-  obtain ⟨ha, -, -, -, hl, hdist, -, hoq, hall, hrepC, -, -⟩ := hun
+  obtain ⟨ha, -, -, -, -, hl, hdist, -, hoq, hall, hrepC, -, -⟩ := hun
   rw [← ha 3 (by decide)] at hrepC
-  rw [← ha 1 (by decide), ← ha 3 (by decide), ← ha 5 (by decide), ← ha 4 (by decide)] at hoq
+  rw [← ha 3 (by decide), ← ha 5 (by decide), ← ha 4 (by decide)] at hoq
   -- the callees' meanings
   have hcal := callees_of hκ hw L hrd (fun _ _ _ h ↦ h) (C := coreProgram.Rel rd) (σ := σ)
   have hshape : oqShapeOf (oqName base folds leaf (d - cd)) = oqShapeK (oqKey base folds leaf (d - cd)) :=
     oqShapeOf_oqName ..
   obtain ⟨N, odd, hm⟩ := hcal.oq _ (oq_mem_of_entry hent) V hU cd q hcd2 hcd8 hq1
     (lt_of_le_of_lt hq11 (by decide)) _ hoq hl (by rw [hshape, hpd]; exact hrec) hst
-  set ws := oqsOf (oqShapeOf (oqName base folds leaf (d - cd))).oq odd level0RowFns level0RowsFns
-    (oqFirstOf (oqName base folds leaf (d - cd))) (oqLoopOf (oqName base folds leaf (d - cd))) N rd
-    (V (oqName base folds leaf (d - cd)) [σ (.n (lqCapL base)), σ (.n (lqFlagsL base)), σ (.n 1), σ (.n 3),
-      σ (.n 5), σ (.n lqItersG), σ (.n (lqOddG base)), σ (.n (lqLast base)), σ (.n 4)] []) V with hws
+  obtain ⟨ws, hm⟩ : ∃ ws, MeaningOpeningQueries (oqShapeOf (oqName base folds leaf (d - cd))) cd q N odd rd ws
+      _ [] := ⟨_, hm⟩
   have hrep := hcal.lrp q hq1 hq11 _ _ hrepC
   obtain ⟨-, hnG, hNo, hoddG, hodd, hwl, -⟩ := id hm
   have hsb : (oqShapeOf (oqName base folds leaf (d - cd))).base = base := hbase
   rw [hsb] at hoddG hwl hodd
   -- the distinct positions' count is the opened paths'
-  have hD : σ (.n (lqDistinct base)) = gen ^ ws.length := by
+  have hD : σ (.n (lqDistinct q base folds cd)) = gen ^ ws.length := by
     rw [hdist, hwl, hnG]
     unfold oqCount
     split_ifs with h1
