@@ -25,7 +25,7 @@ import Mathlib.Tactic.Ring
 # `verify_tables`' cursors
 
 `vt_holds`: a node's body gives `B1.Tables.VtH` and its returns. `vt_cur4`: the bytecode share's three tail rounds
-leave the cursor `13` words on. `vt_cur5`: its table sumcheck's last record holds the cursor `14 + 3n` words past
+leave the cursor `14` words on. `vt_cur5`: its table sumcheck's last record holds the cursor `15 + 3n` words past
 its own, `g_zc_n = g^n` (the rounds loop's records `3` words apart, each round's cursor `3` words on).
 
 `VtQ J`: at an instance of `verify_tables`, its cursor is `stream·g^p` with room for its words past it, and its
@@ -71,16 +71,16 @@ theorem vt_holds {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel
 theorem vt_find : coreProgram.find? fn_idx% «verify_tables» = some fn% «verify_tables» :=
   coreProgram_find?_at (j := idx% «verify_tables») rfl
 
-theorem vt_params : (fn% «verify_tables»).params = (List.range 18).map V.n := by decide +kernel
+theorem vt_params : (fn% «verify_tables»).params = (List.range 17).map V.n := by decide +kernel
 
 theorem vt_not_loop : (fn% «verify_tables»).loop = false := by decide +kernel
 
 variable {rd : Reader} {σ : Val}
 
-/-- **The bytecode share's cursor**: its three tail rounds leave the cursor `13` words on, on any reader. -/
+/-- **The bytecode share's cursor**: its three rounds leave the cursor `14` words on, on any reader. -/
 theorem vt_cur4 (h : Tables.VtH rd σ) :
-    σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 := by
-  have c7 := h.atomAt (pos% «verify_tables» "bfs0@1~5") (.const (.n (val% «verify_tables» "bfs0@1~5")) (word 128 0)) (by decide +kernel)
+    σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14 := by
+  have c7 := h.atomAt (pos% «verify_tables» "bfs0@1~5") (.const (.n (val% «verify_tables» "bfs0@1~5")) (word 256 0)) (by decide +kernel)
   have c8 := h.atomAt (pos% «verify_tables» "bfs0@1~6") (.mul (.n (val% «verify_tables» "bfs0@1~6")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~5"))) (by decide +kernel)
   have k1 := h.callAt (pos% «verify_tables» "bfs0@1") fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
   have k2 := h.callAt (pos% «verify_tables» "bfs0@2") fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
@@ -91,14 +91,14 @@ theorem vt_cur4 (h : Tables.VtH rd σ) :
   obtain ⟨_, _, -, _, _, _, -, e2⟩ := (plain_round_holds rd _ _).mp k2
   obtain ⟨_, _, -, _, _, _, -, e3⟩ := (plain_round_holds rd _ _).mp k3
   simp only [List.cons.injEq, and_true] at e1 e2 e3
-  rw [e3.2.1, e2.2.1, e1.2.1, c8, c7, show (128 : ℕ) = 2 ^ 7 by norm_num, word_two_pow (by norm_num)]
+  rw [e3.2.1, e2.2.1, e1.2.1, c8, c7, show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num)]
   ring
 
 /-- **The table sumcheck's last cursor**, on any reader: `g_zc_n = g^n`, the last record holds the cursor
-`14 + 3n` words past `verify_tables`' cursor (the loop's records `3` words apart, a round's cursor `3` words on). -/
+`15 + 3n` words past `verify_tables`' cursor (the loop's records `3` words apart, a round's cursor `3` words on). -/
 theorem vt_cur5 (h : Tables.VtH rd σ) {n : ℕ} (hn : n < 34)
     (hgn : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) :
-    σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ (14 + 3 * n) := by
+    σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ (15 + 3 * n) := by
   have a1933 := h.atomAt (pos% «verify_tables» "s62#0") (.const (.n (val% «verify_tables» "s62#0")) (word 2 0)) (by decide +kernel)
   have a1934 := h.atomAt (pos% «verify_tables» "s62#1") (.mul (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s62#0"))) (by decide +kernel)
   have a1935 := h.atomAt (pos% «verify_tables» "s62#1+1") (.load (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
