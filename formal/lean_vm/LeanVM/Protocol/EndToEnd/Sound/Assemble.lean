@@ -274,13 +274,13 @@ theorem moves_tableSumcheckClaims (heights : List ℕ) (busForms : List (List Fo
   obtain ⟨final, claims⟩ := r
   exact Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
 
-theorem moves_tablePhaseClaims (layout : Layout) (bus : BusResult) :
+theorem moves_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims
   exact Moves.seq' Moves.sampleE fun _ _ ↦
     Moves.seq' (moves_tableSumcheckClaims _ _ _ _ _ _) fun _ _ ↦ Moves.pure trivial
 
-theorem moves_keccakPhaseClaims (layout : Layout) (claims : List Verifier.ColumnClaim) :
+theorem moves_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakPhaseClaims layout claims) := by
   unfold keccakPhaseClaims
   refine Moves.seq' (Moves.require _) fun _ _ ↦ ?_
@@ -376,7 +376,6 @@ abbrev goodTr (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : �
 theorem eBatchOf_mono {J J' : ℕ} (h : J ≤ J') (L : ℕ) : eBatchOf J L ≤ eBatchOf J' L := by
   unfold eBatchOf
   gcongr
-  omega
 
 open Classical in
 /-- **The stacked opening**, from ring switching's postcondition on the bad candidates and the
@@ -408,7 +407,7 @@ noncomputable def openingPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word
         rw [hw]
         intro q hq' hbad
         by_contra hall
-        push_neg at hall
+        push Not at hall
         exact hring q ⟨hq', hbad⟩
           ⟨fun c hc ↦ hall _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc)),
             hall _ List.mem_cons_self⟩)
