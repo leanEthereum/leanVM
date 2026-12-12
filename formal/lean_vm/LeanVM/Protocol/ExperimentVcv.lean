@@ -100,7 +100,7 @@ noncomputable def completenessExperimentVcv (adversary : CompletenessAdversaryVc
     let choice ← adversary
     let accepted ← proveAndVerify queryPermutation choice.program choice.input
       (Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
-        (2 ^ 35))
+        (2 ^ 25))
     return (choice, accepted)
 
 /-- The completeness bound in `ℝ≥0∞` (`completenessBound`'s). -/
