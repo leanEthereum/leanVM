@@ -306,8 +306,8 @@ theorem inRj {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L) {j o
   ⟨b + j + off, ptr_mul_gen_limb b j off, regionL_of_mem hq (by omega) (by omega)⟩
 
 /-- **The layer complete and placed within `layerWords`**, by a tree exact at every node. -/
-theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
-    (CL : ClaimLay) (spE bcur bout tbE : ℕ) {p0 p1 iota st : E} {KP KR : ℕ}
+theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : LayerData)
+    (CL : ClaimLay) (spE bcur bout : ℕ) {p0 p1 iota st : E} {KP KR : ℕ}
     (hrf : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
       Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
@@ -318,9 +318,9 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
     (hD : D.Ok first iota p0 p1)
     (hCL : CL.Ok first D.c D.y) (htk : ∀ f, fs (tailKey f) ≤ fs f) :
     CompleteAtFBT fs cert κ (layerName first)
-      (fun fp ↦ layerLin D first CL spE bcur bout tbE (fp + fs (layerName first)))
+      (fun fp ↦ layerLin D first CL spE bcur bout (fp + fs (layerName first)))
       [ptr spE, p0, p1, ptr bcur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), ptr CL.bclaim,
-        ptr bout, iota, ptr tbE, st]
+        ptr bout, iota, st]
       (fun fp rets Lout ↦ rets = D.rets (ptr bcur) (ptr (layRunAt cert first fp)) ∧
         ∃ rp : ℕ → E, Lout = layerBufs D first (ptr bcur) rp (fp + fs (layerName first)) ++
           [(layRunAt cert first fp, cellsList (D.betaSt first))])
