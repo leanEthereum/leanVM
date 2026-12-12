@@ -10,7 +10,7 @@ relaxedAutoImplicit = false
 [[require]]
 name = "Kraken"
 git = "https://github.com/AeneasVerif/kraken"
-rev = "a5c26c42d5f6e08c8f99493544e09736f1017c5d"
+rev = "564d8fb1392e2393ed289a0e01733eded7eac349"
 
 [[lean_lib]]
 name = "StackOffsetsX64"

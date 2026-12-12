@@ -298,10 +298,10 @@ example (s : MachineData) (post : MachineState → Prop)
     unfold step1 Executable.step
     rw [budgetJb]
     letI := smallStackWindowText.labels
-    change (Effects.done ⟨window 0xff8 smallStackWindowFlags,
+    change (Kraken.Effects.done ⟨window 0xff8 smallStackWindowFlags,
       Kraken.label! "reject_stack"⟩).All midPost ↔ _
     rw [Kraken.Labels.label!_of_label? smallStackWindowRejectStack]
-    simp [Effects.All]
+    simp [Kraken.Effects.All]
   exact .done _ rejected
 
 end StackOffsetsX64.Admission

@@ -64,7 +64,7 @@ private theorem stepRangeCmp (e : Executable)
   unfold step1 Executable.step
   rw [h]
   simp only [rangeCmp, Directives.interp, Directive.interp, Instr.interp, Operation.interp,
-    RegOrMem.interp, Operand.interp, ConstExpr.interp!, Effects.All]
+    RegOrMem.interp, Operand.interp, ConstExpr.interp!, Kraken.Effects.All]
   have dst : s.regs.get (.low .rdx .W64) = s.regs.rdx.toBitVec := by
     simp [Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, BitVec.take, BitVec.drop]
   have imm : (Int64.toBitVec 98).truncate 64 = 98#64 := by decide
@@ -80,11 +80,11 @@ private theorem stepRangeJae (e : Executable)
   unfold step1 Executable.step
   rw [h]
   letI := e.labels
-  change (if !s.status.cf then Effects.done ⟨s, Kraken.label! "reject_range"⟩
-    else Effects.done ⟨s, 0x4003de⟩).All post ↔
+  change (if !s.status.cf then Kraken.Effects.done ⟨s, Kraken.label! "reject_range"⟩
+    else Kraken.Effects.done ⟨s, 0x4003de⟩).All post ↔
       post ⟨s, if s.status.cf then 0x4003de else 0x400501⟩
   rw [Kraken.Labels.label!_of_label? target]
-  cases s.status.cf <;> simp [Effects.All]
+  cases s.status.cf <;> simp [Kraken.Effects.All]
 
 private theorem comparisonBorrows (a b : BitVec 64) :
     ((a - b).unsigned != a.unsigned - b.unsigned) = decide (a.toNat < b.toNat) := by
@@ -154,7 +154,7 @@ theorem tableEntryAddressToNat (n : Nat) (inRange : n < 98) :
   omega
 
 /-- The eight bytes that the budget guard reads for length `n`, as Kraken's access range. -/
-def tableEntryReadSpan (n : Nat) (inRange : n < 98) : Std.Rco AddressBound :=
+def tableEntryReadSpan (n : Nat) (inRange : n < 98) : Std.Rco Kraken.AddressBound :=
   ⟨(tableEntryAddress n).toFin.castSucc, ⟨(tableEntryAddress n).toNat + 8, by
     rw [tableEntryAddressToNat n inRange]
     change 0x4049f8 + 8 * n + 8 < 2 ^ 64 + 1
@@ -227,13 +227,13 @@ theorem tableCmpReadStep (e : Executable)
   have immediate : Int64.toBitVec 16384 = 0x4000#64 := by decide
   have pc : (0x4003e5 : Int64) + Int64.ofNat 8 = 0x4003ed := by decide
   rw [decoded, immediate, pc]
-  have noWrap : ((tableEntryAddress s.regs.rdx.toNat).toFin.castSucc : AddressBound).val +
+  have noWrap : ((tableEntryAddress s.regs.rdx.toNat).toFin.castSucc : Kraken.AddressBound).val +
       (UInt64.ofNat 8).toNat ≤ UInt64.size := by
     change (tableEntryAddress s.regs.rdx.toNat).toNat + 8 ≤ UInt64.size
     rw [tableEntryAddressToNat _ inRange]
     change 0x4049f8 + 8 * s.regs.rdx.toNat + 8 ≤ 2 ^ 64
     omega
-  simp only [require_access, dite_eq_left noWrap]
+  simp only [Kraken.require_access, dite_eq_left noWrap]
   rfl
 
 private theorem stepTableCmp (e : Executable)
@@ -255,10 +255,10 @@ private theorem stepBudgetJa (e : Executable)
   unfold step1 Executable.step
   rw [h]
   letI := e.labels
-  change (if !s.status.cf && !s.status.zf then Effects.done ⟨s, Kraken.label! "reject_input"⟩
-    else Effects.done ⟨s, 0x4003f3⟩).All post ↔ _
+  change (if !s.status.cf && !s.status.zf then Kraken.Effects.done ⟨s, Kraken.label! "reject_input"⟩
+    else Kraken.Effects.done ⟨s, 0x4003f3⟩).All post ↔ _
   rw [Kraken.Labels.label!_of_label? target]
-  cases s.status.cf <;> cases s.status.zf <;> simp [Effects.All]
+  cases s.status.cf <;> cases s.status.zf <;> simp [Kraken.Effects.All]
 
 private theorem budgetZero (entry : BitVec 64) :
     (entry - 0x4000#64 == BitVec.zero 64) = decide (entry.toNat = 0x4000) := by

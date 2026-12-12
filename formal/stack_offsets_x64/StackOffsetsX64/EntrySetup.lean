@@ -343,7 +343,7 @@ private theorem loadThen [Kraken.Labels] (s : MachineData) (addr : BitVec 64) (w
     (post : MachineState → Prop) :
     (s.load addr w ret).All post ↔ (ret (.ofInt _ i) s).All post := by
   unfold MachineData.load
-  rw [Effects.All_require_read_access]
+  rw [Kraken.Effects.All_require_read_access]
   simp only [read]
 
 private theorem failJccStep (e : Executable) (failAt : e.labels.label? "fail" = some 0x40050f)
@@ -356,8 +356,8 @@ private theorem failJccStep (e : Executable) (failAt : e.labels.label? "fail" = 
   rw [code]
   letI := e.labels
   cases cond : cc.interp s.status
-  · simp [Directives.interp, Directive.interp, Instr.interp, Operation.interp, cond, Effects.All]
-  · simp [Directives.interp, Directive.interp, Instr.interp, Operation.interp, cond, Effects.All]
+  · simp [Directives.interp, Directive.interp, Instr.interp, Operation.interp, cond, Kraken.Effects.All]
+  · simp [Directives.interp, Directive.interp, Instr.interp, Operation.interp, cond, Kraken.Effects.All]
     rw [Kraken.Labels.label!_of_label? failAt]
 
 private theorem argcCmpStep (e : Executable) (code : StockCliSelectionAt e) (s : MachineData)
@@ -375,7 +375,7 @@ private theorem argcCmpStep (e : Executable) (code : StockCliSelectionAt e) (s :
   have zero : (0 : Int64).toInt = 0 := by decide
   rw [zero, Int.add_zero, Int.add_zero, BitVec.ofInt_toInt]
   letI := e.labels
-  simp only [Effects.All]
+  simp only [Kraken.Effects.All]
   rw [loadThen _ _ _ _ read]
   have decode : BitVec.ofInt 64 (argc.toNat : Int) = argc.toBitVec := by
     rw [BitVec.ofInt_natCast]
@@ -401,7 +401,7 @@ private theorem argvLoadStep (e : Executable) (code : StockCliSelectionAt e) (s 
   have offset : BitVec.ofInt 64 16 = 16#64 := by decide
   rw [sixteen, BitVec.ofInt_add, BitVec.ofInt_toInt, offset]
   letI := e.labels
-  simp only [Effects.All]
+  simp only [Kraken.Effects.All]
   rw [loadThen _ _ _ _ read]
   have decode : BitVec.ofInt 64 (argv1.toNat : Int) = argv1.toBitVec := by
     rw [BitVec.ofInt_natCast]
@@ -426,7 +426,7 @@ private theorem byteLoadStep (e : Executable) (code : StockCliSelectionAt e) (s 
   have zero : (0 : Int64).toInt = 0 := by decide
   rw [zero, Int.add_zero, Int.add_zero, BitVec.ofInt_toInt]
   letI := e.labels
-  simp only [Effects.All]
+  simp only [Kraken.Effects.All]
   rw [loadThen _ _ _ _ read]
   have decode : BitVec.ofInt 8 (byte.toNat : Int) = byte.toBitVec := by
     rw [BitVec.ofInt_natCast]

@@ -114,7 +114,7 @@ private theorem selectCaseAddStep (e : Executable) (code : StockCaseSelectionAt 
   rfl
 
 /-- The eight bytes of the length field of case record `index`, as an address range. -/
-def stockCaseLengthReadSpan (index : Fin stockCaseArguments.length) : Std.Rco AddressBound :=
+def stockCaseLengthReadSpan (index : Fin stockCaseArguments.length) : Std.Rco Kraken.AddressBound :=
   ⟨(stockCaseRecordAddress index + 8#64).toFin.castSucc,
     ⟨(stockCaseRecordAddress index + 8#64).toNat + 8, by
       have bound := (stockCaseArgumentSpan index).2.1
@@ -149,13 +149,13 @@ theorem stockCaseLengthReadEffects (e : Executable) (code : StockCaseSelectionAt
       (stockCaseLength index).toBitVec := by
     rw [BitVec.unsigned, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   simp only [decode]
-  have noWrap : ((stockCaseRecordAddress index + 8#64).toFin.castSucc : AddressBound).val +
+  have noWrap : ((stockCaseRecordAddress index + 8#64).toFin.castSucc : Kraken.AddressBound).val +
       (UInt64.ofNat 8).toNat ≤ UInt64.size := by
     change (stockCaseRecordAddress index + 8#64).toNat + 8 ≤ 2 ^ 64
     rw [(stockCaseArgumentSpan index).2.2.2]
     have bound := (stockCaseArgumentSpan index).2.1
     omega
-  simp only [require_access, dite_eq_left noWrap]
+  simp only [Kraken.require_access, dite_eq_left noWrap]
   rfl
 
 /-- The state after the first three selection instructions. The undefined flags of the shift are taken

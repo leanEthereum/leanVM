@@ -265,7 +265,7 @@ private theorem bsrStep {e : Executable} (placed : BodyAt e) (s : MachineData)
   rw [bodyStep (pc := 0x400269) (instr := ⟨⸨dir| bsr %rdx,%rcx⸩, 4⟩) placed
     (List.mem_of_getElem? (i := 82) rfl)]
   simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp,
-    RegOrMem.interp, Effects.All]
+    RegOrMem.interp, Kraken.Effects.All]
   have rdx : s.regs.get (.low .rdx .W64) = s.regs.rdx.toBitVec := by
     simp [Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, BitVec.take, BitVec.drop]
   have pc : (0x400269 : Int64) + Int64.ofNat 4 = 0x40026d := by decide
