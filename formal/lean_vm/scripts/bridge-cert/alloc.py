@@ -527,6 +527,7 @@ def gen():
     for cm, jks in sorted(by_mod.items()):
         mod = check_module(cm)
         win = pair.windowed(cm)
+        rw = pair.ctx_rw(cm)
         # the glue naming the functions' advice and their callees' indices
         imps = sorted(set(pair.pack_imports(cm)) | {align.glue_a(x) for j, k in jks for x in [k] + [lk[c][0] for c in frd[j][0]]})
 
@@ -540,7 +541,7 @@ def gen():
             # its `match` targets over the code's jumps listed once, its count of allocation atoms from the shape and
             # code checks (`Bridge.curBody_of_K`)
             return [(k, 'curBodyOk', f'Bridge.curBody alignCtx plumb core.body code.code Fn.«{k}».advice = true',
-                     f'refine Bridge.curBody_of_K Fn.«{k}».allocShapeOk Fn.«{k}».allocOk ?_\nrw [alignCtxEq]\ndecide +kernel')]
+                     f'refine Bridge.curBody_of_K Fn.«{k}».allocShapeOk Fn.«{k}».allocOk ?_\n{rw}decide +kernel')]
 
         def fr_thm(j, k):
             # the callees by their indices as the glue names them (`Fn.«k».idx`), not as numbers
@@ -548,7 +549,15 @@ def gen():
             # only a window's frame check is a module of its own; it decides the fast form over the callees' rows
             # (`Bridge.frChk_of_rows`)
             return [(k, 'frOk', f'Bridge.frChk alignCtx fs {cs} core.params core.body Fn.«{k}».advice = true',
-                     'rw [alignCtxEq]\napply Bridge.frChk_of_rows\ndecide +kernel')]
+                     f'{rw}apply Bridge.frChk_of_rows\ndecide +kernel')]
+
+        def jc_thm(k):
+            # a window's jump cells' check, apart from its witness and computed hints' when its cells are not packed
+            # (`wit.py`)
+            if pair.sliced(cm):
+                return []
+            return [(k, 'jcOk', f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
+                     f'(Fn.«{k}».idx == 1) = true', 'apply Bridge.jcDataD_of_K\ndecide +kernel')]
 
         def thm1(j, k):
             if win:
@@ -556,7 +565,7 @@ def gen():
                 # (`Bridge.allocRest_of_K`), its body's, its frame hints'
                 return shape(k) + [(k, 'allocOk',
                          f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
-                         'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')] + body_thm(j, k) + fr_thm(j, k)
+                         f'{rw}apply Bridge.allocRest_of_K\ndecide +kernel')] + body_thm(j, k) + fr_thm(j, k) + jc_thm(k)
             # the four checks with the witness and computed hints' in one command (`Bridge/ChkLit.lean`)
             # a context of its pack's module has its tables written out (`alignLit`, `align.py`),
             # its cell trie read by the witness and computed hints' checks; another's builds the
@@ -571,7 +580,7 @@ def gen():
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
             + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-            + ('public import LeanVM.Guest.Bridge.CalRows\n' if win else
+            + ('public import LeanVM.Guest.Bridge.CalRows\npublic import LeanVM.Guest.Bridge.JumpCellsDefs\n' if win else
                'public import LeanVM.Guest.Bridge.FnChkFast\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
