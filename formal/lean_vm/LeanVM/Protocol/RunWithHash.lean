@@ -139,16 +139,14 @@ def runWithHash {α : Type} : VerifierProgram α → VerifierProgramState → m 
       if powOk bits pow then runWithHash k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest), none => match takeScalar rest with
-      | some (x1, rest) => do
-        let sponge ← absorb F s.sponge x0 dsObserve
-        let sponge ← absorb F sponge x1 dsObserve
-        let root := digestFromHalves (x0, x1)
-        let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-        let roots := s.roots ++ [(root, height, width, row)]
-        runWithHash k { s with sponge := sponge, proof := rest, roots := roots, read := read }
-      | none => pure none
+  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none => do
+      let (x0, x1) := digestHalves root
+      let sponge ← absorb F s.sponge x0 dsObserve
+      let sponge ← absorb F sponge x1 dsObserve
+      let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
+      let roots := s.roots ++ [(root, height, width, row)]
+      runWithHash k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
     | some (root, height, width, row) => do
@@ -195,7 +193,7 @@ theorem run_bind_ret [LawfulMonad m] {α β : Type} (P : VerifierProgram α) (f 
     · simp
   | commit height width row k ih =>
     intro s; simp only [VerifierProgram.bind, run]; split
-    · split <;> simp [ih]
+    · simp [ih]
     · simp
   | query i ps k ih =>
     intro s; simp only [VerifierProgram.bind, run]; split
@@ -243,9 +241,7 @@ theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → Ver
   | commit h w r k ih =>
     simp only [VerifierProgram.bind, runWithHash]
     split
-    · split
-      · exact ih _
-      · rfl
+    · exact ih _
     · rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, runWithHash]
@@ -303,35 +299,29 @@ theorem runWithHash_grind_eq_some_iff {α : Type} (bits : ℕ) (k : VerifierProg
       exact h
   · simp [pure]
 
-/-- **A `commit` runs** exactly when the root's two halves are read off the bytes, no grind's
-challenge waits, and the continuation runs, the halves absorbed and recorded and the root kept
-with its shape. -/
+/-- **A `commit` runs** exactly when the root's 32 bytes are read off the proof, no grind's
+challenge waits, and the continuation runs, the root's two halves absorbed and recorded and the
+root kept with its shape. -/
 theorem runWithHash_commit_eq_some_iff {α : Type} (height width row : ℕ) (k : VerifierProgram α)
     (s : VerifierProgramState) (r : α × VerifierProgramState) :
     runWithHash (m := Id) H F (.commit height width row k) s = some r ↔
-      ∃ x0 x1 rest0 rest, takeScalar s.proof = some (x0, rest0) ∧
-        takeScalar rest0 = some (x1, rest) ∧ s.sponge.ground = none ∧
+      ∃ root rest, takeDigest s.proof = some (root, rest) ∧ s.sponge.ground = none ∧
         runWithHash (m := Id) H F k
-          { s with sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1
-                     dsObserve,
+          { s with sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge (digestHalves root).1
+                       dsObserve) (digestHalves root).2 dsObserve,
                    proof := rest,
-                   roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)],
-                   read := { s.read with scalars := s.read.scalars ++ [x0, x1] } } = some r := by
+                   roots := s.roots ++ [(root, height, width, row)],
+                   read := { s.read with scalars := s.read.scalars ++
+                     [(digestHalves root).1, (digestHalves root).2] } } = some r := by
   simp only [runWithHash]
-  rcases ht : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;> rcases hg : s.sponge.ground with _ | g
+  rcases ht : takeDigest s.proof with _ | ⟨root, rest⟩ <;> rcases hg : s.sponge.ground with _ | g
   · simp [pure]
   · simp [pure]
-  · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
-    · simp [pure, ht1]
-    · constructor
-      · intro h
-        simp only [ht1] at h
-        exact ⟨x0, x1, rest0, rest, rfl, ht1, rfl, h⟩
-      · rintro ⟨x0', x1', rest0', rest', h1, h2, -, h⟩
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
-        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (ht1.symm.trans h2))
-        simp only [ht1]
-        exact h
+  · constructor
+    · exact fun h ↦ ⟨root, rest, rfl, rfl, h⟩
+    · rintro ⟨root', rest', h1, -, h⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+      exact h
   · simp [pure]
 
 /-- **A `query` runs** exactly when its commitment is read, the opening is read off the bytes, and

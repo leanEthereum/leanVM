@@ -44,7 +44,7 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
 
 Every part takes no real number and no `Fintype` instance as an argument, so it computes, its
 extractor included. The count of bad challenges is a
-number the compiled security holds, so `|E|` is written `2^128` there (`card_E`): `Nat.card E` does
+number the compiled security holds, so `|E|` is written `2^192` there (`card_E`): `Nat.card E` does
 not compute.
 
 Written from the specification and the protocol's relations; nothing is transcribed.
@@ -70,7 +70,7 @@ rows hold (Proposition `prop:pad`). -/
 private theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
     (hs : ¬ M3Holds I s (theStack o)) :
     Nat.card {ab : (Fin 16 → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
-      2 ^ I.μBus * (2 ^ 128) ^ 16 := by
+      2 ^ I.μBus * (2 ^ 192) ^ 16 := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
   by_cases hrest : I.CountsNonzero (theStack o) ∧ I.ConstraintsVanish (theStack o) ∧
       I.PublicLinesHold s (theStack o) ∧ I.aux (theStack o)
@@ -101,7 +101,7 @@ private theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ 
 
 /-- The challenges' count over their number is the slot's error, `2^{μ_bus}/|E|`. -/
 private theorem challenge_error_eq :
-    ((2 ^ I.μBus * (2 ^ 128) ^ 16 : ℕ) : ℝ≥0) / (Nat.card ((Fin 16 → E) × E) : ℝ≥0) =
+    ((2 ^ I.μBus * (2 ^ 192) ^ 16 : ℕ) : ℝ≥0) / (Nat.card ((Fin 16 → E) × E) : ℝ≥0) =
       overE (2 ^ I.μBus) := by
   rw [← card_E, ← Nat.card_eq_fintype_card]
   have hE : (Nat.card E : ℝ≥0) ≠ 0 := by
@@ -116,7 +116,7 @@ private theorem challenge_error_eq :
 def challengeSecurity (h : Conditions I) :
     Typed.Security (challengeStep I) (Seam.commit I) (afterChallenge I)
       (Typed.drawErrors _ (overE (2 ^ I.μBus))) :=
-  (Typed.sampleChallengeSecurity (2 ^ I.μBus * (2 ^ 128) ^ 16) fun s o _ ↦
+  (Typed.sampleChallengeSecurity (2 ^ I.μBus * (2 ^ 192) ^ 16) fun s o _ ↦
     Typed.card_badChallenge_le_of_unit _ s o fun hs ↦
       by exact card_afterChallenge_le h s o hs).mono
       (by exact ⟨le_of_eq challenge_error_eq, fun _ ↦ trivial⟩)

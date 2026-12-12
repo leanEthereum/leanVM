@@ -15,7 +15,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Basic
 # The fields in ArkLib's framework
 
 * `SampleableType E`: the uniform sampler ArkLib requires of every challenge type. `E` is
-  sampled as two independent limbs through `E.ofLimbs`; the `K` sampler it is built from
+  sampled as three independent limbs through `E.ofLimbs`; the `K` sampler it is built from
   reads a uniform `Fin (2^64)` as a bit pattern through `BitVec.ofFin` and `K.ofBitVec`.
   Neither enumerates its field: `Fintype K` is proof-only, and a sampler built from it would
   enumerate `2^64` elements at initialization. The shape follows ArkLib's own
@@ -61,17 +61,18 @@ instance instSampleableTypeK : SampleableType K :=
   haveI : NeZero (2 ^ 64) := ⟨by norm_num⟩
   SampleableType.ofEquiv finEquivK
 
-/-- `E` as its two limbs. -/
-def limbsEquiv : Vector K 2 ≃ E where
-  toFun := fun v ↦ E.ofLimbs v[0] v[1]
-  invFun := fun x ↦ #v[x.c0, x.c1]
+/-- `E` as its three limbs. -/
+def limbsEquiv : Vector K 3 ≃ E where
+  toFun := fun v ↦ E.ofLimbs v[0] v[1] v[2]
+  invFun := fun x ↦ #v[x.c0, x.c1, x.c2]
   left_inv v := Vector.ext fun i hi ↦ by
     match i, hi with
     | 0, _ => rfl
     | 1, _ => rfl
+    | 2, _ => rfl
   right_inv _ := rfl
 
-/-- Uniform sampling of `E`: two independent uniform limbs. -/
+/-- Uniform sampling of `E`: three independent uniform limbs. -/
 instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsEquiv
 
 /-! ## The inner-product oracle -/

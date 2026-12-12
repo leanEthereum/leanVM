@@ -3,7 +3,7 @@
 
   The facts about leanVM's fields that ring switching rests on: a word of `K` is its bits packed
   by the powers of `x`, the Frobenius periods, the injectivity of ring switching over
-  `E = K[y]/(y^2 + x·y + 1)`, and the count of the challenges at which the drawn map misses a
+  `E = K[y]/(y^3 + y + 1)`, and the count of the challenges at which the drawn map misses a
   wrong claim.
 -/
 
@@ -22,15 +22,15 @@ import Mathlib.LinearAlgebra.Vandermonde
 Ring switching (`doc/leanvm/body/a-ring-switching.tex`, §A.3 and §A.4;
 `crates/verifier/src/ring_switch.rs`) packs the `64` bit slices of `q_keccak` by
 the powers of `x = g` and draws a random `F_2`-linear map `Φ` of support `{0, …, 63}`. Its
-soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^2 + x·y + 1)`
+soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)`
 (`LeanVM.Parameters.Field`):
 
 * `K.eq_sum_bits`: a word of `K` is its bits packed by the powers of `x`,
   `a = Σ_{i < 64} a_i · x^i` (through CompPoly's bridge to `GF(2)[X] / (X^64 + X^4 + X^3 + X + 1)`).
 * **Ring-switching injectivity**, `ringSwitch_injective` (§A.3): a family `δ : Fin 64 → E` with
   `Σ_i x^i · δ_i^(2^k) = 0` for every `k < 64` is zero. Two steps: `limbs_eq_zero_of_frob`
-  (`1, y^(2^k)` is a `K`-basis of `E`: `y^(2^k) ∉ K`, since the Frobenius maps `K` onto itself and
-  is injective, and `y ∉ K`; so `a + b·y^(2^k) = 0` forces `b = 0`, then `a = 0`), and
+  (`1, y^(2^k), y^(2^(k+1))` is a `K`-basis of `E`, the image of `1, y, y²` under a power of the
+  Frobenius, so each limb family satisfies the same equations in `K`), and
   `eq_zero_of_frob_sums_K` (the polynomial `Σ_i d_i X^i`, of degree below 64, vanishes at the 64
   conjugates `x^(2^m)` of `x = g`, distinct by `g_conj_injective`, a kernel check on `K` words).
 * **Soundness of the drawn map** (§A.4), `card_ringSwitch_zero_le`: for a nonzero error family
@@ -49,8 +49,8 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- `|E| = 2^128`, counted with `Nat.card`. -/
-theorem natCard_E : Nat.card E = 2 ^ 128 := E.nat_card
+/-- `|E| = 2^192`, counted with `Nat.card`. -/
+theorem natCard_E : Nat.card E = 2 ^ 192 := E.nat_card
 
 /-! ## Packing bits into `K` -/
 
@@ -152,34 +152,39 @@ theorem eq_zero_of_frob_sums_K (d : Fin 64 → K)
 
 /-! ## The limbs of `E` -/
 
-/-- `y^(2^k) ∉ K`: the Frobenius maps `K` onto itself and is injective on `E`. -/
-theorem y_frob_ne_ofK (k : ℕ) (a : K) : y ^ 2 ^ k ≠ ofK a := by
-  intro h
-  obtain ⟨c, hc⟩ := (Finite.injective_iff_surjective.mp (iterateFrobenius_inj K 2 k)) a
-  rw [iterateFrobenius_def] at hc
-  rw [← hc, ofK_pow] at h
-  exact y_ne_ofK c (iterateFrobenius_inj E 2 k (by simpa only [iterateFrobenius_def] using h))
+/-- Every `a : E` satisfies `a ^ 2 ^ 192 = a`. -/
+theorem E.pow_two_pow_oneNinetyTwo (a : E) : a ^ 2 ^ 192 = a := by
+  have h := FiniteField.pow_card a
+  -- `simp only`, not `rw`: a goal mentioning `Fintype.card E` makes the elaborator enumerate `E`.
+  simp only [E.card] at h
+  exact h
 
-/-- `1, y^(2^k)` are `K`-independent in `E`. -/
-theorem limbs_eq_zero_of_frob (k : ℕ) (a b : K) (h : ofK a + ofK b * y ^ 2 ^ k = 0) :
-    a = 0 ∧ b = 0 := by
-  by_cases hb : b = 0
-  · subst hb
-    refine ⟨ofK_injective ?_, rfl⟩
-    simpa using h
-  · refine absurd ?_ (y_frob_ne_ofK k (-a * b⁻¹))
-    have hb' : ofK b ≠ 0 := fun h0 ↦ hb (ofK_injective (h0.trans (map_zero (algebraMap K E)).symm))
-    change _ = algebraMap K E (-a * b⁻¹)
-    rw [map_mul, map_neg, map_inv₀]
-    change _ = -ofK a * (ofK b)⁻¹
-    field_simp
-    linear_combination h
+/-- `1, y^(2^k), y^(2^(k+1))` are `K`-independent in `E`: the Frobenius `x ↦ x^(2^(192 − k))`
+maps them to `1, y, y²`. -/
+theorem limbs_eq_zero_of_frob (k : ℕ) (hk : k < 192) (a b c : K)
+    (h : ofK a + ofK b * y ^ 2 ^ k + ofK c * (y ^ 2 ^ k) ^ 2 = 0) : a = 0 ∧ b = 0 ∧ c = 0 := by
+  have hy : (y ^ 2 ^ k) ^ 2 ^ (192 - k) = y := by
+    rw [← pow_mul, ← pow_add, Nat.add_sub_cancel' hk.le, E.pow_two_pow_oneNinetyTwo]
+  have h' : (ofK a + ofK b * y ^ 2 ^ k + ofK c * (y ^ 2 ^ k) ^ 2) ^ 2 ^ (192 - k) = 0 := by
+    rw [h, zero_pow (pow_ne_zero _ two_ne_zero)]
+  rw [add_pow_char_pow, add_pow_char_pow, mul_pow, mul_pow,
+    pow_right_comm (y ^ 2 ^ k) 2 (2 ^ (192 - k)), hy, ← ofK_pow, ← ofK_pow, ← ofK_pow,
+    ← ofLimbs_eq] at h'
+  have h0 := congrArg (fun z : E ↦ z.limb 0) h'
+  have h1 := congrArg (fun z : E ↦ z.limb 1) h'
+  have h2 := congrArg (fun z : E ↦ z.limb 2) h'
+  simp only [limb_ofLimbs, limb_zero, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons] at h0 h1 h2
+  have hn : 2 ^ (192 - k) ≠ 0 := pow_ne_zero _ two_ne_zero
+  exact ⟨(pow_eq_zero_iff hn).mp h0, (pow_eq_zero_iff hn).mp h1, (pow_eq_zero_iff hn).mp h2⟩
 
 /-- The Frobenius `x ↦ x^(2^k)` on limbs. -/
 theorem frob_limbs (x : E) (k : ℕ) :
-    x ^ 2 ^ k = ofK (x.limb 0 ^ 2 ^ k) + ofK (x.limb 1 ^ 2 ^ k) * y ^ 2 ^ k := by
+    x ^ 2 ^ k = ofK (x.limb 0 ^ 2 ^ k) + ofK (x.limb 1 ^ 2 ^ k) * y ^ 2 ^ k +
+      ofK (x.limb 2 ^ 2 ^ k) * (y ^ 2 ^ k) ^ 2 := by
   conv_lhs => rw [E.eq_sum_limbs x]
-  rw [add_pow_char_pow, mul_pow, ofK_pow, ofK_pow]
+  rw [add_pow_char_pow, add_pow_char_pow, mul_pow, mul_pow, pow_right_comm y 2 (2 ^ k),
+    ofK_pow, ofK_pow, ofK_pow]
 
 /-! ## Ring switching -/
 
@@ -191,25 +196,28 @@ def ringW (i : Fin 64) : E := algebraMap K E (g ^ i.val)
 theorem ringSwitch_injective (δ : Fin 64 → E)
     (h : ∀ k < 64, ∑ i : Fin 64, ringW i * δ i ^ 2 ^ k = 0) : ∀ i, δ i = 0 := by
   have hsplit : ∀ k < 64, (∑ i : Fin 64, g ^ i.val * (δ i).limb 0 ^ 2 ^ k) = 0 ∧
-      (∑ i : Fin 64, g ^ i.val * (δ i).limb 1 ^ 2 ^ k) = 0 := by
+      (∑ i : Fin 64, g ^ i.val * (δ i).limb 1 ^ 2 ^ k) = 0 ∧
+      (∑ i : Fin 64, g ^ i.val * (δ i).limb 2 ^ 2 ^ k) = 0 := by
     intro k hk
-    apply limbs_eq_zero_of_frob k
+    apply limbs_eq_zero_of_frob k (by omega)
     have e : ∀ i : Fin 64, ringW i * δ i ^ 2 ^ k =
         ofK (g ^ i.val * (δ i).limb 0 ^ 2 ^ k) +
-          ofK (g ^ i.val * (δ i).limb 1 ^ 2 ^ k) * y ^ 2 ^ k := by
+          ofK (g ^ i.val * (δ i).limb 1 ^ 2 ^ k) * y ^ 2 ^ k +
+          ofK (g ^ i.val * (δ i).limb 2 ^ 2 ^ k) * (y ^ 2 ^ k) ^ 2 := by
       intro i
-      rw [frob_limbs (δ i) k, ofK_mul, ofK_mul]
+      rw [frob_limbs (δ i) k, ofK_mul, ofK_mul, ofK_mul]
       change ofK (g ^ i.val) * _ = _
       ring
     rw [← h k hk, Finset.sum_congr rfl fun i _ ↦ e i, Finset.sum_add_distrib,
-      ← Finset.sum_mul, ofK_sum, ofK_sum]
+      Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul, ofK_sum, ofK_sum, ofK_sum]
   have ha := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 0) fun k hk ↦ (hsplit k hk).1
-  have hb := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 1) fun k hk ↦ (hsplit k hk).2
+  have hb := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 1) fun k hk ↦ (hsplit k hk).2.1
+  have hc := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 2) fun k hk ↦ (hsplit k hk).2.2
   intro i
   refine E.ext fun j ↦ ?_
   rw [limb_zero]
   fin_cases j
-  exacts [ha i, hb i]
+  exacts [ha i, hb i, hc i]
 
 /-- A nonzero error family leaves a nonzero pairing `π_{8p + b}`, `p, b < 8`. -/
 theorem exists_frobPair_ne {δ : Fin 64 → E} (hδ : δ ≠ 0) :
