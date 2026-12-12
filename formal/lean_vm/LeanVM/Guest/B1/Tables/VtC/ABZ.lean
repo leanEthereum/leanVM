@@ -97,7 +97,7 @@ theorem vt_tailSq_state (H : VtHonest) (B : VtBases) (fs : FnId → ℕ) (k : �
   exact e
 
 /-- The batching challenge's sponge: the share's value absorbed after the slot sumcheck. -/
-theorem vt_xiFs_eq {H : VtHonest} {σ : Val} (hx : σ (.n 1610) = H.bv) :
+theorem vt_xiFs_eq {H : VtHonest} {σ : Val} (hx : σ (.n 1662) = H.bv) :
     vtXiFs (H.bcR (2 + 2)).1.state σ = H.sB := by
   have e5 : (H.bcR 4).1 = ⟨(H.bcR 4).1.state, []⟩ := bcR_fst H 3
   have e6 : H.sB = (H.bcR 4).1.absorb H.bv dsObserve := by
@@ -181,12 +181,12 @@ theorem vtAllocVars_Z : vtAllocVars.getD 125 0 = 2353 ∧ vtAllocVars.getD 126 0
 
 /-- **The table sumcheck's buffers' pointers.** -/
 theorem vtAB_zPtrs :
-    σh (.n 2353) = ptr (H.ownJ fs fp 125) ∧ σh (.n 2354) = ptr (H.ownJ fs fp 126) ∧
-      σh (.n 2359) = ptr (H.ownJ fs fp 127) ∧ σh (.n 2369) = ptr (H.ownJ fs fp 128) := by
+    σh (.n 2420) = ptr (H.ownJ fs fp 125) ∧ σh (.n 2421) = ptr (H.ownJ fs fp 126) ∧
+      σh (.n 2426) = ptr (H.ownJ fs fp 127) ∧ σh (.n 2436) = ptr (H.ownJ fs fp 128) := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨a5, a6, a7, a8, -⟩ := vtAllocVars_Z
   have e : ∀ (p d j k : ℕ), stmtsEqb [.atom (.hint (.alloc (.n d) k))] ((vtAt p).take 1) = true →
-      1610 ≤ d → vtAllocVars.getD j 0 = d → j < 129 → σh (.n d) = ptr (H.ownJ fs fp j) := by
+      1662 ≤ d → vtAllocVars.getD j 0 = d → j < 129 → σh (.n d) = ptr (H.ownJ fs fp j) := by
     intro p d j k heq hd hj hj'
     rw [vt_allocAt hl p heq, vtWo_ge H B cert fs fp fps hd, ← hj, vtWo_alloc H cert fs fp hj']
   exact ⟨e 2363 2353 125 105 (by decide +kernel) (by norm_num) a5 (by norm_num),
@@ -196,31 +196,31 @@ theorem vtAB_zPtrs :
 
 /-- The statements the batching challenge's permutation reads, and it. -/
 noncomputable def vtXiRest : List Stmt := [
-    .atom (.load (.n 2325) (.n 1606) 8), .atom (.load (.n 2326) (.n 1606) 9),
-    .atom (.load (.n 2327) (.n 1606) 10), .atom (.load (.n 2328) (.n 1606) 11),
-    .atom (.load (.n 2329) (.n 1606) 12),
-    .atom (.keccak ([.n 1611, .n 1612, .n 1543, .n 1543, .n 1543, .n 1544, .n 1545, .n 1546, .n 2325, .n 2326,
-      .n 2327, .n 2328, .n 2329] ++ zeroSlots 1543) (vRun 2330 13) fsFlags)]
+    .atom (.load (.n 2389) (.n 1658) 8), .atom (.load (.n 2390) (.n 1658) 9),
+    .atom (.load (.n 2391) (.n 1658) 10), .atom (.load (.n 2392) (.n 1658) 11),
+    .atom (.load (.n 2393) (.n 1658) 12),
+    .atom (.keccak ([.n 1611, .n 1663, .n 1661, .n 1661, .n 1661, .n 1612, .n 1545, .n 1546, .n 2389, .n 2390,
+      .n 2391, .n 2392, .n 2393] ++ zeroSlots 1543) (vRun 2330 13) fsFlags)]
 
-theorem vtXiRest_eq : stmtsEqb (((vtAt 2347).take 6).filter (fun s ↦ !autoB s)) vtXiRest = true := by
+theorem vtXiRest_eq : stmtsEqb (((vtAt 2422).take 6).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
 
 /-- **The batching challenge**: its permutation's run is the state the rounds start from. -/
 theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 2330) = H.ξ ∧ RunOf σh (vRun 2330 13) H.Sz := by
+    σh (.n 2394) = H.ξ ∧ RunOf σh (vRun 2330 13) H.Sz := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
   obtain ⟨-, -, -, -, -, e1610⟩ := vtAB_shareVals h hs hS₀ M
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n 1606) = ptr (fps.getD 124 0 + cert fn_idx% «plain_round» (.n 20)) := t0
+  have e1606 : σh (.n 1658) = ptr (fps.getD 124 0 + cert fn_idx% «plain_round» (.n 31)) := t0
   have m := M.otr (k := 2) (by norm_num)
-  have hz : σh (.n 1543) = 0 ∧ σh (.n (1543 + 1)) = 0 :=
-    ⟨(vt_constAt hl 1606 (by decide +kernel)).trans word_zero, (vt_constAt hl 1607 (by decide +kernel)).trans word_zero⟩
+  have hz : σh (.n 1661) = 0 ∧ σh (.n (1543 + 1)) = 0 :=
+    ⟨(vt_constAt hl 1669 (by decide +kernel)).trans word_zero, (vt_constAt hl 1672 (by decide +kernel)).trans word_zero⟩
   have hX : VtHS 2347 2353 rd σh := by
-    refine VtHS.of_vsh (vt_blockR hl 2347 6 vtXiRest vtXiRest_eq fun s hs _ ↦ ?_)
+    refine VtHS.of_vsh (vt_blockR hl 2422 6 vtXiRest vtXiRest_eq fun s hs _ ↦ ?_)
     simp only [vtXiRest, List.mem_cons, List.not_mem_nil, or_false] at hs
-    have ld : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n 1606)) (8 + i) v :=
+    have ld : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n 1658)) (8 + i) v :=
       fun i hi ↦ ⟨_, by rw [e1606]; exact m (8 + i) (by rw [cellsList_length]; omega)⟩
     obtain ⟨v0, l0⟩ := ld 0 (by norm_num)
     obtain ⟨v1, l1⟩ := ld 1 (by norm_num)
@@ -228,14 +228,14 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
     obtain ⟨v3, l3⟩ := ld 3 (by norm_num)
     obtain ⟨v4, l4⟩ := ld 4 (by norm_num)
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (vt_readAt hl 2347 (by decide +kernel) (by decide +kernel) l0).2
-    · exact (vt_readAt hl 2348 (by decide +kernel) (by decide +kernel) l1).2
-    · exact (vt_readAt hl 2349 (by decide +kernel) (by decide +kernel) l2).2
-    · exact (vt_readAt hl 2350 (by decide +kernel) (by decide +kernel) l3).2
-    · exact (vt_readAt hl 2351 (by decide +kernel) (by decide +kernel) l4).2
+    · exact (vt_readAt hl 2422 (by decide +kernel) (by decide +kernel) l0).2
+    · exact (vt_readAt hl 2423 (by decide +kernel) (by decide +kernel) l1).2
+    · exact (vt_readAt hl 2424 (by decide +kernel) (by decide +kernel) l2).2
+    · exact (vt_readAt hl 2425 (by decide +kernel) (by decide +kernel) l3).2
+    · exact (vt_readAt hl 2426 (by decide +kernel) (by decide +kernel) l4).2
     · exact vtB_keccakAt hl 2352 (by decide +kernel) rfl rfl hz
-  have hpv : FsPackOk σh (.n 1610) 1611 dsObserve :=
-    ⟨vt_copyAt hl 1645 (by decide +kernel), vt_constAt hl 1646 (by decide +kernel)⟩
+  have hpv : FsPackOk σh (.n 1662) 1611 dsObserve :=
+    ⟨vt_copyAt hl 1645 (by decide +kernel), vt_constAt hl 1707 (by decide +kernel)⟩
   obtain ⟨ex, hr⟩ := vt_xiR (vt_padRunS hS (by decide)) hX (S4 := ((H.kidsIn0 B fs).tailSq 2).2.state)
     (by rw [e1606]; exact vt_stateAt_cells m) hpv
   have hF : vtXiFs ((H.kidsIn0 B fs).tailSq 2).2.state σh = H.sB := by
@@ -246,20 +246,20 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
 
 /-- **The target**: the bus totals weighted by `ξ`'s last three powers. -/
 theorem vtAB_target (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 2352) = H.target := by
+    σh (.n 2419) = H.target := by
   have hl : (H.args B).length = 17 := rfl
   have hx5 := h.hx5
   obtain ⟨ex, -⟩ := vtAB_xi h hs hS₀ M
   obtain ⟨-, -, -, -, -, T0, T1, T2, -⟩ := vtB_complete (vtAB_hyp h hs hS₀ M)
   dsimp only at T0 T1 T2
-  have p0 : σh (.n 2343) = 1 := (zK hl 2353 2343 (word 1 0) (by decide +kernel)).trans word_one
-  have p1 : σh (.n 2344) = σh (.n 2330) ^ 1 := by
+  have p0 : σh (.n 2410) = 1 := (zK hl 2353 2343 (word 1 0) (by decide +kernel)).trans word_one
+  have p1 : σh (.n 2411) = σh (.n 2394) ^ 1 := by
     rw [zM hl 2354 2344 2343 2330 (by omega) (by omega) (by decide +kernel), p0, one_mul, pow_one]
-  have p2 : σh (.n 2345) = σh (.n 2330) ^ 2 := by
+  have p2 : σh (.n 2412) = σh (.n 2394) ^ 2 := by
     rw [zM hl 2355 2345 2344 2330 (by omega) (by omega) (by decide +kernel), p1, ← pow_succ]
-  have p3 : σh (.n 2346) = σh (.n 2330) ^ 3 := by
+  have p3 : σh (.n 2413) = σh (.n 2394) ^ 3 := by
     rw [zM hl 2356 2346 2345 2330 (by omega) (by omega) (by decide +kernel), p2, ← pow_succ]
-  have p4 : σh (.n 2347) = σh (.n 2330) ^ 4 := by
+  have p4 : σh (.n 2414) = σh (.n 2394) ^ 4 := by
     rw [zM hl 2357 2347 2346 2330 (by omega) (by omega) (by decide +kernel), p3, ← pow_succ]
   rw [zA hl 2362 2352 2350 2351 (by decide +kernel), zA hl 2360 2350 2348 2349 (by decide +kernel),
     zM hl 2358 2348 2345 2171 (by omega) (by omega) (by decide +kernel),
@@ -276,26 +276,26 @@ theorem vtAB_target (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S)
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [show (H.args B).getD 10 0 = H.beta from rfl]
 
-/-- The last tail round's returned run, through `1606`. -/
+/-- The last tail round's returned run, through `1658`. -/
 theorem vtAB_cap1606 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (σh (.n 1606)) (cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) := by
+    ReadsAt rd (σh (.n 1658)) (cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) := by
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  rw [show 1606 = 1598 + 4 * 2 from rfl, t0]
+  rw [show 1658 = 1650 + 4 * 2 from rfl, t0]
   exact M.otr (k := 2) (by norm_num)
 
 /-- **The rounds loop's relation**, on the memory. -/
 theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps rd) (hn0 : 0 < H.n) :
     coreProgram.Rel rd fn_idx% «verify_tables_loop0»
-      [1, gen ^ H.n, σh (.n 2353), σh (.n 15), σh (.n 2359), σh (.n 2354)] [] := by
+      [1, gen ^ H.n, σh (.n 2420), σh (.n 15), σh (.n 2426), σh (.n 2421)] [] := by
   obtain ⟨e53, e54, e59, -⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd)
   rw [e53, e54, e59]
-  refine vt_loopRel h.hxR hn0 _ (B.cur + 14) _ _ (vtRunAt cert 2330 fp) (fps.getD 125 0) _ ?_ fun j hj ↦ M.loopR hj
+  refine vt_loopRel h.hxR hn0 _ (B.cur + 14) _ _ (vtRunAt cert 2394 fp) (fps.getD 125 0) _ ?_ fun j hj ↦ M.loopR hj
   intro q hq
   simp only [l10Lin, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl
-  · have e : recsW (l10Ptr fs cert 0 (vtRunAt cert 2330 fp) (fps.getD 125 0)) H.Sz H.target (ptr (B.cur + 14))
+  · have e : recsW (l10Ptr fs cert 0 (vtRunAt cert 2394 fp) (fps.getD 125 0)) H.Sz H.target (ptr (B.cur + 14))
         H.xsR 0 H.n = zcRoundsW (vtTr fs cert fp (fps.getD 125 0)) H.Sz H.target (vtCurZ B) H.xsR H.n := by
       simp only [recsW, zcRoundsW, Nat.sub_zero, Nat.zero_add]
       rfl
@@ -315,7 +315,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (∀ s ∈ (vtPre.drop 2312).take 74, VSH (coreProgram.Rel rd) rd σh s) ∧
       ZOut σh (vtWo H B cert fs fp fps) H.Sz (vtTr fs cert fp (fps.getD 125 0)) H.xsR H.n := by
   have hl : (H.args B).length = 17 := rfl
-  have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, skb, -, -, -, s699, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   obtain ⟨-, -, -, -, e1607, -⟩ := vtAB_shareVals h hs hS₀ M
   obtain ⟨-, hrun⟩ := vtAB_xi h hs hS₀ M
@@ -323,12 +323,12 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   obtain ⟨e53, e54, e59, e69⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd)
   obtain ⟨-, -, -, -, a16⟩ := vtAllocVars_Z
-  have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 2365
-    (.atom (.frameAddr (.n 2355) (vRun 2330 13))) (by decide +kernel)
+  have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 2443
+    (.atom (.frameAddr (.n 2422) (vRun 2330 13))) (by decide +kernel)
   simp only [GoodS, fixNe, Good] at g
-  have e2355 : σh (.n 2355) = ptr (vtRunAt cert 2330 fp) := by
+  have e2355 : σh (.n 2422) = ptr (vtRunAt cert 2394 fp) := by
     rw [g, vtWo_ge H B cert fs fp fps (by norm_num)]; exact (vtWb_frames H cert fs fp).2.1
-  have e767 : σh (.n 767) = ptr (H.ownJ fs fp 16) := by
+  have e767 : σh (.n 766) = ptr (H.ownJ fs fp 16) := by
     rw [s699, vtWo_lt H B cert fs fp fps (by norm_num), ← a16, vtWo_alloc H cert fs fp (by norm_num)]
   have hcap := vtAB_cap1606 (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps) (rd := rd) M
   refine vtZ_complete (rd := rd) (w := vtWo H B cert fs fp fps) hl (m := H.point.length) (n := H.n) (τ := H.τ)

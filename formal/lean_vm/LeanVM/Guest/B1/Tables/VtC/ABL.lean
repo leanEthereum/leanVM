@@ -164,7 +164,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i ∨
           RegionL (H.outsL B cert fs fps) i) := by
   have hl : (H.args B).length = 17 := rfl
-  have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have p : ∀ i < 17, σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
   have hx5 := h.hx5
   have hbcW := h.hbcW
@@ -270,13 +270,13 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     exact List.mem_map_of_mem (mO _ (vt_ownF_mem (by omega)))
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n 1606) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 20)) := t0
-  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 20),
+  have e1606 : σh (.n 1658) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 31)) := t0
+  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 31),
       cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) ∈ H.outsL B cert fs fps :=
     List.mem_append_left _ (List.mem_map.mpr ⟨2, List.mem_range.mpr (by norm_num), rfl⟩)
   have LZ := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtZ_inBuf (rd := rd) (w := vtWo H B cert fs fp fps) hl (n := H.n) z77 (by omega)
-      (bufs := [(σh (.n 2353), 105), (σh (.n 2354), 35), (σh (.n 1606), 13)]) (by simp) (by simp) (by simp))
+      (bufs := [(σh (.n 2420), 105), (σh (.n 2421), 35), (σh (.n 1658), 13)]) (by simp) (by simp) (by simp))
   rotate_left
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
@@ -296,18 +296,18 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hW : BufWin σh bufs (.n 9) 16 :=
     win (B.fpw, H.weights) (mL _ (by simp [VtHonest.linL])) _ 0 16
       (by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl) (by simp only; omega)
-  have hcur : BufWin σh bufs (.n 2367) vtNEv :=
+  have hcur : BufWin σh bufs (.n 2434) vtNEv :=
     win (B.cur, H.curW) (mL _ (by simp [VtHonest.linL])) _ (14 + 3 * H.n) vtNEv
       (by rw [z67, e1607]; dsimp only; ring)
       (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW, h.hxR,
             vtAB_sentW_length h hs.hr]; omega)
-  have hcp : BufWin σh bufs (.n 2354) (H.n + 1) :=
+  have hcp : BufWin σh bufs (.n 2421) (H.n + 1) :=
     ⟨_, ownBuf 1 (by norm_num), 0, by rw [e54, pow_zero, mul_one], by simp; omega⟩
-  have hpe : BufWin σh bufs (.n 2369) (H.n + 1) :=
+  have hpe : BufWin σh bufs (.n 2436) (H.n + 1) :=
     ⟨_, ownBuf 3 (by norm_num), 0, by rw [e69, pow_zero, mul_one], by simp; omega⟩
-  have hsp : BufWin σh bufs (.n 2366) 13 := by
+  have hsp : BufWin σh bufs (.n 2433) 13 := by
     rcases Nat.eq_zero_or_pos H.n with h0 | h0
-    · refine win (vtRunAt cert 2330 fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
+    · refine win (vtRunAt cert 2394 fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
         (by rw [cellsList_length])
       rw [z66, h0, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]

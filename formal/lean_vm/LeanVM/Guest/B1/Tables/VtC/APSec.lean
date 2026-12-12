@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.APSec
 
   `verify_tables`' statements before its tail rounds on any memory holding what its prefix reads
-  (`VtHonest.linP`), on an oracle agreeing with `vtWb` below `1598`.
+  (`VtHonest.linP`), on an oracle agreeing with `vtWb` below `1650`.
 -/
 
 module
@@ -21,7 +21,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 `VtHonest.ownW0 j`: own buffer `j`'s honest words (the records' pointers aside). `vt_linP_reads`,
 `vt_linP_own`: a memory holding `linP` holds the caller's buffers and the own buffers but the records.
 `vtP_secS`: statements `0 ..< 743` hold (`vtS_complete`) with its values; `vtP_hypA`: the bus sides'
-hypotheses before the tail rounds; `vtP_holds`: statements `0 ..< 1598` hold (`vtS_complete`, `vtB_completeA`).
+hypotheses before the tail rounds; `vtP_holds`: statements `0 ..< 1650` hold (`vtS_complete`, `vtB_completeA`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -148,12 +148,12 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtWb_lt {i : ℕ} (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) (hi : i < 1598) :
+theorem vtWb_lt {i : ℕ} (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) (hi : i < 1650) :
     w i = vtWb H cert fs fp i := hw i hi
 
-theorem vtAllocVars_lt : ∀ j < 125, vtAllocVars.getD j 0 < 1598 := by decide +kernel
+theorem vtAllocVars_lt : ∀ j < 125, vtAllocVars.getD j 0 < 1650 := by decide +kernel
 
-theorem vtSelK_lt : (∀ i < 55, vtSelKP i + 1 < 1598) ∧ ∀ i < 49, vtSelKC i + 1 < 1598 := by decide +kernel
+theorem vtSelK_lt : (∀ i < 55, vtSelKP i + 1 < 1650) ∧ ∀ i < 49, vtSelKC i + 1 < 1650 := by decide +kernel
 
 theorem vtAllocVars_at :
     (∀ j < 4, vtAllocVars.getD j 0 = 26 + j) ∧
@@ -166,7 +166,7 @@ theorem vtAllocVars_at :
   decide +kernel
 
 /-- An own buffer below the records, through the oracle. -/
-theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i)
+theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i)
     {j v : ℕ} (hj : j < 125) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
   rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
   exact vt_linP_own hm (by omega) (by omega)
@@ -174,7 +174,7 @@ theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i 
 set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< 743`** on a memory holding `linP`, with the values the bus sides read. -/
 theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : MemL rd (H.linP B fs S₀ fp))
-    (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
+    (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
       (∀ x < 58, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
@@ -229,7 +229,7 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   have wPad : ∀ t < 6, w (vtPadV t) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t) ∧
       w (vtPadV t + 1) = PadLead (H.τ t) (vtRw H.rows t) ∧ w (vtPadV t + 2) = PadRest (H.τ t) (vtRw H.rows t) := by
     intro t ht
-    have h1 : vtPadV t + 2 < 1598 := by interval_cases t <;> decide
+    have h1 : vtPadV t + 2 < 1650 := by interval_cases t <;> decide
     obtain ⟨e0, e1, e2⟩ := vtWo_pad H cert fs fp ht
     exact ⟨(hw _ (by omega)).trans e0, (hw _ (by omega)).trans e1, (hw _ h1).trans e2⟩
   have w768 : w (val% «verify_tables» "zeta1_done") = 0 :=
@@ -246,7 +246,7 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
 set_option maxRecDepth 20000 in
 /-- **The bus sides' hypotheses before the tail rounds** on a memory holding `linP`. -/
 theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) :
     VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bcW, H.values, H.bc⟩ := by
   obtain ⟨sV, skb, sP, sC, sSh, s699, sSp, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
@@ -271,7 +271,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
     show LoadHolds rd (ptr B.pool) i _
     rw [List.getD_eq_getElem H.xs5 0 (by omega)]
     exact m4 i (by omega)
-  have hwB := fun {i : ℕ} (hi : i < 1598) ↦ hw i hi
+  have hwB := fun {i : ℕ} (hi : i < 1650) ↦ hw i hi
   exact
     { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, hr := hr, hτμ := hτμ,
       hmu := rfl, hz := mZeta, hxl := hx5, hbl := hbcW, hcur := hcur, hpool := hpool, hidxc := mIdxc,
@@ -287,7 +287,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 21 + i) (by omega) (aP i hi),
       hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := 76 + i) (by omega) (aC i hi),
       hwF := fun b hb ↦ by
-        have h1 : vtFwW b + 11 < 1598 := by interval_cases b <;> decide
+        have h1 : vtFwW b + 11 < 1650 := by interval_cases b <;> decide
         exact ⟨(hwB (by omega)).trans (vtWo_fw H cert fs fp hb).1, (hwB h1).trans (vtWo_fw H cert fs fp hb).2⟩,
       hwP := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.1 i hi; simp only [vtSelKP] at this; omega)).trans (vtWo_push H cert fs fp hi).1,
         (hwB (vtSelK_lt.1 i hi)).trans (vtWo_push H cert fs fp hi).2⟩,
@@ -297,10 +297,10 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
         (hwB (by decide)).trans (vtWo_misc H cert fs fp).2.2.2⟩ }
 
 set_option maxRecDepth 20000 in
-/-- **Statements `0 ..< 1598`** on a memory holding `linP`. -/
+/-- **Statements `0 ..< 1650`** on a memory holding `linP`. -/
 theorem vtP_holds (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
-    ∀ s ∈ vtPre.take 1598, VSH (coreProgram.Rel rd) rd σv s := by
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) :
+    ∀ s ∈ vtPre.take 1650, VSH (coreProgram.Rel rd) rd σv s := by
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   have hB := vtB_completeA (vtP_hypA H B cert fs S₀ fp hκ h hs hlow hm hw)
   have hall := forall_slice_join (a := 0) (l1 := 743) (l2 := 855) sV (by simpa using hB)

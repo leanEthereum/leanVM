@@ -69,13 +69,13 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
   have p12 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 12) = ptr B.chi := vtAB_param (by norm_num)
   have p15 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 15) = ptr B.sq * gen ^ winTabAt :=
     vtAB_param (by norm_num)
-  have c2360 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2360) = 1 :=
-    (vt_constAt hl 2374 (by decide +kernel)).trans word_one
-  have c2362 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2362) = 1 :=
-    (vt_constAt hl 2376 (by decide +kernel)).trans word_one
+  have c2360 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2427) = 1 :=
+    (vt_constAt hl 2452 (by decide +kernel)).trans word_one
+  have c2362 : vtσ rd (vtWo H B cert fs fp fps) (H.args B) (.n 2429) = 1 :=
+    (vt_constAt hl 2454 (by decide +kernel)).trans word_one
   refine ⟨hV, fun s hs' ↦ dispOk_of_vsh (hV s hs') (vtPre_dispSmall hs'), vtAB_rets h hs hn hS₀ M,
     vtAB_sizes hs M, vtAB_loads h hs hn hS₀ M, vtAB_tailArgs h hs hS₀ hfl M, ?_, ?_, ?_⟩
-  · rw [vt_addAt hl 2375 (d := .n 2361) (x := .n 2360) (y := .n 2277) (by decide +kernel), c2360, z0]
+  · rw [vt_addAt hl 2453 (d := .n 2428) (x := .n 2427) (y := .n 2341) (by decide +kernel), c2360, z0]
   · rw [c2362, z0, e53, p15, e59, e54]
     rfl
   · rw [e69, p12, e59, vtAB_z1Ptr hs M, z0]

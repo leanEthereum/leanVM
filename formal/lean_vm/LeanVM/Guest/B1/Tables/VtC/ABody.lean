@@ -170,7 +170,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       · exact Or.inr (Or.inr (Or.inr ⟨hn0, by rw [(hL3 hn0).2]; exact hq⟩))
       · simp [loopOut, show H.n = 0 by omega] at hq
   have hcur1 : (H.vtD B cert fs κ S₀).cur1 = B.cur + 7 := rfl
-  refine ⟨⟨⟨vtRunAt cert 6261 fp, rfl, rfl⟩, rfl⟩, ?_⟩
+  refine ⟨⟨⟨vtRunAt cert 7727 fp, rfl, rfl⟩, rfl⟩, ?_⟩
   intro rd hlow hfr hown hlin _ hto
   have hfr' : MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) := hfr
   have hl17 : (H.args B).length = 17 := rfl
@@ -182,12 +182,12 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
   set σ := vtσ rd (vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4])) (H.args B) with hσd
   have hQ : H.vtQ B cert fs S₀ fp (fA ++ [p0, p1, p2, p3, p4]) rd σ :=
     ⟨rfl, hlow.mono hκ, hlin, hfr', hown, hDisp⟩
-  have hw : ∀ i < 1598, vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) i = vtWb H cert fs fp i :=
+  have hw : ∀ i < 1650, vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) i = vtWb H cert fs fp i :=
     fun i hi ↦ vtWo_lt H B cert fs fp _ hi
   have hld := vt_prefix_loads H B cert fs hκ h hs S₀ fp hlow hlinP hw
-  have hagree : ∀ v : V, v.idx < 1598 → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
+  have hagree : ∀ v : V, v.idx < 1650 → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
     fun v hv ha ↦ vt_σS_agree H B cert fs S₀ fp hlow hlinP hw hld hv ha
-  have hvals : ∀ s ∈ vtPreA, callB s = true → ∀ v ∈ s.vals, v.idx < 1598 ∧ vtAux v.idx = false := by
+  have hvals : ∀ s ∈ vtPreA, callB s = true → ∀ v ∈ s.vals, v.idx < 1650 ∧ vtAux v.idx = false := by
     intro s hs hc v hv
     have := List.all_eq_true.mp vtA_callVals s hs
     simp [hc] at this
@@ -205,12 +205,12 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       List.map_congr_left fun v hv' ↦
         hagree v (hvals s hs hcb v (hv v (List.mem_append_right _ hv'))).1
           (hvals s hs hcb v (hv v (List.mem_append_right _ hv'))).2⟩
-  have hret : ∀ k < 3, ((List.range 4).map fun c ↦ σ (.n (1598 + 4 * k + c))) =
+  have hret : ∀ k < 3, ((List.range 4).map fun c ↦ σ (.n (1650 + 4 * k + c))) =
       H.otrRets B fs cert ([p0, p1, p2, p3, p4].getD k 0) k := fun k hk ↦ by
     rw [← g k (by omega), ← vtWo_otr H B cert fs fp _ hk]
     refine List.map_congr_left fun c hc ↦ ?_
     rw [List.mem_range] at hc
-    rw [show 1598 + 4 * k + c = 1598 + (4 * k + c) by omega]
+    rw [show 1650 + 4 * k + c = 1650 + (4 * k + c) by omega]
     exact vt_tail_rets rfl (by omega)
   refine ⟨?_, ?_, σ, ?_, hDisp, ?_, hS, ?_, ?_, ?_, ?_, hQ⟩
   -- the callees' words
@@ -303,14 +303,14 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       ← List.getD_eq_getElem vtAllocVars 0 (by rw [vtAllocVars_length]; exact hj1), vtQ_alloc hQ hj1,
       VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by rw [length_bases, H.sizes_length]; exact hj1)]
   -- the frame runs
-  · have a1 : σ (.n 1595) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 1595 :=
-      vt_goodAt hl17 1635 (.atom (.frameAddr (.n 1595) (.n 1576 :: (List.range 12).map fun i ↦ .n (1577 + i))))
+  · have a1 : σ (.n 1647) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 1647 :=
+      vt_goodAt hl17 1635 (.atom (.frameAddr (.n 1647) (.n 1625 :: (List.range 12).map fun i ↦ .n (1577 + i))))
         (by decide +kernel)
-    have a2 : σ (.n 2355) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 2355 :=
-      vt_goodAt hl17 2365 (.atom (.frameAddr (.n 2355) (.n 2330 :: (List.range 12).map fun i ↦ .n (2331 + i))))
+    have a2 : σ (.n 2422) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 2422 :=
+      vt_goodAt hl17 2365 (.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2331 + i))))
         (by decide +kernel)
-    have a3 : σ (.n 6288) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 6288 :=
-      vt_goodAt hl17 5733 (.atom (.frameAddr (.n 6288) (.n 6261 :: (List.range 12).map fun i ↦ .n (6262 + i))))
+    have a3 : σ (.n 7758) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 7758 :=
+      vt_goodAt hl17 5733 (.atom (.frameAddr (.n 7758) (.n 7727 :: (List.range 12).map fun i ↦ .n (6262 + i))))
         (by decide +kernel)
     exact vt_addrs_of ⟨a1.trans ((vtWo_lt H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).1),
       a2.trans ((vtWo_ge H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).2.1),

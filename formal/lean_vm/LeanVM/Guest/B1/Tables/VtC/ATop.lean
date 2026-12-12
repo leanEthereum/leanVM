@@ -68,7 +68,7 @@ theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : 
   have otr : ∀ k, ∀ ps, CompleteAtDem fs cert κ fn_idx% «plain_round»
       (fun p ↦ (O.D.otrK cert fp k).Lin (ps ++ [p])) ((O.D.otrK cert fp k).args ps)
       (fun p ↦ (O.D.otrK cert fp k).Out (ps ++ [p])) exT (fs fn_idx% «plain_round») := fun k ps ↦
-    plain_round_completeAtDem hfit κ (O.D.tailSC k).1 (O.D.c0 k) (O.D.c2 k) (O.D.tailSC k).2 O.D.tabs
+    plain_round_completeAtDem hfit κ (O.D.tailSC k).1 (O.D.c0 k) (O.D.c2 k) (O.D.tailSC k).2
       (VtKidsIn.tailFs cert fp k ps) (O.D.cur1 + 2 * k) (fun p ↦ by simp [VtKidsIn.otrK])
       (fun p rets L h ↦ ⟨by simpa [VtKidsIn.otrK, VtKidsIn.tailSq] using h, rfl⟩)
   obtain ⟨b2, b3, b4⟩ := O.hotrB
@@ -79,7 +79,7 @@ theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : 
   · simp only [List.tail_drop, hb, Nat.reduceAdd]; exact b4
   · have hn0 : 0 < O.D.n := by simpa [VtKidsIn.loopK] using ht
     have hl := CompleteAtDem.ofFBT (verify_tables_loop0_completeAtFBT hfit κ O.D.S0 O.D.cl0 O.D.xs O.hxl hn0 O.hnl
-      (O.D.rb fp) O.D.bcur (O.D.bk fp) (O.D.bp fp) (vtRunAt cert 2330 fp) O.D.tabs)
+      (O.D.rb fp) O.D.bcur (O.D.bk fp) (O.D.bp fp) (vtRunAt cert 2394 fp))
     refine CompleteAtDem.mono_bound (fun q ↦ ?_) (by simp only [List.tail_drop, hb, Nat.reduceAdd]; exact O.hloopB hn0)
     obtain ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := hl q
     exact ⟨n, Lown, rets, Lout, Ldem, hn, by simpa [VtKidsIn.loopK] using ho, hw, hd,

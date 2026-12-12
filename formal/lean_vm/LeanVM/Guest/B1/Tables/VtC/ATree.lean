@@ -140,17 +140,17 @@ theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t :
 
 /-- **The rounds loop's counter and round count**, on the honest valuation. -/
 theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
-    σ (.n 2277) = gen ^ H.n ∧ σ (.n 2361) = 1 + gen ^ H.n ∧ σ (.n 2362) = 1 := by
+    σ (.n 2341) = gen ^ H.n ∧ σ (.n 2428) = 1 + gen ^ H.n ∧ σ (.n 2429) = 1 := by
   rw [hq.1]
   have hl : (H.args B).length = 17 := rfl
   set w := vtWo H B cert fs fp fps
-  have g0 := vt_goodAt (rd := rd) (w := w) hl 2312 (.atom (.hint (.witness "zc_tau_max" (.stack [.n 2277]))))
+  have g0 := vt_goodAt (rd := rd) (w := w) hl 2387 (.atom (.hint (.witness "zc_tau_max" (.stack [.n 2341]))))
     (by decide +kernel)
-  have g1 := vt_constAt (rd := rd) (w := w) hl 2374 (d := .n 2360) (e := word 1 0) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl 2375 (.atom (.add (.n 2361) (.n 2360) (.n 2277))) (by decide +kernel)
-  have g3 := vt_constAt (rd := rd) (w := w) hl 2376 (d := .n 2362) (e := word 1 0) (by decide +kernel)
+  have g1 := vt_constAt (rd := rd) (w := w) hl 2452 (d := .n 2427) (e := word 1 0) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl 2453 (.atom (.add (.n 2428) (.n 2427) (.n 2341))) (by decide +kernel)
+  have g3 := vt_constAt (rd := rd) (w := w) hl 2454 (d := .n 2429) (e := word 1 0) (by decide +kernel)
   simp only [GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at g0 g2
-  have e0 : vtσ rd w (H.args B) (.n 2277) = gen ^ H.n := by
+  have e0 : vtσ rd w (H.args B) (.n 2341) = gen ^ H.n := by
     rw [g0]
     show vtWo H B cert fs fp fps 2277 = _
     rw [vtWo_ge H B cert fs fp fps (by norm_num)]

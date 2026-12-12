@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vtEvA_load`: a load of `vtEvA` is a statement of `vtPreA` (no `ite` branch loads). `vtP_loadsB`: the loads of
 statements `743 ..< 1638` go through `vtBufsBIdx`'s pointers below their lengths (the kernel). `vt_prefix_loads`:
-on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `1598`, every load of
+on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `1650`, every load of
 `vtEvA` reads inside `linP`: statements `0 ..< 743` by `vtS_loads`, the others by `vtP_loadsB`.
 -/
 
@@ -97,7 +97,7 @@ set_option maxRecDepth 100000 in
 /-- **The prefix's loads read what it reads.** -/
 theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ} (hκ : 14 ≤ κ)
     (h : H.Ok) (hs : VtShape H) (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) :
     ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i := by
   have hl : (H.args B).length = 17 := rfl
@@ -123,10 +123,10 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     · exact vt_allocAt hl 9 (k := 24) (by decide +kernel)
     · exact vt_allocAt hl 10 (k := 24) (by decide +kernel)
     · exact vt_allocAt hl 11 (k := 24) (by decide +kernel)
-  have a26 : vtσ rd w (H.args B) (.n 26) = w (26 + 0) := aσ 0 (by norm_num)
-  have a27 : vtσ rd w (H.args B) (.n 27) = w (26 + 1) := aσ 1 (by norm_num)
-  have a28 : vtσ rd w (H.args B) (.n 28) = w (26 + 2) := aσ 2 (by norm_num)
-  have a29 : vtσ rd w (H.args B) (.n 29) = w (26 + 3) := aσ 3 (by norm_num)
+  have a26 : vtσ rd w (H.args B) (.n 25) = w (26 + 0) := aσ 0 (by norm_num)
+  have a27 : vtσ rd w (H.args B) (.n 26) = w (26 + 1) := aσ 1 (by norm_num)
+  have a28 : vtσ rd w (H.args B) (.n 27) = w (26 + 2) := aσ 2 (by norm_num)
+  have a29 : vtσ rd w (H.args B) (.n 28) = w (26 + 3) := aσ 3 (by norm_num)
   have ownG : ∀ j < 4, (H.ownW0 B j).length = 24 := by
     intro j hj
     rw [VtHonest.ownW0_head H B hj]

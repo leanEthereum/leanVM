@@ -37,7 +37,7 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 /-- The runs the tail rounds and the rounds loop return, framed at `fps[122 ..< 126]`. -/
 noncomputable def VtHonest.outsL (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ)
     (fps : List ℕ) : Main.Layout :=
-  ((List.range 3).map fun k ↦ (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20),
+  ((List.range 3).map fun k ↦ (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 31),
       cellsList ((H.kidsIn0 B fs).tailSq k).2.state)) ++
     loopOut fs cert fn_idx% «verify_tables_loop0» 35 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
       (fps.getD 125 0)
@@ -55,13 +55,13 @@ structure VtMem (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
 `eq_prefix_chain_rev`. -/
 def VtTailArgs (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ)
     (σ : Val) : Prop :=
-  (∀ k < 3, [σ (.n ([1595, 1598, 1602].getD k 0)), σ (.n ([1597, 1599, 1603].getD k 0)),
-      σ (.n ([1594, 1600, 1604].getD k 0)), σ (.n 15)] =
+  (∀ k < 3, [σ (.n ([1595, 1650, 1602].getD k 0)), σ (.n ([1597, 1651, 1603].getD k 0)),
+      σ (.n ([1594, 1652, 1604].getD k 0)), σ (.n 15)] =
     ((H.kidsIn0 B fs).otrK cert fp k).args (fps.take (122 + k))) ∧
-  σ (.n 2361) = 1 + gen ^ H.n ∧
-  [σ (.n 2362), σ (.n 2277), σ (.n 2353), σ (.n 15), σ (.n 2359), σ (.n 2354)] =
+  σ (.n 2428) = 1 + gen ^ H.n ∧
+  [σ (.n 2429), σ (.n 2341), σ (.n 2420), σ (.n 15), σ (.n 2426), σ (.n 2421)] =
     ((H.kidsIn0 B fs).loopK fs cert fp).args (fps.take 125) ∧
-  [σ (.n 2369), σ (.n 12), σ (.n 2359), σ (.n 767), σ (.n 2277)] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
+  [σ (.n 2436), σ (.n 12), σ (.n 2426), σ (.n 766), σ (.n 2341)] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
 
 /-- A run of a state's cells is a run of the state. -/
 theorem vt_stateAt_cells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
@@ -144,22 +144,22 @@ theorem VtMem.linR (M : VtMem H B cert fs S₀ fp fps rd) {q : ℕ × List E} (h
   M.lin q hq
 
 theorem VtMem.run1576 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 1576 fp)) (cellsList (H.bcR 1).1.state) :=
-  M.fr (vtRunAt cert 1576 fp, cellsList (H.bcR 1).1.state) (by simp [vtLfr])
+    ReadsAt rd (ptr (vtRunAt cert 1625 fp)) (cellsList (H.bcR 1).1.state) :=
+  M.fr (vtRunAt cert 1625 fp, cellsList (H.bcR 1).1.state) (by simp [vtLfr])
 
 theorem VtMem.run2330 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 2330 fp)) (cellsList H.Sz) :=
-  M.fr (vtRunAt cert 2330 fp, cellsList H.Sz) (by simp [vtLfr])
+    ReadsAt rd (ptr (vtRunAt cert 2394 fp)) (cellsList H.Sz) :=
+  M.fr (vtRunAt cert 2394 fp, cellsList H.Sz) (by simp [vtLfr])
 
 theorem VtMem.run6261 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 6261 fp)) (cellsList H.S') :=
-  M.fr (vtRunAt cert 6261 fp, cellsList H.S') (by simp [vtLret])
+    ReadsAt rd (ptr (vtRunAt cert 7727 fp)) (cellsList H.S') :=
+  M.fr (vtRunAt cert 7727 fp, cellsList H.S') (by simp [vtLret])
 
 /-- **Tail round `k`'s returned run.** -/
 theorem VtMem.otr (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) :
-    ReadsAt rd (ptr (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20)))
+    ReadsAt rd (ptr (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 31)))
       (cellsList ((H.kidsIn0 B fs).tailSq k).2.state) :=
-  M.outs (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20),
+  M.outs (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 31),
       cellsList ((H.kidsIn0 B fs).tailSq k).2.state)
     (List.mem_append_left _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))
 

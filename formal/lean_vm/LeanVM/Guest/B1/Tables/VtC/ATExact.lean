@@ -87,7 +87,7 @@ end
 
 /-! ## The honest valuation's facts -/
 
-theorem vtAllocVars_range : ∀ j < 129, vtAllocVars.getD j 0 < 1598 ∨ 1610 ≤ vtAllocVars.getD j 0 := by
+theorem vtAllocVars_range : ∀ j < 129, vtAllocVars.getD j 0 < 1650 ∨ 1662 ≤ vtAllocVars.getD j 0 := by
   decide
 
 theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
@@ -203,7 +203,7 @@ def vtTDigA (b w t : ℕ) : Atom :=
 def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
 /-- The two limbs hints. -/
-def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 6274]), .hint (.limbs (.n 3) [.n 6278])]
+def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 7743]), .hint (.limbs (.n 3) [.n 7747])]
 
 /-- **`verify_tables`' computed hints not pinned by the next atom.** -/
 def vtTSites : List Atom :=
@@ -271,8 +271,8 @@ theorem bitsExp_exactT {rd : Reader} {σ : Val} {v p : V} {off : ℕ} {P : E} (h
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
-  have g1 := vt_goodAt (rd := rd) (w := w) hl 5715 (.atom (.hint (.limbs (.n 2) [.n 6274]))) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl 5720 (.atom (.hint (.limbs (.n 3) [.n 6278]))) (by decide +kernel)
+  have g1 := vt_goodAt (rd := rd) (w := w) hl 7378 (.atom (.hint (.limbs (.n 2) [.n 7743]))) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl 7383 (.atom (.hint (.limbs (.n 3) [.n 7747]))) (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha

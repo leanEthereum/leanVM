@@ -78,7 +78,7 @@ set_option maxRecDepth 100000 in
 theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
     ([.inl 24, .inl 24, .inl 24, .inl 24] : List (ℕ ⊕ V)) ++
       ((List.range 6).flatMap fun t ↦ ([.inr (.n (vtShV t + 10)), .inr (.n (vtShV t + 14))] : List (ℕ ⊕ V))) ++
-      ([.inr (.n 5), .inl 165, .inr (.n 793), .inr (.n 809), .inr (.n 837)] : List (ℕ ⊕ V)) ++
+      ([.inr (.n 5), .inl 165, .inr (.n 792), .inr (.n 808), .inr (.n 858)] : List (ℕ ⊕ V)) ++
       List.replicate 104 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
   decide +kernel
 
@@ -92,7 +92,7 @@ local notation "σh" => vtσ rd (vtWo H B cert fs fp fps) (H.args B)
 theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σh s)) = H.sizes := by
   have hl : (H.args B).length = 17 := rfl
-  have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, -, -, -, -, -, -, -, -, sSz⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   have hm1 : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σh s)) =
       ((vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2)).map (fun y ↦ y.elim id fun s ↦ logG (σh s)) := by
@@ -121,20 +121,20 @@ theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
 
 /-- The GKR leaves' values. -/
 theorem vtAB_leaves (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 2170) = H.values.getD 0 0 ∧ σh (.n 2216) = H.values.getD 1 0 ∧ σh (.n 2275) = H.values.getD 2 0 := by
+    σh (.n 2231) = H.values.getD 0 0 ∧ σh (.n 2280) = H.values.getD 1 0 ∧ σh (.n 2339) = H.values.getD 2 0 := by
   have hl : (H.args B).length = 17 := rfl
   have m : ReadsAt rd (σh (.n 14)) H.values := by
     rw [vtAB_param (by norm_num)]
     exact M.linR (q := (B.leaves, H.values)) (by simp [VtHonest.linLAt, VtHonest.linL])
   have hll := hs.hll
-  exact ⟨(vt_readAt hl 2205 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1,
-    (vt_readAt hl 2251 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1,
-    (vt_readAt hl 2310 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1⟩
+  exact ⟨(vt_readAt hl 2277 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1,
+    (vt_readAt hl 2326 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1,
+    (vt_readAt hl 2385 (by decide +kernel) (by decide +kernel) (vt_readsGetD m (by omega))).1⟩
 
 /-- `zeta1`'s pointer: own buffer `16`. -/
 theorem vtAB_z1Ptr (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 767) = ptr (H.ownJ fs fp 16) := by
-  have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+    σh (.n 766) = ptr (H.ownJ fs fp 16) := by
+  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, -, -, -, -, s699, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   obtain ⟨-, -, -, -, a16⟩ := vtAllocVars_Z
   rw [s699, vtWo_lt H B cert fs fp fps (by norm_num), ← a16, vtWo_alloc H cert fs fp (by norm_num)]
@@ -142,11 +142,11 @@ theorem vtAB_z1Ptr (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
 /-- The evaluations at the window's cursor: past the round words. -/
 theorem vtAB_cur5 (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n 2367) = ptr B.cur * gen ^ H.cewAt ∧ ReadsAt rd (σh (.n 2367)) H.sentW := by
+    σh (.n 2434) = ptr B.cur * gen ^ H.cewAt ∧ ReadsAt rd (σh (.n 2434)) H.sentW := by
   obtain ⟨-, Z⟩ := vtAB_zsetup h hs hn hS₀ M
   obtain ⟨-, -, -, -, -, -, -, -, z67, -⟩ := Z
   obtain ⟨-, -, -, -, e1607, -⟩ := vtAB_shareVals h hs hS₀ M
-  have e : σh (.n 2367) = ptr B.cur * gen ^ H.cewAt := by
+  have e : σh (.n 2434) = ptr B.cur * gen ^ H.cewAt := by
     rw [z67, e1607, VtHonest.cewAt]; ring
   refine ⟨e, ?_⟩
   have hlen : (H.xs5 ++ H.bcW ++ H.xsR).length = H.cewAt := by
@@ -162,7 +162,7 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
       vtEvs σh = H.sentW := by
   have hl : (H.args B).length = 17 := rfl
   have hr := hs.hr
-  have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
+  have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, skb, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   obtain ⟨-, Z⟩ := vtAB_zsetup h hs hn hS₀ M
   obtain ⟨z0, z1, -, -, -, -, -, -, -, z68⟩ := Z
@@ -185,16 +185,16 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   have hW : ReadsAt rd (σh (.n 9)) H.weights := by
     rw [vtAB_param (by norm_num)]
     exact M.linR (q := (B.fpw, H.weights)) (by simp [VtHonest.linLAt, VtHonest.linL])
-  have hz1 : ReadsAt rd (σh (.n 767)) (H.point.map (1 + ·)) := by rw [e767]; exact M.z1
+  have hz1 : ReadsAt rd (σh (.n 766)) (H.point.map (1 + ·)) := by rw [e767]; exact M.z1
   have hpl : H.pts.length = H.n := by simp [VtHonest.pts]
-  have hcp : ∀ j ≤ H.n, LoadHolds rd (σh (.n 2354)) j (H.pts.take j).prod := by
+  have hcp : ∀ j ≤ H.n, LoadHolds rd (σh (.n 2421)) j (H.pts.take j).prod := by
     intro j hj
     rw [e54]
     have := vt_readsGetD (M.zC hn) (k := j) (by simp [zcCprodW]; omega)
     rw [zcCprodW, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range] at this
     rwa [VtHonest.pts, ← List.map_take, List.take_range, min_eq_left hj]
   have hchi : ReadsAt rd (σh (.n 12)) H.chiW := by rw [vtAB_param (by norm_num)]; exact M.chi
-  have hpe : EqPrefix rd (σh (.n 2369)) 1 (σh (.n 12)) (σh (.n 767)) H.n := by
+  have hpe : EqPrefix rd (σh (.n 2436)) 1 (σh (.n 12)) (σh (.n 766)) H.n := by
     refine ⟨H.chiW, (H.point.map (1 + ·)).take H.n, by simp [VtHonest.chiW, zcChis, zcRkW], by simp; omega,
       hchi, tbReadsAt_take hz1 _, fun j hj ↦ ?_⟩
     rw [e69]
@@ -206,7 +206,7 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     simpa [VtHonest.chiW, zcChis, zcRkW, VtHonest.pts, List.getD_eq_getElem?_getD, List.getElem?_reverse,
       hi, show H.n - 1 - (H.n - 1 - i) = i by omega, show H.n - 1 - i < H.n by omega] using this
   have sp := vtAB_spRun h hs hn hS₀ M
-  have hsp : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n 2366)) (8 + i) v :=
+  have hsp : ∀ i < 5, ∃ v, LoadHolds rd (σh (.n 2433)) (8 + i) v :=
     fun i hi ↦ ⟨_, sp (8 + i) (by rw [cellsList_length]; omega)⟩
   -- the evaluations
   have hevs : vtEvs σh = H.sentW := by
@@ -221,19 +221,19 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   obtain ⟨a, b, c, d, hx⟩ : ∃ a b c d, H.xs5 = [a, b, c, d] := by
     match H.xs5, h.hx5 with
     | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
-  have bX' : [σh (.n 822), σh (.n 826), σh (.n 1148), σh (.n 1162)] = [a, b, c, d] := bX.trans hx
-  obtain ⟨x1, x2, x3, x4⟩ : σh (.n 822) = a ∧ σh (.n 826) = b ∧ σh (.n 1148) = c ∧ σh (.n 1162) = d := by
+  have bX' : [σh (.n 821), σh (.n 831), σh (.n 1169), σh (.n 1191)] = [a, b, c, d] := bX.trans hx
+  obtain ⟨x1, x2, x3, x4⟩ : σh (.n 821) = a ∧ σh (.n 831) = b ∧ σh (.n 1169) = c ∧ σh (.n 1191) = d := by
     simpa only [List.cons.injEq, and_true] using bX'
-  have b5' : σh (.n 1560) = H.bcW.getD 0 0 := b5
+  have b5' : σh (.n 1657) = H.bcW.getD 0 0 := b5
   have p10 : σh (.n 10) = H.beta := vtAB_param (by norm_num)
   have t := vtAB_terms h
   rw [hx] at t
   simp only [List.getD_cons_zero, List.getD_cons_succ] at t
-  have hfin : (termsPure ((powers (σh (.n 2330)) 5).take 2) ((powers (σh (.n 2330)) 5).drop 2) H.pts.reverse
+  have hfin : (termsPure ((powers (σh (.n 2394)) 5).take 2) ((powers (σh (.n 2394)) 5).drop 2) H.pts.reverse
       (List.zip (vtRows (tableHeightsOf H.rows)
-        (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights (σh (.n 10)) H.point [σh (.n 822), σh (.n 826)]
-          (σh (.n 1148)) (σh (.n 1162)) (σh (.n 1560)) (σh (.n 2170)) (σh (.n 2216)) (σh (.n 2275))).1
-            H.point H.pts) (vtEvsT σh)) 0 0 []).1 = σh (.n 2368) := by
+        (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights (σh (.n 10)) H.point [σh (.n 821), σh (.n 831)]
+          (σh (.n 1169)) (σh (.n 1191)) (σh (.n 1657)) (σh (.n 2231)) (σh (.n 2280)) (σh (.n 2339))).1
+            H.point H.pts) (vtEvsT σh)) 0 0 []).1 = σh (.n 2435) := by
     rw [ex, p10, x1, x2, x3, x4, b5', l0, l1, l2, hevsT, z68, et]
     exact t.symm.trans (vt_spec h).2.1
   obtain ⟨fV, hF, -, -⟩ := vtF_complete (rd := rd) (w := vtWo H B cert fs fp fps) hl H.bc hs.hbc hr hkb bP bC
@@ -243,19 +243,19 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
 /-- **Statements `5714 ..< 5742`**: the public input's binding, the run returned. -/
 theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    (∀ s ∈ (vtPre.drop 5714).take 28, VSH (coreProgram.Rel rd) rd σh s) ∧ ZtOut σh ∧ σh (.n 6261) = H.rm ∧
-      σh (.n 6288) = ptr (vtRunAt cert 6261 fp) := by
+    (∀ s ∈ (vtPre.drop 5714).take 28, VSH (coreProgram.Rel rd) rd σh s) ∧ ZtOut σh ∧ σh (.n 7727) = H.rm ∧
+      σh (.n 7758) = ptr (vtRunAt cert 7727 fp) := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
   have hz := vt_padRunS hS (by decide)
   have hc := vt_cap_capOf hF (vt_stateAt_cells (vtAB_spRun h hs hn hS₀ M)).ptrOf
-  have kk := vtB_keccakAt (rd := rd) (wo := vtWo H B cert fs fp fps) (ins := [.n 4671, .n 4672, .n 1543, .n 1543,
-    .n 1543, .n 1544, .n 1545, .n 1546, .n 4665, .n 4666, .n 4667, .n 4668, .n 4669]) (outs := vRun 6261 13)
+  have kk := vtB_keccakAt (rd := rd) (wo := vtWo H B cert fs fp fps) (ins := [.n 4671, .n 6010, .n 1661, .n 1661,
+    .n 1661, .n 1612, .n 1545, .n 1546, .n 4665, .n 4666, .n 4667, .n 4668, .n 4669]) (outs := vRun 6261 13)
     (z := 1543) hl 5714 (by decide +kernel) rfl (by simp)
-    ⟨(vt_constAt hl 1606 (by decide +kernel)).trans word_zero, (vt_constAt hl 1607 (by decide +kernel)).trans word_zero⟩
-  have hK : VtHS 5714 5715 rd σh := VtHS.of_vsh (vt_blockR hl 5714 1 [.atom (.keccak ([.n 4671, .n 4672, .n 1543,
-    .n 1543, .n 1543, .n 1544, .n 1545, .n 1546, .n 4665, .n 4666, .n 4667, .n 4668, .n 4669] ++ zeroSlots 1543)
+    ⟨(vt_constAt hl 1669 (by decide +kernel)).trans word_zero, (vt_constAt hl 1672 (by decide +kernel)).trans word_zero⟩
+  have hK : VtHS 5714 5715 rd σh := VtHS.of_vsh (vt_blockR hl 5714 1 [.atom (.keccak ([.n 4671, .n 6010, .n 1661,
+    .n 1661, .n 1661, .n 1612, .n 1545, .n 1546, .n 4665, .n 4666, .n 4667, .n 4668, .n 4669] ++ zeroSlots 1543)
       (vRun 6261 13) fsFlags)] (by decide +kernel) fun s hs _ ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
@@ -264,13 +264,13 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hE : vtEvalFs (zcRec H.Sz H.target H.xsR H.n).1 σh = H.s3 := by rw [vtEvalFs, hevs]; rfl
   rw [hE] at e61 hrun
   rw [← h.hS'] at hrun
-  have e61' : σh (.n 6261) = H.rm := e61
-  have e6288 : σh (.n 6288) = ptr (vtRunAt cert 6261 fp) := by
-    have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 5733
-      (.atom (.frameAddr (.n 6288) (vRun 6261 13))) (by decide +kernel)
+  have e61' : σh (.n 7727) = H.rm := e61
+  have e6288 : σh (.n 7758) = ptr (vtRunAt cert 7727 fp) := by
+    have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 7398
+      (.atom (.frameAddr (.n 7758) (vRun 6261 13))) (by decide +kernel)
     simp only [GoodS, fixNe, Good] at g
     rw [g, vtWo_ge H B cert fs fp fps (by norm_num)]; exact (vtWb_frames H cert fs fp).2.2
-  have hfa : ∀ k < 13, LoadHolds rd (σh (.n 6288)) k (σh (.n (6261 + k))) := by
+  have hfa : ∀ k < 13, LoadHolds rd (σh (.n 7758)) k (σh (.n (6261 + k))) := by
     intro k hk
     rw [e6288]
     have l := M.run6261 k (by rw [cellsList_length]; exact hk)

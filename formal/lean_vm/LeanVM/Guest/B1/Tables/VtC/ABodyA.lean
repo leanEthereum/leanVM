@@ -34,15 +34,15 @@ open LeanVM.Guest.B1.Fwd
 
 /-- The statements of `1598 ..< 1628` evaluation does not settle. -/
 noncomputable def vtShareRest : List Stmt := [
-    .atom (.load (.n 1537) (.n 0) 8), .atom (.load (.n 1538) (.n 0) 9), .atom (.load (.n 1539) (.n 0) 10),
-    .atom (.load (.n 1540) (.n 0) 11), .atom (.load (.n 1541) (.n 0) 12),
-    .atom (.keccak ([.n 823, .n 824, .n 827, .n 828, .n 1149, .n 1150, .n 1163, .n 1164, .n 1537, .n 1538,
-      .n 1539, .n 1540, .n 1541] ++ zeroSlots 1543) (vRun 1547 13) fsFlags),
-    .atom (.load (.n 1560) (.n 1) 4), .atom (.load (.n 1564) (.n 1) 5), .atom (.load (.n 1568) (.n 1) 6),
-    .atom (.keccak ([.n 1561, .n 1562, .n 1565, .n 1566, .n 1572, .n 1573, .n 1574, .n 1575, .n 1555, .n 1556,
+    .atom (.load (.n 1595) (.n 0) 8), .atom (.load (.n 1538) (.n 0) 9), .atom (.load (.n 1539) (.n 0) 10),
+    .atom (.load (.n 1540) (.n 0) 11), .atom (.load (.n 1605) (.n 0) 12),
+    .atom (.keccak ([.n 823, .n 822, .n 840, .n 842, .n 1178, .n 1150, .n 1163, .n 1196, .n 1595, .n 1538,
+      .n 1539, .n 1540, .n 1605] ++ zeroSlots 1543) (vRun 1547 13) fsFlags),
+    .atom (.load (.n 1605) (.n 1) 4), .atom (.load (.n 1615) (.n 1) 5), .atom (.load (.n 1568) (.n 1) 6),
+    .atom (.keccak ([.n 1561, .n 1562, .n 1624, .n 1638, .n 1572, .n 1573, .n 1574, .n 1575, .n 1555, .n 1556,
       .n 1557, .n 1558, .n 1559] ++ zeroSlots 1543) (vRun 1576 13) fsFlags)]
 
-theorem vtShareRest_eq : stmtsEqb (((vtAt 1598).take 30).filter (fun s ↦ !autoB s)) vtShareRest = true := by
+theorem vtShareRest_eq : stmtsEqb (((vtAt 1651).take 30).filter (fun s ↦ !autoB s)) vtShareRest = true := by
   decide +kernel
 
 section
@@ -54,9 +54,9 @@ local notation "σv" => vtσ rd w args
 theorem vtB_share0 (hl : args.length = 17) (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
     (hc : ∀ i < 3, ∃ v, LoadHolds rd (σv (.n 1)) (4 + i) v) :
     ∀ s ∈ (vtPre.drop 1598).take 30, VSH (coreProgram.Rel rd) rd σv s := by
-  have hz : σv (.n 1543) = 0 ∧ σv (.n (1543 + 1)) = 0 :=
-    ⟨(vt_constAt hl 1606 (by decide +kernel)).trans word_zero, (vt_constAt hl 1607 (by decide +kernel)).trans word_zero⟩
-  refine vt_blockR hl 1598 30 vtShareRest vtShareRest_eq fun s hs _ ↦ ?_
+  have hz : σv (.n 1609) = 0 ∧ σv (.n (1543 + 1)) = 0 :=
+    ⟨(vt_constAt hl 1669 (by decide +kernel)).trans word_zero, (vt_constAt hl 1672 (by decide +kernel)).trans word_zero⟩
+  refine vt_blockR hl 1651 30 vtShareRest vtShareRest_eq fun s hs _ ↦ ?_
   simp only [vtShareRest, List.mem_cons, List.not_mem_nil, or_false] at hs
   obtain ⟨v0, h0⟩ := hcap 0 (by norm_num)
   obtain ⟨v1, h1⟩ := hcap 1 (by norm_num)
@@ -67,14 +67,14 @@ theorem vtB_share0 (hl : args.length = 17) (hcap : ∀ i < 5, ∃ v, LoadHolds r
   obtain ⟨u1, c1⟩ := hc 1 (by norm_num)
   obtain ⟨u2, c2⟩ := hc 2 (by norm_num)
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact (vt_readAt hl 1600 (by decide +kernel) (by decide +kernel) h0).2
+  · exact (vt_readAt hl 1653 (by decide +kernel) (by decide +kernel) h0).2
   · exact (vt_readAt hl 1601 (by decide +kernel) (by decide +kernel) h1).2
   · exact (vt_readAt hl 1602 (by decide +kernel) (by decide +kernel) h2).2
   · exact (vt_readAt hl 1603 (by decide +kernel) (by decide +kernel) h3).2
-  · exact (vt_readAt hl 1604 (by decide +kernel) (by decide +kernel) h4).2
+  · exact (vt_readAt hl 1664 (by decide +kernel) (by decide +kernel) h4).2
   · exact vtB_keccakAt hl 1610 (by decide +kernel) rfl rfl hz
   · exact (vt_readAt hl 1611 (by decide +kernel) (by decide +kernel) c0).2
-  · exact (vt_readAt hl 1615 (by decide +kernel) (by decide +kernel) c1).2
+  · exact (vt_readAt hl 1675 (by decide +kernel) (by decide +kernel) c1).2
   · exact (vt_readAt hl 1619 (by decide +kernel) (by decide +kernel) c2).2
   · exact vtB_keccakAt hl 1627 (by decide +kernel) rfl rfl hz
 
@@ -128,7 +128,7 @@ challenge round `0`'s, on the stream's words from a state with `H.S`'s capacity.
 theorem vt_share_run {H : VtHonest} (h : H.OkR) {rd : Reader} {σ : Val} (hs : VtHS 0 1628 rd σ)
     {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) (ht : PtrOf rd (σ (.n 0)) S₀)
     (hcur : ReadsAt rd (σ (.n 1)) (H.xs5 ++ H.bcW)) :
-    σ (.n 1576) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧ RunOf σ (vRun 1576 13) (H.bcR 1).1.state ∧
+    σ (.n 1625) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧ RunOf σ (vRun 1576 13) (H.bcR 1).1.state ∧
       vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
   obtain ⟨hr, hc, hrun⟩ := vt_freshR hs ht
   have hw : vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
