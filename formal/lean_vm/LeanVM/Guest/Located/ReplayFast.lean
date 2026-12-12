@@ -240,14 +240,21 @@ def laneCode (a : K) : ℕ := a.lane.toNat
 theorem laneCode_injective : Function.Injective laneCode :=
   fun _ _ h ↦ K.lane_injective (UInt64.toNat_inj.mp h)
 
-/-- The code of a word: its limbs' lanes. -/
-def wordCode (x : E) : ℕ × ℕ := (laneCode (x.limb 0), laneCode (x.limb 1))
+theorem laneCode_lt (a : K) : laneCode a < 2 ^ 64 := UInt64.toNat_lt a.lane
+
+/-- The code of a word: its low limb's lane, then its two high limbs' lanes as one number. -/
+def wordCode (x : E) : ℕ × ℕ := (laneCode (x.limb 0), laneCode (x.limb 1) + 2 ^ 64 * laneCode (x.limb 2))
 
 theorem wordCode_injective : Function.Injective wordCode := by
   intro x y h
   simp only [wordCode, Prod.mk.injEq] at h
-  obtain ⟨h0, h1⟩ := h
-  rw [← ofLimbs_limb x, ← ofLimbs_limb y, laneCode_injective h0, laneCode_injective h1]
+  obtain ⟨h0, h12⟩ := h
+  have hx := laneCode_lt (x.limb 1)
+  have hy := laneCode_lt (y.limb 1)
+  have h1 : laneCode (x.limb 1) = laneCode (y.limb 1) := by omega
+  have h2 : laneCode (x.limb 2) = laneCode (y.limb 2) := by omega
+  rw [← ofLimbs_limb x, ← ofLimbs_limb y, laneCode_injective h0, laneCode_injective h1,
+    laneCode_injective h2]
 
 /-- The key of a call: the callee's index and the codes of its words. -/
 abbrev CallKey : Type := ℕ × List (ℕ × ℕ) × List (ℕ × ℕ)
