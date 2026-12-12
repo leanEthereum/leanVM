@@ -36,24 +36,28 @@ public section
 
 /-! ### Limbs and the defining relation -/
 
-#guard (E.ofLimbs 1 (K.ofBits 2)).limb 0 = 1
-#guard (E.ofLimbs 1 (K.ofBits 2)).limb 1 = K.ofBits 2
-#guard E.ofLimbs 1 (K.ofBits 3) = ofK 1 + ofK (K.ofBits 3) * y
-#guard y ^ 2 = E.ofLimbs 1 g
--- Mutation: the modulus `y^2 + y + 1` would give `(1, 1)`.
-#guard y ^ 2 ≠ E.ofLimbs 1 1
-#guard toString (E.ofLimbs 1 (K.ofBits 2)) = "E(0x00000000000000020000000000000001)"
+#guard (E.ofLimbs 1 (K.ofBits 2) (K.ofBits 4)).limb 0 = 1
+#guard (E.ofLimbs 1 (K.ofBits 2) (K.ofBits 4)).limb 1 = K.ofBits 2
+#guard (E.ofLimbs 1 (K.ofBits 2) (K.ofBits 4)).limb 2 = K.ofBits 4
+#guard E.ofLimbs 1 (K.ofBits 3) (K.ofBits 5) = ofK 1 + ofK (K.ofBits 3) * y + ofK (K.ofBits 5) * y ^ 2
+#guard y ^ 3 = E.ofLimbs 1 1 0
+-- Mutation: the modulus `y^3 + y^2 + 1` would give `(1, 0, 1)`.
+#guard y ^ 3 ≠ E.ofLimbs 1 0 1
+#guard toString (E.ofLimbs 1 (K.ofBits 2) (K.ofBits 3)) =
+  "E(0x000000000000000300000000000000020000000000000001)"
 
 /-! ### `IsInK` -/
 
 #guard IsInK (ofK (K.ofBits 5))
-#guard IsInK (E.ofLimbs (K.ofBits 7) 0)
--- Mutation: a `y` limb.
-#guard ¬ IsInK (E.ofLimbs (K.ofBits 7) 1)
+#guard IsInK (E.ofLimbs (K.ofBits 7) 0 0)
+-- Mutation: a `y` limb, a `y^2` limb.
+#guard ¬ IsInK (E.ofLimbs (K.ofBits 7) 1 0)
+#guard ¬ IsInK (E.ofLimbs (K.ofBits 7) 0 1)
 #guard ¬ IsInK y
 
 /-- The predicate decides in the kernel on literal words. -/
-example : IsInK (E.ofLimbs (K.ofBits 7) 0) ∧ ¬ IsInK (E.ofLimbs (K.ofBits 7) 1) := by
+example : IsInK (E.ofLimbs (K.ofBits 7) 0 0) ∧ ¬ IsInK (E.ofLimbs (K.ofBits 7) 1 0) ∧
+    ¬ IsInK (E.ofLimbs (K.ofBits 7) 0 1) := by
   decide +kernel
 
 /-! ### Field structure -/
@@ -113,26 +117,33 @@ example : (K.ofBits 0x8000000000000000).toBF * (K.ofBits 2).toBF =
 
 /-! ### `E` -/
 
-/-- Two words of `E` with limbs that are bignums, small, and all ones. -/
-def x : E := E.ofLimbs (K.ofBits 0xDEADBEEFCAFEBABE) (K.ofBits 0xFFFFFFFFFFFFFFFF)
+/-- Two words of `E` with limbs that are bignums, small, top bits only, and all ones. -/
+def x : E := E.ofLimbs (K.ofBits 0xDEADBEEFCAFEBABE) (K.ofBits 0xFFFFFFFFFFFFFFFF) (K.ofBits 0x0123456789ABCDEF)
 
 /-- See `x`. -/
-def z : E := E.ofLimbs (K.ofBits 0x8000000000000001) (K.ofBits 0x1B)
+def z : E := E.ofLimbs (K.ofBits 0x8000000000000001) (K.ofBits 0x1B) (K.ofBits 0x8000000000000000)
 
-#guard x * z = E.ofLimbs (K.ofBits 0xE08DD3B6997062EA) (K.ofBits 0x83BF254D58E24F32)
-#guard x * z ≠ E.ofLimbs (K.ofBits 0xE08DD3B6997062EB) (K.ofBits 0x83BF254D58E24F32)
+-- The product as the Rust verifier's `E` computes it.
+#guard x * z =
+  E.ofLimbs (K.ofBits 0xf8c6615ad46e85fc) (K.ofBits 0x17d14ed73373daab) (K.ofBits 0x3f03283eda2515bb)
+#guard x * z ≠
+  E.ofLimbs (K.ofBits 0xf8c6615ad46e85fd) (K.ofBits 0x17d14ed73373daab) (K.ofBits 0x3f03283eda2515bb)
 #guard x * z = z * x
 #guard x * 1 = x
 #guard x * x⁻¹ = 1
 #guard x / x = 1
 #guard x ^ 3 = x * x * x
 #guard x + z = E.ofLimbs (K.ofBits 0xDEADBEEFCAFEBABE + K.ofBits 0x8000000000000001)
-  (K.ofBits 0xFFFFFFFFFFFFFFFF + K.ofBits 0x1B)
-#guard y * y = ofK g * y + 1
--- The vector of `crates/primitives/src/field/gf2_64x2.rs`'s tests (`VECTORS[0]`).
-#guard E.ofLimbs (K.ofBits 0x8a1d921ca352a3c3) (K.ofBits 0xa10d04b240699a83) *
-    E.ofLimbs (K.ofBits 0x936d4747ab0e6d1c) (K.ofBits 0xe46ab5adb68f9c7d) =
-  E.ofLimbs (K.ofBits 0xfbbffa3000b331c0) (K.ofBits 0xbf494d14ce4eadf8)
+  (K.ofBits 0xFFFFFFFFFFFFFFFF + K.ofBits 0x1B) (K.ofBits 0x0123456789ABCDEF + K.ofBits 0x8000000000000000)
+#guard y * y * y = y + 1
+-- The vectors of `crates/experimental_prover/primitives/src/field/gf2_64x3.rs`'s tests (`VECTORS[0]`):
+-- `a·b` and `a·a`.
+#guard E.ofLimbs (K.ofBits 0x950e87d7f5606615) (K.ofBits 0x2c61275c9e6b6cf8) (K.ofBits 0x1f00bca0042db923) *
+    E.ofLimbs (K.ofBits 0x6dbca290a9eab706) (K.ofBits 0x4c10a4fe30cffdda) (K.ofBits 0xf26fff4cc4fd394d) =
+  E.ofLimbs (K.ofBits 0x888a0fc35abaf5f6) (K.ofBits 0x68a84cbc132b0649) (K.ofBits 0x9fdeaf613003cabe)
+#guard E.ofLimbs (K.ofBits 0x950e87d7f5606615) (K.ofBits 0x2c61275c9e6b6cf8) (K.ofBits 0x1f00bca0042db923) *
+    E.ofLimbs (K.ofBits 0x950e87d7f5606615) (K.ofBits 0x2c61275c9e6b6cf8) (K.ofBits 0x1f00bca0042db923) =
+  E.ofLimbs (K.ofBits 0x8fba131ad5d46b8c) (K.ofBits 0x1c170457f537a805) (K.ofBits 0x3632cc098ca15135)
 
 end
 

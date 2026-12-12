@@ -155,7 +155,7 @@ def sampleE : ProbComp E := $ᵗ E
 
 /-! ### Cardinality -/
 
-example : Fintype.card E = 2 ^ 128 := card_E
+example : Fintype.card E = 2 ^ 192 := card_E
 
 end
 
@@ -326,7 +326,7 @@ def sixteen : LeanIsaProgram where
   instructions := ![
     .xor (K.ofBits 1) (K.ofBits 2) (K.ofBits 3),
     .mulNative (K.ofBits 4) (K.ofBits 5) (K.ofBits 6),
-    .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9)),
+    .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
     .deref (K.ofBits 11) (K.ofBits 12) (K.ofBits 13) .cell,
     .jump (K.ofBits 14) (K.ofBits 15) (K.ofBits 16),
     .keccak (quad (K.ofBits 17) (K.ofBits 18) (K.ofBits 19) (K.ofBits 20)) (K.ofBits 21)
@@ -335,7 +335,7 @@ def sixteen : LeanIsaProgram where
     .deref (K.ofBits 31) (K.ofBits 32) (K.ofBits 33) .fp,
     .mulNative (K.ofBits 34) (K.ofBits 35) (K.ofBits 36),
     .mulNative (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
-    .setConstant (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43)),
+    .setConstant (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
     .jump (K.ofBits 44) (K.ofBits 45) (K.ofBits 46),
     .keccak (quad (K.ofBits 47) (K.ofBits 48) (K.ofBits 49) (K.ofBits 50)) (K.ofBits 51)
       (K.ofBits 52) (K.ofBits 53) (K.ofBits 54) (pair (K.ofBits 55) (K.ofBits 56)) flagsB,

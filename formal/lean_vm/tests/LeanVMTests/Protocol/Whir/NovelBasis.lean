@@ -88,13 +88,13 @@ def idxRev (j : ℕ) : ℕ := 4 * (j % 2) + 2 * (j / 2 % 2) + j / 4
 
 /-- Novel-basis coefficients, `c_j` for `j < 8`. -/
 def coeffsA : List E :=
-  [E.ofLimbs (K.ofBits 1) 0, E.ofLimbs (K.ofBits 2) (K.ofBits 3),
-    E.ofLimbs (K.ofBits 5) 0, E.ofLimbs 0 (K.ofBits 11),
-    E.ofLimbs (K.ofBits 13) (K.ofBits 17), E.ofLimbs (K.ofBits 23) 0,
-    E.ofLimbs 0 0, E.ofLimbs (K.ofBits 31) (K.ofBits 37)]
+  [E.ofLimbs (K.ofBits 1) 0 0, E.ofLimbs (K.ofBits 2) (K.ofBits 3) 0,
+    E.ofLimbs (K.ofBits 5) 0 (K.ofBits 41), E.ofLimbs 0 (K.ofBits 11) 0,
+    E.ofLimbs (K.ofBits 13) (K.ofBits 17) (K.ofBits 19), E.ofLimbs (K.ofBits 23) 0 0,
+    E.ofLimbs 0 0 0, E.ofLimbs (K.ofBits 31) (K.ofBits 37) (K.ofBits 43)]
 
 /-- A second message: one nonzero coefficient, on `X_6`. -/
-def coeffsB : List E := [0, 0, 0, 0, 0, 0, E.ofLimbs (K.ofBits 9) (K.ofBits 4), 0]
+def coeffsB : List E := [0, 0, 0, 0, 0, 0, E.ofLimbs (K.ofBits 9) (K.ofBits 4) (K.ofBits 2), 0]
 
 /-- A `K`-valued message. -/
 def coeffsK : List K := [K.ofBits 3, 0, K.ofBits 8, K.ofBits 1, 0, K.ofBits 77, 0, K.ofBits 6]
@@ -152,13 +152,13 @@ def msgK (u : Fin 3 → Bool) : K := coeffsK.getD (idx u) 0
 
 /-! ## Column weights and the induced weight -/
 
-/-- The point `p = [E(5, 7), E(0x1234, 0), E(3, 1)]`. -/
+/-- The point `p = [E(5, 7, 11), E(0x1234, 0, 0), E(3, 1, 2)]`. -/
 def point : Vector E 3 :=
-  #v[E.ofLimbs (K.ofBits 5) (K.ofBits 7),
-    E.ofLimbs (K.ofBits 0x1234) 0, E.ofLimbs (K.ofBits 3) (K.ofBits 1)]
+  #v[E.ofLimbs (K.ofBits 5) (K.ofBits 7) (K.ofBits 11),
+    E.ofLimbs (K.ofBits 0x1234) 0 0, E.ofLimbs (K.ofBits 3) (K.ofBits 1) (K.ofBits 2)]
 
-/-- The batching challenge `λ = E(2, 3)`. -/
-def lam : E := E.ofLimbs (K.ofBits 2) (K.ofBits 3)
+/-- The batching challenge `λ = E(2, 3, 5)`. -/
+def lam : E := E.ofLimbs (K.ofBits 2) (K.ofBits 3) (K.ofBits 5)
 
 /-- The queries. -/
 def queries : List ℕ := [0, 1, 5, 13]
@@ -204,15 +204,15 @@ def refRoots4 : List E :=
 -- `W_1(e_1) = x(x + 1) = x² + x`, the word `6`.
 #guard vanishingAt 1 (basisVec 1) = K.ofBits 6
 
-/-- `powers(E(2, 3), 4)` of the verifier. -/
+/-- `powers(E(2, 3, 5), 4)` of the verifier. -/
 def refWeights : List E :=
-  [E.ofLimbs (K.ofBits 0x1) 0, E.ofLimbs (K.ofBits 0x2) (K.ofBits 0x3),
-    E.ofLimbs (K.ofBits 0x1) (K.ofBits 0xa),
-    E.ofLimbs (K.ofBits 0x1c) (K.ofBits 0x2b)]
+  [E.ofLimbs (K.ofBits 0x1) 0 0, E.ofLimbs (K.ofBits 0x2) (K.ofBits 0x3) (K.ofBits 0x5),
+    E.ofLimbs (K.ofBits 0x4) (K.ofBits 0x11) (K.ofBits 0x14),
+    E.ofLimbs (K.ofBits 0x61) (K.ofBits 0x3) (K.ofBits 0x4b)]
 
-/-- `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3), 4), p)` of the verifier. -/
+/-- `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3, 5), 4), p)` of the verifier. -/
 def refInduced : E :=
-  E.ofLimbs (K.ofBits 0x52a00063) (K.ofBits 0xfa668151)
+  E.ofLimbs (K.ofBits 0x210fad437) (K.ofBits 0x16e199660) (K.ofBits 0x13bb8b62b)
 
 #guard weights = refWeights
 #guard inducedWeight 3 queries weights point.toList = some refInduced

@@ -400,10 +400,10 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
 
 /- The first half of the `"abc"` digest: its words `0` and `1` as the two low limbs. -/
 #guard (digestHalves abcDigest).1 =
-  E.ofLimbs (K.ofBits 0x4fa945ea7a65034e) (K.ofBits 0x67d6c826a87bd4c7)
+  E.ofLimbs (K.ofBits 0x4fa945ea7a65034e) (K.ofBits 0x67d6c826a87bd4c7) 0
 
 #guard (digestHalves abcDigest).2 =
-  E.ofLimbs (K.ofBits 0x36a0643ae3e6d1c0) (K.ofBits 0x456c2da18ff544ec)
+  E.ofLimbs (K.ofBits 0x36a0643ae3e6d1c0) (K.ofBits 0x456c2da18ff544ec) 0
 
 #guard digestFromHalves (digestHalves abcDigest) = abcDigest
 
@@ -744,7 +744,7 @@ constructor remains the opening phase's responsibility.
 open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
 open scoped NNReal ENNReal
 
-private def u : E := E.ofLimbs 0 1
+private def u : E := E.ofLimbs 0 1 0
 private def q : Column 1 := ⟨#v[K.ofBits 2, K.ofBits 3]⟩
 private def weights : Fin 2 → Weight E 1 := ![eqWeight #v[u], eqWeight #v[u + 1]]
 private def tables : Fin 2 → CMlPolynomialEval E 1 := fun j ↦ (weights j).onCube
@@ -1328,8 +1328,8 @@ example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fro
 
 /-! ### Kernel reduction of `E` -/
 
-/-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`. -/
-example : y ^ 2 = E.ofLimbs 1 g := by decide +kernel
+/-- `y^3 = y + 1` computes in the kernel to the word with limbs `(1, 1, 0)`. -/
+example : y ^ 3 = E.ofLimbs 1 1 0 := by decide +kernel
 
 /-- The predicate decides on words built through `ofK` and `y`. -/
 example : IsInK (ofK (K.ofBits 5)) ∧ ¬ IsInK y := by
@@ -1497,11 +1497,11 @@ def sphincs : List LeanSphincsClaim :=
 -- first `12` bytes, the message's bytes `30` and `31`, its bytes `0` to `30`, its last `4`, the
 -- root's last `4`, eight zero bytes.
 #guard xmss.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) = some [
-  E.ofLimbs (K.ofLane 0x4b5a6978879689ab) (K.ofLane 0xccddeeff0f1e2d3c),
-  E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455),
-  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0011) (K.ofLane 0x32435465768798a9),
-  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899),
-  E.ofLimbs (K.ofLane 0x01234567deadbeef) (K.ofLane 0x0000000000000000)]
+  E.ofLimbs (K.ofLane 0x4b5a6978879689ab) (K.ofLane 0xccddeeff0f1e2d3c) 0,
+  E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455) 0,
+  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0011) (K.ofLane 0x32435465768798a9) 0,
+  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899) 0,
+  E.ofLimbs (K.ofLane 0x01234567deadbeef) (K.ofLane 0x0000000000000000) 0]
 
 #guard claimListDigest LeanXmssClaim.bytes xmss =
   #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
