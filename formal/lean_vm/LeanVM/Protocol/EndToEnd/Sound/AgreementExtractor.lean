@@ -91,10 +91,13 @@ def startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
   ⟨⟨seed, [], none⟩, π, [], {}⟩
 
 /-- **The extractor's replay** on the answers `H`, `F`: the seed, then the cut verifier's replay up
-to the stuck point. -/
+to the stuck point; where the answers do not give the seed, the proof parsed without the sponge,
+no round known (`blindReplay`). -/
 def extractorReplay (bc : List K) (pd : Digest256) (π : Proof) (H : Bytes → Option Digest256)
     (F : KeccakState → Option KeccakState) : Option UpTo :=
-  ((leanVmSeed bc pd).run H F).bind fun seed ↦ replayUpToS F bc (startState π seed)
+  match (leanVmSeed bc pd).run H F with
+  | some seed => replayUpToS F bc (startState π seed)
+  | none => blindReplay bc π
 
 /-- The seed on a log's answers is the seed on any longer log's. -/
 theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : KeccakState}
@@ -420,7 +423,7 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
     exact lookF_append_of_some hx rest
   obtain ⟨u, t, hu, hua, hur, ht, hagree⟩ := replayUpToS_cut hF hrep
   have hext : extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u := by
-    simp only [extractorReplay, hseed₀, Option.bind_some]
+    simp only [extractorReplay, hseed₀]
     exact hu
   have hcomm := hroot.commits_eq
   -- The good run's data.

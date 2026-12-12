@@ -972,6 +972,13 @@ def replayUpToS (F : KeccakState → Option KeccakState) (bytecode : List K)
   else
     (skelBlind (skBody a.1 a.2) b₁.2.1 b₁.2.2).map fun b₂ ↦ ⟨a, b₂.1, 0, b₂.2.2⟩
 
+/-- **The replay with no sponge at all**, where the seed is unknown: the announced sizes and the
+body parsed from the front of the proof without the sponge, no round known. -/
+def blindReplay (bytecode : List K) (π : Proof) : Option UpTo :=
+  (skelBlind skSizes π []).bind fun b₁ ↦
+  (decSizes bytecode b₁.1).bind fun a ↦
+    (skelBlind (skBody a.1 a.2) b₁.2.1 b₁.2.2).map fun b₂ ↦ ⟨a, b₂.1, 0, b₂.2.2⟩
+
 variable {F₀ F : KeccakState → Option KeccakState}
 
 /-- **The partial replay of the cut verifier**: where the replay of the sizes' and the body's
