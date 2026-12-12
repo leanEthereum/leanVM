@@ -346,7 +346,7 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
 /-- `fs_pack`'s two cells on its hinted top limb `l` in `K`, as `keccak_layer` takes them. -/
 theorem fsPack_pinned {x : V} {b t : ℕ} (h : FsPackOk σ x b t) :
     ∃ l, IsInK l ∧ σ (.n (b + 5)) = σ x + y * y * l ∧ σ (.n (b + 7)) = l + word 0 t := by
-  obtain ⟨hk, h3, h4, h5, h6, h7⟩ := h
+  obtain ⟨-, -, hk, h3, h4, h5, h6, h7⟩ := h
   exact ⟨_, hk, by rw [h5, h4, h3, word_y_sq], by rw [h7, h6]⟩
 
 /-- **Step `0`**: the first claim, its `ι` term on the segment's weights `169`, `170`, the address
