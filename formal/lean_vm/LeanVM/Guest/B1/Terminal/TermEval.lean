@@ -221,7 +221,7 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
       σ (.n (selV c)) = (outs.getD (4 + c) ([], [])).1.getD 0 0 := by
   obtain ⟨hsrc, hadj⟩ := colT_bounds hc
   have hs44 : val% «check_opening_terminal» "sel_eq" < selStart c := by
-    simp only [selStart, kbLen]; omega
+    simp only [selStart, kbV, kbLen]; omega
   have hss : kbV kbLen < selStart c + 1 := by simp only [selStart]; omega
   have mm : ∀ s, s ∈ selBlockT c → GoodS rd S (termW b0 outs) σ s := hg
   simp only [selBlockT, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mm
