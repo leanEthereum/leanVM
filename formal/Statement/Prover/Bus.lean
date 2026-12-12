@@ -64,14 +64,16 @@ def stateTabA (β : E) (w : List E) (pc : E) : Array E :=
   #[β + dot (w.take 3) [sepState, pc, Protocol.Verifier.gpow 0]]
 
 /-- The memory block's leaves: `β` plus the fingerprint of `(sepMem, gʸ, count_y, m_y)`, the
-word `m_y` its two limbs, the powers of `g` read off `pows`. -/
+word `m_y` its three limbs, the powers of `g` read off `pows`. -/
 def memTabA (cols : Array (Array K)) (logMem : Nat) (pows : Array E) (β : E) (w : List E)
     (cnt : Nat → E) : Array E :=
-  let w5 := w.take 5
+  let w6 := w.take 6
   let m0 := cols.getD memory0 #[]
   let m1 := cols.getD memory1 #[]
+  let m2 := cols.getD memory2 #[]
   Array.ofFn (n := 2 ^ logMem) fun y ↦
-    β + dot w5 ([sepMem, pows.getD y.1 0, cnt y.1] ++ [ofK (m0.getD y.1 0), ofK (m1.getD y.1 0)])
+    β + dot w6 ([sepMem, pows.getD y.1 0, cnt y.1] ++
+      [ofK (m0.getD y.1 0), ofK (m1.getD y.1 0), ofK (m2.getD y.1 0)])
 
 /-- The bytecode block's leaves: `β` plus the fingerprint of `(sepBytecode, gʸ, count_y)` and of
 the instruction's sixteen slots. -/
@@ -123,12 +125,11 @@ def bytecodeShareA (w : List E) (slots : Array E) : Script Unit :=
 
 /-! ## The phase -/
 
-/-- **The bus phase**: the grind for the push tree's depth, the fingerprint (sixteen slot weights
-and `β`), the leaves, the GKR, the framework values at the point, the bytecode's share. -/
+/-- **The bus phase**: the fingerprint (sixteen slot weights and `β`), the leaves, the GKR, the
+framework values at the point, the bytecode's share. -/
 def busFast (layout : Layout) (cols : Array (Array K)) : Script Unit :=
   let fw := [0, layout.logMemory, layout.logBytecode]
   let D := (busLayout fw layout.push).depth
-  (Script.grindBits (busGrindingBits D)).bind fun _ ↦
   (Script.sampleN (2 ^ busBits)).bind fun w ↦ Script.sampleE.bind fun beta ↦
   let pows := powsA gen (2 ^ max layout.logMemory layout.logBytecode)
   let L₀ := stackA (sideLogs fw layout.push) (pushTabA cols layout pows beta w) D
@@ -137,7 +138,8 @@ def busFast (layout : Layout) (cols : Array (Array K)) : Script Unit :=
   (gkrA D (treeLayers D L₀) (treeLayers D L₁) (treeLayers D L₂)).bind fun g ↦
     let low := g.2.1.take layout.logMemory
     let bcLow := g.2.1.take layout.logBytecode
-    let memory := [mleK (cols.getD memory0 #[]) low, mleK (cols.getD memory1 #[]) low]
+    let memory := [mleK (cols.getD memory0 #[]) low, mleK (cols.getD memory1 #[]) low,
+      mleK (cols.getD memory2 #[]) low]
     let mf := mleK (cols.getD memoryFinalCounters #[]) low
     let bf := mleK (cols.getD bytecodeFinalCounters #[]) bcLow
     (Script.sendList memory).bind fun _ ↦ (Script.sendE mf).bind fun _ ↦

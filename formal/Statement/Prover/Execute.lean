@@ -29,7 +29,7 @@ fetch in `step` and the public input's writes in `execute`.
 
 Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
 (`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit
-and digit counts at most `64`, one or two limbs) at `pc`s inside the program, one hint list a `pc`
+and digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc`
 at most, and streams of distinct names, both halt with the same execution or neither does, but for
 one difference: an instruction reading an unwritten cell fails here, where the deployed executor
 reads zero and records the read, an execution its prover refuses. The compiler's programs and the
@@ -41,7 +41,7 @@ guest are such programs, and the differential tests compare the two on them
   it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
 * a stream given twice is a fault there, and here the last one counts;
-* a hint asking other than one or two limbs (`fieldLimbs`), or more bits than a word holds in
+* a hint asking other than one to three limbs (`fieldLimbs`), or more bits than a word holds in
   `bitDecompose` or `windowsExp`, makes it panic; `log2Ceil`, `bitDecomposeExp` and
   `digitDecomposeExp` have no such check, and in a release build (no overflow checks) their
   shifts wrap there for counts past `127`; between `65` and `128` the two can differ: its count
@@ -365,10 +365,11 @@ def runAt (base off len : Nat) : Except Fault Nat :=
 
 /-- A word in `K`, or `notInK`. -/
 def inK (what : String) (v : E) : Except Fault K :=
-  if v.limb 1 = 0 then pure (v.limb 0) else throw (.notInK what v)
+  if IsInK v then pure (v.limb 0) else throw (.notInK what v)
 
-/-- A word as the integer `limb 0 + 2^64 · limb 1`. -/
-def wordNat (v : E) : Nat := (v.limb 0).lane.toNat + 2 ^ 64 * (v.limb 1).lane.toNat
+/-- A word as the integer `limb 0 + 2^64 · limb 1 + 2^128 · limb 2`. -/
+def wordNat (v : E) : Nat :=
+  (v.limb 0).lane.toNat + 2 ^ 64 * (v.limb 1).lane.toNat + 2 ^ 128 * (v.limb 2).lane.toNat
 
 /-- `0` or `1` as a word. -/
 def bitWord (b : Bool) : E := if b then 1 else 0
@@ -519,7 +520,7 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
   | .fieldLimbs value base len => do
     let v := s.mem.peek (← cellAt s.fp value)
     let b ← runAt s.fp base len
-    s.withMem (putRun b ((List.range len).map fun j ↦ ofK (if j = 0 then v.limb 0 else v.limb 1)))
+    s.withMem (putRun b ((List.range len).map fun j ↦ ofK ([v.limb 0, v.limb 1, v.limb 2].getD j 0)))
   | .inverse value dst => do
     let v := s.mem.peek (← cellAt s.fp value)
     let d ← cellAt s.fp dst
@@ -552,7 +553,7 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
   | .deref o1 o2 o3 mode => do
     let a1 ← cellAt s.fp o1
     let p ← s.mem.read a1
-    if p.limb 1 ≠ 0 then throw (.wildPointer p)
+    if ¬ IsInK p then throw (.wildPointer p)
     let (a2, s) ← s.derefCell (p.limb 0) o2 (.wildPointer p)
     let a3 ← cellAt s.fp o3
     let (pc, fp) := (s.pc, s.fp)
@@ -586,12 +587,14 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let s ← s.withMem fun m ↦ do
       let m ← match f.place with
         | some c => do
-          -- The output's value at byte `2c` of the two cells, their other bytes their own.
+          -- The output's value at byte `2c` of the two cells' limbs `0` and `1`, their other bytes
+          -- their own; limb `2` written zero.
           let next ← cellAt s.fp (out + 1)
-          let bytes := (m.peek base).toBytes ++ (m.peek next).toBytes
+          let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
+          let bytes := low (m.peek base) ++ low (m.peek next)
           let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← m.put base (E.ofLimbs (word 0) (word 1))).put next (E.ofLimbs (word 2) (word 3))
+          (← m.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) m
