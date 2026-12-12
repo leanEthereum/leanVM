@@ -7,8 +7,8 @@
 //! contiguous block `q[l·2^(μ-LOG_BATCH)..]`: only [`crate::cpu::StackShape::n_lanes`] lanes are encoded, and the
 //! absent ones lead every leaf image, one sponge state every leaf shares.
 //!
-//! Every supported rate uses Johnson list decoding ([`verifier::SECURITY_BITS`]): the level-0 commitment is list
-//! binding, and each deeper commitment takes one OOD sample inside the opening.
+//! Every supported rate uses Johnson list decoding with OOD binding ([`verifier::SECURITY_BITS`]). Level 0 takes
+//! its OOD sample right after its root ([`::pcs::commit`]), each deeper commitment one inside the opening.
 
 pub use ::pcs::{StackClaim, commit, open};
 
