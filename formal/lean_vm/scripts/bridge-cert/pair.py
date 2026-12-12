@@ -21,13 +21,31 @@ HEAD = genfiles.header('bridge-cert/pair.py')
 
 
 @functools.lru_cache(maxsize=None)
-def windowed(ctx_mod):
-    """Whether the context module `ctx_mod` is a window's (it states `alignCtxEq`): its function's checks are modules
-    of their own, by family."""
+def sliced(ctx_mod):
+    """Whether the context module `ctx_mod` is a sliced function's (it states `alignCtxEq`, its cells packed)."""
     if not ctx_mod.endswith('».Ok'):
         return False
     okp = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in ctx_mod.split('.')]) + '.lean'
     return 'theorem alignCtxEq' in open(okp, encoding='utf-8').read()
+
+
+@functools.lru_cache(maxsize=None)
+def windowed(ctx_mod):
+    """Whether the context module `ctx_mod` is a window's: a sliced function's, or one of a function with a context of
+    its own and more than `windows.BRIDGE_STMTS` top-level statements. Its function's checks are modules of their
+    own, by family."""
+    if not ctx_mod.endswith('».Ok'):
+        return False
+    if sliced(ctx_mod):
+        return True
+    import windows
+    k = ctx_mod.split('.AlignCtx.«')[1].split('»')[0]
+    return len(data.body_of(data.core_texts()[k])) > windows.BRIDGE_STMTS
+
+
+def ctx_rw(ctx_mod):
+    """A window's step to its kernel form's context: through `alignCtxEq` for a sliced function's."""
+    return 'rw [alignCtxEq]\n' if sliced(ctx_mod) else ''
 
 
 def check_module(ctx_mod):

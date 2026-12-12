@@ -30,8 +30,8 @@ passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
 * `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `255`, `verify_tables` at `440`, the `open_stacked` dispatch at `1698`;
-* `certify_placement` (`cpShape_ok`): the group order's hint at `135`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2312`.
+* `certify_placement` (`cpShape_ok`): the group order's hint at `137`;
+* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2369`.
 -/
 
 /-!
@@ -141,7 +141,7 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 135 && stmtAt l 135 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 136)
+  segOk j G l 0 137 && stmtAt l 137 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 138)
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 
@@ -156,8 +156,8 @@ noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2299 && stmtAt l 2312 (.atom vtZcA) &&
-    Arm.noWitBlockG j G (l.drop 2313)
+  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2356 && stmtAt l 2369 (.atom vtZcA) &&
+    Arm.noWitBlockG j G (l.drop 2370)
 
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 

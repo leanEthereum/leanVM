@@ -126,7 +126,7 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
   have e26 : σ (.n (val% «check_opening_terminal» "pi_chain")) = ofK (addressOfIndex (b0 + 70)) := by
     rw [good_hint_alloc g8]; simp [termW]
   have e27 := good_const g9
-  obtain ⟨e28, l26⟩ := good_load_eq hS (n_ne_26 (by decide)) g11 h14
+  obtain ⟨e28, l26⟩ := good_load_eq hS (n_ne_piChain (by decide)) g11 h14
   have e29 := good_add g12
   have e30 := good_const g14
   have e31 := good_add g15
@@ -138,10 +138,10 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
       exact hpi k (by rw [piW_length]; omega)
   have h31 : LoadHolds rd (σ (.n (val% «check_opening_terminal» "pi_eq~0"))) 0 ((piW rm ps m).getD m 0) := by
     rw [e33, e26, e6, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpk m le_rfl
-  obtain ⟨e34, l32⟩ := good_load_eq hS (n_ne_26 (by decide)) g19 h31
+  obtain ⟨e34, l32⟩ := good_load_eq hS (n_ne_piChain (by decide)) g19 h31
   have kl : ∀ i < kbLen, σ (.n (kbV i)) = kbw.getD i 0 ∧
       (Atom.load (.n (kbV i)) (.n (val% «check_opening_terminal» "kappa_base")) i).Holds rd σ :=
-    fun i hi => good_load_eq hS (n_ne_26 (by decide)) (gk i hi) (hkb i hi)
+    fun i hi => good_load_eq hS (n_ne_piChain (by decide)) (gk i hi) (hkb i hi)
   have r28 := good_rets g28
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq] at r28
   have e43 : σ (.n (val% «check_opening_terminal» "sel_eq")) = (stRes outs).1.getD 0 0 := by rw [r28]; simp [termW]
@@ -222,7 +222,7 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
   obtain ⟨hsrc, hadj⟩ := colT_bounds hc
   have hs44 : val% «check_opening_terminal» "sel_eq" < selStart c := by
     simp only [selStart, kbLen]; omega
-  have hss : 43 < selStart c + 1 := by omega
+  have hss : kbV kbLen < selStart c + 1 := by simp only [selStart]; omega
   have mm : ∀ s, s ∈ selBlockT c → GoodS rd S (termW b0 outs) σ s := hg
   simp only [selBlockT, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at mm
   have g0 := mm _ (Or.inl (Or.inl rfl))
@@ -231,7 +231,7 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
   have g2 := mm _ (Or.inr (Or.inr (Or.inl rfl)))
   have g3 := mm _ (Or.inr (Or.inr (Or.inr rfl)))
   obtain ⟨k1, k2, k3, k4, k5⟩ := kapT_complete (C := TrivC) hsrc hadj hss gk
-  obtain ⟨e0, l0⟩ := good_load_eq hS (n_ne_26 (by omega)) g0 hoff
+  obtain ⟨e0, l0⟩ := good_load_eq hS (n_ne_piChain (by omega)) g0 hoff
   have e1 := good_const g1
   have e2 := goodS_mul g2 (by omega) (by omega)
   have r3 := good_rets g3
@@ -307,7 +307,7 @@ theorem tail_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
   have e7' := goodS_mul g7 (by omega) (by omega)
   have h8 : LoadHolds rd (σ (.n (b + 6))) 0 v' := by
     rw [e7', e5, e19, loadHolds_mul_gen_pow, Nat.add_zero]; exact hod
-  obtain ⟨e8, l8⟩ := good_load_eq hS (n_ne_26 (by omega)) g8 h8
+  obtain ⟨e8, l8⟩ := good_load_eq hS (n_ne_piChain (by omega)) g8 h8
   have e9 := good_add g9
   have e10 := goodS_mul g10 (by omega) (by omega)
   refine ⟨fun hfin s hs => ?_, fun q hq => ?_, by rw [e1, e0, e7], e2, e5, e8,
