@@ -77,8 +77,8 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Value Lean
 
 /-- The two cells of 32 bytes. -/
 theorem cellsOfBytes_two {B : List UInt8} (hB : B.length = 32) :
-    (Prover.cellsOfBytes B).getD 0 0 = E.ofLimbs (kOfBytes B) (kOfBytes (B.drop 8)) ∧
-      (Prover.cellsOfBytes B).getD 1 0 = E.ofLimbs (kOfBytes (B.drop 16)) (kOfBytes (B.drop 24)) := by
+    (Prover.cellsOfBytes B).getD 0 0 = E.ofLimbs (kOfBytes B) (kOfBytes (B.drop 8)) 0 ∧
+      (Prover.cellsOfBytes B).getD 1 0 = E.ofLimbs (kOfBytes (B.drop 16)) (kOfBytes (B.drop 24)) 0 := by
   constructor <;>
   · rw [Prover.cellsOfBytes, List.getD_eq_getElem _ _ (by simp [hB]), List.getElem_map, List.getElem_range,
       ProverGuest.cellOfBytes_eq (by simp [hB])]
@@ -110,7 +110,7 @@ theorem cellsOfBytes_slot {b : List UInt8} (hb : b.length = 18) :
           List.replicate 14 (0 : UInt8)) = wordBytes 0 ++ [] := by
         rw [List.append_nil, show wordBytes 0 = List.replicate 8 0 by decide]
         rfl
-      refine (ofLimbs_limb1 _ _).trans ?_
+      refine (ofLimbs_limb1 _ _ _).trans ?_
       rw [hz, kOfBytes, laneOfBytes_wordBytes_append]
       exact K.ofBits_zero
 

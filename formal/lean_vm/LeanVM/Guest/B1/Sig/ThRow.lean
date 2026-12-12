@@ -179,6 +179,13 @@ def thWords (c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : E) : List E :=
   [c0, t, a, word 0 0, t0, t1, t2, t3, word (2 ^ 63) 0, word 0 0, word 0 0, word 0 0, word 0 0,
     s0, s1, u0, u1]
 
+/-- A row's cells have zero top limbs when its words do. -/
+theorem thWords_tops {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : E} (h0 : c0.limb 2 = 0) (h1 : t.limb 2 = 0)
+    (h2 : a.limb 2 = 0) (h3 : t0.limb 2 = 0) (h4 : t1.limb 2 = 0) (h5 : t2.limb 2 = 0) (h6 : t3.limb 2 = 0)
+    (h7 : s0.limb 2 = 0) (h8 : s1.limb 2 = 0) (h9 : u0.limb 2 = 0) (h10 : u1.limb 2 = 0) :
+    TopsZero (cellsOf (thWords c0 t a t0 t1 t2 t3 s0 s1 u0 u1)) := fun k ↦ by
+  fin_cases k <;> first | assumption | rfl
+
 variable {X : Type}
 
 theorem map_thIns (ρ : X → E) (c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : Tm X) :
