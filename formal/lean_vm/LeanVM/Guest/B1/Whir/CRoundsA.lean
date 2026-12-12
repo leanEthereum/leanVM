@@ -163,7 +163,9 @@ theorem osRounds_completeA (pairs : List (E × E)) (i : ℕ) (st : OsSt) (σ : V
       (fun σ' ↦ OsStep c σ σ' st (osRounds c i pairs.length st).2 ∧
         σ' (.n (osRounds c i pairs.length st).2.claim) = (tailRun pairs S (σ (.n st.claim))).2.1 ∧
         (osRounds c i pairs.length st).2.cur σ' = st.cur σ * gen ^ (2 * pairs.length) ∧
-        cvOf (osRounds c i pairs.length st).1 σ' = tailCV pairs S a0 (σ (.n st.claim)) (st.cur σ) ts) := by
+        cvOf (osRounds c i pairs.length st).1 σ' = tailCV pairs S a0 (σ (.n st.claim)) (st.cur σ) ts ∧
+        (pairs ≠ [] → σ' (.n (osRounds c i pairs.length st).2.sp) = ts.getD (pairs.length - 1) 0 ∧
+          (osRounds c i pairs.length st).2.run = false)) := by
   rw [osRounds_eq]
   exact osTailRounds_completeA pairs i st σ S a0 ts hsf hok (by have := hsf.kB; show osB c + 16 < st.k; omega)
     hS ha0 hT
