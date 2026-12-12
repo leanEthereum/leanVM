@@ -12,17 +12,19 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Main.Body
 import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `main`'s path, checked
 
 Every block of `main`'s body is straight (atoms, calls, conditional calls); the conditional calls
-are the guarded loops; the blocks' `HeapBuf` hints, frames and loads are the listed ones.
+are the guarded loops; the blocks' `HeapBuf` hints, frames and loads are the listed ones. Its path is `mEvs σ`
+(`walk_main`).
 -/
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -81,7 +83,7 @@ theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem mAgg_calls : mAgg.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s60.e.s0#1")], [])] := by decide +kernel
+    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [])] := by decide +kernel
 
 theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
     [(none, fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
@@ -99,6 +101,33 @@ theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = [] ∧
 
 theorem main_loop : coreProgram.loop fn_idx% «main» = false := by
   rw [Program.loop_of_find? find_main]; decide +kernel
+
+/-! ## Walks with a branch -/
+
+theorem walk_ite_straight (σ : Val) (c : V) (z n rest : List Stmt) (hz : z.all Main.Stmt.straight = true)
+    (hn : n.all Main.Stmt.straight = true) :
+    walk σ (.ite c z n :: rest) =
+      (walk σ rest).pre (.inK c :: (if σ c = 0 then z else n).flatMap (Main.slEvs σ)) := by
+  rw [walk, walk1]
+  split_ifs
+  · rw [walk_straight_fall σ z hz]; rfl
+  · rw [walk_straight_fall σ n hn]; rfl
+
+/-- `main`'s events under `σ`. -/
+noncomputable def mEvs (σ : Val) : List Ev :=
+  mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) :: (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ).flatMap
+    (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s60#1")) :: (if σ (.n (val% «main» "s60#1")) = 0 then mLeaf
+      else mAgg).flatMap (Main.slEvs σ) ++ mPost.flatMap (Main.slEvs σ))))
+
+theorem walk_main (σ : Val) : walk σ (Fn.body fn% «main») = .ret (mEvs σ) [] := by
+  obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
+  rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s47#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s60#1")) mLeaf mAgg] ⧺
+      mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s47#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s60#1")) mLeaf mAgg ::
+        (mPost ⧺ [.ret []])))) by simp,
+    B1.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
+    B1.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
+    Main.walk_straight σ [] mPost s6]
+  simp only [Out.pre, mEvs, List.cons_append]
 
 end
 end LeanVM.Guest.B1.Main

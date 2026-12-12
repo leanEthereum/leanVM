@@ -14,8 +14,9 @@ public import LeanVM.Guest.Data.NameStrings
 # `main`'s free callees
 
 `exponent_tables`, `claim_list_digest`, `da_verify`, `main_loop0` and `main_loop1` pass `exactFree`, so every
-valid tree of one is exact on every reader. `statement_digest` (`pack_pair`) and `main` (`top_limb`) hint limbs they
-do not all read, so their trees are exact only on an honest valuation.
+valid tree of one is exact on every reader. `statement_digest` (`pack_pair`) and `main` (`top_limb`) hint limbs pinned
+only through their `KECCAK` cells: `statement_digest_exactOk` (`B1/Digest/StatementExact`), `main_exactAt`
+(`B1/Main/MainExact`).
 -/
 
 namespace LeanVM.Guest.Memory

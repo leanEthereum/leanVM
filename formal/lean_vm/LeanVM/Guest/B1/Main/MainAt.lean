@@ -49,33 +49,6 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_suc
 
 @[expose] public section
 
-/-! ## Walks with a branch -/
-
-theorem walk_ite_straight (σ : Val) (c : V) (z n rest : List Stmt) (hz : z.all Main.Stmt.straight = true)
-    (hn : n.all Main.Stmt.straight = true) :
-    walk σ (.ite c z n :: rest) =
-      (walk σ rest).pre (.inK c :: (if σ c = 0 then z else n).flatMap (Main.slEvs σ)) := by
-  rw [walk, walk1]
-  split_ifs
-  · rw [walk_straight_fall σ z hz]; rfl
-  · rw [walk_straight_fall σ n hn]; rfl
-
-/-- `main`'s events under `σ`. -/
-noncomputable def mEvs (σ : Val) : List Ev :=
-  mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) :: (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ).flatMap
-    (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s60#1")) :: (if σ (.n (val% «main» "s60#1")) = 0 then mLeaf
-      else mAgg).flatMap (Main.slEvs σ) ++ mPost.flatMap (Main.slEvs σ))))
-
-theorem walk_main (σ : Val) : walk σ (Fn.body fn% «main») = .ret (mEvs σ) [] := by
-  obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
-  rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s47#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s60#1")) mLeaf mAgg] ⧺
-      mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s47#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s60#1")) mLeaf mAgg ::
-        (mPost ⧺ [.ret []])))) by simp,
-    B1.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
-    B1.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
-    Main.walk_straight σ [] mPost s6]
-  simp only [Out.pre, mEvs, List.cons_append]
-
 /-! ## Kids' bookkeeping -/
 
 theorem outsOk_append : ∀ (k1 k2 : List Kid) (outs : List (List E × B1.Main.Layout)),

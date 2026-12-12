@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.B1.Main.MainExact
+import LeanVM.Guest.B1.Digest.StatementExact
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Main.RelAtInE
 
@@ -19,19 +21,25 @@ import LeanVM.Guest.B1.Main.RelAtInE
 
 `MainPredsR.withExact p`: `p`'s predicates, each tree also exact on the memory (`Every (ExactAt …)`);
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
-`main`'s body has no computed hint (`main_pinned`), `exponent_tables` is exact for free.
+`main`'s node is exact (`main_exactAt`: its `top_limb(z)` pinned by the DA digest's cells), `exponent_tables` is
+exact for free.
 
 `MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop3`, the children's loop) and of `main_loop2`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
-(`main_loop0`, `main_loop1`, `statement_digest` for free).
+(`main_loop0`, `main_loop1` for free, `statement_digest` in `ExactOk`).
 -/
 
 namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
+open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact EveryOn)
 
 @[expose] public section
+
+/-- **A function of `ExactOk` is exact**, on the memory of each of its valid trees. -/
+theorem everyOn_exactOk {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} (hg : ExactOk f) :
+    EveryOn k f Lin args fun rd => ExactAt coreProgram rd :=
+  fun _ _ _ _ _ hn hv => every_exact_of_ok hg hv hn
 
 /-! ## The predicates -/
 
@@ -84,7 +92,7 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
   | k0 :: ks', ⟨hn0, hv0, hkv'⟩, ⟨_, hT'⟩ =>
     rw [mTsR_withExact] at hT'
     obtain ⟨-, hE⟩ := kidsT_every hkv' hl hT'
-    refine Tree.every_node.mpr ⟨exactAt_of_body find_main main_pinned hval rd, ?_⟩
+    refine Tree.every_node.mpr ⟨main_exactAt hval, ?_⟩
     rw [Tree.EveryKids]
     refine ⟨?_, hE⟩
     rw [ite_eq_left rfl] at hv0
@@ -150,7 +158,7 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
     fun hn => (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
       (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
     hR.l3, hR.l4, hR.dv, hR.l5, hR.ag,
-    (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
+    (hg.st.toR.andEvery (everyOn_exactOk statement_digest_exactOk)).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩⟩
 
 /-- **`main`'s completeness on the honest run within its words, every node exact**: the callees' trees
