@@ -88,10 +88,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
-theorem lrAtO_of_D {name : FnId} {cols nhs hbits : ℕ} (h : LrAtD fs cert κ name cols nhs hbits) :
-    LrAtO fs cert κ name cols nhs hbits none :=
-  fun q hq1 hq2 Lin P BD HS M D p fo hsv h1 h2 hF h3 ↦
-    (h q hq1 (lt_of_le_of_lt hq2 (by decide)) Lin P BD HS M D p fo hsv h1 h2 hF h3).toO
+theorem lrAtO_of_D {name : FnId} {cols : ℕ} (h : LrAtD fs cert κ name cols) : LrAtO fs cert κ name cols none :=
+  fun q hq1 hq2 Lin P BD M D p fo h1 h2 h3 ↦ (h q hq1 (lt_of_le_of_lt hq2 (by decide)) Lin P BD M D p fo h1 h2 h3).toO
 
 theorem mkCall_f' (σ : Val) (x : Option V × FnId × List V × List V) :
     (Main.mkCall σ x).f = x.2.1 := by
@@ -110,21 +108,17 @@ theorem mem_lvK_B {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {s : OsSt} {c' 
     exact lvIzF_f hx
   · exact Or.inr h
 
-theorem osSizesL_length {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) :
-    (osSizesL c).length = 19 + c.yrLevel := by
-  simp [osSizesL, Nat.min_eq_left h]
-  omega
+theorem osSizesL_length (c : OsCfg) : (osSizesL c).length = 17 := rfl
 
-theorem osSizesL_hi {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) (j : ℕ) :
-    (osSizesL c).getD (11 + c.yrLevel + j) 0 =
-      [c.yrLen + (c.levels.getD c.yrLevel default).folds, yrLogCap, pointCap, pointCap,
-        c.levels.length * ligColsCap, c.levels.length, c.levels.length, 2 * c.levels.length].getD j 0 := by
+theorem osSizesL_hi (c : OsCfg) (j : ℕ) :
+    (osSizesL c).getD (9 + j) 0 =
+      [c.yrLen, yrLogCap, pointCap, pointCap, c.levels.length * ligColsCap, c.levels.length, c.levels.length,
+        2 * c.levels.length].getD j 0 := by
   unfold osSizesL
   dsimp only
-  rw [List.getD_append_right _ _ _ _ (by simp [Nat.min_eq_left h]; omega)]
+  rw [List.getD_append_right _ _ _ _ (by simp)]
   congr 1
-  simp [Nat.min_eq_left h]
-  omega
+  simp
 
 /-- A level's statements are the body's. -/
 theorem mem_osLevels (c : OsCfg) : ∀ (lvl : ℕ) (lvs : List OsLv) (s0 : OsSt) (i : ℕ)
@@ -431,8 +425,8 @@ theorem osArgsOk_pos {m : ℕ} {f : FnId} {a : List E} (h : f ∈ osPosNames m)
 
 theorem osArgsOk_res {m : ℕ} {f : FnId} {a : List E} (h1 : f ∉ osPosNames m) (h : f ∈ osResNames m)
     (h' : ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osResidualName (osLvR m 0 l) ∧
-      a.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
-      a.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))) : osArgsOk m f a := by
+      a.getD 3 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
+      a.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))) : osArgsOk m f a := by
   simp only [osArgsOk, h1, h, ↓reduceIte]
   exact h'
 
@@ -511,7 +505,7 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
   · obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hffm
     exact hkind _ K hK _
   · exact hkind _ .iz (by rw [mkCall_f', hiz]; exact osKindOf_isZero) _
-  · -- a residual, its batches at arguments `4` and `5`
+  · -- a residual, its batches at arguments `3` and `4`
     have hjy : j < (osCfgR m ri).yrLevel :=
       lt_of_lt_of_le hj (by rw [List.length_take]; exact min_le_left _ _)
     have hjl : j < (osCfgR m ri).levels.length := by omega
