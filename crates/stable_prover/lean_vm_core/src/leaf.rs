@@ -355,8 +355,8 @@ fn decompose(
                 fresh.push(*i);
             }
         }
-        let terms: Vec<(&[F64], Option<&[F64]>)> = fresh.iter().map(|&i| (cols[i], None)).collect();
-        for (&col, value) in fresh.iter().zip(crate::eq::eq_sums(zeta_lo, &terms)) {
+        let columns: Vec<&[F64]> = fresh.iter().map(|&i| cols[i]).collect();
+        for (&col, value) in fresh.iter().zip(crate::eq::eq_sums(zeta_lo, &columns)) {
             ps.add_scalar(value);
             let point = zeta_lo.to_vec();
             claims.push(ColumnClaim { col, point, value });
@@ -404,7 +404,7 @@ fn prove_bytecode_share(push: &[Block], public: &[&[F64]], zeta: &[F192], alpha:
         .find(|block| public_columns(block, public).next().is_some())
         .expect("the push side seeds the bytecode");
     let zeta_lo = &zeta[..block.kappa];
-    let columns: Vec<(&[F64], Option<&[F64]>)> = public_columns(block, public).map(|c| (c, None)).collect();
+    let columns: Vec<&[F64]> = public_columns(block, public).collect();
     let mut evals = crate::eq::eq_sums(zeta_lo, &columns).into_iter();
     let slots: Vec<F192> = (0..1 << BUS_BITS)
         .map(|x| match block.coords.get(x) {

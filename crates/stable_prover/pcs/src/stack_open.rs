@@ -12,9 +12,9 @@
 //!   past the committed lanes.
 //!
 //! The prover samples the ring switch's map and then one batching challenge `lambda`, of which the ring claims take the
-//! first powers and the point claims the next: the weight is `W = sum_k lambda^k W_k` (the
-//! batching step of `thm:rbr`). The caller bound every claim's slices and value through the transcript already, so
-//! none is observed here. `W` stays factored (`basis`), and level 0's fold rounds run on its terms (`whir_lanes`).
+//! first powers and the point claims the next: the weight is `W = sum_k lambda^k W_k` (the batching step of
+//! `thm:rbr`). The caller bound every claim's slices and value through the transcript already, so none is observed
+//! here. `W` stays factored (`basis`), and level 0's fold rounds run on its terms (`whir_lanes`).
 
 use primitives::field::{F64, F192, powers};
 use primitives::multilinear::mle_eval_par;
@@ -27,7 +27,7 @@ use verifier::{INITIAL_FOLDING_FACTOR, MAX_STACKED_CLAIMS};
 
 mod basis;
 
-pub(crate) use basis::{LOW_VARS, Terms};
+pub(crate) use basis::Terms;
 
 /// A point claim on the stack: `eq(low_point, .)` on the aligned slice `[offset, offset + 2^|low_point|)`; `offset`
 /// must be a multiple of `2^|low_point|`.
@@ -133,6 +133,7 @@ pub fn open(
 
 #[cfg(test)]
 mod tests {
+    use super::basis::LOW_VARS;
     use super::*;
     use crate::whir::{Dense, FoldRounds};
     use primitives::multilinear::eq_table_serial;
@@ -166,9 +167,9 @@ mod tests {
     }
 
     /// The level-0 rounds on the factored weight send the messages of the dense rounds on the transposed stack and
-    /// dense weight, and leave the same lane and weight, across claims inside one lane and spanning lanes, strides above the
-    /// lane bit, shared and distinct points, one over the whole stack past its lanes, runs of equal blocks, and a
-    /// q_keccak ring both spanning lanes and selected by lane bits.
+    /// dense weight, and leave the same lane and weight, across claims inside one lane and spanning lanes, strides
+    /// above the lane bit, shared and distinct points, one over the whole stack past its lanes, runs of equal blocks,
+    /// and a q_keccak ring both spanning lanes and selected by lane bits.
     #[test]
     fn projected_lane_rounds_match_the_dense_rounds() {
         const LANE_ROUNDS: usize = 6;

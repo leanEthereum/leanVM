@@ -454,10 +454,7 @@ impl Table for SetTable {
         ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
         ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
         ctx.col(out, rows, O, |r| ctx.g_at(imm(r).0));
-        ctx.cols(out, rows, K[0], |r| {
-            let k = imm(r).1;
-            k.to_limbs().map(F64)
-        });
+        ctx.cols(out, rows, K[0], |r| imm(r).1.to_limbs().map(F64));
         ctx.col(out, rows, R, |r| ctx.g_at(r.r));
         ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
     }
@@ -783,8 +780,8 @@ impl Table for KeccakTable {
             );
         }
         // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, and the top limb
-        // zero: cell 0 always, cell 1 under `out_two` or `out_all`, the rest under `out_all`. Under a placed write limb `k` leaves its
-        // default, output lane `k`, for `keccak_place_limb`'s.
+        // zero: cell 0 always, cell 1 under `out_two` or `out_all`, the rest under `out_all`. Under a placed write limb
+        // `k` leaves its default, output lane `k`, for `keccak_place_limb`'s.
         let out = O_M0 + isa::KECCAK_OPERAND_OUT;
         let [out_odd, out_two, out_all] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_OUT_ALL].map(flag);
         let placed = |base: Coord, k: usize| {

@@ -18,10 +18,8 @@
 use primitives::field::{Acc8, F64, F64x8, F192, F192x8, dot};
 use primitives::multilinear::{eq_table, fold};
 
-use crate::stack_open::{LOW_VARS, Terms};
+use crate::stack_open::Terms;
 use crate::whir::FoldRounds;
-
-const BLOCK: usize = 1 << LOW_VARS;
 
 /// Row `l` of a table of rows of `n` values, empty past the table: a lane without data.
 fn row<T>(v: &[T], n: usize, l: usize) -> &[T] {
@@ -48,11 +46,7 @@ impl LaneRounds {
         assert!(stack.len().is_multiple_of(len));
         let lanes = stack.len() / len;
         assert!(a.len() >= lanes * terms.n_terms(), "a row of A per lane");
-        let p = tracing::info_span!("Project", lanes).in_scope(|| {
-            terms.project(lanes, |l, h, [out]| {
-                out.copy_from_slice(&stack[l * len + h * BLOCK..][..BLOCK]);
-            })
-        });
+        let p = tracing::info_span!("Project", lanes).in_scope(|| terms.project(&stack));
         Self {
             terms,
             a,

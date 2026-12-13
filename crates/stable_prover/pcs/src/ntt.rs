@@ -5,8 +5,8 @@
 //! - Layer `i` cuts the rows into `2^i` blocks and pairs each block's top half with its bottom half, row by row, under
 //!   one twiddle per block: layer 0 pairs rows half the domain apart, the last layer adjacent rows.
 //! - A codeword is `2^r` copies of the message, `r` the log inverse rate, transformed from layer `r` on.
-//! - An `E` element is two `K` words and the twiddles lie in `K`, so an `E`-valued encode is the base transform over
-//!   twice the lanes.
+//! - An `E` element is three `K` words and the twiddles lie in `K`, so an `E`-valued encode is the base transform over
+//!   three times the lanes.
 //!
 //! A transform on the pool runs in two phases, so that a large buffer takes few passes over memory (the in-place
 //! encode, on one thread, runs the second alone):
@@ -451,7 +451,7 @@ mod tests {
         }
     }
 
-    /// An `E`-valued encode, as twice the `K` lanes, equals the transform with true `E` by `K` products.
+    /// An `E`-valued encode, as three times the `K` lanes, equals the transform with true `E` by `K` products.
     #[test]
     fn extension_encode_matches_the_extension_transform() {
         let mut rng = StdRng::seed_from_u64(0xE128);
