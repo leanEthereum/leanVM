@@ -64,13 +64,6 @@ pub struct Execution {
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }
 
-impl Execution {
-    /// Rows per table: the instructions of each opcode the run executed.
-    pub fn rows(&self) -> [usize; crate::tables::N_TABLES] {
-        self.trace.row_counts()
-    }
-}
-
 /// `log2` of the cells a [`Memory`] page holds.
 pub(super) const PAGE_LOG: usize = 16;
 pub(super) const PAGE: usize = 1 << PAGE_LOG;

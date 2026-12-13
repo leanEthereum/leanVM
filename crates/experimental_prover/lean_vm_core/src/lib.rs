@@ -30,9 +30,6 @@ pub mod transcript;
 mod witness;
 
 pub use prover::ExperimentalProver;
-/// Target soundness in bits: every verifier message's round-by-round error is at most `2^-SECURITY_BITS`. Challenges
-/// are sampled in F192, so only WHIR's queries grind.
-pub use verifier::SECURITY_BITS;
 
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/experimental_tiers`).
 #[doc(hidden)]

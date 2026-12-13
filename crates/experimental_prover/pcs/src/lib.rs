@@ -15,5 +15,3 @@ pub mod whir;
 mod whir_induce;
 mod whir_lanes;
 mod whir_ntt_ext;
-
-pub use pack::LOG_PACKING;

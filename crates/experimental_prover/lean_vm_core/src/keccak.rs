@@ -46,11 +46,6 @@ const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
 
-/// `log2` of the committed column, in words.
-pub fn qkeccak_kappa(n_steps: usize) -> usize {
-    shape(n_steps).stack_log()
-}
-
 /// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the value slots' four read, then
 /// thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
@@ -229,7 +224,7 @@ mod tests {
     /// The committed column for `instances`, padded with all-zero steps, and the reduction's
     /// witness.
     fn build_qkeccak(instances: &[[u64; STATE_LANES]]) -> (Vec<F64>, Witness) {
-        let mut q_keccak = vec![F64::ZERO; 1 << qkeccak_kappa(instances.len())];
+        let mut q_keccak = vec![F64::ZERO; 1 << shape(instances.len()).stack_log()];
         let states = SLOTS * (1 << n_steps_log(instances.len()));
         // SAFETY: the witness writes only words.
         let states = unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) };

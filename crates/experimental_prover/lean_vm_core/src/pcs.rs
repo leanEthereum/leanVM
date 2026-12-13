@@ -19,7 +19,7 @@
 //! rides the proof.
 //!
 //! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
-//! list decoding with OOD binding and round-by-round soundness ([`crate::SECURITY_BITS`]). L0 takes its OOD sample
+//! list decoding with OOD binding and round-by-round soundness ([`verifier::SECURITY_BITS`]). L0 takes its OOD sample
 //! right after its root ([`::pcs::ood`]); each deeper commitment takes one inside the opening. The base-field
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.

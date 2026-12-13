@@ -26,8 +26,7 @@ pub mod x4;
 pub mod x8;
 
 pub use f192x8::{
-    Acc8, F64x8, F192x8, Prod8, fold_lones8_ext, fold_pairs8_ext, msg_lone8_ext, msg_terms8_ext, mul_base_splat8,
-    xor_into8,
+    Acc8, F64x8, F192x8, Prod8, fold_pairs8_ext, msg_lone8_ext, msg_terms8_ext, mul_base_splat8, xor_into8,
 };
 pub use gf2_64::F64;
 use gf2_64::R64;

@@ -15,7 +15,7 @@ verifier.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]
-# The uniform draws of `F64` and `F128` (`rand`'s `StandardUniform`), for the tests of this and other crates.
+# The uniform draws of `F64` and `F192` (`rand`'s `StandardUniform`), for the tests of this and other crates.
 # Off by default, so `rand` stays out of the build.
 test-util = ["dep:rand"]
 

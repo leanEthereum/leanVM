@@ -84,24 +84,13 @@ pub(crate) struct LaneRounds {
 
 impl LaneRounds {
     pub(crate) fn new(stack: Vec<F64>, basis: InitialBasis, lane_block: usize) -> Self {
-        let InitialBasis { a, n_terms, terms } = basis;
+        let InitialBasis { a, terms } = basis;
+        let n_terms = terms.n_terms();
         assert!(lane_block > 0 && stack.len().is_multiple_of(lane_block));
         assert_eq!(lane_block, 1 << terms.lane_vars());
         let n_lanes = stack.len() / lane_block;
         assert!(a.len().is_multiple_of(n_terms) && a.len() >= n_lanes * n_terms);
-        let all = vec![true; n_terms];
-        let low = terms.low_vars();
-        let p = tracing::info_span!("Project").in_scope(|| {
-            terms.project_rows(
-                n_lanes,
-                1,
-                |_, _| &all,
-                |lane, blocks, feed| {
-                    let words = &stack[lane * lane_block..][blocks.start << low..blocks.end << low];
-                    feed(0, blocks.start, words, terms.lane_repeats(lane, blocks));
-                },
-            )
-        });
+        let p = tracing::info_span!("Project").in_scope(|| terms.project(&stack));
         Self {
             stack,
             lane_block,

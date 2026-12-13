@@ -1,4 +1,4 @@
-//! The shared prover transcript ([`fiat_shamir_prover`]) on this tree's field, its long grinds on this tree's pool.
+//! The shared prover transcript ([`fiat_shamir_prover`]) on this tree's field, its WHIR query grind on this tree's pool.
 
 use crate::field::F192;
 
