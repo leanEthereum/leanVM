@@ -2,10 +2,10 @@
 
 //! Proof transport and Fiat-Shamir.
 //!
-//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor reads every
-//! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
-//! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
-//! positions, ascending, then each sibling no path gives, bottom level first, left to right.
+//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor
+//! reads every absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at
+//! a time: a row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at
+//! the distinct positions, ascending, then each sibling no path gives, bottom level first, left to right.
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
@@ -93,9 +93,9 @@ impl Sponge {
     }
 }
 
-/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS, an
-/// error is `N / |E|` with `N < 2^64` (the bus fingerprint's `2^mu`, `mu` at most the stack's log, `MAX_STACKED_LOG`; the root's OOD
-/// sample binds the commitment to one polynomial) and `|E| = 2^192`, so no such message grinds.
+/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS an
+/// error is `N / |E|`, with no list factor as the root's OOD sample binds the commitment to one polynomial: `N < 2^64`
+/// (at most the bus fingerprint's `2^mu`, `mu <= MAX_STACKED_LOG`) and `|E| = 2^192`, so no such message grinds.
 pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order

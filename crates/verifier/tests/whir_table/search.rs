@@ -8,8 +8,8 @@
 //! `thm:rbr`), whose query counts `verifier`'s table records.
 //!
 //! Level `i` commits an interleaved word of `RS[E, D_i, 2^kappa_i]`, block length `n_i = 2^(kappa_i + R_i)`, and folds
-//! `k_i` of its `mu_i = kappa_i + k_i` variables. Its analysis sits at the Johnson radius minus a slack `eta_i`: with the
-//! reduced rate `rho_i = (2^kappa_i - 1) / n_i`, the radius is `gamma_i = 1 - sqrt(rho_i) - eta_i`, the list
+//! `k_i` of its `mu_i = kappa_i + k_i` variables. Its analysis sits at the Johnson radius minus a slack `eta_i`: with
+//! the reduced rate `rho_i = (2^kappa_i - 1) / n_i`, the radius is `gamma_i = 1 - sqrt(rho_i) - eta_i`, the list
 //! `L_i = 1 / (2 eta_i sqrt(rho_i))` (Johnson bound) and the MCA error `a_i / q` (\[BCHKS25\] Thm 4.6, parameter
 //! `theta_i = max(ceil(sqrt(rho_i) / eta_i), 3)`). Per verifier message, with `q = |E| = 2^192`:
 //!
