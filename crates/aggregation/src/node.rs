@@ -1,7 +1,7 @@
 //! The entry point that proves one node of an aggregation tree. The witness streams it pushes, and their order, are
 //! transcribed in Lean as `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`: a change here lands there too.
 
-use super::cells::count;
+use super::cells::{count, symbol};
 use super::child::gen_verify;
 use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
@@ -275,10 +275,7 @@ pub fn aggregate<P: Prover>(
         for i in 0..matrix.n_blobs() {
             for j in 0..CELLS_PER_ROW {
                 let cell = matrix.cell(i, j).expect("a cell of a blob below n_blobs");
-                hints.push(
-                    "da_symbols",
-                    cell.iter().map(|&w| F192::new(w as u64, (w >> 64) as u64, 0)).collect(),
-                );
+                hints.push("da_symbols", cell.iter().copied().map(symbol).collect());
             }
         }
     }

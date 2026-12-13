@@ -13,6 +13,11 @@ pub(super) fn pack_16_bytes(bytes: &[u8]) -> F192 {
     F192::new(lane(0), lane(8), 0)
 }
 
+/// A LeanDA symbol as the guest reads it: a word whose top limb is zero.
+pub(super) fn symbol(s: lean_da::Symbol) -> F192 {
+    F192::new(s as u64, (s >> 64) as u64, 0)
+}
+
 /// The lanes of `bytes` padded as Keccak-256 pads them, little endian, then a zero lane: a cell from the last lane on
 /// reads it as its high lane.
 pub(super) fn padded_lanes(bytes: &[u8]) -> Vec<u64> {

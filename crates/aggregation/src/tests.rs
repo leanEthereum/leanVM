@@ -1,4 +1,4 @@
-use super::cells::{cell_bytes, count};
+use super::cells::{cell_bytes, count, symbol};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
@@ -2467,10 +2467,7 @@ fn da_guest_checks_codeword_membership() {
         for row in rows {
             for j in 0..CELLS_PER_ROW {
                 let cell = &row.as_chunks::<CELL_SYMBOLS>().0[j];
-                hints.push(
-                    "da_symbols",
-                    cell.iter().map(|&w| F192::new(w as u64, (w >> 64) as u64, 0)).collect(),
-                );
+                hints.push("da_symbols", cell.iter().copied().map(symbol).collect());
             }
         }
         execute(
