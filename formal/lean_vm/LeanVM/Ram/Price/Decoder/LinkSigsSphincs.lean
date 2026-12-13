@@ -90,7 +90,8 @@ theorem snsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T
 
 /-- The constructs' values these prices read beyond `kit_atoms`. -/
 theorem sp_atoms : Price.field = 18 ∧ Price.kMul = 144 ∧ Price.call 0 = 21 ∧ Price.call 4 = 69 ∧
-    Price.call 5 = 81 ∧ Price.call 6 = 93 ∧ Price.call 7 = 105 ∧ Price.call 8 = 117 ∧ Price.call 9 = 129 := by
+    Price.call 5 = 81 ∧ Price.call 6 = 93 ∧ Price.call 7 = 105 ∧ Price.call 8 = 117 ∧ Price.call 9 = 129 ∧
+    Price.ctor 3 = 49 := by
   and_intros <;> rfl
 
 theorem spTopR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame) (fo : Option K) :
@@ -103,7 +104,7 @@ theorem spTopR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
   omega
 
 theorem spTree0LoR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) : spTree0LoR.c0.price T d L fo ≤ 2 * cW + 25000 := by
+    (fo : Option K) : spTree0LoR.c0.price T d L fo ≤ 2 * cW + 77000 := by
   have e0 := snR_le h hT fo (x := .hx 4) (by simp [SpRead])
   have e1 := snR_le h hT fo (x := .hx 3) (by simp [SpRead])
   rw [spTree0LoR.c0.price_eq]
@@ -119,7 +120,7 @@ theorem spTree0MidR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
   kit_omega [sp_atoms]
 
 theorem spTree0HiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) : spTree0HiR.c0.price T d L fo ≤ 3 * cW + 55000 := by
+    (fo : Option K) : spTree0HiR.c0.price T d L fo ≤ 3 * cW + 56000 := by
   have e0 := snR_le h hT fo (x := .hx 1) (by simp [SpRead])
   have e1 := spTree0MidR_le h hT fo
   rw [spTree0HiR.c0.price_eq]
@@ -127,13 +128,13 @@ theorem spTree0HiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   kit_omega [sp_atoms]
 
 theorem spKeyR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame) (fo : Option K)
-    {l : ℕ} (hl : l < 2 ^ 32) : spKeyR.c0.price T d L fo l ≤ 6 * cW + 100000 := by
+    {l : ℕ} (hl : l < 2 ^ 32) : spKeyR.c0.price T d L fo l ≤ 6 * cW + 150000 := by
   have e0 := spTopR_le h hT fo
   have e1 := spTree0LoR_le h hT fo
   have e2 := spTree0HiR_le h hT fo
   have e3 := snR_le h hT fo (x := .hx 0) (by simp [SpRead])
   have e4 := snR_le h hT fo (x := .hx 1) (by simp [SpRead])
-  have e5 : spTree0R.c0.price T d L fo ≤ 5 * cW + 85000 := by
+  have e5 : spTree0R.c0.price T d L fo ≤ 5 * cW + 134000 := by
     rw [spTree0R.c0.price_eq]
     link_norm
     omega
@@ -150,7 +151,7 @@ theorem spEpR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small 
 
 /-- **Layer `l`'s call's six words**: its key, its `ep`, four names'. -/
 theorem layerArgsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) {l : ℕ} (hl : l < 3) : layerArgsR.c0.price T d L fo l ≤ 11 * cW + 115000 := by
+    (fo : Option K) {l : ℕ} (hl : l < 3) : layerArgsR.c0.price T d L fo l ≤ 11 * cW + 166000 := by
   have e0 := snR_le h hT fo (x := .c 0) (by simp [SpRead])
   have e1 := snR_le h hT fo (x := .signed l 0) (by simp [SpRead, hl])
   have e2 := snR_le h hT fo (x := .signed l 1) (by simp [SpRead, hl])
@@ -166,7 +167,7 @@ theorem length_layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : O
 
 /-- **Layer `l`'s `sp_layer` frame**: its call's eight words, the frame's lookup. -/
 theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
-    (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 13 * cW + 160000 := by
+    (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 13 * cW + 222000 := by
   have e0 := layerArgsR_le h hT fo hl
   have e1 : snsR.c0.price T d L fo (spLayerRetNames l) ≤ 2 * (cW + 2500) + 100 :=
     (snsR_le h hT fo (spLayerRetNames l) fun x hx ↦ by
@@ -214,7 +215,7 @@ theorem slnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T
 
 /-- **A layer's grid cell `k`'s word** (`slStR`): a name's word, at `0` a product with a constant. -/
 theorem slStR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame) (fol : Option K)
-    {k : ℕ} (hk : k < 2 ^ 32) : slStR.c0.price T d L fol k ≤ cW + 4000 := by
+    {k : ℕ} (hk : k < 2 ^ 32) : slStR.c0.price T d L fol k ≤ cW + 4900 := by
   have e0 := slnR_le h hT fol (x := .lane) fun _ h ↦ by cases h
   have e1 := slnR_le h hT fol (x := .st k) fun _ h ↦ by cases h; exact hk
   rw [slStR.c0.price_eq]
@@ -225,7 +226,7 @@ theorem slStR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small 
 bytes. -/
 theorem slChainOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {i : ℕ} (hi : i < 36) (tl : List UInt8) :
-    slChainOnto.c0.price T d L fol i tl ≤ 3 * cW + 14000 := by
+    slChainOnto.c0.price T d L fol i tl ≤ 3 * cW + 14600 := by
   have s0 := siteAt_le hT (k := i) (by omega)
   have f0 := fwR_le h fol (siteAt_lt14 hT i)
   have g0 := logGTR_le h (lwR T d L fol i) (b := 16) (by norm_num)
@@ -250,7 +251,7 @@ theorem slChainOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
 /-- **Chains `i, …`' bytes**, `n` of them. -/
 theorem slChainsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) : ∀ n i (tl : List UInt8), i + n ≤ 36 →
-      slChainsOnto.c0.price T d L fol n i tl ≤ n * (3 * cW + 14500) + 100
+      slChainsOnto.c0.price T d L fol n i tl ≤ n * (3 * cW + 15000) + 100
   | 0, i, tl, _ => by
     rw [slChainsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -336,7 +337,7 @@ theorem layerHeight_le {l : ℕ} (hl : l < 3) : Sphincs.layerHeights.getD l 0 �
 /-- **Layer `l`'s bytes**: its frame, its counter's, its chains', its siblings'. -/
 theorem layerOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K)
     {l : ℕ} (hl : l < 3) (tl : List UInt8) :
-    layerOnto.c0.price T d L fo l tl ≤ 161 * cW + 810000 := by
+    layerOnto.c0.price T d L fo l tl ≤ 161 * cW + 891000 := by
   have e0 := layerFrR_le h hT.sphincsFrame fo hl
   have hh := layerHeight_le hl
   have e1 := spSibsOnto_le h hT.sphincsFrame fo hl (Sphincs.layerHeights.getD l 0) 0 tl (by omega)
@@ -362,7 +363,7 @@ theorem layerOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Ta
 /-- **Layers `l, …`' bytes**, `n` of them. -/
 theorem layersOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
     ∀ n l (tl : List UInt8), l + n ≤ 3 →
-      layersOnto.c0.price T d L fo n l tl ≤ n * (161 * cW + 810500) + 100
+      layersOnto.c0.price T d L fo n l tl ≤ n * (161 * cW + 891500) + 100
   | 0, l, tl, _ => by
     rw [layersOnto.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -442,7 +443,7 @@ theorem forsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
 
 /-- **The signature's bytes**: `R`'s, the FORS trees', the layers'. -/
 theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K) :
-    sphincsBytesR.c0.price T d L fo ≤ 838 * cW + 3520000 := by
+    sphincsBytesR.c0.price T d L fo ≤ 838 * cW + 3763000 := by
   have hF := hT.sphincsFrame
   have s0 := siteAt_le hF (k := 8) (by norm_num)
   have s1 := siteAt_le hF (k := 9) (by norm_num)
@@ -471,7 +472,7 @@ theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
 /-- **A raw leanSPHINCS check off its frame**: the claim's eight cells, the third plus a word, the
 signature's bytes, their array. -/
 theorem sphincsCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 4600000 := by
+    (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 4840000 := by
   have e0 := siteWordsR_le (h L) hT.sphincsFrame fo 8 0 (by norm_num)
   have e5 := siteAt_le hT.sphincsFrame (k := 440) (by norm_num)
   have e6 := fwR_le (h L) fo (siteAt_lt14 hT.sphincsFrame 440)

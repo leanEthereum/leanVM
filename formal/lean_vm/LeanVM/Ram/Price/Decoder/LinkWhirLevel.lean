@@ -58,19 +58,19 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 /-! ## The parts, as the level reads them -/
 
 theorem frR_le9 (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E}
-    (hw : args.length + rets.length = 9) : frRC.price d j args rets ≤ 37968 := by
+    (hw : args.length + rets.length = 9) : frRC.price d j args rets ≤ 42620 := by
   have := frR_le h j (args := args) (rets := rets) (by omega)
   rw [hw] at this
   omega
 
 theorem frR_le8 (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args : List E}
-    (hw : args.length = 8) : frRC.price d j args [] ≤ 37968 := by
+    (hw : args.length = 8) : frRC.price d j args [] ≤ 42620 := by
   have := frR_le h j (args := args) (rets := []) (by simp; omega)
   simp only [hw, List.length_nil] at this
   omega
 
 theorem frR_le9' (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (x₁ x₂ x₃ x₄ x₅ x₆ x₇ x₈ x₉ : E) :
-    frRC.price d j [x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉] [] ≤ 37968 :=
+    frRC.price d j [x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉] [] ≤ 42620 :=
   frR_le9 h j rfl
 
 theorem oqShapeZero_le : Auto.LeanVM.Guest.B1.Whir.oqShapeZero.c0.price ≤ 200 := by
@@ -96,7 +96,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
     rw [length_siteRun] at h1
     exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right
       (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
-  have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 19200 :=
+  have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 21320 :=
     fun j _ _ _ _ ↦ (fr_le h j _ _ (w := 4) rfl (by omega)).trans (by omega)
   have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
     fun x ↦ logGTR_le h x (by omega)
