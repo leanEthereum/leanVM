@@ -220,7 +220,7 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
     xiError (leanIsaInstance prog s) L + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) (pubLead L) ≤
         εmsg ∧
-    (L : ℝ≥0∞) * KeccakGkr.errE 46 ≤ εmsg ∧ (L : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmsg ∧
+    (L : ℝ≥0∞) * KeccakGkr.errE 92 ≤ εmsg ∧ (L : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmsg ∧
     (L : ℝ≥0∞) * KeccakGkr.errE 2 + (L : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmsg := by
   have hab : abError (leanIsaInstance prog s) L =
       ((L * 2 ^ (leanIsaInstance prog s).μBus : ℕ) : ℝ≥0∞) / Fintype.card E := by
@@ -231,7 +231,7 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
   have habε : abError (leanIsaInstance prog s) L ≤ εmsg := le_εmsg hab hμ
   refine ⟨habε.trans_lt εmsg_lt_one, by rwa [add_zero], le_εmsg (roundError_eq L 4) (by omega),
     ?_, ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (pubLead_eq L) (by omega), ?_,
-    le_εmsg (errE_eq L 46) (by omega), le_εmsg (errE_eq L 3) (by omega), ?_⟩
+    le_εmsg (errE_eq L 92) (by omega), le_εmsg (errE_eq L 3) (by omega), ?_⟩
   · rw [interpLead_eq, Nat.cast_two, unitError_eq, lambdaError_eq, ← Nat.cast_two,
       mul_div_card, div_card_add]
     exact le_εmsg rfl (by omega)

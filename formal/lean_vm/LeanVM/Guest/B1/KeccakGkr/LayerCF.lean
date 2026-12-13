@@ -281,39 +281,39 @@ variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 
 /-- The final check. -/
 def tailChk (o W wv : ℕ) : List Stmt :=
-  [.atom (.mul (.n W) (.n (o + 909)) (.n (o + 1638))),
-    .atom (.add (.n (W + 1)) (.n (o + 909)) (.n (o + 1647))),
-    .atom (.mul (.n (W + 2)) (.n (W + 1)) (.n (o + 1656))),
+  [.atom (.mul (.n W) (.n (o + 915)) (.n (o + 1644))),
+    .atom (.add (.n (W + 1)) (.n (o + 915)) (.n (o + 1653))),
+    .atom (.mul (.n (W + 2)) (.n (W + 1)) (.n (o + 1662))),
     .atom (.add (.n (W + 3)) (.n W) (.n (W + 2))),
     .atom (.mul (.n (W + 4)) (.n wv) (.n (W + 3))),
-    .atom (.assertEq (.n (W + 4)) (.n (o + 1637)))]
+    .atom (.assertEq (.n (W + 4)) (.n (o + 1643)))]
 
 /-- The squeeze of `β`, the next claim's value and pointers. -/
 def tailP2 (o W z : ℕ) : List Stmt :=
-  [permA (rate3 (o + 1638) (W + 5) ++ vRun (o + 1622) 5) (vRun (W + 9) 13) z] ⧺
+  [permA (rate3 (o + 1644) (W + 5) ++ vRun (o + 1628) 5) (vRun (W + 9) 13) z] ⧺
   challengeT (.n (W + 9)) (.n (W + 10)) (W + 22) ⧺
-  [.atom (.mul (.n (W + 25)) (.n (W + 24)) (.n (o + 1656))),
-    .atom (.add (.n (W + 26)) (.n (o + 1647)) (.n (W + 25))),
+  [.atom (.mul (.n (W + 25)) (.n (W + 24)) (.n (o + 1662))),
+    .atom (.add (.n (W + 26)) (.n (o + 1653)) (.n (W + 25))),
     .atom (.mul (.n (W + 27)) (.n (W + 24)) (.n (W + 26))),
-    .atom (.add (.n (W + 28)) (.n (o + 1638)) (.n (W + 27))),
+    .atom (.add (.n (W + 28)) (.n (o + 1644)) (.n (W + 27))),
     .atom (.load (.n (W + 28)) (.n (valf% «keccak_layer» "out")) 0),
-    .atom (.load (.n (o + 1003)) (.n (valf% «keccak_layer» "out")) 2),
-    .atom (.load (.n (o + 1027)) (.n (valf% «keccak_layer» "out")) 4),
+    .atom (.load (.n (o + 1009)) (.n (valf% «keccak_layer» "out")) 2),
+    .atom (.load (.n (o + 1033)) (.n (valf% «keccak_layer» "out")) 4),
     .atom (.hint (.alloc (.n (W + 29)) 25))]
 
 /-- The local point's slice weights (its first five coordinates). -/
-def tailEqf (o W : ℕ) : List Stmt := eqfT (.n (o + 1027)) 0 5 32 (sliceB (W + 17))
+def tailEqf (o W : ℕ) : List Stmt := eqfT (.n (o + 1033)) 0 5 32 (sliceB (W + 17))
 
 /-- The top coordinate, `1 + top`, the flips' buffer. -/
 def tailTop (o W : ℕ) : List Stmt :=
-  [.atom (.load (.n (topV (W + 17))) (.n (o + 1027)) 5),
+  [.atom (.load (.n (topV (W + 17))) (.n (o + 1033)) 5),
     .atom (.const (.n (topV (W + 17) + 1)) (word 1 0)),
     .atom (.add (.n (topV (W + 17) + 2)) (.n (topV (W + 17) + 1)) (.n (topV (W + 17)))),
     .atom (.hint (.alloc (.n (topV (W + 17) + 3)) 7))]
 
 /-- The tail before its flips. -/
 def tailA1 (o W wv z : ℕ) : List Stmt :=
-  tailChk o W wv ⧺ tail3T (.n (o + 1662)) (.n (o + 1664)) (W + 5) ⧺ tailP2 o W z ⧺
+  tailChk o W wv ⧺ tail3T (.n (o + 1668)) (.n (o + 1670)) (W + 5) ⧺ tailP2 o W z ⧺
     lanesOutT (W + 24) (laneW o) (W + 29) (W + 30) ⧺
     [.atom (.load (.n (W + 29)) (.n (valf% «keccak_layer» "out")) 3)] ⧺ tailEqf o W ⧺ tailTop o W
 
@@ -323,7 +323,7 @@ def tailA3 (o W : ℕ) : List Stmt :=
     addrT (topV (W + 17) + 305) (vRun (W + 9) 13),
     .atom (.copy (.n (topV (W + 17) + 306)) (.n (topV (W + 17) + 305))),
     .atom (.const (.n (topV (W + 17) + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV (W + 17) + 308)) (.n (o + 1025)) (.n (topV (W + 17) + 307))),
+    .atom (.mul (.n (topV (W + 17) + 308)) (.n (o + 1031)) (.n (topV (W + 17) + 307))),
     .atom (.copy (.n (topV (W + 17) + 309)) (.n (topV (W + 17) + 308)))]
 
 /-- The tail but its return. -/
@@ -335,11 +335,11 @@ theorem tailT_split (o W wv z : ℕ) : tailT o W wv z = tailPre o W wv z ⧺
 
 /-- The residual atoms of the tail before the slices' weights. -/
 def tailR1 (o W z : ℕ) : List Atom :=
-  [Atom.assertEq (.n (W + 4)) (.n (o + 1637)),
-    .keccak (rate3 (o + 1638) (W + 5) ++ vRun (o + 1622) 5 ++ zeroSlots z) (vRun (W + 9) 13) fsFlags,
+  [Atom.assertEq (.n (W + 4)) (.n (o + 1643)),
+    .keccak (rate3 (o + 1644) (W + 5) ++ vRun (o + 1628) 5 ++ zeroSlots z) (vRun (W + 9) 13) fsFlags,
     .load (.n (W + 28)) (.n (valf% «keccak_layer» "out")) 0,
-    .load (.n (o + 1003)) (.n (valf% «keccak_layer» "out")) 2,
-    .load (.n (o + 1027)) (.n (valf% «keccak_layer» "out")) 4] ++
+    .load (.n (o + 1009)) (.n (valf% «keccak_layer» "out")) 2,
+    .load (.n (o + 1033)) (.n (valf% «keccak_layer» "out")) 4] ++
   (List.range 25).map (fun i ↦ Atom.load (.n (W + 33 + 4 * i)) (.n (W + 29)) i) ++
   [Atom.load (.n (W + 29)) (.n (valf% «keccak_layer» "out")) 3]
 
@@ -364,10 +364,10 @@ theorem tail_kernel {first : ℕ} (hf : first < 2) :
     resid (atomsL (tailA1 (layOff first) (tW first) (tV first) (zeroV first))) =
       tailR1 (layOff first) (tW first) (zeroV first) ++
         resid (atomsL (tailEqf (layOff first) (tW first))) ++
-        [.load (.n (topV (tW first + 17))) (.n (layOff first + 1027)) 5] ∧
+        [.load (.n (topV (tW first + 17))) (.n (layOff first + 1033)) 5] ∧
     (tailEqf (layOff first) (tW first)).all isAtom = true ∧
     (resid (atomsL (tailEqf (layOff first) (tW first)))).all
-      (ldIn [(.n (layOff first + 1027), 5)]) = true ∧
+      (ldIn [(.n (layOff first + 1033), 5)]) = true ∧
     (∀ i < 7, (layerFlipT (tW first + 17) i).all isAtom = true ∧
       (resid (atomsL (layerFlipT (tW first + 17) i))).all
         (ldIn [(.n (tW first + 17 + 12), 25)]) = true) ∧
@@ -375,14 +375,14 @@ theorem tail_kernel {first : ℕ} (hf : first < 2) :
     resid (atomsL (tailA3 (layOff first) (tW first))) =
       [.load (.n (topV (tW first + 17) + 3)) (.n (valf% «keccak_layer» "out")) 5,
         .frameAddr (.n (topV (tW first + 17) + 305)) (vRun (tW first + 9) 13)] ∧
-    tV first < tW first ∧ layOff first + 1664 < tW first ∧ tW first + 29 < topV (tW first + 17) ∧
+    tV first < tW first ∧ layOff first + 1670 < tW first ∧ tW first + 29 < topV (tW first + 17) ∧
     (List.range 25).all (fun j ↦ decide (laneW (layOff first) j < tW first)) = true := by
   interval_cases first
   all_goals decide +kernel
 
 /-- The squeeze of `β`: after the last position round's state `T`, `t`'s three words. -/
 def tailSq (o : ℕ) (σ : Val) (T : KeccakState) : E × Fs :=
-  sq3 T (σ (.n (o + 1638))) (σ (.n (o + 1647))) (σ (.n (o + 1656)))
+  sq3 T (σ (.n (o + 1644))) (σ (.n (o + 1653))) (σ (.n (o + 1662)))
 
 set_option maxRecDepth 20000 in
 /-- **The tail, completely.** -/
@@ -390,38 +390,38 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
     (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ tailPre (layOff first) (tW first) (tV first) (zeroV first), GoodS rd S w σ s)
     (hSe : ∀ a ∈ resid (atomsL (tailEqf (layOff first) (tW first))), a ∉ S)
-    (hSt : Atom.load (.n (topV (tW first + 17))) (.n (layOff first + 1027)) 5 ∉ S)
+    (hSt : Atom.load (.n (topV (tW first + 17))) (.n (layOff first + 1033)) 5 ∉ S)
     (hSf : ∀ i < 7, ∀ a ∈ resid (atomsL (layerFlipT (tW first + 17) i)), a ∉ S)
     (hSfl : ∀ i < 7, Atom.load (.n (lflipB (tW first + 17) i + 42))
       (.n (topV (tW first + 17) + 3)) i ∈ S)
-    (p1 : FsPackOk σ (.n (layOff first + 1638)) (layOff first + 1638 + 1) dsObserve)
-    (p2 : FsPackOk σ (.n (layOff first + 1647)) (layOff first + 1647 + 1) dsObserve)
-    (p3 : FsPackOk σ (.n (layOff first + 1656)) (layOff first + 1656 + 1) dsObserve)
-    (hcl : ∀ k ∈ [1644, 1646, 1653, 1655, 1662, 1664], (σ (.n (layOff first + k))).limb 2 = 0)
+    (p1 : FsPackOk σ (.n (layOff first + 1644)) (layOff first + 1644 + 1) dsObserve)
+    (p2 : FsPackOk σ (.n (layOff first + 1653)) (layOff first + 1653 + 1) dsObserve)
+    (p3 : FsPackOk σ (.n (layOff first + 1662)) (layOff first + 1662 + 1) dsObserve)
+    (hcl : ∀ k ∈ [1650, 1652, 1659, 1661, 1668, 1670], (σ (.n (layOff first + k))).limb 2 = 0)
     (hz : σ (.n (zeroV first)) = 0 ∧ σ (.n (zeroV first + 1)) = 0)
-    {T : KeccakState} (hcap : CapV σ (vRun (layOff first + 1622) 5) T)
+    {T : KeccakState} (hcap : CapV σ (vRun (layOff first + 1628) 5) T)
     {locPt : List E} (hlocL : locPt.length = 11)
-    (hloc : ReadsAt rd (σ (.n (layOff first + 1027))) locPt)
+    (hloc : ReadsAt rd (σ (.n (layOff first + 1033))) locPt)
     (hfw : ∀ i < 25, σ (.n (laneW (layOff first) i)) = eqAt (locPt.drop 6) i)
-    (hfin : σ (.n (tV first)) * (σ (.n (layOff first + 909)) * σ (.n (layOff first + 1638)) +
-      (σ (.n (layOff first + 909)) + σ (.n (layOff first + 1647))) *
-        σ (.n (layOff first + 1656))) = σ (.n (layOff first + 1637))) :
+    (hfin : σ (.n (tV first)) * (σ (.n (layOff first + 915)) * σ (.n (layOff first + 1644)) +
+      (σ (.n (layOff first + 915)) + σ (.n (layOff first + 1653))) *
+        σ (.n (layOff first + 1662))) = σ (.n (layOff first + 1643))) :
     σ (.n (tW first + 24)) = (tailSq (layOff first) σ T).1 ∧
       RunOf σ (vRun (tW first + 9) 13) (tailSq (layOff first) σ T).2.state ∧
       ∀ {next : Prop} {kret : List E → Prop} {tB : E},
         w (topV (tW first + 17) + 305) = tB → StateAt rd tB (tailSq (layOff first) σ T).2.state →
-        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 0 (σ (.n (layOff first + 1638)) +
-          (tailSq (layOff first) σ T).1 * (σ (.n (layOff first + 1647)) +
-            (tailSq (layOff first) σ T).1 * σ (.n (layOff first + 1656)))) →
-        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 2 (σ (.n (layOff first + 1003))) →
-        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 4 (σ (.n (layOff first + 1027))) →
+        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 0 (σ (.n (layOff first + 1644)) +
+          (tailSq (layOff first) σ T).1 * (σ (.n (layOff first + 1653)) +
+            (tailSq (layOff first) σ T).1 * σ (.n (layOff first + 1662)))) →
+        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 2 (σ (.n (layOff first + 1009))) →
+        LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 4 (σ (.n (layOff first + 1033))) →
         LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 3 (σ (.n (tW first + 29))) →
         ReadsAt rd (σ (.n (tW first + 29))) (lanesOut locPt (tailSq (layOff first) σ T).1) →
         LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 5 (σ (.n (topV (tW first + 17) + 3))) →
         ReadsAt rd (σ (.n (topV (tW first + 17) + 3)))
           (flipsOf (laterWeights (lanesOut locPt (tailSq (layOff first) σ T).1)
             (eqKernel (locPt.take 6)))) →
-        kret [tB, σ (.n (layOff first + 1025)) * gen ^ 36] →
+        kret [tB, σ (.n (layOff first + 1031)) * gen ^ 36] →
         Stmt.HoldsList C rd σ (tailT (layOff first) (tW first) (tV first) (zeroV first)) next
           kret := by
   obtain ⟨hall, hr, halle, hre, hflk, hall3, hr3, hwv, hoW, hWt, hlw0⟩ := tail_kernel hf
@@ -440,7 +440,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   have mA1u := mA1
   unfold tailA1 at mA1u
   have g1 : ∀ s ∈ tailChk o W wv, GoodS rd S w σ s := fun s hs ↦ mA1u s (by simp [hs])
-  have gT : ∀ s ∈ tail3T (.n (o + 1662)) (.n (o + 1664)) (W + 5), GoodS rd S w σ s :=
+  have gT : ∀ s ∈ tail3T (.n (o + 1668)) (.n (o + 1670)) (W + 5), GoodS rd S w σ s :=
     fun s hs ↦ mA1u s (by simp [hs])
   have g2 : ∀ s ∈ tailP2 o W z, GoodS rd S w σ s := fun s hs ↦ mA1u s (by simp [hs])
   have gl : ∀ s ∈ lanesOutT (W + 24) (laneW o) (W + 29) (W + 30), GoodS rd S w σ s :=
@@ -462,7 +462,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   simp only [tail3T, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
     and_true, GoodS, Good] at gT'
   obtain ⟨t0, t1, t2, t3⟩ := gT'
-  have htl : Tail3Ok σ (.n (o + 1662)) (.n (o + 1664)) (W + 5) :=
+  have htl : Tail3Ok σ (.n (o + 1668)) (.n (o + 1670)) (W + 5) :=
     ⟨t0, by simpa using t1, by simpa using t2, by simpa using t3⟩
   have g2' := g2
   simp only [tailP2, challengeT, List.cons_append, List.nil_append, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
@@ -475,7 +475,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   have f24' := mul_good (h := f24) (by omega) (by omega)
   have hch : ChallengeOk σ (.n (W + 9)) (.n (W + 10)) (W + 22) :=
     ⟨c22, mul_good (h := c23) (by omega) (by omega), c24⟩
-  have hk : ∀ v ∈ rate3 (o + 1638) (W + 5) ++ vRun (o + 1622) 5, (σ v).limb 2 = 0 := by
+  have hk : ∀ v ∈ rate3 (o + 1644) (W + 5) ++ vRun (o + 1628) 5, (σ v).limb 2 = 0 := by
     intro v hv
     rcases List.mem_append.mp hv with hv | hv
     · simp only [rate3, rateIns, List.take, List.cons_append, List.nil_append, List.mem_cons,
@@ -492,7 +492,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
       · rw [htl.2.2.2]; rfl
     · exact capV_limb2 hcap v hv
   have kc := keccakA_complete (by simp [rate3, rateIns]) (by simp) gk hz hk
-  obtain ⟨q1, q2, -⟩ := sq3_run (a := o + 1638) p1 (by simpa [Nat.add_assoc] using p2)
+  obtain ⟨q1, q2, -⟩ := sq3_run (a := o + 1644) p1 (by simpa [Nat.add_assoc] using p2)
     (by simpa [Nat.add_assoc] using p3) htl hz hcap kc hch
   simp only [Nat.add_assoc, Nat.reduceAdd] at q1 q2
   have eβ : σ (.n (W + 24)) = (tailSq o σ T).1 := by
@@ -501,8 +501,8 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
     rw [tailSq, sq3]; simpa [Nat.add_assoc] using q2
   refine ⟨eβ, eR, fun {next kret tB} hwB hB ho0 ho2 ho4 ho3 hlan ho5 hfl hret ↦ ?_⟩
   -- the next claim's value
-  have ev : σ (.n (W + 28)) = σ (.n (o + 1638)) + (tailSq o σ T).1 *
-      (σ (.n (o + 1647)) + (tailSq o σ T).1 * σ (.n (o + 1656))) := by
+  have ev : σ (.n (W + 28)) = σ (.n (o + 1644)) + (tailSq o σ T).1 *
+      (σ (.n (o + 1653)) + (tailSq o σ T).1 * σ (.n (o + 1662))) := by
     rw [f25, f24', f23, f22', eβ]
   -- the lanes' values
   have hlv : ∀ i < 25, σ (.n (W + 33 + 4 * i)) = (lanesOut locPt (tailSq o σ T).1).getD i 0 := by
@@ -529,7 +529,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
         simp only [List.mem_singleton] at hq
         subst hq
         exact ⟨locPt, hloc, by omega⟩)
-  obtain ⟨⟨rs, hrsL, hrs, hent⟩, -⟩ := eqfT_holds (pt := .n (o + 1027)) (off := 0) (n := 5)
+  obtain ⟨⟨rs, hrsL, hrs, hent⟩, -⟩ := eqfT_holds (pt := .n (o + 1033)) (off := 0) (n := 5)
     (count := 32) (b := sliceB (W + 17)) (by norm_num) (by norm_num) (by decide) (by decide)
     (hEq (kret := fun _ ↦ True) trivial)
   have hrs5 : rs = locPt.take 5 := by
@@ -617,7 +617,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
           List.mem_map, List.mem_range] at ha
         rcases ha with ((rfl | rfl | rfl | rfl | rfl) | ⟨i, hi, rfl⟩) | rfl
         · left
-          show σ (.n (W + 4)) + σ (.n (o + 1637)) = 0
+          show σ (.n (W + 4)) + σ (.n (o + 1643)) = 0
           rw [e4', e3, e0', e2', e1, hfin]
           exact e_add_self _
         · exact Or.inl kc

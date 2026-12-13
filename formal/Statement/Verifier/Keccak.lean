@@ -85,6 +85,17 @@ def keccakInstanceWeights (s : E) : List E :=
     sumE ((List.range embedBits).filterMap fun b ↦
       if e.testBit b then some (sPowers.getD b 0) else none)
 
+/-- `x^61`, the first power of `x` of absolute trace one. -/
+def keccakPointOffset : E := eOfNat (2 ^ 61)
+
+/-- `1 / y = 1 + y^2`. -/
+def yInv : E := ⟨1, 0, 1⟩
+
+/-- A layer's point `s = (t^2 + t + x^61) / y` from its challenge `t`, a two-to-one map
+(`doc/leanvm`, Annex C, "2. Random point"). `y s` has absolute trace one, while `y u` has trace
+zero for `u` in `K` or `GF(2^96)`, which hold every proper subfield of `E`; so `s` generates `E`. -/
+def keccakLayerPoint (t : E) : E := (t * t + t + keccakPointOffset) * yInv
+
 /-! ### A layer -/
 
 /-- A layer: a claim on the states `step` layers below the committed outputs becomes one on the
@@ -106,7 +117,7 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaim) :
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
   -- claim.
-  let s ← VerifierProgram.sampleChallenge
+  let s := keccakLayerPoint (← VerifierProgram.sampleChallenge)
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
   -- 3] The pack and the segment: an equality-mode round per coordinate of the claim's point.

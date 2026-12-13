@@ -33,7 +33,7 @@ import Mathlib.Tactic.IntervalCases
 * `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
 * `layer_cur`: on `y`'s facts alone, a layer's body puts its last record's cursor (value
-  `layOff first + 1025`, `cursor@2`) `47 + 2y` words past its cursor and returns the cursor `83 + 2y`
+  `layOff first + 1031`, `cursor@2`) `47 + 2y` words past its cursor and returns the cursor `83 + 2y`
   words past it;
 * `LayQAll`: `LayQ` at every honest instance of every reference, which its caller `verify_keccak`'s
   cursor facts give.
@@ -63,13 +63,13 @@ def layA (first : ℕ) : List Stmt :=
   headT first ⧺
     prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
       (zeroV first) (prodTab first) ⧺
-    checkT (accL first) ⧺ sqT first ⧺ rmfeBlockT (layOff first + 346) ⧺
-    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 828) (layOff first + 910)
+    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + 352) ⧺
+    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 834) (layOff first + 916)
 
 /-- A layer's statements between its last record and its tail. -/
 def layB (first : ℕ) : List Stmt :=
   layerLocalT first ⧺ tReadsT (layOff first) ⧺
-    eqfT (.n (layOff first + 1027)) 6 5 25 (layOff first + 1665) ⧺ weightT first (layOff first)
+    eqfT (.n (layOff first + 1033)) 6 5 25 (layOff first + 1671) ⧺ weightT first (layOff first)
 
 /-- A layer's tail. -/
 def layTail (first : ℕ) : List Stmt :=
@@ -80,7 +80,7 @@ record's. -/
 def layEnd (first : ℕ) : List Stmt :=
   let W := weightEnd first (layOff first) + 17
   [.atom (.const (.n (topV W + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 1025)) (.n (topV W + 307))),
+    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 1031)) (.n (topV W + 307))),
     .atom (.copy (.n (topV W + 309)) (.n (topV W + 308))),
     .ret [.n (topV W + 306), .n (topV W + 309)]]
 
@@ -189,7 +189,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
     {σ : Val} {kret : List E → Prop} {y : ℕ} (hy : y < 32) (h9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep))
     (h10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep)) {body : List Stmt} (hbd : body = layerT first)
     (h : Stmt.HoldsList C rd σ body False kret) :
-    σ (.n (layOff first + 1025)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) ∧
+    σ (.n (layOff first + 1031)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) ∧
       ∃ t, kret [t, σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (83 + 2 * y)] := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
@@ -211,7 +211,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
   rw [← h10, ← e664, ← e676] at hR
   have e678 := loadHolds_unique hlast.2.1 hR
   have hy' : 16 * (y / krStep) + 2 * (y % krStep) = 2 * y := by simp only [krStep]; omega
-  have hcur : σ (.n (layOff first + 1025)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) := by
+  have hcur : σ (.n (layOff first + 1031)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) := by
     rw [e678, mul_assoc, mul_assoc, ← pow_add, ← pow_add, hy']
   rw [c309, m308, c307, word_2p36, hcur, mul_assoc, ← pow_add,
     show 47 + 2 * y + 36 = 83 + 2 * y by ring] at hk

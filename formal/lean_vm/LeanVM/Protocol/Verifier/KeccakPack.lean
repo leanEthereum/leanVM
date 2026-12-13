@@ -63,7 +63,7 @@ def verifyKeccakLayerPacked (logSteps step : ℕ) (claim : KeccakClaim) : Verifi
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
   -- claim.
-  let s ← VerifierProgram.sampleChallenge
+  let s := keccakLayerPoint (← VerifierProgram.sampleChallenge)
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
   -- 3] The pack and the segment.

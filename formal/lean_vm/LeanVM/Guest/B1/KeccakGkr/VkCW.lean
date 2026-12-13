@@ -27,9 +27,9 @@ words' weights at `wtsE`, the opening's point at `zvE` and the slices at `slE`. 
 to the run of the state the slices' full queue is permuted to, a run in its own words (`Lout`), the
 cursor past the words read and that permutation's challenge, the ring map's first.
 
-At the deployed frame sizes the bound is `vkBound = B2C.fs fn_idx% «verify_keccak» + 431 + 56627`:
+At the deployed frame sizes the bound is `vkBound = B2C.fs fn_idx% «verify_keccak» + 431 + 56699`:
 the frame, the buffers (`vkBufW τ`: the claims' records, the instance's equality table, the
-opening's records) and the callees (`vkKidsW τ`), together at most `431 + 56627` for `9 ≤ τ ≤ 28`
+opening's records) and the callees (`vkKidsW τ`), together at most `431 + 56699` for `9 ≤ τ ≤ 28`
 (`vkWords_le`, the most at `τ = 26`, where the buffers take `431`). A layer's words
 are its frame, its buffers, its pack loop's run and its remainder loop's run. The words
 certificates (`Count.Words`) give the frames, the plain rounds' words and the loops' words per
@@ -100,18 +100,18 @@ per iteration, `y % 8` of them, and its frame). -/
 def vkLayerW (y : ℕ) : ℕ := (y + 504) + (352 * (y / 8) + 352) + (76 * (y % 8) + 76)
 
 /-- `verify_keccak`'s callees' words at `τ`: the opening's loop (`86` per pack coordinate past
-the first four and its frame), the two plain rounds (`172`, `244`), the first layer (frame `2047`)
-and the eleven others (frame `2354`). -/
+the first four and its frame), the two plain rounds (`172`, `244`), the first layer (frame `2053`)
+and the eleven others (frame `2360`). -/
 def vkKidsW (τ : ℕ) : ℕ :=
-  ((τ - 4) * 86 + 86) + 172 + 244 + (2047 + vkLayerW (τ - 3)) + 11 * (2354 + vkLayerW (τ - 3))
+  ((τ - 4) * 86 + 86) + 172 + 244 + (2053 + vkLayerW (τ - 3)) + 11 * (2360 + vkLayerW (τ - 3))
 
-/-- **The buffers and the callees within `431 + 56627` words** for `9 ≤ τ ≤ 28` (the most at `τ = 26`). -/
-theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ 431 + 56627 := by
+/-- **The buffers and the callees within `431 + 56699` words** for `9 ≤ τ ≤ 28` (the most at `τ = 26`). -/
+theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ 431 + 56699 := by
   unfold vkBufW vkKidsW vkLayerW
   interval_cases τ <;> norm_num
 
 /-- `verify_keccak`'s words at `B2C.fs`, for `9 ≤ τ ≤ 28`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 431 + 56627
+noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 431 + 56699
 
 /-! ## The callees' words at `B2C.fs` -/
 
@@ -158,10 +158,10 @@ theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn
       (by decide +kernel) (by decide +kernel),
       by rw [fs_idx (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)]; decide +kernel⟩
 
-/-- The layers' frames: `keccak_layer__L1` (the first) at most `2047`, `keccak_layer__L0` at most
-`2354`. -/
-theorem layer_fs : LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L1» ≤ 2047 ∧
-    LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L0» ≤ 2354 := by
+/-- The layers' frames: `keccak_layer__L1` (the first) at most `2053`, `keccak_layer__L0` at most
+`2360`. -/
+theorem layer_fs : LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L1» ≤ 2053 ∧
+    LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L0» ≤ 2360 := by
   rw [fs_idx (j := idx% «keccak_layer__L1») (by decide +kernel),
     fs_idx (j := idx% «keccak_layer__L0») (by decide +kernel)]
   decide +kernel

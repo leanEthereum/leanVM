@@ -98,7 +98,8 @@ theorem follows_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Un
 noncomputable def hLayer (T : States) (P : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
   Script.sendList (gList (Gpoly T P claim.point claim.weights)) >>= fun _ ↦
   Script.ret () >>= fun _ ↦
-  Script.sampleE >>= fun s ↦
+  Script.sampleE >>= fun t ↦
+  let s := keccakLayerPoint t
   hPack (FP T P s claim.weights claim.point) claim.point [] >>= fun pk ↦
   hSumcheck 4 (FX T P s claim.weights pk) (List.replicate keccakLocalBits none) [] >>=
     fun ps ↦
@@ -128,8 +129,10 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
   refine Follows.bind_of (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs₁) hcheck rfl)
     fun cs₂ _ _ h₂ ↦ ?_
   subst h₂
-  refine Follows.bind_of (Follows.sampleE_sampleE cs₂) fun cs₃ s s' h₃ ↦ ?_
+  refine Follows.bind_of (Follows.sampleE_sampleE cs₂) fun cs₃ t t' h₃ ↦ ?_
   obtain ⟨rfl, rfl⟩ := h₃
+  dsimp only
+  generalize keccakLayerPoint t = s
   -- the pack rounds
   have hpack := follows_pack (FP T P s claim.weights claim.point) claim.point
     (fun _ acc hacc ↦ FP_eqFamily P s claim.weights (fun _ : Unit ↦ T) claim.point hshape.2.1 ()

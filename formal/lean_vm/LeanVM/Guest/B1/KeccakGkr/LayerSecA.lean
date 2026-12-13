@@ -245,6 +245,22 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
     have hrun := spOk_perm_full hs (by decide) hz hk
     exact ⟨(Tables.runOf_challenge hrun hch).symm, rfl, hrun, hn⟩
 
+/-! ## The point -/
+
+theorem word_pointOffset : word 2305843009213693952 0 = keccakPointOffset := by decide
+
+theorem word_yInv : word 1 0 1 = yInv := by decide
+
+/-- **The point** (`pointT`): `s` at `o + 834` is `keccakLayerPoint` of the challenge at
+`o + 828`. -/
+theorem pointT_holds {o : ℕ} {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (pointT o) next kret) :
+    σ (.n (o + 834)) = keccakLayerPoint (σ (.n (o + 828))) ∧ next := by
+  simp only [pointT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, hn⟩ := h
+  refine ⟨?_, hn⟩
+  rw [h6, h4, h2, h1, h3, h5, word_pointOffset, word_yInv, keccakLayerPoint]
+
 /-- **The product and `s`**. -/
 theorem layerA_holds {first : ℕ}
     (hfirst : first < 2) {y : ℕ} {c : KeccakClaim} {w : E} {S : KeccakState}

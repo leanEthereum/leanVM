@@ -41,7 +41,7 @@ Recall that the memory $\mem\in\E^{\le1}[X_1,\dots,X_{\kmem}]$ is committed as t
 \[
   c_0=(1+r_m)\,\textsf{input}_0+r_m\,\textsf{input}_2,\qquad c_1=(1+r_m)\,\textsf{input}_1+r_m\,\textsf{input}_3,
 \]
-and pools the claims $c_0,c_1,0$ on $\mem_0,\mem_1,\mem_2$ at $(r_m,0,\dots,0)$, the last being $0$ because both public cells have top limb zero. The prover sends nothing: the claims are functions of the public input, which seeds the transcript, and of $r_m$, drawn after the commitment. If either cell is wrong, some limb's two sides are distinct polynomials of degree at most one in $r_m$, so its claim is true with probability at most $1/|\E|$ (Lemma~\ref{lem:sz}), and the opening rejects a false claim.
+and pools the claims $c_0,c_1,0$ on $\mem_0,\mem_1,\mem_2$ at $(r_m,0,\dots,0)$. The prover sends nothing: the claims are functions of the public input, which seeds the transcript, and of $r_m$, drawn after the commitment. If either cell is wrong, some limb's two sides are distinct polynomials of degree at most one in $r_m$, so its claim is true with probability at most $1/|\E|$ (Lemma~\ref{lem:sz}), and the opening rejects a false claim.
 
 \subsection{Padding rows}\label{sec:e2e-pad}
 
@@ -91,7 +91,7 @@ The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3
 
 The proof is a byte string, read by two cursors. The front cursor reads every absorbed item from the start, in transcript order: the scalars, the grinding nonces and the roots. The back cursor reads the Merkle openings from the end. The proof is accepted only if the two cursors meet exactly: a read that would cross the other cursor means the proof ends early, and bytes left between them are bytes left over; both are rejected. It carries no length fields: every length follows from the protocol and from what was read. So every absorbed item sits at an offset fixed by the announced sizes.
 
-A scalar of $\E$ is $24$ bytes, its three limbs little-endian, $c_0$ first. A grinding nonce is a scalar, the honest prover's with zero limbs $c_1$ and $c_2$, and a Merkle root is its $32$ bytes.
+A scalar of $\E$ is $24$ bytes, its three limbs little-endian, $c_0$ first. A grinding nonce is a scalar, and a Merkle root is its $32$ bytes.
 
 \paragraph{Merkle openings.} The queries' paths in one tree are pruned: the opening is the leaves at the distinct positions, in increasing order, each its words of $\K$, $8$ bytes little-endian; then, level by level from the leaves, every sibling of a node on the paths that is not on the paths itself, left to right, $32$ bytes each. The back cursor reads the openings in protocol order, one token at a time: a leaf or a sibling, taken as the last bytes left, its bytes in the order above. So the prover writes the tokens after the absorbed items in reverse: the last one read first, the first one read at the end. A leaf of the stack's commitment is sent in the order of \S\ref{sec:pcs-opt}, without its $2^{\ell_0} - \nrows$ leading zeros. A leaf of the oracle $\orc^{(i)}$ of a level $i\ge1$ (Annex~\ref{annex:pcs}) is sent lane $0$ first, each lane's value of $\E$ as its three limbs, $c_0$ first. The opening's bytes are not absorbed; the tree's root, sent at its commitment, is.
 
@@ -111,7 +111,7 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \begin{enumerate}
 \item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$, in this order, the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{sec:tab-keccak}) and every table's committed columns, tables in opcode order, placed largest first with ties in that order, and send its commitment (Annex~\ref{annex:pcs}).
 \item \textbf{Verifier.} Receives the commitment to $q$.
-\item \textbf{Prover \& Verifier.} The commitment's OOD sample, before any other challenge, with no grind (\S\ref{sec:protocol}): the verifier samples $z_0\in\E^{\nv_0}$, one challenge per variable of the stack, and the prover sends the stack's multilinear at $z_0$. Its claim binds the commitment to one polynomial (Theorem~\ref{thm:rbr}) and is the last one the opening batches.
+\item \textbf{Prover \& Verifier.} The commitment's OOD sample, before any other challenge (\S\ref{sec:protocol}): the verifier samples $z_0\in\E^{\nv_0}$, and the prover sends the stack's multilinear at $z_0$.
 \end{enumerate}
 
 \paragraph{Bus.}

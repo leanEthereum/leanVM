@@ -1216,6 +1216,10 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
      (e 0xd972d9438d33a47b 0x7f303cbb60543024 0xbb95675af8f83f41),
      (e 0xe715d527918f04f1 0x706dda4850a86d5b 0x21e60ce9386aa849)]
 
+#guard [keccakLayerPoint (fe 600), keccakLayerPoint (fe 601)] =
+    [(e 0xae89eba8f042edbd 0x4ca60837254571fb 0xdc4b31d5016f23f4),
+     (e 0x9a13b62bf747779d 0xeed30067b9cfa1a3 0x92e9de8106edd73e)]
+
 -- Two probes in one evaluation, which computes the powers of `fe 620` once.
 #guard [slotProbe 0 2, slotProbe 1 1] =
     [(64, (e 0xf5d50668b4073cd1 0xb5ec06f4b64e4d6c 0xde6010ea49e4c3ed)),

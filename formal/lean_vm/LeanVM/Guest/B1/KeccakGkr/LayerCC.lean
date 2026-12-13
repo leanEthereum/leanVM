@@ -41,23 +41,23 @@ theorem goodS_mul_lt {d x y : ℕ} (hx : x < d) (hy : y < d)
 set_option maxRecDepth 20000 in
 /-- The setup's equations. -/
 theorem packSetup_goods {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, GoodS rd S w σ s) :
-    Good rd S w σ (.load (.n (o + 1002)) (.n (valf% «keccak_layer» "claim")) 2) ∧
-    σ (.n (o + 1006)) = word 140737488355328 0 ∧
-    σ (.n (o + 1007)) = σ (.n (valf% «keccak_layer» "cursor@1")) * σ (.n (o + 1006)) ∧
-    σ (.n (o + 1008)) = word 1 0 ∧
-    σ (.n (o + 1009)) = σ (.n (o + 1008)) + σ (.n (valf% «keccak_layer» "step_g")) ∧
-    σ (.n (o + 1010)) = word 1 0 ∧
-    σ (.n (o + 1011)) = σ (.n (o + 1004)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
-    σ (.n (o + 1012)) = σ (.n (valf% «keccak_layer» "step_g")) * σ (.n (valf% «keccak_layer» "step_g")) ∧
-    σ (.n (o + 1013)) = σ (.n (o + 1012)) * σ (.n (o + 1012)) ∧
-    σ (.n (o + 1014)) = σ (.n (o + 1013)) * σ (.n (o + 1013)) ∧
-    σ (.n (o + 1015)) = σ (.n (o + 1002)) * σ (.n (o + 1014)) ∧
-    σ (.n (o + 1016)) = σ (.n (valf% «keccak_layer» "step_g")) * σ (.n (valf% «keccak_layer» "step_g")) ∧
-    σ (.n (o + 1017)) = σ (.n (o + 1016)) * σ (.n (o + 1016)) ∧
-    σ (.n (o + 1018)) = σ (.n (o + 1017)) * σ (.n (o + 1017)) ∧
-    σ (.n (o + 1019)) = σ (.n (o + 1003)) * σ (.n (o + 1018)) ∧ σ (.n (o + 1020)) = word 1 0 ∧
-    σ (.n (o + 1021)) = σ (.n (o + 1020)) + σ (.n (valf% «keccak_layer» "rem_g")) ∧
-    σ (.n (o + 1022)) = word 1 0 := by
+    Good rd S w σ (.load (.n (o + 1008)) (.n (valf% «keccak_layer» "claim")) 2) ∧
+    σ (.n (o + 1012)) = word 140737488355328 0 ∧
+    σ (.n (o + 1013)) = σ (.n (valf% «keccak_layer» "cursor@1")) * σ (.n (o + 1012)) ∧
+    σ (.n (o + 1014)) = word 1 0 ∧
+    σ (.n (o + 1015)) = σ (.n (o + 1014)) + σ (.n (valf% «keccak_layer» "step_g")) ∧
+    σ (.n (o + 1016)) = word 1 0 ∧
+    σ (.n (o + 1017)) = σ (.n (o + 1010)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
+    σ (.n (o + 1018)) = σ (.n (valf% «keccak_layer» "step_g")) * σ (.n (valf% «keccak_layer» "step_g")) ∧
+    σ (.n (o + 1019)) = σ (.n (o + 1018)) * σ (.n (o + 1018)) ∧
+    σ (.n (o + 1020)) = σ (.n (o + 1019)) * σ (.n (o + 1019)) ∧
+    σ (.n (o + 1021)) = σ (.n (o + 1008)) * σ (.n (o + 1020)) ∧
+    σ (.n (o + 1022)) = σ (.n (valf% «keccak_layer» "step_g")) * σ (.n (valf% «keccak_layer» "step_g")) ∧
+    σ (.n (o + 1023)) = σ (.n (o + 1022)) * σ (.n (o + 1022)) ∧
+    σ (.n (o + 1024)) = σ (.n (o + 1023)) * σ (.n (o + 1023)) ∧
+    σ (.n (o + 1025)) = σ (.n (o + 1009)) * σ (.n (o + 1024)) ∧ σ (.n (o + 1026)) = word 1 0 ∧
+    σ (.n (o + 1027)) = σ (.n (o + 1026)) + σ (.n (valf% «keccak_layer» "rem_g")) ∧
+    σ (.n (o + 1028)) = word 1 0 := by
   simp only [packSetupT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
     implies_true, and_true] at hg
   obtain ⟨g1002, -, -, -, -, g1006, g1007, -, -, g1008, g1009, g1010, -, g1011, g1012, g1013, g1014, g1015,
@@ -74,32 +74,32 @@ set_option maxRecDepth 20000 in
 address of `s`'s run, the first round record in memory (its pointer that address, the cursor `47`
 words on, the product at `s`), and the two loops' relations, the setup holds. -/
 theorem packSetup_complete {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, GoodS rd S w σ s)
-    (hS : Atom.load (.n (o + 1002)) (.n (valf% «keccak_layer» "claim")) 2 ∉ S) {pp : E}
+    (hS : Atom.load (.n (o + 1008)) (.n (valf% «keccak_layer» "claim")) 2 ∉ S) {pp : E}
     (hpp : LoadHolds rd (σ (.n (valf% «keccak_layer» "claim"))) 2 pp)
-    (hA : (Atom.frameAddr (.n (o + 1005)) (vRun (o + 813) 13)).Holds rd σ)
-    (hrec : RoundRec rd (σ (.n (o + 1004))) 0 (σ (.n (o + 1005)))
-      (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 47) (σ (.n (o + 1001))))
+    (hA : (Atom.frameAddr (.n (o + 1011)) (vRun (o + 813) 13)).Holds rd σ)
+    (hrec : RoundRec rd (σ (.n (o + 1010))) 0 (σ (.n (o + 1011)))
+      (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 47) (σ (.n (o + 1007))))
     (hik : IsInK (1 + σ (.n (valf% «keccak_layer» "step_g"))))
     (hcall : 1 + σ (.n (valf% «keccak_layer» "step_g")) ≠ 0 →
-      C (packLoopName first) [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (o + 1004)), pp,
-        σ (.n (o + 1003))] [])
+      C (packLoopName first) [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (o + 1010)), pp,
+        σ (.n (o + 1009))] [])
     (hik' : IsInK (1 + σ (.n (valf% «keccak_layer» "rem_g"))))
     (hcall' : 1 + σ (.n (valf% «keccak_layer» "rem_g")) ≠ 0 →
       C (remLoopName first) [1, σ (.n (valf% «keccak_layer» "rem_g")),
-        σ (.n (o + 1004)) * σ (.n (valf% «keccak_layer» "step_g")),
+        σ (.n (o + 1010)) * σ (.n (valf% «keccak_layer» "step_g")),
         pp * σ (.n (valf% «keccak_layer» "step_g")) ^ 8,
-        σ (.n (o + 1003)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8] []) :
-    σ (.n (o + 1002)) = pp ∧
-      σ (.n (o + 1011)) = σ (.n (o + 1004)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
+        σ (.n (o + 1009)) * σ (.n (valf% «keccak_layer» "step_g")) ^ 8] []) :
+    σ (.n (o + 1008)) = pp ∧
+      σ (.n (o + 1017)) = σ (.n (o + 1010)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (packSetupT o first) next kret := by
   obtain ⟨g1002, e1006, e1007, e1008, e1009, e1010, e1011, e1012, e1013, e1014, e1015, e1016, e1017, e1018,
     e1019, e1020, e1021, e1022⟩ := packSetup_goods hg
   have epp := load_val (w := w) g1002 hS hpp
   obtain ⟨lt, lcur, lcl⟩ := hrec
-  have e1009' : σ (.n (o + 1009)) = 1 + σ (.n (valf% «keccak_layer» "step_g")) := by
+  have e1009' : σ (.n (o + 1015)) = 1 + σ (.n (valf% «keccak_layer» "step_g")) := by
     rw [e1009, e1008, word_one]
-  have e1021' : σ (.n (o + 1021)) = 1 + σ (.n (valf% «keccak_layer» "rem_g")) := by
+  have e1021' : σ (.n (o + 1027)) = 1 + σ (.n (valf% «keccak_layer» "rem_g")) := by
     rw [e1021, e1020, word_one]
   refine ⟨epp, e1011, fun {next kret} hn ↦ ?_⟩
   simp only [packSetupT, addrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
@@ -110,9 +110,9 @@ theorem packSetup_complete {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, G
   · simpa [krCap] using lcl
   · rw [e1010, word_one, epp]
     exact hcall (by rw [← e1009']; exact hne)
-  · have h8 : σ (.n (o + 1014)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 :=
+  · have h8 : σ (.n (o + 1020)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 :=
       gen_pow_eight_of _ _ _ _ e1012 e1013 e1014
-    have h8' : σ (.n (o + 1018)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 :=
+    have h8' : σ (.n (o + 1024)) = σ (.n (valf% «keccak_layer» "step_g")) ^ 8 :=
       gen_pow_eight_of _ _ _ _ e1016 e1017 e1018
     rw [e1022, word_one, e1011, e1015, e1019, h8, h8', epp]
     exact hcall' (by rw [← e1021']; exact hne)
@@ -120,7 +120,7 @@ theorem packSetup_complete {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, G
 theorem last_kernel {first : ℕ} (hf : first < 2) :
     (lastT (layOff first)).all isAtom = true ∧
       resid (atomsL (lastT (layOff first))) = (List.range 3).map (fun j ↦
-        .load (.n (layOff first + 1024 + j)) (.n (layOff first + 1023)) (11 * j)) := by
+        .load (.n (layOff first + 1030 + j)) (.n (layOff first + 1029)) (11 * j)) := by
   interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 set_option maxRecDepth 20000 in
@@ -128,35 +128,35 @@ set_option maxRecDepth 20000 in
 pointer, cursor and claim are read, and `lastT` holds. -/
 theorem last_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ lastT (layOff first), GoodS rd S w σ s)
-    (hS : ∀ d off, Atom.load d (.n (layOff first + 1023)) off ∉ S) {tL curL vL : E}
-    (hrec : RoundRec rd (σ (.n (layOff first + 1011)) * σ (.n (valf% «keccak_layer» "rem_g"))) 0
+    (hS : ∀ d off, Atom.load d (.n (layOff first + 1029)) off ∉ S) {tL curL vL : E}
+    (hrec : RoundRec rd (σ (.n (layOff first + 1017)) * σ (.n (valf% «keccak_layer» "rem_g"))) 0
       tL curL vL) :
-    σ (.n (layOff first + 1023)) =
-        σ (.n (layOff first + 1011)) * σ (.n (valf% «keccak_layer» "rem_g")) ∧
-      σ (.n (layOff first + 1024)) = tL ∧ σ (.n (layOff first + 1025)) = curL ∧
-      σ (.n (layOff first + 1026)) = vL ∧ ∀ {next : Prop} {kret : List E → Prop}, next →
+    σ (.n (layOff first + 1029)) =
+        σ (.n (layOff first + 1017)) * σ (.n (valf% «keccak_layer» "rem_g")) ∧
+      σ (.n (layOff first + 1030)) = tL ∧ σ (.n (layOff first + 1031)) = curL ∧
+      σ (.n (layOff first + 1032)) = vL ∧ ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (lastT (layOff first)) next kret := by
   obtain ⟨hall, hr⟩ := last_kernel hf
-  have g1023 : σ (.n (layOff first + 1023)) =
-      σ (.n (layOff first + 1011)) * σ (.n (valf% «keccak_layer» "rem_g")) :=
+  have g1023 : σ (.n (layOff first + 1029)) =
+      σ (.n (layOff first + 1017)) * σ (.n (valf% «keccak_layer» "rem_g")) :=
     good_mul ⟨idx_lt (by unfold layOff; omega), idx_lt (by unfold layOff; omega)⟩
-      (show Good rd S w σ (.mul (.n (layOff first + 1023)) (.n (layOff first + 1011))
+      (show Good rd S w σ (.mul (.n (layOff first + 1029)) (.n (layOff first + 1017))
         (.n (valf% «keccak_layer» "rem_g"))) from
-      hg (.atom (.mul (.n (layOff first + 1023)) (.n (layOff first + 1011))
+      hg (.atom (.mul (.n (layOff first + 1029)) (.n (layOff first + 1017))
         (.n (valf% «keccak_layer» "rem_g")))) (by simp [lastT]))
   obtain ⟨lt, lcur, lv⟩ := hrec
   rw [← g1023] at lt lcur lv
   have gl : ∀ j < 3, Good rd S w σ
-      (.load (.n (layOff first + 1024 + j)) (.n (layOff first + 1023)) (11 * j)) :=
+      (.load (.n (layOff first + 1030 + j)) (.n (layOff first + 1029)) (11 * j)) :=
     fun j hj ↦ hg (.atom (.load _ _ _))
       (by
         unfold lastT
         exact List.mem_append_left _ (List.mem_append_right _
           (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)))
-  have lt' : LoadHolds rd (σ (.n (layOff first + 1023))) (11 * 0) tL := by simpa using lt
-  have lcur' : LoadHolds rd (σ (.n (layOff first + 1023))) (11 * 1) curL := by
+  have lt' : LoadHolds rd (σ (.n (layOff first + 1029))) (11 * 0) tL := by simpa using lt
+  have lcur' : LoadHolds rd (σ (.n (layOff first + 1029))) (11 * 1) curL := by
     simpa [krCap] using lcur
-  have lv' : LoadHolds rd (σ (.n (layOff first + 1023))) (11 * 2) vL := by simpa [krCap] using lv
+  have lv' : LoadHolds rd (σ (.n (layOff first + 1029))) (11 * 2) vL := by simpa [krCap] using lv
   refine ⟨g1023, by simpa using load_val (w := w) (gl 0 (by norm_num)) (hS _ _) lt',
     by simpa using load_val (w := w) (gl 1 (by norm_num)) (hS _ _) lcur',
     by simpa using load_val (w := w) (gl 2 (by norm_num)) (hS _ _) lv', ?_⟩
