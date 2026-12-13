@@ -94,7 +94,8 @@ calls succeed, the run reaches `0x400393` in a state `d` with `StockSetupDone s 
 then the stack `[0x10001000, 0x10011000)` is present.
 `stockCliSetupFailsOrDone` is the same run with the cause of each failure: the run is at `fail` in a state with
 `StockSetupFailed`, which names the failed check (`argc`, the selector byte or one of the three host calls) and the
-host calls before it. `stockCliSetupEventually` follows from it.
+host calls before it. `stockCliSetupEventually` follows from it. In such a state with `argc = 2` and an accepted
+byte, RBX holds `byte - 48` (`stockSetupFailedRbxSelector`).
 
 `StockEntryImage file m` states the case-record, table and `selected_case` premises of `StockHostAt` for the
 entry memory `m`, for all 11 cases. `stockSetupDoneHostAt` derives `StockHostAt` for the selected case from
@@ -999,9 +1000,7 @@ theorem hostSetupStepOfStep1 {e : Executable} {post : MachineState → Prop}
   | done t holds => exact .done t holds
   | step t mid first _ next => exact .step t mid (.inl first) next
 
-/-- A run of `hostSetupStep` steps over a raw `syscall` row at `pc` whose registers satisfy `HostSetupArgs` to
-    `next`, `pc + 2`, from every state that `HostSetupCall` allows. -/
-theorem hostCallAdvance {e : Executable} {post : MachineState → Prop} (pc next : Int64)
+private theorem hostCallAdvance {e : Executable} {post : MachineState → Prop} (pc next : Int64)
     (fits : pc + 2 = next) (code : e.directivesAtAddress pc = [cliSyscall]) (d : MachineData)
     (args : HostSetupArgs d.regs)
     (cont : ∀ d', HostSetupCall d d' →
@@ -1031,19 +1030,41 @@ structure StockSetupDone (entry : MachineData) (byte : UInt8) (d : MachineData) 
 
 /-- The run from `s` at `_start`, with the entry loads `argc`, `argv1` and `byte`, is at `fail` (`0x40050f`)
     because the command line or the setup failed: `argc` is not 2 (`cliArgcFailure`); or the selector byte is not
-    one of `0` to `:` (`cliSelectorFailure`); or one of the three host calls did not return its success value after
-    the calls before it returned theirs, in the failure state of its check (`cliArenaCheckFailure`,
-    `cliGuardCheckFailure`, `cliStackCheckFailure`). Each call goes from the state in which the stub makes it to a
+    one of `0` to `:` (`cliSelectorFailure`); or, with an accepted byte, one of the three host calls did not return
+    its success value after the calls before it returned theirs, in the failure state of its check
+    (`cliArenaCheckFailure`, `cliGuardCheckFailure`, `cliStackCheckFailure`). Each call goes from the state in which the stub makes it to a
     state that `HostSetupCall` allows. -/
 def StockSetupFailed (s : MachineData) (argc argv1 : UInt64) (byte : UInt8) (t : MachineState) : Prop :=
   (argc ≠ 2 ∧ t = cliArgcFailure s argc) ∨
   (argc = 2 ∧ ¬ CliSelectorByte byte ∧ t = cliSelectorFailure s argv1 byte) ∨
-  (argc = 2 ∧ ∃ af d1, HostSetupCall (cliSelectedData s byte af) d1 ∧
+  (argc = 2 ∧ CliSelectorByte byte ∧ ∃ af d1, HostSetupCall (cliSelectedData s byte af) d1 ∧
     (d1.regs.rax ≠ 0x20000000 ∧ t = cliArenaCheckFailure d1 ∨
       d1.regs.rax = 0x20000000 ∧ ∃ af1 d2, HostSetupCall (cliArenaCheckedData d1 af1) d2 ∧
         (d2.regs.rax ≠ 0x10000000 ∧ t = cliGuardCheckFailure d2 ∨
           d2.regs.rax = 0x10000000 ∧ ∃ d3, HostSetupCall (cliGuardCheckedData d2) d3 ∧
             d3.regs.rax ≠ 0 ∧ ∃ af3, t = cliStackCheckFailure d3 af3)))
+
+/-- In every `StockSetupFailed` state with `argc = 2` and an accepted selector byte, RBX holds `byte - 48`: the
+    host calls keep RBX (`HostSyscallFrame`), and the stub sets it before the first call. -/
+theorem stockSetupFailedRbxSelector {s : MachineData} {argc argv1 : UInt64} {byte : UInt8} {t : MachineState}
+    (two : argc = 2) (digit : CliSelectorByte byte) (failed : StockSetupFailed s argc argv1 byte t) :
+    t.data.regs.rbx = UInt64.ofNat (byte.toNat - 48) := by
+  have keeps : ∀ {pre post : MachineData}, HostSetupCall pre post → post.regs.rbx = pre.regs.rbx := fun call => by
+    obtain ⟨_, _, _, regs⟩ := call.frame.regs
+    rw [regs]
+  rcases failed with ⟨ne, -⟩ | ⟨-, bad, -⟩ |
+    ⟨-, -, af, d1, call1, ⟨-, rfl⟩ | ⟨-, af1, d2, call2, ⟨-, rfl⟩ | ⟨-, d3, call3, -, af3, rfl⟩⟩⟩
+  · exact absurd two ne
+  · exact absurd digit bad
+  · exact keeps call1
+  · change d2.regs.rbx = _
+    rw [keeps call2]
+    exact keeps call1
+  · change d3.regs.rbx = _
+    rw [keeps call3]
+    change d2.regs.rbx = _
+    rw [keeps call2]
+    exact keeps call1
 
 /-- `stockCliSetupEventually` with the cause of each failure: every failure reaches `fail` in a state `t` with
     `StockSetupFailed s argc argv1 byte t`, and if `argc = 2` and the byte is accepted, every run that passes the
@@ -1071,7 +1092,7 @@ theorem stockCliSetupFailsOrDone (e : Executable) (selection : StockCliSelection
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockSetupChecksOutcome e checks d1).1) ?_
   rintro _ (⟨ne1, rfl⟩ | ⟨ok1, af1, rfl⟩)
-  · exact failed _ (.inr (.inr ⟨two, af, d1, call1, .inl ⟨ne1, rfl⟩⟩))
+  · exact failed _ (.inr (.inr ⟨two, digit, af, d1, call1, .inl ⟨ne1, rfl⟩⟩))
   refine hostCallAdvance 0x400366 0x400368 (by decide) checks.guardCall _
     (.inl ⟨rfl, .inl rfl, rfl, by change (0x10000000 : UInt64).toNat % 0x1000 = 0; decide,
       by change (0x11000 : UInt64).toNat % 0x1000 = 0; decide⟩)
@@ -1079,7 +1100,7 @@ theorem stockCliSetupFailsOrDone (e : Executable) (selection : StockCliSelection
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockSetupChecksOutcome e checks d2).2.1) ?_
   rintro _ (⟨ne2, rfl⟩ | ⟨ok2, rfl⟩)
-  · exact failed _ (.inr (.inr ⟨two, af, d1, call1, .inr ⟨ok1, af1, d2, call2, .inl ⟨ne2, rfl⟩⟩⟩))
+  · exact failed _ (.inr (.inr ⟨two, digit, af, d1, call1, .inr ⟨ok1, af1, d2, call2, .inl ⟨ne2, rfl⟩⟩⟩))
   refine hostCallAdvance 0x400388 0x40038a (by decide) checks.stackCall _
     (.inr ⟨rfl, rfl, by change (0x10001000 : UInt64).toNat % 0x1000 = 0; decide,
       by change (0x10000 : UInt64).toNat % 0x1000 = 0; decide⟩)
@@ -1088,7 +1109,8 @@ theorem stockCliSetupFailsOrDone (e : Executable) (selection : StockCliSelection
     (stockSetupChecksOutcome e checks d3).2.2) ?_
   rintro _ (⟨ne3, af3, rfl⟩ | ⟨ok3, af3, rfl⟩)
   · exact failed _
-      (.inr (.inr ⟨two, af, d1, call1, .inr ⟨ok1, af1, d2, call2, .inr ⟨ok2, d3, call3, ne3, af3, rfl⟩⟩⟩))
+      (.inr (.inr ⟨two, digit, af, d1, call1,
+        .inr ⟨ok1, af1, d2, call2, .inr ⟨ok2, d3, call3, ne3, af3, rfl⟩⟩⟩))
   apply ready two digit
   obtain ⟨⟨rax1, rcx1, r111, regs1⟩, zmms1, df1⟩ := call1.frame
   obtain ⟨⟨rax2, rcx2, r112, regs2⟩, zmms2, df2⟩ := call2.frame
@@ -1128,7 +1150,7 @@ theorem stockCliSetupEventually (e : Executable) (selection : StockCliSelectionA
   refine stockCliSetupFailsOrDone e selection checks s argc argv1 byte argcRead argvRead byteRead post
     (fun t failure => ?_) ready
   rcases failure with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ |
-    ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩⟩ <;> exact failed _
+    ⟨_, _, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩⟩ <;> exact failed _
 
 /-- For every entry state and byte, some state satisfies `StockSetupDone`. -/
 theorem stockSetupDoneSatisfiable (entry : MachineData) (byte : UInt8) :
