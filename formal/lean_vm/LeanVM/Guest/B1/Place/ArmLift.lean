@@ -134,7 +134,7 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
         (fun rets Lout ↦ ∃ b b1 : ℕ,
           rets = [tgt, ofK (addressOfIndex b), ofK (addressOfIndex b1), inn, res] ∧
             Lout = [(b, pt), (b1, pt1)])
-        (osSizesL (osCfgR m ri)) [osIxPtA (osCfgR m ri), osIxPt1A (osCfgR m ri)] fp t ∧
+        (osSizesL (osCfgR m ri)) [osIxPtA, osIxPt1A] fp t ∧
         FlatNodeT name fn (osBodyA (osCfgR m ri))
           (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex ri) ∧ WinEx (osBodyA (osCfgR m ri)) σ ∧
             (∀ c' ∈ ((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
@@ -150,15 +150,15 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
   have hfd := osFrL_disj hinj hfind hb hok H.Sp
   have hfr := osFrL_runs (cert := cert) (f := name) hok H.Sp
   have hl : H.own.length = (osSizesL c).length := H.own_len.length_eq
-  have hSL := osSizesL_length (c := c) hyr.le
+  have hSL := osSizesL_length c
   have h10 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
   have hbA : fn.body = osBodyA c ⧺ [.ret (osBodyRet c)] := hb.trans (osBody_eq c)
   have hloop : coreProgram.loop name = false := by
     obtain ⟨a, l, he⟩ : ∃ a l, osBodyRet c = a :: l := ⟨_, _, rfl⟩
     rw [Program.loop_of_find? hfind, Fn.loop, hbA, he]
     simp [List.reverse_append]
-  have hjs : [osIxPtA c, osIxPt1A c].Nodup := by simp [osIxPtA, osIxPt1A]
-  have hjl : ∀ j ∈ [osIxPtA c, osIxPt1A c], j < (osSizesL c).length := by
+  have hjs : [osIxPtA, osIxPt1A].Nodup := by simp [osIxPtA, osIxPt1A]
+  have hjl : ∀ j ∈ [osIxPtA, osIxPt1A], j < (osSizesL c).length := by
     intro j hj
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl <;> simp only [osIxPtA, osIxPt1A] <;> omega
@@ -172,8 +172,8 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
   have hgetD : ∀ fp fps outs dems j, j ≠ osIxQposA → (own fp fps outs dems).getD j [] = H.own.getD j [] :=
     fun fp fps outs dems j hj ↦ by
       simp only [hown, List.getD_eq_getElem?_getD, List.getElem?_set_ne (Ne.symm hj)]
-  have hpt : H.own.getD (osIxPtA c) [] = pt := H.own_pt
-  have hpt1 : H.own.getD (osIxPt1A c) [] = pt1 := H.own_pt1
+  have hpt : H.own.getD (osIxPtA) [] = pt := H.own_pt
+  have hpt1 : H.own.getD (osIxPt1A) [] = pt1 := H.own_pt1
   -- the valuation's facts: the rate, the parameters, the dispatches
   have hR : ∀ kEnd (f : ℕ → E), fill (Val.ofArgs args) 9 kEnd f (.n osRate) = ofK (addressOfIndex ri) :=
     fun kEnd f ↦ by rw [fill_lt (by decide), ofArgs_n]; exact hsel0
@@ -202,16 +202,16 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
     (fun rets Lout ↦ ∃ b b1 : ℕ,
       rets = [tgt, ofK (addressOfIndex b), ofK (addressOfIndex b1), inn, res] ∧ Lout = [(b, pt), (b1, pt1)])
     (some (osBos fs Bk name c)) hbA osRate ri 4 hri (by norm_num) hselB (osSizesL c)
-    [osIxPtA c, osIxPt1A c] hjs hjl (osFrL cert c name H.Sp) hfw hfd hfr kids Ts Bs hkc
+    [osIxPtA, osIxPt1A] hjs hjl (osFrL cert c name H.Sp) hfw hfd hfr kids Ts Bs hkc
     (fun B hB fp ↦ by cases hB; exact hBd fp) own hfit
-    (fun fp _ _ _ ↦ [tgt, osPtrA c (fp + fs name) (osIxPtA c), osPtrA c (fp + fs name) (osIxPt1A c), inn, res])
+    (fun fp _ _ _ ↦ [tgt, osPtrA c (fp + fs name) (osIxPtA), osPtrA c (fp + fs name) (osIxPt1A), inn, res])
     (fun fp σ ↦ σ (.n osRate) = ofK (addressOfIndex ri) ∧ WinEx (osBodyA c) σ ∧
       (∀ c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ), osArgsOk m c'.f (c'.args.map σ)) ∧
       ∀ q ∈ (osBodyA c).filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert name q.2)))
     (fun fp fps outs dems hlen hdlen hge ho ↦ by
       set b0 := fp + fs name with hb0
       set P := osPtrsOf cert c name fp (Pk fp fps outs dems) with hP
-      refine ⟨⟨b0 + ((osSizesL c).take (osIxPtA c)).sum, b0 + ((osSizesL c).take (osIxPt1A c)).sum, ?_, ?_⟩,
+      refine ⟨⟨b0 + ((osSizesL c).take (osIxPtA)).sum, b0 + ((osSizesL c).take (osIxPt1A)).sum, ?_, ?_⟩,
         fun rd hlow hF hB hLin' hto ↦ ?_⟩
       · rw [osPtrA_eq, osPtrA_eq, baseA_eq c b0 (hjl _ (by simp)), baseA_eq c b0 (hjl _ (by simp))]
       · simp only [osLoutJ, List.map_cons, List.map_nil]
@@ -288,12 +288,11 @@ theorem arm_completeAtO {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : ri
       (osLvA (osCfgR m ri) l).capDepth (some (Bk (osPositionsName (osLvA (osCfgR m ri) l)))))
     (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
       LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
-      e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (some (Bk e.1)))
+      e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some (Bk e.1)))
     (hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
-      (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
-      (osLvA (osCfgR m ri) j).queries (some (Bk (osResidualName (osLvA (osCfgR m ri) j)))))
+      (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).queries
+      (some (Bk (osResidualName (osLvA (osCfgR m ri) j)))))
     (hls : ∀ j < (osCfgR m ri).yrLevel,
       osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LsAtO fs cert κ (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) (osLvA (osCfgR m ri) j).queries
@@ -318,7 +317,7 @@ theorem arm_completeAtO {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : ri
         (fun rets Lout ↦ ∃ b b1 : ℕ,
           rets = [tgt, ofK (addressOfIndex b), ofK (addressOfIndex b1), inn, res] ∧
             Lout = [(b, pt), (b1, pt1)])
-        (osSizesL (osCfgR m ri)) [osIxPtA (osCfgR m ri), osIxPt1A (osCfgR m ri)] fp t ∧
+        (osSizesL (osCfgR m ri)) [osIxPtA, osIxPt1A] fp t ∧
         FlatNodeT name fn (osBodyA (osCfgR m ri))
           (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex ri) ∧ WinEx (osBodyA (osCfgR m ri)) σ ∧
             (∀ c' ∈ ((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
