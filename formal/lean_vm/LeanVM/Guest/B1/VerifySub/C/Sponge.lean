@@ -580,7 +580,8 @@ theorem sp_fpw (H : VsSpongeIn S rd w args) : (List.range 16).map (fun i ↦ ς 
 
 /-- **The ring map's challenges and `λ`'s run.** -/
 theorem sp_maps (H : VsSpongeIn S rd w args) :
-    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1496 13) S.s7.perm := by
+    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1496 13) S.s7.perm ∧
+      (vRun 972 5).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
   have hl := H.hl
   have hb := sp_base H
   have hM := vsMapsT_good (rd := rd) (w := w) hl
@@ -592,11 +593,12 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
   obtain ⟨hr15, hv15, -⟩ := maps_loop (C := fun _ _ _ ↦ True) (rd := rd) (kret := fun _ ↦ True)
     (sp_padRun H) hc 15 (nx := True) (sp_holdsAuto hl hb _
       (fun s hs ↦ vsMapsT_mem s (List.mem_append_left _ (List.mem_append_right _ hs))) (by decide +kernel) trivial)
+  rw [show vsMapPrev 15 = 972 from rfl] at hr15
   have e720 : ς (.n (vsCh 0)) = challengeOf S.ringSt := by
     rw [show vsCh 0 = 720 from rfl, vsg_copy (hM _ (List.mem_append_left _ (List.mem_append_left _
       List.mem_cons_self))), vs_w hl (by decide), H.h719]
     rfl
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, hr15⟩
   · apply List.ext_getElem (by simp [ChildSegs.rchs, vs_squeezeN_length])
     intro i h1 h2
     simp only [List.length_map, List.length_range] at h1
@@ -606,7 +608,6 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
     · rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, hv15 j (by omega)]
   · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun 972 5) (o := 1496) (by simp [vsZeroRate, rateIns])
       (vsLamT_mem _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
-    rw [show vsMapPrev 15 = 972 from rfl] at hr15
     have r := permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map (sp_padRun H), hr15]) p
     have e : S.s7.perm = (⟨((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state, []⟩ : Fs).perm := by
       rw [S.ring_inv.2.2.1.perm, ← vs_fs_eta (vs_squeezeN_pend 15 _ rfl)]
@@ -723,12 +724,12 @@ theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1511) = S.s7.squeeze.1 :=
   have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1496) (.n 1497) 1509 True (fun _ ↦ True)).1
     (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1194) (by decide +kernel) hs)
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
-  exact runOf_challenge (sp_maps H).2 hc
+  exact runOf_challenge (sp_maps H).2.1 hc
 
 /-- **The honest sponge**: on the honest valuation, its runs and challenges are the child's. -/
 theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
-  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
+  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2.1, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
   · rw [H.hs3]
     exact sp_runCells (b := 639) (sp_busRuns H 15 (by omega))
   · rw [← hm.1]; exact sp_ctab H.hl
