@@ -3,7 +3,7 @@
 use crate::field::{E, K, powers};
 use crate::hash::Digest;
 use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
-use crate::multilinear::{eq_eval, log2_strict, multilinear_eval};
+use crate::multilinear::{eq_eval, multilinear_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
 
@@ -90,8 +90,8 @@ fn ext_row(words: &[K]) -> Vec<E> {
         .collect()
 }
 
-fn sample_queries(transcript: &mut Transcript, block_length: u64, count: usize) -> Result<Vec<u64>, VerifierError> {
-    let depth = log2_strict(block_length)?;
+/// `count` positions in a block of `2^depth` rows, `192 / depth` from each challenge.
+fn sample_queries(transcript: &mut Transcript, depth: usize, count: usize) -> Vec<u64> {
     let per_word = 192 / depth;
     let mut result = Vec::with_capacity(count);
     while result.len() < count {
@@ -101,10 +101,10 @@ fn sample_queries(transcript: &mut Transcript, block_length: u64, count: usize) 
             // The `depth` bits at `chunk * depth` of the 192-bit integer, which may straddle two limbs.
             let (limb, shift) = (chunk * depth / 64, chunk * depth % 64);
             let window = (limbs[limb] as u128 | (limbs[limb + 1] as u128) << 64) >> shift;
-            result.push(window as u64 & (block_length - 1));
+            result.push(window as u64 & ((1 << depth) - 1));
         }
     }
-    Ok(result)
+    result
 }
 
 /// The subspace polynomials' normalizers. The subspaces are spanned by powers of x, so every one lies in K.
@@ -184,13 +184,10 @@ fn fold_row(mut values: Vec<E>, alphas: &[E]) -> E {
     values[0]
 }
 
-/// The level's batched query claims, as one weight at `point`.
-///
-/// Each query contributes the novel-basis column weight of doc annex D, Lemma
-/// lem:colweight, `prod_k (1 + p_k (1 + W-hat_k(x_q)))`, scaled by its power of
-/// the level's batching challenge.
-fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], point: &[E]) -> Result<E, VerifierError> {
-    require(point.len() == message_log, VerifierError::InducedBasisDimensions)?;
+/// The level's batched query claims, as one weight at `point`, of `message_log` coordinates: each query's novel-basis
+/// column weight (Annex D, `lem:colweight`), `prod_k (1 + p_k (1 + What_k(x_q)))`, scaled by its power of the level's
+/// batching challenge.
+fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], point: &[E]) -> E {
     let subspace = Subspace::new(message_log);
     let mut total = E::ZERO;
     for (&weight, &query) in query_weights.iter().zip(queries) {
@@ -201,16 +198,15 @@ fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], poin
         }
         total += product;
     }
-    Ok(total)
+    total
 }
 
-type WeightAt = Box<dyn Fn(&[E]) -> Result<E, VerifierError>>;
+type WeightAt = Box<dyn Fn(&[E]) -> E>;
 
 /// One claim glued into the running claim, and the weight it owes back.
 ///
-/// A level's batched queries and its out-of-domain claims differ only in that
-/// weight: both are a power of the level's lambda times a function of the
-/// terminal point, restricted to the level's own message coordinates.
+/// A level's batched queries and its OOD claim differ only in that weight: both are a power of the level's lambda
+/// times a function of the terminal point, restricted to the level's own message coordinates.
 struct GluedClaim {
     scalar: E,         // the power of lambda it was glued with
     fold_start: usize, // how many folds preceded the level
@@ -248,10 +244,9 @@ pub fn verify_whir(
 
         let mu = log_n - folds.len();
         let final_level = level == levels - 1;
-        let block_length = 1 << (mu + level_rate);
-        // Level 0 committed the K witness, one leaf word per lane; every deeper
-        // level a folded E one, three words per lane.
-        // A level-0 leaf is its row behind the zero words of the lanes the commitment leaves out.
+        let depth = mu + level_rate;
+        // Level 0 committed the K witness, one leaf word per lane, its row behind the zero words of the lanes the
+        // commitment leaves out; every deeper level a folded E one, three words per lane.
         let leaf_words = if level == 0 { 1 << fold_count } else { 3 << fold_count };
         let row_words = if level == 0 { lanes } else { leaf_words };
         // The opened rows' lanes in eq_kernel order: level 0's leaf image reversed.
@@ -266,14 +261,13 @@ pub fn verify_whir(
         if final_level {
             let residual = transcript.next_scalars(1 << mu)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
-            let queries = sample_queries(transcript, block_length, config.queries[level])?;
-            let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
+            let queries = sample_queries(transcript, depth, config.queries[level]);
+            let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
             if transcript.checked() {
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
-                    let x = K(query);
                     require(
-                        fold_row(lanes_of(&row), &level_folds) == novel_eval(&residual, &subspace.at(x)),
+                        fold_row(lanes_of(&row), &level_folds) == novel_eval(&residual, &subspace.at(K(query))),
                         VerifierError::WhirFinalQuery,
                     )?;
                 }
@@ -282,13 +276,12 @@ pub fn verify_whir(
             if !transcript.checked() {
                 return Ok(());
             }
-            // Each glued claim is rebound at the terminal point: the folds its
-            // level drew after it was made, then the tail.
+            // Each glued claim is rebound at the terminal point: the folds drawn after it was made, then the tail.
             let point = [&folds[..], &tail].concat();
             let lane_folds = config.folds[0];
             let mut weight = evaluate_basis(&[&point[lane_folds..], &point[..lane_folds]].concat());
             for glued_claim in &glued {
-                weight += glued_claim.scalar * (glued_claim.weight_at)(&point[glued_claim.fold_start..])?;
+                weight += glued_claim.scalar * (glued_claim.weight_at)(&point[glued_claim.fold_start..]);
             }
             let terminal = weight * multilinear_eval(&residual, &tail)?;
             return require(terminal == claim, VerifierError::WhirTerminal);
@@ -299,10 +292,10 @@ pub fn verify_whir(
         let ood_value = transcript.next_scalar()?;
         // The queries and lambda, one message.
         transcript.grind_check(QUERY_GRINDING_BITS)?;
-        let queries = sample_queries(transcript, block_length, config.queries[level])?;
+        let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
+        let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
         let batched: E = words
             .iter()
             .zip(&query_weights)
@@ -313,7 +306,7 @@ pub fn verify_whir(
         glued.push(GluedClaim {
             scalar: lambda,
             fold_start: folds.len(),
-            weight_at: Box::new(move |x| Ok(eq_eval(&ood_point, x))),
+            weight_at: Box::new(move |x| eq_eval(&ood_point, x)),
         });
         let lambda2 = lambda * lambda;
         claim += lambda2 * batched;

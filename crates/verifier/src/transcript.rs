@@ -10,7 +10,7 @@
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
 use crate::merkle::{MerklePath, hash_leaf, hash_pair};
-use crate::multilinear::{log2_strict, poly_eval};
+use crate::multilinear::poly_eval;
 use crate::{VerifierError, require};
 
 const DS_OBSERVE: u64 = 1;
@@ -203,18 +203,17 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// The leaves at `queries` in a tree of `block_length` leaves, authenticated against `root`: each leaf is
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
     /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
-    /// query is below `block_length`, as sampling makes it: a larger one would open the leaf at its residue.
+    /// query is below `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn merkle(
         &mut self,
         root: Digest,
-        block_length: u64,
+        height: usize,
         queries: &[u64],
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let height = log2_strict(block_length)?;
         let mut positions = queries.to_vec();
         positions.sort_unstable();
         positions.dedup();
@@ -349,7 +348,7 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8], checked: bool| {
                     let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
-                    let rows = transcript.merkle(levels[height][0], n, &queries, row_words, leaf_words)?;
+                    let rows = transcript.merkle(levels[height][0], height, &queries, row_words, leaf_words)?;
                     Ok::<_, VerifierError>((rows, transcript.finish()?))
                 };
                 let (rows, read) = open(&proof, true).expect("an honest opening");
@@ -384,7 +383,7 @@ mod tests {
             let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
             proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
             let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
-            transcript.merkle(root, 2, &[q], 2, 3).map(drop)
+            transcript.merkle(root, 1, &[q], 2, 3).map(drop)
         };
         assert_eq!(open(0), Ok(()));
         assert_eq!(open(1), Err(VerifierError::MerkleRootMismatch));
