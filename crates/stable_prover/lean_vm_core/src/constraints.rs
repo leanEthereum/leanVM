@@ -151,8 +151,7 @@ pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F192], ps: &mut ProverState) -> Ve
             .iter()
             .map(|t| {
                 let chi = &chi[..t.tau];
-                let columns: Vec<_> = t.cols.iter().map(|&c| (c, None)).collect();
-                let evals = crate::eq::eq_sums(chi, &columns);
+                let evals = crate::eq::eq_sums(chi, t.cols);
                 for &eval in &evals {
                     ps.add_scalar(eval);
                 }
