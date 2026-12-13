@@ -11,6 +11,7 @@ public import StackOffsetsX64.BodyCalls
 public import StackOffsetsX64.Singleton
 public import StackOffsetsX64.Program
 public import StackOffsetsX64.RunImage
+public import StackOffsetsX64.StockRun
 import StackOffsetsX64.FileRangeBinding
 
 /-!
@@ -90,6 +91,16 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   (`stockSmallCaseRunImageSatisfiable`), which rules out premises that conflict. The data of the cases 3 to 10 and
   the GOT slot of `memcpy` are not among them. `FileRangeBinding` checks that the pinned statements read the file at
   the named ranges.
+- The run from `_start` to the stub's comparison for the cases 0 to 2 (`StackOffsetsX64.StockRun`): under the
+  host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockSmallCaseRunImage`, a selector
+  byte `0`, `1` or `2` and DF clear at `_start`, in an executable with `ProgramWithoutSortAt` and the admission
+  placement, every run from `0x4002f0` reaches `fail` at `0x40050f` or reaches the `repz cmpsq` at `0x4004ea` in
+  `StockCompareReady`: `stack_offsets` returned, the checks of RSP, the sentinels, the capacity, the length and the
+  log size passed, RCX is the case's length, RSI the result's data pointer and RDI the expected offsets pointer, each
+  of those qwords at RSI equals the one at RDI, ZF is set and DF clear (`stockSmallCaseRunFailsOrReachesCompare`, and
+  `stockFileSmallCaseRunFailsOrReachesCompare` for the executable bound to a file's stub bytes); a synthetic file and
+  entry state meet the premises (`stockSmallCaseRunPremisesSatisfiable`). The run stops at the comparison, which
+  Kraken does not model.
 
 ## What is trusted
 
@@ -104,20 +115,18 @@ ownership of the block returned for one entry, which needs the runtime's invaria
 the cursor; a safety property of every prefix of a run, since each theorem states what a run reaches or what a step
 gives; page permissions, which Kraken does not check, and the loader; that the body reaches its calls of `__rust_alloc`
 and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it does after they return, for an
-input of two or more entries, which the production callers pass and which takes the sort; the composition of the entry
-stub with the runs for the empty input and for one entry, whose premises on the memory of `NEXT`, the GOT slot, the
-input word, the result buffer, the stack and the arena, on `k` and on the input word's bound no theorem carries through
-the stub's run (`StockSmallCaseRunImage` gives the first four at `_start`), nor the entry values of the callee-saved
-registers that the checks after the return compare; the composition of its call of `driftsort_main` with the theorems
-about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of
-the sort code after the divide of `drift::sort`; and a stack bound.
+input of two or more entries, which the production callers pass and which takes the sort; the stub's comparison
+`repz cmpsq` at `0x4004ea`, which Kraken does not model, and the `exit` call after it, so no theorem gives the exit
+code; the run from `_start` for the cases 3 to 10; the composition of the body's call of `driftsort_main` with the
+theorems about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the
+rest of the sort code after the divide of `drift::sort`; and a stack bound.
 
 ## Checks
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed
 directives with GNU as and compare them with the linked bytes, and `replay-image-ranges.sh` compares the named ranges
-with `check-image.py`'s. The 80 results that `README.md` presents are pinned below, and `check-all.sh` names each of
+with `check-image.py`'s. The 83 results that `README.md` presents are pinned below, and `check-all.sh` names each of
 them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -491,3 +500,18 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
+
+/-- info: 'StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare
+
+/-- info: 'StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare
+
+/-- info: 'StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable

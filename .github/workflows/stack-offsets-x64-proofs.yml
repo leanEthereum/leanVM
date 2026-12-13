@@ -127,7 +127,10 @@ jobs:
             StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord \
             StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord \
             StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent \
-            StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
+            StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable \
+            StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare \
+            StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare \
+            StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build

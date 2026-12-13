@@ -84,7 +84,7 @@ The stub selects a case by the ASCII offset of its argument from `0` (`:` select
 - An undersized stack (exit 42), the 97-element input over the budget (exit 43) and two lengths out of range (exit 44) are rejected.
 - Eight `break_check` builds of the stub each change one value after the call returns, on the input of length 94: six clear the upper 32 bits of one saved register, one subtracts 8 from the restored stack pointer, one increments the capacity. Each must exit with status 1. A failed mapping call or a wrong offset, length or depth exits with status 2.
 
-The runs record behavior on these inputs only.
+The runs record behavior on these inputs only. In Lean, `StackOffsetsX64.StockRun` proves the runs of the cases 0 to 2 (the inputs `[]`, `[0]` and `[63]`) from `_start` through the checks of the stack pointer, the saved registers, the capacity, the length and the depth, up to the comparison of the offsets (`repz cmpsq`), with equal offsets as its operands. It does not prove their exit status, which the comparison decides and Kraken does not model.
 
 ## The entry ABI of `stack_offsets`
 

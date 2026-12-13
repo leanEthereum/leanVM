@@ -455,7 +455,10 @@ stack_offsets_x64() {
     StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord \
     StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord \
     StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent \
-    StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
+    StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable \
+    StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare \
+    StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare \
+    StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
   replay stack_offsets_x64
 }
 
