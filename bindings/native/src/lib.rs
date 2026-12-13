@@ -71,6 +71,11 @@ unsafe fn bytes<'a>(data: *const u8, len: usize, name: &str) -> Result<&'a [u8],
             "{name} must not be null when its length is non-zero"
         ));
     }
+    if len > isize::MAX as usize {
+        return Err(format!("{name} length overflow"));
+    }
+    // SAFETY: `len` is non-zero and at most `isize::MAX`, `data` is non-null, and the C ABI
+    // requires `data` to point to `len` readable bytes for the duration of the call.
     Ok(std::slice::from_raw_parts(data, len))
 }
 
@@ -79,6 +84,14 @@ unsafe fn array<const N: usize>(
     len: usize,
     name: &str,
 ) -> Result<[u8; N], String> {
+    if len != 0 && data.is_null() {
+        return Err(format!(
+            "{name} must not be null when its length is non-zero"
+        ));
+    }
+    if len != N {
+        return Err(format!("{name} must be exactly {N} bytes, got {len}"));
+    }
     bytes(data, len, name)?
         .try_into()
         .map_err(|_| format!("{name} must be exactly {N} bytes, got {len}"))
@@ -118,14 +131,21 @@ unsafe fn put_handle<T>(out: NonNull<*mut T>, value: T) {
     out.as_ptr().write(Box::into_raw(Box::new(value)));
 }
 
+/// The slot a call returns its buffer in: checked first, since signing or exporting can be slow.
+unsafe fn buffer_slot(out: *mut LpqBuffer) -> Result<NonNull<LpqBuffer>, String> {
+    NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())
+}
+
 /// Writes through the raw pointer, as [`put_handle`] does: the caller's memory may be uninitialized, so no
 /// reference to it is made.
-unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
-    let out =
-        NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
+unsafe fn write_buffer(out: NonNull<LpqBuffer>, value: Vec<u8>) {
     let len = value.len();
     let data = Box::into_raw(value.into_boxed_slice()) as *mut u8;
     out.as_ptr().write(LpqBuffer { data, len });
+}
+
+unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
+    write_buffer(buffer_slot(out)?, value);
     Ok(())
 }
 
@@ -297,13 +317,15 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
+        let out = buffer_slot(out)?;
         let key = handle(key, "secret-key")?;
         let message = array(message, message_len, "message")?;
         let signature = key
             .0
             .sign(&message, leaf_index)
             .map_err(|e| e.to_string())?;
-        put_buffer(out, signature.to_bytes().to_vec())
+        write_buffer(out, signature.to_bytes().to_vec());
+        Ok(())
     })
 }
 
@@ -404,10 +426,12 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_sign(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
+        let out = buffer_slot(out)?;
         let key = handle(key, "secret-key")?;
         let message = array(message, message_len, "message")?;
         let signature = key.0.sign(&message);
-        put_buffer(out, signature.to_bytes().to_vec())
+        write_buffer(out, signature.to_bytes().to_vec());
+        Ok(())
     })
 }
 
@@ -487,6 +511,18 @@ unsafe fn inputs<'a>(
         if children.is_null() {
             return Err("children must not be null when the count is non-zero".to_owned());
         }
+        if child_count > lean_pq::MAX_CHILDREN {
+            return Err(lean_pq::Error::TooManyChildren {
+                count: child_count,
+                max: lean_pq::MAX_CHILDREN,
+            }
+            .to_string());
+        }
+        if !children.is_aligned() {
+            return Err("children pointer must be aligned".to_owned());
+        }
+        // SAFETY: `child_count` is in `1..=MAX_CHILDREN`, `children` is non-null and aligned, and
+        // the C ABI requires `children` to point to `child_count` readable handle pointers.
         std::slice::from_raw_parts(children, child_count)
             .iter()
             .map(|&child| handle(child, "aggregate").map(|child| &child.0))
@@ -767,11 +803,13 @@ pub unsafe extern "C" fn lpq_vrf_key_proof(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
+        let out = buffer_slot(out)?;
         let proof = handle(key, "VRF key")?
             .0
             .proof(slot)
             .map_err(|e| e.to_string())?;
-        put_buffer(out, proof.as_flattened().to_vec())
+        write_buffer(out, proof.as_flattened().to_vec());
+        Ok(())
     })
 }
 
@@ -790,13 +828,16 @@ pub unsafe extern "C" fn lpq_vrf_verify(
 ) -> c_int {
     ffi(|| {
         let root = array(root, root_len, "root")?;
-        let proof = bytes(proof, proof_len, "proof")?;
-        if proof.len() != vrf::PROOF_LEN {
+        if proof_len != 0 && proof.is_null() {
+            return Err("proof must not be null when its length is non-zero".to_owned());
+        }
+        if proof_len != vrf::PROOF_LEN {
             return Err(format!(
                 "proof must be exactly {} bytes, got {proof_len}",
                 vrf::PROOF_LEN
             ));
         }
+        let proof = bytes(proof, proof_len, "proof")?;
         let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
         let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())

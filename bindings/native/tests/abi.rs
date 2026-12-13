@@ -512,6 +512,366 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
     }
 }
 
+#[test]
+fn native_abi_rejects_malformed_pointers_and_lengths() {
+    let byte = 0x5au8;
+    let dummy_ptr: *const u8 = &byte;
+    let over_isize = (isize::MAX as usize) + 1;
+    let valid_pk = [0u8; lean_pq::PUBLIC_KEY_LEN];
+    let valid_msg = [0u8; lean_pq::MESSAGE_LEN];
+    let valid_xmss_sig = [0u8; lean_pq::xmss::SIGNATURE_LEN];
+    let valid_sphincs_sig = [0u8; lean_pq::sphincs::SIGNATURE_LEN];
+    let valid_vrf_root = [0u8; lean_pq::vrf::VALUE_LEN];
+    let valid_vrf_proof = [0u8; lean_pq::vrf::PROOF_LEN];
+
+    unsafe {
+        // 1. Lengths exceeding `isize::MAX` with a non-null pointer must return `LPQ_ERROR`,
+        // never trigger a `slice::from_raw_parts` precondition panic (`LPQ_PANIC`) or UB.
+        for bad_len in [over_isize, usize::MAX] {
+            let mut xmss_key = ptr::null_mut();
+            assert_eq!(
+                lpq_xmss_secret_key_from_bytes(dummy_ptr, bad_len, &mut xmss_key),
+                ERROR
+            );
+            assert!(xmss_key.is_null());
+            assert_eq!(
+                lpq_xmss_secret_key_from_seed_pruned(dummy_ptr, bad_len, 0, 0, &mut xmss_key),
+                ERROR
+            );
+            assert!(xmss_key.is_null());
+            assert_eq!(
+                lpq_xmss_verify(
+                    dummy_ptr,
+                    bad_len,
+                    valid_msg.as_ptr(),
+                    valid_msg.len(),
+                    valid_xmss_sig.as_ptr(),
+                    valid_xmss_sig.len(),
+                ),
+                ERROR
+            );
+            assert_eq!(
+                lpq_xmss_verify(
+                    valid_pk.as_ptr(),
+                    valid_pk.len(),
+                    dummy_ptr,
+                    bad_len,
+                    valid_xmss_sig.as_ptr(),
+                    valid_xmss_sig.len(),
+                ),
+                ERROR
+            );
+            assert_eq!(
+                lpq_xmss_verify(
+                    valid_pk.as_ptr(),
+                    valid_pk.len(),
+                    valid_msg.as_ptr(),
+                    valid_msg.len(),
+                    dummy_ptr,
+                    bad_len,
+                ),
+                ERROR
+            );
+
+            let mut sphincs_key = ptr::null_mut();
+            assert_eq!(
+                lpq_sphincs_secret_key_from_seed(dummy_ptr, bad_len, &mut sphincs_key),
+                ERROR
+            );
+            assert!(sphincs_key.is_null());
+            assert_eq!(
+                lpq_sphincs_secret_key_from_bytes(dummy_ptr, bad_len, &mut sphincs_key),
+                ERROR
+            );
+            assert!(sphincs_key.is_null());
+            assert_eq!(
+                lpq_sphincs_verify(
+                    dummy_ptr,
+                    bad_len,
+                    valid_msg.as_ptr(),
+                    valid_msg.len(),
+                    valid_sphincs_sig.as_ptr(),
+                    valid_sphincs_sig.len(),
+                ),
+                ERROR
+            );
+
+            let mut vrf_key = ptr::null_mut();
+            assert_eq!(
+                lpq_vrf_key_from_seed(dummy_ptr, bad_len, &mut vrf_key),
+                ERROR
+            );
+            assert!(vrf_key.is_null());
+            assert_eq!(
+                lpq_vrf_key_from_seed_pruned(dummy_ptr, bad_len, 0, 0, &mut vrf_key),
+                ERROR
+            );
+            assert!(vrf_key.is_null());
+            assert_eq!(
+                lpq_vrf_verify(
+                    dummy_ptr,
+                    bad_len,
+                    0,
+                    valid_vrf_proof.as_ptr(),
+                    valid_vrf_proof.len(),
+                ),
+                ERROR
+            );
+            assert_eq!(
+                lpq_vrf_verify(
+                    valid_vrf_root.as_ptr(),
+                    valid_vrf_root.len(),
+                    0,
+                    dummy_ptr,
+                    bad_len,
+                ),
+                ERROR
+            );
+
+            let mut aggregate = ptr::null_mut();
+            assert_eq!(
+                lpq_aggregate_from_bytes(
+                    dummy_ptr,
+                    bad_len,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    &mut aggregate,
+                ),
+                ERROR
+            );
+            assert!(aggregate.is_null());
+        }
+
+        // 2. Record counts whose byte length stays within `usize::MAX` but exceeds `isize::MAX`.
+        let xmss_record_len =
+            lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
+        let sphincs_record_len =
+            lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::sphincs::SIGNATURE_LEN;
+        let claim_record_len = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN;
+        let mut aggregate = ptr::null_mut();
+        assert_eq!(
+            lpq_aggregate_create(
+                ptr::null(),
+                0,
+                dummy_ptr,
+                (isize::MAX as usize / xmss_record_len) + 1,
+                ptr::null(),
+                0,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_create(
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                dummy_ptr,
+                (isize::MAX as usize / sphincs_record_len) + 1,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_from_bytes(
+                ptr::null(),
+                0,
+                dummy_ptr,
+                (isize::MAX as usize / claim_record_len) + 1,
+                ptr::null(),
+                0,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_create_only(
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                dummy_ptr,
+                (isize::MAX as usize / claim_record_len) + 1,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert!(aggregate.is_null());
+
+        // 3. `child_count > MAX_CHILDREN` (including `isize::MAX` overflow) must reject before
+        // forming a slice over `children`.
+        let null_child: *mut AggregateHandle = ptr::null_mut();
+        let child_overflow =
+            (isize::MAX as usize / std::mem::size_of::<*mut AggregateHandle>()) + 1;
+        for bad_children in [lean_pq::MAX_CHILDREN + 1, child_overflow, usize::MAX] {
+            assert_eq!(
+                lpq_aggregate_create(
+                    &null_child,
+                    bad_children,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    &mut aggregate,
+                ),
+                ERROR
+            );
+            assert_eq!(
+                lpq_aggregate_create_only(
+                    &null_child,
+                    bad_children,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
+                    &mut aggregate,
+                ),
+                ERROR
+            );
+            assert!(aggregate.is_null());
+        }
+        // An unaligned non-null `children` pointer must reject before forming a pointer slice.
+        let unaligned_children = ([0u8; 16].as_ptr().add(1)) as *const *mut AggregateHandle;
+        assert_eq!(
+            lpq_aggregate_create(
+                unaligned_children,
+                1,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert!(aggregate.is_null());
+
+        // 4. Null handles, null output slots, and null non-zero buffers return `LPQ_ERROR`.
+        let mut buf = LpqBuffer::default();
+        assert_eq!(
+            lpq_xmss_secret_key_to_bytes(ptr::null_mut(), &mut buf),
+            ERROR
+        );
+        assert_eq!(
+            lpq_xmss_secret_key_public_key(ptr::null_mut(), &mut buf),
+            ERROR
+        );
+        assert_eq!(
+            lpq_xmss_secret_key_sign(
+                ptr::null_mut(),
+                valid_msg.as_ptr(),
+                valid_msg.len(),
+                0,
+                &mut buf,
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_xmss_secret_key_sign(
+                ptr::null_mut(),
+                valid_msg.as_ptr(),
+                valid_msg.len(),
+                0,
+                ptr::null_mut(),
+            ),
+            ERROR
+        );
+        assert_eq!(lpq_sphincs_secret_key_generate(ptr::null_mut()), ERROR);
+        assert_eq!(
+            lpq_sphincs_secret_key_sign(
+                ptr::null_mut(),
+                valid_msg.as_ptr(),
+                valid_msg.len(),
+                ptr::null_mut(),
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_vrf_key_from_seed(valid_pk.as_ptr(), 32, ptr::null_mut()),
+            ERROR
+        );
+        assert_eq!(
+            lpq_vrf_key_proof(ptr::null_mut(), 0, ptr::null_mut()),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_create(
+                ptr::null(),
+                1,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                &mut aggregate
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_from_bytes(
+                ptr::null(),
+                1,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                &mut aggregate
+            ),
+            ERROR
+        );
+        assert_eq!(
+            lpq_aggregate_from_bytes(
+                valid_pk.as_ptr(),
+                valid_pk.len(),
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                &mut aggregate,
+            ),
+            ERROR
+        );
+        assert!(aggregate.is_null());
+
+        // 5. Null output buffer on signing fails before running signing work.
+        let mut xmss_key = ptr::null_mut();
+        assert_eq!(
+            lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 0, 0, &mut xmss_key),
+            OK
+        );
+        assert_eq!(
+            lpq_xmss_secret_key_sign(
+                xmss_key,
+                valid_msg.as_ptr(),
+                valid_msg.len(),
+                0,
+                ptr::null_mut(),
+            ),
+            ERROR
+        );
+        let mut first = 0u32;
+        assert_eq!(
+            lpq_xmss_secret_key_leaf_indices(xmss_key, &mut first, ptr::null_mut()),
+            ERROR
+        );
+        assert_eq!(
+            lpq_xmss_secret_key_leaf_indices(xmss_key, ptr::null_mut(), &mut first),
+            ERROR
+        );
+        lpq_xmss_secret_key_destroy(xmss_key);
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
