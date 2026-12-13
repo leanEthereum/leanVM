@@ -165,7 +165,7 @@ def arg_bound(k, x):
 # counted within a ratio of its subtree's words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`):
 # order, Lean name. Its words bound at `τ <= 28` (`vkBound`, the most at `τ = 26`): its frame, its buffers, its
 # callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
-RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + 431 + 56627}
+RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + 431 + 56699}
 RATIOV = {'verify_keccak': (1, 'Vk')}
 
 # a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)

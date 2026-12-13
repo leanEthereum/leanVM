@@ -40,9 +40,9 @@ structure LayerW (first : ℕ) (rd : Reader) (S : KeccakState) (cur out iota : E
   hprod : ReadsAt rd cur prod
   hproj : projectedOf c prod + iota * sumE c.mu = c.value
   hmuOut : ∀ i < 16, LoadHolds rd out (6 + i)
-    ((keccakInstanceWeights (layerSq (plainStart first S w) prod).1).getD i 0)
+    ((keccakInstanceWeights (layerPt (plainStart first S w) prod)).getD i 0)
   hkapOut : LoadHolds rd out 1
-    (sumE (keccakInstanceWeights (layerSq (plainStart first S w) prod).1))
+    (sumE (keccakInstanceWeights (layerPt (plainStart first S w) prod)))
   pt : E
   msgsP : List (E × E)
   chs : List E
@@ -52,7 +52,7 @@ structure LayerW (first : ℕ) (rd : Reader) (S : KeccakState) (cur out iota : E
   hchL : chs.length = c.point.length
   vL : E
   SL : KeccakState
-  hpack : packRunF c.point msgsP (polyEval prod (layerSq (plainStart first S w) prod).1)
+  hpack : packRunF c.point msgsP (polyEval prod (layerPt (plainStart first S w) prod))
     (layerSq (plainStart first S w) prod).2 = ((vL, chs), ⟨SL, []⟩)
   msgs : List (E × E × E)
   hmsgsL : msgs.length = keccakLocalBits
@@ -69,8 +69,8 @@ structure LayerW (first : ℕ) (rd : Reader) (S : KeccakState) (cur out iota : E
   t2 : E
   ht : ReadsAt rd (cur * gen ^ (productBits + 2 * c.point.length + 33)) [t0, t1, t2]
   hfin : dot ((eqKernel locPt).take keccakBits) c.weights *
-    (sumE (keccakInstanceWeights (layerSq (plainStart first S w) prod).1) * t0 +
-      (sumE (keccakInstanceWeights (layerSq (plainStart first S w) prod).1) + t1) * t2) = vR
+    (sumE (keccakInstanceWeights (layerPt (plainStart first S w) prod)) * t0 +
+      (sumE (keccakInstanceWeights (layerPt (plainStart first S w) prod)) + t1) * t2) = vR
   beta : E
   SB : KeccakState
   hbeta : ((⟨SR, []⟩ : Fs).absorbAll [t0, t1, t2] dsObserve).squeeze = (beta, ⟨SB, []⟩)

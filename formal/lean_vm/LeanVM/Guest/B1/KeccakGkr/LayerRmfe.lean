@@ -404,8 +404,8 @@ def rmfeStores : List ℕ :=
 /-- The sum of the embeddings, as a mask. -/
 def embedXor : ℕ := embedLit.foldl (· ^^^ ·) 0
 
-/-- The block's offsets in `keccak_layer`'s two specializations: `127` (`__L0`), `142` (`__L1`). -/
-def LayOff (o : ℕ) : Prop := o = 346 ∨ o = 348
+/-- The block's offsets in `keccak_layer`'s two specializations: `352` (`__L1`), `354` (`__L0`). -/
+def LayOff (o : ℕ) : Prop := o = 352 ∨ o = 354
 
 /-- The block's masks, checked. -/
 def rmfeCheck (o : ℕ) : Bool :=

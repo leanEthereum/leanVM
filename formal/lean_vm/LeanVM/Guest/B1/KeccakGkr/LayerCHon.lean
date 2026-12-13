@@ -16,7 +16,7 @@ import Mathlib.Data.List.GetD
 
 `LayerData`: the sponge's state the layer starts from, the waiting word, the claim, and the
 transcript (the product, the pack rounds' and the position rounds' messages, `t`). From them, on
-the run `verifyKeccakLayer` makes (`layerSq`, `layerPack`, `layerLocal`, `layerBeta`,
+the run `verifyKeccakLayer` makes (`layerSq`, `layerPt`, `layerPack`, `layerLocal`, `layerBeta`,
 `layerClaim`):
 
 * `run k`: the first `k` pack rounds (`packRunF`); `recWords cur ptr`: the round records' buffer,
@@ -60,7 +60,7 @@ def s0 : Fs := plainStart first D.S D.w0
 def y : ℕ := D.c.point.length
 
 /-- `s`. -/
-def sv : E := (layerSq (D.s0 first) D.product).1
+def sv : E := layerPt (D.s0 first) D.product
 
 /-- The state after `s`. -/
 def stS : KeccakState := (layerSq (D.s0 first) D.product).2.state

@@ -17,7 +17,7 @@ import LeanVM.Protocol.Compile.Prog
 # A layer on the carried sponge
 
 The specification's layer (`verifyKeccakLayer`) reads the product polynomial, checks the
-projection, samples `s`, runs the pack rounds (`keccakPackRounds`) and the eleven rounds over the
+projection, samples `s`'s challenge, runs the pack rounds (`keccakPackRounds`) and the eleven rounds over the
 bit position (`sumcheck _ 4`), reads `t`, checks the final claim and samples `β`. On the sponge the
 guest carries (`Fs`, `RunsTo`, `Common/Run`):
 
@@ -151,14 +151,17 @@ def projectedOf (c : KeccakClaim) (product : List E) : E :=
     sumE ((List.zip c.mu rmfeProject).filterMap fun (m, mask) ↦
       if mask.testBit b then some m else none) * product.getD b 0)
 
-/-- The squeeze after the product: `s`, and the sponge. -/
+/-- The squeeze after the product: `s`'s challenge, and the sponge. -/
 def layerSq (s0 : Fs) (product : List E) : E × Fs :=
   (s0.absorbAll product dsObserve).squeeze
+
+/-- The point `s`, `keccakLayerPoint` of the challenge. -/
+def layerPt (s0 : Fs) (product : List E) : E := keccakLayerPoint (layerSq s0 product).1
 
 /-- The pack rounds from the product's value at `s`. -/
 def layerPack (c : KeccakClaim) (s0 : Fs) (product : List E) (packMsgs : List (E × E)) :
     (E × List E) × Fs :=
-  packRunF c.point packMsgs (polyEval product (layerSq s0 product).1) (layerSq s0 product).2
+  packRunF c.point packMsgs (polyEval product (layerPt s0 product)) (layerSq s0 product).2
 
 /-- The rounds over the bit position. -/
 def layerLocal (c : KeccakClaim) (s0 : Fs) (product : List E) (packMsgs : List (E × E))
@@ -173,7 +176,7 @@ def layerBeta (c : KeccakClaim) (s0 : Fs) (product : List E) (packMsgs : List (E
 /-- The final check of a layer. -/
 def LayerFinal (c : KeccakClaim) (s0 : Fs) (product : List E) (packMsgs : List (E × E))
     (localMsgs : List (E × E × E)) (t : E × E × E) : Prop :=
-  let kappa := sumE (keccakInstanceWeights (layerSq s0 product).1)
+  let kappa := sumE (keccakInstanceWeights (layerPt s0 product))
   dot ((eqKernel (layerLocal c s0 product packMsgs localMsgs).1.1).take keccakBits)
         c.weights * (kappa * t.1 + (kappa + t.2.1) * t.2.2) =
     (layerLocal c s0 product packMsgs localMsgs).1.2
@@ -183,7 +186,7 @@ def layerClaim (c : KeccakClaim) (s0 : Fs) (product : List E) (packMsgs : List (
     (localMsgs : List (E × E × E)) (t : E × E × E) : KeccakClaim :=
   let beta := (layerBeta c s0 product packMsgs localMsgs t).1
   let eq := eqKernel (layerLocal c s0 product packMsgs localMsgs).1.1
-  ⟨t.1 + beta * (t.2.1 + beta * t.2.2), keccakInstanceWeights (layerSq s0 product).1,
+  ⟨t.1 + beta * (t.2.1 + beta * t.2.2), keccakInstanceWeights (layerPt s0 product),
     (layerPack c s0 product packMsgs).1.2,
     keccakLinearTranspose ((List.range keccakBits).map fun j ↦
       eq.getD j 0 + beta * (eq.getD (keccakAlong j 4) 0 + beta * eq.getD (keccakAlong j 3) 0))⟩
@@ -205,7 +208,7 @@ theorem layer_runsTo (logSteps step : ℕ) (c : KeccakClaim) (s0 : Fs) (product 
   have r1 : RunsTo (VerifierProgram.readScalars productBits) s0 product product (s0.absorbAll product dsObserve) :=
     hp ▸ runsTo_readN s0 product
   have r2 := runsTo_sampleE (s0.absorbAll product dsObserve)
-  have r3 := runsTo_packRounds c.point packMsgs (polyEval product (layerSq s0 product).1)
+  have r3 := runsTo_packRounds c.point packMsgs (polyEval product (layerPt s0 product))
     (layerSq s0 product).2 hpm
   have r4 := runsTo_sumcheck4 localMsgs (layerPack c s0 product packMsgs).1.1
     (layerPack c s0 product packMsgs).2

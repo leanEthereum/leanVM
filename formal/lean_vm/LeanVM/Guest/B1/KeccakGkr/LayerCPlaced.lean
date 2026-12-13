@@ -113,10 +113,10 @@ noncomputable def layerKids (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D :
 
 /-- **The oracle**: the buffers' bases and the frame runs' addresses. -/
 noncomputable def layerW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D : LayerData) (first fp i : ℕ) : E :=
-  if i = layOff first + 1003 then ptr (fp + fs (layerName first))
-  else if i = layOff first + 1004 then ptr (fp + fs (layerName first) + D.y)
-  else if i = layOff first + 1005 then ptr (sRunAt cert first fp)
-  else if i = layOff first + 1027 then ptr (fp + fs (layerName first) + D.y + 33)
+  if i = layOff first + 1009 then ptr (fp + fs (layerName first))
+  else if i = layOff first + 1010 then ptr (fp + fs (layerName first) + D.y)
+  else if i = layOff first + 1011 then ptr (sRunAt cert first fp)
+  else if i = layOff first + 1033 then ptr (fp + fs (layerName first) + D.y + 33)
   else if i = tW first + 29 then ptr (fp + fs (layerName first) + D.y + 44)
   else if i = topV (tW first + 17) + 3 then ptr (fp + fs (layerName first) + D.y + 69)
   else if i = topV (tW first + 17) + 305 then ptr (layRunAt cert first fp)
@@ -125,7 +125,7 @@ noncomputable def layerW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D : La
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem layer_idx {first : ℕ} (hf : first < 2) :
-    layOff first ≤ 15 ∧ layOff first + 1664 < tW first ∧ tW first + 29 < topV (tW first + 17) := by
+    layOff first ≤ 15 ∧ layOff first + 1670 < tW first ∧ tW first + 29 < topV (tW first + 17) := by
   interval_cases first <;> exact ⟨by decide, by decide +kernel, by decide +kernel⟩
 
 set_option hygiene false in
@@ -139,16 +139,16 @@ local macro "layerW_tac" : tactic => `(tactic| (
   split_ifs <;> first | omega | rfl))
 
 theorem layerW_1003 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1003) = ptr (fp + fs (layerName first)) := by layerW_tac
+    layerW fs cert D first fp (layOff first + 1009) = ptr (fp + fs (layerName first)) := by layerW_tac
 
 theorem layerW_1004 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1004) = ptr (fp + fs (layerName first) + D.y) := by layerW_tac
+    layerW fs cert D first fp (layOff first + 1010) = ptr (fp + fs (layerName first) + D.y) := by layerW_tac
 
 theorem layerW_1005 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1005) = ptr (sRunAt cert first fp) := by layerW_tac
+    layerW fs cert D first fp (layOff first + 1011) = ptr (sRunAt cert first fp) := by layerW_tac
 
 theorem layerW_1027 {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1027) = ptr (fp + fs (layerName first) + D.y + 33) := by layerW_tac
+    layerW fs cert D first fp (layOff first + 1033) = ptr (fp + fs (layerName first) + D.y + 33) := by layerW_tac
 
 theorem layerW_Lanes {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (tW first + 29) = ptr (fp + fs (layerName first) + D.y + 44) := by layerW_tac
@@ -269,7 +269,7 @@ theorem alloc_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre
     | _ => simp [Main.Stmt.allocSz] at hsx
   | _ => simp [Main.Stmt.allocSz] at hsx
 
-theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + 1005)) (vRun (layOff first + 813) 13)) ∈
+theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + 1011)) (vRun (layOff first + 813) 13)) ∈
     layerPre first := by
   simp [layerPre, packSetupT, addrT]
 
@@ -344,7 +344,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   have hxl := LayerData.xs_length hpl hpm hlm
   have hbody' : fn.body = layerPre first ⧺ [.ret (layerVs first)] := hbody.trans (layerT_pre first)
   -- the frame runs fit and lie apart
-  have mS : Stmt.atom (.frameAddr (.n (layOff first + 1005)) (vRun (layOff first + 813) 13)) ∈ fn.body := by
+  have mS : Stmt.atom (.frameAddr (.n (layOff first + 1011)) (vRun (layOff first + 813) 13)) ∈ fn.body := by
     rw [hbody']; exact List.mem_append_left _ s_run_mem
   have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 17) + 305)) (vRun (tW first + 9) 13)) ∈ fn.body := by
     rw [hbody']; exact List.mem_append_left _ beta_run_mem
@@ -609,11 +609,11 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     have hGpre : ∀ s ∈ layerPre first, GoodS rd (layerSt first) (layerW fs cert D first fp) σ s :=
       fun s hs ↦ hG s (by rw [layerT_pre]; exact List.mem_append_left _ hs)
     have ga := alloc_good hGpre
-    have ga1003 : σ (.n (layOff first + 1003)) = layerW fs cert D first fp (layOff first + 1003) :=
+    have ga1003 : σ (.n (layOff first + 1009)) = layerW fs cert D first fp (layOff first + 1009) :=
       ga _ (by rw [halloc]; exact List.mem_cons_self)
-    have ga1004 : σ (.n (layOff first + 1004)) = layerW fs cert D first fp (layOff first + 1004) :=
+    have ga1004 : σ (.n (layOff first + 1010)) = layerW fs cert D first fp (layOff first + 1010) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    have ga1027 : σ (.n (layOff first + 1027)) = layerW fs cert D first fp (layOff first + 1027) :=
+    have ga1027 : σ (.n (layOff first + 1033)) = layerW fs cert D first fp (layOff first + 1033) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     have gaLan : σ (.n (tW first + 29)) = layerW fs cert D first fp (tW first + 29) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -621,7 +621,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     have gaFl : σ (.n (topV (tW first + 17) + 3)) = layerW fs cert D first fp (topV (tW first + 17) + 3) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
-    have g1005 : σ (.n (layOff first + 1005)) = layerW fs cert D first fp (layOff first + 1005) :=
+    have g1005 : σ (.n (layOff first + 1011)) = layerW fs cert D first fp (layOff first + 1011) :=
       hGpre _ s_run_mem
     have gBeta : σ (.n (topV (tW first + 17) + 305)) =
         layerW fs cert D first fp (topV (tW first + 17) + 305) := hGpre _ beta_run_mem
@@ -667,21 +667,21 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     · -- the calls
       unfold flatCalls
       rw [layerPre_callSF hf σ]
-      have h8 : σ (.n (layOff first + 1014)) = (gen ^ (D.y / 8)) ^ 8 := by
+      have h8 : σ (.n (layOff first + 1020)) = (gen ^ (D.y / 8)) ^ 8 := by
         rw [← a5]; exact gen_pow_eight_of _ _ _ _ e1012 e1013 e1014
-      have h8' : σ (.n (layOff first + 1018)) = (gen ^ (D.y / 8)) ^ 8 := by
+      have h8' : σ (.n (layOff first + 1024)) = (gen ^ (D.y / 8)) ^ 8 := by
         rw [← a5]; exact gen_pow_eight_of _ _ _ _ e1016 e1017 e1018
       refine ⟨rfl, ?_, fun ht ↦ ⟨?_, ?_⟩, rfl, ?_, fun ht ↦ ⟨?_, ?_⟩, trivial⟩
-      · show decide (σ (.n (layOff first + 1009)) ≠ 0) = _
+      · show decide (σ (.n (layOff first + 1015)) ≠ 0) = _
         rw [e1009, e1008, word_one, a5]
-      · show [σ (.n (layOff first + 1010)), σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 1004)),
-          σ (.n (layOff first + 1002)), σ (.n (layOff first + 1003))] = _
+      · show [σ (.n (layOff first + 1016)), σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 1010)),
+          σ (.n (layOff first + 1008)), σ (.n (layOff first + 1009))] = _
         rw [e1010, word_one, a5, ga1004, w1004, v1002, h2, ga1003, w1003]
       · exact ((ho1 ht).1).symm
-      · show decide (σ (.n (layOff first + 1021)) ≠ 0) = _
+      · show decide (σ (.n (layOff first + 1027)) ≠ 0) = _
         rw [e1021, e1020, word_one, a6]
-      · show [σ (.n (layOff first + 1022)), σ (.n (valf% «keccak_layer» "rem_g")), σ (.n (layOff first + 1011)),
-          σ (.n (layOff first + 1015)), σ (.n (layOff first + 1019))] = _
+      · show [σ (.n (layOff first + 1028)), σ (.n (valf% «keccak_layer» "rem_g")), σ (.n (layOff first + 1017)),
+          σ (.n (layOff first + 1021)), σ (.n (layOff first + 1025))] = _
         rw [e1022, word_one, a6, e1011, ga1004, w1004, a5, e1015, v1002, h2, h8, e1019, ga1003, w1003, h8']
       · exact ((ho2 ht).1).symm
     · -- the loads

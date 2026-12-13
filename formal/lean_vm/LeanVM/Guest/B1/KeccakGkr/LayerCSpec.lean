@@ -32,14 +32,14 @@ open LeanVM.Guest.B1.Fwd
 first record, the local point, the next claim's value, point, local point, lanes and flips. -/
 def layerSt (first : ℕ) : List Atom :=
   (List.range 16).map (fun i ↦
-    Atom.load (.n (layOff first + 346 + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
-  [Atom.load (.n (layOff first + 909)) (.n 8) 1,
-    .load (.n (layOff first + 1005)) (.n (layOff first + 1004)) 0,
-    .load (.n (layOff first + 1007)) (.n (layOff first + 1004)) 11,
-    .load (.n (layOff first + 1001)) (.n (layOff first + 1004)) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (layOff first + 1079 + 55 * i)) (.n (layOff first + 1027)) i) ++
+    Atom.load (.n (layOff first + 352 + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
+  [Atom.load (.n (layOff first + 915)) (.n 8) 1,
+    .load (.n (layOff first + 1011)) (.n (layOff first + 1010)) 0,
+    .load (.n (layOff first + 1013)) (.n (layOff first + 1010)) 11,
+    .load (.n (layOff first + 1007)) (.n (layOff first + 1010)) 22] ++
+  (List.range 11).map (fun i ↦ Atom.load (.n (layOff first + 1085 + 55 * i)) (.n (layOff first + 1033)) i) ++
   [Atom.load (.n (weightEnd first (layOff first) + 28)) (.n 8) 0,
-    .load (.n (layOff first + 1003)) (.n 8) 2, .load (.n (layOff first + 1027)) (.n 8) 4] ++
+    .load (.n (layOff first + 1009)) (.n 8) 2, .load (.n (layOff first + 1033)) (.n 8) 4] ++
   (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (layOff first) + 33 + 4 * i))
     (.n (weightEnd first (layOff first) + 29)) i) ++
   [Atom.load (.n (weightEnd first (layOff first) + 29)) (.n 8) 3] ++
