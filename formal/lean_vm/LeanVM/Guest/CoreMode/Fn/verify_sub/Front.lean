@@ -30,9 +30,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The words of the bus after its GKR walk: the memory's two, the two finals, the bytecode's
+/-- The words of the bus after its GKR walk: the memory's three, the two finals, the bytecode's
 share. -/
-def busRestReads : ℕ := 4 + (1 + busBits * Child.roundReads 3 + 1)
+def busRestReads : ℕ := 5 + (1 + busBits * Child.roundReads 3 + 1)
 
 end
 
@@ -87,12 +87,14 @@ theorem runId_reads {α : Type} : ∀ {p : VerifierProgram α} {n : ℕ} {Q : α
     simp only [runId, runTyped] at h
     split at h
     next x0 x1 xs hs _ =>
-      have := ih hp.2 h
-      have hn := hp.1
-      rw [hs]
-      dsimp only at this
-      simp only [List.length_cons]
-      omega
+      split at h
+      · have := ih hp.2 h
+        have hn := hp.1
+        rw [hs]
+        dsimp only at this
+        simp only [List.length_cons]
+        omega
+      · cases h
     next => cases h
   | query i ps k ih =>
     intro n Q hp s r h
@@ -133,7 +135,7 @@ theorem reads_busRest (ev : List K → List E → E → VerifierProgram Unit)
     (beta : E) (point treeValues : List E) :
     Child.Reads (Tables.busRest ev layout weights beta point treeValues) busRestReads fun _ ↦ True := by
   unfold Tables.busRest
-  refine Child.Reads.seq (Child.Reads.readN 2) (fun _ _ ↦ Child.Reads.seq Child.Reads.readE (fun _ _ ↦
+  refine Child.Reads.seq (Child.Reads.readN 3) (fun _ _ ↦ Child.Reads.seq Child.Reads.readE (fun _ _ ↦
     Child.Reads.seq Child.Reads.readE (fun _ _ ↦
       Child.Reads.seq (Child.reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_
   · obtain ⟨share, bytecodePoint, value⟩ := r
@@ -143,11 +145,8 @@ theorem reads_busRest (ev : List K → List E → E → VerifierProgram Unit)
 /-- The table phase on heights of at most `30`. -/
 theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (bus : BusResult) :
     Child.Reads (tablePhaseClaims layout bus) Child.tableReads fun _ ↦ True := by
-  unfold tablePhaseClaims
-  exact Child.Reads.seq (Child.Reads.grindP _) (fun _ _ ↦
-    Child.Reads.seq Child.Reads.sampleE (fun _ _ ↦ Child.Reads.seq
-      (Child.reads_tableSumcheck _ _ _ _ _ _ hh) (fun _ _ ↦ trivial) (by unfold Child.tableReads; omega))
-      (by unfold Child.tableReads; omega))
+  exact Child.Reads.seq Child.Reads.sampleE (fun _ _ ↦ Child.Reads.seq
+    (Child.reads_tableSumcheck _ _ _ _ _ _ hh) (fun _ _ ↦ trivial) (by unfold Child.tableReads; omega))
     (by unfold Child.tableReads; omega)
 
 /-- **The tables' segment**: the bus after its GKR walk, the table phase, the public input's

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Common.KeyTrie
 import LeanVM.Guest.B1.VerifySub.Body
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
+public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Data.List.GetD
@@ -27,8 +28,8 @@ stream's first eleven words, the words of the buffers the body reads (`dims_g`, 
 squares at the push blocks, the two returned states' capacities, the claims, `zeta`, `bc_point`), the
 words of those it stores into, as the body's own values (`table_rows`, `kappa_base`, `fp_w`, `idx_tab`,
 the ring map's challenges, `c_table`, the deferred claim's cells), the three frame runs, the callees'
-powers of `g` (the rate, the memory's log, the stack's log, the bus depth) and the top limbs of
-the words each permutation reads.
+powers of `g` (the rate, the memory's log, the stack's log, the bus depth) and the zero top limbs of
+the words the permutations read that no earlier atom computes (`vsKecBase`).
 
 `vsSidePieces`: the atoms of the body whose side condition is not automatic, but the `KECCAK`s;
 `vs_sideHolds` proves each, and each `KECCAK` from its zero value slots. `vs_dispOk`: the two
@@ -155,9 +156,9 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   ws : List E
   hws : ∀ k < 11, LoadHolds rd (w 25) k (ws.getD k 0)
   hrows : ∀ i < 6, LoadHolds rd (w 26) i (ws.getD (i + 1) 0)
-  /-- Every permutation of the body reads `KECCAK` cells: their top limbs zero. -/
-  hktop : ∀ ins outs f, Stmt.atom (.keccak ins outs f) ∈ vsCPre →
-    ∀ v ∈ ins.take 13, (vsσ rd w args v).limb 2 = 0
+  /-- The digests' halves and the root's halves are `KECCAK` cells. -/
+  hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0
+  hroot : (ws.getD 8 0).limb 2 = 0 ∧ (ws.getD 9 0).limb 2 = 0
   /-- The rate and the memory's log, as `g_power_of_word` returns them. -/
   rate : ℕ
   logMem : ℕ
@@ -192,8 +193,8 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   hfr3 : ReadsAt rd (w 2102) ((List.range 13).map fun k ↦ vsσ rd w args (.n (1496 + k)))
   /-- `fp_w`; the capacities of the states `squeeze_point_from` and `verify_keccak` return. -/
   hfpw : ReadsAt rd (w 398) ((List.range 16).map fun i ↦ vsσ rd w args (.n (vsFpwV i)))
-  hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 361) (8 + j) v
-  hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 717) (8 + j) v
+  hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 361) (8 + j) v ∧ v.limb 2 = 0
+  hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 717) (8 + j) v ∧ v.limb 2 = 0
   /-- `idx_tab`, the ring map's challenges and `c_table`. -/
   hidx : ReadsAt rd (w 662) ((List.range 34).map fun t ↦ word (vsIdxWords.getD t 0) 0)
   hmaps : ReadsAt rd (w 981) ((List.range 16).map fun i ↦ vsσ rd w args (.n (vsCh i)))
@@ -320,11 +321,11 @@ theorem vsSP_fresh_holds (D : VsSecData rd w args) :
     exact vs_ld_new hg hS (v := v) (by rw [vs_pushP D.hl hb, vs_kbV D _ (hsrc b hb), vs_p4 D.hl]; exact hv)
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hj
-    obtain ⟨v, hv⟩ := D.hst1 j hj
+    obtain ⟨v, hv, -⟩ := D.hst1 j hj
     exact vs_ld_new hg hS (v := v) (by rw [pw (by decide)]; exact hv)
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hj
-    obtain ⟨v, hv⟩ := D.hst2 j hj
+    obtain ⟨v, hv, -⟩ := D.hst2 j hj
     exact vs_ld_new hg hS (v := v) (by rw [pw (by decide)]; exact hv)
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hi
@@ -445,53 +446,121 @@ theorem vsSPfa_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPfa, a.Holds rd ς
   · exact vs_fa_holds (by rw [vs_w D.hl (by decide)]; exact D.hfr2)
   · exact vs_fa_holds (by rw [vs_w D.hl (by decide)]; exact D.hfr3)
 
-theorem vsSPpk_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by
+theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by
   intro a ha hs
   obtain ⟨k, hk, rfl⟩ := List.mem_map.1 ha
   rw [List.mem_range] at hk
   have hh : ∀ k < 9, stmtsEqb [.atom (.hint (.limbs (.n (vsPkX k)) [.n (vsPkV k)]))]
       ((vsCPre.drop (vsPkPos k)).take 1) = true := by decide +kernel
-  have hg := vs_goodL (rd := rd) (w := w) D.hl (hh k hk) _ List.mem_cons_self
+  have hg := vs_goodL (rd := rd) (w := w) hl (hh k hk) _ List.mem_cons_self
   simp only [GoodS, Good] at hg
   have e := hg 0 (by simp)
   simp only [List.getElem_cons_zero, limbAt, show 0 < 3 by decide, ↓reduceDIte] at e
-  refine holds_of_good (S := vsSL) (w := w) (vs_goodS (rd := rd) (w := w) D.hl hs) ?_
+  refine holds_of_good (S := vsSL) (w := w) (vs_goodS (rd := rd) (w := w) hl hs) ?_
   simp only [Fwd.Side]
   rw [e]
   exact ⟨ofK_isInK _, ofK_isInK _⟩
 
-/-- **Every `KECCAK` of the body holds**: its outputs are computed, its value slots read zero, its
-thirteen state cells `KECCAK` cells. -/
-theorem vs_keccakHolds (hl : args.length = 6) {ins outs : List V} {f : KeccakFlags}
-    (hs : Stmt.atom (.keccak ins outs f) ∈ vsCPre) (ht : ∀ v ∈ ins.take 13, (ς v).limb 2 = 0) :
-    (Atom.keccak ins outs f).Holds rd ς := by
-  have h := List.all_eq_true.mp vs_kshape _ hs
-  simp only [vsKShapeB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hf, ho⟩, hd⟩ := h
-  subst hf
-  have hz8 : ins.drop 13 = zeroSlots 8 := hd
-  have hlen : ins.length = 17 := by
-    have := congrArg List.length hz8
-    simp only [List.length_drop, zeroSlots, List.length_cons, List.length_nil] at this
-    omega
-  obtain ⟨ins0, rfl⟩ : ∃ ins0, ins = ins0 ++ zeroSlots 8 :=
-    ⟨ins.take 13, by rw [← hz8, List.take_append_drop]⟩
-  have h0 : ins0.length = 13 := by
-    simp only [List.length_append, zeroSlots, List.length_cons, List.length_nil] at hlen
-    omega
-  refine keccakA_complete (S := vsSL) (w := w) h0 ho (vs_goodS hl hs) (vs_zero hl) fun v hv ↦ ht v ?_
-  rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
-  exact hv
+/-- The words the permutations read that no earlier atom computes: the digests' halves, the announced
+words' and the out-of-domain value's packed cells, the root's halves, the two loaded states' cells. -/
+def vsKecBase : List ℕ :=
+  [0, 1, 2, 3, 33, 42, 51, 60, 82, 91, 100, 109, 328, 331, 368, 371, 372, 373, 374, 375, 721, 722, 723,
+    724, 725]
+
+/-- **Every permutation of the body reads `vsKecBase` or what earlier atoms compute from it.** -/
+theorem vs_kecChain : kecChainB 8 vsKecBase (atomsL vsCPre) = true := by decide +kernel
+
+/-- **Every `KECCAK` of the body holds** once `vsKecBase`'s words are `KECCAK` cells: the evaluator
+computes each permutation's outputs, which are cells in turn. -/
+theorem vs_keccakHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0)
+    {ins outs : List V} {f : KeccakFlags} (hs : Stmt.atom (.keccak ins outs f) ∈ vsCPre) :
+    (Atom.keccak ins outs f).Holds rd ς :=
+  kecChain_holds (S := vsSL) (w := w) (fun _ ↦ rfl) (vs_zero hl) _ _ vs_kecChain hb
+    (fun _ ha ↦ vs_goodS hl (mem_atomsL.1 ha)) ins outs f (mem_atomsL.2 hs)
 
 /-- **A permutation of the body holds its output run**: the cells of `permOf` of the thirteen words it
-reads, `KECCAK` cells, on the honest valuation of any memory and oracle. -/
-theorem vs_permRun (hl : args.length = 6) {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
-    {n : ℕ} (hs : stmtsEqb [permA ins outs 8] ((vsCPre.drop n).take 1) = true)
-    (ht : ∀ v ∈ ins, (ς v).limb 2 = 0) :
+reads, on the honest valuation of a memory and an oracle making `vsKecBase`'s words `KECCAK` cells. -/
+theorem vs_permRun (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0) {ins outs : List V}
+    (hi : ins.length = 13) (ho : outs.length = 13) {n : ℕ}
+    (hs : stmtsEqb [permA ins outs 8] ((vsCPre.drop n).take 1) = true) :
     RunOf ς outs (permOf (ins.map ς)) := by
   have hm : permA ins outs 8 ∈ vsCPre := vs_mem_slice hs List.mem_cons_self
-  have h := keccakA_complete (rd := rd) (S := vsSL) (w := w) hi ho (vs_goodS (rd := rd) (w := w) hl hm) (vs_zero hl) ht
-  exact runOf_of_holds ho ((holds_keccak_permA hi ho (vs_zero hl)).1 h).2
+  exact runOf_of_holds ho ((holds_keccak_permA hi ho (vs_zero hl)).1 (vs_keccakHolds hl hb hm)).2
+
+/-- The positions of the packed words' `fs_pack` blocks. -/
+def vsPackPos (k : ℕ) : ℕ := [11, 21, 32, 43, 55, 66, 77, 88, 325].getD k 0
+
+theorem vs_packAt : ∀ k < 9, stmtsEqb (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve)
+    ((vsCPre.drop (vsPackPos k)).take (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve).length) = true ∧
+    vsPkX k - 2 < vsPkX k - 1 := by decide +kernel
+
+theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (371 + j) 361 (8 + j)] ((vsCPre.drop (334 + j)).take 1) = true ∧
+    Atom.load (.n (371 + j)) (.n 361) (8 + j) ∉ vsSL := by decide +kernel
+
+theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (721 + j) 717 (8 + j)] ((vsCPre.drop (518 + j)).take 1) = true ∧
+    Atom.load (.n (721 + j)) (.n 717) (8 + j) ∉ vsSL := by decide +kernel
+
+/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation, from the digests' halves, the
+root's halves and the loaded states' cells. -/
+theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w 25) 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w 25) 9 v ∧ v.limb 2 = 0)
+    (hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 361) (8 + j) v ∧ v.limb 2 = 0)
+    (hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 717) (8 + j) v ∧ v.limb 2 = 0) :
+    ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
+  have hpk : ∀ k < 9, (ς (.n (vsPkX k + 4))).limb 2 = 0 := fun k hk ↦ by
+    obtain ⟨h1, h2⟩ := vs_packAt k hk
+    have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
+    have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
+    rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
+  have hst : ∀ {p b n j : ℕ}, j < 5 → (∃ v, LoadHolds rd (w p) (8 + j) v ∧ v.limb 2 = 0) →
+      p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
+      Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → (ς (.n (b + j))).limb 2 = 0 := by
+    intro p b n j hj ⟨v, hv, hz⟩ hw hpos hS
+    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, rdAt_of_load hv]
+    exact hz
+  have h1 : ∀ j < 5, (ς (.n (371 + j))).limb 2 = 0 := fun j hj ↦
+    hst hj (hst1 j hj) (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
+  have h2 : ∀ j < 5, (ς (.n (721 + j))).limb 2 = 0 := fun j hj ↦
+    hst hj (hst2 j hj) (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
+  have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
+    rintro k (rfl | rfl)
+    · obtain ⟨v, hv, hz⟩ := h8; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
+    · obtain ⟨v, hv, hz⟩ := h9; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
+  have ha : ∀ i < 4, (ς (.n i)).limb 2 = 0 := fun i hi ↦ by
+    rw [vsC_param hl (by omega)]; exact hargs i hi
+  intro v hv
+  simp only [vsKecBase, List.mem_cons, List.not_mem_nil, or_false] at hv
+  rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ha 0 (by omega)
+  · exact ha 1 (by omega)
+  · exact ha 2 (by omega)
+  · exact ha 3 (by omega)
+  · exact hpk 0 (by omega)
+  · exact hpk 1 (by omega)
+  · exact hpk 2 (by omega)
+  · exact hpk 3 (by omega)
+  · exact hpk 4 (by omega)
+  · exact hpk 5 (by omega)
+  · exact hpk 6 (by omega)
+  · exact hpk 7 (by omega)
+  · exact hr 8 (Or.inl rfl)
+  · exact hr 9 (Or.inr rfl)
+  · exact hpk 8 (by omega)
+  · exact h1 0 (by omega)
+  · exact h1 1 (by omega)
+  · exact h1 2 (by omega)
+  · exact h1 3 (by omega)
+  · exact h1 4 (by omega)
+  · exact h2 0 (by omega)
+  · exact h2 1 (by omega)
+  · exact h2 2 (by omega)
+  · exact h2 3 (by omega)
+  · exact h2 4 (by omega)
+
+/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation of `VsSecData`. -/
+theorem vs_base (D : VsSecData rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 :=
+  vs_baseOf D.hl D.hargs ⟨_, D.hws 8 (by omega), D.hroot.1⟩ ⟨_, D.hws 9 (by omega), D.hroot.2⟩ D.hst1 D.hst2
 
 set_option maxRecDepth 8000 in
 /-- **Every atom needing a side condition holds.** -/
@@ -522,9 +591,9 @@ theorem vs_sideHolds (D : VsSecData rd w args) :
     · exact vsSP_fresh_holds D a (by simp [ha]) hs
     · exact vsSPout_holds D a ha
     · exact vsSPfa_holds D a ha
-    · exact vsSPpk_holds D a ha hs
+    · exact vsSPpk_holds D.hl a ha hs
   · cases a with
-    | keccak ins outs f => exact vs_keccakHolds D.hl hs (D.hktop ins outs f hs)
+    | keccak ins outs f => exact vs_keccakHolds D.hl (vs_base D) hs
     | _ => simp [isKeccakA] at hk
 
 /-! ## The dispatches and the conditional call -/

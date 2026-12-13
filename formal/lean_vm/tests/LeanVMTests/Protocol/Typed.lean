@@ -213,16 +213,16 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [13, 13, 7, 14, 14, 128, 4, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 15, 14, 128, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their constraints' widths are checked below. The memory and bytecode
 -- blocks' (the ensemble's last two components) are decided here, in one kernel evaluation:
 example :
-    -- the count columns are `count_columns()`: the memory block's finalize count is its column `3`
-    -- (after the word's two limbs and the address), the bytecode block's its column `1`;
+    -- the count columns are `count_columns()`: the memory block's finalize count is its column `4`
+    -- (after the word's three limbs and the address), the bytecode block's its column `1`;
     (components.drop 6).map
-        (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) = [[3], [1]] ∧
+        (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) = [[4], [1]] ∧
     -- every message coordinate has syntactic degree at most two;
     ((components.drop 6).all fun c ↦ c.rowOperations.interactions.all fun i ↦
       i.msg.toList.all fun e ↦ e.degreeBound ≤ 2) ∧
@@ -481,14 +481,14 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 8782152, some 0, some 4390912]
+  [some 4194304, some 4259840, some 4325376, some 4390912, some 9044328, some 0]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 4245984, some 4194304, some 4245988]
+  [some 0, some 262144, some 524288, some 786432, some 5032448, some 4980736]
 
 /-! ### Admissible sizes -/
 
@@ -499,16 +499,18 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard decide (Sizes.Admissible prog4 ⟨1, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
 #guard !decide (Sizes.Admissible prog4 ⟨31, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
 #guard !decide (Sizes.Admissible prog4 ⟨16, by decide, ![2 ^ 30 + 1, 8, 1, 1, 1, 1]⟩)
-#guard decide (Sizes.Admissible prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard !decide (Sizes.Admissible prog4 ⟨29, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard leanIsaμ prog4 ⟨29, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
+#guard decide (Sizes.Admissible prog4 ⟨27, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard !decide (Sizes.Admissible prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard leanIsaμ prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
 #guard (List.range 6).map (fun ρ ↦ decide (validRate ρ)) = [false, true, true, true, true, false]
 
 /-! ### The public lines, the bus, the Keccak region -/
 
-#guard ((publicLines prog4 s₁ ⟨![1, 2, 3, 4]⟩).toList.map fun l ↦
-    (l.col == memCol 0, l.col == memCol 1, l.cell0, l.cell1, l.sent)) =
-  [(true, false, 1, 3, false), (false, true, 2, 4, false)]
+#guard ((publicLines prog4 s₁ ⟨![K.ofLane 1, K.ofLane 2, K.ofLane 3, K.ofLane 4]⟩).toList.map
+    fun l ↦ (l.col == memCol 0, l.col == memCol 1, l.col == memCol 2, l.cell0.lane, l.cell1.lane,
+      l.sent)) =
+  [(true, false, false, 1, 3, false), (false, true, false, 2, 4, false),
+    (false, false, true, 0, 0, false)]
 
 -- In the kernel, which reads the blocks' sizes and sides alone (the compiled code would build their
 -- index columns, `2^16` powers of `g`).
@@ -599,7 +601,7 @@ def s₂ : Sizes := ⟨18, by decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 
 -- Every lane, at the rows `0` and `2^k` and the last: each bit of the row index.
 #guard (List.finRange 25).all fun l ↦
   ((List.finRange (2 ^ s₂.τ 5)).filter fun x ↦ (0 :: 511 :: (List.range 9).map (2 ^ ·)).contains x.val).all
-    fun x ↦ (boolIndex ((layout prog4 s₂).extend (inCol l) (boolVec x))).val == 4194304 + 512 * l.val + x.val
+    fun x ↦ (boolIndex ((layout prog4 s₂).extend (inCol l) (boolVec x))).val == 4980736 + 512 * l.val + x.val
 
 end LeanVMTests.Protocol.LeanIsaSound
 
@@ -623,7 +625,7 @@ example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
       completenessError fuel :=
   completenessRom hv hbudget hρ hfuel
 
-example : completenessError (2 ^ 35) ≤ (2 : ENNReal)⁻¹ ^ 257 := completenessError_le
+example : completenessError (2 ^ 25) ≤ (2 : ENNReal)⁻¹ ^ 257 := completenessError_le
 
 /-- info: 'LeanVM.completenessRom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms completenessRom
@@ -662,14 +664,14 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
     Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted = true ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ValidExecution z.program z.input t] ≤
-      (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 125 +
+      (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 128 +
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13776 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `12767 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13776 * 2 ^ 30 := rfl
+example : verifierPermCalls = 12767 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1283,13 +1285,13 @@ open scoped ENNReal
 theorem fixed (h : GuestProverCompleteVcv) {c : GuestChoice} (hc : c.Valid) :
     Pr{let accepted ← runWithRandomPermutation (proveAndVerify queryPermutation guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35)))}[
+        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25)))}[
         accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hexp : guestCompletenessExperimentVcv (pure c) =
       (fun v ↦ (c, v)) <$> runWithRandomPermutation
         (proveAndVerify queryPermutation guestProgram
           (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))) := by
+          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25))) := by
     unfold guestCompletenessExperimentVcv runWithRandomPermutation
     rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
       Functor.map_map, Functor.map_map]
@@ -1350,21 +1352,21 @@ namespace LeanVMTests.Parameters.Whir
 
 open LeanVM.Parameters.Whir
 
-/-- `(55, 32, 23, 18, 15, 14)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
-once and then by one per level, and two variables remain. -/
+/-- `(56, 32, 23, 18, 15, 12)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
+per level, and two variables remain. -/
 example : ladder 28 4 =
-    some [⟨6, 4, 55⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 14⟩] := by
+    some [⟨6, 4, 56⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
   decide
 
-/-- `(230, 60, 42)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
+/-- `(223, 56, 30)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
 rate exponent 1, level 1 four at exponent `1 + 6 - 3 = 4`; six variables after level 1 are more
 than five, so a third level folds four more, and two remain. -/
-example : ladder 16 1 = some [⟨6, 1, 230⟩, ⟨4, 4, 60⟩, ⟨4, 7, 42⟩] := by decide
+example : ladder 16 1 = some [⟨6, 1, 223⟩, ⟨4, 4, 56⟩, ⟨4, 7, 30⟩] := by decide
 
-/-- `(55, 32, 23, 18, 16, 14)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
+/-- `(57, 33, 23, 18, 15, 12)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
 variables remain. -/
 example : ladder 30 4 =
-    some [⟨6, 4, 55⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 16⟩, ⟨4, 19, 14⟩] := by
+    some [⟨6, 4, 57⟩, ⟨4, 7, 33⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
   decide
 
 /-! ### Outside the window -/
@@ -1383,8 +1385,8 @@ example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := b
 
 /-- With the initial domain reduction applied as the subsequent one (one bit), level 1 would sit
 at exponent `1 + 6 - 1 = 6`; with no reduction at all, at `7`. The pinned ladder has `4`. -/
-example : ladder 16 1 ≠ some [⟨6, 1, 230⟩, ⟨4, 6, 60⟩, ⟨4, 9, 42⟩] ∧
-    ladder 16 1 ≠ some [⟨6, 1, 230⟩, ⟨4, 7, 60⟩, ⟨4, 11, 42⟩] := by decide
+example : ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 6, 56⟩, ⟨4, 9, 30⟩] ∧
+    ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 7, 56⟩, ⟨4, 11, 30⟩] := by decide
 
 end LeanVMTests.Parameters.Whir
 
@@ -1402,7 +1404,7 @@ end LeanVMTests.Parameters.Whir
   list digests below), and for the batching transcript's seed (`batchSeed`), computed by an
   independent transcription of `FiatShamirState` (`crates/fiat_shamir/src/lib.rs` at leanVM
   `4af2cdddd7cd41b9df2cc7e123e314a91b0b4462`).
-* `batch` on no children is inhabited, at the least nonce that passes its proof of work; the outer
+* `batch` on no children is inhabited; the outer
   verifier's membership challenge (`membershipChallengeOf`) of a root is not zero.
 * The Rust vectors (`NodeVectors.lean`, written by `scripts/guest-export` from the deployed
   `crates/aggregation/src/` at the guest's shape, `bytecode_vars = 23`): the
@@ -1529,12 +1531,8 @@ bakes as `AGG_SEED_*`. -/
   0xc99f802c9aef9edd, 0xd2dc01646a279b0e, 0x5d0c9da7c6a96b8d, 0x971016a864ec6d1a,
   0x92ef5eb709b9fa89, 0x02359fac99c1f265]
 
-/- No children: the empty sumcheck closes on the zero claim, at the nonce `0`, which passes the
-proof of work (`batchLambdaGrindBits` is `2`). -/
-#guard (batch 0 [] ⟨E.ofLimbs (K.ofBits 0) 0, [], 0⟩).isSome
-
--- Mutation: the nonces `1` to `3` fail the proof of work.
-#guard (List.range 3).all fun n ↦ (batch 0 [] ⟨E.ofLimbs (K.ofBits (n + 1)) 0, [], 0⟩).isNone
+/- No children: the empty sumcheck closes on the zero claim. -/
+#guard (batch 0 [] ⟨[], 0⟩).isSome
 
 /-! ### The Rust vectors -/
 

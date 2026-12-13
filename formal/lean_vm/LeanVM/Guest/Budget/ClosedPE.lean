@@ -328,8 +328,8 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
     (B2C.cnt_le_weight_arm B2C.xmssArmC B2C.xmssArmC_spec) l5C ccS vsCnt
     fun _ _ _ _ hl op _ _ _ _ _ hv hb hT =>
       l5_honest_weight_le op hl (fun _ hc _ _ _ _ hP hv hb => by
-        obtain ⟨-, h20, h30, d, hd, hF⟩ := hP hc
-        exact vs_weight_le_deployed op h20 h30 hd hF hv hb) hv hb hT
+        obtain ⟨-, h20, h30, hF⟩ := hP hc
+        exact vs_weight_le_deployed op h20 h30 hF hv hb) hv hb hT
 
 /-- **The children's loop, every node exact**: `MainExactHyp`'s field still open, at the deployed instance. -/
 def MainExactHypL5 : Prop :=

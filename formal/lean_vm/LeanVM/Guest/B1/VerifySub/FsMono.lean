@@ -52,7 +52,6 @@ theorem vs_namesA_eq {μ : ℕ} (r : ℕ) (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
     vsNamesA μ fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName μ)
       fn_idx% «check_opening_terminal» = vsNames μ r := by
   simp only [vsNamesA, vsNames, spfName_getD h1 h2]
-  rfl
 
 section
 variable {fs : FnId → ℕ} (W : VsWordsOs fs) {Bvk μ r τ : ℕ} {b : ℕ → ℕ}

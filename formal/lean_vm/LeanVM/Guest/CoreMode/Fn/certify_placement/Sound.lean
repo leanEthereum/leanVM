@@ -177,7 +177,7 @@ theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_p
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = 155 := rfl
+  have eK : cpRK 1 = 157 := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]
