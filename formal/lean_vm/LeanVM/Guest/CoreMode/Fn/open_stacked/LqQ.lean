@@ -128,7 +128,7 @@ theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
   rw [VerifySub.vsTailT] at h
   simp only [holdsList_append, VerifySub.vsTabsT, Stmt.HoldsList, Stmt.Holds, VerifySub.vsMul, VerifySub.vsConst,
     Atom.Holds] at h
-  obtain ⟨-, -, -, c, m, -⟩ := h
+  obtain ⟨-, c, m, -⟩ := h
   rw [m, c, VerifySub.vsWinWord_eq]
 
 variable {r : Ref}
@@ -178,7 +178,7 @@ theorem osQ_step (hr : r.Ok) :
     rw [VerifySub.vsT_split, holdsList_append] at h
     obtain ⟨-, -, -, h⟩ := VerifySub.vsHeadT_holds h
     rw [holdsList_append] at h
-    obtain ⟨-, -, -, h⟩ := VerifySub.vsReadsT_holds h
+    obtain ⟨-, -, -, -, h⟩ := VerifySub.vsReadsT_holds h
     rw [holdsList_append] at h
     obtain ⟨lir, -, hl1, hl4, -, h50, -⟩ :=
       VerifySub.vsSizesT_holds (by omega) r.img rfl (fun _ _ _ h ↦ Res.KidRel.rel h) h

@@ -332,7 +332,7 @@ theorem oqM_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rw [(loop1A_calls _ _).2 x fs a r h]; exact level0Rows_ne p hp)
           (fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h) hA
         have hc2 : oqC p.2.2.2.base = 2 := by rw [hb1]; rfl
-        obtain ⟨⟨r0, s0, -, -, h0⟩, ⟨r1, s1, -, -, h1⟩⟩ := oqIter1_sound hκ (L := r.img) rfl hb1
+        obtain ⟨h0, h1⟩ := oqIter1_sound hκ (L := r.img) rfl hb1
           (hf6 hb1) hpd hpd24 hcd8 hn1
           (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
@@ -341,7 +341,7 @@ theorem oqM_step (hr : r.Ok) :
         rw [hc2, pow_two, ← mul_assoc] at hL
         have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 2) (by decide)
           (W := fun m ↦ (oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD m default)
-          (fun m hm ↦ by interval_cases m; exacts [⟨r0, s0, h0⟩, ⟨r1, s1, h1⟩]) hL hsl
+          (fun m hm ↦ by interval_cases m; exacts [h0, h1]) hL hsl
           (by show LoadHolds _ _ _ (eOfNat ((oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD 1 default).1)
               rw [oqIterOf_fst1 hb1]; exact hrec) hbp
         refine ⟨p0, p1, p3, p4, ?_⟩
