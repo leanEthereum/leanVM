@@ -44,11 +44,6 @@ theorem tailWords_seg : ∀ (pairs : List (E × E)) (j : ℕ), j < pairs.length 
     rw [show 2 * (j + 1) = 2 + 2 * j by ring, ← List.drop_drop, List.drop_left' (by simp)]
     exact this
 
-theorem tailWords_length (pairs : List (E × E)) : (tailWords pairs).length = 2 * pairs.length := by
-  induction pairs with
-  | nil => rfl
-  | cons p rest ih => simp only [tailWords, List.flatMap_cons, List.length_append] at ih ⊢; simp [ih]; ring
-
 /-- The rounds' state, a fold of `tailState`. -/
 theorem tailRun_st : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
     (tailRun pairs S cl).2.2 = pairs.foldl tailState S
@@ -60,7 +55,7 @@ theorem tailRun_st : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
 theorem osRndStA_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :
     osRndStA pairs S (j + 1) = tailState (osRndStA pairs S j) (pairs.getD j (0, 0)) := by
   simp only [osRndStA, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.foldl_append,
-    List.foldl_cons, List.foldl_nil, List.getD_eq_getElem _ _ hj]
+    List.foldl_cons, List.foldl_nil, List.getD_eq_getElem?_getD, Option.getD_some]
 
 /-- The OOD point from a state: the halves' permutation's challenge, then its squeezes. -/
 theorem oodPt_succ (S : KeccakState) (x0 x1 : E) (m : ℕ) :
@@ -193,6 +188,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
   have hLp : (h.L l).pairs = pairs := by unfold LvAt.pairs; rw [hd]
   have hLnw : (h.L l).nw = W' := by unfold LvAt.nw; rw [hd]
   have hWp : W.pairs = pairs := hLp
+  have hpl' : pairs.length = (h.c.levels.getD l default).folds := hLp ▸ hpl
   have hxa : h.xsAt l = (h.L l).xs := by
     simp only [OsHD.xsAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
   have hca : h.SAt l = (h.L l).S := by
@@ -226,7 +222,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
   have r2 : ReadsAt rd (cu * gen ^ (2 * pairs.length)) [W'.x0, W'.x1, W'.y0, W'.nq] := by
     have := segR hrdx hsuf (k := 2 * pairs.length) (m := 4) (by omega)
     have e : (((h.L l).xs.drop (2 * pairs.length)).take 4) = [W'.x0, W'.x1, W'.y0, W'.nq] := by
-      rw [hxs', ← htw, List.drop_left, List.take_left' rfl]
+      rw [hxs', ← htw, List.drop_left]; rfl
     rw [e, ← mul_gen_pow_add] at this
     exact this
   -- sizes
@@ -246,7 +242,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
       · obtain ⟨e1, e2⟩ := haR0 h0
         show PtrAt rd' (Sp.mid l).aR _
         rw [e1, ← hca, ← hst, e2]
-        exact hm'.2.2.2.fs0
+        exact hm'.2.2.2.1
       · have := (hsp rd' hm').2.1 h0
         rw [hca] at this
         exact this.ptrAt
@@ -262,17 +258,18 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
       rwa [LvAt.alphas, hLp] at this
   case f_sp1 =>
     intro hne
-    rw [hWp]
+    rw [hWp] at hne ⊢
     have hp0 := List.length_pos_iff.mpr hne
     have := hts (pairs.length - 1) (by rw [hWp]; omega)
-    rw [hWp, Nat.sub_add_cancel hp0, osRndStA, List.take_length,
-      ← tailRun_st pairs _ (h.claimAt l)] at this
-    exact this.ptrAt
+    rw [Nat.sub_add_cancel hp0, osRndStA, hWp, List.take_length, ← tailRun_st pairs _ (h.claimAt l)] at this
+    simpa only [MidW.S1, hWp] using this.ptrAt
   case f_reads =>
     rw [hcur1]
-    simpa [hWd, LvAt.midW, hLnw] using r2
+    simp only [hWd, LvAt.midW, hLnw]
+    exact r2
   case f_top =>
-    simpa [hWd, LvAt.midW, hLnw] using hok.top
+    simp only [hWd, LvAt.midW, hLnw]
+    exact hok.top
   case f_root2 =>
     rw [p3]
     simpa [hWd, LvAt.midW] using h.mid_root2 hS hm hl hR
@@ -304,7 +301,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
     have hqS : (h.L l).qS h.logN = W'.qS (h.L l).F ((h.L l).mu h.logN) := by unfold LvAt.qS; rw [hd]
     rw [hqS]
     have := hok.ok1
-    simp only [LvAt.mu, LvAt.s1, LvAt.F, hLp] at this ⊢
+    simp only [LvAt.mu, LvAt.F, hLp] at this ⊢
     exact grind_lane this
   case f_lp => exact osH_special hH (hNm.2.2.2.2.1 l hln).1 _ _
   case f_q => exact osH_special hH (hNm.2.2.2.2.1 l hln).2 _ _
