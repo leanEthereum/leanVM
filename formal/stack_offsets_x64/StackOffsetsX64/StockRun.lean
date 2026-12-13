@@ -25,7 +25,9 @@ and then took the record's address), the result holds the case's length as its c
 case's expected log size, RCX is the length, RSI the result's data pointer, RDI the case's expected offsets pointer,
 each of the RCX qwords at RSI equals the qword at RDI, ZF is set and DF is clear. The `fail` branch is typed: the
 checks after the return jump to `fail` too, when the length or the log size differs, and no run here takes those
-jumps.
+jumps. At those jumps RBX holds its sentinel and RDI `0x405008`, while every `StockSetupFailed` state with `argc = 2`
+and an accepted byte has RBX = `byte - 48` (`stockSetupFailedRbxSelector`); an `example` below checks that no such
+state has the sentinel in RBX.
 
 The run has four parts:
 
@@ -603,7 +605,9 @@ reaches `fail` at `0x40050f` in a state with `StockSetupFailed`, because `argc` 
 did not return its success value, or has `argc = 2` and reaches the comparison `repz cmpsq` at `0x4004ea` in
 `StockCompareReady` for the selected case: `stack_offsets` returned, the checks of RSP, the sentinels, the capacity,
 the length and the log size passed, and for each of the case's qwords the result's offset at RSI equals the expected
-offset at RDI. No run reaches `fail` from the checks after the return.
+offset at RDI. No run reaches `fail` from the checks after the return: at those jumps RBX holds its sentinel and RDI
+`0x405008`, while every `StockSetupFailed` state with `argc = 2` and an accepted byte has RBX = `byte - 48`
+(`stockSetupFailedRbxSelector`).
 
 The hypotheses: `argcRead`, `argvRead` and `byteRead` are the entry loads of `stockEntryOutcome`; `image` gives the
 bytes of the image that the run reads (`StockSmallCaseRunImage`, which gives `StockEntryImage`); `smallCase` selects
@@ -775,6 +779,15 @@ theorem stockSmallCaseRunPremisesSatisfiable :
   rw [FileRange.slice, show stubRange.offset = 0x2f0 from rfl, show stubRange.length = 555 from rfl,
     stockSmallCaseRunEntryFile, List.append_assoc, List.drop_left' (List.length_replicate ..),
     List.take_left' stockStubBytesLength]
+
+/-- No `StockSetupFailed` state with `argc = 2` and an accepted byte has the sentinel `0x1122334455667788` in RBX,
+which RBX holds at the jumps to `fail` after the return: those jumps are not setup failures. -/
+example (s : MachineData) (argc argv1 : UInt64) (byte : UInt8) (t : MachineState) (two : argc = 2)
+    (digit : CliSelectorByte byte) (sentinel : t.data.regs.rbx = 0x1122334455667788) :
+    ¬ StockSetupFailed s argc argv1 byte t := fun failed => by
+  have small : byte.toNat - 48 < 11 := by have := digit.2; omega
+  have apart : ∀ n < 11, UInt64.ofNat n ≠ 0x1122334455667788 := by decide
+  exact apart _ small ((stockSetupFailedRbxSelector two digit failed).symm.trans sentinel)
 
 example : Eventually (hostSetupStep programTextWithoutSort) (fun t =>
       StockSetupFailed stockSmallCaseRunEntryState 2 0x7f7000000018 0x30 t ∨
