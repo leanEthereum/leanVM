@@ -454,10 +454,7 @@ impl Table for SetTable {
         ctx.col(out, rows, PC, |r| ctx.g_at(r.pc));
         ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
         ctx.col(out, rows, O, |r| ctx.g_at(imm(r).0));
-        ctx.cols(out, rows, K[0], |r| {
-            let k = imm(r).1;
-            k.to_limbs().map(F64)
-        });
+        ctx.cols(out, rows, K[0], |r| imm(r).1.to_limbs().map(F64));
         ctx.col(out, rows, R, |r| ctx.g_at(r.r));
         ctx.col(out, rows, RBC, |r| ctx.g_at(r.bytecode_read));
     }

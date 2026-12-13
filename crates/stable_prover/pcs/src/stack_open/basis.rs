@@ -133,7 +133,10 @@ impl Terms {
     pub(crate) fn project(&self, stack: &[F64]) -> Vec<F192> {
         let (row, n_blocks) = (self.n_terms(), self.n_blocks());
         let (blocks, rest) = stack.as_chunks::<BLOCK>();
-        assert!(rest.is_empty() && blocks.len().is_multiple_of(n_blocks), "the stack is whole lanes");
+        assert!(
+            rest.is_empty() && blocks.len().is_multiple_of(n_blocks),
+            "the stack is whole lanes"
+        );
         let lanes = blocks.len() / n_blocks;
         // Each lane's blocks in ranges, enough tasks to balance the pool.
         let per = n_blocks.div_ceil((8 * parallel::num_threads()).div_ceil(lanes.max(1)));
