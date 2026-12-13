@@ -336,8 +336,11 @@ structure VsSpongeIn {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
 structure VsChain {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (σ : Val) : Prop where
   ood : (List.range 13).map (fun k ↦ σ (.n (343 + k))) = cellsList S.oodSt
+  oodCh : σ (.n 358) = challengeOf S.oodSt
   bus : (List.range 13).map (fun k ↦ σ (.n (639 + k))) = cellsList S.s3.state
+  beta : σ (.n 654) = S.wb.2
   lam : (List.range 13).map (fun k ↦ σ (.n (1496 + k))) = cellsList S.s7.perm
+  lamCh : σ (.n 1511) = S.s7.squeeze.1
   fpw : (List.range 16).map (fun i ↦ σ (.n (vsFpwV i))) = S.wb.1
   maps : (List.range 16).map (fun i ↦ σ (.n (vsCh i))) = S.rchs
   ctab : (List.range 64).map (fun j ↦ σ (.n (vsCtabV j))) =
@@ -354,21 +357,26 @@ theorem sp_head8 : ∀ j < 3, (spHead S).getD (8 + j) 0 = [S.x0, S.x1, S.oodV].g
   rw [spHead, List.getD_append_right _ _ _ _ (by rw [sp_sizeWords_length]; omega), sp_sizeWords_length,
     show 8 + j - 8 = j by omega]
 
+/-- The digests' halves are `KECCAK` cells. -/
+theorem vs_argsLimb {args : List E} {iv pi : Digest256} (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves pi)
+    (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv) : ∀ i < 4, (args.getD i 0).limb 2 = 0 := by
+  intro i hi
+  have h1 := congrArg Prod.fst hpi
+  have h2 := congrArg Prod.snd hpi
+  have h3 := congrArg Prod.fst hiv
+  have h4 := congrArg Prod.snd hiv
+  simp only at h1 h2 h3 h4
+  interval_cases i
+  · rw [h1]; exact (sp_halvesLimb _).1
+  · rw [h2]; exact (sp_halvesLimb _).2
+  · rw [h3]; exact (sp_halvesLimb _).1
+  · rw [h4]; exact (sp_halvesLimb _).2
+
 /-- **The words the permutations read first are `KECCAK` cells**: the digests' halves, the root's, the
 loaded states'. -/
 theorem sp_base (H : VsSpongeIn S rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
-  refine vs_baseOf H.hl (fun i hi ↦ ?_) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
+  refine vs_baseOf H.hl (vs_argsLimb H.hpi H.hiv) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
     (fun j hj ↦ ⟨_, H.h361 j hj, sp_capLimb _ j⟩) (fun j hj ↦ ?_)
-  · have h1 := congrArg Prod.fst H.hpi
-    have h2 := congrArg Prod.snd H.hpi
-    have h3 := congrArg Prod.fst H.hiv
-    have h4 := congrArg Prod.snd H.hiv
-    simp only at h1 h2 h3 h4
-    interval_cases i
-    · rw [h1]; exact (sp_halvesLimb _).1
-    · rw [h2]; exact (sp_halvesLimb _).2
-    · rw [h3]; exact (sp_halvesLimb _).1
-    · rw [h4]; exact (sp_halvesLimb _).2
   · rw [show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]; exact S.hx01.1
   · rw [show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]; exact S.hx01.2
   · obtain ⟨T, -, hP⟩ := H.h717
@@ -546,9 +554,6 @@ theorem sp_fpw (H : VsSpongeIn S rd w args) : (List.range 16).map (fun i ↦ ς 
   have hb := sp_base H
   have hF := vsFpwT_good (rd := rd) (w := w) hl
   rw [S.bus_inv.2.1]
-  have hch : ∀ {r c : ℕ} {T : KeccakState}, RunOf ς (vRun r 13) T →
-      stmtsEqb (challengeT (.n r) (.n (r + 1)) c) ((vsCPre.drop c).take 3) = true → True := fun _ _ ↦ trivial
-  clear hch
   -- the first weight: the out-of-domain value's permutation's challenge
   have h391 : ς (.n 391) = challengeOf S.busSt := by
     have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) _ _ _ True (fun _ ↦ True)).1
@@ -575,7 +580,8 @@ theorem sp_fpw (H : VsSpongeIn S rd w args) : (List.range 16).map (fun i ↦ ς 
 
 /-- **The ring map's challenges and `λ`'s run.** -/
 theorem sp_maps (H : VsSpongeIn S rd w args) :
-    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1496 13) S.s7.perm := by
+    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun 1496 13) S.s7.perm ∧
+      (vRun 972 5).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
   have hl := H.hl
   have hb := sp_base H
   have hM := vsMapsT_good (rd := rd) (w := w) hl
@@ -587,11 +593,12 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
   obtain ⟨hr15, hv15, -⟩ := maps_loop (C := fun _ _ _ ↦ True) (rd := rd) (kret := fun _ ↦ True)
     (sp_padRun H) hc 15 (nx := True) (sp_holdsAuto hl hb _
       (fun s hs ↦ vsMapsT_mem s (List.mem_append_left _ (List.mem_append_right _ hs))) (by decide +kernel) trivial)
+  rw [show vsMapPrev 15 = 972 from rfl] at hr15
   have e720 : ς (.n (vsCh 0)) = challengeOf S.ringSt := by
     rw [show vsCh 0 = 720 from rfl, vsg_copy (hM _ (List.mem_append_left _ (List.mem_append_left _
       List.mem_cons_self))), vs_w hl (by decide), H.h719]
     rfl
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, hr15⟩
   · apply List.ext_getElem (by simp [ChildSegs.rchs, vs_squeezeN_length])
     intro i h1 h2
     simp only [List.length_map, List.length_range] at h1
@@ -601,7 +608,6 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
     · rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, hv15 j (by omega)]
   · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun 972 5) (o := 1496) (by simp [vsZeroRate, rateIns])
       (vsLamT_mem _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
-    rw [show vsMapPrev 15 = 972 from rfl] at hr15
     have r := permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map (sp_padRun H), hr15]) p
     have e : S.s7.perm = (⟨((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state, []⟩ : Fs).perm := by
       rw [S.ring_inv.2.2.1.perm, ← vs_fs_eta (vs_squeezeN_pend 15 _ rfl)]
@@ -698,10 +704,32 @@ theorem sp_ctab (hl : args.length = 6) :
   simp only [Function.comp, hf, zero_add]
   exact sp_ctabV hl p hp b hb
 
+/-- The out-of-domain point's first coordinate is its permutation's challenge. -/
+theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 358) = challengeOf S.oodSt := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 343) (.n 344) 356 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 318) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  exact runOf_challenge (sp_oodRun H) hc
+
+/-- The bus challenges' last is their last permutation's challenge. -/
+theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 654) = S.wb.2 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 639) (.n 640) 652 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 425) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  rw [runOf_challenge (sp_busRuns H 15 (by omega)) hc, S.bus_inv.2.1, squeezeN_succ']
+  rfl
+
+/-- The batching challenge is the batching permutation's challenge. -/
+theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1511) = S.s7.squeeze.1 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1496) (.n 1497) 1509 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1194) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  exact runOf_challenge (sp_maps H).2.1 hc
+
 /-- **The honest sponge**: on the honest valuation, its runs and challenges are the child's. -/
 theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
-  refine ⟨sp_runCells (sp_oodRun H), ?_, sp_runCells hm.2, sp_fpw H, hm.1, ?_⟩
+  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2.1, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
   · rw [H.hs3]
     exact sp_runCells (b := 639) (sp_busRuns H 15 (by omega))
   · rw [← hm.1]; exact sp_ctab H.hl
