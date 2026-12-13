@@ -14,7 +14,7 @@ use primitives::hash::positions::row_positions;
 use primitives::multilinear::{eq_table, interp, poly_eval};
 use primitives::transcript::ProverState;
 use std::mem::MaybeUninit;
-use verifier::keccak::{BITS, LOCAL_BITS, along, linear_transpose};
+use verifier::keccak::{BITS, LOCAL_BITS, along, layer_point, linear_transpose};
 
 use crate::basis::{PolyEval, add_mul};
 use crate::kernels::{GROUP, MIXED, PACKS, SKIP, SkipBlock, TERNARY, embed, mixed_points, products, slot};
@@ -769,11 +769,13 @@ pub fn prove_layer(
     let product: [F192; PRODUCT_BITS] =
         std::array::from_fn(|c| (0..PACKS).map(|q| pack_weights[q] * per_pack[q][c]).sum());
     ps.add_scalars(&product);
-    // `s`: in a proper subfield it has no power basis, which happens with probability about `2^-96`.
-    let s = ps.sample();
+    // `s`, which generates `E`, so it has a power basis.
+    let t = ps.sample();
+    let s = layer_point(verifier::E::new(t.c0, t.c1, t.c2));
+    let s = F192::new(s.c0, s.c1, s.c2);
     let kappa = mu_at(s).iter().sum();
     let mut value = poly_eval(&product, s);
-    let field = PowerField::new(s).expect("an `s` outside every proper subfield has a power basis");
+    let field = PowerField::new(s).expect("a layer's point generates `E` (`verifier::keccak::layer_point`)");
 
     // The packs of a group, from sums of bit-level products. A pack's own sum is its product
     // polynomial at `s`, over both groups of the block.

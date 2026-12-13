@@ -197,6 +197,7 @@ KECCAK_PACK = KECCAK_PACK_PLACEHOLDER
 KECCAK_PACK_LOG = 4
 KECCAK_EMBED_BITS = KECCAK_EMBED_BITS_PLACEHOLDER
 KECCAK_PROD_BITS = KECCAK_PROD_BITS_PLACEHOLDER
+KECCAK_POINT_OFFSET = KECCAK_POINT_OFFSET_PLACEHOLDER
 KECCAK_PROJ_A = KECCAK_PROJ_A_PLACEHOLDER
 KECCAK_PROJ_B = KECCAK_PROJ_B_PLACEHOLDER
 KECCAK_PROJ_OUT = KECCAK_PROJ_OUT_PLACEHOLDER
@@ -3157,7 +3158,9 @@ def keccak_layer(sp, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, strea
     cursor = cursor * GEN ** KECCAK_PROD_BITS
     assert projected + iota * claim[GEN ** KC_KAPPA] == claim[GEN ** KC_VALUE]
     # At a random point a pack is one field element.
-    sp, s = squeeze(sp, rate, (first + KECCAK_PROD_BITS + 3) % 4 + 1)
+    sp, s_t = squeeze(sp, rate, (first + KECCAK_PROD_BITS + 3) % 4 + 1)
+    # The point generates E (verifier::keccak::layer_point).
+    s = (s_t * s_t + s_t + KECCAK_POINT_OFFSET) * Y_INV
     # mu[i] = emb_i(s), each embedding a product of small irreducible factors.
     s_powers = StackBuf(KECCAK_FAC_DEG)
     s_powers[0] = 1
