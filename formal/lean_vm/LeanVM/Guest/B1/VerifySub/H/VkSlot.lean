@@ -75,7 +75,7 @@ theorem kc_hon (hbl : bytecode.length = 2 ^ 23) :
 /-- **`verify_keccak`'s callee on an honest child** within `Bvk`, exact at every node. -/
 theorem vk_kidOk (hbl : bytecode.length = 2 ^ 23) {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ Bvk : ℕ}
     (hvk : VkCompleteAtBKE fs cert κ Bvk) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) :
-    KidOk fs cert κ ((S.kids bs sqE a Q).getD 12 noKid) Bvk ExE := by
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 10 noKid) Bvk ExE := by
   obtain ⟨h9, h24⟩ := S.tau_bounds hbl
   have hkl := S.kPt_length hbl
   obtain ⟨hkw, hsk⟩ := S.kc_hon hbl
@@ -90,12 +90,12 @@ theorem vk_kidOk (hbl : bytecode.length = 2 ^ 23) {fs : FnId → ℕ} {cert : Fn
   refine ⟨fun _ fp ↦ ?_, fun h ↦ nomatch h⟩
   obtain ⟨n, Lown, rets, Lout, hn, ⟨q, hq, hL⟩, hw, hd, hR⟩ :=
     hvk S.τ S.kcSt S.kPt (kcCs S.vtSt) (kcEs S.vtSt) S.xsKk S.kc.2.1 S.kc.2.2 (dot (kcCs S.vtSt) S.kOuts)
-      (dot (kcEs S.vtSt) S.kIns) (ptr (vb bs 1)) S.s6 (stAt (kcRes pv) 0) (S.cK bs) (vb bs 14) (vb bs 15)
-      (vb bs 12) (vb bs 13) (sqE + winTabAt) h9 (by omega) hkl.ge (kcCs_length _) (kcEs_length _)
+      (dot (kcEs S.vtSt) S.kIns) (ptr (vb bs 1)) S.s6 (stAt (kcRes pv) 0) (S.cK bs) (vb bs 13) (vb bs 14)
+      (vb bs 11) (vb bs 12) h9 (by omega) hkl.ge (kcCs_length _) (kcEs_length _)
       ⟨⟨_, _, none⟩, rfl, rfl, rfl⟩ hrk fp
   refine ⟨n, Lown, rets, Lout, hn, ?_, hw, hd, hR⟩
-  show StOut S.s6.perm [] [ptr (S.cK bs) * gen ^ S.xsKk.length] rets Lout
-  exact ⟨q, S.s6.perm, rfl, by rw [hq]; rfl, by rw [hL]; exact List.mem_singleton_self _⟩
+  show StOut S.s6.perm [] [ptr (S.cK bs) * gen ^ S.xsKk.length, S.s6.squeeze.1] rets Lout
+  exact ⟨q, S.s6.squeeze.2.state, rfl, by rw [hq]; rfl, by rw [hL]; exact List.mem_singleton_self _⟩
 
 end ChildSegs
 

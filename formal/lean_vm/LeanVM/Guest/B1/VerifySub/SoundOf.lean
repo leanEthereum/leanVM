@@ -206,8 +206,8 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
     {L : Layout} {lir : ℕ} {xs0 : List E} {s1 : Fs}
     (h1 : RunsTo (readAnnouncedSizes bytecode) s0 xs0 (L, lir) s1)
     {level : Whir.Level} {rest : List Whir.Level}
-    (hcfg : Whir.ladder L.stackLog lir = some (level :: rest)) (x0 x1 : E)
-    {xsO : List E} {ood : StackClaim} {s2 : Fs}
+    (hcfg : Whir.ladder L.stackLog lir = some (level :: rest)) (x0 x1 : E) (hx0 : x0.limb 2 = 0)
+    (hx1 : x1.limb 2 = 0) {xsO : List E} {ood : StackClaim} {s2 : Fs}
     (h2 : RunsTo (readOod L.stackLog) ((s1.absorb x0 dsObserve).absorb x1 dsObserve) xsO ood s2)
     (hd : busDepth L < 64)
     {xsB : List E} {wb : List E × E} {s3 : Fs}
@@ -244,7 +244,7 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
         () ((s1.absorb x0 dsObserve).absorb x1 dsObserve)
         [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] := by
       rw [commitStack_eq _ hcfg]
-      exact runsWith_commitP s1 x0 x1 _ _ _ []
+      exact runsWith_commitP s1 x0 x1 hx0 hx1 _ _ _ []
     refine RunsWith.bind' (RunsTo.withRoots h1 []) ?_
     refine RunsWith.bind' hc ?_
     refine RunsWith.bind' (RunsTo.withRoots h2 _) ?_
@@ -554,7 +554,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   rw [← F.hwords] at h1
   obtain ⟨st', hacc', hst'⟩ := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n 701)⟩)
     (s0 := ⟨keccakF1600 (seedInput F.iv F.pi), []⟩) ⟨rfl, rfl, rfl⟩ h1 hcfg (σ (.n 328))
-    (σ (.n 331)) F.hO (by have := F.hdep34; omega) F.hB F.hG F.hT h6 (hRS point slices) h8
+    (σ (.n 331)) F.hz328 F.hz331 F.hO (by have := F.hdep34; omega) F.hB F.hG F.hT h6 (hRS point slices) h8
   -- the decoded proof
   have hidx : dispatchIdx (σ (.n 338)) = lay.stackLog - Whir.minOpenLog :=
     dispatchIdx_eq (by

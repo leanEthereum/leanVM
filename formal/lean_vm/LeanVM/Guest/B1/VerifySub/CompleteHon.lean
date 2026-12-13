@@ -69,35 +69,30 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes S.ownW) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs) →
       MemL rd (Kid.lins (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs)))
-    (h : ∀ fp (outs : List (List E × Main.Layout)), outs.length = 16 →
+    (h : ∀ fp (outs : List (List E × Main.Layout)), outs.length = 14 →
       OutsOk (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes S.ownW) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs) →
-      vsσAt fs cert args rd fp S.kw outs (.n 2042) = S.target ∧
-      ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ S.H.slots ++ [(outs.getD 9 ([], [])).1.getD 3 0])) :
+      vsσAt fs cert args rd fp 0 outs (.n 2101) = S.target ∧
+      ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ S.H.slots ++ [(outs.getD 7 ([], [])).1.getD 3 0])) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs S.d fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName S.μs)
+          (namedP fs (vsNamesA S.μs fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName S.μs)
             fn_idx% «check_opening_terminal») (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧
           vsQnV S fs cert sqE (S.honQAt fs cert sqE) (fun _ ↦ S.ownW) args rd σ) ∧ ExE rd t)
       (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) := by
-  have hd := (S.vsRunFacts hbl).hd.1
   refine verify_sub_completeO (S.vsRunFacts hbl) (S.vsSigFacts hbl) hfit hap hinj hκ sqE (S.honQAt fs cert sqE)
     (fun _ ↦ S.ownW) (fun _ ↦ hown) (fun _ ↦ S.vsOwnShape hbl) (fun _ ↦ rfl) Lin hexp args hl
-    (congrArg Prod.fst hpi) (congrArg Prod.snd hpi) ha4 W hg hl14 hT htk hτ hτ64 b P (fun _ _ ↦ ⟨rfl, rfl, rfl, rfl⟩)
+    hpi hiv ha4 W hg hl14 hT htk hτ hτ64 b P (fun _ _ ↦ ⟨rfl, rfl, rfl, rfl⟩)
     hk hPE hkr hkm fun fp outs hlen ho rd hlow hB hLin hLo ↦ ?_
   obtain ⟨htg, hdef⟩ := h fp outs hlen ho rd hlow hB hLin hLo
-  obtain ⟨r3, r90, r91, r95⟩ := vs_slotRets S ho hlen hwl hcew
+  obtain ⟨r3, r70, r71, r75⟩ := vs_slotRets S ho hlen hwl hcew
   have hS : ReadsAt rd (ptr ((vsBases fs fp).getD 1 0)) (S.ownW.getD 1 []) :=
     (Main.memL_append.mp hB).2 _ (vs_own_memV rfl (i := 1) (by norm_num))
-  have Ch : VsChain S (vsσAt fs cert args rd fp S.kw outs) := vs_chain (vs_spongeIn hbl S ho hlen hLo hS hl hpi hiv hs3)
-  have hβ : vsσAt fs cert args rd fp S.kw outs (.n 589) = S.wb.2 := by
-    rw [S.wb_beta hd hs3]
-    have := congrArg (·.getD 0 0) Ch.bus
-    simpa [cellsList, cellsOfState_zero] using this
-  exact ⟨⟨Ch, hβ, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r95, ⟨r3, r90, r91, r95, hdef⟩,
+  have Ch : VsChain S (vsσAt fs cert args rd fp 0 outs) := vs_chain (vs_spongeIn S ho hlen hLo hS hl hpi hiv hs3)
+  exact ⟨⟨Ch, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r75, ⟨r3, r70, r71, r75, hdef⟩,
     fun V W ↦ vs_slotFrames S V ho hlen hbl W⟩
 end
 end LeanVM.Guest.B1.VerifySub
