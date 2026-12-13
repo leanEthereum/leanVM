@@ -5,7 +5,7 @@ import StackOffsetsX64.MachineSteps
 import all Kraken.Mem
 
 /-!
-# The run of `stack_offsets` on a one-entry input
+# The runs of `stack_offsets` on the empty input and on a one-entry input
 
 For the input `[k]`, a single entry with the exponent `k` below 64, the body of `stack_offsets` allocates `order`
 (8 bytes) and `offsets` (8 bytes), skips the sort, writes the offset 0 and returns the vector of one offset with the
@@ -19,6 +19,7 @@ to the `ret` at `0x400291`. For `k = 0` the source of the `bsr` at `0x400269` is
   when the cursor rounded up to 8 leaves 16 bytes below `0x78000000`, and otherwise reaches the first `ud2` at
   `0x400580` (`BodyCalls.bodyAllocNullReachesUd2`, `BodyCalls.bodyZeroedNullReachesUd2`).
 * `singletonReturns`: the run returns to `0x400449` in `SingletonReturned` when the blocks fit.
+* `singletonReturnsKeepsDf`: that run returns with DF as at the entry.
 * `singletonPremisesSatisfiable`: for every `k` below 64, one state with `fixtureText` meets `SingletonEntry` with
   room for both blocks.
 
@@ -28,12 +29,22 @@ the two blocks is unchanged. That the block is apart from every live object of t
 invariant that no live object lies at or above the cursor, which no theorem states and `SingletonEntry` does not
 assume.
 
+For the empty input the body branches at `0x400136` to `0x40016e`, sets RAX to 8, the dangling data pointer of an
+empty `Vec<u64>`, and RCX, the log size, to 0, and jumps to the result's stores at `0x400275` and the epilogue: it
+allocates nothing and reads neither the input nor `NEXT`.
+
+* `emptyReturns`: from `0x400120` under `EmptyEntry`, in any executable that places the body, the run returns to
+  `0x400449` in `EmptyReturned`, with the capacity 0, the data pointer 8, the length 0 and the log size 0 written,
+  DF as at the entry, and every byte outside the five saved registers and the result buffer unchanged.
+* `emptyPremisesSatisfiable`: one state with `Body.bodyText` meets `EmptyEntry`.
+
 The premises are explicit and local to this entry: the fixture's RSP `0x10010ff8` with the return address `0x400449`
 above the 96 present bytes below it, the result pointer `0x405008` in RDI with its 32 bytes present, the length 1 in
 RDX, the input word at RSI holding `k` below the GOT slot, the cursor in `NEXT` from `0x20000000` to `0x78000000`, the
-arena qwords from the rounded cursor present, and `memset`'s address in the GOT slot. They do not follow from the
-loader or from `_start`. The empty input, an exponent of 64 or more, and the input lengths of the production
-callers, 2 and more, which take the sort, are outside this module.
+arena qwords from the rounded cursor present, and `memset`'s address in the GOT slot. For the empty input they are
+fewer: RSP and the return address, the 40 bytes below RSP present, the result pointer with its 32 bytes present, and
+the length 0 in RDX. Neither list follows from the loader or from `_start`. An exponent of 64 or more, and the input
+lengths of the production callers, 2 and more, which take the sort, are outside this module.
 -/
 
 @[expose] public section
@@ -144,19 +155,21 @@ local macro "body_step" placed:ident i:num : tactic => `(tactic| (
     Bool.true_eq_false, Bool.false_eq_true, ↓reduceIte]))
 
 /-- Discharges the absent case of a store or load whose eight bytes lie in the `n` bytes that `present` makes
-present, through the stores since. -/
+present, through the stores since. `presentWithin` comes first: at a fixed address it is decided at once, while
+`exact` against a window of another length unfolds both loads before it fails. -/
 local macro "mem_present" present:term : tactic => `(tactic| (
   split
   rotate_left
   · rename_i none
     refine absurd none (Option.isSome_iff_ne_none.mp ?_)
     repeat apply storeKeepsLoadSome
-    first | exact $present | exact presentWithin $present (by decide)
+    first | exact presentWithin $present (by decide) | exact $present
   simp only [Kraken.Effects.All]))
 
 
-/-- Resolves a load whose eight bytes `known` gives, through the stores since at addresses apart from them. -/
-local macro "mem_load" known:ident : tactic => `(tactic| (
+/-- Resolves a load whose eight bytes the rewrite `known` gives, through the stores since at addresses apart from
+them. -/
+local macro "mem_load" known:term : tactic => `(tactic| (
   split
   rotate_left
   · rename_i none
@@ -707,14 +720,12 @@ private theorem singletonStateReturned (s : MachineData) (cursor k : Nat) (t2 : 
     rw [keep a (by omega) (by omega) blocks, prologueWrites]
     keep_bytes
 
-/-- Every run of `stack_offsets` from `0x400120` for the input `[k]` under `SingletonEntry` either returns to
-`0x400449` in `SingletonReturned`, when the arena has room for both blocks, or reaches the first `ud2` at
-`0x400580`, when it has not: `__rust_alloc` or `__rust_alloc_zeroed` returns null and the body calls
-`panic_nounwind_fmt`. -/
-theorem singletonOutcome {e : Executable} (placed : FixtureAt e) (s : MachineData) (cursor k : Nat)
+/-- `singletonOutcome` with DF at the return to `0x400449` as at the entry: the body and the allocator functions
+leave it unchanged (`ScratchFrame` keeps it). -/
+private theorem singletonOutcomeKeepsDf {e : Executable} (placed : FixtureAt e) (s : MachineData) (cursor k : Nat)
     (entry : SingletonEntry s cursor k) :
-    Eventually (step1 e) (fun t => alignUp8 cursor + 16 ≤ 0x78000000 ∧ SingletonReturned s cursor k t ∨
-      0x78000000 < alignUp8 cursor + 16 ∧ t.pc = 0x400580) ⟨s, 0x400120⟩ := by
+    Eventually (step1 e) (fun t => alignUp8 cursor + 16 ≤ 0x78000000 ∧ SingletonReturned s cursor k t ∧
+      t.data.df = s.df ∨ 0x78000000 < alignUp8 cursor + 16 ∧ t.pc = 0x400580) ⟨s, 0x400120⟩ := by
   obtain ⟨body, alloc, zeroed, memset, panic⟩ := placed
   obtain ⟨rsp, returnSlot, stack, rdi, result, length, exponent, input, inputBelow, nextSlot, arena, arenaPresent,
     gotSlot⟩ := entry
@@ -852,7 +863,8 @@ theorem singletonOutcome {e : Executable} (placed : FixtureAt e) (s : MachineDat
         (((congrArg (·.regs.r14) frame2).trans (congrArg (·.regs.r14) frameT)).trans rdi) rsp2' (by omega)
         (by omega) exponent order2 input2 offsets2 result2' ?_ ?_ ?_ ?_ ?_ ?_ _
         fun status3 => Or.inl ⟨by omega, singletonStateReturned s cursor k t2 status3 arena.1 (by omega) exponent
-          keep order (by rw [next2, show alignUp8 cursor + 8 + 8 * 1 = alignUp8 cursor + 16 by omega]) ?_⟩
+          keep order (by rw [next2, show alignUp8 cursor + 8 + 8 * 1 = alignUp8 cursor + 16 by omega]) ?_,
+          (congrArg (·.df) frame2).trans (congrArg (·.df) frameT)⟩
       all_goals first
         | exact (congrArg (·.regs.rbp) frame2).trans (congrArg (·.regs.rbp) frameT)
         | rw [saved _ (by decide) (by decide), prologueWrites]
@@ -873,12 +885,31 @@ theorem singletonOutcome {e : Executable} (placed : FixtureAt e) (s : MachineDat
     repeat apply storeKeepsLoadSome
     exact presentWithin stack (by decide)
 
+/-- Every run of `stack_offsets` from `0x400120` for the input `[k]` under `SingletonEntry` either returns to
+`0x400449` in `SingletonReturned`, when the arena has room for both blocks, or reaches the first `ud2` at
+`0x400580`, when it has not: `__rust_alloc` or `__rust_alloc_zeroed` returns null and the body calls
+`panic_nounwind_fmt`. -/
+theorem singletonOutcome {e : Executable} (placed : FixtureAt e) (s : MachineData) (cursor k : Nat)
+    (entry : SingletonEntry s cursor k) :
+    Eventually (step1 e) (fun t => alignUp8 cursor + 16 ≤ 0x78000000 ∧ SingletonReturned s cursor k t ∨
+      0x78000000 < alignUp8 cursor + 16 ∧ t.pc = 0x400580) ⟨s, 0x400120⟩ :=
+  eventually_weaken _ _ _ _ (fun _ reached => reached.imp (fun ⟨fits, returned, _⟩ => ⟨fits, returned⟩) id)
+    (singletonOutcomeKeepsDf placed s cursor k entry)
+
 /-- `stack_offsets` returns for the input `[k]` when the arena has room for both blocks. -/
 theorem singletonReturns {e : Executable} (placed : FixtureAt e) (s : MachineData) (cursor k : Nat)
     (entry : SingletonEntry s cursor k) (fits : alignUp8 cursor + 16 ≤ 0x78000000) :
     Eventually (step1 e) (SingletonReturned s cursor k) ⟨s, 0x400120⟩ :=
   eventually_weaken _ _ _ _ (fun _ reached => reached.elim And.right fun exhausted => absurd fits (by omega))
     (singletonOutcome placed s cursor k entry)
+
+/-- The run of `singletonReturns` returns to `0x400449` with DF as at the entry, so DF is clear at the return when
+it is clear at the entry, as the System V ABI requires at a call. -/
+theorem singletonReturnsKeepsDf {e : Executable} (placed : FixtureAt e) (s : MachineData) (cursor k : Nat)
+    (entry : SingletonEntry s cursor k) (fits : alignUp8 cursor + 16 ≤ 0x78000000) :
+    Eventually (step1 e) (fun t => SingletonReturned s cursor k t ∧ t.data.df = s.df) ⟨s, 0x400120⟩ :=
+  eventually_weaken _ _ _ _ (fun _ reached => reached.elim (fun ⟨_, returned, df⟩ => ⟨returned, df⟩)
+    fun exhausted => absurd fits (by omega)) (singletonOutcomeKeepsDf placed s cursor k entry)
 
 /-! ## A state that meets the premises -/
 
@@ -946,5 +977,153 @@ theorem singletonPremisesSatisfiable : ∀ k < 64, ∃ (e : Executable) (s : Mac
     exact presentWithin (storedPresent _ _ 16 0 (by decide)) (by simp only [rounded, BitVec.toNat_ofNat]; omega)
   · keep_witness_loads
     exact loadStoreNat _ _ 0x400640 (by decide)
+
+/-! ## The empty input -/
+
+/-- The premises on the state `s` at the entry of `stack_offsets` for the empty input, at the fixture's addresses
+(`Admission.stockFixtureEntryAbi`, case 0). -/
+structure EmptyEntry (s : MachineData) : Prop where
+  /-- RSP is the fixture's entry RSP, which fixes the addresses of the five saved registers and keeps them apart from
+  the result buffer. -/
+  stackPointer : s.regs.rsp = 0x10010ff8
+  /-- The eight bytes at RSP hold the return address `0x400449`, which the `ret` at `0x400291` reads. -/
+  returnSlot : s.dmem.loadInt 0x10010ff8#64 8 = some 0x400449
+  /-- The 40 bytes below RSP are present, so that the five pushes write. -/
+  stack : (s.dmem.loadInt 0x10010fd0#64 40).isSome
+  /-- RDI is the result buffer `0x405008`, the fixture's, apart from the stack. -/
+  resultPointer : s.regs.rdi = 0x405008
+  /-- The 32 bytes of the result buffer are present, so that the body's four stores there write. -/
+  result : (s.dmem.loadInt 0x405008#64 32).isSome
+  /-- RDX is the length 0, which selects the branch at `0x400136` to `0x40016e`. -/
+  length : s.regs.rdx = 0
+
+/-- `stack_offsets` has returned to `0x400449` from `s` for the empty input. RSP is eight bytes up, RBX, RBP and R12
+to R15 hold their entry values, and DF is as at the entry. The result buffer at `0x405008` holds the capacity 0, the
+data pointer 8, `NonNull::dangling` for `u64`, the length 0 and the log size 0. Every byte outside the five saved
+registers `[0x10010fd0, 0x10010ff8)` and the result buffer `[0x405008, 0x405028)` is unchanged: the run allocates
+nothing, and `NEXT` at `0x405000` keeps its bytes. -/
+def EmptyReturned (s : MachineData) (t : MachineState) : Prop :=
+  t.pc = 0x400449 ∧ t.data.regs.rsp = 0x10011000 ∧
+    t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r12 = s.regs.r12 ∧
+    t.data.regs.r13 = s.regs.r13 ∧ t.data.regs.r14 = s.regs.r14 ∧ t.data.regs.r15 = s.regs.r15 ∧
+    t.data.df = s.df ∧
+    t.data.dmem.loadInt 0x405008#64 8 = some 0 ∧ t.data.dmem.loadInt 0x405010#64 8 = some 8 ∧
+    t.data.dmem.loadInt 0x405018#64 8 = some 0 ∧ t.data.dmem.loadInt 0x405020#64 8 = some 0 ∧
+    ∀ a : BitVec 64, ¬(0x10010fd0 ≤ a.toNat ∧ a.toNat < 0x10010ff8) → ¬(0x405008 ≤ a.toNat ∧ a.toNat < 0x405028) →
+      t.data.dmem.get? a = s.dmem.get? a
+
+/-- Memory after the body's run for the empty input: the five pushes of `prologueWrites`, then the capacity 0, the
+data pointer 8, the length 0 and the log size 0 written through RDI `0x405008`. -/
+private def emptyWrites (s : MachineData) : DataMem :=
+  ((((prologueWrites s).storeInt 0x405008#64 8 0).storeInt 0x405010#64 8 8).storeInt 0x405018#64 8 0).storeInt
+    0x405020#64 8 0
+
+/-- The state at the return address `0x400449` for the empty input: RAX the data pointer 8, RCX the log size 0, RBX
+and R12 to R15 popped from the words that the pushes stored, RSP `0x10011000` and the result written. -/
+private def emptyState (s : MachineData) (status : StatusFlags) : MachineData :=
+  { s with
+    regs := { s.regs with
+      rax := 8
+      rcx := 0
+      rbx := .ofBitVec (.ofInt 64 s.regs.rbx.toNat)
+      r12 := .ofBitVec (.ofInt 64 s.regs.r12.toNat)
+      r13 := .ofBitVec (.ofInt 64 s.regs.r13.toNat)
+      r14 := .ofBitVec (.ofInt 64 s.regs.r14.toNat)
+      r15 := .ofBitVec (.ofInt 64 s.regs.r15.toNat)
+      rsp := 0x10011000 }
+    status
+    dmem := emptyWrites s }
+
+/-- The state at the return for the empty input meets `EmptyReturned`. -/
+private theorem emptyStateReturned (s : MachineData) (status : StatusFlags) :
+    EmptyReturned s ⟨emptyState s status, 0x400449⟩ := by
+  refine ⟨rfl, rfl, restored _, rfl, restored _, restored _, restored _, restored _, rfl, ?_, ?_, ?_, ?_,
+    fun a stackFrame resultBuffer => ?_⟩
+  all_goals simp only [emptyState, emptyWrites]
+  · keep_loads
+    exact loadStoreNat _ _ 0 (by decide)
+  · keep_loads
+    exact loadStoreNat _ _ 8 (by decide)
+  · keep_loads
+    exact loadStoreNat _ _ 0 (by decide)
+  · exact loadStoreNat _ _ 0 (by decide)
+  · keep_bytes
+    rw [prologueWrites]
+    keep_bytes
+
+/-- Every run of `stack_offsets` from `0x400120` for the empty input under `EmptyEntry`, in any executable that
+places the body, returns to `0x400449` in `EmptyReturned`: the vector with capacity 0, the dangling data pointer 8 and
+length 0, and the log size 0, with no allocation. The run takes the prologue, the branch at `0x400136` to
+`0x40016e`, `mov $0x8,%eax` and `xor %ecx,%ecx`, the jump to the result's stores at `0x400275` and the epilogue. -/
+theorem emptyReturns {e : Executable} (body : Body.BodyAt e) (s : MachineData) (entry : EmptyEntry s) :
+    Eventually (step1 e) (EmptyReturned s) ⟨s, 0x400120⟩ := by
+  obtain ⟨rsp, returnSlot, stack, rdi, result, length⟩ := entry
+  obtain ⟨⟨rax, rbx, rcx, rdx, rsi, rdi', rsp', rbp, r8, r9, r10, r11, r12, r13, r14, r15⟩, zmms, status, df, dmem⟩ := s
+  simp only at rsp length stack rdi result returnSlot
+  subst rsp length rdi
+  row_step body 0
+  mem_present stack
+  row_step body 1
+  mem_present stack
+  row_step body 2
+  mem_present stack
+  row_step body 3
+  mem_present stack
+  row_step body 4
+  mem_present stack
+  row_step body 5
+  refine forgetStatus fun _ => ?_
+  row_step body 6
+  row_step body 7
+  refine stepThen (testSelf64Step (body.executes (i := 8) rfl) _ _ fun status zf => ?_)
+  refine stepThen (jccStep (body.executes (i := 9) rfl) (body.labelAt "so_40016e" 0x40016e (by decide)) _ _ ?_)
+  have taken : status.zf = true := zf.mpr rfl
+  simp only [CondCode.interp, taken, Bool.cond_true]
+  row_step body 24
+  row_step body 25
+  intro _
+  row_step body 26
+  rw [@Kraken.Labels.label!_of_label? e.labels _ _ (body.labelAt "so_400275" 0x400275 (by decide))]
+  simp only [Int64.reduceOfNat, Int64.reduceAdd, Int64.reduceSub]
+  row_step body 85
+  mem_present result
+  row_step body 86
+  mem_present result
+  row_step body 87
+  mem_present result
+  row_step body 88
+  mem_present result
+  body_step body 89
+  body_step body 90
+  mem_load loadStoreWord
+  body_step body 91
+  mem_load loadStoreWord
+  body_step body 92
+  mem_load loadStoreWord
+  body_step body 93
+  mem_load loadStoreWord
+  body_step body 94
+  mem_load loadStoreWord
+  body_step body 95
+  mem_load returnSlot
+  exact .done _ (emptyStateReturned _ _)
+
+/-- The witness state for the empty input: RSP `0x10010ff8`, RDI `0x405008`, RDX 0, and memory holding the 48
+bytes below `0x10011000`, with the return address `0x400449` at the top, and the result buffer. -/
+private def emptyWitnessState : MachineData where
+  regs := { rsp := 0x10010ff8, rdi := 0x405008 }
+  dmem := (((∅ : DataMem).storeInt 0x10010fd0#64 48 0).storeInt 0x10010ff8#64 8 0x400449).storeInt 0x405008#64 32 0
+
+/-- The premises of `emptyReturns` hold together: with `Body.bodyText` and the state with RSP `0x10010ff8`, RDI
+`0x405008`, RDX 0, and memory holding the 48 bytes below `0x10011000`, with the return address at the top, and the
+result buffer. -/
+theorem emptyPremisesSatisfiable : ∃ (e : Executable) (s : MachineData), Body.BodyAt e ∧ EmptyEntry s := by
+  refine ⟨Body.bodyText, emptyWitnessState, Body.bodyTextAt, ⟨rfl, ?_, ?_, rfl, ?_, rfl⟩⟩
+  all_goals simp only [emptyWitnessState]
+  · keep_witness_loads
+    exact loadStoreNat _ _ 0x400449 (by decide)
+  · iterate 2 apply storeKeepsLoadSome
+    exact presentWithin (storedPresent _ _ 48 0 (by decide)) (by decide)
+  · exact storedPresent _ _ 32 0 (by decide)
 
 end StackOffsetsX64.Singleton

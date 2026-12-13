@@ -111,6 +111,8 @@ jobs:
             StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2 \
             StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
             StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable \
+            StackOffsetsX64.Singleton.singletonReturnsKeepsDf StackOffsetsX64.Singleton.emptyReturns \
+            StackOffsetsX64.Singleton.emptyPremisesSatisfiable \
             StackOffsetsX64.Program.programTextWithoutSortAt \
             StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection \
             StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks \

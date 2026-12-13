@@ -61,14 +61,20 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   call, from the GOT slot and the block) and, for the zeroed call when the block fits, the GOT slot holds `memset`
   and the block's qwords are present; one state meets all these premises. From either return address with RAX zero
   and the 24 bytes below RSP present, the run reaches the first `ud2` at `0x400580`.
-- The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the
-  length 1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result
-  buffer, `NEXT`, the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved
-  registers restored and the vector of the one offset 0 with log size `k` written through RDI, its block aligned, at
-  or above the entry cursor and ending at the new `NEXT`, and every byte outside the stack frame, `NEXT` with the
-  result buffer, and the two blocks unchanged, or, when the arena has no room for the two blocks, reaches the first
-  `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the premises for each `k`
-  (`singletonPremisesSatisfiable`).
+- The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the length
+  1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result buffer, `NEXT`,
+  the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved registers restored,
+  DF as at the entry (`singletonReturnsKeepsDf`) and the vector of the one offset 0 with log size `k` written through
+  RDI, its block aligned, at or above the entry cursor and ending at the new `NEXT`, and every byte outside the stack
+  frame, `NEXT` with the result buffer, and the two blocks unchanged, or, when the arena has no room for the two blocks,
+  reaches the first `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the premises for each
+  `k` (`singletonPremisesSatisfiable`).
+- The run for the empty input (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008` and
+  the length 0, with the return address at RSP, the 40 bytes below it and the result buffer present, every run returns
+  to `0x400449` with RSP eight bytes up, the callee-saved registers and DF as at the entry, the capacity 0, the data
+  pointer 8, the length 0 and the log size 0 written through RDI, and every byte outside the five saved registers and
+  the result buffer unchanged, `NEXT` included (`emptyReturns`); one state meets the premises
+  (`emptyPremisesSatisfiable`).
 - The program outside the sort functions (`StackOffsetsX64.Program`): one executable, `programTextWithoutSort`,
   places every row a run executes outside the two sort functions and the routines they call (`memcpy`): the body,
   the stub, the three allocator functions and the panic rows (`programTextWithoutSortAt`). An executable with
@@ -93,25 +99,25 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 
 ## What is not proved
 
-What `stack_offsets` computes for the empty input, for an input `[k]` with `k` of 64 or more, and for an input of
-two or more entries; the ownership of the block returned for one entry, which needs the runtime's invariant that no
-live object lies at or above the cursor; a safety property of every prefix of a run, since each theorem states what
-a run reaches or what a step gives; page permissions, which Kraken does not check, and the loader; that the body
-reaches its calls of `__rust_alloc` and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and
-what it does after they return, for an input of two or more entries, which the production callers pass and which
-takes the sort; the composition of the entry stub with the run for one entry, whose premises on the memory of
-`NEXT`, the GOT slot, the input word, the result buffer, the stack and the arena, on `k` and on the input word's
-bound no theorem carries through the stub's run (`StockSmallCaseRunImage` gives the first four at `_start`), nor
-the entry values of the callee-saved registers that the checks after the return compare; the composition of its
-call of `driftsort_main` with the theorems about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s
-byte path; the insertion sort; and the rest of the sort code after the divide of `drift::sort`; and a stack bound.
+What `stack_offsets` computes for an input `[k]` with `k` of 64 or more, and for an input of two or more entries; the
+ownership of the block returned for one entry, which needs the runtime's invariant that no live object lies at or above
+the cursor; a safety property of every prefix of a run, since each theorem states what a run reaches or what a step
+gives; page permissions, which Kraken does not check, and the loader; that the body reaches its calls of `__rust_alloc`
+and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it does after they return, for an
+input of two or more entries, which the production callers pass and which takes the sort; the composition of the entry
+stub with the runs for the empty input and for one entry, whose premises on the memory of `NEXT`, the GOT slot, the
+input word, the result buffer, the stack and the arena, on `k` and on the input word's bound no theorem carries through
+the stub's run (`StockSmallCaseRunImage` gives the first four at `_start`), nor the entry values of the callee-saved
+registers that the checks after the return compare; the composition of its call of `driftsort_main` with the theorems
+about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of
+the sort code after the divide of `drift::sort`; and a stack bound.
 
 ## Checks
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed
 directives with GNU as and compare them with the linked bytes, and `replay-image-ranges.sh` compares the named ranges
-with `check-image.py`'s. The 77 results that `README.md` presents are pinned below, and `check-all.sh` names each of
+with `check-image.py`'s. The 80 results that `README.md` presents are pinned below, and `check-all.sh` names each of
 them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -396,6 +402,20 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Singleton.singletonPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.Singleton.singletonReturnsKeepsDf' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.singletonReturnsKeepsDf
+
+/-- info: 'StackOffsetsX64.Singleton.emptyReturns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.emptyReturns
+
+/-- info: 'StackOffsetsX64.Singleton.emptyPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.emptyPremisesSatisfiable
 
 /-- info: 'StackOffsetsX64.Program.programTextWithoutSortAt' depends on axioms:
   [propext, Classical.choice, Quot.sound] -/
