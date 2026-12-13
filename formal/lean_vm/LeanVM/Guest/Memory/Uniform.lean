@@ -324,21 +324,6 @@ theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (
 
 /-! ## Callees in batches -/
 
-/-- **Two batches of callees in sequence**: the second from any data that contains the first's
-claims. -/
-theorem kidsFromIn_append {rd : Reader} {σ : Val} {R : ℕ → Prop} :
-    ∀ (cs1 cs2 : List Call) (Dacc : ℕ → Prop) (b n1 n2 : ℕ) (D1 D : ℕ → Prop),
-      KidsFromIn coreProgram fs cert rd σ R Dacc cs1 b n1 D1 →
-      (∀ Dacc' : ℕ → Prop, (∀ i, D1 i → Dacc' i) →
-        KidsFromIn coreProgram fs cert rd σ R Dacc' cs2 (b + n1) n2 D) →
-      KidsFromIn coreProgram fs cert rd σ R Dacc (cs1 ++ cs2) b (n1 + n2) D
-  | [], cs2, Dacc, b, n1, n2, D1, D, ⟨hn, hD⟩, h2 => by
-    subst hn; simpa using h2 Dacc hD
-  | _ :: cs1, cs2, Dacc, b, n1, n2, D1, D, ⟨m, n', Rk, Dk, hn, hR, hc, hk⟩, h2 =>
-    ⟨m, n' + n2, Rk, Dk, by omega, hR, hc,
-      kidsFromIn_append cs1 cs2 _ (b + m) n' n2 D1 D hk fun Dacc' h => by
-        rw [show b + m + n' = b + n1 by omega]; exact h2 Dacc' h⟩
-
 /-! ## Completeness with disjoint layouts
 
 `CompleteAtD` is `CompleteAt` with its layouts pairwise disjoint (`DisjL`), so that a memory

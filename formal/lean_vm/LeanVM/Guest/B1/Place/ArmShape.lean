@@ -234,21 +234,6 @@ theorem selOk_body {c : OsCfg} {ri : ℕ} (hri : ri < 4)
     obtain ⟨rfl, h4, hq⟩ := bodyOkS_match hb'
     simp [SelOk, selIs, h4, hq, hri]
 
-/-- **Callees' trees by level don't depend on the valuation**, only on how many frames each level sets up. -/
-theorem lvTs_osLvKOf (TA TS TB : ℕ → Reader → Tree → Prop)
-    (rd : Reader) (σ σ' : Val)
-    (c : OsCfg) : ∀ (l : ℕ) (lvs : List OsLv) (st : OsSt),
-      lvTs TA TS TB rd l (osLvKOf σ' c l lvs st) = lvTs TA TS TB rd l (osLvKOf σ c l lvs st)
-  | _, [], _ => rfl
-  | l, lv :: rest, st => by
-    simp only [osLvKOf, lvTs, lvK, List.map_map, List.map_append, List.map_cons, List.map_nil, Function.comp_def]
-    rw [lvTs_osLvKOf TA TS TB rd σ σ' c (l + 1) rest]
-
-theorem filterMap_callSF_length (σ σ' : Val) (l : List Stmt) :
-    (l.filterMap (Stmt.callSF σ')).length = (l.filterMap (Stmt.callSF σ)).length := by
-  have h : ∀ s : Stmt, (Stmt.callSF σ' s).isSome = (Stmt.callSF σ s).isSome := fun s ↦ by cases s <;> rfl
-  simp only [List.length_filterMap_eq_countP, h]
-
 /-- **A dispatch on the rate's selector `g^ri`** enters the rate's row's callee. -/
 theorem selName_rate {σ : Val} {m ri : ℕ} (hri : ri < 4)
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (l : ℕ) (f : OsLv → FnId) :

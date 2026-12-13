@@ -169,16 +169,6 @@ def CapFixed (κ : ℕ) (is : List ℕ) (a : List E) (M : Layout) : Prop :=
   | some K => K.Pre rd a r ∧ X K a
   | none => Sp f a r
 
-theorem osCR_named {rd : Reader} {Sp : FnId → List E → List E → Prop} {X : OsKind → List E → Prop}
-    {f : FnId} {K : OsKind} (hK : osKindOf f = some K) {a r : List E} (h : K.Pre rd a r)
-    (hX : X K a) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact ⟨h, hX⟩
-
-theorem osCR_special {rd : Reader} {Sp : FnId → List E → List E → Prop}
-    {X : OsKind → List E → Prop} {f : FnId} (hK : osKindOf f = none) {a r : List E}
-    (h : Sp f a r) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact h
-
 /-- The facts of a named callee's loads its meaning does not fix: its read words and capacity
 cells, fixed on every memory holding `M`. -/
 def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop :=

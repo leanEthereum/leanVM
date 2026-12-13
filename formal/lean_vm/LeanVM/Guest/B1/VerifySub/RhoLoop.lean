@@ -42,9 +42,6 @@ def rhoBody : List Stmt :=
     .atom (.mul (.n 11) (.n 0) (.n 10)),
     .callIf (.n 9) fn_idx% «verify_sub_loop0» [.n 11, .n 1, .n 2, .n 3], .ret []]
 
-noncomputable def rhoCheck : Bool :=
-  fnIs coreProgram (fn_idx% «verify_sub_loop0») ((List.range 4).map V.n) rhoBody
-
 /-- What an iteration at `x` gives: `rho[x] = chi[x]`. -/
 def RhoB (rd : Reader) (rho chi x : E) : Prop :=
   ∃ v, LoadHolds rd (chi * x) 0 v ∧ LoadHolds rd (rho * x) 0 v

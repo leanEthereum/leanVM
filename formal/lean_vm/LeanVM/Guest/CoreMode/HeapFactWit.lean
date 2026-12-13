@@ -24,7 +24,7 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
 * a run inside a run: its bounds compared by `LoLe` and `HiLe`, each from one of the checker's
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
-* a value's monomial: `cellAt_env` (a load's cell), `env_base`, `env_const`;
+* a value's monomial: `env_base`, `env_const`;
 * a callee's signature at a site: a post cell or run instantiated
   (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
   `inst_of_run`).
@@ -186,12 +186,6 @@ section
 variable {rd : Reader} {W : K → Prop} {σ : Val}
 
 /-! ## Values' monomials -/
-
-/-- **A load's cell**: `p·g^off`, `p`'s monomial `m`, is the cell `m·g^off` (`HLoc` kind `load`). -/
-theorem cellAt_env {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) (off : ℕ) :
-    cellAt σ (V.n k) off = (m.shift off).addr σ := by
-  have h' : σ (V.n k) = m.val σ := h
-  rw [addr_eq, CCell.addrW, valW_shift, ← val_eq, ← h', cellAt, limb0_mul_ofK]
 
 /-- The word of an environment row's monomial. -/
 theorem HFact.env_valW {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) : vw σ k = m.valW (vw σ) := by

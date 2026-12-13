@@ -14,9 +14,9 @@ public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.B1.Common.Basic
 
 /-!
-# Addresses and the window tables
+# Addresses
 
-`ptr b`: the word of the address of cell `b`; `winTabWords`: the words of the window tables.
+`ptr b`: the word of the address of cell `b`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -52,9 +52,6 @@ theorem inR_entry {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L)
 
 theorem memL_entry {rd : Reader} {L : Main.Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
     (hq : (b, ws) ∈ L) : ReadsAt rd (ptr b) ws := h (b, ws) hq
-
-/-- The window tables' words (`WinTabs`). -/
-def winTabWords : List E := (List.range (2 ^ winTabBits)).map eOfNat
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -627,8 +627,5 @@ theorem ofWords_absorbAll_squeeze (ws xs : List E) (t : ℕ) (hx : xs.length ≤
 
 /-! ## Absorbing scalars -/
 
-/-- Absorb scalars, each with its own tag. -/
-def Fs.absorbPairs (s : Fs) (ps : List (E × ℕ)) : Fs := ps.foldl (fun s p ↦ s.absorb p.1 p.2) s
-
 end
 end LeanVM.Guest.B1

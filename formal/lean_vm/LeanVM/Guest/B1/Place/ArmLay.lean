@@ -26,8 +26,7 @@ import Mathlib.Data.List.GetD
   `memL_qbp_slice`: level `l`'s slice of them, at the level's offset.
 * `os_calls_of_allOkF`: a named frame of a flat body proved at `osCR` on every
   memory holding `Lk`, at a valuation agreeing on the calls (`CallAg`), is complete placed on `Lk`, at
-  an optional bound; `os_kid_namedX`: any statement its kind's
-  callees satisfy on `Lk`.
+  an optional bound.
 -/
 
 /-!
@@ -576,28 +575,6 @@ theorem os_call_of_allOkAg {C : CallRel} {rd : Reader} {σ σ' : Val} {pre : Lis
   have e2 : c.rets.map σ' = c.rets.map σ := List.map_inj_left.mpr fun v hv' ↦ callAg_v hag hs hv (hr v hv')
   rw [← e1, ← e2]
   exact os_calls_of_allOkF h (dispOk_congr hag hdo) hfl c (by rw [calls_congr hag]; exact hc) ht
-
-/-- **A named frame of a flat body proved at `osCR` on every memory holding `Lk`** is complete
-placed on `Lk`, given its kind's placed statement at an optional bound. -/
-theorem os_kid_namedX {Lk : Layout} {σ : Val} {pre : List Stmt}
-    {Sp : FnId → List E → List E → Prop}
-    (hall : ∀ rd, LowDef κ rd → MemL rd Lk → ∃ σ', AllOk (osCR rd Sp (OsXOk κ Lk)) rd σ' pre ∧ CallAg pre σ' σ)
-    (hdo : ∀ s ∈ pre, DispOk σ s)
-    (hfl : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 Lk)
-    {c : Call} (hc : c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c.taken = true)
-    {K : OsKind} (hK : osKindOf c.f = some K) {X : List E → List E → Prop}
-    (hnamed : ∀ (args rets : List E), RegPtrs K.spec args (RegionL Lk) →
-      (∀ rd, LowDef κ rd → MemL rd Lk → K.Pre rd args rets) → X args rets) :
-    X (c.args.map σ) (c.rets.map σ) := by
-  have hpre : ∀ rd, LowDef κ rd → MemL rd Lk → K.Pre rd (c.args.map σ) (c.rets.map σ) ∧
-      OsXOk κ Lk K (c.args.map σ) := fun rd hl hm ↦ by
-    obtain ⟨σ', hA, hag⟩ := hall rd hl hm
-    have h := os_call_of_allOkAg hA hag hdo hfl hc ht
-    unfold osCR at h; rw [hK] at h; exact h
-  obtain ⟨rd0, hl0, hm0⟩ := hex
-  exact hnamed _ _ (fixedReads_region (hpre rd0 hl0 hm0).2.1 ⟨rd0, hl0, hm0⟩)
-    fun rd hl hm ↦ (hpre rd hl hm).1
 
 end
 end LeanVM.Guest.B1.Arm

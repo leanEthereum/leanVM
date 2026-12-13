@@ -20,9 +20,6 @@ preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D
 (`fnPreTest`), each list of checks through a function of one check (`envOne`, `bndOne`, `memOne`)
 by partial application, the logarithm passed as a value to `powBelowAt`, so that it
 compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
-
-**`preTestWith_eq_preTable`**: `preTestWith discreteLog = preTestAt discreteLogTables preTable
-genPows`, the table the kernel wrote out (`Fast/PreTable.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -281,20 +278,6 @@ theorem fnPreTest_fnPreOf (rd : K → Option E) (fp : K) (s : Sig) :
   · simp only [Bool.and_eq_true, List.isEmpty_iff] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
     simp [fnPreTest, h1, h2, h3]
-
-/-- **From the table, the test is `preTestWith discreteLog`.** -/
-theorem preTestWith_eq_preTable :
-    preTestWith discreteLog = preTestAt discreteLogTables preTable genPows := by
-  funext rd j fp
-  unfold preTestWith preTestAt
-  have hg : glob.good j = (decide (2 ≤ j) && decide (j < nFns)) := by
-    show (Nat.ble 2 j && Nat.blt j nFns) = _
-    exact Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq, Nat.blt_eq])
-  rw [hg]
-  by_cases hj : 2 ≤ j ∧ j < nFns
-  · rw [preTable_getD hj.2, fnPreTest_fnPreOf]
-    simp [hj.1, hj.2, Bool.and_assoc]
-  · rcases not_and_or.mp hj with h | h <;> simp [h]
 
 end
 

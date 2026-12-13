@@ -19,8 +19,8 @@ keeps any stream and openings past what it reads (`runT_frame`), and is the depl
 sponge the state carries (`runT_of_runId`, `runId_of_runT`), up to `Fs.Sim`: a carried state
 names the sponge's capacity and queue, not its whole state.
 
-`RunsTo.unbindX`: an accepting run of `p >>= f` from a state some sponge carries is a run of `p`
-on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
+`RunsG.unbind`, at no ground challenge at either end: an accepting run of `p >>= f` from a state some sponge
+carries is a run of `p` on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
 `f a` on the rest from there (`RunsFromX`). `runsToX_det`: against a known run of `p`, `g` is
 `none`.
 -/
@@ -694,15 +694,6 @@ theorem RunsG.ret_inv {α : Type} {x a : α} {s t : Fs} {g g' : Option E} {xs : 
   have hr : RunsG (VerifierProgram.ret x) s g [] x s g := fun sp hs rest os R ↦ ⟨sp, hs, rfl⟩
   obtain ⟨e1, e2, e3, e4⟩ := RunsG.det h hr hc (r1 := []) (r2 := xs) (by simp)
   exact ⟨e1, e2, e3, by simpa using e4.symm⟩
-
-/-- **An accepting run of a sequence splits**, at a sponge carried with a ground challenge `g`
-(`none` unless `p` ends right after a grind). -/
-theorem RunsTo.unbindX {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s'' : Fs} {xs : List E} {b : β}
-    (h : RunsTo (p >>= f) s xs b s'') (hc : ∃ sp, s.Carries sp) :
-    ∃ (a : α) (xs1 xs2 : List E) (s1 : Fs) (g : Option E), xs = xs1 ++ xs2 ∧
-      RunsToX p s xs1 a s1 g ∧ RunsFromX (f a) s1 g xs2 b s'' :=
-  RunsG.unbind (RunsTo.toG h) hc
 
 /-- **Runs of one program from one sponge on one stream agree**, the first ending at a ground
 challenge `g`: it is the second's, so `g = none`. -/

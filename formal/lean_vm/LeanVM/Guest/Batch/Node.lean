@@ -17,9 +17,8 @@ public import LeanVM.Facts.BytecodeShape
 
 For a deferred claim `d` of the bytecode's shape, the batching program `nodeBatchingProgram (· = d)` accepts the stream of the children's claims and the
 hints exactly where `batch` defers `d`. The program reads the sumcheck's `log₂ |bytecode|`
-rounds; an accepting run consumes the whole stream, so the hints have that many rounds
-(`rounds_length_of_accepts`), and `batch` defers a claim at a point of as many coordinates as the
-hints have rounds.
+rounds, and `batch` defers a claim at a point of as many coordinates as the hints have rounds
+(`batch_point_length`).
 -/
 
 namespace LeanVM.Guest.Batch
@@ -126,45 +125,6 @@ theorem runBatching_eq {P : VerifierProgram Bool} (hP : B1.NoCommitA P) (stream 
         | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
         | _ => false) :=
   hP.runProof_streamBytes keccak256 keccakF1600 batchSeed stream
-
-/-- **An accepting run reads the hints' rounds as the program's**: the hints have
-`log₂ |bytecode|` rounds. -/
-theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : List K}
-    {cs : List ChildClaims} {h : BatchingHints}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram check bytecode cs)
-      (B1.streamBytes (batchingStream cs h))) = true) :
-    h.sumcheckMessages.length = Nat.log2 bytecode.length := by
-  rw [runBatching_eq (noCommitA_nodeBatching _ _ _)] at hacc
-  rw [batchStream_eq, runD_batchOf check, batchingAfterChildren] at hacc
-  rw [← List.nil_append (List.flatMap _ _ ++ _), runD_bind_of_runsTo (runsTo_sampleE _)] at hacc
-  generalize hR : runD (sumcheckRoundsProgram _ _ >>= _) _ = R at hacc
-  rcases R with _ | ⟨_ | _, s⟩
-  · simp at hacc
-  · simp at hacc
-  · simp only [Bool.and_eq_true, List.isEmpty_iff] at hacc
-    obtain ⟨hle, x, sp', hx⟩ := runD_roundsProg_bind _ _ _ _ _ _ _ hR
-    have h1 := runD_tail_accepts hx hacc.1
-    simp only [List.length_drop, List.length_append, length_rounds_flat, List.length_singleton]
-      at h1 hle
-    omega
-
-/-- **With the program's rounds, a node's batching is `batch`**: for hints of
-`log₂ |bytecode|` rounds, the program accepts the stream exactly where `batch`
-defers `d`. -/
-theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
-    {d : BytecodeClaim}
-    (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
-      (B1.streamBytes (batchingStream cs h))) = true ↔ batchCore cs h = some d := by
-  rw [runBatching_eq (noCommitA_nodeBatching _ _ _)]
-  rw [batchStream_eq, runD_batchOf _, batchingAfterChildren, batch_eq']
-  rw [← List.nil_append (List.flatMap _ _ ++ _),
-    runD_bind_of_runsTo (runsTo_sampleE _),
-    runD_bind_of_runsTo (runsTo_roundsProg h.sumcheckMessages _ (sq_ground _) hr),
-    ← List.append_nil [h.finalBytecodeValue],
-    runD_bind_of_runsTo (runsTo_readE (rsRun_ground _ _ (sq_ground _)) _), runD_require_true]
-  simp only [lambdasB, claimB, spB, sqL]
-  split_ifs <;> simp_all
 
 /-- `batch` defers a claim at a point of as many coordinates as the hints have rounds. -/
 theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : BytecodeClaim}

@@ -10,8 +10,7 @@ import Mathlib.Tactic.NormNum
 `locAt j i` (`Lanes.lean`) is function `j`'s frame cell `i` of the table `guestLocsList`, for every
 function `j`: the slots name each function's group and lane (`guestSlots_ok`, by the kernel's
 evaluation of the slots and groups, numbers only, one walk of the slots), and every cell is below
-`2^16` (`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). At most
-four functions share a group (`guestLaneGroups_le`).
+`2^16` (`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`).
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -25,12 +24,6 @@ theorem guestSlots_ok : guestSlotsList.zipIdx.all (fun p ↦
 
 /-- A slot for every function. -/
 theorem guestSlotsList_length : guestSlotsList.length = guestLocsList.length := by decide +kernel
-
-/-- At most four functions a group. -/
-theorem guestLaneGroups_le : guestLaneGroups.all (·.length ≤ 4) = true := by decide +kernel
-
-/-- Every slot is one limb. -/
-theorem guestSlotsList_lt : guestSlotsList.all (· < 2 ^ 64) = true := by decide +kernel
 
 theorem toArray_getD' {α : Type} (l : List α) (j : ℕ) (d : α) :
     l.toArray.getD j d = l.getD j d := by
@@ -71,30 +64,6 @@ theorem group_rows_lt (g : List ℕ) :
   rcases getD_mem_or_nil guestLocsList j with h | h
   · exact guestLocsList_cell_lt h hx
   · rw [h] at hx; simp at hx
-
-/-- **Function `j`'s cell `i`, read off the packed table**, is the table's, for every function. -/
-theorem locAt_eq {j : ℕ} (hj : j < guestLocsList.length) (i : ℕ) :
-    locAt j i = (guestLocsList.getD j []).getD i 0 := by
-  have hj' : j < guestSlotsList.length := by rw [guestSlotsList_length]; exact hj
-  have hs := guestSlots_ok
-  rw [List.all_eq_true] at hs
-  have hmem : (guestSlotsList[j], j) ∈ guestSlotsList.zipIdx :=
-    List.mem_iff_getElem.2 ⟨j, by simpa using hj', by simp [List.getElem_zipIdx]⟩
-  have hsj := hs _ hmem
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hsj
-  obtain ⟨h1, h2⟩ := hsj
-  unfold locAt
-  simp only
-  rw [guestLanes_entry 0 j, show guestLanesList.getD 0 [] = guestSlotsList from rfl,
-    List.getD_eq_getElem?_getD (l := guestSlotsList), List.getElem?_eq_getElem hj',
-    Option.getD_some]
-  generalize guestSlotsList[j] = s at h1 h2
-  obtain ⟨g, hg⟩ : ∃ g, s / 4 = g + 1 := ⟨s / 4 - 1, by omega⟩
-  rw [hg] at h2 ⊢
-  simp only [Nat.add_sub_cancel] at h2
-  rw [guestLanes_entry, guestLanesList_group, packLanes_cell _ (group_rows_lt _),
-    List.getD_eq_getElem?_getD (l := List.map _ _), List.getElem?_map, h2]
-  rfl
 
 end
 

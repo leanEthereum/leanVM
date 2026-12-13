@@ -45,7 +45,7 @@ facts that matter to a certificate:
   statement; so a run position in an `ite`'s zero (nonzero) branch has its guard `0` (not `0`), `runs_zero`
   (`runs_nonzero`), and one in arm `i` of a `match` its selector `g^i` (`runs_sel`).
 * `runsL_after`: a run position past a statement's subtree, in its block, follows the statement falling through;
-  `runsL_of_falls`: a block falling through runs its top-level statements (with `falls_ite`, `walkArms_falls`: the
+  `runsL_of_falls`: a block falling through runs its top-level statements (with `falls_ite`, `walkArms_falls_runs`: the
   arm taken falls through). Together, a fact every falling arm establishes holds after the branch (a join).
 
 **The kernel's walk.** `foldL step` visits every position in pre-order with its statement and
@@ -577,17 +577,6 @@ theorem falls_ite {x : V} {z n : List Stmt} (h : Falls (walk1 σ (.ite x z n))) 
   simp only [walk1] at h
   have h := falls_pre h
   exact ⟨fun h0 ↦ by rwa [ite_eq_left h0] at h, fun h0 ↦ by rwa [ite_eq_right h0] at h⟩
-
-/-- Arms falling through: the arm `i` taken, `x = g^(j + i)`, falls through. -/
-theorem walkArms_falls {x : V} : ∀ {j : ℕ} {bs : List (List Stmt)}, Falls (walkArms σ x j bs) →
-    ∃ i b, bs[i]? = some b ∧ σ x = ofK (addressOfIndex (j + i)) ∧ Falls (walk σ b)
-  | _, [], h => by obtain ⟨_, h⟩ := h; cases h
-  | j, b :: bs, h => by
-      unfold walkArms at h
-      split_ifs at h with h0
-      · exact ⟨0, b, rfl, by rwa [Nat.add_zero], h⟩
-      · obtain ⟨i, b', hb, hx, hf⟩ := walkArms_falls h
-        exact ⟨i + 1, b', by simpa using hb, by rw [show j + (i + 1) = j + 1 + i by omega]; exact hx, hf⟩
 
 theorem sizeA_take_succ : ∀ {bs : List (List Stmt)} {i : ℕ} {b : List Stmt}, bs[i]? = some b →
     sizeA (bs.take (i + 1)) = sizeA (bs.take i) + sizeL b

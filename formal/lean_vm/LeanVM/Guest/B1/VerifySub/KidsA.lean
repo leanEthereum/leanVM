@@ -90,19 +90,6 @@ theorem kc_kidOk (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE :
 
 end ChildSegs
 
-/-- The callees' bounds: `b j` for those assumed, the proved ones' own. -/
-def vsBs (fs : FnId → ℕ) (μ τ Krho : ℕ) (b : ℕ → ℕ) : List ℕ :=
-  [b 0, b 1, b 2, b 3, b 4, fs (spfName μ), b 6, b 7, τ * Krho + fs fn_idx% «verify_sub_loop0»,
-    fs fn_idx% «keccak_claims» + 7, b 10, b 11, b 12, b 13]
-
-/-- The callees' predicates: `P j` for those assumed, none for the proved ones. -/
-def vsPsA (P : ℕ → Reader → Tree → Prop) : List (Reader → Tree → Prop) :=
-  [P 0, P 1, P 2, P 3, P 4, fun _ _ ↦ True, P 6, P 7, fun _ _ ↦ True, fun _ _ ↦ True, P 10, P 11,
-    P 12, P 13]
-
-/-- The callees whose completeness is assumed. -/
-def vsAssumed : List ℕ := [0, 1, 2, 3, 4, 6, 7, 10, 11, 12, 13]
-
 /-- The callees' names: the slots' `ncp`, `nvt`, `nos`, `nterm`. -/
 def vsNamesA (μ : ℕ) (ncp nvt nos nterm : FnId) : List FnId :=
   [fn_idx% «g_power_of_word», fn_idx% «g_power_of_word», fn_idx% «log2_ceil_in_the_exponent__L0_L34», ncp,

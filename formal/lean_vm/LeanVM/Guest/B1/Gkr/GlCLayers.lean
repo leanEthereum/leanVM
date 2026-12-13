@@ -33,8 +33,8 @@ one template (`glcChain`: `x_j` computed `g` times the previous one).
 
 * `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
   (`Program.RelQ`);
-* `gls_completeQ`: every layer `j < 4n + r` gives `gkr_layers__L{o}` at `g^n`, `g^r`, `Q` at every call,
-  for a `Q` that holds at every function but the layers (`GlcQ`).
+* `glsl_completeQ`, `glcLast_completeQ`: the loop and `gkr_last_layers__L{r}_L{o}` from their layers, `Q`
+  at every call, for a `Q` that holds at every function but the layers (`GlcQ`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -328,40 +328,6 @@ theorem glsl_completeQ {rd : Reader} (hQ : GlcQ Q) {o n : ℕ} (ho : o < 2) (hn 
       exact ih (by omega)
   have := key (n - 1) (by omega)
   rwa [show n - 1 - (n - 1) = 0 by omega, pow_zero] at this
-
-/-- **`gkr_layers__L{o}`, completely**: every layer `j < 4n + r` gives it at `n_four = g^n`,
-`rem_g = g^r`, returning `0`, `Q` at every call. -/
-theorem gls_completeQ {rd : Reader} (hQ : GlcQ Q) {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb : n < 2 ^ 30)
-    {layers rounds pts start stream : E}
-    (hL : ∀ j < 4 * n + r, GlLayQ rd Q o layers rounds pts start stream j) :
-    coreProgram.RelQ rd Q (glcLsN o) [layers, rounds, pts, gen ^ n, gen ^ r, start, stream]
-      [0] := by
-  obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).1
-  set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
-  let σ : Val := fun v ↦ if v.idx < 7 then
-      [layers, rounds, pts, gen ^ n, gen ^ r, start, stream].getD v.idx 0
-    else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, X, 0, 0].getD (v.idx - 7) 0
-  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ (glc_not_layer o ho).1⟩
-  · rw [hp]; simp [glcPar7, σ, List.range_succ]
-  · rw [hb, glcLsBody]
-    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-    refine ⟨by simp [σ, word_one], by simp [σ], by simp [σ, word_one], ?_, fun hne ↦ ?_,
-      by simp [σ], by simp [σ, hXd], ⟨r, by simp; omega, ?_, ?_⟩, by simp [σ, word_zero],
-      by simp [σ]⟩
-    · simp only [σ]; norm_num
-      exact isInK_add glc_isInK_one (gen_pow_isInK _)
-    · have hn0 : 0 < n := by
-        rcases Nat.eq_zero_or_pos n with h0 | h0
-        · exfalso; apply hne; simp only [σ]; norm_num; rw [h0, pow_zero, e_add_self]
-        · exact h0
-      have := glsl_completeQ (rd := rd) hQ ho hn0 hnb (layers := layers) (rounds := rounds) (pts := pts)
-        (start := start) (stream := stream) (fun j hj ↦ hL j (by omega))
-      simpa [σ] using this
-    · simp only [σ]; norm_num; exact gen_pow_eq_ofK r
-    · have := glcLast_completeQ (rd := rd) (n := n) hQ ho hr (layers := layers) (rounds := rounds)
-        (pts := pts) (start := start) (stream := stream)
-        (fun p hp ↦ hL _ (by omega))
-      interval_cases r <;> simpa [σ, hXd] using this
 
 end
 end LeanVM.Guest.B1.Tables

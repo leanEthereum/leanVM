@@ -89,19 +89,12 @@ theorem has_put {S : ℕ} {w v : V} (h : has (put S w) v = true) : has S v = tru
     · exact Or.inr (flat_eq hv hw h.symm)
   · exact Or.inl h
 
-theorem has_put_self {S : ℕ} {v : V} (hv : flat v = true) : has (put S v) v = true := by
-  simp [has, put, hv, Nat.testBit_or]
-
 theorem has_put_of {S : ℕ} {w v : V} (h : has S v = true) : has (put S w) v = true := by
   unfold has put at *
   split_ifs
   · simp only [Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at h ⊢
     exact ⟨h.1, Or.inl h.2⟩
   · exact h
-
-theorem has_putList_of {v : V} : ∀ {S : ℕ} {ws : List V}, has S v = true → has (putList S ws) v = true
-  | _, [], h => h
-  | _, _ :: _, h => by rw [putList]; exact has_putList_of (has_put_of h)
 
 theorem has_land {S T : ℕ} {v : V} (h : has (S &&& T) v = true) : has S v = true ∧ has T v = true := by
   simp only [has, Bool.and_eq_true, Nat.testBit_and] at h ⊢

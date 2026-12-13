@@ -166,9 +166,6 @@ theorem vsCtabT_good (hl : args.length = 6) : ∀ s ∈ vsCtabT, GoodS rd vsSL w
 theorem vsLamT_mem : ∀ s ∈ vsLamT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 1193) (by decide +kernel) hs
 
-theorem vsTailP_mem : ∀ s ∈ vsTailP, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 1787) (by decide +kernel) hs
-
 /-! ## The values -/
 
 theorem vs_p4 (hl : args.length = 6) : ς (.n 4) = args.getD 4 0 := vsC_param hl (by omega)

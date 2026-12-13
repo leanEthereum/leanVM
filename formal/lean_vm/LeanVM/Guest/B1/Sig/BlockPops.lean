@@ -62,11 +62,5 @@ def quiet : List Stmt → Bool
   | .atom a :: ss => atomQuiet a && quiet ss
   | _ :: _ => false
 
-theorem quiet_append : ∀ (xs ys : List Stmt), quiet (xs ++ ys) = (quiet xs && quiet ys)
-  | [], _ => by simp [quiet]
-  | .atom _ :: xs, ys => by simp only [List.cons_append, quiet, quiet_append xs ys, Bool.and_assoc]
-  | .ite .. :: _, _ | .match_ .. :: _, _ | .call .. :: _, _ | .callIf .. :: _, _
-  | .dispatch .. :: _, _ | .ret _ :: _, _ => by simp [quiet]
-
 end
 end LeanVM.Guest.B1.Sig

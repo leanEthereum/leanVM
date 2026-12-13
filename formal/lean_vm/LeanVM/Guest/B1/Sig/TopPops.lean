@@ -94,18 +94,6 @@ theorem Atom.pops_item (a : Atom) : a.pops rd σ = (atomItem a).toList.map (item
   | hint h => cases h <;> rfl
   | _ => rfl
 
-theorem nCalls_some_append (l : List (String × Dest)) (is : List (Option (String × Dest))) :
-    nCalls (l.map some ++ is) = nCalls is := by
-  induction l with
-  | nil => rfl
-  | cons _ _ ih => exact ih
-
-theorem itemPops_some_append (l : List (String × Dest)) (is : List (Option (String × Dest))) (ks : List (List Pop)) :
-    itemPops rd σ (l.map some ++ is) ks = l.map (itemPop rd σ) ++ itemPops rd σ is ks := by
-  induction l with
-  | nil => rfl
-  | cons _ _ ih => exact congrArg (_ :: ·) ih
-
 theorem armItems_fallPops : ∀ (ss : List Stmt) {l : List (String × Dest)}, armItems ss = some l →
     FallPops rd σ ss (l.map (itemPop rd σ))
   | [], _, h => by cases h; exact FallPops.nil
@@ -116,21 +104,6 @@ theorem armItems_fallPops : ∀ (ss : List Stmt) {l : List (String × Dest)}, ar
     exact (armItems_fallPops ss h').cons_atom
   | .ite .. :: _, _, h | .match_ .. :: _, _, h | .call .. :: _, _, h | .callIf .. :: _, _, h
   | .dispatch .. :: _, _, h | .ret .. :: _, _, h => by simp [armItems] at h
-
-/-- **A `match` of arms popping alike pops its first arm's items**, whichever arm it takes. -/
-theorem armsAlike_fallPops {x : V} {arms : List (List Stmt)} (h : armsAlike arms = true) {k : ℕ}
-    (hk : k < arms.length) (hk64 : k < 2 ^ 64 - 1) (hx : σ x = ofK (addressOfIndex k)) :
-    FallPops rd σ [.match_ x arms] (((armItems (arms.headD [])).getD []).map (itemPop rd σ)) := by
-  rcases arms with _ | ⟨a, as⟩
-  · exact absurd hk (Nat.not_lt_zero _)
-  simp only [armsAlike, Bool.and_eq_true, Option.isSome_iff_exists, List.all_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨l, hl⟩, hall⟩ := h
-  have hkl : armItems (a :: as)[k] = some l := by
-    cases k with
-    | zero => exact hl
-    | succ j => rw [List.getElem_cons_succ, hall _ (List.getElem_mem _), hl]
-  simp only [List.headD_cons, hl, Option.getD_some]
-  exact FallPops.match_ hk hk64 hx (armItems_fallPops _ hkl)
 
 /-- A block with no calls that splices nothing falls through. -/
 theorem fallPops_of_splicePops {ss : List Stmt} {ps : List Pop} (h : SplicePops rd σ ss [] ps) :

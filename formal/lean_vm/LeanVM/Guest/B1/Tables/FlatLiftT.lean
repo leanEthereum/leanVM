@@ -17,10 +17,10 @@ import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Guest.Memory.Retemp
 
 /-!
-# Flat functions, placed, by a tree of honest shape
+# A flat function's callees, placed
 
-`flat_completeAtTBRK`: `F` complete, placed, by a tree of honest shape, within its frame, its buffers and its
-callees' bounds.
+`FlatFn.kidsDTBK`: the entered callees of `F`'s fixed calls complete, placed, by trees of the given shapes within
+the given bounds; `completeAtDTB_of_relIn_onR`: one callee, its tree loading from a region within its words.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -113,15 +113,6 @@ theorem completeAtDTB_of_relIn_onR {S : List FnId} (hS : coreProgram.PureIn S) {
       exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
     · exact hl i hi
 
-/-- Callees complete by trees of stronger predicates are complete by trees of the weaker ones. -/
-theorem kidsDTB_map_drop {κ : ℕ} {g : (Tree → Prop) → Tree → Prop} :
-    ∀ {ks : List Kid} {Ts : List (Tree → Prop)} {Bs : List ℕ}, KidsDTB fs cert κ ks (Ts.map g) Bs →
-      (∀ T t, g T t → T t) → KidsDTB fs cert κ ks Ts Bs
-  | [], _, _, _, _ => trivial
-  | _ :: _, [], _, ⟨h1, h2⟩, hg => ⟨h1, kidsDTB_map_drop (Ts := []) h2 hg⟩
-  | _ :: _, T :: _, _, ⟨h1, h2⟩, hg =>
-    ⟨fun ht ↦ (h1 ht).mono le_rfl fun t h ↦ hg T t h, kidsDTB_map_drop h2 hg⟩
-
 /-- Callees' trees satisfying stronger predicates satisfy the weaker ones. -/
 theorem kidsT_map_imp {g h : (Tree → Prop) → Tree → Prop} (hg : ∀ T t, g T t → h T t) :
     ∀ {cs : List Call} {Ts : List (Tree → Prop)} {ks : List Tree}, KidsT cs (Ts.map g) ks → KidsT cs (Ts.map h) ks
@@ -129,11 +120,6 @@ theorem kidsT_map_imp {g h : (Tree → Prop) → Tree → Prop} (hg : ∀ T t, g
   | _ :: _, [], _, _ => trivial
   | _ :: _, _ :: _, [], _ => trivial
   | _ :: _, T :: _, _ :: _, ⟨h1, h2⟩ => ⟨fun ht ↦ hg T _ (h1 ht), kidsT_map_imp hg h2⟩
-
-/-- Callees' trees satisfying stronger predicates satisfy the original ones. -/
-theorem kidsT_map_drop {g : (Tree → Prop) → Tree → Prop} (hg : ∀ T t, g T t → T t) {cs : List Call}
-    {Ts : List (Tree → Prop)} {ks : List Tree} (h : KidsT cs (Ts.map g) ks) : KidsT cs Ts ks := by
-  simpa using kidsT_map_imp (h := fun T => T) hg h
 
 /-- **The entered callees of fixed calls are complete, placed, by trees satisfying `Ts` within
 the bounds `Bs`**, when every valid tree of call `i`'s callee at its honest arguments, on every
@@ -196,63 +182,6 @@ theorem FlatFn.kidsDTBK (F : FlatFn) {κ : ℕ} {args : List E} {L : ℕ → Lay
       rw [e, Option.getD_some] at hT'
       rw [Option.map_some, Option.getD_some]
       exact ⟨hT', by rw [hn]; exact hP⟩
-
-/-- **A flat function is complete, placed, by a tree of honest shape, within its frame, its
-buffers and its callees' bounds**, its valuation satisfying `Q fp rd` on each memory `rd` at the frame pointer `fp`,
-each callee's relation loading from the region `Rk fp g` of its function `g`, and its tree placed loading from there
-(`Tree.PlacedIn`). -/
-theorem flat_completeAtTBRK (F : FlatFn) {κ : ℕ} (Lin : Layout) (args rets : List E)
-    (hl : args.length = F.k)
-    (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
-    (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
-    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧
-      ∀ i < q.2, RegionL (flatL F.name Lin sizes own fs fp) (b + i))
-    (Rk : ℕ → FnId → ℕ → Prop) (hRk : ∀ fp g i, Rk fp g i → RegionL (flatL F.name Lin sizes own fs fp) i)
-    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) →
-      (∀ s ∈ F.pre, VSH (fun g => coreProgram.RelIn rd (Rk fp g) g) rd (F.σ rd (w fp) args) s) ∧
-      LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL ∧
-      (F.pre.filterMap Main.Stmt.allocSz).map
-        (fun x => x.2.elim id fun s => logG (F.σ rd (w fp) args s)) = sizes ∧
-      ((F.pre.filterMap Main.Stmt.allocSz).map Prod.fst).map (F.σ rd (w fp) args) =
-        (bases (fp + fs F.name) sizes).map (fun b => ofK (addressOfIndex b)) ∧
-      F.rets.map (F.σ rd (w fp) args) = rets)
-    (Q : ℕ → Reader → Val → Prop) (Ts : List (Tree → Prop))
-    (hQ : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) →
-      Q fp rd (F.σ rd (w fp) args))
-    (hTl : (F.pre.filter callB).length ≤ Ts.length)
-    (hT : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        (Ts.getD i fun _ ↦ True) t)
-    (Bs : List ℕ) (KB : ℕ)
-    (hB : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ rd', LowDef κ rd' → MemL rd' (flatL F.name Lin sizes own fs fp) → ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd' (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        t.total fs ≤ Bs.getD i 0)
-    (hKB : ∀ σ, callsBound fs (flatCalls F.pre σ) Bs ≤ KB) :
-    CompleteAtDTBR fs cert κ F.name Lin args (Returns rets)
-      (fun rd t ↦ ∃ fp, Budget.NodeHonest coreProgram F.name (Q fp rd) (flatCalls F.pre) (fun _ ↦ sizes)
-        (Ts.map fun T k ↦ T k ∧ k.PlacedIn coreProgram fs cert (Rk fp k.name)) t)
-      (fs F.name + sizes.sum + KB) := by
-  obtain ⟨σS, hS⟩ := F.fixCallsK hl (flatL F.name Lin sizes own fs) Rk w bufs hbufs
-    fun fp rd hlow hL ↦ ⟨(hrun fp rd hlow hL).1, (hrun fp rd hlow hL).2.1⟩
-  refine completeAt_flatDTBRK F.hf F.hloop κ Lin args rets F.hb F.hflat F.haddrs sizes own hown
-    (fun fp ↦ (flatCalls F.pre (σS fp)).map (kidOf (σS fp) (flatL F.name Lin sizes own fs fp)))
-    Q (fun fp ↦ Ts.map fun T k ↦ T k ∧ k.PlacedIn coreProgram fs cert (Rk fp k.name)) Bs KB
-    (F.kidsDTBK hRk hS Ts Bs hT hB) (fun fp ↦ by rw [kidsBoundL_map]; exact hKB (σS fp))
-    (fun fp ↦ by rw [List.length_map, List.length_map, flatCalls_length]; exact hTl)
-    (fun _ _ hk _ _ ↦ kidOf_region hk)
-    (fun _ _ hBuf hLin _ hk ↦ kidOf_memL hk hLin hBuf) fun fp outs ho rd hlow hBuf hLin ↦ ?_
-  have hL : MemL rd (flatL F.name Lin sizes own fs fp) := Main.memL_append.mpr ⟨hLin, hBuf⟩
-  obtain ⟨hv, hld, hsz, hbs, hrt⟩ := hrun fp rd hlow hL
-  obtain ⟨hcs, hag, -⟩ := hS fp rd hlow hL
-  obtain ⟨hp, hdo, hh⟩ := F.holdsRel hl (fun s hs ↦ vsh_mono (fun _ _ _ h ↦ Program.RelIn.rel h) (hv s hs)) hrt
-  refine ⟨_, hp, hdo, hh, hsz, hbs, ?_, F.loads_in (hbufs fp) hld, hQ fp rd hlow hL⟩
-  rw [hcs]
-  exact callsMatch_kids _ outs hag ho
 
 end
 end LeanVM.Guest.B1.Tables

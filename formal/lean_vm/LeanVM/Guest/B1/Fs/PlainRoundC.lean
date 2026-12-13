@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Fs.LeafPlaced
 Its body is straight, without a `HeapBuf`, its one frame run the permutation's thirteen outputs
 from `.n 31`, its pointer `.n 47` returned first through `.n 48`. Its relation is its meaning
 (`plain_round_holds`), which a memory holding the input state's run, the two words and the output
-run satisfies, so `completeAtDTB_of_runLeaf` places it.
+run satisfies, so `Tables.completeAtFBT_of_runLeaf` places it.
 -/
 
 namespace LeanVM.Guest.B1
@@ -26,13 +26,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
-
-/-- **What `plain_round` returns** after the squeeze `s` (its challenge `s.1`), from the
-cursor `cur` at the round's words `c0`, `c2` and the claim: a pointer to the run of the state
-`s.2.state`, the cursor two words on, `c0 + r (claim + (1 + r) c2)` and `r`. -/
-def PlainRoundOut (s : E × Fs) (cur claim c0 c2 : E) : List E → Main.Layout → Prop := fun rets L =>
-  ∃ q, rets = [ofK (addressOfIndex q), cur * gen ^ 2, c0 + s.1 * (claim + (1 + s.1) * c2), s.1] ∧
-    L = [(q, cellsList s.2.state)]
 
 /-- `plain_round`'s atoms. -/
 noncomputable def prAtoms : List Atom := ((straightBody (fn% «plain_round»).body).getD ([], [])).1

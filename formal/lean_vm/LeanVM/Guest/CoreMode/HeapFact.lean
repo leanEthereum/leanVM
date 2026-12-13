@@ -296,26 +296,6 @@ theorem StOk.viewOf {st0 : CSt} (h : StOk rd W σ st0) {fs : List HFact} (hf : �
     StOk rd W σ (viewOf st0 fs) :=
   h.viewAt fun p hp ↦ hf p.2 (mem_numFrom hp)
 
-/-- The state has nothing it was not given. -/
-theorem putAt_hasAt {st : CSt} {n m : ℕ} {f f' : HFact} (h : (st.putAt n f).HasAt m f') : st.HasAt m f' ∨ f' = f := by
-  cases f <;> cases f' <;> dsimp only [CSt.putAt, CSt.HasAt] at h <;> first
-    | exact .inl h
-    | (rcases Check.getF_setF h with ⟨e1, e2⟩ | h
-       · right; cases e2; first | rfl | (cases e1; rfl)
-       · exact .inl h)
-    | (rcases List.mem_cons.mp h with e | h
-       · right; cases e; rfl
-       · exact .inl h)
-
-/-- **A fact put is had**, at its key. -/
-theorem hasAt_putAt_self {st : CSt} {n : ℕ} {f : HFact} (hs : f.state = true) (hk : f.KeyOk n) :
-    (st.putAt n f).HasAt n f := by
-  cases f <;> dsimp only [CSt.putAt, CSt.HasAt, HFact.KeyOk] at hk ⊢ <;>
-    first
-    | exact List.mem_cons_self
-    | (rw [getF_setF_if hk]; simp)
-    | exact absurd hs (by simp [HFact.state])
-
 /-- **A fact had stays** when another is put, unless the other takes its slot. -/
 theorem hasAt_putAt_keep {st : CSt} {m n : ℕ} {f f' : HFact} (h : st.HasAt m f) (hk : f'.KeyOk n)
     (hc : f'.slot n = f.slot m → f' = f) : (st.putAt n f').HasAt m f := by
@@ -326,15 +306,6 @@ theorem hasAt_putAt_keep {st : CSt} {m n : ℕ} {f f' : HFact} (h : st.HasAt m f
        split_ifs with he
        · subst he; cases hc rfl; rfl
        · exact h)
-
-/-- **A fact had stays in the view**, unless a fact put takes its slot. -/
-theorem viewAt_keep : ∀ {l : List (ℕ × HFact)} {st0 : CSt} {n : ℕ} {f : HFact}, st0.HasAt n f →
-    (∀ q ∈ l, q.2.KeyOk q.1) → (∀ q ∈ l, q.2.slot q.1 = f.slot n → q.2 = f) → (viewAt st0 l).HasAt n f
-  | [], _, _, _, h, _, _ => h
-  | p :: l, _, _, _, h, hk, hc => by
-    rw [viewAt_cons]
-    exact viewAt_keep (hasAt_putAt_keep h (hk p List.mem_cons_self) (hc p List.mem_cons_self))
-      (fun q hq ↦ hk q (List.mem_cons_of_mem _ hq)) fun q hq ↦ hc q (List.mem_cons_of_mem _ hq)
 
 end
 

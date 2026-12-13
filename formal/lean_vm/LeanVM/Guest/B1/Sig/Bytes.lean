@@ -21,8 +21,7 @@ import Mathlib.Tactic.Ring
 # Cells as the schemes' values
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
-cells (`Value.Keccak.cellBytes`). A 128-bit value `v` is the cell `cellOf128 v`, and a cell
-`x` reads back as `cellVal x`.
+cells (`Value.Keccak.cellBytes`). A cell `x` reads back as the 128-bit value `cellVal x`.
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 -/
@@ -38,10 +37,6 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 
 /-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
 def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
-
-/-- The cell of a 128-bit value: its top limb zero. -/
-def cellOf128 (v : BitVec 128) : E :=
-  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64)) 0
 
 /-- The 256-bit value of two cells, the first low. -/
 def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
@@ -145,23 +140,10 @@ theorem toNat_cellVal (x : E) : (cellVal x).toNat = cellNat x := by
   rw [two_pow_mul_or h0]
   omega
 
-theorem limb_eq_of_kToNat {a b : K} (h : kToNat a = kToNat b) : a = b := by
-  rw [← ofBits_kToNat a, ← ofBits_kToNat b, h]
-
-theorem kToNat_zero : kToNat (0 : K) = 0 := rfl
-
 /-! ## Hash outputs -/
 
 /-- The little-endian number of bytes. -/
 def leNat (bs : List UInt8) : Nat := bs.foldr (fun b acc => b.toNat + 256 * acc) 0
-
-theorem leNat_append (xs ys : List UInt8) : leNat (xs ++ ys) = leNat xs + 256 ^ xs.length * leNat ys := by
-  induction xs with
-  | nil => simp [leNat]
-  | cons x xs ih =>
-      simp only [leNat, List.cons_append, List.foldr_cons, List.length_cons] at ih ⊢
-      rw [ih, pow_succ]
-      ring
 
 theorem leNat_leBytes (n k : Nat) : leNat (leBytes n k) = n % 256 ^ k := by
   induction k generalizing n with

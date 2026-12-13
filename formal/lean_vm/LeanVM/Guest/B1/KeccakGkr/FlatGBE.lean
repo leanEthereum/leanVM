@@ -37,14 +37,6 @@ abbrev exT (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- Calls complete within `bd` by trees of `T` are `KidsDTBR`. -/
-theorem kidsDTBR_of (κ : ℕ) (T : Reader → Tree → Prop) (bd : Kid → ℕ) : ∀ ks : List Kid,
-    (∀ k ∈ ks, k.taken = true → CompleteAtDTBR fs cert κ k.f k.Lin k.args k.Out T (bd k)) →
-    KidsDTBR fs cert κ ks (fun rd => ks.map fun _ => T rd) (ks.map bd)
-  | [], _ => trivial
-  | k :: ks, h => ⟨fun ht => h k List.mem_cons_self ht,
-      kidsDTBR_of κ T bd ks fun k' hk' ht => h k' (List.mem_cons_of_mem _ hk') ht⟩
-
 theorem kidsBoundL_map (bd : Kid → ℕ) : ∀ ks : List Kid, kidsBoundL fs ks (ks.map bd) = kidsBound fs bd ks
   | [] => rfl
   | k :: ks => by

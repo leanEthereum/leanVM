@@ -504,18 +504,6 @@ def Ev.quiet : Ev → Prop
   | .atom a => atomQuiet a = true
   | _ => True
 
-theorem pick_quiet {x : V} {args rets : List V} :
-    ∀ (gs : List FnId) (j : ℕ), (pick σ x args rets j gs).All Ev.quiet
-  | [], _ => trivial
-  | g :: gs, j => by
-      unfold pick
-      split_ifs
-      · intro e he
-        rw [List.mem_singleton] at he
-        subst he
-        trivial
-      · exact pick_quiet gs (j + 1)
-
 end Pure
 
 /-! ## At the root -/

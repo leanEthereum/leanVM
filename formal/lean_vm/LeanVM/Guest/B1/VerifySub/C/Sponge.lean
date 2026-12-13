@@ -49,22 +49,6 @@ open LeanVM.Node
 
 /-! ## The Spec's runs, read back -/
 
-/-- **The queue's length after absorbing `xs`**: it fills to four, then starts over. -/
-theorem sp_absorbAll_len (t : ℕ) : ∀ (xs : List E) (s : Fs), s.pend.length ≤ 4 →
-    0 < s.pend.length + xs.length → (s.absorbAll xs t).pend.length = (s.pend.length + xs.length - 1) % 4 + 1
-  | [], s, h4, h0 => by
-    simp only [Fs.absorbAll, List.foldl_nil, List.length_nil, Nat.add_zero]
-    simp only [List.length_nil, Nat.add_zero] at h0
-    omega
-  | x :: xs, s, h4, _ => by
-    have hr : rateScalars = 4 := rfl
-    have hl : (s.absorb x t).pend.length = if s.pend.length = 4 then 1 else s.pend.length + 1 := by
-      unfold Fs.absorb
-      by_cases h : s.pend.length = 4 <;> simp [hr, h]
-    rw [Fs.absorbAll_cons, sp_absorbAll_len t xs _ (by rw [hl]; split_ifs <;> omega)
-      (by rw [hl]; split_ifs <;> omega), hl, List.length_cons]
-    split_ifs <;> omega
-
 /-- **One plain round of a sumcheck**: its polynomial read, its challenge squeezed; the rest runs
 from a sponge with nothing waiting. -/
 theorem sp_round {claim : E} {l : List (Option E)} {st st' : TSt} {x : List E × E}
@@ -90,23 +74,6 @@ theorem sp_round {claim : E} {l : List (Option E)} {st st' : TSt} {x : List E ×
   simp only [Option.some.injEq, Prod.mk.injEq] at h2
   obtain ⟨-, rfl⟩ := h2
   exact ⟨_, _, _, ⟨rfl, rfl⟩, h3⟩
-
-/-- **A plain sumcheck of at least one round** ends with nothing waiting: its last challenge
-squeezed. -/
-theorem sp_sumcheck_end : ∀ (n : ℕ) (claim : E) (st st' : TSt) (x : List E × E),
-    runT (sumcheck claim 3 (List.replicate (n + 1) none)) st = some (x, st') →
-      st'.sponge.pend = [] ∧ st'.ground = none := by
-  intro n
-  induction n with
-  | zero =>
-    intro claim st st' x h
-    obtain ⟨c, st2, x', h2, h⟩ := sp_round h
-    obtain ⟨-, rfl⟩ := runT_pure_some (a := (([] : List E), c)) h
-    exact h2
-  | succ n ih =>
-    intro claim st st' x h
-    obtain ⟨c, st2, x', -, h⟩ := sp_round h
-    exact ih _ _ _ _ h
 
 namespace ChildSegs
 

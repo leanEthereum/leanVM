@@ -244,33 +244,6 @@ theorem regionL_append_right {L L' : Layout} {i : ℕ} (h : RegionL L' i) : Regi
 
 /-! ## Statements from a body's relation -/
 
-theorem sholds_of_straight {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} :
-    ∀ (ss : List Stmt) {next : Prop}, ss.all straightB = true →
-      Stmt.HoldsList C rd σ ss next kret → ∀ s ∈ ss, SHolds C rd σ s
-  | [], _, _, _ => fun _ h ↦ absurd h (by simp)
-  | s :: ss, _, hst, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at hst
-    simp only [Stmt.HoldsList] at h
-    intro t ht
-    cases s with
-    | atom a =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact sholds_of_straight ss hst.2 h.2 t ht
-    | call f a r =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact sholds_of_straight ss hst.2 h.2 t ht
-    | callIf c f a =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact ⟨h.1, h.2.1⟩
-      · exact sholds_of_straight ss hst.2 h.2.2 t ht
-    | dispatch x fs a r =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact sholds_of_straight ss hst.2 h.2 t ht
-    | _ => simp [straightB] at hst
-
 /-! ## The body on one memory -/
 
 /-- **The honest valuation satisfies the body** on a memory where it satisfies every statement:

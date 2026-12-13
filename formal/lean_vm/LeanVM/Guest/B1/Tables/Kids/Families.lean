@@ -27,12 +27,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 * `eq_prefix_run__L{n}` (`n ≤ 40`), `[chain, seed, a, b1]`: the chain's `n + 1`, `a`'s and
   `b1`'s `n`;
 * `sel_partial_nibble__L{w}` (`w < 4`), `[eq_out, g_out, z, z1, gs]`: the padded tables' `8w` and
-  `4w`, and `w` each;
-* `plain_round`, `[fs, cur, claim]`: the state's `13` cells, the cursor's `2` words.
-
-`plain_round` writes its permutation's output run in its frame (`frameAddr`), so it is no leaf:
-`plCheck g n tbl` asks of a flat body with no call that its parameters are `.n 0 ..< .n n` and that it loads
-only through the table's parameters below their bounds.
+  `4w`, and `w` each.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -61,19 +56,6 @@ def spnB (w : ℕ) : List ℕ := [8 * w, 4 * w, w, w, w]
 
 theorem spn_dload : ∀ w < 4, dloadCheck (lName selPartialNibbleS w) (spnB w) = true := by
   decide +kernel
-
-/-- A flat body with no call whose parameters are `.n 0 ..< .n n`, loading through the table's parameters below
-their bounds. -/
-noncomputable def plCheck (g : FnId) (n : ℕ) (tbl : List (ℕ × ℕ)) : Bool :=
-  match coreProgram.find? g with
-  | some fn => decide (fn.params = (List.range n).map V.n) &&
-      (match fn.body.getLast? with
-        | some (.ret _) => true
-        | _ => false) &&
-      fn.body.dropLast.all Stmt.flat && fn.body.dropLast.all (loadsViaB tbl) &&
-      fn.body.dropLast.all noDispB && fn.body.dropLast.all noLoadIte &&
-      (fn.body.dropLast.filterMap Main.Stmt.callS).isEmpty
-  | none => false
 
 section
 variable {rd : Reader} {R : ℕ → Prop}

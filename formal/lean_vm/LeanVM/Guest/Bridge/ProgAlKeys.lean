@@ -37,16 +37,6 @@ theorem calleesOf_mem {j c : ℕ} (h : c ∈ calleesOf j) : 1 ≤ c ∧ c < nFns
     simp only [List.all_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h1
     exact h1 c h
 
-theorem entry_le_of_mem : ∀ {s e : ℕ} {fns : List CompiledFunction}, LeanVM.Guest.consecutive s fns e = true →
-    ∀ {f : CompiledFunction}, f ∈ fns → f.entryPc ≤ e
-  | _, _, [], _, _, hf => absurd hf List.not_mem_nil
-  | s, e, f' :: fs, h, f, hf => by
-    simp only [LeanVM.Guest.consecutive, Bool.and_eq_true, beq_iff_eq] at h
-    have hle := consecutive_le h.2
-    rcases List.mem_cons.mp hf with rfl | hf
-    · omega
-    · exact entry_le_of_mem h.2 hf
-
 end
 
 end LeanVM.Guest.Bridge

@@ -98,13 +98,6 @@ theorem vs_framesV_getD (σ : Val) {j : ℕ} (hj : j < 14) :
   rw [List.getD_eq_getElem _ _ (by simp [hl, hj]), vsFrame, List.getD_eq_getElem _ _ (by simp [hl, hj])]
   simp
 
-theorem vsFramesL_rets : ∀ j < 14, (vsFramesL.getD j (none, .inl 0, [], [])).2.2.2 = vsNsV (vsRetVarsV.getD j []) := by
-  decide +kernel
-
-theorem mkCall_resolve_rets (σ : Val) (x : Option V × (FnId ⊕ (V × List FnId)) × List V × List V) :
-    (Main.mkCall σ (vsResolveV σ x)).rets = x.2.2.2 := by
-  obtain ⟨c, f | ⟨y, fs⟩, a, r⟩ := x <;> cases c <;> rfl
-
 /-- **A frame matches a callee and its result**: the same function, entered alike, and, entered, the
 arguments' and returns' values. -/
 def FrameOk (σ : Val) (c : Call) (k : Kid) (o : List E × Main.Layout) : Prop :=

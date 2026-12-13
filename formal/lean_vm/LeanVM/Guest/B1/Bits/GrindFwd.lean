@@ -22,7 +22,7 @@ A caller's completeness evaluates its body (`Fwd.ev`) from an oracle `wo` for th
 statements of `gcInlineT b o w tabs`, the caller's word `w` and tables `tabs` older than the
 expansion (`w.idx < o`, `tabs.idx < o`), no store into its values (`loadInto`), the oracle at the
 windows the honest ones (`gcWin`), a memory where the windows' range checks pass (`hrc`) and the
-tables at `tabs` (`WinTabs`): every own value is `gcVals`' (`gcInline_vals_of_good`), the range
+tables at `tabs` (`WinTabs`): every own value is `gcVals`', the range
 checks' complements and touched words being the only ones their relations allow. So
 `gcInline_complete_of` applies.
 
@@ -348,44 +348,6 @@ theorem gcInlineO_vals_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w
     rwa [show W + 9 * ((k - W) / 9) + (k - W) % 9 = k by omega] at this
   · have := htail (k - (10 * W + 9)) (by omega)
     rwa [show 10 * W + 9 + (k - (10 * W + 9)) = k by omega] at this
-
-/-- **`grind_check` inlined, its table reads at `off`, evaluated: its table reads' pointers** are the
-tables' words `tabs·g^e`, `e < 2^11`: the head's, at `o + gcW b + 5`, and step `i + 1`'s, at
-`o + gcW b + 9 (i + 1) + 4`. -/
-theorem gcInlineO_ptrs_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineOT b o off w tabs, GoodS rd S wo σ s)
-    (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd (σ tabs * gen ^ off))
-    (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j) :
-    (∃ e < 2 ^ 11, σ (.n (o + gcW b + 5)) = σ tabs * gen ^ e) ∧
-      ∀ i < gcW b, ∃ e < 2 ^ 11, σ (.n (o + gcW b + 9 * (i + 1) + 4)) = σ tabs * gen ^ e := by
-  have hv := gcInlineO_vals_of_good hb hwo hto hg hS hrc ht hwin
-  obtain ⟨hT1, hT, hsum⟩ := gc_shape b hb
-  refine ⟨⟨gcV b (σ w) 0, ?_, ?_⟩, fun i hi ↦ ⟨gcV b (σ w) (i + 1) % 2 ^ 11, Nat.mod_lt _ (by positivity), ?_⟩⟩
-  · exact lt_of_lt_of_le (gcV_zero_lt hsum (σ w)) (Nat.pow_le_pow_right (by decide) hT)
-  · have := hv (gcW b + 7) (by omega) (by unfold gcLen; omega)
-    rw [show o + (gcW b + 7) - 2 = o + gcW b + 5 by omega] at this
-    rw [this, gv_top_ptr]
-  · have := hv (gcW b + 9 * (i + 1) + 6) (by omega) (by unfold gcLen; omega)
-    rw [show o + (gcW b + 9 * (i + 1) + 6) - 2 = o + gcW b + 9 * (i + 1) + 4 by omega,
-      gv_iter (by omega) (by omega) (by omega)] at this
-    rw [this]
-    rfl
-
-/-- **`grind_check` inlined, evaluated, is honest** on its own values. -/
-theorem gcInline_vals_of_good {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineT b o w tabs, GoodS rd S wo σ s)
-    (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd (σ tabs))
-    (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j) :
-    ∀ k, 2 ≤ k → k < gcLen b → σ (.n (o + k - 2)) = gcVals rd b (σ w) (σ tabs) k :=
-  gcInlineO_vals_of_good (off := 0) hb hwo hto hg hS hrc (by rwa [pow_zero, mul_one]) hwin
 
 end
 end LeanVM.Guest.B1

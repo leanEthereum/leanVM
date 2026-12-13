@@ -149,8 +149,5 @@ def itemOp : Item → Opcode → ℕ
   | .fact _, _ => 0
   | .branch .., op => if op = .jump then 1 else 0
 
-/-- The instructions of opcode `op` a path of items executes, at most. -/
-def itemOps (its : List Item) (op : Opcode) : ℕ := (its.map (itemOp · op)).sum
-
 end
 end LeanVM.Guest.B2C

@@ -20,7 +20,7 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `open_stacked`'s callees, placed on their regions
 
-The form `CompleteRelRegD` and its lift `completeRelRegD_of_iff` are in `Lift/RegD.lean`.
+The form `CompleteRelRegD` is in `Lift/RegD.lean`.
 
 **The leaves** (`OsCalleesRegD`): `verify_merkle_cap__L{D}`,
 `fold_final_msg__L{n}` and `is_zero`, with their meanings (B1's `*_holds`) and the loads a kernel

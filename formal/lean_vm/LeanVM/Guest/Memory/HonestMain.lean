@@ -2,8 +2,8 @@
   LeanVM.Guest.Memory.HonestMain
 
   From `main`'s uniform placed relation at `0` to an honest tree (`HonestAt`): the memory image of
-  a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`), the
-  discharge's address field, and `honestAt_retemp`. Ported from leanVM `3f7dc219`'s
+  a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`) and the
+  discharge's address field. Ported from leanVM `3f7dc219`'s
   `B1/Main/HonestImage.lean` and `B1/Main/HonestPiece.lean`.
 -/
 

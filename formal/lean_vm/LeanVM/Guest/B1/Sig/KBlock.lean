@@ -37,11 +37,6 @@ open LeanVM.Guest.Value.Keccak
 
 /-! ## A fresh block and the even layout by lane -/
 
-/-- Lane `l` of the even layout: the limb of the cell that holds it, `0` past the state. -/
-def evenLane (cells : Fin 13 → E) (l : Nat) : UInt64 :=
-  if h : l < 25 then ((cells ⟨laneCellIdx false l, laneCellIdx_lt false h⟩).limb (laneLimb false l)).lane
-  else 0
-
 /-! ## Bytes -/
 
 /-- Byte `k` of lane `l` of a byte string: its byte `8 l + k`. -/

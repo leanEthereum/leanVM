@@ -13,8 +13,7 @@ public import LeanVM.Guest.B2C.KernelList
 /-!
 # Every atom
 
-`Stmt.atomsAll p ss`: every atom of `ss`, in nested blocks too, satisfies `p`. `Stmt.blockCallees` distributes over `++`
-(`blockCallees_append`), so a large body is checked by pieces, each in a kernel evaluation of its own.
+`Stmt.atomsAll p ss`: every atom of `ss`, in nested blocks too, satisfies `p`.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -71,12 +70,6 @@ namespace LeanVM.Guest.Memory
 open LeanVM.Guest.Core
 
 @[expose] public section
-
-theorem Stmt.blockCallees_append : ∀ (l l' : List Stmt),
-    Stmt.blockCallees (l ++ l') = Stmt.blockCallees l ++ Stmt.blockCallees l'
-  | [], _ => by simp [Stmt.blockCallees]
-  | s :: l, l' => by
-      rw [List.cons_append, Stmt.blockCallees, Stmt.blockCallees, Stmt.blockCallees_append l l', List.append_assoc]
 
 /-! ## Both, in one walk
 

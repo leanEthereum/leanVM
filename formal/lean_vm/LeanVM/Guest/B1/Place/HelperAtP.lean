@@ -35,7 +35,7 @@ end LeanVM.Guest.B1
 # Exact trees with their pops
 
 * `CompleteAtEP … n ps`: `CompleteAtE … n` by a tree popping `ps rd` on the memory `rd`;
-* `CompleteAtOP … Bd ps`: `CompleteAtO … Bd` by a tree popping `ps rd` (`toO`, from `CompleteAtEP` within the bound);
+* `CompleteAtOP … Bd ps`: `CompleteAtO … Bd` by a tree popping `ps rd` (`CompleteAtEP.toOP`, from `CompleteAtEP` within the bound).
 -/
 
 namespace LeanVM.Guest.B1
@@ -73,11 +73,6 @@ def CompleteAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : 
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInP coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets (ps rd)
-
-theorem CompleteAtOP.toO {Bd : Option ℕ} (h : CompleteAtOP fs cert k f Lin args Out Bd ps) :
-    CompleteAtO fs cert k f Lin args Out Bd := fun fp =>
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hn, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
 theorem CompleteAtEP.toOP {Bd : Option ℕ} (h : CompleteAtEP fs cert k f Lin args Out n ps)
     (hn : ∀ B ∈ Bd, n ≤ B) : CompleteAtOP fs cert k f Lin args Out Bd ps := fun fp =>
