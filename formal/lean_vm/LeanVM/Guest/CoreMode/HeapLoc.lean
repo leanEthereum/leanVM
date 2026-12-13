@@ -2497,7 +2497,6 @@ def stepWith (g : G) (q gq : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : �
       | some fs => runGo g q gq si c pp fs (push fs) fin I ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, 0, 0⟩ cu .none
       | none => none
 
-
 /-- A call's obligations: each ghost named (`ga`, `gargsOf`), none by a word at a cell (`derKs`). -/
 def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts && (derKs ga).isEmpty
 
@@ -2580,7 +2579,6 @@ def walkOk (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : B
   match walkFrom g ss exit p st es with
   | some (p', st') => Nat.beq p' exit && done g.T st'
   | none => false
-
 
 /-- Two streams equal. -/
 def eqL (a b : List ℕ) : Bool :=
@@ -3137,9 +3135,6 @@ theorem walkOk_chunkNext {g : G} {F : List Stmt → List Stmt} {exit p a : ℕ} 
 
 /-- A body with no continuation listed in a branch is its statements. -/
 theorem bodyC_nil (ss : List Stmt) : bodyC [] ss = ss := rfl
-
-/-- The body a body with dispatches is walked as, no continuation listed in a branch: its dispatches as matches. -/
-theorem bodyC_dispF (f : Fn) : bodyC [] (dispF f).body = dispL f.body := rfl
 
 /-- The body a split arm's walk reads, no continuation listed in a branch: the function's at the arm. -/
 theorem bodyC_selF (x r : ℕ) (f : Fn) : bodyC [] (selF x r f).body = selL x r f.body := rfl

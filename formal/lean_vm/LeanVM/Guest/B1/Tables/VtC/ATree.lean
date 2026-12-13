@@ -56,10 +56,6 @@ def vtShArgB : Stmt → Bool
 
 theorem vt_shArgs : vtPre.all vtShArgB = true := by decide +kernel
 
-/-- A statement other than a call sets up no frame. -/
-theorem callSF_eq_none_of_callBT {σ : Val} {s : Stmt} (h : callB s = false) : Stmt.callSF σ s = none := by
-  cases s <;> first | rfl | simp [callB] at h
-
 /-- A statement that sets up a frame is a call. -/
 theorem callB_of_callSFT {σ : Val} {s : Stmt} {tup : Option V × FnId × List V × List V}
     (h : Stmt.callSF σ s = some tup) : callB s = true := by

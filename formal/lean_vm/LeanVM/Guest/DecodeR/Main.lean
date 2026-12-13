@@ -385,11 +385,6 @@ theorem countIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo 
   rw [regionR_eq h, countIn_coverTable]
   rfl
 
-theorem slotIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo + s)) (e : ℕ) :
-    slotIn (regionR ms lo len).1 (regionR ms lo len).2 e = slotOf rd σ lo len e := by
-  rw [regionR_eq h, slotIn_coverTable]
-  rfl
-
 end Region
 
 /-- **Child `c`'s statement** (`kidStmt`), off the regions' tables `tx`, `ts`. -/

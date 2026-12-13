@@ -225,9 +225,6 @@ theorem obsAll_ground : ∀ (sp : Sponge) (xs : List E), (obsAll sp xs).ground =
 
 theorem sq_ground (sp : Sponge) : (sq sp).2.ground = none := squeezeI_ground _ _
 
-theorem batchSponge_ground (cs : List ChildClaims) : (batchSponge cs).ground = none :=
-  obsAll_ground _ _
-
 /-- The rounds end with no challenge waiting, from a sponge with none. -/
 theorem rsRun_ground : ∀ (rounds : List (E × E)) (claim : E) {sp : Sponge}, sp.ground = none →
     (rsRun rounds claim sp).2.ground = none

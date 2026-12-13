@@ -26,9 +26,6 @@ the rows hold pointers to the thirteen cells of their sponges' states (`RowAt`).
 
 * `l26_iff`, `l27_iff`: an iteration of `aggregate_claims_loop1` (the records of `bc_chain`) and
   of `aggregate_claims_loop2` (the weights) is its condition, as `vc` computes it.
-* `l25_complete`: `aggregate_claims_loop0` from `1` below `g^m`, on rows of the absorbing table
-  holding the sponges after the count and each child's words (`RowAt`: a pointer to the cells of
-  the state, then the waiting scalars' rate cells) and the children's words.
 * `l26_complete`: `aggregate_claims_loop1`, on records `[P c, A c]` that follow the loop's
   recurrence.
 * `l27_complete`: `aggregate_claims_loop2`, on weights `W c` that follow the loop's recurrence
@@ -211,122 +208,6 @@ theorem l25Head_complete {cpi cf cc x : E} {K : KeccakState → Prop} {S : Kecca
       (l25Blocks_complete (by omega) (fun w _ h2 ↦ hs w (by omega)) ?_)⟩
   rw [← h0]
   simpa only [List.range'_succ, List.map_cons, blkChain, List.foldl_cons] using hK
-
-/-- **`aggregate_claims_loop0`, completely**: on `m` children whose words the memory holds from
-`cpi·g^(2c)`, `cf·g^(24c)`, `cc·g^(24c)`, the pointer tables `lf`, `lc`, and rows of the
-absorbing table at `ab` holding the sponges `st c`, four scalars waiting, each the one before after
-its child's words, the public inputs' words with zero top limbs. -/
-theorem l25_complete {m : ℕ} (hm0 : 0 < m) {ab cf lf cc lc cpi : E} {st : ℕ → Fs}
-    (hpi : ∀ c < m, ∀ k < 2, ∃ v, LoadHolds rd cpi (2 * c + k) v ∧ v.limb 2 = 0)
-    (hfr : ∀ c < m, ∀ k < 24, ∃ v, LoadHolds rd (cf * gen ^ (24 * c)) k v)
-    (hcr : ∀ c < m, ∀ k < 24, ∃ v, LoadHolds rd (cc * gen ^ (24 * c)) k v)
-    (hlf : ∀ c < m, LoadHolds rd (lf * gen ^ c) 0 (cf * gen ^ (24 * c)))
-    (hlc : ∀ c < m, LoadHolds rd (lc * gen ^ c) 0 (cc * gen ^ (24 * c)))
-    (hrow : ∀ c ≤ m, RowAt rd (ab * gen ^ (9 * c)) (st c))
-    (hp4 : ∀ c ≤ m, (st c).pend.length = 4)
-    (hst : ∀ c < m, st (c + 1) = (st c).absorbAll (l25Words rd cpi cf cc (gen ^ c)) dsObserve) :
-    coreProgram.Rel rd fn_idx% «aggregate_claims_loop0» [1, gen ^ m, ab, cf, lf, cc, lc, cpi] [] := by
-  suffices h : coreProgram.relN rd m fn_idx% «aggregate_claims_loop0»
-      [gen ^ 0, gen ^ m, ab, cf, lf, cc, lc, cpi] [] from ⟨_, by rwa [pow_zero] at h⟩
-  refine loop_complete (I := fun d c => coreProgram.relN rd d fn_idx% «aggregate_claims_loop0»
-    [gen ^ c, gen ^ m, ab, cf, lf, cc, lc, cpi] []) hm0 fun c hc hnext => ?_
-  beta_reduce at hnext ⊢
-  rw [show m - c = (m - (c + 1)) + 1 by omega, l25_iff]
-  have hx9 : ab * p9 (gen ^ c) = ab * gen ^ (9 * c) := by rw [p9_eq, ← pow_mul, Nat.mul_comm]
-  have hx24 : p24 (gen ^ c) = gen ^ (24 * c) := by rw [p24_eq, ← pow_mul, Nat.mul_comm]
-  obtain ⟨q, hq, hqs, hrate⟩ := hrow c hc.le
-  obtain ⟨q', hq', hqs', hrate'⟩ := hrow (c + 1) hc
-  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, hr⟩ : ∃ r0 r1 r2 r3 r4 r5 r6 r7,
-      rateOf (st c).pend = [r0, r1, r2, r3, r4, r5, r6, r7] := by
-    have hrl : (rateOf (st c).pend).length = 8 := by simp [rateOf]
-    match rateOf (st c).pend, hrl with
-    | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
-  rw [hr] at hrate
-  have R : ∀ k < 8, LoadHolds rd (ab * p9 (gen ^ c)) (k + 1) ([r0, r1, r2, r3, r4, r5, r6, r7].getD k 0) :=
-    fun k hk => by
-      rw [hx9, show k + 1 = 1 + k by omega, ← loadHolds_mul_gen_pow, pow_one]
-      exact readsAt_load hrate (by simpa using hk)
-  have hrow' : ∀ {k : ℕ} {v : E}, LoadHolds rd (ab * gen ^ (9 * (c + 1))) k v →
-      LoadHolds rd (ab * p9 (gen ^ c)) (9 + k) v := fun h => by
-    rw [hx9, ← loadHolds_mul_gen_pow, mul_assoc, ← pow_add, show 9 * c + 9 = 9 * (c + 1) by ring]
-    exact h
-  have R' : ∀ k < 8, LoadHolds rd (ab * p9 (gen ^ c)) (9 + (k + 1)) ((rateOf (st (c + 1)).pend).getD k 0) :=
-    fun k hk => hrow' (by
-      rw [show k + 1 = 1 + k by omega, ← loadHolds_mul_gen_pow, pow_one]
-      exact readsAt_load hrate' (by simpa [rateOf] using hk))
-  have C : ∀ k < 24, ∃ v, LoadHolds rd (cc * p24 (gen ^ c)) k v := fun k hk => by
-    rw [hx24]; exact hcr c hc k hk
-  have hsrc : ∀ w, w < 48 → ∃ v, LoadHolds rd
-      (l25Src cpi cf cc (gen ^ c) w).1 (l25Src cpi cf cc (gen ^ c) w).2 v := by
-    intro w hw
-    unfold l25Src srcOf
-    split_ifs with h1 h2
-    · obtain ⟨v, hv, -⟩ := hpi c hc w h1
-      exact ⟨v, by rw [← pow_add, ← two_mul, loadHolds_mul_gen_pow]; exact hv⟩
-    · obtain ⟨v, hv⟩ := hfr c hc (w - 2) (by omega)
-      exact ⟨v, by rw [hx24]; exact hv⟩
-    · exact C (w - 26) (by omega)
-  have hpi' : ∀ w < 2, ∀ v, LoadHolds rd (cpi * (gen ^ c * gen ^ c)) w v → v.limb 2 = 0 := by
-    intro w hw v hv
-    obtain ⟨v', hv', hz⟩ := hpi c hc w hw
-    rw [← pow_add, ← two_mul, loadHolds_mul_gen_pow] at hv
-    rwa [loadHolds_unique hv hv']
-  -- the next sponge: the row's permutation, the child's blocks, its last two words waiting
-  obtain ⟨a, ha⟩ := C 22 (by omega)
-  obtain ⟨b, hb⟩ := C 23 (by omega)
-  have hlast : [l25Word rd cpi cf cc (gen ^ c) 48, l25Word rd cpi cf cc (gen ^ c) 49, 0, 0] = [a, b, 0, 0] := by
-    rw [show l25Word rd cpi cf cc (gen ^ c) 48 = memAt rd (cc * p24 (gen ^ c)) 22 from rfl,
-      show l25Word rd cpi cf cc (gen ^ c) 49 = memAt rd (cc * p24 (gen ^ c)) 23 from rfl,
-      memAt_of_load ha, memAt_of_load hb]
-  have hnxt := hst c hc
-  rw [l25Words_eq, hlast, absorb_blocks rfl dsObserve (hp4 c hc.le) (fun bl hbl ↦ by
-    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hbl
-    simp [l25Blk])] at hnxt
-  have hrr : rateOf ([a, b, 0, 0].map (·, dsObserve)) =
-      [a + y * y * ofK (a.limb 2), ofK (a.limb 2) + word 0 1, b + y * y * ofK (b.limb 2),
-        ofK (b.limb 2) + word 0 1, 0, word 0 1, 0, word 0 1] := by
-    obtain ⟨-, za, za'⟩ := fsPack_honest a 1
-    obtain ⟨-, zb, zb'⟩ := fsPack_honest b 1
-    refine (tail_cells (ofK_isInK _) (ofK_isInK _) ?_).symm
-    simp only [List.mem_cons, List.not_mem_nil, or_false]
-    rintro w (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-    exacts [za, za', zb, zb', limb_zero 2, rfl, limb_zero 2, rfl]
-  have hS : (st (c + 1)).state =
-      blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc (gen ^ c))) (st c).perm := by
-    rw [hnxt]
-  have hP : (st (c + 1)).pend = [a, b, 0, 0].map (·, dsObserve) := by rw [hnxt]
-  rw [hS] at hqs'
-  rw [hP] at R'
-  simp only [hrr] at R'
-  have hperm : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
-      capOf (st c).state)) false) = (st c).perm := by
-    rw [← hr]; exact permOf_carried (st c).state (st c).pend
-  have hK : L25Tail rd (m - (c + 1)) (gen ^ c) (gen ^ m) ab cf lf cc lc cpi
-      (blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc (gen ^ c))) (st c).perm) := by
-    refine ⟨a, ha, ofK (a.limb 2), ofK_isInK _, ofK_isInK _, b, hb, ofK (b.limb 2), ofK_isInK _, ofK_isInK _, ?_⟩
-    refine retRun_of_reads hqs' ?_
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun hne => ?_, trivial⟩
-    · have h9 := hrow' hq'
-      rw [Nat.add_zero] at h9
-      exact h9
-    · exact R' 0 (by omega)
-    · exact R' 1 (by omega)
-    · exact R' 2 (by omega)
-    · exact R' 3 (by omega)
-    · exact R' 4 (by omega)
-    · exact R' 5 (by omega)
-    · exact R' 6 (by omega)
-    · exact R' 7 (by omega)
-    · exact isInK_step c m
-    rw [← pow_succ]
-    refine hnext (Nat.lt_of_le_of_ne (by omega) fun he => hne ?_)
-    rw [show c = m - 1 by omega]; exact gen_last_add m hm0
-  refine ⟨q, by rw [hx9]; exact hq, r0, R 0 (by omega), r1, R 1 (by omega), r2, R 2 (by omega),
-    r3, R 3 (by omega), r4, R 4 (by omega), r5, R 5 (by omega), r6, R 6 (by omega), r7, R 7 (by omega),
-    permFrom_of_reads hqs (by rw [← hr]; exact rateOf_limb2 (by rw [hp4 c hc.le]))
-      ⟨by rw [hx24]; exact hlf c hc, by rw [hx24]; exact hlc c hc, ?_⟩⟩
-  rw [hperm]
-  exact l25Head_complete hsrc hpi' hK
 
 /-! ## `aggregate_claims_loop1` -/
 

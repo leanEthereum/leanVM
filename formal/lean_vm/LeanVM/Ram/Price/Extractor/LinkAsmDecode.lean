@@ -1910,7 +1910,6 @@ theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
   rcases ann with _ | ⟨a, l⟩ <;> rcases rv with _ | ⟨b, l'⟩ <;> simp only [] <;>
     (repeat' split) <;> kit_omega [dec_atoms]
 
-
 theorem mapM_fst_length : ∀ {l : List LeanVM.Protocol.EndToEnd.Sound.EvP}
     {a : List LeanVM.Parameters.E}, l.mapM (fun p ↦ p.1) = some a → a.length = l.length
   | [], a, h => by simp at h; subst h; rfl

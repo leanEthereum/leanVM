@@ -233,7 +233,6 @@ theorem toList_claimOfBytes {b : List UInt8} (h : b.length = 80) :
     LeanVM.Guest.Prover.cellOfBytes]
   congr 2 <;> refine leLane_congr fun k hk ↦ ?_ <;> rw [getD_drop] <;> congr 1 <;> omega
 
-
 /-- `claimBytes` keeps its pieces where `claimRootAt` and `claimMsgAt` read them. -/
 private theorem claimBytes_root {P R : List UInt8} (hP : P.length = 18) (hR : R.length = 18) {s : Nat}
     (hs : s ≤ 32) (m : HashSig.Message) {k : Nat} (hk : k < 18) :
@@ -271,7 +270,6 @@ private theorem claimBytes_read {b : List UInt8} (hb : b.length = 80) (hz : ∀ 
     first | exact (hz j h).symm | exact congrArg (List.getD _ · 0) (by omega)
 
 /-! ## leanXMSS -/
-
 
 private theorem xmss_bytes (c : LeanXmssClaim) :
     c.bytes = claimBytes (c.1.bytes.toList.drop 18) (c.1.bytes.toList.take 18) 30 c.2 := rfl
@@ -349,9 +347,7 @@ theorem LeanXmssClaim.toList_toClaim (c : LeanXmssClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
 
-
 /-! ## leanSPHINCS -/
-
 
 private theorem sphincs_bytes (c : LeanSphincsClaim) :
     c.bytes = claimBytes (c.1.bytes.toList.take 18) (c.1.bytes.toList.drop 18) 32 c.2 := rfl
@@ -429,7 +425,6 @@ theorem LeanSphincsClaim.toClaim_ofClaim {c : Claim} (h : Canonical c) :
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
-
 
 end
 

@@ -113,14 +113,5 @@ theorem plain_round_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       · exact ⟨_, rfl, hreg curE [c0, c2] 1 (by simp) (by simp)⟩
       all_goals exact ⟨_, rfl, hreg fsE (cellsList S) _ (by simp) (by simp [cellsList])⟩
 
-/-- `plain_round_completeAt` without its trees' predicate. -/
-theorem plain_round_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)
-    (κ : ℕ) (S : KeccakState) (c0 c2 claim : E) (fsE curE : ℕ) :
-    CompleteAtB fs cert κ fn_idx% «plain_round» [(fsE, cellsList S), (curE, [c0, c2])]
-      [ofK (addressOfIndex fsE), ofK (addressOfIndex curE), claim]
-      (PlainRoundOut (((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze) (ofK (addressOfIndex curE)) claim c0 c2)
-      (fs fn_idx% «plain_round») :=
-  (plain_round_completeAt fs cert hfit κ S c0 c2 claim fsE curE).toCompleteAtB
-
 end
 end LeanVM.Guest.B1

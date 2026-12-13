@@ -498,7 +498,6 @@ theorem testBit_layerMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P c
 
 end
 
-
 /-!
 ## The pack and segment rounds
 
@@ -1145,9 +1144,6 @@ theorem sum_eqAt_append (p t : List E) (f : ℕ → E) :
   ring
 
 /-! ### The tables -/
-
-theorem headD_getD {α : Type} (l : List α) (d : α) : l.headD d = l.getD 0 d := by
-  cases l <;> rfl
 
 /-- A table listing `F` on the cube. -/
 theorem tabInv_of (t : Array E) (F : List E → E) (n : ℕ) (hsz : t.size = 2 ^ n)

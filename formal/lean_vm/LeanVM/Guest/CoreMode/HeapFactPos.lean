@@ -212,7 +212,6 @@ theorem Srt.seq {lo m hi : ℕ} {o k : OutP} (h1 : Srt lo m o.evs) (h2 : Srt m h
   | ret es _ => exact h1.weaken le_rfl hm
   | stuck => exact .nil
 
-
 theorem OutP.evs_seq {o k : OutP} {x : ℕ × Ev} (h : x ∈ (o.seq k).evs) : x ∈ o.evs ∨ (Falls o.erase ∧ x ∈ k.evs) := by
   cases o with
   | fall es =>
@@ -617,7 +616,6 @@ theorem HFact.run_after_postR {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V
     (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {r : CRun} (hrr : r ∈ (sigOf f).postR) {R : PRun}
     (hi : instR ms r = some R) : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
   HFact.run_of_inst hms hi fun _ hx ↦ wAt_call hat hr hs (.inl (.inr ⟨r, hrr, hx⟩))
-
 
 /-! ## The own guarantees at a `ret` -/
 

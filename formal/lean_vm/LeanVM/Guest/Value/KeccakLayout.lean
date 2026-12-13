@@ -408,23 +408,5 @@ def placedMerge (c : Fin 8) (a b : E) (v : List UInt8) : E × E :=
   let word (i : ℕ) : K := K.ofLane (littleEndianLane bytes i)
   (E.ofLimbs (word 0) (word 1) 0, E.ofLimbs (word 2) (word 3) 0)
 
-/-- **A placed write onto cells that already hold its value leaves them.** -/
-theorem placedMerge_self {c : Fin 8} {a b : E} {v : List UInt8} (ha : a.limb 2 = 0)
-    (hb2 : b.limb 2 = 0) (h : placedBytes c a b = v) : placedMerge c a b v = (a, b) := by
-  have hb : (cellBytes a ++ cellBytes b).take (2 * c.val) ++ v ++
-      (cellBytes a ++ cellBytes b).drop (2 * c.val + 18) =
-      wordBytes (a.limb 0).lane ++ (wordBytes (a.limb 1).lane ++ (wordBytes (b.limb 0).lane ++
-        (wordBytes (b.limb 1).lane ++ []))) := by
-    rw [← h, placedBytes, show cellBytes a ++ cellBytes b = K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++
-      K.toBytes (b.limb 0) ++ K.toBytes (b.limb 1) by simp [cellBytes], List.append_assoc,
-      ← List.drop_drop, List.take_append_drop,
-      List.take_append_drop]
-    simp [K.toBytes]
-  have hw (w : UInt64) : littleEndianLane (wordBytes w) 0 = w := by
-    simpa using leLane_wordBytes_append w []
-  simp only [placedMerge, hb, Prod.mk.injEq]
-  refine ⟨E.ext fun i ↦ ?_, E.ext fun i ↦ ?_⟩ <;> fin_cases i <;>
-    simp [leLane_succ, List.drop_left' (length_wordBytes _), leLane_wordBytes_append, hw, ha, hb2]
-
 end
 end LeanVM.Guest.Value.Keccak

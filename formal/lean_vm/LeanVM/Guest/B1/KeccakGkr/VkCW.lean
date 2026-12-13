@@ -135,27 +135,8 @@ theorem totalLe_at {j B : ℕ} {f : FnId} (h : wOkB j f = true) (he : wSBJ j ≤
   rw [wSB_idx hj] at h1
   exact fun rd t args rets hn hv hb ↦ (h1 rd t args rets hn hv hb).trans he
 
-/-- **`verify_keccak_loop0`**: `86` words per iteration and its frame, at most `86`. -/
-theorem vkLoop_totalLeOn_fs :
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» LoopPre fun a ↦
-      logG (a.getD 1 0) * 86 + LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» :=
-  loop_totalLeOn_at (j := idx% «verify_keccak_loop0») (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
-
 theorem vkLoop_fs : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
   rw [fs_idx (j := idx% «verify_keccak_loop0») (by decide +kernel)]; decide +kernel
-
-/-- **`keccak_plain_rounds__L4`** within `172` words. -/
-theorem plain4_totalLe_fs :
-    TotalLe coreProgram LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L4» fun _ ↦ 172 :=
-  totalLe_at (j := idx% «keccak_plain_rounds__L4») (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
-
-/-- **`keccak_plain_rounds__L6`** within `244` words. -/
-theorem plain6_totalLe_fs :
-    TotalLe coreProgram LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L6» fun _ ↦ 244 :=
-  totalLe_at (j := idx% «keccak_plain_rounds__L6») (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
 
 /-- **The layers' pack loops**: `352` words per iteration and their frame, at most `352`. -/
 theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L1_loop0»],

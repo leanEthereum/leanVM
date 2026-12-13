@@ -117,7 +117,6 @@ theorem Stmt.blockCallees_append : ∀ (l l' : List Stmt),
   | s :: l, l' => by
       rw [List.cons_append, Stmt.blockCallees, Stmt.blockCallees, Stmt.blockCallees_append l l', List.append_assoc]
 
-
 /-! ## Both, in one walk
 
 `Stmt.atomsCalleesR p q ss`: every atom of `ss` satisfies `p` and every callee is `f`, by `Stmt`'s

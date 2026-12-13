@@ -236,9 +236,6 @@ theorem scaleT_holds {w sc b : ℕ} {next : Prop} {kret : List E → Prop}
     obtain ⟨e0, e1, hn⟩ := h
     exact ⟨by rw [e1, e0], hn⟩
 
-theorem scaleT_next (w sc b : ℕ) : (scaleT w sc b).2.1 = if sc = 1 then b else b + 2 := by
-  unfold scaleT; split <;> simp_all
-
 /-- The byte prefixes' values. -/
 def PreOk (σ : Val) (s : ℕ → E) : Prop := ∀ k, k ≤ 8 → σ (.n (prefixV k)) = pre s k
 

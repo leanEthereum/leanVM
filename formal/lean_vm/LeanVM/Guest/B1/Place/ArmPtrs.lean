@@ -103,12 +103,6 @@ theorem osLvStA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) : ∀ l, osLvStA c (
     rw [osLvStA_withP c Sp P l]
     rfl
 
-theorem osMsgInA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) :
-    osMsgInA c (Sp.withP P) l = osMsgInA c Sp l := by
-  unfold osMsgInA
-  rw [osLvStA_withP]
-  rfl
-
 /-! ## The sponge's memory from the layouts -/
 
 /-- A run of a state's cells is held there. -/

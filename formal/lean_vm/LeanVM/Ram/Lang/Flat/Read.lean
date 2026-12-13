@@ -374,16 +374,6 @@ theorem readK_at {i : ℕ} {x : K} (h : At A i (CostMachine.encode x)) :
   simp only [readK, get_at h, UInt64.ofNat_toNat]
   rfl
 
-theorem readBool_at {i : ℕ} {x : Bool} (h : At A i (CostMachine.encode x)) :
-    readBool A i = some (x, i + (CostMachine.encode x).length) := by
-  cases x
-  · change At A i [0] at h
-    simp only [readBool, get_at h]
-    rfl
-  · change At A i [1] at h
-    simp only [readBool, get_at h]
-    rfl
-
 theorem readE_at {i : ℕ} {x : E} (h : At A i (CostMachine.encode x)) :
     readE A i = some (x, i + (CostMachine.encode x).length) := by
   change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1) ++

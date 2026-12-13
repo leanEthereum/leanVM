@@ -407,14 +407,6 @@ theorem xh_edges_inK :
     Cmd.Sat rd (xHonest rd bb p pk m sig) (.inK (.v (.edge 0)) (.v (.edge 1))) :=
   ⟨xh_edge_inK 0, xh_edge_inK 1⟩
 
-/-- `R`'s byte `16 + j` in the exponent, as `lx_rand` hints it. -/
-theorem xh_rand_succ {j : ℕ} (hj : j < 2) :
-    xHonest rd bb p pk m sig (.rand (1 + j)) = gen ^ ((xhRand sig).getD (16 + j) 0).toNat := by
-  rcases j with _ | _ | j
-  · rfl
-  · rfl
-  · omega
-
 theorem xh_rand1 : xHonest rd bb p pk m sig (.rand 1) = gen ^ ((xhRand sig).getD 16 0).toNat := rfl
 
 theorem xh_rand2 : xHonest rd bb p pk m sig (.rand 2) = gen ^ ((xhRand sig).getD 17 0).toNat := rfl

@@ -320,9 +320,6 @@ open scoped ENNReal
 /-- The error of a degree-`d` check: `d/|E|`. -/
 noncomputable def errE (d : ℕ) : ℝ≥0∞ := d * (Fintype.card E : ℝ≥0∞)⁻¹
 
-theorem errE_mono {d d' : ℕ} (h : d ≤ d') : errE d ≤ errE d' := by
-  unfold errE; gcongr
-
 /-- **Schwartz–Zippel** in one variable: distinct polynomials of degree `d` agree at a fraction
 `d/|E|` of the points at most. -/
 theorem sz_escape {p q : E[X]} (hne : p ≠ q) {d : ℕ} (hp : p.natDegree ≤ d) (hq : q.natDegree ≤ d) :

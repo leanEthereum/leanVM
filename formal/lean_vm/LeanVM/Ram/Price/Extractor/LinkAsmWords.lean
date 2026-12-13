@@ -469,9 +469,6 @@ theorem commitShapes_flatMap {α : Type} (f : α → List SkOp) (hf : ∀ x, com
   | x :: l => by
     rw [List.flatMap_cons, commitShapes_append, hf, commitShapes_flatMap f hf l]; rfl
 
-theorem commitShapes_skGrind (b : ℕ) : commitShapes (skGrind b) = [] := by
-  unfold skGrind; split <;> rfl
-
 theorem commitShapes_skSum (c : ℕ) (eqs : List Bool) : commitShapes (skSum c eqs) = [] := by
   refine commitShapes_flatMap _ (fun b ↦ ?_) eqs
   cases b <;> simp [skRound, commitShapes_append, commitShapes_replicate, commitShapes]

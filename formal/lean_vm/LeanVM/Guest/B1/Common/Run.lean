@@ -237,10 +237,6 @@ theorem Fs.Sim.squeezeN {s t : Fs} (h : s.Sim t) (n : ℕ) :
 theorem Fs.Sim.nonceState {s t : Fs} (h : s.Sim t) (n : E) : s.nonceState n = t.nonceState n :=
   (h.absorb n dsPowNonce).perm
 
-theorem Fs.Sim.grindOk {s t : Fs} (h : s.Sim t) (bits : ℕ) (n : E) :
-    s.GrindOk bits n ↔ t.GrindOk bits n := by
-  simp only [Fs.GrindOk, h.nonceState]
-
 /-- **The words loaded through a pointer naming `S`** are a sponge `Sim` to `S`'s. -/
 theorem sim_ofWords (S : KeccakState) : (Fs.ofWords (capOf S)).Sim ⟨S, []⟩ :=
   ⟨capOf_ofCap_capOf S, rfl⟩
@@ -294,12 +290,6 @@ theorem RunsTo.congr_end {α : Type} {p : VerifierProgram α} {s t t0 : Fs} {xs 
   intro sp hs rest os roots
   obtain ⟨sp', h1, h2⟩ := h sp hs rest os roots
   exact ⟨sp', ⟨h1.1.trans hc, h1.2.1.trans hp, h1.2.2⟩, h2⟩
-
-/-- **A run from the words loaded through a pointer naming `S`** is a run from `S`. -/
-theorem RunsTo.of_ofCap {α : Type} {p : VerifierProgram α} {S : KeccakState} {pend : List (E × ℕ)}
-    {t : Fs} {xs : List E} {a : α} (h : RunsTo p ⟨ofCap (capOf S), pend⟩ xs a t) :
-    RunsTo p ⟨S, pend⟩ xs a t :=
-  h.congr_start (capOf_ofCap_capOf S).symm rfl
 
 /-- A run from a sponge is a run from any `Sim` one. -/
 theorem RunsTo.sim {α : Type} {p : VerifierProgram α} {s s0 t t0 : Fs} {xs : List E} {a : α}
@@ -456,11 +446,6 @@ theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs
     rw [show s.absorb x t = ⟨s.state, s.pend ++ [(x, t)]⟩ by simp [Fs.absorb, hl],
       ih _ (by simp; omega)]
     simp
-
-/-- A sponge's next permutation, its cells written out. -/
-theorem perm_eq_cells (s : Fs) (h : s.pend.length ≤ 4) :
-    s.perm = permOf (pendCells s.pend ++ List.replicate (8 - 2 * s.pend.length) 0 ++ capOf s.state) := by
-  rw [← rateOf_eq_cells _ h, permOf_carried]
 
 end
 end LeanVM.Guest.B1

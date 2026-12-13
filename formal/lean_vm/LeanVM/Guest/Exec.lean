@@ -1109,13 +1109,6 @@ theorem Fetches.window {pc : ℕ} {code : List OffsetInstruction} (h : Fetches p
   rw [List.getElem?_drop] at hj
   simpa [Nat.add_assoc] using h (a + j) ins hj
 
-/-- Every segment of a window entered at several offsets is good. -/
-theorem execWinS_good (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code) (a : ℕ)
-    (env : List (ℕ × Sym)) (seeds : List ℕ) (b : ℕ) :
-    ∀ s ∈ (execWinS F f a env seeds b).segs, SegGood L fp prog f.entryPc s :=
-  pass_good hctx _ a _ _ [] 0 (hf.window a (b - a))
-    (fun _ h ↦ Option.some.inj h ▸ curGood_init a _) (fun _ h ↦ by cases h)
-
 end Windows
 
 end

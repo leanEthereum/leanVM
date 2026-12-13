@@ -55,10 +55,6 @@ theorem laneState_stateLanes (S : KeccakState) : laneState (stateLanes S) = S :=
   intro i hi
   simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
 
-theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L := by
-  funext l
-  simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
-
 /-! ## Lanes and words -/
 
 /-- Lane `l` of a state, as a `K` word. -/
@@ -177,17 +173,6 @@ theorem outputWordK_window (S : KeccakState) {s : ℤ} (hs : s ∈ windowOffsets
   rw [outputWordK_eq S hw.1, hw.2, valueWindow_outputValue S (by
     simp only [windowOffsets, List.mem_cons, List.not_mem_nil, or_false] at hs ⊢; omega)]
 
-/-- A value window of an output at a lane's offset, `0`, `8`, `16`: lanes `0`, `1` and the
-piece. -/
-theorem valueWindow_outputValue_lanes (S : KeccakState) :
-    valueWindow (outputValue S) 0 = Keccak.lane S 0 ∧
-      valueWindow (outputValue S) 8 = Keccak.lane S 1 ∧
-      valueWindow (outputValue S) 16 = Keccak.lane S 2 &&& 65535 := by
-  obtain ⟨-, -, -, t3, -, -, -, t7, -, -, -, t11⟩ := valueWindows_table
-  refine ⟨?_, ?_, ?_⟩
-  all_goals
-    rw [valueWindow_outputValue S (by decide)]
-    simp [t3, t7, t11, wordOf]
 theorem flagSlot_eq : flagSlot = 52 := by decide
 
 theorem fillSlot_eq : fillSlot = 53 := by decide
@@ -257,7 +242,6 @@ theorem lane_stateOfCells (cells : Fin 13 → E) (odd : Bool) {l : ℕ} (hl : l 
       (cells (laneCell odd l) |>.limb (if laneLimb odd l = 0 then 0 else 1)).lane := by
   rw [stateOfCells_eq_ofFn, lane_ofFn _ hl]
   rfl
-
 
 /-! ## A row's cells -/
 

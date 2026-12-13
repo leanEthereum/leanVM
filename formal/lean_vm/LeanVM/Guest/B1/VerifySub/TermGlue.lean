@@ -26,12 +26,6 @@ theorem gTabs_of_exp {rd : Reader} {sq : E} (h : ExpTables rd sq) :
   have := h.2.1 j (by simp only [Tables.selNibbles] at hj; simp only [selTabNibbles]; omega) u hu
   simpa only [sizeBits, Nat.add_assoc] using this
 
-/-- `verify_tables`' context is the terminal's (`TermCtx` is `Tables.TCtx`). -/
-theorem termCtx_of_tctx {rd : Reader} {layout : Layout} {bus : BusResult}
-    {claims : List ColumnClaim} {zeta chi rm gmu gzcn : E}
-    (h : Tables.TCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn]) :
-    TermCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn] := h
-
 /-- The layout's placements, at the guest's bytecode log size `19`. -/
 theorem layoutOf_placements {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (logMem : ℕ)
     (rowsN : List ℕ) : (Tables.layoutOf bytecode logMem rowsN).placements =

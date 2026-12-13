@@ -667,9 +667,6 @@ def nb : ℕ := s.blocks.length
 /-- Block `k`'s values, read by `dropR`: a window's blocks cost a step each beyond the first. -/
 noncomputable def blk (k : ℕ) : List V × List V := (B2C.dropR s.blocks k).headD ([], [])
 
-theorem blk_eq (k : ℕ) : s.blk k = s.blocks.getD k ([], []) := by
-  rw [blk, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
-
 /-- Read value `c` of block `k`. -/
 noncomputable def inV (k c : ℕ) : V := (s.blk k).1.getD c default
 

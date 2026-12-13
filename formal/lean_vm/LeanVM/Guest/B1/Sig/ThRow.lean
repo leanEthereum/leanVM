@@ -201,11 +201,6 @@ theorem thWords_tops {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : E} (h0 : c0.limb 2 = 0) (
 
 variable {X : Type}
 
-theorem map_thIns (ρ : X → E) (c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : Tm X) :
-    (thIns c0 t a [t0, t1, t2, t3] [s0, s1] [u0, u1]).map (Tm.eval ρ) =
-      thWords (c0.eval ρ) (t.eval ρ) (a.eval ρ) (t0.eval ρ) (t1.eval ρ) (t2.eval ρ) (t3.eval ρ)
-        (s0.eval ρ) (s1.eval ρ) (u0.eval ρ) (u1.eval ρ) := rfl
-
 /-- **The prefix of an addressed hash**: `EP0`'s sixteen bytes, the T cell's, the address word's
 eight, `P ‖ A`. -/
 def thPre (c0 t a : E) : List UInt8 := cellBytes c0 ++ cellBytes t ++ K.toBytes (a.limb 0)

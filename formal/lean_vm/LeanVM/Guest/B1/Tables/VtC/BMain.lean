@@ -193,14 +193,6 @@ theorem vtB_tmplAt {P : Stmt → Prop} {blk : List Stmt} {pos : ℕ}
     ∀ s ∈ (vtPre.drop pos).take blk.length, P s :=
   vtB_tmpl (vtPre_drop pos ▸ hc) h
 
-/-- A prefix of a slice that holds holds. -/
-theorem vtB_prefix {P : Stmt → Prop} {a m n : ℕ} (hmn : m ≤ n) (h : ∀ s ∈ (vtPre.drop a).take n, P s) :
-    ∀ s ∈ (vtPre.drop a).take m, P s := fun s hs ↦
-  h s (by
-    rw [show (vtPre.drop a).take m = ((vtPre.drop a).take n).take m by
-      rw [List.take_take, Nat.min_eq_left hmn]] at hs
-    exact List.mem_of_mem_take hs)
-
 /-- Slices in a row. -/
 theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
     (∀ i < cuts.length, ∀ s ∈ (vtPre.drop (a + (cuts.take i).sum)).take (cuts.getD i 0), P s) →

@@ -27,8 +27,6 @@ import Mathlib.Tactic.Ring
 # Loops of atoms, placed with their pops
 
 * `blockPops rd σ ss`: a block of atoms' entries at `σ` (its skeleton spliced, `Main.spliceS`);
-* `blockPops_wit`: on a valuation evaluated by `Fwd`, a block whose witness hints are `L`'s stack hints pops their
-  oracle's words;
 * `LoopBlockInP … bp`: at the counter `g^k`, on every memory defined below `2^κ` holding the caller's words `Lin`,
   some valuation of the block holds, its loads read `Lin` (its range checks reading below `2^κ` are no loads) and
   it pops `bp`;
@@ -93,38 +91,6 @@ theorem splice_atoms_call {rd : Reader} {σ : Val} {pre : List Stmt} (hA : pre.a
     rw [List.all_append, isAtomS_straight hA]; rfl
   rw [Main.splice_straight _ hstr, List.filterMap_append, List.nil_append]
   exact spliceS_snoc_none p _ (popS_atoms hA)
-
-/-- **The witness hints of an evaluated block**: on a valuation good for an oracle `w`, a block of atoms whose
-skeleton is `L`'s stack hints pops their oracle's words. -/
-theorem blockPops_wit {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre : List Stmt}
-    (hg : ∀ a ∈ atomsIn pre, Fwd.Good rd S w σ a) {L : List (String × List V)}
-    (hL : pre.filterMap Main.Stmt.popS = L.map fun x => some (x.1, .stack x.2)) :
-    blockPops rd σ pre = L.map fun x => (x.1, x.2.map fun v => w v.idx) := by
-  have hm : ∀ x ∈ L, ∀ v ∈ x.2, σ v = w v.idx := by
-    intro x hx v hv
-    have h1 : some (x.1, Dest.stack x.2) ∈ pre.filterMap Main.Stmt.popS := by
-      rw [hL]; exact List.mem_map_of_mem hx
-    obtain ⟨st, hst, hpop⟩ := List.mem_filterMap.mp h1
-    cases st with
-    | atom a =>
-      cases a with
-      | hint hh =>
-        cases hh with
-        | witness s d =>
-          simp only [Main.Stmt.popS, Option.some.injEq, Prod.mk.injEq] at hpop
-          obtain ⟨rfl, rfl⟩ := hpop
-          exact hg _ (Da.mem_atomsIn hst) v hv
-        | _ => simp [Main.Stmt.popS] at hpop
-      | _ => simp [Main.Stmt.popS] at hpop
-    | _ => simp [Main.Stmt.popS] at hpop
-  unfold blockPops
-  rw [hL]
-  clear hL
-  induction L with
-  | nil => rfl
-  | cons x L ih =>
-    simp only [List.map_cons, spliceS, Dest.words]
-    rw [ih fun y hy => hm y (List.mem_cons_of_mem _ hy), List.map_congr_left (hm x List.mem_cons_self)]
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 

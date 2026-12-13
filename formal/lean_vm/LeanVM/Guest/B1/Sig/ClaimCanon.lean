@@ -53,10 +53,6 @@ section Bytes
 
 theorem word00 : word 0 0 = 0 := rfl
 
-theorem kAddSelf (a : K) : a + a = 0 := by
-  change K.ofLane (a.lane ^^^ a.lane) = K.ofLane 0
-  rw [UInt64.xor_self]
-
 theorem cellByte_eq (x : E) {r : ℕ} (hr : r < 16) :
     cellByte x r = if r < 8 then byteOf x.c0.lane r else byteOf x.c1.lane (r - 8) := by
   unfold cellByte
@@ -119,14 +115,6 @@ theorem byteOf_lo32 {w : UInt64} (h : w &&& 0xFFFFFFFF = 0) {k : ℕ} (hk : k < 
   have := congrArg (byteOf · k) h
   simp only [byteOf_and, byteOf_zero] at this
   interval_cases k <;> simpa using this
-
-theorem byteOf_ff (k : ℕ) (hk : k < 8) :
-    byteOf 0xffff k = if k < 2 then 255 else 0 := by
-  interval_cases k <;> simp
-
-theorem byteOf_ffffffff (k : ℕ) (hk : k < 8) :
-    byteOf 0xffffffff k = if k < 4 then 255 else 0 := by
-  interval_cases k <;> simp
 
 end Bytes
 

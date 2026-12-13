@@ -94,8 +94,6 @@ theorem z_rcd {a K : ℕ} (haK : a ≤ K) (h1 : (rd (Parameters.addressOfIndex a
 theorem z_w32 : word 4294967296 0 = gen ^ 32 := by
   rw [show (4294967296 : ℕ) = 2 ^ 32 by norm_num, word_two_pow (by norm_num)]
 
-theorem z_w4 : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
-
 end Helpers
 
 /-- The bus target on the sides' totals: `ξ^2·T_0 + ξ^3·T_1 + ξ^4·T_2`. -/

@@ -159,10 +159,6 @@ theorem cellNat_cellOf128 (v : BitVec 128) : cellNat (cellOf128 v) = v.toNat := 
   rw [Nat.mod_eq_of_lt this]
   omega
 
-theorem cellVal_cellOf128 (v : BitVec 128) : cellVal (cellOf128 v) = v := by
-  apply BitVec.eq_of_toNat_eq
-  rw [toNat_cellVal, cellNat_cellOf128]
-
 theorem limb_eq_of_kToNat {a b : K} (h : kToNat a = kToNat b) : a = b := by
   rw [← ofBits_kToNat a, ← ofBits_kToNat b, h]
 
@@ -179,19 +175,11 @@ theorem cellOf128_cellVal {x : E} (hx : x.limb 2 = 0) : cellOf128 (cellVal x) = 
     rw [BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, ht, cellNat,
       Nat.add_mul_div_left _ _ (by norm_num), Nat.div_eq_of_lt h0, zero_add, Nat.mod_eq_of_lt h1]
 
-/-- Two cells (top limbs zero) are equal when their values are. -/
-theorem cellVal_inj {x y : E} (hx : x.limb 2 = 0) (hy : y.limb 2 = 0) (h : cellVal x = cellVal y) :
-    x = y := by
-  rw [← cellOf128_cellVal hx, ← cellOf128_cellVal hy, h]
-
 theorem kToNat_zero : kToNat (0 : K) = 0 := rfl
 
 theorem cellNat_eOfNat {n : Nat} (h : n < 2 ^ 64) : cellNat (eOfNat n) = n := by
   rw [cellNat, eOfNat_eq_ofLimbs, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits, Nat.mod_eq_of_lt h,
     kToNat_zero, mul_zero, add_zero]
-
-theorem cellBytes_eOfNat {n : Nat} (h : n < 2 ^ 64) : cellBytes (eOfNat n) = leBytes n 16 := by
-  rw [cellBytes_eq_leBytes, cellNat_eOfNat h]
 
 /-! ## Hash outputs -/
 
@@ -238,16 +226,6 @@ theorem leNat_digestBytes (d : Digest256) :
     Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).1; norm_num; omega),
     Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).2; norm_num; omega)]
   norm_num
-
-theorem keccakBits_toNat (I : List UInt8) :
-    (Node.keccakBits I).toNat = cellNat (digestHalves (keccak256 I)).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 I)).2 := by
-  have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  have h1 := cellNat_lt (digestHalves (keccak256 I)).2
-  have e : (digestBytes (keccak256 I)).foldr (fun b acc ↦ b.toNat + 256 * acc) 0 =
-      leNat (digestBytes (keccak256 I)) := rfl
-  rw [Node.keccakBits, Node.digestBits, BitVec.toNat_ofNat, e, leNat_digestBytes,
-    Nat.mod_eq_of_lt (by omega)]
 
 /-! ## 128-bit cells -/
 

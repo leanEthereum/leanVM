@@ -54,15 +54,6 @@ theorem vsCallees_of {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVa
     verify_keccak_holds rd, ring_switch_target_holds,
     check_opening_terminal_holds Tables.column_selector_holds Tables.selector_tables_holds hκ L rd hrd⟩
 
-theorem winTab_of_pre {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd = L.read) {σ : Val}
-    (hpre : VerifySubPre rd ((fn% «verify_sub»).params.map σ)) : winTabBits ≤ κ := by
-  have hwin : ExpWinTab rd (σ (.n 4)) := by
-    have h : ExpTables rd (σ (.n 4)) ∧ ExpWinTab rd (σ (.n 4)) ∧ ExpSplitTab rd (σ (.n 4)) := by
-      simpa [VerifySubPre, vs_params] using hpre
-    exact h.2.1
-  exact winTab_kappa hκ L (by rw [← hrd]; exact hwin)
-
 /-- **`verify_sub` is sound**, its child proof read off its valuation, the memory and the frame
 map. -/
 theorem verify_sub_sound_w (bytecode : List K) :

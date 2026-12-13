@@ -145,14 +145,6 @@ theorem RunsTo.bind_nil {α β : Type} {p : VerifierProgram α} {f : α → Veri
     RunsTo (p >>= f) s ys b s2 := by
   simpa using h1.bind h2
 
-/-- Runs of `m >>= g`, then of `f`, are a run of `m >>= fun x ↦ g x >>= f`. -/
-theorem RunsTo.bind_assoc' {α β γ : Type} {m : VerifierProgram α} {g : α → VerifierProgram β}
-    {f : β → VerifierProgram γ} {s s1 s2 : Fs} {xs ys : List E} {a : β} {b : γ}
-    (h1 : RunsTo (m >>= g) s xs a s1) (h2 : RunsTo (f a) s1 ys b s2) :
-    RunsTo (m >>= fun x ↦ g x >>= f) s (xs ++ ys) b s2 := by
-  have := h1.bind h2
-  rwa [bind_assoc] at this
-
 /-- The projection of the product onto the claim's instance weights. -/
 def projectedOf (c : KeccakClaim) (product : List E) : E :=
   sumE ((List.range productBits).map fun b ↦

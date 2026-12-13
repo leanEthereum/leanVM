@@ -114,8 +114,8 @@ What the round-by-round analysis needs of each:
   inner product with a message is the message's multilinear extension at `z`
   (`sum_eqEval_vec`, `Sound/Novel.lean`);
 * the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex D
-  `lem:colweight` (`inducedWeight_eq_sum`, through `LeanVM.Protocol.Whir.inducedWeight_eq`; the
-  verifier's own `subspaceRoots` is the Annex's roots, `subspaceRoots_eq`), hence
+  `lem:colweight` (`inducedWeight_eq_sum`; the verifier's `subspaceRoots` is the Annex's roots,
+  `verifier_subspaceRoots_eq`), hence
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
 * the opening weight read at the rotated point, `w(p[ℓ₀:] ++ p[:ℓ₀])`, is multiaffine when `w` is

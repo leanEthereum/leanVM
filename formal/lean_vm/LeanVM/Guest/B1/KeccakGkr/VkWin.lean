@@ -75,9 +75,6 @@ theorem window_run (s : ℕ → E) {win : Window} {sc : E} (hto : win.toBit + wi
 
 /-! ## The output words -/
 
-theorem outputWindows_fit' : ∀ w < keccakOutputWords, ∀ win ∈ outputWordWindows w,
-    WinFits win ∧ win.slot < 25 := outputWindows_fit
-
 /-- **The first claim's weights against any bit weights**, by words and windows. -/
 theorem sum_outputWeights_gen (cs : List E) (b : ℕ → E) :
     ∑ j ∈ range keccakBits, (keccakOutputWeights cs).getD j 0 * b j =

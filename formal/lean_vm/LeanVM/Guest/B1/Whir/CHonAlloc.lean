@@ -181,13 +181,6 @@ theorem allocs_renameList (r : V → V) : ∀ {l : List Stmt}, l.filterMap Stmt.
       exact allocs_renameList r h
     · exact absurd h (by simp)
 
-/-- A block of statements none of which allocates. -/
-theorem allocs_map {α : Type} (l : List α) (g : α → Stmt) (h : ∀ a, Stmt.allocSz (g a) = none) :
-    (l.map g).filterMap Stmt.allocSz = [] :=
-  List.filterMap_eq_nil_iff.mpr fun a ha ↦ by
-    obtain ⟨x, -, rfl⟩ := List.mem_map.mp ha
-    exact h x
-
 theorem allocs_gcPre (b : ℕ) : (gcPre b).filterMap Stmt.allocSz = [] := by
   rw [gcPre, List.filterMap_append, List.filterMap_append, List.filterMap_flatten, List.map_map,
     List.flatten_eq_nil_iff.mpr fun l hl ↦ by obtain ⟨i, -, rfl⟩ := List.mem_map.mp hl; rfl]

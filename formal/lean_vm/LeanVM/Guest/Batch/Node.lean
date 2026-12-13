@@ -176,16 +176,6 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
   simp only [rsRun_length] at this
   exact this.symm
 
-/-- **An accepting batching defers a claim of the bytecode's shape**: the sumcheck's
-`log₂ |bytecode|` challenges. -/
-theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
-    {d : BytecodeClaim}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600
-      (nodeBatchingProgram (· = d) bytecode cs) (B1.streamBytes (batchingStream cs h))) = true) :
-    d.HasBytecodeShape bytecode := by
-  have hr := rounds_length_of_accepts hacc
-  rw [BytecodeClaim.HasBytecodeShape, batch_point_length ((batchRun_iff_of_rounds hr).mp hacc), hr]
-
 /-- **A node's batching is `batch`**: for a deferred claim of the bytecode's shape, the
 program accepts the stream exactly where `batch` defers that claim. -/
 theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}

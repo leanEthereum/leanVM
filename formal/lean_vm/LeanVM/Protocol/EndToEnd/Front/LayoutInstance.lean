@@ -630,26 +630,6 @@ theorem getD_of_eq {n : ℕ} (v : Vector K n) {i j : ℕ} (hij : i = j) (h : i <
   subst hij
   simp [Vector.getD, h]
 
-/-- **An input lane's cell is the stack's at its placement**: cell `x` of the `KECCAK` table's input
-lane `l` (local column `keccakIn + l`), read off a stack, is the stack's cell `x` past the column's
-placement, slot `l` of `QKECCAK`. -/
-theorem keccakLane_cell (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
-    (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q (inCol l)).values.get x =
-      (q.values : Vector K (2 ^ _)).getD (((verifierLayout prog s).placement
-        (Verifier.globalColumnBases.getD Verifier.opKeccak 0 + Verifier.keccakIn + l)).index + x) 0 := by
-  have hc : IsLane (inCol l) := ⟨rfl, by simp only [inCol]; omega, by simp only [inCol]; omega⟩
-  have hr : refCol (inCol l) = Verifier.globalColumnBases.getD Verifier.opKeccak 0 +
-      Verifier.keccakIn + l := by
-    rw [(refCol_lanes _).2.2.2 hc.isVirtual, show Verifier.globalColumnBases.getD
-      Verifier.opKeccak 0 = 73 by decide +kernel, show Verifier.keccakIn = 16 by decide +kernel]
-    simp only [inCol]
-    omega
-  rw [← hr, placement_slot prog s _ ⟨hc.isVirtual, hc.not_isDerived⟩, qSlot_inCol]
-  refine (column_inCol_stack prog s q l x).trans (getD_of_eq _ ?_ _)
-  show x.val + 2 ^ s.τ 5 * l.val + _ = _ + l.val * 2 ^ s.τ 5 + x.val
-  ring
-
 /-! ## Placed points are lifted points -/
 
 /-- A union of layouts lifts a left column through the left layout. -/

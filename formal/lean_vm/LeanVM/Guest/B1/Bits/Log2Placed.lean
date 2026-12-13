@@ -245,17 +245,6 @@ theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 
   fun fp ↦ ⟨fs fn_idx% «assert_small_g_power», [], [], [], le_rfl, ⟨rfl, rfl⟩, fun q hq ↦ absurd hq (by simp),
     disj_nil, fun rd hlow hL ↦ asg_relAtInT κ hκ4 sqE e he fp rd hlow (by simpa using hL)⟩
 
-/-- **A words bound of `assert_small_g_power`'s trees is at least its frame**, where a memory holds the exponent
-table. -/
-theorem asg_fs_le {κ : ℕ} (hκ4 : 4 ≤ κ) {sqE B : ℕ}
-    (hT : TotalLe coreProgram fs fn_idx% «assert_small_g_power» (fun _ ↦ B))
-    (hex : ∃ rd, LowDef κ rd ∧ MemL rd (log2Lin sqE)) : fs fn_idx% «assert_small_g_power» ≤ B := by
-  obtain ⟨rd, hl, hm⟩ := hex
-  obtain ⟨t, ⟨hn, hv, hb, -, ht, -⟩, -⟩ := asg_relAtInT (fs := fs) (cert := fun _ _ ↦ 0) κ hκ4 sqE 0
-    (by norm_num) 0 rd hl hm
-  rw [← ht]
-  exact hT rd t _ _ hn hv hb
-
 /-! ## `log2_ceil_in_the_exponent`'s walk -/
 
 /-- The statements before the check above the floor. -/

@@ -89,17 +89,6 @@ def gkrRun : List (List E) → List E → E → Fs → List E × E × Fs
     (r.1 :: res.1, res.2)
   | _, _, claim, s => ([], claim, s)
 
-theorem Fs.Sim.gkrRun_eq {s t : Fs} (h : s.Sim t) :
-    ∀ (cs : List (List E)) (es : List E) (claim : E),
-      (gkrRun cs es claim s).1 = (gkrRun cs es claim t).1 ∧
-        (gkrRun cs es claim s).2.1 = (gkrRun cs es claim t).2.1 ∧
-        (gkrRun cs es claim s).2.2.Sim (gkrRun cs es claim t).2.2
-  | c :: rest, e :: es, claim => by
-    simp only [gkrRun, (h.absorbAll c dsObserve).squeeze]
-    exact ⟨trivial, trivial, Fs.Sim.refl _⟩
-  | [], _, _ => ⟨rfl, rfl, h⟩
-  | _ :: _, [], _ => ⟨rfl, rfl, h⟩
-
 /-! ## `batch_sumcheck` -/
 
 /-- `batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
@@ -111,15 +100,6 @@ def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
     let g0 := claim + g1
     let res := bsRun rest ((gInf * r.1 + (g0 + g1 + gInf)) * r.1 + g0) r.2
     ((r.1 :: res.1.1, res.1.2), res.2)
-
-theorem Fs.Sim.bsRun_eq {s t : Fs} (h : s.Sim t) :
-    ∀ (rounds : List (E × E)) (claim : E),
-      (bsRun rounds claim s).1 = (bsRun rounds claim t).1 ∧
-        (bsRun rounds claim s).2.Sim (bsRun rounds claim t).2
-  | [], _ => ⟨rfl, h⟩
-  | (g1, gInf) :: rest, claim => by
-    simp only [bsRun, ((h.absorb g1 dsObserve).absorb gInf dsObserve).squeeze]
-    exact ⟨trivial, Fs.Sim.refl _⟩
 
 /-- At least one round, the final sponge is the same. -/
 theorem Fs.Sim.bsRun_cons {s t : Fs} (h : s.Sim t) (g : E × E) (rest : List (E × E)) (claim : E) :

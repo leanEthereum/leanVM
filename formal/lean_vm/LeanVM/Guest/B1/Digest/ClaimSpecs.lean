@@ -106,13 +106,5 @@ def child_claim_list_digest_sound_Spec : Prop :=
 
 /-! ## The functions, found -/
 
-theorem find_claim_list_digest : coreProgram.find? fn_idx% «claim_list_digest» = some
-    fn% «claim_list_digest» :=
-  coreProgram_find?_at (j := idx% «claim_list_digest») rfl
-
-theorem find_child_claim_list_digest :
-    coreProgram.find? fn_idx% «child_claim_list_digest» = some fn% «child_claim_list_digest» :=
-  coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl
-
 end
 end LeanVM.Guest.B1.Digest

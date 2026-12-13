@@ -57,14 +57,6 @@ theorem plain_round_holdsP (P : Program)
     rw [e0, e1, e2, e3]
     exact ⟨(stateAt_iff.mp hs).1, (stateAt_iff.mp hs).2, rfl⟩
 
-/-- **`fs_next`'s and `challenge_from_state`'s templates are the guest's**: `plain_round`'s first
-ten statements are `fsNextT` of its first stream word, and its challenge is `challengeT` of the
-permutation's first two cells. -/
-theorem plain_round_templates :
-    stmtsEqb ((fn% «plain_round»).body.take 10) (fsNextT (.n 1) 0 3) = true ∧
-      stmtsEqb (((fn% «plain_round»).body.drop 31).take 3) (challengeT (.n 31) (.n 32) 44) = true := by
-  decide +kernel
-
 /-- `plain_round`'s core IR is its meaning. -/
 abbrev plain_round_Spec : Prop := plain_round_SpecP coreProgram
 

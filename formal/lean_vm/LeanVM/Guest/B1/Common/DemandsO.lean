@@ -99,10 +99,6 @@ theorem regionL_left {L L' : Layout} {i : ℕ} (h : RegionL L i) : RegionL (L ++
   let ⟨q, hq, h⟩ := h
   ⟨q, List.mem_append_left _ hq, h⟩
 
-theorem regionL_right {L L' : Layout} {i : ℕ} (h : RegionL L' i) : RegionL (L ++ L') i :=
-  let ⟨q, hq, h⟩ := h
-  ⟨q, List.mem_append_right _ hq, h⟩
-
 /-- The entered callees' returned layouts lie in their out region. -/
 theorem regionL_takenOuts : ∀ {ks : List Kid} {outs : List (List E × Layout)} {i : ℕ},
     RegionL (takenOuts ks outs) i → outRegion ks outs i

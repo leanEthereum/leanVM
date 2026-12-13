@@ -1,7 +1,9 @@
 module
 
 public import LeanVM.Protocol.Whir.ColumnWeight
+public import Statement.Verifier.Whir
 meta import LeanVM.Protocol.Whir.ColumnWeight
+meta import Statement.Verifier.Whir
 meta import LeanVM.Parameters.Field
 meta import CompPoly.Multilinear.Basic
 
@@ -17,12 +19,11 @@ Compiled checks (`#guard`) at `κ = 3`, `R = 1` (a 16-point domain):
   coefficients, gives a different word; mutating the factor `1 + p(1 + Ŵ)` changes the induced
   weight;
 * `K`-valued messages give `K`-valued words;
-* `inducedWeight` against the naive `Σ_q w_q Σ_u W_{x_q}(u)·eq(p, u)`, its `none` branch, and the
+* the verifier's `inducedWeight` against the naive `Σ_q w_q Σ_u W_{x_q}(u)·eq(p, u)`, and the
   column weight's evaluator against CompPoly's `evalMle` and `Weight.pair`;
-* constants of the verifier (`crates/verifier/src/whir.rs`'s
-  `subspace_roots` and `induced_weight`, `field.rs`'s `powers`): `subspace_roots(3)`
-  and `subspace_roots(4)`, and `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3), 4), p)` at
-  `p = [E(5, 7), E(0x1234, 0), E(3, 1)]`.
+* constants of the verifier (`crates/verifier/src/whir.rs`, `field.rs`'s `powers`): the subspace
+  roots at `3` and `4`, and `induced_weight(3, [0, 1, 5, 13], powers(E(2, 3, 5), 4), p)` at
+  `p = [E(5, 7, 11), E(0x1234, 0, 0), E(3, 1, 2)]`.
 -/
 
 namespace LeanVMTests.Protocol.Whir
@@ -174,14 +175,11 @@ def naive (p : Vector E 3) : E :=
   ((weights.zip queries).map fun wq ↦
     wq.1 * ∑ u : Fin 3 → Bool, ofK (colWeight (K.ofBits wq.2) u) * eqAt p u).sum
 
--- The transcription agrees with the naive sum.
-#guard inducedWeight 3 queries weights point.toList = some (naive point)
+-- The verifier's weight agrees with the naive sum.
+#guard Verifier.inducedWeight 3 queries weights point.toList = naive point
 -- With the factor `1 + p(1 + Ŵ)` read as `1 + p·Ŵ` the sum would differ.
 #guard (naive point) ≠ ((weights.zip queries).map fun wq ↦ wq.1 * ∏ i : Fin 3,
   (1 + point[i] * ofK (normVanishingAt i (K.ofBits wq.2)))).sum
--- The `require` on the point's length (`whir.rs`), and weights not one per query.
-#guard inducedWeight 2 queries weights point.toList = none
-#guard inducedWeight 3 queries weights.tail point.toList = none
 -- The evaluator of `colWeightE` is CompPoly's extension of its cube values.
 #guard (List.range 16).all fun v ↦
   (colWeightE 3 (K.ofBits v)).mle point == evalMle (colWeightE 3 (K.ofBits v)).onCube point
@@ -192,13 +190,13 @@ def naive (p : Vector E 3) : E :=
 
 /-! ## Constants from the verifier -/
 
-/-- `subspace_roots(4)` of the verifier: `W_i(e_i)` for `i ≤ 4`, all in `K`. -/
+/-- The verifier's subspace roots at `4`: `W_i(e_i)` for `i ≤ 4`, all in `K`. -/
 def refRoots4 : List E :=
   [ofK (K.ofBits 0x1), ofK (K.ofBits 0x6), ofK (K.ofBits 0x168), ofK (K.ofBits 0x1166880),
     ofK (K.ofBits 0x11616686880801b)]
 
-#guard subspaceRoots 3 = refRoots4.take 4
-#guard subspaceRoots 4 = refRoots4
+#guard (Verifier.subspaceRoots 3).map ofK = refRoots4.take 4
+#guard (Verifier.subspaceRoots 4).map ofK = refRoots4
 -- The product definition of `W_i(e_i)` gives the same roots.
 #guard (List.range 5).map (fun i ↦ ofK (vanishingAt i (basisVec i))) = refRoots4
 -- `W_1(e_1) = x(x + 1) = x² + x`, the word `6`.
@@ -215,7 +213,7 @@ def refInduced : E :=
   E.ofLimbs (K.ofBits 0x210fad437) (K.ofBits 0x16e199660) (K.ofBits 0x13bb8b62b)
 
 #guard weights = refWeights
-#guard inducedWeight 3 queries weights point.toList = some refInduced
+#guard Verifier.inducedWeight 3 queries weights point.toList = refInduced
 
 end
 end LeanVMTests.Protocol.Whir

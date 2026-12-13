@@ -176,15 +176,6 @@ theorem hatE_eq (κ : ℕ) :
   rw [hatE, normVanishing, Polynomial.map_mul, Polynomial.map_C, vanE, mul_comm]
   rfl
 
-theorem eval_hatE (κ : ℕ) (x : K) : (hatE κ).eval (ofK x) = ofK (normVanishingAt κ x) := by
-  rw [hatE, eval_map, show ofK x = algebraMap K E x from rfl, eval₂_hom, eval_normVanishing]
-  rfl
-
-theorem natDegree_hatE_mul_le {κ : ℕ} (hκ : κ < 64) (H : E[X]) :
-    (hatE κ * H).natDegree ≤ 2 ^ κ + H.natDegree := by
-  refine natDegree_mul_le.trans (Nat.add_le_add_right ?_ _)
-  rw [hatE, natDegree_map, natDegree_normVanishing hκ]
-
 /-- The message of `P_g` is `g`. -/
 theorem lowMsg_msgPoly {κ : ℕ} (hκ : κ ≤ 64) (g : (Fin κ → Bool) → E) : lowMsg κ (msgPoly κ g) = g := by
   simpa using lowMsg_msgPoly_add hκ g 0

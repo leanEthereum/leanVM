@@ -124,12 +124,6 @@ theorem has_land {S T : ℕ} {v : V} (h : has (S &&& T) v = true) : has S v = tr
   simp only [has, Bool.and_eq_true, Nat.testBit_and] at h ⊢
   exact ⟨⟨h.1, h.2.1⟩, h.1, h.2.2⟩
 
-theorem has_lor {S T : ℕ} {v : V} (h : has (S ||| T) v = true) : has S v = true ∨ has T v = true := by
-  simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at h ⊢
-  rcases h.2 with h2 | h2
-  · exact Or.inl ⟨h.1, h2⟩
-  · exact Or.inr ⟨h.1, h2⟩
-
 theorem has_of_sub {T S : ℕ} (hs : sub T S = true) {v : V} (h : has T v = true) : has S v = true := by
   simp only [sub, beq_iff_eq] at hs
   rw [← hs] at h
@@ -183,12 +177,6 @@ theorem pins_putList {S : ℕ} (hS : Pins σ S) : ∀ {ws : List V}, (∀ w ∈ 
 theorem pins_land_left {S : ℕ} (T : ℕ) (h : Pins σ S) : Pins σ (S &&& T) := fun v hv ↦ h v (has_land hv).1
 
 theorem pins_land_right (S : ℕ) {T : ℕ} (h : Pins σ T) : Pins σ (S &&& T) := fun v hv ↦ h v (has_land hv).2
-
-theorem pins_lor {S T : ℕ} (h : Pins σ (S ||| T)) : Pins σ S ∧ Pins σ T :=
-  ⟨fun v hv ↦ h v (by simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at hv ⊢; exact ⟨hv.1, Or.inl hv.2⟩),
-    fun v hv ↦ h v (by simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at hv ⊢; exact ⟨hv.1, Or.inr hv.2⟩)⟩
-
-theorem pins_of_sub {T S : ℕ} (hs : sub T S = true) (h : Pins σ S) : Pins σ T := fun v hv ↦ h v (has_of_sub hs hv)
 
 /-! ## What an atom gives -/
 
@@ -266,7 +254,6 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
       exact pins_putOpt (pins_putOpt (pins_putOpt (pins_putOpt hS (hk 0 (by decide)))
         (hk 1 (by decide))) (hk 2 (by decide))) (hk 3 (by decide))
   | _ => exact hS
-
 
 /-! ## Outcomes -/
 
@@ -502,7 +489,6 @@ theorem anArms_sound (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {S : ℕ}
           exact meetO_right _ h3
 end
 
-
 /-! ## The check -/
 
 /-- A need or a bad value: a placed write's (`false`) or a call's returned one (`true`). -/
@@ -569,8 +555,6 @@ def CallOk (es : List Ev) : Prop :=
   ∀ f args rets, Ev.call f args rets ∈ es → ∀ k ∈ rp f, ∀ v, rets[k]? = some v → (v, true) ∉ B → SlotTail (σ v)
 
 variable {σ B rp}
-
-theorem needOk_nil : NeedOk σ B [] := fun _ h ↦ by cases h
 
 theorem needOk_append {a b : List Tag} : NeedOk σ B (a ++ b) ↔ NeedOk σ B a ∧ NeedOk σ B b := by
   simp only [NeedOk, List.mem_append]
@@ -816,7 +800,6 @@ theorem chkL_sound : ∀ (ss : List Stmt) {S : ℕ} {nF nR : List Tag}, (∀ v �
           obtain ⟨n0, p1, c1⟩ := hc n1
           exact ⟨n0, nr, placedOk_append p1 p2, callOk_append c1 c2⟩
 end
-
 
 /-! ## A function's body -/
 

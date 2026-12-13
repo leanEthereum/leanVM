@@ -190,13 +190,5 @@ theorem vtB_loads_checkA : ((vtPre.drop 743).take 908).all (fun s ↦ match s wi
     | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
     | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
 
-/-- **Every load of the bus sides before the bytecode share's words reads inside `vtBufsB`.** -/
-theorem vtB_loadsInBufA (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 908) := by
-  intro d p off hm
-  have := List.all_eq_true.mp vtB_loads_checkA _ hm
-  simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
-  obtain ⟨q, hq, rfl, hoff⟩ := this
-  exact vt_inBuf_direct (List.mem_map.mpr ⟨q, hq, rfl⟩) hoff
-
 end
 end LeanVM.Guest.B1.Tables

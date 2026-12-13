@@ -165,17 +165,6 @@ theorem takeScalar_le (bytes : Bytes) : takeScalar.c0.price bytes ≤ 30000 := b
 
 /-! ## Operations on two limbs -/
 
-/-- `%` on numbers below `2^128`: a quotient, a product, a difference. -/
-theorem op_mod_le_wide {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
-    op .modulo a b ≤ 2 * fetch + 12 + put := by
-  have hq : a / b < 2 ^ 128 := lt_of_le_of_lt (Nat.div_le_self _ _) ha
-  have hm : b * (a / b) < 2 ^ 128 := lt_of_le_of_lt (Nat.mul_div_le _ _) ha
-  have h1 := opPrice_le_four (o := .div) ha hb hq
-  have h2 := opPrice_le_four (o := .mul) hb hq hm
-  have h3 := opPrice_le_four (o := .sub) ha hm (lt_of_le_of_lt (Nat.sub_le _ _) ha)
-  simp only [op, opBody]
-  omega
-
 /-- An operation on numbers below `2^192`, its result too: at most nine limb operations. -/
 theorem opPrice_le_nine {o : LeanVM.CostMachine.Op} {a b : ℕ} (ha : a < 2 ^ 192)
     (hb : b < 2 ^ 192) (hr : o.eval a b < 2 ^ 192) : o.price a b ≤ 9 := by

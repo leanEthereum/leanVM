@@ -122,9 +122,6 @@ theorem osPad_ok {pad : Option ℕ} {k : ℕ} (hp : PadOk σ pad) (hok : AllOk C
 theorem osPad_some {pad : Option ℕ} {k : ℕ} (hp : PadOk σ pad) (hok : AllOk C rd σ (osPad pad k).1) :
     PadOk σ (some (osPad pad k).2.1) := fun _ h ↦ by cases Option.some.inj h; exact osPad_ok hp hok
 
-/-- The run `osRun b n` is fsk's `vRun b n`. -/
-theorem osRun_eq_vRun (b n : ℕ) : osRun b n = vRun b n := rfl
-
 /-- **The five loads through a pointer naming `S`** read `capOf S`. -/
 theorem stLoadT_cap {p : V} {b : ℕ} {S : KeccakState} (hok : AllOk C rd σ (stLoadT p b))
     (hp : PtrOf rd (σ p) S) : (osRun b 5).map σ = capOf S :=

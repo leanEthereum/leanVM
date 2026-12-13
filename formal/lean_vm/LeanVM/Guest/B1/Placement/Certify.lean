@@ -240,9 +240,6 @@ theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» =
 
 theorem cpC0_zero : cpC0 0 = 0 := rfl
 
-/-- The groups: `colGroupStart` has `N_COL_GROUPS + 1 = 10` entries. -/
-theorem cpGroups_length : colGroupStart.length = 10 := by decide +kernel
-
 theorem cpC0_last : cpC0 9 = nCommittedCols := by decide +kernel
 
 theorem cpC0_mono : ∀ g < 9, cpC0 g ≤ cpC0 (g + 1) := by decide +kernel

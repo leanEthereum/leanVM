@@ -950,9 +950,6 @@ def ShareInv (w z pre : List E) (st : Array E × Array E) : Prop :=
 theorem polyEval_three (c0 c1 c2 x : E) : polyEval [c0, c1, c2] x = c0 + x * c1 + x * x * c2 := by
   simp only [polyEval, List.foldr]; ring
 
-theorem sumE_map_range (n : ℕ) (F : ℕ → E) : sumE ((List.range n).map F) = ∑ i ∈ Finset.range n, F i := by
-  rw [sumE_eq, Finset.sum_range_eq_sum_map_range]
-
 /-- **The share's round polynomial** evaluates as the next claim. -/
 theorem share_prodRound_eval (w z pre : List E) (hw : w.length = 16) (st : Array E × Array E)
     (h : ShareInv prog w z pre st) (hpre : pre.length < 4) :

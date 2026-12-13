@@ -327,13 +327,5 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
 
 /-! ## `KECCAK` and `RANGE` -/
 
-/-- **A `KECCAK` atom's relation**: seventeen read values, `keccakOutCount flags` written, and the
-instruction's relation (`KeccakHolds`). -/
-theorem keccak_holds_iff {ins outs : List V} {flags : LeanVM.Semantics.KeccakFlags} :
-    (Atom.keccak ins outs flags).Holds rd σ ↔
-      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
-        KeccakHolds flags (ins.map σ) (outs.map σ) :=
-  Iff.rfl
-
 end
 end LeanVM.Guest.Core

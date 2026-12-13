@@ -304,8 +304,6 @@ noncomputable def linL : TLay :=
 only its capacity cells). -/
 noncomputable def linLAt (S₀ : KeccakState) : TLay := (B.fsE, cellsList S₀) :: (H.linL B).tail
 
-theorem linLAt_self : H.linLAt B H.S = H.linL B := rfl
-
 /-- The shared tables' sizes, table by table: `8(n + 1)` and `4(n + 1)` words for a run of `n`. -/
 def shSizes : List ℕ := (List.range 6).flatMap fun t ↦ [8 * (H.μ - H.τ t + 1), 4 * (H.μ - H.τ t + 1)]
 

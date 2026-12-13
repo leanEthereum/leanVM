@@ -194,13 +194,6 @@ theorem osMat_noWin (base off k : ℕ) : (osMat base off k).1.all Stmt.noWin = t
 theorem osPad_noWin (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.all Stmt.noWin = true := by
   cases pad <;> rfl
 
-theorem osRates_noWin (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.all Stmt.noWin = true := by
-  unfold osRates
-  rw [List.all_append, osPad_noWin, Bool.true_and]
-  refine noWin_cons rfl (noWin_cons (noWin_match fun arm harm => ?_) rfl)
-  obtain ⟨⟨lv, r⟩, -, rfl⟩ := List.mem_map.mp harm
-  exact noWin_flatten_map fun ⟨_, _⟩ => rfl
-
 /-! ## Listed values -/
 
 /-- The values `vs` from `k`. -/

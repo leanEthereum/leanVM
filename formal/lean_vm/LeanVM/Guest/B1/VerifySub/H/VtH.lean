@@ -101,8 +101,6 @@ noncomputable def H0 : Tables.VtHonest where
 permutation (`VtHonest.Ok.hS'`). -/
 noncomputable def H : Tables.VtHonest := { S.H0 with S' := S.H0.s3.squeeze.2.state }
 
-theorem H_S : S.H.S = S.s4.state := rfl
-
 theorem H_S' : S.H.S' = S.H.s3.squeeze.2.state := by
   simp only [H, Tables.VtHonest.s3_with]
 

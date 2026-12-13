@@ -83,21 +83,6 @@ section Es3
 
 variable (σ : Val) (B C : List Ev) (g : FnId) (a r : List V)
 
-theorem es3_allocs : allocs σ (B ++ .call g a r :: C) = allocs σ B ++ allocs σ C := by
-  simp [allocs, List.filterMap_append, List.filterMap_cons, Ev.alloc?]
-
-theorem es3_allocDsts : allocDsts (B ++ .call g a r :: C) = allocDsts B ++ allocDsts C := by
-  simp [allocDsts, List.filterMap_append, List.filterMap_cons, Ev.allocDst?]
-
-theorem es3_addrs : addrs (B ++ .call g a r :: C) = addrs B ++ addrs C := by
-  simp [addrs, List.filterMap_append, List.filterMap_cons, Ev.addr?]
-
-theorem es3_loads : loadAddrs σ (B ++ .call g a r :: C) = loadAddrs σ B ++ loadAddrs σ C := by
-  simp [loadAddrs, List.filterMap_append, List.filterMap_cons, Ev.loadAddr?]
-
-theorem es3_calls : calls (B ++ .call g a r :: C) = calls B ++ ⟨g, a, r, true⟩ :: calls C := by
-  simp [calls, List.filterMap_append, Ev.call?]
-
 end Es3
 
 end

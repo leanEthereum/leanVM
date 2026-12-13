@@ -172,16 +172,6 @@ theorem sel_partial_nibble_relIn {w : ℕ} (hw : w < 4) {eqo go z z1 gs : E} {re
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hgs) h
 
-theorem plain_round_relIn {fs cur claim : E} {rets : List E}
-    (hs : PtrIn R fs 13) (hc : PtrIn R cur 2)
-    (h : coreProgram.Rel rd fn_idx% «plain_round» [fs, cur, claim] rets) :
-    coreProgram.RelIn rd R fn_idx% «plain_round» [fs, cur, claim] rets :=
-  relIn_of_plCheck pr_plCheck (fun pb hpb ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hpb
-    rcases hpb with rfl | rfl
-    · exact ⟨by omega, hs⟩
-    · exact ⟨by omega, hc⟩) h
-
 end
 
 end

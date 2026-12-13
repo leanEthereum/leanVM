@@ -47,10 +47,6 @@ noncomputable def rhoCheck : Bool :=
 
 theorem rhoCheck_eq : rhoCheck = true := by decide +kernel
 
-theorem rhoFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_sub_loop0» = some fn ∧
-    fn.params = (List.range 4).map V.n ∧ fn.body = rhoBody :=
-  fnIs_sound rhoCheck_eq
-
 /-- What an iteration at `x` gives: `rho[x] = chi[x]`. -/
 def RhoB (rd : Reader) (rho chi x : E) : Prop :=
   ∃ v, LoadHolds rd (chi * x) 0 v ∧ LoadHolds rd (rho * x) 0 v

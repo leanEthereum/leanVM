@@ -103,8 +103,6 @@ theorem wordN_add (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
   congr 1
   simp only [← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
 
-theorem wordN_zero : wordN 0 = 0 := by simp [wordN, word_zero]
-
 /-- `y` times a word of `K`: the word in the high limb. -/
 theorem sp_y_mul_low (t : K) : LeanVM.Guest.word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
   rw [show LeanVM.Guest.word 0 1 = y from rfl, mul_comm, ofLimbs_mul_y, add_zero]

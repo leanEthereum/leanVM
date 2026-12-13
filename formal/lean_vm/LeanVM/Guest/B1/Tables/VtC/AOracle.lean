@@ -99,18 +99,6 @@ noncomputable def vtTr (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp fpL :
 noncomputable def idxOfR (l : List ℕ) (x : ℕ) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ) 0 (fun y _ r ↦ Bool.rec (Nat.succ r) 0 (Nat.beq y x)) l
 
-theorem idxOfR_eq (l : List ℕ) (x : ℕ) : idxOfR l x = l.idxOf x := by
-  induction l with
-  | nil => rfl
-  | cons y l ih =>
-    rw [List.idxOf_cons, ← ih]
-    show Bool.rec (motive := fun _ ↦ ℕ) (Nat.succ (idxOfR l x)) 0 (Nat.beq y x) = _
-    cases h : Nat.beq y x
-    · have : (y == x) = false := h
-      rw [this]; rfl
-    · have : (y == x) = true := h
-      rw [this]; rfl
-
 /-- The push side's selector return values. -/
 def vtSelKP (i : ℕ) : ℕ := vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
 

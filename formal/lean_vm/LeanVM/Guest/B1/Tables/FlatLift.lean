@@ -185,31 +185,6 @@ def stmtCallees : Stmt → List FnId
       | _ => []
   | _ => []
 
-/-- **`vsh_mono` on the statement's callees.** -/
-theorem vsh_mono_on {C C' : CallRel} {rd : Reader} {σ : Val} :
-    ∀ {s : Stmt}, (∀ g ∈ stmtCallees s, ∀ a r, C g a r → C' g a r) → VSH C rd σ s → VSH C' rd σ s
-  | .atom _, _, h => h
-  | .call .., hC, h => hC _ (by simp [stmtCallees]) _ _ h
-  | .callIf .., hC, h => ⟨h.1, fun hc ↦ hC _ (by simp [stmtCallees]) _ _ (h.2 hc)⟩
-  | .dispatch .., hC, h => let ⟨j, hj, hx, hc⟩ := h; ⟨j, hj, hx, hC _ (by simp [stmtCallees]) _ _ hc⟩
-  | .ite c z n, hC, h => ⟨h.1, fun hc t ht ↦ arm hC (List.mem_append_left _ ht) (h.2.1 hc t ht),
-      fun hc t ht ↦ arm hC (List.mem_append_right _ ht) (h.2.2 hc t ht)⟩
-  | .ret _, _, h => h
-  | .match_ .., _, h => h
-where
-  arm {C C' : CallRel} {rd : Reader} {σ : Val} {c : V} {z n : List Stmt} {t : Stmt}
-      (hC : ∀ g ∈ stmtCallees (.ite c z n), ∀ a r, C g a r → C' g a r) (ht : t ∈ z ++ n) :
-      SHolds C rd σ t → SHolds C' rd σ t := by
-    intro h
-    cases t with
-    | atom _ => exact h
-    | call f a r => exact hC f (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ h
-    | callIf c' f a => exact ⟨h.1, fun hc ↦ hC f (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ (h.2 hc)⟩
-    | dispatch x fs a r =>
-      obtain ⟨j, hj, hx, hc⟩ := h
-      exact ⟨j, hj, hx, hC _ (List.mem_flatMap.mpr ⟨_, ht, by simp⟩) _ _ hc⟩
-    | _ => exact h
-
 /-- The callee an entered frame is, its arguments' and returns' words under `σ`, on the layout
 `L`. -/
 noncomputable def kidOf (σ : Val) (L : Layout) (c : Call) : Kid :=
@@ -520,7 +495,6 @@ theorem FlatFn.fixCallsK (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.leng
     rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
       hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
   | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
-
 
 /-- **`FlatFn.fixCallsK`, every callee loading from the layout.** -/
 theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)

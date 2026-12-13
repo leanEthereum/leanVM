@@ -156,11 +156,6 @@ theorem subOf_expTableWordsW {Lin : Main.Layout} {sqE : ℕ}
     (by rw [List.drop_zero, Tables.length_expTableWordsW, expTabAll_W])
   simpa using this
 
-theorem subOf_winTab {Lin : Main.Layout} {sqE : ℕ} (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) :
-    SubOf Lin (sqE + winTabAt, winTabWords) :=
-  subOf_exp hexp winTabAt winTabWords (by simp [winTabWords, winTabBits])
-    (by rw [show winTabWords.length = 2 ^ winTabBits by simp [winTabWords], expTabAll_win]; rfl)
-
 /-! ## The stream -/
 
 /-- The stream buffer's padding. -/

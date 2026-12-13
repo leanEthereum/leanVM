@@ -55,15 +55,6 @@ theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw
       ⟨y, t1, t2, h1, by rw [← gen_pow_eq_ofK, ← wBound_eq hw, h2], h3⟩
   exact ⟨e, he, by rw [hx, gen_pow_eq_ofK]⟩
 
-/-- **A window's range check is met** by `g^e`, `e < 2^w`. -/
-theorem rc_complete {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw : w ≤ 11)
-    (hwk : w ≤ κ) {e : ℕ} (he : e < 2 ^ w) :
-    ∃ y t1 t2 : E, LoadHolds L.read (gen ^ e) 0 t1 ∧ wBound w = gen ^ e * y ∧
-      LoadHolds L.read y 0 t2 := by
-  obtain ⟨y, t1, t2, h1, h2, h3⟩ := (rangeCheck_iff hκ L (gen ^ e) (K := 2 ^ w)
-    Nat.one_le_two_pow (Nat.pow_le_pow_right (by decide) hwk)).mpr ⟨e, he, gen_pow_eq_ofK e⟩
-  exact ⟨y, t1, t2, h1, by rw [wBound_eq hw, gen_pow_eq_ofK, h2], h3⟩
-
 /-- **A table read**: the word at `tabs·g^e`, `e < 2^11`, is `E(e)`. -/
 theorem winTab_read {rd : Reader} {tabs v : E} (ht : WinTabs rd tabs) {e : ℕ} (he : e < 2 ^ 11)
     (h : LoadHolds rd (tabs * gen ^ e) 0 v) : v = eOfNat e :=
@@ -442,10 +433,6 @@ def GcSoundOn (rd : Reader) (b : ℕ) : Prop :=
     WinTabs rd (σ tabs) → Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret →
       ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next
 
-theorem gcSoundOn_image {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd = L.read) {b : ℕ} (hb : b ∈ grindBitsDeployed) : GcSoundOn rd b :=
-  fun ht h => gcInline_sound hκ hκ11 L hrd hb ht h
-
 /-- **The expansion is complete** wherever the windows' range checks pass: on a valuation holding
 the honest values on its values, it holds. -/
 theorem gcPre_complete_of {C : CallRel} {rd : Reader}
@@ -477,7 +464,6 @@ theorem gcInline_complete_of {C : CallRel} {rd : Reader}
     Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret := by
   rw [gcInlineT, Stmt.holdsList_rename]
   exact gcPre_complete_of hrc hb ht hwk hlow (gcRen_vals hσ) hn
-
 
 end
 end LeanVM.Guest.B1

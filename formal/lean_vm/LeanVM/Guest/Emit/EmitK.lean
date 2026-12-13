@@ -62,7 +62,7 @@ def tseqK (t : Trie α) (k : Trie α → β) : β :=
 
 theorem nseqK_eq (n : ℕ) (k : ℕ → β) : nseqK n k = k n := by cases n <;> rfl
 theorem bseqK_eq (b : Bool) (k : Bool → β) : bseqK b k = k b := by cases b <;> rfl
-theorem lseqK_eq (l : List α) (k : List α → β) : lseqK l k = k l := by cases l <;> rfl
+
 theorem tseqK_eq (t : Trie α) (k : Trie α → β) : tseqK t k = k t := by cases t <;> rfl
 
 end Seq
@@ -480,7 +480,6 @@ theorem walkA_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       rw [walkA_cons, h1, h2, emitArms_cons]
 end
 
-
 /-! ## The code's check
 
 `lockstep`, `instrOk` and `List.reverse` are structural recursions and one `match` on a pair of
@@ -540,7 +539,6 @@ def slotTgtK (X : Ctx) : Imm → Option ℕ
 
 theorem slotTgtK_eq (X : Ctx) (k : Imm) : slotTgtK X k = slotTgt X k := by
   cases k <;> simp only [slotTgtK, slotTgt, entryOfK_eq]
-
 
 /-- `instrOk` at an `XOR`. -/
 def okXor (a b c : ℕ) : EInstr → Bool
