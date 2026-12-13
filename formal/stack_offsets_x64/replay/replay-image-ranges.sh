@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs `lake exe image-ranges`, which prints the named ranges of `StackOffsetsX64/FileRanges.lean` and the two words
 # that `StockSmallCaseRunImage` takes, and writes the bytes that `StockSmallCaseRunImage` takes at the case records and
-# the small case data. Compares the printed values with check-image.py's constants (`STUB`, `STUB_OFFSET`, `LINKED_RANGES`,
-# `CASE_RECORDS`, `MEMSET_SLOT`, `NEXT`, `RESULT_BSS`, `MEMSET_ENTRY`, `HEAP_START`; every other range at file offset
-# `address - 0x400000`, as check-image.py checks it), and the SHA-256 of the written bytes with the pins of
-# "case record words" and "small case data" in `LINKED_RANGES` and with `CASE_RECORDS_SHA256`, which check-image.py
+# the small case data. Compares the printed values with check-image.py's constants (`STUB`, `STUB_OFFSET`,
+# `LINKED_RANGES`, `CASE_RECORDS`, `MEMSET_SLOT`, `NEXT`, `RESULT_BSS`, `MEMSET_ENTRY`, `HEAP_START`; every other range
+# at file offset `address - 0x400000`, as check-image.py checks it), and the SHA-256 of the written bytes with the pins
+# of "case record words" and "small case data" in `LINKED_RANGES` and with `CASE_RECORDS_SHA256`, which check-image.py
 # checks in the stock images. Six controls must fail: the stub's offset changed in a copy of the printed lines, the
 # initial word of `NEXT` changed there, `memset`'s entry word changed there, `STUB_OFFSET` changed in a copy of
 # check-image.py, a byte of word 2 of the first case record changed in a copy of the written bytes, and a byte of the

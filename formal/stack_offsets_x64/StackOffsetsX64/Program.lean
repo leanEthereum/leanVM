@@ -19,8 +19,7 @@ body and `__rust_alloc`.
 It does not hold the rows of the sort: `driftsort_main` at `0x4006e0`, `drift::sort`, `stable::quicksort`, the
 insertion sort at `0x401fc0`, `memcpy` at `0x4005e0`, which lies in the zero bytes of `[0x4005d8, 0x400640)`, or the
 rows of `SortEntry`; it ends at `0x4006d9`. A run for the cases 0 to 2, inputs of at most one entry, does not reach
-them. A run for two or more entries does, and its composition takes the sort functions through contracts on their two
-entry points, not through their rows here.
+them. A run for two or more entries reaches them, and `programTextWithoutSort` does not place them.
 
 `ProgramWithoutSortAt e` states that `e` holds the fixture's rows (`FixtureAt e`), every directive of `stockStubText`
 at its address, and the stub's labels as `stockStubText` binds them (`stockStubLabels`). `programTextWithoutSortAt`
@@ -156,15 +155,9 @@ private theorem programTextWithoutSortFixtureAt : FixtureAt programTextWithoutSo
       memsetTextAt (by decide +kernel)
     simpa only [programTextWithoutSort, List.append_assoc] using placed
 
-/-- The labels that `labelsCheck` accepts, for any executable: stated for a variable `e`, so that elaborating the step
-from the check to `label?` does not unfold a concrete executable. -/
-private theorem labelsOfCheck {e : Executable} {labels : List (Kraken.Label × Int64)}
-    (bound : TextLookup.labelsCheck labels e = true) :
-    ∀ name addr, (name, addr) ∈ labels → e.labels.label? name = some addr :=
-  fun _ _ label => TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bound _ label))
-
 /-- `programTextWithoutSort` binds the stub's labels at their addresses. -/
-private theorem programTextWithoutSortLabels : TextLookup.labelsCheck stockStubLabels programTextWithoutSort = true := by
+private theorem programTextWithoutSortLabels :
+    TextLookup.labelsCheck stockStubLabels programTextWithoutSort = true := by
   decide +kernel
 
 /-- `programTextWithoutSort` meets `ProgramWithoutSortAt`: the fixture's rows, the stub's directives and the stub's
@@ -172,7 +165,7 @@ labels. -/
 theorem programTextWithoutSortAt : ProgramWithoutSortAt programTextWithoutSort where
   fixture := programTextWithoutSortFixtureAt
   stubRows := programTextWithoutSortStubRows
-  stubLabels := labelsOfCheck programTextWithoutSortLabels
+  stubLabels := TextLookup.label?_of_labelsCheck programTextWithoutSortLabels
 
 /-! ## The placements that `ProgramWithoutSortAt` gives -/
 

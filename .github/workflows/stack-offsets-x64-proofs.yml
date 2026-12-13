@@ -64,7 +64,7 @@ jobs:
         run: |
           as --version | head -n 1
           ld --version | head -n 1
-      - name: Replay the stub bytes, the encodings and the stack table
+      - name: Replay the stub bytes, the encodings, the stack table and the image ranges
         run: |
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh

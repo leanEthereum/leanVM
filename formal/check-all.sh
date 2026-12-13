@@ -394,9 +394,9 @@ stack_offsets_x64() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
-  step "stack_offsets_x64: the stub bytes, the encodings and the stack table (replay-admission.sh, replay-body.sh," \
-    "replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-allocator-encoding.sh, replay-stack-table.sh," \
-    "replay-image-ranges.sh)"
+  step "stack_offsets_x64: the stub bytes, the encodings, the stack table and the image ranges (replay-admission.sh," \
+    "replay-body.sh, replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-allocator-encoding.sh," \
+    "replay-stack-table.sh, replay-image-ranges.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
   stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
