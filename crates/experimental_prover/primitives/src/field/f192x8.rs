@@ -265,13 +265,6 @@ pub fn fold_pairs8_ext(x0: &[F192; 8], x1: &[F192; 8], r: F192) -> [F192; 8] {
     (a + F192x8::splat(r) * (a + F192x8::from_array(x1))).to_array()
 }
 
-/// `x0 + r * x0`, elementwise.
-#[inline(always)]
-pub fn fold_lones8_ext(x0: &[F192; 8], r: F192) -> [F192; 8] {
-    let a = F192x8::from_array(x0);
-    (a + F192x8::splat(r) * a).to_array()
-}
-
 /// `(sum x0*y0, sum (x0+x1)*(y0+y1))` over eight terms.
 #[inline(always)]
 pub fn msg_terms8_ext(x0: &[F192; 8], x1: &[F192; 8], y0: &[F192; 8], y1: &[F192; 8]) -> (Acc8, Acc8) {
@@ -870,7 +863,6 @@ mod tests {
                 fold_pairs8_ext(&x0, &x1, r),
                 core::array::from_fn(|j| crate::multilinear::interp(x0[j], x1[j], r))
             );
-            assert_eq!(fold_lones8_ext(&x0, r), core::array::from_fn(|j| x0[j] + r * x0[j]));
 
             let dot = |x: &[F192; 8], y: &[F192; 8]| (0..8).map(|j| x[j] * y[j]).sum();
             let (u0, u2) = msg_terms8_ext(&x0, &x1, &y0, &y1);
