@@ -58,19 +58,19 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   call, from the GOT slot and the block) and, for the zeroed call when the block fits, the GOT slot holds `memset`
   and the block's qwords are present; one state meets all these premises. From either return address with RAX zero
   and the 24 bytes below RSP present, the run reaches the first `ud2` at `0x400580`.
-- The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the
-  length 1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result
-  buffer, `NEXT`, the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved
-  registers restored and the vector of the one offset 0 with log size `k` written through RDI, its block aligned, at
-  or above the entry cursor and ending at the new `NEXT`, and every byte outside the stack frame, `NEXT` with the
-  result buffer, and the two blocks unchanged, or, when the arena has no room for the two blocks, reaches the first
-  `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`), with DF as at the entry on the return
-  (`singletonReturnsKeepsDf`); one state meets the premises for each `k` (`singletonPremisesSatisfiable`).
-- The run for the empty input (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`
-  and the length 0, with the return address at RSP, the 40 bytes below it and the result buffer present, every run
-  returns to `0x400449` with RSP, the callee-saved registers and DF as at the entry, the capacity 0, the data pointer
-  8, the length 0 and the log size 0 written through RDI, and every byte outside the five saved registers and the
-  result buffer unchanged, `NEXT` included (`emptyReturns`); one state meets the premises
+- The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the length
+  1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result buffer, `NEXT`,
+  the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved registers restored,
+  DF as at the entry (`singletonReturnsKeepsDf`) and the vector of the one offset 0 with log size `k` written through
+  RDI, its block aligned, at or above the entry cursor and ending at the new `NEXT`, and every byte outside the stack
+  frame, `NEXT` with the result buffer, and the two blocks unchanged, or, when the arena has no room for the two blocks,
+  reaches the first `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the premises for each
+  `k` (`singletonPremisesSatisfiable`).
+- The run for the empty input (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008` and
+  the length 0, with the return address at RSP, the 40 bytes below it and the result buffer present, every run returns
+  to `0x400449` with RSP eight bytes up, the callee-saved registers and DF as at the entry, the capacity 0, the data
+  pointer 8, the length 0 and the log size 0 written through RDI, and every byte outside the five saved registers and
+  the result buffer unchanged, `NEXT` included (`emptyReturns`); one state meets the premises
   (`emptyPremisesSatisfiable`).
 
 ## What is trusted

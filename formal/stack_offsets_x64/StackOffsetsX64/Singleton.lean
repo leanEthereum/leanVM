@@ -155,19 +155,21 @@ local macro "body_step" placed:ident i:num : tactic => `(tactic| (
     Bool.true_eq_false, Bool.false_eq_true, ↓reduceIte]))
 
 /-- Discharges the absent case of a store or load whose eight bytes lie in the `n` bytes that `present` makes
-present, through the stores since. -/
+present, through the stores since. `presentWithin` comes first: at a fixed address it is decided at once, while
+`exact` against a window of another length unfolds both loads before it fails. -/
 local macro "mem_present" present:term : tactic => `(tactic| (
   split
   rotate_left
   · rename_i none
     refine absurd none (Option.isSome_iff_ne_none.mp ?_)
     repeat apply storeKeepsLoadSome
-    first | exact $present | exact presentWithin $present (by decide)
+    first | exact presentWithin $present (by decide) | exact $present
   simp only [Kraken.Effects.All]))
 
 
-/-- Resolves a load whose eight bytes `known` gives, through the stores since at addresses apart from them. -/
-local macro "mem_load" known:ident : tactic => `(tactic| (
+/-- Resolves a load whose eight bytes the rewrite `known` gives, through the stores since at addresses apart from
+them. -/
+local macro "mem_load" known:term : tactic => `(tactic| (
   split
   rotate_left
   · rename_i none
@@ -1032,91 +1034,7 @@ private def emptyState (s : MachineData) (status : StatusFlags) : MachineData :=
     status
     dmem := emptyWrites s }
 
-/-- Discharges the absent case of a store whose eight bytes lie in the `n` bytes that `present` makes present,
-through the stores since, by `presentWithin` alone. -/
-local macro "mem_within" present:term : tactic => `(tactic| (
-  split
-  rotate_left
-  · rename_i none
-    refine absurd none (Option.isSome_iff_ne_none.mp ?_)
-    repeat apply storeKeepsLoadSome
-    exact presentWithin $present (by decide)
-  simp only [Kraken.Effects.All]))
-
-/-- Resolves a pop of a word that a push stored, through the stores since at addresses apart from it. -/
-local macro "pop_load" : tactic => `(tactic| (
-  split
-  rotate_left
-  · rename_i none
-    repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at none
-    rw [loadStoreWord] at none
-    cases none
-  rename_i v loaded
-  repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at loaded
-  rw [loadStoreWord] at loaded
-  cases loaded
-  simp only [Kraken.Effects.All]))
-
-/-- The body's run for the empty input, from `0x400120` to the return to `0x400449`: the prologue, the branch at
-`0x400136` to `0x40016e`, `mov $0x8,%eax` and `xor %ecx,%ecx`, the jump to the result's stores at `0x400275` and the
-epilogue. -/
-private theorem emptyReachesReturn {e : Executable} (body : Body.BodyAt e) (s : MachineData)
-    (rsp : s.regs.rsp = 0x10010ff8) (returnSlot : s.dmem.loadInt 0x10010ff8#64 8 = some 0x400449)
-    (stack : (s.dmem.loadInt 0x10010fd0#64 40).isSome) (rdi : s.regs.rdi = 0x405008)
-    (result : (s.dmem.loadInt 0x405008#64 32).isSome) (length : s.regs.rdx = 0)
-    (post : MachineState → Prop) (next : ∀ status, post ⟨emptyState s status, 0x400449⟩) :
-    Eventually (step1 e) post ⟨s, 0x400120⟩ := by
-  obtain ⟨⟨rax, rbx, rcx, rdx, rsi, rdi', rsp', rbp, r8, r9, r10, r11, r12, r13, r14, r15⟩, zmms, status, df, dmem⟩ := s
-  simp only at rsp length stack rdi result returnSlot
-  subst rsp length rdi
-  row_step body 0
-  mem_within stack
-  row_step body 1
-  mem_within stack
-  row_step body 2
-  mem_within stack
-  row_step body 3
-  mem_within stack
-  row_step body 4
-  mem_within stack
-  row_step body 5
-  refine forgetStatus fun _ => ?_
-  row_step body 6
-  row_step body 7
-  refine stepThen (testSelf64Step (body.executes (i := 8) rfl) _ _ fun status zf => ?_)
-  refine stepThen (jccStep (body.executes (i := 9) rfl) (body.labelAt "so_40016e" 0x40016e (by decide)) _ _ ?_)
-  have taken : status.zf = true := zf.mpr rfl
-  simp only [CondCode.interp, taken, Bool.cond_true]
-  row_step body 24
-  row_step body 25
-  intro _
-  row_step body 26
-  rw [@Kraken.Labels.label!_of_label? e.labels _ _ (body.labelAt "so_400275" 0x400275 (by decide))]
-  simp only [Int64.reduceOfNat, Int64.reduceAdd, Int64.reduceSub]
-  row_step body 85
-  mem_within result
-  row_step body 86
-  mem_within result
-  row_step body 87
-  mem_within result
-  row_step body 88
-  mem_within result
-  body_step body 89
-  body_step body 90
-  pop_load
-  body_step body 91
-  pop_load
-  body_step body 92
-  pop_load
-  body_step body 93
-  pop_load
-  body_step body 94
-  pop_load
-  body_step body 95
-  mem_load returnSlot
-  exact .done _ (next _)
-
-/-- The state that `emptyReachesReturn` reaches meets `EmptyReturned`. -/
+/-- The state at the return for the empty input meets `EmptyReturned`. -/
 private theorem emptyStateReturned (s : MachineData) (status : StatusFlags) :
     EmptyReturned s ⟨emptyState s status, 0x400449⟩ := by
   refine ⟨rfl, rfl, restored _, rfl, restored _, restored _, restored _, restored _, rfl, ?_, ?_, ?_, ?_,
@@ -1135,11 +1053,60 @@ private theorem emptyStateReturned (s : MachineData) (status : StatusFlags) :
 
 /-- Every run of `stack_offsets` from `0x400120` for the empty input under `EmptyEntry`, in any executable that
 places the body, returns to `0x400449` in `EmptyReturned`: the vector with capacity 0, the dangling data pointer 8 and
-length 0, and the log size 0, with no allocation. -/
+length 0, and the log size 0, with no allocation. The run takes the prologue, the branch at `0x400136` to
+`0x40016e`, `mov $0x8,%eax` and `xor %ecx,%ecx`, the jump to the result's stores at `0x400275` and the epilogue. -/
 theorem emptyReturns {e : Executable} (body : Body.BodyAt e) (s : MachineData) (entry : EmptyEntry s) :
-    Eventually (step1 e) (EmptyReturned s) ⟨s, 0x400120⟩ :=
-  emptyReachesReturn body s entry.stackPointer entry.returnSlot entry.stack entry.resultPointer entry.result
-    entry.length _ (emptyStateReturned s)
+    Eventually (step1 e) (EmptyReturned s) ⟨s, 0x400120⟩ := by
+  obtain ⟨rsp, returnSlot, stack, rdi, result, length⟩ := entry
+  obtain ⟨⟨rax, rbx, rcx, rdx, rsi, rdi', rsp', rbp, r8, r9, r10, r11, r12, r13, r14, r15⟩, zmms, status, df, dmem⟩ := s
+  simp only at rsp length stack rdi result returnSlot
+  subst rsp length rdi
+  row_step body 0
+  mem_present stack
+  row_step body 1
+  mem_present stack
+  row_step body 2
+  mem_present stack
+  row_step body 3
+  mem_present stack
+  row_step body 4
+  mem_present stack
+  row_step body 5
+  refine forgetStatus fun _ => ?_
+  row_step body 6
+  row_step body 7
+  refine stepThen (testSelf64Step (body.executes (i := 8) rfl) _ _ fun status zf => ?_)
+  refine stepThen (jccStep (body.executes (i := 9) rfl) (body.labelAt "so_40016e" 0x40016e (by decide)) _ _ ?_)
+  have taken : status.zf = true := zf.mpr rfl
+  simp only [CondCode.interp, taken, Bool.cond_true]
+  row_step body 24
+  row_step body 25
+  intro _
+  row_step body 26
+  rw [@Kraken.Labels.label!_of_label? e.labels _ _ (body.labelAt "so_400275" 0x400275 (by decide))]
+  simp only [Int64.reduceOfNat, Int64.reduceAdd, Int64.reduceSub]
+  row_step body 85
+  mem_present result
+  row_step body 86
+  mem_present result
+  row_step body 87
+  mem_present result
+  row_step body 88
+  mem_present result
+  body_step body 89
+  body_step body 90
+  mem_load loadStoreWord
+  body_step body 91
+  mem_load loadStoreWord
+  body_step body 92
+  mem_load loadStoreWord
+  body_step body 93
+  mem_load loadStoreWord
+  body_step body 94
+  mem_load loadStoreWord
+  body_step body 95
+  mem_load returnSlot
+  exact .done _ (emptyStateReturned _ _)
 
 /-- The witness state for the empty input: RSP `0x10010ff8`, RDI `0x405008`, RDX 0, and memory holding the 48
 bytes below `0x10011000`, with the return address `0x400449` at the top, and the result buffer. -/
