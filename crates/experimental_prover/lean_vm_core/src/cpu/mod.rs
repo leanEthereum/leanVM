@@ -184,6 +184,7 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims
 pub fn prove(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
+    split: &isa::Split,
     public_input: [F128; 2],
     log_inv_rate: usize,
 ) -> Result<(Vec<u8>, Stats), ProveError> {
@@ -191,7 +192,7 @@ pub fn prove(
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {
-        crate::keccak::while_executing(|step| execute::execute_with(program, witness, public_input, step))
+        crate::keccak::while_executing(|step| execute::execute_with(program, witness, split, public_input, step))
     });
     let exec = exec.map_err(ProveError::Execution)?;
     // A live value that came from outside the constraint system would make the proof
@@ -483,7 +484,7 @@ mod tests {
         let exec = execute(&jumping, &[], pi).expect("the run halts in the final state");
         assert_eq!(exec.cycles, 5, "three SETs and both JUMPs, the last slot's included");
         assert_eq!(exec.rows(), [0, 0, 3, 0, 2, 0], "XOR, MUL, SET, DEREF, JUMP, KECCAK");
-        let (proof, _) = prove(&jumping, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        let (proof, _) = prove(&jumping, &[], &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&jumping, &pi, &proof).expect("the verifier accepts the run");
 
         // With the compiler's SET in the last slot the run has nowhere to go from there, its

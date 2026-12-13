@@ -1,10 +1,11 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
-//! signature, and a node over four leaves of one shape and rate, whose loop over its children's proofs experimental
-//! runs as parallel segments that all merge, given two or more workers; the same refusal of a forged signature the native pre-check misses; every compiler test program,
-//! or the same refusal; a hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of
-//! hand-assembled `KECCAK` rows, every valid flag word's among them.
+//! signature, and a node over four leaves of one shape and rate; the same refusal of a forged signature the native
+//! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
+//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them. Given
+//! two or more workers, experimental runs the loop over the alike node's children's proofs as parallel segments that
+//! all merge, and so the node's over its three leaves, of three shapes, once it learned them in its first run.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -20,9 +21,19 @@ use verifier::E;
 mod keccak_model;
 use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
-/// The proofs `P` gives, the three leaves', the node's, the second-level node's and the node over alike leaves', why it
-/// refuses a forged signature, and the segments the alike node's run dispatched and merged, by `segments`' count.
-fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> ([Vec<u8>; 6], Option<AggregateError>, (usize, usize)) {
+/// What a prover gives in [`proofs`].
+struct Proofs {
+    /// The three leaves', the node's, the second-level node's and the node over alike leaves'.
+    proofs: [Vec<u8>; 6],
+    /// Why it refuses a forged signature.
+    refusal: Option<AggregateError>,
+    /// The segments dispatched and merged in the alike node's run and in the node's second run, its children of three
+    /// shapes.
+    segments: [(usize, usize); 2],
+}
+
+/// What `P` gives, the segments counted by `segments`.
+fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
         aggregation::aggregate::<P>(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
@@ -40,6 +51,17 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> ([Vec<u8>; 6], Option<
     let mixed = aggregate(&[], xmss[3..25].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap();
     let children = [left.clone(), right.clone(), mixed.clone()];
     let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
+    let ran = |f: &dyn Fn() -> (AggregateClaims, AggregateProof)| {
+        let before = segments();
+        let out = f();
+        let after = segments();
+        (out, (after.0 - before.0, after.1 - before.1))
+    };
+    let (again, shapes) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
+    assert!(
+        again.1.to_bytes() == node.1.to_bytes(),
+        "a node's second proof is its first"
+    );
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
     let top = aggregate(&children, xmss[25..26].to_vec(), vec![], None, 1).unwrap();
@@ -47,34 +69,41 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> ([Vec<u8>; 6], Option<
         .iter()
         .map(|s| aggregate(&[], vec![s.clone()], vec![], None, 1).unwrap())
         .collect();
-    let before = segments();
-    let segmented = aggregate(&alike, vec![], vec![], None, 1).unwrap();
-    let after = segments();
+    let (segmented, alike_segments) = ran(&|| aggregate(&alike, vec![], vec![], None, 1).unwrap());
     // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
     let forged = vec![(*pk, *message, lean_xmss::LeanXmssSignature::from_bytes(&bytes))];
     let refusal = aggregate(&[], forged, vec![], None, 1).err();
-    (
-        [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
+    Proofs {
+        proofs: [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
-        (after.0 - before.0, after.1 - before.1),
-    )
+        segments: [alike_segments, shapes],
+    }
 }
 
 #[test]
 fn stable_and_experimental_proofs_are_identical() {
-    let (stable, stable_refusal, _) = proofs::<StableProver>(|| (0, 0));
+    let Proofs {
+        proofs: stable,
+        refusal: stable_refusal,
+        ..
+    } = proofs::<StableProver>(|| (0, 0));
     assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
     for tier in __tiers_here() {
-        let (experimental, experimental_refusal, (dispatched, merged)) =
-            __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
+        let Proofs {
+            proofs: experimental,
+            refusal: experimental_refusal,
+            segments,
+        } = __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
         if __segments().1 > 1 {
-            assert!(
-                dispatched > 0 && merged == dispatched,
-                "{tier:?}: the alike node merges {merged} of {dispatched} segments"
-            );
+            for (what, (dispatched, merged)) in ["the alike node", "the node's second run"].iter().zip(segments) {
+                assert!(
+                    dispatched > 0 && merged == dispatched,
+                    "{tier:?}: {what} merges {merged} of {dispatched} segments"
+                );
+            }
         }
         let names = [
             "left leaf",
@@ -104,7 +133,7 @@ fn prove<P: Prover>(
     log_inv_rate: usize,
 ) -> Result<Vec<u8>, String> {
     P::init();
-    P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
+    P::prove(program, witness, &[], public_input, log_inv_rate).map(|(proof, _)| proof)
 }
 
 /// `program`'s proof by stable, or why there is none, experimental's being the same in every tier.

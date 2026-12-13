@@ -21,6 +21,7 @@ impl isa::Prover for StableProver {
     fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],
+        _split: &isa::Split,
         public_input: [E; 2],
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, isa::Stats), String> {

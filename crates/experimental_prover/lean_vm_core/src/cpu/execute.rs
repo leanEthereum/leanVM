@@ -10,7 +10,7 @@ use super::hints::{BitsDest, GPow, MAX_CELLS, MAX_INDEX, RHint, bounded_dlog};
 use super::trace::{RowSet, Table};
 use super::*;
 use crate::keccak::Steps;
-use isa::{pretty_f64, pretty_integer};
+use isa::{Split, pretty_f64, pretty_integer};
 use primitives::field::{F64, F128};
 
 /// A map keyed by cells or g-powers, probed per access in a segment ([`super::segments`]) and per link, where SipHash's
@@ -272,6 +272,11 @@ pub(super) struct Stream<'a> {
 }
 
 impl<'a> Stream<'a> {
+    /// Its name.
+    pub(super) fn name(&self) -> &'a str {
+        self.name
+    }
+
     /// The next entry, of `len` values.
     fn pop(&mut self, len: u32) -> Result<&'a [F128], Fault> {
         let name = self.name;
@@ -388,6 +393,11 @@ impl<'a> Plan<'a> {
             printing,
         };
         (plan, streams)
+    }
+
+    /// The program it runs.
+    pub(super) fn program(&self) -> &'a Program {
+        self.program
     }
 
     /// The loop whose entry `pc` is, which has a list.
@@ -746,27 +756,28 @@ pub fn execute(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
 ) -> Result<Execution, ExecError> {
-    execute_with(program, witness, public_input, &mut |_: &Lanes| {})
+    execute_with(program, witness, &[], public_input, &mut |_: &Lanes| {})
 }
 
 /// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop the compiler names may run
-/// as parallel segments ([`super::segments`]); the result is the serial run's either way.
+/// as parallel segments, by `split` if it is the loop's ([`super::segments`]); the result is the serial run's either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
+    split: &Split,
     public_input: [F128; 2],
     keccak_step: &mut dyn Steps,
 ) -> Result<Execution, ExecError> {
-    execute_as(program, witness, public_input, keccak_step, true)
+    execute_as(program, witness, public_input, keccak_step, Some(split))
 }
 
-/// [`execute_with`], with segments or without: what a test compares.
+/// [`execute_with`], with segments by `segments`' split, or serially: what a test compares.
 pub(super) fn execute_as(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     keccak_step: &mut dyn Steps,
-    segments: bool,
+    segments: Option<&Split>,
 ) -> Result<Execution, ExecError> {
     let handed = match execute_once(program, witness, public_input, keccak_step, segments)? {
         Ok(e) => return Ok(e),
@@ -784,7 +795,7 @@ pub(super) fn execute_as(
                 keccak_step.step(lanes)
             }
         },
-        false,
+        None,
     )?;
     Ok(rerun.expect("a serial run has no segment to fail"))
 }
@@ -795,7 +806,7 @@ fn execute_once(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     keccak_step: &mut dyn Steps,
-    segments: bool,
+    segments: Option<&Split>,
 ) -> Result<Result<Execution, usize>, ExecError> {
     if program.main_frame >= MAX_CELLS {
         return Err(ExecError::new(program, 0, Fault::OutOfMemory));
@@ -833,8 +844,9 @@ fn execute_once(
         .is_ok()
         .then(|| vec![0u64; program.prog.len()]);
     // A profile and a print see every step in serial order, and one worker runs every loop serially.
-    if segments && run.prof.is_none() && !plan.printing && parallel::num_threads() > 1 {
-        if !super::segments::run(&plan, &mut m, &mut run, keccak_step)? {
+    let segments = segments.filter(|_| run.prof.is_none() && !plan.printing && parallel::num_threads() > 1);
+    if let Some(split) = segments {
+        if !super::segments::run(&plan, &mut m, &mut run, keccak_step, split)? {
             return Ok(Err(run.rows.keccak.len()));
         }
     } else {

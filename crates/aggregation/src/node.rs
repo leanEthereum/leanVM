@@ -210,6 +210,8 @@ pub fn aggregate<P: Prover>(
     // Each child's witness is its own, one child per worker: nothing inside dispatches.
     let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i]));
     drop(summaries);
+    // What each child's proof's check pops, in `main`'s loop over them: a split the prover may run them in parallel by.
+    let mut split: Vec<Vec<(String, usize)>> = Vec::with_capacity(children.len());
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
             "child_meta",
@@ -238,7 +240,16 @@ pub fn aggregate<P: Prover>(
         hints.push("child_defer", carried[i].to_words());
         let child_da = verifier::da::digest(claims.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
-        hints.extend(verified?);
+        let verified = verified?;
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        for (name, _) in &verified {
+            match counts.iter_mut().find(|(n, _)| n == name) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((name.to_string(), 1)),
+            }
+        }
+        split.push(counts);
+        hints.extend(verified);
     }
     drop(_span);
 
@@ -291,12 +302,13 @@ pub fn aggregate<P: Prover>(
         forge(&mut hints);
     }
     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
-    let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
-        tracing::debug!(%error, "proving failed");
-        #[cfg(test)]
-        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
-        AggregateError::ProvingFailed
-    })?;
+    let (proof, stats) =
+        P::prove(unified_guest(), &hints.witness(), &split, public_input, log_inv_rate).map_err(|error| {
+            tracing::debug!(%error, "proving failed");
+            #[cfg(test)]
+            REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
+            AggregateError::ProvingFailed
+        })?;
     let proof = AggregateProof { defer, proof };
     Ok((claims, proof, stats))
 }

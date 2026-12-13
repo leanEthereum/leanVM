@@ -2915,7 +2915,8 @@ fn a_forged_deferred_value_is_rejected() {
         public_input.map(|x| to_scalar(&x)),
         lean_vm_core::pcs::TEST_LOG_INV_RATE,
     );
-    let (proof, _) = StableProver::prove(unified_guest(), &hints.witness(), scalars, rate).expect("any leaf value");
+    let (proof, _) =
+        StableProver::prove(unified_guest(), &hints.witness(), &[], scalars, rate).expect("any leaf value");
     let pi = public_input_bytes(&public_input);
     assert!(verifier::verify_execution(unified_guest().bytecode(), &pi, &proof).is_ok());
     let forged = AggregateProof { defer, proof };

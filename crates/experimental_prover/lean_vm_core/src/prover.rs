@@ -29,6 +29,7 @@ impl isa::Prover for ExperimentalProver {
     fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],
+        split: &isa::Split,
         public_input: [E; 2],
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, isa::Stats), String> {
@@ -41,7 +42,7 @@ impl isa::Prover for ExperimentalProver {
                 (name.clone(), entries.collect())
             })
             .collect();
-        cpu::prove(program, &witness, public_input.map(from_scalar), log_inv_rate).map_err(|e| e.to_string())
+        cpu::prove(program, &witness, split, public_input.map(from_scalar), log_inv_rate).map_err(|e| e.to_string())
     }
 
     fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {

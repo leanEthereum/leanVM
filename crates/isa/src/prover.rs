@@ -20,10 +20,12 @@ pub trait Prover: 'static {
 
     /// Prove an execution of `program` on `public_input` at the code rate `2^-log_inv_rate`, or say why there is none.
     /// `witness` names the streams of its `hint_witness` calls, each with one entry per call, in the order they are
-    /// popped, and no two with one name.
+    /// popped, and no two with one name. `split` may say how one of its loops splits the witness ([`Split`]); the proof
+    /// is the same whatever it says.
     fn prove(
         program: &Program,
         witness: &[(String, Vec<Vec<E>>)],
+        split: &Split,
         public_input: [E; 2],
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, Stats), String>;
@@ -42,6 +44,11 @@ pub trait Prover: 'static {
     /// A prover may require the row width to be a multiple of 8.
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 }
+
+/// How one loop of a program splits its witness among its iterations: per iteration, in order, how many entries of each
+/// named stream it pops. Iterations that pop alike are alike, so a prover may run them at once from where the counts
+/// say each starts (`experimental_lean_vm_core`'s `cpu::segments`). Empty for none.
+pub type Split = [Vec<(String, usize)>];
 
 /// Run statistics returned with a proof.
 #[derive(Clone, Debug, Default)]
