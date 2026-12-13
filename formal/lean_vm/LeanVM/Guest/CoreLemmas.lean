@@ -327,5 +327,18 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
 
 /-! ## `KECCAK` and `RANGE` -/
 
+/-- A concatenation has no `ret` exactly when neither part has one. -/
+theorem noRetList_append : ∀ (A B : List Stmt),
+    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
+  | [], _ => by simp [Stmt.noRetList]
+  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
+
+/-- Blocks with no `ret`, concatenated, have no `ret`. -/
+theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
+    Stmt.noRetList ((List.range n).map f).flatten = true := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, Core.noRetList_append, ih]; simp [h]
+
 end
 end LeanVM.Guest.Core

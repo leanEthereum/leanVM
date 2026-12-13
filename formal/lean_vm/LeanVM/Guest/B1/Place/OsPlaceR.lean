@@ -427,7 +427,7 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
   set pre := selL x r body with hpre
   have hst : pre.all Stmt.flat = true := selL_flat hsel
   have hBlen : B.length = sizes.length := by
-    simp only [hB, bufL, List.length_zip, os_length_bases, hown.length_eq, Nat.min_self]
+    simp only [hB, bufL, List.length_zip, Memory.bases_length, hown.length_eq, Nat.min_self]
   have hLo : osLoutJ (fp + fs f) sizes own js = js.map (fun j => B.getD j default) := by
     unfold osLoutJ
     refine List.map_congr_left fun j hj => ?_

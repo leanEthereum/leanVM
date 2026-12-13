@@ -130,9 +130,6 @@ theorem atoms_hold_of {σ : Val} {l : List Stmt} (h : ∀ e ∈ l.flatMap (flEvs
   match s, hsa with
   | .atom a', rfl => exact h (.atom a') (List.mem_flatMap.mpr ⟨_, hs, List.mem_singleton_self _⟩)
 
-theorem atomsIn_append (l l' : List Stmt) : atomsIn (l ++ l') = atomsIn l ++ atomsIn l' :=
-  List.filterMap_append
-
 /-! ## `list_split` -/
 
 /-- `list_split`'s atoms. -/
@@ -143,9 +140,6 @@ theorem atomsRet_of {body : List Stmt} {vs : List V} (h : (atomsRet body).map Pr
   cases e : atomsRet body with
   | none => rw [e] at h; exact absurd h (by simp)
   | some p => rw [e] at h; simp only [Option.map_some, Option.some.injEq] at h; subst h; rfl
-
-theorem ls_find : coreProgram.find? fn_idx% «list_split» = some fn% «list_split» :=
-  coreProgram_find?_nth (j := idx% «list_split») (f := fn% «list_split») (by kernel_rfl)
 
 theorem ls_ok : (atomsRet (fn% «list_split»).body).map Prod.snd = some [.n (val% «list_split» "s9#0"),
       .n (val% «list_split» "s9#0[1]"), .n (val% «list_split» "s9#0[2]")] ∧
@@ -160,7 +154,7 @@ theorem ls_ok : (atomsRet (fn% «list_split»).body).map Prod.snd = some [.n (va
 theorem list_split_pops {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «list_split»)
     (hv : t.Valid coreProgram rd args rets) : t.pops coreProgram rd = [("signers_split", rets)] := by
   obtain ⟨h0, h1, h2, h3, h4⟩ := ls_ok
-  obtain ⟨σ, -, hr, hat, hp⟩ := valid_pops_atomsRet ls_find (atomsRet_of h0) hn hv
+  obtain ⟨σ, -, hr, hat, hp⟩ := valid_pops_atomsRet find_list_split (atomsRet_of h0) hn hv
   rw [hp, flatMap_atom_pops, ← lsAtoms, h1, ← hr]
   simp only [List.map_cons, List.map_nil, Dest.words, copy_sound h2 hat, copy_sound h3 hat, copy_sound h4 hat]
 

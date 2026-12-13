@@ -116,9 +116,9 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
   · refine (squeeze_point_from_holds (i + 6) hn rd _ _).mpr ?_
     simp only [MeaningSqueezePointFrom]
     rw [show i + 6 - 1 = i + 4 + 1 by omega]
-    refine ⟨capOf S, (ptrAt_of_readsCells (hm (fsE, cellsList S) (.tail _ (.head _)))).capAt, ?_⟩
+    refine ⟨capOf S, (ptrAt_of_reads (hm (fsE, cellsList S) (.tail _ (.head _)))).capAt, ?_⟩
     rw [hsq]
-    exact ⟨hm (ptE, _) (.tail _ (.tail _ (.head _))), _, stateAt_of_readsCells (hm (_, _) (.head _)), rfl⟩
+    exact ⟨hm (ptE, _) (.tail _ (.tail _ (.head _))), _, stateAt_of_readsAt (hm (_, _) (.head _)), rfl⟩
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
@@ -143,7 +143,8 @@ theorem om_ok : ∀ n, (n, 1) ∈ omDeployed → RunLeafOk (omName (n, 1)) [(1, 
   · exact runLeafOk_of (coreProgram_find?_at (n := omName (32, 1)) (j := idx% «opening_message__L32_L1»)
       (f := Fn.«opening_message__L32_L1».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
 
-private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
+/-- Reading `xs ++ [x]` at `p` reads `xs` there and `x` at offset `xs.length`. -/
+theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
     ReadsAt rd p xs ∧ LoadHolds rd p xs.length x := by
   refine ⟨fun k hk => ?_, ?_⟩
   · have := h k (by simp; omega)

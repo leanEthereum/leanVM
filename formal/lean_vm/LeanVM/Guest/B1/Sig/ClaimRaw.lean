@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.Sig.ClaimCanonHonest
 import LeanVM.Parameters.Field
 import Common.Codec
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Sig.ClaimWrite
 
 /-!
 # A raw signature's claim
@@ -38,12 +39,6 @@ private theorem claimOfBytes_byte (bytes : List UInt8) {i r : ℕ} (hi : i < 5) 
   rw [Node.claimOfBytes, Vector.getElem_ofFn, cellByte_lanes _ _ _ hr]
   dsimp only
   split_ifs <;> exact congrArg (bytes.getD · 0) (by omega)
-
-/-- A 16-bit piece's bytes: the word's first two. -/
-private theorem cellByte_piece16 (w : UInt64) {r : ℕ} (hr : r < 16) :
-    cellByte (Prover.piece16 w) r = if r < 2 then byteOf w r else 0 := by
-  rw [cellByte_eq _ hr]
-  interval_cases r <;> simp [Prover.piece16, ofK]
 
 /-- A 16-bit piece times `x^16`: the word's first two bytes at bytes `2` and `3`. -/
 private theorem cellByte_piece16_x16 (w : UInt64) {r : ℕ} (hr : r < 16) :

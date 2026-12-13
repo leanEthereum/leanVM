@@ -134,10 +134,6 @@ private theorem mlMsg_eval (ρ : MlName → E) (n : ℕ) :
     (mlMsg n).map (Tm.eval ρ) = (List.range n).map fun i => ρ (.cell i) := by
   simp [mlMsg, Tm.eval]
 
-private theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
-    ((List.range n).map fun i => cells.getD i 0) = cells :=
-  List.ext_getElem (by simp [hl]) fun i _ h => by simp [List.getElem?_eq_getElem h]
-
 theorem mlCov_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) = gaps.getD j 0)
     (j : ℕ) : (mlCov j).eval ρ = covW (ρ .cov0) gaps j := by
   induction j with

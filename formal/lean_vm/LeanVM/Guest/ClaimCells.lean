@@ -93,7 +93,8 @@ end
 
 public section
 
-private theorem getD_app (l l' : List UInt8) (j : Nat) :
+/-- An entry of `l ++ l'` is the entry of `l` below `l.length`, else the entry of `l'` shifted down. -/
+theorem getD_app (l l' : List UInt8) (j : Nat) :
     (l ++ l').getD j 0 = if j < l.length then l.getD j 0 else l'.getD (j - l.length) 0 := by
   simp only [List.getD_eq_getElem?_getD]
   split_ifs with h

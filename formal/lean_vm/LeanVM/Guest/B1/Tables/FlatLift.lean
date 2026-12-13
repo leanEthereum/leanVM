@@ -14,6 +14,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Place.OsKids
 
 /-!
 # Flat functions, placed
@@ -198,18 +199,8 @@ theorem FlatFn.agree (F : FlatFn) {rd1 rd2 : Reader} {w : ℕ → E} {args : Lis
   unfold FlatFn.σ B1.Val.ofArgs
   exact hag _ hv
 
-theorem regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
-    RegionL L i ∨ RegionL L' i := by
-  obtain ⟨q, hq, h1, h2⟩ := h
-  rcases List.mem_append.mp hq with hq | hq
-  · exact Or.inl ⟨q, hq, h1, h2⟩
-  · exact Or.inr ⟨q, hq, h1, h2⟩
-
 theorem regionL_append_left {L L' : Layout} {i : ℕ} (h : RegionL L i) : RegionL (L ++ L') i :=
   let ⟨q, hq, h1, h2⟩ := h; ⟨q, List.mem_append_left _ hq, h1, h2⟩
-
-theorem regionL_append_right {L L' : Layout} {i : ℕ} (h : RegionL L' i) : RegionL (L ++ L') i :=
-  let ⟨q, hq, h1, h2⟩ := h; ⟨q, List.mem_append_right _ hq, h1, h2⟩
 
 /-! ## Statements from a body's relation -/
 

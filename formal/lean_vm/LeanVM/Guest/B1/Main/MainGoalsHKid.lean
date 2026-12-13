@@ -170,12 +170,8 @@ theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by
 theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
   simp [l5Body]
 
-theorem find_l5 : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4»
-    default) :=
-  l5_idx
-
 theorem l5_loop : coreProgram.loop fn_idx% «main_loop4» = true := by
-  rw [Program.loop_of_find? find_l5, Fn.loop, l5_body, Program.id_of_find? find_l5]
+  rw [Program.loop_of_find? l5_idx, Fn.loop, l5_body, Program.id_of_find? l5_idx]
   simp [l5Tail]
 
 end

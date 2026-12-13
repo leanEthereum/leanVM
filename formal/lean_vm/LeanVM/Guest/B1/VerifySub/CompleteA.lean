@@ -59,21 +59,13 @@ def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
     (cert fn_idx% «verify_sub» (.n 639) + 13 ≤ cert fn_idx% «verify_sub» (.n 1496) ∨
       cert fn_idx% «verify_sub» (.n 1496) + 13 ≤ cert fn_idx% «verify_sub» (.n 639))
 
-private theorem atom_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (atom_mem_blockAtoms h)
-
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body fits its frame. -/
 private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vsCPre.drop n).take 1) = true) :
     cert fn_idx% «verify_sub» r + (rs.length + 1) ≤ fs fn_idx% «verify_sub» :=
   hfit _ _ find_vs p r rs (by
     rw [vs_body, vsT_splitPre]
-    exact atom_mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self)))
+    exact Lift.mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self)))
 
 /-- The three runs, by their positions in the body. -/
 private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 360) (.n 343 :: (List.range 12).map fun i ↦ .n (344 + i)))]

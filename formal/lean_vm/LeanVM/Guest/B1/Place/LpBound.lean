@@ -185,7 +185,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
       have hP0 := hm (2048, posW) (by simp [hLin0])
       have hW0 := hm (2048 + qWins, ptrW) (by simp [hLin0])
       have hC0 := hm (pE, cellsList S0) (by simp [hLin0])
-      refine ⟨sq_ptrAt_of_reads hC0, fun n hn ↦ ?_, fun j hj i hi ↦ ⟨?_, ?_⟩⟩
+      refine ⟨ptrAt_of_reads hC0, fun n hn ↦ ?_, fun j hj i hi ↦ ⟨?_, ?_⟩⟩
       · have h := hT0 n (by simp [htabW]; norm_num [winTabBits] at hn; omega)
         simpa [htabW] using h
       · have h := hP0 (j * Q + i) (by simp [hposW]; exact hmemQ j hj i hi)

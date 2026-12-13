@@ -37,12 +37,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
-set_option maxRecDepth 100000 in
-/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
-theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
-  rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
-  congr 1
-
 /-- The cursor's offset past the eleven words read before the bus. -/
 theorem word_2048 : word 2048 0 = gen ^ 11 := by
   rw [word_eOfNat, gen_pow_eq_eOfNat (by norm_num)]

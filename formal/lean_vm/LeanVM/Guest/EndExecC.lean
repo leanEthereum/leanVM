@@ -19,6 +19,7 @@ import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Semantics.Lemmas
 import Clean.Circuit.Explicit
+import LeanVM.Guest.EndExecY
 
 /-!
 # The computed hints on the reference
@@ -60,17 +61,11 @@ end
 
 public section
 
-theorem foldl_setIfInBounds_size : ∀ (l : List (ℕ × List Prover.Exec.Hint)) (a : Array (List Prover.Exec.Hint)),
-    (l.foldl (fun hs (p : ℕ × List Prover.Exec.Hint) ↦ hs.setIfInBounds p.1 p.2) a).size = a.size
-  | [], _ => rfl
-  | p :: l, a => by
-    rw [List.foldl_cons, foldl_setIfInBounds_size l, Array.size_setIfInBounds]
-
 theorem ctx_hints_size {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (h : Ctx.of prog adv = .ok C) :
     C.hints.size = 2 ^ prog.logSize := by
   simp only [Ctx.of, bind_ok, pure_ok] at h
   obtain ⟨ops, -, rfl⟩ := h
-  exact (foldl_setIfInBounds_size _ _).trans (Array.size_replicate ..)
+  exact (foldl_set_size _ _).trans (Array.size_replicate ..)
 
 theorem isaFlow_of {h : Prover.Exec.Hint} (h1 : isAllocHint h = false) (h2 : isWitnessHint h = false) :
     Bridge.isaFlowHint h = true := by

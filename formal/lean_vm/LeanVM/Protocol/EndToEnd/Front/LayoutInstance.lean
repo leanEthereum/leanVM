@@ -624,12 +624,6 @@ theorem placement_slot (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : IsVirt
   rw [← refCol_keccakCol, refOffset_pyCol prog s keccakCol not_isVirtual_keccakCol, hk]
   rfl
 
-/-- An entry read with a default inside the vector. -/
-theorem getD_of_eq {n : ℕ} (v : Vector K n) {i j : ℕ} (hij : i = j) (h : i < n) :
-    v[i] = v.getD j 0 := by
-  subst hij
-  simp [Vector.getD, h]
-
 /-! ## Placed points are lifted points -/
 
 /-- A union of layouts lifts a left column through the left layout. -/

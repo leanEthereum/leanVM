@@ -43,7 +43,7 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut ptr_add)
 /-- A run of a state's cells holds its capacity. -/
 theorem vt_capAt_cells {rd : Reader} {p : E} {S : KeccakState} (h : ReadsAt rd p (cellsList S)) :
     CapAt rd p (capOf S) := by
-  have hp := (vt_stateAt_cells h).ptrOf
+  have hp := (stateAt_of_readsAt h).ptrOf
   refine ⟨by simp [capOf], fun j hj ↦ ?_⟩
   have l := h (8 + j) (by simp [cellsList]; omega)
   rw [hp.2 j hj _ l] at l
@@ -63,7 +63,7 @@ theorem vt_otr_meaning {rd : Reader} {pfs cur claim p cur' claim' r c0 c2 : E} {
   refine ⟨c0, c2, hc, capOf S, vt_capAt_cells hS, ?_⟩
   dsimp only
   rw [e]
-  exact ⟨p, vt_stateAt_cells hp, by rw [h1, h2, hr]⟩
+  exact ⟨p, stateAt_of_readsAt hp, by rw [h1, h2, hr]⟩
 
 section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
@@ -124,7 +124,7 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
   have hS : VtHS 0 vtFreshEnd rd σh := VtHS.of_vsh (by simpa using hall)
   have hcur : ReadsAt rd (σh (.n 1)) (H.xs5 ++ H.bcW) := by
     rw [p1]; exact (readsAt_append.mp (readsAt_append.mp M.cur).1).1
-  obtain ⟨ech, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (vt_stateAt_cells m0).ptrOf) hcur
+  obtain ⟨ech, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (stateAt_of_readsAt m0).ptrOf) hcur
   exact ⟨by simpa using hall, hS, ech, hrun⟩
 
 /-- The tail rounds' returns: the oracle's. -/

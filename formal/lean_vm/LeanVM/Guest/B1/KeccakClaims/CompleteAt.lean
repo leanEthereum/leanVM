@@ -226,9 +226,9 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
         by simp only [cellsList, List.length_cons, List.length_nil]; omega⟩⟩
     · exact ⟨wE + t, Main.addr_ofK _ _, ⟨_, .tail _ (.head _), by simp, by simp [hol, hil]; omega⟩⟩
     · exact ⟨wtE + t, Main.addr_ofK _ _, ⟨_, .tail _ (.tail _ (.head _)), by simp, by simp [hcl, hel]; omega⟩⟩
-  · exact keccak_claims_complete ho hi (ptrAt_of_readsCells (hm (fsE, cellsList S) (by simp)))
+  · exact keccak_claims_complete ho hi (ptrAt_of_reads (hm (fsE, cellsList S) (by simp)))
       (hm (wE, outs ++ ins) (by simp)) (hm (fp + fs fn_idx% «keccak_claims», (kcRs S).1) (by simp)) (hm (wtE, kcCs S ++ kcEs S) (by simp))
-      (stateAt_of_readsCells (hm (fp + cert fn_idx% «keccak_claims» (.n 110), cellsList (kcRs S).2.state)
+      (stateAt_of_readsAt (hm (fp + cert fn_idx% «keccak_claims» (.n 110), cellsList (kcRs S).2.state)
         (by simp)))
   · rw [kc_params] at hp
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp

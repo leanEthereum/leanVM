@@ -244,7 +244,7 @@ theorem completenessRpm_at {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
       LeanVM.Protocol.Compile.Rom.verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) :=
     funext fun π ↦ (verifierComp_leanVm _ _ π).symm
-  rw [hV, completenessError_eq]
+  rw [hV, Protocol.EndToEnd.Complete.completenessError_eq]
   exact EndToEnd.Complete.romComplete_at hw hfuel
 
 /-- **Completeness in the random-permutation model**, for the honest prover

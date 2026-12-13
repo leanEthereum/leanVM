@@ -407,16 +407,16 @@ def l0LoadOk (q : V × ℕ) : Bool :=
 
 theorem l0P_loads : (l0P.filterMap Stmt.loadS).all l0LoadOk = true := by decide +kernel
 
-theorem l0_callSF (σ : Val) : ∀ {pre : List Stmt}, pre.all Stmt.straight = true →
+theorem callSF_straight (σ : Val) : ∀ {pre : List Stmt}, pre.all Stmt.straight = true →
     pre.filterMap (Stmt.callSF σ) = pre.filterMap Stmt.callS
   | [], _ => rfl
   | s :: pre, h => by
     simp only [List.all_cons, Bool.and_eq_true] at h
-    rw [List.filterMap_cons, List.filterMap_cons, l0_callSF σ h.2]
+    rw [List.filterMap_cons, List.filterMap_cons, callSF_straight σ h.2]
     have h1 := h.1
     cases s <;> first | rfl | simp [Stmt.straight] at h1
 
-theorem l0_dispOk (σ : Val) {s : Stmt} (h : Stmt.straight s = true) : DispOk σ s := by
+theorem dispOk_straight (σ : Val) {s : Stmt} (h : Stmt.straight s = true) : DispOk σ s := by
   cases s <;> trivial
 
 /-! ## The loop, placed -/
@@ -669,7 +669,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
       simp [BytecodeClaim.toWords, hwR.2.1, b23]
     have hTl := l0Table_length m (r fp) cs
     refine ⟨fun q hq ↦ by simp [Kid.lins, atAllD] at hq, ?_, trivial, ?_, σ, hp,
-      fun s hs ↦ l0_dispOk σ (List.all_eq_true.mp l0P_straight s hs), hh, l0P_allocs, ?_, ?_, ?_, ?_, ?_, ?_,
+      fun s hs ↦ dispOk_straight σ (List.all_eq_true.mp l0P_straight s hs), hh, l0P_allocs, ?_, ?_, ?_, ?_, ?_, ?_,
       ?_⟩
     · -- the rest's words
       intro h
@@ -715,7 +715,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
       rw [hl13] at h2
       exact h2
     · -- no calls
-      rw [flatCalls, l0_callSF σ l0P_straight, l0P_calls]
+      rw [flatCalls, callSF_straight σ l0P_straight, l0P_calls]
       trivial
     · -- the guard
       rw [v 9 (by omega)]

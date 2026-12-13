@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkCK
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.B1.KeccakGkr.VkCR1
 
 /-!
 # The callees' words
@@ -203,17 +204,12 @@ theorem inBuf {q : ℕ × List E} (hq : InL (D.bufA fs A fp fps outs dems) q) :
     InL (D.src fs cert A fp fps outs dems) q :=
   hq.mono fun r hr ↦ by simp [src, hr]
 
-theorem cs_bufA_eq : D.bufA fs A fp fps outs dems =
-    [(vkB53 fs fp, (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)),
-      (D.b92 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286),
-      (D.b96 fs fp, (vkEqTab (D.inst.take 4) 4).take 30)] := rfl
-
 theorem cs_lin_cur : (A.curE, D.xs) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_self ..)
 theorem cs_lin_rho : (A.rhoE, D.inst ++ D.q.1) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
 theorem cs_lin_wts : (A.wtsE, D.cs ++ D.es) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 theorem cs_lin_zv : (A.zvE, D.point) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
 theorem buf_claims : (D.b92 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286) ∈ D.bufA fs A fp fps outs dems := by
-  rw [cs_bufA_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+  rw [bufA_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
 
 /-- Claim `k + 1`'s record, in the claims' buffer. -/
 theorem rec_inL (h : D.Ok) {k : ℕ} (hk : k < 12) :
@@ -366,7 +362,7 @@ theorem kidL_lin (h : D.Ok) (hfl : fps.length = 15) (hol : outs.length = 15) (hd
     simp only [rec0, List.length_append, List.length_cons, List.length_nil, hws, ny, nm]
     omega
   have hb0 : (vkB53 fs fp, D.rec0 A.curE outs ++ ws) ∈ D.bufA fs A fp fps outs dems := by
-    rw [cs_bufA_eq, hown]; exact List.mem_cons_self ..
+    rw [bufA_eq, hown]; exact List.mem_cons_self ..
   have hdrop : (fps.take 14).dropLast = fps.take 13 := by
     rw [take_succ_eq (by omega : 13 < fps.length), List.dropLast_concat]
   intro q hq

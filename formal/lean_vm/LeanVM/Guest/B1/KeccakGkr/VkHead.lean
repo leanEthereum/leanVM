@@ -13,6 +13,7 @@ import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # `y` in the exponent
@@ -152,7 +153,7 @@ theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n 0)) S) {next : Prop
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) (by simp) hpad (by omega)
       rfl
   have hrun := permV (s := ⟨S, []⟩) hr (capV_of_load hst ht) hz hk
-  have c82 := runOf_challengeT hrun hch
+  have c82 := Tables.runOf_challenge hrun hch
   refine ⟨?_, hpad, by rw [c82]; rfl, hrun, l82, ⟨l83, p83⟩, hn⟩
   rw [e56, e55, e54, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num)]
 

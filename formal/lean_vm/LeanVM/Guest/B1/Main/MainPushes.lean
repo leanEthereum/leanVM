@@ -26,7 +26,7 @@ import LeanVM.Guest.B1.Main.CompleteP
 /-!
 # The raw loops' entries against the honest pushes
 
-* `sameStreams_flatMap`: stream-by-stream equality, pointwise under a `flatMap`;
+* `Memory.sameStreams_flatMap`: stream-by-stream equality, pointwise under a `flatMap`;
 * `flatMap_range_getD`: a `flatMap` over a zip as one over the indices;
 * `rawXD_slot`: raw signature `i`'s slot is `coveragePlan`'s `directSlots[i]`;
 * `rawX_pops_sameStreams`: `main_loop2`'s entries from the counter `1` (`rawX_loopP`) are the raw
@@ -148,7 +148,7 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
   have hpure0 := raw3_pure _ (List.mem_singleton_self _) _ hf
   generalize fn% «main_loop2» = fn at hf hfb hfb' hpar hbody hpure0
   have hw : walk σ' fn.body = .ret (es1 ++ [.inK (.n (val% «main_loop2» "s5#2")), ct]) [] := by
-    rw [hfb, walk_append_fall' _ hw1]
+    rw [hfb, walk_append_fall _ hw1]
     simp [walk, walk1, Out.seq, Out.pre, l2Call, hct]
   set es := es1 ++ [.inK (.n (val% «main_loop2» "s5#2")), ct] with hes
   have hsat := walk_sat (P := coreProgram) fn.body
@@ -265,13 +265,6 @@ open LeanVM.Guest.Coverage (coveragePlan)
 
 @[expose] public section
 
-theorem sameStreams_flatMap {α : Type} {f g : α → List Pop} :
-    ∀ {l : List α}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
-  | [], _ => SameStreams.refl _
-  | x :: l, h => by
-      rw [List.flatMap_cons, List.flatMap_cons]
-      exact (h x List.mem_cons_self).append (sameStreams_flatMap fun y hy => h y (List.mem_cons_of_mem _ hy))
-
 theorem flatMap_range_getD {α β γ : Type} (l : List α) (ds : List β) (a0 : α) (b0 : β) (G : α × β → List γ)
     (hd : l.length ≤ ds.length) :
     (l.zip ds).flatMap G = (List.range l.length).flatMap fun i => G (l.getD i a0, ds.getD i b0) := by
@@ -306,7 +299,7 @@ theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     (w.children.map (·.statement.claims.xmss))
   rw [List.length_map] at hlen
   rw [flatMap_range_getD _ _ d0 0 _ hlen.ge, Nat.sub_zero, ← List.range_eq_range']
-  refine sameStreams_flatMap fun i hi => ?_
+  refine Memory.sameStreams_flatMap fun i hi => ?_
   have hi : i < (hRawX s w).length := List.mem_range.mp hi
   have e : gen ^ (rawXD fs fp hn d0).slot i = Hints.count ((xPlan s w).directSlots.getD i 0) := by
     show gen ^ (slotsOf (xPlan s w)).getD i 0 = _

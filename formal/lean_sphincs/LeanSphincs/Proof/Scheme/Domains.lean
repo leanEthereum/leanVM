@@ -151,7 +151,7 @@ theorem tweakableHashInput_length' (parameter : PublicParameter) (domain : HashD
     (payload : HashInput) : (tweakableHashInput parameter domain payload).length = hashBytes + 22 + payload.length := by
   simp only [tweakableHashInput, tweakBytes, List.length_append, fieldBytes_length, bytesLE_length]
 
-theorem keygenHashInput_length' (parameter : PublicParameter) (domain : KeygenDomain)
+theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : (keygenHashInput parameter domain seed).length = hashBytes + 54 := by
   simp only [keygenHashInput, List.length_append, fieldBytes_length, bytesLE_length]
 

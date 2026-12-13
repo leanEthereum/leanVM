@@ -535,7 +535,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
       simp only [Bool.and_eq_true, Nat.beq_eq] at hz
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hz
       rw [(hstatB (statOf_ofData hso)).1]
-      simp [PC.word, Mode.imm_zero]
+      simp [PC.word, imm_zero]
     · cases hz
   case nz =>
     intro o hz
@@ -561,7 +561,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
       have h1 : j = 1 := by simpa [ctxOf, AlignCtx.ofData] using hz
       rw [(hstatB (statOf_ofData hso)).1, hroot h1]
       simp only [PC.word]
-      rw [(Exec.imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one]
+      rw [(imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one]
       simp
     · cases hz
   case pcw =>
@@ -572,7 +572,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     · rename_i k0 hso
       rw [(hstatB (statOf_ofData hso)).1]
       simp only [PC.word]
-      rw [Exec.imm_of_ofBits (Mode.PowTree.find_ok' (Exec.PowTree.ok_of_okW Checked.powTree_ok) hz)]
+      rw [imm_of_ofBits (Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) hz)]
     · cases hz
   case cond =>
     intro es' vs' hw' c hc

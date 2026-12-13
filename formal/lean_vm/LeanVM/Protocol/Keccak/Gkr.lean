@@ -7,6 +7,7 @@ import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verifyKeccak` as a specification
@@ -170,9 +171,6 @@ def startDelta (col : ℕ → K) (inst : List E) (output : List E × E) (m : ℕ
   wSum h inst output.1 (segState h col m 12) +
     if m = 0 then wSum h inst output.1 (inState h col 1) else output.2
 
-theorem add_eq_zero_iff_E {a b : E} : a + b = 0 ↔ a = b := by
-  rw [add_eq_zero_iff_eq_neg, CharTwo.neg_eq]
-
 /-- A zero mismatch table: the middle state and the output's claim hold. -/
 theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E)
     (hz : ZeroOn (startDelta h col inst output) [] 1) :
@@ -181,10 +179,10 @@ theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E
   refine ⟨?_, ?_⟩
   · have := hz 1 (by norm_num)
     rw [startDelta, ite_eq_right (by norm_num)] at this
-    exact add_eq_zero_iff_E.1 this
+    exact Guest.Value.e_add_eq_zero_iff.1 this
   · have := hz 0 (by norm_num)
     rw [startDelta, ite_eq_left rfl] at this
-    exact add_eq_zero_iff_E.1 this
+    exact Guest.Value.e_add_eq_zero_iff.1 this
 
 /-- **After `committed`**: a true share and a true first claim leave the mismatch table's
 extension zero at the segment challenge. -/

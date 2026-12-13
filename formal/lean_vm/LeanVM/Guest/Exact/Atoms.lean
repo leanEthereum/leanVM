@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Exact.Atoms
 
-  Every atom of a block passing a test (`Stmt.atomsAll`); a block's callees split over appended blocks.
+  Every atom of a block passing a test (`Stmt.atomsAll`).
 -/
 
 module

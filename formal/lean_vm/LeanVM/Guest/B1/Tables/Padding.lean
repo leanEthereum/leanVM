@@ -641,7 +641,7 @@ theorem pw_complete {name : FnId} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ 
   set b : ℕ → E := fun k => bitE ((pwW τ n).testBit k)
   set z : ℕ → E := fun k => zs.getD k 0
   set F := pwF τ rows zeta b z
-  have hbool : ∀ k, b k = b k * b k := fun k => (bitE_mul_self _).symm
+  have hbool : ∀ k, b k = b k * b k := fun k => (Value.bitE_mul_self _).symm
   have hz : ∀ k < τ, LoadHolds rd zeta k (z k) := fun k hk => by
     have := hread k (by omega)
     simpa [z, List.getD_eq_getElem?_getD, show k < zs.length by omega] using this
@@ -846,9 +846,9 @@ theorem pw1_iff {name : FnId} {f : Fn} (hfind : coreProgram.find? name = some f)
       rfl, ?_⟩
     all_goals simp only [List.getD_cons_succ, List.getD_cons_zero]
     · exact word_one.symm
-    · exact (bitE_mul_self _).symm
+    · exact (Value.bitE_mul_self _).symm
     · exact hz
-    · exact (bitE_mul_self _).symm
+    · exact (Value.bitE_mul_self _).symm
     · exact word_one.symm
     · exact word_gen.symm
     · rw [hrec']; exact e_add_self _

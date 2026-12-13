@@ -45,13 +45,6 @@ open Finset
 
 /-! ## Facts -/
 
-theorem dvd_stackOffset (sizes : List ℕ) {b : ℕ} (hb : b < sizes.length) :
-    2 ^ sizes.getD b 0 ∣ (stackOffsets sizes).1.getD b 0 := by
-  obtain ⟨k, hk, e⟩ := List.getElem_of_mem (EndToEnd.Complete.mem_stackOrder.mpr hb)
-  have := EndToEnd.Complete.dvd_blockOffset sizes k hk
-  rw [e] at this
-  exact this
-
 theorem dispOk_of_noDisp {σ : Val} {s : Stmt} (h : noDispB s = true) : DispOk σ s := by
   cases s <;> simp_all [DispOk, noDispB]
 

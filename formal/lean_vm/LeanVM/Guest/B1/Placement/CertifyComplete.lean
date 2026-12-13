@@ -25,6 +25,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.Memory.LowDef
 
 /-!
 # `certify_placement`, completely
@@ -453,8 +454,8 @@ noncomputable def cpOffRd (Q : ℕ → ℕ) : K → Option E := fun x ↦
 
 theorem cpOffRd_load (Q : ℕ → ℕ) {c : ℕ} (hc : c < nCommittedCols) :
     LoadHolds (cpOffRd Q) (ofK (addressOfIndex 0)) c (gen ^ Q c) := by
-  refine ⟨tb_isInK_ofK _, ?_⟩
-  rw [tb_addr_ofK, Nat.zero_add]
+  refine ⟨Value.ofK_isInK _, ?_⟩
+  rw [Main.addr_ofK, Nat.zero_add]
   have h106 : nCommittedCols = 106 := rfl
   have h : ∃ c', c' < nCommittedCols ∧ addressOfIndex c' = addressOfIndex c := ⟨c, hc, rfl⟩
   have he : ∀ h' : ∃ c', c' < nCommittedCols ∧ addressOfIndex c' = addressOfIndex c,
@@ -517,8 +518,8 @@ end
 theorem ldef_load {k : ℕ} {rd : Reader} (hlow : LowDefB k rd) {a : ℕ} (ha : a < 2 ^ k) :
     LoadHolds rd (gen ^ a) 0 (rdv rd a) := by
   rw [gen_pow_eq_ofK]
-  refine ⟨tb_isInK_ofK _, ?_⟩
-  rw [tb_addr_ofK, Nat.add_zero]
+  refine ⟨Value.ofK_isInK _, ?_⟩
+  rw [Main.addr_ofK, Nat.add_zero]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hlow a ha)
   rw [rdv, hv]; rfl
 
@@ -538,7 +539,7 @@ theorem wRankBound_eq : wRankBound = gen ^ 9213 := by
 theorem tb_load_ofK_add {rd : Reader} {a b k : ℕ} {w : E} :
     LoadHolds rd (ofK (addressOfIndex (a + b))) k w ↔
       LoadHolds rd (ofK (addressOfIndex a)) (b + k) w := by
-  simp only [LoadHolds, tb_addr_ofK, tb_isInK_ofK, true_and, Nat.add_assoc]
+  simp only [LoadHolds, Main.addr_ofK, Value.ofK_isInK, true_and, Nat.add_assoc]
 
 section
 variable {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e138 e139 e295 : ℕ} {rd : Reader}
@@ -654,10 +655,10 @@ theorem cp_group_holds (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : 
       rfl
   obtain ⟨c1, c2, c3⟩ := rc_ok hlow (a := κ) (K := 33) (by omega) (by norm_num)
   rw [cpGroup, tb_holdsList_append_noRet (by
-      simp only [tb_noRetList_append, cpKapS, cpKeyS]; split_ifs <;> rfl),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, cpKapS]; split_ifs <;> rfl),
+      simp only [Core.noRetList_append, cpKapS, cpKeyS]; split_ifs <;> rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, cpKapS]; split_ifs <;> rfl),
     tb_holdsList_append_noRet (by simp only [cpKapS]; split_ifs <;> rfl), cpSizeS,
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, cpChain_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, cpChain_noRet]; rfl),
     tb_holdsList_append_noRet rfl]
   refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ⟨?_, ?_⟩, ?_⟩
   · -- `g^κ = kb[src]·g^adj`

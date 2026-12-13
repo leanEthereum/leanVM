@@ -137,7 +137,7 @@ theorem cp_limb_mul (b c k : ℕ) : (ofK (addressOfIndex b) * gen ^ c).limb 0 * 
     addressOfIndex (b + c + k) := by
   have e : ofK (addressOfIndex b) * gen ^ c = ofK (addressOfIndex (b + c)) := by
     rw [gen_pow_eq_ofK, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
-  rw [e, tb_addr_ofK]
+  rw [e, Main.addr_ofK]
 
 theorem cp_regionL {L : Layout} {q : ℕ × List E} (hq : q ∈ L) {k : ℕ} (hk : k < q.2.length) :
     RegionL L (q.1 + k) := ⟨q, hq, by omega, by omega⟩
@@ -180,17 +180,17 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
     cpσ_grp_ptrs lm hs ekb esq e10 e11 e138 e139 e295 rd hgi
   rcases cp_loads hq with ⟨i, hi, rfl⟩ | ⟨gi, hgi, rfl | rfl | rfl | rfl⟩ | rfl | rfl | rfl | rfl |
     ⟨r, hr, rfl | rfl | rfl | rfl⟩ | ⟨gi, hgi, rfl | rfl | ⟨j, hj, rfl⟩⟩
-  · exact ⟨ekb + i, tb_addr_ofK _ _, Or.inl (hKb i hi)⟩
+  · exact ⟨ekb + i, Main.addr_ofK _ _, Or.inl (hKb i hi)⟩
   · refine ⟨esq + 178 + cpKg lm hs gi, ?_, Or.inl (hRk _ (hκ gi))⟩
     show (σ (.n (cpQ gi + 4))).limb 0 * addressOfIndex 178 = _
     rw [(hptr gi hgi).1, cp_limb_mul]
     congr 1; omega
-  · exact ⟨e10 + gi, tb_addr_ofK _ _, Or.inr (h10 gi hgi)⟩
+  · exact ⟨e10 + gi, Main.addr_ofK _ _, Or.inr (h10 gi hgi)⟩
   · refine ⟨esq + cpKg lm hs gi, ?_, Or.inl (hSq _ (hκ gi))⟩
     show (σ (.n (cpZ gi))).limb 0 * addressOfIndex 0 = _
     rw [(hptr gi hgi).2, cp_limb_mul, Nat.add_zero]
-  · exact ⟨e11 + gi, tb_addr_ofK _ _, Or.inr (h11 gi hgi)⟩
-  · exact ⟨e138 + 0, tb_addr_ofK _ _, Or.inr (hOrd 0 (by norm_num))⟩
+  · exact ⟨e11 + gi, Main.addr_ofK _ _, Or.inr (h11 gi hgi)⟩
+  · exact ⟨e138 + 0, Main.addr_ofK _ _, Or.inr (hOrd 0 (by norm_num))⟩
   · refine ⟨e10 + cpPi lm hs 0, ?_, Or.inr (h10 _ hp0)⟩
     rw [show σ (.n (val% «certify_placement» "key@1~0")) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs 0 from
       cpσ_rank0 lm hs ekb esq _ _ _ _ _ rd (j := 5) (by norm_num), cp_limb_mul]
@@ -203,7 +203,7 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
     rw [show σ (.n (val% «certify_placement» "g_total@1~0")) = ofK (addressOfIndex e11) * gen ^ cpPi lm hs 0 from
       cpσ_rank0 lm hs ekb esq _ _ _ _ _ rd (j := 9) (by norm_num), cp_limb_mul]
     rfl
-  · exact ⟨e138 + (r + 1), tb_addr_ofK _ _, Or.inr (hOrd _ (by omega))⟩
+  · exact ⟨e138 + (r + 1), Main.addr_ofK _ _, Or.inr (hOrd _ (by omega))⟩
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
     refine ⟨e10 + cpPi lm hs (r + 1), ?_, Or.inr (h10 _ hp)⟩
     rw [show σ (.n (133 + 18 * (r + 1) + 5)) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs (r + 1)
@@ -231,8 +231,8 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
     show (σ (.n (cpD gi))).limb 0 * addressOfIndex (cpAdj gi) = _
     rw [hc, cpColV, tb_ite_pos rfl, cp_limb_mul, Nat.add_assoc]
     rfl
-  · exact ⟨e139 + gi, tb_addr_ofK _ _, Or.inr (hBase gi hgi)⟩
-  · refine ⟨e295 + (cpC0 gi + j), tb_addr_ofK _ _, Or.inr (hOff _ ?_)⟩
+  · exact ⟨e139 + gi, Main.addr_ofK _ _, Or.inr (hBase gi hgi)⟩
+  · refine ⟨e295 + (cpC0 gi + j), Main.addr_ofK _ _, Or.inr (hOff _ ?_)⟩
     have := cpC0_le gi hgi; unfold cpLen at hj; omega
 
 /-- The honest valuation at buffers from `b`, the memory holding them. -/

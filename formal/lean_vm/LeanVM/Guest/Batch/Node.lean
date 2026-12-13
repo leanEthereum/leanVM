@@ -28,11 +28,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
-theorem rsRun_length : ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
-    (rsRun rounds claim sp).1.1.length = rounds.length
-  | [], _, _ => rfl
-  | _ :: rest, _, _ => by simp [rsRun, rsRun_length rest]
-
 /-- The stream of the batching, its parts. -/
 theorem batchStream_eq (cs : List ChildClaims) (h : BatchingHints) :
     batchingStream cs h = cellsBeforeChallenge cs ++
@@ -46,7 +41,7 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
   rw [batch_eq'] at e
   split_ifs at e
   have := congrArg (fun c : BytecodeClaim ↦ c.bytecodePoint.length) (Option.some.inj e)
-  simp only [rsRun_length] at this
+  simp only [length_rsRun] at this
   exact this.symm
 
 /-! ## `NodeRelation` with the guest program's transcript -/

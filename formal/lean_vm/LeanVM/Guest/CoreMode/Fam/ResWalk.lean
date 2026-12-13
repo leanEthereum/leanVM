@@ -218,12 +218,6 @@ variable {p q : FnId → List V → List V → Bool}
 
 end
 
-theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
-    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
-  show (_ && _) = ((_ && true) && _)
-  rw [Bool.and_true]
-  rfl
-
 section
 
 variable {p q : Atom → Bool}

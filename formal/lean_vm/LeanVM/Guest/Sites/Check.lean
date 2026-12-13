@@ -299,15 +299,12 @@ theorem Site.ok_cells {s : Site} {cs : List ℕ} (h : s.Ok (s.expect (s.rowsOf c
 /-- Function `j`'s certificate, as the data holds it. -/
 noncomputable def certR (j : ℕ) : Cert := getN Data.certs j default
 
-theorem led_eq {α : Type} (l : List α) (n : ℕ) (d : α) : listElementOrDefault l n d = l.getD n d :=
-  (elemR_eq _ _ _).symm.trans (elemR_getD _ _ _)
-
 /-- `certR` holds `certOf`'s cells, starts and cuts. -/
 theorem certR_spec (j : ℕ) : (certR j).cells = (certOf j).cells ∧ (certR j).los = (certOf j).los ∧
     (certR j).cuts = (certOf j).cuts := by
   rw [certR, getN_eq]
   unfold certOf
-  rw [led_eq]
+  rw [listElementOrDefault_eq]
   split
   rename_i heq
   rw [heq]
@@ -362,7 +359,7 @@ theorem cellW_spec {j w v e : ℕ} {D : List ℕ} {next : Bool} (hc : Conts)
     (hw : w ≤ (certOf j).cuts.length) (hl : lo j w ≤ v) (hD : D = (win j w).drop (v - lo j w))
     (h : cellW j w D e next = true) : cellOf j v = e ∧ next = true := by
   have hlo : listElementOrDefault (certOf j).los w 0 = lo j w := by
-    rw [lo, getN_eq, (certR_spec j).2.1, led_eq]
+    rw [lo, getN_eq, (certR_spec j).2.1, listElementOrDefault_eq]
   unfold cellW at h
   rw [hD, hdO_eq, List.head?_drop, win, getN_eq, (certR_spec j).1] at h
   cases hg : ((certOf j).cells.getD w [])[v - lo j w]? with
@@ -370,7 +367,7 @@ theorem cellW_spec {j w v e : ℕ} {D : List ℕ} {next : Bool} (hc : Conts)
     rw [hg] at h
     obtain ⟨he, hn⟩ := andK_true h
     rw [Nat.beq_eq] at he
-    rw [← led_eq] at hg
+    rw [← listElementOrDefault_eq] at hg
     obtain ⟨hm, hget⟩ := List.getElem?_eq_some_iff.mp hg
     have := cont_locs (hc j) hw hm
     rw [hlo, Nat.add_sub_cancel' hl] at this

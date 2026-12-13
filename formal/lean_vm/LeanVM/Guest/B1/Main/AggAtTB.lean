@@ -62,7 +62,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR CompleteAtFBT CompleteAtDem KidDem KidsDem kidsDBound atAllD
   Returns Kid OutsOk CallsMatch RegionsOk outRegion takenOuts DisjL Within RunOut RunsInj LowDef
   completeAt_flatDem completeAt_of_rel_pureBat completeAtDTB_of_runLeafOk runLeafOk_of bufL bufL_region
-  stateAt_of_readsCells flatCalls DispOk)
+  stateAt_of_readsAt flatCalls DispOk)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -340,7 +340,7 @@ theorem bs_completeAtDem {SB : FnId → ℕ} (hrf : LeanVM.Guest.Lift.RunsFit fs
       (List.mem_cons_self ..))))
     have hT := reads_of_memL hL (List.mem_cons_self ..)
     rw [← gen_pow_eq_ofK, bcClaimAt_last hcl]
-    exact bs_complete hrl (ptrAt_of_reads hN) hM hP (stateAt_of_readsCells hT)
+    exact bs_complete hrl (ptrAt_of_reads hN) hM hP (stateAt_of_readsAt hT)
 
 /-! ## The path -/
 
@@ -414,18 +414,6 @@ theorem aggP_loads : (aggP.filterMap Stmt.loadS).all aggLoadOk = true := by deci
 
 theorem agg_loop : coreProgram.loop fn_idx% «aggregate_claims» = false := by
   rw [Program.loop_of_find? find_aggregate_claims]; decide +kernel
-
-theorem dispOk_straight (σ : Val) {s : Stmt} (h : Stmt.straight s = true) : DispOk σ s := by
-  cases s <;> trivial
-
-theorem callSF_straight (σ : Val) : ∀ {pre : List Stmt}, pre.all Stmt.straight = true →
-    pre.filterMap (Stmt.callSF σ) = pre.filterMap Main.Stmt.callS
-  | [], _ => rfl
-  | s :: pre, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at h
-    rw [List.filterMap_cons, List.filterMap_cons, callSF_straight σ h.2]
-    have h1 := h.1
-    cases s <;> first | rfl | simp [Stmt.straight] at h1
 
 /-! ## The node -/
 

@@ -225,22 +225,11 @@ end LayerData
 
 /-! ## The loops' facts -/
 
-theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (mem_blockAtoms h)
-
-theorem vRun_13 (r : ℕ) : vRun r 13 = .n r :: vRun (r + 1) 12 := by
-  simp [vRun, List.range_succ_eq_map, Nat.add_comm, Nat.add_left_comm]
-
 /-- A run of a loop's body fits its frame. -/
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
     {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
   rw [vRun_13] at h
-  have := hrf f fn hf _ _ _ (mem_blockAtoms h)
+  have := hrf f fn hf _ _ _ (Lift.mem_blockAtoms h)
   simpa using this
 
 theorem packLoop_loop {first : ℕ} (hf : first < 2) : coreProgram.loop (packLoopName first) = true := by

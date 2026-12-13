@@ -101,7 +101,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
       simp only [Bool.and_eq_true, Nat.beq_eq] at hz
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hz
       rw [(hstatB (statOf_ofData hso)).1]
-      simp [PC.word, Mode.imm_zero]
+      simp [PC.word, imm_zero]
     · cases hz
   case nz =>
     intro o hz
@@ -135,7 +135,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
     · rename_i k0 hso
       rw [(hstatB (statOf_ofData hso)).1]
       simp only [PC.word]
-      rw [Exec.imm_of_ofBits (Mode.PowTree.find_ok' (Exec.PowTree.ok_of_okW Checked.powTree_ok) hz)]
+      rw [imm_of_ofBits (Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) hz)]
     · cases hz
   case cond =>
     intro c es' vs' hw' hc

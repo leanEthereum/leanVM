@@ -315,7 +315,7 @@ theorem pw_slotT {G : Mode.Sig} {np : ℕ} {s : St} {ws : List E} (hP : ParAt G 
   obtain rfl := idxValT_rep hP hlo hil h1
   obtain rfl := idxValT_rep hP hhi hih h2
   obtain ⟨x', hx', p, hp, hpw⟩ := hall j h3 h4
-  rw [monoVal_slot hmc (slotGet_par hP hmS).eq hv, run_val] at hx'
+  rw [monoVal_slot hmc (slotGet_par hP hmS).eq hv, run_cell] at hx'
   rw [hx'.1] at hw'
   obtain rfl := hrd x' hx'.2 p w' hp hw'
   obtain ⟨y, hy, hyw⟩ := hpw o ho
@@ -339,7 +339,7 @@ theorem slot_pwT {G : Mode.Sig} {np : ℕ} {s : St} {ws : List E} (hP : ParAt G 
     ⟨xlo, xhi, j, hxlo, hxhi, h1, h2, rfl⟩
   obtain ⟨x', hx', hw⟩ := names_wrk (hcells _ hset)
   obtain ⟨p, hp⟩ := Mem.get_of_written hw
-  rw [run_val]
+  rw [run_cell]
   refine ⟨x', hx', p, hp, fun o ho ↦ ?_⟩
   have hrd' : rd (((⟨c.bases, c.off + r.d⟩ : CCell).valW (slotW ws) * ofK (addressOfIndex (r.S * j))).limb 0) =
       some p := by

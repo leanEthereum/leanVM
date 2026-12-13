@@ -73,19 +73,12 @@ theorem tabs_region (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) :
       (fun rd hl' hm ↦ ((A.hLin rd hl' hm).2.1 t (lt_of_lt_of_le ht (by norm_num [winTabBits]))).2) hl0 hm0
     exact ⟨i, hi, by rwa [List.append_nil]⟩
   · refine ⟨[(etabs, List.replicate 256 0)], fun t ht ↦ ⟨etabs + t, ?_,
-      regionL_append_right ⟨_, List.mem_singleton_self _, Nat.le_add_right _ _,
+      Arm.regionL_append_right ⟨_, List.mem_singleton_self _, Nat.le_add_right _ _,
         by rw [List.length_replicate]; omega⟩⟩,
       fun rd hl' hm ↦ absurd ⟨rd, hl', hm⟩ h0⟩
     rw [A.hTabs.1, Main.addr_ofK]
 
 /-! ## The squeezes' samples -/
-
-theorem sqStates_succ' (S0 : KeccakState) : ∀ t, sqStates S0 (t + 1) = sqStates (⟨S0, []⟩ : Fs).perm t
-  | 0 => by rw [sqStates.eq_2, sqStates.eq_1, sqStates.eq_1]
-  | t + 1 =>
-    calc sqStates S0 (t + 1 + 1) = (⟨sqStates S0 (t + 1), []⟩ : Fs).perm := sqStates.eq_2 S0 (t + 1)
-      _ = (⟨sqStates (⟨S0, []⟩ : Fs).perm t, []⟩ : Fs).perm := by rw [sqStates_succ' S0 t]
-      _ = sqStates (⟨S0, []⟩ : Fs).perm (t + 1) := (sqStates.eq_2 _ t).symm
 
 /-- The sponge after `t` squeezes from `S0` is the squeeze loop's state `t`. -/
 theorem squeezeN_sqStates : ∀ (t : ℕ) (S0 : KeccakState), ((⟨S0, []⟩ : Fs).squeezeN t).2 = ⟨sqStates S0 t, []⟩
@@ -217,7 +210,7 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
       RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) (eq + k) ∧
         RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) (eq + (qWins + k)) := by
     intro p k hk
-    refine ⟨regionL_append_left (regionL_append_left (hRk ?_)), regionL_append_right (regionL_winW hk)⟩
+    refine ⟨regionL_append_left (regionL_append_left (hRk ?_)), Arm.regionL_append_right (regionL_winW hk)⟩
     have := regionL_lkA_q (c := osCfgR m ri) (b := b0) (own := H.own) (Lin := Lin)
       (t := (osLvA (osCfgR m ri) l).posOff + k) (by rw [← osOwnA, hlenQ]; have := hposIn k hk; omega)
       (Or.inl (by have := hposIn k hk; omega))
@@ -227,9 +220,9 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
     intro p t ht
     obtain ⟨i, hi, hR⟩ := htabR t ht
     refine ⟨i, hi, regionL_append_left ?_⟩
-    rcases os_regionL_append hR with h | h
+    rcases regionL_append hR with h | h
     · exact regionL_append_left (hRk (regionL_lkA_lin h))
-    · exact regionL_append_right h
+    · exact Arm.regionL_append_right h
   have ht0 : ∀ p, ∀ o, 8 ≤ o → o < 13 → ∃ i, (ofK (addressOfIndex e0)).limb 0 * addressOfIndex o =
       addressOfIndex i ∧ RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) i := by
     intro p o _ ho

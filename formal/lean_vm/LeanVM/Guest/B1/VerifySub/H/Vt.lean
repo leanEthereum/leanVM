@@ -145,10 +145,6 @@ theorem tableTerms_any (cp fp point : List E) (hs : List ℕ) (fs : List (List F
 
 /-! ## `tablesSeg` -/
 
-theorem list_three {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] := by
-  match l, h with
-  | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
-
 theorem list_eight {l : List E} (h : l.length = 8) :
     ∃ a0 a1 a2 a3 a4 a5 a6 a7, l = [a0, a1, a2, a3, a4, a5, a6, a7] := by
   match l, h with

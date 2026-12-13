@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCU1
 public import LeanVM.Guest.B1.KeccakGkr.VkCO
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.KeccakGkr.VkCT1
 
 /-!
 # The opening on the layout
@@ -119,7 +120,7 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       (by rw [← List.getD_eq_getElem _ ([], []), hLout]; simp [firstOf])
     exact hc.taken _ hq
   have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n 651)) ((D.layer 11).betaSt 0) := by
-    rw [e651]; exact ptrAt_of_readsAt hβ
+    rw [e651]; exact ptrAt_of_reads hβ
   have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 679)) (⟨(D.layer 11).betaSt 0, []⟩ : Fs).perm := by
     rw [b679]
     have := hc.runs (fp + cert fn_idx% «verify_keccak» (.n 658), cellsList D.S4) (by simp [Lret, Lfr])
@@ -149,7 +150,7 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have hptL := point_len h
   have hzs : ReadsAt rd (D.σA fs cert rd A fp outs (.n 7)) (D.point.take 4) := fun k hk ↦ by
     rw [p7]
-    have := lin_zv hc k (by simp at hk; omega)
+    have := ct_zv hc k (by simp at hk; omega)
     simpa using this
   have hzsL : (D.point.take 4).length = 4 := by simp; omega
   -- the records
@@ -185,8 +186,8 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       simp [rec0, hr, nm]; omega]
     exact h2
   obtain ⟨-, e673, e678, -, e706, -, n709, e710, e712, e714, -, e719, e720, -⟩ :=
-    vkOpen_complete (rs := D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1) σA_hσ
-      (fun s hs hp ↦ σA_good (cu_mem_vkT_open hs) hp) hτ1 hτ2 h11 p2 hpad hS2 h679 hv hpp hrsL hzsL hrs hzs
+    vkOpen_complete (rs := D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1) σA_idx
+      (fun s hs hp ↦ σA_good (mem_vkT_open hs) hp) hτ1 hτ2 h11 p2 hpad hS2 h679 hv hpp hrsL hzsL hrs hzs
       h53 (by rw [hwd]; simp) hrm
   have hg1 : D.g.1 = challengeOf (⟨(D.layer 11).betaSt 0, []⟩ : Fs).perm := by
     show challengeOf D.L.2.perm = _; rw [L2_eq h]

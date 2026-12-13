@@ -260,10 +260,10 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     simp only [olRes, List.mem_cons, List.not_mem_nil, or_false] at ha
     have rd' : ∀ d p off, Stmt.atom (.load (.n d) (.n p) off) ∈ olA →
         Atom.load (.n d) (.n p) off ∉ olSt → ∀ {v}, LoadHolds rd (σ (.n p)) off v →
-        (Atom.load (.n d) (.n p) off).Holds rd σ := fun d p off h hS v hv ↦ holds_read hS (gA _ h) hv
+        (Atom.load (.n d) (.n p) off).Holds rd σ := fun d p off h hS v hv ↦ VerifySub.holds_read hS (gA _ h) hv
     have st' : ∀ d p off, Stmt.atom (.load (.n d) (.n p) off) ∈ olA →
         Atom.load (.n d) (.n p) off ∈ olSt → LoadHolds rd (σ (.n p)) off (σ (.n d)) →
-        (Atom.load (.n d) (.n p) off).Holds rd σ := fun d p off h hS hv ↦ holds_store hS (gA _ h) hv
+        (Atom.load (.n d) (.n p) off).Holds rd σ := fun d p off h hS hv ↦ VerifySub.holds_store hS (gA _ h) hv
     have mA : ∀ a, Stmt.atom a ∈ openLoopT → Stmt.atom a ∈ olA := fun a h ↦ by
       rw [ol_split, List.mem_append] at h
       rcases h with h | h

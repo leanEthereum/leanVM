@@ -259,7 +259,7 @@ theorem affProd_boolPoint (φ : ℕ → E) : ∀ (κ i : ℕ),
     affProd (fun _ ↦ 1) φ (boolPoint κ i) = ∏ k : Fin κ, if i.testBit k then 1 + φ k else 1
   | 0, i => by simp [affProd]
   | κ + 1, i => by
-    rw [boolPoint_succ, affProd, affProd_boolPoint (fun c ↦ φ (c + 1)) κ (i / 2),
+    rw [Whir.Complete.boolPoint_succ, affProd, affProd_boolPoint (fun c ↦ φ (c + 1)) κ (i / 2),
       Fin.prod_univ_succ]
     congr 1
     · by_cases h : i.testBit 0 <;> simp [h]

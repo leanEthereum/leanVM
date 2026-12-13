@@ -499,7 +499,7 @@ theorem vbg_loadsIn {σ : Val} {ss : List Stmt} {ps : List (V × ℕ × ℕ)} {G
   dsimp only at h1 h2 h3
   refine ⟨a + q.2, ?_, hG _ h2 h3⟩
   rw [h1, ha]
-  exact gl_ptr_limb a q.2
+  exact VerifySub.ptr_limb a q.2
 
 theorem vbg_regionL {L : Main.Layout} {a : ℕ} {W : List E} (hq : (a, W) ∈ L) {k : ℕ} (hk : k < W.length) :
     Main.RegionL L (a + k) :=
@@ -673,7 +673,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
     refine ⟨?_, fun h => ?_⟩ <;> split_ifs at h1 <;> omega
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the buffers' sizes
-    rw [allocs_append', vbg_allocs_inK, allocs_append', allocs_append', vbg_allocs_call, a2, w2, b2, c2]
+    rw [Memory.allocs_append, vbg_allocs_inK, Memory.allocs_append, Memory.allocs_append, vbg_allocs_call, a2, w2, b2, c2]
     simp only [List.map_cons, List.map_nil, Sum.elim_inl, Sum.elim_inr, id_eq, List.nil_append,
       List.cons_append]
     rw [V0, V4, V7, logG_gen_pow (e := 6 * (depth + 2)) (hbig _ (by omega)),
@@ -681,13 +681,13 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       logG_gen_pow (e := (depth / 2 + 2) * 40) (hbig _ (by omega))]
     rfl
   · -- the buffers' pointers
-    rw [allocDsts_append', vbg_allocDsts_inK, allocDsts_append', allocDsts_append', vbg_allocDsts_call, a1, w1,
+    rw [Memory.allocDsts_append, vbg_allocDsts_inK, Memory.allocDsts_append, Memory.allocDsts_append, vbg_allocDsts_call, a1, w1,
       b1, c1, vbg_bases]
     simp only [List.map_cons, List.map_nil, List.nil_append, List.cons_append]
     rw [V1, V2, V5, V8, V9, V10, V11, V26]
   · -- the state run's pointer, loaded from the root-most slot
     intro q hq
-    rw [addrs_append', vbg_addrs_inK, addrs_append', addrs_append', vbg_addrs_call, a3, w3, b3, c3] at hq
+    rw [Memory.addrs_append, vbg_addrs_inK, Memory.addrs_append, Memory.addrs_append, vbg_addrs_call, a3, w3, b3, c3] at hq
     simp only [List.nil_append, List.append_nil, List.mem_singleton] at hq
     subst hq
     have hld := (hok1 _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
@@ -732,7 +732,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
     · simp [hR2]
   · -- the loads
     intro A hA
-    rw [loadAddrs_append', vbg_loadAddrs_inK, loadAddrs_append', loadAddrs_append', vbg_loadAddrs_call] at hA
+    rw [Memory.loadAddrs_append, vbg_loadAddrs_inK, Memory.loadAddrs_append, Memory.loadAddrs_append, vbg_loadAddrs_call] at hA
     simp only [List.mem_append] at hA
     rcases hA with hA | hA | hA | hA
     · refine vbg_loadsIn vbg_straight.1 vbg_loads.1 ?_ A hA
@@ -860,14 +860,14 @@ theorem vbg_obl {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 
   have hTl0 : vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2 (2 - depth % 2) =
       ofK (addressOfIndex (vbgRoot cert depth S xs fp).1) := by
     simp [vbgTl]
-  have hfs := gl_ptrAt_cells (hLin _ (.head _))
+  have hfs := ptrAt_of_reads (hLin _ (.head _))
   have hx : ReadsAt rd (ofK (addressOfIndex ec)) xs := hLin _ (.tail _ (.head _))
   have hm := vbg_memLay (cur := ofK (addressOfIndex ec)) (tl := vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2)
     (rw := vbgRw depth d1) (b := vbgBase fs fp) hd1 hd hrun hBf
   have hroot : StateAt rd (vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2 (2 - depth % 2))
       (gkSl S xs (depth % 2) (1 - depth % 2)).1.state := by
     rw [hTl0]
-    exact gl_stateAt_cells (hFr _ mFr)
+    exact stateAt_of_readsAt (hFr _ mFr)
   have hk6 : 64 ≤ 2 ^ κ := Nat.pow_le_pow_right (n := 2) (by decide) hκ
   have hr1 : ∃ w, LoadHolds rd (gen ^ depth) 0 w :=
     ⟨_, by rw [gen_pow_eq_ofK]; exact loadHolds_low hlow (by omega)⟩

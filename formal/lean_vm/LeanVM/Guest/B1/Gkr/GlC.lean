@@ -41,10 +41,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Rounds -/
 
-theorem tb_list4_eq {l : List E} (h : l.length = 4) : ∃ a b c e, l = [a, b, c, e] := by
-  match l, h with
-  | [a, b, c, e], _ => exact ⟨a, b, c, e, rfl⟩
-
 /-- **Rounds from a state, completely**: the rounds' words at `cur·g^(4q)`, their eq factors at
 `pt·g^q`, the challenges of the run from `⟨S, []⟩` at `npt·g^(noff + q)` and `post` of its end give
 `GkLoopV` from `S`. -/
@@ -243,9 +239,9 @@ theorem glKids_complete {rd : Reader} {o : ℕ} {L row pos xm lam tt tcur c tok 
       pos * (sqE (xm * gen) * (xm * gen))]) :
     GlKidsV rd o L row pos xm lam tt tcur c ST := by
   rw [kids_eq _ _ _ _ h0 h1 h2] at hy hst hL
-  obtain ⟨e0, e1, e2, e3, rfl⟩ := tb_list4_eq h0
-  obtain ⟨e4, e5, e6, e7, rfl⟩ := tb_list4_eq h1
-  obtain ⟨e8, e9, e10, e11, rfl⟩ := tb_list4_eq h2
+  obtain ⟨e0, e1, e2, e3, rfl⟩ := length_four h0
+  obtain ⟨e4, e5, e6, e7, rfl⟩ := length_four h1
+  obtain ⟨e8, e9, e10, e11, rfl⟩ := length_four h2
   dsimp only [obsPend, List.map] at hy hst hL
   have K := fun k (hk' : k < 12) => readsAt_get hk (k := k) (by simpa using hk')
   simp only [loadHolds_mul_gen_pow, List.cons_append, List.nil_append] at K
@@ -337,7 +333,7 @@ theorem seg_mem {rd : Reader} {s : Fs} {st : GkrState} {D : GkStepD}
   rwa [List.length_append, tb_ys_length, gkRunL_length hcl (by omega), mul_assoc, ← pow_add,
     ← Nat.add_assoc] at this
 
-theorem tb_list3_eq {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] := by
+theorem list_three {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] := by
   match l, h with
   | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
 
@@ -360,7 +356,7 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
   obtain ⟨hok, hpend, hplen, hvlen, hslot, hsptr, hrow, hnrow, hpad, hwords, hrecs, hrptr, hrst,
     hnext, hnst⟩ := h
   obtain ⟨hcl, h4, hc0l, hc1l, hc2l, hchk⟩ := hok
-  obtain ⟨v0, v1, v2, hv⟩ := tb_list3_eq hvlen
+  obtain ⟨v0, v1, v2, hv⟩ := list_three hvlen
   have hp : j % 4 < 4 := Nat.mod_lt _ (by norm_num)
   unfold GlLay
   rw [glLayer_iff (j % 4) o hp ho]

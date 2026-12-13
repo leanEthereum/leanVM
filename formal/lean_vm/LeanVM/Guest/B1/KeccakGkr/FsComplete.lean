@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The sponge templates, completely
@@ -34,9 +35,6 @@ open LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
-
-theorem rdAt_load {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) : rdAt rd p k = v := by
-  unfold rdAt; rw [h.2]; rfl
 
 /-- **`fs_pack` on an evaluated valuation**: its honest values, the hinted top limb the word's. -/
 theorem fsPack_vals_of_good {x : V} {b t : ℕ} (hx : x.idx < b)
@@ -69,7 +67,7 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
   have eb : σ (.n b) = v := by
     rcases hl with h | h
     · exact absurd h hnS
-    · rw [h, rdAt_load hv]
+    · rw [h, Digest.rdAt_of_load hv]
   obtain ⟨hok, htop⟩ := fsPack_vals_of_good (by simp) hp
   refine ⟨eb, ?_, fun {next kret} hn ↦ ?_⟩
   · have hc := fsPackT_cells hok (by

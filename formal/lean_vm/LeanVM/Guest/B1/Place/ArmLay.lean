@@ -161,10 +161,10 @@ theorem bufL_set_mem {b : ℕ} {sizes : List ℕ} {own : List (List E)} (hl : ow
     {j : ℕ} (hj : j < sizes.length) (q : List E) :
     ((bases b sizes).getD j 0, q) ∈ bufL b sizes (own.set j q) := by
   have hjl : j < (bufL b sizes (own.set j q)).length := by
-    rw [bufL, List.length_zip, os_length_bases, List.length_set, hl, Nat.min_self]; exact hj
+    rw [bufL, List.length_zip, Memory.bases_length, List.length_set, hl, Nat.min_self]; exact hj
   have e : (bufL b sizes (own.set j q))[j]'hjl = ((bases b sizes).getD j 0, q) := by
     simp only [bufL, List.getElem_zip, List.getElem_set_self]
-    rw [List.getD_eq_getElem _ _ (by rw [os_length_bases]; exact hj)]
+    rw [List.getD_eq_getElem _ _ (by rw [Memory.bases_length]; exact hj)]
   rw [← e]
   exact List.getElem_mem hjl
 
@@ -179,11 +179,11 @@ theorem lkA_mem {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout}
     (hl : own.length = (osSizesL c).length) {j : ℕ} (hj : j < (osSizesL c).length)
     (hne : j ≠ osIxQposA) : (baseA c b j, own.getD j []) ∈ osLkA c b own Lin := by
   have hjl : j < (bufL b (osSizesL c) own).length := by
-    rw [bufL, List.length_zip, os_length_bases, hl, Nat.min_self]; exact hj
+    rw [bufL, List.length_zip, Memory.bases_length, hl, Nat.min_self]; exact hj
   refine List.mem_append_left _ (List.mem_append_left _
     (List.mem_eraseIdx_iff_getElem.mpr ⟨j, hjl, hne, ?_⟩))
   simp only [bufL, List.getElem_zip, baseA]
-  rw [List.getD_eq_getElem _ _ (by rw [os_length_bases]; exact hj),
+  rw [List.getD_eq_getElem _ _ (by rw [Memory.bases_length]; exact hj),
     List.getD_eq_getElem _ _ (by rw [hl]; exact hj)]
 
 theorem lkA_mem_lo {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} :

@@ -475,6 +475,25 @@ def osTlA (c : OsCfg) : List Stmt := (osTail c (osLevels c 0 c.levels (osHead c)
 theorem callS_atoms {l : List Stmt} (h : Atoms l) : l.filterMap Main.Stmt.callS = [] :=
   (callSF_plain (fun _ ↦ 0) l (plain_of_atoms h)).symm.trans (callSF_atoms _ l h)
 
+/-- A level's commitment calls `squeeze_point_from` once, with three arguments and one result. -/
+theorem osCommit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
+    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS = [(none, spfName lv.logCols, a, r)] ∧
+    a.length = 3 ∧ r.length = 1 := by
+  unfold osCommit
+  dsimp only
+  simp only [List.filterMap_append, callS_atoms (osStIn_atoms _ _ _), callS_atoms (osPad_atoms _ _),
+    callS_atoms (osMatS_atoms _ _ _ _), List.nil_append]
+  exact ⟨_, _, rfl, rfl, rfl⟩
+
+/-- The final message calls `opening_message` once, with three arguments and four results. -/
+theorem osFinalMsg_callS (c : OsCfg) (s : OsSt) : ∃ a r : List V,
+    (osFinalMsg c s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen, 1), a, r)] ∧
+    a.length = 3 ∧ r.length = 4 := by
+  unfold osFinalMsg
+  dsimp only
+  simp only [List.filterMap_append, callS_atoms (osCurS_atoms _), callS_atoms (osPtr_atoms _), List.nil_append]
+  exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
+
 theorem osTailRounds_callS (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt),
     ((osTailRounds tch j n s).1.filterMap Main.Stmt.callS).length = n ∧
     ∀ x ∈ (osTailRounds tch j n s).1.filterMap Main.Stmt.callS,

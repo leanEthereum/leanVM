@@ -78,6 +78,13 @@ def assemble (functions : List CompiledFunction) (logSize : ℕ)
     (logSize_le : logSize ≤ maxLogBytecode) : LeanIsaProgram :=
   ⟨logSize, logSize_le, fun i ↦ (instructionAtPc functions i).toLeanIsaInstruction⟩
 
+/-- `listElementOrDefault` is `List.getD`. -/
+theorem listElementOrDefault_eq {α : Type} : ∀ (l : List α) (n : ℕ) (d : α),
+    listElementOrDefault l n d = l.getD n d
+  | [], _, _ => rfl
+  | _ :: _, 0, _ => rfl
+  | _ :: l, n + 1, d => listElementOrDefault_eq l n d
+
 end
 
 end LeanVM.Guest

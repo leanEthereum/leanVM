@@ -538,10 +538,6 @@ theorem EntOk.callee {e : Ent} (h : EntOk P Is e)
     exact ⟨J, hJ, fn', hk, hfp, by rw [hJt]; exact hf'⟩
   · rw [hJt] at hv; exact hv.elim
 
-theorem bases_length : ∀ (b : ℕ) (ss : List ℕ), (bases b ss).length = ss.length
-  | _, [] => rfl
-  | b, _ :: ss => by rw [bases, List.length_cons, List.length_cons, bases_length _ ss]
-
 theorem bases_getElem? : ∀ (b : ℕ) (ss : List ℕ) (k : ℕ), k < ss.length →
     (bases b ss)[k]? = some (b + (ss.take k).sum)
   | _, [], _, hk => absurd hk (Nat.not_lt_zero _)
@@ -570,7 +566,7 @@ theorem EntOk.alloc_at {fs : FnId → ℕ} {cert : FnId → V → ℕ} {e : Ent}
     by_contra hc
     have : (bases e.I.cur e.I.t.bufs)[e.nb]? = none := by
       rw [List.getElem?_eq_none]
-      rw [bases_length]
+      rw [Memory.bases_length]
       omega
     rw [this] at h1
     cases h1

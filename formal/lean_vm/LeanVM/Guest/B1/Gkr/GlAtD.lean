@@ -127,21 +127,10 @@ theorem gla_recs_read {rd : Reader} {f : FnId} {s : Fs} {st : GkrState} {D : GkS
       rw [gla_recA_succ]
       exact this
 
-theorem gla_vRun13 (r : ℕ) : vRun r 13 = .n r :: vRun (r + 1) 12 := by
-  simp [vRun, List.range_succ_eq_map, Nat.add_comm, Nat.add_left_comm]
-
-theorem gla_run_get (r k : ℕ) (hk : k < 13) :
-    (V.n r :: vRun (r + 1) 12)[k]'(by simp; omega) = .n (r + k) := by
-  interval_cases k <;> rfl
-
 theorem gla_runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre) :
     (V.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) :=
   List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 13)),
-    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [gla_vRun13]; rfl⟩
-
-theorem gla_mem_loopOut {f : FnId} {r : ℕ} {St : ℕ → KeccakState} {m fp i : ℕ} (hi : i < m) :
-    (fp + i * fs f + cert f (.n r), cellsList (St (0 + i + 1))) ∈ loopOut fs cert f r St m 0 fp :=
-  List.mem_map.mpr ⟨i, List.mem_range.mpr (by omega), rfl⟩
+    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_13]; rfl⟩
 
 theorem gla_getLastD (ps : List ℕ) (p : ℕ) : (ps ++ [p]).getLastD 0 = p := by
   simp [List.getLastD_eq_getLast?]
@@ -304,10 +293,10 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       tauto
   have inBody : ∀ {a : Atom}, a ∈ glNeed p o → a ∈ Lift.blockAtoms (glLayerFn p o).body := fun ha ↦ by
     rw [glLayer_body hp ho]
-    exact gl_mem_blockAtoms (List.mem_append_left _ (memP ha))
+    exact Lift.mem_blockAtoms (List.mem_append_left _ (memP ha))
   have bH := inBody mHr
   have bN := inBody mNr
-  rw [gla_vRun13] at bH bN
+  rw [vRun_13] at bH bN
   have fitH : r0 + 13 ≤ fs (glLayerName p o) := by simpa using hfit _ _ hfind _ _ _ bH
   have fitN : rN + 13 ≤ fs (glLayerName p o) := by simpa using hfit _ _ hfind _ _ _ bN
   have hgap : glHR p + 13 ≤ glNA p o - 16 := by unfold glHR glNA glDB; split_ifs <;> omega
@@ -315,12 +304,12 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     by_contra hc
     rcases le_total r0 rN with h | h
     · have e := hinj _ _ hfind _ _ _ _ _ _ bH bN (rN - r0) (by simp; omega) 0 (by simp) (by omega)
-      rw [gla_run_get _ _ (by omega), gla_run_get _ _ (by omega)] at e
+      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
     · have e := hinj _ _ hfind _ _ _ _ _ _ bN bH (r0 - rN) (by simp; omega) 0 (by simp) (by omega)
-      rw [gla_run_get _ _ (by omega), gla_run_get _ _ (by omega)] at e
+      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
@@ -376,7 +365,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
   refine ⟨⟨rfl, _, _, rfl, by rw [hmj]; rfl, by rw [hmj]; exact hRl⟩, ?_⟩
   intro rd _ hRL _ hLin hDem hto
   -- the memory
-  obtain ⟨v0, v1, v2, hv⟩ := tb_list3_eq hvlen
+  obtain ⟨v0, v1, v2, hv⟩ := list_three hvlen
   have mSlot : ReadsAt rd (ptr (eL + 6 * (2 * j + 2 - o))) [ptr et, ptr ec, v0, v1, v2, gen ^ (3 * P)] := by
     have := hLin _ (.head _)
     rw [hv] at this
@@ -411,7 +400,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     have hto' : MemL rd ((if decide (1 + gen ^ m ≠ 0) = true then oL.2 else []) ++ []) := hto
     simp only [ht, ↓reduceIte] at hto'
     rw [(hoL ht).1.2] at hto'
-    have := hto' _ (List.mem_append_left _ (gla_mem_loopOut (fs := fs) (cert := cert) hi))
+    have := hto' _ (List.mem_append_left _ (VerifySub.mem_loopOut (fs := fs) (cert := cert) hi))
     rwa [Nat.zero_add] at this
   have hRS : ∀ i ≤ m, ReadsAt rd (ptr (glRecA fs cert (glLoopName p o) (fp + r0) fpL i))
       (cellsList (glSt s st D p i)) := by
@@ -430,7 +419,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         (ptr_add _ _).symm, hv]
       exact mSlot
     · simp only [↓reduceIte]
-      exact gl_ptrAt_cells mS
+      exact ptrAt_of_reads mS
     · rw [show ptr eP * gen ^ (40 * (j + 1)) = ptr (eP + 40 * (j + 1)) from (ptr_add _ _).symm]
       exact mRow
     · rw [show ptr eP * gen ^ (40 * (j + 2)) = ptr (eP + 40 * (j + 2)) from (ptr_add _ _).symm]
@@ -452,18 +441,18 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       rw [hmj] at hi
       rw [hpj]
       simp only [Nat.add_sub_cancel_left]
-      exact gl_ptrAt_cells (hRS i hi)
+      exact ptrAt_of_reads (hRS i hi)
     · intro i hi
       rw [hmj] at hi
       rw [hpj]
       simp only [Nat.add_sub_cancel_left]
-      exact gl_stateAt_cells (hRS i hi)
+      exact stateAt_of_readsAt (hRS i hi)
     · simp only [hne, ↓reduceIte]
       rw [hmj, show ptr eL * gen ^ (6 * (2 * j + 4 - o)) = ptr (eL + 6 * (2 * j + 4 - o)) from
         (ptr_add _ _).symm]
       exact mNext
     · simp only [hne, ↓reduceIte]
-      exact gl_stateAt_cells mN
+      exact stateAt_of_readsAt mN
   have hRel := gl_complete (stream := stream) ho hGM
   unfold GlLay at hRel
   rw [hpj, hmj, rel_iff_fnSem hfind] at hRel
@@ -583,33 +572,33 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     rcases hb with ⟨e, h | ⟨h1, h2⟩⟩ | ⟨e, h1, h2⟩ | ⟨e, h⟩ | ⟨e, h | ⟨h1, h2⟩⟩ | ⟨e, h⟩ | ⟨e, h⟩ |
       ⟨e, h1, h2⟩ | ⟨e, h⟩ | ⟨e, h⟩ | ⟨e, h⟩ <;> rw [e]
     · -- the slot
-      exact ⟨_, by rw [V12, gl_ptr_limb], Or.inl (gl_regionL (.head _) (by omega)
+      exact ⟨_, by rw [V12, VerifySub.ptr_limb], Or.inl (gl_regionL (.head _) (by omega)
         (by simp only [List.length_append, List.length_cons, List.length_nil, hvlen]; omega))⟩
     · -- the next slot
-      refine ⟨_, by rw [V12, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.tail _ (.head _)) (by omega) ?_))⟩
+      refine ⟨_, by rw [V12, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.tail _ (.head _)) (by omega) ?_))⟩
       simp only [List.length_append, List.length_cons, List.length_nil]
       rw [show (D.st' s st 2).values.length = 3 from rfl]
       omega
     · -- the sponge's state
-      exact ⟨_, by rw [V13, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.head _)) (by omega)
+      exact ⟨_, by rw [V13, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.head _)) (by omega)
         (by rw [cellsList_length]; omega))⟩
     · -- the head's words
-      exact ⟨_, by rw [V40, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+      exact ⟨_, by rw [V40, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
         (by omega) (by rw [hxl]; omega))⟩
     · -- the point row
-      exact ⟨_, by rw [V53, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
+      exact ⟨_, by rw [V53, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
         (by rw [hplen]; omega))⟩
     · -- the next row's cells
-      refine ⟨_, by rw [V53, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
+      refine ⟨_, by rw [V53, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
         (by omega) ?_)⟩
       rw [List.length_append, hnl, hpad]
       omega
     · -- the head record
-      exact ⟨_, by rw [V54, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
+      exact ⟨_, by rw [V54, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
     · -- the last record
-      exact ⟨_, by rw [VRdL, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
+      exact ⟨_, by rw [VRdL, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
     · -- the last record's state: the head run or the loop's last run
-      rw [VTT, gl_ptr_limb]
+      rw [VTT, VerifySub.ptr_limb]
       rcases Nat.eq_zero_or_pos m with hm0 | hm0
       · subst hm0
         exact ⟨_, rfl, Or.inr (Or.inr (Or.inl (gl_regionL (List.mem_append_right _ (.head _))
@@ -618,17 +607,17 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
         have hr : RegionL oL.2 (glRecA fs cert (glLoopName p o) (fp + r0) fpL (m' + 1) + q.2) := by
           rw [(hoL ht).1.2]
-          exact gl_regionL (gla_mem_loopOut (i := m') (by omega)) (by simp only [glRecA]; omega)
+          exact gl_regionL (VerifySub.mem_loopOut (i := m') (by omega)) (by simp only [glRecA]; omega)
             (by simp only [glRecA, cellsList_length]; omega)
         exact ⟨_, rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ht, hr⟩))))⟩
     · -- the tail's words
-      exact ⟨_, by rw [VTCur, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+      exact ⟨_, by rw [VTCur, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
         (by omega) (by rw [hxl]; omega))⟩
     · -- the tail's eq factors
-      exact ⟨_, by rw [VTpt, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
+      exact ⟨_, by rw [VTpt, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
         (by rw [hplen]; omega))⟩
     · -- the tail's challenges' cells
-      refine ⟨_, by rw [VNtpt, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
+      refine ⟨_, by rw [VNtpt, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
         (by omega) ?_)⟩
       rw [List.length_append, hnl, hpad]
       omega

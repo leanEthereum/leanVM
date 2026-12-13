@@ -19,6 +19,7 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.StmtsAppend
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 
 /-!
 # `verify_tables_loop0`, placed
@@ -166,20 +167,12 @@ theorem l10_slice {n : ℕ} {blk : List Stmt} (h : stmtsEqb blk ((l10Atoms.drop 
   rw [stmtsEqb_sound h] at hs
   exact List.mem_of_mem_drop (List.mem_of_mem_take hs)
 
-theorem mem_blockAtoms' {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (mem_blockAtoms' h)
-
 theorem l10_fit (hrf : Lift.RunsFit fs cert) :
     cert fn_idx% «verify_tables_loop0» (.n 52) + 13 ≤ fs fn_idx% «verify_tables_loop0» := by
   obtain ⟨fn, hf, -, hb⟩ := l10Found
   have hm : Atom.frameAddr (.n 68) (.n 52 :: vRun 53 12) ∈ Lift.blockAtoms fn.body := by
     rw [hb]
-    refine mem_blockAtoms' (List.mem_append_left _ ?_)
+    refine Lift.mem_blockAtoms (List.mem_append_left _ ?_)
     have := l10_run
     rwa [show vRun 52 13 = .n 52 :: vRun 53 12 by simp [vRun, List.range_succ_eq_map]] at this
   simpa using hrf _ _ hf _ _ _ hm
@@ -199,16 +192,6 @@ private theorem good_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg :
     σ d = σ x * σ y := by
   simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
   exact hg
-
-private theorem holds_store {d p : V} {off : ℕ} (hS : Atom.load d p off ∈ S)
-    (hg : Good rd S w σ (.load d p off)) (h : LoadHolds rd (σ p) off (σ d)) :
-    (Atom.load d p off).Holds rd σ :=
-  holds_of_good hg (by simp only [Side, hS, ↓reduceIte]; exact h)
-
-private theorem holds_read {d p : V} {off : ℕ} (hS : Atom.load d p off ∉ S)
-    (hg : Good rd S w σ (.load d p off)) {v : E} (h : LoadHolds rd (σ p) off v) :
-    (Atom.load d p off).Holds rd σ :=
-  holds_of_good hg (by simp only [Side, hS, ↓reduceIte]; exact ⟨h.1, by rw [h.2]; rfl⟩)
 
 end
 
@@ -235,9 +218,6 @@ theorem l10C_loads : (l10Atoms.filterMap Stmt.loadS).all l10LoadOk = true := by 
 theorem l10_c0 : stmtsEqb (fsNextT (.n 8) 0 11) ((l10Atoms.drop 6).take 10) = true := by decide +kernel
 theorem l10_c2 : stmtsEqb (fsNextT (.n 8) 1 20) ((l10Atoms.drop 16).take 10) = true := by decide +kernel
 theorem l10_c3 : stmtsEqb (fsNextT (.n 8) 2 29) ((l10Atoms.drop 26).take 10) = true := by decide +kernel
-
-theorem ptr_limb' (a off : ℕ) : (ptr a).limb 0 * addressOfIndex off = addressOfIndex (a + off) := by
-  simpa using VerifySub.ptr_mul_gen_limb a 0 off
 
 /-- **An iteration of `verify_tables_loop0` on its words**: the honest valuation, the next
 iteration's guard and argument, the run's address, its loads within its words and its run. -/
@@ -278,7 +258,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have hxs : ReadsAt rd (ptr bcur) xs := hL _ mX
   have X : ∀ i < 3, LoadHolds rd (ptr bcur * gen ^ (3 * k)) i (xs.getD (3 * k + i) 0) := fun i hi ↦ by
     rw [loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by rw [hxl]; omega)]; exact hxs _ (by rw [hxl]; omega)
-  have hcap := ptrAt_of_readsCells (hL _ mA)
+  have hcap := ptrAt_of_reads (hL _ mA)
   have hrk := hL _ mK
   have hcp := hL _ mP
   have lrk : LoadHolds rd (ptr bk * gen ^ k) 0 (zcCh S0 cl0 xs k) := by
@@ -457,20 +437,20 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals try exact holds_of_pure rfl (gA _ hm)
     all_goals try exact True.intro
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r1)
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r2)
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r0)
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r1)
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r2)
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r0)
     · exact H0.1
     · exact H0.2.2.2.2.1
     · exact H1.1
     · exact H1.2.2.2.2.1
     · exact H2.1
     · exact H2.2.2.2.2.1
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 0 (by norm_num))
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 1 (by norm_num))
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 2 (by norm_num))
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 3 (by norm_num))
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 0 (by norm_num))
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 1 (by norm_num))
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 2 (by norm_num))
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 3 (by norm_num))
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
     · exact hk
     · refine ⟨by rw [v68]; exact hpq, fun c hc w' hw' ↦ ?_⟩
       have hc' : c < 13 := by simpa [vRun] using hc
@@ -480,12 +460,12 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       simp only [vRun, List.getElem_map, List.getElem_range]
       rw [hout c hc', e]
       interval_cases c <;> rfl
-    · exact holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v68]; exact r3)
-    · exact holds_store (by decide +kernel) (gA _ hm) (by rw [v77, v67]; exact lrk)
-    · exact holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v79]; exact r4)
-    · exact holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v76]; exact r5)
-    · exact holds_read (by decide +kernel) (gA _ hm) (by rw [v80]; exact l81)
-    · exact holds_store (by decide +kernel) (gA _ hm) l82
+    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v68]; exact r3)
+    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v77, v67]; exact lrk)
+    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v79]; exact r4)
+    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v76]; exact r5)
+    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v80]; exact l81)
+    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) l82
   · intro p hp
     have hg := List.all_eq_true.mp l10C_loads p hp
     obtain ⟨v, off⟩ := p
@@ -494,11 +474,11 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       recsW_length
     rcases hg with (((((⟨rfl, h⟩ | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨rfl, h⟩)
     · rw [v7]
-      exact ⟨_, ptr_limb' _ _, Or.inl ⟨_, mR, by simp only; omega, by simp only [hrl]; omega⟩⟩
+      exact ⟨_, VerifySub.ptr_limb _ _, Or.inl ⟨_, mR, by simp only; omega, by simp only [hrl]; omega⟩⟩
     · rw [v8]
       exact ⟨_, VerifySub.ptr_mul_gen_limb _ _ _, Or.inl ⟨_, mX, by simp only; omega, by simp only [hxl]; omega⟩⟩
     · rw [v10]
-      exact ⟨_, ptr_limb' _ _, Or.inl ⟨_, mA, by simp only; omega, by simp only [VerifySub.cellsList_length]; omega⟩⟩
+      exact ⟨_, VerifySub.ptr_limb _ _, Or.inl ⟨_, mA, by simp only; omega, by simp only [VerifySub.cellsList_length]; omega⟩⟩
     · rw [v77, h]
       exact ⟨_, VerifySub.ptr_mul_gen_limb _ _ _, Or.inl ⟨_, mK, by simp only; omega, by simp [zcRkW]; omega⟩⟩
     · rw [v80, h]

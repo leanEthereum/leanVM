@@ -192,7 +192,7 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
         have h := hO 1 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
       rw [wr (j := 1) (k := 0) (n := 120) (by norm_num) (by decide) rfl, h1.1]; rfl
     refine ⟨sqE + pushKappa S.logMem S.hs bk, ?_, Or.inl (regionL_of_memV hm ?_)⟩
-    · rw [ha4, h120, S.kb_pow F hsrc, ← vs_ptr_add, Main.addr_ofK, pushKappa, Nat.add_assoc]
+    · rw [ha4, h120, S.kb_pow F hsrc, ← ptr_add, Main.addr_ofK, pushKappa, Nat.add_assoc]
     · have : 34 ≤ expTabAllWords.length := by rw [length_expTabAllWords]; decide
       omega
 

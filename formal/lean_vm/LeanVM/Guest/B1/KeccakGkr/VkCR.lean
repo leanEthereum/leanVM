@@ -261,14 +261,14 @@ theorem vk_runs_apart
   rw [vRun_13] at hm hm'
   by_contra hc
   rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h
-  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm) (mem_blockAtoms hm')
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (Lift.mem_blockAtoms hm) (Lift.mem_blockAtoms hm')
       (cert fn_idx% «verify_keccak» (.n r') - cert fn_idx% «verify_keccak» (.n r)) (by simp; omega) 0
       (by simp) (by omega)
     rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
     have := congrArg V.idx e
     simp only at this
     omega
-  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm') (mem_blockAtoms hm)
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (Lift.mem_blockAtoms hm') (Lift.mem_blockAtoms hm)
       (cert fn_idx% «verify_keccak» (.n r) - cert fn_idx% «verify_keccak» (.n r')) (by simp; omega) 0
       (by simp) (by omega)
     rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e

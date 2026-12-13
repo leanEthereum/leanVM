@@ -39,10 +39,6 @@ theorem plain_ok : ∀ n ∈ [4, 6], RunLeafOk (plainName n) [(1, 2 * n), (0, 13
   · exact runLeafOk_of find_plain4 (by decide +kernel)
   · exact runLeafOk_of find_plain6 (by decide +kernel)
 
-private theorem plain_run_length : ∀ (ms : List (E × E)) (v : E) (s : Fs), (plainRun ms v s).1.length = ms.length
-  | [], _, _ => rfl
-  | (_, _) :: ms, v, s => by simp [plainRun, plain_run_length ms]
-
 private theorem pairs_length : ∀ ms : List (E × E), (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length
   | [] => rfl
   | _ :: ms => by simp only [List.flatMap_cons, List.length_append, List.length_cons, List.length_nil,
@@ -70,10 +66,10 @@ theorem keccak_plain_rounds_completeAt (fs : FnId → ℕ) (cert : FnId → V �
     · exact ⟨fsE + t, Main.addr_ofK _ _, ⟨_, List.mem_cons_self .., by simp,
         by simp only [cellsList, List.length_cons, List.length_nil]; omega⟩⟩
     · exact ⟨ptE + t, Main.addr_ofK _ _, ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-        (List.mem_singleton_self _)), by simp, by rw [plain_run_length, hm]; omega⟩⟩
+        (List.mem_singleton_self _)), by simp, by rw [plainRun_length, hm]; omega⟩⟩
   · exact keccak_plain_rounds_complete hn hm (hmem (curE, _) (.tail _ (.tail _ (.head _))))
-      (ptrAt_of_readsCells (hmem (fsE, cellsList S) (.tail _ (.head _)))) (hmem (ptE, _) (.tail _ (.tail _ (.tail _ (.head _)))))
-      (stateAt_of_readsCells (hmem (_, _) (List.mem_cons_self ..)))
+      (ptrAt_of_reads (hmem (fsE, cellsList S) (.tail _ (.head _)))) (hmem (ptE, _) (.tail _ (.tail _ (.tail _ (.head _)))))
+      (stateAt_of_readsAt (hmem (_, _) (List.mem_cons_self ..)))
 
 end
 end LeanVM.Guest.B1.VerifySub

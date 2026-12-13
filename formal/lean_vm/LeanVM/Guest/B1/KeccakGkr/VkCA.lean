@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.KeccakGkr.PackLoop
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The head, completely
@@ -39,8 +40,6 @@ open LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
-
-theorem bitE_mul_self (b : Bool) : bitE b * bitE b = bitE b := by cases b <;> simp [bitE]
 
 theorem mulG {d x y : ℕ} (hx : x < d) (hy : y < d)
     (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) : σ (.n d) = σ (.n x) * σ (.n y) := by
@@ -127,11 +126,11 @@ theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
   refine ⟨c10, m11, c12, m13, trivial, ?_, ?_, ?_, ?_, ?_, c19, c20, m21, a22, c23, c24, m25, a26,
     m27, c28, c29, m30, a31, c32, c33, m34, a35, m36, c37, c38, m39, a40, m41, m42, m43, m44, m45,
     c46, m47, ?_, hn⟩
-  · rw [b0, bitE_mul_self]
-  · rw [b1, bitE_mul_self]
-  · rw [b2, bitE_mul_self]
-  · rw [b3, bitE_mul_self]
-  · rw [b4, bitE_mul_self]
+  · rw [b0, Value.bitE_mul_self]
+  · rw [b1, Value.bitE_mul_self]
+  · rw [b2, Value.bitE_mul_self]
+  · rw [b3, Value.bitE_mul_self]
+  · rw [b4, Value.bitE_mul_self]
   · rw [h45, m47, c46, h11, word_gen, ← pow_succ, show τ - 4 + 1 = y by omega]
     exact e_add_self _
 
@@ -220,7 +219,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   have m81 := mulG (by norm_num) (by norm_num) (gc (.mul (.n 81) (.n 80) (.n 68)) (by simp [challengeT]))
   have a82 : σ (.n 82) = σ (.n 67) + σ (.n 81) := gc (.add (.n 82) (.n 67) (.n 81)) (by simp [challengeT])
   have hch : ChallengeOk σ (.n 67) (.n 68) 80 := ⟨c80, m81, a82⟩
-  have c82 : σ (.n 82) = challengeOf (⟨S0, []⟩ : Fs).perm := runOf_challengeT hrun hch
+  have c82 : σ (.n 82) = challengeOf (⟨S0, []⟩ : Fs).perm := Tables.runOf_challenge hrun hch
   -- the committed word
   have l83 : σ (.n 83) = committed :=
     load_val (gx (.load (.n 83) (.n 1) 0) (by simp [vkSegT, fsNextT])) (head_notSt (Or.inr rfl)) hcur

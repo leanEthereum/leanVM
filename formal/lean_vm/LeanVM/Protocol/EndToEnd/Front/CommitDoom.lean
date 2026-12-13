@@ -51,17 +51,11 @@ open LeanVM.Protocol.LeanIsa
 /-- The word of the first commitment of a history. -/
 def firstWord (h : List Ev) : Option Word := (commits h).head?.map (·.2.2)
 
-/-- The commitments of a concatenation. -/
-theorem commits_append_hist (h l : List Ev) : commits (h ++ l) = commits h ++ commits l := by
-  induction h with
-  | nil => rfl
-  | cons e h ih => cases e <;> simp [commits, ih]
-
 /-- The first commitment of a history extended past it is unchanged. -/
 theorem firstWord_append {h : List Ev} {W : Word} (hW : firstWord h = some W) (l : List Ev) :
     firstWord (h ++ l) = some W := by
   unfold firstWord at hW ⊢
-  rw [commits_append_hist]
+  rw [Compile.commits_append]
   rcases hc : commits h with _ | ⟨c, cs⟩
   · simp [hc] at hW
   · simpa [hc] using hW

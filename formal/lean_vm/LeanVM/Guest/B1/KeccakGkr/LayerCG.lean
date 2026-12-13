@@ -34,7 +34,7 @@ import Mathlib.Tactic.Ring
 With the records' buffer (`recWords`, record `j`'s pointer `rp j` naming the run of its state),
 the claim's point, the stream words and the challenges (`chs`) in memory:
 
-* `RecAt`, `recWords_rec`: record `j` is a `RoundRec`; `ptrAt_of_readsAt`, `stateAt_of_readsAt`: a run of
+* `RecAt`, `recWords_rec`: record `j` is a `RoundRec`; `ptrAt_of_reads`, `stateAt_of_readsAt`: a run of
   a state's cells in memory names it;
 * `pack8_honest`: iteration `j < ⌊y/8⌋` of the eight-round loop has its meaning;
 * `packRem_honest`: iteration `i < y mod 8` of the remainder loop, from record `⌊y/8⌋`, has its
@@ -62,20 +62,6 @@ variable {rd : Reader}
 theorem kk_readsAt_getD {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ} (hk : k < xs.length) :
     LoadHolds rd p k (xs.getD k 0) := by
   rw [List.getD_eq_getElem _ _ hk]; exact h k hk
-
-/-- **A run of `S`'s cells in memory is a pointer naming `S`.** -/
-theorem ptrAt_of_readsAt {p : E} {S : KeccakState} (h : ReadsAt rd p (cellsList S)) :
-    PtrAt rd p S := by
-  intro j hj
-  have := h (8 + j) (by simp [cellsList]; omega)
-  interval_cases j <;> exact this
-
-/-- **A run of `S`'s cells in memory is the run of `S`.** -/
-theorem stateAt_of_readsAt {p : E} {S : KeccakState} (h : ReadsAt rd p (cellsList S)) :
-    StateAt rd p S := by
-  refine ⟨(h 0 (by simp [cellsList])).1, fun k hk w hw ↦ ?_⟩
-  rw [loadHolds_unique hw (h k (by simp [cellsList]; omega))]
-  interval_cases k <;> rfl
 
 namespace LayerData
 
@@ -166,7 +152,7 @@ theorem pack8_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.
     ((D.packMsgs.drop (8 * j)).take 8) (D.run first (8 * j)).1.1
     ⟨(D.run first (8 * j)).2.state, []⟩ (by rw [hrsl, hmsl])
   simp only [cont] at r1 p1
-  refine ⟨rp j, D.recCur cur j, _, _, _, _, by simpa [recCur, hk0] using r0, ptrAt_of_readsAt p0,
+  refine ⟨rp j, D.recCur cur j, _, _, _, _, by simpa [recCur, hk0] using r0, ptrAt_of_reads p0,
     hrsl, hmsl, ?_, ?_, ?_, stateAt_of_readsAt p1, ?_⟩
   · intro k hk
     rw [hrsl] at hk
@@ -235,7 +221,7 @@ theorem packRem_honest (hpl : D.product.length = 47) (hpm : D.packMsgs.length = 
   refine ⟨rp (D.y / 8 + i), D.recCur cur (D.y / 8 + i), (D.run first k).1.1,
     (D.run first k).2.state, D.c.point.getD k 0, (D.packMsgs.getD k (0, 0)).1,
     (D.packMsgs.getD k (0, 0)).2, by rw [hrec']; simpa [recCur, hk0] using r0,
-    ptrAt_of_readsAt p0, ?_, ?_, ?_, ?_, stateAt_of_readsAt p1, ?_⟩
+    ptrAt_of_reads p0, ?_, ?_, ?_, ?_, stateAt_of_readsAt p1, ?_⟩
   · rw [hgk, loadHolds_mul_gen_pow, Nat.add_zero]
     exact kk_readsAt_getD hpp (by omega)
   · rw [recCur, hk0, loadHolds_mul_gen_pow, Nat.add_zero]
@@ -412,7 +398,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       GoodS rd (layerSt first) w σ s := fun s hs ↦ hG s (by simp [hs])
   -- the product and `s`
   obtain ⟨hprodE, h828, -, hrun0, hz, HA⟩ := layerA_complete (C := C) hf hσ gA
-    (hS3 · ·) (hS7 · ·) (hS0 · ·) (T := D.S) (by rw [a0]; exact ptrAt_of_readsAt hsp)
+    (hS3 · ·) (hS7 · ·) (hS0 · ·) (T := D.S) (by rw [a0]; exact ptrAt_of_reads hsp)
     (w0 := D.w0) (fun h1 ↦ by rw [a1, a2]; exact hD.w0_cells h1) (c := D.c) hmuL
     (by rw [a7]; exact hval) (by rw [a7]; exact hkap) (fun i hi ↦ by rw [a7]; exact hmus i hi)
     hpl (by rw [a3]; exact hxP) (by rw [a9]; exact hD.proj)
@@ -489,7 +475,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     have := hrp (D.y / 8 + D.y % 8) le_rfl
     rwa [hkm, LayerData.run_full hpm] at this
   have hptrL : PtrAt rd (σ (.n (layOff first + 1024))) (D.pack first).2.state := by
-    rw [e805]; exact ptrAt_of_readsAt hstL
+    rw [e805]; exact ptrAt_of_reads hstL
   have hpA : AllAtoms (loc0Pre first) := fun s hs ↦ by
     simp only [loc0Pre, stLoadT, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩

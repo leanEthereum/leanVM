@@ -24,6 +24,7 @@ public import LeanVM.Protocol.Rpm.Duplex
 public import LeanVM.Protocol.Rpm.Cost
 import LeanVM.Protocol.EndToEnd.Sound.Statements
 import VCVio.EvalDist.Monad.Basic
+import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 @[expose] public section
 
@@ -332,14 +333,6 @@ theorem prEvent_bind_le_of_pointwise {α β γ : Type} (mx : ProbComp α) (f : �
   gcongr
   exact h x
 
-theorem rpmGame_bind {α β : Type} (A : OracleComp Common.RandomPermutationOracles α)
-    (k : α → OracleComp Common.RandomPermutationOracles β) :
-    Common.runWithRandomPermutation (A >>= k) =
-      (simulateQ Common.lazyRandomPermutationOracles A).run [] >>= fun p ↦
-        (simulateQ Common.lazyRandomPermutationOracles (k p.1)).run' p.2 := by
-  simp only [Common.runWithRandomPermutation, simulateQ_bind, StateT.run'_eq, StateT.run_bind,
-    map_bind]
-
 theorem run'_bind_pure {β γ : Type} (R : OracleComp Common.RandomPermutationOracles β)
     (s : Common.PermutationEdges KeccakState) (f : β → γ) :
     (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s =
@@ -384,7 +377,7 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
     rw [isQueryBound_map_iff]
     exact hA
   refine le_trans ?_ (batch_stream_sound_holds M bytecode hb hM _ QA hA' hQV)
-  rw [bind_map_left, rpmGame_bind, rpmGame_bind]
+  rw [bind_map_left, runWithRandomPermutation_bind, runWithRandomPermutation_bind]
   refine prEvent_bind_le_of_pointwise _ _ _ _ _ fun ⟨⟨cs, h⟩, s⟩ ↦
     prEvent_run'_bind_pure_le _ _ _ _ _ _ _ ?_
   dsimp only

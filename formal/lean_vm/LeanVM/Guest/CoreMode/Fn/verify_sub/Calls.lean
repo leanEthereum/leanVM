@@ -54,8 +54,6 @@ theorem vs_vk_sites :
 
 theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
 
-theorem vt_loop_false : (fn% «verify_tables»).loop = false := by decide +kernel
-
 theorem vk_loop_false : (fn% «verify_keccak»).loop = false := by decide +kernel
 
 /-! ## `verify_tables` -/
@@ -93,7 +91,7 @@ theorem vtQ_step (hr : r.Ok) :
       rw [hnI] at h
       subst h
       obtain rfl : fnI = fn% «verify_tables» := Option.some.inj (hfI.symm.trans VerifySub.find_vt)
-      rw [vt_loop_false] at hl; cases hl
+      rw [vt_not_loop] at hl; cases hl
   subst hvs
   obtain rfl : fnI = fn% «verify_sub» := Option.some.inj (hfI.symm.trans VerifySub.find_vs)
   -- its call of `verify_tables`
@@ -147,7 +145,7 @@ theorem vtPQ_step (hr : r.Ok) :
       rw [hnI] at h
       subst h
       obtain rfl : fnI = fn% «verify_tables» := Option.some.inj (hfI.symm.trans VerifySub.find_vt)
-      rw [vt_loop_false] at hl; cases hl
+      rw [vt_not_loop] at hl; cases hl
   subst hvs
   obtain rfl : fnI = fn% «verify_sub» := Option.some.inj (hfI.symm.trans VerifySub.find_vs)
   obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hfn.symm.trans VerifySub.find_vt)

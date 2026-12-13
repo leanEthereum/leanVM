@@ -103,9 +103,9 @@ theorem vtc_sels (hl : args.length = 17) (hlow : LowDefB 14 rd) {point : List E}
   have hlenP := vtSizesP_length lm τ
   have hlenC := vtSizesC_length τ
   have halP : ∀ b < 58, 2 ^ (vtSizesP lm τ).getD b 0 ∣ (stackOffsets (vtSizesP lm τ)).1.getD b 0 :=
-    fun b hb ↦ vtB_stack_aligned _ (by rw [hlenP]; exact hb)
+    fun b hb ↦ dvd_stackOffset _ (by rw [hlenP]; exact hb)
   have halC : ∀ b < 49, 2 ^ (vtSizesC τ).getD b 0 ∣ (stackOffsets (vtSizesC τ)).1.getD b 0 :=
-    fun b hb ↦ vtB_stack_aligned _ (by rw [hlenC]; exact hb)
+    fun b hb ↦ dvd_stackOffset _ (by rw [hlenC]; exact hb)
   have hobP : ∀ b < 58, (stackOffsets (vtSizesP lm τ)).1.getD b 0 < 2 ^ point.length :=
     fun b hb ↦ vtB_stack_lt _ (by rw [hlenP]; exact hb) hfitP
   have hobC : ∀ b < 49, (stackOffsets (vtSizesC τ)).1.getD b 0 < 2 ^ point.length :=

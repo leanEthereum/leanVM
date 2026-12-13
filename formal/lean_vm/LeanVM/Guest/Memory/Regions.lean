@@ -556,5 +556,9 @@ end
 
 end Root
 
+/-- An `inK` event loads no address. -/
+theorem loadAddrs_inK (σ : Val) (c : V) (es : List Ev) :
+    loadAddrs σ (.inK c :: es) = loadAddrs σ es := rfl
+
 end
 end LeanVM.Guest.Memory

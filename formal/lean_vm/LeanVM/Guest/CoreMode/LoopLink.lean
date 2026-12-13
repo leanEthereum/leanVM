@@ -230,7 +230,7 @@ theorem link_get {s : St} {gl : List (ℕ × ℕ × ℕ)} {ws : List E} (hL : Li
   simp only [hd, ↓reduceIte] at hM
   have hpa : p = ofK (g ^ a) := Option.some.inj (hp.symm.trans ha1)
   subst hpa
-  have hxa : x = a + d := names_uniqL hx (names_shift (by simp) had)
+  have hxa : x = a + d := Mode.names_inj hx (names_shift (by simp) had)
   subst hxa
   exact hM u hu
 
@@ -325,7 +325,7 @@ theorem addr_wrk {s : St} {gl : List (ℕ × ℕ × ℕ)} {ws : List E} (hL : Li
   subst hpa
   have haa : a' = a := ofK_gpow_inj (by omega) (by omega) (Option.some.inj (ha1'.symm.trans ha1))
   subst haa
-  have hxa : x = a' + d := names_uniqL hx (names_shift (by simp) had)
+  have hxa : x = a' + d := Mode.names_inj hx (names_shift (by simp) had)
   subst hxa
   refine ⟨a' + d, ?_, had, Mode.written_of_get hu⟩
   simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one, hF', addressOfIndex, pow_add]

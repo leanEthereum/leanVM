@@ -137,7 +137,7 @@ theorem imm_gpow {l e : ℕ} (h : isGPow l e = true) : OffsetInstruction.immedia
   have he : e < 1048576 := by
     simp only [isGPow, Bool.and_eq_true, Nat.blt_eq] at h
     exact h.1
-  rw [Exec.imm_of_ofBits (isGPow_sound h), gpowK_eq (lt_trans he (by unfold u128Bound; norm_num)),
+  rw [imm_of_ofBits (isGPow_sound h), gpowK_eq (lt_trans he (by unfold u128Bound; norm_num)),
     ← gen_pow_eq_ofK]
 
 /-- Bounds read once, each of which holds. -/

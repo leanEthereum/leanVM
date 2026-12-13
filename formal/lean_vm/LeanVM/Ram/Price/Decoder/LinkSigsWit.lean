@@ -376,13 +376,6 @@ theorem aggHints_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSm
 
 /-! ## The regions' tables -/
 
-theorem arr_getD_lt {l : List ℕ} {b : ℕ} (hb : 0 < b) (h : ∀ x ∈ l, x < b) (i : ℕ) :
-    l.toArray.getD i 0 < b := by
-  unfold Array.getD
-  split
-  · exact h _ (List.getElem_mem (l := l) (by simpa using ‹_›))
-  · exact hb
-
 /-- **A region's coverage table**: its marks below `2^64`, fewer than `2^34`; its slots below
 `2^34`. -/
 theorem region_coverTable {mk : ℕ → ℕ} {len : ℕ} (hmk : ∀ s, mk s < 2 ^ 64) (hlen : len < 2 ^ 34) :
@@ -393,14 +386,14 @@ theorem region_coverTable {mk : ℕ → ℕ} {len : ℕ} (hmk : ∀ s, mk s < 2 
     obtain ⟨s, hs, rfl⟩ := List.mem_map.1 (hp.subset hp')
     exact ⟨hmk s, List.mem_range.1 hs⟩
   refine ⟨⟨fun i ↦ ?_, ?_⟩, fun i ↦ ?_⟩
-  · refine arr_getD_lt (by positivity) (fun x hx ↦ ?_) i
+  · refine getD_toArray_lt (by positivity) (fun x hx ↦ ?_) i
     obtain ⟨p, hp', rfl⟩ := List.mem_map.1 hx
     exact (hmem p hp').1
   · have := hp.length_eq
     simp only [LeanVM.Guest.Fast.coverTable, List.size_toArray, List.length_map,
       LeanVM.Guest.Fast.regionPairs, List.length_range] at this ⊢
     omega
-  · refine arr_getD_lt (by positivity) (fun x hx ↦ ?_) i
+  · refine getD_toArray_lt (by positivity) (fun x hx ↦ ?_) i
     obtain ⟨p, hp', rfl⟩ := List.mem_map.1 hx
     have := (hmem p hp').2
     omega
@@ -409,7 +402,7 @@ theorem region_coverTable {mk : ℕ → ℕ} {len : ℕ} (hmk : ∀ s, mk s < 2 
 theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
     Region (regionsR T d L dl₀).1 ∧ Region (regionsR T d L dl₀).2 := by
   have hms : ∀ (n i : ℕ), (marksR T d L dl₀ n).getD i 0 < 2 ^ 64 := fun n i ↦ by
-    refine arr_getD_lt (by positivity) (fun x hx ↦ ?_) i
+    refine getD_toArray_lt (by positivity) (fun x hx ↦ ?_) i
     rw [gLogList_eq] at hx
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
     have := gLogR_lt d dl₀ y

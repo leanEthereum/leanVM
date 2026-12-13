@@ -107,13 +107,13 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   obtain ⟨-, -, hgs⟩ := ev_spec rd (mOrc m) mFlatE [] hchk
   have hG : ∀ s ∈ mFlatE, GoodS rd mStores (mOrc m) σ s := fun s hs => by rw [hσ]; exact hgs s hs
   have hgA : ∀ a ∈ atomsIn mFlat, Good rd mStores (mOrc m) σ a := fun a ha =>
-    hG _ (atom_mem_of_atomsIn' ha)
+    hG _ (Digest.atom_mem_of_atomsIn ha)
   -- the located values
   have hD : ∀ a ∈ mDefAtoms, Good rd mStores (mOrc m) σ a := by
     intro a ha
     obtain ⟨b, hb', he⟩ := List.any_eq_true.mp (List.all_eq_true.mp mDefAtoms_ok a ha)
     rw [atomEqb_sound he]
-    exact hG _ (atom_mem_of_atomsIn' hb')
+    exact hG _ (Digest.atom_mem_of_atomsIn hb')
   have horc : ∀ j ∈ mOrcIdx, σ (.n j) = mOrc m j := by
     intro j hj
     obtain ⟨s, hs, hv⟩ := mOrcIdx_defs j hj
@@ -222,7 +222,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     intro d p o v h hn hv
     rcases (hD _ h : Good rd mStores (mOrc m) σ (.load _ _ _)) with h | h
     · exact absurd (by rw [mStores_eq] at h; exact h) hn
-    · rw [h, rdAt_of_load hv]
+    · rw [h, Digest.rdAt_of_load hv]
   have r437 : σ (.n (val% «main» "s54#1")) = gen ^ m.total :=
     rdL (val% «main» "s54#1") (val% «main» "s54#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
@@ -236,8 +236,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have r485 : σ (.n (val% «main» "s64#1")) = (digestHalves m.sdg).2 :=
     rdL (val% «main» "s64#1") (val% «main» "s64#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
   -- `top_limb(z)`, `z`'s low limbs and the direct DA check's words
-  have inDa : ∀ {a : Atom}, a ∈ atomsIn mDa → a ∈ atomsIn mFlat := fun ha => mem_atomsIn' (by
-    have h := atom_mem_of_atomsIn' ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
+  have inDa : ∀ {a : Atom}, a ∈ atomsIn mDa → a ∈ atomsIn mFlat := fun ha => Digest.mem_atomsIn (by
+    have h := Digest.atom_mem_of_atomsIn ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
   have hDa0 := da_ok
   simp only [daOk, Bool.and_eq_true, decide_eq_true_eq] at hDa0
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hc1⟩, hm1⟩, htl⟩, -⟩, hc2⟩, hm2⟩, ha⟩, -⟩ := hDa0
@@ -373,19 +373,19 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have hleafc : ∀ k < 23, σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = 0 := by
     intro k hk
     obtain ⟨b, hb', he⟩ := List.any_eq_true.mp (List.all_eq_true.mp mLeafC_ok k (List.mem_range.mpr hk))
-    have := hG _ (atom_mem_of_atomsIn' hb')
+    have := hG _ (Digest.atom_mem_of_atomsIn hb')
     rw [← atomEqb_sound he] at this
     rw [show σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = word 0 0 from this, word_zero]
   have hzc : ∀ d, Atom.const (.n d) (word 0 0) ∈ atomsIn mDaZ → σ (.n d) = 0 := by
     intro d h
-    have h' := atom_mem_of_atomsIn' h
+    have h' := Digest.atom_mem_of_atomsIn h
     have hs : Stmt.atom (.const (.n d) (word 0 0)) ∈ mFlat := by
       clear * - h'; simp only [mFlat, List.mem_append]; tauto
-    have := hgA _ (mem_atomsIn' hs)
+    have := hgA _ (Digest.mem_atomsIn hs)
     exact (show σ (.n d) = word 0 0 from this).trans word_zero
   -- the blocks
   have hsubF : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mFlat) → ∀ a ∈ atomsIn P, a ∈ atomsIn mFlat :=
-    fun hP a ha => mem_atomsIn' (hP _ (atom_mem_of_atomsIn' ha))
+    fun hP a ha => Digest.mem_atomsIn (hP _ (Digest.atom_mem_of_atomsIn ha))
   obtain ⟨sB, sDa, sDaZ, sLf, sAg⟩ := mStoresIn
   have blk : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mFlat) →
       ((∀ a ∈ atomsIn P, a ∉ mStores → a.Holds rd σ) → ∀ a ∈ atomsIn P, a ∈ mStores →
@@ -404,7 +404,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s52#0")))
     rw [v409, v432]; exact hm.w0
   have mB1 : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mPre ++ mMid ++ mPost) →
-      ∀ a ∈ atomsIn P, a.Holds rd σ := fun hP a ha => hB1 a (mem_atomsIn' (hP _ (atom_mem_of_atomsIn' ha)))
+      ∀ a ∈ atomsIn P, a.Holds rd σ := fun hP a ha => hB1 a (Digest.mem_atomsIn (hP _ (Digest.atom_mem_of_atomsIn ha)))
   have hDa : m.nd = 1 → ∀ a ∈ atomsIn mDa, a.Holds rd σ := by
     intro h1
     refine blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)

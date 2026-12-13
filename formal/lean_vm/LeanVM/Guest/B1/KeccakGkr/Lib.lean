@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The Keccak GKR proofs' shared lemmas
@@ -23,7 +24,7 @@ import Mathlib.Tactic.IntervalCases
   (loaded through a pointer naming `S`, `capV_of_load`, or the cells `8..12` of a run of `S`,
   `runOf_vRun`); `permV`: a permutation of the rate values of the waiting scalars and such a
   capacity writes the run of the next state; `permV_cells`: the words a permutation reads are
-  `KECCAK` cells; `runOf_challengeT`: `challenge_from_state` on a run is its state's challenge.
+  `KECCAK` cells; `Tables.runOf_challenge`: `challenge_from_state` on a run is its state's challenge.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -120,17 +121,11 @@ theorem readsAt_gen_pow_mul {p : E} {a : ℕ} {xs : List E} :
 
 /-! ## Statement lists without `ret` -/
 
-theorem noRetList_append : ∀ (a b : List Stmt),
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b)
-  | [], b => by simp [Stmt.noRetList]
-  | s :: a, b => by
-    simp only [List.cons_append, Stmt.noRetList, noRetList_append a b, Bool.and_assoc]
-
 theorem noRetList_flatten_map (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
     ∀ l : List ℕ, Stmt.noRetList (l.map f).flatten = true
   | [] => rfl
   | i :: l => by
-    rw [List.map_cons, List.flatten_cons, noRetList_append, h i, noRetList_flatten_map f h l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, h i, noRetList_flatten_map f h l]; rfl
 
 /-! ## Blocks of atoms, by kernel evaluation
 
@@ -235,12 +230,6 @@ theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
   · unfold CapV
     rw [← hc]
     congr 1
-
-/-- **`challenge_from_state` on a run of `S`** (`challengeT (.n o) (.n (o + 1)) b`): the value
-`b + 2` is `S`'s challenge. -/
-theorem runOf_challengeT {o b : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S)
-    (hc : ChallengeOk σ (.n o) (.n (o + 1)) b) : σ (.n (b + 2)) = challengeOf S :=
-  challengeT_value hc (runOf_vRun h).1 (runOf_vRun h).2.1
 
 /-- **A permutation of the sponge `s`** (`permA`): on the rate values of its waiting scalars and the
 capacity of its state, its output run from `o` is a run of `s.perm`. -/

@@ -127,9 +127,6 @@ and the path) is cached. -/
 theorem xor_one_lt {n k : Nat} (hn : n < 2 ^ k) (hk : 1 ≤ k) : Nat.xor n 1 < 2 ^ k :=
   Nat.xor_lt_two_pow hn (Nat.one_lt_two_pow (by omega))
 
-theorem scheme_sign (sk : LeanXmss.SignerKey) (request : LeanXmss.SigningRequest) :
-    scheme.sign sk request = signWithHash sk request.leafIndex request.message := rfl
-
 theorem scheme_verify (pk : LeanXmss.PublicKeyFields) (forgery : LeanXmss.ForgeryFields) :
     scheme.verify pk forgery =
       LeanXmss.Verification.verifyWithHash pk forgery.message forgery.signature := rfl
@@ -285,7 +282,7 @@ theorem erases_oracles (h : Prepared prf d result cache) (hd : startsOf g d.para
   | inr request =>
       simp only [QueryImpl.add_apply_inr, QueryImpl.apply_compose, adversaryImpl, simulateQ_map,
         simulateQ_spec_query, WriterT.run_map', signing1, signingOracle,
-        QueryImpl.run_withLogging_apply, tableScheme, scheme_sign]
+        QueryImpl.run_withLogging_apply, tableScheme, ShakeBridge.scheme_sign]
       have key := (h.erases_sign hd request.leafIndex request.message).lift_hash.bind
         (fun u => (pure (u, [(⟨request, u⟩ :
             (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
@@ -523,10 +520,6 @@ noncomputable def tableGame (main1 : Adversary1) (parameter : PublicParameter)
     (progCache prf ⟨parameter, secret, rnd⟩)
   (simulateQ romImpl (counted Tick (gameRestOf main1 ⟨parameter, secret, rnd⟩ r.1))).run' r.2
 
-theorem lift_hash_romImpl {α : Type} (c : OracleComp HashSpec α) :
-    simulateQ romImpl (liftM c : OracleComp OracleWorld α) = simulateQ randomOracle c :=
-  QueryImpl.simulateQ_add_liftM_right _ _ c
-
 /-- The one-hash game, its ticks counted, is the table game over the table's chain starts. -/
 theorem evalDist_game1K (g : Table) (parameter : PublicParameter) (prf : PrfKey)
     (main1 : Adversary1) :
@@ -534,7 +527,7 @@ theorem evalDist_game1K (g : Table) (parameter : PublicParameter) (prf : PrfKey)
       tableGame main1 parameter (startsOf g parameter) prf := by
   refine (evalDist_presample_computation _
     (liftM (preparation prf parameter (startsOf g parameter)) : OracleComp OracleWorld _) ∅).trans ?_
-  rw [lift_hash_romImpl]
+  rw [simulate_lift_hash]
   refine ((run_preparation prf _ _).bind_left _).trans ?_
   unfold tableGame
   simp only [bind_assoc, pure_bind]

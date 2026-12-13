@@ -264,20 +264,20 @@ theorem cpInvWords_zero : ∀ g < 9, cpC0 g = 0 → cpInvWords.getD g 0 = 1 := b
 /-! ## No `ret` -/
 
 theorem cpChain_noRet (v0 : ℕ) (bs : List Bool) : Stmt.noRetList (cpChain v0 bs) = true :=
-  tb_noRetList_flatten_range _ _ fun _ ↦ rfl
+  Core.noRetList_flatten_range _ _ fun _ ↦ rfl
 
 theorem cpGroup_noRet (gi : ℕ) : Stmt.noRetList (cpGroup gi) = true := by
-  simp only [cpGroup, cpSizeS, tb_noRetList_append, cpChain_noRet, cpKapS, cpKeyS]
+  simp only [cpGroup, cpSizeS, Core.noRetList_append, cpChain_noRet, cpKapS, cpKeyS]
   split_ifs <;> rfl
 
 theorem cpCols_noRet (gi : ℕ) : Stmt.noRetList (cpCols gi) = true := by
-  rw [cpCols, tb_noRetList_append, tb_noRetList_flatten_range _ _ fun _ ↦ rfl]; rfl
+  rw [cpCols, Core.noRetList_append, Core.noRetList_flatten_range _ _ fun _ ↦ rfl]; rfl
 
 theorem cpPre_noRet : Stmt.noRetList cpPre = true := by
-  simp only [cpPre, tb_noRetList_append, tb_noRetList_flatten_range _ _ cpGroup_noRet,
-    tb_noRetList_flatten_range _ _ cpCols_noRet,
-    tb_noRetList_flatten_range _ _ (fun r ↦ (rfl : Stmt.noRetList (cpRank (r + 1)) = true)),
-    tb_noRetList_flatten_range 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)])
+  simp only [cpPre, Core.noRetList_append, Core.noRetList_flatten_range _ _ cpGroup_noRet,
+    Core.noRetList_flatten_range _ _ cpCols_noRet,
+    Core.noRetList_flatten_range _ _ (fun r ↦ (rfl : Stmt.noRetList (cpRank (r + 1)) = true)),
+    Core.noRetList_flatten_range 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)])
       (fun _ ↦ rfl)]
   rfl
 
@@ -343,10 +343,10 @@ theorem holds_cpChain {v0 : ℕ} {bs : List Bool}
 theorem holds_cpGroup {gi : ℕ} (hgi : gi < 9)
     (h : Stmt.HoldsList C rd σ (cpGroup gi) True kret) : CpGroupOk rd σ gi := by
   rw [cpGroup, tb_holdsList_append_noRet (by
-      simp only [tb_noRetList_append, cpKapS, cpKeyS]; split_ifs <;> rfl),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, cpKapS]; split_ifs <;> rfl),
+      simp only [Core.noRetList_append, cpKapS, cpKeyS]; split_ifs <;> rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, cpKapS]; split_ifs <;> rfl),
     tb_holdsList_append_noRet (by simp only [cpKapS]; split_ifs <;> rfl), cpSizeS,
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, cpChain_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, cpChain_noRet]; rfl),
     tb_holdsList_append_noRet rfl] at h
   obtain ⟨⟨⟨hK, hR⟩, hY⟩, ⟨hS, hC⟩, hL⟩ := h
   have hkv : σ (.n (cpKv gi)) = σ (.n (2 + cpSrc gi)) * word (2 ^ cpAdj gi) 0 := by

@@ -24,6 +24,7 @@ import LeanVM.Guest.B1.Whir.LanePin
 import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.RateFree
+import LeanVM.Guest.B1.Place.OsBos
 
 /-!
 # `open_stacked`, soundly
@@ -50,9 +51,6 @@ theorem ffTable_mu1 : ∀ e ∈ ffTable, 1 ≤ e.2.1 := by decide
 
 theorem openName_eq {μ : ℕ} (_h : μ - minOpenLog < ligNSizes) :
     openName μ = openStackedName (μ - minOpenLog) := rfl
-
-theorem osCfgR_levels_length (m ri : ℕ) : (osCfgR m ri).levels.length = osNLevels m := by
-  simp [osCfgR, osLevelsR]
 
 theorem osCfgR_levels_getD {m ri l : ℕ} (h : l < osNLevels m) :
     (osCfgR m ri).levels.getD l default = osLvR m ri l := by

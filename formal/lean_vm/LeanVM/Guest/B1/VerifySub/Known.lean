@@ -42,13 +42,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
-/-- `LIG_MIN_SHIFT_INV = g^-20`. -/
-theorem vsGinv20_mul : vsGinv20 * gen ^ 20 = 1 := by
-  rw [show vsGinv20 = ofK (K.ofBits 14347465658197868555) by rw [vsGinv20, word_eOfNat]; rfl,
-    gen_pow_eq_ofK, ← ofK_mul,
-    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
-  exact map_one (algebraMap K E)
-
 theorem kn_hs_lt {hs : List ℕ} (hh : ∀ x ∈ hs, x < 34) (i : ℕ) : hs.getD i 0 < 34 := by
   rw [List.getD_eq_getElem?_getD]
   rcases hx : hs[i]? with _ | x

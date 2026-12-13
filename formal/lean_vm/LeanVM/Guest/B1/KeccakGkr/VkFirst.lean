@@ -14,6 +14,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Keccak.Multilinear
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Protocol.Keccak.LayerSum
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -27,12 +28,6 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-! ## Sums -/
 
-theorem list_sum_eq_range : ∀ (l : List E), l.sum = ∑ i ∈ range l.length, l.getD i 0
-  | [] => by simp
-  | a :: l => by
-    rw [List.sum_cons, list_sum_eq_range l, List.length_cons, Finset.sum_range_succ']
-    simp [add_comm]
-
 theorem vk_sumE_eq_sum (l : List E) : sumE l = l.sum := by
   suffices h : ∀ a, l.foldl (· + ·) a = a + l.sum by simpa [sumE] using h 0
   induction l with
@@ -40,7 +35,7 @@ theorem vk_sumE_eq_sum (l : List E) : sumE l = l.sum := by
   | cons x l ih => intro a; simp [ih, add_assoc]
 
 theorem sumE_eqKernel (pt : List E) : sumE (eqKernel pt) = 1 := by
-  rw [vk_sumE_eq_sum, list_sum_eq_range, eqKernel_length, ← sum_eqAt pt]
+  rw [vk_sumE_eq_sum, Protocol.KeccakGkr.list_sum_getD, eqKernel_length, ← sum_eqAt pt]
   refine Finset.sum_congr rfl fun w hw ↦ ?_
   rw [eqKernel_getD]
   simp only [Finset.mem_range.1 hw, ↓reduceIte]

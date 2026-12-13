@@ -14,6 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.Terminal.Blocks
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The claims' blocks, completely
@@ -55,7 +56,7 @@ theorem good_load (hS : StoresAtPi S) {d p : V} {off : ℕ} (hp : p ≠ .n (val%
 theorem good_load_eq (hS : StoresAtPi S) {d p : V} {off : ℕ} (hp : p ≠ .n (val% «check_opening_terminal» "pi_chain")) {v : E}
     (h : GoodS rd S w σ (.atom (.load d p off))) (hl : LoadHolds rd (σ p) off v) :
     σ d = v ∧ (Atom.load d p off).Holds rd σ := by
-  have e := (good_load hS hp h).trans (rt_rdAt_of_load hl)
+  have e := (good_load hS hp h).trans (Digest.rdAt_of_load hl)
   refine ⟨e, ?_⟩
   show LoadHolds rd (σ p) off (σ d)
   rw [e]; exact hl

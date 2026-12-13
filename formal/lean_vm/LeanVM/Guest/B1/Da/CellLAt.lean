@@ -255,7 +255,7 @@ theorem cellL_body_split : Fn.body (coreProgram.getD idx% «da_verify_blob_loop0
 theorem cellLP_straight : cellLP.all Main.Stmt.straight = true := rfl
 
 theorem cellL_loop : coreProgram.loop fn_idx% «da_verify_blob_loop0» = true := by
-  rw [Program.loop_of_find? find_c]; decide +kernel
+  rw [Program.loop_of_find? c_idx]; decide +kernel
 
 /-- An iteration's calls: the cell check, then the tail call, taken unless `k + 1 = 128`. -/
 def cellLCalls (k : ℕ) : List Call :=
@@ -356,7 +356,7 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
   have hrel := relAtInWT_of_walk_loop (P := coreProgram) (Ts := [cellNH (syms i k)]) (Tt := Tt) (fs := fs)
     (cert := cert) (σ := σ) (rd := rd) (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False)
     (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp) (c := cur) (Bt := Bt') (m := nt) (N := nc)
-    (args := [gen ^ k, gen ^ bw, gen ^ bb]) coreProgram_wf find_c cellL_loop
+    (args := [gen ^ k, gen ^ bw, gen ^ bb]) coreProgram_wf c_idx cellL_loop
     (by rw [hpar]; rfl) hw' rfl hev (by rw [hcalls]; rfl)
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
@@ -399,7 +399,7 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
         rw [← pow_add, ← pow_add, limb0_gen_pow_mul]; ring_nf)
     (fun j hj => by obtain ⟨q, hq, -⟩ := hj; simp at hq)
   have h' := relAtInCT_nodeHonest (Q := fun σ => σ (.n (val% «da_verify_blob_loop0» "xb")) = gen ^ k)
-    (cs := fun _ => cellLCalls k) (bs := fun _ => []) (Ts := [cellNH (syms i k), Tt]) hrel find_c hw' rfl
+    (cs := fun _ => cellLCalls k) (bs := fun _ => []) (Ts := [cellNH (syms i k), Tt]) hrel c_idx hw' rfl
     (by rw [hcalls]) hal (by simp [cellLCalls])
   rw [hal] at h'
   simp only [List.sum_nil, Nat.zero_add] at h'
@@ -437,7 +437,7 @@ theorem cellL_iter_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List 
     (hv : (Memory.Tree.node fn_idx% «da_verify_blob_loop0» σ bufs kids).Valid coreProgram rd args rets) :
     (Memory.Tree.node fn_idx% «da_verify_blob_loop0» σ bufs kids).pops coreProgram rd =
       (Memory.Tree.popsKids coreProgram rd kids).flatten := by
-  rw [Tree.pops_of_prefix hv find_c (List.nil_append _).symm (splicePops_nil rd σ) cellL_body_mute rfl,
+  rw [Tree.pops_of_prefix hv c_idx (List.nil_append _).symm (splicePops_nil rd σ) cellL_body_mute rfl,
     List.nil_append]
 
 /-- **A cell loop whose cell checks hold `syms i k` pops them**, from iteration `k` to the last. -/
@@ -450,9 +450,9 @@ theorem cellL_pops {rd : Reader} {i : ℕ} {syms : ℕ → ℕ → List E} (hsl 
       obtain ⟨σ, ks, rfl, -, hc, -, hT⟩ := ht
       have hp := cellL_iter_pops hv
       obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := id hv
-      rw [find_c] at hf
+      rw [c_idx] at hf
       cases hf
-      rw [hc _ es vs find_c hw] at hkv
+      rw [hc _ es vs c_idx hw] at hkv
       obtain ⟨kc, kt, rfl⟩ : ∃ kc kt, ks = [kc, kt] := by
         match ks, kidsValid_len hkv with
         | [kc, kt], _ => exact ⟨kc, kt, rfl⟩

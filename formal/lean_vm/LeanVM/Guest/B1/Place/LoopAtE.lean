@@ -259,7 +259,7 @@ theorem guardedCall_completeAtEP {name loop : FnId} {fn : Fn} (hfind : coreProgr
     rcases List.mem_append.mp hs with hs | hs
     · have := List.all_eq_true.mp hA s hs
       cases s <;> simp only [isAtomS, Bool.false_eq_true] at this
-      exact hat rd _ (Da.mem_atomsIn hs)
+      exact hat rd _ (Digest.mem_atomsIn hs)
     · rw [List.mem_singleton] at hs
       subst hs
       exact hK

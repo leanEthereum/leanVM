@@ -26,7 +26,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem os_regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) : RegionL L i ∨ RegionL L' i := by
+theorem regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) : RegionL L i ∨ RegionL L' i := by
   obtain ⟨q, hq, h1, h2⟩ := h
   rcases List.mem_append.mp hq with hq | hq
   · exact Or.inl ⟨q, hq, h1, h2⟩

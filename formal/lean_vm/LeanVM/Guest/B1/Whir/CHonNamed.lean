@@ -76,24 +76,6 @@ theorem frameVs_none {x : Option V × FnId × List V × List V} (h : x.1 = none)
 
 /-! ## The frames before a level's positions -/
 
-theorem osCommit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
-    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS = [(none, spfName lv.logCols, a, r)] ∧
-    a.length = 3 ∧ r.length = 1 := by
-  unfold osCommit
-  dsimp only
-  simp only [List.filterMap_append, Arm.callS_atoms (Arm.osStIn_atoms _ _ _), Arm.callS_atoms (Arm.osPad_atoms _ _),
-    Arm.callS_atoms (Arm.osMatS_atoms _ _ _ _), List.nil_append]
-  exact ⟨_, _, rfl, rfl, rfl⟩
-
-theorem osFinalMsg_callS (c : OsCfg) (s : OsSt) : ∃ a r : List V,
-    (osFinalMsg c s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen, 1), a, r)] ∧
-    a.length = 3 ∧ r.length = 4 := by
-  unfold osFinalMsg
-  dsimp only
-  simp only [List.filterMap_append, Arm.callS_atoms (Arm.osCurS_atoms _), Arm.callS_atoms (Arm.osPtr_atoms _),
-    List.nil_append]
-  exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
-
 theorem osPreA_split (c : OsCfg) (l : ℕ) :
     (osLevel c l (c.levels.getD l default) (osStAt c l)).1 =
       osPreA c l ++ ((osPositions c l (Arm.lvPosSt c l (osLvA c l) (osLvSt c l))).1 ++
@@ -132,7 +114,7 @@ theorem cv_level_mid (σ : Val) (c : OsCfg) {l : ℕ} (hl : l ≠ c.yrLevel) : �
     cvOf (osLevel c l (c.levels.getD l default) (osStAt c l)).1 σ =
       (osRndCallsA c l).map (fun x ↦ (frameVs x).map σ) ++ ((a ++ r).map σ :: rest) ∧
     (osPreA c l).filterMap Main.Stmt.callS = osRndCallsA c l ++ [(none, spfName (osLvA c l).logCols, a, r)] := by
-  obtain ⟨a, r, hcs, la, lr⟩ := osCommit_callS c l (osLvA c l)
+  obtain ⟨a, r, hcs, la, lr⟩ := Arm.osCommit_callS c l (osLvA c l)
     (osRounds c (osLvA c l).foldsOff (osLvA c l).folds (osRates c l (osLvSt c l)).2).2
   have hf : (osPreA c l).filterMap Main.Stmt.callS = osRndCallsA c l ++
       [(none, spfName (osLvA c l).logCols, a, r)] := by
@@ -152,7 +134,7 @@ theorem cv_level_fin (σ : Val) (c : OsCfg) : ∃ (a r : List V) (rest : List (L
       (osRndCallsA c c.yrLevel).map (fun x ↦ (frameVs x).map σ) ++ ((a ++ r).map σ :: rest) ∧
     (osPreA c c.yrLevel).filterMap Main.Stmt.callS =
       osRndCallsA c c.yrLevel ++ [(none, omName (c.yrLen, 1), a, r)] := by
-  obtain ⟨a, r, hcs, la, lr⟩ := osFinalMsg_callS c
+  obtain ⟨a, r, hcs, la, lr⟩ := Arm.osFinalMsg_callS c
     (osRounds c (osLvA c c.yrLevel).foldsOff (osLvA c c.yrLevel).folds
       (osRates c c.yrLevel (osLvSt c c.yrLevel)).2).2
   have hf : (osPreA c c.yrLevel).filterMap Main.Stmt.callS = osRndCallsA c c.yrLevel ++
@@ -167,11 +149,6 @@ theorem cv_level_fin (σ : Val) (c : OsCfg) : ∃ (a r : List V) (rest : List (L
     frameVs]
 
 /-! ## The rounds' calls' values -/
-
-theorem tailCV_length : ∀ (pairs : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E),
-    (tailCV pairs S sp cl cur ts).length = pairs.length
-  | [], _, _, _, _, _ => rfl
-  | p :: rest, S, sp, cl, cur, ts => by simp only [tailCV, List.length_cons, tailCV_length rest]
 
 /-- **The rounds' calls' values, round `j`'s**: its sponge's pointer (`sp`, then the rounds' returned
 `ts`) and claim, the cursor `2j` words on, and `plain_round`'s returns from the state after the
@@ -393,7 +370,7 @@ theorem named_lv {b : ℕ} {cur tabs : E} {σ : Val} {l : ℕ} (hl : l < h.c.lev
     obtain ⟨a, r, rest, la, lr, hL0, hfr⟩ := cv_level_fin σ h.c
     rw [hL0, OsHD.cvLv] at hcv
     simp only [↓reduceIte, cvFin] at hcv
-    obtain ⟨hA, hB⟩ := List.append_inj hcv (by rw [hAl, tailCV_length]; rfl)
+    obtain ⟨hA, hB⟩ := List.append_inj hcv (by rw [hAl, Whir.tailCV_length]; rfl)
     obtain ⟨e1, -⟩ := List.cons.inj hB
     rw [List.map_append] at e1
     have e1' : List.map σ a ++ List.map σ r = [_, _, _] ++ _ := e1
@@ -424,7 +401,7 @@ theorem named_lv {b : ℕ} {cur tabs : E} {σ : Val} {l : ℕ} (hl : l < h.c.lev
     obtain ⟨a, r, rest, la, lr, hL0, hfr⟩ := cv_level_mid σ h.c hf
     rw [hL0, OsHD.cvLv] at hcv
     simp only [hf, ↓reduceIte, cvMid, List.append_assoc] at hcv
-    obtain ⟨hA, hB⟩ := List.append_inj hcv (by rw [hAl, tailCV_length]; rfl)
+    obtain ⟨hA, hB⟩ := List.append_inj hcv (by rw [hAl, Whir.tailCV_length]; rfl)
     obtain ⟨e1, -⟩ := List.cons.inj hB
     rw [List.map_append] at e1
     have e1' : List.map σ a ++ List.map σ r = [_, _, _] ++ [_] := e1

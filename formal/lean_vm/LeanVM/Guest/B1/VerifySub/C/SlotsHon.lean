@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.B1.VerifySub.H.Lin
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The first two slots, honestly
@@ -62,10 +63,10 @@ theorem vs_slotRets (hwl : S.H.words.length = S.xsT.length)
   · exact stAt_spec (by rw [hq]; rfl) (by rw [hL]; exact List.mem_singleton_self _)
   · rw [hq]
     show ptr (S.cT bs) * gen ^ S.H.words.length = ptr (S.cT bs + S.xsT.length)
-    rw [hwl, vs_ptr_add]
+    rw [hwl, ptr_add]
   · rw [hq]
     show ptr (S.cT bs) * gen ^ S.H.cewAt = ptr (S.cT bs + S.xsT.length - Tables.nColEvals)
-    rw [← hcew, ← Nat.add_assoc, Nat.add_sub_cancel, vs_ptr_add]
+    rw [← hcew, ← Nat.add_assoc, Nat.add_sub_cancel, ptr_add]
 
 /-- **`verify_tables`' fourth result is the bytecode's value.** -/
 theorem vs_vtBv : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv := by
@@ -98,7 +99,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   have hl := D.hl
   have hroot : ∀ k < 2, vsσ rd (vsWo 0 bs ra outs) args (.n (vsWv (8 + k))) = [S.x0, S.x1].getD k 0 :=
     fun k hk ↦ by
-      rw [vs_ws hl (by omega), rdAt_of_load (D.hws (8 + k) (by omega)), hdW, Ow.stream]
+      rw [vs_ws hl (by omega), Digest.rdAt_of_load (D.hws (8 + k) (by omega)), hdW, Ow.stream]
       interval_cases k
       · exact S.streamW_root.1
       · exact S.streamW_root.2
@@ -112,7 +113,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   · rw [← hx]; exact hroot 1 (by norm_num)
   · rw [show (718 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
     show _ = ptr (ChildSegs.cK S bs + S.xsK.length + S.xsR.length)
-    rw [S.hxsK, S.xsKc_nil, S.ring_inv.1, List.nil_append, List.length_nil, Nat.add_zero, vs_ptr_add]
+    rw [S.hxsK, S.xsKc_nil, S.ring_inv.1, List.nil_append, List.length_nil, Nat.add_zero, ptr_add]
 
 end
 end LeanVM.Guest.B1.VerifySub
