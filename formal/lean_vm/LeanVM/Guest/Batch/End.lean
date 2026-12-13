@@ -52,12 +52,6 @@ theorem squeeze_natural (sp : Sponge) :
   split <;> simp only [hbind, hpure, duplex_natural φ hpure hbind]
 
 include hpure hbind in
-theorem absorbNonce_natural (sp : Sponge) (nonce : E) :
-    φ (Compile.absorbNonce F sp nonce) = Compile.absorbNonce (fun x ↦ φ (F x)) sp nonce := by
-  simp only [Compile.absorbNonce, hbind, hpure, absorb_natural φ hpure hbind,
-    duplex_natural φ hpure hbind]
-
-include hpure hbind in
 theorem absorbAll_natural [LawfulMonad m] : ∀ (sp : Sponge) (xs : List E),
     φ (absorbAll F sp xs) = absorbAll (fun x ↦ φ (F x)) sp xs
   | sp, [] => hpure sp
@@ -86,18 +80,13 @@ theorem batchWith_go_natural [LawfulMonad m] [LawfulMonad n] (cs : List ChildCla
   simp only [batchWith.go, StateT.run_bind, forIn_observe, forIn_children, bind_map_left, hbind,
     absorbAll_natural φ hpure hbind]
   refine bind_congr fun sp1 ↦ bind_congr fun sp2 ↦ ?_
-  simp only [grind_run', HashSig.OverPermutation.map_natural φ hpure hbind,
-    absorbNonce_natural φ hpure hbind, bind_map_left]
-  refine bind_congr fun p ↦ ?_
-  split
-  · simp only [StateT.run_bind, sample_run', hbind, squeeze_natural φ hpure hbind]
-    refine bind_congr fun q ↦ ?_
-    simp only [batchRounds_natural φ hpure hbind]
-    refine bind_congr fun r ↦ ?_
-    obtain ⟨⟨rs, final⟩, sp3⟩ := r
-    dsimp only
-    split <;> exact hpure _
-  · exact hpure _
+  simp only [sample_run', squeeze_natural φ hpure hbind]
+  refine bind_congr fun q ↦ ?_
+  simp only [batchRounds_natural φ hpure hbind]
+  refine bind_congr fun r ↦ ?_
+  obtain ⟨⟨rs, final⟩, sp3⟩ := r
+  dsimp only
+  split <;> exact hpure _
 
 include hpure hbind in
 /-- **The batching through a monad morphism** `φ` is the batching over `φ ∘ F`. -/
@@ -131,7 +120,7 @@ theorem batchingSound_iff_vcv : BatchingSound ↔ BatchingSoundVcv := by
   rw [BatchingSoundVcv, ← Rpm.forall_toOracleComp]
   refine forall_congr' fun A ↦ forall_congr' fun Q ↦ ?_
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.Pr_run_le_iff _ _ (by positivity),
-    toOracleComp_batchingGame, Rpm.ofReal_bound_five Q 9 9 125 256]
+    toOracleComp_batchingGame, Rpm.ofReal_bound Q 9 9 187 255]
 
 /-- **`BatchingSound`**: `batchingSound_holds_vcv` read in the statement's model. -/
 theorem batchingSound_holds : BatchingSound := batchingSound_iff_vcv.2 batchingSound_holds_vcv

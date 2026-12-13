@@ -38,27 +38,25 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The sections -/
 
-theorem mem_vkT_head {s : Stmt} (hs : s ∈ vkHeadT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ hs))))
-
 theorem mem_vkT_first {s : Stmt} (hs : s ∈ vkFirstT) : s ∈ vkT := by
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_right _ hs))))
-
-theorem mem_vkT_steps {s : Stmt} (hs : s ∈ vkStepsT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
-
-theorem mem_vkT_open {s : Stmt} (hs : s ∈ vkOpenT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))
+    (List.mem_append_left _ (List.mem_append_right _ hs)))))
 
 theorem mem_vkT_sl {s : Stmt} (hs : s ∈ slSec) : s ∈ vkT := by
   unfold vkT
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))
+
+/-- The challenge of the slices' last permutation. -/
+abbrev slChT : List Stmt := challengeT (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13)
+
+theorem mem_vkT_ch {s : Stmt} (hs : s ∈ slChT) : s ∈ vkT := by
+  unfold vkT
   exact List.mem_append_left _ (List.mem_append_right _ hs)
+
+theorem noPin_ch {s : Stmt} (hs : s ∈ slChT) : pinB s = false := by
+  simp only [slChT, challengeT, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl <;> rfl
 
 theorem mem_vkT_fin {s : Stmt} (hs : s ∈ vkFinT) : s ∈ vkT := by
   unfold vkT
@@ -72,9 +70,6 @@ private theorem noPin_of {s : Stmt} (hs : s ∈ vkFirstT ⧺ vkStepsT ⧺ slSec 
 
 theorem noPin_first {s : Stmt} (hs : s ∈ vkFirstT) : pinB s = false :=
   noPin_of (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hs)))
-
-theorem noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false :=
-  noPin_of (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
 
 theorem noPin_sl {s : Stmt} (hs : s ∈ slSec) : pinB s = false :=
   noPin_of (List.mem_append_left _ (List.mem_append_right _ hs))
@@ -94,7 +89,7 @@ theorem cw0_length (h : D.Ok) (rhoE wtsE : ℕ) : (D.cw0 rhoE wtsE).length = 22 
 
 /-- The first claim's record, at the claims' buffer's start. -/
 theorem ct_cw0 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {j : ℕ} (hj : j < 22) :
-    LoadHolds rd (ptr (D.b84 fs fp)) j ((D.cw0 A.rhoE A.wtsE).getD j 0) := by
+    LoadHolds rd (ptr (D.b92 fs fp)) j ((D.cw0 A.rhoE A.wtsE).getD j 0) := by
   have hC := ct_b84 hc
   rw [List.take_of_length_le (by rw [claims_len h]), claims] at hC
   have := ClaimLay.getD_load hC (k := j) (by rw [List.length_append, cw0_length h]; omega)
@@ -132,40 +127,40 @@ theorem c0_value : D.c0.value = D.committed + challengeOf D.s0.perm * D.outv := 
 
 /-- **The head and the first claim's record on the layout**, and the values they give. -/
 theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    D.σA fs cert rd A fp outs (.n 12) = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) 63 ∧
-    RunOf (D.σA fs cert rd A fp outs) (vRun 68 13) D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 81) = D.committed ∧
-    D.σA fs cert rd A fp outs (.n 57) = ptr (A.rhoE + D.τ) ∧
-    D.σA fs cert rd A fp outs (.n 161) = 1 + challengeOf D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 162) = challengeOf D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 53) = gen ^ (5 * D.ny) ∧
+    D.σA fs cert rd A fp outs (.n 11) = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) 62 ∧
+    RunOf (D.σA fs cert rd A fp outs) (vRun 67 13) D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n 83) = D.committed ∧
+    D.σA fs cert rd A fp outs (.n 56) = ptr (A.rhoE + D.τ) ∧
+    D.σA fs cert rd A fp outs (.n 169) = 1 + challengeOf D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n 170) = challengeOf D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n 52) = gen ^ (5 * D.ny) ∧
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) (vkHeadT ⧺ vkFirstT) next kret := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hchL := h.2.2.1
-  obtain ⟨p0, p1, p2, p3, p4, -, p6, -, -, -, -⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
+  obtain ⟨p0, p1, p2, p3, p4, -, p6, -, -, -⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
     (A := A) (fp := fp) (outs := outs)
   have gd : ∀ s ∈ vkT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦ σA_good hs hp
-  have e84 := ct_σ84 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-  have e88 := ct_σ88 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e92 := ct_σ84 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e96 := ct_σ88 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
   set σ := D.σA fs cert rd A fp outs with hσd
   -- the bits of `y`
-  have hbits : ∀ j < 5, σ (.n (15 + j)) = bitE ((D.τ - 3).testBit j) := by
+  have hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((D.τ - 3).testBit j) := by
     intro j hj
     have hgb : GoodS rd vkSt (D.w fs cert fp outs) σ
-        (.atom (.hint (.bitsExp (.n 14) 5 (.stack [.n 15, .n 16, .n 17, .n 18, .n 19])))) :=
+        (.atom (.hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18])))) :=
       gd _ (mem_vkT_head (by simp [vkHeadT, vkBitsT])) rfl
-    have e := hgb (.n (15 + j)) (by interval_cases j <;> simp)
+    have e := hgb (.n (14 + j)) (by interval_cases j <;> simp)
     rw [e]
     exact w_bits hj
   -- the head
   have hcur : LoadHolds rd (σ (.n 1)) 0 D.committed := by
     rw [p1]; simpa [xs] using ct_cur hc 0 (by simp [xs])
-  obtain ⟨h12, -, -, -, h57, hpad, hrun, h68, h81, -, H⟩ := vkHead_complete (C := fun _ _ _ ↦ True)
+  obtain ⟨h11, -, -, -, h56, hpad, hrun, h82, h83, -, H⟩ := vkHead_complete (C := fun _ _ _ ↦ True)
     (fun s hs hp ↦ gd s (mem_vkT_head hs) hp) hτ1 hτ2 p2 hbits (S0 := D.S)
-    (by rw [p0]; exact ptrAt_of_readsAt (ct_fs hc)) hcur
+    (by rw [p0]; exact ptrAt_of_reads (ct_fs hc)) hcur
   -- `rho` and the segment's challenge at `rho·g^τ`
   have hRl : (D.chis.take D.τ).length = D.τ := by simp; omega
   obtain ⟨hRA, hRB⟩ := readsAt_append.mp (ct_rho hc)
@@ -173,8 +168,8 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have := hRB 0 (by simp [Fs.squeezeN])
     rw [hRl, ptr_mul_gen_pow] at this
     simpa [Fs.squeezeN, Fs.squeeze] using this
-  have e57 : σ (.n 57) = ptr (A.rhoE + D.τ) := by rw [h57, p3, ptr_mul_gen_pow]
-  have l68 : LoadHolds rd (σ (.n 57)) 0 (σ (.n 68)) := by rw [e57, h68]; exact hseg
+  have e56 : σ (.n 56) = ptr (A.rhoE + D.τ) := by rw [h56, p3, ptr_mul_gen_pow]
+  have l82 : LoadHolds rd (σ (.n 56)) 0 (σ (.n 82)) := by rw [e56, h82]; exact hseg
   -- the first record
   have hrs4 : (D.inst.take 4).length = 4 := inst4 h
   have hrs : ∀ t < 4, LoadHolds rd (σ (.n 3)) t ((D.inst.take 4).getD t 0) := fun t ht ↦ by
@@ -182,7 +177,7 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have := hRA t (by omega)
     simpa [inst, List.getElem_take] using this
   have htab : ∀ t, 1 ≤ t → t ≤ 4 → ∀ i < 2 ^ t,
-      LoadHolds rd (σ (.n 88)) (2 ^ t - 2 + i) ((eqKernel ((D.inst.take 4).take t)).getD i 0) := by
+      LoadHolds rd (σ (.n 96)) (2 ^ t - 2 + i) ((eqKernel ((D.inst.take 4).take t)).getD i 0) := by
     intro t ht1 ht4 i hi
     have hT := ct_b88 hc
     rw [List.take_of_length_le (by rw [vkEqTab_len h])] at hT
@@ -194,36 +189,36 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
         calc 2 = 2 ^ 1 := by norm_num
           _ ≤ 2 ^ t := Nat.pow_le_pow_right (by norm_num) ht1
       omega
-    rw [e88, ← vkEqTab_getD hrs4 ht1 ht4 hi]
+    rw [e96, ← vkEqTab_getD hrs4 ht1 ht4 hi]
     exact ClaimLay.getD_load hT (by rw [vkEqTab_len h]; exact hlt)
   have hmuL := c0_mu h
-  obtain ⟨h161, h162, HF⟩ := vkFirst_complete (C := fun _ _ _ ↦ True)
+  obtain ⟨h169, h170, HF⟩ := vkFirst_complete (C := fun _ _ _ ↦ True)
     (fun s hs ↦ gd s (mem_vkT_first hs) (noPin_first hs)) hrs4 hrs (r0 := challengeOf D.s0.perm)
-    (by rw [e57]; exact hseg) htab
-    (by rw [e84, h81, p6]; simpa [cw0, ← c0_value] using ct_cw0 h hc (j := 0) (by norm_num))
-    (by rw [e84]; simpa [cw0, c0, keccakFirstClaim, sumE_eqKernel] using ct_cw0 h hc (j := 1) (by norm_num))
-    (by rw [e84, p3, ptr_mul_gen_pow]; simpa [cw0] using ct_cw0 h hc (j := 2) (by norm_num))
-    (by rw [e84, p4]; simpa [cw0] using ct_cw0 h hc (j := 3) (by norm_num))
+    (by rw [e56]; exact hseg) htab
+    (by rw [e92, h83, p6]; simpa [cw0, ← c0_value] using ct_cw0 h hc (j := 0) (by norm_num))
+    (by rw [e92]; simpa [cw0, c0, keccakFirstClaim, sumE_eqKernel] using ct_cw0 h hc (j := 1) (by norm_num))
+    (by rw [e92, p3, ptr_mul_gen_pow]; simpa [cw0] using ct_cw0 h hc (j := 2) (by norm_num))
+    (by rw [e92, p4]; simpa [cw0] using ct_cw0 h hc (j := 3) (by norm_num))
     (fun i hi ↦ by
-      rw [e84]
+      rw [e92]
       have := ct_cw0 h hc (j := 6 + i) (by omega)
       rwa [cw0, List.getD_append_right _ _ _ _ (by simp), show 6 + i - [D.c0.value, sumE D.c0.mu,
         ptr (A.rhoE + 4), ptr A.wtsE, 0, 0].length = i by simp] at this)
   -- the opening's records' size
   have g' : ∀ a, Stmt.atom a ∈ vkRoundsT → pinB (.atom a) = false → Good rd vkSt (D.w fs cert fp outs) σ a :=
     fun a ha hp ↦ gd _ (mem_vkT_head (List.mem_append_left _ (List.mem_append_right _ ha))) hp
-  have c49 : σ (.n 49) = word 2 0 := g' (.const (.n 49) _) (by simp [vkRoundsT]) rfl
-  have m50 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 50) (.n 12) (.n 49)) (by simp [vkRoundsT]) rfl)
+  have c48 : σ (.n 48) = word 2 0 := g' (.const (.n 48) _) (by simp [vkRoundsT]) rfl
+  have m49 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 49) (.n 11) (.n 48)) (by simp [vkRoundsT]) rfl)
+  have m50 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 50) (.n 49) (.n 49)) (by simp [vkRoundsT]) rfl)
   have m51 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 51) (.n 50) (.n 50)) (by simp [vkRoundsT]) rfl)
-  have m52 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 52) (.n 51) (.n 51)) (by simp [vkRoundsT]) rfl)
-  have m53 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 53) (.n 52) (.n 50)) (by simp [vkRoundsT]) rfl)
-  have e50 : σ (.n 50) = gen ^ D.ny := by
-    rw [m50, h12, c49, word_gen, ← pow_succ, show D.τ - 4 + 1 = D.ny by simp only [ny]; omega]
-  have e53 : σ (.n 53) = gen ^ (5 * D.ny) := by
-    rw [m53, m52, m51, e50]; ring
-  refine ⟨h12, hpad, hrun, h81, e57, h161, h162, e53, fun hn ↦ ?_⟩
+  have m52 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 52) (.n 51) (.n 49)) (by simp [vkRoundsT]) rfl)
+  have e49 : σ (.n 49) = gen ^ D.ny := by
+    rw [m49, h11, c48, word_gen, ← pow_succ, show D.τ - 4 + 1 = D.ny by simp only [ny]; omega]
+  have e52 : σ (.n 52) = gen ^ (5 * D.ny) := by
+    rw [m52, m51, m50, e49]; ring
+  refine ⟨h11, hpad, hrun, h83, e56, h169, h170, e52, fun hn ↦ ?_⟩
   rw [holdsList_append]
-  exact H l68 (HF hn)
+  exact H l82 (HF hn)
 
 end VkData
 

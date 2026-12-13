@@ -27,7 +27,7 @@ import Mathlib.Tactic.Ring
 
 `gl_cursS`: at `gkr_layer__L{p}_L{o}`'s values `σ`, its body holding, `x_m = g^m`, `x_j = g^(4m + p)`,
 `start_g = g^(2 - o)` and the slot of `L = 2(4m + p) + 2 - o` holding the cursor `cur` at `1`: the slot's
-cursor it loads (`s4#0`) is `cur`, round record `i ≤ m` past `head` holds `cur·g^(8p + 32i)` at `1`, and its
+cursor it loads (`layer_cur`) is `cur`, round record `i ≤ m` past `head` holds `cur·g^(8p + 32i)` at `1`, and its
 last record's cursor (`tcur`) is `cur·g^(8p + 32m)`. From its atoms (`glHeadAtoms`, `glTailAtoms`) and its
 relation (`ResGkrS.gl_cursR`), the body returning nothing (`gl_rets`).
 -/
@@ -60,7 +60,7 @@ def glTail : ℕ → ℕ → ℕ × ℕ × ℕ × ℕ
   | _, _ => (val% «gkr_layer__L3_L1» "rd_last~0", val% «gkr_layer__L3_L1» "rd_last~1",
       val% «gkr_layer__L3_L1» "rd_last", val% «gkr_layer__L3_L1» "tcur")
 
-/-- The slot's atoms: `x_layer = x_j^2·start_g`, `layer = layers·x_layer^6`, its cursor `s4#0` at `1`, its
+/-- The slot's atoms: `x_layer = x_j^2·start_g`, `layer = layers·x_layer^6`, its cursor `layer_cur` at `1`, its
 round position at `5`, `head = rounds·round_pos`. -/
 def glHeadAtoms : List Atom :=
   [.mul (.n (valf% «gkr_layer» "x_layer~0")) (.n (valf% «gkr_layer» "x_j")) (.n (valf% «gkr_layer» "x_j")),
@@ -69,7 +69,7 @@ def glHeadAtoms : List Atom :=
     .mul (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "layer~0")) (.n (valf% «gkr_layer» "x_layer")),
     .mul (.n (valf% «gkr_layer» "layer~2")) (.n (valf% «gkr_layer» "layer~1")) (.n (valf% «gkr_layer» "layer~1")),
     .mul (.n (valf% «gkr_layer» "layer")) (.n (valf% «gkr_layer» "layers")) (.n (valf% «gkr_layer» "layer~2")),
-    .load (.n (valf% «gkr_layer» "s4#0")) (.n (valf% «gkr_layer» "layer")) 1,
+    .load (.n (valf% «gkr_layer» "layer_cur")) (.n (valf% «gkr_layer» "layer")) 1,
     .load (.n (valf% «gkr_layer» "round_pos")) (.n (valf% «gkr_layer» "layer")) 5,
     .mul (.n (valf% «gkr_layer» "head")) (.n (valf% «gkr_layer» "rounds")) (.n (valf% «gkr_layer» "round_pos"))]
 
@@ -121,7 +121,7 @@ theorem gl_cursS {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {rd : Read
     (h3 : σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m) (h4 : σ (.n (valf% «gkr_layer» "x_j")) = gen ^ (4 * m + p))
     (h5 : σ (.n (valf% «gkr_layer» "start_g")) = gen ^ (2 - o)) {cur : E}
     (hsl : LoadHolds rd (σ (.n (valf% «gkr_layer» "layers"))) (6 * (2 * (4 * m + p) + 2 - o) + 1) cur) :
-    σ (.n (valf% «gkr_layer» "s4#0")) = cur ∧
+    σ (.n (valf% «gkr_layer» "layer_cur")) = cur ∧
       (∀ i ≤ m, LoadHolds rd (σ (.n (valf% «gkr_layer» "head"))) (3 * i + 1) (cur * gen ^ (8 * p + 32 * i))) ∧
       σ (.n (glTail p o).2.2.2) = cur * gen ^ (8 * p + 32 * m) := by
   -- the layer's relation

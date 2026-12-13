@@ -276,8 +276,7 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).tabsW] (Returns []) p.Pa b.Ba
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.Pa b.Ba
 
 end
 end LeanVM.Guest.B1.Main

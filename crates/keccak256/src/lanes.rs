@@ -808,8 +808,8 @@ mod tests {
         for start in 0..2 * w {
             for end in start..start + 3 * w {
                 assert_eq!(
-                    first_nonce_with::<S>(&template, 4, start..end, 2, 0xf),
-                    first_nonce_with::<u64>(&template, 4, start..end, 2, 0xf),
+                    first_nonce_with::<S>(&template, 4, start..end, 3, 0xf),
+                    first_nonce_with::<u64>(&template, 4, start..end, 3, 0xf),
                     "{name} first_nonce {start}..{end}"
                 );
             }

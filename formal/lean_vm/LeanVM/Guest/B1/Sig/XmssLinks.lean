@@ -123,9 +123,6 @@ abbrev xSigner : V := .n (val% «main_loop2» "s3#3")
 /-- The window table `tabs`, `main`'s. -/
 abbrev xBb : V := .n (val% «main_loop2» "tabs")
 
-/-- The positions the elaborators below read the statements at. -/
-theorem xPP_eq : xPP = 10 ∧ xEndPos = 365 := ⟨rfl, rfl⟩
-
 /-- The map, computed at elaboration. -/
 noncomputable def xMap : Map XName := xmss_map% 10 365
 

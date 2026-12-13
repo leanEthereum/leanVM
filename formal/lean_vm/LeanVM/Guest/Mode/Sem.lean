@@ -78,7 +78,7 @@ def IdxVal (s : St) : Idx → ℕ → Prop
 /-- A known word's meaning. -/
 def ValOk (s : St) : Val → E → Prop
   | .m x, v => MonoVal s x v
-  | .imm k0 k1, v => v = OffsetInstruction.immediateWord k0 k1
+  | .imm k0 k1 k2, v => v = OffsetInstruction.immediateWord k0 k1 k2
   | .tab x d, v => ∃ u c, MonoVal s ⟨0, d, [(x, 1)]⟩ u ∧ Names u c ∧ s.mem.get c = some v
 
 /-- The heap cell `k` names holds a word `x` means. -/
@@ -317,7 +317,7 @@ theorem MonoVal.own {s : St} (d : ℕ) : MonoVal s (.own d) (ofK (g ^ (s.fp + d)
 
 theorem MonoVal.one' {s : St} : MonoVal s .one 1 := ⟨1, rfl, by simp [Mono.one]⟩
 
-theorem limb_mul_ofK (x : E) (a : K) (l : Fin 2) : (x * ofK a).limb l = x.limb l * a := by
+theorem limb_mul_ofK (x : E) (a : K) (l : Fin 3) : (x * ofK a).limb l = x.limb l * a := by
   rw [← ofLimbs_limb x, ofK_eq_ofLimbs, mul_limbs]
   fin_cases l <;> simp [ofLimbs_limb]
 

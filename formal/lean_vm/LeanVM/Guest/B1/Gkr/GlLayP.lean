@@ -20,7 +20,7 @@ import LeanVM.KernelRfl
 loop (`glCI p`, on `glArgsV p`), `glLA2 p o` and the return. Past the prefix its values sit
 `glDA p` (the call and the last record's pointers) or `glDB p` (the tail) on from `p = 0`'s. Its
 two runs: the state after the head rounds (`glHR p`, its address `glHA p`, stored in the head
-record) and the step's last state (`glNA p o - 13`, its address `glNA p o`, stored in the next slot).
+record) and the step's last state (`glNA p o - 16`, its address `glNA p o`, stored in the next slot).
 `glNeed p o` (`glNeedC p o ++ glNeedT p`): the atoms the pointers and the call come from;
 `glLoadOk p o`: the classes of its loads, each through one of the pointers.
 -/
@@ -75,42 +75,42 @@ theorem glLayer_find {p o : ℕ} (hp : p < 4) (ho : o < 2) :
 /-! ## Value numbers -/
 
 /-- The call's and the last record's values sit `glDA p` on from `p = 0`'s. -/
-def glDA (p : ℕ) : ℕ := if p = 0 then 0 else 78 * p + 4
+def glDA (p : ℕ) : ℕ := if p = 0 then 0 else 132 * p + 4
 
 /-- The tail's values sit `glDB p` on from `p = 0`'s. -/
-def glDB (p : ℕ) : ℕ := if p = 0 then 0 else 78 * p + 6
+def glDB (p : ℕ) : ℕ := if p = 0 then 0 else 132 * p + 6
 
 /-- The head run's address. -/
-def glHA (p : ℕ) : ℕ := 58 + 78 * p
+def glHA (p : ℕ) : ℕ := 59 + 132 * p
 
 /-- The head run's first value: the combiner's output, or the last head round's. -/
-def glHR (p : ℕ) : ℕ := if p = 0 then 27 else 31 + 78 * p
+def glHR (p : ℕ) : ℕ := if p = 0 then 24 else 29 + 132 * p
 
 /-- The next slot's run's address. -/
-def glNA (p o : ℕ) : ℕ := 276 + glDB p - 38 * o
+def glNA (p o : ℕ) : ℕ := 409 + glDB p - 65 * o
 
 /-- The loop's guard. -/
-def glCI (p : ℕ) : ℕ := if p = 0 then 60 else 62 + 78 * p
+def glCI (p : ℕ) : ℕ := if p = 0 then 61 else 63 + 132 * p
 
-/-- The loop's arguments `[1, x_m, head, qrow, nqrow, tabs]`. -/
+/-- The loop's arguments `[1, x_m, head, qrow, nqrow]`. -/
 def glArgsV (p : ℕ) : List V :=
-  if p = 0 then [.n 61, .n 3, .n 53, .n 52, .n 63, .n 7]
-  else [.n (63 + 78 * p), .n 3, .n 53, .n (65 + 78 * p), .n (67 + 78 * p), .n 7]
+  if p = 0 then [.n 62, .n 3, .n 54, .n 53, .n 64]
+  else [.n (64 + 132 * p), .n 3, .n 54, .n (66 + 132 * p), .n (68 + 132 * p)]
 
 /-- The last record `head·x_m^3`. -/
-def glRdL (p : ℕ) : ℕ := 66 + glDA p
+def glRdL (p : ℕ) : ℕ := 67 + glDA p
 
 /-- The tail's eq factors' row `qrow·x_m^8`. -/
-def glTpt (p : ℕ) : ℕ := 70 + glDB p
+def glTpt (p : ℕ) : ℕ := 71 + glDB p
 
 /-- The tail's challenges' row `nqrow·x_m^8`. -/
-def glNtpt (p : ℕ) : ℕ := 73 + glDB p
+def glNtpt (p : ℕ) : ℕ := 74 + glDB p
 
 /-- The last record's pointer. -/
-def glTT (p : ℕ) : ℕ := 74 + glDB p
+def glTT (p : ℕ) : ℕ := 75 + glDB p
 
 /-- The last record's cursor. -/
-def glTCur (p : ℕ) : ℕ := 75 + glDB p
+def glTCur (p : ℕ) : ℕ := 76 + glDB p
 
 /-! ## The body -/
 
@@ -118,7 +118,7 @@ def glTCur (p : ℕ) : ℕ := 75 + glDB p
 noncomputable def glLB (p o : ℕ) : List Stmt := (glLayerFn p o).body.dropLast
 
 /-- The index of the loop's call. -/
-def glCallIdx (p : ℕ) : ℕ := if p = 0 then 46 else 50 + 56 * p
+def glCallIdx (p : ℕ) : ℕ := if p = 0 then 49 else 53 + 118 * p
 
 /-- The atoms before the loop's call. -/
 noncomputable def glLA1 (p o : ℕ) : List Stmt := (glLB p o).take (glCallIdx p)
@@ -137,11 +137,11 @@ theorem glLayer_body {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLayerFn p o).body = (glLA1 p o ++ [glCallS p o] ++ glLA2 p o) ++ [.ret []] :=
   stmtsEqb_sound (glLayer_bodyB p hp o ho)
 
-private theorem glLayer_paramsB : ∀ p < 4, ∀ o < 2, (glLayerFn p o).params = (List.range 9).map V.n := by
+private theorem glLayer_paramsB : ∀ p < 4, ∀ o < 2, (glLayerFn p o).params = (List.range 7).map V.n := by
   decide +kernel
 
 theorem glLayer_params {p o : ℕ} (hp : p < 4) (ho : o < 2) :
-    (glLayerFn p o).params = (List.range 9).map V.n :=
+    (glLayerFn p o).params = (List.range 7).map V.n :=
   glLayer_paramsB p hp o ho
 
 private theorem glLayer_loopB : ∀ p < 4, ∀ o < 2, coreProgram.loop (glLayerName p o) = false := by
@@ -172,14 +172,14 @@ theorem glLA2_atoms {p o : ℕ} (hp : p < 4) (ho : o < 2) : AllAtoms (glLA2 p o)
 /-- The body's frame runs, `HeapBuf`s and branches' loads. -/
 private theorem glLayer_shapeB : ∀ p < 4, ∀ o < 2,
     (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Main.Stmt.addrS =
-        [(.n (glHA p), .n (glHR p)), (.n (glNA p o), .n (glNA p o - 13))] ∧
+        [(.n (glHA p), .n (glHR p)), (.n (glNA p o), .n (glNA p o - 16))] ∧
       (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Main.Stmt.allocSz = [] ∧
       (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all noLoadIte = true := by
   decide +kernel
 
 theorem glLayer_addrS {p o : ℕ} (hp : p < 4) (ho : o < 2) :
     (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).filterMap Main.Stmt.addrS =
-      [(.n (glHA p), .n (glHR p)), (.n (glNA p o), .n (glNA p o - 13))] :=
+      [(.n (glHA p), .n (glHR p)), (.n (glNA p o), .n (glNA p o - 16))] :=
   (glLayer_shapeB p hp o ho).1
 
 theorem glLayer_allocSz {p o : ℕ} (hp : p < 4) (ho : o < 2) :
@@ -194,41 +194,41 @@ theorem glLayer_noLoadIte {p o : ℕ} (hp : p < 4) (ho : o < 2) :
 
 /-- The atoms of the layer's pointers and runs. -/
 def glNeedC (p o : ℕ) : List Atom :=
-  [.mul (.n 9) (.n 4) (.n 4), .mul (.n 10) (.n 9) (.n 5), .mul (.n 11) (.n 10) (.n 10),
-    .mul (.n 12) (.n 11) (.n 10), .mul (.n 13) (.n 12) (.n 12), .mul (.n 14) (.n 0) (.n 13),
-    .load (.n 15) (.n 14) 0, .load (.n 16) (.n 14) 1, .load (.n 43) (.n 14) 5,
-    .const (.n 44) (word 2 0), .mul (.n 45) (.n 4) (.n 44), .mul (.n 46) (.n 45) (.n 45),
-    .mul (.n 47) (.n 46) (.n 46), .mul (.n 48) (.n 47) (.n 45), .mul (.n 49) (.n 48) (.n 48),
-    .mul (.n 50) (.n 49) (.n 49), .mul (.n 51) (.n 50) (.n 50), .mul (.n 52) (.n 2) (.n 51),
-    .mul (.n 53) (.n 1) (.n 43), .frameAddr (.n (glHA p)) (vRun (glHR p) 13),
-    .load (.n (glHA p)) (.n 53) 0, .frameAddr (.n (glNA p o)) (vRun (glNA p o - 13) 13),
-    .load (.n (glNA p o)) (.n 14) 12, .load (.n (glTT p)) (.n (glRdL p)) 0,
+  [.mul (.n 7) (.n 4) (.n 4), .mul (.n 8) (.n 7) (.n 5), .mul (.n 9) (.n 8) (.n 8),
+    .mul (.n 10) (.n 9) (.n 8), .mul (.n 11) (.n 10) (.n 10), .mul (.n 12) (.n 0) (.n 11),
+    .load (.n 13) (.n 12) 0, .load (.n 40) (.n 12) 1, .load (.n 44) (.n 12) 5,
+    .const (.n 45) (word 2 0), .mul (.n 46) (.n 4) (.n 45), .mul (.n 47) (.n 46) (.n 46),
+    .mul (.n 48) (.n 47) (.n 47), .mul (.n 49) (.n 48) (.n 46), .mul (.n 50) (.n 49) (.n 49),
+    .mul (.n 51) (.n 50) (.n 50), .mul (.n 52) (.n 51) (.n 51), .mul (.n 53) (.n 2) (.n 52),
+    .mul (.n 54) (.n 1) (.n 44), .frameAddr (.n (glHA p)) (vRun (glHR p) 13),
+    .load (.n (glHA p)) (.n 54) 0, .frameAddr (.n (glNA p o)) (vRun (glNA p o - 16) 13),
+    .load (.n (glNA p o)) (.n 12) 12, .load (.n (glTT p)) (.n (glRdL p)) 0,
     .load (.n (glTCur p)) (.n (glRdL p)) 1]
 
 /-- The atoms of the call's guard and arguments and of the tail's pointers. -/
 def glNeedT (p : ℕ) : List Atom :=
   if p = 0 then
-    [.const (.n 59) (word 1 0), .add (.n 60) (.n 59) (.n 3), .const (.n 61) (word 1 0),
-      .const (.n 62) (word (2 ^ 42) 0), .mul (.n 63) (.n 52) (.n 62), .mul (.n 64) (.n 3) (.n 3),
-      .mul (.n 65) (.n 64) (.n 3), .mul (.n 66) (.n 53) (.n 65), .mul (.n 67) (.n 3) (.n 3),
-      .mul (.n 68) (.n 67) (.n 67), .mul (.n 69) (.n 68) (.n 68), .mul (.n 70) (.n 52) (.n 69),
-      .const (.n 71) (word (2 ^ 42) 0), .mul (.n 72) (.n 52) (.n 71), .mul (.n 73) (.n 72) (.n 69)]
+    [.const (.n 60) (word 1 0), .add (.n 61) (.n 60) (.n 3), .const (.n 62) (word 1 0),
+      .const (.n 63) (word (2 ^ 42) 0), .mul (.n 64) (.n 53) (.n 63), .mul (.n 65) (.n 3) (.n 3),
+      .mul (.n 66) (.n 65) (.n 3), .mul (.n 67) (.n 54) (.n 66), .mul (.n 68) (.n 3) (.n 3),
+      .mul (.n 69) (.n 68) (.n 68), .mul (.n 70) (.n 69) (.n 69), .mul (.n 71) (.n 53) (.n 70),
+      .const (.n 72) (word (2 ^ 42) 0), .mul (.n 73) (.n 53) (.n 72), .mul (.n 74) (.n 73) (.n 70)]
   else
-    [.const (.n (61 + 78 * p)) (word 1 0), .add (.n (62 + 78 * p)) (.n (61 + 78 * p)) (.n 3),
-      .const (.n (63 + 78 * p)) (word 1 0), .const (.n (64 + 78 * p)) (word (2 ^ (2 * p)) 0),
-      .mul (.n (65 + 78 * p)) (.n 52) (.n (64 + 78 * p)),
-      .const (.n (66 + 78 * p)) (word (2 ^ (42 + 2 * p)) 0),
-      .mul (.n (67 + 78 * p)) (.n 52) (.n (66 + 78 * p)),
-      .mul (.n (68 + 78 * p)) (.n 3) (.n 3), .mul (.n (69 + 78 * p)) (.n (68 + 78 * p)) (.n 3),
-      .mul (.n (70 + 78 * p)) (.n 53) (.n (69 + 78 * p)), .mul (.n (71 + 78 * p)) (.n 3) (.n 3),
-      .mul (.n (72 + 78 * p)) (.n (71 + 78 * p)) (.n (71 + 78 * p)),
-      .mul (.n (73 + 78 * p)) (.n (72 + 78 * p)) (.n (72 + 78 * p)),
-      .const (.n (74 + 78 * p)) (word (2 ^ (2 * p)) 0),
-      .mul (.n (75 + 78 * p)) (.n 52) (.n (74 + 78 * p)),
-      .mul (.n (76 + 78 * p)) (.n (75 + 78 * p)) (.n (73 + 78 * p)),
-      .const (.n (77 + 78 * p)) (word (2 ^ (42 + 2 * p)) 0),
-      .mul (.n (78 + 78 * p)) (.n 52) (.n (77 + 78 * p)),
-      .mul (.n (79 + 78 * p)) (.n (78 + 78 * p)) (.n (73 + 78 * p))]
+    [.const (.n (62 + 132 * p)) (word 1 0), .add (.n (63 + 132 * p)) (.n (62 + 132 * p)) (.n 3),
+      .const (.n (64 + 132 * p)) (word 1 0), .const (.n (65 + 132 * p)) (word (2 ^ (2 * p)) 0),
+      .mul (.n (66 + 132 * p)) (.n 53) (.n (65 + 132 * p)),
+      .const (.n (67 + 132 * p)) (word (2 ^ (42 + 2 * p)) 0),
+      .mul (.n (68 + 132 * p)) (.n 53) (.n (67 + 132 * p)),
+      .mul (.n (69 + 132 * p)) (.n 3) (.n 3), .mul (.n (70 + 132 * p)) (.n (69 + 132 * p)) (.n 3),
+      .mul (.n (71 + 132 * p)) (.n 54) (.n (70 + 132 * p)), .mul (.n (72 + 132 * p)) (.n 3) (.n 3),
+      .mul (.n (73 + 132 * p)) (.n (72 + 132 * p)) (.n (72 + 132 * p)),
+      .mul (.n (74 + 132 * p)) (.n (73 + 132 * p)) (.n (73 + 132 * p)),
+      .const (.n (75 + 132 * p)) (word (2 ^ (2 * p)) 0),
+      .mul (.n (76 + 132 * p)) (.n 53) (.n (75 + 132 * p)),
+      .mul (.n (77 + 132 * p)) (.n (76 + 132 * p)) (.n (74 + 132 * p)),
+      .const (.n (78 + 132 * p)) (word (2 ^ (42 + 2 * p)) 0),
+      .mul (.n (79 + 132 * p)) (.n 53) (.n (78 + 132 * p)),
+      .mul (.n (80 + 132 * p)) (.n (79 + 132 * p)) (.n (74 + 132 * p))]
 
 /-- The atoms the pointers, the runs and the call come from. -/
 def glNeed (p o : ℕ) : List Atom := glNeedC p o ++ glNeedT p
@@ -244,15 +244,15 @@ theorem glNeed_mem {p o : ℕ} (hp : p < 4) (ho : o < 2) {a : Atom} (ha : a ∈ 
 
 /-! ## The loads -/
 
-/-- The layer's loads: the slots (`14`), the input state's capacity (`15`), the head's words
-(`16`), the point row and the next row's cells (`52`), the head record (`53`), the last record,
+/-- The layer's loads: the slots (`12`), the input state's capacity (`13`), the head's words
+(`40`), the point row and the next row's cells (`53`), the head record (`54`), the last record,
 its run's capacity and the tail's words, eq factors and challenges' cells (and the pad). -/
 def glLoadOk (p o : ℕ) (q : V × ℕ) : Bool :=
-  (decide (q.1 = .n 14) && (decide (q.2 < 6) || decide (12 ≤ q.2) && decide (q.2 < 18))) ||
-    (decide (q.1 = .n 15) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
-    (decide (q.1 = .n 16) && decide (q.2 < 8 * p)) ||
-    (decide (q.1 = .n 52) && (decide (q.2 < 2 * p) || decide (40 ≤ q.2) && decide (q.2 < 42 + 2 * p))) ||
-    (decide (q.1 = .n 53) && decide (q.2 < 3)) ||
+  (decide (q.1 = .n 12) && (decide (q.2 < 6) || decide (12 ≤ q.2) && decide (q.2 < 18))) ||
+    (decide (q.1 = .n 13) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
+    (decide (q.1 = .n 40) && decide (q.2 < 8 * p)) ||
+    (decide (q.1 = .n 53) && (decide (q.2 < 2 * p) || decide (40 ≤ q.2) && decide (q.2 < 42 + 2 * p))) ||
+    (decide (q.1 = .n 54) && decide (q.2 < 3)) ||
     (decide (q.1 = .n (glRdL p)) && decide (q.2 < 3)) ||
     (decide (q.1 = .n (glTT p)) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
     (decide (q.1 = .n (glTCur p)) && decide (q.2 < 4 * (2 - o) + 12)) ||

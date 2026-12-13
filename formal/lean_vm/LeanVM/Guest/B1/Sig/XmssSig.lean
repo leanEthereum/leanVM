@@ -60,7 +60,7 @@ noncomputable def xChainValue (ρ : XName → E) (i : ℕ) : List UInt8 :=
 /-- The randomizer's bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in
 the exponent. -/
 noncomputable def xRandBytes (ρ : XName → E) : List UInt8 :=
-  (ρ (.rand 0)).toBytes ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
+  (Value.Keccak.cellBytes (ρ (.rand 0))) ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
 
 /-- **The signature the check reads**, from its names. -/
 noncomputable def xSigOf (ρ : XName → E) : LeanXmss.SignatureFields :=

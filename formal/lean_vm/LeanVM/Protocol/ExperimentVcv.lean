@@ -76,7 +76,7 @@ def BreaksKnowledgeSoundnessVcv (extractor : StraightLineExtractorVcv)
 
 /-- The knowledge-soundness bound in `ℝ≥0∞` (`knowledgeSoundnessBound`'s). -/
 noncomputable def knowledgeSoundnessBoundVcv (Q : ℕ) : ℝ≥0∞ :=
-  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255
 
 /-- **Knowledge soundness in the random-permutation model**, in VCVio
 (`KnowledgeSoundness`'s). -/
@@ -100,7 +100,7 @@ noncomputable def completenessExperimentVcv (adversary : CompletenessAdversaryVc
     let choice ← adversary
     let accepted ← proveAndVerify queryPermutation choice.program choice.input
       (Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
-        (2 ^ 35))
+        (2 ^ 25))
     return (choice, accepted)
 
 /-- The completeness bound in `ℝ≥0∞` (`completenessBound`'s). -/

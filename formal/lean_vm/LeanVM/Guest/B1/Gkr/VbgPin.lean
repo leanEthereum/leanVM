@@ -105,12 +105,12 @@ noncomputable def vbgFnW : Fn :=
 
 /-- The rest, its values pinned: `n_four`, `rem_g`, the radix-four layers, the last slot, the
 point's copy and the values' buffer. -/
-def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.np = p.bnd * gmu ∧ LoadHolds rd p.np 0 p.nfour ∧ p.rp2 = p.rem * gmu ∧
   LoadHolds rd p.rp2 0 p.remg ∧
   (∃ j, p.oddg = ofK (addressOfIndex j) ∧ ∃ (_ : j < 2),
     Cl [glsName 0, glsName 1][j]
-      [p.layers, p.rounds, p.pts, p.nfour, p.remg, p.start, gmu, tabs, stream] [p.done]) ∧
+      [p.layers, p.rounds, p.pts, p.nfour, p.remg, p.start, stream] [p.done]) ∧
   p.last = p.layers * vbgLast p.nfour p.remg p.start ∧
   ∃ x397, LoadHolds rd p.last 1 x397 ∧
   p.fpr = p.pts * pow40 (sqE (sqE p.nfour) * p.remg * gen) ∧
@@ -123,77 +123,83 @@ def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPin
 
 /-- The radix-four root layer (an even depth), from the combiner's state `C`, its values pinned,
 then the rest. -/
-def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
-  ∃ x224, LoadHolds rd cur 2 x224 ∧ ∃ x228, LoadHolds rd cur 3 x228 ∧
-  ∃ x232, LoadHolds rd cur 4 x232 ∧ ∃ x236, LoadHolds rd cur 5 x236 ∧
-  PermFrom rd fs0 (tagRate [(x224, dsObserve), (x228, dsObserve), (x232, dsObserve),
-    (x236, dsObserve)]) (some C) fun K0 ↦
-  ∃ x243, LoadHolds rd cur 6 x243 ∧ ∃ x247, LoadHolds rd cur 7 x247 ∧
-  ∃ x251, LoadHolds rd cur 8 x251 ∧ ∃ x255, LoadHolds rd cur 9 x255 ∧
-  PermFrom rd fs0 (tagRate [(x243, dsObserve), (x247, dsObserve), (x251, dsObserve),
-    (x255, dsObserve)]) (some K0) fun K1 ↦
-  ∃ x262, LoadHolds rd cur 10 x262 ∧ ∃ x266, LoadHolds rd cur 11 x266 ∧
-  ∃ x270, LoadHolds rd cur 12 x270 ∧ ∃ x274, LoadHolds rd cur 13 x274 ∧
-  x89 + cellsOfState C false 0 * (x89 + cellsOfState C false 0 * x94) +
-    (x224 * x228 * x232 * x236 + cellsOfState C false 0 * (x243 * x247 * x251 * x255 +
-      cellsOfState C false 0 * (x262 * x266 * x270 * x274 + cellsOfState C false 0 * 0))) = 0 ∧
-  PermFrom rd fs0 (tagRate [(x262, dsObserve), (x266, dsObserve), (x270, dsObserve),
-    (x274, dsObserve)]) (some K1) fun Y0 ↦
+  ∃ x224, LoadHolds rd cur 2 x224 ∧ ∃ l224, IsInK l224 ∧ IsInK l224 ∧
+  ∃ x228, LoadHolds rd cur 3 x228 ∧ ∃ l228, IsInK l228 ∧ IsInK l228 ∧
+  ∃ x232, LoadHolds rd cur 4 x232 ∧ ∃ l232, IsInK l232 ∧ IsInK l232 ∧
+  ∃ x236, LoadHolds rd cur 5 x236 ∧ ∃ l236, IsInK l236 ∧ IsInK l236 ∧
+  PermFrom rd fs0 (scalarRate [x224, x228, x232, x236] [l224, l228, l232, l236] dsObserve ++ List.replicate 0 0) (some C) fun K0 ↦
+  ∃ x243, LoadHolds rd cur 6 x243 ∧ ∃ l243, IsInK l243 ∧ IsInK l243 ∧
+  ∃ x247, LoadHolds rd cur 7 x247 ∧ ∃ l247, IsInK l247 ∧ IsInK l247 ∧
+  ∃ x251, LoadHolds rd cur 8 x251 ∧ ∃ l251, IsInK l251 ∧ IsInK l251 ∧
+  ∃ x255, LoadHolds rd cur 9 x255 ∧ ∃ l255, IsInK l255 ∧ IsInK l255 ∧
+  PermFrom rd fs0 (scalarRate [x243, x247, x251, x255] [l243, l247, l251, l255] dsObserve ++ List.replicate 0 0) (some K0) fun K1 ↦
+  ∃ x262, LoadHolds rd cur 10 x262 ∧ ∃ l262, IsInK l262 ∧ IsInK l262 ∧
+  ∃ x266, LoadHolds rd cur 11 x266 ∧ ∃ l266, IsInK l266 ∧ IsInK l266 ∧
+  ∃ x270, LoadHolds rd cur 12 x270 ∧ ∃ l270, IsInK l270 ∧ IsInK l270 ∧
+  ∃ x274, LoadHolds rd cur 13 x274 ∧ ∃ l274, IsInK l274 ∧ IsInK l274 ∧
+  x89 + chCells C * (x89 + chCells C * x94) +
+    (x224 * x228 * x232 * x236 + chCells C * (x243 * x247 * x251 * x255 +
+      chCells C * (x262 * x266 * x270 * x274 + chCells C * 0))) = 0 ∧
+  PermFrom rd fs0 (scalarRate [x262, x266, x270, x274] [l262, l266, l270, l274] dsObserve ++ List.replicate 0 0) (some K1) fun Y0 ↦
   PermFrom rd fs0 (tagRate []) (some Y0) fun Y1 ↦
-  LoadHolds rd p.pts 40 (cellsOfState Y0 false 0) ∧ LoadHolds rd p.pts 41 (cellsOfState Y1 false 0) ∧
+  LoadHolds rd p.pts 40 (chCells Y0) ∧ LoadHolds rd p.pts 41 (chCells Y1) ∧
   RetRun rd Y1 fun k ↦ LoadHolds rd p.nxt 0 k ∧ LoadHolds rd p.nxt 1 (cur * word 16384 0) ∧
-  LoadHolds rd p.nxt 2 (glVal x224 x228 x232 x236 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
-  LoadHolds rd p.nxt 3 (glVal x243 x247 x251 x255 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
-  LoadHolds rd p.nxt 4 (glVal x262 x266 x270 x274 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
+  LoadHolds rd p.nxt 2 (glVal x224 x228 x232 x236 (chCells Y0) (chCells Y1)) ∧
+  LoadHolds rd p.nxt 3 (glVal x243 x247 x251 x255 (chCells Y0) (chCells Y1)) ∧
+  LoadHolds rd p.nxt 4 (glVal x262 x266 x270 x274 (chCells Y0) (chCells Y1)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW Cl rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta stream p rets
 
 /-- The binary root layer (an odd depth), from the combiner's state `C`, its values pinned, then
 the rest. -/
-def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
-  ∃ x330, LoadHolds rd cur 2 x330 ∧ ∃ x334, LoadHolds rd cur 3 x334 ∧
-  ∃ x338, LoadHolds rd cur 4 x338 ∧ ∃ x342, LoadHolds rd cur 5 x342 ∧
-  PermFrom rd fs0 (tagRate [(x330, dsObserve), (x334, dsObserve), (x338, dsObserve),
-    (x342, dsObserve)]) (some C) fun K0 ↦
-  ∃ x349, LoadHolds rd cur 6 x349 ∧ ∃ x353, LoadHolds rd cur 7 x353 ∧
-  x89 + cellsOfState C false 0 * (x89 + cellsOfState C false 0 * x94) +
-    (x330 * x334 + cellsOfState C false 0 * (x338 * x342 + cellsOfState C false 0 * (x349 * x353 +
-      cellsOfState C false 0 * 0))) = 0 ∧
-  PermFrom rd fs0 (tagRate [(x349, dsObserve), (x353, dsObserve)]) (some K0) fun Y0 ↦
-  LoadHolds rd p.pts 40 (cellsOfState Y0 false 0) ∧ LoadHolds rd p.pts 41 0 ∧
+  ∃ x330, LoadHolds rd cur 2 x330 ∧ ∃ l330, IsInK l330 ∧ IsInK l330 ∧
+  ∃ x334, LoadHolds rd cur 3 x334 ∧ ∃ l334, IsInK l334 ∧ IsInK l334 ∧
+  ∃ x338, LoadHolds rd cur 4 x338 ∧ ∃ l338, IsInK l338 ∧ IsInK l338 ∧
+  ∃ x342, LoadHolds rd cur 5 x342 ∧ ∃ l342, IsInK l342 ∧ IsInK l342 ∧
+  PermFrom rd fs0 (scalarRate [x330, x334, x338, x342] [l330, l334, l338, l342] dsObserve ++ List.replicate 0 0) (some C) fun K0 ↦
+  ∃ x349, LoadHolds rd cur 6 x349 ∧ ∃ l349, IsInK l349 ∧ IsInK l349 ∧
+  ∃ x353, LoadHolds rd cur 7 x353 ∧ ∃ l353, IsInK l353 ∧ IsInK l353 ∧
+  x89 + chCells C * (x89 + chCells C * x94) +
+    (x330 * x334 + chCells C * (x338 * x342 + chCells C * (x349 * x353 +
+      chCells C * 0))) = 0 ∧
+  PermFrom rd fs0 (scalarRate [x349, x353] [l349, l353] dsObserve ++ List.replicate 4 0) (some K0) fun Y0 ↦
+  LoadHolds rd p.pts 40 (chCells Y0) ∧ LoadHolds rd p.pts 41 0 ∧
   RetRun rd Y0 fun k ↦ LoadHolds rd p.nxt 0 k ∧ LoadHolds rd p.nxt 1 (cur * word 256 0) ∧
-  LoadHolds rd p.nxt 2 (x330 + cellsOfState Y0 false 0 * (x330 + x334)) ∧
-  LoadHolds rd p.nxt 3 (x338 + cellsOfState Y0 false 0 * (x338 + x342)) ∧
-  LoadHolds rd p.nxt 4 (x349 + cellsOfState Y0 false 0 * (x349 + x353)) ∧
+  LoadHolds rd p.nxt 2 (x330 + chCells Y0 * (x330 + x334)) ∧
+  LoadHolds rd p.nxt 3 (x338 + chCells Y0 * (x338 + x342)) ∧
+  LoadHolds rd p.nxt 4 (x349 + chCells Y0 * (x349 + x353)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW Cl rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta stream p rets
 
 /-- **`verify_bus_gkr`'s condition, its values pinned.** -/
-def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.lsz = sqE (sqE (gmu * word 4 0) * (gmu * word 4 0)) ∧ StoresV rd (vbgSizeStores p.sizes) (
   ∃ x80 x81, LoadHolds rd gmu 0 x81 ∧ word 4294967296 0 = gmu * x80 ∧
   ∃ x82, LoadHolds rd x80 0 x82 ∧
   p.rp = p.sizes * gmu ∧ LoadHolds rd p.rp 0 p.rsz ∧
   p.pp = p.sizes * gmu ∧ LoadHolds rd p.pp 33 p.psz ∧
-  ∃ x89, LoadHolds rd cur 0 x89 ∧ ∃ x94, LoadHolds rd cur 1 x94 ∧
+  ∃ x89, LoadHolds rd cur 0 x89 ∧ ∃ l89, IsInK l89 ∧ IsInK l89 ∧
+  ∃ x94, LoadHolds rd cur 1 x94 ∧ ∃ l94, IsInK l94 ∧ IsInK l94 ∧
   ∃ x100, (x94 + 0) * x100 = 1 ∧
-  PermFrom rd fs0 (tagRate [(x89, dsObserve), (x94, dsObserve)]) none fun C ↦
+  PermFrom rd fs0 (scalarRate [x89, x94] [l89, l94] dsObserve ++ List.replicate 4 0) none fun C ↦
   LoadHolds rd p.odd 0 1 ∧ LoadHolds rd p.bnd 0 1 ∧ LoadHolds rd p.rem 0 1 ∧
   StoresV rd (vbgTabs p.odd p.bnd p.rem) (
   p.op = p.odd * gmu ∧ LoadHolds rd p.op 0 p.oddg ∧ word 4 0 = p.start * p.oddg ∧
   p.nxt = p.layers * sqE (sqE p.start * p.start) ∧ p.c223 = p.oddg + 1 ∧ IsInK p.c223 ∧
-  (p.c223 = 0 → VbgFourW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets) ∧
-  (p.c223 ≠ 0 → VbgTwoW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets)))
+  (p.c223 = 0 → VbgFourW Cl rd fs0 cur x89 x94 C gmu zeta stream p rets) ∧
+  (p.c223 ≠ 0 → VbgTwoW Cl rd fs0 cur x89 x94 C gmu zeta stream p rets)))
 
 /-- **`verify_bus_gkr`'s body, its values pinned, is its condition.** -/
-theorem vbgW_iff (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) :
-    vbgFnW.Sem Cl rd ([fs0, cur, gmu, zeta, tabs, stream] ++ p.vals) rets ↔
-      VbgW Cl rd fs0 cur gmu zeta tabs stream p rets := by
+theorem vbgW_iff (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta stream : E) (p : VbgPins) (rets : List E) :
+    vbgFnW.Sem Cl rd ([fs0, cur, gmu, zeta, stream] ++ p.vals) rets ↔
+      VbgW Cl rd fs0 cur gmu zeta stream p rets := by
   simp only [VbgPins.vals, List.cons_append, List.nil_append]
   unfold vbgFnW vbgPinVs
-  vc [word_gen, word_zero, word_one]
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
 theorem vbgPinVs_length : vbgPinVs.length = 27 := rfl

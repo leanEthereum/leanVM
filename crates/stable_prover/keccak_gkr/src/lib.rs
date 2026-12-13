@@ -26,7 +26,7 @@
 //! Step 4 runs on tables of the 1600 positions. The blocks past the last input all equal the padding block, which
 //! every pass walks once, at their summed weight.
 
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
@@ -55,9 +55,9 @@ pub use witness::{Shape, Witness, commit_states};
 /// commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
-    pub instance: Vec<F128>,
-    pub weights: Vec<F128>,
-    pub block_weights: Vec<F128>,
+    pub instance: Vec<F192>,
+    pub weights: Vec<F192>,
+    pub block_weights: Vec<F192>,
 }
 
 impl OutputClaim {
@@ -67,9 +67,9 @@ impl OutputClaim {
     pub fn of_inputs(
         shape: Shape,
         inputs: &[[u64; STATE_LANES]],
-        instance: Vec<F128>,
-        lane_point: &[F128],
-    ) -> (Self, F128) {
+        instance: Vec<F192>,
+        lane_point: &[F192],
+    ) -> (Self, F192) {
         let lanes = eq_table(lane_point);
         let permute = |mut state: [u64; STATE_LANES]| {
             primitives::hash::keccak_f(&mut state);
@@ -79,18 +79,20 @@ impl OutputClaim {
         let eq = eq_table(&instance);
         let value = parallel::fold_reduce(
             shape.n(),
-            || F128::ZERO,
+            || F192::ZERO,
             |acc, i| {
                 let output = inputs.get(i).map_or(padding, |&x| permute(x));
-                let word: F128 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
+                let word: F192 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
                 *acc += eq[i] * word;
             },
             |a, b| a + b,
         );
         let claim = Self {
             instance,
-            weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
-            block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
+            weights: (0..BITS)
+                .map(|j| lanes[j / 64] * F192::new(1 << (j % 64), 0, 0))
+                .collect(),
+            block_weights: vec![F192::ZERO; 64 << shape.slot_log()],
         };
         (claim, value)
     }
@@ -100,7 +102,7 @@ impl OutputClaim {
 /// word, as a multilinear) at `point`, sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opening {
-    pub point: Vec<F128>,
+    pub point: Vec<F192>,
 }
 
 impl Opening {
@@ -126,8 +128,6 @@ impl Witness {
             1 << shape.stack_log(),
             "the opening is a claim on the whole committed block"
         );
-        // The first claim is multilinear in the segment.
-        ps.grind(fiat_shamir::grinding_bits(shape.seg_log() as u128));
         let segment = ps.sample_vec(shape.seg_log());
         let first = first_claim(&output.instance, &segment, output.weights.clone());
         // The committed outputs' part of the first claim, its value at the instance sent.

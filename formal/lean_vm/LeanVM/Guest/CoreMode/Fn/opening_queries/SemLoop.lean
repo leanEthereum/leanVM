@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Core
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
 import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.Memory.Straight
@@ -26,10 +27,11 @@ import Mathlib.Tactic.IntervalCases
 
 An iteration at `x = g^i` of `N` (`oqLoop0T`, one path an iteration deeper) needs at entry the windows of the run
 before (`RunWinCells` at `links·x`: the cells it reads through the ghost `prev` while its tie's exponent is at least `1`,
-its `xpre` runs) and guarantees at return the folds of the queries marked `g^k`, `i ≤ k < N` (`oqTop`). Given that
-such a query with `k < i + 1` is the iteration's own (`hR`, from the level's marks, no two of them one):
+its `xpre` runs) and guarantees at return the folds of the marked queries among the top `N - i` by position
+(`oqTop`). Given that such a query is among the top `N - i - 1` or is the iteration's own (`hR`, from the counts,
+`top_split`):
 
-* `ret`: the iteration's own fold is its store's cell; a later one is the tail call's return set, the call taken;
+* `ret`: the iteration's own fold is its store's cell; a higher one is the tail call's return set, the call taken;
 * `tail`: the next iteration's run before is this one's, stored at `link[1]`: cells of its frame run (`FaS`);
 * `xpre`: a tie's arm past `0` loads through `prev`, which is so not `0`, the word at `link[0]`.
 -/
@@ -76,7 +78,7 @@ theorem tie_prev_ne_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : B1.BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) {c : ℕ}
     (hc : σ tie = ofK (addressOfIndex c)) (hc0 : c ≠ 0) (hcE : c < capE) (hpd : s.pd ≤ 24) : σ prev ≠ 0 := by
-  have hm : Stmt.match_ tie ((List.range (s.pd + 3)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0)) ∈
+  have hm : Stmt.match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0)) ∈
       oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by simp [oqWalkT]
   obtain ⟨j, hj, hx, hat⟩ := hW _ hm
   rw [List.length_map, List.length_range] at hj
@@ -89,12 +91,8 @@ theorem tie_prev_ne_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd
   · subst h1
     have := hat (.load (.n (oqTi s (oqAt A ld) pad + 9)) prev (oqRunWin s (oqNpw s))) (by simp [oqTieT])
     exact load_ne_zero hrd this
-  by_cases h2 : j = s.pd + 2
-  · subst h2
-    have := hat (.load (.n (oqW s A + 0)) prev (oqRunWin s 0)) (by simp [oqTieT])
-    exact load_ne_zero hrd this
   · have := hat (.load (.n (oqTi s (oqAt A ld) pad + 17 + 4 * (j - 2))) prev (oqRunWin s ((j - 2) / 6)))
-      (by simp [oqTieT, hc0, h1, h2])
+      (by simp [oqTieT, hc0, h1])
     exact load_ne_zero hrd this
 
 /-- **A `callIf`'s call event** is its call, taken. -/
@@ -133,8 +131,8 @@ theorem slotW_ghost {Cf : CFun} (hpar : Cf.fn.params = oqLoopParams) (hgh : Cf.H
 
 /-- **The loop's obligations deeper**, at a frame of iteration `i < N` of a level of `n` queries: for core data whose
 body is the template, whose contract is `oqLoopSem 0 pd`, whose runs exempt at entry are the run before's windows at
-its two ghost words (the run before, the tie), none at return; given that at `x = g^i` a query marked `g^k`, `i ≤ k`,
-has `i + 1 ≤ k` or is the iteration's own (`hR`). -/
+its two ghost words (the run before, the tie), none at return; given that a marked query among the top `N - i` by
+position is among the top `N - i - 1` or is the iteration's own (`hR`). -/
 theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq}
     (hpd : s.pd ≤ 24) {Cf : CFun}
     (hbody : Cf.fn.body = oqLoop0T s Cf.fn.id) (hpar : Cf.fn.params = oqLoopParams)
@@ -142,10 +140,10 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     (hxpost : Cf.xpost = []) (hgh : Cf.H.sig.ghosts = 2) (hg0 : σ (.n GB) = σ (oqPv s (oqA0 s)))
     (hg1 : σ (.n (GB + 1)) = σ (.n 12)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
-    {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
-    (hR : ∀ i, σ (.n oqX) = gen ^ i → ∀ j < n, ∀ k, i ≤ k →
-      LoadHolds rd (σ (.n oqQueries)) (qMark + j) (gen ^ k) →
-      i + 1 ≤ k ∨ σ (.n 16) = σ (.n oqQueries) * gen ^ j) :
+    {n N i : ℕ} (hN : N < 2 ^ 32) (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
+    (hNv : σ (.n oqN) = gen ^ N) (hx : σ (.n oqX) = gen ^ i) (hi : i < N)
+    (hR : ∀ j < n, Mk rd (σ (.n oqQueries)) j → geCnt rd (σ (.n oqQueries)) n j ≤ N - i →
+      geCnt rd (σ (.n oqQueries)) n j ≤ N - (i + 1) ∨ σ (.n 16) = σ (.n oqQueries) * gen ^ j) :
     SemF Cf rd σ := by
   set g := oqEnd s (oqA0 s) false with hg
   have hb : Cf.fn.body = oqLoop0A s ⧺ oqNextT g Cf.fn.id := hbody
@@ -218,24 +216,28 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     rw [hsm, Option.some.injEq] at hS
     subst hS
     obtain ⟨esA, hA', rfl, rfl⟩ := loop_walk hFC (hb ▸ hwk)
-    obtain ⟨m, i, N, hm, hi, hN, e4, e0, e1, j, hj, k, hik, hkN, hmk, rfl⟩ := hy
-    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e4 e0 e1 hmk ⊢
+    obtain ⟨m, i', N', hm, hi', hN', e4, e0, e1, j, hj, hmk, hge, rfl⟩ := hy
+    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e4 e0 e1 hmk hge ⊢
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (e4.symm.trans hnl)
-    rw [show n - 1 + 1 = n by omega] at hj
-    simp only [oqC_zero, one_mul] at hik hkN
-    rcases hR i e0 j hj k hik hmk with hlt | hown
-    · -- a later query: the next iteration's, its call taken
+    obtain rfl : i = i' := exp_inj (by omega) hi' (hx.symm.trans e0)
+    obtain rfl : N = N' := exp_inj hN hN' (hNv.symm.trans e1)
+    rw [show n - 1 + 1 = n by omega] at hj hge
+    simp only [oqC_zero, one_mul] at hge
+    rcases hR j hj hmk hge with hlt | hown
+    · -- a higher query: the next iteration's, its call taken
+      have h1 : 1 ≤ geCnt rd (σ (.n oqQueries)) n j := geCnt_pos hj hmk
       have hne : σ (.n (g + 2)) ≠ 0 := by
-        rw [hguard, e0, e1, ← pow_succ, ne_eq, e_add_eq_zero_iff]
+        rw [hguard, hx, hNv, ← pow_succ, ne_eq, e_add_eq_zero_iff]
         intro h
         have := exp_inj (by omega) hN h
         omega
       refine .inr (.inl (.inr ⟨Cf.fn.id, oqNextArgs g, [], oqLoopSem 0 s.pd,
         List.mem_append_right _ (callIf_mem hne), hsm, ?_⟩))
       rw [List.append_nil, hnext]
-      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [e0, pow_succ]; rfl, e1, j, by omega, k, ?_, ?_, hmk, rfl⟩
-      · simp only [oqC_zero, one_mul]; exact hlt
-      · simp only [oqC_zero, one_mul]; exact hkN
+      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [hx, pow_succ]; rfl, hNv, j, by omega, hmk, ?_, rfl⟩
+      simp only [oqC_zero, one_mul]
+      rw [show n - 1 + 1 = n by omega]
+      exact hlt
     · -- the own query: its fold store's cell
       refine .inl (.inr ⟨.atom (.load (.n (oqV0 s)) (.n 16) qFold),
         List.mem_append_left _ (atom_mem_walk hA' oqLoop0A_mem_fold), ?_⟩)
@@ -268,27 +270,25 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
 
 /-- A level-0 iteration's block: its atoms and slots, its rows' dispatch, its walks and its guard. -/
 theorem oqLoop1A_split (s : Oq) (rows : List FnId) :
-    oqLoop1A s rows = ([.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX)),
-      .atom (.mul (.n 12) (.n oqX) (.n oqX))] ++
-      oqSlotT (.n oqQueries) (.n oqNLast) (.n 12) 13 ++ oqSlotGT (.n oqQueries) (.n oqNLast) (.n 12) 19) ++
-      [.dispatch (.n oqZeros) rows [.n oqCoefs, .n 18, .n 24] [.n 27, .n 28, .n 29, .n 30]] ++
-      (oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 27
+    oqLoop1A s rows = ([.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX))] ++
+      oqSlotT (.n oqQueries) (.n oqNLast) 12 ++ oqSlotT (.n oqQueries) (.n oqNLast) 19) ++
+      [.dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
+      (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
         (oqBd s oqAa + 4) oqAa true ++
-      oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 29
+      oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
         (oqBd s oqAa + 4) (oqAb s) false ++ oqGuardA (oqEnd s (oqAbt s) false)) := by
   simp only [oqLoop1A, List.append_assoc]
 
 theorem oqLoop1A_pre_flat :
-    Flat ([.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX)),
-      .atom (.mul (.n 12) (.n oqX) (.n oqX))] ++
-      oqSlotT (.n oqQueries) (.n oqNLast) (.n 12) 13 ++ oqSlotGT (.n oqQueries) (.n oqNLast) (.n 12) 19) :=
-  flat_append (flat_append (flat_of_atoms (allAtoms_atoms [_, _, _])) (flat_of_atoms (oqSlotT_atoms _ _ _ _)))
-    (flat_of_atoms (oqSlotGT_atoms _ _ _ _))
+    Flat ([.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX))] ++
+      oqSlotT (.n oqQueries) (.n oqNLast) 12 ++ oqSlotT (.n oqQueries) (.n oqNLast) 19) :=
+  flat_append (flat_append (flat_of_atoms (allAtoms_atoms [_, _])) (flat_of_atoms (oqSlotT_atoms _ _ _)))
+    (flat_of_atoms (oqSlotT_atoms _ _ _))
 
 theorem oqLoop1A_post_flat (s : Oq) :
-    Flat (oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 27
+    Flat (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
         (oqBd s oqAa + 4) oqAa true ++
-      oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 29
+      oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
         (oqBd s oqAa + 4) (oqAb s) false ++ oqGuardA (oqEnd s (oqAbt s) false)) :=
   flat_append (flat_append (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _) (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _))
     (flat_of_atoms (oqGuardA_atoms _))
@@ -296,7 +296,7 @@ theorem oqLoop1A_post_flat (s : Oq) :
 /-- **A level-0 iteration's calls**: none but its rows' dispatch. -/
 theorem oqLoop1A_calls {s : Oq} {rows : List FnId} {args rets : List V} :
     (∀ f, Stmt.call f args rets ∉ oqLoop1A s rows) ∧ ∀ x fs, Stmt.dispatch x fs args rets ∈ oqLoop1A s rows →
-      fs = rows ∧ args = [.n oqCoefs, .n 18, .n 24] ∧ rets = [.n 27, .n 28, .n 29, .n 30] := by
+      fs = rows ∧ args = [.n oqEqw, .n 17, .n 24] ∧ rets = [.n 26, .n 27, .n 28, .n 29] := by
   rw [oqLoop1A_split]
   refine ⟨fun f h ↦ ?_, fun x fs h ↦ ?_⟩
   · rcases List.mem_append.mp h with h | h
@@ -312,29 +312,30 @@ theorem oqLoop1A_calls {s : Oq} {rows : List FnId} {args rets : List V} :
     · exact absurd h (flat_no_dispatch (oqLoop1A_post_flat s))
 
 theorem oqLoop1A_mem_walkA {s : Oq} {rows : List FnId} {a : Stmt}
-    (h : a ∈ oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 27
+    (h : a ∈ oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
       (oqBd s oqAa + 4) oqAa true) : a ∈ oqLoop1A s rows := by
   unfold oqLoop1A; simp only [List.mem_append]; tauto
 
 theorem oqLoop1A_mem_walkB {s : Oq} {rows : List FnId} {a : Stmt}
-    (h : a ∈ oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 29
+    (h : a ∈ oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
       (oqBd s oqAa + 4) (oqAb s) false) : a ∈ oqLoop1A s rows := by
   unfold oqLoop1A; simp only [List.mem_append]; tauto
 
 /-- **The loop's obligations at level 0**, two paths an iteration, the rows' folds left by `level0_rows` (whose
-contract is `l0RowsSem`): as `oqLoop0_semF`, the iteration's own queries those of its records `18` and `24`. -/
+contract is `l0RowsSem`): as `oqLoop0_semF`, the iteration's own queries those of its records `17` and `24`. -/
 theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq}
     (hpd : s.pd ≤ 24) {rows : List FnId} {Cf : CFun}
     (hbody : Cf.fn.body = oqLoop1T s rows Cf.fn.id) (hpar : Cf.fn.params = oqLoopParams)
     (hsm : Cf.sm Cf.fn.id = some (oqLoopSem 1 s.pd)) (hrows : ∀ f ∈ rows, Cf.sm f = some l0RowsSem)
     (hxpre : ∀ q ∈ Cf.xpre, oqXpre 10 s.pd q = true)
     (hxpost : Cf.xpost = []) (hgh : Cf.H.sig.ghosts = 2) (hg0 : σ (.n GB) = σ (oqPv s oqAa))
-    (hg1 : σ (.n (GB + 1)) = σ (.n 14)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
+    (hg1 : σ (.n (GB + 1)) = σ (.n 13)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
-    {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
-    (hR : ∀ i, σ (.n oqX) = gen ^ i → ∀ j < n, ∀ k, 2 * i ≤ k →
-      LoadHolds rd (σ (.n oqQueries)) (qMark + j) (gen ^ k) →
-      2 * (i + 1) ≤ k ∨ σ (.n 18) = σ (.n oqQueries) * gen ^ j ∨ σ (.n 24) = σ (.n oqQueries) * gen ^ j) :
+    {n N i : ℕ} (hN : N < 2 ^ 32) (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
+    (hNv : σ (.n oqN) = gen ^ N) (hx : σ (.n oqX) = gen ^ i) (hi : i < N)
+    (hR : ∀ j < n, Mk rd (σ (.n oqQueries)) j → geCnt rd (σ (.n oqQueries)) n j ≤ 2 * (N - i) →
+      geCnt rd (σ (.n oqQueries)) n j ≤ 2 * (N - (i + 1)) ∨ σ (.n 17) = σ (.n oqQueries) * gen ^ j ∨
+        σ (.n 24) = σ (.n oqQueries) * gen ^ j) :
     SemF Cf rd σ := by
   set g := oqEnd s (oqAbt s) false with hg
   have hb : Cf.fn.body = oqLoop1A s rows ⧺ oqNextT g Cf.fn.id := hbody
@@ -347,11 +348,11 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
   have hAC : BlockOkC (fun _ _ _ ↦ True) rd σ (oqLoop1A s rows) :=
     blockOkC_of_walk hFC hA0 (fun e he ↦ hholds _ _ hw0 e (by rw [hes0]; exact List.mem_append_left _ he))
       fun _ _ _ ↦ trivial
-  have hWa : B1.BlockOk rd σ (oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs) (.n oqCap)
-      (.n oqFlags) true 0 27 (oqBd s oqAa + 4) oqAa true) :=
+  have hWa : B1.BlockOk rd σ (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap)
+      (.n oqFlags) true 0 26 (oqBd s oqAa + 4) oqAa true) :=
     (hAC.mono fun a ha ↦ oqLoop1A_mem_walkA ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   have hWb : B1.BlockOk rd σ (oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap)
-      (.n oqFlags) false 1 29 (oqBd s oqAa + 4) (oqAb s) false) :=
+      (.n oqFlags) false 1 28 (oqBd s oqAa + 4) (oqAb s) false) :=
     (hAC.mono fun a ha ↦ oqLoop1A_mem_walkB ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
     hAC.atom (a := .mul (.n 10) (.n oqLinks) (.n oqX)) (by unfold oqLoop1A; simp)
@@ -361,7 +362,7 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
   have hprev : LoadHolds rd (σ (.n 11)) 0 (σ (oqPv s oqAa)) := hWa.atom oqWalkT_mem_prev
   obtain ⟨hguard, hnext⟩ := oqGuard_hc (rd := rd) hpar hps hAC (g := g)
     fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h
-  have hdisp : Stmt.dispatch (.n oqZeros) rows [.n oqCoefs, .n 18, .n 24] [.n 27, .n 28, .n 29, .n 30] ∈
+  have hdisp : Stmt.dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29] ∈
       oqLoop1A s rows := by unfold oqLoop1A; simp
   refine
     { own := fun S hS ↦ ?_
@@ -406,7 +407,7 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     rw [show σ (.n 2) * (σ (.n 0) * gen) ^ 2 = σ (.n 11) * gen ^ 2 by rw [h11, h10]; ring,
       loadHolds_mul_gen_pow] at hlw
     obtain rfl := loadHolds_unique hlw hstore
-    refine ⟨.n (oqAb s), oqRun s (oqAb s) 29, 4 * s.pd + 2 + o,
+    refine ⟨.n (oqAb s), oqRun s (oqAb s) 28, 4 * s.pd + 2 + o,
       hpre _ (atom_mem_walk hA' (oqLoop1A_mem_walkB (by simp [oqWalkT]))), ?_, rfl⟩
     rw [oqRun_length, oqNpw]
     omega
@@ -414,30 +415,34 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     rw [hsm, Option.some.injEq] at hS
     subst hS
     obtain ⟨esA, hA', rfl, rfl⟩ := loop_walk hFC (hb ▸ hwk)
-    obtain ⟨m, i, N, hm, hi, hN, e4, e0, e1, j, hj, k, hik, hkN, hmk, rfl⟩ := hy
-    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e4 e0 e1 hmk ⊢
+    obtain ⟨m, i', N', hm, hi', hN', e4, e0, e1, j, hj, hmk, hge, rfl⟩ := hy
+    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e4 e0 e1 hmk hge ⊢
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (e4.symm.trans hnl)
-    rw [show n - 1 + 1 = n by omega] at hj
-    simp only [oqC_one] at hik hkN
-    rcases hR i e0 j hj k hik hmk with hlt | hown
-    · -- a later query: the next iteration's, its call taken
+    obtain rfl : i = i' := exp_inj (by omega) hi' (hx.symm.trans e0)
+    obtain rfl : N = N' := exp_inj hN hN' (hNv.symm.trans e1)
+    rw [show n - 1 + 1 = n by omega] at hj hge
+    simp only [oqC_one] at hge
+    rcases hR j hj hmk hge with hlt | hown
+    · -- a higher query: the next iteration's, its call taken
+      have h1 : 1 ≤ geCnt rd (σ (.n oqQueries)) n j := geCnt_pos hj hmk
       have hne : σ (.n (g + 2)) ≠ 0 := by
-        rw [hguard, e0, e1, ← pow_succ, ne_eq, e_add_eq_zero_iff]
+        rw [hguard, hx, hNv, ← pow_succ, ne_eq, e_add_eq_zero_iff]
         intro h
         have := exp_inj (by omega) hN h
         omega
       refine .inr (.inl (.inr ⟨Cf.fn.id, oqNextArgs g, [], oqLoopSem 1 s.pd,
         List.mem_append_right _ (callIf_mem hne), hsm, ?_⟩))
       rw [List.append_nil, hnext]
-      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [e0, pow_succ]; rfl, e1, j, by omega, k, ?_, ?_, hmk, rfl⟩
-      · simp only [oqC_one]; exact hlt
-      · simp only [oqC_one]; exact hkN
+      refine ⟨n - 1, i + 1, N, hm, by omega, hN, hnl, by rw [hx, pow_succ]; rfl, hNv, j, by omega, hmk, ?_, rfl⟩
+      simp only [oqC_one]
+      rw [show n - 1 + 1 = n by omega]
+      exact hlt
     · -- an own query: `level0_rows`' return set
       obtain ⟨f, hf, he⟩ := dispatch_mem_walk hA' hdisp
       refine .inr (.inl (.inr ⟨f, _, _, l0RowsSem, List.mem_append_left _ he, hrows f hf, ?_⟩))
       show _ = _ ∨ _ = _
       rcases hown with hown | hown
-      · exact .inl (by show foldAddr _ j = (σ (.n 18)).limb 0 * _; rw [hown, limb_mul_gen_pow, foldAddr,
+      · exact .inl (by show foldAddr _ j = (σ (.n 17)).limb 0 * _; rw [hown, limb_mul_gen_pow, foldAddr,
           Nat.add_comm])
       · exact .inr (by show foldAddr _ j = (σ (.n 24)).limb 0 * _; rw [hown, limb_mul_gen_pow, foldAddr,
           Nat.add_comm])

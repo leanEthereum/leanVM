@@ -46,11 +46,6 @@ const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
 
-/// `log2` of the committed column, in words.
-pub fn qkeccak_kappa(n_steps: usize) -> usize {
-    shape(n_steps).stack_log()
-}
-
 /// Cells one `KECCAK` row flushes: nine message cells, four capacity cells and the value slots' four read, then
 /// thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
@@ -220,7 +215,7 @@ impl Blocks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::field::F128;
+    use primitives::field::F192;
 
     fn f(x: u64) -> F64 {
         F64(x)
@@ -229,7 +224,7 @@ mod tests {
     /// The committed column for `instances`, padded with all-zero steps, and the reduction's
     /// witness.
     fn build_qkeccak(instances: &[[u64; STATE_LANES]]) -> (Vec<F64>, Witness) {
-        let mut q_keccak = vec![F64::ZERO; 1 << qkeccak_kappa(instances.len())];
+        let mut q_keccak = vec![F64::ZERO; 1 << shape(instances.len()).stack_log()];
         let states = SLOTS * (1 << n_steps_log(instances.len()));
         // SAFETY: the witness writes only words.
         let states = unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) };
@@ -269,9 +264,11 @@ mod tests {
             // What the columns riding the spare slots left there is none of the reduction's
             // business, but the opening folds it, so the two runs have to see the same.
             q_keccak[states..].fill(f(0x5151_5151));
-            let point = (0..n_steps_log(n)).map(|i| F128::new(3 + i as u64, 5)).collect();
-            let lanes: Vec<F128> = (0..verifier::keccak::LANE_BITS)
-                .map(|i| F128::new(7 + i as u64, 2))
+            let point = (0..n_steps_log(n))
+                .map(|i| F192::new(3 + i as u64, 5, 11 * i as u64))
+                .collect();
+            let lanes: Vec<F192> = (0..verifier::keccak::LANE_BITS)
+                .map(|i| F192::new(7 + i as u64, 2, 13 + i as u64))
                 .collect();
             let output = OutputClaim::of_inputs(shape(n), &instances, point, &lanes);
             let mut ps = ProverState::from_label(b"blocks");

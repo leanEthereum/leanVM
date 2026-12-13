@@ -478,42 +478,55 @@ theorem word_zero_eq_zero : (LeanVM.Guest.word 0 0 = 0) = True := eq_true rfl
 /-- The state cells of `cellsOf` are `cells13`. -/
 theorem stateCells_cellsOf (ws : List E) : Value.Keccak.stateCells (cellsOf ws) = cells13 ws := rfl
 
-/-- **A `KECCAK` without `val`**: both slots read zero, and the output is Keccak-f[1600] of the
-state its thirteen state cells hold. -/
+/-- **A `KECCAK` without `val`**: its cells' top limbs are zero, both slots read zero, and the output
+is Keccak-f[1600] of the state its thirteen state cells hold. -/
 theorem keccakHolds_noVal (hv : f.val = false) :
-    KeccakHolds f ins outs ↔ (∀ k : Fin 4, ins.getD (13 + k) 0 = 0) ∧
+    KeccakHolds f ins outs ↔ Value.Keccak.TopsZero (cellsOf ins) ∧
+      (∀ k : Fin 4, ins.getD (13 + k) 0 = 0) ∧
       KeccakWrites f (keccakF1600 (stateOfCells (cells13 ins) f.odd)) outs := by
   unfold KeccakHolds
   simp only [Value.Keccak.keccakInput_noVal hv, stateCells_cellsOf]
   constructor
-  · rintro ⟨_, ⟨hz, rfl⟩, hw⟩
-    exact ⟨fun k ↦ hz k, hw⟩
-  · rintro ⟨hz, hw⟩
-    exact ⟨_, ⟨fun k ↦ hz k, rfl⟩, hw⟩
+  · rintro ⟨_, ⟨ht, hz, rfl⟩, hw⟩
+    exact ⟨ht, fun k ↦ hz k, hw⟩
+  · rintro ⟨ht, hz, hw⟩
+    exact ⟨_, ⟨ht, fun k ↦ hz k, rfl⟩, hw⟩
 
 /-- `keccakHolds_noVal` on the seventeen words read, for `vc`. -/
 theorem keccakHolds_plain (hv : f.val = false)
     {a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 z0 z1 z2 z3 : E} :
     KeccakHolds f [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, z0, z1, z2, z3] outs ↔
+      (a0.limb 2 = 0 ∧ a1.limb 2 = 0 ∧ a2.limb 2 = 0 ∧ a3.limb 2 = 0 ∧ a4.limb 2 = 0 ∧
+        a5.limb 2 = 0 ∧ a6.limb 2 = 0 ∧ a7.limb 2 = 0 ∧ a8.limb 2 = 0 ∧ a9.limb 2 = 0 ∧
+        a10.limb 2 = 0 ∧ a11.limb 2 = 0 ∧ a12.limb 2 = 0) ∧
       (z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0) ∧
         KeccakWrites f (keccakF1600 (stateOfCells (cells13 [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9,
           a10, a11, a12]) f.odd)) outs := by
   rw [keccakHolds_noVal hv]
-  refine and_congr ⟨fun h ↦ ⟨h 0, h 1, h 2, h 3⟩, fun ⟨h0, h1, h2, h3⟩ k ↦ ?_⟩ (Iff.of_eq rfl)
-  fin_cases k <;> assumption
+  constructor
+  · rintro ⟨ht, hz, hw⟩
+    exact ⟨⟨ht 0, ht 1, ht 2, ht 3, ht 4, ht 5, ht 6, ht 7, ht 8, ht 9, ht 10, ht 11, ht 12⟩,
+      ⟨hz 0, hz 1, hz 2, hz 3⟩, hw⟩
+  · rintro ⟨⟨t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12⟩, ⟨h0, h1, h2, h3⟩, hw⟩
+    refine ⟨fun c ↦ ?_, fun k ↦ ?_, hw⟩
+    · fin_cases c
+      all_goals first
+        | assumption
+        | (simp [cellsOf, h0, h1, h2, h3, E.limb]; rfl)
+    · fin_cases k <;> assumption
 
-/-- **A `val` block**: its reads are `ValReads`, and the output is Keccak-f[1600] of the state
-`valCells` hold. -/
+/-- **A `val` block**: its cells' top limbs are zero, its reads are `ValReads`, and the output is
+Keccak-f[1600] of the state `valCells` hold. -/
 theorem keccakHolds_val (hv : f.val = true) :
-    KeccakHolds f ins outs ↔ Value.Keccak.ValReads (cellsOf ins) ∧
+    KeccakHolds f ins outs ↔ Value.Keccak.TopsZero (cellsOf ins) ∧ Value.Keccak.ValReads (cellsOf ins) ∧
       KeccakWrites f (keccakF1600 (stateOfCells (Value.Keccak.valCells (cellsOf ins)) false)) outs := by
   unfold KeccakHolds
   simp only [Value.Keccak.keccakInput_val hv]
   constructor
-  · rintro ⟨_, ⟨hr, rfl⟩, hw⟩
-    exact ⟨hr, hw⟩
-  · rintro ⟨hr, hw⟩
-    exact ⟨_, ⟨hr, rfl⟩, hw⟩
+  · rintro ⟨_, ⟨ht, hr, rfl⟩, hw⟩
+    exact ⟨ht, hr, hw⟩
+  · rintro ⟨ht, hr, hw⟩
+    exact ⟨_, ⟨ht, hr, rfl⟩, hw⟩
 
 /-- **One cell written**, without a placed write. -/
 theorem keccakWrites_one (hp : f.place = none) (hw : f.written = 1) {y : E} :
@@ -554,7 +567,8 @@ theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
 
 /-- **A placed write**: the output's value at byte `2c` of the two cells. -/
 theorem keccakWrites_placed {c : Fin 8} (hp : f.place = some c) :
-    KeccakWrites f O outs ↔ placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
+    KeccakWrites f O outs ↔ (outs.getD 0 0).limb 2 = 0 ∧ (outs.getD 1 0).limb 2 = 0 ∧
+      placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
   rw [KeccakWrites, hp]
 
 end Keccak

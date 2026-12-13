@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Opening.QueriesComplete3
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.B1.Opening.WalkMatch
-import LeanVM.Guest.B1.Whir.CCaps
+import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Value.Bits
@@ -214,18 +214,22 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       have := of_decide_eq_false this
       omega
     simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
-    refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
+    refine (oqPair_holds_iff hat.pad1 hz hc (by rw [n0]; exact (digestHalves_limb2 _).1)
+      (by rw [n1]; exact (digestHalves_limb2 _).2) (by rw [s0]; exact (digestHalves_limb2 _).1)
+      (by rw [s1]; exact (digestHalves_limb2 _).2)).mpr ?_
     rw [n0, n1, s0, s1, m0, m1, hnext, ite_pos' hb]
-    exact Whir.hashesPair_of _ _
+    exact hashesPair_hashPair _ _
   · have hb : ¬ W.w.1 / 2 ^ l % 2 = 0 := by
       have := hbit.symm
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_true this
       omega
     simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
-    refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
+    refine (oqPair_holds_iff hat.pad1 hz hc (by rw [s0]; exact (digestHalves_limb2 _).1)
+      (by rw [s1]; exact (digestHalves_limb2 _).2) (by rw [n0]; exact (digestHalves_limb2 _).1)
+      (by rw [n1]; exact (digestHalves_limb2 _).2)).mpr ?_
     rw [n0, n1, s0, s1, m0, m1, hnext, ite_neg' hb]
-    exact Whir.hashesPair_of _ _
+    exact hashesPair_hashPair _ _
 
 /-- **The arm the position's window names**: its six levels, the node reached copied. -/
 theorem At.arm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw W.s)

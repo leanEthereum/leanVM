@@ -184,23 +184,24 @@ noncomputable def iMul (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend
   else none
 
 /-- `Mode.immNz`. -/
-def immNzK (k0 k1 : ℕ) : Bool :=
-  (!Nat.beq k0 0 &&! Nat.blt k0 18446744073709551616) ||! (!Nat.beq k1 0 &&! Nat.blt k1 18446744073709551616)
+def immNzK (k0 k1 k2 : ℕ) : Bool :=
+  (!Nat.beq k0 0 &&! Nat.blt k0 18446744073709551616) ||! (!Nat.beq k1 0 &&! Nat.blt k1 18446744073709551616) ||!
+    (!Nat.beq k2 0 &&! Nat.blt k2 18446744073709551616)
 
 /-- `Facts.symOf`. -/
-noncomputable def symOfK (F : Facts) (k0 k1 : ℕ) : Option Sym :=
-  bif! Nat.beq k1 0 then
+noncomputable def symOfK (F : Facts) (k0 k1 k2 : ℕ) : Option Sym :=
+  bif! Nat.beq k1 0 &&! Nat.beq k2 0 then
     (bif! Nat.beq k0 0 then some .zero else bif! Nat.beq k0 1 then some (.gp 0)
       else Option.casesOn (motive := fun _ ↦ Option Sym) (findK F.pows k0) none fun e ↦ some (.gp e))
   else none
 
 /-- `SET`. -/
-noncomputable def iSet (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 : ℕ) :
+noncomputable def iSet (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 k2 : ℕ) :
     FRes :=
   goK run i c pend A
-    (Option.casesOn (motive := fun _ ↦ Trie Sym) (symOfK Fn.F k0 k1) A.st.env fun v ↦ setF v envDepth A.st.env o)
-    A.st.mem (Nat.add Fn.entry i) (.set o k0 k1) (badd A.w o)
-    (bif! immNzK k0 k1 then badd A.nz o else A.nz) A.hq A.hs A.cp A.one
+    (Option.casesOn (motive := fun _ ↦ Trie Sym) (symOfK Fn.F k0 k1 k2) A.st.env fun v ↦ setF v envDepth A.st.env o)
+    A.st.mem (Nat.add Fn.entry i) (.set o k0 k1 k2) (badd A.w o)
+    (bif! immNzK k0 k1 k2 then badd A.nz o else A.nz) A.hq A.hs A.cp A.one
 
 /-- On after a `DEREF`. -/
 noncomputable def derefGo (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
@@ -378,7 +379,7 @@ noncomputable def insK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
   OffsetInstruction.casesOn (motive := fun _ ↦ FRes) ins
     (fun a b o ↦ iXor Fn run i c pend A a b o)
     (fun a b o ↦ iMul Fn run i c pend A a b o)
-    (fun o k0 k1 ↦ iSet Fn run i c pend A o k0 k1)
+    (fun o k0 k1 k2 ↦ iSet Fn run i c pend A o k0 k1 k2)
     (fun a o d m ↦ iDeref Fn sb ob run i c pend A a o d m)
     (fun x d f ↦ iJump Fn run i c pend A x d f)
     (fun _ _ _ _ _ _ _ _ _ _ _ ↦ iKeccak Fn run i c pend A ins)
@@ -391,7 +392,7 @@ noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
 
 /-- `freshF`. -/
 noncomputable def freshK (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : Bool :=
-  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) fun _ _ _ _ _ _ _ out _ _ f ↦
       Option.casesOn (motive := fun _ ↦ Bool) f.place true fun _ ↦
         (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out))

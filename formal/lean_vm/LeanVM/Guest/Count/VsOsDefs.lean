@@ -64,7 +64,7 @@ def osAsgs (m : ℕ) (f : FnId) : List (List (ℕ × ℕ)) :=
   else if f ∈ B1.osResNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
       if f = osResidualName (osLvR m 0 l) then
-        some [(4, (osLvR m r l).queries / resBatch), (5, (osLvR m r l).queries % resBatch)]
+        some [(3, (osLvR m r l).queries / resBatch), (4, (osLvR m r l).queries % resBatch)]
       else none
   else if f ∈ B1.osSlowNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦

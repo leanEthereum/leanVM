@@ -105,15 +105,6 @@ theorem takenOuts_nil2 : ∀ (ks : List Kid) (outs : List (List E × Main.Layout
   | [], _, _ => rfl
   | _ :: _, [], _ => rfl
 
-theorem outRegion_nil2 : ∀ (ks : List Kid) (outs : List (List E × Main.Layout)), (∀ o ∈ outs, o.2 = []) →
-    ∀ i, ¬ outRegion ks outs i
-  | _ :: ks, o :: os, h, i, hi => by
-    rcases hi with ⟨-, q, hq, -⟩ | hi
-    · rw [h o List.mem_cons_self] at hq; cases hq
-    · exact outRegion_nil2 ks os (fun o' ho ↦ h o' (List.mem_cons_of_mem _ ho)) i hi
-  | [], _, _, _, hi => hi
-  | _ :: _, [], _, _, hi => hi
-
 /-- A cell of the entered callees' returned layouts is in their buffers. -/
 theorem outRegion_of_takenOuts : ∀ (ks : List Kid) (outs : List (List E × Main.Layout)) (i : ℕ),
     RegionL (takenOuts ks outs) i → outRegion ks outs i

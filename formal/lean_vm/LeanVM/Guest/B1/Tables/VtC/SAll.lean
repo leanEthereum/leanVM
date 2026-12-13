@@ -40,7 +40,7 @@ theorem vtTauList_getD {τ : ℕ → ℕ} {t : ℕ} (ht : t < 6) : (vtTauList τ
   simp [vtTauList]
 
 /-- **`verify_tables`' statements `0 ..< block_index_mle` complete.** -/
-theorem vtS_complete (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} (hlm : lm ≤ 32)
+theorem vtS_complete (hl : args.length = 17) (hlow : LowDefB 14 rd) {lm : ℕ} (hlm : lm ≤ 32)
     (point : List E) (hμ33 : point.length < 33) (τ n : ℕ → ℕ)
     (hτ : ∀ t < 6, τ t = max (log2Ceil (n t)) (tableLogFloors.getD t 0))
     (hτ31 : ∀ t < 6, τ t < 31) (hτμ : ∀ t < 6, τ t ≤ point.length)
@@ -84,7 +84,7 @@ theorem vtS_complete (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} (
     intro t ht
     have := hkb (2 + t) (by omega)
     rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by
-      show 18 + (2 + t) = 20 + t; omega] at this
+      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t; omega] at this
     rw [this]
     rw [show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]

@@ -93,7 +93,7 @@ end Seq
 
 /-- The exponent of a constant power of `g`: `g^0 = 1`, the others by the table. -/
 noncomputable def powOf (pows : PowTree) (c : E) : Option ℕ :=
-  bif Nat.beq (limbNat c 1) 0 then
+  bif Nat.beq (limbNat c 1) 0 && Nat.beq (limbNat c 2) 0 then
     (bif Nat.beq (limbNat c 0) 1 then some 0 else pows.find (limbNat c 0))
   else none
 

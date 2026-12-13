@@ -21,8 +21,7 @@ import Mathlib.Tactic.Ring
 # Cells as the schemes' values
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
-cells (`Value.Keccak.cellBytes`). A 128-bit value `v` is the cell `cellOf128 v`, and a cell
-`x` reads back as `cellVal x`, whose bytes are `x`'s (`bytesLE_cellVal`).
+cells (`Value.Keccak.cellBytes`). A cell `x` reads back as the 128-bit value `cellVal x`.
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 -/
@@ -38,10 +37,6 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 
 /-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
 def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
-
-/-- The cell of a 128-bit value. -/
-def cellOf128 (v : BitVec 128) : E :=
-  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64))
 
 /-- The 256-bit value of two cells, the first low. -/
 def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
@@ -145,65 +140,10 @@ theorem toNat_cellVal (x : E) : (cellVal x).toNat = cellNat x := by
   rw [two_pow_mul_or h0]
   omega
 
-/-- **A cell's bytes are its value's.** -/
-theorem bytesLE_cellVal (x : E) : HashSig.littleEndianBytes 16 (cellVal x) = cellBytes x := by
-  rw [bytesLE_eq, toNat_cellVal, cellBytes_eq_leBytes]
-
-theorem cellNat_cellOf128 (v : BitVec 128) : cellNat (cellOf128 v) = v.toNat := by
-  have hv := v.isLt
-  simp only [cellNat, cellOf128, ofLimbs_limb0, ofLimbs_limb1]
-  show (v.extractLsb' 0 64).toNat + 2 ^ 64 * (v.extractLsb' 64 64).toNat = v.toNat
-  rw [BitVec.extractLsb'_toNat, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
-    Nat.shiftRight_eq_div_pow]
-  have : v.toNat / 2 ^ 64 < 2 ^ 64 := by omega
-  rw [Nat.mod_eq_of_lt this]
-  omega
-
-theorem cellVal_cellOf128 (v : BitVec 128) : cellVal (cellOf128 v) = v := by
-  apply BitVec.eq_of_toNat_eq
-  rw [toNat_cellVal, cellNat_cellOf128]
-
-theorem limb_eq_of_kToNat {a b : K} (h : kToNat a = kToNat b) : a = b := by
-  rw [← ofBits_kToNat a, ← ofBits_kToNat b, h]
-
-theorem cellOf128_cellVal (x : E) : cellOf128 (cellVal x) = x := by
-  rw [eq_ofLimbs x, cellOf128, ofLimbs_inj]
-  have h0 := kToNat_lt (x.limb 0)
-  have h1 := kToNat_lt (x.limb 1)
-  have ht := toNat_cellVal x
-  refine ⟨limb_eq_of_kToNat ?_, limb_eq_of_kToNat ?_⟩
-  · show ((cellVal x).extractLsb' 0 64).toNat = _
-    rw [BitVec.extractLsb'_toNat, Nat.shiftRight_zero, ht, cellNat,
-      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
-  · show ((cellVal x).extractLsb' 64 64).toNat = _
-    rw [BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, ht, cellNat,
-      Nat.add_mul_div_left _ _ (by norm_num), Nat.div_eq_of_lt h0, zero_add, Nat.mod_eq_of_lt h1]
-
-/-- Two cells are equal when their values are. -/
-theorem cellVal_inj {x y : E} (h : cellVal x = cellVal y) : x = y := by
-  rw [← cellOf128_cellVal x, ← cellOf128_cellVal y, h]
-
-theorem kToNat_zero : kToNat (0 : K) = 0 := rfl
-
-theorem cellNat_eOfNat {n : Nat} (h : n < 2 ^ 64) : cellNat (eOfNat n) = n := by
-  rw [cellNat, eOfNat_eq_ofLimbs, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits, Nat.mod_eq_of_lt h,
-    kToNat_zero, mul_zero, add_zero]
-
-theorem cellBytes_eOfNat {n : Nat} (h : n < 2 ^ 64) : cellBytes (eOfNat n) = leBytes n 16 := by
-  rw [cellBytes_eq_leBytes, cellNat_eOfNat h]
-
 /-! ## Hash outputs -/
 
 /-- The little-endian number of bytes. -/
 def leNat (bs : List UInt8) : Nat := bs.foldr (fun b acc => b.toNat + 256 * acc) 0
-
-theorem leNat_append (xs ys : List UInt8) : leNat (xs ++ ys) = leNat xs + 256 ^ xs.length * leNat ys := by
-  induction xs with
-  | nil => simp [leNat]
-  | cons x xs ih =>
-      simp only [leNat, List.cons_append, List.foldr_cons, List.length_cons] at ih ⊢
-      rw [ih, pow_succ]
-      ring
 
 theorem leNat_leBytes (n k : Nat) : leNat (leBytes n k) = n % 256 ^ k := by
   induction k generalizing n with
@@ -229,30 +169,11 @@ theorem digestBytes_eq (d : Digest256) :
   match l, hl with
   | [a, b, c, e], _ => rfl
 
-/-- The number of a digest's 32 bytes: its two cells'. -/
-theorem leNat_digestBytes (d : Digest256) :
-    leNat (digestBytes d) = cellNat (digestHalves d).1 + 2 ^ 128 * cellNat (digestHalves d).2 := by
-  rw [digestBytes_eq, leNat_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes, leNat_leBytes,
-    leNat_leBytes, length_leBytes,
-    Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).1; norm_num; omega),
-    Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).2; norm_num; omega)]
-  norm_num
-
-theorem keccakBits_toNat (I : List UInt8) :
-    (Node.keccakBits I).toNat = cellNat (digestHalves (keccak256 I)).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 I)).2 := by
-  have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  have h1 := cellNat_lt (digestHalves (keccak256 I)).2
-  have e : (digestBytes (keccak256 I)).foldr (fun b acc ↦ b.toNat + 256 * acc) 0 =
-      leNat (digestBytes (keccak256 I)) := rfl
-  rw [Node.keccakBits, Node.digestBits, BitVec.toNat_ofNat, e, leNat_digestBytes,
-    Nat.mod_eq_of_lt (by omega)]
-
 /-! ## 128-bit cells -/
 
 /-- A cell's bytes from its 128-bit number. -/
-theorem cellNat_eOfNat128 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat128 n) = n := by
-  simp only [cellNat, eOfNat128, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
+theorem cellNat_eOfNat192 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat192 n) = n := by
+  simp only [cellNat, eOfNat192, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
   have h2 : n / 2 ^ 64 < 2 ^ 64 := by
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
     calc n < 2 ^ 128 := h

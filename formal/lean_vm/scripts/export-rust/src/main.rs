@@ -12,12 +12,12 @@ mod py_source;
 use fixture::chain;
 use isa::Program;
 use lean_vm_core::cpu::{execute, prove, public_input_bytes, to_scalar, verify};
-use primitives::field::F128;
+use primitives::field::F192;
 use std::path::Path;
 use zkdsl_compiler::{compile, parse};
 
 /// A program, its witness streams and its public input.
-type Case = (Program, Vec<(String, Vec<Vec<F128>>)>, [F128; 2]);
+type Case = (Program, Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
 
 // A program of crates/zkdsl_compiler/tests/programs with its `# public_input:` and `# witness`
 // annotations; `None` for a program without a declared public input.
@@ -145,7 +145,7 @@ fn main() {
         };
         let memory: Vec<u8> = (0..exec.mem.len())
             .map(|i| exec.mem.word(i))
-            .flat_map(|w| [w.c0, w.c1])
+            .flat_map(|w| [w.c0, w.c1, w.c2])
             .flat_map(u64::to_le_bytes)
             .collect();
         std::fs::write(directory.join("memory.bin"), memory).expect("write memory");

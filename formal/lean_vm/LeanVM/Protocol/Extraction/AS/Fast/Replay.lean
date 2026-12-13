@@ -319,7 +319,8 @@ structure Sim (B : ℕ) (τ : ReplayFast) (d : Dict) (n : ℕ) : Prop where
 
 /-- The replay's invariant over `n` paths: every path but the root extends an earlier path by the
 block to a marked input of its capacity, a path's length is its bytes', the capacity table names
-paths of that capacity, and distinct paths absorbed distinct bytes. -/
+paths of that capacity, distinct paths absorbed distinct bytes and end at distinct inputs, and a
+path's input is held packed. -/
 structure WF (d : Dict) (n : ℕ) : Prop where
   node : ∀ i, 0 < i → i < n → (nodeD d i).parent < i ∧
     capKey (nodeD d i).inp = capKey (nodeD d (nodeD d i).parent).out ∧
@@ -328,16 +329,24 @@ structure WF (d : Dict) (n : ℕ) : Prop where
   cap : ∀ k, d.get (tagKey tagCap k) ≠ 0 → d.get (tagKey tagCap k) - 1 < n ∧
     capKey (nodeD d (d.get (tagKey tagCap k) - 1)).out = k
   inj : ∀ i < n, ∀ j < n, pathBytesD d i [] = pathBytesD d j [] → i = j
+  inp : ∀ i, 0 < i → i < n → ∀ j, 0 < j → j < n → (nodeD d i).inp = (nodeD d j).inp → i = j
+  packed : ∀ i, 0 < i → i < n → d.get (nodeKey i 1) = packState (nodeD d i).inp
 
 theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : KeccakState) :
     WF (markEdge d x y) n := by
   have hp := pathBytesD_of_nodeD (nodeD_markEdge d x y)
-  refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_⟩ <;> simp only [nodeD_markEdge, hp, get_markEdge_cap]
+  have hk : ∀ i, (markEdge d x y).get (nodeKey i 1) = d.get (nodeKey i 1) := fun i ↦ by
+    rw [nodeKey, get_markEdge _ _ _ (by decide)]
+    simp
+  refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [nodeD_markEdge, hp, get_markEdge_cap, hk]
   · obtain ⟨h1, h2, h3⟩ := hw.node i h0 hi
     exact ⟨h1, h2, markEdge_ne_zero x y h3⟩
   · exact hw.len
   · exact hw.cap
   · exact hw.inj
+  · exact hw.inp
+  · exact hw.packed
 
 /-- A new path's bytes are no earlier path's: an earlier path with the same bytes would extend the
 same path by the same block, so its input would be `x`, which is not marked. -/
@@ -380,7 +389,25 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
       (markEdge d x z).get (tagKey tagIn k) :=
     get_extendD_of_ne _ _ _ _ _ (by decide) (by decide) (by decide)
   have hpn : p ≠ n := by omega
-  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_⟩
+  have hraw : ∀ i, (extendD (markEdge d x z) n x z p).get (nodeKey i 1) =
+      if i = n then packState x else d.get (nodeKey i 1) := fun i ↦ by
+    have hk : (markEdge d x z).get (nodeKey i 1) = d.get (nodeKey i 1) := by
+      rw [nodeKey, get_markEdge _ _ _ (by decide)]
+      simp
+    unfold extendD writeNode
+    have hc : ∀ (D : Dict) (k v : ℕ), (D.set (tagKey tagCap k) v).get (nodeKey i 1) =
+        D.get (nodeKey i 1) := fun D k v ↦
+      get_set_ne_tag D (t := tagCap) (t' := tagNode) (by decide) (by decide) (by decide) _ _ _
+    rw [hc, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, hk]
+    by_cases hi : i = n
+    · subst hi
+      simp
+    · have e : ∀ f < 4, ¬4 * i + 1 = 4 * n + f := fun f hf ↦ by omega
+      simp only [hi, ↓reduceIte, e 3 (by omega), e 2 (by omega), e 1 (by omega), e 0 (by omega)]
+  have hold : ∀ i, 0 < i → i < n → (nodeD d i).inp ≠ x := fun i h0 hi he ↦
+    (hw.node i h0 hi).2.2 (he ▸ hx)
+  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_,
+    fun i h0 hi j h0' hj he ↦ ?_, fun i h0 hi ↦ ?_⟩
   · rw [hin]
     rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
     · obtain ⟨h1, h2, h3⟩ := hw.node i h0 hi
@@ -410,6 +437,21 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
     · exact absurd he (hf i hi')
     · exact absurd he.symm (hf j hj')
     · omega
+  · simp only [hnd] at he
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl <;>
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+    · simp only [Nat.ne_of_lt hi, Nat.ne_of_lt hj, ↓reduceIte] at he
+      exact hw.inp i h0 hi j h0' hj he
+    · simp only [Nat.ne_of_lt hi, ↓reduceIte] at he
+      exact absurd he (hold i h0 hi)
+    · simp only [Nat.ne_of_lt hj, ↓reduceIte] at he
+      exact absurd he.symm (hold j h0' hj)
+    · rfl
+  · rw [hraw, hnd]
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+    · simp only [Nat.ne_of_lt hi, ↓reduceIte]
+      exact hw.packed i h0 hi
+    · simp
 
 theorem WF.step {d : Dict} {n : ℕ} (hw : WF d n)
     (q : PermutationQuery KeccakState × KeccakState) :
@@ -552,7 +594,8 @@ theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     WF (replayInitD d).1 (replayInitD d).2 := by
   have hn := nodeD_replayInitD (hf tagNode (by simp))
   have h1 : (replayInitD d).2 = 1 := rfl
-  refine ⟨fun i h0 hi ↦ by omega, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj _ ↦ by omega⟩
+  refine ⟨fun i h0 hi ↦ by omega, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj _ ↦ by omega,
+    fun i h0 hi ↦ by omega, fun i h0 hi ↦ by omega⟩
   · obtain rfl : i = 0 := by omega
     rw [hn, pathBytesD_zero]
     rfl

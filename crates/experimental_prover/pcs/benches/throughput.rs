@@ -27,7 +27,7 @@ use isa::pretty_integer;
 use pcs::ood::ood_sample;
 use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
 use pcs::whir::{commit, inner_product_base_ext};
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::multilinear::eq_table_serial;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -48,7 +48,7 @@ fn main() {
     let mut rng = StdRng::seed_from_u64(0x0192_0000 ^ log_n as u64);
     let n = 1usize << log_n;
     let witness: Vec<F64> = (0..n).map(|_| rng.random()).collect();
-    let point: Vec<F128> = (0..log_n).map(|_| rng.random()).collect();
+    let point: Vec<F192> = (0..log_n).map(|_| rng.random()).collect();
     let target = inner_product_base_ext(&witness, &eq_table_serial(&point));
     // One point claim over the whole witness, then smaller ones on its quarters, and ring claims on its first half.
     let mut claims = vec![StackClaim::Point {
@@ -58,7 +58,7 @@ fn main() {
     }];
     for c in 1..env_usize("PCS_POINT_CLAIMS", 1) {
         let offset = (c % 4) << (log_n - 2);
-        let low_point: Vec<F128> = (0..log_n - 2).map(|_| rng.random()).collect();
+        let low_point: Vec<F192> = (0..log_n - 2).map(|_| rng.random()).collect();
         let value = inner_product_base_ext(&witness[offset..offset + (n >> 2)], &eq_table_serial(&low_point));
         claims.push(StackClaim::Point {
             offset,

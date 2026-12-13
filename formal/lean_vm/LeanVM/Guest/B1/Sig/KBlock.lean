@@ -20,9 +20,8 @@ import Mathlib.Tactic.IntervalCases
 # Rows as blocks
 
 A row's input state is compared with a block XORed into the zero state's rate
-(`xorRate zeroState`): whole, for a fresh block's cells (`stateOfCells_fresh`), or lane by lane,
-each lane byte by byte (`eq_of_bytes`): `stateOfCells_even` gives the even layout's lanes by cell,
-`byteOf_lane` a block's lane's bytes, `padBlock_getD` a padded block's bytes.
+(`xorRate zeroState`): whole, for a fresh block's cells, or lane by lane,
+each lane byte by byte (`eq_of_bytes`): `byteOf_lane` a block's lane's bytes, `padBlock_getD` a padded block's bytes.
 
 Keccak-256 of a message shorter than a block is the first four lanes of one permutation
 (`keccak256_one`); the scheme's hash truncated to 18 bytes is the output's value
@@ -37,29 +36,6 @@ open LeanVM.Guest.Value.Keccak
 @[expose] public section
 
 /-! ## A fresh block and the even layout by lane -/
-
-/-- **A fresh block**: cells that are a block's nine, the capacity cells zero, hold the block XORed
-into the zero state. -/
-theorem stateOfCells_fresh {odd : Bool} {blk : List E} {I : Fin 13 → E}
-    (hI : ∀ c : Fin 13, I c = blk.getD c.val 0) (hb : blk.length ≤ 9) :
-    stateOfCells I odd = xorRate zeroState (blockBytes odd blk) := by
-  refine stateOfCells_xor fun c ↦ ?_
-  rw [hI, cellsOfState_zero, zero_add]
-  split
-  · rfl
-  · exact List.getD_eq_default _ _ (by omega)
-
-/-- Lane `l` of the even layout: the limb of the cell that holds it, `0` past the state. -/
-def evenLane (cells : Fin 13 → E) (l : Nat) : UInt64 :=
-  if h : l < 25 then ((cells ⟨laneCellIdx false l, laneCellIdx_lt false h⟩).limb (laneLimb false l)).lane
-  else 0
-
-theorem stateOfCells_even (cells : Fin 13 → E) :
-    stateOfCells cells false = Vector.ofFn fun l => evenLane cells l.val := by
-  apply Vector.ext
-  intro l hl
-  rw [Vector.getElem_ofFn, evenLane, dite_eq_left hl]
-  exact (Value.KeccakEval.lane_fin _ ⟨l, hl⟩).symm.trans (lane_stateOfCells cells false ⟨l, hl⟩)
 
 /-! ## Bytes -/
 
@@ -99,11 +75,6 @@ theorem byteOf_ofNat' (n : Nat) {k : Nat} (hk : k < 8) :
   interval_cases k <;> omega
 
 @[simp] theorem lane_ofBits (n : Nat) : (K.ofBits n).lane = UInt64.ofNat n := rfl
-
-/-- Lane `l` of a block XORed into the zero state. -/
-theorem lane_xorRate_zero (b : List UInt8) (l : Nat) (hl : l < 25) :
-    (xorRate zeroState b)[l] = if l < 17 then littleEndianLane b l else 0 := by
-  simp [xorRate, lane_zeroState]
 
 /-- A block's permutation input reads only its first `136` bytes. -/
 theorem xorRate_take (S : KeccakState) (bs : List UInt8) :

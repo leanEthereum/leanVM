@@ -14,7 +14,7 @@ import Mathlib.Algebra.BigOperators.Ring.List
 /-!
 # Aligned stacks
 
-`vtB_stack_aligned`: block `b`'s offset is a multiple of `2^size b` (the blocks before it in the
+`dvd_stackOffset`: block `b`'s offset is a multiple of `2^size b` (the blocks before it in the
 order are at least as large). `vtB_stack_lt`: it is below any `2^m` holding all the blocks.
 -/
 
@@ -59,7 +59,7 @@ theorem vtB_stack_order (sizes : List ℕ) {b : ℕ} (hb : b < sizes.length) :
     omega
 
 /-- **Block `b`'s offset is aligned to its size.** -/
-theorem vtB_stack_aligned (sizes : List ℕ) {b : ℕ} (hb : b < sizes.length) :
+theorem dvd_stackOffset (sizes : List ℕ) {b : ℕ} (hb : b < sizes.length) :
     2 ^ sizes.getD b 0 ∣ (stackOffsets sizes).1.getD b 0 := by
   obtain ⟨r, hr, -, ho, hle⟩ := vtB_stack_order sizes hb
   rw [ho, tbPrefixSize]

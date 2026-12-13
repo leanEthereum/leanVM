@@ -327,13 +327,18 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
 
 /-! ## `KECCAK` and `RANGE` -/
 
-/-- **A `KECCAK` atom's relation**: seventeen read values, `keccakOutCount flags` written, and the
-instruction's relation (`KeccakHolds`). -/
-theorem keccak_holds_iff {ins outs : List V} {flags : LeanVM.Semantics.KeccakFlags} :
-    (Atom.keccak ins outs flags).Holds rd σ ↔
-      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
-        KeccakHolds flags (ins.map σ) (outs.map σ) :=
-  Iff.rfl
+/-- A concatenation has no `ret` exactly when neither part has one. -/
+theorem noRetList_append : ∀ (A B : List Stmt),
+    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
+  | [], _ => by simp [Stmt.noRetList]
+  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
+
+/-- Blocks with no `ret`, concatenated, have no `ret`. -/
+theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
+    Stmt.noRetList ((List.range n).map f).flatten = true := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, Core.noRetList_append, ih]; simp [h]
 
 end
 end LeanVM.Guest.Core

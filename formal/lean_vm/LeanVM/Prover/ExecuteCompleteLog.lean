@@ -6,6 +6,7 @@ import LeanVM.Parameters.Generator
 import Common.Log2Ceil
 public import Mathlib.Data.Nat.Log
 import Mathlib.Tactic.NormNum
+import LeanVM.ToMathlib.List
 
 /-!
 # The executor's logarithms are complete
@@ -311,15 +312,6 @@ theorem optMapM_isSome {α β : Type} (f : α → Option β) :
       (optMapM_isSome f l fun x hx ↦ h x (List.mem_cons_of_mem _ hx))
     simp [List.mapM_cons, hb, hbs]
 
-theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
-    ∀ {l : List α} {l' : List β}, List.Forall₂ R l l' → ∀ b ∈ l', ∃ a ∈ l, R a b
-  | _, _, .nil, _, hb => nomatch hb
-  | _, _, .cons h hs, b, hb => by
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact ⟨_, List.mem_cons_self .., h⟩
-    · obtain ⟨a, ha, h'⟩ := forall₂_mem_right hs b hb
-      exact ⟨a, List.mem_cons_of_mem _ ha, h'⟩
-
 theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpSmall op := by
   cases ins with
@@ -328,7 +320,7 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
     refine ⟨fun i hi ↦ ?_, offOf_lt hk⟩
-    obtain ⟨c, -, hc⟩ := forall₂_mem_right (optMapM_ok _ _ _ hl) i (by simpa using hi)
+    obtain ⟨c, -, hc⟩ := List.forall₂_mem_right (optMapM_ok _ _ _ hl) i (by simpa using hi)
     exact offOf_lt hc
   | _ =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,

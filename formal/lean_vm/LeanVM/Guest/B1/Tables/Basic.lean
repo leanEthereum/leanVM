@@ -22,7 +22,7 @@ Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`)
 * `tb_rel_pre`: a function's relation is its body's;
 * `tb_holds_slice`, `tb_holds_atom`, `tb_holds_callIf`: a run of a `ret`-free body's statements
   holds, compared with a template at its position;
-* `tbReadsAt_append`, `tbReadsAt_unique`: memory runs;
+* `readsAt_append`, `tbReadsAt_unique`: memory runs;
 * `tb_loop_sound`: `mul_range` loops.
 -/
 
@@ -56,25 +56,6 @@ theorem tbReadsAt_gen_pow_mul {rd : K → Option E} {p : E} {a : ℕ} {xs : List
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 
-/-- Two runs of words, one after the other. -/
-theorem tbReadsAt_append {rd : Reader} {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  rw [tbReadsAt_gen_pow_mul]
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by simp; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by simp; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simpa using this
-  · rintro ⟨hx, hy⟩ k hk
-    by_cases h : k < xs.length
-    · rw [List.getElem_append_left h]; exact hx k h
-    · rw [List.getElem_append_right (by omega)]
-      have := hy (k - xs.length) (by simp at hk; omega)
-      rwa [show xs.length + (k - xs.length) = k by omega] at this
-
 /-- A run of one word. -/
 theorem tbReadsAt_singleton {rd : Reader} {p w : E} : ReadsAt rd p [w] ↔ LoadHolds rd p 0 w := by
   constructor
@@ -86,7 +67,7 @@ theorem tbReadsAt_singleton {rd : Reader} {p w : E} : ReadsAt rd p [w] ↔ LoadH
 /-- A run of words, cons. -/
 theorem tbReadsAt_cons {rd : Reader} {p w : E} {ws : List E} :
     ReadsAt rd p (w :: ws) ↔ LoadHolds rd p 0 w ∧ ReadsAt rd (p * gen) ws := by
-  rw [show w :: ws = [w] ++ ws from rfl, tbReadsAt_append, tbReadsAt_singleton]
+  rw [show w :: ws = [w] ++ ws from rfl, readsAt_append, tbReadsAt_singleton]
   simp
 
 /-! ## Dropping from a flattened list -/
@@ -132,25 +113,11 @@ theorem dropFlat2_eq {α : Type} : ∀ (gs : List (List (List α))) (n : ℕ),
 
 /-! ## Reading a body by position -/
 
-theorem tb_noRetList_append (a b : List Stmt) :
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b) := by
-  induction a with
-  | nil => simp [Stmt.noRetList]
-  | cons s a ih => simp [Stmt.noRetList, ih, Bool.and_assoc]
-
-theorem tb_noRetList_flatten_range (n : ℕ) (g : ℕ → List Stmt)
-    (hg : ∀ i, Stmt.noRetList (g i) = true) : Stmt.noRetList ((List.range n).map g).flatten = true := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [List.range_succ, List.map_append, List.flatten_append, tb_noRetList_append, ih,
-      List.map_singleton, List.flatten_singleton, hg]; rfl
-
 theorem tb_noRetList_mapAtoms (n : ℕ) (f : ℕ → Atom) :
     Stmt.noRetList ((List.range n).map fun e ↦ Stmt.atom (f e)) = true := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [List.range_succ, List.map_append, tb_noRetList_append, ih]; rfl
+  | succ n ih => rw [List.range_succ, List.map_append, Core.noRetList_append, ih]; rfl
 
 section Slices
 
@@ -165,7 +132,7 @@ theorem tb_holds_slice {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
   have hsplit : pre = pre.take n ++ (((pre.drop n).take blk.length) ++
       (pre.drop n).drop blk.length) := by simp
   rw [hsplit] at h hnr
-  rw [tb_noRetList_append, tb_noRetList_append, Bool.and_eq_true, Bool.and_eq_true] at hnr
+  rw [Core.noRetList_append, Core.noRetList_append, Bool.and_eq_true, Bool.and_eq_true] at hnr
   rw [holdsList_append, holdsList_noRet _ hnr.1, holdsList_append,
     holdsList_noRet _ hnr.2.1] at h
   rw [stmtsEqb_sound heq]

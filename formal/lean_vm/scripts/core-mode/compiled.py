@@ -43,13 +43,24 @@ def load():
     for b in sorted(glob.glob(os.path.join(STATEMENT, 'Data', 'Bytecode[0-9][0-9].lean'))):
         t = open(b).read()
         for m in re.finditer(r'def f0c\d+ : List LeanIsaInstruction := \[(.*?\))\]\n', t, re.S):
-            sets += re.findall(r'LeanIsaInstruction\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', m.group(1))
+            sets += re.findall(r'LeanIsaInstruction\.setConstant \(a (\d+)\) \(k (\d+) (\d+) (\d+)\)', m.group(1))
         if len(sets) >= n0 or 'def f1c0' in t:
             break
-    f0 = [(int(a), int(b)) for a, b, _ in sets][:n0]
+    f0 = [(int(a), int(b)) for a, b, _, _ in sets][:n0]
     assert len(f0) == n0, 'the jump table is not the first %d instructions of the bytecode as SETs' % n0
     jt = {s: pows.get(k) for s, k in f0}
     return dict(fns=fns, hints=hints, pows=pows, jt=jt)
+
+
+def set_imm(o, k0, k1, k2):
+    """A `SET`'s operands `(o, lo, hi)`: its immediate's limb `0`, and its limbs `1` and `2` as one number
+    `k1 + 2^64·k2`, so that the immediate lies in `K` exactly when `hi` is `0`."""
+    return (o, k0, k1 | k2 << 64)
+
+
+def hi_limbs(hi):
+    """The limbs `1` and `2` of a high part `set_imm` wrote."""
+    return hi & (2 ** 64 - 1), hi >> 64
 
 
 def _jt_lo():
@@ -62,7 +73,8 @@ JT_LO, HALT = _jt_lo(), BD.HALT
 
 
 def conv(op, a):
-    if op in ('xor', 'mul', 'set', 'jump'): return tuple(map(int, a))
+    if op == 'set': return set_imm(*map(int, a))
+    if op in ('xor', 'mul', 'jump'): return tuple(map(int, a))
     if op == 'deref': return (int(a[0]), int(a[1]), int(a[2]), a[3])
     if op == 'keccak': return tuple(map(int, a[:10])) + (BD.keccak_flags(BD.parse(' '.join(a[10:]))),)
     raise Exception(op)

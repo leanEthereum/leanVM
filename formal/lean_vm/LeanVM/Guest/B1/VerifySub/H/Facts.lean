@@ -52,10 +52,7 @@ theorem kcS_length : S.kc.2.2.length = 64 := by
   obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
   obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
   obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
-  obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
-  obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
   obtain ⟨⟨_, _⟩, _, -, h⟩ := Tables.runT_bind_some h
-  dsimp only at h
   obtain ⟨sl, _, hs, h⟩ := Tables.runT_bind_some h
   obtain ⟨_, _, -, h⟩ := Tables.runT_bind_some h
   obtain ⟨e, -⟩ := Tables.runT_pure_some h
@@ -72,9 +69,8 @@ theorem vsRunFacts (hbl : bytecode.length = 2 ^ 23) : VsRunFacts S where
   hd := S.d_bounds hbl
   hdE := S.d_eq hbl
   hst := S.stackTotal_le hbl
-  hbp := S.busPow hbl
-  hs3 := S.s3_pend hbl
-  hring := S.ring_inv.2.2.1
+  hs3 := S.s3_pend
+  hring := S.ring_inv.2.1
   hsl := S.kcS_length
   hrchs := S.rchs_length
 
@@ -87,16 +83,13 @@ theorem vsSigFacts (hbl : bytecode.length = 2 ^ 23) : VsSigFacts S where
   hμ := by
     show S.layout.stackLog = _
     rw [S.hlayout, stackLog_eq hbl]; rfl
-  oodPow := S.oodPow
-  ringPow := S.ringPow
   hxsO := by rw [S.ood_inv.1]; rfl
-  hxsB := by rw [(S.bus_inv hbl).1]; rfl
+  hxsB := by rw [S.bus_inv.1]; rfl
   hzl := (S.gkr_inv hbl).2.2.1
   hxsT := by
     rw [(S.H_run (S.s4_pend hbl)).2.2.2]
     have : Tables.nColEvals ≤ Tables.vtNW := by decide +kernel
     omega
-  hxsR := by rw [S.ring_inv.1]; simp
 
 /-- `idx_tab`'s constants are the squares' bits plus one. -/
 theorem vs_idxWords : ∀ t < 34, vsIdxWords.getD t 0 = Tables.tbGSquaresBits.getD t 0 ^^^ 1 := by
@@ -105,17 +98,16 @@ theorem vs_idxWords : ∀ t < 34, vsIdxWords.getD t 0 = Tables.tbGSquaresBits.ge
 /-- **The own buffers' honest words have the shape the body reads.** -/
 theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where
   pool := by
-    show S.H.poolW.length = 195
-    have hx4 : S.H.xs4.length = 4 := (S.H_run (S.s4_pend hbl)).1.hx4
+    show S.H.poolW.length = 203
+    have hx5 : S.H.xs5.length = 5 := (S.H_run (S.s4_pend hbl)).1.hx5
     simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append, List.length_replicate,
-      List.length_map, hx4]
+      List.length_map, hx5]
     rfl
   stream := rfl
   rows := rfl
   dims := rfl
   kb := rfl
   zeta := rfl
-  oodV := rfl
   fpw := rfl
   idx := by
     show Tables.vtIdxcW = _

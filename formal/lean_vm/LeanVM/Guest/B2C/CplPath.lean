@@ -13,8 +13,7 @@ public import LeanVM.Guest.StmtsAppend
 /-!
 # Paths through a body
 
-`walk_noRetC`, `atom_on_pathC`, `atoms_last`: a block without `ret` falls through or is stuck, and
-on a path that falls through every one of its atoms is an event; a body that passes `lastOkC` is
+`walk_noRetC`: a block without `ret` falls through or is stuck; a body that passes `lastOkC` is
 such a block and a `ret` (`lastOkC_split`). `lastCall_of`: on a path through a loop helper, its
 last call is its closing one.
 -/
@@ -97,28 +96,6 @@ theorem walkArms_noRetC (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.
       · exact walkArms_noRetC x as (j + 1) h.2
 end
 
-/-- **A block's atoms are on a path through it.** -/
-theorem atom_on_pathC {a : Core.Atom} : ∀ {l : List Stmt} {es : List Ev}, walk σ l = .fall es →
-    Stmt.atom a ∈ l → Ev.atom a ∈ es
-  | [], _, _, hm => (List.not_mem_nil hm).elim
-  | s :: l, es, hw, hm => by
-      rw [walk] at hw
-      rcases ho : walk1 σ s with es1 | ⟨es1, vs1⟩ | _
-      · rw [ho] at hw
-        rcases hl : walk σ l with es2 | ⟨es2, vs2⟩ | _
-        · rw [hl] at hw
-          simp only [Out.seq, Out.pre, Out.fall.injEq] at hw
-          subst hw
-          rcases List.mem_cons.mp hm with rfl | hm
-          · simp only [walk1, Out.fall.injEq] at ho
-            subst ho
-            exact List.mem_append_left _ List.mem_cons_self
-          · exact List.mem_append_right _ (atom_on_pathC hl hm)
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
-
 theorem lastOkC_split : ∀ {ss : List Stmt}, lastOkC ss = true →
     ∃ A vs, ss = A ⧺ [.ret vs] ∧ Stmt.noRetList A = true
   | [], h => by simp [lastOkC] at h
@@ -140,11 +117,6 @@ end Walk
 
 /-! ## Statements without `ret` -/
 
-theorem noRetList_append : ∀ (A B : List Stmt),
-    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
-  | [], _ => by simp [Stmt.noRetList]
-  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
-
 /-- **A loop helper's tail call's arguments**, on a body that returns only at its end. -/
 theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailArgs fn = tailArgsL fn := by
   obtain ⟨A, vs, hb, hA⟩ := lastOkC_split h
@@ -160,7 +132,7 @@ theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailAr
       | callIf c g args =>
         have e : A = rpre.reverse ++ [.callIf c g args] := by
           rw [← List.reverse_reverse A, hA', List.reverse_cons]
-        rw [e, noRetList_append, Bool.and_eq_true] at hA
+        rw [e, Core.noRetList_append, Bool.and_eq_true] at hA
         simp only [hA.1, Bool.and_true]
       | _ => rfl
   · rfl
@@ -192,7 +164,7 @@ theorem lastCall_of {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V}
   rw [hb, show A ++ [Stmt.callIf c fn.id args, .ret []] =
     (A ⧺ [.callIf c fn.id args]) ⧺ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
-  rw [noRetList_append] at hA'
+  rw [Core.noRetList_append] at hA'
   rw [hb, walk_appendC] at hw
   rcases walk_noRetC A ((Bool.and_eq_true _ _).mp hA').1 with ⟨eA, h1⟩ | h1
   · have hw2 : walk σ [Stmt.callIf c fn.id args, .ret []] =

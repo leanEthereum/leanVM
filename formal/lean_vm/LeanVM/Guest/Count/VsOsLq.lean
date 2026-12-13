@@ -19,7 +19,7 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 /-- Every `level_queries` specialization's closed words bound (`B1.lqNB`) is within `wSBos`. -/
 theorem lqBounds_ok : (lqTable.all fun e ↦ Nat.ble
     (B1.lqNB fsFast e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2) (wSBos e.1)) = true := by
+      e.2.2.2.2.2.2.2.2) (wSBos e.1)) = true := by
   decide +kernel
 
 /-- **`level_queries`' words within `wSBos`**, at any count of zero lanes. -/

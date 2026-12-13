@@ -35,7 +35,7 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC base
 public section
 
 /-- **`verify_tables`' reads past its table sumcheck** (`vtStC`) at an honest instance, given its cursor (`VtQAll`):
-the last record's cursor `σ cursor@5` is `14 + 3n` words past the frame's cursor (`vt_cur5`), which `VtQ` puts `p`
+the last record's cursor `σ cursor@5` is `15 + 3n` words past the frame's cursor (`vt_cur5`), which `VtQ` puts `p`
 words into the stream with room for the reads. -/
 theorem vtStC_inst_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
@@ -53,11 +53,11 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
     have hcur : σ (.n (val% «verify_tables» "cursor@5")) =
-        σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 14 + 3 * n) := by
+        σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 15 + 3 * n) := by
       rw [vt_cur5 hH hn34 hgn, e5]; ring
-    have hcE : B1.Tables.nColEvals = 189 := rfl
+    have hcE : B1.Tables.nColEvals = 195 := rfl
     have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
-    refine ⟨0, 8192, p + 14 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
+    refine ⟨0, 8192, p + 15 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
       CoreMode.rep_const hcap, Nat.zero_le _, by rw [hcE] at hroom; omega, ?_⟩
     obtain ⟨cb, co⟩ := c
     simp only at hcb
@@ -134,8 +134,8 @@ theorem expFacts_ok_of (hP : VtPQAll) : ∀ c ∈ expFacts, ExpOk c := by
     dsimp only at hJt hf hv ⊢
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
     rw [vt_params] at hv
-    simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 18),
-      List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 18), Option.map_some, Option.some.injEq] at hv
+    simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 17),
+      List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 17), Option.map_some, Option.some.injEq] at hv
     subst hv
     obtain ⟨pi, lm, w, pt, vals, hPre⟩ := hP r hr J hJ σ bufs kids hJt
     rw [vt_args] at hPre

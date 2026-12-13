@@ -219,12 +219,6 @@ theorem rngT_cases {G : Mode.Sig} {np : ℕ} {r : Mode.Rng} {q : CRun} (h : rngT
   · exact Or.inl h
   · exact Or.inr ⟨(Bool.and_eq_true _ _).mp hm |>.1, h⟩
 
-theorem run_val {w : ℕ → E} (c : CCell) (S j d : ℕ) :
-    (c.valW w * ofK (g ^ (S * j + d))) = ((⟨c.bases, c.off + d⟩ : CCell).valW w * ofK (addressOfIndex (S * j))) := by
-  rw [valW_shiftc]
-  simp only [addressOfIndex, pow_add, ofK_mul]
-  ring
-
 /-- **A mode run written is its heap run's cells written**, over a frame holding the parameters. -/
 theorem rw_slotT {G : Mode.Sig} {np : ℕ} {s : St} {ws : List E} (hP : ParAt G np s ws) {r : Mode.Rng} {q : CRun}
     (hr : rngT G np r = some q) (h : RW s r) : ∀ x, q.Set (slotW ws) x → WrK s.mem x := by
@@ -237,7 +231,7 @@ theorem rw_slotT {G : Mode.Sig} {np : ℕ} {s : St} {ws : List E} (hP : ParAt G 
   obtain rfl := idxValT_rep hP hlo hil h1
   obtain rfl := idxValT_rep hP hhi hih h2
   obtain ⟨y, hy, hw⟩ := hall j h3 h4
-  rw [monoVal_slot hmc (slotGet_par hP hmS).eq hv, run_val] at hy
+  rw [monoVal_slot hmc (slotGet_par hP hmS).eq hv, run_cell] at hy
   exact wrk_names hy hw
 
 /-- **A heap run's cells written is its mode run written**, over a frame holding the parameters, both
@@ -254,7 +248,7 @@ theorem slot_rwT {G : Mode.Sig} {np : ℕ} {s : St} {ws : List E} (hP : ParAt G 
   refine ⟨_, xlo, xhi, monoVal_slot' hmc (slotGet_par hP hmS), idxT_val hP hlo' hxlo hxlo',
     idxT_val hP hhi' hxhi hxhi', fun j h1 h2 ↦ ?_⟩
   have hx := h _ ⟨xlo, xhi, j, hxlo, hxhi, h1, h2, rfl⟩
-  rw [run_val]
+  rw [run_cell]
   exact names_wrk hx
 
 /-- A product written is its cell written, over a frame holding the parameters. -/

@@ -128,18 +128,6 @@ theorem CompleteAtB.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtInT⟩
 
-/-- **Strengthening by a property of every valid tree on the memories it runs on.** -/
-theorem CompleteAtDTB.and_valid_on {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T Q : Tree → Prop} {B : ℕ}
-    (h : CompleteAtDTB fs cert k f Lin args Out T B)
-    (hQ : ∀ (rd : Reader), LowDef k rd → MemL rd Lin → ∀ (t : Tree) (rets : List E), t.name = f →
-      t.Valid coreProgram rd args rets → t.BufsOk coreProgram → Q t) :
-    CompleteAtDTB fs cert k f Lin args Out (fun t => T t ∧ Q t) B := fun fp =>
-  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm =>
-    let ⟨t, ⟨hn', hv, hb, hrest⟩, hT⟩ := hr rd hl hm
-    ⟨t, ⟨hn', hv, hb, hrest⟩, hT, hQ rd hl (Main.memL_append.mp hm).2 t rets hn' hv hb⟩⟩
-
 /-- **The tree within the bound**: a `CompleteAtDTB` tree's words are its size, at most `B`. -/
 theorem CompleteAtDTB.with_total {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
@@ -258,7 +246,7 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) (ks : List Kid) (Ts : List (Tree → P
 
 /-! ## Pure functions and leaves -/
 
-/-- **A pure function loading the caller's words, within `B`**: `completeAtD_of_relIn`, its size
+/-- **A pure function loading the caller's words, within `B`**: complete placed, its size
 the words of a valid tree of it at `args` (or `0` when no memory holds the caller's words). -/
 theorem completeAtDTB_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E} {B : ℕ}

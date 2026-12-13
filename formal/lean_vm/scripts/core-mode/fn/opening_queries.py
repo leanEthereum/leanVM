@@ -16,12 +16,12 @@ def n_win(path_depth):
     return path_depth // QW + 1
 
 
-def reads(folds, path_depth, coefs, queries, tabs, n_last):
-    """What a level's opened paths read, by frame cell: the rounds' challenges at `coefs`, the positions and the
-    windows' pointers of the queries up to `n_last`'s exponent, each pointer's windows, and the split table past
+def reads(folds, path_depth, eqw, queries, tabs, n_last):
+    """What a level's opened paths read, by frame cell: the eq table's `2^folds` entries at `eqw`, the positions and
+    the windows' pointers of the queries up to `n_last`'s exponent, each pointer's windows, and the split table past
     `tabs`. Returns `pre`, `preR`, `preP`."""
     wins = run(cell(Q_WINS, [(queries, 1)]), num(0), ex(n_last, 1), 1, 0)
-    return [cell(j, [(coefs, 1)]) for j in range(2 * folds)], \
+    return [cell(j, [(eqw, 1)]) for j in range(2 ** folds)], \
         [run(cell(0, [(queries, 1)]), num(0), ex(n_last, 1), 1, 0), wins,
          run(cell(SPLIT_TAB, [(tabs, 1)]), num(0), num(SPLIT_TAB_LEN), 1, 0)], \
         [prun(wins, range(n_win(path_depth)))]
@@ -31,13 +31,13 @@ def reads(folds, path_depth, coefs, queries, tabs, n_last):
 _FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(9, 1), 1, 0)
 
 
-# `opening_queries(cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros)`: every query's fold written
+# `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`: every query's fold written
 def _main(folds, path_depth):
     pre, preR, preP = reads(folds, path_depth, 4, 5, 6, 9)
     return sig(range(11), None, [], pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
 
 
-# its loop (`xi, n_iters_g, links, queries, n_last, zeros, coefs, tabs, cap, flags`): the run of the path before the
+# its loop (`xi, n_iters_g, links, queries, n_last, zeros, eqw, tabs, cap, flags`): the run of the path before the
 # iteration's first read at `links·xi^paths`, `paths` the positions an iteration opens.
 def _loop(base, folds, path_depth):
     pre, preR, preP = reads(folds, path_depth, 8, 5, 9, 6)

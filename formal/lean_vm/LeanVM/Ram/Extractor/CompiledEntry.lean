@@ -12,7 +12,8 @@ import LeanVM.Ram.Compiler
 /-!
 # The fast extractor compiled: the finish, the extractor, the entry
 
-The replay up to the stuck point (`upToF`), the extractor from a dictionary (`extractFDL`), and
+The replay up to the stuck point (`upToF`), without the sponge (`blindF`), the extractor's replay
+(`replayXF`), the extractor from a dictionary (`extractFDL`), and
 the entry (`extractorFlatD`): the flat input read (`Ram/Lang/Flat/Read.lean`'s
 `readExtractorInput`), the extractor run from the dictionary it is given, the execution flattened
 (`flatExecution`). The
@@ -31,6 +32,10 @@ open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct LeanVM.Ram.Lang.Flat Commo
 ram_compile finishFLC := finishFL
 
 ram_compile upToFC := upToF
+
+ram_compile blindFC := blindF
+
+ram_compile replayXFC := replayXF
 
 ram_compile extractFDLC := extractFDL
 

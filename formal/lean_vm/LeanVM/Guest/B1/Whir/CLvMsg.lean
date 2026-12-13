@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.CLvMsg
 
-  A level's message honestly: the final lane by `opening_message` with its nonce, and a
-  non-final level's next commitment, out-of-domain points and values and query nonce.
+  A level's message honestly: the final polynomial by `opening_message` with its nonce.
 -/
 
 module
@@ -23,8 +22,6 @@ import Mathlib.Tactic.Positivity
 * `OsStep c σ σ' st st'`: a block's state moved on: its invariants, its next free value, the
   agreement below the old one.
 * `osFinalMsg_complete`: the final level's message at its values and its call's.
-* `osCommit_complete`: a non-final level's message, out-of-domain points and values and query
-  nonce at its values.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -36,10 +33,10 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
-/-- `opening_message`'s returns from the state `S`: its last permutation's challenge and second
-cells, the pointer `t` to its output run, the cursor `n` words on. -/
+/-- `opening_message`'s returns from the state `S`: its last permutation's challenge and
+proof-of-work lane, the pointer `t` to its output run, the cursor `n` words on. -/
 def omRets (S : KeccakState) (ms : List E) (nonce : Option E) (cur : E) (n : ℕ) (t : E) : List E :=
-  [challengeOf (omState ⟨S, []⟩ ms nonce), powCell (omState ⟨S, []⟩ ms nonce), t, cur * gen ^ n]
+  [challengeOf (omState ⟨S, []⟩ ms nonce), powLane (omState ⟨S, []⟩ ms nonce), t, cur * gen ^ n]
 
 theorem omRets_length (S : KeccakState) (ms : List E) (nonce : Option E) (cur : E) (n : ℕ) (t : E) :
     (omRets S ms nonce cur n t).length = 4 := rfl
@@ -62,29 +59,29 @@ theorem osPtr_calls (s : OsSt) : (osPtr s).1.filterMap callVs = [] := by
 
 /-- **The final level's message, honestly**, from the sponge holding the state `S`, its pointer
 value `a0` (the run's address, held in memory, or the pointer carried): `opening_message` with a
-nonce, its returns `omRets` on the lane `ms` and the nonce `nn`, its output run at `t`. -/
-theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+nonce, its returns `omRets` on the polynomial `ms` and the nonce `nn`, its output run at `t`. -/
+theorem osFinalMsg_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (S : KeccakState) (ms : List E) (nn t a0 : E)
     (hsp : ∀ C rd, HM M H C rd → SpHeld rd σ st.run st.sp S)
     (ha0 : ∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp))
-    (hC : ∀ C rd, HM M H C rd → C (omName (c.yrLen + lv.folds, 1))
+    (hC : ∀ C rd, HM M H C rd → C (omName (c.yrLen, 1))
       [a0, st.cur σ, σ (.n (osFmsg c))]
-      (omRets S ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1) t)) :
-    BlkA M H σ st.k (osFinalMsg c lv st).2.k (osFinalMsg c lv st).1 (fun σ' ↦
-      OsStep c σ σ' st (osFinalMsg c lv st).2 ∧
-      σ' (.n (osFinalMsg c lv st).2.word0) = challengeOf (omState ⟨S, []⟩ ms (some nn)) ∧
-      σ' (.n (osFinalMsg c lv st).2.pow0) = powCell (omState ⟨S, []⟩ ms (some nn)) ∧
-      (osFinalMsg c lv st).2.cur σ' = st.cur σ * gen ^ (c.yrLen + lv.folds + 1) ∧
-      (osFinalMsg c lv st).2.claim = st.claim ∧
-      cvOf (osFinalMsg c lv st).1 σ' = [[a0, st.cur σ, σ (.n (osFmsg c))] ++
-        omRets S ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1) t] ∧
-      σ' (.n (osFinalMsg c lv st).2.sp) = t ∧ (osFinalMsg c lv st).2.run = false) := by
+      (omRets S ms (some nn) (st.cur σ) (c.yrLen + 1) t)) :
+    BlkA M H σ st.k (osFinalMsg c st).2.k (osFinalMsg c st).1 (fun σ' ↦
+      OsStep c σ σ' st (osFinalMsg c st).2 ∧
+      σ' (.n (osFinalMsg c st).2.word0) = challengeOf (omState ⟨S, []⟩ ms (some nn)) ∧
+      σ' (.n (osFinalMsg c st).2.pow0) = powLane (omState ⟨S, []⟩ ms (some nn)) ∧
+      (osFinalMsg c st).2.cur σ' = st.cur σ * gen ^ (c.yrLen + 1) ∧
+      (osFinalMsg c st).2.claim = st.claim ∧
+      cvOf (osFinalMsg c st).1 σ' = [[a0, st.cur σ, σ (.n (osFmsg c))] ++
+        omRets S ms (some nn) (st.cur σ) (c.yrLen + 1) t] ∧
+      σ' (.n (osFinalMsg c st).2.sp) = t ∧ (osFinalMsg c st).2.run = false) := by
   set m := osPtr st with hm
   obtain ⟨mb, mk, mcb, mco, mcl, mpad, mmats, mrun⟩ := osPtr_facts hsf.below
   rw [← hm] at mb mk mcb mco mcl mpad mmats mrun
   set cu := osCurS m.2 with hcu
   set r := cu.2.2.k with hr
-  set rets := omRets S ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1) t with hrets
+  set rets := omRets S ms (some nn) (st.cur σ) (c.yrLen + 1) t with hrets
   have k1 : m.2.k ≤ r := osCurS_k m.2
   have kB := hsf.kB
   have pcu : cu.2.1 < r := osMat_ptr_lt _ _ _ (by rw [mcb]; have := hsf.below.cb; omega)
@@ -97,7 +94,7 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
       rw [mcb, mco, ha1 st.cb hsf.below.cb] at h
       exact h
   have hall := BlkA.seq (by omega) (show r ≤ r + 4 by omega) hA (B := [.call
-      (omName (c.yrLen + lv.folds, 1)) ([m.2.sp, cu.2.1, osFmsg c].map V.n) (osRun r 4)])
+      (omName (c.yrLen, 1)) ([m.2.sp, cu.2.1, osFmsg c].map V.n) (osRun r 4)])
     (OutB := fun σ' ↦ ∀ j < 4, σ' (.n (r + j)) = rets.getD j 0) fun σ1 ha1 ho1 ↦ by
     refine call_blk rets (omRets_length _ _ _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
@@ -112,17 +109,17 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
         rw [e, e0, ha1 (osFmsg c) (by show osB c + 12 < st.k; omega)]; rfl
       rw [hargs]
       exact hC C rd hH
-  have hstm : (osFinalMsg c lv st).1 = m.1 ++ cu.1 ++ [.call
-      (omName (c.yrLen + lv.folds, 1)) ([m.2.sp, cu.2.1, osFmsg c].map V.n) (osRun r 4)] := by
+  have hstm : (osFinalMsg c st).1 = m.1 ++ cu.1 ++ [.call
+      (omName (c.yrLen, 1)) ([m.2.sp, cu.2.1, osFmsg c].map V.n) (osRun r 4)] := by
     simp only [osFinalMsg, List.append_assoc]; rfl
   rw [hstm]
   refine BlkA.monoH hall.agree fun C rd hH σ' ha ⟨⟨⟨⟨ep, _⟩, ecu⟩, hret⟩, hag⟩ ↦ ?_
   have e0 : ∀ j < 4, σ' (.n (r + j)) = rets.getD j 0 := hret
-  have ek : (osFinalMsg c lv st).2.k = r + 4 := rfl
+  have ek : (osFinalMsg c st).2.k = r + 4 := rfl
   have hok' := hok C rd hH
-  have hcl : (osFinalMsg c lv st).2.claim = st.claim := mcl
+  have hcl : (osFinalMsg c st).2.claim = st.claim := mcl
   refine ⟨⟨⟨⟨⟨?_, fun h ↦ ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩, by rw [ek]; omega, hag⟩, ?_, ?_, ?_, hcl,
-    ?_, by rw [show (osFinalMsg c lv st).2.sp = r + 2 from rfl, e0 2 (by omega)]; rfl,
+    ?_, by rw [show (osFinalMsg c st).2.sp = r + 2 from rfl, e0 2 (by omega)]; rfl,
     by show m.2.run = false; exact mrun⟩
   · show r + 2 < r + 4; omega
   · have : m.2.run = false := mrun
@@ -142,10 +139,10 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
     rw [mmats]; exact matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ ha i hi
   · show PadOk σ' m.2.pad
     rw [mpad]; exact (hok'.agree ha).pad
-  · rw [show (osFinalMsg c lv st).2.word0 = r + 0 from rfl, e0 0 (by omega)]; rfl
-  · rw [show (osFinalMsg c lv st).2.pow0 = r + 1 from rfl, e0 1 (by omega)]; rfl
-  · simp only [OsSt.cur, show (osFinalMsg c lv st).2.cb = r + 3 from rfl,
-      show (osFinalMsg c lv st).2.co = 0 from rfl, pow_zero, mul_one]
+  · rw [show (osFinalMsg c st).2.word0 = r + 0 from rfl, e0 0 (by omega)]; rfl
+  · rw [show (osFinalMsg c st).2.pow0 = r + 1 from rfl, e0 1 (by omega)]; rfl
+  · simp only [OsSt.cur, show (osFinalMsg c st).2.cb = r + 3 from rfl,
+      show (osFinalMsg c st).2.co = 0 from rfl, pow_zero, mul_one]
     rw [e0 3 (by omega)]; rfl
   · rw [cvOf_append, cvOf_append, cvOf_of_calls (osPtr_calls st), cvOf_of_calls (osCurS_calls _),
       cvOf_call, List.map_append, osRun_vals (omRets_length _ _ _ _ _ _) e0]

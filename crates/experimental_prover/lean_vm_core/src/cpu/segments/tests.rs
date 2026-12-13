@@ -7,7 +7,7 @@ use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{LOW, SEGMENTS, forget};
 use isa::{KeccakFlags, Loop, RHint, Split};
-use primitives::field::{F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 /// The first iteration's frame, above `LOW` so that the segments own their frames.
@@ -28,17 +28,17 @@ const HALT: usize = 63;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
-type Run = (Program, Vec<(String, Vec<Vec<F128>>)>);
+type Run = (Program, Vec<(String, Vec<Vec<F192>>)>);
 
-fn address(i: usize) -> F128 {
-    F128::from(g_pow(i))
+fn address(i: usize) -> F192 {
+    F192::from(g_pow(i))
 }
 
-fn word(v: u64) -> F128 {
-    F128::new(v, 0)
+fn word(v: u64) -> F192 {
+    F192::new(v, 0, 0)
 }
 
-fn set(o: usize, k: F128) -> Op {
+fn set(o: usize, k: F192) -> Op {
     Op::Set {
         o: o as u32,
         k: to_scalar(&k),
@@ -80,12 +80,12 @@ fn main(frame0: usize) -> usize {
 /// pops one more entry of `pad`, or with `heap` allocates one more buffer, in its frame and at the same frame cells as
 /// the others. The last iteration writes the untaken call's frame and returns.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
-    let mut code = vec![set(7, F128::ZERO); HALT + 1];
+    let mut code = vec![set(7, F192::ZERO); HALT + 1];
     code[..11].copy_from_slice(&[
         set(frame0, address(RET as usize)),
-        set(frame0 + 1, F128::ONE),
-        set(frame0 + 2, F128::ONE),
-        set(2, F128::ONE),
+        set(frame0 + 1, F192::ONE),
+        set(frame0 + 2, F192::ONE),
+        set(2, F192::ONE),
         set(3, address(LOOP as usize)),
         set(4, address(frame0)),
         set(310, word(7)),
@@ -109,7 +109,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
     if keccak {
         // The value slots, which a row without `val` reads as zero.
-        body.extend([set(52, F128::ZERO), set(53, F128::ZERO)]);
+        body.extend([set(52, F192::ZERO), set(53, F192::ZERO)]);
         body.push(Op::Keccak {
             m: [40, 41, 42, 4],
             tail: 8,
@@ -127,7 +127,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     body.extend([
         set(6, address(LOOP as usize)),
         set(STRIDE, address(RET as usize)),
-        set(STRIDE + 1, F128::ONE),
+        set(STRIDE + 1, F192::ONE),
         Op::Jump { oc: 42, od: 6, of: 41 },
     ]);
     // The return, in the last iteration's frame.
@@ -180,7 +180,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         .map(|s| (s.to_string(), Vec::new()))
         .into();
     for (i, it) in iterations.iter().enumerate() {
-        let more = F128::from(u128::from(i + 1 < iterations.len()));
+        let more = F192::from(F64(u64::from(i + 1 < iterations.len())));
         streams[0]
             .1
             .push(vec![address(1000 + i), address(frame0 + (i + 1) * STRIDE), more]);
@@ -190,7 +190,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
             streams[3 + q].1.push(vec![word(it.values[q])]);
         }
         let fp = address(frame0 + i * STRIDE);
-        streams[6].1.push(vec![F128::from(u128::from(it.extra)), fp]);
+        streams[6].1.push(vec![F192::from(F64(u64::from(it.extra))), fp]);
         if it.extra {
             streams[7].1.push(vec![word(7)]);
         }
@@ -213,7 +213,7 @@ fn execute((program, witness): &Run, segments: Option<&Split>) -> (Result<Execut
     let run = execute_as(
         program,
         witness,
-        [F128::ZERO; 2],
+        [F192::ZERO; 2],
         &mut |l: &Lanes| steps.push(*l),
         segments,
     );
@@ -618,7 +618,7 @@ def main():
     );
     let program = &alike.0;
     assert_eq!(program.loops.len(), 2);
-    let public = [F128::ZERO, F128::from(g_pow(59))];
+    let public = [F192::ZERO, F192::from(g_pow(59))];
     let segmented = |run: &Run| {
         forget();
         SEGMENTS.set((0, 0));

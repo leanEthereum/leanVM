@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.SpecBus
 
-  The specification's bus after the GKR walk (`busRest`) as a run: it reads the four framework
+  The specification's bus after the GKR walk (`busRest`) as a run: it reads the five framework
   words and returns the bus result `vtBus`.
 -/
 
@@ -76,7 +76,7 @@ end LeanVM.Guest.B1.Tables
 
 `vtBus`: the bus result `busRest` returns for the framework words `memory`, `mf`, `bf`, the
 bytecode's share and the slot sumcheck's point. `vt_busRest_run`: from any sponge `s`, `busRest`
-reads the four words and the bytecode share's, and returns `vtBus`.
+reads the five words and the bytecode share's, and returns `vtBus`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -89,7 +89,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The framework claims `busRest` returns. -/
 def vtBusClaims (layout : Layout) (point memory : List E) (mf bf : E) : List ColumnClaim :=
   (List.zipWith (fun column value ↦ ⟨column, point.take layout.logMemory, value⟩)
-    [memory0, memory1] memory) ++
+    [memory0, memory1, memory2] memory) ++
   [⟨memoryFinalCounters, point.take layout.logMemory, mf⟩,
     ⟨bytecodeFinalCounters, point.take layout.logBytecode, bf⟩]
 
@@ -136,11 +136,11 @@ def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memo
       (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
         (treeValues.getD 1 0) (treeValues.getD 2 0)).2]⟩
 
-/-- **`busRest` as a run**: the four framework words, then the bytecode share's run (`bcWords`,
+/-- **`busRest` as a run**: the five framework words, then the bytecode share's run (`bcWords`,
 to the share, the point and the value `bv`, which `ev` accepts). -/
 theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
     (weights : List E) (beta : E) (point treeValues : List E) (memory : List E)
-    (hm : memory.length = 2) (mf bf share bv : E) (slots bcWords : List E) (s s' : Fs)
+    (hm : memory.length = 3) (mf bf share bv : E) (slots bcWords : List E) (s s' : Fs)
     (hsh : RunsTo (bytecodeShare weights (point.take layout.logBytecode))
       (s.absorbAll (memory ++ [mf, bf]) dsObserve) bcWords
       (share, point.take layout.logBytecode ++ slots, bv) s')

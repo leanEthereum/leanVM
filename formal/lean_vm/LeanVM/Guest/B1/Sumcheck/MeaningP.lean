@@ -24,10 +24,7 @@ return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/S
 | `sumcheck_round4` | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), a pointer to the sponge in a round record |
 | `batch_sumcheck__L23` | `batchRounds`, 23 rounds |
 
-Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
-`ROUND2_GRIND_BITS` bits, all zero as deployed (`grindingBits` of a degree at most `8`): its
-challenge is a plain squeeze (`Fs.grindSqueeze`), and the window table `tabs` each takes is
-not read.
+Each round's challenge is a plain squeeze (`Fs.squeeze`).
 
 A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 1`, `ROUND_CLAIM = 2`, `ROUND_SLOTS = 3`) holds a
 pointer to a sponge's state (`fs_load`, `fs_store` at stride `1`), a stream cursor and a claim in
@@ -55,7 +52,7 @@ words loaded through `t`, then the challenge `y` squeezed; the next record (`rd�
 pointer to the squeeze's state; the function returns the cursor three words on, the polynomial at
 `y` (`polyEval`) and `y`. -/
 def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
-  | [rec, cur, claim, _], rets =>
+  | [rec, cur, claim], rets =>
       ∃ (t c0 c2 c3 : E), LoadHolds rd rec 0 t ∧ ReadsAt rd cur [c0, c2, c3] ∧ ∃ ws, CapAt rd t ws ∧
         let q := ((Fs.ofWords ws).absorbAll [c0, c2, c3] dsObserve).squeeze
         ∃ p, StateAt rd p q.2.state ∧ LoadHolds rd rec 3 p ∧
@@ -63,8 +60,8 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- **`sumcheck_round4` through a record's pointer naming `S`**: the round on `⟨S, []⟩`. -/
-theorem MeaningSumcheckRound4.sound {rd : Reader} {rec cur claim tabs : E} {rets : List E}
-    (h : MeaningSumcheckRound4 rd [rec, cur, claim, tabs] rets) :
+theorem MeaningSumcheckRound4.sound {rd : Reader} {rec cur claim : E} {rets : List E}
+    (h : MeaningSumcheckRound4 rd [rec, cur, claim] rets) :
     ∃ (t c0 c2 c3 : E), LoadHolds rd rec 0 t ∧ ReadsAt rd cur [c0, c2, c3] ∧
       ∀ S : KeccakState, PtrOf rd t S →
         let q := ((⟨S, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve).squeeze
@@ -92,17 +89,6 @@ def gkrRun : List (List E) → List E → E → Fs → List E × E × Fs
     (r.1 :: res.1, res.2)
   | _, _, claim, s => ([], claim, s)
 
-theorem Fs.Sim.gkrRun_eq {s t : Fs} (h : s.Sim t) :
-    ∀ (cs : List (List E)) (es : List E) (claim : E),
-      (gkrRun cs es claim s).1 = (gkrRun cs es claim t).1 ∧
-        (gkrRun cs es claim s).2.1 = (gkrRun cs es claim t).2.1 ∧
-        (gkrRun cs es claim s).2.2.Sim (gkrRun cs es claim t).2.2
-  | c :: rest, e :: es, claim => by
-    simp only [gkrRun, (h.absorbAll c dsObserve).squeeze]
-    exact ⟨trivial, trivial, Fs.Sim.refl _⟩
-  | [], _, _ => ⟨rfl, rfl, h⟩
-  | _ :: _, [], _ => ⟨rfl, rfl, h⟩
-
 /-! ## `batch_sumcheck` -/
 
 /-- `batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
@@ -115,27 +101,18 @@ def bsRun : List (E × E) → E → Fs → (List E × E) × Fs
     let res := bsRun rest ((gInf * r.1 + (g0 + g1 + gInf)) * r.1 + g0) r.2
     ((r.1 :: res.1.1, res.1.2), res.2)
 
-theorem Fs.Sim.bsRun_eq {s t : Fs} (h : s.Sim t) :
-    ∀ (rounds : List (E × E)) (claim : E),
-      (bsRun rounds claim s).1 = (bsRun rounds claim t).1 ∧
-        (bsRun rounds claim s).2.Sim (bsRun rounds claim t).2
-  | [], _ => ⟨rfl, h⟩
-  | (g1, gInf) :: rest, claim => by
-    simp only [bsRun, ((h.absorb g1 dsObserve).absorb gInf dsObserve).squeeze]
-    exact ⟨trivial, Fs.Sim.refl _⟩
-
 /-- At least one round, the final sponge is the same. -/
 theorem Fs.Sim.bsRun_cons {s t : Fs} (h : s.Sim t) (g : E × E) (rest : List (E × E)) (claim : E) :
     bsRun (g :: rest) claim s = bsRun (g :: rest) claim t := by
   obtain ⟨g1, gInf⟩ := g
   simp only [bsRun, ((h.absorb g1 dsObserve).absorb gInf dsObserve).squeeze]
 
-/-- **`batch_sumcheck(fs0, msgs, running, point, tabs, n)`**, `n ≥ 1`: from the sponge of the five
+/-- **`batch_sumcheck(fs0, msgs, running, point, n)`**, `n ≥ 1`: from the sponge of the five
 words loaded through `fs0`, the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
 `batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function returns a
 pointer to the final state and the final claim. -/
 def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, msgs, running, point, _], rets =>
+  | [fs0, msgs, running, point], rets =>
       ∃ rounds : List (E × E), rounds.length = n ∧
         ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧ ∃ ws, CapAt rd fs0 ws ∧
           ReadsAt rd point (bsRun rounds running (Fs.ofWords ws)).1.1 ∧ ∃ p,
@@ -144,8 +121,8 @@ def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- **`batch_sumcheck` through a pointer naming `S`**, `n ≥ 1`: its rounds run on `⟨S, []⟩`. -/
-theorem MeaningBatchSumcheck.sound {n : ℕ} (hn : 1 ≤ n) {rd : Reader} {fs0 msgs running point tabs : E}
-    {rets : List E} {S : KeccakState} (h : MeaningBatchSumcheck n rd [fs0, msgs, running, point, tabs] rets)
+theorem MeaningBatchSumcheck.sound {n : ℕ} (hn : 1 ≤ n) {rd : Reader} {fs0 msgs running point : E}
+    {rets : List E} {S : KeccakState} (h : MeaningBatchSumcheck n rd [fs0, msgs, running, point] rets)
     (ht : PtrOf rd fs0 S) :
     ∃ rounds : List (E × E), rounds.length = n ∧
       ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧

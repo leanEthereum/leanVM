@@ -45,8 +45,9 @@ def gen():
             if not pair.windowed(ctxs[k][2]):
                 # stated with the function's other checks (`alloc.py`'s `bok`)
                 continue
-            # a window's function's check is decided with its witness and computed hints' (`wit.py`)
-            imps.add(pair.check_module(ctxs[k][2]).replace('.PairChk.', '.WitChk.'))
+            # a window's function's check: with its witness and computed hints' when its cells are packed (`wit.py`),
+            # else with its allocation checks (`alloc.py`)
+            imps.add(pair.check_module(ctxs[k][2]).replace('.PairChk.', '.WitChk.' if pair.sliced(ctxs[k][2]) else '.AllocChk.'))
             pe, fq = f'Checked.plumbEq{j}', f'Checked.fsEq{j}'
             if not hp:
                 body.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')

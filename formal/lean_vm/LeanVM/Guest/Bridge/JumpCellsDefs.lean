@@ -151,7 +151,7 @@ certificate `C`, hint-only cells `extra`, core IR, code, and whether it is `main
 noncomputable def jcDataD (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (ℕ × ℕ)) (fn : Fn)
     (code : List OffsetInstruction) (main : Bool) : Bool :=
   p.stat.all (fun q ↦ cellIn n q.1 && match q.2 with
-    | .k a b => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64)
+    | .k a b d => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64) && Nat.blt d (2 ^ 64)
     | .fpg _ => true) &&
   (armsOf p).all (fun a ↦ cellIn n a.1) &&
   p.sites.all (fun s ↦ cellIn n s.q && (s.tgt == 0 || cellIn n s.tgt)) &&
@@ -205,7 +205,7 @@ def badNext (p : Plumb) (n : ℕ) (loop : Bool) : List ℕ :=
 noncomputable def jcDataK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (ℕ × ℕ)) (fn : Fn)
     (code : List OffsetInstruction) (main : Bool) : Bool :=
   p.stat.all (fun q ↦ cellIn n q.1 && match q.2 with
-    | .k a b => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64)
+    | .k a b d => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64) && Nat.blt d (2 ^ 64)
     | .fpg _ => true) &&
   (armsOf p).all (fun a ↦ cellIn n a.1) &&
   p.sites.all (fun s ↦ cellIn n s.q && (s.tgt == 0 || cellIn n s.tgt)) &&
@@ -225,7 +225,7 @@ noncomputable def jcDataK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
 noncomputable def jcRestK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (ℕ × ℕ)) (fn : Fn)
     (code : List OffsetInstruction) (main : Bool) : Bool :=
   p.stat.all (fun q ↦ cellIn n q.1 && match q.2 with
-    | .k a b => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64)
+    | .k a b d => Nat.blt a (2 ^ 64) && Nat.blt b (2 ^ 64) && Nat.blt d (2 ^ 64)
     | .fpg _ => true) &&
   (armsOf p).all (fun a ↦ cellIn n a.1) &&
   p.sites.all (fun s ↦ cellIn n s.q && (s.tgt == 0 || cellIn n s.tgt)) &&

@@ -31,20 +31,23 @@ open Air.Flat (Component EnsembleWitness)
 
 /-- The limbs read back at an address that holds a word are the word's. -/
 theorem MemImage.limbsAt_eq_of_read {κ : ℕ} {L : MemoryImage κ} {a : K} {v : E}
-    (h : L.read a = some v) : L.limbsAt a = #v[v.limb 0, v.limb 1] := by
+    (h : L.read a = some v) : L.limbsAt a = #v[v.limb 0, v.limb 1, v.limb 2] := by
   unfold MemoryImage.limbsAt
   rw [h]
 
-/-- The two limbs of `E.ofLimbs`, one by one. -/
-theorem limb0_ofLimbs (c0 c1 : K) : (E.ofLimbs c0 c1).limb 0 = c0 := rfl
+/-- The three limbs of `E.ofLimbs`, one by one. -/
+theorem limb0_ofLimbs (c0 c1 c2 : K) : (E.ofLimbs c0 c1 c2).limb 0 = c0 := rfl
 
 /-- The second limb of `E.ofLimbs`. -/
-theorem limb1_ofLimbs (c0 c1 : K) : (E.ofLimbs c0 c1).limb 1 = c1 := rfl
+theorem limb1_ofLimbs (c0 c1 c2 : K) : (E.ofLimbs c0 c1 c2).limb 1 = c1 := rfl
+
+/-- The third limb of `E.ofLimbs`. -/
+theorem limb2_ofLimbs (c0 c1 c2 : K) : (E.ofLimbs c0 c1 c2).limb 2 = c2 := rfl
 
 /-! ## The messages -/
 
 /-- The array a memory message `(addr, count, v)` flattens to. -/
-def memMsgOf (a c : K) (v : Vector K 2) : Array K := #[a, c, v[0], v[1]]
+def memMsgOf (a c : K) (v : Vector K 3) : Array K := #[a, c, v[0], v[1], v[2]]
 
 /-- The array a bytecode message `(pc, count, entry)` flattens to. -/
 def bcMsgOf (pc c : K) (e : Vector K 13) : Array K :=
@@ -54,7 +57,7 @@ def bcMsgOf (pc c : K) (e : Vector K 13) : Array K :=
 with count `rbc` and the push with count `g·rbc`, then for each read `(addr, count, v)` the
 memory pull and the memory push with count `g·count`, in the circuits' order. -/
 def sendsOf (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) : List (String × Array K) :=
+    (reads : List (K × K × Vector K 3)) : List (String × Array K) :=
   [(StatePull.name, #[pc, fp]), (StatePush.name, #[next.pc, next.fp]),
     (BytecodePull.name, bcMsgOf pc rbc e), (BytecodePush.name, bcMsgOf pc (g * rbc) e)] ++
   reads.flatMap fun x ↦
@@ -62,14 +65,14 @@ def sendsOf (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
 
 /-- What gated reads send: for each `(flag, addr, count, v)` the memory pull of `(addr, count, v)`
 and the memory push of `(addr, gatedCount flag count, v)`, in the circuit's order. -/
-def gatedSends (l : List (K × K × K × Vector K 2)) : List (String × Array K) :=
+def gatedSends (l : List (K × K × K × Vector K 3)) : List (String × Array K) :=
   l.flatMap fun y ↦
     [(MemPull.name, memMsgOf y.2.1 y.2.2.1 y.2.2.2),
       (MemPush.name, memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2)]
 
 /-- What cancelled pairs send: for each `(addr, count, v)` the memory pull and the memory push of
 the one tuple `(addr, count, v)`, a gated read at flag `0`. -/
-def skipSends (l : List (K × K × Vector K 2)) : List (String × Array K) :=
+def skipSends (l : List (K × K × Vector K 3)) : List (String × Array K) :=
   l.flatMap fun x ↦
     [(MemPull.name, memMsgOf x.1 x.2.1 x.2.2), (MemPush.name, memMsgOf x.1 x.2.1 x.2.2)]
 
@@ -110,7 +113,7 @@ theorem flatMap_singleton_eq_map {α β : Type} (f : α → β) (l : List α) :
 
 /-- A row sends one state pull, `(pc, fp)`. -/
 theorem sendsOf_statePull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = StatePull.name)).map (·.2) =
       [#[pc, fp]] := by
   simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
@@ -118,7 +121,7 @@ theorem sendsOf_statePull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector
 
 /-- A row sends one state push, the successor. -/
 theorem sendsOf_statePush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = StatePush.name)).map (·.2) =
       [#[next.pc, next.fp]] := by
   simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
@@ -126,7 +129,7 @@ theorem sendsOf_statePush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector
 
 /-- A row sends one bytecode pull, the entry with the count `rbc`. -/
 theorem sendsOf_bcPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = BytecodePull.name)).map (·.2) =
       [bcMsgOf pc rbc e] := by
   simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
@@ -134,7 +137,7 @@ theorem sendsOf_bcPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 
 
 /-- A row sends one bytecode push, the entry with the count `g · rbc`. -/
 theorem sendsOf_bcPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = BytecodePush.name)).map (·.2) =
       [bcMsgOf pc (g * rbc) e] := by
   simp [sendsOf, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
@@ -142,7 +145,7 @@ theorem sendsOf_bcPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 
 
 /-- A row sends a memory pull per read. -/
 theorem sendsOf_memPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = MemPull.name)).map (·.2) =
       reads.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
   simp only [sendsOf, List.filter_append, List.map_append, List.filter_flatMap]
@@ -151,7 +154,7 @@ theorem sendsOf_memPull (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K
 
 /-- A row sends a memory push per read, with the count `g · count`. -/
 theorem sendsOf_memPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) :
     ((sendsOf pc fp next rbc e reads).filter (·.1 = MemPush.name)).map (·.2) =
       reads.map fun x ↦ memMsgOf x.1 (g * x.2.1) x.2.2 := by
   simp only [sendsOf, List.filter_append, List.map_append, List.filter_flatMap]
@@ -159,42 +162,42 @@ theorem sendsOf_memPush (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K
     map_flatMap_singleton]
 
 /-- Cancelled pairs send nothing on a channel other than the memory pair. -/
-theorem skipSends_filter_eq_nil (l : List (K × K × Vector K 2)) {n : String}
+theorem skipSends_filter_eq_nil (l : List (K × K × Vector K 3)) {n : String}
     (h1 : n ≠ MemPull.name) (h2 : n ≠ MemPush.name) :
     ((skipSends l).filter (·.1 = n)).map (·.2) = [] := by
   simp only [skipSends, List.filter_flatMap]
   simp [Ne.symm h1, Ne.symm h2]
 
 /-- Cancelled pairs pull their tuples. -/
-theorem skipSends_memPull (l : List (K × K × Vector K 2)) :
+theorem skipSends_memPull (l : List (K × K × Vector K 3)) :
     ((skipSends l).filter (·.1 = MemPull.name)).map (·.2) =
       l.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
   simp only [skipSends, List.filter_flatMap]
   simp [MemPull, MemPush, map_flatMap_singleton]
 
 /-- … and push the same tuples. -/
-theorem skipSends_memPush (l : List (K × K × Vector K 2)) :
+theorem skipSends_memPush (l : List (K × K × Vector K 3)) :
     ((skipSends l).filter (·.1 = MemPush.name)).map (·.2) =
       l.map fun x ↦ memMsgOf x.1 x.2.1 x.2.2 := by
   simp only [skipSends, List.filter_flatMap]
   simp [MemPull, MemPush, map_flatMap_singleton]
 
 /-- Gated reads send nothing on a channel other than the memory pair. -/
-theorem gatedSends_filter_eq_nil (l : List (K × K × K × Vector K 2)) {n : String}
+theorem gatedSends_filter_eq_nil (l : List (K × K × K × Vector K 3)) {n : String}
     (h1 : n ≠ MemPull.name) (h2 : n ≠ MemPush.name) :
     ((gatedSends l).filter (·.1 = n)).map (·.2) = [] := by
   simp only [gatedSends, List.filter_flatMap]
   simp [Ne.symm h1, Ne.symm h2]
 
 /-- Gated reads pull their tuples. -/
-theorem gatedSends_memPull (l : List (K × K × K × Vector K 2)) :
+theorem gatedSends_memPull (l : List (K × K × K × Vector K 3)) :
     ((gatedSends l).filter (·.1 = MemPull.name)).map (·.2) =
       l.map fun y ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2 := by
   simp only [gatedSends, List.filter_flatMap]
   simp [MemPull, MemPush, map_flatMap_singleton]
 
 /-- … and push them with the gated counter. -/
-theorem gatedSends_memPush (l : List (K × K × K × Vector K 2)) :
+theorem gatedSends_memPush (l : List (K × K × K × Vector K 3)) :
     ((gatedSends l).filter (·.1 = MemPush.name)).map (·.2) =
       l.map fun y ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 := by
   simp only [gatedSends, List.filter_flatMap]

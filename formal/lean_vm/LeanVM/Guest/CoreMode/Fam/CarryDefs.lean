@@ -154,7 +154,7 @@ def pinIn (v : V) : Ev → Bool
   | .atom (.rangeCheck x y _ _ _) => veq x v || veq y v
   | .atom (.frameAddr p _) => veq p v
   | .atom (.assertInK a b) => veq a v || veq b v
-  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0)
+  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0 ∧ w.limb 2 = 0)
   | _ => false
 
 /-- `v` a listed value or put in `K` by an event of `sp`. -/
@@ -186,7 +186,7 @@ def upAt (g : FnId) (ws : List V) (v : V) : Bool :=
 /-- An event puts `v` nonzero in `K`: a nonzero constant of `K`, an address a load, touch or range
 check reads, a word of a call its callee pins. -/
 def pinNz (v : V) : Ev → Bool
-  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0) && !decide (w.limb 0 = 0)
+  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0 ∧ w.limb 2 = 0) && !decide (w.limb 0 = 0)
   | .atom (.load _ p _) => veq p v
   | .atom (.touch _ p) => veq p v
   | .atom (.rangeCheck x y _ _ _) => veq x v || veq y v
@@ -195,7 +195,7 @@ def pinNz (v : V) : Ev → Bool
 
 /-- The exponent of a word of `K` the guest's powers name. -/
 noncomputable def powOf (w : LeanVM.Parameters.E) : Option ℕ :=
-  if w.limb 1 = 0 then Data.powTree.find (w.limb 0).toBitVec.toNat else none
+  if w.limb 1 = 0 ∧ w.limb 2 = 0 then Data.powTree.find (w.limb 0).toBitVec.toNat else none
 
 /-- **A table read at `T·J·g^off`** (`tabAt`): `J` range checked against the constant `g^m`, `m < 2^28`, and the
 context storing at each `T·g^(t + off)`, `t ≤ m`, a value `nz` pins. -/

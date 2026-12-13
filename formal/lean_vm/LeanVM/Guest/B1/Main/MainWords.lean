@@ -146,9 +146,6 @@ theorem nameSum_getD {names : List FnId} {k m : ℕ} (hk : k < m) (hl : k < name
   rw [hg]
   exact h1
 
-theorem lastIdx_lt (n : ℕ) : B1.Digest.lastIdx n < guest_const% CLAIM_GROUP :=
-  Nat.mod_lt _ (by decide)
-
 theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) :
     B1.Digest.ccBM fs SB mono n ≤ ccC fs SB + n * ccS fs := by
   have hF := le_max_left (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
@@ -157,10 +154,10 @@ theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) :
     (nameSum (fun g => fs g) B1.Digest.mlNames guest_const% CLAIM_GROUP)
   have hS' := le_max_right (nameSum (fun g => fs g) B1.Digest.cclNames guest_const% CLAIM_GROUP)
     (nameSum (fun g => fs g) B1.Digest.mlNames guest_const% CLAIM_GROUP)
-  have hx := nameSum_getD fs (names := B1.Digest.cclNames) (lastIdx_lt n)
-    ((lastIdx_lt n).trans_le (by decide))
-  have hm := nameSum_getD fs (names := B1.Digest.mlNames) (lastIdx_lt n)
-    ((lastIdx_lt n).trans_le (by decide))
+  have hx := nameSum_getD fs (names := B1.Digest.cclNames) (B1.Digest.lastIdx_lt n)
+    ((B1.Digest.lastIdx_lt n).trans_le (by decide))
+  have hm := nameSum_getD fs (names := B1.Digest.mlNames) (B1.Digest.lastIdx_lt n)
+    ((B1.Digest.lastIdx_lt n).trans_le (by decide))
   unfold B1.Digest.ccBM ccC ccS
   split
   · omega

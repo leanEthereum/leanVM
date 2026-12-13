@@ -11,6 +11,8 @@ public import LeanVM.Protocol.EndToEnd.Sound.SkelFull
 import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.KeccakHash
+import LeanVM.Protocol.OpenPruned
 public import LeanVM.Guest.B1.Common.Typed
 
 /-!
@@ -19,7 +21,7 @@ public import LeanVM.Guest.B1.Common.Typed
 The guest reads a child's proof as scalars and, per opening, one `Opening` per query; the verifier
 reads bytes, the absorbed ones from the front and the openings from the back. `skelBytes` writes
 the bytes along the verifier's skeleton (`Op`), as a front and a back: a read, a nonce and a
-commitment's two halves are the next scalars' bytes, at the front; an opening is the next phase's
+commitment's root is its 32 bytes, from the next two scalars, its halves, at the front; an opening is the next phase's
 pruned bytes (`prunedOfOpenings`), at the back, before those of the openings read earlier.
 
 * `typedHist`: the history of a typed run; the program returns along it (`after_typedHist`).
@@ -52,7 +54,7 @@ def skelBytes (H : Bytes → Digest256) :
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
-    (x0.toBytes ++ x1.toBytes ++
+    (digestBytes (digestFromHalves (x0, x1)) ++
         (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
       (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
@@ -156,10 +158,10 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
     simp only [runTyped] at h
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
       rcases hg : st.sponge.ground with _ | g <;> simp only [hs, hg] at h
-    all_goals first
-      | cases h
-      | (simp only [typedHist, hs, VerifierProgram.after, and_self, ↓reduceIte]
-         exact ih _ a st' h)
+    any_goals cases h
+    split_ifs at h
+    simp only [typedHist, hs, VerifierProgram.after, and_self, ↓reduceIte]
+    exact ih _ a st' h
   | query i ps k ih =>
     intro st a st' h
     obtain ⟨root, height, width, row, phase, rest, rows, -, hop, hphase, hrun⟩ :=
@@ -269,6 +271,7 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
       rcases hg : st.sponge.ground with _ | g <;> simp only [hs, hg] at h
     any_goals cases h
+    split_ifs at h with hk
     simp only [typedHist, hs] at hf
     rcases sk with _ | ⟨op, sk⟩
     · rw [Fits] at hf; exact hf.elim
@@ -288,10 +291,12 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
         st.openings = b at ih' ⊢
       intro mid rd
       obtain ⟨s', hrun, hs'⟩ := ih' mid { rd with scalars := rd.scalars ++ [x0, x1] }
-      exact ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr ⟨x0, x1,
-        x1.toBytes ++ (b.1 ++ (mid ++ b.2)), b.1 ++ (mid ++ b.2),
-        by rw [List.append_assoc, List.append_assoc]; exact takeScalar_toBytes_append _ _,
-        takeScalar_toBytes_append _ _, hg, hrun⟩, hs'⟩
+      have hh := digestScalars_digestOfScalars (x0, x1) hk.1 hk.2
+      refine ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr
+        ⟨digestFromHalves (x0, x1), b.1 ++ (mid ++ b.2),
+          by rw [List.append_assoc]; exact takeDigest_digestBytes_append _ _, hg, ?_⟩, hs'⟩
+      rw [hh]
+      exact hrun
   | query i ps k ih =>
     intro st sk cs a st' h hag hf
     obtain ⟨root, height, width, row, phase, restO, rows, hroot, hop, hphase, hrun⟩ :=

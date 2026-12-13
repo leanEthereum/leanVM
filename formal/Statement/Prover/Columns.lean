@@ -57,10 +57,10 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
     else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
     else cellAt R x (k - 50)
 
-/-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
+/-- The opcode table of a global column from `6` on (by `globalColumnBases`). -/
 def tableIndexOf (c : Nat) : Nat :=
-  if c < 18 then 0 else if c < 31 then 1 else if c < 38 then 2 else if c < 52 then 3
-  else if c < 66 then 4 else 5
+  if c < 21 then 0 else if c < 36 then 1 else if c < 44 then 2 else if c < 59 then 3
+  else if c < 73 then 4 else 5
 
 /-- The `KECCAK` table's output word column `i` (`keccakOut ≤ i < keccakInw`) at the height `2^h`:
 its rows' words, then the padding row's (`Table.padding`). -/
@@ -69,16 +69,17 @@ def keccakOutColumn (R : Array (Array K)) (h i : Nat) : Array K :=
   Array.ofFn (n := 2 ^ h) fun x ↦
     if x.val < R.size then cellAt R x.val i else pad.getD (i - keccakOut) 0
 
-/-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
-`bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
+/-- The column of global number `c`: the memory's three limbs and finalize counts `0 … 3`,
+`bytecodeFinalCounters` `4`, `qkeccak` `5`, then column `c - base` of the opcode table `c` falls
 in, a `KECCAK` output word's from its rows and the padding row (`keccakOutColumn`). -/
 def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
     (mids : Array KeccakState) (c : Nat) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
   else if c = 1 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 1
-  else if c = 2 then acc.mem
-  else if c = 3 then acc.bc
-  else if c = 4 then qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids
+  else if c = 2 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 2
+  else if c = 3 then acc.mem
+  else if c = 4 then acc.bc
+  else if c = 5 then qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids
   else
     let j := tableIndexOf c
     let i := c - globalColumnBases.getD j 0
@@ -86,11 +87,11 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
       keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`194` of them); the
+/-- **Every column of the instance**, by its global column number (`201` of them); the
 `KECCAK` states computed once per row, for `qkeccak`. -/
 def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  Array.ofFn (n := 194) fun c ↦ columnAt img acc logs mids c.val
+  Array.ofFn (n := 201) fun c ↦ columnAt img acc logs mids c.val
 
 /-! ## The stack -/
 

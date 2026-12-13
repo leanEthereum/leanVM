@@ -41,15 +41,6 @@ theorem chunks_flatten : ∀ (ks : List ℕ) (l : List E), l.length = ks.sum →
     rw [chunks, List.flatten_cons, chunks_flatten ks (l.drop k) (by simp; omega),
       List.take_append_drop]
 
-theorem chunks_getElem_length : ∀ (ks : List ℕ) (l : List E), l.length = ks.sum →
-    ∀ i (hi : i < (chunks ks l).length), ((chunks ks l)[i]).length = ks.getD i 0
-  | [], _, _, i, hi => absurd hi (by simp [chunks])
-  | k :: ks, l, h, 0, _ => by simp only [List.sum_cons] at h; simp [chunks]; omega
-  | k :: ks, l, h, i + 1, hi => by
-    simp only [List.sum_cons] at h
-    simp only [chunks, List.getElem_cons_succ, List.getD_cons_succ]
-    exact chunks_getElem_length ks (l.drop k) (by simp; omega) i (by simpa [chunks] using hi)
-
 namespace VtHonest
 
 /-- The sponge after the evaluations does not read the state after the run. -/
@@ -89,10 +80,10 @@ noncomputable def H0 : Tables.VtHonest where
   rows := S.rowsN
   S := S.s4.state
   ev := claimedBytecodeValue c.freshClaim
-  xs4 := S.xsT.take 4
-  bcW := (S.xsT.drop 4).take 10
-  xsR := (S.xsT.drop 14).take (3 * S.nT)
-  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (14 + 3 * S.nT))
+  xs5 := S.xsT.take 5
+  bcW := (S.xsT.drop 5).take 10
+  xsR := (S.xsT.drop 15).take (3 * S.nT)
+  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (15 + 3 * S.nT))
   bus := S.bus
   claims := S.claims
   S' := S.s4.state
@@ -100,8 +91,6 @@ noncomputable def H0 : Tables.VtHonest where
 /-- **`verify_tables`' honest data**: `H0`, the state after the run the public input's challenge's
 permutation (`VtHonest.Ok.hS'`). -/
 noncomputable def H : Tables.VtHonest := { S.H0 with S' := S.H0.s3.squeeze.2.state }
-
-theorem H_S : S.H.S = S.s4.state := rfl
 
 theorem H_S' : S.H.S' = S.H.s3.squeeze.2.state := by
   simp only [H, Tables.VtHonest.s3_with]

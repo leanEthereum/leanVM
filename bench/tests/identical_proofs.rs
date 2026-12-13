@@ -162,8 +162,8 @@ fn prove_identically(
 
 /// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
 fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
-    let public_input = [E::new(3, 0), E::new(5, 0)];
-    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+    let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
+    let statement = stable_lean_vm_core::cpu::public_input_bytes(&public_input.map(Into::into));
     for &rate in rates {
         let stable = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
         let proof = stable.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
@@ -180,7 +180,7 @@ fn program(
 ) -> Result<Program, verifier::VerifierError> {
     let pad = Op::Set {
         o: main_frame - 2,
-        k: E::new(1, 0),
+        k: E::new(1, 0, 0),
     };
     prog.push(pad);
     while !prog.len().is_power_of_two() {
@@ -220,7 +220,7 @@ fn compiler_programs_prove_identically() {
         let annotation = |tag: &'static str| src.lines().filter_map(move |line| line.trim().strip_prefix(tag));
         let public_input = annotation("# public_input:")
             .next()
-            .map_or([E::new(0, 0); 2], |v| constants(v).try_into().unwrap());
+            .map_or([E::ZERO; 2], |v| constants(v).try_into().unwrap());
         // Each line is the next entry of its stream.
         let mut witness: Vec<(String, Vec<Vec<E>>)> = Vec::new();
         for (name, values) in annotation("# witness ").map(|rest| rest.split_once(':').unwrap()) {
@@ -229,7 +229,7 @@ fn compiler_programs_prove_identically() {
                 None => witness.push((name.trim().to_string(), vec![constants(values)])),
             }
         }
-        let wrong = [public_input[0] + E::new(1, 0), public_input[1]];
+        let wrong = [public_input[0] + E::ONE, public_input[1]];
         let runs = (1..=4).map(|rate| (public_input, rate)).chain([(wrong, 1)]);
         for (input, rate) in runs {
             let annotated = input == public_input;
@@ -247,7 +247,7 @@ fn deref_offset_past_the_used_cells_proves_identically() {
     let o2 = 100_000;
     let set = Op::Set {
         o: 2,
-        k: E::new(isa::g_pow(o2), 0).inv(),
+        k: E::new(isa::g_pow(o2), 0, 0).inv(),
     };
     let deref = Op::Deref {
         o1: 2,
@@ -330,7 +330,10 @@ fn valid_flags() -> Vec<KeccakFlags> {
 fn model_program(cases: &[Case]) -> Program {
     let mut prog = Vec::new();
     let base = |i: usize| 64 + 32 * i as u32;
-    let set = |o: u32, (lo, hi): (u64, u64)| Op::Set { o, k: E::new(lo, hi) };
+    let set = |o: u32, (lo, hi): (u64, u64)| Op::Set {
+        o,
+        k: E::new(lo, hi, 0),
+    };
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);
         let read = c.cells.iter().chain(&c.cap).chain(&c.slots).map(|&v| Some(v));
@@ -366,6 +369,37 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
 /// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
 /// with a value byte set (lane 5, lane 9's low half) or a slot with a byte from 18 on set, without `val` a slot set. A
 /// flag word no verifier accepts, `val` on an odd row, is no program.
+/// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
+/// with the same fault by both provers: every address before any read.
+#[test]
+fn keccak_faults_are_reported_in_one_order() {
+    let ops = vec![
+        Op::Set {
+            o: 2,
+            k: E::new(1, 1, 1),
+        },
+        Op::Keccak {
+            m: [2, 2, 2, 2],
+            tail: 2,
+            b8: 2,
+            cap: (1 << 28) - 1,
+            out: 40,
+            x: [2, 2],
+            flags: KeccakFlags::default(),
+        },
+        Op::Set { o: 3, k: E::ZERO },
+        Op::Xor { a: 0, b: 0, c: 0 },
+    ];
+    let refused = prove_identically(
+        &program(ops, [], 64).unwrap(),
+        [E::new(3, 7, 0), E::new(5, 0, 0)],
+        &[],
+        1,
+        "two faults",
+    );
+    assert!(refused.is_err());
+}
+
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     /// A message cell's limb, or a slot cell's.
@@ -392,7 +426,7 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
             At::Cell(c, high) => limb(&mut row.cells[c], high),
             At::Slot(k, high) => limb(&mut row.slots[k], high),
         }
-        let public_input = [E::new(3, 0), E::new(5, 0)];
+        let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
         let refused = prove_identically(&model_program(&[row]), public_input, &[], 1, &format!("{f:?}"));
         assert!(
             refused

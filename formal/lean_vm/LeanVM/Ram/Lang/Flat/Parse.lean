@@ -341,9 +341,9 @@ end
 
 @[expose] public section
 
-/-- An `E` word: its two limbs. -/
+/-- An `E` word: its three limbs. -/
 def parseE : Array ℕ → ℕ → Option (E × ℕ) :=
-  via (fun x : E ↦ (x.limb 0, x.limb 1)) fun y ↦ E.ofLimbs y.1 y.2
+  via (fun x : E ↦ (x.limb 0, x.limb 1, x.limb 2)) fun y ↦ E.ofLimbs y.1 y.2.1 y.2.2
 
 end
 
@@ -352,8 +352,8 @@ public section
 theorem parseE_encode (x : E) (pre post : List ℕ) :
     parseE (pre ++ CostMachine.encode x ++ post).toArray pre.length =
       some (x, pre.length + (CostMachine.encode x).length) :=
-  via_encode (fun x : E ↦ (x.limb 0, x.limb 1)) (fun y ↦ E.ofLimbs y.1 y.2) ofLimbs_limb
-    (fun _ ↦ rfl) x pre post
+  via_encode (fun x : E ↦ (x.limb 0, x.limb 1, x.limb 2)) (fun y ↦ E.ofLimbs y.1 y.2.1 y.2.2)
+    ofLimbs_limb (fun _ ↦ rfl) x pre post
 
 end
 
@@ -425,6 +425,14 @@ instance : Parse DaClaim where
   parse := parseDaClaim
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
+/-- A LeanDA symbol: its two limbs. -/
+def parseSymbol : Array ℕ → ℕ → Option (LeanDa.Symbol × ℕ) :=
+  via (fun x : LeanDa.Symbol ↦ (x.lo, x.hi)) fun y ↦ ⟨y.1, y.2⟩
+
+instance : Parse LeanDa.Symbol where
+  parse := parseSymbol
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+
 /-- A DA matrix: its rows. -/
 def parseMatrixWitness : Array ℕ → ℕ → Option (Da.MatrixWitness × ℕ) :=
   via Da.MatrixWitness.rows Da.MatrixWitness.mk
@@ -459,15 +467,13 @@ instance : Parse Child where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
     simp only [CostMachine.encode_child, CostMachine.encode_prod, List.append_assoc]
 
-/-- A batching's hints: the nonce, the messages, the final value. -/
+/-- A batching's hints: the messages, the final value. -/
 def parseBatchingHints : Array ℕ → ℕ → Option (BatchingHints × ℕ) :=
-  via (fun h : BatchingHints ↦ ((h.lambdaGrindNonce, h.sumcheckMessages), h.finalBytecodeValue))
-    fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+  via (fun h : BatchingHints ↦ (h.sumcheckMessages, h.finalBytecodeValue)) fun y ↦ ⟨y.1, y.2⟩
 
 instance : Parse BatchingHints where
   parse := parseBatchingHints
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_batchingHints, CostMachine.encode_prod, List.append_assoc]
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A node's witness: the children, the signatures, the DA matrix, the batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=

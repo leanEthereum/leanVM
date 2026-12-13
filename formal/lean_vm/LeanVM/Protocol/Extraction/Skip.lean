@@ -34,7 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 /-! ## The positions -/
 
-/-- The query positions the challenges `cs` give, oldest first: each challenge up to `128 / depth`
+/-- The query positions the challenges `cs` give, oldest first: each challenge up to `192 / depth`
 positions of `depth` bits, `remaining` in all, as `sampleQueriesAux depth fuel remaining` draws
 them. Challenges past the last one used are ignored. -/
 def positionsOf (depth : ℕ) : ℕ → ℕ → List E → List ℕ
@@ -43,7 +43,7 @@ def positionsOf (depth : ℕ) : ℕ → ℕ → List E → List ℕ
   | fuel + 1, remaining, c :: cs =>
     if remaining = 0 then []
     else
-      let n := min (128 / depth) remaining
+      let n := min (192 / depth) remaining
       ((List.range n).map fun j ↦ (eToNat c >>> (j * depth)) % 2 ^ depth) ++
         positionsOf depth fuel (remaining - n) cs
 
@@ -56,7 +56,7 @@ theorem length_positionsOf_le (depth : ℕ) : ∀ (fuel remaining : ℕ) (cs : L
     simp only [positionsOf]
     split
     · simp
-    · have := length_positionsOf_le depth fuel (remaining - min (128 / depth) remaining) cs
+    · have := length_positionsOf_le depth fuel (remaining - min (192 / depth) remaining) cs
       simp only [List.length_append, List.length_map, List.length_range]
       omega
 
@@ -296,9 +296,6 @@ theorem skipOpeningBytes_prefix {height row : ℕ} {ps : List ℕ} {bytes rest :
 
 /-! ### Against the checked opening -/
 
-private theorem beside_fst' (i : ℕ) (node s : Digest256) : (beside i node s).1 = i / 2 := by
-  unfold beside; split <;> rfl
-
 /-- **A level's pairs, on positions**: the parents and the siblings read are `levelWalk`'s. -/
 theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     {pairs : List (ℕ × Digest256 × Digest256)} {rest : Bytes},
@@ -318,7 +315,7 @@ theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     obtain ⟨pre, hl, rfl⟩ := takeDigestBack_eq_some hs
-    exact ⟨by simp [levelWalk, beside_fst'], pre, by simp [levelWalk, hl], rfl⟩
+    exact ⟨by simp [levelWalk, beside_fst], pre, by simp [levelWalk, hl], rfl⟩
   | (i, node) :: (j, next) :: tl, bytes, pairs, rest, h => by
     rw [pairUp] at h
     split at h
@@ -337,7 +334,7 @@ theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
       obtain ⟨rfl, rfl⟩ := h
       obtain ⟨p0, hl0, rfl⟩ := takeDigestBack_eq_some hs
       obtain ⟨hpar, p1, hl1, rfl⟩ := pairUp_levelWalk ((j, next) :: tl) b0 hps
-      simp only [List.map_cons, levelWalk_unpaired _ hc, beside_fst'] at hpar hl1 ⊢
+      simp only [List.map_cons, levelWalk_unpaired _ hc, beside_fst] at hpar hl1 ⊢
       refine ⟨by rw [hpar], p1 ++ p0, ?_, by simp⟩
       rw [List.length_append, hl0, hl1]
       ring

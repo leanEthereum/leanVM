@@ -53,6 +53,9 @@ def lst(xs):
 
 
 def plumb(p):
+    if p[0] == 'const':
+        # `('const', c, k0, hi)`, `hi` a constant's limbs `1` and `2` as one number (`compiled.set_imm`)
+        p = tuple(p[:3]) + (p[3] & (2 ** 64 - 1), p[3] >> 64)
     return '.%s %s' % (p[0], ' '.join(str(x) for x in p[1:]))
 
 

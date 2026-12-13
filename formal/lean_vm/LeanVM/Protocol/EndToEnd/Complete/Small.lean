@@ -18,7 +18,7 @@ import LeanVM.Facts.CommittedSize
 /-!
 # Completeness for executions within the budget
 
-The completeness theorems of `EndToEnd.Completeness` start from a witness at admissible sizes
+The completeness theorems of `EndToEnd.Complete` (`Complete/Theorem.lean`) start from a witness at admissible sizes
 (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
 execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
 terms in `Statement/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
@@ -69,15 +69,15 @@ then those of the six opcode tables (`13, 13, 7, 14, 14`, and `33` for `KECCAK`,
 are `q_keccak`'s, whose fifty-six virtual columns are not committed and whose columns `0 … 13`
 ride `q_keccak`'s spare slots). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
-    List.replicate 3 0 ++ [1, 2] ++ List.replicate 13 3 ++ List.replicate 13 4 ++
-      List.replicate 7 5 ++ List.replicate 14 6 ++ List.replicate 14 7 ++
+    List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
+      List.replicate 8 5 ++ List.replicate 15 6 ++ List.replicate 14 7 ++
         List.replicate 33 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
-    3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 +
-      13 * 2 ^ s.τ 1 + 7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 := by
+    4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 +
+      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 15 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=
@@ -213,9 +213,9 @@ theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : 
     (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (fuel : ℕ)
-    (hpow : ∀ hist bits k sp o,
+    (hpow : ∀ hist bits k sp,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome := by
   obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hbudget
   have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
@@ -231,9 +231,9 @@ theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
     (hv : ValidExecution prog input t)
     (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
-    (hpow : ∀ hist bits k sp o,
+    (hpow : ∀ hist bits k sp,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     ∃ proof, honestProofOf H F prog input t ρ fuel = some proof ∧
       verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true := by
   obtain ⟨proof, h⟩ := Option.isSome_iff_exists.mp

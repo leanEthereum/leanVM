@@ -15,6 +15,7 @@ import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.Whir.Complete.Tables
 import Common.Log2Ceil
+import LeanVM.Protocol.EndToEnd.Complete.Table
 
 /-!
 # The table phase's identities at leanISA
@@ -95,7 +96,7 @@ theorem rounds_leanIsa :
 /-- **The target**: the form powers against the verifier's totals are the protocol's batched
 claim. -/
 theorem target_leanIsa (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
-    (ha : w.alphas.length = 16) (hm : w.memory.length = 2)
+    (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize))) (ξ : E) :
     dot (fpsOf ξ) (w.result (verifierLayout prog s)).totals =
@@ -449,15 +450,16 @@ theorem refTableTerms_snd (cps fps pt : List E) :
     rw [refTableTerms, refTableTerms_snd cps fps pt rest evs]
     simp
 
-/-- The bus phase's claims, listed: the two memory limbs, `MEMORY_FINAL_COUNTERS` and
+/-- The bus phase's claims, listed: the three memory limbs, `MEMORY_FINAL_COUNTERS` and
 `BYTECODE_FINAL_COUNTERS`. -/
-theorem result_claims (w : BusWit) (hm : w.memory.length = 2) :
+theorem result_claims (w : BusWit) (hm : w.memory.length = 3) :
     (w.result (verifierLayout prog s)).claims =
       [⟨0, w.point.take s.logMem, w.memory.getD 0 0⟩, ⟨1, w.point.take s.logMem, w.memory.getD 1 0⟩,
-        ⟨2, w.point.take s.logMem, w.mf⟩, ⟨3, w.point.take prog.logSize, w.bf⟩] := by
-  obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
+        ⟨2, w.point.take s.logMem, w.memory.getD 2 0⟩, ⟨3, w.point.take s.logMem, w.mf⟩,
+        ⟨4, w.point.take prog.logSize, w.bf⟩] := by
+  obtain ⟨a, b, c, habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
     match h : w.memory, hm with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
+    | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
   rw [result_eq_busOut, habc]
   rfl
 
@@ -480,7 +482,7 @@ theorem busWit_layer_point (I : M3Instance) (input : I.Stmt) (w : BusWit) :
 
 /-- **The protocol's bus claims are the program's.** -/
 theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
-    (hm : w.memory.length = 2)
+    (hm : w.memory.length = 3)
     (c : ColumnClaim (leanIsaWith prog s fl))
     (hc : c ∈ (Bus.busOut (leanIsaWith_conditions prog s fl)
       (w.layer (leanIsaWith prog s fl) input)
@@ -489,13 +491,13 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
       (w.result (verifierLayout prog s)).claims := by
   simp only [Bus.busOut, Vector.toList_ofFn, List.mem_ofFn] at hc
   obtain ⟨⟨i, hi⟩, rfl⟩ := hc
-  have h4 : (leanIsaWith prog s fl).busClaims = 4 := by
-    show (leanIsaWith prog s fl).boundaryColumns.length = 4
+  have h5 : (leanIsaWith prog s fl).busClaims = 5 := by
+    show (leanIsaWith prog s fl).boundaryColumns.length = 5
     rw [boundaryColumns_leanIsa]
     rfl
-  have hi4 : i < 4 := h4 ▸ hi
+  have hi5 : i < 5 := h5 ▸ hi
   have hiL : i < (leanIsaWith prog s fl).boundaryColumns.length := by
-    rw [boundaryColumns_leanIsa]; exact hi4
+    rw [boundaryColumns_leanIsa]; exact hi5
   have hbc := List.getElem_of_eq (boundaryColumns_leanIsa prog s) hiL
   -- The type inferred: stated, it makes the elaborator unfold the instance's columns.
   have hκ := (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn (List.getElem_mem hiL)
@@ -505,9 +507,9 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
   simp only [busWit_layer_point]
   rw [ofFn_vecOf w.point hκ hp]
   simp only [hbc]
-  obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
+  obtain ⟨a, b, c', habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
     match h : w.memory, hm with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
+    | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
   rw [habc]
   interval_cases i
   · exact List.mem_cons_self
@@ -515,6 +517,8 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
   · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       List.mem_cons_self))
+  · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))
 
 /-- **The protocol's final claims are among the program's**: the claim on column `i` of opcode table
 `t` at the final point is the program's claim on the same column. -/
@@ -549,7 +553,7 @@ theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E)
   · refine List.mem_map.mpr ⟨((evs.getD t []).getD i 0, i), ?_, ?_⟩
     · rw [List.mk_mem_zipIdx_iff_getElem?, List.getD_eq_getElem _ _ hi]
       simp
-    · simp only [refRow, Complete.opcode_tables]
+    · simp only [refRow, Complete.opcode_tables_getD]
       have hcol := refCol_opIdx t i
       have hpt : (M3Instance.lowPoint (leanIsaWith prog s fl) (vecOf _ ch).reverse
           (stEquiv prog s fl t)).toList = ch.reverse.take (s.τ t) := by
@@ -589,23 +593,13 @@ theorem tableFid_leanIsa (hI : Bus.Conditions (leanIsaWith prog s fl)) (w : BusW
 
 /-! ## The bus phase's depth -/
 
-/-- Summing over a list with repetitions. -/
-theorem sum_flatMap_replicate' {α : Type} (l : List α) (a f : α → ℕ) (g : ℕ → ℕ) :
-    ((l.flatMap fun x ↦ List.replicate (a x) (f x)).map g).sum =
-      (l.map fun x ↦ a x * g (f x)).sum := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    rw [List.flatMap_cons, List.map_append, List.sum_append, ih, List.map_replicate,
-      List.sum_replicate, smul_eq_mul, List.map_cons, List.sum_cons]
-
 /-- The push side's leaves are its blocks' sizes summed. -/
 theorem pushLeaves_eq_leafCount (I : M3Instance) : I.pushLeaves = Bus.leafCount I 0 := by
   rw [Bus.leafCount, M3Instance.pushLeaves]
   change _ = ((Bus.sideSources I .push).map fun src ↦ 2 ^ src.κ).sum
   rw [show (fun src : Bus.Source I ↦ 2 ^ src.κ) = (2 ^ ·) ∘ Bus.Source.κ from rfl,
     ← List.map_map, Bus.sideSources_map_κ, List.map_append,
-    List.sum_append, sum_flatMap_replicate', List.map_map]
+    List.sum_append, LeanIsa.sum_flatMap_replicate, List.map_map]
   rfl
 
 /-- **The push side's leaves at leanISA** are the verifier's push layout's total. -/
@@ -660,28 +654,25 @@ variable {εmax : ℝ≥0∞} (cands : Word → Set (∀ i, TheOracle (leanIsaWi
 instance and the verifier's layout, with every fidelity hypothesis discharged (`TableFid` by
 `tableFid_leanIsa`, `μ_bus ≠ 0` by `μBus_ne_zero`, the push layout's depth by `busDepth_leanIsa`,
 the bytecode's shape by `bytecode_length_leanIsa` and `logBytecode_le_μBus`). Only the error
-hypotheses remain: the fingerprint challenges' after their grind (`hab`), the GKR's, the
-bytecode share's (`hs`), `ξ`'s after its grind (`hxi`) and the table rounds'. -/
+hypotheses remain: the fingerprint challenges' (`hlt`), the GKR's, the bytecode share's (`hs`),
+`ξ`'s with the follower's (`hxi`) and the table rounds'. -/
 noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError (leanIsaWith prog s fl) L₀ < 1)
-    (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits (leanIsaWith prog s fl).μBus *
-      (abError (leanIsaWith prog s fl) L₀ + 0) ≤ εmax)
     (he4 : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
     (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) {T : ℝ≥0∞}
     (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
-    (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError (leanIsaWith prog s fl) L₀ + sumcheckLead
-      (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T) ≤ εmax) :
+    (hxi : xiError (leanIsaWith prog s fl) L₀ + sumcheckLead
+      (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T ≤ εmax) :
     Spec ((verifyBusBalanceEv computedBytecodeValue (verifierLayout prog s)).bind
         (tablePhaseClaims (verifierLayout prog s)))
       (HDoom cands (Seam.commit (leanIsaWith prog s fl)) input)
       (TablePost (leanIsaWith prog s fl) cands input refCol) εmax
-      (if busGrindingBits (leanIsaWith prog s fl).μBus = 0 then
-        abError (leanIsaWith prog s fl) L₀ + 0 else 0) T :=
+      (abError (leanIsaWith prog s fl) L₀ + 0) T :=
   busTableSpec (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cands input
     (verifierLayout prog s) refCol
     (fun w hw h16 ↦ tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) w hw h16)
     le_rfl hfin hcard (μBus_ne_zero prog s) (busDepth_leanIsa prog s)
-    (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) (zeroOracle prog s) hlt hab
+    (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s) (zeroOracle prog s) hlt
     he4 hT hlam hs he3 hTf hxi
 
 end LeanIsaSpec

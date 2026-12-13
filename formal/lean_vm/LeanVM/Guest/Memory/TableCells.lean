@@ -23,7 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics
 and its word. -/
 noncomputable def tableCells : List (ℕ × E) :=
   Data.f0.code.filterMap fun
-    | .set o k0 k1 => some (o, OffsetInstruction.immediateWord k0 k1)
+    | .set o k0 k1 k2 => some (o, OffsetInstruction.immediateWord k0 k1 k2)
     | _ => none
 
 set_option maxRecDepth 100000 in

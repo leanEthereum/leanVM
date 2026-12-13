@@ -107,7 +107,11 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
-    | x0 :: x1 :: xs, none, h => exact queryStepsOf_openings k _ a st' h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runId, runTyped] at h
+      split at h
+      · exact queryStepsOf_openings k _ a st' h
+      · exact absurd h (by rintro ⟨⟩)
   | .query i ps k, ⟨sp, stream, os, R⟩, a, st', h => by
     cases hR : R[i]? with
     | none =>
@@ -153,14 +157,14 @@ end
 end LeanVM.Guest.B1.Whir
 
 /-!
-## On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`Hints.capPushes`) for its paths.
+## On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`Hints.capPushes`) for its opened positions.
 -/
 
 /-!
 # The honest run's caps are the generator's
 
 * `HonRun.capDepth_hints`: the level's cap depth is `Hints.capDepthOf` of its query count and depth;
-* `HonRun.capHints`: `capW` and `flW` are `Hints.capPushes` of the level's depth, cap depth and paths.
+* `HonRun.capHints`: `capW` and `flW` are `Hints.capPushes` of the level's depth, cap depth and opened positions.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -192,7 +196,7 @@ theorem capHints {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
     [("merkle_caps", capW Ls μ r l), ("merkle_cap_active", flW Ls μ r l)] =
       Hints.capPushes ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth
         (Hints.capDepthOf ((Ls.getD l default).qs μ).length ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth)
-        ((Hints.openedQueries (Ls.getD l default).phase).map (·.1)) := by
+        ((Hints.openedPositions (Ls.getD l default).phase).map (·.1)) := by
   obtain ⟨hcv, hfv⟩ : (hdOf μ r 0 Ls).cv l = _ ∧ (hdOf μ r 0 Ls).fv l = _ := hR.cv_eq hl
   rw [opened_capPushes (hR.phase_opens hl) (hR.agreeAt hl), ← hR.capDepth_hints hl, capW, flW, hcv, hfv]
 
@@ -290,19 +294,15 @@ theorem stepsHints_range' (lanes : ℕ) (g : ℕ → ℕ × List (ℕ × Opening
     unfold stepsHints at ih ⊢
     rw [List.range'_succ, List.map_cons, List.map_cons, List.flatMap_cons, Hints.merkleHints, ih]
 
-theorem sameStreams_flatMap' {β : Type} {f g : β → List Pop} :
-    ∀ {l : List β}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
-  | [], _ => SameStreams.refl _
-  | x :: l, h => by
-      rw [List.flatMap_cons, List.flatMap_cons]
-      exact (h x List.mem_cons_self).append (sameStreams_flatMap' fun y hy => h y (List.mem_cons_of_mem _ hy))
-
-/-- **Level `l`'s `level_queries` entries at the honest witness**: its cap and flags, then its
-paths' walks, their rows past the `lvZeros lanes l` leading zeros. -/
+/-- **Level `l`'s `level_queries` entries at the honest witness**: its cap, flags and distinct
+positions' count, its opened positions' walks, their rows past the `lvZeros lanes l` leading zeros,
+then its repeats. -/
 noncomputable def lvPops (Ls : List LvAt) (μ r lanes l : ℕ) : List Pop :=
   lqPopsE (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries
-    (lvZeros lanes l) (HonRun.capW Ls μ r l) (HonRun.flW Ls μ r l) (opSlot (Ls.getD l default).phase) (opTie (Ls.getD l default).phase (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd)
+    (lvZeros lanes l) (HonRun.capW Ls μ r l) (HonRun.flW Ls μ r l) (HonRun.ndW Ls l)
+    (opSlot (Ls.getD l default).phase) (opTie (Ls.getD l default).phase (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd)
     (opPos (Ls.getD l default).phase) (opRow (Ls.getD l default).phase) (HonRun.sibsW Ls μ r l)
+    (fun q ↦ (opRep (Ls.getD l default).phase q).1) (fun q ↦ (opRep (Ls.getD l default).phase q).2)
 
 namespace HonRun
 
@@ -337,16 +337,18 @@ theorem sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) {l : �
   have hsib : sibsW Ls μ r l = fun j ↦ (opPath (Ls.getD l default).phase j).take (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd := by
     funext j; rw [sibsW, hpd]
   rw [lvPops, hsib]
-  refine lq_sameStreams (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) ?_ (fun hb ↦ ?_) ?_ (hR.phase_length hl)
-    (fun j hj ↦ (hR.fld_op hl (by rwa [← hR.phase_length hl])).2.2.2) (fun j hj ↦ ?_) (hR.capHints hl)
+  refine lq_sameStreams (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l) ?_ ?_ (fun hb ↦ ?_) ?_ (hR.nd_reps hl)
+    (fun j hj ↦ (hR.fld_op hl hj).2.2.2) (fun j hj ↦ ?_) (hR.capHints hl)
   · rw [hbase]
     by_cases h : l = 0 <;> simp [lvBase, h]
+  · rw [hbase, lvBase]
+    split <;> omega
   · rw [hbase] at hb
     by_cases h : l = 0
     · exact absurd (by simp [lvBase, h]) hb
     · simp [lvZeros, h]
   · rw [← hR.capDepth_hints hl, hpd]
-  · obtain ⟨o, ho, -, -, -, -, e3⟩ := hR.opAt hl (by rwa [← hR.phase_length hl])
+  · obtain ⟨o, ho, -, -, -, -, e3⟩ := hR.opAt hl hj
     rw [← e3, (hR.phase_opens hl o ho).2, hpd]
     omega
 
@@ -356,7 +358,7 @@ theorem steps_sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) 
       (stepsHints true (2 ^ Whir.initialFold - lanes) (lvSteps μ 0 Ls)) := by
   rw [lvSteps_eq_range, hR.len, List.range_eq_range']
   rw [show stepsHints true (2 ^ Whir.initialFold - lanes) _ = _ from stepsHints_range' lanes _ _ 0]
-  refine sameStreams_flatMap' fun l hl ↦ ?_
+  refine Memory.sameStreams_flatMap fun l hl ↦ ?_
   have hl' : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by
     rw [List.mem_range'] at hl; omega
   have hplen : (Ls.getD l default).phase.length = ((Ls.getD l default).qs μ).length := by

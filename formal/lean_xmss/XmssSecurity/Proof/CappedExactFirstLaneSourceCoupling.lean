@@ -3340,18 +3340,6 @@ theorem globalFirstLaneErase_signingQuery
   exact globalFirstLaneErase_signBoundedAttempts signingAttemptLimit 0 base keyView
     request state
 
-theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
-    (high : GlobalChainValueIndex → HighPart)
-    (secretKey : SecretKey) (input : HashInput)
-    (state : GlobalCausalHashState)
-    (hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input = none) :
-    globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state =
-      globalFirstLaneLiftRevealProbe
-        ((globalCausalAttackerHashQueryFromHigh high secretKey input).run
-          state) :=
-  globalFirstLaneAttackerHashQueryFromHighRun_eq_none high secretKey input
-    state hleafIndex
-
 theorem globalFirstLaneErase_attackerHashQueryFromHigh
     (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
@@ -3363,7 +3351,7 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh
   cases hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input with
   | none =>
       apply GlobalFirstLaneErases.of_eq_liftRevealProbe
-      exact globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none high
+      exact globalFirstLaneAttackerHashQueryFromHighRun_eq_none high
         secretKey input state hleafIndex
   | some leafIndex =>
       obtain ⟨payload, hinput⟩ :=

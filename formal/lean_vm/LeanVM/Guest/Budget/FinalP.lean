@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `main` within the budget, with its pops
 
-`MainCompleteP`: `MainComplete`, the tree popping `Hints.honestPushes`, stream by stream (`SameStreams`); `MainCompleteP.toMain` forgets the pops. `MainSegs`: `main`'s callees' entries against their segments of the honest pushes (`main_pops_honest`'s hypotheses).
+`MainCompleteP`: `MainComplete`, the tree popping `Hints.honestPushes`, stream by stream (`SameStreams`). `MainSegs`: `main`'s callees' entries against their segments of the honest pushes (`main_pops_honest`'s hypotheses).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -65,14 +65,6 @@ structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w :
   kids : SameStreams ((if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd) ++
     (if (hm fs 0 iv s w).nc = 0 then [] else q.p6 rd)) (childSeg bytecode iv s w)
   agg : w.children ≠ [] → SameStreams (q.pa rd) (Hints.batchPushes w.batchingHints)
-
-/-- `MainCompleteP` without the pops. -/
-theorem MainCompleteP.toMain {fs : FnId → ℕ} {cert : FnId → V → ℕ} {cnt : Tree → Opcode → ℕ} {b : Budget}
-    (h : MainCompleteP fs cert cnt b) : MainComplete fs cert cnt b := fun iv s w h1 h2 h3 h4 =>
-  let ⟨N, L, a1, a2, a3, a4, hr⟩ := h iv s w h1 h2 h3 h4
-  ⟨N, L, a1, a2, a3, a4, fun rd hl hL h0 h1 =>
-    let ⟨t, b1, b2, b3, b4, b5, b6, b7, _⟩ := hr rd hl hL h0 h1
-    ⟨t, b1, b2, b3, b4, b5, b6, b7⟩⟩
 
 end
 end LeanVM.Guest.Budget

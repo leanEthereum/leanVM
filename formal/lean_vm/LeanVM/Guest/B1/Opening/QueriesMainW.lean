@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesMainW
 
-  `opening_queries`, its paths named: the function's body gives its meaning.
+  `opening_queries`, its opened positions named: the function's body gives its meaning.
 -/
 
 module
@@ -19,7 +19,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# `opening_queries`, its paths named
+# `opening_queries`, its opened positions named
 
 `oqMain0_sound` (deeper levels): on a memory image, under a call relation `C ≤ Rel` unfolding at
 `V`, a valuation holding the function's body gives `MeaningOpeningQueries` at
@@ -44,7 +44,7 @@ variable {P : Program}
 /-- The function's parameters' values, from its arguments. -/
 theorem oqMain_args {fm : Fn} (hpm : fm.params = oqMainParams) {σ : Val} {args : List E}
     (hp : fm.params.map σ = args) :
-    args = [σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMCoefs), σ (.n oqMQueries), σ (.n oqMTabs),
+    args = [σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMEqw), σ (.n oqMQueries), σ (.n oqMTabs),
       σ (.n oqMN), σ (.n oqMOdd), σ (.n oqMNLast), σ (.n oqMZeros)] := by
   rw [← hp, hpm]; rfl
 
@@ -52,7 +52,7 @@ theorem oqMain_args {fm : Fn} (hpm : fm.params = oqMainParams) {σ : Val} {args 
 theorem oqLoop_params {fl : Fn} (hpl : fl.params = oqLoopParams) {τ : Val} {x Nv : E}
     {rest : List E} (hp : fl.params.map τ = x :: Nv :: rest) :
     τ (.n oqX) = x ∧ τ (.n oqN) = Nv ∧
-      rest = [τ (.n oqLinks), τ (.n oqQueries), τ (.n oqNLast), τ (.n oqZeros), τ (.n oqCoefs),
+      rest = [τ (.n oqLinks), τ (.n oqQueries), τ (.n oqNLast), τ (.n oqZeros), τ (.n oqEqw),
         τ (.n oqTabs), τ (.n oqCap), τ (.n oqFlags)] := by
   rw [hpl] at hp
   simp only [oqLoopParams, List.range, List.range.loop, List.map_cons, List.map_nil,
@@ -74,7 +74,7 @@ theorem oqLoop_count {rd : Reader} {C : CallRel} (hCle : CallRel.Le C (P.Rel rd)
     exact ⟨(m + 1) % ordG, Nat.mod_lt _ (by decide), by
       rw [← gen_pow_mod_ordG, ← hm, one_mul]⟩
 
-/-- **`opening_queries` deeper is sound with its paths named** (`base = 0`). -/
+/-- **`opening_queries` deeper is sound with its opened positions named** (`base = 0`). -/
 theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
     (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24) {row rows : List FnId}
     {name loop first : FnId} {fm fl : Fn}
@@ -102,7 +102,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
   have hsub : ∀ a, a ∈ oqGuardA (oqEnd s (oqA0 s) false) → a ∈ oqLoop0A s := fun a h ↦ by
     unfold oqLoop0A; exact List.mem_append_right _ h
   have hcall' : 1 + σ (.n oqMN) ≠ 0 → C loop (1 :: σ (.n oqMN) :: [σ (.n 11), σ (.n oqMQueries),
-      σ (.n oqMNLast), σ (.n oqMZeros), σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap),
+      σ (.n oqMNLast), σ (.n oqMZeros), σ (.n oqMEqw), σ (.n oqMTabs), σ (.n oqMCap),
       σ (.n oqMFlags)]) [] := fun hne ↦ by
     have := hcall (by rw [h14, h13, word_one]; exact hne)
     rwa [h15, word_one] at this
@@ -121,7 +121,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
       (List.range N).map fun j ↦ oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) []) :=
     oqsOf_zero hsb _ _ _ _ _ _ _ _
   have hla : oqLoopArgs s σ = [σ (.n oqMN), σ (.n 11), σ (.n oqMQueries), σ (.n oqMNLast),
-      σ (.n oqMZeros), σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)] := by
+      σ (.n oqMZeros), σ (.n oqMEqw), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)] := by
     simp [oqLoopArgs, oqMLoopLinks, hsb]
   refine ⟨N, 0, ?_⟩
   rw [hws]
@@ -129,10 +129,9 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
       oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) [])).length = N := by simp
   have hall : ∀ k < ((List.range N).map fun j ↦
       oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) [])).length,
-      ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-        RoundsAt rd (σ (.n oqMCoefs)) rounds ∧
+      ∃ slot : ℕ,
         PathAt sh cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
-          (σ (.n oqMZeros)) (σ (.n 11)) rounds (oqMark 0 k) k slot
+          (σ (.n oqMZeros)) (σ (.n 11)) (σ (.n oqMEqw)) k slot
           (((List.range N).map fun j ↦
             oqQueryW s rd (V loop (gen ^ j :: oqLoopArgs s σ) [])).getD k default) := by
     intro k hk
@@ -149,12 +148,10 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
     have := oqIter0_sound hκ hrd hs hb0 hpd hpd24 hcd8 hn1 hn (hAk.blockOk hflat)
       (by rw [← r4]; exact hnl) (by rw [← r3]; exact hrecs) (by rw [← r7]; exact hT)
       (lk := σ (.n 11)) (k := k) (by rw [← r2, e0])
-    rw [e0] at this
-    rw [show oqMark 0 k = gen ^ k by simp [oqMark]]
     rwa [← r6, ← r8, ← r9, ← r3, ← r5] at this
-  obtain ⟨rounds, slots, hrl, hsl, hfirst, hopen, htied⟩ := paths_assemble hlinks0 hall
+  obtain ⟨slots, hsl, hfirst, hopen, htied⟩ := paths_assemble hlinks0 hall
   exact ⟨hret.symm, hN, hNo, fun h1 ↦ absurd h1 (by omega), Nat.zero_le _,
-    by rw [hlen]; simp [oqCount, hb0], rounds, slots, hrl, hsl, hfirst, hopen, htied⟩
+    by rw [hlen]; simp [oqCount, hb0], slots, hsl, hfirst, hopen, htied⟩
 
 /-! ## Level 0 -/
 
@@ -173,9 +170,8 @@ theorem l0_dispatch {C : CallRel} {σ : Val} {fs : List FnId}
   rw [hl]
   exact ⟨hj32, hg, by rw [List.getD_eq_getElem _ _ hj]; exact hc⟩
 
-/-- **A level-0 iteration** (`base = 1`): its body, with the rows' functions, gives its two paths at
-the indices `k` and `k + 1` of the links `lk`, its link `links·x² = lk·g^k`, marked `x²` and
-`x²·g`. -/
+/-- **A level-0 iteration** (`base = 1`): its body, with the rows' functions, gives its two
+paths at the indices `k` and `k + 1` of the links `lk`, its link `links·x² = lk·g^k`. -/
 theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (hκ : κ ≤ 32)
     (hrd : rd = L.read) {sh : OqShape}
     (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
@@ -185,39 +181,34 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
     (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (sh.pd + cd) cd)
     (hT : SplitTabs rd (σ (.n oqTabs))) {lk : E} {k : ℕ}
     (hlk : σ (.n oqLinks) * σ (.n oqX) * σ (.n oqX) = lk * gen ^ k) :
-    (∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd (σ (.n oqCoefs)) rounds ∧
+    (∃ slot : ℕ,
       PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
-        rounds (σ (.n oqX) * σ (.n oqX)) k slot ((oqIterOf sh.oq rows rd V σ).getD 0 default)) ∧
-    ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd (σ (.n oqCoefs)) rounds ∧
+        (σ (.n oqEqw)) k slot ((oqIterOf sh.oq rows rd V σ).getD 0 default)) ∧
+    ∃ slot : ℕ,
       PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
-        rounds (σ (.n oqX) * σ (.n oqX) * gen) (k + 1) slot ((oqIterOf sh.oq rows rd V σ).getD 1 default) := by
+        (σ (.n oqEqw)) (k + 1) slot ((oqIterOf sh.oq rows rd V σ).getD 1 default) := by
   set s := sh.oq with hsd
   have hsb : s.base = 1 := hb1
   have hmem : ∀ {a : Stmt} {l : List Stmt}, a ∈ l → (∀ b, b ∈ l → b ∈ oqLoop1A s rows) →
       a ∈ oqLoop1A s rows := fun h hl ↦ hl _ h
   -- the slots
-  obtain ⟨slA, hslA, hqA, hmkA⟩ := oqSlot_sound hκ hrd hn1 hn (k := 13) (mark := .n 12)
-    (fun a ha ↦ hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
-  obtain ⟨slB, hslB, hqB, hmkB⟩ := oqSlotG_sound hκ hrd hn1 hn (k := 19) (link := .n 12)
-    (fun a ha ↦ hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
-  have h12 : σ (.n 12) = σ (.n oqX) * σ (.n oqX) :=
-    hA.atom (a := .mul (.n 12) (.n oqX) (.n oqX)) (by unfold oqLoop1A; simp)
-  rw [h12] at hmkA hmkB
+  obtain ⟨slA, hslA, hqA, hmkA⟩ := oqSlot_sound hκ hrd hn1 hn (k := 12) (fun a ha ↦ hA.atom (by
+    unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
+  obtain ⟨slB, hslB, hqB, hmkB⟩ := oqSlot_sound hκ hrd hn1 hn (k := 19) (fun a ha ↦ hA.atom (by
+    unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
   -- the rows
-  have hd := hA.dispatch (x := .n oqZeros) (fs := rows) (args := [.n oqCoefs, .n 18, .n 24])
-    (rets := [.n 27, .n 28, .n 29, .n 30]) (by unfold oqLoop1A; simp)
+  have hd := hA.dispatch (x := .n oqZeros) (fs := rows) (args := [.n oqEqw, .n 17, .n 24])
+    (rets := [.n 26, .n 27, .n 28, .n 29]) (by unfold oqLoop1A; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.rows_len hd
-  obtain ⟨x0, v0, x1, v1, hx0, hv0, hx1, hv1, hr0, hr1⟩ :=
+  obtain ⟨v0, v1, hv0, hv1, hr0, hr1⟩ :=
     l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   -- the walks
-  have hWa : BlockOk rd σ (oqWalkT s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs)
-      (.n oqCap) (.n oqFlags) true 0 27 (oqBd s oqAa + 4) oqAa true) :=
+  have hWa : BlockOk rd σ (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs)
+      (.n oqCap) (.n oqFlags) true 0 26 (oqBd s oqAa + 4) oqAa true) :=
     (hA.mono fun a ha ↦ by unfold oqLoop1A; simp only [List.mem_append]; tauto).blockOk
       (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   have hWb : BlockOk rd σ (oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap)
-      (.n oqFlags) false 1 29 (oqBd s oqAa + 4) (oqAb s) false) :=
+      (.n oqFlags) false 1 28 (oqBd s oqAa + 4) (oqAb s) false) :=
     (hA.mono fun a ha ↦ by unfold oqLoop1A; simp only [List.mem_append]; tauto).blockOk
       (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   obtain ⟨hpad, hz⟩ := oqPad_values (fun a ha ↦ hWa.atom (oqWalkT_mem_pad ha))
@@ -228,14 +219,14 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
   have hl11 : σ (.n 11) = lk * gen ^ k := by rw [h11, h10, hlk]
   rw [oqIterOf_one hsb]
   refine ⟨?_, ?_⟩
-  · exact oqPath1_sound (lo := 0) hκ hrd hb1 hf6 hpd hpd24 hcd8 hWa (hWa.atom oqWalkT_mem_prev) hpad hz hT
-      hslA hrecs hqA hmkA hx0 hv0 hz32 hzg hr0 hl11
+  · exact oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hWa (hWa.atom oqWalkT_mem_prev) hpad hz hT hslA
+      hrecs hqA hmkA hv0 hz32 hzg hr0 hl11
   · -- the second path's previous run is the first's, whose address the first stored at `link[1]`
     exact oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hWb (hWa.atom oqWalkT_mem_store) hpad hz hT hslB
-      hrecs hqB hmkB hx1 hv1 hz32 hzg hr1 hl11
+      hrecs hqB hmkB hv1 hz32 hzg hr1 hl11
 
-/-- **`opening_first`** (level 0, the odd first query): a call of it gives its path at index `0`
-of its links, which mark its query. -/
+/-- **`opening_first`** (level 0, the odd first position): a call of it gives its path at index
+`0` of its links. -/
 theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
     (hrd : rd = L.read) {sh : OqShape}
     (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
@@ -246,9 +237,8 @@ theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ �
     (hc : C first [cap, flags, coefs, queries, links, tabs, nLast, zeros] [])
     (hnl : nLast = gen ^ (n - 1)) (hrecs : QueryRecsOk rd queries n (sh.pd + cd) cd)
     (hT : SplitTabs rd tabs) :
-    ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd coefs rounds ∧
-      PathAt sh cd n rd cap flags queries zeros links rounds 0 0 slot
+    ∃ slot : ℕ,
+      PathAt sh cd n rd cap flags queries zeros links coefs 0 slot
         (oqFirstW sh.oq row rd V
           (V first [cap, flags, coefs, queries, links, tabs, nLast, zeros] [])) := by
   set s := sh.oq with hsd
@@ -262,13 +252,12 @@ theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ �
   obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7⟩ := hp
   rw [hbf, oqFirstT_eq, holdsList_append, holdsList_flatC (oqFirstA_flatC s row)] at hh
   obtain ⟨hA, -⟩ := hh
-  obtain ⟨sl, hsl, hq, hmk⟩ := oqSlotZ_sound hκ hrd hn1 hn (k := 8)
-    (fun a ha ↦ hA.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto))
-    (by rw [p6]; exact hnl)
-  have hd := hA.dispatch (x := .n oqFZeros) (fs := row) (args := [.n oqFCoefs, .n 13])
+  obtain ⟨sl, hsl, hq, hmk⟩ := oqSlot_sound hκ hrd hn1 hn (k := 8) (fun a ha ↦ hA.atom (by
+    unfold oqFirstA; simp only [List.mem_append]; tauto)) (by rw [p6]; exact hnl)
+  have hd := hA.dispatch (x := .n oqFZeros) (fs := row) (args := [.n oqFEqw, .n 13])
     (rets := [.n 15, .n 16]) (by unfold oqFirstA; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.row_len hd
-  obtain ⟨x, v, hx, hv, hr⟩ :=
+  obtain ⟨v, hv, hr⟩ :=
     l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   have hW : BlockOk rd σ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs)
       (.n oqFCap) (.n oqFFlags) true 0 15 (oqBd s oqAf + 4) oqAf true) :=
@@ -277,13 +266,14 @@ theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ �
   obtain ⟨hpad, hz⟩ := oqPad_values (fun a ha ↦ hW.atom (oqWalkT_mem_pad ha))
   have := oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hW (hW.atom oqWalkT_mem_prev) hpad hz
     (by rw [p5]; exact hT) hsl
-    (by rw [p3]; exact hrecs) hq hmk hx hv hz32 hzg hr (lk := σ (.n oqFLinks)) (k := 0)
+    (by rw [p3]; exact hrecs) hq hmk hv hz32 hzg hr (lk := σ (.n oqFLinks)) (k := 0)
     (by rw [pow_zero, mul_one])
   rw [Nat.add_zero] at this
   rw [← p0, ← p1, ← p2, ← p3, ← p4, ← p7]
   exact this
 
-/-- At level 0 the paths by index: the odd first query's, then the iterations' pairs. -/
+/-- At level 0 the opened positions by index: the odd first position, then the iterations'
+pairs. -/
 theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1) (row rows : List FnId)
     (first loop : FnId) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
     (oqsOf s odd row rows first loop N rd σ V).length = odd + 2 * N ∧
@@ -292,7 +282,7 @@ theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1)
     ∀ j < N, ∀ i < 2, (oqsOf s odd row rows first loop N rd σ V).getD (odd + 2 * j + i) default =
       (oqIterOf s rows rd V (V loop (gen ^ j :: oqLoopArgs s σ) [])).getD i default := by
   have hp := pairs_getD
-    (fun j ↦ oqQuery1W s rd (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n 18))
+    (fun j ↦ oqQuery1W s rd (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n 17))
       (l0Row (gLog7 (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n oqZeros))) 3
         (oqRowsFrame rows V (V loop (gen ^ j :: oqLoopArgs s σ) []))) oqAa
       (V loop (gen ^ j :: oqLoopArgs s σ) []))
@@ -322,7 +312,7 @@ theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1)
     · rw [Nat.add_zero, g0]; rfl
     · rw [g1]; rfl
 
-/-- **`opening_queries` at level 0 is sound with its paths named** (`base = 1`). -/
+/-- **`opening_queries` at level 0 is sound with its opened positions named** (`base = 1`). -/
 theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
     (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24) {row rows : List FnId}
     (hL0 : L0All P row rows) {name loop first : FnId} {fm fl ff : Fn}
@@ -353,7 +343,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
       (odd = 1 → C first (oqFirstArgs σ) []) ∧
       σ (.n 19) = σ (.n 14) * σ (.n oqMOdd) ∧
       (1 + σ (.n oqMN) ≠ 0 → C loop (1 :: σ (.n oqMN) :: [σ (.n 19), σ (.n oqMQueries),
-        σ (.n oqMNLast), σ (.n oqMZeros), σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap),
+        σ (.n oqMNLast), σ (.n oqMZeros), σ (.n oqMEqw), σ (.n oqMTabs), σ (.n oqMCap),
         σ (.n oqMFlags)]) []) ∧ rets = [] := by
     by_cases h0 : σ (.n 17) = 0
     · obtain ⟨h19, h20, h21, h22, -, hcall, hret⟩ := hzero h0
@@ -381,26 +371,25 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
       have := (gen_pow_eq_one_iff hNo).mp (e_add_eq_zero_iff.mp h0).symm
       omega))
   have hla : oqLoopArgs s σ = [σ (.n oqMN), σ (.n 19), σ (.n oqMQueries), σ (.n oqMNLast),
-      σ (.n oqMZeros), σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)] := by
+      σ (.n oqMZeros), σ (.n oqMEqw), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)] := by
     simp [oqLoopArgs, oqMLoopLinks, hsb]
   obtain ⟨hlen, hg0, hgj⟩ := oqsOf_one_getD hsb hodd1 row rows first loop N rd σ V
   refine ⟨N, odd, ?_⟩
   have hall : ∀ k < (oqsOf s odd row rows first loop N rd σ V).length,
-      ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-        RoundsAt rd (σ (.n oqMCoefs)) rounds ∧
+      ∃ slot : ℕ,
         PathAt sh cd n rd (σ (.n oqMCap)) (σ (.n oqMFlags)) (σ (.n oqMQueries))
-          (σ (.n oqMZeros)) (σ (.n 14)) rounds (oqMark odd k) k slot
+          (σ (.n oqMZeros)) (σ (.n 14)) (σ (.n oqMEqw)) k slot
           ((oqsOf s odd row rows first loop N rd σ V).getD k default) := by
     intro k hk
     rw [hlen] at hk
     by_cases hko : k < odd
-    · -- the odd first query
+    · -- the odd first position
       obtain rfl : odd = 1 := by omega
       obtain rfl : k = 0 := by omega
-      rw [hg0 rfl, show oqMark 1 0 = 0 by simp [oqMark]]
+      rw [hg0 rfl]
       exact oqFirst_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hn1 hn hU hL0 hff hpf hbf (hfirst rfl) hnl
         hrecs hT
-    · -- an iteration's query
+    · -- an iteration's position
       obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < 2 ∧ k = odd + 2 * j + i :=
         ⟨(k - odd) / 2, (k - odd) % 2, Nat.mod_lt _ (by decide), by omega⟩
       have hj : j < N := by omega
@@ -413,17 +402,13 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
         (by rw [← r4]; exact hnl) (by rw [← r3]; exact hrecs) (by rw [← r7]; exact hT)
         (lk := σ (.n 14)) (k := odd + 2 * j) (by
           rw [← r2, e0, h19, hoddG, pow_add, show 2 * j = j + j by omega, pow_add]; ring)
-      rw [← r6, ← r8, ← r9, ← r3, ← r5, e0, ← pow_add, ← pow_succ] at hit
+      rw [← r6, ← r8, ← r9, ← r3, ← r5] at hit
       interval_cases i
-      · rw [show oqMark odd (odd + 2 * j + 0) = gen ^ (j + j) by
-          simp only [oqMark, show ¬(odd + 2 * j + 0 < odd) by omega, ↓reduceIte]; congr 1; omega]
-        exact hit.1
-      · rw [show oqMark odd (odd + 2 * j + 1) = gen ^ (j + j + 1) by
-          simp only [oqMark, show ¬(odd + 2 * j + 1 < odd) by omega, ↓reduceIte]; congr 1; omega]
-        exact hit.2
-  obtain ⟨rounds, slots, hrl, hsl, hfst, hopen, htied⟩ := paths_assemble hlinks0 hall
+      · exact hit.1
+      · exact hit.2
+  obtain ⟨slots, hsl, hfst, hopen, htied⟩ := paths_assemble hlinks0 hall
   exact ⟨hret, hN, hNo, fun _ ↦ hoddG, by rw [hb1]; exact hodd1,
-    by rw [hlen]; simp [oqCount, hb1], rounds, slots, hrl, hsl, hfst, hopen, htied⟩
+    by rw [hlen]; simp [oqCount, hb1], slots, hsl, hfst, hopen, htied⟩
 
 end
 end LeanVM.Guest.B1

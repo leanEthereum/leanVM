@@ -41,18 +41,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 /-! ## Lists -/
 
-theorem noRetList_append' (a b : List Stmt) :
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b) := by
-  induction a with
-  | nil => simp [Stmt.noRetList]
-  | cons s a ih => simp [Stmt.noRetList, ih, Bool.and_assoc]
-
-theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
-    Stmt.noRetList ((List.range n).map f).flatten = true := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, noRetList_append', ih]; simp [h]
-
 /-- A word of a run of lists, all of one length before the `k`-th. -/
 theorem getD_flatMap_range {α : Type} (len : ℕ) (d : α) :
     ∀ (k : ℕ) (f : ℕ → List α) (m o : ℕ), k < m → (∀ i < k, (f i).length = len) →
@@ -151,7 +139,7 @@ def RrRowOk (rd : Reader) (σ : Val) (n k : ℕ) : Prop :=
     LoadHolds rd (σ (.n (valf% «rs_eq_rows» "row"))) (64 + k) (σ (.n (rrAcc n k n)))
 
 theorem rrRow_noRet (n k : ℕ) : Stmt.noRetList (rrRow n k) = true := by
-  rw [rrRow, noRetList_append', noRetList_append', noRetList_flatten_range _ _ (rrCoord_noRet n k)]
+  rw [rrRow, Core.noRetList_append, Core.noRetList_append, Core.noRetList_flatten_range _ _ (rrCoord_noRet n k)]
   rfl
 
 theorem holds_rrRow {C : CallRel} {rd : Reader} {σ : Val} (n k : ℕ) (kret : List E → Prop) :

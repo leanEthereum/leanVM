@@ -82,11 +82,10 @@ end
 /-!
 ## The batching's soundness
 
-* `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
-  `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
+* `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`, and in the
+  random-permutation model `batch_rpm` and the transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
-  has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
+  has no hash answer carried by a later hash step (so `failBound` is `N(N + 1) / 2^255`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
 * **The condition doing the work.** `rounds_sound` needs the final claim to be `f` at the
   challenges: with no round, a false first claim (`1`, the cube sum of `0` being `0`) leaves no
@@ -121,17 +120,9 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rom
 
-/-- info: 'LeanVM.Guest.Batch.batch_rom_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Batch.batch_rom_bits
-
 /-- info: 'LeanVM.Guest.Batch.batch_rpm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm
-
-/-- info: 'LeanVM.Guest.Batch.batch_rpm_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
 /-- info: 'LeanVM.RpmVcv.detRun_le_rom' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -204,7 +195,7 @@ example : spLayer.name = "sp_layer" ∧ spLayer.instructionCount = 12620 ∧ spL
 
 /-- Its first instruction, `SET fp[10] = y`. -/
 example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 10 0
-    1).toLeanIsaInstruction :=
+    1 0).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the return `JUMP if fp[60] ≠ 0: pc = fp[0], fp = fp[1]`. -/
@@ -247,32 +238,32 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
 example : stmtDigest.name = "statement_digest" ∧
-    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 69 := by
+    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 188 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[41] = 1`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 41 1
-    0).toLeanIsaInstruction :=
+/-- Its first instruction, `SET fp[57] = 1`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 57 1
+    0 0).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[41] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 68)) = some (OffsetInstruction.jump 41 0
+/-- Its last, the return `JUMP if fp[57] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some (OffsetInstruction.jump 57 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 68) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[45]`, writing its state from `fp[49]` in the odd layout (`outAll`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 34)) =
-    some (OffsetInstruction.keccak 2 3 4 5 13 17 45 49 45 45
+slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`outAll`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
+    some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
         (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 34) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[102]`, writing the digest's two cells from `fp[42]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 65)) =
-    some (OffsetInstruction.keccak 106 107 108 109 110 115 102 42 45 45
+`fp[262]`, writing the digest's two cells from `fp[158]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
+    some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
         (.mk { odd := true, outTwo := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 65) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -281,17 +272,17 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[82]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 119)) =
-    some (OffsetInstruction.keccak 77 78 79 85 84 89 85 82 85 85
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[89]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 126)) =
+    some (OffsetInstruction.keccak 77 78 88 82 91 96 92 89 92 92
         (.mk { outTwo := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 119) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 126) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
 table's first slot, to its target's power of `g`. -/
 example : ∃ k t, guestProgram.fetch (addressOfIndex 0) = some (OffsetInstruction.set Data.mainCells
-    k 0).toLeanIsaInstruction ∧ Data.jtTrie.get Data.mainCells = some t ∧ Data.powTree.find k = some t := by
+    k 0 0).toLeanIsaInstruction ∧ Data.jtTrie.get Data.mainCells = some t ∧ Data.powTree.find k = some t := by
   obtain ⟨k, t, h, hj, hp⟩ := Mode.f0_slot (i := 0) (by decide +kernel)
   exact ⟨k, t, guest_fetch_of (f := Data.f0) (mem_functions (j := 0) rfl) (i := 0) (by decide +kernel) rfl h,
     hj, hp⟩
@@ -302,7 +293,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[68]? = some (OffsetInstruction.jump 41 0 1) := by
+example : stmtDigest.code[187]? = some (OffsetInstruction.jump 57 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -537,7 +528,7 @@ def F0 : Facts := {}
 previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
 `fp[42..43]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 106 107 108 109 110 115 102 42 45 45 (.mk { odd := true, outTwo := true })
+  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, outTwo := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
@@ -548,7 +539,7 @@ theorem hash_name : hashFn.name = "statement_digest" := by
   decide +kernel
 
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
-    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 65) hashIns),
+    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 184) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
   decide +kernel
 
@@ -556,7 +547,7 @@ theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sy
 returns, in fewer steps, its last `KECCAK` having held. -/
 theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦
-      Holds L (hashFn.entryPc + 65) fp hashIns) := by
+      Holds L (hashFn.entryPc + 184) fp hashIns) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
@@ -607,24 +598,24 @@ open LeanVM.Guest.Check in
 /-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
 by `fileAll`. -/
 private theorem rem_g_bounds :
-    selBound (bookOf verifyKeccak) selFuel 44 = some 4 ∧
-      selBound (bookOf verifyKeccak) selFuel 41 = some 2 ∧
-      selBound (bookOf verifyKeccak) selFuel 40 = none := by
+    selBound (bookOf verifyKeccak) selFuel 39 = some 4 ∧
+      selBound (bookOf verifyKeccak) selFuel 35 = some 2 ∧
+      selBound (bookOf verifyKeccak) selFuel 34 = none := by
   rw [bookOf, ← fileAll_eq]
   decide +kernel
 
 open LeanVM.Guest.Check in
-/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[44]`, the remainder of a
+/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[39]`, the remainder of a
 layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 4`. -/
-theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 44 = some 4 := rem_g_bounds.1
+theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 39 = some 4 := rem_g_bounds.1
 
 open LeanVM.Guest.Check in
-/-- Its first factor `1 + b₀(1 + g)` in `fp[41]`: `g^e` with `e < 2`. -/
-theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 41 = some 2 := rem_g_bounds.2.1
+/-- Its first factor `1 + b₀(1 + g)` in `fp[35]`: `g^e` with `e < 2`. -/
+theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 35 = some 2 := rem_g_bounds.2.1
 
 open LeanVM.Guest.Check in
-/-- A selector bound is only claimed of such a selector: `fp[40] = b₀·(1 + g)` is none. -/
-theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 40 = none := rem_g_bounds.2.2
+/-- A selector bound is only claimed of such a selector: `fp[34] = b₀·(1 + g)` is none. -/
+theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 34 = none := rem_g_bounds.2.2
 
 end LeanVMTests.Guest.Exec
 
@@ -695,14 +686,14 @@ namespace LeanVMTests.Guest.Logic
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 def mainFn : CompiledFunction :=
-  ⟨"main", 0, 7, [[.set 3 1 0, .set 4 0x80 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
-    .jump 3 4 2, .set 5 0x80000000 0, .jump 3 5 3]]⟩
+  ⟨"main", 0, 7, [[.set 3 1 0 0, .set 4 0x80 0 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
+    .jump 3 4 2, .set 5 0x80000000 0 0, .jump 3 5 3]]⟩
 
-def sevenFn : CompiledFunction := ⟨"seven", 7, 3, [[.set 2 7 0, .set 3 1 0, .jump 3 0 1]]⟩
+def sevenFn : CompiledFunction := ⟨"seven", 7, 3, [[.set 2 7 0 0, .set 3 1 0 0, .jump 3 0 1]]⟩
 
 def loopFn : CompiledFunction :=
-  ⟨"loop", 10, 6, [[.jump 2 0 1, .deref 3 0 0 .cell, .deref 3 1 1 .cell, .set 4 0x400 0,
-    .set 5 1 0, .jump 5 4 3]]⟩
+  ⟨"loop", 10, 6, [[.jump 2 0 1, .deref 3 0 0 .cell, .deref 3 1 1 .cell, .set 4 0x400 0 0,
+    .set 5 1 0 0, .jump 5 4 3]]⟩
 
 def fns : List CompiledFunction := [mainFn, sevenFn, loopFn]
 
@@ -728,16 +719,16 @@ theorem tiny_pc {pc : ℕ} (h : pc < 31) : pc < 2 ^ tiny.logSize - 1 := h
 
 /-! ### Constants -/
 
-theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0).limb 0 = addressOfIndex 0 :=
+theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0 0).limb 0 = addressOfIndex 0 :=
     by decide +kernel
-theorem imm_one_ne_zero : OffsetInstruction.immediateWord 1 0 ≠ 0 := by decide +kernel
-theorem limb_imm_seven : (OffsetInstruction.immediateWord 0x80 0).limb 0 = addressOfIndex 7 :=
+theorem imm_one_ne_zero : OffsetInstruction.immediateWord 1 0 0 ≠ 0 := by decide +kernel
+theorem limb_imm_seven : (OffsetInstruction.immediateWord 0x80 0 0).limb 0 = addressOfIndex 7 :=
     by decide +kernel
-theorem limb_imm_ten : (OffsetInstruction.immediateWord 0x400 0).limb 0 = addressOfIndex 10 :=
+theorem limb_imm_ten : (OffsetInstruction.immediateWord 0x400 0 0).limb 0 = addressOfIndex 10 :=
     by decide +kernel
-theorem limb_imm_final : (OffsetInstruction.immediateWord 0x80000000 0).limb 0 = tiny.pcFinal :=
+theorem limb_imm_final : (OffsetInstruction.immediateWord 0x80000000 0 0).limb 0 = tiny.pcFinal :=
     by decide +kernel
-theorem isInK_imm (k : ℕ) : IsInK (OffsetInstruction.immediateWord k 0) := by
+theorem isInK_imm (k : ℕ) : IsInK (OffsetInstruction.immediateWord k 0 0) := by
   have : K.ofBits 0 = 0 := by decide
   simp [IsInK, OffsetInstruction.immediateWord, this]
 
@@ -750,11 +741,11 @@ variable {κ : ℕ} {L : MemoryImage κ}
 /-- `seven` returns with `fp[2] = 7`. -/
 theorem seven_spec :
     FunSpec tiny L 7 (fun _ ↦ True) (fun fp ↦ L.read (fp * addressOfIndex 2) = some
-        (OffsetInstruction.immediateWord 7 0)) := by
+        (OffsetInstruction.immediateWord 7 0 0)) := by
   intro fp k _ h
-  obtain ⟨k, rfl, h7, h⟩ := h.fallThrough (fetch% seven_mem 7 (.set 2 7 0))
+  obtain ⟨k, rfl, h7, h⟩ := h.fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
       (tiny_pc (by decide)) rfl
-  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% seven_mem 8 (.set 3 1 0))
+  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl
   obtain ⟨k, rfl, r, hr, h⟩ := h.ret (fetch% seven_mem 9 (.jump 3 0 1))
       (tiny_pc (by decide)) h3 imm_one_ne_zero
@@ -763,10 +754,10 @@ theorem seven_spec :
 /-- `main` calls `seven` at the frame `fp[2]`, whose `fp[2]` is then `7`. -/
 theorem main_sound {k : ℕ} (h : Safe tiny L k ⟨addressOfIndex 0, 1⟩) :
     ∃ p, L.read (1 * addressOfIndex 2) = some p ∧ L.read (p.limb 0 * addressOfIndex 2) = some
-        (OffsetInstruction.immediateWord 7 0) := by
-  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% main_mem 0 (.set 3 1 0))
+        (OffsetInstruction.immediateWord 7 0 0) := by
+  obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl
-  obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% main_mem 1 (.set 4 0x80 0))
+  obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
       (tiny_pc (by decide)) rfl
   obtain ⟨k, rfl, ⟨p, _, hp, -, -, hfp⟩, h⟩ :=
     h.fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
@@ -786,7 +777,7 @@ theorem main_sound {k : ℕ} (h : Safe tiny L k ⟨addressOfIndex 0, 1⟩) :
 
 /-- A dispatch-shaped jump whose target comes from a precondition, not from the code before. -/
 example {fp p : K} {k : ℕ} (h3 : L.read (fp * addressOfIndex 3) = some
-    (OffsetInstruction.immediateWord 1 0))
+    (OffsetInstruction.immediateWord 1 0 0))
     (h4 : L.read (fp * addressOfIndex 4) = some (ofK (addressOfIndex 7))) (h2 : L.read (fp *
         addressOfIndex 2) = some (ofK p))
     (h : Safe tiny L k ⟨addressOfIndex 4, fp⟩) : ∃ k', k = k' + 1 ∧ Safe tiny L k' ⟨addressOfIndex
@@ -806,9 +797,9 @@ theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
     obtain ⟨k, rfl, ⟨q', v1, hq', -, h1, hq1⟩, h⟩ :=
       h.fallThrough (fetch% loop_mem 12 (.deref 3 1 1 .cell)) (tiny_pc (by decide)) rfl
     obtain rfl : q = q' := Option.some.inj (hq.symm.trans hq')
-    obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% loop_mem 13 (.set 4 0x400 0))
+    obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% loop_mem 13 (.set 4 0x400 0 0))
         (tiny_pc (by decide)) rfl
-    obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% loop_mem 14 (.set 5 1 0))
+    obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% loop_mem 14 (.set 5 1 0 0))
         (tiny_pc (by decide)) rfl
     obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
       h.jump (fetch% loop_mem 15 (.jump 5 4 3)) (tiny_pc (by decide))
@@ -829,27 +820,27 @@ theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
 `main` reaches the final registers. -/
 theorem main_complete {p : K} {w : E} (h0 : L.read (1 * addressOfIndex 0) = some w)
     (h2 : L.read (1 * addressOfIndex 2) = some (ofK p)) (h3 : L.read (1 * addressOfIndex 3) = some
-        (OffsetInstruction.immediateWord 1 0))
-    (h4 : L.read (1 * addressOfIndex 4) = some (OffsetInstruction.immediateWord 0x80 0))
-    (h5 : L.read (1 * addressOfIndex 5) = some (OffsetInstruction.immediateWord 0x80000000 0))
+        (OffsetInstruction.immediateWord 1 0 0))
+    (h4 : L.read (1 * addressOfIndex 4) = some (OffsetInstruction.immediateWord 0x80 0 0))
+    (h5 : L.read (1 * addressOfIndex 5) = some (OffsetInstruction.immediateWord 0x80000000 0 0))
     (hp0 : L.read (p * addressOfIndex 0) = some (ofK (addressOfIndex 5))) (hp1 : L.read (p *
         addressOfIndex 1) = some (ofK 1))
-    (hp2 : L.read (p * addressOfIndex 2) = some (OffsetInstruction.immediateWord 7 0))
-    (hp3 : L.read (p * addressOfIndex 3) = some (OffsetInstruction.immediateWord 1 0)) :
+    (hp2 : L.read (p * addressOfIndex 2) = some (OffsetInstruction.immediateWord 7 0 0))
+    (hp3 : L.read (p * addressOfIndex 3) = some (OffsetInstruction.immediateWord 1 0 0)) :
     Reach tiny L ⟨addressOfIndex 0, 1⟩ (Registers.final tiny) := by
   have hK : ∀ a : K, IsInK (ofK a) := fun a ↦ (isInK_iff _).mpr ⟨a, rfl⟩
   have hseven : Returns tiny L 7 p := by
     refine ⟨⟨addressOfIndex 5, 1⟩, retRegs_of_ofK hp0 hp1, ?_⟩
-    refine (reach_fallThrough (fetch% seven_mem 7 (.set 2 7 0))
+    refine (reach_fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
         (tiny_pc (by decide)) rfl hp2).trans ?_
-    refine (reach_fallThrough (fetch% seven_mem 8 (.set 3 1 0))
+    refine (reach_fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
         (tiny_pc (by decide)) rfl hp3).trans ?_
     exact reach_ret (fetch% seven_mem 9 (.jump 3 0 1))
         (tiny_pc (by decide)) hp3 (isInK_imm 1) imm_one_ne_zero hp0
       (hK _) hp1 (hK _) (retRegs_of_ofK hp0 hp1)
-  refine (reach_fallThrough (fetch% main_mem 0 (.set 3 1 0))
+  refine (reach_fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
       (tiny_pc (by decide)) rfl h3).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 1 (.set 4 0x80 0))
+  refine (reach_fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
       (tiny_pc (by decide)) rfl h4).trans ?_
   refine (reach_fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
     ⟨ofK p, w, h2, hK p, h0, by simpa [derefSource] using hp1⟩).trans ?_
@@ -860,7 +851,7 @@ theorem main_complete {p : K} {w : E} (h0 : L.read (1 * addressOfIndex 0) = some
   have hpl : (ofK p).limb 0 = p := by simp
   rw [ite_eq_right imm_one_ne_zero, limb_imm_seven, hpl]
   refine (hseven.reach (retRegs_of_ofK hp0 hp1)).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 5 (.set 5 0x80000000 0))
+  refine (reach_fallThrough (fetch% main_mem 5 (.set 5 0x80000000 0 0))
       (tiny_pc (by decide)) rfl h5).trans ?_
   refine (reach_jump (fetch% main_mem 6 (.jump 3 5 3)) (tiny_pc (by decide))
     ⟨_, _, _, h3, h5, h3, isInK_imm 1, isInK_imm _, isInK_imm 1, rfl⟩).trans ?_
@@ -1263,6 +1254,9 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
           ∃ x11, IsInK x11 ∧
             (∀ k < 2, ∀ w, rd (x11.limb 0 * addressOfIndex k) = some w → w = [x2, x5].getD k 0) ∧
             ∃ x12, LoadHolds rd x11 0 x12 ∧
+              x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
+              x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
+              a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧
               IsInK (cellsOfState (bodyOut x2 a) false 0) ∧ (cellsOfState (bodyOut x2 a) false 0 ≠ 0 → C 2 [x2] []) ∧
               ∃ x15, (∃ j, cellsOfState (bodyOut x2 a) false 1 = ofK (addressOfIndex j) ∧
                   ∃ (_ : j < 2), C [3, 4][j] [x2] [x15]) ∧
@@ -1350,6 +1344,14 @@ noncomputable abbrev spongeSt (p : E) : Fin 13 → E :=
 
 example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0], sponge⟩ [p] rets ↔
+      p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
+      p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
+      p.limb 2 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧
+      (spongeSt p 0).limb 2 = 0 ∧ (spongeSt p 1).limb 2 = 0 ∧ (spongeSt p 2).limb 2 = 0 ∧
+      (spongeSt p 3).limb 2 = 0 ∧ (spongeSt p 4).limb 2 = 0 ∧ (spongeSt p 5).limb 2 = 0 ∧
+      (spongeSt p 6).limb 2 = 0 ∧ (spongeSt p 7).limb 2 = 0 ∧ (spongeSt p 8).limb 2 = 0 ∧
+      (spongeSt p 9).limb 2 = 0 ∧ (spongeSt p 10).limb 2 = 0 ∧ (spongeSt p 11).limb 2 = 0 ∧
+      (spongeSt p 12).limb 2 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧
       [cellsOfState (keccakF1600 (stateOfCells (cells13 [spongeSt p 0, spongeSt p 1, spongeSt p 2,
         spongeSt p 3, spongeSt p 4, spongeSt p 5, spongeSt p 6, spongeSt p 7, spongeSt p 8, spongeSt p 9,
         spongeSt p 10, spongeSt p 11, spongeSt p 12]) true)) false 0] = rets := by
@@ -1371,21 +1373,21 @@ section
 open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Core LeanVM.Semantics
 
 noncomputable def toyFn : Fn := ⟨0, [], [.atom (.const ⟨[], 0, 1⟩ 0), .ret [⟨[], 0, 1⟩]]⟩
-noncomputable def toyA : Choices := ⟨[2, 3], [{}, { pre := [.const 4 1 0], cells := [4] }], 5, 0⟩
+noncomputable def toyA : Choices := ⟨[2, 3], [{}, { pre := [.const 4 1 0 0], cells := [4] }], 5, 0⟩
 noncomputable def toyX : Ctx := { entry := 100, main := false, pows := .leaf, entries := [], halt := 0, tblBase := 0 }
-def toyCode : List OffsetInstruction := [.set 3 0 0, .set 4 1 0, .mul 4 3 2, .jump 4 0 1]
+def toyCode : List OffsetInstruction := [.set 3 0 0 0, .set 4 1 0 0, .mul 4 3 2, .jump 4 0 1]
 
 example : emitOk toyX toyFn toyA toyCode = true := by decide +kernel
 example : freshOk toyX toyFn toyA = true := by decide +kernel
-example : emitOk toyX toyFn toyA [.set 3 0 0, .set 4 1 0, .mul 3 4 5, .jump 4 0 1] = false := by decide +kernel
+example : emitOk toyX toyFn toyA [.set 3 0 0 0, .set 4 1 0 0, .mul 3 4 5, .jump 4 0 1] = false := by decide +kernel
 
 noncomputable def iteFn : Fn := ⟨0, [⟨[], 0, 0⟩], [.ite ⟨[], 0, 0⟩ [.atom (.const ⟨[], 0, 1⟩ 0)] [], .ret []]⟩
 noncomputable def iteA : Choices :=
-  ⟨[2, 3], [{ pre := [.const 4 1 0, .selfFp 5 6], cells := [7, 6], tgts := [6] }, {}, { cells := [4] }], 8, 0⟩
+  ⟨[2, 3], [{ pre := [.const 4 1 0 0, .selfFp 5 6], cells := [7, 6], tgts := [6] }, {}, { cells := [4] }], 8, 0⟩
 noncomputable def iteX : Ctx :=
   { entry := 100, main := false, pows := .node 7 106 .leaf .leaf, entries := [], halt := 0, tblBase := 0 }
 def iteCode : List OffsetInstruction :=
-  [.set 4 1 0, .deref 5 0 0 .fp, .deref 5 0 6 .cell, .set 7 7 0, .jump 2 7 6, .set 3 0 0, .jump 4 0 1]
+  [.set 4 1 0 0, .deref 5 0 0 .fp, .deref 5 0 6 .cell, .set 7 7 0 0, .jump 2 7 6, .set 3 0 0 0, .jump 4 0 1]
 example : emitOk iteX iteFn iteA iteCode = true := by decide +kernel
 example : freshOk iteX iteFn iteA = true := by decide +kernel
 
@@ -1409,7 +1411,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 #guard bitsVal (Nat.testBit 0b1011) 4 = 11
 #guard (∑ i ∈ Finset.range 4, bitE (Nat.testBit 11 i) * coordBasis i) = eOfNat 11
 #guard (∑ i ∈ Finset.range 4, bitE (Nat.testBit 11 i) * coordBasis (62 + i)) =
-  eOfNat128 (2 ^ 62 * 11)
+  eOfNat192 (2 ^ 62 * 11)
 #guard (∏ j ∈ Finset.range 4, (1 + bitE (Nat.testBit 11 j) * (gen ^ 2 ^ j + 1))) = gen ^ 11
 -- Without booleanity the bits are not unique: `x·e_0 = e_1`, and `x` fails `b·b = b`.
 #guard eOfNat 2 * coordBasis 0 + 0 * coordBasis 1 = 0 * coordBasis 0 + 1 * coordBasis 1
@@ -1517,13 +1519,13 @@ def outCells (S : KeccakState) : E × E := (cellsOfState S false 0, cellsOfState
 /-- Canonical message cells whose bytes reach `len` and are zero past it. -/
 def msgCells (len : ℕ) : List E :=
   (List.range ((len + 15) / 16)).map fun i ↦
-    let full := E.ofLimbs (K.ofBits (i * 0x0123456789abcdef + 1)) (K.ofBits (i * 77 + 5))
+    let full := E.ofLimbs (K.ofBits (i * 0x0123456789abcdef + 1)) (K.ofBits (i * 77 + 5)) 0
     if 16 * (i + 1) ≤ len then full
     else
       -- the last cell: its first `len % 16` bytes only
       let r := len % 16
-      if r ≤ 8 then E.ofLimbs (K.ofBits ((i + 0xdeadbeef) % 2 ^ (8 * r))) 0
-      else E.ofLimbs (K.ofBits (i + 0xdeadbeef)) (K.ofBits ((i + 3) % 2 ^ (8 * (r - 8))))
+      if r ≤ 8 then E.ofLimbs (K.ofBits ((i + 0xdeadbeef) % 2 ^ (8 * r))) 0 0
+      else E.ofLimbs (K.ofBits (i + 0xdeadbeef)) (K.ofBits ((i + 3) % 2 ^ (8 * (r - 8)))) 0
 
 /-- The message's bytes. -/
 def msg (len : ℕ) : List UInt8 := (cellsBytes (msgCells len)).take len
@@ -1547,7 +1549,7 @@ def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1360, 2000]
 -- A nonzero byte past `len` in the last cell changes the digest.
 #guard
   let cells := msgCells 292
-  let bad := cells.set 18 (cells.getD 18 0 + E.ofLimbs (K.ofBits (2 ^ 40)) 0)
+  let bad := cells.set 18 (cells.getD 18 0 + E.ofLimbs (K.ofBits (2 ^ 40)) 0 0)
   outCells (chain (padCells bad 292) zeroState 3) ≠ digestHalves (keccak256 (msg 292))
 
 /-! ### `state=` after a whole-block prefix (`claim_list_digest`) -/
@@ -1575,16 +1577,16 @@ def d2 : Digest256 := keccak256 (bytes 9)
 
 /-- Two waiting scalars, an observed one and a nonce. -/
 def pending : List (E × ℕ) :=
-  [(E.ofLimbs (K.ofBits 5) (K.ofBits 6), 1),
-    (E.ofLimbs (K.ofBits 8) 0, 4)]
+  [(E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0, 1),
+    (E.ofLimbs (K.ofBits 8) 0 0, 4)]
 
 -- `stateOfCells_duplex`: the rate cells in the even layout, `s1`'s cells `8..12`.
 #guard stateOfCells (duplexCells s1 pending) false = Compile.duplexInput ⟨s1, pending, none⟩
 -- `rateCell_scalar`: a scalar's cells are the scalar and its tag in the `y` limb.
 #guard (rateCell pending 2, rateCell pending 3) = scalarCells (pending.getD 1 (0, 0)).1 4
-#guard scalarCells (pending.getD 0 (0, 0)).1 1 = (E.ofLimbs (K.ofBits 5) (K.ofBits 6), y)
--- `challengeOf`: the state's cell `0`.
-#guard Compile.challengeOf s1 = cellsOfState s1 false 0
+#guard scalarCells (pending.getD 0 (0, 0)).1 1 = (E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0, y)
+-- `challengeOf_cells`: the state's cell `0` plus `y²` times its cell `1`.
+#guard Compile.challengeOf s1 = cellsOfState s1 false 0 + y * y * cellsOfState s1 false 1
 
 /-! ### The baked constants -/
 
@@ -1604,7 +1606,8 @@ example {a0 a1 b0 b1 o0 o1 : E}
 open LeanVM.Guest.Core in
 -- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
 example {S : KeccakState} {x : E} {outs : List E}
-    (hK : KeccakHolds { outAll := true } [x, E.ofLimbs 0 (K.ofBits 1), 0, 0, 0, 0, 0, 0,
+    (hK : KeccakHolds { outAll := true } [E.ofLimbs (x.limb 0) (x.limb 1) 0,
+      E.ofLimbs (x.limb 2) (K.ofBits 1) 0, 0, 0, 0, 0, 0, 0,
       cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11,
       cellsOfState S false 12, 0, 0, 0, 0] outs) :
     KeccakWrites { outAll := true } (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) outs := by
@@ -1668,13 +1671,13 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 /-! ### The tower -/
 
 #guard y * y⁻¹ = 1
-#guard y⁻¹ = E.ofLimbs g 1
+#guard y⁻¹ = E.ofLimbs 1 0 1
 
-/-- A word with both limbs. -/
-def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222)
+/-- A word with limbs `0` and `1`, its top limb zero. -/
+def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222) 0
 
 -- `pack64x2`.
-#guard eOfNat 5 + y * eOfNat 7 = E.ofLimbs (K.ofBits 5) (K.ofBits 7)
+#guard eOfNat 5 + y * eOfNat 7 = E.ofLimbs (K.ofBits 5) (K.ofBits 7) 0
 -- The split: the honest low limb passes, and the derived high limb is the `y` limb.
 #guard IsInK ((w + ofK (w.limb 0)) * y⁻¹)
 #guard (w + ofK (w.limb 0)) * y⁻¹ = ofK (w.limb 1)
@@ -1686,14 +1689,14 @@ def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222)
 #guard eOfNat 0b1010 + eOfNat 0b0110 = eOfNat 0b1100
 #guard eOfNat (2 ^ 11) * eOfNat 5 = eOfNat (2 ^ 11 * 5)
 #guard gen ^ 63 = eOfNat (2 ^ 63)
-#guard coordBasis 70 = E.ofLimbs 0 (K.ofBits 64)
-#guard coordBasis 127 = E.ofLimbs 0 (K.ofBits (2 ^ 63))
-#guard eToNat (eOfNat128 (2 ^ 100 + 7)) = 2 ^ 100 + 7
+#guard coordBasis 70 = E.ofLimbs 0 (K.ofBits 64) 0
+#guard coordBasis 127 = E.ofLimbs 0 (K.ofBits (2 ^ 63)) 0
+#guard eToNat (eOfNat192 (2 ^ 100 + 7)) = 2 ^ 100 + 7
 -- Products by the coordinate basis in each limb.
-#guard coordBasis 70 * eOfNat 5 = eOfNat128 (2 ^ 70 * 5)
-#guard coordBasis 63 * eOfNat 2 ≠ eOfNat128 (2 ^ 64)
+#guard coordBasis 70 * eOfNat 5 = eOfNat192 (2 ^ 70 * 5)
+#guard coordBasis 63 * eOfNat 2 ≠ eOfNat192 (2 ^ 64)
 -- A reduction: `x^63 · x` is not the word `2^64`.
-#guard gen ^ 64 ≠ eOfNat128 (2 ^ 64)
+#guard gen ^ 64 ≠ eOfNat192 (2 ^ 64)
 
 -- The disjoint-bit split: a multiple of `2^s` plus a value below `2^s` is their sum, an
 -- overlapping split an XOR.
@@ -1753,7 +1756,7 @@ def logs : Std.HashMap Nat Nat := Id.run do
     x := x * g
   return m
 
-def wordOf (c : Nat × Nat) : E := word c.1 c.2
+def wordOf (c : Nat × Nat × Nat) : E := E.ofLimbs (K.ofBits c.1) (K.ofBits c.2.1) (K.ofBits c.2.2)
 
 /-- Expand `p` and run its `main` (`FnId` `1`, the expansion's first) on the public input `pi` and the witness streams. -/
 def runMain (p : Source.Program) (pi : List E) (streams : List (String × List (List E)) := []) :
@@ -1910,7 +1913,7 @@ def packMain (a b : Expr) : Source.Program :=
   %s0.i0:pack64x2.s0#0 = 3
   %s0.i0:pack64x2.s0#1 = 5
   assert_in_k %s0.i0:pack64x2.s0#0, %s0.i0:pack64x2.s0#1
-  %s2#0 = (3, 5)
+  %s2#0 = (3, 5, 0)
   %s2#1 = 1
   %s2#0 = mem[%s2#1 g^0]
   %s3#0 = 0

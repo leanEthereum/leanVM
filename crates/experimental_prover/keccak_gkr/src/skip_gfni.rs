@@ -1,12 +1,13 @@
 //! The four bit-level rounds' sums over a block, on residues (GFNI, with AVX-512 or AVX2): per
 //! [`slot`], the polynomial [`skip_row`](crate::kernels::skip_row) sums over the block.
 //!
-//! A row's term `w[x] e[x + 1] e[x + 2]`, a weight of 128 coefficients times two embeddings of 24,
-//! has degree at most `127 + 23 + 23 = 173`, and so has a block's sum. A binary polynomial of degree
-//! below 192 is fixed by its residues modulo 24 distinct irreducibles of degree 8, whose product has
-//! degree 192. Its residue modulo one is its value at a root in GF(2^8), the field of GF2P8MULB: a
-//! byte, where a sum is a XOR and a product a byte product. Of the 30 irreducibles of degree 8,
-//! [`POWERS`] takes a root of 24, three registers of eight with AVX-512, six of four with AVX2.
+//! A row's term `w[x] e[x + 1] e[x + 2]`, a weight of 192 coefficients times two embeddings of 24,
+//! has degree at most `191 + 23 + 23 = 237`, and so has a block's sum. A binary polynomial of degree
+//! below 240 is fixed by its residues modulo 30 distinct irreducibles of degree 8, whose product has
+//! degree 240. Its residue modulo one is its value at a root in GF(2^8), the field of GF2P8MULB: a
+//! byte, where a sum is a XOR and a product a byte product. [`POWERS`] takes a root of each of the 30
+//! irreducibles of degree 8, in four registers of eight with AVX-512 or eight of four with AVX2, the
+//! last two quadwords unused.
 //!
 //! So nothing is a carry-less product: affine byte maps send the witness's bytes and the weights' to
 //! residues ([`EVAL`], [`WEIGHT`]), and a slot's products are byte products. Once a block, a slot's
@@ -31,15 +32,19 @@ cfg_select! {
 const LANES: usize = size_of::<V>() / 8;
 
 /// Points a polynomial is held at.
-const POINTS: usize = 24;
+const POINTS: usize = 30;
 const _: () = assert!(
-    127 + 2 * (EMBED_BITS - 1) < 8 * POINTS,
+    191 + 2 * (EMBED_BITS - 1) < 8 * POINTS,
     "a slot's sum has more coefficients than the points fix"
 );
-/// Registers of a value: a point to a quadword, a slice to a byte.
-const RESIDUES: usize = POINTS / LANES;
+/// Registers of a value: a point to a quadword, a slice to a byte, the last quadwords unused.
+const RESIDUES: usize = POINTS.div_ceil(LANES);
 /// Words of a block's sum at a slot, a polynomial of fewer than `8 * POINTS` coefficients.
-const WORDS: usize = POINTS / 8;
+const WORDS: usize = POINTS.div_ceil(8);
+const _: () = assert!(
+    RESIDUES * LANES == 8 * WORDS,
+    "a register's quadwords are a word's bytes"
+);
 
 /// `$zmm` with AVX-512, else `$ymm`.
 macro_rules! width {
@@ -128,11 +133,11 @@ const EVAL: [Maps; 2] = {
     maps
 };
 
-/// `WEIGHT[a]` sends byte `a` of a weight, a polynomial of 128 coefficients, to its residues.
-const WEIGHT: [Maps; 16] = {
-    let mut maps = [[[0u64; LANES]; RESIDUES]; 16];
+/// `WEIGHT[a]` sends byte `a` of a weight, a polynomial of 192 coefficients, to its residues.
+const WEIGHT: [Maps; 24] = {
+    let mut maps = [[[0u64; LANES]; RESIDUES]; 24];
     let mut a = 0;
-    while a < 16 {
+    while a < 24 {
         let mut i = 0;
         while i < POINTS {
             let mut images = [0u8; 8];
@@ -318,10 +323,10 @@ pub struct SkipBlock {
 
 impl SkipBlock {
     /// For blocks summed at the position weights `weights`, as polynomials.
-    pub fn new(weights: &[[u64; 2]]) -> Box<Self> {
+    pub fn new(weights: &[[u64; 3]]) -> Box<Self> {
         let mut residues = vec![[splat(0); RESIDUES]; BITS / 8];
         for (residues, weights) in residues.iter_mut().zip(weights[..BITS].as_chunks::<8>().0) {
-            let bytes = transpose_bytes(weights.map(|w| [w[0], w[1], 0, 0]));
+            let bytes = transpose_bytes(weights.map(|w| [w[0], w[1], w[2], 0]));
             for (&bytes, maps) in bytes.iter().zip(&WEIGHT) {
                 add_mapped(residues, bytes, maps);
             }
@@ -413,7 +418,9 @@ impl SkipBlock {
             // quadword is a word of a slot's.
             let bytes = bytes.map(store);
             let bytes = bytes.as_flattened();
-            let words = transpose_bytes(std::array::from_fn(|z| [bytes[z], bytes[8 + z], bytes[16 + z], 0]));
+            let words = transpose_bytes(std::array::from_fn(|z| {
+                [bytes[z], bytes[8 + z], bytes[16 + z], bytes[24 + z]]
+            }));
             for i in 0..8 {
                 self.sums[8 * g + i] = std::array::from_fn(|k| words[8 * k + i]);
             }
@@ -421,7 +428,7 @@ impl SkipBlock {
     }
 
     /// The sum at slot `i`.
-    pub fn get(&self, i: usize) -> [u64; 3] {
+    pub fn get(&self, i: usize) -> [u64; 4] {
         self.sums[i]
     }
 }

@@ -12,7 +12,7 @@
 //! weights sends to that sum ([`map_sums`]). A block's sums meet its `eq` weight, and the packs' weights come last.
 
 use primitives::field::lanes::transpose_bits;
-use primitives::field::{Acc8, F128, F128x8, clmul8_low};
+use primitives::field::{Acc8, F192, F192x8, clmul8_low};
 use primitives::hash::positions::row_positions;
 use primitives::multilinear::eq_table;
 use verifier::keccak::{BITS, PRODUCT_BITS};
@@ -30,19 +30,19 @@ const SUMS: usize = 8 * RUN_WORDS;
 
 /// `U`, and the 32 packs' parts of it before their weights `eq(point[..5], pack)`, which the skip's binary points
 /// read.
-pub(crate) fn polynomial(layer: &Layer, claim: &Claim) -> ([F128; PRODUCT_BITS], Vec<[F128; PRODUCT_BITS]>) {
+pub(crate) fn polynomial(layer: &Layer, claim: &Claim) -> ([F192; PRODUCT_BITS], Vec<[F192; PRODUCT_BITS]>) {
     let maps: Vec<FieldMap> = claim.weights.as_chunks::<8>().0.iter().map(field_map).collect();
     let tasks = layer.task_weights(&eq_table(&claim.point[PACKS_LOG..]));
     // Each worker's scratch rides beside its sums.
-    let scratch = || (vec![[0; RUN_WORDS]; BITS / 8], Box::new([0; SUMS]));
+    let scratch = || (vec![[0; RUN_WORDS]; BITS / 8], Box::new([F192::ZERO; SUMS]));
     let (_, sums) = parallel::fold_reduce(
         layer.n_tasks(),
         || (scratch(), vec![Acc8::ZERO; SUMS / 8]),
         |((bits, block), sums), task| {
             block_sums(&maps, layer.task(task), bits, block);
-            let weight = F128x8::splat(tasks[task]);
+            let weight = F192x8::splat(tasks[task]);
             for (sum, block) in sums.iter_mut().zip(block.as_chunks::<8>().0) {
-                *sum += F128x8::from_array(&block.map(F128::from)).mul_unreduced(weight);
+                *sum += F192x8::from_array(block).mul_unreduced(weight);
             }
         },
         |(kept, mut a), (_, b)| {
@@ -52,8 +52,8 @@ pub(crate) fn polynomial(layer: &Layer, claim: &Claim) -> ([F128; PRODUCT_BITS],
             (kept, a)
         },
     );
-    let sums: Vec<F128> = sums.into_iter().flat_map(|s| s.reduce().to_array()).collect();
-    let per_pack: Vec<[F128; PRODUCT_BITS]> = sums
+    let sums: Vec<F192> = sums.into_iter().flat_map(|s| s.reduce().to_array()).collect();
+    let per_pack: Vec<[F192; PRODUCT_BITS]> = sums
         .as_chunks::<{ 8 * PRODUCT_BYTES }>()
         .0
         .iter()
@@ -66,7 +66,7 @@ pub(crate) fn polynomial(layer: &Layer, claim: &Claim) -> ([F128; PRODUCT_BITS],
 
 /// A block's sums: entry `8 PRODUCT_BYTES q + c` of `out` is the sum over positions `j` of `maps`' weights times
 /// coefficient `c` of `chi(q, j)`. `bits` holds each run's product bits.
-fn block_sums(maps: &[FieldMap], block: &[u64], bits: &mut [[u64; RUN_WORDS]], out: &mut [u128; SUMS]) {
+fn block_sums(maps: &[FieldMap], block: &[u64], bits: &mut [[u64; RUN_WORDS]], out: &mut [F192; SUMS]) {
     for r in 0..5 {
         for z in (0..64).step_by(8) {
             // A row of five runs, which `chi` mixes.

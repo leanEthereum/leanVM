@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Fwd.Eval
 
 The checker (`Fwd.chk`) accepts `vkT` but for the five checks `b·b = b` pinning the bits of `y`
 (`pinB`), which define nothing. `vkEvL`: the body without them; `vkσ rd w args`: it evaluated
-(`Fwd.ev`) from the eleven arguments, the oracle `w` giving the bits, the buffers' bases, the
+(`Fwd.ev`) from the ten arguments, the oracle `w` giving the bits, the buffers' bases, the
 `KECCAK` outputs and the callees' returns. Every statement of the body but the pins satisfies its
 equations with the stores `vkSt` (`vk_good`), and the parameters are the arguments (`vk_param`).
 -/
@@ -36,9 +36,9 @@ def pinB : Stmt → Bool
 def vkEvL : List Stmt := vkT.filter fun s ↦ !pinB s
 
 /-- `verify_keccak`'s number of parameters. -/
-abbrev vkNParams : ℕ := 11
+abbrev vkNParams : ℕ := 10
 
-theorem vk_chk : Fwd.chk vkNParams vkEvL = some 3415 := by decide +kernel
+theorem vk_chk : Fwd.chk vkNParams vkEvL = some 3814 := by decide +kernel
 
 /-- The stores of the body. -/
 def vkSt : List Atom := storesOf vkNParams vkEvL

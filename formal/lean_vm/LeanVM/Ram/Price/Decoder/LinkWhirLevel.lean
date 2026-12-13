@@ -9,7 +9,7 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 A level's openings off its `level_queries` dispatch (`levelR`, `Guest/DecodeR/Whir.lean`)
 compiled, under `ReadOK`, for a dispatch whose shape fits (`CallFit`, every dispatch of the table:
 `osCalls_fit`): `open_stacked`'s words of the call, the `level_queries` and `opening_queries`
-frames, the paths (`openedR_le`, within `openedM`: the first path's, `oqOddR_le`
+frames, the opened positions (`openedR_le`, within `openedM`: the first position's, `oqOddR_le`
 within `oddM`, and the loop's iterations', at most the level's queries leave), then an opening a
 sampled query (`levelOpen_le`). **`levelR_le`**: within `levelM`.
 -/
@@ -33,21 +33,21 @@ structure CallFit (c : Guest.Fast.OsCall) : Prop where
   folds : (Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6
   base : (Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64
 
-/-- The first path's bound: its five words, its row's call's frame, a row of at most `64`
+/-- The first position's bound: its five words, its row's call's frame, a row of at most `64`
 cells after at most `127` zeros, the position. -/
 def oddM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
   queryM cW (2 * s.pd) s.pd + 2400 * s.pd + 71 * cW + 400000
 
-/-- **A level's paths' bound**: the first path's function's frame and position, the
+/-- **A level's opened positions' bound**: the first position's function's frame and position, the
 loop's `M` iterations. -/
 def openedM (cW : ℕ) (s : Guest.B1.Oq) (M : ℕ) : ℕ :=
-  oddM cW s + 20 * cW + 100000 + M * (iterM cW s + 45000)
+  oddM cW s + 20 * cW + 100000 + M * (iterM cW s + 52000)
 
 /-- The iterations a level's queries leave its loop, at most. -/
 def itersMax (c : Guest.Fast.OsCall) : ℕ := c.queries / (1 + c.base)
 
-/-- **A level's bound**: the call's words and two frames, the paths, an opening a
-sampled query after a scan of the paths. -/
+/-- **A level's bound**: the call's words and two frames, the opened positions, an opening a
+sampled query after a scan of the opened positions. -/
 def levelM (cW : ℕ) (c : Guest.Fast.OsCall) : ℕ :=
   30 * cW + 500000 + openedM cW (Guest.B1.Whir.oqShapeAt c.sh).oq (itersMax c) +
     c.queries * (openM cW c.cd (Guest.B1.Whir.oqShapeAt c.sh).oq.pd +
@@ -58,19 +58,19 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 /-! ## The parts, as the level reads them -/
 
 theorem frR_le9 (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E}
-    (hw : args.length + rets.length = 9) : frRC.price d j args rets ≤ 37968 := by
+    (hw : args.length + rets.length = 9) : frRC.price d j args rets ≤ 42620 := by
   have := frR_le h j (args := args) (rets := rets) (by omega)
   rw [hw] at this
   omega
 
 theorem frR_le8 (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args : List E}
-    (hw : args.length = 8) : frRC.price d j args [] ≤ 37968 := by
+    (hw : args.length = 8) : frRC.price d j args [] ≤ 42620 := by
   have := frR_le h j (args := args) (rets := []) (by simp; omega)
   simp only [hw, List.length_nil] at this
   omega
 
 theorem frR_le9' (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (x₁ x₂ x₃ x₄ x₅ x₆ x₇ x₈ x₉ : E) :
-    frRC.price d j [x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉] [] ≤ 37968 :=
+    frRC.price d j [x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉] [] ≤ 42620 :=
   frR_le9 h j rfl
 
 theorem oqShapeZero_le : Auto.LeanVM.Guest.B1.Whir.oqShapeZero.c0.price ≤ 200 := by
@@ -78,7 +78,7 @@ theorem oqShapeZero_le : Auto.LeanVM.Guest.B1.Whir.oqShapeZero.c0.price ≤ 200 
   link_norm
   omega
 
-/-- **The first path of level 0**, off its function's frame: within `oddM`. -/
+/-- **The first position of level 0**, off its function's frame: within `oddM`. -/
 theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (s : Guest.B1.Oq) {sh : ℕ} (hsh : sh < 2 ^ 20) (hD : s.pd ≤ 40) (ff : Option K) :
     Auto.LeanVM.Guest.DecodeR.oqOddR.c0.price T d L s sh ff ≤ oddM cW s := by
@@ -96,9 +96,9 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
     rw [length_siteRun] at h1
     exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right
       (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
-  have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 19200 :=
+  have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 21320 :=
     fun j _ _ _ _ ↦ (fr_le h j _ _ (w := 4) rfl (by omega)).trans (by omega)
-  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 420 :=
+  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
     fun x ↦ logGTR_le h x (by omega)
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
@@ -125,7 +125,7 @@ theorem oqItersR_args_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
     (hs : s.base < 2 ^ 64) (hf : s.folds ≤ 6) (hsh : c.sh < 2 ^ 20) (hD : s.pd ≤ 40)
     (fo : Option K) (a : Array ℕ) (k : ℕ) {n : ℕ} (hn : n < 2 ^ 64) (x : E) :
     Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price T d L c s (fwList d L fo (siteRun a k 9))
-      n x ≤ n * (iterM cW s + 45000) + 100 :=
+      n x ≤ n * (iterM cW s + 52000) + 100 :=
   oqItersR_le h hT c s hs hf hsh hD (by rw [length_fwList, length_siteRun]) n x hn
 
 theorem appendOdd_le {α : Type} (p : Prop) [Decidable p] (x : α) (ys : List α) :
@@ -140,7 +140,7 @@ theorem appendOdd_le {α : Type} (p : Prop) [Decidable p] (x : α) (ys : List α
     link_norm
     omega
 
-/-! ## The level's paths -/
+/-! ## The level's opened positions -/
 
 theorem loopQueryR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ) (s : Guest.B1.Oq)
     (sh q : ℕ) (fl : Option K) (row : List K) :
@@ -175,7 +175,7 @@ theorem oqItersR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ)
           exact loopQueryR_facts ..
       · exact ih2 w hw
 
-/-- A level's paths: at most `1 + 2N`, each below `2^64` and its path of `pd`
+/-- A level's opened positions: at most `1 + 2N`, each below `2^64` and its path of `pd`
 digests. -/
 theorem openedR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : Guest.Fast.OsCall)
     (fq : Option K) (odd N : ℕ) :
@@ -196,7 +196,7 @@ theorem openedR_facts (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : Guest.
       · simp at hw
     · exact ⟨(hws w hw).1, (hws w hw).2.le⟩
 
-/-- **A level's paths**, at most `M` iterations: within `openedM`. -/
+/-- **A level's opened positions**, at most `M` iterations: within `openedM`. -/
 theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (c : Guest.Fast.OsCall) (hc : CallFit c) (fq : Option K) {odd : ℕ} (hodd : odd ≤ 1)
     {N M : ℕ} (hN : N ≤ M) (hM : M < 2 ^ 32) :
@@ -211,7 +211,7 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   have hb := hc.base
   have hf := hc.folds
   have hmul := Nat.mul_le_mul_right
-    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh).oq + 45000) hN
+    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh).oq + 52000) hN
   rw [Auto.LeanVM.Guest.DecodeR.openedR.c0.price_eq]
   gen_apps LeanVM.Guest.DecodeR.frR
   unfold openedM
@@ -224,7 +224,7 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   by_cases ho : odd = 1 <;> simp only [ho, ↓reduceIte] at * <;> link_norm <;> link_omega
 
 /-- **The level's openings**: an opening a sampled query, after a scan of at most `1 + 2M`
-paths. -/
+opened positions. -/
 theorem levelOpen_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) (c : Guest.Fast.OsCall)
     (hc : CallFit c) (T : CellTabs) (fq : Option K) (odd : ℕ) {N M : ℕ} (hN : N ≤ M) (qs : E) :
     Auto.LeanVM.Guest.DecodeR.openingsR.c0.price d L cap c.cd c.depth
@@ -258,23 +258,28 @@ theorem levelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
       (fwList d L fr (siteRun T.osCallWords (q * 9 + 6) 3)).length = 9 := by
     rw [List.toList_toArray, l1, l2]
   have hM : itersMax c < 2 ^ 32 := (Nat.div_le_self _ _).trans_lt (by omega)
-  have hN : (if c.base = 1 then c.queries / 2 else c.queries) ≤ itersMax c := by
-    unfold itersMax
-    split_ifs with h1
-    · simp [h1]
-    · simp [show c.base = 0 by omega]
-  have hodd : (if c.base = 1 then c.queries % 2 else 0) ≤ 1 := by split_ifs <;> omega
+  have hN : ∀ a odd : ℕ, min a ((c.queries - odd) / (1 + c.base)) ≤ itersMax c := fun a odd ↦
+    (Nat.min_le_right _ _).trans (Nat.div_le_div_right (Nat.sub_le _ _))
+  have hodd : ∀ a : ℕ, min a c.base ≤ 1 := fun a ↦ (Nat.min_le_right _ _).trans hB
+  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
+    fun x ↦ logGTR_le h x (by omega)
+  have hlt : ∀ x, Guest.DecodeR.logGTR d x 128 < 128 :=
+    fun x ↦ Guest.DecodeR.logGTR_lt d x (by omega)
   rw [levelRC.price_eq]
   gen_apps LeanVM.Guest.DecodeR.frR
   unfold levelM
   simp only [List.size_toArray, length_fwList, length_siteRun]
-  by_cases hb1 : c.base = 1 <;> simp only [hb1, ↓reduceIte] at hN hodd ⊢ <;>
   bound_with [siteRun_le hT.osCallWords, siteRun_le hT.lqWords,
     fwList_siteRun_le h (ha := hT.osCallWords), fwList_siteRun_le h (ha := hT.lqWords),
-    frR_le9 h, frR_le9' h,
-    fun fq ↦ openedR_le h hT c hc fq hodd hN hM,
-    fun cap fq qs ↦ levelOpen_le h cap c hc T fq _ hN qs] <;>
-  bound_ops <;> link_norm <;> link_omega
+    frR_le9 h, frR_le9' h, hlg,
+    fun fq a b ↦ openedR_le h hT c hc fq (hodd a) (hN b (min a c.base)) hM,
+    fun cap fq a b qs ↦ levelOpen_le h cap c hc T fq (min a c.base) (hN b (min a c.base)) qs]
+  generalize hX : (c.queries - min (Guest.DecodeR.logGTR d _ 128) c.base) / (1 + c.base) = X at *
+  have hXle : X ≤ 256 := by
+    rw [← hX]
+    exact (Nat.div_le_self _ _).trans ((Nat.sub_le _ _).trans hQ)
+  bound_ops
+  split_ifs <;> link_norm <;> link_omega
 
 /-! ## The levels -/
 

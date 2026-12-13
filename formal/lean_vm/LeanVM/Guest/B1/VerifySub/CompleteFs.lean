@@ -67,7 +67,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
       (by simp [S.rchs_length, ringMapWidth])]
   simp only [ChildSegs.ownW, vsSizes]
   refine .cons O.pool.le <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <|
-    .cons le_rfl <| .cons (S.wb_length hbl).le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
+    .cons S.wb_length.le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
     .cons S.kcS_length.le <| .cons ?_ <| .cons ?_ <| .cons S.rchs_length.le <| .cons hct.le .nil
   · simp only [vsStreamW, List.length_append, List.length_replicate]; omega
   · rw [List.length_map, S.hrowsL]
@@ -98,13 +98,13 @@ theorem fresh_eq (hbl : bytecode.length = 2 ^ 23) :
     rw [BytecodeClaim.toWords, e1, e2]
   · simp [Tables.tbRun, runTyped] at h
 
-theorem canon_μs (hd : 20 ≤ S.d) : (S.canon hd).μs = S.μs := by
+theorem canon_μs : S.canon.μs = S.μs := by
   simp only [ChildSegs.μs, ChildSegs.canon]
 
-theorem canon_rate (hd : 20 ≤ S.d) : (S.canon hd).rate = S.rate := by
+theorem canon_rate : S.canon.rate = S.rate := by
   simp only [ChildSegs.canon]
 
-theorem canon_segSteps (hd : 20 ≤ S.d) (hS : SegSteps S) : SegSteps (S.canon hd) := by
+theorem canon_segSteps (hS : SegSteps S) : SegSteps S.canon := by
   simpa only [SegSteps, ChildSegs.canon] using hS
 
 end ChildSegs
@@ -131,11 +131,6 @@ theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
     rw [List.getD_eq_getElem _ _ (by simp [squeezeNames]; omega)]; exact List.getElem_mem _
   exact (squeeze_fs_le _ hm).trans (le_armMax _ hm)
 
-theorem om_le :
-    B2C.fs fn_idx% «opening_message__L1_L1» ≤ Count.vsWordsOs.Kst fn_idx% «opening_message__L1_L1» := by
-  rw [show Count.vsWordsOs.Kst = Count.wSB from rfl]
-  rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
-
 theorem kc_le : B2C.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
   rw [show Count.vsWordsOs.Kst = Count.wSB from rfl]
   rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
@@ -143,9 +138,9 @@ theorem kc_le : B2C.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_
 /-- **The slots' and `verify_keccak`'s bounds** at the deployed instance, `open_stacked`'s at the stack log `μ`. -/
 noncomputable def vsSlotB (μ : ℕ) : ℕ → ℕ
   | 3 => B2C.fs fn_idx% «certify_placement» + Tables.cpSizes.sum
-  | 9 => Tables.vtMax B2C.fs Count.vsWordsOs.vt
-  | 12 => vkBound
-  | 14 => osBosAt B2C.fs Count.vsWordsOs.Bnd μ
+  | 7 => Tables.vtMax B2C.fs Count.vsWordsOs.vt
+  | 10 => vkBound
+  | 12 => osBosAt B2C.fs Count.vsWordsOs.Bnd μ
   | _ => termBound B2C.fs Count.vsWordsOs.Beqc Count.vsWordsOs.K15 Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
 
 /-- **The slots' and `verify_keccak`'s predicates** at the deployed instance: `certify_placement` pops its group
@@ -154,10 +149,10 @@ within its callees' bounds, the terminal within its weights; every tree exact. -
 noncomputable def vsSlotP {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) :
     ℕ → Reader → Tree → Prop
   | 3 => fun rd t ↦ vsPcp S.logMem S.hs rd t ∧ ExE rd t
-  | 9 => fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
+  | 7 => fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (vtWB Count.vsWordsOs.toVsWords op) t) ∧ Tables.VtPops S.H rd t) ∧ ExE rd t
-  | 12 => ExE
-  | 14 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+  | 10 => ExE
+  | 12 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
       OsWithin B2C.fs Count.vsWordsOs.Bnd (S.μs - Whir.minOpenLog) t) ∧ ExE rd t
   | _ => fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (termWB Count.vsWordsOs.toVsWords op) t) ∧ ExE rd t
@@ -170,7 +165,7 @@ theorem vs_slotsKidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     ∀ fp, ∀ j ∈ vsSlotKids, KidOk LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
       ((vsKidsAt T LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE
         (T.honQAt LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE) fp).getD j noKid) (vsSlotB T.μs j) (vsSlotP T j) := by
-  have hvk := verify_keccak_completeAtBE_fs (κ := 16) (by norm_num) LeanVM.Guest.B2C.runsFit
+  have hvk := verify_keccak_completeAtBE_fs (κ := 16) LeanVM.Guest.B2C.runsFit
     LeanVM.Guest.B2C.runsInj LeanVM.Guest.B2C.fs_tailKey_le
   intro fp j hj
   simp only [vsSlotKids, List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -231,7 +226,6 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
   have hPE := vs_slotsPE T
   have h1 : 20 ≤ T.μs := T.hmu20
   have h2 : T.μs ≤ 30 := T.hmu30
-  have hdd : T.d - 20 < 14 := by omega
   have hτ32 : T.τ ≤ 32 := by omega
   refine (verify_sub_completeHon hbl (S := T) hS3 LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.vsRunsApart
     LeanVM.Guest.B2C.runsInj (κ := 16) (by norm_num) sqE (T.ownW_le hbl hst) hwl hcew Lin hexp
@@ -247,11 +241,10 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
           rw [vs_vtBv T ho hlen]
           have h := hLin _ hout
           rwa [T.fresh_eq hbl] at h⟩)).monoV
-    (vs_bound_le Count.vsWordsOs (b := vsSlotB T.μs) le_rfl le_rfl le_rfl le_rfl le_rfl (spf_le h1 h2) om_le kc_le hdd
-      hτ32) ?_
+    (vs_bound_le Count.vsWordsOs (b := vsSlotB T.μs) le_rfl le_rfl le_rfl le_rfl le_rfl (spf_le h1 h2) kc_le hτ32) ?_
   rintro rd t rets hv ⟨⟨hF, σ, ks, e, hq⟩, hE⟩
   exact ⟨⟨vs_tsAny_of Count.vsWordsOs (b := vsSlotB T.μs) (P := vsSlotP T) h1 h2 le_rfl le_rfl le_rfl le_rfl le_rfl
-      (spf_le h1 h2) om_le kc_le hdd hτ32 (fun _ h ↦ h.1.1) (fun _ h ↦ h.1.2) (fun _ h ↦ h.1) hF,
+      (spf_le h1 h2) kc_le hτ32 (fun _ h ↦ h.1.1) (fun _ h ↦ h.1.2) (fun _ h ↦ h.1) hF,
     vs_childPops_hon hbl hst (T.vsOwnShape hbl) rfl e hq hF hv (fun _ h ↦ h.1) (fun _ h ↦ h.1.2)
       (fun _ h ↦ h.1.1)⟩, hE⟩
 
@@ -270,10 +263,8 @@ theorem verify_sub_completeFs {bytecode : List K} (hbl : bytecode.length = 2 ^ 2
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate) := by
-  have hd := (S.vsRunFacts hbl).hd.1
-  have h := verify_sub_completeFsC hbl (S.canon hd) (S.canon_hs3 hd) (S.canon_segSteps hd hS) hvd sqE outE Lin hst
-    hexp hout
-  rw [S.canon_μs hd, S.canon_rate hd] at h
+  have h := verify_sub_completeFsC hbl S.canon S.canon_hs3 (S.canon_segSteps hS) hvd sqE outE Lin hst hexp hout
+  rw [S.canon_μs, S.canon_rate] at h
   exact h
 
 end

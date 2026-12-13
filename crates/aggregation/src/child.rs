@@ -6,7 +6,7 @@ use super::hints::SubHints;
 use fiat_shamir_prover::merkle::{hash_pair, hash_to_scalars, hash_words};
 use lean_vm_core::cpu::{from_scalar, layout_of};
 use lean_vm_core::leaf::{self, Block};
-use primitives::field::F128;
+use primitives::field::F192;
 use verifier::layout::{block_kappa_sources, column_kappa_sources};
 
 /// The stacked WHIR opening of a `2^mu` stack at a rate: the verifier's config, then each level's message columns
@@ -35,8 +35,6 @@ pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> Option<(verifier::W
 pub(super) const QUERY_WINDOW_BITS: usize = 6;
 // `walk_path` spells its dispatches' ranges as literals: 2^6 windows, and the ties of one to four windows of 6 bits.
 const _: () = assert!(QUERY_WINDOW_BITS == 6);
-/// The cells `decode_query_windows` holds a squeezed word's windows in, the guest's `QUERY_WINDOWS_CAP`.
-pub(super) const QUERY_WINDOWS_CAP: usize = 27;
 
 /// The depth of the cap a level's paths are walked into, which leaves the walked part whole windows of
 /// [`QUERY_WINDOW_BITS`] bits: at least two levels deep, and from `log2(queries) - 5` to five levels below that.
@@ -67,7 +65,7 @@ pub(super) fn block_groups(sources: &[(usize, usize)], side_starts: &[usize]) ->
 
 /// `count(g)` for each run of one group `g` in `groups`, in order. A group that came back after another would be
 /// named twice, which the caller's count of runs catches.
-fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F128> {
+fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
     let mut runs: Vec<usize> = groups.collect();
     runs.dedup();
     runs.into_iter().map(count).collect()
@@ -82,18 +80,17 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
     let layout = layout_of(kbc, summary.log_memory, rows);
     let taus = layout.taus;
     let sides = [layout.push, layout.pull, layout.count];
-    // The guest's buffers have fixed capacities, so its constants do not depend on a child's shape. A child that
-    // verifies fits them.
-    let fits = sides.iter().all(|blocks| leaf::layout(blocks).mu <= MU_CAP) && summary.read.scalars.len() <= STREAM_CAP;
-    if !fits {
+    // The guest's stream has a fixed capacity, so its constants do not depend on a child's shape. A child that
+    // verifies fits it.
+    if summary.read.scalars.len() > STREAM_CAP {
         return Err(AggregateError::InvalidChild);
     }
     let column_offsets: Vec<usize> = (layout.placements.iter())
         .map(|p| p.map_or(0, |p| p.index as usize))
         .collect();
     let mu = layout.shape.mu;
-    let mut stream: Vec<F128> = summary.read.scalars.iter().copied().map(from_scalar).collect();
-    stream.resize(STREAM_CAP, F128::ZERO);
+    let mut stream: Vec<F192> = summary.read.scalars.iter().copied().map(from_scalar).collect();
+    stream.resize(STREAM_CAP, F192::ZERO);
 
     // The guest replays the proof off the same stream the native verifier reads: every transmitted scalar is already
     // there in protocol order.
@@ -116,7 +113,7 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
 /// The committed columns in their stacking order (`column_offsets`, from `verifier::layout::stacked_placements`:
 /// descending kappa, then index), each run of a column group ([`col_groups`]) named once. The guest certifies the order
 /// before it reads claims by it.
-fn col_group_order(kbc: usize, column_offsets: &[usize]) -> Vec<F128> {
+fn col_group_order(kbc: usize, column_offsets: &[usize]) -> Vec<F192> {
     let sources = column_kappa_sources(kbc);
     // Compact index to global column.
     let committed: Vec<usize> = (0..sources.len()).filter(|&c| sources[c].is_some()).collect();
@@ -135,7 +132,7 @@ fn col_group_order(kbc: usize, column_offsets: &[usize]) -> Vec<F128> {
 /// Per bus side, its blocks in their stacking order (`leaf::layout`'s offsets), each run of a block group
 /// ([`block_groups`]) named once. The guest certifies the native verifier's order (descending kappa, then index)
 /// before it derives offsets from it.
-fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F128> {
+fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F192> {
     let mut side_starts = vec![0];
     for blocks in sides {
         side_starts.push(side_starts.last().unwrap() + blocks.len());
@@ -174,7 +171,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
         let mut by_position: Vec<usize> = (0..paths.len()).collect();
         by_position.sort_by_key(|&query| paths[query].leaf_index);
         let mut nodes = vec![[0u8; 32]; 2 << cap_depth];
-        let mut active = vec![F128::ZERO; 2 << cap_depth];
+        let mut active = vec![F192::ZERO; 2 << cap_depth];
         let mut before: Option<u64> = None;
         for query in by_position {
             let opening = &paths[query];
@@ -189,15 +186,20 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
             before = Some(opening.leaf_index);
             hints.push(("merkle_slots", vec![count(query), count(tie)]));
             let leaf: Vec<u64> = opening.leaf.iter().map(|word| word.0).collect();
-            // Level 0's rows are K lanes, a cell each; deeper ones E words, two lanes a cell.
+            // Level 0's rows are K lanes, a cell each; deeper ones the leaf's cells, two words each, three for every
+            // two E lanes.
             let row = if level == 0 {
-                leaf[zeros..].iter().map(|&x| F128::new(x, 0)).collect()
+                leaf[zeros..].iter().map(|&x| F192::new(x, 0, 0)).collect()
             } else {
-                leaf.as_chunks().0.iter().map(|&[c0, c1]| F128::new(c0, c1)).collect()
+                leaf.as_chunks()
+                    .0
+                    .iter()
+                    .map(|&[w0, w1]| F192::new(w0, w1, 0))
+                    .collect()
             };
             hints.push(("merkle_leaf_rows", row));
             for sibling in &opening.siblings[..path_depth] {
-                hints.push(("merkle_children", hash_to_scalars::<F128>(sibling).to_vec()));
+                hints.push(("merkle_children", hash_to_scalars::<F192>(sibling).to_vec()));
             }
             let mut node = hash_words(leaf);
             let mut index = (1 << depth) + opening.leaf_index as usize;
@@ -213,7 +215,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
                     // every path that one value.
                     nodes[index] = node;
                     nodes[index ^ 1] = *sibling;
-                    active[index] = F128::ONE;
+                    active[index] = F192::ONE;
                 }
                 node = hash_pair(left, right);
                 index >>= 1;
@@ -226,9 +228,10 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
     hints
 }
 
-/// The guest's baked buffer caps, which `placeholder_map` compiles in and
-/// `gen_verify` admits against: one definition, so a hinted shape can never
-/// outgrow the buffer the guest was compiled with. They bound the buffers, not acceptance: the guest refuses a bus
-/// depth of `SIZE_BITS` (34) or more, below `MU_CAP`.
+/// The cells of a bus GKR point row in the guest, above any bus depth: a depth is at most the stack's log,
+/// [`verifier::MAX_STACKED_LOG`].
 pub(super) const MU_CAP: usize = 40;
+const _: () = assert!(verifier::MAX_STACKED_LOG < MU_CAP);
+/// The scalars of a child's proof the guest reads, zero-padded to it: one definition, which `placeholder_map` compiles
+/// in and `gen_verify` admits against.
 pub(super) const STREAM_CAP: usize = 8192;

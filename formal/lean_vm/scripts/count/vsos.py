@@ -32,10 +32,10 @@ def SB(n):
     return c[2][0]
 src = open(os.path.join(LV, 'LeanVM', 'Guest', 'Data', 'Consts.lean'), encoding='utf-8').read()
 def arr(name):
-    m = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*data%% \[(.*?)\]\n' % name, src, re.S)
-    return [int(x) for x in re.findall(r'\((\d+), \d+\)', m.group(1))]
+    m = re.search(r'def arr_%s : List \(Nat × Nat × Nat\) :=\s*data%% \[(.*?)\]\n' % name, src, re.S)
+    return [int(x) for x in re.findall(r'\((\d+), \d+, \d+\)', m.group(1))]
 A = {k: arr(k) for k in ['LIG_N_LEVELS', 'LIG_YR_LEN', 'LIG_TOTAL_FOLDS', 'LIG_YR_LEVEL', 'LIG_FOLDS', 'LIG_SQUEEZES',
-                         'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS', 'LIG_HIGH_BITS',
+                         'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS',
                          'LIG_RESIDUAL_PREFIX_LEN', 'LIG_YR_LOG_LEN']}
 lig = lambda a, i: A[a][i] if i < len(A[a]) else 0
 # `B1.Whir`'s buffer caps, read off its sources so a change there reaches the mirror.
@@ -46,7 +46,6 @@ def _abbrev(src, name):
 # `Whir/Config.lean`'s caps read the guest's constants (`guest_const%`), exported to `Data/Consts.lean`.
 COLS_CAP, YR_LOG_CAP, MAX_LEVELS, N_RATES = (coredata.const(n) for n in (
     'LIG_LOG_MSG_COLS_CAP', 'YR_LOG_CAP', 'LIG_MAX_LEVELS', 'LIG_N_RATES'))
-HS_STRIDE = 2 ** coredata.const('HIGH_BITS_CAP')
 N_SIZES, RES_BATCH, Q_FOLD = coredata.const('LIG_N_LOG_SIZES'), coredata.const('RES_BATCH'), coredata.const('Q_FOLD')
 POINT_CAP = _abbrev(_whir('Split.lean'), 'pointCap')
 # `level_positions`' parameter `squeezes_g`, which its words certificate reads
@@ -56,16 +55,13 @@ SQUEEZES_G = gen.vscount.fnrules.param('level_positions', 'squeezes_g')
 def sizes(m, ri):
     """`B1.osSizesL (osCfgR m ri)`."""
     n = lig('LIG_N_LEVELS', m)
-    yr = lig('LIG_YR_LEVEL', m)
-    folds = lambda l: lig('LIG_FOLDS', m * MAX_LEVELS + l)
-    lane = lig('LIG_YR_LEN', m) + folds(yr)
+    yrl = lig('LIG_YR_LEN', m)
     nf = lig('LIG_TOTAL_FOLDS', m)
     # `B1.osPosTotal`: the levels' squeezes times their words' positions, at the rate
     row = lambda l: (ri * N_SIZES + m) * MAX_LEVELS + l
-    pt = sum(lig('LIG_SQUEEZES', row(l)) * (128 // lig('LIG_TREE_DEPTH', row(l))) for l in range(n))
-    return ([lane, 2 * n, nf, 2 * nf, n, n, n * HS_STRIDE, n * COLS_CAP, n, N_RATES, pt + Q_FOLD]
-            + [2 + folds(l) for l in range(min(yr, n))]
-            + [lane, YR_LOG_CAP, POINT_CAP, POINT_CAP, n * COLS_CAP, n, n, 2 * n])
+    pt = sum(lig('LIG_SQUEEZES', row(l)) * (192 // lig('LIG_TREE_DEPTH', row(l))) for l in range(n))
+    return ([yrl, 2 * n, nf, n, n, n * COLS_CAP, n, N_RATES, pt + Q_FOLD]
+            + [yrl, YR_LOG_CAP, POINT_CAP, POINT_CAP, n * COLS_CAP, n, n, 2 * n])
 
 
 def callees(name):
@@ -85,11 +81,10 @@ def asgs(m, f):
     row = lambda r, l: (r * N_SIZES + m) * MAX_LEVELS + l
     i = lambda l: m * MAX_LEVELS + l
     pos = lambda r, l: 'level_positions__L%d_L%d' % (lig('LIG_TREE_DEPTH', row(r, l)), lig('LIG_CAP_DEPTH', row(r, l)))
-    res = lambda l: 'level_residual__L%d_L%d_L%d' % (lig('LIG_LOG_MSG_COLS', i(l)), lig('LIG_FOLDS', i(l)),
-                                                    lig('LIG_HIGH_BITS', i(l)))
+    res = lambda l: 'level_residual__L%d' % lig('LIG_LOG_MSG_COLS', i(l))
     out = [[(SQUEEZES_G, lig('LIG_SQUEEZES', row(r, l)))]
            for r in range(N_RATES) for l in range(lig('LIG_N_LEVELS', m)) if f == pos(r, l)]
-    out = out or [[(4, q // RES_BATCH), (5, q % RES_BATCH)]
+    out = out or [[(3, q // RES_BATCH), (4, q % RES_BATCH)]
                   for r in range(N_RATES) for l in range(lig('LIG_YR_LEVEL', m)) if f == res(l)
                   for q in [lig('LIG_QUERIES', row(r, l))]]
     cols = lambda l: lig('LIG_LOG_MSG_COLS', i(l))

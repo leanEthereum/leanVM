@@ -116,7 +116,11 @@ theorem queryStepsOf_bind (f : α → VerifierProgram β) : ∀ (p : VerifierPro
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
-    | x0 :: x1 :: xs, none, h => exact queryStepsOf_bind f k _ a st' h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runId, runTyped] at h
+      split at h
+      · exact queryStepsOf_bind f k _ a st' h
+      · exact absurd h (by rintro ⟨⟩)
   | .query i ps k, ⟨sp, stream, os, R⟩, a, st', h => by
     cases hR : R[i]? with
     | none =>
@@ -172,7 +176,9 @@ theorem returns_of_runTyped (H : Bytes → Id Digest256) (F : KeccakState → Id
     intro s a s' h
     simp only [runTyped] at h
     split at h
-    · exact .commit height width row (ih h)
+    · split at h
+      · exact .commit height width row (ih h)
+      · cases h
     · cases h
   | query i ps k ih =>
     intro s a s' h

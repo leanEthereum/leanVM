@@ -101,8 +101,8 @@ def envGet (e : Env) (o : ℕ) : Option Sym := e.get? o
 
 def inter (a b : Env) : Env := a.fold (fun m k v => if b.get? k == some v then m.insert k v else m) {}
 
-def symOf (F : GFacts) (k0 k1 : ℕ) : Option Sym :=
-  if k1 == 0 then
+def symOf (F : GFacts) (k0 k1 k2 : ℕ) : Option Sym :=
+  if k1 == 0 && k2 == 0 then
     if k0 == 0 then some .zero else if k0 == 1 then some (.gp 0) else (F.pows.get? k0).map .gp
   else none
 
@@ -208,8 +208,8 @@ def execG (F : GFacts) (f : CompiledFunction) (a b : ℕ) (env0 : Env) : Array G
             | some e' => env2 := learn env c' (.fpg (e + e'))
             | none => pure ()
           | _ => pure ()
-      | .set o k0 k1 =>
-        if k0 == 1 && k1 == 0 then
+      | .set o k0 k1 k2 =>
+        if k0 == 1 && k1 == 0 && k2 == 0 then
           match prev with
           | (_, .mul x _ p') :: rest =>
             if p' == o then
@@ -218,7 +218,7 @@ def execG (F : GFacts) (f : CompiledFunction) (a b : ℕ) (env0 : Env) : Array G
               | [(_, .xor a' b' x')] => if x' == x then fs := fs.push (.ne a' b')
               | _ => pure ()
           | _ => pure ()
-        if let some v := symOf F k0 k1 then env2 := env.insert o v
+        if let some v := symOf F k0 k1 k2 then env2 := env.insert o v
       | .deref o1 o2 o3 mode =>
         if o2 == 0 && mode == .cell then
           match prev with
@@ -252,13 +252,13 @@ def execG (F : GFacts) (f : CompiledFunction) (a b : ℕ) (env0 : Env) : Array G
 /-- Immediate bits of `SET`s that are powers of `g`, each function's. -/
 def setPows (f : CompiledFunction) : List (ℕ × ℕ) :=
   f.code.filterMap fun
-    | .set _ k0 0 => if k0 == 0 || k0 == 1 then none else (logTable.get? k0).map (k0, ·)
+    | .set _ k0 0 0 => if k0 == 0 || k0 == 1 then none else (logTable.get? k0).map (k0, ·)
     | _ => none
 
 /-- The jump table: slot to target pc, from `__jump_tables`. -/
 def jumpTable (f0 : CompiledFunction) : Std.HashMap ℕ ℕ :=
   f0.code.foldl (fun m ins => match ins with
-    | .set s k0 0 => match logTable.get? k0 with
+    | .set s k0 0 0 => match logTable.get? k0 with
       | some e => m.insert s e
       | none => m
     | _ => m) {}
@@ -297,7 +297,7 @@ def selfCells (fns : List CompiledFunction) : Std.HashMap ℕ ℕ := Id.run do
             let lo := if i ≥ 200 then i - 200 else 0
             let sets := ((List.range (i - lo)).map (i - 1 - ·)).filterMap fun k =>
               match c[k]! with
-              | .set o k0 0 => if o == od then logTable.get? k0 else none
+              | .set o k0 0 0 => if o == od then logTable.get? k0 else none
               | _ => none
             if let some e := sets.head? then m := m.insert e o
       | _ => pure ()
@@ -312,7 +312,7 @@ abbrev Pos := ℕ × ℕ
 
 structure WSt where
   loc : Loc := {}
-  pend : Std.HashMap ℕ (ℕ × ℕ) := {}
+  pend : Std.HashMap ℕ (ℕ × ℕ × ℕ) := {}
   /-- A copy's destination not yet placed, by its source: it takes its source's cell (the compiler having removed
   the copy) unless an atom places it at a copy fact's out of that cell (`allowed`). -/
   copyOf : Std.HashMap ℕ ℕ := {}
@@ -341,7 +341,7 @@ structure WSt where
 
 structure WCtx where
   segs : Std.HashMap ℕ GSeg
-  setCells : Std.HashMap (ℕ × ℕ) (List ℕ)
+  setCells : Std.HashMap (ℕ × ℕ × ℕ) (List ℕ)
   entry : ℕ
   na : ℕ
   main : Bool
@@ -516,7 +516,7 @@ def go (p : Pos) (facts : Array Exec.Atom) (pred : Exec.Atom → WM (Option (Lis
 
 def vi (v : Core.V) : ℕ := v.idx
 
-def limbsOfE (x : E) : ℕ × ℕ := limbsOf x
+def limbsOfE (x : E) : ℕ × ℕ × ℕ := limbsOf x
 
 def xorPred (d a b : ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := do
   match ft with
@@ -533,9 +533,9 @@ def mulPred (d a b : ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := 
     unify [(a, y), (b, x), (d, z)]
   | _ => return none
 
-def setPred (c : ℕ) (l : ℕ × ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := do
+def setPred (c : ℕ) (l : ℕ × ℕ × ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := do
   match ft with
-  | .instr _ (.set o k0 k1) => return if o == c && (k0, k1) == l then some [] else none
+  | .instr _ (.set o k0 k1 k2) => return if o == c && (k0, k1, k2) == l then some [] else none
   | _ => return none
 
 def derefPred (off : ℕ) (p d : ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := do
@@ -609,7 +609,7 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
       -- the segment: a cell the compiler set elsewhere (another arm's) need not be written here
       let l := limbsOfE x
       let isSet : Exec.Atom → Option ℕ := fun
-        | .instr _ (.set o k0 k1) => if (k0, k1) == l then some o else none
+        | .instr _ (.set o k0 k1 k2) => if (k0, k1, k2) == l then some o else none
         | _ => none
       let passed := facts.toList.reverse.findSome? isSet
       let s ← getSeg p.1
@@ -662,7 +662,7 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
   | .assertNe x i q =>
     let (p, facts) ← go p facts (mulPred (vi q) (vi x) (vi i))
     let c := ((← get).loc.get? (vi q)).getD 0
-    go p facts (setPred c (1, 0))
+    go p facts (setPred c (1, 0, 0))
   | .rangeCheck x y t1 t2 k =>
     let (p, facts) ← go p facts (derefPred 0 (vi x) (vi t1))
 
@@ -855,8 +855,8 @@ def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : Core.Fn) (main : 
       Array (ℕ × ℕ) × Array (ℕ × List ℕ)) := do
   let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
   let setCells := f.code.foldl (fun m ins => match ins with
-    | .set o k0 k1 => m.insert (k0, k1) (o :: (m.get? (k0, k1)).getD [])
-    | _ => m) ({} : Std.HashMap (ℕ × ℕ) (List ℕ))
+    | .set o k0 k1 k2 => m.insert (k0, k1, k2) (o :: (m.get? (k0, k1, k2)).getD [])
+    | _ => m) ({} : Std.HashMap (ℕ × ℕ × ℕ) (List ℕ))
   let bounces := f.code.foldl (fun m ins => match ins with
     | .deref o1 _ _ .fp => m.insert o1
     | _ => m) ({} : Std.HashSet ℕ)
@@ -1030,12 +1030,12 @@ def oqParams (name : String) : Option (ℕ × ℕ) :=
     | _ => none
   else none
 
-/-- `level_queries__L{n_queries}_L{base}_L{folds}_L{leaf_cells}_L{depth}_L{cap_depth}_L{mu}_L{n_hs}_L{hs_bits}_L{final}`'s
+/-- `level_queries__L{n_queries}_L{base}_L{folds}_L{leaf_cells}_L{depth}_L{cap_depth}_L{mu}_L{final}`'s
 `(n_queries, base, depth, cap_depth)`. -/
 def lqParams (name : String) : Option (ℕ × ℕ × ℕ × ℕ) :=
   if name.startsWith "level_queries__L" then
     match (((name.drop 16).toString).splitOn "_L").map String.toNat? with
-    | [some q, some base, some _, some _, some d, some cd, some _, some _, some _, some _] => some (q, base, d, cd)
+    | [some q, some base, some _, some _, some d, some cd, some _, some _] => some (q, base, d, cd)
     | _ => none
   else none
 
@@ -1113,7 +1113,7 @@ def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body
   -- (`Check.impTag`), since the compiler sets it in the call's own setup
   let consts : Std.HashMap ℕ ℕ := body.foldl (fun m s => match s with
     | .atom (.const d x) => match limbsOfE x with
-      | (k0, 0) => m.insert d.idx k0
+      | (k0, 0, 0) => m.insert d.idx k0
       | _ => m
     | _ => m) {}
   -- the statement after the earliest definition of a value in each cell
@@ -1256,7 +1256,7 @@ def selsHeld (_name : String) : List ℕ := []
 def keysG : Exec.Atom → List ℕ
   | .instr _ (.xor _ _ c) => [c]
   | .instr _ (.mul _ _ c) => [c]
-  | .instr _ (.set o _ _) => [o]
+  | .instr _ (.set o _ _ _) => [o]
   | .instr _ (.deref _ _ o3 .cell) => [o3]
   | .instr _ (.deref o1 _ _ .fp) => [o1]
   | .instr _ (.keccak _ _ _ _ _ _ _ out _ _ _) => [out]
@@ -1282,7 +1282,7 @@ def modeText : LeanVM.Semantics.DerefMode → String
 def instrText : OffsetInstruction → String
   | .xor a b c => s!"(.xor {a} {b} {c})"
   | .mul a b c => s!"(.mul {a} {b} {c})"
-  | .set o k0 k1 => s!"(.set {o} {k0} {k1})"
+  | .set o k0 k1 k2 => s!"(.set {o} {k0} {k1} {k2})"
   | .deref a b c m => s!"(.deref {a} {b} {c} {modeText m})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
   | .keccak a b c d t b8 cap o x0 x1 fl =>
@@ -1381,15 +1381,15 @@ selectors and bounded call arguments, the arguments and guard of a call to a fun
 obligations (`walk`: `Check.neAt`, a conditional tag's constant), and the constants' cells and
 limbs. -/
 partial def laterNeeds (walk : FnId → Bool) (cellOf : Core.V → ℕ) :
-    List Core.Stmt → List ℕ × List (ℕ × ℕ × ℕ)
+    List Core.Stmt → List ℕ × List (ℕ × ℕ × ℕ × ℕ)
   | [] => ([], [])
   | s :: ss =>
     let preCells (g : FnId) (args : List Core.V) : List ℕ :=
       (bounds (fnName g)).1.filterMap fun (o, _) => (args[o - 2]?).map cellOf
     let (a, b) := laterNeeds walk cellOf ss
-    let (a', b') : List ℕ × List (ℕ × ℕ × ℕ) := match s with
+    let (a', b') : List ℕ × List (ℕ × ℕ × ℕ × ℕ) := match s with
       | .atom (.frameAddr q _) => ([cellOf q], [])
-      | .atom (.const v x) => let (k0, k1) := limbsOfE x; ([], [(cellOf v, k0, k1)])
+      | .atom (.const v x) => let (k0, k1, k2) := limbsOfE x; ([], [(cellOf v, k0, k1, k2)])
       | .match_ x arms => arms.foldl (fun (a, b) arm => let (a2, b2) := laterNeeds walk cellOf arm; (a ++ a2, b ++ b2))
           ([cellOf x], [])
       | .ite _ z n => let (a1, b1) := laterNeeds walk cellOf z; let (a2, b2) := laterNeeds walk cellOf n; (a1 ++ a2, b1 ++ b2)
@@ -1415,12 +1415,13 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
   let locA := locs.toArray
   let cellOf (v : Core.V) : ℕ := locA.getD v.idx 0
   -- the first `SET` of each top-level constant's cell and limbs: a window ends after it
-  let setAt := f.code.zipIdx.foldl (fun (m : Std.HashMap (ℕ × ℕ × ℕ) ℕ) (ins, i) =>
+  let setAt := f.code.zipIdx.foldl (fun (m : Std.HashMap (ℕ × ℕ × ℕ × ℕ) ℕ) (ins, i) =>
     match ins with
-    | .set o k0 k1 => if m.contains (o, k0, k1) then m else m.insert (o, k0, k1) i
+    | .set o k0 k1 k2 => if m.contains (o, k0, k1, k2) then m else m.insert (o, k0, k1, k2) i
     | _ => m) {}
   let constAt : Array ℕ := (cf.body.toArray.map fun
-    | .atom (.const v x) => let (k0, k1) := limbsOfE x; (setAt.get? (cellOf v, k0, k1)).getD f.instructionCount
+    | .atom (.const v x) =>
+      let (k0, k1, k2) := limbsOfE x; (setAt.get? (cellOf v, k0, k1, k2)).getD f.instructionCount
     | _ => 0)
   let constMax : Array ℕ := constAt.foldl (fun acc o => acc.push (max o (acc.back?.getD 0))) #[0]
   let cands0 := marks.filterMap fun m => (cutAtMark segMap f.entryPc m).bind fun c =>
@@ -1499,9 +1500,9 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
     let later := cf.body.drop idx
     let (selL, consts) := laterNeeds walk cellOf later
     let sel : Std.HashSet ℕ := selL.foldl (·.insert ·) {}
-    let constSet : Std.HashSet (ℕ × ℕ × ℕ) := consts.foldl (·.insert ·) {}
+    let constSet : Std.HashSet (ℕ × ℕ × ℕ × ℕ) := consts.foldl (·.insert ·) {}
     let isConst : Exec.Atom → Bool
-      | .instr _ (.set o k0 k1) => constSet.contains (o, k0, k1)
+      | .instr _ (.set o k0 k1 k2) => constSet.contains (o, k0, k1, k2)
       | _ => false
     let used : Std.HashSet ℕ := uses.foldl (fun h (t, k) => if t ≥ idx && k < n + extra.size then h.insert k else h) {}
     let fs := spine.extract 0 n ++ extra
@@ -1552,7 +1553,7 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
 /-- The largest frame cell an instruction names. -/
 def offTop : OffsetInstruction → ℕ
   | .xor a b c | .mul a b c | .jump a b c => max a (max b c)
-  | .set o _ _ => o
+  | .set o _ _ _ => o
   | .deref o1 _ o3 _ => max o1 o3
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl =>
     max ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).foldl max 0) (out + Core.keccakOutCount fl - 1)
@@ -1805,7 +1806,7 @@ namespace Cpl
 
 /-- Static plumbing content of a non-value cell. -/
 inductive PC where
-  | k (l : ℕ × ℕ)
+  | k (l : ℕ × ℕ × ℕ)
   | fpg (e : ℕ)
   deriving BEq, Repr
 
@@ -1865,13 +1866,13 @@ def filed (c : Ctx) (a : Core.Atom) : Bool :=
 structure St where
   book : Std.HashMap ℕ (List Core.Atom) := {}
   inK : Std.HashSet ℕ := {}
-  know : Std.HashMap ℕ (ℕ × ℕ) := {}
+  know : Std.HashMap ℕ (ℕ × ℕ × ℕ) := {}
   occ : Std.HashSet ℕ := {}
   unk : Std.HashSet ℕ := {}
   /-- Each key's values `(cell, value, inputs)`: a pure op the compiler shares may be computed into a cell
   other than the one an earlier op with its key used. -/
   keys : Std.HashMap String (List (ℕ × ℕ × List ℕ)) := {}
-  vconst : Std.HashMap ℕ (ℕ × ℕ) := {}
+  vconst : Std.HashMap ℕ (ℕ × ℕ × ℕ) := {}
   vkeys : Std.HashMap ℕ (List (String × List ℕ)) := {}
   veqs : Std.HashMap ℕ (List ℕ) := {}
   named : Std.HashSet ℕ := {}
@@ -1923,7 +1924,7 @@ def fail (msg : String) : M Unit := do
   let c ← read
   modify fun o => { o with fails := o.fails.push s!"{c.fname}: {msg}" }
 
-def isK (l : ℕ × ℕ) : Bool := l.2 == 0
+def isK (l : ℕ × ℕ × ℕ) : Bool := l.2.1 == 0 && l.2.2 == 0
 
 /-! ## Book and sharing -/
 
@@ -1958,7 +1959,7 @@ def factOf (cell : ℕ → ℕ) (st : St) : Core.Atom → St
       addKey st s!"K{k},{repr fl}{cs}" o.idx iv (cell o.idx)) st
   | .assertInK a b => { st with inK := (st.inK.insert (cell a.idx)).insert (cell b.idx) }
   | .assertNe _ _ p =>
-    if st.know.contains (cell p.idx) then st else { st with know := st.know.insert (cell p.idx) (1, 0) }
+    if st.know.contains (cell p.idx) then st else { st with know := st.know.insert (cell p.idx) (1, 0, 0) }
   | .rangeCheck x y _ _ _ => { st with inK := (st.inK.insert (cell x.idx)).insert (cell y.idx) }
   | .touch _ p => { st with inK := st.inK.insert (cell p.idx) }
   | .frameAddr p _ => { st with inK := st.inK.insert (cell p.idx) }
@@ -2028,13 +2029,13 @@ def lookahead (c : Ctx) (st : St) (ss : List Core.Stmt) : St × List (ℕ × ℕ
 
 /-! ## Justifying instructions -/
 
-def contentK (c : Ctx) (st : St) (o : ℕ) : Option (ℕ × ℕ) :=
+def contentK (c : Ctx) (st : St) (o : ℕ) : Option (ℕ × ℕ × ℕ) :=
   match c.plumb.get? o with
   | some (.k l) => some l
   | _ => st.know.get? o
 
-def isOne (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (1, 0)
-def isZero (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (0, 0)
+def isOne (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (1, 0, 0)
+def isZero (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (0, 0, 0)
 
 def bookAt (st : St) (o : ℕ) : List Core.Atom := st.book.getD o []
 
@@ -2067,7 +2068,7 @@ def sameW (c : Ctx) (st : St) (a b : ℕ) : Bool :=
 def justify (c : Ctx) (st : St) (pc : ℕ) (ins : OffsetInstruction) : Bool :=
   let cell := c.cell
   match ins with
-  | .set o k0 k1 => contentK c st o == some (k0, k1)
+  | .set o k0 k1 k2 => contentK c st o == some (k0, k1, k2)
   | .xor a b d =>
     (bookAt st d).any (fun x => match x with
       | .add d' x y => perm3 a b d (cell d'.idx) (cell x.idx) (cell y.idx)
@@ -2180,7 +2181,7 @@ def envCheck (st : St) (s : GSeg) : M Unit := do
   let c ← read
   for (o, sym) in s.env.toList do
     let ok : Bool := match sym with
-      | .zero => contentK c st o == some (0, 0)
+      | .zero => contentK c st o == some (0, 0, 0)
       | .gp e => match contentK c st o with
         | some (k0, 0) => (if k0 == 1 then some 0 else c.pows.get? k0) == some e
         | _ => false
@@ -2243,7 +2244,7 @@ def joinSt (pre : St) (bs : List St) : St :=
     | b :: rest => b.named.fold (fun h v => if rest.all (·.named.contains v) then h.insert v else h) pre.named
   let newCells : Std.HashSet ℕ := bs.foldl (fun h b => b.occ.fold (fun h c => if pre.occ.contains c then h else h.insert c) h) {}
   let (know, unk) := newCells.fold (fun (know, unk) c =>
-    let ks := bs.map fun b => if b.occ.contains c || b.unk.contains c then b.know.get? c else some (0, 0)
+    let ks := bs.map fun b => if b.occ.contains c || b.unk.contains c then b.know.get? c else some (0, 0, 0)
     match ks with
     | some k :: rest => if rest.all (· == some k) && !pre.know.contains c then (know.insert c k, unk.insert c) else (know, unk.insert c)
     | _ => (know, unk.insert c)) (pre.know, pre.unk)
@@ -2478,7 +2479,7 @@ end Cpl
 
 /-- Static plumbing of a function: its non-value cells' contents. -/
 def plumbOf (f : CompiledFunction) (F : GFacts) (vcells : Std.HashSet ℕ) (pows : Std.HashMap ℕ ℕ)
-    (constCell : ℕ → (ℕ × ℕ) → Bool) :
+    (constCell : ℕ → (ℕ × ℕ × ℕ) → Bool) :
     Std.HashMap ℕ Cpl.PC × List String := Id.run do
   let code := f.code.toArray
   let mut m : Std.HashMap ℕ Cpl.PC := {}
@@ -2489,10 +2490,10 @@ def plumbOf (f : CompiledFunction) (F : GFacts) (vcells : Std.HashSet ℕ) (pows
     | none => (m.insert o v, none)
   for (o, _) in F.env do
     let (m', e) := put m o (.fpg 0); m := m'; if let some e := e then errs := e :: errs
-  let mut sets : Std.HashMap ℕ (List (ℕ × ℕ)) := {}
+  let mut sets : Std.HashMap ℕ (List (ℕ × ℕ × ℕ)) := {}
   for ins in code do
     match ins with
-    | .set o k0 k1 => sets := sets.insert o (((sets.get? o).getD []).insert (k0, k1))
+    | .set o k0 k1 k2 => sets := sets.insert o (((sets.get? o).getD []).insert (k0, k1, k2))
     | _ => pure ()
   for (o, ks) in sets.toList do
     match ks with
@@ -2547,7 +2548,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
   let byCell : Std.HashMap ℕ (List ℕ) := locs.zipIdx.foldl (fun m (c, v) => m.insert c (v :: m.getD c [])) {}
   -- a cell of constants `l`, and of loads the compiler put there as reading the same address as
   -- one of them (the sharing check proves each load's value the constant)
-  let constCell (o : ℕ) (l : ℕ × ℕ) : Bool :=
+  let constCell (o : ℕ) (l : ℕ × ℕ × ℕ) : Bool :=
     (byCell.getD o []).any (fun v => match fm.get? v with
       | some (k, _, imm, _) => k == "const" && imm == toString l
       | none => false) &&
@@ -2596,7 +2597,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
   let chainText (ch : ℕ × ℕ × List ℕ × ℕ × ℕ) : String :=
     s!"({ch.1}, {ch.2.1}, {listText (ch.2.2.1.map toString)}, {ch.2.2.2.1}, {ch.2.2.2.2})"
   let pcText : Cpl.PC → String
-    | .k (k0, k1) => s!"(.k {k0} {k1})"
+    | .k (k0, k1, k2) => s!"(.k {k0} {k1} {k2})"
     | .fpg e => s!"(.fpg {e})"
   let stat := (plumb.toList.mergeSort (·.1 ≤ ·.1)).map fun (o, pc) => s!"({o}, {pcText pc})"
   let sites := (byKey.toList.mergeSort (fun a b => a.2.2.1 ≤ b.2.2.1)).map fun ((a, r), (q, rp, tg)) =>

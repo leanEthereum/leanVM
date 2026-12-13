@@ -11,6 +11,7 @@ public import LeanVM.Guest.Emit.Cpl.Step
 import LeanVM.Guest.Emit.Cpl.Call
 import LeanVM.Guest.Emit.Cpl.Atom
 import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Branches
@@ -153,9 +154,9 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
     have hbd' := statImm_sound S.code.pows hS hbd
     have s2 := seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need gN S.nofail)
       (seg_put (L := L) (fp := fp') S.code (Sfx.of_grows g1 S.sfx) noJump_set fun _ ↦ by
-        show L.read _ = _; rw [rd_add']; exact hbd')
+        show L.read _ = _; rw [rd_add]; exact hbd')
     obtain ⟨r2, -⟩ := s2 hsc1
-    refine ⟨hsc1, ?_, by rw [rd_add']; exact hbd', by rw [rd_add']; exact hfp,
+    refine ⟨hsc1, ?_, by rw [rd_add]; exact hbd', by rw [rd_add]; exact hfp,
       vread S M (namedOf_mem hinK (by simp [Ev.uses])) hcvok, M.ev _ hinK⟩
     have := r1.trans r2
     convert this using 1
@@ -383,16 +384,16 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           have g35 : Grows (need (holds st1.sc one 1) 35 sA) fin :=
             ((adv_put _ _).trans (adv_put _ _)).gr.trans hWA'.gr
           have hone := holds_sound hsc1 (need_true g35 S.nofail)
-          rw [imm_one, ← rd_add', ← ofK_one] at hone
+          rw [imm_one, ← rd_add, ← ofK_one] at hone
           have hed' := statImm_sound S.code.pows (statOk_of (L := L) (fp := fp') S.stat
             fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)) hed
           have sSet : Seg X L fp' sA (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) 0 :=
             seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need g35 S.nofail)
               (seg_put S.code (Sfx.of_grows ((grows_put _ _).trans hWA'.gr) S.sfx) noJump_set fun _ ↦ by
-                show L.read _ = _; rw [rd_add']; exact hed')
+                show L.read _ = _; rw [rd_add]; exact hed')
           obtain ⟨rS, -⟩ := sSet hscA
           have hJ2 := jumpsTo_go (pc := X.entry + (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)).pc)
-            (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone (by rw [rd_add']; exact hed') hfp
+            (by rw [ofK_one]; exact one_ne_zero) (Value.ofK_isInK 1) hone (by rw [rd_add]; exact hed') hfp
           have rJ2 := run_jump S.code (Sfx.of_grows hWA'.gr S.sfx) hJ2
           refine ⟨_, _, (((r1.trans rJ).trans hrz).trans rS).trans rJ2, fun op ↦ ?_,
             Or.inr ⟨⟨_, by rw [he']; rfl⟩, (at_reg rfl).mpr (by rw [hpcR, hpcB]; rfl), hsc1⟩⟩

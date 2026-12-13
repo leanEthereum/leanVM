@@ -15,9 +15,9 @@ import Mathlib.Data.List.GetD
 /-!
 # The layout's facts
 
-* `lins_atAllO_get`, `outsOk_atAllO_get`, `takenOuts_atAllO_get`: callee `i` placed after the
-  frame pointers, results and demands before it: its words are among the callees', its results
-  satisfy its `Out`, its returned layout is among the entered callees'.
+* `lins_atAllO_get`, `takenOuts_atAllO_get`: callee `i` placed after the
+  frame pointers, results and demands before it: its words are among the callees', its returned
+  layout is among the entered callees'.
 * For `σ = D.σA …`: `σA_good` (the body's equations), `σA_params` (the arguments), `σA_ret` (a
   call's returns are its callee's results), `w_bits` (the bits of `y`).
 -/
@@ -54,24 +54,6 @@ theorem lins_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List
       (by simpa only [List.append_assoc, List.singleton_append] using hq)
     simpa only [Kid.lins] using this
 
-theorem outsOk_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
-    (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
-    OutsOk (atAllO pre po pd ks fps outs dems) outs →
-    ∀ (i : ℕ) (hi : i < ks.length) (_ : i < fps.length) (h2 : i < outs.length) (h3 : i < dems.length),
-      ks[i].taken = true → ks[i].Out (pre ++ fps.take (i + 1)) outs[i].1 outs[i].2 dems[i]
-  | [], _, _, _, _, _, _, _, _, hi, _, _, _, _ => absurd hi (by simp)
-  | _ :: _, _, _, _, [], _, _, _, _, _, h1, _, _, _ => absurd h1 (by simp)
-  | _ :: _, _, _, _, _ :: _, [], _, _, _, _, _, h2, _, _ => absurd h2 (by simp)
-  | _ :: _, _, _, _, _ :: _, _ :: _, [], _, _, _, _, _, h3, _ => absurd h3 (by simp)
-  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, 0, _, _, _, _, ht => by
-    simp only [List.take_succ_cons, List.take_zero, List.getElem_cons_zero]
-    exact ho.1 ht
-  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, i + 1, hi, h1, h2, h3, ht => by
-    simp only [List.take_succ_cons, List.getElem_cons_succ] at ht ⊢
-    have := outsOk_atAllO_get ks (pre ++ [p]) (po ++ [o]) (pd ++ [d]) ps os ds ho.2 i
-      (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) ht
-    simpa only [List.append_assoc, List.singleton_append] using this
-
 theorem takenOuts_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
     (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout)
     (i : ℕ) (hi : i < ks.length) (_ : i < fps.length) (h2 : i < outs.length), i < dems.length →
@@ -98,8 +80,8 @@ def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).i
 /-- Call `k`'s return `j` is apart from the oracle's other values and names its call and position
 in `vkRetTab`. -/
 def retOkB (k j : ℕ) : Bool :=
-  !(decide (15 ≤ retIdx k j) && decide (retIdx k j < 20)) && retIdx k j != 54 && retIdx k j != 84 &&
-    retIdx k j != 88 && retIdx k j != step0I && retIdx k j != 668 && retIdx k j != 3410 &&
+  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != 53 && retIdx k j != 92 &&
+    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != 679 && retIdx k j != 3808 &&
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
@@ -116,16 +98,16 @@ theorem w_retAt {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k def
   simp only [retOkB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, beq_iff_eq,
     Bool.and_eq_false_iff, decide_eq_false_iff_not] at hb
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := hb
-  rw [show (3410 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
+  rw [show (3808 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
   unfold retIdx at h1 h2 h3 h4 h5 h6 h7 h8
-  have h1' : ¬(15 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
-      ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 20) := by omega
+  have h1' : ¬(14 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
+      ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 19) := by omega
   unfold w
   simp only [h1', h2, h3, h4, h5, h6, h7, h8, ↓reduceIte]
 
-theorem w_bits {j : ℕ} (hj : j < 5) : D.w fs cert fp outs (15 + j) = bitE (D.ny.testBit j) := by
+theorem w_bits {j : ℕ} (hj : j < 5) : D.w fs cert fp outs (14 + j) = bitE (D.ny.testBit j) := by
   unfold w
-  simp only [show 15 ≤ 15 + j by omega, show 15 + j < 20 by omega, and_self, ↓reduceIte,
+  simp only [show 14 ≤ 14 + j by omega, show 14 + j < 19 by omega, and_self, ↓reduceIte,
     Nat.add_sub_cancel_left]
 
 /-! ## The honest valuation -/
@@ -139,15 +121,14 @@ theorem σA_good {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
   vk_good argsA_length hs hp
 
 /-- The arguments: the sponge's run, the cursor, `g^τ`, `rho`, the weights, `in_value`,
-`out_value`, `z_vals`, `slices`, the window tables, the stream. -/
+`out_value`, `z_vals`, `slices`, the stream. -/
 theorem σA_params :
     D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE ∧ D.σA fs cert rd A fp outs (.n 1) = ptr A.curE ∧
     D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ ∧ D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE ∧
     D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE ∧ D.σA fs cert rd A fp outs (.n 5) = D.inv ∧
     D.σA fs cert rd A fp outs (.n 6) = D.outv ∧ D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE ∧
-    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = ptr A.tbE ∧
-    D.σA fs cert rd A fp outs (.n 10) = A.stream := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = A.stream := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [σA_param (by decide)]; rfl)
 
 /-- **A call's returns are its callee's results.** -/

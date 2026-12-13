@@ -49,7 +49,7 @@ theorem vtIdxc_word {t : ℕ} (ht : t < 34) :
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **`zeta1`'s `plus_one_run`.** -/
-theorem zeta1_ok (hl : args.length = 18) {point : List E}
+theorem zeta1_ok (hl : args.length = 17) {point : List E}
     (h9 : vtσ rd w args (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hμ : point.length ≤ 33)
     (hz : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta"))) point)
     (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·))) (hw : w (val% «verify_tables» "zeta1_done") = 0) :
@@ -111,8 +111,8 @@ theorem vtShCT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShC t)).take 4).filter (fun
 local notation "σv" => vtσ rd w args
 
 /-- **Table `t`'s run and allocations.** -/
-theorem vtc_shA (hl : args.length = 18) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
-    (hkb : σv (.n (20 + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
+theorem vtc_shA (hl : args.length = 17) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
+    (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
     (hτμ : τ ≤ μ) :
     (∀ s ∈ (vtPre.drop (vtShA t)).take 15, VSH (coreProgram.Rel rd) rd σv s) ∧
       σv (.n (vtShLen t)) = gen ^ (μ - τ) ∧
@@ -124,7 +124,7 @@ theorem vtc_shA (hl : args.length = 18) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
   have hG : ∀ s ∈ vtShAT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShA t) (by rw [vtPre_drop]; exact vtShAT_check t ht) hs)
   set v := vtShV t with hvdef
-  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n (20 + t)))) (by simp [vtShAT, v])
+  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShAT, v])
   have g1 := hG (.atom (.copy (.n (v + 1)) (.n v))) (by simp [vtShAT, v])
   have g2 := hG (.atom (.const (.n (v + 2)) vtW33)) (by simp [vtShAT, v])
   have g3 := hG (.atom (.rangeCheck (.n (v + 1)) (.n (v + 3)) (.n (v + 4)) (.n (v + 5)) (.n (v + 2))))
@@ -165,8 +165,8 @@ theorem vtc_shA (hl : args.length = 18) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
   · rw [g12, g11, e1]; ring
 
 /-- **Table `t`'s products and `shared_selector_tables` call.** -/
-theorem vtc_shC (hl : args.length = 18) {t μ τ : ℕ} (ht : t < 6) {point : List E}
-    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n (20 + t)) = gen ^ τ)
+theorem vtc_shC (hl : args.length = 17) {t μ τ : ℕ} (ht : t < 6) {point : List E}
+    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
     (hlen : σv (.n (vtShLen t)) = gen ^ (μ - τ))
     (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point)
     (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
@@ -177,11 +177,11 @@ theorem vtc_shC (hl : args.length = 18) {t μ τ : ℕ} (ht : t < 6) {point : Li
     ∀ s ∈ (vtPre.drop (vtShC t)).take 4, VSH (coreProgram.Rel rd) rd σv s := by
   have hG : ∀ s ∈ vtShCT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShC t) (by rw [vtPre_drop]; exact vtShCT_check t ht) hs)
-  have hz0 : 769 ≤ vtShZ t := by unfold vtShZ; omega
+  have hz0 : (val% «verify_tables» "zeta1") + 2 ≤ vtShZ t := by unfold vtShZ; omega
   set z := vtShZ t with hzdef
-  have g0 := hG (.atom (.mul (.n z) (.n (val% «verify_tables» "zeta")) (.n (20 + t)))) (by simp [vtShCT, z])
-  have g1 := hG (.atom (.mul (.n (z + 1)) (.n (val% «verify_tables» "zeta1")) (.n (20 + t)))) (by simp [vtShCT, z])
-  have g2 := hG (.atom (.mul (.n (z + 2)) (.n (val% «verify_tables» "g_squares")) (.n (20 + t)))) (by simp [vtShCT, z])
+  have g0 := hG (.atom (.mul (.n z) (.n (val% «verify_tables» "zeta")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
+  have g1 := hG (.atom (.mul (.n (z + 1)) (.n (val% «verify_tables» "zeta1")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
+  have g2 := hG (.atom (.mul (.n (z + 2)) (.n (val% «verify_tables» "g_squares")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
   replace g0 := vt_good_mul g0 (by omega) (by omega)
   replace g1 := vt_good_mul g1 (by omega) (by omega)
   replace g2 := vt_good_mul g2 (by omega) (by omega)

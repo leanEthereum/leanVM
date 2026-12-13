@@ -89,25 +89,25 @@ theorem oqFns_opening_queries__L1_L6_L32_L12 : OqFns (openingQueriesLoops.getD 0
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
-/-- Entry 1, `opening_queries__L0_L4_L16_L12`. -/
-theorem oqFns_opening_queries__L0_L4_L16_L12 : OqFns (openingQueriesLoops.getD 1 oqNone) := by
+/-- Entry 1, `opening_queries__L0_L4_L24_L12`. -/
+theorem oqFns_opening_queries__L0_L4_L24_L12 : OqFns (openingQueriesLoops.getD 1 oqNone) := by
   unfold OqFns
-  exact ⟨fn% «opening_queries__L0_L4_L16_L12», fn% «opening_queries__L0_L4_L16_L12_loop0»,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L12») rfl, rfl,
-        oqBody_opening_queries__L0_L4_L16_L12,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L12_loop0») rfl, rfl,
-        oqLoopBody_opening_queries__L0_L4_L16_L12⟩
+  exact ⟨fn% «opening_queries__L0_L4_L24_L12», fn% «opening_queries__L0_L4_L24_L12_loop0»,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L12») rfl, rfl,
+        oqBody_opening_queries__L0_L4_L24_L12,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L12_loop0») rfl, rfl,
+        oqLoopBody_opening_queries__L0_L4_L24_L12⟩
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
-/-- Entry 2, `opening_queries__L0_L4_L16_L6`. -/
-theorem oqFns_opening_queries__L0_L4_L16_L6 : OqFns (openingQueriesLoops.getD 2 oqNone) := by
+/-- Entry 2, `opening_queries__L0_L4_L24_L6`. -/
+theorem oqFns_opening_queries__L0_L4_L24_L6 : OqFns (openingQueriesLoops.getD 2 oqNone) := by
   unfold OqFns
-  exact ⟨fn% «opening_queries__L0_L4_L16_L6», fn% «opening_queries__L0_L4_L16_L6_loop0»,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L6») rfl, rfl,
-        oqBody_opening_queries__L0_L4_L16_L6,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L6_loop0») rfl, rfl,
-        oqLoopBody_opening_queries__L0_L4_L16_L6⟩
+  exact ⟨fn% «opening_queries__L0_L4_L24_L6», fn% «opening_queries__L0_L4_L24_L6_loop0»,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L6») rfl, rfl,
+        oqBody_opening_queries__L0_L4_L24_L6,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L6_loop0») rfl, rfl,
+        oqLoopBody_opening_queries__L0_L4_L24_L6⟩
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
@@ -124,14 +124,14 @@ theorem oqFns_opening_queries__L1_L6_L32_L18 : OqFns (openingQueriesLoops.getD 3
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
-/-- Entry 4, `opening_queries__L0_L4_L16_L18`. -/
-theorem oqFns_opening_queries__L0_L4_L16_L18 : OqFns (openingQueriesLoops.getD 4 oqNone) := by
+/-- Entry 4, `opening_queries__L0_L4_L24_L18`. -/
+theorem oqFns_opening_queries__L0_L4_L24_L18 : OqFns (openingQueriesLoops.getD 4 oqNone) := by
   unfold OqFns
-  exact ⟨fn% «opening_queries__L0_L4_L16_L18», fn% «opening_queries__L0_L4_L16_L18_loop0»,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L18») rfl, rfl,
-        oqBody_opening_queries__L0_L4_L16_L18,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L18_loop0») rfl, rfl,
-        oqLoopBody_opening_queries__L0_L4_L16_L18⟩
+  exact ⟨fn% «opening_queries__L0_L4_L24_L18», fn% «opening_queries__L0_L4_L24_L18_loop0»,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L18») rfl, rfl,
+        oqBody_opening_queries__L0_L4_L24_L18,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L18_loop0») rfl, rfl,
+        oqLoopBody_opening_queries__L0_L4_L24_L18⟩
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
@@ -148,14 +148,14 @@ theorem oqFns_opening_queries__L1_L6_L32_L24 : OqFns (openingQueriesLoops.getD 5
 
 set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
-/-- Entry 6, `opening_queries__L0_L4_L16_L24`. -/
-theorem oqFns_opening_queries__L0_L4_L16_L24 : OqFns (openingQueriesLoops.getD 6 oqNone) := by
+/-- Entry 6, `opening_queries__L0_L4_L24_L24`. -/
+theorem oqFns_opening_queries__L0_L4_L24_L24 : OqFns (openingQueriesLoops.getD 6 oqNone) := by
   unfold OqFns
-  exact ⟨fn% «opening_queries__L0_L4_L16_L24», fn% «opening_queries__L0_L4_L16_L24_loop0»,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L24») rfl, rfl,
-        oqBody_opening_queries__L0_L4_L16_L24,
-    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L16_L24_loop0») rfl, rfl,
-        oqLoopBody_opening_queries__L0_L4_L16_L24⟩
+  exact ⟨fn% «opening_queries__L0_L4_L24_L24», fn% «opening_queries__L0_L4_L24_L24_loop0»,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L24») rfl, rfl,
+        oqBody_opening_queries__L0_L4_L24_L24,
+    coreProgram_find?_at (j := idx% «opening_queries__L0_L4_L24_L24_loop0») rfl, rfl,
+        oqLoopBody_opening_queries__L0_L4_L24_L24⟩
 
 /-- **Every entry's functions are found with the templates' bodies.** -/
 theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by
@@ -164,10 +164,10 @@ theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by
   rw [List.getElem_eq_getD oqNone]
   have hi' : i < 7 := hi
   interval_cases i
-  exacts [oqFns_opening_queries__L1_L6_L32_L12, oqFns_opening_queries__L0_L4_L16_L12,
-      oqFns_opening_queries__L0_L4_L16_L6, oqFns_opening_queries__L1_L6_L32_L18,
-      oqFns_opening_queries__L0_L4_L16_L18, oqFns_opening_queries__L1_L6_L32_L24,
-      oqFns_opening_queries__L0_L4_L16_L24]
+  exacts [oqFns_opening_queries__L1_L6_L32_L12, oqFns_opening_queries__L0_L4_L24_L12,
+      oqFns_opening_queries__L0_L4_L24_L6, oqFns_opening_queries__L1_L6_L32_L18,
+      oqFns_opening_queries__L0_L4_L24_L18, oqFns_opening_queries__L1_L6_L32_L24,
+      oqFns_opening_queries__L0_L4_L24_L24]
 
 end
 end LeanVM.Guest.B1

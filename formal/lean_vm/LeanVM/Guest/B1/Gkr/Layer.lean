@@ -43,7 +43,7 @@ def LyB (rd : Reader) (sh : ℕ) (layers pts : E) (j : ℕ) : Prop :=
   ∀ (S : KeccakState) (cur : E) (st : GkrState) (pos : E),
     GkSlot rd layers (2 * j + 2 - sh) S cur st (pts * gen ^ (40 * (j + 1))) pos →
     ∃ (xs : List E) (st' : GkrState) (S' : KeccakState) (pos' : E),
-      RunsTo (gkrStep 2 false st) ⟨S, []⟩ xs st' ⟨S', []⟩ ∧ ReadsAt rd cur xs ∧
+      RunsTo (gkrStep 2 st) ⟨S, []⟩ xs st' ⟨S', []⟩ ∧ ReadsAt rd cur xs ∧
       GkSlot rd layers (2 * j + 2 - sh + 2) S' (cur * gen ^ xs.length) st'
         (pts * gen ^ (40 * (j + 2))) pos'
 

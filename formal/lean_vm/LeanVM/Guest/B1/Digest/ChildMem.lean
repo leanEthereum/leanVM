@@ -65,22 +65,6 @@ theorem gapPops_append (o : ℕ → ℕ) (s A B : ℕ) : gapPops o s A ++ gapPop
   refine List.map_congr_left fun i _ => ?_
   simp only [Function.comp_apply, Nat.add_assoc]
 
-theorem idxPops_flatMap (o : ℕ → ℕ) (s0 m : ℕ) : ∀ M : ℕ,
-    (List.range' 0 M).flatMap (fun q => idxPops o (s0 + m * q) m) = idxPops o s0 (m * M)
-  | 0 => by simp [idxPops]
-  | M + 1 => by
-    rw [← List.range'_append_1 (s := 0) (m := M) (n := 1), List.flatMap_append, idxPops_flatMap o s0 m M]
-    simp only [Nat.zero_add, List.range'_one, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-    rw [idxPops_append, Nat.mul_succ]
-
-theorem gapPops_flatMap (o : ℕ → ℕ) (s0 m : ℕ) : ∀ M : ℕ,
-    (List.range' 0 M).flatMap (fun q => gapPops o (s0 + m * q) m) = gapPops o s0 (m * M)
-  | 0 => by simp [gapPops]
-  | M + 1 => by
-    rw [← List.range'_append_1 (s := 0) (m := M) (n := 1), List.flatMap_append, gapPops_flatMap o s0 m M]
-    simp only [Nat.zero_add, List.range'_one, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-    rw [gapPops_append, Nat.mul_succ]
-
 /-- **A child's claim list's entries**: none for the empty list, else the split, the hint, the walk's `ws`. -/
 noncomputable def ccPopsW (n : ℕ) (h : E) (ws : List Pop) : List Pop :=
   if n = 0 then [] else

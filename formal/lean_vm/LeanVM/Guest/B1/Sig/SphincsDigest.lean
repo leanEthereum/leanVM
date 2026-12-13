@@ -88,14 +88,14 @@ abbrev spB0 (pk : Sphincs.PublicKey) (m : HashSig.Message) : List UInt8 :=
 `3` and `6` to `8`; the third is `c[2] + c[15]`. -/
 theorem spCell_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
-    ρ (.c 0) = lanePair (spP pk) 0 ∧ ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 ∧
+    ρ (.c 0) = lanePair (spP pk) 0 ∧ ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 0 ∧
       ρ (.c 2) + ρ (.c 15) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧
       ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
       ρ (.c 5) = lanePair (spB0 pk m) 6 ∧ ρ (.c 6) = lanePair (spB0 pk m) 7 ∧ ρ (.c 7) = lanePair (spB0 pk m) 8 := by
   have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length < rate := by
     simp [Sphincs.messageDigestInput, length_messageFrame, rate]
   have hcells : Node.LeanSphincsClaim.cells (pk, m) = [lanePair (spP pk) 0,
-      E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0, lanePair (spB0 pk m) 1, lanePair (spB0 pk m) 2,
+      E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 0, lanePair (spB0 pk m) 1, lanePair (spB0 pk m) 2,
       lanePair (spB0 pk m) 3, lanePair (spB0 pk m) 6, lanePair (spB0 pk m) 7, lanePair (spB0 pk m) 8] := by
     unfold Node.LeanSphincsClaim.cells Node.packedClaimCells
     dsimp only
@@ -131,7 +131,7 @@ theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
     K.toBytes (((spEpTm l).eval ρ).limb 0) = (spP pk).drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0 ∧
       ((spEpTm l).eval ρ).limb 1 = 0 := by
   have h1 := (spCell_canon hc).2.1
-  have e : (spEpTm l).eval ρ = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2) + K.ofBits (l * 2 ^ 16)) 0 := by
+  have e : (spEpTm l).eval ρ = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2) + K.ofBits (l * 2 ^ 16)) 0 0 := by
     unfold spEpTm
     split
     · rename_i h
@@ -140,7 +140,7 @@ theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
       exact h1
     · show ρ (.c 1) + word (l * 2 ^ 16) 0 = _
       rw [h1]
-      show E.ofLimbs _ (0 + K.ofBits 0) = _
+      show E.ofLimbs _ (0 + K.ofBits 0) (0 + K.ofBits 0) = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
       rfl
   rw [e]
@@ -173,10 +173,10 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     congr 1
     omega
   rw [h3, h4]
-  have hc2 : (lanePair (spB0 pk m) 2).toBytes ++ (lanePair (spB0 pk m) 3).toBytes =
+  have hc2 : K.toBytes ((lanePair (spB0 pk m) 2).limb 0) ++ K.toBytes ((lanePair (spB0 pk m) 2).limb 1) ++
+      K.toBytes ((lanePair (spB0 pk m) 3).limb 0) ++ K.toBytes ((lanePair (spB0 pk m) 3).limb 1) =
       cellsBytes [lanePair (spB0 pk m) 2, lanePair (spB0 pk m) 3] := by
-    simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-    rfl
+    simp only [cellsBytes, cellBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   unfold placedBytes
   rw [hc2]
   refine List.ext_getElem (by simp [cellsBytes, cellBytes, K.toBytes, wordBytes_eq_map, hR]) fun j h1 h2 => ?_
@@ -195,14 +195,6 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     omega
 
 /-! ## `H_msg` -/
-
-/-- The digest's two cells' bytes. -/
-theorem digestBytes_halves (D : Digest256) :
-    digestBytes D = (digestHalves D).1.toBytes ++ (digestHalves D).2.toBytes := by
-  rcases D with ⟨⟨l⟩, hl⟩
-  simp only [List.size_toArray] at hl
-  match l, hl with
-  | [a, b, c, d], _ => simp [digestBytes, digestHalves, E.toBytes, K.toBytes]
 
 /-- The prologue's parts: `R`'s two bytes through the window table and `H_msg`'s row. -/
 theorem sp_prologue_dig (hs : Cmd.SatList rd ρ sphincsRef) :
@@ -243,12 +235,12 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
     exact hdig.2.2
   have hd := sphincsDigest_row hP hR hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hR hM) (sphincs_frame1 hP hR hM)
     hc5 hc6 hc7 h
-  have hD : (ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes = Id.run (Sphincs.keccak (m := Id) keccakF1600
+  have hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = Id.run (Sphincs.keccak (m := Id) keccakF1600
       (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) := by
     rw [show Id.run (Sphincs.keccak (m := Id) keccakF1600
       (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) =
       digestBytes (keccak256 (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList))
-      from rfl, digestBytes_halves, show spRandBytes ρ = cellBytes (ρ (.rand 0)) ++ [UInt8.ofNat b0, UInt8.ofNat b1]
+      from rfl, digestBytes_eq, show spRandBytes ρ = cellBytes (ρ (.rand 0)) ++ [UInt8.ofNat b0, UInt8.ofNat b1]
       from rfl, ← hd]
   rw [messageDigest_eq, ← hD, sp_md_cells hs]
 

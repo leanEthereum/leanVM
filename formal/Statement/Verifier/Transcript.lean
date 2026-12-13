@@ -6,7 +6,7 @@ public import Statement.Field
 # The verifier's transcript
 
 The verifier touches the proof through five operations: reading a scalar, sampling a challenge,
-checking a proof of work, reading a root as two scalars, and opening rows of a commitment. It
+checking a proof of work, reading a root, and opening rows of a commitment. It
 computes everything else from their results; `VerifierProgram α` is the free monad over them, run
 (`run`, `runProof`) as the deployed non-interactive verifier: the challenges squeezed out of the
 duplex sponge below, and the rows authenticated by pruned Merkle openings, which the sponge does
@@ -25,12 +25,12 @@ The Fiat-Shamir sponge of the leanVM verifier and of LeanDA's membership challen
 over a permutation `π` of the Keccak state (deployed: Keccak-f[1600]) in overwrite mode, the rate
 lanes `0..16`, the capacity lanes `16..25`, and up to four absorbed scalars waiting, each with a
 tag, `1` for a scalar the prover sent (`dsObserve`) and `4` for a proof-of-work nonce
-(`dsPowNonce`). A permutation writes waiting scalar `i` over lanes `4i..4i+4` (its two limbs, a
-zero lane, then its tag), zeroes the rest of the rate, keeps the capacity, and empties the queue;
-absorbing a fifth scalar permutes the four waiting first. A challenge is the first two lanes of a
-permutation of its own, except after a grind: a nonce is absorbed and permuted at once, that
-permutation's third lane is the proof of work and its first two the next challenge, kept until it is
-squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
+(`dsPowNonce`). A permutation writes waiting scalar `i` over lanes `4i..4i+4` (its three limbs,
+then its tag), zeroes the rest of the rate, keeps the capacity, and empties the queue; absorbing a
+fifth scalar permutes the four waiting first. A challenge is drawn from the first four lanes of a
+permutation of its own (`challengeOf`), except after a grind: a nonce is absorbed and permuted at
+once, that permutation's fourth lane is the proof of work and its first four the next challenge,
+kept until it is squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
 
 namespace LeanVM.Protocol.Compile
 
@@ -54,14 +54,17 @@ structure Sponge where
   ground : Option E := none
 
 def pendingLanes (pending : List (E × Nat)) : List UInt64 :=
-  pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
+  pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, (x.limb 2).lane, tag.toUInt64]
 
 def duplexInput (sponge : Sponge) : KeccakState :=
   Vector.ofFn fun i ↦
     if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else Keccak.lane sponge.state i
 
+/-- The challenge a permutation's output gives: its first two cells as words, `cell₀ + y²·cell₁`,
+that is `Σ_(i<4) lane_i·y^i`, whose limbs are `lane₀ + lane₃`, `lane₁ + lane₃` and `lane₂`. -/
 def challengeOf (state : KeccakState) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane state 0)) (K.ofLane (Keccak.lane state 1))
+  let lane := Keccak.lane state
+  E.ofLimbs (K.ofLane (lane 0 ^^^ lane 3)) (K.ofLane (lane 1 ^^^ lane 3)) (K.ofLane (lane 2))
 
 def seedInput (iv publicInput : Digest256) : KeccakState :=
   Vector.ofFn fun i ↦
@@ -88,12 +91,12 @@ def squeeze (sponge : Sponge) : m (E × Sponge) := do
     let sponge ← duplex π sponge
     pure (challengeOf sponge.state, sponge)
 
-/-- Absorb a grinding nonce and permute: the output's first two lanes are the next challenge, kept
-for `squeeze`, and its third lane, the proof of work, is returned. -/
+/-- Absorb a grinding nonce and permute: the output gives the next challenge, kept for `squeeze`,
+and its fourth lane, the proof of work, is returned. -/
 def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
   let sponge ← absorb π sponge nonce dsPowNonce
   let sponge ← duplex π sponge
-  pure (Keccak.lane sponge.state 2, { sponge with ground := some (challengeOf sponge.state) })
+  pure (Keccak.lane sponge.state 3, { sponge with ground := some (challengeOf sponge.state) })
 
 end Duplex
 
@@ -115,7 +118,7 @@ inductive VerifierProgram (α : Type) : Type where
   /-- Check a proof of work of `bits` bits, the nonce read, absorbed and permuted. The programs
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
   | grind (bits : Nat) (k : VerifierProgram α)
-  /-- Read a Merkle root as two scalars (`digestFromHalves`), the committed matrix being
+  /-- Read a Merkle root, absorbed as its two halves (`digestHalves`), the committed matrix being
   `2^height` leaves of `width` words, each `width - row` zeros then its row of `row` words. -/
   | commit (height width row : Nat) (k : VerifierProgram α)
   /-- Open the `i`-th commitment at `positions` (`openWith`); continue with the leaves. -/
@@ -179,7 +182,7 @@ abbrev Proof : Type := Bytes
 
 /-! ## Proofs and the run -/
 
-/-- The proof-of-work predicate on the third lane of the permutation that absorbed the nonce: its
+/-- The proof-of-work predicate on the fourth lane of the permutation that absorbed the nonce: its
 low `bits` bits are zero, all `64` of them from `64` bits on. -/
 def powOk (bits : Nat) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
 
@@ -216,11 +219,18 @@ def takeBytes (n : Nat) (bytes : Bytes) : Option (Bytes × Bytes) :=
 def takeWord (bytes : Bytes) : Option (K × Bytes) :=
   (takeBytes 8 bytes).map fun (word, rest) ↦ (K.ofLane (littleEndianLane word 0), rest)
 
-/-- A scalar: its two words, `y^0` first. -/
+/-- A scalar: its three words, `y^0` first. -/
 def takeScalar (bytes : Bytes) : Option (E × Bytes) := do
   let (c0, bytes) ← takeWord bytes
   let (c1, bytes) ← takeWord bytes
-  pure (E.ofLimbs c0 c1, bytes)
+  let (c2, bytes) ← takeWord bytes
+  pure (E.ofLimbs c0 c1 c2, bytes)
+
+/-- A digest: 32 bytes, four little-endian words. -/
+def takeDigest (bytes : Bytes) : Option (Digest256 × Bytes) :=
+  (takeBytes 32 bytes).map fun (d, rest) ↦
+    (#v[littleEndianLane d 0, littleEndianLane d 1, littleEndianLane d 2, littleEndianLane d 3],
+      rest)
 
 /-- `n` words. -/
 def takeWords : Nat → Bytes → Option (List K × Bytes)
@@ -329,11 +339,11 @@ def openWith (root : Digest256) (height width row : Nat) (positions : List Nat) 
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
 sponge and every opening authenticated; `none` on rejection, the bytes running out included. What
-absorbs (a read, a commitment's two halves, a proof of work's nonce) rejects while a grind's
-challenge waits; a sample returns that challenge. A proof of work reads its nonce, unobserved,
-absorbs it with its tag and permutes (`absorbNonce`), and checks the permutation's third lane
-(`powOk`). A commitment's root is its two halves' digest (`digestFromHalves`). Every scalar read
-and every opening is recorded (`Read`). -/
+absorbs (a read, a commitment's root, a proof of work's nonce) rejects while a grind's challenge
+waits; a sample returns that challenge. A proof of work reads its nonce, unobserved, absorbs it
+with its tag and permutes (`absorbNonce`), and checks the permutation's fourth lane (`powOk`). A
+commitment reads its root's 32 bytes and absorbs its two halves (`digestHalves`). Every scalar
+read, a root's two halves included, and every opening is recorded (`Read`). -/
 def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option (α ×
     VerifierProgramState))
   | .ret a, s => pure (some (a, s))
@@ -354,16 +364,14 @@ def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option 
       if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest), none => match takeScalar rest with
-      | some (x1, rest) => do
-        let sponge ← absorb π s.sponge x0 dsObserve
-        let sponge ← absorb π sponge x1 dsObserve
-        let root := digestFromHalves (x0, x1)
-        let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-        let roots := s.roots ++ [(root, height, width, row)]
-        run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
-      | none => pure none
+  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none => do
+      let (x0, x1) := digestHalves root
+      let sponge ← absorb π s.sponge x0 dsObserve
+      let sponge ← absorb π sponge x1 dsObserve
+      let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
+      let roots := s.roots ++ [(root, height, width, row)]
+      run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
     | some (root, height, width, row) => do

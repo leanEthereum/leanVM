@@ -3,11 +3,11 @@
 use std::marker::PhantomData;
 
 use crate::merkle::{Hash, hash_to_scalars};
-use crate::{FiatShamirState, Scalar, Search, grinding_bits};
+use crate::{FiatShamirState, Scalar, Search};
 
-/// Writes the proof's bytes, a scalar as the verifier's field element's two words and a Merkle opening as
-/// [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings from the back, so
-/// the openings follow the scalars, the last one first. A long grind searches on `S`.
+/// Writes the proof's bytes, a scalar as the verifier's field element's three words, a root as its 32 bytes and a
+/// Merkle opening as [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings
+/// from the back, so the openings follow the scalars, the last one first. A long grind searches on `S`.
 pub struct ProverState<F, S> {
     fs: FiatShamirState<F>,
     proof: Vec<u8>,
@@ -41,8 +41,8 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         self.proof
     }
 
-    fn send(&mut self, [c0, c1]: [u64; 2]) {
-        self.proof.extend(verifier::E::new(c0, c1).to_bytes());
+    fn send(&mut self, [c0, c1, c2]: [u64; 3]) {
+        self.proof.extend(verifier::E::new(c0, c1, c2).to_bytes());
     }
 
     pub fn sample(&mut self) -> F {
@@ -72,11 +72,13 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         }
     }
 
-    /// Transmit a root as its two scalars, not as a byte string, so the recursion guest replays
-    /// one shape for every digest. Sending it is what binds it: no verifier absorbs a root
-    /// separately.
+    /// Transmit a root as its 32 bytes and bind it as its two halves ([`hash_to_scalars`]), so the recursion guest
+    /// replays one shape for every digest. Sending it is what binds it: no verifier absorbs a root separately.
     pub fn add_root(&mut self, root: &Hash) {
-        self.add_scalars(&hash_to_scalars(root));
+        for half in hash_to_scalars(root) {
+            self.fs.observe(half);
+        }
+        self.proof.extend(root);
     }
 
     /// Send one sumcheck round polynomial, as its COEFFICIENTS, constant first.
@@ -89,9 +91,6 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     /// plain round has `h(0) + h(1) = Σ_{i≥1} c_i = claim`, which fixes `c_1`,
     /// and a round whose `eq` weight `r` was factored out has
     /// `(1 + r)·h(0) + r·h(1) = c_0 + r·Σ_{i≥1} c_i = claim`, which fixes `c_0`.
-    ///
-    /// Then the round's grind: the round's error is its degree over `|E|`, the degree of the whole round
-    /// polynomial, eq factor included.
     pub fn add_round_poly(&mut self, coeffs: &[F], eq: bool) {
         assert!(coeffs.len() >= 2, "a round polynomial has at least two coefficients");
         let fixed = usize::from(!eq);
@@ -100,7 +99,6 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
                 self.add_scalar(c);
             }
         }
-        self.grind(grinding_bits((coeffs.len() - 1 + usize::from(eq)) as u128));
     }
 
     /// Proof-of-work grind of `bits` before the next challenge, which divides that verifier message's
@@ -109,24 +107,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     /// is nothing: no nonce, no permutation.
     pub fn grind(&mut self, bits: u32) {
         if let Some(nonce) = self.fs.grind::<S>(bits) {
-            self.send([nonce, 0]);
-        }
-    }
-
-    /// [`Self::grind`] of `bits > 0`, then [`Self::sample`], stepping past passing nonces whose challenge is not
-    /// `usable`: a verifier accepts any passing nonce.
-    pub fn grind_sample(&mut self, bits: u32, usable: impl Fn(F) -> bool) -> F {
-        let mut from = 0;
-        loop {
-            let mut fs = self.fs.clone();
-            let nonce = fs.grind_from::<S>(bits, from).expect("a grind of nonzero bits");
-            let challenge = fs.sample();
-            if usable(challenge) {
-                self.fs = fs;
-                self.send([nonce, 0]);
-                return challenge;
-            }
-            from = nonce + 1;
+            self.send([nonce, 0, 0]);
         }
     }
 }

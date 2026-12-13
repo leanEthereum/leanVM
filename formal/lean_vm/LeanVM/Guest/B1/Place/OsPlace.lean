@@ -71,14 +71,10 @@ theorem os_bases_getD : ∀ (b : ℕ) (sizes : List ℕ) (j : ℕ), j < sizes.le
     simp only [bases, List.getD_cons_succ, List.take_succ_cons, List.sum_cons]
     rw [os_bases_getD (b + s) sizes j (by simpa using h)]; ring
 
-theorem os_length_bases : ∀ (b : ℕ) (sizes : List ℕ), (bases b sizes).length = sizes.length
-  | _, [] => rfl
-  | b, _ :: sizes => by simp [bases, os_length_bases _ sizes]
-
 theorem os_bufL_getD {b : ℕ} {sizes : List ℕ} {own : List (List E)} {j : ℕ}
     (hown : List.Forall₂ (fun c s => c.length ≤ s) own sizes) (hj : j < sizes.length) :
     (bufL b sizes own).getD j default = ((bases b sizes).getD j 0, own.getD j []) := by
-  have hl1 : (bases b sizes).length = sizes.length := os_length_bases b sizes
+  have hl1 : (bases b sizes).length = sizes.length := Memory.bases_length b sizes
   have hl2 : own.length = sizes.length := hown.length_eq
   simp only [bufL, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (hl1 ▸ hj),
     List.getElem?_eq_getElem (hl2 ▸ hj), Option.getD_some]

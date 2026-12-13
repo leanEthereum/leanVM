@@ -11,6 +11,7 @@ public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Local.Step
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # An atom's instructions
@@ -65,16 +66,14 @@ theorem wd_mul {a b c : ℕ} (h : Guest.Holds L pc fp (.mul a b c)) : wd L fp c 
   obtain ⟨vA, vB, hA, hB, hC⟩ := h
   rw [wd_of hA, wd_of hB, wd_of hC]
 
-theorem wd_set {o k0 k1 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1)) :
-    wd L fp o = OffsetInstruction.immediateWord k0 k1 :=
+theorem wd_set {o k0 k1 k2 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1 k2)) :
+    wd L fp o = OffsetInstruction.immediateWord k0 k1 k2 :=
   wd_of h
 
 /-- A `SET` of a word's limbs. -/
-theorem wd_set_limbs {o : ℕ} {x : E} (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1))) :
-    wd L fp o = x := by
-  rw [wd_set h, ← eq_imm_of_limbs rfl rfl]
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = (1 : E) := (imm_of_ofBits rfl).trans ofK_one
+theorem wd_set_limbs {o : ℕ} {x : E}
+    (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1) (limbNat x 2))) : wd L fp o = x := by
+  rw [wd_set h, ← eq_imm_of_limbs rfl rfl rfl]
 
 theorem load_deref {p off d : ℕ} (h : Guest.Holds L pc fp (.deref p off d .cell)) :
     Core.LoadHolds L.read (wd L fp p) off (wd L fp d) := by
@@ -114,7 +113,7 @@ inductive Same (kn : ℕ → Option Sym) : ℕ → ℕ → List OffsetInstructio
 /-- **The instructions an atom may be emitted as**, on its values' cells `cell`, the known cells
 `kn`. -/
 inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom → List OffsetInstruction → Prop
-  | const (d : Core.V) (c : E) : Lowers cell kn (.const d c) [.set (cell d) (limbNat c 0) (limbNat c 1)]
+  | const (d : Core.V) (c : E) : Lowers cell kn (.const d c) [.set (cell d) (limbNat c 0) (limbNat c 1) (limbNat c 2)]
   | add (d a b : Core.V) (x y z : ℕ) (h : perm3 x y z (cell a) (cell b) (cell d) = true) :
       Lowers cell kn (.add d a b) [.xor x y z]
   | mul (d a b : Core.V) (x y : ℕ) (h : (x = cell a ∧ y = cell b) ∨ (x = cell b ∧ y = cell a)) :
@@ -125,9 +124,9 @@ inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom �
   | assertEq (a b : Core.V) {is : List OffsetInstruction} (h : Same kn (cell a) (cell b) is) :
       Lowers cell kn (.assertEq a b) is
   | assertNe (x i p : Core.V) (u v : ℕ) (h : (u = cell x ∧ v = cell i) ∨ (u = cell i ∧ v = cell x)) :
-      Lowers cell kn (.assertNe x i p) [.mul u v (cell p), .set (cell p) 1 0]
+      Lowers cell kn (.assertNe x i p) [.mul u v (cell p), .set (cell p) 1 0 0]
   | assertNeSet (x i p : Core.V) (u v : ℕ) (h : (u = cell x ∧ v = cell i) ∨ (u = cell i ∧ v = cell x)) :
-      Lowers cell kn (.assertNe x i p) [.set (cell p) 1 0, .mul u v (cell p)]
+      Lowers cell kn (.assertNe x i p) [.set (cell p) 1 0 0, .mul u v (cell p)]
   | rangeCheck (x y t1 t2 k : Core.V) (u v : ℕ)
       (h : (u = cell x ∧ v = cell y) ∨ (u = cell y ∧ v = cell x)) :
       Lowers cell kn (.rangeCheck x y t1 t2 k)
@@ -143,7 +142,7 @@ inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom �
       Lowers cell kn (.frameAddr p run) [.mul x y (cell p)]
   | frameAddrSet (p : Core.V) (run : List Core.V) (x y e1 e2 k0 : ℕ) (hx : kn x = some (.fpg e1))
       (hk : K.ofBits k0 = addressOfIndex e2) (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
-      Lowers cell kn (.frameAddr p run) [.set y k0 0, .mul x y (cell p)]
+      Lowers cell kn (.frameAddr p run) [.set y k0 0 0, .mul x y (cell p)]
   | touch (t p : Core.V) : Lowers cell kn (.touch t p) [.deref (cell p) 0 (cell t) .cell]
   | hint (h : Core.Hint) : Lowers cell kn (.hint h) []
 

@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 
@@ -154,7 +155,7 @@ def xCanon : List (Cmd XName) :=
       ((List.range 13).map xCst) (.mk { val := true, outAll := true }),
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 2, xC 3, xC 4, xC 5, kn 0] ++ zeroRun ++ zeroRun)
       ((List.range 13).map xCst) (.mk { odd := true, outAll := true }),
-    .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const (wordN (guest_const% HI32_X16)))))
+    .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const hi32x16W)))
       (.const (wordN (guest_const% LX_D3_FRAME))))]
 
 /-- The two value reads `A` and `B`, into `spare`, then `c[5]` and `c[7]` rebuilt from their
@@ -165,7 +166,7 @@ def xPieces : List (Cmd XName) :=
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 13, xC 14, xC 15, xC 16, kn 0] ++ zeroRun ++ [xC 17, xC 18, xC 18, xC 19])
       [.v (.spare 1)] (.mk { val := true }),
     .eq (xC 5) (.add (.add (.add (.const (wordN (guest_const% LX_M0_FRAME))) (.mul (xC 16) (xPow 16)))
-      (.mul (xC 13) (.const (wordN (guest_const% Y_INV))))) (.mul (xC 20) xY)),
+      (.mul (xC 13) (.const yInvW))) (.mul (xC 20) xY)),
     .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
       (.const (wordN (guest_const% LX_PAD7))))]
 
@@ -175,7 +176,7 @@ def xClaim : List (Cmd XName) :=
   [.load (xC 2) (.v .signer) 0, .load (xC 3) (.v .signer) 1,
     .load (.add (.add (xC 5) (.const (wordN (guest_const% LX_M0_FRAME)))) (xC 17)) (.v .signer) 2,
     .load (xC 6) (.v .signer) 3,
-    .load (.add (.add (xC 18) (.mul (xC 19) (xPow 16))) (.mul (xC 12) (.const (wordN (guest_const% Y_INV)))))
+    .load (.add (.add (xC 18) (.mul (xC 19) (xPow 16))) (.mul (xC 12) (.const yInvW)))
       (.v .signer) 4]
 
 /-- `byte_value(tabs, rand[1 + j])`: the range check, then the window table's word. -/

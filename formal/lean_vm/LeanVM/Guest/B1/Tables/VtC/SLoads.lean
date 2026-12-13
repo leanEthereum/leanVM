@@ -313,7 +313,7 @@ theorem vtS_loads {bufs : List (E × ℕ)}
   simp only [vtPwsS, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl <;> dsimp only at hj hl ⊢
   · simp only [List.mem_range] at hj
-    refine pw_of_reads hdims (by simp [vtTauList]; omega) ?_ hl
+    refine pw_of_reads hdims (by simp [vtTauList, nTables]; omega) ?_ hl
     rcases j with _ | j
     · exact ⟨lm, hlm, rfl⟩
     · refine ⟨τ j, by have := hτ j (by omega); omega, ?_⟩

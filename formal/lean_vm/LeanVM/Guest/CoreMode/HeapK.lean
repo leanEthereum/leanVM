@@ -80,7 +80,7 @@ end LeanVM.Guest.CoreMode
 `chkL`, `chkArms` and `postGo` are written by structural recursion over the body, which the kernel walks through
 their `brecOn` encoding and their matchers at every statement. Here the same passes by the recursors (`Stmt.rec`,
 `Stmt.rec_1`, `Stmt.rec_2`, `List.rec`, `Option.rec`), each case a definition of its own: a statement's pass takes the
-rest of its block as a continuation (`chkSK`), so that a block's pass is its first statement's on the pass of the
+rest of its block as a continuation, so that a block's pass is its first statement's on the pass of the
 rest; an atom's step is dispatched once by `Atom.rec` (`atomHK`); the state is taken apart between statements, not
 forced (`hTake`). `chkLK_eq`, `chkArmsK_eq` and `postGoK_eq` state them equal to the originals, and the generated
 checks decide the `K` forms (`heapOk_of_K`, `postOk_of_K`), which build the preconditions' trie breadth first
@@ -171,14 +171,6 @@ def hkMatch (ra : HSt → Option ℕ) (k : HSt → Option HSt) (st : HSt) : Opti
 /-- An arm's pass `rb`, then the next arms' `rbs`. -/
 def hkArm (rb : HSt → Option HSt) (rbs : HSt → Option ℕ) (st : HSt) : Option ℕ :=
   Option.rec (motive := fun _ => Option ℕ) none (fun s1 => rbs (st.withN s1.n)) (rb st)
-
-/-- **A statement's pass** (`chkL` at a block's head), `k` the pass of the rest of its block. -/
-def chkSK (X : HX) (s : Stmt) : (HSt → Option HSt) → HSt → Option HSt :=
-  Stmt.rec (motive_1 := fun _ => (HSt → Option HSt) → HSt → Option HSt) (motive_2 := fun _ => HSt → Option HSt)
-    (motive_3 := fun _ => HSt → Option ℕ)
-    (hkAtom X) (fun _ _ _ rz rn => hkIte rz rn) (fun _ _ ra => hkMatch ra)
-    (fun _ _ _ _ _ => none) (fun _ _ _ _ _ => none) (fun _ _ _ _ _ _ => none) (fun _ _ st => some st)
-    some (fun _ _ rs rss => rs rss) (fun st => some st.n) (fun _ _ rb rbs => hkArm rb rbs) s
 
 /-- **A block's pass** (`chkL`). -/
 def chkLK (X : HX) (ss : List Stmt) : HSt → Option HSt :=

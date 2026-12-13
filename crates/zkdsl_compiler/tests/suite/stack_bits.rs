@@ -5,7 +5,7 @@
 use crate::common::{compile, prove_and_verify};
 use isa::{DerefMode, Op};
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use zkdsl_compiler::parse;
 
 const V: u64 = 0b1011_0110;
@@ -34,7 +34,7 @@ def main():
 "
         )
     };
-    let want = [F128::from(F64(V)), F128::from(F64::ONE)];
+    let want = [F192::from(F64(V)), F192::from(F64::ONE)];
     let deref = |s: &str| crate::common::mix(s, want)[verifier::layout::OP_DEREF];
     assert_eq!(
         deref(&src("HeapBuf(GEN ** 8)", "GEN ** i")) - deref(&src("StackBuf(8)", "i")),
@@ -69,9 +69,9 @@ def main():
     // store leaves its cell unwritten, and the advice then computed off the hole
     // collides with the published public input.
     let program = compile(&parse(src).expect("parse"));
-    let bits: Vec<F128> = [1u64, 1, 0, 1].iter().map(|&b| F128::from(F64(b))).collect();
+    let bits: Vec<F192> = [1u64, 1, 0, 1].iter().map(|&b| F192::from(F64(b))).collect();
     let witness = [("bits".to_string(), vec![bits])];
-    let want = [F128::from(primitives::field::g_pow(4)), F128::from(F64::ONE)];
+    let want = [F192::from(primitives::field::g_pow(4)), F192::from(F64::ONE)];
     let exec = execute(&program, &witness, want).unwrap();
     assert!(
         exec.unconstrained_reads.is_empty(),
@@ -114,8 +114,8 @@ def probe(v):
     assert addr(bits) == ptr
     return total
 ";
-    let witness = [("v".to_string(), vec![vec![F128::from(F64(V))]])];
-    let want = [F128::from(F64(V)), F128::from(F64::ONE)];
+    let witness = [("v".to_string(), vec![vec![F192::from(F64(V))]])];
+    let want = [F192::from(F64(V)), F192::from(F64::ONE)];
     prove_and_verify(src, &witness, want);
 }
 

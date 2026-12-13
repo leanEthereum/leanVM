@@ -71,13 +71,13 @@ def derivedCol (k : Fin 56) : Col := ⟨opIdx 5, ⟨41 + k, by rw [width_keccak]
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
 derived column, which the layout does not place, is read as the claim on the instance's derived
-column it names (`column − 107`, at the point, on `τ_KECCAK` variables); every other claim on the
+column it names (`column − 114`, at the point, on `τ_KECCAK` variables); every other claim on the
 stack, at its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
   if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,
       eval₂Mle ((leanIsaInstance prog s).column (toI prog s q)
-          (derivedCol ⟨(c.column - 107) % 56, Nat.mod_lt _ (by norm_num)⟩)).values
+          (derivedCol ⟨(c.column - 114) % 56, Nat.mod_lt _ (by norm_num)⟩)).values
         (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
@@ -91,7 +91,7 @@ theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ kecca
 
 /-- A derived column is `derivedCol` of its index. -/
 theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
-    c = derivedCol ⟨(refCol c - 107) % 56, Nat.mod_lt _ (by norm_num)⟩ := by
+    c = derivedCol ⟨(refCol c - 114) % 56, Nat.mod_lt _ (by norm_num)⟩ := by
   obtain ⟨-, -, -, hv⟩ := refCol_lanes c
   have hp := hv h.isVirtual
   obtain ⟨j, i⟩ := c
@@ -116,7 +116,7 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only
-    generalize hl : (⟨(refCol col - 107) % 56, Nat.mod_lt _ (by norm_num)⟩ : Fin 56) = l at he ⊢
+    generalize hl : (⟨(refCol col - 114) % 56, Nat.mod_lt _ (by norm_num)⟩ : Fin 56) = l at he ⊢
     subst he
     unfold LeanVM.Protocol.ColumnClaim.Holds
     constructor
@@ -140,7 +140,7 @@ theorem tableLogHeights_keccak :
   simp [verifierLayout, tableLogs, opKeccak]
 
 /-- The memory columns are committed. -/
-theorem not_isVirtual_memCol (i : Fin 3) : ¬ IsVirtual (memCol i) := by
+theorem not_isVirtual_memCol (i : Fin 4) : ¬ IsVirtual (memCol i) := by
   revert i; decide
 
 /-- The public point of the program is the instance's line point. -/
@@ -162,7 +162,7 @@ theorem pubPoint_eq (r : E) :
 
 /-- `wireHolds_iff` on a memory column, at a point of the memory's own variables, its global
 number `n` given by an equation. -/
-theorem wireHolds_memCol (i : Fin 3) (z : Vector E s.logMem) (v : E)
+theorem wireHolds_memCol (i : Fin 4) (z : Vector E s.logMem) (v : E)
     (q : Column (verifierLayout prog s).stackLog) (n : ℕ) (hn : n = refCol (memCol i)) :
     WireHolds prog s ⟨n, z.toList, v⟩ q ↔
       (⟨memCol i, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds
@@ -171,7 +171,7 @@ theorem wireHolds_memCol (i : Fin 3) (z : Vector E s.logMem) (v : E)
   exact wireHolds_iff prog s (memCol i) z v q
 
 /-- **The memory claims at the public point** (`pubLayoutHyp`): the program's claim on memory
-column `j < 2` at `(r, 0, …, 0)` holding of a candidate is the instance's claim on `MEM_j` at
+column `j < 3` at `(r, 0, …, 0)` holding of a candidate is the instance's claim on `MEM_j` at
 `linePoint r` holding of its reading. -/
 theorem pubLayoutHyp_verifierLayout :
     pubLayoutHyp prog s (verifierLayout prog s) (toI prog s) (WireHolds prog s) := by

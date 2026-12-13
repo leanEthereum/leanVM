@@ -62,7 +62,7 @@ def rules : List (Name × Name) := [
   (``GetElem?.getElem?, ``Rule.arrGetElem?), (``GetElem.getElem, ``Rule.arrGetElem),
   (``GetElem.getElem, ``Rule.vecGetElem), (``Vector.get, ``Rule.vecGet),
   (``Vector.toArray, ``Rule.vecToArray), (``LeanVM.Parameters.E.limb, ``Rule.eLimb0),
-  (``LeanVM.Parameters.E.limb, ``Rule.eLimb1),
+  (``LeanVM.Parameters.E.limb, ``Rule.eLimb1), (``LeanVM.Parameters.E.limb, ``Rule.eLimb2),
   (``LeanVM.Parameters.E.ofLimbs, ``Rule.eOfLimbs), (``Decidable.decide, ``Rule.u8Lt),
   (``LeanVM.Parameters.K.ofLane, ``Rule.kOfLane), (``UInt8.toNat, ``Rule.uint8ToNat),
   (``UInt64.ofNat, ``Rule.uint64OfNat), (``UInt8.ofNat, ``Rule.uint8OfNat),

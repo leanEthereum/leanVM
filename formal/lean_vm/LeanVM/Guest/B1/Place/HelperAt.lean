@@ -18,11 +18,8 @@ public import LeanVM.Guest.Memory.Uniform
 `CompleteAtD`, with `some B`, a bound of every valid tree of the helper (`TotalLe`, what
 `OsLeafBounds` gives the arm), it is `CompleteAtB … B`.
 
-* `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB` and back, `toO`).
-* `CompleteAtPO … Lin rets Lout Bd`: the same with the words read (`Lin fp`), the returns (`rets fp`) and
-  the buffers handed back (`Lout fp`) depending on the frame pointer `fp`. `level_positions` takes this form:
-  the caller's window pointers point into its decoders' frames, and its returned pointer into its loop's.
-* `CompleteAtE … n`: complete by a tree of exactly `n` words (`toB`).
+* `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB`).
+* `CompleteAtE … n`: complete by a tree of exactly `n` words.
 -/
 
 namespace LeanVM.Guest.B1
@@ -41,14 +38,6 @@ def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
-/-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading `Lin fp` and
-handing back the buffers `Lout fp`**, by a tree within `Bd` when given. -/
-def CompleteAtPO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Lin : ℕ → Layout) (args : List E) (rets : ℕ → List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
-    (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
-      RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args (rets fp)
-
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of exactly `n`
 words.** -/
 def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
@@ -65,17 +54,6 @@ theorem CompleteAtO.toB {Lin : Layout} {args : List E} {Out : List E → Layout 
   fun fp ↦
     let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
     ⟨n, Lown, rets, Lout, ho, hw, hd, hn B rfl, hr⟩
-
-theorem CompleteAtD.toO {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    (h : CompleteAtD fs cert k f Lin args Out) : CompleteAtO fs cert k f Lin args Out none := fun fp ↦
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, fun _ h ↦ by simp at h, hr⟩
-
-theorem CompleteAtB.toO {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ}
-    (h : CompleteAtB fs cert k f Lin args Out B) : CompleteAtO fs cert k f Lin args Out (some B) :=
-  fun fp ↦
-    let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
-    ⟨n, Lown, rets, Lout, ho, hw, hd, fun _ h ↦ by cases h; exact hn, hr⟩
 
 end
 end LeanVM.Guest.B1

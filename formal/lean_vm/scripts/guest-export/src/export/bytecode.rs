@@ -1,7 +1,7 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Statement/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
 //! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`
-//! and a `SET` immediate as `k k0 k1` (its limbs), which `LeanVM.Guest.guestProgram`
+//! and a `SET` immediate as `k k0 k1 k2` (its limbs), which `LeanVM.Guest.guestProgram`
 //! (`Statement/LeanVmGuest.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
@@ -58,7 +58,7 @@ pub fn lean_op(op: &Op) -> String {
     match *op {
         Op::Xor { a, b, c } => format!("LeanIsaInstruction.xor (a {a}) (a {b}) (a {c})"),
         Op::Mul { a, b, c } => format!("LeanIsaInstruction.mulNative (a {a}) (a {b}) (a {c})"),
-        Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {})", k.c0, k.c1),
+        Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
         Op::Deref { o1, o2, o3, mode } => {
             let mode = match mode {
                 DerefMode::Cell => "cell",
@@ -137,7 +137,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     assert!(code_len < prog.len());
     for op in &prog[code_len..] {
         assert!(
-            matches!(*op, Op::Set { o: 0, k } if k == verifier::E::new(0, 0)),
+            matches!(*op, Op::Set { o: 0, k } if k == verifier::E::new(0, 0, 0)),
             "the padding is not `SET fp[0] = 0`"
         );
     }

@@ -95,7 +95,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       W.hdims 0 (by simp)
     rw [loadHolds_det hx hy, hg, B1.word_gen] at hmul
     have hlm : Protocol.Verifier.gen ^ W.lm = Protocol.Verifier.gen ^ (W.lm - 1) * Protocol.Verifier.gen := by
-      rw [← pow_succ]; congr 1; have := W.hlm1; omega
+      rw [← pow_succ, Nat.sub_add_cancel W.hlm1]
     exact mul_right_cancel₀ Value.gen_ne_zero (hmul.symm.trans hlm)
   have h31 : ∀ t < 6, W.hs.getD t 0 < 31 := fun t ht ↦
     W.hs31 _ (by rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)

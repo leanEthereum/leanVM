@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.CHonLvC
 
-  A non-final level's calls and memory at the honest data, from `OsHA`.
+  The pieces of a level's calls and memory at the honest data, from `OsHA`.
 -/
 
 module
@@ -13,14 +13,9 @@ public import LeanVM.Guest.B1.Whir.CHonStatic
 public import LeanVM.Guest.B1.Whir.CHonBuf
 
 /-!
-# A non-final level's calls, honestly
+# A level's pieces, honestly
 
-`midC_of`: under `OsHA` at the honest buffers, level `l < yr`'s calls and memory `MidC` at the
-honest data (`LvAt.midW`), from the level's step of the run (`LvAt.NextStep`), the
-configuration's facts (`HonStatic`, `HonNames`) and the run facts named as hypotheses.
-
-The pieces: the cursor's words of the level (`segR`, `segF`), the buffers' fixed words
-(`fixedAt_own`), the grinds' lanes (`grind_lane`).
+The cursor's words of a level (`segR`, `segF`), the buffers' fixed words (`fixedAt_own`), the grinds' lanes (`grind_lane`), and the levels' honest values: the samples (`OsHD.word`), the sponge's state (`OsHD.SAt`), the guest's claim (`OsHD.claimAt`) and the words (`OsHD.xsAt`) before each level.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -31,10 +26,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- **A grind's lane** from its proof of work. -/
-theorem grind_lane {s : Fs} {bits : ℕ} (hb : bits ≠ 0) {n : E}
-    (h : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
-    ((powCell (s.nonceState n)).limb 0).lane.toNat % 2 ^ bits = 0 :=
-  (grindOk_iff hb n).mp (Or.inr h)
+theorem grind_lane {S : KeccakState} {bits : ℕ} (h : powOk bits (Keccak.lane S 3) = true) :
+    ((powLane S).limb 0).lane.toNat % 2 ^ bits = 0 := by
+  rw [powLane_lane]; rwa [powOk, decide_eq_true_iff] at h
 
 /-! ## The cursor's words -/
 
@@ -84,25 +78,6 @@ theorem fixedAt_own0 {j m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ o
     FixedAt h.c b h.own cur tabs xs (osPtrA h.c b j) m := by
   have := h.fixedAt_own (b := b) (cur := cur) (tabs := tabs) (xs := xs) (o := 0) (m := m) hj hne (by omega)
   simpa using this
-
-/-- The levels' folds within every fold. -/
-theorem foldsEnd_le (hS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) :
-    ((h.c.levels.getD l default)).foldsOff + ((h.c.levels.getD l default)).folds ≤ h.c.nFolds := by
-  have hyr := hS.yr
-  have key : ∀ d, l + d ≤ h.c.yrLevel →
-      ((h.c.levels.getD l default)).foldsOff + ((h.c.levels.getD l default)).folds ≤
-        ((h.c.levels.getD (l + d) default)).foldsOff + ((h.c.levels.getD (l + d) default)).folds := by
-    intro d
-    induction d with
-    | zero => intro _; exact le_rfl
-    | succ d ih =>
-      intro hd
-      have := ih (by omega)
-      rw [show l + (d + 1) = l + d + 1 by omega, hS.fo (l := l + d) (by omega)]
-      omega
-  have := key (h.c.yrLevel - l) (by omega)
-  rw [show l + (h.c.yrLevel - l) = h.c.yrLevel by omega, hS.foT] at this
-  exact this
 
 /-! ## The levels' honest values -/
 

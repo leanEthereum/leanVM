@@ -31,7 +31,7 @@ CHUNK = 2048
 # a module checks its windows one after another, so its memory is its largest window's
 PER_MODULE = 12000
 # the functions longer than `packs.MAX_FN` that are checked by windows
-WINDOWED = ('sp_layer', 'main_loop2', 'main_loop3')
+WINDOWED = ('sp_layer', 'main_loop2', 'main_loop3', 'verify_tables')
 
 
 def windowed(prog, k, max_fn):
@@ -45,7 +45,7 @@ def nat(n):
 
 def imm(m):
     if m[0] == 'lit':
-        return '(.lit %d %d)' % (m[1], m[2])
+        return '(.lit %d %d %d)' % (m[1], m[2] & (2 ** 64 - 1), m[2] >> 64)
     if m[0] in ('gp', 'pc'):
         return '(.%s %d)' % (m[0], m[1])
     if m[0] == 'entry':

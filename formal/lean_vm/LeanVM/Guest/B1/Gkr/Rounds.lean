@@ -113,9 +113,9 @@ theorem gkRoundsOut_append {rd : Reader} {n1 n2 s1 s2 : ℕ} {rec pt npt : E}
   · rcases List.mem_append.mp hc with h | h
     · exact h4 c h
     · exact h42 c h
-  · rw [List.flatten_append, tbReadsAt_append, flatten_length_four h4, hl1]
+  · rw [List.flatten_append, readsAt_append, flatten_length_four h4, hl1]
     exact ⟨hr1, hr2⟩
-  · rw [tbReadsAt_append, he1]
+  · rw [readsAt_append, he1]
     exact ⟨hre1, hre2⟩
   · rwa [show 3 * (s1 + s2) = 3 * s1 + 3 * s2 by ring]
   · rw [show 3 * (s1 + s2) + 1 = 3 * s1 + (3 * s2 + 1) by ring,
@@ -132,7 +132,7 @@ theorem gkRoundsOut_append {rd : Reader} {n1 n2 s1 s2 : ℕ} {rec pt npt : E}
   obtain rfl := loadHolds_unique hcl2 hf1
   obtain ⟨hrs2, hf2, hp2⟩ := hrun2 S1 hp1
   refine ⟨?_, ?_, hp2⟩
-  · rw [tbReadsAt_append, hlen, hl1]
+  · rw [readsAt_append, hlen, hl1]
     exact ⟨hrs1, hrs2⟩
   · rw [show 3 * (s1 + s2) + 2 = 3 * s1 + (3 * s2 + 2) by ring, ← loadHolds_mul_gen_pow]
     exact hf2

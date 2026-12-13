@@ -49,7 +49,7 @@ degree below `2^13`, its exponents distinct. A codeword is orthogonal to every `
 (`rsCode_le_orthogonal`), so it passes for every `z` (`dot_dual_eq_zero`). A row that is not a
 codeword is not orthogonal to some `Xᵤ` (`mem_rsCode_of_orthogonal`), so the polynomial is
 nonzero and has at most `2^13 - 1` roots (`card_acceptSet_le`): at most `2^13 - 1` of the
-`|E| = 2^128` challenges accept it.
+`|E| = 2^192` challenges accept it. The rows are read on their symbols' words of `E` (`rowE`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -136,22 +136,22 @@ theorem tensor_powers (z : E) (u : Fin (2 ^ 13)) : tensor (powersOf z) u = z ^ (
 /-! ## The membership polynomial -/
 
 /-- The coefficients `⟨Xᵤ, w⟩` of a row on the domain. -/
-noncomputable def novelCoeff (w : Row) (u : Fin (2 ^ 13)) : E :=
+noncomputable def novelCoeff (w : ERow) (u : Fin (2 ^ 13)) : E :=
   ∑ b : Fin (2 ^ 14), ι ((novelX u).eval (point b)) * w b
 
 /-- `⟨L, w⟩` as a polynomial in the challenge: `Σ_u ⟨Xᵤ, w⟩ z^u`. -/
-noncomputable def membershipPoly (w : Row) : E[X] :=
+noncomputable def membershipPoly (w : ERow) : E[X] :=
   ∑ u : Fin (2 ^ 13), C (novelCoeff w u) * X ^ (u : ℕ)
 
 theorem dot_dual_eq_sum (w : Row) (z : Fin 13 → E) :
-    innerProduct (dualTensorAt z) w = ∑ u, novelCoeff w u * tensor z u := by
+    innerProduct (dualTensorAt z) w = ∑ u, novelCoeff (rowE w) u * tensor z u := by
   simp only [innerProduct_eq_sum, dual_eq_sum, Finset.sum_mul, novelCoeff]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun b _ ↦ ?_
   ring
 
 theorem eval_membershipPoly (w : Row) (z : E) :
-    (membershipPoly w).eval z = innerProduct (dualCodewordAt z) w := by
+    (membershipPoly (rowE w)).eval z = innerProduct (dualCodewordAt z) w := by
   rw [membershipPoly, eval_finsetSum, dualCodewordAt_eq, dot_dual_eq_sum]
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [tensor_powers, eval_mul, eval_C, eval_pow, eval_X]
@@ -167,19 +167,19 @@ theorem coeff_sum_C_mul_X_pow {R : Type*} [Semiring R] {n : ℕ} (f : Fin n → 
   · intro hu
     exact absurd (Finset.mem_univ u) hu
 
-theorem coeff_membershipPoly (w : Row) (u : Fin (2 ^ 13)) :
+theorem coeff_membershipPoly (w : ERow) (u : Fin (2 ^ 13)) :
     (membershipPoly w).coeff u = novelCoeff w u := by
   unfold membershipPoly
   exact coeff_sum_C_mul_X_pow (novelCoeff w) u
 
-theorem membershipPoly_ne_zero {w : Row} {u₀ : Fin (2 ^ 13)} (h : novelCoeff w u₀ ≠ 0) :
+theorem membershipPoly_ne_zero {w : ERow} {u₀ : Fin (2 ^ 13)} (h : novelCoeff w u₀ ≠ 0) :
     membershipPoly w ≠ 0 := by
   intro h0
   have := coeff_membershipPoly w u₀
   rw [h0, coeff_zero] at this
   exact h this.symm
 
-theorem natDegree_membershipPoly_le (w : Row) : (membershipPoly w).natDegree ≤ 2 ^ 13 - 1 := by
+theorem natDegree_membershipPoly_le (w : ERow) : (membershipPoly w).natDegree ≤ 2 ^ 13 - 1 := by
   rw [membershipPoly]
   refine natDegree_sum_le_of_forall_le _ _ fun u _ ↦ ?_
   refine (natDegree_C_mul_X_pow_le _ _).trans ?_
@@ -189,7 +189,7 @@ theorem natDegree_membershipPoly_le (w : Row) : (membershipPoly w).natDegree ≤
 /-! ## Completeness and soundness -/
 
 /-- **A codeword passes for all challenges.** -/
-theorem dot_dualTensor_eq_zero {w : Row} (hw : w ∈ rsCode) (z : Fin 13 → E) :
+theorem dot_dualTensor_eq_zero {w : Row} (hw : rowE w ∈ rsCode) (z : Fin 13 → E) :
     innerProduct (dualTensorAt z) w = 0 := by
   rw [dot_dual_eq_sum]
   refine Finset.sum_eq_zero fun u _ ↦ ?_
@@ -199,16 +199,16 @@ theorem dot_dualTensor_eq_zero {w : Row} (hw : w ∈ rsCode) (z : Fin 13 → E) 
     rw [mem_degreeLT, degree_map]
     exact mem_degreeLT.mp (AdditiveNTT.basisVectors (ZMod 2) basis 13 (by norm_num) u).2
   have hX : evalDomain ((novelX u).map ι) ∈ rsCode := mem_rsCode.mpr ⟨_, hdeg, rfl⟩
-  have h0 : novelCoeff w u = 0 := by
+  have h0 : novelCoeff (rowE w) u = 0 := by
     have := horth _ hX
-    change dotForm (evalDomain ((novelX u).map ι)) w = 0 at this
+    change dotForm (evalDomain ((novelX u).map ι)) (rowE w) = 0 at this
     rw [dotForm_apply] at this
     simpa only [novelCoeff, evalDomain, LinearMap.coe_mk, AddHom.coe_mk, eval_map, eval₂_hom]
       using this
   rw [h0, zero_mul]
 
 /-- **A codeword passes for every challenge.** -/
-theorem dot_dual_eq_zero {w : Row} (hw : w ∈ rsCode) (z : E) :
+theorem dot_dual_eq_zero {w : Row} (hw : rowE w ∈ rsCode) (z : E) :
     innerProduct (dualCodewordAt z) w = 0 :=
   dot_dualTensor_eq_zero hw (powersOf z)
 
@@ -232,13 +232,13 @@ theorem card_filter_le_natDegree {F : Type*} [Field F] [Fintype F] [DecidableEq 
 
 /-- **A row that is not a codeword is orthogonal to the dual codeword for at most `2^13 - 1`
 challenges**, the roots of its membership polynomial (Annex D, Proposition prop:rs-membership). -/
-theorem card_acceptSet_le {w : Row} (hw : w ∉ rsCode) : (acceptSet w).card ≤ 2 ^ 13 - 1 := by
-  obtain ⟨u₀, hu₀⟩ : ∃ u, novelCoeff w u ≠ 0 := by
+theorem card_acceptSet_le {w : Row} (hw : rowE w ∉ rsCode) : (acceptSet w).card ≤ 2 ^ 13 - 1 := by
+  obtain ⟨u₀, hu₀⟩ : ∃ u, novelCoeff (rowE w) u ≠ 0 := by
     by_contra h
     push Not at h
     exact hw (mem_rsCode_of_orthogonal h)
   exact (card_filter_le_natDegree (membershipPoly_ne_zero hu₀) _
-    fun z hz ↦ (eval_membershipPoly w z).trans hz).trans (natDegree_membershipPoly_le w)
+    fun z hz ↦ (eval_membershipPoly w z).trans hz).trans (natDegree_membershipPoly_le (rowE w))
 
 end
 
@@ -251,8 +251,8 @@ end
 /-!
 ## LeanDA in Benedikt Wagner's framework: the definitions of the proofs
 
-LeanDA's erasure code (`leanDaErasureCode`), the draws of the membership challenge and their
-selection by the nonce search (`selectChal`), the scheme's verification (`verifyRpm`), the
+LeanDA's erasure code (`leanDaErasureCode`), the draws of the membership challenge and the
+deployed one among them (`chalOf`), the scheme's verification (`verifyRpm`), the
 opening's check with a pure hash (`verifyCell`), the collision of two openings, the lanes and bytes
 of the sponge's state, the challenge's duplex (`daDuplex`, a `Common.SeedDuplex.DuplexSpec`), the
 two-oracle code-binding game the straight-line argument runs (`codeBindingGame2`) and its simulated
@@ -273,61 +273,42 @@ open PqDas
 /-- **LeanDA's erasure code**: `r` payloads, encoded row by row and cut into cells. -/
 noncomputable def leanDaErasureCode (r : ℕ) : ErasureCode Payload Cell r (r * 128) := ⟨encodeMatrix⟩
 
-/-- **A draw**: what an answer of the grind carries, the challenge of its lanes `0, 1` and its
-lane `2`, the proof of work. -/
-abbrev Draw : Type := E × K
+/-- **A draw**: the challenge an answer carries, of its lanes `0 … 3` (`chalOfState`). -/
+abbrev Draw : Type := E
 
-/-- The labels of a root's derivation: the seeded sponge's answer, then one per nonce. -/
-abbrev nLabels : ℕ := nonceCount + 1
+/-- The labels of a root's derivation: the seeded sponge's answer, then the squeeze's. -/
+abbrev nLabels : ℕ := 2
 
-/-- **The challenges of the duplex**: the draws of the seeded sponge's answer (label `0`) and of
-every nonce's answer (label `nonce + 1`). The deployed challenge of the membership test
-(`membership_challenge`) is read off them by the nonce search (`selectChal`); the relation reads it
-alone. -/
+/-- **The challenges of the duplex**: the draws of the seeded sponge's answer (label `0`) and of the
+squeeze's answer (label `1`), the deployed challenge of the membership test (`chalOf`). -/
 abbrev MembershipChallenge : Type := Fin nLabels → Draw
 
-/-- The draw of an answer: lanes `0, 1` as the challenge, lane `2` the proof of work. -/
-def drawOfState (y : LeanVM.Semantics.KeccakState) : Draw := (chalOfState y, K.ofLane y[2])
+/-- **The deployed challenge of a root's draws**: the squeeze's, label `1`. -/
+def chalOf (v : MembershipChallenge) : E := v 1
 
-/-- The draw of label `j`, zero past the labels. -/
-def drawAt (v : MembershipChallenge) (j : ℕ) : Draw := if h : j < nLabels then v ⟨j, h⟩ else (0, 0)
-
-/-- **The nonce search over the draws** (`grindMWithHash` read off the draws): from `nonce`, with
-`fuel` nonces left, the first nonce whose draw has a valid proof of work gives its challenge; past
-the last nonce, none. -/
-def selectFrom (v : MembershipChallenge) : ℕ → ℕ → Option E
-  | _, 0 => none
-  | nonce, fuel + 1 =>
-    if powValid (drawAt v (nonce + 1)).2.lane then some (drawAt v (nonce + 1)).1
-    else selectFrom v (nonce + 1) fuel
-
-/-- **The deployed challenge of a root's draws**: the nonce search from nonce `0`. -/
-def selectChal (v : MembershipChallenge) : Option E := selectFrom v 0 nonceCount
-
-/-- The draws of the nonces of the labels `js`, from the seeded sponge's answer `y`. -/
+/-- The draws of the branches `js`, each the squeeze of the seeded sponge's answer `y`. -/
 def branchDrawsM {m : Type → Type} [Monad m]
     (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
     (y : LeanVM.Semantics.KeccakState) : List (Fin nLabels) → m (List Draw)
   | [] => pure []
-  | j :: js => do
-    let o ← P (nonceInput y (j.val - 1))
+  | _ :: js => do
+    let o ← P (squeezeInput y)
     let zs ← branchDrawsM P y js
-    pure (drawOfState o :: zs)
+    pure (chalOfState o :: zs)
 
 /-- The draws of a list, label by label. -/
 def drawsVec (zs : List Draw) : MembershipChallenge := fun j ↦ zs.getD j default
 
 /-- **The duplex's draws of a root**, in any monad: the transcript's sponge seeded with the
-label's hash and the root (`Sponge::new`), its answer's draw, then every nonce's
-(`absorb_nonce` on a copy of the seeded sponge). The nonce search reads the deployed challenge
-off them (`selectChal`). -/
+label's hash and the root (`Sponge::new`), its answer's draw, then the squeeze's. The deployed
+challenge is the squeeze's (`chalOf`). -/
 def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
     (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (root : Common.DigestBytes) :
     m MembershipChallenge := do
   let iv ← H membershipLabel
-  let s ← Sponge.newWith P iv root
-  let zs ← branchDrawsM P s.state (Common.SeedDuplex.branchIdx nLabels)
-  pure (drawsVec (drawOfState s.state :: zs))
+  let y ← P (freshSpongeInput iv root)
+  let zs ← branchDrawsM P y (Common.SeedDuplex.branchIdx nLabels)
+  pure (drawsVec (chalOfState y :: zs))
 
 /-- **Verification of an opening** in Wagner's scheme, with a hash `H` and the sponge's
 permutation `P` in any monad: the draws of the commitment's root from the deployed duplex over
@@ -523,9 +504,6 @@ namespace LeanDa
 /-- Byte `p` of a state. -/
 def byteAt (y : KState) (p : ℕ) : UInt8 := y.toBytes.getD p 0
 
-theorem toBytes_length (y : KState) : y.toBytes.length = 200 := by
-  simp only [KState.toBytes, List.length_append, Vector.length_toList]
-
 theorem getD_toBytes_lt32 (y : KState) (p : ℕ) (hp : p < 32) :
     y.toBytes.getD p 0 = y.1.1[p] := by
   rw [List.getD_eq_getElem?_getD, KState.toBytes, List.append_assoc,
@@ -557,9 +535,9 @@ theorem ofBytes_toBytes (y : KState) : KState.ofBytes y.toBytes = y := by
     simp only [Nat.add_sub_cancel_left]
 
 theorem toBytes_ofBytes {l : List UInt8} (hl : l.length = 200) : (KState.ofBytes l).toBytes = l := by
-  apply List.ext_getElem (by rw [toBytes_length, hl])
+  apply List.ext_getElem (by rw [LeanVM.RpmVcv.length_toBytes, hl])
   intro p h1 h2
-  rw [toBytes_length] at h1
+  rw [LeanVM.RpmVcv.length_toBytes] at h1
   rw [← List.getD_eq_getElem _ 0]
   by_cases hp : p < 32
   · rw [getD_toBytes_lt32 _ p hp]
@@ -579,7 +557,7 @@ def bytesEquiv : KState ≃ (Fin 200 → UInt8) where
   invFun f := KState.ofBytes (List.ofFn f)
   left_inv y := by
     have : List.ofFn (fun i : Fin 200 ↦ byteAt y i) = y.toBytes :=
-      List.ext_getElem (by rw [List.length_ofFn, toBytes_length]) fun p h1 h2 ↦ by
+      List.ext_getElem (by rw [List.length_ofFn, LeanVM.RpmVcv.length_toBytes]) fun p h1 h2 ↦ by
         rw [List.getElem_ofFn]; exact List.getD_eq_getElem _ 0 h2
     show KState.ofBytes (List.ofFn _) = y
     rw [this, ofBytes_toBytes]
@@ -617,43 +595,55 @@ theorem splitEquiv_snd {m k : ℕ} (f : Fin (m + k) → UInt8) (j : Fin k) :
     (splitEquiv m k f).2 j = f (Fin.natAdd m j) := by
   simp [splitEquiv, Equiv.sumArrowEquivProdArrow, Equiv.arrowCongr]
 
-/-- Three lanes as a draw: the first two the limbs of the challenge, the third the proof of work. -/
-def lanesDrawEquiv : (Fin 3 → K) ≃ Draw where
-  toFun g := (⟨g 0, g 1⟩, g 2)
-  invFun d := ![d.1.limb 0, d.1.limb 1, d.2]
-  left_inv g := by
-    funext a
-    fin_cases a <;> rfl
-  right_inv d := by
-    obtain ⟨x, k⟩ := d
-    refine Prod.ext (LeanVM.Parameters.E.ext fun i ↦ ?_) rfl
-    obtain ⟨i, hi⟩ := i
-    have hi' : i < 2 := hi
-    interval_cases i <;> rfl
-
-/-- **The draw of 24 bytes**: three lanes, the limbs of the challenge and the proof of work. -/
-def limbsEquiv : (Fin 24 → UInt8) ≃ Draw :=
+/-- **The word of 24 bytes**: three lanes, the limbs of a word of `E`. -/
+def limbsEquiv : (Fin 24 → UInt8) ≃ E :=
   (Equiv.arrowCongr (finProdFinEquiv (m := 3) (n := 8)).symm (Equiv.refl UInt8)).trans <|
     (Equiv.curry _ _ _).trans <|
       (Equiv.arrowCongr (Equiv.refl _)
         ((arrayVectorEquivFin UInt8 8).symm.trans laneBytes.symm)).trans
-        lanesDrawEquiv
+        LeanVM.Parameters.E.equivFn.symm
 
-/-- The rest of an answer after its challenge: bytes `24 … 127`, and the capacity, bytes
+/-- The rest of an answer after its lanes `0 … 2`: bytes `24 … 127`, and the capacity, bytes
 `128 … 199`. -/
 abbrev DaW := (Fin 104 → UInt8) × (Fin 72 → UInt8)
 
 /-- The capacity: bytes `128 … 199`, lanes `16 … 24`. -/
 abbrev DaCp := Fin 72 → UInt8
 
-/-- **An answer from its draw and its rest.** -/
-def daBuild : Draw × DaW ≃ KState :=
+/-- An answer from the word of its lanes `0 … 2` and its rest: its bytes in order. -/
+def daSplit : E × DaW ≃ KState :=
   (Equiv.prodCongr limbsEquiv.symm (splitEquiv 104 72).symm).trans
     ((splitEquiv 24 176).symm.trans bytesEquiv.symm)
 
+/-- Lane `3` of an answer, the first eight bytes of its rest. -/
+def restLane3 (w : DaW) : K := laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ w.1 ⟨b, by omega⟩)
+
+/-- What lane `3` adds to the challenge of lanes `0 … 2`: `lane₃·(1 + y)`. -/
+def lane3Word (w : DaW) : E := ⟨restLane3 w, restLane3 w, 0⟩
+
+/-- Adding to the word what the rest gives: an involution. -/
+def shearEquiv : E × DaW ≃ E × DaW where
+  toFun p := (p.1 + lane3Word p.2, p.2)
+  invFun p := (p.1 + lane3Word p.2, p.2)
+  left_inv p := by simp only [add_assoc, CharTwo.add_self_eq_zero, add_zero]
+  right_inv p := by simp only [add_assoc, CharTwo.add_self_eq_zero, add_zero]
+
+/-- **An answer from its draw and its rest**: the draw's challenge less what lane `3` adds is the
+word of lanes `0 … 2`. -/
+def daBuild : Draw × DaW ≃ KState := shearEquiv.trans daSplit
+
+theorem daBuild_symm_apply (y : KState) :
+    daBuild.symm y = ((daSplit.symm y).1 + lane3Word (daSplit.symm y).2, (daSplit.symm y).2) := by
+  rw [daBuild, Equiv.symm_trans_apply]
+  generalize daSplit.symm y = p
+  rfl
+
+theorem daBuild_symm_snd (y : KState) : (daBuild.symm y).2 = (daSplit.symm y).2 := by
+  rw [daBuild_symm_apply]
+
 theorem daBuild_symm_cap (y : KState) (j : Fin 72) :
     (daBuild.symm y).2.2 j = byteAt y (128 + j) := by
-  simp only [daBuild, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
+  simp only [daBuild_symm_snd, daSplit, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
     Equiv.prodCongr_apply, Prod.map_snd]
   rw [splitEquiv_snd, splitEquiv_snd]
   show byteAt y (24 + (104 + (j : ℕ))) = _
@@ -669,23 +659,17 @@ def daInit (iv : Common.DigestBytes) : KState := lanesToState (freshSpongeInput 
 the root's words in lanes `4 … 7`, the rest zero. -/
 def daFirst (root iv : Common.DigestBytes) : KState := lanesToState (freshSpongeInput iv root)
 
-/-- **The state of label `j`'s nonce, `j - 1`, after the seeded sponge's answer `y`**: the nonce
-and its tag over the rate, the capacity kept (`absorb_nonce` on a copy of the seeded sponge). -/
-def daNext (j : Fin nLabels) (y : KState) : KState :=
-  lanesToState (nonceInput (stateToLanes y) (j.val - 1))
+/-- **The state of the squeeze, label `1`, after the seeded sponge's answer `y`**: the rate zero,
+the capacity kept. -/
+def daNext (_ : Fin nLabels) (y : KState) : KState :=
+  lanesToState (squeezeInput (stateToLanes y))
 
-theorem duplexInput_high (s : Sponge) (i : ℕ) (hi : 16 ≤ i) (hi' : i < 25) :
-    (duplexInput s)[i] = s.state[i] := by
-  simp only [duplexInput, Vector.getElem_ofFn, rateLanes, show ¬ i < 16 by omega, ↓reduceIte]
-  rfl
-
-/-- A duplexing keeps the capacity bytes. -/
-theorem byteAt_duplexInput (y : KState) (pending : List (E × K)) (p : ℕ) (hp : 128 ≤ p)
-    (hp' : p < 200) : byteAt (lanesToState (duplexInput ⟨stateToLanes y, pending⟩)) p = byteAt y p := by
+/-- A squeeze keeps the capacity bytes. -/
+theorem byteAt_squeezeInput (y : KState) (p : ℕ) (hp : 128 ≤ p) (hp' : p < 200) :
+    byteAt (lanesToState (squeezeInput (stateToLanes y))) p = byteAt y p := by
   rw [byteAt_lanesToState _ p hp', ← byteAt_stateToLanes y p hp']
-  have := duplexInput_high ⟨stateToLanes y, pending⟩ (p / 8) (by omega) (by omega)
-  simp only at this
-  rw [this]
+  simp only [squeezeInput, Vector.getElem_ofFn, rateLanes, show ¬ p / 8 < 16 by omega, ↓reduceIte]
+  rfl
 
 /-- A fresh sponge's capacity bytes are zero, whatever its public input. -/
 theorem byteAt_freshSpongeInput (iv d d' : Common.DigestBytes) (p : ℕ) (hp : 128 ≤ p)
@@ -750,36 +734,17 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
     congr 1
     exact daFirst_injective iv (hx.choose_spec.trans h.symm)
 
-/-- Lane `0` of a nonce's state is the nonce. -/
-theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
-    (nonceInput y a)[0] = (K.ofBits a).lane := by
-  have h : (LeanVM.Protocol.Verifier.eOfNat a).limb 0 = K.ofBits a := by
-    rw [LeanVM.Protocol.Verifier.eOfNat, LeanVM.Parameters.ofK_def]
-    rfl
-  simp [nonceInput, duplexInput, rateLanes, rateWords, h]
-
-theorem lane_ofBits_toNat (a : ℕ) : (K.ofBits a).lane.toNat = a % 2 ^ 64 := by
-  show (BitVec.ofNat 64 a).toNat = a % 2 ^ 64
-  simp
-
-/-- **Different nonces, different states.** -/
+/-- **One branch, one state.** -/
 theorem daNext_inj (j j' : Fin nLabels) (y : KState) (hj : j.val ≠ 0) (hj' : j'.val ≠ 0)
-    (h : daNext j y = daNext j' y) : j = j' := by
-  have h' := congrArg (fun L : Lanes ↦ L[0]) (lanesToState_injective h)
-  simp only [nonceInput_lane0] at h'
-  have e := congrArg UInt64.toNat h'
-  rw [lane_ofBits_toNat, lane_ofBits_toNat] at e
-  have h1 := j.isLt
-  have h2 := j'.isLt
-  simp only [nLabels, nonceCount] at h1 h2
-  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at e
-  exact Fin.ext (by omega)
+    (_ : daNext j y = daNext j' y) : j = j' := by
+  have := j.isLt
+  have := j'.isLt
+  exact Fin.ext (by simp only [nLabels] at *; omega)
 
 /-- **LeanDA's challenge as a duplex** (`membership_challenge`): a root's derivation starts at
-`daFirst r iv`, the label's hash and the root, and branches from its answer, label `j` absorbing
-the nonce `j - 1` (`daNext`); the deployed challenge is read off the nonces' draws by the nonce
-search (`selectChal`). Every state has the capacity of `daInit iv`, zero, or keeps the seeded
-answer's. -/
+`daFirst r iv`, the label's hash and the root, and branches from its answer once, label `1` the
+squeeze (`daNext`), whose draw is the deployed challenge (`chalOf`). Every state has the capacity
+of `daInit iv`, zero, or keeps the seeded answer's. -/
 noncomputable def daDuplex :
     DuplexSpec (List UInt8) DigestBytes KState Common.DigestBytes Draw DaW DaCp nLabels where
   label := membershipLabel
@@ -798,7 +763,7 @@ noncomputable def daDuplex :
   cap_next _ y := by
     funext j
     rw [daBuild_symm_cap, daBuild_symm_cap]
-    exact byteAt_duplexInput y _ _ (by omega) (by omega)
+    exact byteAt_squeezeInput y _ (by omega) (by omega)
   next_inj := daNext_inj
 
 end LeanDa
@@ -972,28 +937,25 @@ theorem kBytes_injective : Function.Injective LeanVM.Parameters.K.toBytes := by
   · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le a.toBitVec.isLt (Nat.pow_le_pow_right (by norm_num) (by omega))),
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le b.toBitVec.isLt (Nat.pow_le_pow_right (by norm_num) (by omega)))]
 
-theorem length_eBytes (x : E) : (LeanVM.Parameters.E.toBytes x).length = 16 := by
-  simp [LeanVM.Parameters.E.toBytes, length_kBytes]
+theorem length_symbolBytes (x : Symbol) : x.toBytes.length = 16 := by
+  simp [Symbol.toBytes, length_kBytes]
 
 theorem length_cellBytes (x : Cell) : (cellBytes x).length = 2048 := by
   rw [cellBytes, List.length_flatMap]
-  simp only [length_eBytes, List.map_const', List.length_ofFn, List.sum_replicate, smul_eq_mul, cellSymbols]
+  simp only [length_symbolBytes, List.map_const', List.length_ofFn, List.sum_replicate, smul_eq_mul, cellSymbols]
 
 theorem length_pairBytes (a b : Common.DigestBytes) : (pairBytes a b).length = 64 := by
   simp [pairBytes]
 
 /-- A symbol's bytes, its two limbs' in turn, determine it. -/
-theorem eBytes_injective : Function.Injective LeanVM.Parameters.E.toBytes := by
-  intro x y h
-  unfold LeanVM.Parameters.E.toBytes at h
+theorem symbolBytes_injective : Function.Injective Symbol.toBytes := by
+  rintro ⟨lo, hi⟩ ⟨lo', hi'⟩ h
+  unfold Symbol.toBytes at h
   obtain ⟨h0, h1⟩ := List.append_inj h (by rw [length_kBytes, length_kBytes])
-  refine LeanVM.Parameters.E.ext fun i ↦ ?_
-  fin_cases i
-  · exact kBytes_injective h0
-  · exact kBytes_injective h1
+  exact congrArg₂ Symbol.mk (kBytes_injective h0) (kBytes_injective h1)
 
-theorem flatMap_eBytes_injective {l₁ l₂ : List E} (hl : l₁.length = l₂.length)
-    (h : l₁.flatMap LeanVM.Parameters.E.toBytes = l₂.flatMap LeanVM.Parameters.E.toBytes) : l₁ = l₂ := by
+theorem flatMap_symbolBytes_injective {l₁ l₂ : List Symbol} (hl : l₁.length = l₂.length)
+    (h : l₁.flatMap Symbol.toBytes = l₂.flatMap Symbol.toBytes) : l₁ = l₂ := by
   induction l₁ generalizing l₂ with
   | nil => cases l₂ <;> simp_all
   | cons a as ih =>
@@ -1001,12 +963,12 @@ theorem flatMap_eBytes_injective {l₁ l₂ : List E} (hl : l₁.length = l₂.l
     | nil => simp at hl
     | cons b bs =>
       simp only [List.flatMap_cons] at h
-      obtain ⟨hab, hrest⟩ := List.append_inj h (by rw [length_eBytes, length_eBytes])
-      rw [eBytes_injective hab, ih (by simpa using hl) hrest]
+      obtain ⟨hab, hrest⟩ := List.append_inj h (by rw [length_symbolBytes, length_symbolBytes])
+      rw [symbolBytes_injective hab, ih (by simpa using hl) hrest]
 
 theorem cellBytes_injective : Function.Injective cellBytes := by
   intro x y h
-  exact List.ofFn_injective (flatMap_eBytes_injective (by rw [List.length_ofFn, List.length_ofFn]) h)
+  exact List.ofFn_injective (flatMap_symbolBytes_injective (by rw [List.length_ofFn, List.length_ofFn]) h)
 
 /-! ## Completeness -/
 
@@ -1134,11 +1096,10 @@ end
 ## LeanDA's code and its membership test
 
 The erasure code (`leanDaErasureCode`): `r` payloads, each encoded by the systematic Reed-Solomon
-encoder and cut into `128` cells; a matrix is in the code exactly when every row is a codeword
-(`mem_code_iff`). The membership test accepts a matrix of codewords on every challenge
-(`membershipCheckOpt_of_mem_code`), and the facts the straight-line argument reads of it and of
-the nonce search's draws (`not_mem_code_row`, `mem_code_of_forall_check`, `selIdxFrom_spec`,
-`prob_valid_accept_le`).
+encoder and cut into `128` cells; a matrix is in the code exactly when the words of every row are a
+codeword (`mem_code_iff`). The membership test accepts a matrix of codewords on every challenge
+(`membershipCheck_of_mem_code`), and the facts the straight-line argument reads of it and of the
+draws (`not_mem_code_row`, `prob_accept_le`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1169,7 +1130,8 @@ theorem rowOf_encodeMatrix {r : ℕ} (msg : Fin r → Payload) (i : Fin r) :
   congr 1
   exact Fin.ext (by simp only; dsimp only [cellSymbols, cellsPerRow] at *; omega)
 
-theorem encodeMatrix_firstHalf {r : ℕ} (c : Fin (r * 128) → Cell) (h : ∀ i, matrixRow c i ∈ rsCode) :
+theorem encodeMatrix_firstHalf {r : ℕ} (c : Fin (r * 128) → Cell)
+    (h : ∀ i, rowE (matrixRow c i) ∈ rsCode) :
     encodeMatrix (fun i ↦ firstHalf (matrixRow c i)) = c := by
   funext p s
   simp only [encodeMatrix, rowCell]
@@ -1190,7 +1152,7 @@ theorem leanDaErasureCode_encode {r : ℕ} (msg : Fin r → Payload) :
 
 /-- A matrix is a codeword when every row is. -/
 theorem mem_code_iff {r : ℕ} (c : Fin (r * 128) → Cell) :
-    c ∈ (leanDaErasureCode r).code ↔ ∀ i, matrixRow c i ∈ rsCode := by
+    c ∈ (leanDaErasureCode r).code ↔ ∀ i, rowE (matrixRow c i) ∈ rsCode := by
   constructor
   · rintro ⟨msg, rfl⟩ i
     rw [leanDaErasureCode_encode, rowOf_encodeMatrix]
@@ -1205,176 +1167,31 @@ theorem membershipCheck_iff {r : ℕ} (z : E) (c : Fin (r * 128) → Cell) :
     membershipCheck z c = true ↔ ∀ i, innerProduct (dualCodewordAt z) (matrixRow c i) = 0 :=
   decide_eq_true_iff
 
-/-- Without a challenge, the check is on every challenge. -/
-theorem membershipCheckOpt_none {r : ℕ} (c : Fin (r * 128) → Cell) :
-    membershipCheckOpt none c = true ↔ ∀ z, membershipCheck z c = true :=
-  @decide_eq_true_iff _ (Classical.propDecidable _)
-
-/-- **A codeword passes the check of every challenge, or of none.** -/
-theorem membershipCheckOpt_of_mem_code {r : ℕ} {c : Fin (r * 128) → Cell}
-    (hc : c ∈ (leanDaErasureCode r).code) (o : Option E) : membershipCheckOpt o c = true := by
+/-- **A codeword passes the check of every challenge.** -/
+theorem membershipCheck_of_mem_code {r : ℕ} {c : Fin (r * 128) → Cell}
+    (hc : c ∈ (leanDaErasureCode r).code) (z : E) : membershipCheck z c = true := by
   rw [mem_code_iff] at hc
-  have h : ∀ z, membershipCheck z c = true := fun z ↦
-    (membershipCheck_iff z c).mpr fun i ↦ dot_dual_eq_zero (hc i) z
-  cases o with
-  | none => exact (membershipCheckOpt_none c).mpr h
-  | some z => exact h z
+  exact (membershipCheck_iff z c).mpr fun i ↦ dot_dual_eq_zero (hc i) z
 
-/-! ### The label the nonce search selects
-
-The nonce search reads only the proofs of work to choose its label (`selIdxFrom`), and returns that
-label's challenge (`selectFrom_eq`). -/
-
-/-- The proof of work of label `j`, zero past the labels. -/
-def powAt (k : Fin nLabels → K) (j : ℕ) : K := if h : j < nLabels then k ⟨j, h⟩ else 0
-
-/-- **The label the nonce search selects** from `nonce` with `fuel` nonces left, from the proofs
-of work alone; none if no nonce is valid. -/
-def selIdxFrom (k : Fin nLabels → K) : ℕ → ℕ → Option ℕ
-  | _, 0 => none
-  | nonce, fuel + 1 =>
-    if powValid (powAt k (nonce + 1)).lane then some (nonce + 1) else selIdxFrom k (nonce + 1) fuel
-
-theorem drawAt_snd (v : MembershipChallenge) (j : ℕ) :
-    (drawAt v j).2 = powAt (fun j ↦ (v j).2) j := by
-  unfold drawAt powAt
-  split <;> rfl
-
-theorem selectFrom_eq (v : MembershipChallenge) : ∀ fuel nonce,
-    selectFrom v nonce fuel = (selIdxFrom (fun j ↦ (v j).2) nonce fuel).map fun j ↦ (drawAt v j).1
-  | 0, _ => rfl
-  | fuel + 1, nonce => by
-    simp only [selectFrom, selIdxFrom, drawAt_snd]
-    split
-    · rfl
-    · exact selectFrom_eq v fuel (nonce + 1)
-
-/-- **The label the search selects**: past `nonce`, within the fuel, with a valid proof of work,
-and every label between invalid. -/
-theorem selIdxFrom_spec (k : Fin nLabels → K) : ∀ fuel nonce j, selIdxFrom k nonce fuel = some j →
-    nonce < j ∧ j ≤ nonce + fuel ∧ powValid (powAt k j).lane = true ∧
-      ∀ i, nonce < i → i < j → powValid (powAt k i).lane = false
-  | 0, _, _, h => by cases h
-  | fuel + 1, nonce, j, h => by
-    simp only [selIdxFrom] at h
-    split at h
-    · next hv =>
-      cases h
-      exact ⟨by omega, by omega, hv, fun i h1 h2 ↦ by omega⟩
-    · next hv =>
-      obtain ⟨h1, h2, h3, h4⟩ := selIdxFrom_spec k fuel (nonce + 1) j h
-      refine ⟨by omega, by omega, h3, fun i hi1 hi2 ↦ ?_⟩
-      by_cases hi : i = nonce + 1
-      · subst hi
-        simpa using hv
-      · exact h4 i (by omega) hi2
-
-/-! ### The grind's draws -/
+/-! ### The draws -/
 
 /-- A matrix that is not a codeword has a row that is not. -/
 theorem not_mem_code_row {r : ℕ} {c : Fin (r * 128) → Cell} (h : c ∉ (leanDaErasureCode r).code) :
-    ∃ i, matrixRow c i ∉ rsCode := by
+    ∃ i, rowE (matrixRow c i) ∉ rsCode := by
   rw [mem_code_iff] at h
   push Not at h
   exact h
 
-/-- **A matrix every challenge accepts is a codeword**: a row that is not a codeword is accepted
-by at most `2^13 - 1 < |E|` challenges. -/
-theorem mem_code_of_forall_check {r : ℕ} {c : Fin (r * 128) → Cell}
-    (h : ∀ z : E, membershipCheck z c = true) : c ∈ (leanDaErasureCode r).code := by
-  by_contra hc
-  obtain ⟨i, hi⟩ := not_mem_code_row hc
-  have hcard := card_acceptSet_le hi
-  have hlt : (acceptSet (matrixRow c i)).card < Fintype.card E := by
-    rw [LeanVM.Parameters.E.card]; omega
-  obtain ⟨z₀, -, hz₀⟩ := Finset.exists_mem_notMem_of_card_lt_card
-    (s := acceptSet (matrixRow c i)) (t := Finset.univ) (by rw [Finset.card_univ]; exact hlt)
-  rw [mem_acceptSet] at hz₀
-  exact hz₀ ((membershipCheck_iff z₀ c).mp (h z₀) i)
-
-/-- **Valid proofs of work**: at most `2^54` of the `2^64` lanes have `10` low zero bits. -/
-theorem card_valid_le :
-    (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card ≤ 2 ^ 54 := by
+/-- **A uniform draw lies in a set of at most `2^13 - 1` challenges** with probability at most
+`(2^13 - 1) / 2^192`. -/
+theorem prob_accept_le {A : Finset E} (hA : A.card ≤ 2 ^ 13 - 1) :
+    Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[x ∈ A] ≤ (2 ^ 13 - 1) / 2 ^ 192 := by
   classical
-  have hv : ∀ k : K, k ∈ Finset.univ.filter (fun k : K ↦ powValid k.lane = true) →
-      k.lane.toNat % 2 ^ 10 = 0 := fun k hk ↦ by
-    have := (Finset.mem_filter.mp hk).2
-    unfold powValid membershipGrindingBits at this
-    exact of_decide_eq_true this
-  calc _ ≤ (Finset.range (2 ^ 54)).card := by
-        refine Finset.card_le_card_of_injOn (fun k ↦ k.lane.toNat / 2 ^ 10) (fun k _ ↦ ?_)
-          (fun a ha b hb hab ↦ ?_)
-        · have := k.lane.toNat_lt
-          show k.lane.toNat / 2 ^ 10 ∈ (Finset.range (2 ^ 54) : Set ℕ)
-          rw [Finset.mem_coe, Finset.mem_range]
-          omega
-        · have ha' := hv a (Finset.mem_coe.mp ha)
-          have hb' := hv b (Finset.mem_coe.mp hb)
-          have hab' : a.lane.toNat / 2 ^ 10 = b.lane.toNat / 2 ^ 10 := hab
-          have e : a.lane.toNat = b.lane.toNat := by
-            omega
-          exact LeanVM.Parameters.K.lane_injective (UInt64.toNat_inj.mp e)
-    _ = 2 ^ 54 := Finset.card_range _
-
-/-- **A uniform draw has a valid proof of work and a challenge in `A`** with probability at most
-`2^-10 · |A| / 2^128`: the two parts of a draw are independent. -/
-theorem prob_valid_accept_le {A : Finset E} (hA : A.card ≤ 2 ^ 13 - 1) :
-    Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true ∧ x.1 ∈ A] ≤
-      (2 ^ 13 - 1) / 2 ^ 138 := by
-  classical
-  rw [SampleableType.prEvent_uniformSample]
-  have hf : (Finset.univ.filter fun x : Draw ↦ powValid x.2.lane = true ∧ x.1 ∈ A) =
-      A ×ˢ (Finset.univ.filter fun k : K ↦ powValid k.lane = true) := by
-    ext x
-    simp [and_comm]
-  rw [hf, Finset.card_product, Fintype.card_prod, LeanVM.Parameters.E.card,
-    LeanVM.Parameters.K.card]
-  have hV := card_valid_le
-  calc ((A.card * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card : ℕ) : ℝ≥0∞) /
-        ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞)
-      ≤ (((2 ^ 13 - 1) * 2 ^ 54 : ℕ) : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 64 : ℕ) : ℝ≥0∞) := by
-        gcongr
-    _ = (2 ^ 13 - 1) / 2 ^ 138 := by
-        rw [show (2 ^ 128 * 2 ^ 64 : ℕ) = 2 ^ 54 * 2 ^ 138 by norm_num,
-          show ((2 ^ 13 - 1) * 2 ^ 54 : ℕ) = 2 ^ 54 * (2 ^ 13 - 1) by ring, Nat.cast_mul,
-          Nat.cast_mul, ENNReal.mul_div_mul_left _ _ (by simp) (by simp), ENNReal.natCast_sub]
-        norm_num
-
-/-- **A uniform draw's proof of work is valid**, and has a challenge in `A`, with the probability
-of the one times `|A| / |E|`: the two parts of a draw are independent. -/
-theorem prob_valid_accept_eq (A : Finset E) :
-    Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true ∧ x.1 ∈ A] =
-      Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true] * (A.card / Fintype.card E) := by
-  classical
-  rw [SampleableType.prEvent_uniformSample, SampleableType.prEvent_uniformSample]
-  have hf : (Finset.univ.filter fun x : Draw ↦ powValid x.2.lane = true ∧ x.1 ∈ A) =
-      A ×ˢ (Finset.univ.filter fun k : K ↦ powValid k.lane = true) := by
-    ext x
-    simp [and_comm]
-  have hg : (Finset.univ.filter fun x : Draw ↦ powValid x.2.lane = true) =
-      Finset.univ ×ˢ (Finset.univ.filter fun k : K ↦ powValid k.lane = true) := by
-    ext x
-    simp
-  rw [hf, hg, Finset.card_product, Finset.card_product, Finset.card_univ, Fintype.card_prod]
-  have hE : (Fintype.card E : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  have hE' : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  push_cast
-  rw [ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul,
-    ENNReal.mul_inv (Or.inl hE) (Or.inl hE')]
-  calc ((Fintype.card E : ℝ≥0∞)⁻¹ * (Fintype.card K : ℝ≥0∞)⁻¹) *
-        (A.card * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card)
-      = ((Fintype.card E : ℝ≥0∞)⁻¹ * (Fintype.card K : ℝ≥0∞)⁻¹) *
-        (Fintype.card E * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card) *
-          ((Fintype.card E : ℝ≥0∞)⁻¹ * A.card) := by
-        rw [show ((Fintype.card E : ℝ≥0∞)⁻¹ * (Fintype.card K : ℝ≥0∞)⁻¹) *
-            (Fintype.card E * (Finset.univ.filter fun k : K ↦ powValid k.lane = true).card) *
-            ((Fintype.card E : ℝ≥0∞)⁻¹ * A.card) =
-            ((Fintype.card E : ℝ≥0∞)⁻¹ * (Fintype.card K : ℝ≥0∞)⁻¹) *
-            ((Finset.univ.filter fun k : K ↦ powValid k.lane = true).card * A.card) *
-            ((Fintype.card E : ℝ≥0∞) * (Fintype.card E : ℝ≥0∞)⁻¹) by ring,
-          ENNReal.mul_inv_cancel hE hE', mul_one]
-        ring
-    _ = _ := rfl
+  rw [SampleableType.prEvent_uniformSample, Finset.filter_mem_eq_inter, Finset.univ_inter,
+    LeanVM.Parameters.E.card, Nat.cast_pow, Nat.cast_ofNat]
+  refine ENNReal.div_le_div_right ?_ _
+  calc (A.card : ℝ≥0∞) ≤ ((2 ^ 13 - 1 : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr hA
+    _ = 2 ^ 13 - 1 := by rw [ENNReal.natCast_sub]; norm_num
 
 end LeanDa
 end
@@ -1387,9 +1204,8 @@ end
 The random-permutation model (`Common`) instantiates LeanDA's hash `H` with Keccak-256, the
 sponge over a permutation `π` of the 200-byte Keccak-f[1600] state, and the challenges' duplex
 sponge `P` with `π` itself. The definitions of `LeanDa.Scheme` take `H` and `P` as functions; here
-they are transcribed for oracles, in any monad (`Sponge.newWith`, `grindMWithHash`,
-`membershipChallengeMWithHash`, `walkMWithHash`, `verifyCellMWithHash`), and are the scheme's own
-for pure ones (`verifyCellM_id`).
+they are transcribed for oracles, in any monad (`membershipChallengeMWithHash`, `walkMWithHash`,
+`verifyCellMWithHash`), and are the scheme's own for pure ones (`verifyCellM_id`).
 
 **Lanes and bytes.** The sponge's state is the statement's `KState`, `25` lanes of `u64`, read
 on the permutation's `200` bytes: lane `i` is bytes `8 i … 8 i + 7`, little endian
@@ -1532,16 +1348,12 @@ theorem duplexP_fQuery_bind {α : Type} {post : α → List KState → Prop} (x 
 theorem stateToLanes_zero : stateToLanes KState.zero = Vector.replicate 25 0 :=
   LeanVM.RpmVcv.ofRpm_zero
 
-/-- A sponge whose state is the lanes of an earlier answer. -/
-def SpongeOK (hist : List KState) (s : Sponge) : Prop := ∃ y ∈ hist, s.state = stateToLanes y
-
-/-- A duplexing permutes an admissible state. -/
-theorem admissible_duplexInput {hist : List KState} {s : Sponge} (hs : SpongeOK hist s) :
-    Admissible KState.zero keccakNF hist (lanesToState (duplexInput s)) := by
-  obtain ⟨y, hy, hsy⟩ := hs
-  have hk := lanesToState_keep (L := duplexInput s) (y := y) fun i hi ↦ by
-    simp only [duplexInput, Vector.getElem_ofFn, rateLanes, Fin.getElem_fin,
-      show ¬ (i : ℕ) < 16 by omega, ↓reduceIte, hsy]
+/-- A squeeze permutes an earlier answer with its rate zeroed: an admissible state. -/
+theorem admissible_squeezeInput {hist : List KState} {y : KState} (hy : y ∈ hist) :
+    Admissible KState.zero keccakNF hist (lanesToState (squeezeInput (stateToLanes y))) := by
+  have hk := lanesToState_keep (L := squeezeInput (stateToLanes y)) (y := y) fun i hi ↦ by
+    simp only [squeezeInput, Vector.getElem_ofFn, rateLanes, Fin.getElem_fin,
+      show ¬ (i : ℕ) < 16 by omega, ↓reduceIte]
   exact Or.inr ⟨y, hy, hk.1, keccakNF_blockTo y _ hk.2⟩
 
 /-- A fresh sponge permutes an admissible state. -/
@@ -1553,10 +1365,6 @@ theorem admissible_newInput (hist : List KState) (iv publicInput : Common.Digest
       Fin.getElem_fin, show ¬ (i : ℕ) < 4 by omega, show ¬ (i : ℕ) < 8 by omega, ↓reduceIte]
   exact Or.inl ⟨hk.1, keccakNF_blockTo KState.zero _ hk.2⟩
 
-/-- The postcondition of the sponge's steps: a good sponge, and the earlier answers kept. -/
-def SpongePost (hist : List KState) (s : Sponge) (hist' : List KState) : Prop :=
-  SpongeOK hist' s ∧ hist ⊆ hist'
-
 theorem duplexP_pR {hist : List KState} {L : Lanes}
     (hadm : Admissible KState.zero keccakNF hist (lanesToState L)) :
     DuplexP (fun L' hist' ↦ (∃ y ∈ hist', L' = stateToLanes y) ∧ hist ⊆ hist') (pR L) hist := by
@@ -1564,42 +1372,17 @@ theorem duplexP_pR {hist : List KState} {L : Lanes}
   exact duplexP_fQuery_bind _ _ hist hadm fun y ↦
     duplexP_pure ⟨⟨y, List.mem_cons_self, rfl⟩, List.subset_cons_self _ _⟩
 
-theorem duplexP_newM (hist : List KState) (iv publicInput : Common.DigestBytes) :
-    DuplexP (SpongePost hist) (Sponge.newWith pR iv publicInput) hist := by
-  refine duplexP_bind (duplexP_pR (admissible_newInput hist iv publicInput)) fun L hist' h ↦ ?_
-  obtain ⟨⟨y, hy, rfl⟩, hsub⟩ := h
-  exact duplexP_pure ⟨⟨y, hy, rfl⟩, hsub⟩
-
-/-- A nonce's state is permuted from an earlier answer's lanes. -/
-theorem duplexP_nonceR {hist : List KState} {y : Lanes} (hy : ∃ y' ∈ hist, y = stateToLanes y')
-    (nonce : ℕ) :
-    DuplexP (fun L' hist' ↦ (∃ y ∈ hist', L' = stateToLanes y) ∧ hist ⊆ hist')
-      (pR (nonceInput y nonce)) hist :=
-  duplexP_pR (admissible_duplexInput (s := ⟨y, _⟩) hy)
-
-/-- **The nonce search follows the duplex discipline**: each nonce's call permutes the seeded
-answer's lanes with the nonce over the rate. -/
-theorem duplexP_grindR (y : Lanes) : ∀ (fuel nonce : ℕ) (hist₀ hist : List KState),
-    hist₀ ⊆ hist → (∃ y' ∈ hist, y = stateToLanes y') →
-      DuplexP (fun _ hist' ↦ hist₀ ⊆ hist') (grindMWithHash pR y nonce fuel) hist
-  | 0, _, _, _, h0, _ => duplexP_pure h0
-  | fuel + 1, nonce, hist₀, hist, h0, hy => by
-    unfold grindMWithHash
-    refine duplexP_bind (duplexP_nonceR hy nonce) fun o h₁ ho ↦ ?_
-    split
-    · exact duplexP_pure fun _ ha ↦ ho.2 (h0 ha)
-    · obtain ⟨y', hy', rfl⟩ := hy
-      exact duplexP_grindR _ fuel (nonce + 1) hist₀ h₁ (fun _ ha ↦ ho.2 (h0 ha))
-        ⟨y', ho.2 hy', rfl⟩
-
 /-- **The challenge's sponge follows the duplex discipline**: its first call permutes a fresh
-sponge, a non-final block into the zero state, and each nonce's call an earlier answer's lanes. -/
+sponge, a non-final block into the zero state, and the squeeze the seeded answer with its rate
+zeroed. -/
 theorem duplexP_membershipChallengeR (root : Common.DigestBytes) (hist : List KState) :
     DuplexP (fun _ hist' ↦ hist ⊆ hist') (membershipChallengeMWithHash hR pR root) hist := by
   unfold membershipChallengeMWithHash
   refine duplexP_hR_bind _ _ hist fun iv ↦ ?_
-  refine duplexP_bind (duplexP_newM hist iv _) fun s₁ h₁ hs₁ ↦ ?_
-  exact duplexP_grindR _ _ _ hist h₁ hs₁.2 hs₁.1
+  refine duplexP_bind (duplexP_pR (admissible_newInput hist iv _)) fun _ hist₁ h₁ ↦ ?_
+  obtain ⟨⟨y, hy, rfl⟩, hsub₁⟩ := h₁
+  refine duplexP_bind (duplexP_pR (admissible_squeezeInput hy)) fun _ hist₂ h₂ ↦ ?_
+  exact duplexP_pure fun _ ha ↦ h₂.2 (hsub₁ ha)
 
 end LeanDa
 end
@@ -1609,15 +1392,16 @@ end
 /-!
 ## LeanDA's challenges as a duplex
 
-The challenge's sponge (`membershipChallengeMWithHash`, and the draws of all its nonces,
+The challenge's sponge (`membershipChallengeMWithHash`, and the draws of both its answers,
 `membershipChallengeVecM`) over the direct calls `F` of the two-oracle model is a duplex challenge
-derivation in the sense of `Common.SeedDuplex` (`daDuplex`, `2^64 + 1` labels): a root's
-derivation starts at the fresh sponge of the label's hash and the root (`first`, `Sponge::new`:
-lanes `0 … 3` the hash, `4 … 7` the root's words, the rest zero), label `j` writes the nonce
-`j - 1` and its tag over the rate of the seeded answer (`next`), and a draw is the three lanes
-`0 … 2` of an answer (`out`: the challenge and the proof of work); the nonce search reads the
-deployed challenge off the draws. The fresh sponges have the zero capacity, and a nonce keeps lanes
-`16 … 24`, the bytes `128 … 199` of the seeded answer (`cap_first`, `cap_next`), which the duplex
+derivation in the sense of `Common.SeedDuplex` (`daDuplex`, `2` labels): a root's derivation
+starts at the fresh sponge of the label's hash and the root (`first`, `Sponge::new`: lanes `0 … 3`
+the hash, `4 … 7` the root's words, the rest zero), label `1` zeroes the rate of the seeded answer
+(`next`, the squeeze), and a draw is the challenge of the lanes `0 … 3` of an answer (`out`); the
+squeeze's is the deployed challenge. The challenge and the rest of an answer, bytes `24 … 199`,
+make the answer: lanes `0 … 2` are the challenge less what lane `3` adds (`daBuild`). The fresh
+sponges have the zero capacity, and the squeeze keeps lanes `16 … 24`, the bytes `128 … 199` of
+the seeded answer (`cap_first`, `cap_next`), which the duplex
 lemma calls the capacity: `72` bytes, so a uniform state has a given capacity with probability
 `2^-576` (`daDuplex_cap`). Over `F`, the draws are the duplex's challenges
 (`membershipChallengeVecM_eq_chalP`).
@@ -1636,19 +1420,34 @@ namespace LeanDa
 
 /-! ## Splitting the bytes -/
 
-theorem daBuild_symm_fst (y : KState) :
-    (daBuild.symm y).1 = limbsEquiv fun j : Fin 24 ↦ byteAt y j := by
-  simp only [daBuild, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
+theorem daSplit_symm_fst (y : KState) :
+    (daSplit.symm y).1 = limbsEquiv fun j : Fin 24 ↦ byteAt y j := by
+  simp only [daSplit, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
     Equiv.prodCongr_apply, Prod.map_fst]
   congr 1
+
+theorem splitEquiv_fst {m k : ℕ} (f : Fin (m + k) → UInt8) (j : Fin m) :
+    (splitEquiv m k f).1 j = f (Fin.castAdd k j) := by
+  simp [splitEquiv, Equiv.sumArrowEquivProdArrow, Equiv.arrowCongr]
+
+theorem daSplit_symm_rest (y : KState) (j : Fin 104) :
+    (daSplit.symm y).2.1 j = byteAt y (24 + j) := by
+  simp only [daSplit, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
+    Equiv.prodCongr_apply, Prod.map_snd]
+  rw [splitEquiv_fst, splitEquiv_snd]
+  rfl
 
 /-! ## The challenge of an answer -/
 
 theorem limbsEquiv_apply (f : Fin 24 → UInt8) :
-    limbsEquiv f = lanesDrawEquiv fun a : Fin 3 ↦
-      laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv (a, b))) := rfl
+    limbsEquiv f = LeanVM.Parameters.E.ofLimbs
+      (laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv ((0 : Fin 3), b))))
+      (laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv ((1 : Fin 3), b))))
+      (laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv ((2 : Fin 3), b)))) := rfl
 
-theorem lanesDrawEquiv_apply (g : Fin 3 → K) : lanesDrawEquiv g = (⟨g 0, g 1⟩, g 2) := rfl
+theorem daBuild_symm_fst (y : KState) :
+    (daBuild.symm y).1 = (daSplit.symm y).1 + lane3Word (daSplit.symm y).2 := by
+  rw [daBuild_symm_apply]
 
 theorem kBytes_ofLane (w : UInt64) : LeanVM.Parameters.K.toBytes (K.ofLane w) =
     LeanVM.Protocol.KeccakHash.wordBytes w :=
@@ -1668,10 +1467,8 @@ theorem laneBytes_symm_bytes (y : KState) (a : ℕ) (ha : a < 25) :
   simp only [show (8 * a + b) / 8 = a from by omega, show (8 * a + b) % 8 = b from by omega] at e
   rw [← e, List.getD_eq_getElem _ _ h2]
 
-/-- **The draw an answer carries is its lanes `0 … 2`**: the challenge of lanes `0, 1` and the
-proof of work of lane `2` (`absorb_nonce`). -/
-theorem daBuild_symm_fst_eq (y : KState) : (daBuild.symm y).1 = drawOfState (stateToLanes y) := by
-  rw [daBuild_symm_fst, limbsEquiv_apply]
+/-- **The draw an answer carries is the challenge of its lanes `0 … 3`** (`challengeOf`). -/
+theorem daBuild_symm_fst_eq (y : KState) : (daBuild.symm y).1 = chalOfState (stateToLanes y) := by
   have key : ∀ a : Fin 3, laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦
       byteAt y (finProdFinEquiv (a, b) : ℕ)) = K.ofLane (stateToLanes y)[(a : ℕ)] := by
     intro a
@@ -1682,7 +1479,13 @@ theorem daBuild_symm_fst_eq (y : KState) : (daBuild.symm y).1 = drawOfState (sta
     simp only [Vector.getElem_ofFn, finProdFinEquiv_apply_val]
     congr 1
     ring
-  rw [lanesDrawEquiv_apply, key 0, key 1, key 2]
+  have h3 : restLane3 (daSplit.symm y).2 = K.ofLane (stateToLanes y)[3] := by
+    rw [restLane3, ← laneBytes_symm_bytes y 3 (by omega)]
+    refine congrArg laneBytes.symm (Vector.ext fun b hb ↦ ?_)
+    simp only [Vector.getElem_ofFn, daSplit_symm_rest]
+  rw [daBuild_symm_fst, daSplit_symm_fst, limbsEquiv_apply, key 0, key 1, key 2, lane3Word, h3,
+    LeanVM.Parameters.E.add_def]
+  simp only [add_zero]
   rfl
 
 /-! ## LeanDA's duplex -/
@@ -1712,10 +1515,10 @@ theorem daDuplex_cap (c : DaCp) :
 
 /-! ## The challenges over `F` are the duplex's -/
 
-theorem daDuplex_out (y : KState) : daDuplex.out y = drawOfState (stateToLanes y) :=
+theorem daDuplex_out (y : KState) : daDuplex.out y = chalOfState (stateToLanes y) :=
   daBuild_symm_fst_eq y
 
-/-- Over `F`, the nonces' draws are the duplex's branches. -/
+/-- Over `F`, the squeeze's draws are the duplex's branches. -/
 theorem branchDrawsM_eq_branchesP (y₀ : KState) : ∀ js : List (Fin nLabels),
     branchDrawsM pR (stateToLanes y₀) js = branchesP daDuplex y₀ js
   | [] => rfl
@@ -1725,13 +1528,12 @@ theorem branchDrawsM_eq_branchesP (y₀ : KState) : ∀ js : List (Fin nLabels),
     rfl
 
 /-- **Over `F`, LeanDA's draws are the duplex's challenges** (`n = nLabels`): the fresh sponge's
-answer at `daFirst root iv`, then each nonce's at `daNext`. -/
+answer at `daFirst root iv`, then the squeeze's at `daNext`. -/
 theorem membershipChallengeVecM_eq_chalP (root : Common.DigestBytes) :
     membershipChallengeVecM hR pR root = toVec <$> chalP daDuplex root := by
   unfold membershipChallengeVecM chalP
   generalize Common.SeedDuplex.branchIdx nLabels = js
-  simp only [Sponge.newWith, pR, lanePerm, map_eq_bind_pure_comp, bind_assoc, pure_bind,
-    Function.comp_apply]
+  simp only [pR, lanePerm, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
   refine bind_congr fun iv ↦ bind_congr fun y₀ ↦ ?_
   rw [branchDrawsM_eq_branchesP]
   refine bind_congr fun zs ↦ ?_
@@ -1747,7 +1549,7 @@ end
 ## The verifier's oracle programs through simulations and relabelings
 
 The verifier's oracle programs are written for any monad, so they commute with a monad morphism
-such as a simulation (`grindM_natural`, `membershipChallengeM_natural`, `walkM_natural`,
+such as a simulation (`membershipChallengeM_natural`, `walkM_natural`,
 `verifyCellM_natural`, `merkleRootM_natural`, `commitCellsM_natural`). Read on byte states
 (`Common.relabel`), they are the same programs (`relabel_hK`, `relabel_pK`, `relabel_commitCellsM`,
 `relabel_verifyCellM`, `relabel_membershipChallengeM`), and in the two-oracle form of
@@ -1776,23 +1578,11 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 
 include hpure hbind
 
-/-- **The nonce search through a monad morphism.** -/
-theorem grindM_natural (y : Lanes) : ∀ (fuel nonce : ℕ),
-    φ (grindMWithHash P y nonce fuel) = grindMWithHash (fun L ↦ φ (P L)) y nonce fuel
-  | 0, _ => hpure _
-  | fuel + 1, nonce => by
-    simp only [grindMWithHash, hbind]
-    refine bind_congr fun o ↦ ?_
-    split
-    · exact hpure _
-    · exact grindM_natural y fuel (nonce + 1)
-
 /-- **The challenge's sponge through a monad morphism.** -/
 theorem membershipChallengeM_natural (root : Common.DigestBytes) :
     φ (membershipChallengeMWithHash H P root) =
       membershipChallengeMWithHash (fun a ↦ φ (H a)) (fun L ↦ φ (P L)) root := by
-  simp only [membershipChallengeMWithHash, Sponge.newWith, hbind, hpure,
-    grindM_natural φ hpure hbind P]
+  simp only [membershipChallengeMWithHash, hbind, hpure]
 
 theorem walkM_natural (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) :
     φ (walkMWithHash H idx node path) = walkMWithHash (fun a ↦ φ (H a)) idx node path := by

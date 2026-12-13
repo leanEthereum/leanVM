@@ -61,8 +61,7 @@ theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id Kecc
     exact .grind bits (ih h)
   | commit height width row k ih =>
     intro s a s' h
-    obtain ⟨_, _, _, _, -, -, -, h⟩ :=
-      (runWithHash_commit_eq_some_iff H F height width row k s _).mp h
+    obtain ⟨_, _, -, -, h⟩ := (runWithHash_commit_eq_some_iff H F height width row k s _).mp h
     exact .commit height width row (ih h)
   | query i ps k ih =>
     intro s a s' h
@@ -120,18 +119,13 @@ theorem returns_sumcheck {count : ℕ} :
     rw [VerifierProgram.returns_ret h, List.length_cons, List.length_cons, ← returns_sumcheck hp]
 
 /-- A GKR step of `step` levels adds `step` coordinates to the point. -/
-theorem returns_gkrStep {step : ℕ} {last : Bool} {s t : GkrState}
-    (h : VerifierProgram.Returns (gkrStep step last s) t) :
+theorem returns_gkrStep {step : ℕ} {s t : GkrState}
+    (h : VerifierProgram.Returns (gkrStep step s) t) :
     t.point.length = step + s.point.length := by
   unfold gkrStep at h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨x, cl⟩, hx, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨y, hy, h⟩ := VerifierProgram.returns_bind h
   rw [VerifierProgram.returns_ret h, List.length_append, VerifierProgram.returns_sampleN hy,
       returns_sumcheck hx,
@@ -280,7 +274,7 @@ theorem verifyBusBalance_bytecodePoint {layout : Layout} {b : BusResult}
     (h : VerifierProgram.Returns (verifyBusBalance layout) b) :
     b.bytecodePoint.length = layout.logBytecode + busBits := by
   unfold verifyBusBalance at h
-  iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨cr, point, tv⟩, hg, h⟩ := VerifierProgram.returns_bind h
   iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨share, bp, value⟩, hs, h⟩ := VerifierProgram.returns_bind h

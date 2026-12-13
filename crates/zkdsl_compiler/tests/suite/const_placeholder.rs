@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::common::{compile, compile_error, prove_and_verify};
-use primitives::field::{F128, g_pow};
+use primitives::field::{F192, g_pow};
 use zkdsl_compiler::{parse, parse_with_replacements};
 
 /// A global constant substitutes exactly like writing its value inline: even
@@ -110,7 +110,7 @@ def main():
     p[1] = echo(wide)
     return
 ";
-    prove_and_verify(source, &[], [F128::new(1, 1), F128::ZERO]);
+    prove_and_verify(source, &[], [F192::new(1, 1, 0), F192::ZERO]);
 }
 
 /// A constant may reference an earlier constant (chaining). `B = A` gives `B`

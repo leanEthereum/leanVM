@@ -50,26 +50,6 @@ theorem readsAt_memRun {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs)
 @[simp] theorem length_memRun (rd : Reader) (p : E) (n : ℕ) : (memRun rd p n).length = n := by
   simp [memRun]
 
-/-- A run read in two parts. -/
-theorem readsAt_append {rd : Reader} {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by rw [List.length_append]; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by rw [List.length_append]; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simp only [Nat.add_sub_cancel_left] at this
-      exact (loadHolds_mul_gen_pow rd p _ k _).mpr this
-  · rintro ⟨h1, h2⟩ k hk
-    rw [List.length_append] at hk
-    by_cases hkx : k < xs.length
-    · rw [List.getElem_append_left hkx]; exact h1 k hkx
-    · rw [List.getElem_append_right (by omega)]
-      have := (loadHolds_mul_gen_pow rd p _ _ _).mp (h2 (k - xs.length) (by omega))
-      rwa [show xs.length + (k - xs.length) = k by omega] at this
-
 /-! ## Loop bodies -/
 
 /-- A `mul_range` helper's body: atoms, the conditional call, `ret []`. -/
@@ -263,36 +243,6 @@ theorem loop_args {rd : Reader} {σ : Val} {atoms : List Atom} {args : List V} {
   simp only [List.tail_cons] at htail
   rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
 
-/-- **A run of a loop helper**: some valuation of its body's atoms with the counter `x` and the
-other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
-theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hok : loopShape fn f = true) {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
-    ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ (∀ a ∈ loopAtoms fn, a.Holds rd σ) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf _ _).mp h
-  simp only [loopShape, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨h2, hpar⟩, hok⟩ := hok
-  unfold loopAtoms
-  split at hok
-  · rename_i atoms c g args hsl
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
-    obtain ⟨⟨⟨⟨rfl, hlen⟩, htail⟩, hg⟩, hc⟩ := hok
-    rw [splitLoop_eq hsl, holds_loopBody] at hb
-    obtain ⟨hat, -, hcall⟩ := hb
-    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
-    refine ⟨σ, hx0, hps, by simpa [hsl] using hat, fun hne => ?_⟩
-    split at hc
-    · rename_i p q hpq
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      obtain ⟨hp', rfl⟩ := hc
-      have hcv : σ c = x * gen + ps.headD 0 := by
-        rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
-      have := hcall (by rw [hcv]; exact hne)
-      have hargs := loop_args hlen h2 hg hat htail hx0 hps
-      rwa [hargs] at this
-    · exact absurd hc (by simp)
-  · exact absurd hok (by simp)
-
 /-! ## Flat blocks: atoms and calls -/
 
 /-- A statement without control flow of its own: an atom or a call. -/
@@ -349,15 +299,16 @@ theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {
   rw [stmtEqb_sound he] at hs
   exact ⟨(h _ hs).1, (h _ hs).2.1⟩
 
-theorem dispatch_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt}
-    {kret : List E → Prop} (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {x : V}
-    {fs : List FnId} {args rets : List V}
-    (hm : ss.any (stmtEqb · (.dispatch x fs args rets)) = true) :
-    ∃ (j : ℕ) (hj : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
-      C fs[j] (args.map σ) (rets.map σ) := by
-  obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
-  rw [stmtEqb_sound he] at hs
-  exact (h _ hs).1
+/-- An atom of a block is one of its statements. -/
+theorem atom_mem_of_atomsIn {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.atom a ∈ ss := by
+  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp h
+  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
+  subst hsa
+  exact hs
+
+/-- An atom statement of a block is among its atoms. -/
+theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
 end
 end LeanVM.Guest.B1.Digest

@@ -50,7 +50,8 @@ theorem encode_fun {n : ℕ} (f : Fin n → α) : encode f = (List.ofFn f).flatM
 
 @[simp] theorem encode_K (a : K) : encode a = [a.lane.toNat] := rfl
 
-theorem encode_E (x : E) : encode x = encode (x.limb 0) ++ encode (x.limb 1) := rfl
+theorem encode_E (x : E) :
+    encode x = encode (x.limb 0) ++ encode (x.limb 1) ++ encode (x.limb 2) := rfl
 
 theorem encode_vector {n : ℕ} (v : Vector α n) : encode v = v.toList.flatMap encode := by
   rw [show encode v = encode v.get from rfl, encode_fun]
@@ -121,8 +122,7 @@ theorem encode_child (c : Child) :
     encode c = encode c.statement ++ (encode c.freshClaim ++ encode c.proof) := rfl
 
 theorem encode_batchingHints (h : BatchingHints) :
-    encode h = encode h.lambdaGrindNonce ++
-      (encode h.sumcheckMessages ++ encode h.finalBytecodeValue) := rfl
+    encode h = encode h.sumcheckMessages ++ encode h.finalBytecodeValue := rfl
 
 theorem encode_nodeWitness (w : NodeWitness) :
     encode w = encode w.children ++ (encode w.xmssSignatures ++ (encode w.sphincsSignatures ++

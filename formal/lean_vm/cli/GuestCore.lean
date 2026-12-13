@@ -75,9 +75,10 @@ def pVs (vs : List V) : String := pList (vs.map pItem)
 
 def pStrs (ss : List String) : String := pList (ss.map String.quote)
 
+/-- A word, its top limb left to `word`'s default when zero. -/
 def pE (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  s!"(word {c0} {c1})"
+  let (c0, c1, c2) := limbsOf x
+  if c2 = 0 then s!"(word {c0} {c1})" else s!"(word {c0} {c1} {c2})"
 
 def pDest : Dest → String
   | .stack cs => s!"(.stack {pVs cs})"

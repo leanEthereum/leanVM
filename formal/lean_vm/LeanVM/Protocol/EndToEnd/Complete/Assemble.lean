@@ -47,7 +47,7 @@ open LeanVM.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-open LeanVM.Guest.Value (eOfNat_limb_one kToNat_eOfNat)
+open LeanVM.Guest.Value (eOfNat_limb_one eOfNat_limb_two kToNat_eOfNat)
 
 @[expose] public section
 
@@ -68,8 +68,9 @@ theorem follows_readSizes (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible
   rw [← hlen, ← Script.bind_ret (Script.sendList (announce s ρ))]
   refine Follows.bind (fun cs' _ b hb ↦ ?_) _ _ _ (Follows.sendList_readN cs _)
   obtain ⟨rfl, rfl⟩ := hb
-  have hlimbs : ((announce s ρ).all fun value ↦ decide (value.limb 1 = 0)) = true := by
-    simp [announce, eOfNat_limb_one]
+  have hlimbs : ((announce s ρ).all fun value ↦ decide (value.limb 1 = 0 ∧ value.limb 2 = 0)) =
+      true := by
+    simp [announce, eOfNat_limb_one, eOfNat_limb_two]
   have hmem : s.logMem < 2 ^ 64 := by
     have : s.logMem ≤ 30 := h2
     omega
@@ -144,10 +145,9 @@ noncomputable def oodValue {μ : ℕ} (q : Column μ) (z : List E) : E :=
   ∑ x : Fin (2 ^ μ), eqEval z (boolPoint μ x) * ofK (q.values.getD x 0)
 
 /-- **The honest prover of the commitment's out-of-domain sample** (`readOod`; `ood_sample`,
-`crates/pcs/src/ood.rs`): pass the grind, receive the point `z` of the stack's variables,
+`crates/pcs/src/ood.rs`): receive the point `z` of the stack's variables,
 send the stack's extension there; return the program's claim. -/
 noncomputable def hOod {μ : ℕ} (q : Column μ) : Script StackClaim :=
-  (Script.grindBits Whir.oodGrindingBits).bind fun _ ↦
   (Script.sampleN μ).bind fun z ↦
   (Script.sendE (oodValue q z)).bind fun _ ↦
   .ret (fun x ↦ eqEval z x, oodValue q z)
@@ -159,9 +159,7 @@ theorem follows_readOod {μ : ℕ} (q : Column μ) (cs : Commits) :
       (hOod q) (readOod μ) cs := by
   unfold hOod readOod
   simp only [VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₀ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs)
-  subst h
-  refine Follows.bind (fun cs₁ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ μ)
+  refine Follows.bind (fun cs₁ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs μ)
   obtain ⟨rfl, rfl, hl⟩ := h
   refine Follows.bind (fun cs₂ _ v h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₁)
   obtain ⟨rfl, rfl⟩ := h
@@ -237,7 +235,7 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
   columns the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 195 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (P.table bus) (tablePhaseClaims (verifierLayout prog s) bus) cs
   /-- The Keccak phase, from true claims whose virtual claims are the honest ones, ends in true

@@ -147,7 +147,7 @@ theorem PRow.memPulls_eq {κ : ℕ} (img : MemoryImage κ) (r : PRow)
   rw [PRow.sends, canonSends, List.filter_append, List.map_append, skipSends_memPull,
     sendsOf_memPull, readsOf]
   congr 1
-  have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 2)) r.exps
+  have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 3)) r.exps
     (readAddrs img r.sk.fp r.sk.ins) h
   simp only [PRow.cnt] at *
   rw [this, List.map_zipWith]
@@ -163,7 +163,7 @@ theorem PRow.memPushes_eq {κ : ℕ} (img : MemoryImage κ) (r : PRow)
   rw [PRow.sends, canonSends, List.filter_append, List.map_append, skipSends_memPush,
     sendsOf_memPush, readsOf]
   congr 1
-  have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 2)) r.exps
+  have := mapIdx_eq_zipWith (fun a e ↦ ((a, g ^ e, img.limbsAt a) : K × K × Vector K 3)) r.exps
     (readAddrs img r.sk.fp r.sk.ins) h
   simp only [PRow.cnt] at *
   rw [this, List.map_zipWith]

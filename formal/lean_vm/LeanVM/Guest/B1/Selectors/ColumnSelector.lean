@@ -437,7 +437,7 @@ theorem csPre_noRet (κ : ℕ) : Stmt.noRetList (csPre κ) = true := by
   split
   · rfl
   · show Stmt.noRetList (_ ++ _) = true
-    rw [tb_noRetList_append, tb_noRetList_flatten_range _ _ (csNibT_noRet κ)]; rfl
+    rw [Core.noRetList_append, Core.noRetList_flatten_range _ _ (csNibT_noRet κ)]; rfl
 
 theorem csW_bounds (κ k : ℕ) : 1 ≤ csW κ k ∧ csW κ k ≤ 4 := by
   unfold csW; split <;> omega

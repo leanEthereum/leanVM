@@ -17,6 +17,7 @@ import LeanVM.Guest.Data.ValNames.ring_switch_weight
 import LeanVM.Guest.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # `ring_switch_weight`, placed
@@ -212,8 +213,8 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
       have l2 := loadE (val% «ring_switch_weight» "rs_weight@1~1") (.n (val% «ring_switch_weight» "prod_final")) 0 (mem _ (by simp))
       have m := mulE (val% «ring_switch_weight» "rs_weight@1") (val% «ring_switch_weight» "rs_weight@1~0") (val% «ring_switch_weight» "rs_weight@1~1") (by decide) (by decide) (mem _ (by simp))
       refine ⟨?_, ?_, m, fun h ↦ absurd rfl h⟩
-      · rw [show rswC 0 = val% «ring_switch_weight» "rs_weight@1~0" from rfl, l1, rt_rdAt_of_load (hcsk 0 (by omega))]
-      · rw [show rswP 0 = val% «ring_switch_weight» "rs_weight@1~1" from rfl, l2, rt_rdAt_of_load (hrowH 0 (by omega))]
+      · rw [show rswC 0 = val% «ring_switch_weight» "rs_weight@1~0" from rfl, l1, Digest.rdAt_of_load (hcsk 0 (by omega))]
+      · rw [show rswP 0 = val% «ring_switch_weight» "rs_weight@1~1" from rfl, l2, Digest.rdAt_of_load (hrowH 0 (by omega))]
     · simp only [hk0, ↓reduceIte] at mem
       have l1 := loadE (4 * k + 4) (.n (val% «ring_switch_weight» "c_table")) k (mem _ (by simp))
       have l2 := loadE (4 * k + 5) (.n (val% «ring_switch_weight» "prod_final")) k (mem _ (by simp))
@@ -222,7 +223,7 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
         (.n (4 * k + 6)))) (by simp))) : σ (.n (4 * k + 7)) = σ (.n (4 * k + 3)) +
           σ (.n (4 * k + 6)))
       simp only [rswC, rswP, rswM, hk0, ↓reduceIte]
-      refine ⟨by rw [l1, rt_rdAt_of_load (hcsk k hk)], by rw [l2, rt_rdAt_of_load (hrowH k hk)], m,
+      refine ⟨by rw [l1, Digest.rdAt_of_load (hcsk k hk)], by rw [l2, Digest.rdAt_of_load (hrowH k hk)], m,
         fun _ ↦ ?_⟩
       rw [a, show 4 * (k - 1) + 7 = 4 * k + 3 by omega]
   have hside : ∀ a ∈ rswA, a ∉ ([] : List Atom) → needsSide a = true → a.Holds rd σ ∨ Side rd [] σ a := by

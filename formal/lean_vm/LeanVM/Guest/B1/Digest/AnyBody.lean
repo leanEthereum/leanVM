@@ -43,13 +43,6 @@ theorem an_body : (fn% «child_claim_list_any»).body =
     anPre ++ [.ret [.n (val% «child_claim_list_any» "s11#0"), .n (val% «child_claim_list_any» "s11#0[1]")]] := by
   kernel_rfl
 
-theorem an_params : (fn% «child_claim_list_any»).params =
-    [.n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-      .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "limit_g"),
-      .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "groups"),
-      .n (val% «child_claim_list_any» "rest")] := by
-  kernel_rfl
-
 theorem an_not_loop : coreProgram.loop fn_idx% «child_claim_list_any» = false := by decide +kernel
 
 /-- A dispatch on `rest` whose callees are seventeen. -/

@@ -38,8 +38,8 @@ structure LvPos (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (
   rate : LvRate σ c lvl lv
   lp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
-  P1 : 1 ≤ 128 / lv.depth
-  sq : lv.squeezes = sqCount (128 / lv.depth) lv.queries
+  P1 : 1 ≤ 192 / lv.depth
+  sq : lv.squeezes = sqCount (192 / lv.depth) lv.queries
   sq5 : lv.squeezes * 5 < u128Bound
   q0 : 0 < lv.queries
 
@@ -61,17 +61,25 @@ theorem levelsOk_pos {logN : ℕ} : ∀ (lvl : ℕ) (lvs : List OsLv) (cfg : Lis
   | _, _ :: _ :: _, [], h, _, _ => by simp [LevelsOk] at h
   | _, _ :: _ :: _, [_], h, _, _ => by simp [LevelsOk] at h
 
+/-- The fold rounds keep the level's queries' cells and its `level_rate` values. -/
+theorem osRounds_lp_rts (c : OsCfg) : ∀ (i n : ℕ) (s : OsSt),
+    (osRounds c i n s).2.lp = s.lp ∧ (osRounds c i n s).2.rts = s.rts
+  | _, 0, _ => ⟨rfl, rfl⟩
+  | i, n + 1, s => by
+    obtain ⟨h1, h2⟩ := osRounds_lp_rts c (i + 1) n (osRound c i s).2
+    simp only [osRounds, h1, h2]
+    exact ⟨rfl, rfl⟩
+
 /-- A level's state at its positions keeps the cells and the values its `level_rate` set. -/
 theorem lvPosSt_st (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (Arm.lvPosSt c lvl lv s).lp = (osRates c lvl s).2.lp ∧
       (Arm.lvPosSt c lvl lv s).rts = (osRates c lvl s).2.rts := by
-  obtain ⟨_, _, _, _, _, _, h⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds (osRates c lvl s).2
+  obtain ⟨h1, h2⟩ := osRounds_lp_rts c lv.foldsOff lv.folds (osRates c lvl s).2
   unfold Arm.lvPosSt
   dsimp only
-  rw [h]
   split_ifs
-  · exact ⟨rfl, rfl⟩
-  · exact ⟨rfl, rfl⟩
+  · exact ⟨h1, h2⟩
+  · exact ⟨h1, h2⟩
 
 /-- A level's `level_queries` call receives the cells its `level_rate` set. -/
 theorem osPreQ_lp (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
@@ -116,7 +124,7 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
       List.mem_append_right _ (List.mem_singleton.mpr rfl)))
   have hM := hF.lp _ _ (by simpa using hwt) (by simpa using hS) hc
   obtain ⟨rs, -, -, hm, -⟩ := id hM
-  have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (128 / lv.depth) := by
+  have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (192 / lv.depth) := by
     have := le_sqCount_mul hF.P1 lv.queries
     have := hF.q0
     rw [hF.sq]
@@ -129,10 +137,10 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
     (fun j hj ↦ by simpa using hm j hj)
   rw [osPreQ_lp, ← hlp]
   refine ⟨?_, by simpa using hW⟩
-  intro j hj x bp hx hbp
+  intro j hj bp hbp
   obtain ⟨h1, hlt, bp', hbp', hfr⟩ := hpos j hj
   rw [pow_zero, mul_one] at h1 hbp'
-  refine ⟨_, hlt, loadHolds_unique hx h1, ?_⟩
+  refine ⟨_, hlt, h1, ?_⟩
   rw [loadHolds_unique hbp hbp']
   exact hfr
 

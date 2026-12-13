@@ -4,7 +4,7 @@
 //! cell the body bound it to.
 
 use crate::common::prove_and_verify;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 
 #[test]
 fn inline_call_in_expression_positions() {
@@ -43,7 +43,7 @@ def main():
     let y = f7 * (f3 * (one + f5));
     // heap-store RHS: idx 3 -> 3·5
     let o = f3 * f5;
-    let want = [F128::from(x), F128::from(y + o)];
+    let want = [F192::from(x), F192::from(y + o)];
 
     prove_and_verify(src, &[], want);
 }

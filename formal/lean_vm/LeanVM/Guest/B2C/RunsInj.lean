@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+public import LeanVM.Guest.B1.Common.RunsInj
 public import LeanVM.Guest.B2C.Defs
 
 /-!

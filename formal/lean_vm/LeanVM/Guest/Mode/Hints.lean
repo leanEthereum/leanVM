@@ -72,10 +72,12 @@ end
 
 public section
 
-private theorem ble_eq_decide (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
+/-- `Nat.ble` is the decision of `≤`. -/
+theorem ble_eq_decide (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
   Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq])
 
-private theorem blt_eq_decide (a b : ℕ) : Nat.blt a b = decide (a < b) :=
+/-- `Nat.blt` is the decision of `<`. -/
+theorem blt_eq_decide (a b : ℕ) : Nat.blt a b = decide (a < b) :=
   Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
 
 theorem pcsIncrK_eq (l : List (ℕ × List Hint)) : pcsIncrK l = pcsIncr l := by

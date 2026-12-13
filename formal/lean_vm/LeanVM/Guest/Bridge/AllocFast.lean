@@ -12,6 +12,7 @@ public import LeanVM.Guest.B2C.KernelList
 import Mathlib.Util.CompileInductive
 import Mathlib.Order.Basic
 import Mathlib.Data.Nat.Basic
+import LeanVM.Guest.Mode.Hints
 
 /-!
 # The allocation hints' check by the code's jumps
@@ -207,7 +208,7 @@ kernel's step instantiates only the case it takes. -/
 noncomputable def jumpStep (ins : OffsetInstruction) : (ℕ → List (ℕ × ℕ × ℕ × ℕ)) → ℕ → List (ℕ × ℕ × ℕ × ℕ) :=
   OffsetInstruction.rec (motive := fun _ ↦ (ℕ → List (ℕ × ℕ × ℕ × ℕ)) → ℕ → List (ℕ × ℕ × ℕ × ℕ))
     (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
-    (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
+    (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
     (fun oc od of r i ↦ (i, oc, od, of) :: Exec.natSeq (Nat.succ i) r)
     (fun _ _ _ _ _ _ _ _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) ins
 
@@ -413,12 +414,6 @@ private theorem frameOk_eq_frameOkJ (code : List OffsetInstruction) (a : ℕ) (h
   rw [hj]
   rcases jumpAt (jumpsFrom 0 code) a with _ | ⟨_, oc, od, q⟩ <;> cases allocPtr h <;> rfl
 
-private theorem blt_dec (a b : ℕ) : Nat.blt a b = decide (a < b) :=
-  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
-
-private theorem ble_dec (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
-  Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq])
-
 /-- `bufsJumps` is a test of each listed jump. -/
 theorem bufsJumps_eq (bs : List (ℕ × Prover.Exec.Hint)) (code : List OffsetInstruction) :
     bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
@@ -430,14 +425,14 @@ theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : Lis
   simp only [curCode, curCodeJ, Exec.listSeq_eq, ← nextJump_eq_nextJ]
   have hpend : ∀ (fr : List (ℕ × Prover.Exec.Hint)) off,
       pendIn code fr off = pendJ (fr.map fun q ↦ (nextJump code q.1, q)) off := fun fr off ↦ by
-    simp [pendIn, pendJ, ListK.anyK_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, ListK.anyK_eq, Mode.blt_eq_decide, Mode.ble_eq_decide, List.any_map, Function.comp_def]
   have hb : ∀ bs, bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
     fun bs ↦ bufsJumps_eq bs code
   have hs : ∀ fr, sitesOk X code fr 0 code = (jumpsFrom 0 code).all fun j ↦
       siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.1 j.2.2.2 := fun fr ↦
     scan_eq (fun i _ _ q ↦ siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) i q) (sitesOk X code fr) (fun _ ↦ rfl)
       (fun i ins rest ↦ by
-        cases ins <;> simp [sitesOk, siteJ, ble_dec, List.any_map, List.filter_map, Function.comp_def]) 0 code
+        cases ins <;> simp [sitesOk, siteJ, Mode.ble_eq_decide, List.any_map, List.filter_map, Function.comp_def]) 0 code
   have ht : ∀ fr, targetsOk X code fr code = (jumpsFrom 0 code).all fun j ↦
       targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.2.2.1 := fun fr ↦
     scan_eq (fun _ _ od _ ↦ targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) od) (fun _ l ↦ targetsOk X code fr l)
@@ -458,7 +453,7 @@ theorem curBody_of_fast {P : B2C.Plumb} {body : List Stmt} {code : List OffsetIn
   simp only [curBody, curBodyJ, Exec.listSeq_eq, ← nextJump_eq_nextJ, List.isEmpty_map]
   have hpend : ∀ off, pendIn code ((allocHints d).filter fun q ↦ isFrame X q.2) off =
       pendJ (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) off := fun off ↦ by
-    simp [pendIn, pendJ, ListK.anyK_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, ListK.anyK_eq, Mode.blt_eq_decide, Mode.ble_eq_decide, List.any_map, Function.comp_def]
   have : armTgtsOk X P code ((allocHints d).filter fun q ↦ isFrame X q.2) =
       armTgtsJ X P (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) := by
     funext x n
@@ -561,7 +556,7 @@ theorem pendJ_eq_mask : ∀ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off :
     simp only [pendJ, ListK.anyK_eq, List.any_cons, ih, pendMask, List.foldr_cons, Nat.testBit_or,
       Nat.testBit_shiftLeft, Nat.testBit_two_pow_sub_one, Bool.or_comm]
     congr 1
-    simp only [blt_dec, ble_dec, ← Bool.decide_and, decide_eq_decide]
+    simp only [Mode.blt_eq_decide, Mode.ble_eq_decide, ← Bool.decide_and, decide_eq_decide]
     omega
 
 private theorem jumpMasks_spec (i : ℕ) : ∀ frJ : List (ℕ × ℕ × Prover.Exec.Hint),
@@ -595,7 +590,7 @@ theorem frAt_eq (i q : ℕ) : frAt i q = fun r ↦ allocPtr r.2.2 == some q && N
 
 theorem siteM_eq (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) : siteM X frJ (jumpMasks frJ).2 = siteJ X frJ := by
   funext i q
-  simp only [siteM, siteJ, (jumpMasks_spec i frJ).2, ble_dec, frAt_eq]
+  simp only [siteM, siteJ, (jumpMasks_spec i frJ).2, Mode.ble_eq_decide, frAt_eq]
   congr 1
   by_cases h : 2 ≤ (frJ.filter fun r ↦ Nat.beq r.1 i).length <;> simp [h] <;> omega
 

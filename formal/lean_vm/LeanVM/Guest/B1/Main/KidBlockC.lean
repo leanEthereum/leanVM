@@ -98,13 +98,13 @@ private theorem load_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ 
   rcases hg with h | h
   · exact absurd h hS
   · show LoadHolds rd (σ p) o (σ d)
-    rw [h, rdAt_of_load hv]; exact hv
+    rw [h, Digest.rdAt_of_load hv]; exact hv
 
 private theorem touch_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {t p : V} {v : E}
     (hg : Good rd S w σ (.touch t p)) (hv : LoadHolds rd (σ p) 0 v) : (Atom.touch t p).Holds rd σ := by
   have h : σ t = rdAt rd (σ p) 0 := hg
   show LoadHolds rd (σ p) 0 (σ t)
-  rw [h, rdAt_of_load hv]; exact hv
+  rw [h, Digest.rdAt_of_load hv]; exact hv
 
 /-- The oracle of `main_loop4`'s block. -/
 def l5W (ex es : ℕ) (cx0 cx1 cs0 cs1 p0 p1 : E) (j : ℕ) : E :=
@@ -183,7 +183,7 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   obtain ⟨-, -, hgs⟩ := ev_spec rd w l5Body args hchk
   rw [show args.length = 14 from rfl, show l5Body = l5Pre ++ [l5Tail, .ret []] from rfl, hst] at hgs
   have hg : ∀ a ∈ atomsIn l5Pre, Good rd l5S w σ a := fun a ha =>
-    hgs (.atom a) (List.mem_append_left _ (Da.atom_mem_of_atomsIn ha))
+    hgs (.atom a) (List.mem_append_left _ (Digest.atom_mem_of_atomsIn ha))
   have par : ∀ i < (val% «main_loop4» "base~0"), σ (.n i) = args.getD i 0 := fun i hi =>
     ev_params rd w (l := args) hchk (by simpa [hargs] using hi)
   have hmem : ∀ a : Atom, decide (a ∈ atomsIn l5Pre) = true → Good rd l5S w σ a :=
@@ -199,7 +199,7 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     rw [mul' (d := (val% «main_loop4» "base~0")) (x := (val% «main_loop4» "written")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel), p2, e0]
   have hS17 : Atom.load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 ∉ l5S := by decide
   have v17 : σ (.n (val% «main_loop4» "base")) = base := by
-    rw [good_load hS17 (hmem _ (by decide +kernel)), v16, rdAt_of_load hbase]
+    rw [good_load hS17 (hmem _ (by decide +kernel)), v16, Digest.rdAt_of_load hbase]
   have hmeta := hmem (.hint (.witness "child_meta" (.stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]))) (by decide +kernel)
   have v18 : σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ ex := hmeta (.n (val% «main_loop4» "child_meta[0]")) (by simp)
   have v19 : σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es := hmeta (.n (val% «main_loop4» "child_meta[1]")) (by simp)
@@ -245,9 +245,9 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have hS42 : Atom.load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0 ∉ l5S := by decide
   have hS43 : Atom.load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1 ∉ l5S := by decide
   have v42 : σ (.n (val% «main_loop4» "pi_0~2")) = d0 := by
-    rw [good_load hS42 (hmem _ (by decide +kernel)), v41, rdAt_of_load hda0]
+    rw [good_load hS42 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda0]
   have v43 : σ (.n (val% «main_loop4» "pi_0~3")) = d1 := by
-    rw [good_load hS43 (hmem _ (by decide +kernel)), v41, rdAt_of_load hda1]
+    rw [good_load hS43 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda1]
   -- the atoms but the stores, then the stores
   have hat : ∀ a ∈ atomsIn l5Pre, a.Holds rd σ := by
     refine atoms_holds_stores (S := l5S) (w := w) hg

@@ -16,8 +16,8 @@ import Mathlib.Tactic.Ring
 # Exact on every valid path
 
 `PathExactFn fn`: every path of `fn`'s body holding on a memory is exact on it. It holds of a body whose computed hints
-are pinned by the next atom but a list of sites, each exact on every path that holds (`pathExact_of_sites`), as a
-`bits` hint whose words are its word's bits (`bits_exact_of_eq`).
+are pinned by the next atom (`pathExact_of_sites`), but a list of
+sites, each exact on every path that holds, as a `bits` hint whose words are its word's bits (`bits_exact_of_eq`).
 
 `ExactOk`: the least set holding the functions exact for free (`exactFree`) and every function whose body is
 `PathExactFn` and whose callees are itself or in the set. It is call-closed with exact paths
@@ -102,7 +102,7 @@ theorem bits_exact_of_sum {rd : Reader} {σ : Val} {v : V} {nbits : ℕ} {ds : L
       rw [Nat.zero_add, coordBasis_of_lt (by omega), gen_pow_eq_eOfNat (by omega)]
   obtain ⟨N, hN, hxv, hbits⟩ := bits_of_reconstruct hb hx
   have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by decide) hn)
-  rw [Nat.pow_zero, Nat.one_mul, eOfNat128_of_lt hN64] at hxv
+  rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hN64] at hxv
   exact bits_exact_of_eq hN64 hxv (by
     rw [hds]; exact List.map_congr_left fun j hj => hbits j (List.mem_range.mp hj))
 

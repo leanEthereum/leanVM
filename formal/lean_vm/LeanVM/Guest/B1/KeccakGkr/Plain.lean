@@ -22,11 +22,11 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # `keccak_plain_rounds`
 
-`keccak_plain_rounds(fs0, cursor, value, point, tabs, n)`: its specializations `__L6` and `__L4`
-run `n` rounds, each `c₀`, `c₂` read and packed by `fs_next`, one permutation (a grind of `0`
-bits, the first from the five words loaded through `fs0`), the challenge stored at `point[i]` and
-the claim `c₀ + c·((claim + c₂) + c·c₂)`, and return a pointer to the last state, the cursor
-`·g^(2n)` and the claim. `vc` computes each body's condition; `PlRounds` is that condition, which
+`keccak_plain_rounds(fs0, cursor, value, point, n)`: its specializations `__L6` and `__L4` run
+`n` rounds, each `c₀`, `c₂` read and packed by `fs_next`, one permutation (the first from the five
+words loaded through `fs0`), the challenge `c` stored at `point[i]` and the claim
+`c₀ + c·((claim + c₂) + c·c₂)`, and return a pointer to the last state, the cursor `·g^(2n)` and
+the claim. `vc` computes each body's condition; `PlRounds` is that condition, which
 the kernel compares with the computed one (`kernel_rfl`), and `plRounds_some_iff` its meaning
 (`plainRun`) after the first round, by induction on the rounds.
 -/
@@ -46,18 +46,20 @@ def PlRounds (rd : Reader) (fs0 cur point : E) (k : E → E → Prop) :
   | _, 0, v, some S => RetRun rd S fun x ↦ k x v
   | _, 0, _, none => False
   | i, n + 1, v, st =>
-    ∃ c0, LoadHolds rd cur (2 * i) c0 ∧ ∃ c2, LoadHolds rd cur (2 * i + 1) c2 ∧
-      PermFrom rd fs0 (tagRate [(c0, dsObserve), (c2, dsObserve)]) st fun S ↦
-        LoadHolds rd point i (cellsOfState S false 0) ∧
+    ∃ c0, LoadHolds rd cur (2 * i) c0 ∧ ∃ l0, IsInK l0 ∧ IsInK l0 ∧
+      ∃ c2, LoadHolds rd cur (2 * i + 1) c2 ∧ ∃ l2, IsInK l2 ∧ IsInK l2 ∧
+      PermFrom rd fs0 (scalarRate [c0, c2] [l0, l2] 1 ++ List.replicate 4 0) st fun S ↦
+        LoadHolds rd point i (cellsOfState S false 0 + y * y * cellsOfState S false 1) ∧
         PlRounds rd fs0 cur point k (i + 1) n
-          (c0 + cellsOfState S false 0 * ((v + c2) + cellsOfState S false 0 * c2)) (some S)
+          (c0 + (cellsOfState S false 0 + y * y * cellsOfState S false 1) *
+            ((v + c2) + (cellsOfState S false 0 + y * y * cellsOfState S false 1) * c2)) (some S)
 
 /-- A round of `plainRun` from a sponge with nothing waiting: the permutation of its two words, its
-challenge the cell `0`. -/
+challenge `cell₀ + y²·cell₁`. -/
 theorem plainRun_cons_eq (S0 : KeccakState) (c0 c2 : E) (rest : List (E × E)) (v : E) :
     plainRun ((c0, c2) :: rest) v ⟨S0, []⟩ =
       let P := (⟨S0, [(c0, dsObserve), (c2, dsObserve)]⟩ : Fs).perm
-      let r := cellsOfState P false 0
+      let r := cellsOfState P false 0 + y * y * cellsOfState P false 1
       let res := plainRun rest (c0 + r * ((v + c2) + r * c2)) ⟨P, []⟩
       (r :: res.1, res.2.1, res.2.2) := by
   have h : ((⟨S0, []⟩ : Fs).absorb c0 dsObserve).absorb c2 dsObserve =
@@ -65,7 +67,7 @@ theorem plainRun_cons_eq (S0 : KeccakState) (c0 c2 : E) (rest : List (E × E)) (
     rw [absorb_short S0 [] (by simp) _ dsObserve, absorb_short S0 _ (by simp) _ dsObserve]
     rfl
   rw [plainRun, h]
-  simp only [Fs.squeeze, cellsOfState_zero]
+  simp only [Fs.squeeze, Keccak.challengeOf_cells]
 
 /-- **`PlRounds` from a state is `plainRun`**: `n` rounds from round `i`, their words read from
 `cur[2i]`, their challenges stored from `point[i]`. -/
@@ -86,10 +88,10 @@ theorem plRounds_some_iff (rd : Reader) (fs0 cur point : E) (k : E → E → Pro
       exact h
   | n + 1, i, v, S => by
     have h2 : 2 * i + 1 + 1 = 2 * (i + 1) := by omega
-    rw [PlRounds]
+    rw [PlRounds, packedPair_iff]
     constructor
     · rintro ⟨c0, h0, c2, h2', hp⟩
-      rw [permFrom_iff (pend := [(c0, dsObserve), (c2, dsObserve)]) (by simp), startOf_some] at hp
+      rw [permFrom_iff (pend := [(c0, 1), (c2, 1)]) (by simp), startOf_some] at hp
       obtain ⟨hpt, hrest⟩ := hp
       obtain ⟨rounds, hl, hm, hp', hr⟩ := (plRounds_some_iff rd fs0 cur point k n (i + 1) _ _).mp hrest
       refine ⟨(c0, c2) :: rounds, by simp [hl], ?_, ?_, ?_⟩
@@ -105,30 +107,30 @@ theorem plRounds_some_iff (rd : Reader) (fs0 cur point : E) (k : E → E → Pro
       simp only [plainRun_cons_eq] at hp' hr
       obtain ⟨hpt, hp'⟩ := readsAt_cons_pow.mp hp'
       refine ⟨c0, hm.1, c2, hm.2.1, ?_⟩
-      rw [permFrom_iff (pend := [(c0, dsObserve), (c2, dsObserve)]) (by simp), startOf_some]
+      rw [permFrom_iff (pend := [(c0, 1), (c2, 1)]) (by simp), startOf_some]
       exact ⟨hpt, (plRounds_some_iff rd fs0 cur point k n (i + 1) _ _).mpr
         ⟨rounds, by simpa using hl, hm.2.2, hp', hr⟩⟩
 
 /-- A specialization's condition as `PlRounds` is its meaning. -/
 theorem plain_iff (n : ℕ) (hn : 2 * (n + 1) < 64) (rd : Reader) (rets : List E)
-    {fs0 cur value point tabs : E} {C : Prop}
+    {fs0 cur value point : E} {C : Prop}
     (h : C ↔ PlRounds rd fs0 cur point (fun x v ↦ [x, cur * word (2 ^ (2 * (n + 1))) 0, v] = rets) 0 (n + 1)
       value none) :
-    C ↔ MeaningPlainRounds (n + 1) rd [fs0, cur, value, point, tabs] rets := by
-  rw [h, PlRounds, MeaningPlainRounds, word_two_pow hn]
+    C ↔ MeaningPlainRounds (n + 1) rd [fs0, cur, value, point] rets := by
+  rw [h, PlRounds, packedPair_iff, MeaningPlainRounds, word_two_pow hn]
   constructor
   · rintro ⟨c0, h0, c2, h2, hp⟩
-    rw [permFrom_iff (pend := [(c0, dsObserve), (c2, dsObserve)]) (by simp)] at hp
+    rw [permFrom_iff (pend := [(c0, 1), (c2, 1)]) (by simp)] at hp
     obtain ⟨ws, hw, hpt, hrest⟩ := hp
     obtain ⟨rounds, hl, hm, hp', hr⟩ := (plRounds_some_iff rd fs0 cur point _ n 1 _ _).mp hrest
     obtain ⟨p, hs, hr⟩ := retRun_iff.mp hr
     refine ⟨(c0, c2) :: rounds, by simp [hl], ?_, ws, hw, ?_, p, ?_, ?_⟩
     · rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, ← mul_one cur,
         ← pow_zero gen, readsAt_two_pow]
-      exact ⟨by simpa using h0, by simpa using h2, by simpa using hm⟩
+      exact ⟨by simpa [dsObserve] using h0, by simpa [dsObserve] using h2, by simpa [dsObserve] using hm⟩
     · simp only [Fs.ofWords, plainRun_cons_eq]
       rw [← mul_one point, ← pow_zero gen, readsAt_cons_pow]
-      exact ⟨by simpa using hpt, by simpa using hp'⟩
+      exact ⟨by simpa [dsObserve] using hpt, by simpa [dsObserve] using hp'⟩
     · simp only [Fs.ofWords, plainRun_cons_eq]
       exact hs
     · simp only [Fs.ofWords, plainRun_cons_eq]
@@ -139,10 +141,10 @@ theorem plain_iff (n : ℕ) (hn : 2 * (n + 1) < 64) (rd : Reader) (rets : List E
       ← pow_zero gen, readsAt_two_pow] at hm
     simp only [Fs.ofWords, plainRun_cons_eq] at hp' hs hr
     rw [← mul_one point, ← pow_zero gen, readsAt_cons_pow] at hp'
-    refine ⟨c0, by simpa using hm.1, c2, by simpa using hm.2.1, ?_⟩
-    rw [permFrom_iff (pend := [(c0, dsObserve), (c2, dsObserve)]) (by simp)]
-    refine ⟨ws, hw, by simpa using hp'.1, (plRounds_some_iff rd fs0 cur point _ n 1 _ _).mpr
-      ⟨rounds, by simpa using hl, by simpa using hm.2.2, by simpa using hp'.2,
+    refine ⟨c0, by simpa [dsObserve] using hm.1, c2, by simpa [dsObserve] using hm.2.1, ?_⟩
+    rw [permFrom_iff (pend := [(c0, 1), (c2, 1)]) (by simp)]
+    refine ⟨ws, hw, by simpa [dsObserve] using hp'.1, (plRounds_some_iff rd fs0 cur point _ n 1 _ _).mpr
+      ⟨rounds, by simpa [dsObserve] using hl, by simpa [dsObserve] using hm.2.2, by simpa [dsObserve] using hp'.2,
         retRun_iff.mpr ⟨p, hs, hr.symm⟩⟩⟩
 
 /-- **`keccak_plain_rounds__L6` is its meaning**, in every program that finds it. -/
@@ -151,8 +153,8 @@ theorem plain6_holdsP (P : Program)
     (rd : Reader) (args rets : List E) :
     P.Rel rd fn_idx% «keccak_plain_rounds__L6» args rets ↔ MeaningPlainRounds 6 rd args rets := by
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«keccak_plain_rounds__L6».core))]
-  rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨tabs, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one] <;>
+  rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq] <;>
     first | exact plain_iff 5 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- **`keccak_plain_rounds__L4` is its meaning**, in every program that finds it. -/
@@ -161,8 +163,8 @@ theorem plain4_holdsP (P : Program)
     (rd : Reader) (args rets : List E) :
     P.Rel rd fn_idx% «keccak_plain_rounds__L4» args rets ↔ MeaningPlainRounds 4 rd args rets := by
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«keccak_plain_rounds__L4».core))]
-  rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨tabs, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one] <;>
+  rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨value, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+    vc [word_zero, word_one, word_y_sq] <;>
     first | exact plain_iff 3 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- **`keccak_plain_rounds`' specializations are their meanings**, in every program that finds

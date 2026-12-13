@@ -30,17 +30,19 @@ public import LeanVM.Guest.B1.Place.OsKidsB
 public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Fs.SqueezePointC
-public import LeanVM.Guest.B1.Fs.TailRoundC
+public import LeanVM.Guest.B1.Fs.PlainRoundC
 public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Place.KidsDemT
+import LeanVM.Guest.B1.Bits.GrindPlaced
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Whir.CHonCall
 
 /-!
 # The callees of an arm, by kind
 
 * `CompleteAtDTBR.withTotal`: a callee's tree within its name's bound;
 * the Fiat-Shamir callees placed with their runs, no demand (`om_completeAtDem`, `spf_completeAtDem`,
-  `otr_completeAtDem`);
+  `pr_completeAtDem`, the last through a sponge pointer naming only its capacity cells);
 * `OsKidK`, `osKidKs`: the body's calls' kinds in body order, each at its index (`osKidKs_ix`); `osKV`: a call's values
   (`osCVA`'s entry); `osKidD`, `osKidDs`: the calls with demands, `KidOk` each one's completeness;
 * `ArmKidHyps`: what the arm's lift takes of its callees and caller.
@@ -69,13 +71,6 @@ theorem CompleteAtDTBR.withTotal {κ : ℕ} {f : FnId} {Lin : Layout} {args : Li
 
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
-
-/-- A run held at `p` reads its state's cells. -/
-theorem readsCells_of_runHeld {rd : Reader} {p : E} {S : KeccakState} (h : Whir.RunHeld rd p S) :
-    ReadsAt rd p (cellsList S) := fun k hk => by
-  have hk' : k < 13 := by simpa [cellsList] using hk
-  have := h k hk'
-  interval_cases k <;> exact this
 
 /-- A straight leaf's one frame run fits its frame. -/
 theorem runLeafOk_fit {f : FnId} {spec : List (ℕ × ℕ)} {P R D j m : ℕ} (hok : RunLeafOk f spec P R D j m)
@@ -134,13 +129,6 @@ theorem completeAtDem_of_runLeafOk {f : FnId} {spec : List (ℕ × ℕ)} {P R D 
   exact h
 
 
-private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
-    ReadsAt rd p xs ∧ LoadHolds rd p xs.length x := by
-  refine ⟨fun k hk => ?_, ?_⟩
-  · have := h k (by simp; omega)
-    rwa [List.getElem_append_left hk] at this
-  · simpa using h xs.length (by simp)
-
 private theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
   | 0, _ => rfl
   | n + 1, s => by simp only [Fs.squeezeN, List.length_cons, squeezeN_length n]
@@ -152,8 +140,8 @@ theorem om_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn 
     (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd cu (xs ++ [nn]) ∧ ReadsAt rd out xs) :
     CompleteAtDem fs cert κ (omName (n, 1)) Lin [t, cu, out]
-      (RunOutAt cert (omName (n, 1)) (omRunP n - 15) (omState ⟨S, []⟩ xs (some nn))
-        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powCell (omState ⟨S, []⟩ xs (some nn))]
+      (RunOutAt cert (omName (n, 1)) (omRunP n - 22) (omState ⟨S, []⟩ xs (some nn))
+        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powLane (omState ⟨S, []⟩ xs (some nn))]
         [cu * gen ^ (n + 1)])
       (fun _ _ => True) (fs (omName (n, 1))) := by
   have hsim := (sim_ofWords S).omState xs (some nn)
@@ -163,15 +151,15 @@ theorem om_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn 
     rcases hq with rfl | rfl | rfl
     · exact ⟨xs ++ [nn], by simp [hl], fun rd hl hm => (hM fp rd hl hm).2.1⟩
     · exact ⟨xs, hl, fun rd hl hm => (hM fp rd hl hm).2.2⟩
-    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => Whir.RunHeld.readsAt (hM fp rd hl hm).1⟩
   · obtain ⟨hrun, hcu, hout⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
     refine (opening_message_holds (n, 1) hn rd _ _).mpr ?_
     obtain ⟨hcur, hnn⟩ := readsAt_append_one hcu
     simp only [MeaningOpeningMessage, ↓reduceIte]
     refine ⟨xs, hl, hcur, hout, nn, fun _ => hl ▸ hnn, capOf S,
-      (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+      (ptrAt_of_reads (Whir.RunHeld.readsAt hrun)).capAt, ?_⟩
     rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+    exact ⟨_, stateAt_of_readsAt (hm _ (List.mem_cons_self ..)), rfl⟩
 
 /-- **`squeeze_point_from__L{n}` placed with its run, no demand**: through the run of `S` at `t`, the point at `p`
 holding `z` and the `n - 1` squeezes from `S`, on every memory holding its words. -/
@@ -180,55 +168,96 @@ theorem spf_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn
     (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
     CompleteAtDem fs cert κ (spfName n) Lin [t, z, p]
-      (RunOutAt cert (spfName n) (13 * (n - 1)) ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state [] [])
+      (RunOutAt cert (spfName n) (16 * (n - 2) + 13) ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state [] [])
       (fun _ _ => True) (fs (spfName n)) := by
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hn
   rw [List.mem_range] at hi
   have hsq := (sim_ofWords S).squeezeN_succ (i + 4)
   rw [show i + 6 - 1 = i + 4 + 1 by omega] at hM ⊢
+  rw [show i + 6 - 2 = i + 4 by omega]
   refine completeAtDem_of_runLeafOk (spf_ok i hi) hfit κ (by simp [cellsList]) (fun fp q hq => ?_)
     (fun fp rd hl' hm => ?_)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact ⟨_, by simp [squeezeN_length], fun rd hl hm => (hM fp rd hl hm).2⟩
-    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => Whir.RunHeld.readsAt (hM fp rd hl hm).1⟩
   · obtain ⟨hrun, hpt⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
     refine (squeeze_point_from_holds (i + 6) hn rd _ _).mpr ?_
     simp only [MeaningSqueezePointFrom]
     rw [show i + 6 - 1 = i + 4 + 1 by omega]
-    refine ⟨capOf S, (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+    refine ⟨capOf S, (ptrAt_of_reads (Whir.RunHeld.readsAt hrun)).capAt, ?_⟩
     rw [hsq]
-    exact ⟨hpt, _, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+    exact ⟨hpt, _, stateAt_of_readsAt (hm _ (List.mem_cons_self ..)), rfl⟩
 
-/-- `opening_tail_round` is a straight leaf loading the cursor's two words and the input run, returning the run of
-its permutation first. -/
-theorem otr_ok : RunLeafOk fn_idx% «opening_tail_round» [(1, 2), (0, 13)] 33 20 34 0 13 :=
-  runLeafOk_of find_opening_tail_round (by decide +kernel)
+/-- The squeeze after a round's two words. -/
+abbrev prSq (S : KeccakState) (c0 c2 : E) : E × Fs := ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze
 
-/-- **`opening_tail_round` placed with its run, no demand**: through the run of `S` at `t`, the round's words `c0`,
-`c2` at the cursor `p`, on every memory holding its words. -/
-theorem otr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState) (c0 c2 t p cl x : E)
+/-- **`plain_round` placed with its run, no demand**: through the sponge pointer `t` naming `S` (its capacity cells
+only), the round's words `c0`, `c2` at the cursor `p`, on every memory holding its words. -/
+theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState) (c0 c2 t p cl : E)
     (Lin : ℕ → Layout)
-    (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) → Whir.RunHeld rd t S ∧ ReadsAt rd p [c0, c2]) :
-    CompleteAtDem fs cert κ fn_idx% «opening_tail_round» Lin [t, p, cl, x]
-      (RunOutAt cert fn_idx% «opening_tail_round» 20 ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state []
-        [p * gen ^ 2, c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (cl + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2),
-          ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1])
-      (fun _ _ => True) (fs fn_idx% «opening_tail_round») := by
+    (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) → PtrAt rd t S ∧ ReadsAt rd p [c0, c2]) :
+    CompleteAtDem fs cert κ fn_idx% «plain_round» Lin [t, p, cl]
+      (RunOutAt cert fn_idx% «plain_round» 31 (prSq S c0 c2).2.state []
+        [p * gen ^ 2, c0 + (prSq S c0 c2).1 * (cl + (1 + (prSq S c0 c2).1) * c2), (prSq S c0 c2).1])
+      (fun _ _ => True) (fs fn_idx% «plain_round») := by
+  have hf := hfit _ _ find_plain_round _ _ _ pr_frame
+  simp only [List.length_cons, List.length_nil] at hf
   have hsim := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
-  refine completeAtDem_of_runLeafOk otr_ok hfit κ (by simp [cellsList]) (fun fp q hq => ?_)
-    (fun fp rd hl' hm => ?_)
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl
-    · exact ⟨[c0, c2], rfl, fun rd hl hm => (hM fp rd hl hm).2⟩
-    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
-  · obtain ⟨hrun, hpt⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
-    refine (opening_tail_round_holds rd _ _).mpr ?_
-    simp only [MeaningOpeningTailRound]
-    refine ⟨c0, c2, hpt, capOf S, (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+  intro fp
+  refine ⟨fs fn_idx% «plain_round», [], _, _, [], le_rfl, ⟨rfl, rfl, rfl⟩, fun q hq ↦ ?_,
+    by rw [List.append_nil]; exact List.pairwise_singleton _ _, fun rd hl hL ↦ ?_⟩
+  · simp only [List.append_nil, List.mem_singleton] at hq
+    subst hq
+    simp only [cellsList, List.length_cons, List.length_nil]
+    omega
+  have hL' : MemL rd ([(fp + cert fn_idx% «plain_round» (.n 31), cellsList (prSq S c0 c2).2.state)] ++ Lin fp) := by
+    simpa using hL
+  rw [region_or_nil]
+  refine relAtInT_of_runLeafAt find_plain_round pr_straight rfl κ fp (fun i hi ↦ ?_)
+    (fun rd' hl' hm ↦ ⟨?_, fun σ hp hr has ↦ ⟨fun q hq ↦ ?_, fun A hA ↦ ?_⟩⟩) rd hl hL'
+  · obtain ⟨q, hq, h1, h2⟩ := hi
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [pr_runs]
+    exact ⟨_, List.mem_singleton_self _, h1, by simpa [cellsList] using h2⟩
+  · obtain ⟨hpt, hcu⟩ := hM fp rd' hl' fun q hq ↦ hm q (List.mem_cons_of_mem _ hq)
+    refine (plain_round_holds rd' _ _).mpr ?_
+    simp only [MeaningPlainRound]
+    refine ⟨c0, c2, hcu, capOf S, hpt.capAt, ?_⟩
     rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+    exact ⟨_, stateAt_of_readsAt (hm (_, _) (List.mem_cons_self ..)), rfl⟩
+  · rw [pr_params] at hp
+    simp only [List.map_cons, List.map_nil, List.nil_append, List.cons.injEq] at hp hr
+    have hc : σ (.n 48) = σ (.n 47) := has _ (List.mem_of_getElem? pr_copy)
+    rw [pr_addrs, List.mem_singleton] at hq
+    subst hq
+    show σ (.n 47) = _
+    rw [← hc]
+    exact hr.1
+  · rw [pr_params] at hp
+    simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp
+    have hm' : MemL rd' (Lin fp) := fun q hq ↦ hm q (List.mem_cons_of_mem _ hq)
+    have hreg : ∀ (x : E) (o : ℕ) (v : E), (∀ rd, LowDef κ rd → MemL rd (Lin fp) → LoadHolds rd x o v) →
+        ∃ i, x.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL (Lin fp) i :=
+      fun x o v h ↦ forced_load_region hl' hm' h
+    rw [pr_loads, hp.1, hp.2.1] at hA
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hA
+    rcases hA with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · obtain ⟨i, hi, hr⟩ := hreg p 0 c0 fun rd hl hm ↦ (hM fp rd hl hm).2 0 (by simp)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg p 1 c2 fun rd hl hm ↦ (hM fp rd hl hm).2 1 (by simp)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 0) _ fun rd hl hm ↦ (hM fp rd hl hm).1 0 (by omega)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 1) _ fun rd hl hm ↦ (hM fp rd hl hm).1 1 (by omega)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 2) _ fun rd hl hm ↦ (hM fp rd hl hm).1 2 (by omega)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 3) _ fun rd hl hm ↦ (hM fp rd hl hm).1 3 (by omega)
+      exact ⟨i, hi, hr⟩
+    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 4) _ fun rd hl hm ↦ (hM fp rd hl hm).1 4 (by omega)
+      exact ⟨i, hi, hr⟩
 
 end
 end LeanVM.Guest.B1
@@ -284,7 +313,7 @@ def runsS (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (D : ℕ �
     (osLvA c l).depth (osLvA c l).capDepth (D l).S (sqSample (D l).w0 (D l).S) p
 
 theorem winPtrsA_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (l p : ℕ) :
-    (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (128 / (osLvA c l).depth) := by
+    (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (192 / (osLvA c l).depth) := by
   simp only [winPtrsA, sqWinPtrs, List.length_map, List.length_range]
   rfl
 
@@ -294,7 +323,7 @@ theorem winW_eq (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 
 
 /-- Query `k`'s windows' pointer, `qWins` past its position. -/
 theorem regionL_winW {c : OsCfg} {b0 l p k : ℕ}
-    (hk : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth)) :
+    (hk : k < (osLvA c l).squeezes * (192 / (osLvA c l).depth)) :
     RegionL (winW fs cert c b0 l p) (baseA c b0 osIxQposA + (osLvA c l).posOff + (qWins + k)) := by
   rw [winW_eq]
   refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
@@ -348,8 +377,8 @@ theorem osRows_eq (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
 
 /-- A query's position's word in the queries' cells. -/
 theorem osPos_word (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
-    (hqS : (osLvA c l).queries ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth))
-    (hper : 0 < 128 / (osLvA c l).depth) {k : ℕ} (hk : k < (osLvA c l).queries) :
+    (hqS : (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth))
+    (hper : 0 < 192 / (osLvA c l).depth) {k : ℕ} (hk : k < (osLvA c l).queries) :
     (osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0 = eOfNat (H.qs l k) := by
   have hper' : 0 < osPerA c l := hper
   have hj : k / osPerA c l < (osLvA c l).squeezes :=
@@ -397,9 +426,8 @@ queries' cells end with, the final level's folds the final polynomial's values. 
 theorem osLq_static (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
     (hpd : (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth) :
     LqStatic (oqSA c l) (osLvA c l).capDepth (osLvA c l).queries
-      (if l = c.yrLevel then (osLvA c l).logCols else 0)
-      (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0) (if l = c.yrLevel then c.yrLog + 1 else 0)
-      (if l = c.yrLevel then 1 else 0) (H.rounds l) (H.hsv l) (H.qs l)
+      (if l = c.yrLevel then (osLvA c l).logCols else 0) (if l = c.yrLevel then 1 else 0) (H.alphas l) (H.hsv l)
+      (H.qs l)
       (fun k ↦ (osOwnA H.own osIxQposA).getD (qMark + (osLvA c l).posOff + k) 0)
       (fun k ↦ (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0)
       (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l) := by
@@ -436,14 +464,15 @@ end Honest
 
 /-! ## The callees with demands -/
 
-/-- The kinds of the body's calls: the head's two `assert_small_g_power`; per level `opening_message`,
-`squeeze_point_from` (non-final), `level_positions`, `is_zero` of `λ` (non-final), `level_queries`; the closing rounds;
-the finish's `fold_final_msg`, the basis rows' `is_zero`, per non-final level `level_residual`, `is_zero` and
-`level_residual_slow`. -/
+/-- The kinds of the body's calls: the head's two `assert_small_g_power`; per level its rounds' `plain_round`, then
+`squeeze_point_from` (non-final) or `opening_message` (final), `level_positions`, `is_zero` of `λ` (non-final),
+`level_queries`; the closing rounds; the finish's `fold_final_msg`, the basis rows' `is_zero`, per non-final level
+`level_residual`, `is_zero` and `level_residual_slow`. -/
 inductive OsKidK where
   | asg (i : ℕ)
-  | om (l : ℕ)
+  | rnd (l j : ℕ)
   | spf (l : ℕ)
+  | om (l : ℕ)
   | lp (l : ℕ)
   | izl (l : ℕ)
   | lq (l : ℕ)
@@ -454,20 +483,27 @@ inductive OsKidK where
   | izr (l : ℕ)
   | slow (l : ℕ)
 
+/-- Level `l`'s calls' kinds, in body order. -/
+def osLvKs (c : OsCfg) (l : ℕ) : List OsKidK :=
+  (List.range (osLvA c l).folds).map (.rnd l) ++
+    if l = c.yrLevel then [.om l, .lp l, .lq l] else [.spf l, .lp l, .izl l, .lq l]
+
 /-- **The body's calls' kinds, in body order.** -/
 def osKidKs (c : OsCfg) : List OsKidK :=
-  [.asg 0, .asg 1] ++ (List.range c.levels.length).flatMap (fun l ↦
-      if l = c.yrLevel then [.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l]) ++
+  [.asg 0, .asg 1] ++ (List.range c.levels.length).flatMap (osLvKs c) ++
     (List.range c.yrLog).map .otr ++ [.ffm] ++ (List.range c.yrLevel).map .izb ++
     (List.range c.yrLevel).flatMap fun l ↦ [.res l, .izr l, .slow l]
 
 /-- The index of level `l`'s first call. -/
 def osLvIx (c : OsCfg) : ℕ → ℕ
   | 0 => 2
-  | l + 1 => osLvIx c l + if l = c.yrLevel then 3 else 5
+  | l + 1 => osLvIx c l + (osLvA c l).folds + if l = c.yrLevel then 3 else 4
+
+/-- The index of level `l`'s first call after its rounds. -/
+def osMsgIx (c : OsCfg) (l : ℕ) : ℕ := osLvIx c l + (osLvA c l).folds
 
 /-- The index of level `l`'s `level_positions` call. -/
-def osLpIx (c : OsCfg) (l : ℕ) : ℕ := osLvIx c l + if l = c.yrLevel then 1 else 2
+def osLpIx (c : OsCfg) (l : ℕ) : ℕ := osMsgIx c l + 1
 
 /-- The index of the first closing round's call. -/
 def osTlIx (c : OsCfg) : ℕ := osLvIx c c.levels.length
@@ -478,11 +514,11 @@ def osFnIx (c : OsCfg) : ℕ := osTlIx c + c.yrLog
 /-- **A call's index in body order.** -/
 def OsKidK.ix (c : OsCfg) : OsKidK → ℕ
   | .asg i => i
-  | .om l => osLvIx c l
-  | .spf l => osLvIx c l + 1
+  | .rnd l j => osLvIx c l + j
+  | .spf l | .om l => osMsgIx c l
   | .lp l => osLpIx c l
-  | .izl l => osLvIx c l + 3
-  | .lq l => osLvIx c l + if l = c.yrLevel then 2 else 4
+  | .izl l => osMsgIx c l + 2
+  | .lq l => osMsgIx c l + if l = c.yrLevel then 2 else 3
   | .otr j => osTlIx c + j
   | .ffm => osFnIx c
   | .izb l => osFnIx c + 1 + l
@@ -490,19 +526,15 @@ def OsKidK.ix (c : OsCfg) : OsKidK → ℕ
   | .izr l => osFnIx c + 1 + c.yrLevel + 3 * l + 1
   | .slow l => osFnIx c + 1 + c.yrLevel + 3 * l + 2
 
-/-- Level `l`'s message's words: the final level's lane, a non-final level's two words and folds. -/
-def osOmN (c : OsCfg) (l : ℕ) : ℕ :=
-  if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 2 + (osLvA c l).folds
-
 /-- A call's callee. -/
 def OsKidK.f (c : OsCfg) : OsKidK → FnId
   | .asg _ => fn_idx% «assert_small_g_power»
-  | .om l => omName (osOmN c l, 1)
+  | .rnd _ _ | .otr _ => fn_idx% «plain_round»
   | .spf l => spfName (osLvA c l).logCols
+  | .om _ => omName (c.yrLen, 1)
   | .lp l => osPositionsName (osLvA c l)
   | .izl _ | .izb _ | .izr _ => fn_idx% «is_zero»
   | .lq l => osQueriesName c l (osLvA c l)
-  | .otr _ => fn_idx% «opening_tail_round»
   | .ffm => foldFinalMsgName c.yrLog
   | .res l => osResidualName (osLvA c l)
   | .slow l => osSlowName c (osLvA c l)
@@ -510,38 +542,42 @@ def OsKidK.f (c : OsCfg) : OsKidK → FnId
 /-- A call's selector count (a dispatch's selector leads its values) and argument count. -/
 def OsKidK.sig : OsKidK → ℕ × ℕ
   | .asg _ => (0, 2)
-  | .om _ | .spf _ => (0, 3)
+  | .rnd _ _ | .otr _ | .om _ | .spf _ => (0, 3)
   | .lp _ => (1, 5)
   | .izl _ | .izb _ | .izr _ => (0, 1)
   | .lq _ => (1, 6)
-  | .otr _ => (0, 4)
   | .ffm => (0, 2)
-  | .res _ => (0, 6)
+  | .res _ => (0, 5)
   | .slow _ => (0, 7)
 
 /-- The first value of the run a Fiat-Shamir callee returns. -/
 def OsKidK.runR (c : OsCfg) : OsKidK → ℕ
-  | .om l => omRunP (osOmN c l) - 15
-  | .spf l => 13 * ((osLvA c l).logCols - 1)
-  | .otr _ => 20
+  | .rnd _ _ | .otr _ => 31
+  | .om _ => omRunP c.yrLen - 22
+  | .spf l => 16 * ((osLvA c l).logCols - 2) + 13
   | _ => 0
 
 /-- The run a Fiat-Shamir callee placed at `p` returns. -/
 def OsKidK.runAt (cert : FnId → V → ℕ) (c : OsCfg) (K : OsKidK) (p : ℕ) : ℕ := p + cert (K.f c) (.n (K.runR c))
 
-/-- **The callees' returned pointers, the callees at the frame pointers `fps`**: `opening_message`'s,
-`squeeze_point_from`'s and the closing rounds' runs, `level_positions`' last row. -/
+/-- The pointer to the run a Fiat-Shamir callee placed at `p` returns. -/
+abbrev OsKidK.ptrAt (cert : FnId → V → ℕ) (c : OsCfg) (K : OsKidK) (p : ℕ) : E :=
+  ofK (addressOfIndex (K.runAt cert c p))
+
+/-- **The callees' returned pointers, the callees at the frame pointers `fps`**: the rounds', `squeeze_point_from`'s,
+`opening_message`'s and the closing rounds' runs, `level_positions`' last row. -/
 def osPkOf (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp : ℕ) (fps : List ℕ) : OsKidPtrs where
-  mid l := (ofK (addressOfIndex ((OsKidK.om l).runAt cert c (fps.getD (osLvIx c l) 0))),
-    ofK (addressOfIndex ((OsKidK.spf l).runAt cert c (fps.getD (osLvIx c l + 1) 0))),
+  mid l := ((List.range (osLvA c l).folds).map (fun j ↦ (OsKidK.rnd l j).ptrAt cert c (fps.getD (osLvIx c l + j) 0)),
+    (OsKidK.spf l).ptrAt cert c (fps.getD (osMsgIx c l) 0),
     lpLast fs cert (osPositionsName (osLvA c l)) (lpLoopA c l) (osLvA c l).squeezes (osLvA c l).depth
-      (osLvA c l).capDepth (fps.getD (osLpIx c l) 0) (ofK (addressOfIndex (osFrI cert c f fp (2 * l + 1)))))
-  fin := (ofK (addressOfIndex ((OsKidK.om c.yrLevel).runAt cert c (fps.getD (osLvIx c c.yrLevel) 0))),
+      (osLvA c l).capDepth (fps.getD (osLpIx c l) 0) (osFrP cert c f fp (3 * l + 1)))
+  fin := ((List.range (osLvA c c.yrLevel).folds).map
+      (fun j ↦ (OsKidK.rnd c.yrLevel j).ptrAt cert c (fps.getD (osLvIx c c.yrLevel + j) 0)),
+    (OsKidK.om c.yrLevel).ptrAt cert c (fps.getD (osMsgIx c c.yrLevel) 0),
     lpLast fs cert (osPositionsName (osLvA c c.yrLevel)) (lpLoopA c c.yrLevel) (osLvA c c.yrLevel).squeezes
       (osLvA c c.yrLevel).depth (osLvA c c.yrLevel).capDepth (fps.getD (osLpIx c c.yrLevel) 0)
-      (ofK (addressOfIndex ((OsKidK.om c.yrLevel).runAt cert c (fps.getD (osLvIx c c.yrLevel) 0)))))
-  ts := (List.range c.yrLog).map fun j ↦
-    ofK (addressOfIndex ((OsKidK.otr j).runAt cert c (fps.getD (osTlIx c + j) 0)))
+      ((OsKidK.om c.yrLevel).ptrAt cert c (fps.getD (osMsgIx c c.yrLevel) 0)))
+  ts := (List.range c.yrLog).map fun j ↦ (OsKidK.otr j).ptrAt cert c (fps.getD (osTlIx c + j) 0)
 
 /-- The cells of the queries' buffer, the windows' pointers of the levels' `level_positions` at `fps` written
 `qWins` past the positions. -/
@@ -554,30 +590,29 @@ def fixK (k : ℕ) (pre : List ℕ) (p : ℕ) : List ℕ := (List.range k).map (
 
 /-- Level `l`'s calls' values (`osCVA`'s level part). -/
 def osLvCV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z : ℕ) (Sp : OsSpD)
-    (l : ℕ) : List (List E) :=
+    (lcl : ℕ → E) (l : ℕ) : List (List E) :=
   if l = c.yrLevel then
-    cvFin c (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
-      (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxCoefsA) (osPtrA c b osIxQposA) tabs (gen ^ z)
+    cvFin c (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
+      (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
   else
-    cvMid l (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osMidWA c b own Sp l)
-      (args.getD 0 0) (osPtrA c b 7) (osPtrA c b osIxCoefsA) (osPtrA c b osIxHsA)
-      (osPtrA c b osIxQposA) tabs (gen ^ z)
+    cvMid l (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
+      (args.getD 0 0) (osPtrA c b osIxOodA) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
 
 /-- The closing rounds' calls' values (`osCVA`'s). -/
-def osTlCV (c : OsCfg) (cur tabs : E) (Sp : OsSpD) (tcl : E) : List (List E) :=
-  tailCV tabs Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
+def osTlCV (c : OsCfg) (cur : E) (Sp : OsSpD) (tcl : E) : List (List E) :=
+  tailCV Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
     (cur * gen ^ osCurOffA c c.levels.length) Sp.ts
 
 /-- **A call's values** (its selector, arguments and returns), `osCVA`'s entry of its kind. -/
 def osKV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z e1 e2 : ℕ) (Sp : OsSpD)
-    (tcl res : E) : OsKidK → List E
+    (lcl : ℕ → E) (tcl res : E) : OsKidK → List E
   | .asg i => [gen ^ (if i = 0 then e1 else e2), args.getD 8 0]
-  | .om l => (osLvCV c args b cur tabs own z Sp l).getD 0 []
-  | .spf l => (osLvCV c args b cur tabs own z Sp l).getD 1 []
-  | .lp l => (osLvCV c args b cur tabs own z Sp l).getD (if l = c.yrLevel then 1 else 2) []
-  | .izl l => (osLvCV c args b cur tabs own z Sp l).getD 3 []
-  | .lq l => (osLvCV c args b cur tabs own z Sp l).getD (if l = c.yrLevel then 2 else 4) []
-  | .otr j => (osTlCV c cur tabs Sp tcl).getD j []
+  | .rnd l j => (osLvCV c args b cur tabs own z Sp lcl l).getD j []
+  | .spf l | .om l => (osLvCV c args b cur tabs own z Sp lcl l).getD (osLvA c l).folds []
+  | .lp l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + 1) []
+  | .izl l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + 2) []
+  | .lq l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + if l = c.yrLevel then 2 else 3) []
+  | .otr j => (osTlCV c cur Sp tcl).getD j []
   | .ffm => (osFinCVA c b own (osLvDA c Sp) res).getD 0 []
   | .izb l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + l) []
   | .res l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + c.yrLevel + 3 * l) []
@@ -592,15 +627,16 @@ variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res :
 def osKVAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1)
     (name : FnId) (fp : ℕ) (fps : List ℕ) (K : OsKidK) : List E :=
   osKV c args (fp + fs name) cur tabs H.own H.z H.e1 H.e2
-    (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) H.tcl res K
+    (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) H.lcl H.tcl res K
 
 /-- The runs a call placed at `p` returns: a Fiat-Shamir callee's state run, `level_positions`' decoders' and loop's
 runs. -/
 def OsKidK.lout (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) :
     OsKidK → ℕ → Layout
-  | .om l, p => [((OsKidK.om l).runAt cert c p, cellsList (osMsgOutA c H.Sp l))]
-  | .spf l, p => [((OsKidK.spf l).runAt cert c p,
-      cellsList ((⟨osMsgOutA c H.Sp l, []⟩ : Fs).squeezeN ((osLvA c l).logCols - 1)).2.state)]
+  | .rnd l j, p => [((OsKidK.rnd l j).runAt cert c p,
+      cellsList (osRndStA (osPairsA c H.Sp l) (osLvStA c H.Sp l) (j + 1)))]
+  | .spf l, p => [((OsKidK.spf l).runAt cert c p, cellsList ((H.Sp.mid l).S2s (osLvA c l) (osLvStA c H.Sp l) 0))]
+  | .om _, p => [((OsKidK.om c.yrLevel).runAt cert c p, cellsList (osMsgOutA c H.Sp))]
   | .lp l, p => runsS fs cert c (osLvDA c H.Sp) l p
   | .otr j, p => [((OsKidK.otr j).runAt cert c p, cellsList (osTailStA c H.Sp (j + 1)))]
   | _, _ => []
@@ -639,7 +675,7 @@ def osKidDs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c arg
 /-- A call's trees' predicate (`armTsR`'s, the levels' `level_queries` popping their honest entries). -/
 def OsKidK.T (fs : FnId → ℕ) (Bk : FnId → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) :
     OsKidK → Reader → Tree → Prop
-  | .om l | .spf l | .lp l => lvTB fs (some Bk) (fun _ ↦ armXT) l
+  | .rnd l _ | .om l | .spf l | .lp l => lvTB fs (some Bk) (fun _ ↦ armXT) l
   | .izl l | .lq l => lvTB fs (some Bk)
       (fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t) l
   | _ => bdT fs (some Bk) armXT
@@ -673,24 +709,27 @@ theorem osLvIx_ge (c : OsCfg) : ∀ l, 2 ≤ osLvIx c l
     simp only [osLvIx]
     split <;> omega
 
-theorem osKidKs_lv_ix (c : OsCfg) : ∀ n, ((List.range n).flatMap (fun l ↦
-      if l = c.yrLevel then [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l])).map
-      (OsKidK.ix c) = List.range' 2 (osLvIx c n - 2)
+/-- Level `l`'s calls' indices: from `osLvIx c l` on. -/
+theorem osLvKs_ix (c : OsCfg) (l : ℕ) : (osLvKs c l).map (OsKidK.ix c) =
+    List.range' (osLvIx c l) ((osLvA c l).folds + if l = c.yrLevel then 3 else 4) := by
+  have h1 : ((List.range (osLvA c l).folds).map (OsKidK.rnd l)).map (OsKidK.ix c) =
+      List.range' (osLvIx c l) (osLvA c l).folds := by
+    rw [List.map_map, List.range'_eq_map_range]
+    rfl
+  unfold osLvKs
+  rw [List.map_append, h1, ← List.range'_append_1]
+  split_ifs with h <;> simp [OsKidK.ix, osLpIx, osMsgIx, h, List.range'_succ, Nat.add_assoc]
+
+theorem osKidKs_lv_ix (c : OsCfg) : ∀ n, ((List.range n).flatMap (osLvKs c)).map (OsKidK.ix c) =
+    List.range' 2 (osLvIx c n - 2)
   | 0 => rfl
   | n + 1 => by
     have h2 := osLvIx_ge c n
     obtain ⟨a, ha⟩ : ∃ a, osLvIx c n = 2 + a := ⟨osLvIx c n - 2, by omega⟩
-    rw [List.range_succ, List.flatMap_append, List.map_append, osKidKs_lv_ix c n, ha, Nat.add_sub_cancel_left]
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
-    by_cases hn : n = c.yrLevel
-    · have e1 : osLvIx c (n + 1) - 2 = a + 3 := by simp only [osLvIx, ite_eq_left hn]; omega
-      simp only [ite_eq_left hn, List.map_cons, List.map_nil, OsKidK.ix, osLpIx, ha, e1]
-      rw [← List.range'_append_1 (s := 2) (m := a) (n := 3)]
-      simp [List.range'_succ, Nat.add_assoc]
-    · have e1 : osLvIx c (n + 1) - 2 = a + 5 := by simp only [osLvIx, ite_eq_right hn]; omega
-      simp only [ite_eq_right hn, List.map_cons, List.map_nil, OsKidK.ix, osLpIx, ha, e1]
-      rw [← List.range'_append_1 (s := 2) (m := a) (n := 5)]
-      simp [List.range'_succ, Nat.add_assoc]
+    have e1 : osLvIx c (n + 1) - 2 = a + ((osLvA c n).folds + if n = c.yrLevel then 3 else 4) := by
+      simp only [osLvIx, ha]; omega
+    rw [List.range_succ, List.flatMap_append, List.map_append, osKidKs_lv_ix c n, ha, Nat.add_sub_cancel_left,
+      List.flatMap_singleton, osLvKs_ix, ha, e1, List.range'_append_1]
 
 theorem osKidKs_res_ix (c : OsCfg) : ∀ k, ((List.range k).flatMap fun l ↦ [OsKidK.res l, .izr l, .slow l]).map
     (OsKidK.ix c) = List.range' (osFnIx c + 1 + c.yrLevel) (3 * k)
@@ -774,10 +813,6 @@ theorem CompleteAtDem.out {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : L
   let ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, Ldem, hn, hO fp rets Lout Ldem ho, hw, hd, hr⟩
 
-private theorem regionL_or_nil' (L : Layout) : (fun i ↦ RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
-  funext i
-  simp [RegionL]
-
 /-- **A callee returning no buffer, complete at every caller's words `Lin p`, is complete with no demand.** -/
 theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
     {T : Reader → Tree → Prop} {B : ℕ} (h : ∀ p, CompleteAtDTBR fs cert κ f (Lin p) args (Returns rets) T B) :
@@ -785,7 +820,7 @@ theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args
   let ⟨n, Lown, rets', Lout, hn, ⟨hr, hlo⟩, hw, hd, hR⟩ := h fp fp
   ⟨n, Lown, rets', Lout, [], hn, ⟨hr, hlo, rfl⟩, hw, hd, fun rd hlw hm ↦ by
     have := hR rd hlw (by simpa using hm)
-    rwa [regionL_or_nil']⟩
+    rwa [region_or_nil]⟩
 
 /-- **Every arm's final level is its last.** -/
 theorem arm_yr : ∀ m < 11, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).levels.length := by
@@ -885,12 +920,11 @@ structure ArmKidHyps (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (osLvA (osCfgR m ri) l).capDepth (some (Bk (osPositionsName (osLvA (osCfgR m ri) l))))
   hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
     LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
-    e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-    e.2.2.2.2.2.2.2.2.2.2 (some (Bk e.1))
+    e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some (Bk e.1))
   hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
     LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
-    (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
-    (osLvA (osCfgR m ri) j).queries (some (Bk (osResidualName (osLvA (osCfgR m ri) j))))
+    (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).queries
+    (some (Bk (osResidualName (osLvA (osCfgR m ri) j))))
   hls : ∀ j < (osCfgR m ri).yrLevel,
     osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
     LsAtO fs cert κ (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) (osLvA (osCfgR m ri) j).queries
@@ -905,11 +939,10 @@ structure ArmKidHyps (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
 /-! ## The queries' cells -/
 
 /-- The queries' cells of the honest data: the positions, then `qFold` more. -/
-theorem osOwnQ_lenW {m ri : ℕ} (hm : m < 11) {own : List (List E)}
+theorem osOwnQ_lenW {m ri : ℕ} {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) :
     (own.getD osIxQposA []).length = osPosTotal (osCfgR m ri) + qFold := by
-  have hyr := (armBody_ok ri hm).2.2.2.2
-  have hSL := osSizesL_length (c := osCfgR m ri) hyr.le
+  have hSL := osSizesL_length (osCfgR m ri)
   rw [forall₂_getD_len hown (by simp only [osIxQposA]; omega)]
   rfl
 
@@ -917,17 +950,17 @@ theorem osOwnQ_lenW {m ri : ℕ} (hm : m < 11) {own : List (List E)}
 theorem osOwnQ_length {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).length = (own.getD osIxQposA []).length := by
-  have hW := osOwnQ_lenW hm hown
+  have hW := osOwnQ_lenW hown
   have hP := armPos_ok m hm ri hri
   have hF : qWins ≤ qFold := by decide
   simp only [osOwnQ, List.length_append, List.length_take, List.length_drop, qbpA_length]
   omega
 
 /-- The queries' cells: the honest data's before the windows' pointers. -/
-theorem osOwnQ_take {m ri : ℕ} (hm : m < 11) (_hri : ri < 4) {own : List (List E)}
+theorem osOwnQ_take {m ri : ℕ} (_hm : m < 11) (_hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).take qWins = (own.getD osIxQposA []).take qWins := by
-  have hW := osOwnQ_lenW hm hown
+  have hW := osOwnQ_lenW hown
   have hF : qWins ≤ qFold := by decide
   rw [osOwnQ, List.append_assoc, List.take_left' (by rw [List.length_take]; omega)]
 
@@ -935,7 +968,7 @@ theorem osOwnQ_take {m ri : ℕ} (hm : m < 11) (_hri : ri < 4) {own : List (List
 theorem osOwnQ_drop {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).drop qMark = (own.getD osIxQposA []).drop qMark := by
-  have hW := osOwnQ_lenW hm hown
+  have hW := osOwnQ_lenW hown
   have hP := armPos_ok m hm ri hri
   have hF : qWins ≤ qFold := by decide
   have hM : qWins + qWins ≤ qMark := by decide

@@ -34,7 +34,7 @@ statement (`vk_allOk`).
   `y = τ - 3`, pinned boolean and tied back by `step_g^8·rem_g = y_g`, give `step_g = g^(y / 8)`, `rem_g = g^(y % 8)` and
   each of their factors.
 * `vk_layers`: on its layers' returned cursors (`LayRet`, `keccak_layer`'s), step `s` returns the cursor
-  `1 + (s + 1)·(84 + 2y)` words past its own.
+  `1 + (s + 1)·(83 + 2y)` words past its own.
 * `vk_open`: the pack rounds return the cursor `8` words on (`plain4_ret`), its loop moves its records' cursors two
   words a round (`vkLoop_step`), so the last record holds the cursor `8 + 2(τ - 4)` words past the last layer's.
 -/
@@ -54,17 +54,17 @@ noncomputable def vkA : List Stmt := (Fn.«verify_keccak».core).body.take (pos%
 noncomputable def vkLA : List Stmt := (Fn.«verify_keccak_loop0».core).body.take (pos% «verify_keccak_loop0» "s16#4+1")
 
 /-- Its loop's tail call's arguments. -/
-def vkLTail : List V := [.n 67, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6]
+def vkLTail : List V := [.n 81, .n 1, .n 2, .n 3, .n 4, .n 5]
 
 /-- `keccak_plain_rounds__L4`'s body but its `ret`. -/
 noncomputable def pl4A : List Stmt := (Fn.«keccak_plain_rounds__L4».core).body.take (pos% «keccak_plain_rounds__L4» "ret")
 
-/-- **A layer's returned cursor** (`keccak_layer`'s `layer_ret`): `84 + 2y` words past its cursor, its pack rounds'
+/-- **A layer's returned cursor** (`keccak_layer`'s `layer_ret`): `83 + 2y` words past its cursor, its pack rounds'
 words `g^(y / 8)` and `g^(y % 8)`. -/
 def LayRet (rd : Reader) : Prop :=
   ∀ f ∈ [fn_idx% «keccak_layer__L0», fn_idx% «keccak_layer__L1»], ∀ (args rets : List E) (y : ℕ), y < 32 →
     coreProgram.Rel rd f args rets → args.getD 5 0 = gen ^ (y / 8) → args.getD 6 0 = gen ^ (y % 8) →
-      ∃ t, rets = [t, args.getD 3 0 * gen ^ (84 + 2 * y)]
+      ∃ t, rets = [t, args.getD 3 0 * gen ^ (83 + 2 * y)]
 
 end
 
@@ -81,7 +81,8 @@ theorem vkL_find : coreProgram.find? fn_idx% «verify_keccak_loop0» = some Fn.�
 theorem pl4_find : coreProgram.find? fn_idx% «keccak_plain_rounds__L4» = some Fn.«keccak_plain_rounds__L4».core :=
   coreProgram_find?_at (j := idx% «keccak_plain_rounds__L4») rfl
 
-theorem vk_body : (Fn.«verify_keccak».core).body = vkA ⧺ [.ret [.n (val% «verify_keccak» "s82#0"), .n (val% «verify_keccak» "s82#0[1]")]] :=
+theorem vk_body : (Fn.«verify_keccak».core).body = vkA ⧺ [.ret [.n (val% «verify_keccak» "s81#0"), .n (val% «verify_keccak» "s81#0[1]"),
+    .n (val% «verify_keccak» "s81#0[2]")]] :=
   stmtsEqb_sound (by decide +kernel)
 
 theorem vkA_flat : vkA.all Stmt.flat = true := by decide +kernel
@@ -286,25 +287,25 @@ theorem vk_getD_map {l : List V} {k : ℕ} {v : V} (hk : k < l.length) (h : l.ge
 
 /-- Step `s`'s layer call's arguments, then the value it returns. -/
 @[expose] def vkLayerArgs : List (List V × ℕ) :=
-  [([.n 248, .n 82, .n 83, .n 250, .n 252, .n 28, .n 42, .n 84, .n 254, .n 247, .n 9, .n 10], 255),
-    ([.n 255, .n 278, .n 279, .n 256, .n 281, .n 28, .n 42, .n 283, .n 285, .n 277, .n 9, .n 10], 286),
-    ([.n 286, .n 308, .n 309, .n 287, .n 311, .n 28, .n 42, .n 313, .n 315, .n 307, .n 9, .n 10], 316),
-    ([.n 316, .n 347, .n 348, .n 317, .n 350, .n 28, .n 42, .n 352, .n 354, .n 346, .n 9, .n 10], 355),
-    ([.n 355, .n 384, .n 385, .n 356, .n 387, .n 28, .n 42, .n 389, .n 391, .n 383, .n 9, .n 10], 392),
-    ([.n 392, .n 423, .n 424, .n 393, .n 426, .n 28, .n 42, .n 428, .n 430, .n 422, .n 9, .n 10], 431),
-    ([.n 431, .n 452, .n 453, .n 432, .n 455, .n 28, .n 42, .n 457, .n 459, .n 451, .n 9, .n 10], 460),
-    ([.n 460, .n 489, .n 490, .n 461, .n 492, .n 28, .n 42, .n 494, .n 496, .n 488, .n 9, .n 10], 497),
-    ([.n 497, .n 523, .n 524, .n 498, .n 526, .n 28, .n 42, .n 528, .n 530, .n 522, .n 9, .n 10], 531),
-    ([.n 531, .n 562, .n 563, .n 532, .n 565, .n 28, .n 42, .n 567, .n 569, .n 561, .n 9, .n 10], 570),
-    ([.n 570, .n 599, .n 600, .n 571, .n 602, .n 28, .n 42, .n 604, .n 606, .n 598, .n 9, .n 10], 607),
-    ([.n 607, .n 635, .n 636, .n 608, .n 638, .n 28, .n 42, .n 640, .n 642, .n 634, .n 9, .n 10], 643)]
+  [([.n 256, .n 89, .n 91, .n 258, .n 260, .n 27, .n 41, .n 92, .n 262, .n 255, .n 9], 263),
+    ([.n 263, .n 286, .n 287, .n 264, .n 289, .n 27, .n 41, .n 291, .n 293, .n 285, .n 9], 294),
+    ([.n 294, .n 316, .n 317, .n 295, .n 319, .n 27, .n 41, .n 321, .n 323, .n 315, .n 9], 324),
+    ([.n 324, .n 355, .n 356, .n 325, .n 358, .n 27, .n 41, .n 360, .n 362, .n 354, .n 9], 363),
+    ([.n 363, .n 392, .n 393, .n 364, .n 395, .n 27, .n 41, .n 397, .n 399, .n 391, .n 9], 400),
+    ([.n 400, .n 431, .n 432, .n 401, .n 434, .n 27, .n 41, .n 436, .n 438, .n 430, .n 9], 439),
+    ([.n 439, .n 460, .n 461, .n 440, .n 463, .n 27, .n 41, .n 465, .n 467, .n 459, .n 9], 468),
+    ([.n 468, .n 497, .n 498, .n 469, .n 500, .n 27, .n 41, .n 502, .n 504, .n 496, .n 9], 505),
+    ([.n 505, .n 531, .n 532, .n 506, .n 534, .n 27, .n 41, .n 536, .n 538, .n 530, .n 9], 539),
+    ([.n 539, .n 570, .n 571, .n 540, .n 573, .n 27, .n 41, .n 575, .n 577, .n 569, .n 9], 578),
+    ([.n 578, .n 607, .n 608, .n 579, .n 610, .n 27, .n 41, .n 612, .n 614, .n 606, .n 9], 615),
+    ([.n 615, .n 643, .n 644, .n 616, .n 646, .n 27, .n 41, .n 648, .n 650, .n 642, .n 9], 651)]
 
 /-- **Each step's layer call** is in the body, of a layer, on its cursor and the pack rounds' words. -/
 theorem vkLayer_calls : (List.range 12).all (fun s ↦
     let e := vkLayer.getD s (0, 0, 0, 0)
     let a := vkLayerArgs.getD s ([], 0)
     ((vkA[e.1]?.map fun t ↦ stmtsEqb [t] [.call e.2.1 a.1 [.n a.2, .n e.2.2.2]]) == some true) &&
-      (e.2.1 == fn_idx% «keccak_layer__L0» || e.2.1 == fn_idx% «keccak_layer__L1») && (a.1.length == 12) &&
+      (e.2.1 == fn_idx% «keccak_layer__L0» || e.2.1 == fn_idx% «keccak_layer__L1») && (a.1.length == 11) &&
       (a.1.getD 3 (.n 0) == .n e.2.2.1) && (a.1.getD 5 (.n 0) == .n (val% «verify_keccak» "step_g@2")) && (a.1.getD 6 (.n 0) == .n (val% «verify_keccak» "rem_g@3"))) = true := by
   decide +kernel
 
@@ -313,10 +314,10 @@ theorem vkLayer_chain : (vkLayer.getD 0 (0, 0, 0, 0)).2.2.1 = val% «verify_kecc
     (List.range 11).all (fun s ↦ (vkLayer.getD (s + 1) (0, 0, 0, 0)).2.2.1 == (vkLayer.getD s (0, 0, 0, 0)).2.2.2) =
       true := by decide +kernel
 
-/-- **A step's layer returns its cursor `84 + 2y` words on**, `y = τ - 3`. -/
+/-- **A step's layer returns its cursor `83 + 2y` words on**, `y = τ - 3`. -/
 theorem vk_layer_step (hC : CallRel.Le C (coreProgram.Rel rd)) (hL : LayRet rd) (hA : AllOk C rd σ vkA) {y : ℕ}
     (hy : y < 32) (h28 : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ (y / 8)) (h42 : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ (y % 8)) {s : ℕ} (hs : s < 12) :
-    σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.2) = σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1) * gen ^ (84 + 2 * y) := by
+    σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.2) = σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1) * gen ^ (83 + 2 * y) := by
   have hf := List.all_eq_true.mp vkLayer_calls s (List.mem_range.mpr hs)
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at hf
   obtain ⟨⟨⟨⟨⟨hc, hfn⟩, hlen⟩, h3⟩, h5⟩, h6⟩ := hf
@@ -331,11 +332,11 @@ theorem vk_layer_step (hC : CallRel.Le C (coreProgram.Rel rd)) (hL : LayRet rd) 
   simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at e
   rw [e, vk_getD_map (by omega) h3]
 
-/-- **The layers' returned cursors**: step `s` returns the cursor `1 + (s + 1)·(84 + 2y)` words past `verify_keccak`'s,
+/-- **The layers' returned cursors**: step `s` returns the cursor `1 + (s + 1)·(83 + 2y)` words past `verify_keccak`'s,
 `y = τ - 3`. -/
 theorem vk_layers (hC : CallRel.Le C (coreProgram.Rel rd)) (hL : LayRet rd) (hA : AllOk C rd σ vkA) {τ : ℕ}
     (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (htg : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ) :
-    ∀ s < 12, σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.2) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + (s + 1) * (84 + 2 * (τ - 3))) := by
+    ∀ s < 12, σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.2) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + (s + 1) * (83 + 2 * (τ - 3))) := by
   obtain ⟨-, -, -, h28, h42, -⟩ := vk_exps hA hτ1 hτ2 htg
   have e240 : σ (.n (val% «verify_keccak» "fs0@1~3")) = word 2 0 := stmtOk_at hA (pos% «verify_keccak» "fs0@1~3") (.atom (.const (.n (val% «verify_keccak» "fs0@1~3")) (word 2 0))) (by decide +kernel)
   have e241 : σ (.n (val% «verify_keccak» "fs0@1~4")) = σ (.n (val% «verify_keccak» "cursor@1")) * σ (.n (val% «verify_keccak» "fs0@1~3")) :=
@@ -363,10 +364,10 @@ theorem plain4_ret {args rets : List E} (h : coreProgram.Rel rd fn_idx% «keccak
   obtain ⟨σ', hp, hb⟩ := (rel_iff_sem pl4_find args rets).mp h
   rw [pl4_body, holdsList_flat_ret _ pl4A_flat] at hb
   obtain ⟨hA, rfl⟩ := hb
-  have e65 : σ' (.n (val% «keccak_plain_rounds__L4» "s1#2")) = word 256 0 := stmtOk_at hA 64 (.atom (.const (.n (val% «keccak_plain_rounds__L4» "s1#2")) (word 256 0))) (by decide +kernel)
+  have e65 : σ' (.n (val% «keccak_plain_rounds__L4» "s1#2")) = word 256 0 := stmtOk_at hA 132 (.atom (.const (.n (val% «keccak_plain_rounds__L4» "s1#2")) (word 256 0))) (by decide +kernel)
   have e66 : σ' (.n (val% «keccak_plain_rounds__L4» "s1#3")) = σ' (.n (val% «keccak_plain_rounds__L4» "cursor")) * σ' (.n (val% «keccak_plain_rounds__L4» "s1#2")) :=
-    stmtOk_at hA 65 (.atom (.mul (.n (val% «keccak_plain_rounds__L4» "s1#3")) (.n (val% «keccak_plain_rounds__L4» "cursor")) (.n (val% «keccak_plain_rounds__L4» "s1#2")))) (by decide +kernel)
-  have e67 : σ' (.n (val% «keccak_plain_rounds__L4» "s1#0[1]")) = σ' (.n (val% «keccak_plain_rounds__L4» "s1#3")) := stmtOk_at hA 66 (.atom (.copy (.n (val% «keccak_plain_rounds__L4» "s1#0[1]")) (.n (val% «keccak_plain_rounds__L4» "s1#3")))) (by decide +kernel)
+    stmtOk_at hA 133 (.atom (.mul (.n (val% «keccak_plain_rounds__L4» "s1#3")) (.n (val% «keccak_plain_rounds__L4» "cursor")) (.n (val% «keccak_plain_rounds__L4» "s1#2")))) (by decide +kernel)
+  have e67 : σ' (.n (val% «keccak_plain_rounds__L4» "s1#0[1]")) = σ' (.n (val% «keccak_plain_rounds__L4» "s1#3")) := stmtOk_at hA 134 (.atom (.copy (.n (val% «keccak_plain_rounds__L4» "s1#0[1]")) (.n (val% «keccak_plain_rounds__L4» "s1#3")))) (by decide +kernel)
   rw [← hp]
   simp only [Fn.«keccak_plain_rounds__L4».core, List.map_cons, List.map_nil, List.getD_cons_succ,
     List.getD_cons_zero]
@@ -392,19 +393,19 @@ theorem vkLoop_sound {N rounds : E} {rest : List E} :
     stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd")) (.n (val% «verify_keccak_loop0» "rounds")) (.n (val% «verify_keccak_loop0» "rd~2")))) (by decide +kernel)
   have l12 : LoadHolds rd (σ' (.n (val% «verify_keccak_loop0» "rd"))) 1 (σ' (.n (val% «verify_keccak_loop0» "cur"))) :=
     stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "rd")) 1)) (by decide +kernel)
-  have e28 : σ' (.n (val% «verify_keccak_loop0» "s11#0")) = word 4 0 := stmtOk_at hA 29 (.atom (.const (.n (val% «verify_keccak_loop0» "s11#0")) (word 4 0))) (by decide +kernel)
+  have e28 : σ' (.n (val% «verify_keccak_loop0» "s11#0")) = word 4 0 := stmtOk_at hA 46 (.atom (.const (.n (val% «verify_keccak_loop0» "s11#0")) (word 4 0))) (by decide +kernel)
   have e29 : σ' (.n (val% «verify_keccak_loop0» "s11#1")) = σ' (.n (val% «verify_keccak_loop0» "cur")) * σ' (.n (val% «verify_keccak_loop0» "s11#0")) :=
-    stmtOk_at hA 30 (.atom (.mul (.n (val% «verify_keccak_loop0» "s11#1")) (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "s11#0")))) (by decide +kernel)
+    stmtOk_at hA 47 (.atom (.mul (.n (val% «verify_keccak_loop0» "s11#1")) (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "s11#0")))) (by decide +kernel)
   have l29 : LoadHolds rd (σ' (.n (val% «verify_keccak_loop0» "rd"))) 6 (σ' (.n (val% «verify_keccak_loop0» "s11#1"))) :=
-    stmtOk_at hA 31 (.atom (.load (.n (val% «verify_keccak_loop0» "s11#1")) (.n (val% «verify_keccak_loop0» "rd")) 6)) (by decide +kernel)
-  have e45 : σ' (.n (val% «verify_keccak_loop0» "s16#0")) = word 2 0 := stmtOk_at hA 50 (.atom (.const (.n (val% «verify_keccak_loop0» "s16#0")) (word 2 0))) (by decide +kernel)
+    stmtOk_at hA 48 (.atom (.load (.n (val% «verify_keccak_loop0» "s11#1")) (.n (val% «verify_keccak_loop0» "rd")) 6)) (by decide +kernel)
+  have e45 : σ' (.n (val% «verify_keccak_loop0» "s16#0")) = word 2 0 := stmtOk_at hA 67 (.atom (.const (.n (val% «verify_keccak_loop0» "s16#0")) (word 2 0))) (by decide +kernel)
   have e46 : σ' (.n (val% «verify_keccak_loop0» "s16#1")) = σ' (.n (val% «verify_keccak_loop0» "xt")) * σ' (.n (val% «verify_keccak_loop0» "s16#0")) :=
-    stmtOk_at hA 51 (.atom (.mul (.n (val% «verify_keccak_loop0» "s16#1")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "s16#0")))) (by decide +kernel)
+    stmtOk_at hA 68 (.atom (.mul (.n (val% «verify_keccak_loop0» "s16#1")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "s16#0")))) (by decide +kernel)
   have e47 : σ' (.n (val% «verify_keccak_loop0» "s16#2")) = σ' (.n (val% «verify_keccak_loop0» "s16#1")) + σ' (.n (val% «verify_keccak_loop0» "bound")) :=
-    stmtOk_at hA 52 (.atom (.add (.n (val% «verify_keccak_loop0» "s16#2")) (.n (val% «verify_keccak_loop0» "s16#1")) (.n (val% «verify_keccak_loop0» "bound")))) (by decide +kernel)
-  have e48 : σ' (.n (val% «verify_keccak_loop0» "s16#3")) = word 2 0 := stmtOk_at hA 53 (.atom (.const (.n (val% «verify_keccak_loop0» "s16#3")) (word 2 0))) (by decide +kernel)
+    stmtOk_at hA 69 (.atom (.add (.n (val% «verify_keccak_loop0» "s16#2")) (.n (val% «verify_keccak_loop0» "s16#1")) (.n (val% «verify_keccak_loop0» "bound")))) (by decide +kernel)
+  have e48 : σ' (.n (val% «verify_keccak_loop0» "s16#3")) = word 2 0 := stmtOk_at hA 70 (.atom (.const (.n (val% «verify_keccak_loop0» "s16#3")) (word 2 0))) (by decide +kernel)
   have e49 : σ' (.n (val% «verify_keccak_loop0» "s16#4")) = σ' (.n (val% «verify_keccak_loop0» "xt")) * σ' (.n (val% «verify_keccak_loop0» "s16#3")) :=
-    stmtOk_at hA 54 (.atom (.mul (.n (val% «verify_keccak_loop0» "s16#4")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "s16#3")))) (by decide +kernel)
+    stmtOk_at hA 71 (.atom (.mul (.n (val% «verify_keccak_loop0» "s16#4")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "s16#3")))) (by decide +kernel)
   have hrec : σ' (.n (val% «verify_keccak_loop0» "rd")) = rounds * x ^ 5 := by
     rw [e10, e9, e8, e7, h0, h2]; ring
   refine ⟨?_, by rw [e47, e46, e45, word_gen, h0, h1], ?_⟩
@@ -434,19 +435,19 @@ theorem vk_open (hC : CallRel.Le C (coreProgram.Rel rd)) (hA : AllOk C rd σ vkA
       σ (.n (val% «verify_keccak» "sp@2~4")) = σ (.n (val% «verify_keccak» "cursor@13")) * gen ^ (8 + 2 * (τ - 4)) := by
   obtain ⟨-, h12, -⟩ := vk_exps hA hτ1 hτ2 htg
   have hpl := hC _ _ _ (stmtOk_at hA (pos% «verify_keccak» "fs0@13")
-    (.call fn_idx% «keccak_plain_rounds__L4» [.n (val% «verify_keccak» "fs0@13~4"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "value@1"), .n (val% «verify_keccak» "z_vals"), .n (val% «verify_keccak» "tabs")] [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "cursor@14"), .n (val% «verify_keccak» "value@2")])
+    (.call fn_idx% «keccak_plain_rounds__L4» [.n (val% «verify_keccak» "fs0@13~4"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "value@1"), .n (val% «verify_keccak» "z_vals")] [.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "cursor@14"), .n (val% «verify_keccak» "value@2")])
     (by decide +kernel))
   have e645 := plain4_ret hpl
   simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at e645
   have l645 : LoadHolds rd (σ (.n (val% «verify_keccak» "rounds"))) 1 (σ (.n (val% «verify_keccak» "cursor@14"))) :=
     stmtOk_at hA (pos% «verify_keccak» "last_point+2") (.atom (.load (.n (val% «verify_keccak» "cursor@14")) (.n (val% «verify_keccak» "rounds")) 1)) (by decide +kernel)
-  have e672 : σ (.n (val% «verify_keccak» "s46#0")) = word 1 0 := stmtOk_at hA (pos% «verify_keccak» "s46#0") (.atom (.const (.n (val% «verify_keccak» "s46#0")) (word 1 0))) (by decide +kernel)
-  have e673 : σ (.n (val% «verify_keccak» "s46#1")) = σ (.n (val% «verify_keccak» "s46#0")) + σ (.n (val% «verify_keccak» "pack_g")) :=
-    stmtOk_at hA (pos% «verify_keccak» "s46#1") (.atom (.add (.n (val% «verify_keccak» "s46#1")) (.n (val% «verify_keccak» "s46#0")) (.n (val% «verify_keccak» "pack_g")))) (by decide +kernel)
-  have e674 : σ (.n (val% «verify_keccak» "s46#2")) = word 1 0 := stmtOk_at hA (pos% «verify_keccak» "s46#2") (.atom (.const (.n (val% «verify_keccak» "s46#2")) (word 1 0))) (by decide +kernel)
-  have hloop : StmtOk C rd σ (.callIf (.n (val% «verify_keccak» "s46#1")) fn_idx% «verify_keccak_loop0»
-      [.n (val% «verify_keccak» "s46#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "s46#4"), .n (val% «verify_keccak» "last_point"), .n (val% «verify_keccak» "s46#6")]) :=
-        stmtOk_at hA (pos% «verify_keccak» "s46#6+1") (.callIf (.n (val% «verify_keccak» "s46#1")) fn_idx% «verify_keccak_loop0» [.n (val% «verify_keccak» "s46#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "s46#4"), .n (val% «verify_keccak» "last_point"), .n (val% «verify_keccak» "s46#6")]) (by decide +kernel)
+  have e672 : σ (.n (val% «verify_keccak» "s45#0")) = word 1 0 := stmtOk_at hA (pos% «verify_keccak» "s45#0") (.atom (.const (.n (val% «verify_keccak» "s45#0")) (word 1 0))) (by decide +kernel)
+  have e673 : σ (.n (val% «verify_keccak» "s45#1")) = σ (.n (val% «verify_keccak» "s45#0")) + σ (.n (val% «verify_keccak» "pack_g")) :=
+    stmtOk_at hA (pos% «verify_keccak» "s45#1") (.atom (.add (.n (val% «verify_keccak» "s45#1")) (.n (val% «verify_keccak» "s45#0")) (.n (val% «verify_keccak» "pack_g")))) (by decide +kernel)
+  have e674 : σ (.n (val% «verify_keccak» "s45#2")) = word 1 0 := stmtOk_at hA (pos% «verify_keccak» "s45#2") (.atom (.const (.n (val% «verify_keccak» "s45#2")) (word 1 0))) (by decide +kernel)
+  have hloop : StmtOk C rd σ (.callIf (.n (val% «verify_keccak» "s45#1")) fn_idx% «verify_keccak_loop0»
+      [.n (val% «verify_keccak» "s45#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"), .n (val% «verify_keccak» "s45#4"), .n (val% «verify_keccak» "last_point"), .n (val% «verify_keccak» "s45#6")]) :=
+        stmtOk_at hA (pos% «verify_keccak» "s45#6+1") (.callIf (.n (val% «verify_keccak» "s45#1")) fn_idx% «verify_keccak_loop0» [.n (val% «verify_keccak» "s45#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"), .n (val% «verify_keccak» "s45#4"), .n (val% «verify_keccak» "last_point"), .n (val% «verify_keccak» "s45#6")]) (by decide +kernel)
   have e679 : σ (.n (val% «verify_keccak» "opened~0")) = σ (.n (val% «verify_keccak» "pack_g")) * σ (.n (val% «verify_keccak» "pack_g")) :=
     stmtOk_at hA (pos% «verify_keccak» "opened~0") (.atom (.mul (.n (val% «verify_keccak» "opened~0")) (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "pack_g")))) (by decide +kernel)
   have e680 : σ (.n (val% «verify_keccak» "opened~1")) = σ (.n (val% «verify_keccak» "opened~0")) * σ (.n (val% «verify_keccak» "opened~0")) :=
@@ -460,7 +461,7 @@ theorem vk_open (hC : CallRel.Le C (coreProgram.Rel rd)) (hA : AllOk C rd σ vkA
   have hn0 : 0 < τ - 4 := by omega
   have hnl : τ - 4 < ordG := by unfold ordG; omega
   have hsteps := loop_guarded (P := coreProgram) (f := fn_idx% «verify_keccak_loop0») (n := τ - 4)
-    (rest := [σ (.n (val% «verify_keccak» "rounds")), σ (.n (val% «verify_keccak» "tabs")), σ (.n (val% «verify_keccak» "s46#4")), σ (.n (val% «verify_keccak» "last_point")), σ (.n (val% «verify_keccak» "s46#6"))]) (B := VkStep rd (σ (.n (val% «verify_keccak» "rounds")))) hn0 hnl h12
+    (rest := [σ (.n (val% «verify_keccak» "rounds")), σ (.n (val% «verify_keccak» "s45#4")), σ (.n (val% «verify_keccak» "last_point")), σ (.n (val% «verify_keccak» "s45#6"))]) (B := VkStep rd (σ (.n (val% «verify_keccak» "rounds")))) hn0 hnl h12
     (fun k hk ↦ vkLoop_sound k hk) (fun hne ↦ by
       have := hC _ _ _ (hloop.2 (by rw [e673, e672, word_one]; exact hne))
       simp only [List.map_cons, List.map_nil, e674, word_one] at this

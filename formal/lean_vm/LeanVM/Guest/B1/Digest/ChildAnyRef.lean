@@ -20,7 +20,7 @@ its first record written zero (`zero_state`); `mid = chain · bigs^KECCAK_STATE`
 groups^KECCAK_STATE`, the marks after the big frames `base · bigs^CLAIM_BIG` and after the groups
 `· groups^CLAIM_GROUP`. The big frames' loop from `1` on `chain` marking from `base`, the groups' loop
 from `1` on `mid`, and the last claims (`child_claim_list_last__L{k}`) from `last`; `bigs` and
-`groups` are read through (`assert_gpow`). `anyRef_fwd`, `anyRef_bwd`: its meaning `ChildAnyM`.
+`groups` are read through (`assert_gpow`). `anyRef_fwd`: its meaning `ChildAnyM`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -166,17 +166,6 @@ theorem anyRef_body_iff (ρ : AnName → E) :
 theorem anyRef_fwd {args rets : List E} (h : anyRef.Sem rd args rets) : ChildAnyM rd args rets := by
   obtain ⟨ρ, rfl, hb, rfl⟩ := h
   exact ⟨ρ .lastg, ρ .chain, ((anyRef_body_iff ρ).mp hb).1⟩
-
-/-- **`ChildAnyM` gives `anyRef`'s relation.** -/
-theorem anyRef_bwd {args rets : List E} (h : ChildAnyM rd args rets) : anyRef.Sem rd args rets := by
-  obtain ⟨lastg, chain, h⟩ := h
-  match args, rets, h with
-  | [e, reg, base, lim, b, g, r], [d0, d1], h =>
-    obtain ⟨-, -, -, -, -, ⟨tb, htb⟩, ⟨tg, htg⟩⟩ := id h
-    let ρ : AnName → E := fun
-      | .e => e | .reg => reg | .base => base | .lim => lim | .b => b | .g => g | .r => r
-      | .lastg => lastg | .chain => chain | .tb => tb | .tg => tg | .d0 => d0 | .d1 => d1
-    exact ⟨ρ, rfl, (anyRef_body_iff ρ).mpr ⟨h, htb, htg⟩, rfl⟩
 
 end
 end LeanVM.Guest.B1.Digest

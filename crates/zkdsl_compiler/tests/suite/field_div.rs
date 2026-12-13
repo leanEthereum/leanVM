@@ -6,7 +6,7 @@
 //! zero divisor is rejected (the back-solve cannot invert 0).
 
 use crate::common::prove_and_verify;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 
 /// `a / b` and `1 / b` over runtime values: the quotient satisfies `q·b == a`,
 /// checked by publishing it and reproducing the dividend.
@@ -24,7 +24,7 @@ def main():
     return
 ";
     // q·b must reproduce a = g^20; r·b must be 1.
-    let want = [F128::from(g_pow(20)), F128::from(F64::ONE)];
+    let want = [F192::from(g_pow(20)), F192::from(F64::ONE)];
     prove_and_verify(src, &[], want);
 }
 
@@ -44,6 +44,6 @@ def main():
     return
 ";
     // q = g^6 / g^2 = g^4 (runtime `/`); z = g^(6//2) = g^3 (compile-time `//`).
-    let want = [F128::from(g_pow(4)), F128::from(g_pow(3))];
+    let want = [F192::from(g_pow(4)), F192::from(g_pow(3))];
     prove_and_verify(src, &[], want);
 }

@@ -12,7 +12,7 @@ import LeanVM.Cli.Common
 * `bytecode.bin`: the program's bytecode table (the sixteen slots of every instruction, slot by
   slot), decoded into a `Program` (`decodeProgram`, checked to re-encode to the same words);
 * `public_input.bin`: the public input's 32 bytes;
-* `memory.bin`: the execution's memory, 16 bytes per cell;
+* `memory.bin`: the execution's memory, 24 bytes per cell (three limbs);
 * `trace.txt`: `<log2 cells> <steps> <rate>`;
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),

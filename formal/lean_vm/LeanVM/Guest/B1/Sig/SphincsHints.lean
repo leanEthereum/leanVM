@@ -67,16 +67,6 @@ theorem length_chunks_mul {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx :
   rw [show k * n + k - 1 = (k - 1) + k * n by omega, Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (by omega),
     Nat.zero_add]
 
-/-- Chunk `i` of `n` chunks of `k` bytes has `k` bytes. -/
-theorem length_chunk {x : HashSig.HashInput} {k n i : ℕ} (hk : 0 < k) (hx : x.length = k * n) (hi : i < n) :
-    ((Sphincs.chunks x k).getD i []).length = k := by
-  have hl := length_chunks_mul hk hx
-  rw [List.getD_eq_getElem _ _ (by omega)]
-  simp only [Sphincs.chunks, List.getElem_map, List.getElem_range, List.length_take, List.length_drop, hx]
-  have := Nat.mul_le_mul_left k (show i + 1 ≤ n from hi)
-  rw [Nat.mul_succ] at this
-  omega
-
 theorem chunks_range {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
     Sphincs.chunks x k = (List.range n).map fun z => (Sphincs.chunks x k).getD z [] :=
   (range_map_getD [] (length_chunks_mul hk hx)).symm

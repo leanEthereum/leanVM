@@ -66,8 +66,7 @@ theorem oqSibsE_eq {pd : ℕ} {path : List Digest256} (hl : pd ≤ path.length) 
 theorem oqRowE_eq (s : Oq) (hb : s.base ≠ 1) {row : List K} (hrow : row.length = rowLen s.base s.folds) :
     oqRowE s row = ("merkle_leaf_rows", Hints.leafCells false (row.drop 0)) := by
   rw [rowLen, ite_eq_right hb] at hrow
-  rw [oqRowE, List.drop_zero, Hints.leafCells, ite_eq_right (by simp), hrow, Nat.mul_div_cancel_left _ (by omega)]
-  rfl
+  rw [oqRowE, List.drop_zero, Hints.leafCells, ite_eq_right (by simp), hrow, Oq.ncells, Oq.I, ite_eq_right hb]
 
 /-- **A level-0 iteration's entries**, the two slots and rows before the two paths, are position
 by position its two positions', stream by stream. -/

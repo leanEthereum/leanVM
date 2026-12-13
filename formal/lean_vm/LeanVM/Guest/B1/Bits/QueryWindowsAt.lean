@@ -26,7 +26,7 @@ import LeanVM.Guest.Source
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)
 
 **The form**: at every frame pointer `fp`, for arguments whose loads lie in a region `R`
-(`QwRegs`: `queries` at the positions below `128 / d` and at their pointers from `qWins`, the
+(`QwRegs`: `queries` at the positions below `192 / d` and at their pointers from `qWins`, the
 window table `tabs` below `256`), on every memory defined below `2^k` where the caller's words
 hold the window table, and in the records the word's positions and the pointers
 `g^(fp + cert name wins[0])·g^(j·qwN)` into the `wins` run (`qwPtrAt`), a tree of `fs name` words
@@ -64,10 +64,10 @@ def qwPtrAt (cert : FnId → V → ℕ) (name : FnId) (fp d cd j : ℕ) : E :=
   ofK (Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) * gen ^ (j * qwN d cd)
 
 /-- The loads of `decode_query_windows(word, queries, tabs)` lie in `R`: `queries` at the
-positions below `128 / d` and at their pointers from `qWins`, `tabs` below `256`: for each
+positions below `192 / d` and at their pointers from `qWins`, `tabs` below `256`: for each
 `(argument, first offset, count)`. -/
 def QwRegs (d : ℕ) (args : List E) (R : ℕ → Prop) : Prop :=
-  ∀ p ∈ [(1, 0, 128 / d), (1, qWins, 128 / d), (2, 0, 256)], ∀ t < p.2.2,
+  ∀ p ∈ [(1, 0, 192 / d), (1, qWins, 192 / d), (2, 0, 256)], ∀ t < p.2.2,
     ∃ i, (args.getD p.1 0).limb 0 * Parameters.addressOfIndex (p.2.1 + t) =
       Parameters.addressOfIndex i ∧ R i
 
@@ -77,7 +77,7 @@ def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd
     Prop :=
   ∀ (w queries tabs : E) (Lin : Layout) (R : ℕ → Prop) (fp : ℕ),
     QwRegs d [w, queries, tabs] R →
-    (∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ j < 128 / d,
+    (∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ j < 192 / d,
       LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd queries (qWins + j) (qwPtrAt cert name fp d cd j)) →
     ∃ Lown : Layout, Within (qwRunL cert name fp d cd w ++ Lown) fp (fs name) ∧
@@ -96,18 +96,10 @@ def RunsConsec (cert : FnId → V → ℕ) : Prop :=
 
 /-! ## The walk -/
 
-theorem qw_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (qw_mem_blockAtoms h)
-
 /-- The body's statements before its `ret`. -/
 def qwPre (d cd : ℕ) : List Stmt :=
   let p0 := qwPos d cd none 0 lit% qwK0 none
-  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (128 / d - 1) p0.2.1 p0.2.2
+  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (192 / d - 1) p0.2.1 p0.2.2
   let r := qwRest d 0 (qwRestN d) p.2.1 p.2.2
   p0.1 ⧺ p.1 ⧺ r.1 ⧺
     [.atom (.assertEq (r.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word")))]
@@ -146,11 +138,11 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     (hk : 8 ≤ k) : QwDecodeAtDE fs cert k d cd name := by
   obtain ⟨fn, hfind, hps, hbody⟩ := hq
   intro w queries tabs Lin R fp hreg hpre
-  have hM : 128 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
+  have hM : 192 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
   obtain ⟨rs0, hrs0, hlen0⟩ := qwRun0_cons hs
   have hrunA : Atom.frameAddr (.n (qwKp0 d cd)) (.n (valf% «decode_query_windows» "wins[0]") :: rs0) ∈
       Lift.blockAtoms fn.body := by
-    rw [hbody, ← hrs0]; exact qw_mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
+    rw [hbody, ← hrs0]; exact Lift.mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
   have hc5 : cert name (.n (valf% «decode_query_windows» "wins[0]")) + lit% qwCap ≤ fs name := by
     have h := hfit name fn hfind _ _ _ hrunA
     rwa [hlen0] at h
@@ -172,7 +164,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     hlow i (lt_of_lt_of_le hi (by
       calc 256 = 2 ^ 8 := rfl
         _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk))
-  have hrunF : FrameRun rd run (128 / d * qwN d cd) (qwRunW d cd w) := by
+  have hrunF : FrameRun rd run (192 / d * qwN d cd) (qwRunW d cd w) := by
     refine ⟨ofK_isInK _, fun i hi v hv ↦ ?_⟩
     have h := (hR _ (List.mem_singleton_self _) i (by simpa [qwRunList] using hi)).2
     rw [hv, Option.some.injEq] at h
@@ -271,9 +263,9 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
       simp only [Ev.loadAddr?, Option.some.injEq] at hA
       subst hA
       rcases hok with ⟨hq, hoff⟩ | ⟨hq, j, hj, rfl⟩ | ⟨e, he256, hq, rfl⟩
-      · obtain ⟨i, hi, hRi⟩ := hreg (1, 0, 128 / d) (by simp) off hoff
+      · obtain ⟨i, hi, hRi⟩ := hreg (1, 0, 192 / d) (by simp) off hoff
         exact ⟨i, by rw [hq, ← hi, Nat.zero_add]; rfl, Or.inr (Or.inl hRi)⟩
-      · obtain ⟨i, hi, hRi⟩ := hreg (1, qWins, 128 / d) (by simp) j hj
+      · obtain ⟨i, hi, hRi⟩ := hreg (1, qWins, 192 / d) (by simp) j hj
         exact ⟨i, by rw [hq, ← hi]; rfl, Or.inr (Or.inl hRi)⟩
       · obtain ⟨i, hi, hRi⟩ := hreg (2, 0, 256) (by simp) e he256
         refine ⟨i, ?_, Or.inr (Or.inl hRi)⟩

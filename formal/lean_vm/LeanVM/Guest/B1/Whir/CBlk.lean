@@ -191,16 +191,6 @@ theorem osMatP_noWin (plan : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base
 theorem osMat_noWin (base off k : ℕ) : (osMat base off k).1.all Stmt.noWin = true := by
   unfold osMat; split <;> rfl
 
-theorem osPad_noWin (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.all Stmt.noWin = true := by
-  cases pad <;> rfl
-
-theorem osRates_noWin (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.all Stmt.noWin = true := by
-  unfold osRates
-  rw [List.all_append, osPad_noWin, Bool.true_and]
-  refine noWin_cons rfl (noWin_cons (noWin_match fun arm harm => ?_) rfl)
-  obtain ⟨⟨lv, r⟩, -, rfl⟩ := List.mem_map.mp harm
-  exact noWin_flatten_map fun ⟨_, _⟩ => rfl
-
 /-! ## Listed values -/
 
 /-- The values `vs` from `k`. -/
@@ -259,7 +249,7 @@ structure OsSt.Sf (c : OsCfg) (st : OsSt) : Prop where
   k : osHeadK c ≤ st.k
 
 /-- The fixed buffers' values lie below the next free value. -/
-theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 39 ≤ st.k := by
+theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 36 ≤ st.k := by
   have := h.k; simp only [osHeadK, ligNRates] at this; omega
 
 /-- **The running state's invariants**: its static facts, the materializations holding, the

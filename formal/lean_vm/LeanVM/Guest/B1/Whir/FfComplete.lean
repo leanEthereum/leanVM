@@ -56,18 +56,19 @@ theorem ffChain_ssa (vo : ℕ) : ∀ (f t ch : ℕ) (ws : List ℕ) (k : ℕ), c
 
 /-- The loop's definitions past the query's pointer: its position, the chain, its fold and
 `novel_eval`. -/
-def ffDefs (mu nhs hbits : ℕ) : List Stmt :=
-  osLd 5 4 0 :: ((ffC mu).1 ++ (osLd (ffC mu).2.2 4 qFold :: (ffNe mu nhs hbits).1))
+def ffDefs (mu : ℕ) : List Stmt :=
+  osLd 5 4 0 :: ((ffC mu).1 ++ (osLd (ffC mu).2.2 4 qFold :: (ffNe mu).1))
 
 /-- They are in order, and load the query's position and fold and the coefficients. -/
-theorem ffDefs_ssa (mu nhs hbits : ℕ) (hnhs : 0 < nhs) :
-    SsaP 5 (ffDefs mu nhs hbits) (ffNe mu nhs hbits).2.2 ∧
-      ∀ p o, (p, o) ∈ loadsOf (ffDefs mu nhs hbits) →
-        (p = 4 ∧ (o = 0 ∨ o = qFold)) ∨ (p = 3 ∧ ∃ c, c < nhs ∧ o = 0 + c) := by
+theorem ffDefs_ssa (mu : ℕ) :
+    SsaP 5 (ffDefs mu) (ffNe mu).2.2 ∧
+      ∀ p o, (p, o) ∈ loadsOf (ffDefs mu) →
+        (p = 4 ∧ (o = 0 ∨ o = qFold)) ∨ (p = 3 ∧ ∃ c, c < 2 ^ mu ∧ o = 0 + c) := by
   obtain ⟨c1, c2, c3⟩ : SsaP 6 (ffC mu).1 (ffC mu).2.2 ∧ (∀ x ∈ (ffC mu).2.1, x < (ffC mu).2.2) ∧
-      loadsOf (ffC mu).1 = [] := ffChain_ssa _ mu 0 5 [5] 6 (by omega) (by simp)
+      loadsOf (ffC mu).1 = [] := ffChain_ssa _ (mu - 1) 0 5 [5] 6 (by omega) (by simp)
   have hc := c1.le
-  obtain ⟨n1, -, n3⟩ := osNovelEval_ssa 3 0 nhs hbits (ffC mu).2.1 ((ffC mu).2.2 + 1) hnhs (by omega)
+  obtain ⟨n1, -, n3⟩ := osNovelEval_ssa 3 0 (2 ^ mu) mu (ffC mu).2.1 ((ffC mu).2.2 + 1)
+    Nat.one_le_two_pow (by omega)
     (fun x hx ↦ by have := c2 x hx; omega)
   refine ⟨.load le_rfl (by omega) (c1.append (.load le_rfl (by omega) n1)), fun p o hpo ↦ ?_⟩
   simp only [ffDefs, loadsOf, loadsOf_append, c3, List.nil_append, List.mem_cons, Prod.mk.injEq]
@@ -80,21 +81,21 @@ theorem ffDefs_ssa (mu nhs hbits : ℕ) (hnhs : 0 < nhs) :
 /-! ## The loop -/
 
 /-- **One iteration of the loop, honestly**, at `x = g^j`. -/
-theorem ffLoop_iter {mu nhs hbits : ℕ} (hnhs : 1 ≤ nhs) (hb : hbits ≤ mu + 1) {hsv : List E}
-    (hlen : hsv.length = nhs) {Q HS N : E} {Pos : ℕ → E} {n j : ℕ} (hj : j < n)
+theorem ffLoop_iter {mu : ℕ} (hmu : 1 ≤ mu) {hsv : List E}
+    (hlen : hsv.length = 2 ^ mu) {Q HS N : E} {Pos : ℕ → E} {n j : ℕ} (hj : j < n)
     (hpos : ∀ s < n, LoadHolds rd Q s (Pos s))
-    (hfold : ∀ s < n, LoadHolds rd Q (qFold + s) (ffVal mu nhs hbits hsv (Pos s)))
-    (hH : ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) :
+    (hfold : ∀ s < n, LoadHolds rd Q (qFold + s) (ffVal mu hsv (Pos s)))
+    (hH : ∀ c < 2 ^ mu, LoadHolds rd HS c (hsv.getD c 0)) :
     ∃ σ : Val, (osParams 4).map σ = [gen ^ j, N, Q, HS] ∧
-      AllOk (coreProgram.Rel rd) rd σ (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2) ∧
-      σ (.n ((ffNe mu nhs hbits).2.2 + 2)) = gen ^ j * gen + N ∧
-      (.n ((ffNe mu nhs hbits).2.2 + 4) :: (List.range (4 - 1)).map fun i ↦ V.n (i + 1)).map σ =
+      AllOk (coreProgram.Rel rd) rd σ (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2) ∧
+      σ (.n ((ffNe mu).2.2 + 2)) = gen ^ j * gen + N ∧
+      (.n ((ffNe mu).2.2 + 4) :: (List.range (4 - 1)).map fun i ↦ V.n (i + 1)).map σ =
         gen ^ j * gen :: [N, Q, HS] := by
-  obtain ⟨hD, hL⟩ := ffDefs_ssa mu nhs hbits hnhs
+  obtain ⟨hD, hL⟩ := ffDefs_ssa mu
   have hDle := hD.le
   have hA1 : SsaP 4 [osMul 4 2 0] 5 := .mul le_rfl (by omega) (by omega) .nil
-  have hT : SsaP (ffNe mu nhs hbits).2.2 (osLoopTailA (ffNe mu nhs hbits).2.2)
-      ((ffNe mu nhs hbits).2.2 + 5) :=
+  have hT : SsaP (ffNe mu).2.2 (osLoopTailA (ffNe mu).2.2)
+      ((ffNe mu).2.2 + 5) :=
     .const le_rfl (.mul (by omega) (by omega) (by omega) (.add (by omega) (by omega) (by omega)
       (.const (by omega) (.mul (by omega) (by omega) (by omega) .nil))))
   have hB := hD.append hT
@@ -102,7 +103,7 @@ theorem ffLoop_iter {mu nhs hbits : ℕ} (hnhs : 1 ≤ nhs) (hb : hbits ≤ mu +
   set v0 : ℕ → E := fun i ↦ [gen ^ j, N, Q, HS].getD i 0 with hv0
   set M := rdMem rd with hM
   set σ : Val := fun v ↦ evalV M (fun _ ↦ 0) 4 v0
-    ([osMul 4 2 0] ++ (ffDefs mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2)) v.idx with hσ
+    ([osMul 4 2 0] ++ (ffDefs mu ++ osLoopTailA (ffNe mu).2.2)) v.idx with hσ
   have hk : ∀ i < 4, σ (.n i) = v0 i := fun i hi ↦ hAll.toSsa.keep v0 i hi
   have ok1 : AllOk (coreProgram.Rel rd) rd σ [osMul 4 2 0] :=
     ssa_allOk (M := M) (Pt := fun _ ↦ 0) hA1.toSsa v0 σ
@@ -113,13 +114,13 @@ theorem ffLoop_iter {mu nhs hbits : ℕ} (hnhs : 1 ≤ nhs) (hb : hbits ≤ mu +
   have h3 : σ (.n 3) = HS := hk 3 (by omega)
   have lp : LoadHolds rd (σ (.n 4)) 0 (Pos j) := by
     rw [h4, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpos j hj
-  have lfd : LoadHolds rd (σ (.n 4)) qFold (ffVal mu nhs hbits hsv (Pos j)) := by
+  have lfd : LoadHolds rd (σ (.n 4)) qFold (ffVal mu hsv (Pos j)) := by
     rw [h4, loadHolds_mul_gen_pow, Nat.add_comm]; exact hfold j hj
-  have hH' : ∀ c < nhs, LoadHolds rd (σ (.n 3)) (0 + c) (hsv.getD c 0) := by
+  have hH' : ∀ c < 2 ^ mu, LoadHolds rd (σ (.n 3)) (0 + c) (hsv.getD c 0) := by
     rw [h3]; intro c hc; rw [Nat.zero_add]; exact hH c hc
   have ok := ssa_allOk hAll.toSsa v0 σ (fun i _ ↦ rfl) (hAll.sidesOk (C := coreProgram.Rel rd)
     (rd := rd) fun p o hpo ↦ by
-      have hpo' : (p, o) ∈ loadsOf (ffDefs mu nhs hbits) := by
+      have hpo' : (p, o) ∈ loadsOf (ffDefs mu) := by
         simpa [loadsOf_append, loadsOf, osLoopTailA] using hpo
       rcases hL p o hpo' with ⟨rfl, rfl | rfl⟩ | ⟨rfl, c, hc, rfl⟩
       · exact (rdMem_of lp).2
@@ -131,9 +132,9 @@ theorem ffLoop_iter {mu nhs hbits : ℕ} (hnhs : 1 ≤ nhs) (hb : hbits ≤ mu +
   simp only [ffDefs, allOk_cons, allOk_append, stmtOk_atom, holds_load, osLd] at okD
   obtain ⟨l5, hc, lf, hne⟩ := okD
   have e5 : σ (.n 5) = Pos j := loadHolds_unique l5 lp
-  have ee : σ (.n (ffC mu).2.2) = ffVal mu nhs hbits hsv (Pos j) := loadHolds_unique lf lfd
-  have er := ffNe_val hnhs hb hlen hH' hc hne
-  have heq : σ (.n (ffC mu).2.2) + σ (.n (ffNe mu nhs hbits).2.1) = 0 := by
+  have ee : σ (.n (ffC mu).2.2) = ffVal mu hsv (Pos j) := loadHolds_unique lf lfd
+  have er := ffNe_val hmu hlen hH' hc hne
+  have heq : σ (.n (ffC mu).2.2) + σ (.n (ffNe mu).2.1) = 0 := by
     rw [ee, er, e5]; exact e_add_eq_zero_iff.mpr rfl
   refine ⟨σ, ?_, ?_, ?_, ?_⟩
   · simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,

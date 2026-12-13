@@ -41,10 +41,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Rounds -/
 
-theorem tb_list4_eq {l : List E} (h : l.length = 4) : ∃ a b c e, l = [a, b, c, e] := by
-  match l, h with
-  | [a, b, c, e], _ => exact ⟨a, b, c, e, rfl⟩
-
 /-- **Rounds from a state, completely**: the rounds' words at `cur·g^(4q)`, their eq factors at
 `pt·g^q`, the challenges of the run from `⟨S, []⟩` at `npt·g^(noff + q)` and `post` of its end give
 `GkLoopV` from `S`. -/
@@ -100,9 +96,9 @@ theorem tb_isInK_y (i : ℕ) (xm : E) (hx : IsInK xm) : IsInK (gen ^ i * gen + x
 /-- **An iteration, completely**, at `y = g^i`, given the next call under `C` when the guard
 passes. -/
 theorem glIter_complete {C : CallRel} {rd : Reader} {nm : FnId} {i : ℕ}
-    {xm head qrow nqrow tabs : E} (hx : IsInK xm) (hI : GlItM rd head qrow nqrow i)
-    (hnext : gen ^ i * gen + xm ≠ 0 → C nm [gen ^ i * gen, xm, head, qrow, nqrow, tabs] []) :
-    GlIterV C rd nm (gen ^ i) xm head qrow nqrow tabs := by
+    {xm head qrow nqrow : E} (hx : IsInK xm) (hI : GlItM rd head qrow nqrow i)
+    (hnext : gen ^ i * gen + xm ≠ 0 → C nm [gen ^ i * gen, xm, head, qrow, nqrow] []) :
+    GlIterV C rd nm (gen ^ i) xm head qrow nqrow := by
   obtain ⟨t, cur, claim, t', cs, es, S, hl, hel, h4, ht, hS, hcur, hcl, hcs, hes, hrs, ht', hst',
     hc', hf'⟩ := hI
   have e3 : gen ^ i * gen ^ i * gen ^ i = gen ^ (3 * i) := by ring
@@ -117,22 +113,22 @@ theorem glIter_complete {C : CallRel} {rd : Reader} {nm : FnId} {i : ℕ}
 /-- **The loop, completely**: from `g^k` below `x_m = g^m`, every iteration's memory gives
 `gkr_layer__L{p}_L{o}_loop0`. -/
 theorem glLoop_complete {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
-    {k m : ℕ} (hkm : k < m) {head qrow nqrow tabs : E}
+    {k m : ℕ} (hkm : k < m) {head qrow nqrow : E}
     (hI : ∀ i, k ≤ i → i < m → GlItM rd head qrow nqrow i) :
-    coreProgram.Rel rd (glLoopName p o) [gen ^ k, gen ^ m, head, qrow, nqrow, tabs] [] := by
+    coreProgram.Rel rd (glLoopName p o) [gen ^ k, gen ^ m, head, qrow, nqrow] [] := by
   have key : ∀ t, t < m - k → coreProgram.relN rd (t + 1) (glLoopName p o)
-      [gen ^ (m - 1 - t), gen ^ m, head, qrow, nqrow, tabs] [] := by
+      [gen ^ (m - 1 - t), gen ^ m, head, qrow, nqrow] [] := by
     intro t
     induction t with
     | zero =>
       intro _
-      refine (glLoop_iff p o hp ho rd 0 _ _ _ _ _ _).mpr
+      refine (glLoop_iff p o hp ho rd 0 _ _ _ _ _).mpr
         (glIter_complete (gen_pow_isInK _) (hI _ (by omega) (by omega)) fun hne => ?_)
       rw [← pow_succ, show m - 1 - 0 + 1 = m by omega, e_add_self] at hne
       exact absurd rfl hne
     | succ t ih =>
       intro ht
-      refine (glLoop_iff p o hp ho rd (t + 1) _ _ _ _ _ _).mpr
+      refine (glLoop_iff p o hp ho rd (t + 1) _ _ _ _ _).mpr
         (glIter_complete (gen_pow_isInK _) (hI _ (by omega) (by omega)) fun _ => ?_)
       rw [← pow_succ, show m - 1 - (t + 1) + 1 = m - 1 - t by omega]
       exact ih (by omega)
@@ -194,7 +190,7 @@ theorem readsAt_get {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {k
 
 theorem readsAt_mid {rd : Reader} {p : E} {xs ys zs : List E} (h : ReadsAt rd p (xs ++ ys ++ zs)) :
     ReadsAt rd (p * gen ^ xs.length) ys :=
-  (tbReadsAt_append.mp (tbReadsAt_append.mp h).1).2
+  (readsAt_append.mp (readsAt_append.mp h).1).2
 
 theorem readsAt_seg {rd : Reader} {p : E} {es : List E} (h : ReadsAt rd p es) {a : ℕ}
     (ha : a ≤ es.length) (n : ℕ) : ReadsAt rd (p * gen ^ a) ((es.drop a).take n) := by
@@ -243,9 +239,9 @@ theorem glKids_complete {rd : Reader} {o : ℕ} {L row pos xm lam tt tcur c tok 
       pos * (sqE (xm * gen) * (xm * gen))]) :
     GlKidsV rd o L row pos xm lam tt tcur c ST := by
   rw [kids_eq _ _ _ _ h0 h1 h2] at hy hst hL
-  obtain ⟨e0, e1, e2, e3, rfl⟩ := tb_list4_eq h0
-  obtain ⟨e4, e5, e6, e7, rfl⟩ := tb_list4_eq h1
-  obtain ⟨e8, e9, e10, e11, rfl⟩ := tb_list4_eq h2
+  obtain ⟨e0, e1, e2, e3, rfl⟩ := length_four h0
+  obtain ⟨e4, e5, e6, e7, rfl⟩ := length_four h1
+  obtain ⟨e8, e9, e10, e11, rfl⟩ := length_four h2
   dsimp only [obsPend, List.map] at hy hst hL
   have K := fun k (hk' : k < 12) => readsAt_get hk (k := k) (by simpa using hk')
   simp only [loadHolds_mul_gen_pow, List.cons_append, List.nil_append] at K
@@ -254,15 +250,15 @@ theorem glKids_complete {rd : Reader} {o : ℕ} {L row pos xm lam tt tcur c tok 
   have Y := fun k (hk' : k < 2) => readsAt_get hy (k := k) (by simpa using hk')
   simp only [loadHolds_mul_gen_pow] at Y
   unfold GlKidsV
-  rw [word_two_pow (by omega)]
+  rw [word_two_pow (by omega), packedFour_iff]
   refine ⟨e0, by simpa using K 0 (by omega), e1, by simpa using K 1 (by omega),
     e2, by simpa using K 2 (by omega), e3, by simpa using K 3 (by omega), ?_⟩
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
-    (by simp), startOf_some]
+    (by simp), startOf_some, packedFour_iff]
   refine ⟨e4, by simpa using K 4 (by omega), e5, by simpa using K 5 (by omega),
     e6, by simpa using K 6 (by omega), e7, by simpa using K 7 (by omega), ?_⟩
   rw [permFrom_iff (pend := [(e4, dsObserve), (e5, dsObserve), (e6, dsObserve), (e7, dsObserve)])
-    (by simp), startOf_some]
+    (by simp), startOf_some, packedFourP_iff]
   refine ⟨e8, by simpa using K 8 (by omega), e9, by simpa using K 9 (by omega),
     e10, by simpa using K 10 (by omega), e11, by simpa using K 11 (by omega), ?_, ?_⟩
   · rw [hc, tb_prod4, tb_prod4, tb_prod4]
@@ -337,7 +333,7 @@ theorem seg_mem {rd : Reader} {s : Fs} {st : GkrState} {D : GkStepD}
   rwa [List.length_append, tb_ys_length, gkRunL_length hcl (by omega), mul_assoc, ← pow_add,
     ← Nat.add_assoc] at this
 
-theorem tb_list3_eq {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] := by
+theorem list_three {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] := by
   match l, h with
   | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
 
@@ -354,13 +350,13 @@ theorem gkSeg_eq (s : Fs) (st : GkrState) (D : GkStepD) (a n : ℕ) :
 /-- **A radix-four layer, completely**: layer `j`'s memory gives `gkr_layer__L{j % 4}_L{o}` at
 `x_m = g^(j / 4)`, `x_j = g^j`, `start_g = g^(2 - o)`. -/
 theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
-    {layers rounds pts cur gmu tabs stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
+    {layers rounds pts cur stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
     {tl tr : ℕ → E} (h : GlM rd o j layers rounds pts cur s st D P tl tr) :
-    GlLay rd o layers rounds pts (gen ^ (2 - o)) gmu tabs stream j := by
+    GlLay rd o layers rounds pts (gen ^ (2 - o)) stream j := by
   obtain ⟨hok, hpend, hplen, hvlen, hslot, hsptr, hrow, hnrow, hpad, hwords, hrecs, hrptr, hrst,
     hnext, hnst⟩ := h
   obtain ⟨hcl, h4, hc0l, hc1l, hc2l, hchk⟩ := hok
-  obtain ⟨v0, v1, v2, hv⟩ := tb_list3_eq hvlen
+  obtain ⟨v0, v1, v2, hv⟩ := list_three hvlen
   have hp : j % 4 < 4 := Nat.mod_lt _ (by norm_num)
   unfold GlLay
   rw [glLayer_iff (j % 4) o hp ho]
@@ -375,8 +371,8 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
   rw [show 2 * j + 4 - o = 2 * p + 8 * m + (k' + 1) + 2 by omega] at hnext hpad hnst
   rw [show 4 * (2 * j + 2 - o) + 12 = 4 * (2 * p + 8 * m + (k' + 1)) + 12 by omega] at hnext
   have hW : ReadsAt rd cur (D.cs.flatten ++ (D.ch0 ++ (D.ch1 ++ D.ch2))) := hwords
-  have hwc := (tbReadsAt_append.mp hW).1
-  have hwk := (tbReadsAt_append.mp hW).2
+  have hwc := (readsAt_append.mp hW).1
+  have hwk := (readsAt_append.mp hW).2
   rw [flatten_length_four h4, hcl, hplen] at hwk
   have eL : layers * sqE (sqE (gen ^ j * gen ^ j * gen ^ (k' + 1)) *
       (gen ^ j * gen ^ j * gen ^ (k' + 1))) = layers * gen ^ (6 * (2 * p + 8 * m + (k' + 1))) := by
@@ -400,15 +396,14 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
       exact R i hi q hq
   have hc0 : v0 + s.squeeze.1 * (v1 + s.squeeze.1 * v2) = (gkRunL s st D 0).2.1 := by
     rw [tb_gkRunL_zero, hv]; simp only [polyEval, List.foldr]; ring
-  have hlam : cellsOfState s.perm false 0 = s.squeeze.1 := cellsOfState_zero _
-  refine ⟨tl (2 * p + 8 * m + (k' + 1)), by simpa using SL 0 (by omega), cur,
-    by simpa using SL 1 (by omega), ?_⟩
+  have hlam : chCells s.perm = s.squeeze.1 := (Keccak.challengeOf_cells _).symm
+  refine ⟨tl (2 * p + 8 * m + (k' + 1)), by simpa using SL 0 (by omega), ?_⟩
   -- the combiner, from the five words loaded through the slot's pointer
   rw [permFrom_iff (pend := []) (by simp)]
   simp only [StartOf]
   refine ⟨capOf s.state, hsptr.capAt, ?_⟩
   rw [perm_congr_capOf (capOf_ofCap_capOf s.state) [], ← fs_eta_nil hpend, hlam]
-  refine ⟨v0, by simpa using SL 2 (by omega), v1, by simpa using SL 3 (by omega),
+  refine ⟨cur, by simpa using SL 1 (by omega), v0, by simpa using SL 2 (by omega), v1, by simpa using SL 3 (by omega),
     v2, by simpa using SL 4 (by omega), gen ^ (3 * P), by simpa using SL 5 (by omega), ?_⟩
   rw [hc0]
   -- the head rounds: `2p` of them, from the combiner's state
@@ -480,7 +475,7 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
           D.ch1 dsObserve).absorbAll D.ch2 dsObserve := by
         unfold GkStepD.sb
         rw [hrunEta]
-      have hy : ReadsAt rd (row * gen ^ 40) ((D.sb s st).squeezeN 2).1 := (tbReadsAt_append.mp hnrow).1
+      have hy : ReadsAt rd (row * gen ^ 40) ((D.sb s st).squeezeN 2).1 := (readsAt_append.mp hnrow).1
       have hst : StateAt rd (tl (2 * p + 8 * m + (k' + 1) + 2)) ((D.sb s st).squeezeN 2).2.state := hnst
       have hvs : (D.st' s st 2).values = [multilinearEval D.ch0 ((D.sb s st).squeezeN 2).1,
           multilinearEval D.ch1 ((D.sb s st).squeezeN 2).1,

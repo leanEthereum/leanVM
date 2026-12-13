@@ -14,7 +14,7 @@ pub use crate::hash::STATE_LANES;
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS};
 use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS, QKECCAK_SPARE};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
-use crate::transcript::{Transcript, grinding_bits, sumcheck};
+use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
 
 const PACK_BITS: usize = 4;
@@ -321,6 +321,18 @@ fn instance_weights(s: E) -> Vec<E> {
         .collect()
 }
 
+/// `x^61`, the first power of `x` of absolute trace one.
+pub const POINT_OFFSET: E = E::new(1 << 61, 0, 0);
+/// `1 / y = 1 + y^2`.
+pub const Y_INV: E = E::new(1, 0, 1);
+
+/// A layer's point `s = (t^2 + t + POINT_OFFSET) / y` from its challenge `t`, a 2-to-1 map. `y s` has absolute trace
+/// one, while `y u` has trace zero for `u` in `K` or `GF(2^96)` (`y` has trace zero to both), which hold every proper
+/// subfield of `E`. So `s` generates `E` and has a power basis.
+pub fn layer_point(t: E) -> E {
+    (t.square() + t + POINT_OFFSET) * Y_INV
+}
+
 /// A claim on the states `step` layers below the committed outputs becomes one on the states a layer further down.
 fn verify_layer(
     transcript: &mut Transcript,
@@ -357,10 +369,8 @@ fn verify_layer(
         )?;
     }
 
-    // 2] At a random point a pack is one field element, and the polynomial's value a sumcheck claim. The polynomial
-    // has degree PRODUCT_BITS - 1.
-    transcript.grind_check(grinding_bits(PRODUCT_BITS as u128 - 1))?;
-    let s = transcript.sample();
+    // 2] At a random point a pack is one field element, and the polynomial's value a sumcheck claim.
+    let s = layer_point(transcript.sample());
     let mu = instance_weights(s);
     let kappa = mu.iter().sum::<E>();
     let value = poly_eval(&product, s);
@@ -388,9 +398,7 @@ fn verify_layer(
     }
 
     // 5] `t[k] = sum_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's input through the linear map.
-    // Position `j` is `k` columns along from `along(j, 5 - k)`, which moves the lane and keeps `z`. The next claim is
-    // quadratic in beta.
-    transcript.grind_check(grinding_bits(2))?;
+    // Position `j` is `k` columns along from `along(j, 5 - k)`, which moves the lane and keeps `z`.
     let beta = transcript.sample();
     let lane_weights: [E; STATE_LANES] = std::array::from_fn(|lane| {
         let shifted = |k| eq_lane[along(64 * lane, k) / 64];
@@ -479,10 +487,8 @@ pub(crate) fn verify_keccak(
             && shape.log_steps >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
-    // The first claim, at a random segment, is multilinear in it. In `verify_execution` the segment challenge
-    // closes the verifier message of the word challenges, whose grind `lib.rs`'s const assert bounds.
+    // The first claim, at a random segment, is multilinear in it.
     let segment_bits = log2_ceil(shape.segments() as u64);
-    transcript.grind_check(grinding_bits(segment_bits as u128))?;
     let segment = transcript.samples(segment_bits);
     let point = [&instance[PACK_BITS..], &segment[..]].concat();
     let committed = transcript.next_scalar()?;
@@ -499,7 +505,6 @@ pub(crate) fn verify_keccak(
 
     // Three claims on q_keccak: the inputs' the layers leave, and at `instance` the committed outputs' and the input
     // words'. Batched by the powers of gamma, one sumcheck over the step then the slot, then the 64 slices there.
-    transcript.grind_check(grinding_bits(2))?;
     let gamma = transcript.sample();
     let value = claim.value + gamma * (committed + gamma * input_value);
     let (at, value) = sumcheck(transcript, value, 3, &vec![None; shape.log_steps + shape.slot_bits()])?;
@@ -524,6 +529,60 @@ pub(crate) fn verify_keccak(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::{powers, random_e};
+
+    /// `v^(2^n)`.
+    fn frobenius(v: E, n: usize) -> E {
+        (0..n).fold(v, |v, _| v.square())
+    }
+
+    /// The dimension of the span of `elements` over GF(2).
+    fn rank(elements: impl IntoIterator<Item = E>) -> usize {
+        let bit = |v: &[u64; 3], i: usize| v[i / 64] >> (i % 64) & 1 == 1;
+        // `rows[i]`, a reduced row whose highest bit is `i`.
+        let mut rows: Vec<Option<[u64; 3]>> = vec![None; 192];
+        for e in elements {
+            let mut v = [e.c0, e.c1, e.c2];
+            for i in (0..192).rev() {
+                if bit(&v, i) {
+                    match rows[i] {
+                        Some(row) => (0..3).for_each(|k| v[k] ^= row[k]),
+                        None => {
+                            rows[i] = Some(v);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        rows.iter().flatten().count()
+    }
+
+    #[test]
+    fn the_point_constants_have_their_traces() {
+        let trace = |v: E| (0..192).map(|i| frobenius(v, i)).sum::<E>();
+        assert_eq!(trace(POINT_OFFSET), E::ONE);
+        assert!((0..61).all(|k| trace(E::new(1 << k, 0, 0)) == E::ZERO));
+        let y = E::new(0, 1, 0);
+        assert_eq!(y * Y_INV, E::ONE);
+        assert_eq!(y + frobenius(y, 64) + frobenius(y, 128), E::ZERO);
+        assert_eq!(y + frobenius(y, 96), E::ZERO);
+    }
+
+    /// For challenges in `K`, in `GF(2^96)` (norms `u^(2^96 + 1)`) and random ones.
+    #[test]
+    fn layer_points_generate() {
+        let generates = |s: E| rank(powers(s, 192)) == 192;
+        let mut random = random_e(2);
+        let mut challenges = vec![E::ZERO, E::ONE, E::GEN, E::new(0, 1, 0), E::new(0, 0, 1)];
+        for _ in 0..20 {
+            let (u, v) = (random(), random());
+            challenges.extend([E::new(u.c0, 0, 0), u * frobenius(u, 96), v]);
+        }
+        for t in challenges {
+            assert!(generates(layer_point(t)), "{t:?}");
+        }
+    }
 
     fn carryless(a: u64, b: u64) -> u64 {
         (0..64).filter(|i| b >> i & 1 == 1).fold(0, |acc, i| acc ^ a << i)

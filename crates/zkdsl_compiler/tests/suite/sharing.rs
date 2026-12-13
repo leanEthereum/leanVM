@@ -6,7 +6,7 @@
 
 use crate::common::{compile, prove_and_verify};
 use lean_vm_core::cpu::{execute, prove, verify};
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use zkdsl_compiler::parse;
 
 /// A returned value that repeats a constant computed earlier in the same
@@ -30,7 +30,7 @@ def main():
     p[GEN] = flag
     return
 ";
-    let want = [F128::from(g_pow(3)) * F128::from(F64(7)), F128::from(F64(7))];
+    let want = [F192::from(g_pow(3)) * F192::from(F64(7)), F192::from(F64(7))];
     prove_and_verify(src, &[], want);
 }
 
@@ -53,7 +53,7 @@ def main():
     return
 ";
     // (k + k) + (k + k) == 0 in characteristic two.
-    let want = [F128::ZERO, F128::ZERO];
+    let want = [F192::ZERO, F192::ZERO];
     prove_and_verify(src, &[], want);
 }
 
@@ -83,13 +83,13 @@ def main():
     p[GEN] = x
     return
 ";
-    let run = |pi: [F128; 2]| -> bool {
+    let run = |pi: [F192; 2]| -> bool {
         let program = compile(&parse(src).expect("parse"));
         prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE)
             .is_ok_and(|(proof, _)| verify(&program, &pi, &proof).is_ok())
     };
     assert!(
-        run([F128::from(g_pow(4)), F128::from(g_pow(3))]),
+        run([F192::from(g_pow(4)), F192::from(g_pow(3))]),
         "the arm that runs keeps its own constant"
     );
 }
@@ -126,7 +126,7 @@ def main():
 
 #[test]
 fn assert_survives_a_duplicated_comparison() {
-    let want = [F128::ZERO, F128::from(g_pow(9))];
+    let want = [F192::ZERO, F192::from(g_pow(9))];
     prove_and_verify(&duplicated_comparison(9), &[], want);
 }
 
@@ -149,8 +149,8 @@ def main():
     p[GEN] = 0
     return
 ";
-    let witness = [("flag".to_string(), vec![vec![F128::ZERO]])];
-    let want = [F128::ZERO, F128::ZERO];
+    let witness = [("flag".to_string(), vec![vec![F192::ZERO]])];
+    let want = [F192::ZERO, F192::ZERO];
     prove_and_verify(src, &witness, want);
 }
 
@@ -191,7 +191,7 @@ def main():
     p[GEN] = y
     return
 ";
-    let want = [F128::from(g_pow(11)), F128::from(g_pow(22))];
+    let want = [F192::from(g_pow(11)), F192::from(g_pow(22))];
     prove_and_verify(src, &[], want);
 }
 
@@ -211,10 +211,10 @@ def main():
     h[1] = public[GEN]
     return
 "#;
-    let value = F128::new(17, 31);
+    let value = F192::new(17, 31, 0);
     let program = compile(&parse(source).unwrap());
-    let witness = [("values".to_string(), vec![vec![value, F128::ONE, value]])];
-    for branch in [F128::ZERO, F128::ONE] {
+    let witness = [("values".to_string(), vec![vec![value, F192::ONE, value]])];
+    for branch in [F192::ZERO, F192::ONE] {
         assert!(
             execute(&program, &witness, [branch, value])
                 .unwrap()
@@ -245,7 +245,7 @@ def main():
     assert public[GEN] == out[1]
     return
 "#;
-    let value = F128::from(F64(7));
+    let value = F192::from(F64(7));
     let public = [value * value, value];
     for touch in ["assert log(h) < 1024", "early = StackBuf(1)\n    early[0] = h[1]"] {
         for fill in ["hint_witness(h[0:1], \"value\")", "fill(h)"] {
@@ -277,7 +277,7 @@ def main():
     assert public[1] == x * GEN
     return
 ";
-    let public = [F128::from(g_pow(4)), F128::ZERO];
+    let public = [F192::from(g_pow(4)), F192::ZERO];
     prove_and_verify(source, &[], public);
 }
 
@@ -293,7 +293,7 @@ def main():
     public[1] = x * GEN
     return
 ";
-    let exec = execute(&compile(&parse(source).unwrap()), &[], [F128::ZERO; 2]).unwrap();
+    let exec = execute(&compile(&parse(source).unwrap()), &[], [F192::ZERO; 2]).unwrap();
     assert!(!exec.unconstrained_reads.is_empty());
 }
 
@@ -317,8 +317,8 @@ def main():
     assert public[1] == result
     return
 "#;
-    let value = F128::from(F64(7));
-    let public = [value * value, F128::ZERO];
+    let value = F192::from(F64(7));
+    let public = [value * value, F192::ZERO];
     for (dest, fill) in [
         ("early", "early[0] = value"),
         ("other", "other[0] = value"),

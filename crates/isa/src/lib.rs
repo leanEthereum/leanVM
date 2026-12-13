@@ -103,9 +103,9 @@ pub enum Op {
     },
     Set {
         o: u32,
-        /// The immediate stored into `mem[fp·o]`. A full 128-bit machine word
+        /// The immediate stored into `mem[fp·o]`. A full 192-bit machine word
         /// (`E`); K-valued constants (addresses, small ints) ride the
-        /// low lane with `c1 = 0`.
+        /// low lane with `c1 = c2 = 0`.
         k: E,
     },
     Deref {

@@ -343,10 +343,10 @@ theorem mEvs_atom {σ : Val} {a : Atom} (h : a ∈ atomsIn mPre ∨ a ∈ atomsI
   unfold mEvs
   rcases h with h | h
   · have hm : Ev.atom a ∈ mPre.flatMap (slEvs σ) :=
-      List.mem_flatMap.mpr ⟨_, atom_mem_of_atomsIn' h, List.mem_singleton_self _⟩
+      List.mem_flatMap.mpr ⟨_, Digest.atom_mem_of_atomsIn h, List.mem_singleton_self _⟩
     exact List.mem_append_left _ hm
   · have hm : Ev.atom a ∈ mMid.flatMap (slEvs σ) :=
-      List.mem_flatMap.mpr ⟨_, atom_mem_of_atomsIn' h, List.mem_singleton_self _⟩
+      List.mem_flatMap.mpr ⟨_, Digest.atom_mem_of_atomsIn h, List.mem_singleton_self _⟩
     exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _
       (List.mem_append_left _ hm)))
 
@@ -359,9 +359,9 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
   apply mEvs_atom
   rcases h with h | h
   · obtain ⟨st, hm, hs⟩ := List.mem_filterMap.mp h
-    exact Or.inl (mem_atomsIn' (hst st hs ▸ hm))
+    exact Or.inl (Digest.mem_atomsIn (hst st hs ▸ hm))
   · obtain ⟨st, hm, hs⟩ := List.mem_filterMap.mp h
-    exact Or.inr (mem_atomsIn' (hst st hs ▸ hm))
+    exact Or.inr (Digest.mem_atomsIn (hst st hs ▸ hm))
 
 /-- **`main`'s calls of its loop helpers writing into its buffers.** -/
 theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f ∈ hintsX) :

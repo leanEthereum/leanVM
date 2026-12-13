@@ -19,10 +19,10 @@ keeps any stream and openings past what it reads (`runT_frame`), and is the depl
 sponge the state carries (`runT_of_runId`, `runId_of_runT`), up to `Fs.Sim`: a carried state
 names the sponge's capacity and queue, not its whole state.
 
-`RunsTo.unbindX`: an accepting run of `p >>= f` from a state some sponge carries is a run of `p`
-on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
-`f a` on the rest from there (`RunsFromX`). `runsToX_det`: against a known run of `p`, `g` is
-`none`; `RunsTo.unbind_at` splits so where a run of `p` is known.
+`RunsG.unbind`, at no ground challenge at either end: an accepting run of `p >>= f` from a state some sponge
+carries is a run of `p` on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
+`f a` on the rest from there. `runsToX_det`: against a known run of `p`, `g` is
+`none`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -60,7 +60,7 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | none => runT (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (Keccak.lane (s.sponge.nonceState n) 3) then
         runT k { s with
           sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -69,10 +69,12 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .commit height width rr k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
-      runT k { s with
-        sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
-        stream := xs
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then
+        runT k { s with
+          sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
+          stream := xs
+          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      else none
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width, row), phase :: rest =>
@@ -111,7 +113,11 @@ theorem runT_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierPr
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
-    | _ :: _ :: _, none => exact ih _
+    | x0 :: x1 :: _, none =>
+      simp only [VerifierProgram.bind, runT]
+      split
+      · exact ih _
+      · rfl
     | _ :: _ :: _, some _ => rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, runT]
@@ -179,10 +185,15 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
-      obtain ⟨pre, opre, h1, h2, hf⟩ := ih _ a st' h
-      refine ⟨x0 :: x1 :: pre, opre, by simp only [List.cons_append] at h1 ⊢; rw [h1], h2,
-        fun zs orest => ?_⟩
-      exact hf zs orest
+      simp only [runT] at h
+      split at h
+      · rename_i hz
+        obtain ⟨pre, opre, h1, h2, hf⟩ := ih _ a st' h
+        refine ⟨x0 :: x1 :: pre, opre, by simp only [List.cons_append] at h1 ⊢; rw [h1], h2,
+          fun zs orest => ?_⟩
+        simp only [runT, List.cons_append, hz, and_self, ↓reduceIte]
+        exact hf zs orest
+      · simp at h
   | query i ps k ih =>
     intro st a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -206,10 +217,6 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
 
 /-- The `Fs` a sponge's carrier is. -/
 def fsOfT (sp : Sponge) : Fs := ⟨sp.state, sp.pending⟩
-
-theorem sim_fsOfT {s : Fs} {g : Option E} {sp : Sponge} (h : TCar s g sp) :
-    s.Sim (fsOfT sp) ∧ g = sp.ground :=
-  ⟨⟨h.1.symm, h.2.1.symm⟩, h.2.2.symm⟩
 
 /-- Two states carrying one sponge carry the same ones. -/
 theorem TCar.trans {s t : Fs} {g g' : Option E} {sp sp' : Sponge} (h1 : TCar s g sp')
@@ -294,8 +301,15 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       subst G
       have c1 := carries_absorb (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ x0 dsObserve
       have c2 := carries_absorb c1 x1 dsObserve
-      exact ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-        R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a st' h
+      simp only [runT] at h
+      split at h
+      · rename_i hz
+        obtain ⟨sp', c3, c4⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
+          R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a st' h
+        refine ⟨sp', c3, ?_⟩
+        simp only [runId, runTyped, hz, and_self, ↓reduceIte, bind]
+        exact c4
+      · simp at h
   | query i ps k ih =>
     intro st sp hs a st' h
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -379,13 +393,13 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | n :: xs, none, h =>
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       rw [run_grind_carried b k hs' n xs os roots] at h
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 3) = true
       · simp only [hp, ↓reduceIte] at h
         obtain ⟨s', e, e'⟩ := ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)),
           xs, os, roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
           a t h
         refine ⟨s', ?_, e'⟩
-        show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then
+        show (if powOk b (Keccak.lane (s.nonceState n) 3) = true then
           runT k ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
             roots⟩ else none) = _
         simp only [hp, ↓reduceIte]
@@ -405,8 +419,15 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | x0 :: x1 :: xs, none, h =>
       have c1 := carries_absorb (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ x0 dsObserve
       have c2 := carries_absorb c1 x1 dsObserve
-      exact ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
-        roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a t h
+      simp only [runId, runTyped, bind] at h
+      split at h
+      · rename_i hz
+        obtain ⟨s', e, e'⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
+          roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ _ c2 a t h
+        refine ⟨s', ?_, e'⟩
+        simp only [runT, hz, and_self, ↓reduceIte]
+        exact e
+      · simp [pure] at h
   | query i ps k ih =>
     intro st sp hs a t h
     obtain ⟨s, g, stream, os, roots⟩ := st
@@ -472,6 +493,10 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
+      simp only [runT] at h
+      split at h
+      swap
+      · simp at h
       obtain ⟨C, hC⟩ := ih ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os, R ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ a st' h
       exact ⟨[(digestFromHalves (x0, x1), hh, ww, rr)] ++ C, by
         simp only at hC ⊢; rw [hC, List.append_assoc]⟩
@@ -538,6 +563,10 @@ theorem runT_noRoots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : 
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
     | x0 :: x1 :: xs, none, h =>
+      simp only [runT] at h
+      split at h
+      swap
+      · simp at h
       have h' : runT k ⟨(s.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, os,
           R0 ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some (a, st') := h
       obtain ⟨C, hC⟩ := runT_roots _ _ a st' h'
@@ -565,11 +594,6 @@ def RunsG {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : Lis
 abbrev RunsToX {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (s' : Fs)
     (g : Option E) : Prop :=
   RunsG p s none xs a s' g
-
-/-- `RunsTo` from a sponge carried with the ground challenge `g`. -/
-abbrev RunsFromX {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : List E) (a : α)
-    (s' : Fs) : Prop :=
-  RunsG p s g xs a s' none
 
 theorem RunsTo.toG {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsTo p s xs a s') : RunsG p s none xs a s' none := h
@@ -666,15 +690,6 @@ theorem RunsG.ret_inv {α : Type} {x a : α} {s t : Fs} {g g' : Option E} {xs : 
   obtain ⟨e1, e2, e3, e4⟩ := RunsG.det h hr hc (r1 := []) (r2 := xs) (by simp)
   exact ⟨e1, e2, e3, by simpa using e4.symm⟩
 
-/-- **An accepting run of a sequence splits**, at a sponge carried with a ground challenge `g`
-(`none` unless `p` ends right after a grind). -/
-theorem RunsTo.unbindX {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s'' : Fs} {xs : List E} {b : β}
-    (h : RunsTo (p >>= f) s xs b s'') (hc : ∃ sp, s.Carries sp) :
-    ∃ (a : α) (xs1 xs2 : List E) (s1 : Fs) (g : Option E), xs = xs1 ++ xs2 ∧
-      RunsToX p s xs1 a s1 g ∧ RunsFromX (f a) s1 g xs2 b s'' :=
-  RunsG.unbind (RunsTo.toG h) hc
-
 /-- **Runs of one program from one sponge on one stream agree**, the first ending at a ground
 challenge `g`: it is the second's, so `g = none`. -/
 theorem runsToX_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g : Option E}
@@ -682,17 +697,6 @@ theorem runsToX_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g : Opt
     (h1 : RunsToX p s xs1 a t1 g) (h2 : RunsTo p s xs2 b t2) (hc : ∃ sp, s.Carries sp)
     (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1.Sim t2 ∧ g = none ∧ r1 = r2 :=
   RunsG.det h1 (RunsTo.toG h2) hc he
-
-/-- **An accepting run of a sequence splits** where a run of its first part is known. -/
-theorem RunsTo.unbind_at {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s'' t : Fs} {xs ys : List E} {a : α} {b : β}
-    (h : RunsTo (p >>= f) s xs b s'') (hc : ∃ sp, s.Carries sp) (hp : RunsTo p s ys a t)
-    (hpre : ∃ r, xs = ys ++ r) : ∃ xs2, xs = ys ++ xs2 ∧ RunsTo (f a) t xs2 b s'' := by
-  obtain ⟨a1, xs1, xs2, s1, g, he, r1, k1⟩ := RunsTo.unbindX h hc
-  obtain ⟨r, hr⟩ := hpre
-  obtain ⟨ea, es, eg, er⟩ := runsToX_det r1 hp hc (r1 := xs2) (r2 := r) (by rw [← he, hr])
-  subst ea eg er
-  exact ⟨xs2, hr, RunsTo.sim k1 es.symm (Fs.Sim.refl _)⟩
 
 end
 end LeanVM.Guest.B1.Tables

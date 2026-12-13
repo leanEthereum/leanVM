@@ -1,9 +1,9 @@
 /-
   LeanVM.Protocol.EndToEnd.Front.OodBind
 
-  The commitment's out-of-domain sample binds it: after the grind and the point `z₀`, the stack
-  word's candidates are separated at `z₀` except with probability `C(L, 2)·μ/|E|`, and then at
-  most one of them answers the prover's `y₀`. The specification of `readOod`.
+  The commitment's out-of-domain sample binds it: after the point `z₀`, the stack word's
+  candidates are separated at `z₀` except with probability `C(L, 2)·μ/|E|`, and then at most one
+  of them answers the prover's `y₀`. The specification of `readOod`.
 -/
 
 module
@@ -19,13 +19,13 @@ public import Mathlib.Data.Set.Card
 /-!
 # The commitment's OOD binding
 
-`readOod μ` (`crates/verifier/src/lib.rs`; Annex B, the Commit step) grinds
-`oodGrindingBits = 15` bits, draws `z₀ ∈ E^μ`, reads `y₀` and returns the claim
-`(eq(z₀, ·), y₀)` (`oodClaim`), which joins the stacked opening's claims last. Annex B: "The
-commitment's list is `Lst(f^(0); a_0, d_0)`, of size at most `L_0`. Its members' multilinears are
-pairwise distinct at `z_0` except with probability at most `C(L_0, 2)·ν/|E|` (Lemma `lem:sz`), which
-`b_ood` grinds. Then at most one member answers the OOD claim, so the commitment is binding, and
-every challenge drawn after it and before the opening faces a single candidate."
+`readOod μ` (`crates/verifier/src/lib.rs`, `read_ood`; Annex B, the Commit step) draws
+`z₀ ∈ E^μ`, reads `y₀` and returns the claim `(eq(z₀, ·), y₀)` (`oodClaim`), which joins the
+stacked opening's claims last. The members of the commitment's list, at most `L₀`, have pairwise
+distinct multilinears at `z₀` except with probability at most `C(L₀, 2)·μ/|E|` (Schwartz-Zippel),
+far below `2^-128` with no grind (`oodError_le`). Then at most one member answers the OOD claim, so
+the commitment is binding, and every challenge drawn after it and before the opening faces a single
+candidate.
 
 * `stackAt q z`: the stack's multilinear extension at `z`, what the OOD claim reads;
   `stackAt_eq_evalMle`: CompPoly's `evalMle` of the stack's table in `E`.
@@ -42,7 +42,10 @@ every challenge drawn after it and before the opening faces a single candidate."
 * `oodSpec`: the specification of `readOod μ` from any doom `D` on the commitments that carries a
   finite candidate set of at most `L` stacks, to `OodPost`: the returned claim is
   `oodClaim z₀ y₀`, `D` still holds, and the candidates are separated at `z₀`. Its one group, the
-  point, is charged `C(L, 2)·μ/|E|`, discounted by the grind before it.
+  point, is charged `C(L, 2)·μ/|E|`, the lead, which the root's boundary carries.
+
+A program of samples makes no prover move (`SamplesOnly`, `SamplesOnly.noMove`): what
+`Spec.ofNoMove` asks of a group of draws.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -58,10 +61,9 @@ open scoped ENNReal
 /-- The claim of the commitment's OOD sample: weight `eq(z, ·)`, value `y` (`readOod`). -/
 def oodClaim (z : List E) (y : E) : StackClaim := (fun x ↦ eqEval z x, y)
 
-/-- `readOod` is the grind, the point, the answer and the claim. -/
+/-- `readOod` is the point, the answer and the claim. -/
 theorem readOod_eq (μ : ℕ) :
-    readOod μ = (grindProofOfWork Whir.oodGrindingBits).bind fun _ ↦
-      (sampleChallenges μ).bind fun z ↦ readScalar.bind fun y ↦ ret (oodClaim z y) := rfl
+    readOod μ = (sampleChallenges μ).bind fun z ↦ readScalar.bind fun y ↦ ret (oodClaim z y) := rfl
 
 variable {μ : ℕ}
 
@@ -279,24 +281,18 @@ separating the candidates, and the doom on the commitments still holds. -/
 def OodPost (claim : StackClaim) (h : List Ev) : Prop :=
   ∃ z y, claim = oodClaim z y ∧ OodPointPost cands D z h
 
-private theorem commits_Spec.grindEvs (h : List Ev) (b : ℕ) : commits (h ++ Spec.grindEvs b) = commits h := by
-  unfold Spec.grindEvs
-  split_ifs <;> simp [commits_append, commits]
-
 variable {εmax T : ℝ≥0∞}
 
 /-- **The specification of the commitment's OOD sample.** From the doom `D` on the commitments,
-under which the candidates are finite and at most `L`: the grind, then the point's group, charged
-`C(L, 2)·μ/|E|` (`hε`, discounted by the grind), then the answer, ending in `OodPost`. Lead `0`;
-the follower's lead `T` is carried at the answer's boundary. -/
+under which the candidates are finite and at most `L`: the point's group, its error
+`C(L, 2)·μ/|E|` the lead, then the answer, ending in `OodPost`. The follower's lead `T` is carried
+at the answer's boundary. -/
 noncomputable def oodSpec (hμ : μ ≠ 0) {L : ℕ}
     (hfin : ∀ cs, D cs → (cands cs).Finite) (hcard : ∀ cs, D cs → (cands cs).ncard ≤ L)
-    (he : oodError L μ < 1)
-    (hε : (2 : ℝ≥0∞)⁻¹ ^ Whir.oodGrindingBits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
-    Spec (readOod μ) (fun h ↦ D (commits h)) (OodPost cands D) εmax 0 T :=
-  Spec.congr (readOod_eq μ).symm <|
-    (Spec.grindPos (Post := fun _ h ↦ D (commits h)) (by decide)
-      (fun h₀ hd ↦ by simpa [commits_append, commits] using hd) hε).bind fun _ ↦
+    (he : oodError L μ < 1) (hT : T ≤ εmax) :
+    Spec (readOod μ) (fun h ↦ D (commits h)) (OodPost cands D) εmax (oodError L μ) T :=
+  Spec.congr (readOod_eq μ).symm <| Spec.mono (hPre := fun _ h ↦ h) (hPost := fun _ _ h ↦ h)
+    (hε := le_rfl) (hL := (add_zero _).le) (hT := le_rfl) <|
     (Spec.ofNoMove (Post := fun z h ↦ OodPointPost cands D z h) (T := 0)
       (fun hl ha ↦ sampleN_noMove μ hl ha) he fun h₀ hd ↦
         escRet_oodSep_le (hfin _ hd) (hcard _ hd) hμ

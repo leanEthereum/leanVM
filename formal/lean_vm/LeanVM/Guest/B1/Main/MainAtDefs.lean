@@ -101,7 +101,7 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
   [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), m.l5Args one, Lin, Returns []⟩,
     ⟨fn_idx% «main_loop5», decide (m.nc ≠ 0), m.l6Args one, Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
-    [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417, m.tabsW], Lin,
+    [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417], Lin,
       Returns []⟩]) ++
   [⟨fn_idx% «statement_digest», true, [(digestHalves m.iv).1, (digestHalves m.iv).2,
     (digestHalves m.xd).1, (digestHalves m.xd).2, (digestHalves m.sd).1, (digestHalves m.sd).2,

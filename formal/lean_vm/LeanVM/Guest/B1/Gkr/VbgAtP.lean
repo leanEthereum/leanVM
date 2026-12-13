@@ -85,12 +85,12 @@ def vbgBase (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «verify_bus
 /-- `gkr_layers__L{o}` as a callee: the layers `0 .. J - 1` from the root-most state run, their
 records and slots in `verify_bus_gkr`'s buffers, the words `xs` at `ec`. -/
 noncomputable def vbgGlsKid (fs : FnId → ℕ) (cert : FnId → V → ℕ) (d : ℕ) (S : KeccakState) (xs : List E)
-    (ec : ℕ) (tabs stream : E) (fp : ℕ) : KidO where
+    (ec : ℕ) (stream : E) (fp : ℕ) : KidO where
   f := glcLsN (d % 2)
   taken := true
   args := fun _ => [ofK (addressOfIndex (vbgBase fs fp)), ofK (addressOfIndex (vbgER d (vbgBase fs fp))),
     ofK (addressOfIndex (vbgEP d (vbgBase fs fp))), gen ^ ((d - 1) / 8), gen ^ ((d - 1) / 2 % 4),
-    gen ^ (2 - d % 2), gen ^ d, tabs, stream]
+    gen ^ (2 - d % 2), stream]
   Lin := fun _ _ _ => gkLinR S xs (d % 2) (vbgBase fs fp) (vbgEP d (vbgBase fs fp)) ec (vbgRoot cert d S xs fp).1 0
     ((d - 1) / 2)
   Out := fun _ rets Lout Ldem => rets = [0] ∧
@@ -181,20 +181,20 @@ state run when no radix-four layer follows, else the last layer's returned run, 
 last state; the leaves' buffer it returns holds the run's values. -/
 theorem vbg_res {depth : ℕ} (hd1 : 1 ≤ depth) {S : KeccakState} {xs : List E}
     {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
-    (ec ez : ℕ) (tabs stream : E) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
+    (ec ez : ℕ) (stream : E) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (dems : List Main.Layout) (hl1 : fps.length = 2) (hl2 : outs.length = 2) (hl3 : dems.length = 2)
-    (hok : OutsOk (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+    (hok : OutsOk (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
       vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs) :
     VbgOutP sF.state (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2 (vbgRetsP fs cert depth S xs ec fp outs)
       (vbgLret cert depth S xs fp ++ vbgLb fs cert depth S xs ec fp outs dems ++
-        takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+        takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
           vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs) := by
   match fps, outs, dems, hl1, hl2, hl3 with
   | [p1, p2], [o1, o2], [d1, d2], _, _, _ =>
   obtain ⟨-, -, -, -, -, hsim, hr, -⟩ := gk_walk hrun
   simp only [atAllO, KidO.at, vbgGlsKid, vbgLoopKid, OutsOk, List.nil_append, List.cons_append] at hok
   obtain ⟨-, hG⟩ := hok.1 trivial
-  have hTO : takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+  have hTO : takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
       vbgLoopKid fs depth r.2.1 ez fp] [p1, p2] [o1, o2] [d1, d2]) [o1, o2] = o1.2 ++ o2.2 := by
     simp [atAllO, KidO.at, vbgGlsKid, vbgLoopKid, takenOuts]
   have hLb : vbgLb fs cert depth S xs ec fp [o1, o2] [d1, d2] =
@@ -414,7 +414,7 @@ theorem vbg_linsOk {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Ke
       EntryOk rd R (vbgEP depth b + 40 * (k + depth % 2), (gkSl S xs (depth % 2) k).2.1.point) := by
     intro k hk1 hk
     obtain ⟨h1, h2⟩ := sRowF k hk1 hk
-    refine ⟨(tbReadsAt_append.mp h1).1, fun i hi1 hi2 => h2 i hi1 ?_⟩
+    refine ⟨(readsAt_append.mp h1).1, fun i hi1 hi2 => h2 i hi1 ?_⟩
     dsimp only at hi2 ⊢
     rw [List.length_append]
     omega
@@ -499,7 +499,7 @@ theorem vbg_loadsIn {σ : Val} {ss : List Stmt} {ps : List (V × ℕ × ℕ)} {G
   dsimp only at h1 h2 h3
   refine ⟨a + q.2, ?_, hG _ h2 h3⟩
   rw [h1, ha]
-  exact gl_ptr_limb a q.2
+  exact VerifySub.ptr_limb a q.2
 
 theorem vbg_regionL {L : Main.Layout} {a : ℕ} {W : List E} (hq : (a, W) ∈ L) {k : ℕ} (hk : k < W.length) :
     Main.RegionL L (a + k) :=
@@ -520,10 +520,10 @@ pins (`vbgPinsAt`), the root-most slot's first word the state run's pointer (`hs
 its state run's pointer and cells, its calls and its loads. -/
 theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : KeccakState} {xs : List E}
     {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
-    (p0 ec ez : ℕ) (tabs stream : E) (fp p1 p2 : ℕ) (o1 o2 : List E × Main.Layout) (d1 : Main.Layout)
+    (p0 ec ez : ℕ) (stream : E) (fp p1 p2 : ℕ) (o1 o2 : List E × Main.Layout) (d1 : Main.Layout)
     (hR1 : o1.1 = [0]) (hR2 : o2.1 = []) {rd : Reader} {σ : Val}
     (hpar : (fn% «verify_bus_gkr»).params.map σ =
-      [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream])
+      [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), stream])
     (hpin : vbgPinVs.map σ = (vbgPinsAt depth (vbgBase fs fp) (vbgER depth (vbgBase fs fp))
       (vbgEP depth (vbgBase fs fp)) (vbgEO depth (vbgBase fs fp)) (vbgEB depth (vbgBase fs fp))
       (vbgEM depth (vbgBase fs fp)) (vbgEV depth (vbgBase fs fp)) (vbgES depth (vbgBase fs fp))).vals)
@@ -538,26 +538,25 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       (∀ i, Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) i →
         ∃ q ∈ runs es, fp + cert fn_idx% «verify_bus_gkr» q.1 ≤ i ∧
           i < fp + cert fn_idx% «verify_bus_gkr» q.1 + q.2) ∧
-      CallsMatch σ (calls es) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+      CallsMatch σ (calls es) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
         vbgLoopKid fs depth r.2.1 ez fp] [p1, p2] [o1, o2] [d1, []]) [o1, o2] ∧
       ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
         (Main.RegionL [(p0, cellsList S), (ec, xs), (ez, r.2.1)] i ∨ Main.RegionL [] i ∨
           Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) i ∨
           Main.RegionL (bufL (vbgBase fs fp) (vbgSizes depth) (vbgOwn cert depth S xs ec fp [o1, o2] [d1, []])) i ∨
-          outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+          outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
             vbgLoopKid fs depth r.2.1 ez fp] [p1, p2] [o1, o2] [d1, []]) [o1, o2] i) := by
   intro es vs hwk
   -- the pinned values
   have hbig : ∀ e, e ≤ 10000 → e < 2 ^ 64 - 1 := fun e he => lt_of_le_of_lt he (by decide)
-  have hpl6 : (fn% «verify_bus_gkr»).params.length = 6 := by simpa using congrArg List.length hpar
+  have hpl5 : (fn% «verify_bus_gkr»).params.length = 5 := by simpa using congrArg List.length hpar
   have V := vpv_val hpin
   have P := vprm_val hpar
   have P0 : σ (vprm 0) = ofK (addressOfIndex p0) := P 0 (by omega)
   have P1 : σ (vprm 1) = ofK (addressOfIndex ec) := P 1 (by omega)
   have P2 : σ (vprm 2) = gen ^ depth := P 2 (by omega)
   have P3 : σ (vprm 3) = ofK (addressOfIndex ez) := P 3 (by omega)
-  have P4 : σ (vprm 4) = tabs := P 4 (by omega)
-  have P5 : σ (vprm 5) = stream := P 5 (by omega)
+  have P4 : σ (vprm 4) = stream := P 4 (by omega)
   have V0 : σ (vpv 0) = gen ^ (6 * (depth + 2)) := V 0 (by omega)
   have V1 : σ (vpv 1) = ofK (addressOfIndex (vbgBase fs fp)) := V 1 (by omega)
   have V2 : σ (vpv 2) = ofK (addressOfIndex (vbgES depth (vbgBase fs fp))) := V 2 (by omega)
@@ -674,7 +673,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
     refine ⟨?_, fun h => ?_⟩ <;> split_ifs at h1 <;> omega
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the buffers' sizes
-    rw [allocs_append', vbg_allocs_inK, allocs_append', allocs_append', vbg_allocs_call, a2, w2, b2, c2]
+    rw [Memory.allocs_append, vbg_allocs_inK, Memory.allocs_append, Memory.allocs_append, vbg_allocs_call, a2, w2, b2, c2]
     simp only [List.map_cons, List.map_nil, Sum.elim_inl, Sum.elim_inr, id_eq, List.nil_append,
       List.cons_append]
     rw [V0, V4, V7, logG_gen_pow (e := 6 * (depth + 2)) (hbig _ (by omega)),
@@ -682,13 +681,13 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       logG_gen_pow (e := (depth / 2 + 2) * 40) (hbig _ (by omega))]
     rfl
   · -- the buffers' pointers
-    rw [allocDsts_append', vbg_allocDsts_inK, allocDsts_append', allocDsts_append', vbg_allocDsts_call, a1, w1,
+    rw [Memory.allocDsts_append, vbg_allocDsts_inK, Memory.allocDsts_append, Memory.allocDsts_append, vbg_allocDsts_call, a1, w1,
       b1, c1, vbg_bases]
     simp only [List.map_cons, List.map_nil, List.nil_append, List.cons_append]
     rw [V1, V2, V5, V8, V9, V10, V11, V26]
   · -- the state run's pointer, loaded from the root-most slot
     intro q hq
-    rw [addrs_append', vbg_addrs_inK, addrs_append', addrs_append', vbg_addrs_call, a3, w3, b3, c3] at hq
+    rw [Memory.addrs_append, vbg_addrs_inK, Memory.addrs_append, Memory.addrs_append, vbg_addrs_call, a3, w3, b3, c3] at hq
     simp only [List.nil_append, List.append_nil, List.mem_singleton] at hq
     subst hq
     have hld := (hok1 _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _
@@ -719,9 +718,9 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       rcases Nat.mod_two_eq_zero_or_one depth with h | h <;> rw [h] <;> rfl
     · show vbgDArgs.map σ = [ofK (addressOfIndex (vbgBase fs fp)), ofK (addressOfIndex (vbgER depth (vbgBase fs fp))),
         ofK (addressOfIndex (vbgEP depth (vbgBase fs fp))), gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4),
-        gen ^ (2 - depth % 2), gen ^ depth, tabs, stream]
+        gen ^ (2 - depth % 2), stream]
       simp only [vbgDArgs, List.map_cons, List.map_nil]
-      rw [V1, V5, V8, V18, V20, V14, P2, P4, P5]
+      rw [V1, V5, V8, V18, V20, V14, P4]
     · rw [hR1]
       simp only [List.map_cons, List.map_nil, V21]
     · rw [V24]
@@ -733,7 +732,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
     · simp [hR2]
   · -- the loads
     intro A hA
-    rw [loadAddrs_append', vbg_loadAddrs_inK, loadAddrs_append', loadAddrs_append', vbg_loadAddrs_call] at hA
+    rw [Memory.loadAddrs_append, vbg_loadAddrs_inK, Memory.loadAddrs_append, Memory.loadAddrs_append, vbg_loadAddrs_call] at hA
     simp only [List.mem_append] at hA
     rcases hA with hA | hA | hA | hA
     · refine vbg_loadsIn vbg_straight.1 vbg_loads.1 ?_ A hA
@@ -760,7 +759,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
                 Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) (a + k) ∨
                 Main.RegionL (bufL (vbgBase fs fp) (vbgSizes depth)
                   (vbgOwn cert depth S xs ec fp [o1, o2] [d1, []])) (a + k) ∨
-                outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+                outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
                   vbgLoopKid fs depth r.2.1 ez fp] [p1, p2] [o1, o2] [d1, []]) [o1, o2] (a + k)) := by
         intro lim hlim p lo hi he
         simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at he
@@ -795,25 +794,25 @@ its caller; its layers' demands (round records, slots) are cells of its own buff
 (`vbgOwn`) it chooses from them. -/
 theorem vbg_obl {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 6 ≤ κ) {S : KeccakState}
     {xs : List E} {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
-    (p0 ec ez : ℕ) (tabs stream : E) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
+    (p0 ec ez : ℕ) (stream : E) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (dems : List Main.Layout) (hl1 : fps.length = 2) (hl2 : outs.length = 2) (hl3 : dems.length = 2)
-    (hok : OutsOk (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+    (hok : OutsOk (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
       vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs) :
     ∀ rd, LowDef κ rd → Main.MemL rd (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) →
       Main.MemL rd (bufL (vbgBase fs fp) (vbgSizes depth) (vbgOwn cert depth S xs ec fp outs dems)) →
       Main.MemL rd [(p0, cellsList S), (ec, xs), (ez, r.2.1)] → Main.MemL rd [] →
-      Main.MemL rd (takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+      Main.MemL rd (takenOuts (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
         vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs) →
-      Main.MemL rd (Kid.lins (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+      Main.MemL rd (Kid.lins (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
         vbgLoopKid fs depth r.2.1 ez fp] fps outs dems)) ∧
       RegionsOk (fun i => Main.RegionL [(p0, cellsList S), (ec, xs), (ez, r.2.1)] i ∨
           Main.RegionL [] i ∨
           Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) i ∨
           Main.RegionL (bufL (vbgBase fs fp) (vbgSizes depth) (vbgOwn cert depth S xs ec fp outs dems)) i)
-        (fun _ => False) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+        (fun _ => False) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
           vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs ∧
       ∃ (σ : Val) (C : CallRel), (fn% «verify_bus_gkr»).params.map σ =
-          [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream] ∧
+          [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), stream] ∧
         Stmt.HoldsList C rd σ (fn% «verify_bus_gkr»).body False
           (fun rs => rs = vbgRetsP fs cert depth S xs ec fp outs) ∧
         (∀ es vs, walk σ (fn% «verify_bus_gkr»).body = .ret es vs →
@@ -823,13 +822,13 @@ theorem vbg_obl {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 
           (∀ i, Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) i →
             ∃ q ∈ runs es, fp + cert fn_idx% «verify_bus_gkr» q.1 ≤ i ∧
               i < fp + cert fn_idx% «verify_bus_gkr» q.1 + q.2) ∧
-          CallsMatch σ (calls es) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+          CallsMatch σ (calls es) (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
             vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs ∧
           ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
             (Main.RegionL [(p0, cellsList S), (ec, xs), (ez, r.2.1)] i ∨ Main.RegionL [] i ∨
               Main.RegionL (vbgLret cert depth S xs fp ++ vbgLfr cert depth S xs fp) i ∨
               Main.RegionL (bufL (vbgBase fs fp) (vbgSizes depth) (vbgOwn cert depth S xs ec fp outs dems)) i ∨
-              outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec tabs stream fp,
+              outRegion (atAllO [] [] [] [vbgGlsKid fs cert depth S xs ec stream fp,
                 vbgLoopKid fs depth r.2.1 ez fp] fps outs dems) outs i)) ∧
         True := by
   match fps, outs, dems, hl1, hl2, hl3 with
@@ -861,23 +860,23 @@ theorem vbg_obl {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 
   have hTl0 : vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2 (2 - depth % 2) =
       ofK (addressOfIndex (vbgRoot cert depth S xs fp).1) := by
     simp [vbgTl]
-  have hfs := gl_ptrAt_cells (hLin _ (.head _))
+  have hfs := ptrAt_of_reads (hLin _ (.head _))
   have hx : ReadsAt rd (ofK (addressOfIndex ec)) xs := hLin _ (.tail _ (.head _))
   have hm := vbg_memLay (cur := ofK (addressOfIndex ec)) (tl := vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2)
     (rw := vbgRw depth d1) (b := vbgBase fs fp) hd1 hd hrun hBf
   have hroot : StateAt rd (vbgTl depth (vbgRoot cert depth S xs fp).1 o1.2 (2 - depth % 2))
       (gkSl S xs (depth % 2) (1 - depth % 2)).1.state := by
     rw [hTl0]
-    exact gl_stateAt_cells (hFr _ mFr)
+    exact stateAt_of_readsAt (hFr _ mFr)
   have hk6 : 64 ≤ 2 ^ κ := Nat.pow_le_pow_right (n := 2) (by decide) hκ
   have hr1 : ∃ w, LoadHolds rd (gen ^ depth) 0 w :=
     ⟨_, by rw [gen_pow_eq_ofK]; exact loadHolds_low hlow (by omega)⟩
   have hr2 : ∃ w, LoadHolds rd (gen ^ (32 - depth)) 0 w :=
     ⟨_, by rw [gen_pow_eq_ofK]; exact loadHolds_low hlow (by omega)⟩
-  have hW := vbgW_complete (Cl := fun _ _ _ => True) (zeta := ofK (addressOfIndex ez)) (tabs := tabs)
+  have hW := vbgW_complete (Cl := fun _ _ _ => True) (zeta := ofK (addressOfIndex ez))
     (stream := stream) (eR := vbgER depth (vbgBase fs fp)) hd1 hd hrun hfs hx hm hroot trivial trivial hr1 hr2
-  obtain ⟨σ, hpar, hpin, hH⟩ := vbgW_val ((vbgW_iff _ _ _ _ _ _ _ _ _ _).mpr hW)
-  exact ⟨σ, fun _ _ _ => True, hpar, hH, vbg_path hd1 hd hrun p0 ec ez tabs stream fp p1 p2 o1 o2 d1 hR1 hR2
+  obtain ⟨σ, hpar, hpin, hH⟩ := vbgW_val ((vbgW_iff _ _ _ _ _ _ _ _ _).mpr hW)
+  exact ⟨σ, fun _ _ _ => True, hpar, hH, vbg_path hd1 hd hrun p0 ec ez stream fp p1 p2 o1 o2 d1 hR1 hR2
     hpar hpin hH (sSlot0.1 0 (by simp [gkSlotE])), trivial⟩
 
 /-- **`verify_bus_gkr` is complete, placed, by a node of honest shape, within `vbgMax`**: at
@@ -889,10 +888,9 @@ theorem verify_bus_gkr_completeAtP (hfit : Lift.RunsFit fs cert)
     (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 6 ≤ κ) {S : KeccakState} {xs : List E}
     {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
-    (p0 ec ez : ℕ) (tabs stream : E) (W : VbgWords fs) :
+    (p0 ec ez : ℕ) (stream : E) (W : VbgWords fs) :
     CompleteAtDTB fs cert κ fn_idx% «verify_bus_gkr» [(p0, cellsList S), (ec, xs), (ez, r.2.1)]
-      [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs,
-        stream]
+      [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), stream]
       (VbgOutP sF.state (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2) (vbgHonest depth)
       (vbgMax fs W) := by
   have hpt : r.2.1.length = depth := by
@@ -901,13 +899,13 @@ theorem verify_bus_gkr_completeAtP (hfit : Lift.RunsFit fs cert)
   have hroot := vbg_rootFit hfit depth
   have h := completeAt_walkDemO (fs := fs) (cert := cert) vbg_find vbg_not_loop κ
     (fun _ => [(p0, cellsList S), (ec, xs), (ez, r.2.1)])
-    [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream]
+    [ofK (addressOfIndex p0), ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), stream]
     (vbgSizes depth) (fun fp _ => vbgLret cert depth S xs fp) (fun fp _ => vbgLfr cert depth S xs fp)
     (fun fp _ => ?_) (fun fp _ => ?_)
-    (fun fp => [vbgGlsKid fs cert depth S xs ec tabs stream fp, vbgLoopKid fs depth r.2.1 ez fp])
+    (fun fp => [vbgGlsKid fs cert depth S xs ec stream fp, vbgLoopKid fs depth r.2.1 ez fp])
     [glsPB fs (depth % 2) ((depth - 1) / 8) ((depth - 1) / 2 % 4), depth * W.K8 + fs vbgLoopName]
     (W.KL + (depth * W.K8 + fs vbgLoopName)) (fun _ _ => True)
-    (fun fp => ⟨fun _ _ _ _ => gls_completeAtDem hfit hinj κ hd hrun _ _ _ ec _ (gen ^ depth) tabs stream,
+    (fun fp => ⟨fun _ _ _ _ => gls_completeAtDem hfit hinj κ hd hrun _ _ _ ec _ stream,
       fun _ _ _ _ => vbgLoop_completeAtDem (by omega) (by omega) hpt _ ez W.h8 κ, trivial⟩)
     (fun fp => ?_)
     (fun fp _ outs dems => vbgOwn cert depth S xs ec fp outs dems)
@@ -919,8 +917,8 @@ theorem verify_bus_gkr_completeAtP (hfit : Lift.RunsFit fs cert)
     (fun _ rets Lout Ldem => VbgOutP sF.state (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2 rets Lout ∧
       Ldem = [])
     (fun _ _ _ _ => True)
-    (fun fp fps outs dems hl1 hl2 hl3 _ hok _ => ⟨⟨vbg_res hd1 hrun ec ez tabs stream fp fps outs dems hl1 hl2
-      hl3 hok, rfl⟩, vbg_obl hd1 hd hκ hrun p0 ec ez tabs stream fp fps outs dems hl1 hl2 hl3 hok⟩)
+    (fun fp fps outs dems hl1 hl2 hl3 _ hok _ => ⟨⟨vbg_res hd1 hrun ec ez stream fp fps outs dems hl1 hl2
+      hl3 hok, rfl⟩, vbg_obl hd1 hd hκ hrun p0 ec ez stream fp fps outs dems hl1 hl2 hl3 hok⟩)
   · have hB : fs fn_idx% «verify_bus_gkr» + (vbgSizes depth).sum + (W.KL + (depth * W.K8 + fs vbgLoopName)) ≤
         vbgMax fs W := vbgBound_le_vbgMax W (d := depth) (by omega)
     have h2 := (CompleteAtDem.toFBT h).mono_bound hB
