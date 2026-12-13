@@ -530,11 +530,10 @@ pub(crate) fn fold_row(row: impl IntoIterator<Item = F192>, rs: &[F192]) -> F192
     vals[0]
 }
 
-/// The weight the opening starts from, as terms: the table `A`, one row of `n_terms` per lane, and the
+/// The weight the opening starts from, as terms: the table `A`, one row of [`Terms::n_terms`] per lane, and the
 /// terms themselves, which project lanes onto them and lift a row of `A` over a lane.
 pub(crate) struct InitialBasis {
     pub(crate) a: Vec<F192>,
-    pub(crate) n_terms: usize,
     pub(crate) terms: Terms,
 }
 

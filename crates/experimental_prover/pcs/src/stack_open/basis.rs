@@ -11,8 +11,7 @@
 //!
 //! `Phi` is F2-linear, so a ring claim is `sum_w bit_w(e(x)) * Phi(basis_w * s(l))`. The weight is then
 //! `b(l, x) = sum_t A(l, t) * K_t(x)` over one term per claim and 192 per ring claim, and the table
-//! `P(l, t) = sum_x lane(l, x) * K_t(x)` of a `K`-valued lane, the stack's or one derived from it, takes the lane's
-//! place in level 0's fold rounds.
+//! `P(l, t) = sum_x lane(l, x) * K_t(x)` of the stack's lanes takes their place in level 0's fold rounds.
 
 use primitives::bit_fold::BitFold;
 use primitives::bits::bit_transpose_64bytes;
@@ -165,53 +164,24 @@ pub(crate) struct Terms {
 }
 
 impl Terms {
-    /// The claims' terms, the first ones; the ring claims' follow.
-    pub(crate) fn n_claims(&self) -> usize {
-        self.ranges.len()
-    }
-
     /// `gamma(h)` of claim `c` for every block.
     fn gamma(&self, c: usize) -> &[F192] {
         let n_blocks = 1 << (self.lane_vars - self.low_vars);
         &self.gamma[c * n_blocks..][..n_blocks]
     }
 
+    /// One term per claim, then [`DEGREE_E`] per ring claim.
     pub(crate) fn n_terms(&self) -> usize {
-        self.n_claims() + DEGREE_E * self.rings.len()
+        self.ranges.len() + DEGREE_E * self.rings.len()
     }
 
-    /// The patterns and rings some term `live` marks needs.
-    fn live<'a>(&'a self, live: &[bool]) -> Live<'a> {
-        Live {
-            patterns: self
-                .patterns
-                .iter()
-                .filter(|pattern| pattern.claims.iter().any(|&c| live[c]))
-                .collect(),
-            rings: self
-                .rings
-                .iter()
-                .filter(|ring| live[ring.first..ring.first + DEGREE_E].contains(&true))
-                .collect(),
-        }
-    }
-
-    /// Projections of `n_lanes` lanes, `slots` rows of [`Self::n_terms`] each, for the terms `live(lane, slot)` marks, a
-    /// range of blocks per task: `task(lane, blocks, feed)` hands `feed` a slot, the first block of some words of the
-    /// range, the words and their repeat tags, in order of blocks per slot, [`SWEEP`] blocks or more at a time. A slot
-    /// that projects no term ignores its words.
-    ///
-    /// A repeat tag says a block equals the block fed before it to its slot, and means nothing on the slot's first
-    /// block. Tags may be empty.
-    pub(crate) fn project_rows<'m>(
-        &self,
-        n_lanes: usize,
-        slots: usize,
-        live: impl Fn(usize, usize) -> &'m [bool] + Sync,
-        task: impl Fn(usize, std::ops::Range<usize>, &mut dyn FnMut(usize, usize, &[F64], &[bool])) + Sync,
-    ) -> Vec<F192> {
+    /// `P(l, .)` of every lane of `stack`, a row of [`Self::n_terms`] each, a range of blocks per task.
+    pub(crate) fn project(&self, stack: &[F64]) -> Vec<F192> {
         let n_terms = self.n_terms();
-        let n_blocks = 1usize << (self.lane_vars - self.low_vars);
+        let (lane_block, low) = (1usize << self.lane_vars, self.low_vars);
+        assert!(stack.len().is_multiple_of(lane_block), "the stack is whole lane blocks");
+        let n_lanes = stack.len() / lane_block;
+        let n_blocks = 1usize << (self.lane_vars - low);
         // Enough tasks to balance the pool, each at least one sweep of blocks where the lane allows.
         let want = (8 * parallel::num_threads()).div_ceil(n_lanes.max(1));
         let per = (n_blocks / want.next_power_of_two()).max(SWEEP.min(n_blocks));
@@ -219,51 +189,23 @@ impl Terms {
         let parts = parallel::map_collect(n_lanes * n_ranges, |t| {
             let (lane, k) = (t / n_ranges, t % n_ranges);
             let blocks = k * per..((k + 1) * per).min(n_blocks);
-            let lives: Vec<Live> = (0..slots).map(|slot| self.live(live(lane, slot))).collect();
-            let mut projections: Vec<Option<Projection>> = (0..slots).map(|_| None).collect();
-            task(lane, blocks.clone(), &mut |slot, start, words, repeats| {
-                let live = &lives[slot];
-                if live.patterns.is_empty() && live.rings.is_empty() {
-                    return;
-                }
-                projections[slot]
-                    .get_or_insert_with(|| Projection::new(live, blocks.clone()))
-                    .feed(self, live, start, words, repeats);
-            });
-            // Only the slots that projected something, so the sum below skips the others.
-            let finish = |(projection, live): (Option<Projection>, &Live)| {
-                projection.map(|projection| {
-                    let mut row = vec![F192::ZERO; n_terms];
-                    projection.finish(self, live, &mut row);
-                    row
-                })
-            };
-            projections.into_iter().zip(&lives).map(finish).collect::<Vec<_>>()
+            let words = &stack[lane * lane_block..][blocks.start << low..blocks.end << low];
+            let repeats = self
+                .repeats
+                .get(lane * n_blocks + blocks.start..lane * n_blocks + blocks.end)
+                .unwrap_or(&[]);
+            let mut projection = Projection::new(self, blocks);
+            projection.feed(self, words, repeats);
+            let mut row = vec![F192::ZERO; n_terms];
+            projection.finish(self, &mut row);
+            row
         });
-        let mut rows = vec![F192::ZERO; n_lanes * slots * n_terms];
+        let mut rows = vec![F192::ZERO; n_lanes * n_terms];
         for (t, part) in parts.iter().enumerate() {
-            let lane_rows = rows[t / n_ranges * slots * n_terms..].chunks_exact_mut(n_terms);
-            for (rows, row) in lane_rows
-                .zip(part)
-                .filter_map(|(rows, row)| Some((rows, row.as_ref()?)))
-            {
-                rows.iter_mut().zip(row).for_each(|(r, &p)| *r += p);
-            }
+            let row = &mut rows[t / n_ranges * n_terms..][..n_terms];
+            row.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
         }
         rows
-    }
-
-    /// The repeat tags of the blocks `blocks` of lane `l`.
-    pub(crate) fn lane_repeats(&self, l: usize, blocks: std::ops::Range<usize>) -> &[bool] {
-        let n_blocks = 1usize << (self.lane_vars - self.low_vars);
-        self.repeats
-            .get(l * n_blocks + blocks.start..l * n_blocks + blocks.end)
-            .unwrap_or(&[])
-    }
-
-    /// Bits of a block of the projection.
-    pub(crate) fn low_vars(&self) -> usize {
-        self.low_vars
     }
 
     /// Bits of a lane block.
@@ -339,13 +281,7 @@ impl Terms {
 /// stay in L1 across the sweep while its words stay in L2.
 const SWEEP: usize = 32;
 
-/// The patterns and rings a projection computes.
-struct Live<'a> {
-    patterns: Vec<&'a Pattern>,
-    rings: Vec<&'a Ring>,
-}
-
-/// `P(l, .)` of one lane over a range of its blocks, fed the blocks in order.
+/// `P(l, .)` of one lane over a range of its blocks.
 ///
 /// A run of equal blocks shares its dots and its folds, a fold weighted by the run's `e_hi` mass, so its words are
 /// read once per run.
@@ -360,53 +296,46 @@ struct Projection {
 }
 
 impl Projection {
-    fn new(live: &Live, blocks: std::ops::Range<usize>) -> Self {
+    fn new(terms: &Terms, blocks: std::ops::Range<usize>) -> Self {
         Self {
-            q: vec![F192::ZERO; blocks.len() * live.patterns.len()],
-            sigmas: vec![F192::ZERO; ROWS * live.rings.len()],
-            dots: vec![None; live.patterns.len()],
-            folds: vec![None; live.rings.len()],
-            masses: vec![F192::ZERO; live.rings.len()],
+            q: vec![F192::ZERO; blocks.len() * terms.patterns.len()],
+            sigmas: vec![F192::ZERO; ROWS * terms.rings.len()],
+            dots: vec![None; terms.patterns.len()],
+            folds: vec![None; terms.rings.len()],
+            masses: vec![F192::ZERO; terms.rings.len()],
             blocks,
         }
     }
 
-    /// Feeds `words`, which start at block `start` of the lane, with their repeat tags.
-    fn feed(&mut self, terms: &Terms, live: &Live, start: usize, words: &[F64], repeats: &[bool]) {
+    /// Feeds the range's `words` with their repeat tags: a tag says a block equals the one before it, and means
+    /// nothing on the range's first block.
+    fn feed(&mut self, terms: &Terms, words: &[F64], repeats: &[bool]) {
         match terms.low_vars {
-            6 => self.sweep::<8>(terms, live, start, words, repeats),
-            7 => self.sweep::<16>(terms, live, start, words, repeats),
-            8 => self.sweep::<32>(terms, live, start, words, repeats),
-            9 => self.sweep::<64>(terms, live, start, words, repeats),
-            _ => self.sweep::<128>(terms, live, start, words, repeats),
+            6 => self.sweep::<8>(terms, words, repeats),
+            7 => self.sweep::<16>(terms, words, repeats),
+            8 => self.sweep::<32>(terms, words, repeats),
+            9 => self.sweep::<64>(terms, words, repeats),
+            _ => self.sweep::<128>(terms, words, repeats),
         }
     }
 
-    fn sweep<const CHUNKS: usize>(
-        &mut self,
-        terms: &Terms,
-        live: &Live,
-        start: usize,
-        words: &[F64],
-        repeats: &[bool],
-    ) {
-        let low = terms.low_vars;
+    fn sweep<const CHUNKS: usize>(&mut self, terms: &Terms, words: &[F64], repeats: &[bool]) {
+        let (low, start) = (terms.low_vars, self.blocks.start);
         let n_blocks = words.len() >> low;
-        debug_assert!(self.blocks.start <= start && start + n_blocks <= self.blocks.end);
+        debug_assert_eq!(n_blocks, self.blocks.len());
         let block = |h: usize| &words[h << low..][..1 << low];
         let repeat = |h: usize| repeats.get(h) == Some(&true);
         let range = self.blocks.len();
         let mut cols = [[0u8; ROWS]; CHUNKS];
         for first in (0..n_blocks).step_by(SWEEP) {
             let blocks = first..(first + SWEEP).min(n_blocks);
-            for (p, (pattern, dot)) in live.patterns.iter().zip(&mut self.dots).enumerate() {
+            for (p, (pattern, dot)) in terms.patterns.iter().zip(&mut self.dots).enumerate() {
                 for h in blocks.clone() {
                     if !repeat(h) {
                         *dot = None;
                     }
                     if pattern.active[start + h] {
-                        self.q[p * range + start + h - self.blocks.start] =
-                            *dot.get_or_insert_with(|| pattern.low.dot(block(h)));
+                        self.q[p * range + h] = *dot.get_or_insert_with(|| pattern.low.dot(block(h)));
                     }
                 }
             }
@@ -415,7 +344,7 @@ impl Projection {
                     flush(&mut self.folds, &mut self.masses, &mut self.sigmas);
                 }
                 let mut transposed = false;
-                for ((ring, fold), mass) in live.rings.iter().zip(&mut self.folds).zip(&mut self.masses) {
+                for ((ring, fold), mass) in terms.rings.iter().zip(&mut self.folds).zip(&mut self.masses) {
                     let e_hi = ring.e_hi[start + h];
                     if e_hi == F192::ZERO {
                         continue;
@@ -438,11 +367,11 @@ impl Projection {
     }
 
     /// Adds the projection to `row`.
-    fn finish(mut self, terms: &Terms, live: &Live, row: &mut [F192]) {
+    fn finish(mut self, terms: &Terms, row: &mut [F192]) {
         flush(&mut self.folds, &mut self.masses, &mut self.sigmas);
         // `P(l, c) = sum_h gamma_c(h) * Q(h)` over the claim's blocks.
         let mine = &self.blocks;
-        for (pattern, q) in live.patterns.iter().zip(self.q.chunks_exact(mine.len())) {
+        for (pattern, q) in terms.patterns.iter().zip(self.q.chunks_exact(mine.len())) {
             for &c in &pattern.claims {
                 let range = terms.ranges[c].start.max(mine.start)..terms.ranges[c].end.min(mine.end);
                 if range.is_empty() {
@@ -458,7 +387,7 @@ impl Projection {
                 row[c] += g_r.iter().zip(q_r).fold(sum.reduce(), |sum, (&g, &q)| sum + g * q);
             }
         }
-        for (ring, sigma) in live.rings.iter().zip(self.sigmas.as_chunks::<ROWS>().0.iter()) {
+        for (ring, sigma) in terms.rings.iter().zip(self.sigmas.as_chunks::<ROWS>().0.iter()) {
             for (slot, k) in row[ring.first..].iter_mut().zip(transpose_s_hat(sigma)) {
                 *slot += F192::from(k);
             }
@@ -569,5 +498,5 @@ pub(super) fn initial_basis(
             }
         }
     }
-    InitialBasis { a, n_terms, terms }
+    InitialBasis { a, terms }
 }
