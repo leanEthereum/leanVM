@@ -11,7 +11,7 @@ Define the following two finite fields:
 
 We use $\gen = x$, a generator of $\K^{\times}$ (of order $2^{64}-1$).
 
-An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexadecimal with the coefficient of $x^{i}$ in bit $i$, so $\mathtt{2}$ is $x$ and $\mathtt{3}$ is $x+1$. An element of $\E$ is three of those, its \emph{limbs} $c_0,c_1,c_2$, the coefficients on $1$, $y$ and $y^2$. Multiplying two elements as polynomials in $y$ gives $\sum_{k<5}p_ky^k$, which $y^3=y+1$ and $y^4=y^2+y$ reduce to $(p_0+p_3)+(p_1+p_3+p_4)\,y+(p_2+p_4)\,y^2$.
+An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexadecimal with the coefficient of $x^{i}$ in bit $i$, so $\mathtt{2}$ is $x$ and $\mathtt{3}$ is $x+1$. An element of $\E$ is three of those, its \emph{limbs} $c_0,c_1,c_2$, the coefficients on $1,y,y^{2}$. The product of two elements, $\sum_{k<5}p_ky^k$ as polynomials in $y$, reduces to $(p_0+p_3)+(p_1+p_3+p_4)\,y+(p_2+p_4)\,y^2$.
 
 \vspace{5mm}
 
@@ -92,7 +92,7 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and writes the output state, or its first one or two cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell holds two lanes, one in its \emph{low limb} $c_0$ and one in its \emph{high limb} $c_1$, and its top limb $c_2$ is zero: \texttt{KECCAK} asserts $c_2=0$ of every cell it reads, and writes $c_2=0$. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and writes the output state, or its first one or two cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell holds two lanes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero in every cell \texttt{KECCAK} reads or writes. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
 
 Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
 \begin{center}

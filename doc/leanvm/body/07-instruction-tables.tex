@@ -152,7 +152,7 @@ with $\mathrm{lo}_0=0$ and $\mathrm{hi}_b=\mathit{fill}_1+\mathrm{lo}_b$ ($\math
         \fp\cdot o_{\mathit{b8}} & c=8;
       \end{cases}
     \]
-    then the capacity cells $\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{cap}},r_{9+k},\kin{17+2k},\kin{18+2k},0}$ ($k<4$), then the slot cells $\rdf{\dsep{MEM},\gen^{j}\fp\cdot o_{x_k},r_{13+2k+j},X_{2k+j},0}$ ($k,j<2$). The last value of every \texttt{KECCAK} memory tuple is the cell's top limb, $0$ (\S\ref{sec:vm}).
+    then the capacity cells $\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{cap}},r_{9+k},\kin{17+2k},\kin{18+2k},0}$ ($k<4$), then the slot cells $\rdf{\dsep{MEM},\gen^{j}\fp\cdot o_{x_k},r_{13+2k+j},X_{2k+j},0}$ ($k,j<2$). The last value of each tuple is the top limb, $0$ (\S\ref{sec:vm}).
   \item \textbf{Memory, cells written:} with $D=(U_0,V_0,U_1,V_1)$ and $D'_k=D_k+\sum_{c<8}\kflag{place}_{2c}\,(S_{c,k}+\kout{k})$, which is $S_c$ under $\kflag{place}_{2c}$ (whose even layout gives $D_k=\kout{k}$),
     \begin{align*}
       &\rdf{\dsep{MEM},\fp\cdot o_{\mathit{out}},r_{17},D'_0,D'_1,0},\\
