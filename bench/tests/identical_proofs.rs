@@ -108,12 +108,7 @@ fn prove_identically(
 /// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
 fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
     let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
-    let statement: Vec<u8> = public_input
-        .iter()
-        .flat_map(|half| [half.c0, half.c1])
-        .flat_map(u64::to_le_bytes)
-        .collect();
-    let statement: [u8; 32] = statement.try_into().unwrap();
+    let statement = stable_lean_vm_core::cpu::public_input_bytes(&public_input.map(Into::into));
     for &rate in rates {
         let stable = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
         let proof = stable.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
