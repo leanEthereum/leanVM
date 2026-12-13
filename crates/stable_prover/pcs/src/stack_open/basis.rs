@@ -128,31 +128,26 @@ impl Terms {
         self.claims.len() + DEGREE_E * self.rings.len()
     }
 
-    /// The projections of `n` items onto the terms, each item `S` sequences of `2^lane_vars` words: `blocks(i, h, out)`
-    /// writes block `h` of each of item `i`'s sequences. A row of [`Self::n_terms`] per sequence, item by item.
-    pub(crate) fn project<const S: usize>(
-        &self,
-        n: usize,
-        blocks: impl Fn(usize, usize, &mut [[F64; BLOCK]; S]) + Sync,
-    ) -> Vec<F192> {
-        let (row, n_blocks) = (S * self.n_terms(), self.n_blocks());
-        // Each item's blocks in ranges, enough tasks to balance the pool.
-        let per = n_blocks.div_ceil((8 * parallel::num_threads()).div_ceil(n.max(1)));
+    /// The projections of the lanes of `stack`, lanes of `2^lane_vars` words end to end, onto the terms: a row of
+    /// [`Self::n_terms`] per lane.
+    pub(crate) fn project(&self, stack: &[F64]) -> Vec<F192> {
+        let (row, n_blocks) = (self.n_terms(), self.n_blocks());
+        let (blocks, rest) = stack.as_chunks::<BLOCK>();
+        assert!(rest.is_empty() && blocks.len().is_multiple_of(n_blocks), "the stack is whole lanes");
+        let lanes = blocks.len() / n_blocks;
+        // Each lane's blocks in ranges, enough tasks to balance the pool.
+        let per = n_blocks.div_ceil((8 * parallel::num_threads()).div_ceil(lanes.max(1)));
         let n_ranges = n_blocks.div_ceil(per);
-        let parts = parallel::map_collect(n * n_ranges, |task| {
-            let (item, k) = (task / n_ranges, task % n_ranges);
+        let parts = parallel::map_collect(lanes * n_ranges, |task| {
+            let (lane, k) = (task / n_ranges, task % n_ranges);
             let range = k * per..((k + 1) * per).min(n_blocks);
-            let mut sequences: [Projection; S] = core::array::from_fn(|_| Projection::new(self, range.clone()));
-            let mut words = [[F64::ZERO; BLOCK]; S];
+            let mut projection = Projection::new(self, range.clone());
             for h in range {
-                blocks(item, h, &mut words);
-                for (sequence, words) in sequences.iter_mut().zip(&words) {
-                    sequence.feed(h, words);
-                }
+                projection.feed(h, &blocks[lane * n_blocks + h]);
             }
-            sequences.map(Projection::finish).concat()
+            projection.finish()
         });
-        let mut rows = vec![F192::ZERO; n * row];
+        let mut rows = vec![F192::ZERO; lanes * row];
         for (task, part) in parts.iter().enumerate() {
             let rows = &mut rows[task / n_ranges * row..][..row];
             rows.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
@@ -198,13 +193,13 @@ impl Terms {
     }
 }
 
-/// One sequence's projections over a range of blocks.
+/// One lane's projections over a range of blocks.
 struct Projection<'a> {
     terms: &'a Terms,
     blocks: Range<usize>,
     /// The block before, and its dot with each pattern and fold by each ring once one is needed: an equal block
     /// shares them.
-    last: Option<[F64; BLOCK]>,
+    last: Option<&'a [F64; BLOCK]>,
     dots: Vec<Option<F192>>,
     folds: Vec<Option<[F192x8; LANES]>>,
     /// Each pattern's dot with every block of the range.
@@ -229,10 +224,10 @@ impl<'a> Projection<'a> {
         }
     }
 
-    fn feed(&mut self, h: usize, words: &[F64; BLOCK]) {
-        if self.last.as_ref() != Some(words) {
+    fn feed(&mut self, h: usize, words: &'a [F64; BLOCK]) {
+        if self.last != Some(words) {
             self.end_run();
-            self.last = Some(*words);
+            self.last = Some(words);
             self.dots.fill(None);
         }
         let terms = self.terms;
@@ -264,7 +259,7 @@ impl<'a> Projection<'a> {
         }
     }
 
-    /// The sequence's row of projections over the range.
+    /// The lane's row of projections over the range.
     fn finish(mut self) -> Vec<F192> {
         self.end_run();
         let (terms, blocks) = (self.terms, &self.blocks);
