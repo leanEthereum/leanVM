@@ -281,8 +281,8 @@ private theorem stockSmallCaseRunFileMapped (r : FileRange) (address : r.address
 
 /-- `stockSmallCaseRunFile` and its mapping at `0x400000` meet every premise of `StockSmallCaseRunImage`. This rules out
 premises that conflict, such as overlapping ranges; it does not show that they hold with the stub's witness
-(`stockEntryFile`, `stockEntryState`), whose file holds neither the last two words of the case records nor the GOT
-word nor `NEXT`. -/
+(`stockEntryFile`, `stockEntryState`), whose file holds neither the last two words of the case records, nor the small
+case data, nor the GOT word, nor `NEXT`. -/
 theorem stockSmallCaseRunImageSatisfiable :
     StockSmallCaseRunImage stockSmallCaseRunFile (stockSmallCaseRunFile.At 0x400000#64) where
   recordsFile := by file_slice

@@ -115,6 +115,12 @@ def directivesCheck [DecidableEq (Directive Instr Const)] (code : List (Int64 ×
 def labelsCheck (labels : List (Kraken.Label × Int64)) (e : Executable Instr Const) : Bool :=
   labels.all fun (name, addr) => decide (labelAt e name = some addr)
 
+/-- The labels that `labelsCheck` accepts are bound at their addresses. -/
+theorem label?_of_labelsCheck {labels : List (Kraken.Label × Int64)} {e : Executable Instr Const}
+    (bound : labelsCheck labels e = true) :
+    ∀ name addr, (name, addr) ∈ labels → e.labels.label? name = some addr :=
+  fun _ _ label => label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bound _ label))
+
 /-- `DirectivesAt code labels e` from `directivesCheck`. -/
 theorem DirectivesAt.of_check [DecidableEq (Directive Instr Const)]
     {code : List (Int64 × Sized (Directive Instr Const))} {labels : List (Kraken.Label × Int64)}
@@ -127,7 +133,7 @@ theorem RowsAt.of_check [DecidableEq (Directive Instr Const)] {code : List (Int6
     (directives : directivesCheck code labels e = true) (bound : labelsCheck labels e = true) :
     RowsAt code labels e where
   directiveAt := .of_check directives
-  labelAt _ _ label := label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bound _ label))
+  labelAt := label?_of_labelsCheck bound
 
 /-- The address after the directives `ds` placed from `start`: `start` plus the sum of their sizes. -/
 def endAddr : Int64 → List (Sized (Directive Instr Const)) → Int64
