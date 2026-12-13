@@ -209,7 +209,7 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
     length = [
         (P, "truncate", 1, "last byte dropped"),
         (P, "truncate", 8, "last word dropped"),
-        (P, "truncate", 16, "last 16 bytes dropped"),
+        (P, "truncate", 24, "last scalar dropped"),
         (P, "truncate", 32, "last 32 bytes dropped"),
         (P, "truncate", sizes[P], "empty proof"),
         (P, "append", bytes(1), "zero byte appended"),
@@ -229,13 +229,14 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
         cases.append(("length", label, [(operation, file, argument)]))
     for index, (first, count) in enumerate(events["runs"]):
         at = first + 24 * (0, count // 2, count - 1)[index % 3]
-        limb = index % 3
+        limb = (index // 3) % 3
         if limb == 0:
             cases.append(("scalar", f"scalar at byte {at} limb 0 bit 0", [flip(P, at)]))
         else:
             cases.append(("scalar", f"scalar at byte {at} limb {limb} bit 63", [flip(P, at + 8 * limb + 7, 7)]))
     for index, (at, bits) in enumerate(events["nonces"]):
-        label, edit = (("low bit", flip(P, at)), ("bit 63", flip(P, at + 7, 7)), ("limb 1 bit 0", flip(P, at + 8)))[index % 3]
+        label, edit = (("low bit", flip(P, at)), ("bit 63", flip(P, at + 7, 7)), ("limb 1 bit 0", flip(P, at + 8)),
+                       ("limb 2 bit 63", flip(P, at + 23, 7)))[index % 4]
         cases.append(("nonce", f"nonce at byte {at} ({bits} bits) {label}", [edit]))
     return cases
 
@@ -260,7 +261,7 @@ def random_case(events: dict, sizes: dict, data: dict, rng: random.Random):
         length = rng.randrange(sizes[P])
         return ("random-cut", f"the proof's first {length} bytes", [("truncate", P, sizes[P] - length)])
     if kind in ("delete", "insert"):
-        length = rng.choice((8, 16, 32))
+        length = rng.choice((8, 24, 32))
         at = rng.randrange(sizes[P] - length)
         if kind == "delete":
             return ("random-delete", f"bytes {at}..{at + length} deleted", [("splice", P, at, length, b"")])
