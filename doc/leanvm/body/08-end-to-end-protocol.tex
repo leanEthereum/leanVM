@@ -83,6 +83,10 @@ The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3
 
 \paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode: the tag has a fixed length and comes first, and the padding binds the preimage's length, so no length field is needed. The statement is bound before any challenge is drawn.
 
+\paragraph{Absorbing.} A permutation takes up to four waiting scalars, scalar $i$ in lanes $4i,\dots,4i+3$ as its three $\K$-limbs and a tag ($1$ for a sent scalar, $4$ for a grinding nonce), zeroes the rest of the rate and keeps the capacity. A Merkle root is sent as two scalars, $w_0+w_1y$ and $w_2+w_3y$.
+
+\paragraph{Squeezing.} Every challenge is a permutation of its own, taking whatever waits: with $\ell_i$ lane $i$ of its output, it is $(\ell_0+\ell_3)+(\ell_1+\ell_3)y+\ell_2y^2$. Before each WHIR query message the prover grinds $17$ bits: the permutation taking its nonce must leave the low $17$ bits of its lane $3$ zero. The query positions are the consecutive $\log_2\blen_i$-bit windows of the challenges, read as $c_0+2^{64}c_1+2^{128}c_2$.
+
 \subsection{The proof}\label{sec:e2e-proof}
 
 The proof is a byte string, read by two cursors. The front cursor reads every absorbed item from the start, in transcript order: the scalars, the grinding nonces and the roots. The back cursor reads the Merkle openings from the end. The proof is accepted only if the two cursors meet exactly: a read that would cross the other cursor means the proof ends early, and bytes left between them are bytes left over; both are rejected. It carries no length fields: every length follows from the protocol and from what was read. So every absorbed item sits at an offset fixed by the announced sizes.
