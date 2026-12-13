@@ -47,7 +47,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **`verify_sub`'s callees are sound** on a table's reader of a memory image of at most `2^32`
 words holding the window table. -/
 theorem vsCallees_of {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (hκ : κ ≤ 32)
-    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (rd : Reader) (hrd : rd = L.read) :
+    (L : MemoryImage κ) (rd : Reader) (hrd : rd = L.read) :
     VsCallees bytecode rd :=
   ⟨Tables.certify_placement_holds hκ L rd hrd, Tables.verify_bus_gkr_holds hκ L rd hrd,
     Tables.verify_tables_holds hκ L hrd bytecode hbl, keccak_claims_holds rd,
@@ -69,7 +69,7 @@ theorem verify_sub_sound_w (bytecode : List K) :
     Main.SubSoundW bytecode (vsBytesOf bytecode) := by
   intro hbl κ L hκ rd hrd C V hU hLe σ rets hb hpre
   exact verify_sub_sound_of Whir.open_stacked_sound_w bytecode hbl L hκ rd hrd
-    (vsCallees_of hbl hκ (winTab_of_pre hκ L hrd hpre) L rd hrd) C V hU hLe σ rets hb hpre
+    (vsCallees_of hbl hκ L rd hrd) C V hU hLe σ rets hb hpre
 
 /-- **The deferring verifier's typed run accepts what `verify_sub` read**, no scalar left. -/
 theorem verify_sub_typed (bytecode : List K)
@@ -87,7 +87,7 @@ theorem verify_sub_typed (bytecode : List K)
       st'.stream = [] := by
   obtain ⟨-, -, -, -, -, -, -, -, iv, pi, fresh, st', -, -, -, -, hrun, hst, -⟩ :=
     verify_sub_run_of Whir.open_stacked_sound_w bytecode hbl L hκ rd hrd
-    (vsCallees_of hbl hκ (winTab_of_pre hκ L hrd hpre) L rd hrd) C V hU hLe σ rets hb hpre
+    (vsCallees_of hbl hκ L rd hrd) C V hU hLe σ rets hb hpre
   exact ⟨fresh, pi, iv, st', hrun, hst⟩
 
 end

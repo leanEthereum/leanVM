@@ -338,7 +338,9 @@ structure VsChain {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSeg
   ood : (List.range 13).map (fun k ↦ σ (.n (343 + k))) = cellsList S.oodSt
   oodCh : σ (.n 358) = challengeOf S.oodSt
   bus : (List.range 13).map (fun k ↦ σ (.n (639 + k))) = cellsList S.s3.state
+  beta : σ (.n 654) = S.wb.2
   lam : (List.range 13).map (fun k ↦ σ (.n (1496 + k))) = cellsList S.s7.perm
+  lamCh : σ (.n 1511) = S.s7.squeeze.1
   fpw : (List.range 16).map (fun i ↦ σ (.n (vsFpwV i))) = S.wb.1
   maps : (List.range 16).map (fun i ↦ σ (.n (vsCh i))) = S.rchs
   ctab : (List.range 64).map (fun j ↦ σ (.n (vsCtabV j))) =
@@ -355,21 +357,26 @@ theorem sp_head8 : ∀ j < 3, (spHead S).getD (8 + j) 0 = [S.x0, S.x1, S.oodV].g
   rw [spHead, List.getD_append_right _ _ _ _ (by rw [sp_sizeWords_length]; omega), sp_sizeWords_length,
     show 8 + j - 8 = j by omega]
 
+/-- The digests' halves are `KECCAK` cells. -/
+theorem vs_argsLimb {args : List E} {iv pi : Digest256} (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves pi)
+    (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv) : ∀ i < 4, (args.getD i 0).limb 2 = 0 := by
+  intro i hi
+  have h1 := congrArg Prod.fst hpi
+  have h2 := congrArg Prod.snd hpi
+  have h3 := congrArg Prod.fst hiv
+  have h4 := congrArg Prod.snd hiv
+  simp only at h1 h2 h3 h4
+  interval_cases i
+  · rw [h1]; exact (sp_halvesLimb _).1
+  · rw [h2]; exact (sp_halvesLimb _).2
+  · rw [h3]; exact (sp_halvesLimb _).1
+  · rw [h4]; exact (sp_halvesLimb _).2
+
 /-- **The words the permutations read first are `KECCAK` cells**: the digests' halves, the root's, the
 loaded states'. -/
 theorem sp_base (H : VsSpongeIn S rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
-  refine vs_baseOf H.hl (fun i hi ↦ ?_) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
+  refine vs_baseOf H.hl (vs_argsLimb H.hpi H.hiv) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
     (fun j hj ↦ ⟨_, H.h361 j hj, sp_capLimb _ j⟩) (fun j hj ↦ ?_)
-  · have h1 := congrArg Prod.fst H.hpi
-    have h2 := congrArg Prod.snd H.hpi
-    have h3 := congrArg Prod.fst H.hiv
-    have h4 := congrArg Prod.snd H.hiv
-    simp only at h1 h2 h3 h4
-    interval_cases i
-    · rw [h1]; exact (sp_halvesLimb _).1
-    · rw [h2]; exact (sp_halvesLimb _).2
-    · rw [h3]; exact (sp_halvesLimb _).1
-    · rw [h4]; exact (sp_halvesLimb _).2
   · rw [show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]; exact S.hx01.1
   · rw [show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]; exact S.hx01.2
   · obtain ⟨T, -, hP⟩ := H.h717
@@ -703,10 +710,25 @@ theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 358) = challengeOf S.oodS
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_oodRun H) hc
 
+/-- The bus challenges' last is their last permutation's challenge. -/
+theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 654) = S.wb.2 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 639) (.n 640) 652 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 425) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  rw [runOf_challenge (sp_busRuns H 15 (by omega)) hc, S.bus_inv.2.1, squeezeN_succ']
+  rfl
+
+/-- The batching challenge is the batching permutation's challenge. -/
+theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1511) = S.s7.squeeze.1 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1496) (.n 1497) 1509 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1194) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  exact runOf_challenge (sp_maps H).2 hc
+
 /-- **The honest sponge**: on the honest valuation, its runs and challenges are the child's. -/
 theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
-  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_runCells hm.2, sp_fpw H, hm.1, ?_⟩
+  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
   · rw [H.hs3]
     exact sp_runCells (b := 639) (sp_busRuns H 15 (by omega))
   · rw [← hm.1]; exact sp_ctab H.hl
