@@ -143,7 +143,7 @@ obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl +
   `kidClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
-* each child's frame read at most `8192` scalars and `362` openings, their leaves of at most
+* each child's frame read at most `8192` scalars and `369` openings, their leaves of at most
   `128` words (`KidFit`, `kidRead_valid`), so its read and its walk cost at most `kidOutM`
   (`kidOutsK_price_le`: the skeleton from the bytecode's length, `926000` an opening).
 -/
@@ -309,7 +309,7 @@ theorem cursorLenR_le_scalars {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d :
   simp only [vsPiR, List.length_append, length_wordsFromR]
   omega
 
-/-- What the bounds need of what a child's frame read: at most `8192` scalars and `362` openings,
+/-- What the bounds need of what a child's frame read: at most `8192` scalars and `369` openings,
 their leaves of at most `128` words, their positions below `2^64`. -/
 structure KidFit (r : Protocol.Compile.Read) : Prop where
   scalars : r.scalars.length ≤ 8192
