@@ -330,7 +330,11 @@ theorem bus_inv : S.xsB = [] ∧
   obtain ⟨e1, e2⟩ := Tables.runT_pure_some h6
   simp only [Tables.TSt.mk.injEq] at e2
   obtain ⟨e3, -, hz, -, -⟩ := e2
-  rw [S.busSt_eq]
+  have hsq : S.s2.squeezeN (2 ^ busBits) =
+      (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN 15).1, ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2) := by
+    rw [show 2 ^ busBits = 15 + 1 from rfl, Fs.squeezeN_succ, S.busSt_eq]
+    rfl
+  rw [hsq] at e1 e3
   exact ⟨hz.symm, e1, by rw [e3] at hsim; exact hsim.symm⟩
 
 theorem s3_pend : S.s3.pend = [] := S.bus_inv.2.2.2.trans rfl
@@ -374,6 +378,11 @@ theorem ring_inv : S.xsR = [] ∧
   obtain ⟨e1, e2⟩ := Tables.runT_pure_some h4
   simp only [Tables.TSt.mk.injEq] at e2
   obtain ⟨e3, -, hz, -, -⟩ := e2
+  have hsq : S.s6.squeezeN (2 * ringMapWidth) =
+      (challengeOf S.ringSt :: ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).1, ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2) := by
+    rw [show 2 * ringMapWidth = 15 + 1 from rfl, Fs.squeezeN_succ]
+    rfl
+  rw [hsq] at e1 e3
   exact ⟨hz.symm, by rw [e1]; rfl, by rw [e3] at hsim; exact hsim.symm, by rw [e1]; rfl⟩
 
 theorem rchs_length : S.rchs.length = 16 := by
