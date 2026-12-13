@@ -263,7 +263,7 @@ attribute [local irreducible] Follows
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
     prog s)},
-    busDepth prog s < 64 → M3Honest (inst prog s) input q → ∀ (cs : Commits),
+    M3Honest (inst prog s) input q → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
       (verifyBusBalance (verifierLayout prog s)) cs :=
   follows_verifyBusBalance

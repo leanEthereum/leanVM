@@ -56,8 +56,7 @@ row, which holds the public padding row, the honest leaf `1` and the public term
 (`sum_block_true`, with `paddingWeight_eq_sum`).
 
 `follows_verifyBusBalance`: the honest prover `hBus` follows `verifyBusBalance` at the verifier's
-layout, ending in `BusGood`, for a push tree of depth below `64`. No `require` of the bus phase
-fails on the honest prover.
+layout, ending in `BusGood`. No `require` of the bus phase fails on the honest prover.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -740,19 +739,17 @@ noncomputable def hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa�
 
 attribute [local irreducible] Follows in
 /-- **Perfect completeness of the bus phase.** For a stack satisfying the leanISA instance's
-relation, whose push tree has depth below `64`, the honest prover follows the verifier program's
-bus phase at the verifier's layout: every `require` holds (the depth, the shared root, the nonzero
-count root, the bytecode share's last round), and the result is true (`BusGood`): true framework
-claims, totals that are the true totals of the forms, and the bytecode's value at its point. -/
+relation, the honest prover follows the verifier program's bus phase at the verifier's layout:
+every `require` holds (the shared root, the nonzero count root, the bytecode share's last round),
+and the result is true (`BusGood`): true framework claims, totals that are the true totals of the
+forms, and the bytecode's value at its point. -/
 theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
-    {q : Column (leanIsaμ prog s)} (hD : busDepth prog s < 64)
-    (hq : M3Honest (inst prog s) input q) (cs : Commits) :
+    {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
       (verifyBusBalance (verifierLayout prog s)) cs := by
   obtain ⟨⟨-, hbal, hcnt, -, -⟩, hP⟩ := hq
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
-  simp only [VerifierProgram.require, hD, ↓reduceIte, VerifierProgram.ret_bind,
-    VerifierProgram.bind_eq]
+  simp only [VerifierProgram.require, VerifierProgram.bind_eq]
   refine Follows.bind (fun cs₁ a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs (2 ^ busBits))
   obtain ⟨rfl, rfl, hlen⟩ := h
   have hlen' : a.length = 16 := hlen

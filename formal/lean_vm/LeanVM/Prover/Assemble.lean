@@ -2694,7 +2694,7 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   generalize traceWitness prog input t = w at hWcols hWstack hw hs ⊢
   have hq := m3Honest_stackOf hw hs
   generalize stackOf prog s w = q at hWcols hWstack hq ⊢
-  have hP := leanVmPhases_honest hadm hq
+  have hP := leanVmPhases_honest hq
   have hμ : leanIsaμ prog s ≤ 64 := by have := hadm.2.2.2; unfold maxMu at this; omega
   have hcols : ColsOk prog s q W.cols := hWcols
   have hl : Claims.LayoutOk (verifierLayout prog s) :=

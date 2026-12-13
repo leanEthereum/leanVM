@@ -127,7 +127,6 @@ theorem noQuery_flatPre (bytecode : List K) (pi : Digest256) : NoQuery (flatPre 
   refine NoQuery.bind (noQuery_of_nc (noCommit_readSizes bytecode)) fun ls ↦ ?_
   refine NoQuery.bind (noQuery_commitStack ls.1.stackLog ls.2 ls.1.stackLanes) fun _ ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_readOod ls.1.stackLog)) fun ood ↦ ?_
-  refine NoQuery.bind (noQuery_of_nc (noCommit_require (busDepth ls.1 < 64))) fun _ ↦ ?_
   refine NoQuery.bind (noQuery_of_nc noCommit_busChallenges) fun wb ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_gkrPhase (busDepth ls.1))) fun rg ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg ls.1 pi wb.1 wb.2 rg.2.1
@@ -197,8 +196,6 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   obtain ⟨ood, st3, hC, h⟩ := runId_bind_some h
   obtain ⟨xsO, hxsO, hO3, hR3, hg3, runO⟩ :=
     seg_runsTo (noCommit_readOod _) (endsAny_readOod _).clear hg2 hC
-  -- the bus's depth
-  obtain ⟨hdepth, h⟩ := runId_require_bind h
   -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
@@ -300,7 +297,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     exact hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
-    runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    runO.congr_start hc2.1.symm hc2.2.1.symm, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs,
     s7, runR, hcl, stream8, w, _, _,
     runW,

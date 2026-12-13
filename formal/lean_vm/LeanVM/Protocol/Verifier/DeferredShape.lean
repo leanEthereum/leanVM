@@ -274,7 +274,7 @@ theorem verifyBusBalance_bytecodePoint {layout : Layout} {b : BusResult}
     (h : VerifierProgram.Returns (verifyBusBalance layout) b) :
     b.bytecodePoint.length = layout.logBytecode + busBits := by
   unfold verifyBusBalance at h
-  iterate 3 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨cr, point, tv⟩, hg, h⟩ := VerifierProgram.returns_bind h
   iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨share, bp, value⟩, hs, h⟩ := VerifierProgram.returns_bind h

@@ -16,11 +16,10 @@ import Common.Log2Ceil
 /-!
 # Perfect completeness of the leanVM verifier
 
-The honest prover wins every run of the verifier (`leanVmVerifierProgram`) on a valid execution.
-Its one bound beyond the phases' own is the bus's depth, below `64`, so the first part bounds it
-and the second assembles the theorem:
+The honest prover wins every run of the verifier (`leanVmVerifierProgram`) on a valid execution:
 
-* the depth of the bus, at most `30` at admissible sizes (`busDepth_le`);
+* the depth of the bus, at most the stack's number of variables (`busDepth_le_leanIsaμ`), so the
+  verifier needs no bound on it;
 * perfect completeness, interactive and compiled (`exists_prove_verify`).
 -/
 
@@ -31,8 +30,9 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 /-!
 ## The depth of the bus
 
-The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) requires the push tree's depth
-`D < 64`.
+The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) walks the push tree's depth `D`
+with no bound on it: `D` is at most the stack's number of variables, which the verifier caps at
+`30` before the bus.
 
 * `blocks_total_eq_sum`: the stack's blocks total `Σ_c 2^κ_c` over the committed columns, grouped by
   table (`committedCount`).
@@ -121,8 +121,8 @@ The verifier is the program `leanVmVerifierProgram` (`LeanVM.Protocol.Verifier`)
 (`Statement/Verifier/Lib.lean`) of `verify_execution`, `crates/verifier/src/lib.rs` at
 leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
-out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by the
-part above), the table sumcheck (`Complete.Table`), the public input (`Complete.Public`), the
+out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`), the table sumcheck
+(`Complete.Table`), the public input (`Complete.Public`), the
 Keccak phase (`Complete.KeccakPhase`, the batch's and the Keccak reduction's honest provers
 `hClaims`, `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR
 opening
@@ -161,14 +161,13 @@ noncomputable def leanVmPhases (prog : LeanIsaProgram) (s : Sizes) (q : Column (
   ⟨hBus prog s q, hTable prog s q, hKeccakPhase prog s q, hRing⟩
 
 attribute [local irreducible] Follows in
-/-- The phases are honest for a stack satisfying `M3Honest` at admissible sizes. -/
+/-- The phases are honest for a stack satisfying `M3Honest`. -/
 theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
-    {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hq : M3Honest (inst prog s) input q) :
+    {q : Column (leanIsaμ prog s)} (hq : M3Honest (inst prog s) input q) :
     (leanVmPhases prog s q).Honest prog s q := by
-  have hD : busDepth prog s < 64 := by have := busDepth_le hs; omega
   refine ⟨fun cs ↦ ?_, fun bus hb cs ↦ ?_, fun _ htrue z hl cs ↦ ?_, fun r hr cs ↦ ?_⟩
   · dsimp only [leanVmPhases]
-    exact follows_verifyBusBalance hD hq cs
+    exact follows_verifyBusBalance hq cs
   · exact follows_tablePhase hq.1 bus hb cs
   · exact follows_keccakPhase prog s q hq.1 htrue z hl cs
   · exact follows_ringSwitch_leanIsa r hr cs
@@ -192,7 +191,7 @@ theorem runI_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
       shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
           prog s ρ q)
         chal :=
-  runI_leanVmProgram_of hs hρ hq.1 hz _ (leanVmPhases_honest hs hq) chal
+  runI_leanVmProgram_of hs hρ hq.1 hz _ (leanVmPhases_honest hq) chal
 
 /-- **Perfect completeness of the leanVM verifier, interactively.** A witness satisfying
 leanISA's constraint system on the input, at admissible sizes, gives, for every valid rate, a

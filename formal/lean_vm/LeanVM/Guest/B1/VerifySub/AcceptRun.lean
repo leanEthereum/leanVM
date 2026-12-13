@@ -296,8 +296,7 @@ theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (weights : List E) (bet
 
 theorem noCommit_verifyBusBalance (layout : Layout) : NoCommit (verifyBusBalance layout) := by
   rw [verifyBusBalance_split]
-  exact NoCommit.bind (noCommit_require _) fun _ ↦
-    NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
+  exact NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
     NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest _ _ _ _ _
 
 theorem noCommit_keccakPackRounds : ∀ (rs : List E) (value : E),
@@ -400,7 +399,6 @@ def flatPre (bytecode : List K) (pi : Digest256) :
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
-  (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
   busChallenges.bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦

@@ -112,8 +112,7 @@ theorem RetOK.readN : ∀ n : ℕ, RetOK (fun xs : List E ↦ xs.length = n)
 theorem retOK_verifyBusBalance (layout : Layout) :
     RetOK (fun bus : BusResult ↦ bus.claims.length ≤ 5) (verifyBusBalance layout) := by
   unfold verifyBusBalance
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun r ↦ ?_
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
   obtain ⟨countRoot, point, treeValues⟩ := r
   refine RetOK.bind_true fun _ ↦ (RetOK.readN 3).bind fun memory hm ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_

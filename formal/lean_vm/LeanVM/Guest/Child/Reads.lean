@@ -350,11 +350,9 @@ theorem reads_verifyBusBalance (layout : Layout)
       (0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
         layout.push).depth 0) + 5 + (1 + busBits * roundReads 3 + 1))
       fun r ↦ ClaimsShort r.claims := by
-  refine Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-    Reads.seq (Reads.sampleN _) (fun _ _ ↦
-      Reads.seq Reads.sampleE
-    (fun _ _ ↦ Reads.seq (reads_verifyGkrGrandProducts _) (fun r _ ↦ ?_) ?_) ?_)
-      ?_) (Nat.zero_le _)
+  refine Reads.seq (Reads.sampleN _) (fun _ _ ↦
+    Reads.seq Reads.sampleE
+      (fun _ _ ↦ Reads.seq (reads_verifyGkrGrandProducts _) (fun r _ ↦ ?_) ?_) ?_) ?_
   · obtain ⟨countRoot, point, treeValues⟩ := r
     refine Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
         Reads.seq (Reads.readN 3)

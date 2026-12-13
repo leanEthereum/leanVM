@@ -62,8 +62,6 @@ def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
 /-- `verify_bus_balance` reads, then computes `busOut`. -/
 theorem verifyBusBalance_eq (layout : Verifier.Layout) :
     verifyBusBalance layout = (do
-      VerifierProgram.require
-        ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
       let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
@@ -80,8 +78,6 @@ theorem verifyBusBalance_eq (layout : Verifier.Layout) :
 /-- `verify_bus_balance` reads, checks the bytecode's value, then computes `busOut`. -/
 theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
     verifyBusBalanceEv computedBytecodeValue layout = (do
-      VerifierProgram.require
-        ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
       let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
