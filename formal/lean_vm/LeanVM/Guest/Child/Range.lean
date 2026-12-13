@@ -258,7 +258,10 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   obtain ⟨level, rest, hcfg, rfl⟩ := hc
   rw [List.nil_append]
   refine InRange.nc_bind (noCommit_readOod _) fun ood _ ↦ ?_
-  refine InRange.nc_bind (noCommit_verifyBusBalance _) fun _ _ ↦ ?_
+  -- Elaborating `InRange` at `verifyBusBalance layout` itself is slow: name it first.
+  have hbus := noCommit_verifyBusBalance layout
+  generalize verifyBusBalance layout = bus at hbus ⊢
+  refine InRange.nc_bind hbus fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_tablePhase _ _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_publicInputPhase _ _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_keccakPhaseClaims _ _) fun kc _ ↦ ?_

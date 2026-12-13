@@ -547,14 +547,12 @@ theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   congr 1
 
-/-- **The bus phase followed by `f`** is the depth's check, the fingerprint challenges, the grand product at the push side's depth, and the tail followed by `f` of the
-result. -/
+/-- **The bus phase followed by `f`** is the fingerprint challenges, the grand product at the push
+side's depth, and the tail followed by `f` of the result. -/
 theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
     VerifierProgram β) :
     (verifyBusBalanceEv computedBytecodeValue layout).bind f =
-      (VerifierProgram.require
-        ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)).bind
-        fun _ ↦ abProg.bind fun ab ↦ (verifyGkrGrandProducts
+      abProg.bind fun ab ↦ (verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
         fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
   rw [Complete.verifyBusBalanceEv_eq]
@@ -715,8 +713,6 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
       (HDoom cands (Seam.commit I) input) Q εmax (abError I L₀ + 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
-    (Spec.require (c := I.μBus < 64) (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
-      fun _ hp _ ↦ hp).bind' fun _ ↦
     (abSpec16 I hI cands input hfin hcard hlt).bind' fun ab ↦
       if h : ab.1.length = 2 ^ busBits then
         ((gkrSpec I cands (input, (toAlpha ab.1, ab.2)) hI hfin hcard hμ he hT hlam).bind'

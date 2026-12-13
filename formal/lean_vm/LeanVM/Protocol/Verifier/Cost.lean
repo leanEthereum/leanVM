@@ -285,11 +285,9 @@ theorem costs_verifyBusBalance (layout : Layout)
       (4 * 2 ^ busBits + 4 + (2 + gkrCost (busLayout [0, layout.logMemory, layout.logBytecode]
         layout.push).depth 0) + 5 + (1 + busBits * roundCost 3 + 1))
       fun r ↦ ClaimsShort r.claims := by
-  refine VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-    VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
-      VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE
-    (fun _ _ ↦ VerifierProgram.Costs.seq (costs_verifyGkrGrandProducts _) (fun r _ ↦ ?_) ?_) ?_)
-      ?_) (Nat.zero_le _)
+  refine VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
+    VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE
+      (fun _ _ ↦ VerifierProgram.Costs.seq (costs_verifyGkrGrandProducts _) (fun r _ ↦ ?_) ?_) ?_) ?_
   · obtain ⟨countRoot, point, treeValues⟩ := r
     refine VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
         VerifierProgram.Costs.seq (VerifierProgram.Costs.readN 3)

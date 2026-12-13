@@ -177,7 +177,6 @@ def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout [] layout.count
-  VerifierProgram.require (pushLayout.depth < 64)
   let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
   let beta ← VerifierProgram.sampleChallenge
   let (countRoot, point, treeValues) ← verifyGkrGrandProducts pushLayout.depth

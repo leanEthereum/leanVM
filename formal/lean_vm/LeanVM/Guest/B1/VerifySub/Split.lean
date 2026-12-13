@@ -43,11 +43,9 @@ abbrev busDepth (layout : Layout) : ℕ :=
 /-- The bytecode evaluation that checks nothing. -/
 def noCheck : List K → List E → E → VerifierProgram Unit := fun _ _ _ ↦ VerifierProgram.ret ()
 
-/-- `verifyBusBalance` as the depth's check, the weights and `β`, `gkrPhase` and `busRest`
-without a check. -/
+/-- `verifyBusBalance` as the weights and `β`, `gkrPhase` and `busRest` without a check. -/
 theorem verifyBusBalance_split (layout : Layout) :
     verifyBusBalance layout =
-      (VerifierProgram.require (busDepth layout < 64)).bind fun _ ↦
       (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun weights ↦
       VerifierProgram.sampleChallenge.bind fun beta ↦
       (Tables.gkrPhase (busDepth layout)).bind fun r ↦
@@ -71,7 +69,6 @@ def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : Veri
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
-  (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
   busChallenges.bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦

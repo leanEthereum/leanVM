@@ -400,8 +400,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   ood : StackClaim
   s2 : Fs
   runO : RunsTo (readOod layout.stackLog) ((s1.absorb x0 dsObserve).absorb x1 dsObserve) xsO ood s2
-  /-- The bus's depth, challenges and GKR. -/
-  hdepth : busDepth layout < 64
+  /-- The bus's challenges and GKR. -/
   xsB : List E
   wb : List E × E
   s3 : Fs
@@ -536,8 +535,6 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨ood, st3, hC, h⟩ := runId_bind_some h
   obtain ⟨xsO, hxsO, hO3, hR3, hg3, runO⟩ :=
     seg_runsTo (noCommit_readOod _) (endsAny_readOod _).clear hg2 hC
-  -- the bus's depth
-  obtain ⟨hdepth, h⟩ := runId_require_bind h
   -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
@@ -630,7 +627,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
-    runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    runO.congr_start hc2.1.symm hc2.2.1.symm, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩

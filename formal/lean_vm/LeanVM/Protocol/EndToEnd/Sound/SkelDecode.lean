@@ -865,8 +865,7 @@ theorem skel_verifyBusBalance (layout : Verifier.Layout) :
       fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_require _).bind fun _ _ ↦
-    (skel_sampleChallenges _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+  exact ((skel_sampleChallenges _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
     (skel_verifyGkrGrandProducts _).bind fun r _ ↦
     (skel_require _).bind fun _ _ ↦ (skel_readScalars 3).bind fun memory _ ↦
     skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦

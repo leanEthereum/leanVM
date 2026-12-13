@@ -100,7 +100,7 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
       (verifyBusBalance layout) := by
   rw [verifyBusBalance_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun memory ↦
+    RetOK.bind_true fun _ ↦ RetOK.bind_true fun memory ↦
       RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
   obtain ⟨share, bp, value⟩ := r
   refine RetOK.ret ?_

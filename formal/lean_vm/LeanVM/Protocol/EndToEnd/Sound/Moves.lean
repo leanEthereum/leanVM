@@ -361,8 +361,8 @@ theorem moves_bytecodeShare (weights bytecodeLow : List E) :
 /-- **The bus.** -/
 theorem moves_verifyBusBalance (layout : Layout) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) := by
-  refine Moves.seq' (Moves.require _) fun _ _ ↦ Moves.seq' (Moves.sampleN _) fun _ _ ↦
-    Moves.seq' Moves.sampleE fun _ _ ↦ Moves.seq' (moves_verifyGkrGrandProducts _) fun r _ ↦ ?_
+  refine Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
+    Moves.seq' (moves_verifyGkrGrandProducts _) fun r _ ↦ ?_
   obtain ⟨countRoot, point, treeValues⟩ := r
   refine Moves.seq' (Moves.require _) fun _ _ ↦ Moves.seq' (Moves.readN 3) fun _ _ ↦
     Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
