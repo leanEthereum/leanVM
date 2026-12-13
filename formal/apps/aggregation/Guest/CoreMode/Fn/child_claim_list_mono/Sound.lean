@@ -1,15 +1,16 @@
 /-
   Guest.CoreMode.Fn.child_claim_list_mono.Sound
 
-  `child_claim_list_mono`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its frame loops.
+  `child_claim_list_mono`'s own routing facts, sound (`CoreMode/FnReg.lean`): its frame loops.
 -/
 
 module
 
 public import Guest.EndExecCoreFn
-public import Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
-public import Guest.CoreMode.Gen.MonoWalkOk
+import Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+import Guest.CoreMode.Gen.MonoWalkOk
 public import Guest.CoreMode.Fn.child_claim_list_mono.Data
+import Guest.EndExecCoreLink
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 

@@ -6,7 +6,8 @@
 
 module
 
-public import Guest.Emit.All
+import Guest.Emit.All
+public import Guest.BytecodeLevel.CplOk
 
 /-!
 # Every function's completeness

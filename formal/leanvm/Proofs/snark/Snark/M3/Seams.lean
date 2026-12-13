@@ -109,7 +109,7 @@ abbrev Balanced (q : I.O) : Prop := Instance.Balanced (I.cols q)
 /-- Every executed cell of every count column is nonzero. -/
 abbrev CountsNonzero (q : I.O) : Prop := Instance.CountsNonzero (I.cols q)
 
-/-- Every padding row holds its table's public padding row. -/
+/-- Every padding row agrees with its table's public padding row where the bus reads it. -/
 abbrev PaddingHonest (q : I.O) : Prop := Instance.PaddingHonest (I.cols q)
 
 /-- Cells 0 and 1 of every column the statement fixes hold their values. -/

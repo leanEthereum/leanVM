@@ -7,10 +7,11 @@
 
 module
 
-public import Guest.Functions.Main.KidCoverAt
+import Guest.Functions.Main.KidCoverAt
 public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.Size
 public import Guest.Data.NameStrings
+public import Guest.Functions.Digest.Interface
 
 /-!
 # A child's statement digest, bounded
@@ -20,7 +21,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDTB Returns completeAt_of_rel_pureBat)

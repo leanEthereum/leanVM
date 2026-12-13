@@ -17,8 +17,8 @@ namespace LeanVM.CostMachine
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Common.Parameters
 
-def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Iop.Proof) : ℕ :=
-  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
+def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Iop.Proof) : Nat :=
+  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof).map
     (·.1.stackLog)).getD 0
 
 end

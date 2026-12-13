@@ -6,9 +6,10 @@
 
 module
 
-public import Guest.BytecodeLevel.ShareOk
-public import Guest.CheckSound
-public import Guest.TrieFacts
+import Guest.TrieFacts
+public import Guest.BytecodeLevel.ShareFacts
+public import Guest.BytecodeLevel.Defs
+import Guest.BytecodeLevel.Cells
 
 /-!
 # The certificate's lists

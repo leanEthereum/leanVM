@@ -2,6 +2,7 @@ module
 
 public import Guest.Fast.Numbers
 public import Guest.Core
+public import Guest.Renumber
 import Iop.ToMathlib.List
 
 /-!
@@ -9,9 +10,9 @@ import Iop.ToMathlib.List
 
 `sibN`, a Merkle path level's sibling, and the lemmas reading a table built by `List.range`.
 
-**Tables as arrays.** A literal table (`Fast/*Tables.lean`) is a list, and a compiled reader that
+**Tables as arrays.** A literal table (`Fast/{Xmss,Sphincs,Whir}Tables.lean`) is a list, and a compiled reader that
 names it builds it at each use and walks it to the entry. The readers over tables (`xmssSigOfA`,
-`sphincsSigOfA`, `vsPiOfA`) take them as arrays, built once by the caller: `tabA t`, a table of
+`vsPiOfA`) take them as arrays, built once by the caller: `tabA t`, a table of
 rows, read by `offAtA` in constant time (`offAtA_tabA`: it is `offAt`), and `l.toArray`, read by
 `Array.getD` (`List.getD_toArray`).
 -/

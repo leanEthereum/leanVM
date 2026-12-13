@@ -6,8 +6,9 @@
 
 module
 
-public import Guest.Functions.Digest.ChildList
 public import Guest.Functions.Digest.LoopsDefs
+public import Guest.Functions.Digest.Interface
+import Guest.Functions.Digest.Range
 
 /-!
 # Loops with calls; range checks by evaluation
@@ -22,9 +23,8 @@ The checks are defined in `Digest/LoopsDefs.lean`.
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters
 
 @[expose] public section
@@ -114,20 +114,7 @@ theorem loop_stepF {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     rw [hbody] at hb
     obtain ⟨hall, -, hcall⟩ := holds_loopBodyF hflat hb
     have hat := atoms_of_flat hall
-    have hx0 : σ (V.n 0) = x := by
-      have := congrArg List.head? hp
-      rw [hpar] at this
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map] at this
-      simpa using this
-    have hps : fn.params.tail.map σ = ps := by
-      have := congrArg List.tail hp
-      rwa [← List.map_tail] at this
-    have hN : ps.headD 0 = σ (V.n 1) := by
-      rw [← hps, hpar]
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map, List.range_succ_eq_map]
-      simp
+    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
     refine ⟨σ, hx0, hps, by simpa [hsl] using hall, fun hne => ?_⟩
     split at hc
     · rename_i p q hpq
@@ -136,14 +123,7 @@ theorem loop_stepF {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
       have hcv : σ c = x * gen + ps.headD 0 := by
         rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
       have := hcall (by rw [hcv]; exact hne)
-      have hargs : args.map σ = x * gen :: ps := by
-        obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
-          cases args with
-          | nil => simp at hlen; omega
-          | cons a0 rest => exact ⟨a0, rest, rfl⟩
-        simp only [List.headD_cons] at hg
-        simp only [List.tail_cons] at htail
-        rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+      have hargs := loop_args hlen h2 hg hat htail hx0 hps
       rwa [hargs] at this
     · exact absurd hc (by simp)
   · exact absurd hok (by simp)

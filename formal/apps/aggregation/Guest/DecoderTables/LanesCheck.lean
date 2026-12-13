@@ -1,7 +1,8 @@
 module
 
 public import Guest.DecoderTables.Lanes
-public import Guest.DecoderTables.Locs
+import Guest.DecoderTables.Locs
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's packed frame cells, checked

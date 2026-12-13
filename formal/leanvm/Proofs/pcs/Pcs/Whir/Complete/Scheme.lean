@@ -45,11 +45,11 @@ theorem openingByWeights_eq {μ : ℕ} (R : ℕ) (q : Column μ) (claims : List 
 theorem stackedOpeningComplete_holds : Pcs.StackedOpeningComplete := by
   intro μ R hadm q claims hlen hholds hml chal
   have hfast := Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q
-  refine ⟨?_, fun h hh ↦ ?_⟩
+  refine ⟨fun lanes hq ↦ ?_, fun h hh ↦ ?_⟩
   · have hF : Follows (fun _ _ _ ↦ True)
         (Script.commitS (stackWord μ R q) >>= fun _ ↦ honestOpening μ R q claims)
-        (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims) [] :=
-      Follows.bind_of (follows_commitStack hadm q []) fun cs _ _ hcs ↦ by
+        (commitStack μ R lanes >>= fun _ ↦ verifyStackedOpening μ R claims) [] :=
+      Follows.bind_of (follows_commitStack hadm q hq.1 hq.2 []) fun cs _ _ hcs ↦ by
         rw [hcs, List.nil_append]
         exact openingComplete hadm q claims hlen hholds hml
     obtain ⟨⟨⟩, hb, -⟩ := interact_of_follows chal _ _ [] hF

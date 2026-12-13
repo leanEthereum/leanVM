@@ -7,10 +7,9 @@
 
 module
 
-public import Security.Isa
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import Isa.Parameters.Generator
+public import Spec.Common.Field
+import Common.FieldLaws
+public import Mathlib.Algebra.Group.Monoid
 
 /-!
 # Compile-time words
@@ -32,7 +31,7 @@ What the compiler computes in `F128` while folding (`crates/zkdsl_compiler/src/l
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics Common.Parameters
+open Common.Parameters
 
 @[expose] public section
 
@@ -52,7 +51,7 @@ def word (c0 c1 : Nat) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
 def litField (n : Nat) : E := word (n % u64Bound) (n / u64Bound % u64Bound)
 
 /-- `acc · b^e`, by square-and-multiply over at most `fuel` bits of `e`. -/
-def powBin {M : Type} [Monoid M] : Nat → M → M → Nat → M
+def powBin {M : Type} [Mul M] : Nat → M → M → Nat → M
   | 0, _, acc, _ => acc
   | f + 1, b, acc, e =>
       if e = 0 then acc else powBin f (b * b) (if e % 2 = 1 then acc * b else acc) (e / 2)
@@ -97,7 +96,7 @@ def gInv : K := gpowK (2 ^ 64 - 2)
 
 /-- The two limbs of a word as natural numbers. -/
 def limbsOf (x : E) : Nat × Nat :=
-  ((x.limb 0).toBitVec.toNat, (x.limb 1).toBitVec.toNat)
+  ((x.limb 0).lane.toNat, (x.limb 1).lane.toNat)
 
 /-- Bit `i < 128` of a word, limb `i / 64` first; `false` past it. -/
 def wordBit (x : E) (i : Nat) : Bool :=
@@ -105,11 +104,14 @@ def wordBit (x : E) (i : Nat) : Bool :=
   let l := if i / 64 = 0 then c0 else if i / 64 = 1 then c1 else 0
   (l / 2 ^ (i % 64)) % 2 = 1
 
-/-- The cells of a Keccak state (`STATE_CELLS`, `crates/lean_vm_core/src/keccak.rs`). -/
+/-- The cells a state takes: its nine rate cells, then its four capacity cells (`STATE_CELLS`,
+`crates/isa/src/lib.rs`). -/
 def stateCells : Nat := 13
 
-/-- The rate cells a block of `136` bytes covers (`RATE_CELLS`,
-`crates/lean_vm_core/src/keccak.rs`). -/
+/-- A state's capacity cells, lanes `17` to `24` (`CAP_CELLS`, `crates/isa/src/lib.rs`). -/
+def capCells : Nat := 4
+
+/-- The message cells a block of `136` bytes covers (`RATE_CELLS`, `crates/isa/src/lib.rs`). -/
 def blockCells : Nat := 9
 
 /-- The byte `v < 256` at byte `pos % 16` of a message cell, little-endian in limb `0` then limb

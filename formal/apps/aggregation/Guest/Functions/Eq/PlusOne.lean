@@ -7,12 +7,11 @@
 module
 
 public import Guest.Functions.Eq.Meaning
-public import Guest.Functions.Common.Find
 import Guest.Functions.Common.Family
 import Guest.ValRef
-import Guest.Data.ValNames.«plus_one_run__L»
+import Guest.Data.ValNames.plus_one_run__L
 meta import Common.KernelRfl
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 
 /-!
 # `plus_one_run`
@@ -22,8 +21,8 @@ import Guest.StmtsAppend
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
+open Common.KeccakHash
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ frames, restated for the cost machine; `dvWitN_eq`: at `Vn k = Vm (canonIndex k)
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Da
+open LeanVM.Protocol.Verifier LeanVM.Parameters Common.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Da
   LeanVM.Protocol.Verifier Common.Parameters
 open LeanVM.Guest.Functions.Main
 

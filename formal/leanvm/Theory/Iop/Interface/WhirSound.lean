@@ -52,8 +52,9 @@ noncomputable def openingErrors (μ R J : ℕ) (l : List Ev) : ENNReal :=
 module docstring. -/
 structure WhirSound (dec : ListDecoder) : Prop where
   /-- The commitment is one commitment of the root's shape. -/
-  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R →
-    C.commit μ R = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ lanes,
+    C.commit μ R lanes = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+      (C.rootRow μ R lanes)
   /-- `dec` list decodes the words. -/
   decodes : C.ListDecodes dec
   /-- **List decodability**: at most `listMax μ R` candidates. -/

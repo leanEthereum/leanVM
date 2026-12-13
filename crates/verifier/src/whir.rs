@@ -229,10 +229,12 @@ struct GluedClaim {
 /// the claim carried by four scalars a round and the weight folded at `alpha`, so the alphas are the weight's
 /// point. A non-final level then commits the folded lane's low part, sends its high part, and glues its OOD claim
 /// and its queries, each opened row folded as the lanes were and corrected by the high part. The final level sends
-/// the whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
+/// the whole folded lane, checks the queries against it, and closes with a sumcheck over the low part. Level 0
+/// commits the first `lanes` of its lanes, the others zero.
 pub fn verify_whir(
     transcript: &mut Transcript,
     log_n: usize,
+    lanes: usize,
     log_inv_rate: usize,
     target: E,
     root: Digest,
@@ -265,8 +267,9 @@ pub fn verify_whir(
         let block_length = 1 << (mu + level_rate);
         // Level 0 committed the K witness, one leaf word per lane; every deeper
         // level a folded E one, two words per lane.
-        let lanes = 1 << fold_count;
-        let leaf_words = if level == 0 { lanes } else { 2 * lanes };
+        // A level-0 leaf is its row behind the zero words of the lanes the commitment leaves out.
+        let leaf_words = if level == 0 { 1 << fold_count } else { 2 << fold_count };
+        let row_words = if level == 0 { lanes } else { leaf_words };
         // The opened rows' lanes in eq_kernel order: level 0's leaf image reversed.
         let lanes_of = |row: &[K]| -> Vec<E> {
             if level == 0 {
@@ -280,11 +283,11 @@ pub fn verify_whir(
             let folded = transcript.next_scalars((1 << mu) + fold_count)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, block_length, config.queries[level])?;
-            let words = transcript.merkle(current_root, block_length, &queries, leaf_words)?;
+            let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
             if transcript.checked() {
                 for (&query, row) in queries.iter().zip(words) {
                     let x = K(query);
-                    let value = fold_row(lanes_of(row), x, &rounds);
+                    let value = fold_row(lanes_of(&row), x, &rounds);
                     require(
                         value == novel_eval(&folded, &subspace.at(x)),
                         VerifierError::WhirFinalQuery,
@@ -316,7 +319,7 @@ pub fn verify_whir(
         let queries = sample_queries(transcript, block_length, config.queries[level])?;
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = transcript.merkle(current_root, block_length, &queries, leaf_words)?;
+        let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
         // Each row folds to the folded lane at its point; less the high part, `What_mu(x) sum_j p_(2^mu + j) X_j(x)`,
         // it is the low part's value there, which the column weight reads.
         let mut batched = E::ZERO;
@@ -324,7 +327,7 @@ pub fn verify_whir(
             let x = K(query);
             let what = subspace.at(x);
             let correction = novel_eval(&high, &what) * what[mu];
-            batched += query_weight * (fold_row(lanes_of(row), x, &rounds) + correction);
+            batched += query_weight * (fold_row(lanes_of(&row), x, &rounds) + correction);
         }
         // The OOD claim takes lambda, the query batch lambda^2 times its own powers of lambda.
         claim += lambda * ood_value;

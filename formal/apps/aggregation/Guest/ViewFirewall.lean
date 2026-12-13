@@ -5,17 +5,17 @@ import Guest.Emit.ShareK
 import Guest.Emit.PackOk
 import Guest.Emit.Win
 import Guest.BytecodeLevel.ChainCheck
+import Guest.Emit.Fast
+import Guest.Emit.WinS
+import Guest.CheckStatic
 
-/-! **A function's checks over its view import no other function's data.** A function's emitter checks
-(`Pack/*/Emit*`) import its own code, core IR and certificate, its callees' signatures, the jump table and the powers
-of `g` (`Data.Pows`), and the checks' definitions (`CheckView`, `Emit.EmitK2`, `Emit.CplK`, `Emit.ShareK`,
-`Emit.PackOk`, `Emit.Win`, `ChainCheck`). Through these bases, an edit of another function's data rebuilds none of
-them: this module fails to build if what an importer of those definitions sees (by Lake's rule: the module and its
-public imports, transitively) reaches the guest's data.
-
-The emitter checks also import `Emit.Fast`, `Emit.WinC`, `Emit.WinS` and `CheckStatic`, which this module does not
-guard: they see the program's data, through `Emit.Complete.Plumbs`' `BytecodeLevel.Defs` (`Glob`, `Frames`) and `CheckSound`'s
-`Exec` (`Bytecode`, `Guest.Statement.LeanVmGuest`), so an edit of one function's data can rebuild every pack. -/
+/-! **A function's checks over its view import no other function's data.** A function's emitter
+checks (`Pack/*/Emit*`) import its own code, core IR and certificate, its callees' signatures, the
+jump table and the powers of `g` (`Data.Pows`), and the checks' definitions (`CheckView`,
+`Emit.EmitK2`, `Emit.CplK`, `Emit.ShareK`, `Emit.PackOk`, `Emit.Win`, `Emit.WinC`, `Emit.WinS`,
+`Emit.Fast`, `CheckStatic`, `ChainCheck`). Through these bases, an edit of another function's data
+rebuilds none of them: this module fails to build if what an importer of those definitions sees (by
+Lake's rule: the module and its public imports, transitively) reaches the guest's data. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
@@ -26,7 +26,8 @@ open Lean Elab Command in
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
   for root in [`Guest.CheckView, `Guest.Emit.EmitK2, `Guest.Emit.CplK,
       `Guest.Emit.ShareK, `Guest.Emit.PackOk, `Guest.Emit.Win,
-      `Guest.BytecodeLevel.ChainCheck] do
+      `Guest.Emit.WinC, `Guest.Emit.WinS, `Guest.Emit.Fast,
+      `Guest.CheckStatic, `Guest.BytecodeLevel.ChainCheck] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
     while !todo.isEmpty do

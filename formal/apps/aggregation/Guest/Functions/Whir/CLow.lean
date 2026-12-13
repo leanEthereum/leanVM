@@ -7,7 +7,11 @@
 
 module
 
-public import Guest.Functions.Bits.GrindRc
+public import Guest.Memory.LowDef
+public import Guest.Functions.Bits.Grind
+import Guest.Functions.Bits.GrindData
+import Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # The words the range checks read
@@ -20,7 +24,7 @@ same, so they can be fixed from `rd0` before the memory.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-  LeanVM.Protocol.Verifier Common.Parameters
+  Common.Parameters
 
 @[expose] public section
 

@@ -8,7 +8,9 @@ module
 
 public import Guest.Functions.Da.Factors
 import Guest.ValRef
-import Guest.Data.ValNames.«da_expand__L»
+import Guest.Data.ValNames.da_expand__L
+public import Guest.Functions.Digest.Steps
+import Guest.Value.Tower
 
 /-!
 # `da_expand`

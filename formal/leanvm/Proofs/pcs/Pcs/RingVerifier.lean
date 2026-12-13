@@ -129,8 +129,8 @@ theorem verifier_ringWeight {μ : ℕ} (r r' : Fin μ → E) (cs : List E) :
 
 /-! ## The program -/
 
-/-- **The statement's ring switching** is the grind, the sixteen challenges, and `RingMap`'s
-target and coefficients at their two halves. -/
+/-- **The statement's ring switching** is the grind, the sixteen challenges, and for the claim
+`(point, s)` `RingMap`'s target and coefficients at their two halves. -/
 theorem ringSwitch_eq (point s : List E) :
     Verifier.ringSwitch point s =
       (Iop.VerifierProgram.grindProofOfWork Whir.batchGrindingBits).bind fun _ ↦

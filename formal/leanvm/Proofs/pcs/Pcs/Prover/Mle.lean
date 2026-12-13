@@ -9,6 +9,7 @@ module
 
 public import Spec.Pcs.Prover.Mle
 public import Iop.Verifier.Tables
+import Iop.Verifier.EqKernel
 
 /-!
 # Array tables

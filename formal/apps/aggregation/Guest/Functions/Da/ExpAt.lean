@@ -8,17 +8,20 @@
 module
 
 public import Guest.Functions.Da.ExpCChk
-public import Guest.Functions.Da.ExpandChk
+import Guest.Functions.Da.ExpandChk
 public import Guest.Functions.Da.HonestDefs
-public import Guest.Functions.Da.VecFn
-public import Guest.Functions.Da.Interface
+import Guest.Functions.Da.VecFn
+import Guest.Functions.Da.Interface
 public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LiftPure
 public import Guest.Memory.UniformF
 import Guest.ValRef
-import Guest.Data.ValNames.«da_expand__L»
+import Guest.Data.ValNames.da_expand__L
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+import Guest.Functions.Da.AtBase
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_expand`, placed

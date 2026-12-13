@@ -8,7 +8,8 @@
 module
 
 public import Guest.CoreMode.CoreRes
-public import Guest.CoreMode.HeapCSound
+import Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.NormNum
 
 /-!
 # Split `g`-powers

@@ -8,6 +8,9 @@
 module
 
 public import Guest.CoreMode.HeapLocRow
+public import Guest.CoreMode.HeapFactWit
+import Common.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Items against the rows live at their position

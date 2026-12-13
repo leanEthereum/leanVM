@@ -9,11 +9,13 @@
 module
 
 public import Zkvm.Piop.Arithmetization.Tables.Basic
-public import Isa.Semantics.Lemmas
+import Isa.Semantics.Lemmas
 public import Clean.Circuit.Formal
 public import Clean.Air.FlatComponent
 public import Clean.Air.Verifier
 public import Clean.Utils.Tactics.CircuitProofStart
+public import Zkvm.Piop.Arithmetization.Channels
+import Common.Field
 
 @[expose] public section
 

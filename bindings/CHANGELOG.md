@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.23.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.22.0...bindings-v0.23.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** 144-bit leanXMSS and leanSPHINCS, 36-byte messages, KECCAK value slots ([#1076](https://github.com/leanEthereum/leanVM/issues/1076))
+
+### Features
+
+* **bench:** measure leanXMSS and leanSPHINCS key generation and signing ([#1107](https://github.com/leanEthereum/leanVM/issues/1107)) ([e45d0e4](https://github.com/leanEthereum/leanVM/commit/e45d0e4edb9bf7a6d7f319b1d760f3ab27331b32))
+* **bindings:** release memory after each aggregation, add warm_memory ([#1069](https://github.com/leanEthereum/leanVM/issues/1069)) ([1224eea](https://github.com/leanEthereum/leanVM/commit/1224eea387755ef5903fac5a47a16f6259813715))
+* **formal,bindings:** prove the leanSPHINCS verifier's x86-64 and AArch64 machine code and link it into the Linux bindings ([#946](https://github.com/leanEthereum/leanVM/issues/946)) ([f41369f](https://github.com/leanEthereum/leanVM/commit/f41369fe80181107bb76306d76f0ed43abc364c1))
+* **formal:** the schemes' API on bytes ([#1037](https://github.com/leanEthereum/leanVM/issues/1037)) ([471cdc5](https://github.com/leanEthereum/leanVM/commit/471cdc5c34bc4b9e51cec6bb7d8bec143f910af8))
+* **formal:** the statement on Lean core alone ([#1048](https://github.com/leanEthereum/leanVM/issues/1048)) ([abddb87](https://github.com/leanEthereum/leanVM/commit/abddb8746fca281c0e8b1a010bd9d46ca62e1908))
+* **protocol:** 144-bit leanXMSS and leanSPHINCS, 36-byte messages, KECCAK value slots ([#1076](https://github.com/leanEthereum/leanVM/issues/1076)) ([ae8153d](https://github.com/leanEthereum/leanVM/commit/ae8153db6b1d4e1baa47e4921bbf64352d99e7f0))
+* **python:** publish Windows ARM64 wheels ([#1067](https://github.com/leanEthereum/leanVM/issues/1067)) ([4469cd4](https://github.com/leanEthereum/leanVM/commit/4469cd4f8c263577bcb69977da9f9a2756101ab3))
+
+
+### Bug Fixes
+
+* **bindings:** link the x86-64 Linux extensions with entry 0 on a read-only page ([#1081](https://github.com/leanEthereum/leanVM/issues/1081)) ([c71d034](https://github.com/leanEthereum/leanVM/commit/c71d034564a8ca8ce1108663ac7c17e0debb9cf5))
+* **bindings:** release memory 12 seconds after the last aggregation ([c2212e5](https://github.com/leanEthereum/leanVM/commit/c2212e53beb1cfdc6c42cf9e6e67ff2a7132ec49))
+* **bindings:** write native output pointers without making references ([#1039](https://github.com/leanEthereum/leanVM/issues/1039)) ([90b6036](https://github.com/leanEthereum/leanVM/commit/90b60368c9099a9ed9cf7e02893d3b5b6a087097))
+
+
+### Performance Improvements
+
+* **experimental:** the NEON skip_row interleaves no lanes and adds its terms with xor3_u64 ([#1025](https://github.com/leanEthereum/leanVM/issues/1025)) ([f182361](https://github.com/leanEthereum/leanVM/commit/f18236100a90cc7f1ddfb4cd31185893b75c7fcb))
+
+## [0.22.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.21.0...bindings-v0.22.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** check the deferred bytecode value after the stark proof
+
+### Features
+
+* **protocol:** check the deferred bytecode value after the stark proof ([deb6d32](https://github.com/leanEthereum/leanVM/commit/deb6d326566e426888c6207ff6fcb6d854450845))
+* **protocol:** proofs as bytes, with pruned Merkle openings ([#1024](https://github.com/leanEthereum/leanVM/issues/1024)) ([efe5a08](https://github.com/leanEthereum/leanVM/commit/efe5a080c1738b5f2aff34677fea49957074f5aa))
+
+
+### Bug Fixes
+
+* **node:** reject a panic in the synchronous verify functions instead of aborting ([#1031](https://github.com/leanEthereum/leanVM/issues/1031)) ([10499f8](https://github.com/leanEthereum/leanVM/commit/10499f8e376815587f118e23043668677c89b717))
+* **python:** bump pyo3 to 0.29.3 ([#1032](https://github.com/leanEthereum/leanVM/issues/1032)) ([5fecef9](https://github.com/leanEthereum/leanVM/commit/5fecef96ecb036ef32ee002b8785e08f7f5e56b5))
+* **verifier:** check the bytecode value at the end (similar to previous commit, the goal is to harden the verifier (making it less DOS-able)) ([c1894df](https://github.com/leanEthereum/leanVM/commit/c1894dfcbb69dbb3ae4ef2b8aba85e43a6a31120))
+
+## [0.21.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.20.0...bindings-v0.21.0) (2026-12-05)
+
+
+### Features
+
+* **protocol:** leanXMSS is one tree of height 32 ([#1019](https://github.com/leanEthereum/leanVM/issues/1019)) ([2af6d8f](https://github.com/leanEthereum/leanVM/commit/2af6d8f490ec198bed25d87948c89bd896b87832))
+
 ## [0.20.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.2...bindings-v0.20.0) (2026-12-04)
 
 

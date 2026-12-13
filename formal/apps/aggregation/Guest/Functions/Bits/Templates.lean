@@ -7,6 +7,7 @@
 module
 
 public import Guest.Functions.Common.Basic
+import Guest.Value.Tower
 
 /-!
 # The inline field-packing helpers
@@ -18,7 +19,7 @@ public import Guest.Functions.Common.Basic
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
 
 @[expose] public section
 

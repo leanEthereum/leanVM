@@ -7,6 +7,8 @@
 module
 
 public import Guest.CoreMode.HeapFact
+import Common.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Witnesses on facts

@@ -1,6 +1,12 @@
 module
 
 public import Guest.Cost.Decoder.CompiledRead
+public import Guest.DecodeR.Whir
+public import Zkvm.Cost.Extractor.CompiledUpTo
+import Cost.Compiler
+import Guest.Cost.Decoder.CompiledLog
+import Guest.Cost.Decoder.CompiledReplay
+import Guest.Cost.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: a child's proof

@@ -7,14 +7,19 @@
 
 module
 
-public import Guest.Functions.Main.AggAbsorb
 public import Guest.Data.NameStrings
-public import Guest.Functions.Digest.Loops
+import Guest.Functions.Digest.Loops
 import Guest.ValRef
-import Guest.Data.ValNames.«aggregate_claims_loop1»
-import Guest.Data.ValNames.«aggregate_claims_loop2»
-import Guest.Functions.Common.Find
+import Guest.Data.ValNames.aggregate_claims_loop1
+import Guest.Data.ValNames.aggregate_claims_loop2
 import Guest.Functions.Digest.Lists
+public import Guest.Functions.Main.LoopsShared
+public import Spec.Iop.Multilinear
+import Guest.Functions.Common.Atoms
+import Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`
@@ -33,11 +38,10 @@ import Guest.Functions.Digest.Lists
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-  Common.Parameters
-open LeanVM.Guest.Functions.Digest LeanVM.Node
+open Iop Common.Parameters
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 

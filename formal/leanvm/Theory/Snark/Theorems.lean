@@ -1,6 +1,6 @@
 module
 
-public import Security.Snark
+public import Theory.Snark.Vcv
 public import Theory.Snark.Compiler.Snark
 public import Theory.Snark.Compiler.Whir
 public import Theory.Snark.Compiler.CompiledIop
@@ -23,6 +23,10 @@ structure Theorems : Prop where
   /-- A complete linear Σ-IOP compiles with any complete polynomial commitment scheme to a
   complete verifier (`Compiler/Iop.lean`). -/
   compiledComplete : Snark.CompiledComplete
+  /-- A complete reduction whose data passes the check after the opening compiles with any
+  complete polynomial commitment scheme to a complete verifier with that check
+  (`Compiler/Iop.lean`). -/
+  compiledCheckedComplete : Snark.CompiledCheckedComplete
   /-- WHIR's compiler theorem (Theorem 7.5) in its round-by-round terms: a linear Σ-IOP sound as a
   claim reduction compiles with any scheme in WHIR's sense (its opening round-by-round sound, its
   words list decoded) to a verifier round-by-round knowledge sound for WHIR's extractor
@@ -40,7 +44,7 @@ structure Theorems : Prop where
   (`Compiler/Bcs.lean`). -/
   bcsKnowledgeSound : Snark.BcsKnowledgeSound
   /-- The paper's straight-line extractor returns only witnesses of the IOP's relation, on every
-  statement, transcript and proof (`ReturnsValidWitnesses`, `Compiler/Bcs.lean`). -/
+  statement, transcript and proof (`ReturnsValidWitnessesVcv`, `Compiler/Bcs.lean`). -/
   bcsReturnsValidWitnesses : Snark.BcsReturnsValidWitnesses
   /-- Knowledge soundness of the BCS transformation transfers, with the same bound, to any
   extractor of a cut that agrees with the paper's on good runs (`Compiler/Bcs.lean`). -/

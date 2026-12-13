@@ -6,8 +6,7 @@
 
 module
 
-public import Guest.Functions.Digest.Basic
-public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.ForwardEval.Eval
 
 /-!
 # Loads on an evaluated valuation
@@ -17,8 +16,7 @@ public import Guest.Functions.ForwardEval.Canon
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

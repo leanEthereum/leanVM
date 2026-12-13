@@ -8,6 +8,10 @@ module
 
 public import Guest.EndExecY
 public import Guest.EndExecCUsed
+public import Guest.EndExecX
+import Guest.Bridge.Cells
+import Guest.Mode.HintsCtx
+import Clean.Circuit.Explicit
 
 /-!
 # The witness hints

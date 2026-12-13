@@ -10,12 +10,8 @@
 module
 
 public import Spec.Common.Field
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import Spec.Common.Fast.Keccak
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Spec.Zkvm.Verifier.Lib
 public import Zkvm.FiatShamir.RunWithHash
+import Spec.Common.Fast.Keccak
 
 namespace LeanVM.Protocol.Verifier
 

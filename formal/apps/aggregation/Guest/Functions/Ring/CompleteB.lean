@@ -7,13 +7,15 @@
 
 module
 
-public import Guest.Functions.Ring.WeightComplete
-public import Guest.Functions.Tables.FlatAtT
-public import Guest.Functions.KeccakGkr.FlatGB
+import Guest.Functions.Ring.WeightComplete
+import Guest.Functions.Tables.FlatAtT
+import Guest.Functions.KeccakGkr.FlatGB
 public import Guest.Memory.SizeTotal
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«ring_switch_weight»
+import Guest.Data.ValNames.ring_switch_weight
+public import Guest.Functions.Eq.RsPlaced
+public import Spec.Pcs.RingSwitch
 
 /-!
 # The ring switch, placed, within a bound
@@ -27,7 +29,7 @@ fs-generic; `completeAt_flatDTB`, forgetting the tree's shape); `ring_switch_wei
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
   Common.Parameters

@@ -8,9 +8,7 @@
 module
 
 public import Spec.Pcs.Parameters
-public import Spec.Common.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The structure of the WHIR parameters

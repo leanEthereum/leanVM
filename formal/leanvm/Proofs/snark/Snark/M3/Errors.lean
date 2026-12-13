@@ -2,6 +2,7 @@ module
 
 public import Common.FieldBits
 public import Mathlib.Basic.NNReal.Basic
+public import Mathlib.SetTheory.Cardinal.Finite
 
 section
 

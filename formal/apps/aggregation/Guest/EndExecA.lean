@@ -7,11 +7,16 @@
 
 module
 
-public import Guest.EndExecCAlign
+import Guest.EndExecCAlign
 public import Guest.Bridge.AllocLink
 public import Guest.Bridge.AllocSound
 public import Guest.Bridge.AllocCur
 public import Guest.Memory.Cursor
+public import Guest.EndExecX
+import Guest.Bridge.FrameMap
+import Guest.Memory.GuestFresh
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The bump pointer's track

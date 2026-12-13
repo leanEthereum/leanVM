@@ -11,6 +11,8 @@ module
 
 public import Iop.Bridges.ToCompPoly.Multilinear
 public import Snark.Compiler.Ood
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The verifier's arithmetic as multilinear algebra

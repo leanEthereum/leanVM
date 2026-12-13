@@ -9,6 +9,7 @@ module
 
 public import Guest.Functions.Common.Basic
 public import Guest.Data.NameStrings
+public import Spec.Iop.Multilinear
 
 /-!
 # Multilinear primitives: meanings
@@ -33,9 +34,8 @@ With `b1_k = 1 + b_k`, `a_k + b1_k` is the factor `1 + a_k + b_k` of `eqEval`.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
+open Common.KeccakHash Iop Common.Parameters
 
 @[expose] public section
 

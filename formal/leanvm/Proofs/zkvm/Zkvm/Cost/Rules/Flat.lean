@@ -10,8 +10,7 @@ public import Zkvm.Cost.Lang
 
 * `memoryVector L` has the encoding of `L`, the array of its words (`encodeValue_memoryVector`),
   so its code is its argument (`memoryVectorBody`), where the compiler would build the vector by
-  a loop over its `2^κ` words: `memoryVector_ramRuns`;
-* a leanSPHINCS signature's layer: `Guest/Cost/Rules/Flat.lean`.
+  a loop over its `2^κ` words: `memoryVector_ramRuns`.
 -/
 
 namespace LeanVM.Ram.Lang.Flat

@@ -1,7 +1,11 @@
 module
 
-public import Guest.JumpTable.Entries
 import all Guest.Data.Functions
+public import Guest.Memory.Walk
+public import Guest.Data.Pows
+public import Guest.Data.FrameSizes
+public import Guest.Data.Functions
+import Guest.Bytecode
 
 /-!
 # `__jump_tables` for the mode walk
@@ -18,7 +22,7 @@ the words `EnvOk` asks for, the state `Inv` starts `main` from.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
+open LeanVM.Guest.Exec LeanVM.Guest LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -96,7 +100,7 @@ theorem f0_slot {i : ℕ} (hi : i < Data.f0.instructionCount) :
     (CompiledFunction.wellChunked_of_mem (List.mem_cons_self : Data.f0 ∈ Data.functions)) hi
   have hw := walkOk_get jtSlots hc
   rw [Nat.zero_add] at hw
-  rcases h : Data.f0.instructionAt i with _ | _ | ⟨o, k0, k1⟩ | _ | _ | _ <;>
+  rcases h : Data.f0.instructionAt i with _ | _ | ⟨o, k0, k1⟩ | _ | _ | _ | _ <;>
     rw [h] at hw <;> simp only [slotOk, Bool.false_eq_true] at hw
   simp only [Bool.and_eq_true, beq_iff_eq] at hw
   obtain ⟨⟨rfl, rfl⟩, hw⟩ := hw

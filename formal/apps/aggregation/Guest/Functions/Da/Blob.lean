@@ -6,15 +6,24 @@
 
 module
 
-public import Guest.Functions.Da.BlobChk
-public import Guest.Functions.Da.VectorHolds
-public import Guest.Functions.Da.Help
-public import Guest.Functions.Main.LoopsC
+import Guest.Functions.Da.BlobChk
+import Guest.Functions.Da.Help
+import Guest.Functions.Main.Unfolds
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify_blob»
-import Guest.Data.ValNames.«da_verify_blob_loop0»
+import Guest.Data.ValNames.da_verify_blob
+import Guest.Data.ValNames.da_verify_blob_loop0
 import Iop.ToMathlib.Finset
+import Guest.Functions.Da.FactorsChk
+import Guest.Functions.Da.ExpandChk
+import Guest.Functions.Da.OffsetsChk
+import Guest.Functions.Da.VecFnChk
+public import Guest.Functions.Da.BlobDefs
+public import Guest.Functions.Da.VectorMath
+public import Guest.Functions.Da.Tree
+public import Guest.Functions.Main.Frames
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify_blob`
@@ -31,10 +40,44 @@ orthogonal to the dual codeword, and the returned cells are the root of their di
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier Common.KeccakHash
-  Common.Parameters
+open LeanVM.Guest.Core
+
+@[expose] public section
+
+/-- **`da_factors`' core IR gives its meaning**, at both specializations. -/
+theorem da_factors_holds : da_factors_sound_Spec := by
+  refine ⟨fun rd args rets hrel ↦ ?_, fun rd args rets hrel ↦ ?_⟩
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_factors_L13_L7_L0 _ _).mp hrel
+    exact da_factors_val facTop_ok (by norm_num) hpar hb
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_factors_L6_L7_L128 _ _).mp hrel
+    exact da_factors_val facCell_ok (by norm_num) hpar hb
+
+/-- **`da_expand`'s core IR gives its meaning**, at both specializations. -/
+theorem da_expand_holds : da_expand_sound_Spec := by
+  refine ⟨fun rd args rets hrel ↦ ?_, fun rd args rets hrel ↦ ?_⟩
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_expand_L13_L7 _ _).mp hrel
+    exact da_expand_val expTop_ok (by norm_num) (by norm_num) hpar hb
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_expand_L6_L7 _ _).mp hrel
+    exact da_expand_val expCell_ok (by norm_num) (by norm_num) hpar hb
+
+/-- **`da_column_offsets`' core IR gives its meaning.** -/
+theorem da_column_offsets_holds : da_column_offsets_sound_Spec := fun rd args rets hrel ↦ by
+  obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_column_offsets _ _).mp hrel
+  exact da_column_offsets_val off_ok offLoop_ok offLoop_idx hpar hb
+
+/-- **`da_vector`'s core IR gives its meaning.** -/
+theorem da_vector_holds : da_vector_sound_Spec :=
+  da_vector_val vec_ok da_factors_holds da_expand_holds da_column_offsets_holds
+
+end
+end LeanVM.Guest.Functions.Da
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
+open Common.KeccakHash Common.Parameters
 
 @[expose] public section
 

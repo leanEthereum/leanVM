@@ -2,6 +2,7 @@ module
 
 public import Common.HashOracle
 public import Common.WithHash
+public import Common.MonadMorphism
 public import Common.CostCombinators
 public import Common.Lanes
 
@@ -37,23 +38,19 @@ section Absorb
 variable {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- Absorbing commutes with a simulation. -/
-theorem simulateQ_absorbWith (impl : QueryImpl spec m) (π : LState → OracleComp spec LState) :
-    ∀ (n : ℕ) (s : LState) (d : List UInt8),
-      simulateQ impl (KeccakHash.absorbWith π n s d) =
-        KeccakHash.absorbWith (fun x ↦ simulateQ impl (π x)) n s d
-  | 0, s, d => rfl
-  | n + 1, s, d => by
-    simp only [KeccakHash.absorbWith, simulateQ_bind]
-    congr 1
-    funext s'
-    exact simulateQ_absorbWith impl π n s' _
+theorem simulateQ_absorbWith (impl : QueryImpl spec m) (π : LState → OracleComp spec LState)
+    (n : ℕ) (s : LState) (d : List UInt8) :
+    simulateQ impl (KeccakHash.absorbWith π n s d) =
+      KeccakHash.absorbWith (fun x ↦ simulateQ impl (π x)) n s d :=
+  KeccakHash.absorbWith_natural (fun x ↦ simulateQ impl x) (fun _ _ ↦ simulateQ_bind ..) π n s d
 
 /-- **Keccak-256 over `π` commutes with a simulation.** -/
 theorem simulateQ_keccak256With (impl : QueryImpl spec m) (π : LState → OracleComp spec LState)
     (d : List UInt8) :
     simulateQ impl (KeccakHash.keccak256With π d) =
-      KeccakHash.keccak256With (fun x ↦ simulateQ impl (π x)) d := by
-  simp only [KeccakHash.keccak256With, simulateQ_bind, simulateQ_pure, simulateQ_absorbWith]
+      KeccakHash.keccak256With (fun x ↦ simulateQ impl (π x)) d :=
+  KeccakHash.keccak256With_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) π d
 
 end Absorb
 
@@ -71,9 +68,9 @@ theorem digestOf_digestState (d : DigestBytes) : digestOf (digestState d) = d :=
   have h : (#v[Common.Keccak.lane (digestState d) 0,
       Common.Keccak.lane (digestState d) 1,
       Common.Keccak.lane (digestState d) 2,
-      Common.Keccak.lane (digestState d) 3] : Digest256) = Common.Rpm.Digest256.ofRpm d := by
-    simp [Common.Keccak.lane, digestState, Common.Rpm.Digest256.ofRpm]
-  rw [digestOf, h, Common.Rpm.toBytes_ofRpm]
+      Common.Keccak.lane (digestState d) 3] : Digest256) = Common.RpmVcv.Digest256.ofRpm d := by
+    simp [Common.Keccak.lane, digestState, Common.RpmVcv.Digest256.ofRpm]
+  rw [digestOf, h, Common.RpmVcv.toBytes_ofRpm]
 
 /-- The cost of Keccak-256 over `π` on `m`: one call per block of the padded message. -/
 theorem keccakK_bind {β : Type} (m : List UInt8) (f : DigestBytes → OracleComp RandomPermutationOracles β) :

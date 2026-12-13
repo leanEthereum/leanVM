@@ -7,8 +7,10 @@
 
 module
 
-public import Guest.CoreMode.HeapLocCall
-public import Guest.CoreMode.HeapLocWit
+import Guest.CoreMode.HeapLocCall
+import Guest.CoreMode.HeapLocWit
+public import Guest.CoreMode.HeapLocDef
+import Guest.CoreMode.HeapLocFact
 
 /-!
 # Rows defined by calls

@@ -2,7 +2,9 @@ module
 
 public import Guest.CoreMode.Frame
 public import Guest.Exec
-public import Guest.Mode.SoundOp
+public import Guest.Mode.Sem
+import Guest.Mode.Frame
+import Isa.Execute.Op
 
 /-!
 # What the frame walk's state means

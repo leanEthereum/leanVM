@@ -34,7 +34,7 @@ is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Common.Rpm
+namespace Common.RpmVcv
 
 open Common Common.KeccakHash
 
@@ -54,9 +54,9 @@ def permQueryToRpm : Common.PermutationQuery KeccakState → Common.PermutationQ
   | .forward x => .forward (KState.toRpm x)
   | .inverse y => .inverse (KState.toRpm y)
 
-end Common.Rpm
+end Common.RpmVcv
 
-namespace Common.Rpm
+namespace Common.RpmVcv
 
 open Common.Parameters Common Common.KeccakHash
 
@@ -814,11 +814,12 @@ theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
 theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
-end Common.Rpm
+end Common.RpmVcv
 
 namespace Common
 
-open Common.KeccakHash Common.Rpm
+open Common.KeccakHash Common.RpmVcv
+open Common.RpmVcv
 
 /-- **A game of the model with its permutation queries read on bytes**: coins and Keccak-256 as
 they are, a query `π x` or `π⁻¹ y` on lanes the query on the bytes of `x` or `y`, its answer read

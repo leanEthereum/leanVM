@@ -10,13 +10,16 @@ module
 
 public import Guest.Functions.Common.MutePops
 public import Guest.Functions.Common.NoWitMute
-public import Guest.Functions.Da.CellComplete
-public import Guest.Hints
-public import Guest.Memory.Uniform
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify_cell»
+import Guest.Data.ValNames.da_verify_cell
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Memory.Straight
+public import Guest.Functions.Common.Basic
+import Guest.Functions.Da.Interface
+public import Guest.Functions.Da.CellComplete
+public import Guest.Memory.Uniform
+public import Guest.Hints
 
 /-!
 # A cell check's pops

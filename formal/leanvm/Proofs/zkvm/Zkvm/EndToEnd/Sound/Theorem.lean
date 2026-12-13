@@ -91,7 +91,7 @@ noncomputable def realSpec (hs : s.Admissible prog) (hadm : Whir.Admissible (μs
       (fun _ ↦ False) (goodTr O prog input s ρ) εmsg 0 0 :=
   (Snark.appendOpening O.pcs_sound (X := fun _ _ ↦ True)
     (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ)
-    ((Snark.prefixSpec O.pcs_sound hadm
+    ((Snark.prefixSpec O.pcs_sound hadm (verifierLayout prog s).stackLanes
       (leanVmLsi (verifierLayout prog s) (publicInputDigest input))
       (leanVmLsi_refuting prog input s O hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
       (fun _ _ h ↦ ⟨h, trivial⟩) le_rfl le_rfl le_rfl)
@@ -145,15 +145,14 @@ def verifyExecutionClaimsG (ev : List K → List E → E → VerifierProgram Uni
   (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyG ev pd a.1 a.2).bind fun tr ↦
     VerifierProgram.ret (a, tr)
 
-theorem verifyExecutionClaimsG_unit (ev : List K → List E → E → VerifierProgram Unit)
+/-- The ghost checks the bytecode claim right after the bus phase. -/
+theorem verifyExecutionClaimsG_eq (ev : List K → List E → E → VerifierProgram Unit)
     (bytecode : List K) (pd : Digest256) :
-    (verifyExecutionClaimsG ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret ()) =
-      verifyExecutionClaims ev bytecode pd := by
-  rw [verifyExecutionClaimsG, verifyExecutionClaims_eq]
-  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
-  refine congrArg (VerifierProgram.bind _) (funext fun a ↦ ?_)
-  obtain ⟨layout, ρ⟩ := a
-  exact veBodyG_unit ev pd layout ρ
+    verifyExecutionClaimsG ev bytecode pd = (vePre bytecode).bind fun x ↦
+      (veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun tr ↦ VerifierProgram.ret (x.1, tr) := by
+  simp only [verifyExecutionClaimsG, veBodyG, frontProg, verifyBusBalanceEv, vePre, veRestG,
+    veCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
+    VerifierProgram.ret_bind]
 
 /-- **The specification of `verify_execution`**, on the claim-list form, returning its data. -/
 noncomputable def veSpec (bytecode : List K) :
@@ -176,11 +175,43 @@ def leanVmProgramG (bytecode : List K) (pd : Digest256) :
     VerifierProgram (Bool × ((Verifier.Layout × ℕ) × Whir.Sound.WhirTrace)) :=
   (verifyExecutionClaimsG computedBytecodeValue bytecode pd).bind fun d ↦ VerifierProgram.ret (true, d)
 
+/-- The ghost's verdict: the bytecode check right after the bus phase. -/
 theorem leanVmProgramG_eq (bytecode : List K) (pd : Digest256) :
     (leanVmProgramG bytecode pd).bind (fun r ↦ VerifierProgram.ret r.1) =
-      leanVmVerifierProgram bytecode pd := by
-  rw [leanVmProgram_eq, ← verifyExecutionClaimsG_unit, leanVmProgramG]
+      (vePre bytecode).bind fun x ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        (veRestG pd x).bind fun _ ↦ VerifierProgram.ret true := by
+  rw [leanVmProgramG, verifyExecutionClaimsG_eq]
   simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+
+/-- The leanVM verifier: the bytecode check last. -/
+theorem leanVmVerifierProgram_eq (bytecode : List K) (pd : Digest256) :
+    leanVmVerifierProgram bytecode pd = (vePre bytecode).bind fun x ↦
+      (veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true := by
+  unfold leanVmVerifierProgram
+  rw [verifyExecution_eq]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
+
+/-- **The check moved last** changes the verifier after the bus phase only where it fails, to a
+continuation that never returns. -/
+theorem leanVmVerifierProgram_cont (pd : Digest256)
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true) =
+      ((veCheck computedBytecodeValue x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+        VerifierProgram.ret true) ∨
+    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true).NeverRet :=
+  VerifierProgram.bind_postpone (VerifierProgram.require_eq_or _) _ _
+
+/-- **Where the verifier returns, the ghost returns the same verdict.** -/
+theorem leanVmProgramG_ret {bytecode : List K} {pd : Digest256} {l : List Ev} {b : Bool}
+    (h : (leanVmVerifierProgram bytecode pd).after l = some (.ret b)) :
+    ((leanVmProgramG bytecode pd).bind fun r ↦ VerifierProgram.ret r.1).after l =
+      some (.ret b) := by
+  rw [leanVmVerifierProgram_eq] at h
+  rw [leanVmProgramG_eq]
+  exact VerifierProgram.after_ret_of_bind (leanVmVerifierProgram_cont pd) h
 
 /-- **An accepting run is good**: wherever the leanVM verifier accepts after a history, the
 data its ghost returns there is good. -/
@@ -197,6 +228,8 @@ good run. -/
       (fun b h ↦ b = false ∨
         GoodRun O (prog := prog) (input := input) bytecode (publicInputDigest input) h)
       εmsg 0 0 :=
+  Spec.congr (leanVmVerifierProgram_eq bytecode (publicInputDigest input)).symm <|
+  Spec.bindNeverRet (leanVmVerifierProgram_cont (publicInputDigest input)) <|
   (Spec.anchor ((veSpec O prog input bytecode).bind' fun d ↦
     Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 h) (T := 0)
       (true, d)) |>.bind' fun r ↦
@@ -231,7 +264,8 @@ variable (prog input) in
 theorem leanVmSpec_invalid_nil (bytecode : List K) : ¬ (leanVmSpec O prog input bytecode).Invalid [] [] := by
   intro hD
   rw [leanVmSpec] at hD
-  erw [Spec.congr_invalid] at hD
+  erw [Spec.congr_invalid, Spec.bindNeverRet_D, Spec.congr_invalid] at hD
+  refine hD.elim (fun hD ↦ ?_) (VerifierProgram.not_badAt_nil (vePre_ne_ret bytecode))
   exact ((Spec.bindInvalid_none
     (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode _))).1 hD).2.2 rfl
 
@@ -361,13 +395,13 @@ theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierP
 root's postcondition. -/
 theorem realSpec_invalid {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] = some (.ret ()))
     (hpost : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
     (realSpec O prog input hs hadm).Invalid h₀ [e] := by
   rw [realSpec, Spec.congr_invalid]
-  refine (Spec.bindInvalid_none (Snark.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
+  refine (Spec.bindInvalid_none (Snark.openingClaims_retSplit_root (C := O.pcs) (verifierLayout prog s).stackLanes _ hce)).2 ?_
   rw [Spec.mono_invalid]
-  exact Snark.prefixSpec_invalid O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
+  exact Snark.prefixSpec_invalid O.pcs_sound hadm (verifierLayout prog s).stackLanes _ _ le_rfl le_rfl hce hpost
 
 /-- **After the stack's root, the certificate's invalid state is the root's**: along a history
 where `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed
@@ -376,7 +410,7 @@ theorem leanVmSpec_invalid_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hl₁ : (readAnnouncedSizes (bytecodeWords prog)).after l₁ =
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] = some (.ret ()))
     (hpost : Snark.RootInvalid O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O prog input (bytecodeWords prog)).Invalid [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
@@ -409,8 +443,8 @@ theorem leanVmSpec_invalid_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   rw [VerifierProgram.bind_ret] at hq₂
   have hs₂ := retSplit_eq_none_of_after hq₂ hne₂
   rw [leanVmSpec]
-  erw [Spec.congr_invalid]
-  refine (Spec.bindInvalid_none hs₀).2 ⟨?_, rfl, by simp⟩
+  erw [Spec.congr_invalid, Spec.bindNeverRet_D, Spec.congr_invalid]
+  refine Or.inl ((Spec.bindInvalid_none hs₀).2 ⟨?_, rfl, by simp⟩)
   refine (Spec.bindInvalid_none hs₁).2 ?_
   rw [veSpec]
   refine (Spec.bindInvalid_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
@@ -495,8 +529,7 @@ theorem goodRun_cand {hist : List Ev}
     ∃ s ρ W, s.Admissible prog ∧ announced prog hist = some (s, ρ) ∧ firstWord hist = some W ∧
       ∃ q ∈ Candidates (leanIsaμ prog s) ρ (O.thr₀ (leanIsaμ prog s) ρ) W,
         (leanIsaInstance prog s).toOracle.Holds input q := by
-  rw [← leanVmProgramG_eq] at hafter
-  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret hafter
+  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret (leanVmProgramG_ret hafter)
   obtain ⟨rfl, hr1⟩ := after_ret_eq hret
   rw [List.append_nil] at hG ⊢
   -- The ghost's data: the announced value and the trace.
@@ -545,25 +578,27 @@ theorem invalidPrefixRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π with hhist
   obtain ⟨hafter, hws⟩ := after_extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) hv
   rw [← hhist] at hafter hws
-  rw [leanVmProgram_eq] at hafter
-  -- The run: the announced sizes, the root, the rest.
-  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret hafter
-  rw [verifyExecutionClaims_eq, VerifierProgram.bind_eq] at hve
+  -- The ghost's run: the announced sizes, the root, the rest.
+  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret (leanVmProgramG_ret hafter)
+  rw [leanVmProgramG] at hve
+  obtain ⟨d, m₁, m₂, rfl, hve, -⟩ := after_bind_ret hve
+  rw [verifyExecutionClaimsG] at hve
   obtain ⟨a, l₁, r, rfl, hl₁, hbody⟩ := after_bind_ret hve
+  obtain ⟨tr, r₀, r₃, rfl, hbody, -⟩ := after_bind_ret hbody
   obtain ⟨lay, ρ⟩ := a
   obtain ⟨s, hg, hreads⟩ := good_of_readSizes hl₁
   obtain ⟨hlay, hs, hadm⟩ := hg
   simp only at hlay hadm
   subst hlay
-  simp only [veBody, VerifierProgram.bind_eq] at hbody
+  simp only [veBodyG, VerifierProgram.bind_eq] at hbody
   obtain ⟨v, r₁, r₂, rfl, hce, -⟩ := after_bind_ret hbody
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
   set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
     (2 ^ level.fold) W' with he
-  have hce' : (commitStack (μs prog s) ρ).after [e] = some (.ret ()) := by cases v; exact hce
+  have hce' : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] = some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
     rw [hm]
-    exact ⟨r₂ ++ m', by simp⟩
+    exact ⟨r₂ ++ r₃ ++ m₂ ++ m', by simp⟩
   -- The root's shape and word.
   have hcomm : commits (l₁ ++ [e]) = commits [e] := by
     rw [Iop.commits_append, hreads, commits_map_read, List.nil_append]

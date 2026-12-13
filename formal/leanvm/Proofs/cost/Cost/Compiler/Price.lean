@@ -2,6 +2,7 @@ module
 
 public import Cost.Compiler.Basic
 public meta import Cost.Compiler.Basic
+import Cost.Compiler.Lemmas
 
 /-!
 # The compiler's prices

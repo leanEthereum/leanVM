@@ -8,17 +8,14 @@
 
 module
 
-public import Spec.Iop.Verifier.Script
 public import Spec.Iop.Verifier.Interact
-public import Theory.Iop.Verifier.RoundByRound
-import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+-- The proofs' forms of the verifier programs (`runProof`).
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Basic.ENNReal.Operations
+public import Theory.Iop.Verifier.RoundByRound
+import Spec.Common.Fast.Keccak
 public import Common.FieldBits
+public import Mathlib.Basic.ENNReal.Inv
 
 /-!
 # The interactive reading of the verifier language
@@ -43,7 +40,9 @@ bound on the compiled verifier.
 * A committed matrix is a `Word`: position `p` holds the row `word (p % 2^height)`, the reading
   the Merkle path gives a position (its low `height` bits pick the leaf).
 * A history records a commitment with its shape and word, an opening with the rows the words
-  give (`answer`); `Reachable P h` says `h` is a run of `P` with every opening answered from the
+  give (`answer`). The rows the proof carries of a leaf (a commitment's `row`) are no part of
+  this reading: the word is of whole leaves, and the compiled reading rebuilds them where the
+  rows fit the leaves (`RowsFit`); `Reachable P h` says `h` is a run of `P` with every opening answered from the
   words committed before it, and every committed word well shaped.
 * The nonce of a proof of work is not recorded: no interactive reading depends on it. A proof of
   work `Ev.grind b` has `b ≥ 1` bits (`grindProofOfWork` grinds nothing at `0`), and on the
@@ -74,7 +73,7 @@ theorem bind_ret (p : VerifierProgram α) : p.bind ret = p := by
   | read k ih => simp only [bind, ih]
   | sample k ih => simp only [bind, ih]
   | grind b k ih => simp only [bind, ih]
-  | commit h w k ih => simp only [bind, ih]
+  | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
 
 theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g : β → VerifierProgram γ) :
@@ -85,7 +84,7 @@ theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g :
   | read k ih => simp only [bind, ih]
   | sample k ih => simp only [bind, ih]
   | grind b k ih => simp only [bind, ih]
-  | commit h w k ih => simp only [bind, ih]
+  | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
 
 instance : LawfulMonad VerifierProgram := LawfulMonad.mk'
@@ -113,8 +112,20 @@ noncomputable instance instFintypeKState : Fintype Common.KeccakState :=
 
 /-! ## The interactive reading -/
 
--- `Word`, the histories (`Ev`, `commits`, `answer`) and `VerifierProgram.after` are the
--- statement's (`leanvm/Theory/Iop/Verifier/RoundByRound.lean`).
+-- `Word`, the histories (`Ev`, `commits`, `answer`), `WellShaped`, `RowShaped`,
+-- `PositionsInRange` and `VerifierProgram.after` are the statement's
+-- (`leanvm/Spec/Iop/Verifier/Interact.lean`).
+
+/-- A leaf of a row-shaped word is the zeros, then `row` words. -/
+theorem RowShaped.leaf {width row : ℕ} {word : Word} (h : RowShaped width row word) (p : ℕ) :
+    ∃ words : List K, words.length = row ∧ word p = List.replicate (width - row) 0 ++ words :=
+  ⟨(word p).drop (width - row), by rw [List.length_drop, h.wellShaped p]; have := h.le; omega,
+    by rw [← h.zeros p, List.take_append_drop]⟩
+
+/-- A commitment whose proofs carry whole leaves takes every well-shaped word. -/
+theorem rowShaped_self {width : ℕ} {word : Word} :
+    RowShaped width width word ↔ WellShaped width word :=
+  ⟨fun h ↦ h.wellShaped, fun h ↦ ⟨le_rfl, h, fun p ↦ by simp⟩⟩
 
 namespace VerifierProgram
 
@@ -130,7 +141,7 @@ inductive Reachable (P : VerifierProgram α) : List Ev → Prop where
       Reachable P (h ++ [Ev.sample c])
   | grind {h b k} : Reachable P h → P.after h = some (grind b k) →
       Reachable P (h ++ [Ev.grind b])
-  | commit {h ht w k} (word : Word) : Reachable P h → P.after h = some (commit ht w k) →
+  | commit {h ht w r k} (word : Word) : Reachable P h → P.after h = some (commit ht w r k) →
       WellShaped w word → Reachable P (h ++ [Ev.commit ht w word])
   | query {h i ps k rows} : Reachable P h → P.after h = some (query i ps k) →
       answer h i ps = some rows → Reachable P (h ++ [Ev.query rows])
@@ -169,6 +180,11 @@ challenge (`absorbNonce`, `ground`), and rejects an absorption while it waits; o
 that challenge is the next event, drawn by the grind's own permutation. -/
 def GrindThenSample {α : Type} (P : VerifierProgram α) : Prop :=
   ∀ h b k, P.after h = some (.grind b k) → ∃ k', k = .sample k'
+
+/-- Every commitment's rows fit its leaves: the proof carries at most `width` words of a leaf, so
+the leaf the compiled verifier rebuilds, `width - row` zeros then the row, has `width` words. -/
+def RowsFit {α : Type} (P : VerifierProgram α) : Prop :=
+  ∀ h ht w r k, P.after h = some (.commit ht w r k) → r ≤ w
 
 /-- A history ends with a prover move (or is empty): the points at which a group of challenges
 can start. -/
@@ -218,7 +234,7 @@ structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
   grind : ∀ {h b k}, P.Reachable h → P.after h = some (.grind b k) → Invalid h →
     Invalid (h ++ [Ev.grind b])
   /-- A well-shaped commitment preserves the invalid state. -/
-  commit : ∀ {h ht w k} (word : Word), P.Reachable h → P.after h = some (.commit ht w k) →
+  commit : ∀ {h ht w r k} (word : Word), P.Reachable h → P.after h = some (.commit ht w r k) →
     WellShaped w word → Invalid h → Invalid (h ++ [Ev.commit ht w word])
   /-- A group of challenges leaves the invalid state with probability at most `ε`. -/
   group : ∀ {h p}, P.Reachable h → Boundary h → P.after h = some p →

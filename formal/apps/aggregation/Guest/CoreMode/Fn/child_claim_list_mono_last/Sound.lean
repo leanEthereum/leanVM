@@ -8,9 +8,12 @@
 module
 
 public import Guest.EndExecCoreFn
-public import Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
-public import Guest.CoreMode.Gen.MonoWalkOk
+import Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+import Guest.CoreMode.Gen.MonoWalkOk
 public import Guest.CoreMode.Fn.child_claim_list_mono_last.Data
+import Guest.EndExecCoreLink
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 
@@ -22,7 +25,7 @@ public section
 
 /-- **Its divisor, nonzero** (the gap walk, `mono_ok`). -/
 theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
-  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
+  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq, NzOk]
   exact nzVal_ml0 mono_ok
 
 /-- **Its ghost family's reads and links** (the gap walk, `mono_ok`). -/

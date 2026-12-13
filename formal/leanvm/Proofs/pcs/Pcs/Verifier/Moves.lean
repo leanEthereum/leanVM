@@ -28,6 +28,8 @@ public import Theory.Pcs.Scheme
 * `Moves.returns`: every value the program may return satisfies `Q`.
 
 The instances here are the sumcheck's, ring switching's and the stacked WHIR opening's: the sumcheck rounds' grinds are followed by the round's challenge, ring switching's by its map, WHIR's fold grinds by `(α, β)`, its query grinds by the first query sample (every deployed level queries, `ladder_queries_pos`; a non-final level's `λ` follows its positions), and a later level's OOD grind by its point (a non-final level leaves it a variable, `ladder_oodVarsPos`). They hold at every bound `B ≥ grindCap` (`moves_*_le`); the `G64` forms are those at `B = 64`.
+
+`Rows Q p` is the like predicate for the rows a proof carries of a commitment's leaves: every commitment of `p` carries at most a leaf's width, so a program with it has `RowsFit` (`Rows.rowsFit`), which the random-oracle theorem's opening step reads. The instances here are the stack's root (its committed lanes, `rows_commitStack`) and the stacked WHIR opening's levels (whole leaves, `rows_verifyStackedOpening`).
 -/
 
 namespace Pcs.Whir.Sound
@@ -49,7 +51,7 @@ def Moves (g : ℕ → Prop) (c : Prop) (Q G : α → Prop) : VerifierProgram α
   | .read k => ∀ x, Moves g c Q G (k x)
   | .sample k => ∀ x, Moves g c Q G (k x)
   | .grind b k => g b ∧ k.StartsSample G ∧ Moves g c Q G k
-  | .commit _ _ k => c ∧ Moves g c Q G k
+  | .commit _ _ _ k => c ∧ Moves g c Q G k
   | .query _ _ k => c ∧ ∀ rows, Moves g c Q G (k rows)
 
 /-- The moves of a phase that returns anything and may end on a proof of work. -/
@@ -69,7 +71,7 @@ theorem mono {g' : ℕ → Prop} {c' : Prop} {Q' G' : α → Prop} (hg : ∀ b, 
   | .read _, h => fun x ↦ mono hg hc hQ hG (h x)
   | .sample _, h => fun x ↦ mono hg hc hQ hG (h x)
   | .grind b _, h => ⟨hg b h.1, h.2.1.mono hG, mono hg hc hQ hG h.2.2⟩
-  | .commit _ _ _, h => ⟨hc h.1, mono hg hc hQ hG h.2⟩
+  | .commit _ _ _ _, h => ⟨hc h.1, mono hg hc hQ hG h.2⟩
   | .query _ _ _, h => ⟨hc h.1, fun rows ↦ mono hg hc hQ hG (h.2 rows)⟩
 
 /-- **Sequencing**: the follower runs on every value `p` returns, and starts with a challenge
@@ -89,7 +91,7 @@ theorem bind {Q' G' : β → Prop} {p : VerifierProgram α} {f : α → Verifier
     | sample k' => trivial
     | ret a => exact hs a hm hk
     | _ => exact hk.elim
-  | commit ht w k ih => exact ⟨hp.1, ih hp.2⟩
+  | commit ht w r k ih => exact ⟨hp.1, ih hp.2⟩
   | query i ps k ih => exact ⟨hp.1, fun rows ↦ ih rows (hp.2 rows)⟩
 
 /-- Sequencing in `do` notation. -/
@@ -156,8 +158,8 @@ theorem grindP {b : ℕ} (hb : b ≠ 0 → g b) :
   · exact ⟨hb h, trivial, trivial⟩
 
 /-- A commitment. -/
-theorem commitP (hc : c) (ht w : ℕ) :
-    Moves g c (fun _ ↦ True) (fun _ ↦ False) (readCommitment ht w) := ⟨hc, trivial⟩
+theorem commitP (hc : c) (ht w r : ℕ) :
+    Moves g c (fun _ ↦ True) (fun _ ↦ False) (readCommitment ht w r) := ⟨hc, trivial⟩
 
 /-- An opening. -/
 theorem queryP (hc : c) (i : ℕ) (ps : List ℕ) :
@@ -215,7 +217,7 @@ theorem after {p : VerifierProgram α} (hp : Moves g c Q G p) :
       split at h
       · exact ih hp.2.2 h
       · cases h
-  | commit ht w k ih =>
+  | commit ht w r k ih =>
     intro l q h
     rcases l with _ | ⟨e, l⟩
     · simp only [VerifierProgram.after, Option.some.injEq] at h
@@ -284,7 +286,7 @@ theorem returns {p : VerifierProgram α} {a : α} (hp : Moves g c Q G p) (hr : R
   | read x _ ih => exact ih (hp x)
   | sample x _ ih => exact ih (hp x)
   | grind _ _ ih => exact ih hp.2.2
-  | commit _ _ _ ih => exact ih hp.2
+  | commit _ _ _ _ ih => exact ih hp.2
   | query _ _ rows _ ih => exact ih (hp.2 rows)
 
 end Moves
@@ -482,7 +484,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
     | cons next rest' =>
       simp only [oodVarsPos, Bool.and_eq_true, decide_eq_true_eq] at hpos
       have hmu : logN - s'.alphas.length ≠ 0 := by omega
-      exact Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦
+      exact Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦
         Moves.seq' (Moves.readN _) fun _ _ ↦
           Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB (by decide))
             (fun _ _ ↦ Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
@@ -531,10 +533,10 @@ theorem moves_verifyWhir_le (hB : grindCap ≤ B) (logN logInvRate : ℕ) (targe
   Moves.seq' (Moves.liftOption _) fun _ h ↦
     moves_whirLevels_le hB _ _ _ _ _ (ladder_queries_pos h) _ (ladder_oodVarsPos h) _ (by simp)
 
-theorem moves_commitStack_le (logN logInvRate : ℕ) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (commitStack logN logInvRate) := by
+theorem moves_commitStack_le (logN logInvRate lanes : ℕ) :
+    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (commitStack logN logInvRate lanes) := by
   rw [commitStack_eq]
-  exact Moves.seq' (Moves.liftOption _) fun _ _ ↦ Moves.commitP trivial _ _
+  exact Moves.seq' (Moves.liftOption _) fun _ _ ↦ Moves.commitP trivial _ _ _
 
 theorem moves_readOod_le (hB : grindCap ≤ B) {stackLog : ℕ} (h : stackLog ≠ 0) :
     Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (readOod stackLog) := by
@@ -577,6 +579,165 @@ theorem moves_sampleQueriesAux (depth fuel remaining : ℕ) :
   moves_sampleQueriesAux_le depth fuel remaining
 
 end Phases
+
+/-! ## The rows of the commitments -/
+
+/-- Every commitment `p` reads carries rows that fit its leaves, and every value it returns
+satisfies `Q`: `RowsFit`, by the program's structure. -/
+def Rows (Q : α → Prop) : VerifierProgram α → Prop
+  | .ret a => Q a
+  | .fail => True
+  | .read k => ∀ x, Rows Q (k x)
+  | .sample k => ∀ x, Rows Q (k x)
+  | .grind _ k => Rows Q k
+  | .commit _ w r k => r ≤ w ∧ Rows Q k
+  | .query _ _ k => ∀ rows, Rows Q (k rows)
+
+namespace Rows
+
+variable {Q : α → Prop}
+
+/-- Sequencing: the follower runs on every value `p` returns. -/
+theorem bind {Q' : β → Prop} {p : VerifierProgram α} {f : α → VerifierProgram β}
+    (hp : Rows Q p) (hf : ∀ a, Q a → Rows Q' (f a)) : Rows Q' (p >>= f) := by
+  show Rows Q' (p.bind f)
+  induction p with
+  | ret a => exact hf a hp
+  | fail => trivial
+  | read k ih => exact fun x ↦ ih x (hp x)
+  | sample k ih => exact fun x ↦ ih x (hp x)
+  | grind b k ih => exact ih hp
+  | commit ht w r k ih => exact ⟨hp.1, ih hp.2⟩
+  | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
+
+/-- A return. -/
+theorem ret {a : α} (h : Q a) : Rows Q (VerifierProgram.ret a) := h
+
+/-- A proof of work. -/
+theorem grindP (b : ℕ) : Rows (fun _ ↦ True) (grindProofOfWork b) := by
+  unfold grindProofOfWork
+  split <;> trivial
+
+/-- An opening. -/
+theorem queryP (i : ℕ) (ps : List ℕ) : Rows (fun _ ↦ True) (queryOpenings i ps) :=
+  fun _ ↦ trivial
+
+/-- A commitment whose proofs carry at most a leaf. -/
+theorem commitP {ht w r : ℕ} (h : r ≤ w) : Rows (fun _ ↦ True) (readCommitment ht w r) :=
+  ⟨h, trivial⟩
+
+/-- The program after a history. -/
+theorem after {p : VerifierProgram α} (hp : Rows Q p) :
+    ∀ {l : List Ev} {q : VerifierProgram α}, p.after l = some q → Rows Q q := by
+  induction p with
+  | ret a | fail =>
+    intro l q h
+    rcases l with _ | ⟨e, l⟩
+    · simp only [VerifierProgram.after, Option.some.injEq] at h
+      exact h ▸ hp
+    · cases e <;> simp [VerifierProgram.after] at h
+  | read k ih | sample k ih | query i ps k ih =>
+    intro l q h
+    rcases l with _ | ⟨e, l⟩
+    · simp only [VerifierProgram.after, Option.some.injEq] at h
+      exact h ▸ hp
+    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      exact ih _ (hp _) h
+  | grind b k ih =>
+    intro l q h
+    rcases l with _ | ⟨e, l⟩
+    · simp only [VerifierProgram.after, Option.some.injEq] at h
+      exact h ▸ hp
+    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      split at h
+      · exact ih hp h
+      · cases h
+  | commit ht w r k ih =>
+    intro l q h
+    rcases l with _ | ⟨e, l⟩
+    · simp only [VerifierProgram.after, Option.some.injEq] at h
+      exact h ▸ hp
+    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      split at h
+      · exact ih hp.2 h
+      · cases h
+
+/-- **The rows fit along every run.** -/
+theorem rowsFit {P : VerifierProgram α} (hP : Rows Q P) : RowsFit P :=
+  fun _ _ _ _ _ ha ↦ (hP.after ha).1
+
+end Rows
+
+/-- A program that reads no commitment. -/
+theorem Moves.rows {Q : α → Prop} {p : VerifierProgram α}
+    (h : Moves G64 False Q (fun _ ↦ False) p) : Rows Q p := by
+  induction p with
+  | ret a => exact h
+  | fail => trivial
+  | read k ih => exact fun x ↦ ih x (h x)
+  | sample k ih => exact fun x ↦ ih x (h x)
+  | grind b k ih => exact ih h.2.2
+  | commit ht w r k ih => exact h.1.elim
+  | query i ps k ih => exact h.1.elim
+
+/-- The ladder's first level folds the lanes. -/
+theorem ladder_head_fold {μ R : ℕ} {level : Whir.Level} {rest : List Whir.Level}
+    (h : Whir.ladder μ R = some (level :: rest)) : level.fold = Whir.initialFold := by
+  unfold Whir.ladder at h
+  dsimp only at h
+  split_ifs at h
+  simp only [Option.some.injEq, Whir.ladderShape] at h
+  rcases hq : (Whir.queryTable.getD (R - 1) []).getD (μ - Whir.minLogStack) [] with _ | ⟨q, qs⟩
+  · rw [hq] at h
+    simp at h
+  · rw [hq, List.zipWith_cons_cons, List.cons.injEq] at h
+    rw [← h.1]
+
+/-- **The stack's root** carries its committed lanes, at most a leaf's. -/
+theorem rows_commitStack (logN logInvRate : ℕ) {lanes : ℕ} (h : lanes ≤ 2 ^ Whir.initialFold) :
+    Rows (fun _ ↦ True) (commitStack logN logInvRate lanes) := by
+  rw [commitStack_eq]
+  refine Rows.bind (Moves.liftOption _).rows fun shape hs ↦ ?_
+  obtain ⟨level, rest, hl, rfl⟩ := commitShapeOf_spec hs
+  exact Rows.commitP (by rw [ladder_head_fold hl]; exact h)
+
+/-- **The WHIR levels**: every level's commitment carries whole leaves. -/
+theorem rows_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
+    ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
+      Rows (fun _ ↦ True) (whirLevels logN laneFolds evaluateBasis index levels s)
+  | _, [], _ => trivial
+  | index, level :: rest, s => by
+    refine Rows.bind (moves_foldRounds level.fold s).rows fun r _ ↦ ?_
+    obtain ⟨s', rounds⟩ := r
+    cases rest with
+    | nil =>
+      exact Rows.bind (Moves.readN _).rows fun _ _ ↦
+        Rows.bind (Rows.grindP _) fun _ _ ↦
+          Rows.bind (moves_sampleQueriesAux _ _ _).rows fun _ _ ↦
+            Rows.bind (Rows.queryP _ _) fun _ _ ↦
+              Rows.bind (Moves.require _).rows fun _ _ ↦
+                Rows.bind (moves_sumcheck (by norm_num) _ _).rows fun r _ ↦ by
+                  obtain ⟨tail, claim⟩ := r
+                  exact ((Moves.require _).mono (fun _ h ↦ h) id (fun _ _ ↦ trivial)
+                    (fun _ h ↦ h)).rows
+    | cons next rest' =>
+      exact Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
+        Rows.bind (Moves.readN _).rows fun _ _ ↦
+          Rows.bind (Rows.grindP _) fun _ _ ↦
+            Rows.bind (Moves.sampleN _).rows fun _ _ ↦
+              Rows.bind Moves.readE.rows fun _ _ ↦
+                Rows.bind (Rows.grindP _) fun _ _ ↦
+                  Rows.bind (moves_sampleQueriesAux _ _ _).rows fun _ _ ↦
+                    Rows.bind Moves.sampleE.rows fun _ _ ↦
+                      Rows.bind (Rows.queryP _ _) fun _ _ ↦
+                        rows_whirLevels logN laneFolds evaluateBasis (index + 1)
+                          (next :: rest') _
+
+theorem rows_verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim) :
+    Rows (fun _ ↦ True) (verifyStackedOpening stackLog logInvRate claims) := by
+  rw [verifyStackedOpening_nf]
+  exact Rows.bind (Moves.require _).rows fun _ _ ↦ Rows.bind Moves.sampleE.rows fun _ _ ↦
+    Rows.bind (Moves.liftOption _).rows fun _ _ ↦ rows_whirLevels _ _ _ _ _ _
 
 end
 end Pcs.Whir.Sound

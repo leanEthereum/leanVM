@@ -7,13 +7,9 @@
 module
 
 public import Guest.BytecodeLevel.Cells
-public import Guest.BytecodeLevel.Static
 public import Guest.BytecodeLevel.ShareOk
-public import Guest.BytecodeLevel.CplAll
-public import Guest.BytecodeLevel.CplPath
-public import Guest.SoundBase
 public import Guest.Memory.LiftPure
-public import Guest.Functions.Opening.QueriesPlacedD2
+import Guest.Emit.All
 
 /-!
 # The deployed frame runs

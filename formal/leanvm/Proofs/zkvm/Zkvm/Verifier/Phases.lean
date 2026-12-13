@@ -13,7 +13,7 @@ public import Spec.Zkvm.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
-public import Snark.Piop.Field
+public import Snark.Piop.FieldOracle
 public import Theory.Pcs.Scheme
 
 /-!

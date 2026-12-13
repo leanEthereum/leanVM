@@ -19,9 +19,10 @@ public import Snark.Compiler.Bcs.Complete
 * `extractorTransfer_holds`: per statement, the state function of the accepting program and the
   agreement's specification give the verifier's invalid-state certificate (`Bcs.cert`), invalid at
   the empty history and within `εmax` per group (`Bcs.cert_bound`, the proofs of work at most
-  `64` bits by `Resources`); with the cut, the contract `CutContract`, whose two-oracle bound is
-  `fsRomError εmax δ n Q` (`Argument.romKnowledgeSound`), and the transfer to the
-  random-permutation model adds `(Q + V·2^30)²/2^508` (`Argument.knowledgeSound_of_rom`).
+  `64` bits by `Resources`); with the cut, the contract `CutContract`, whose two-oracle bound
+  where the cut replays is `fsRomError εmax 0 n Q` (`Argument.romKnowledgeSound`), and the transfer
+  to the random-permutation model adds the cut's availability `δ` (`Argument.CutAvailable`) and
+  `(Q + V·2^30)²/2^508` (`Argument.knowledgeSound_of_rom`).
 * `bcsKnowledgeSound_holds`: the paper's extractor is the transfer's at the recorded cut
   (`traceFrom`, which runs the cut unchanged, `traceFrom_bind`, and returns its run with the
   words left empty, `traceFrom_after_ret`, which `fillWords` restores from the committed words,
@@ -47,25 +48,27 @@ variable {X : Type} {W : X → Type}
 /-- **Knowledge soundness transfers to an extractor that agrees with the paper's on good
 runs**: `ExtractorTransfer`. -/
 theorem extractorTransfer_holds : ExtractorTransfer := by
-  intro X W I σ D cut extract ε εmax δ E Good height n hσ hKS hε hprog hfq hAg hext hres
+  intro X W I σ D cut extract ε εmax δ E Good height n hσ hKS hε hprog havail hAg hext hres
   unfold Iop.KnowledgeSound RbrKnowledgeSound at hKS
   unfold Iop.AgreesAfter at hAg
   choose St hSt using hKS
   choose S hS1 hS2 using hAg
-  let K : CutContract (I.argument σ) I.rel εmax δ :=
+  let K : CutContract (I.argument σ) I.rel εmax :=
     { Data := D
       cut := cut
       extract := extract
       program_eq := hprog
-      finalQuery := hfq
       Good := Good
       cert := fun x ↦ Bcs.cert (St x) (S x) (hS2 x)
       cert_nil := fun x ↦ Bcs.cert_invalid_nil (St x) (S x) (hS2 x)
       cert_bound := fun x h ↦ Bcs.cert_bound (St x) (S x) (hS2 x) (hε x) (hSt x) (hS1 x)
         (fun _ hr ↦ grindBits_le_of_reachable (hres x).grindBits hr) h
       extract_good := hext }
-  exact (I.argument σ).knowledgeSound_of_rom hσ cut extract hres (fsRomError εmax δ n)
-    fun B Q hB ↦ (I.argument σ).romKnowledgeSound hσ K hres B Q hB
+  intro adversary Q hQ
+  refine ((I.argument σ).knowledgeSound_of_rom hσ cut extract hres havail (fsRomError εmax 0 n)
+    (fun B Q hB ↦ (I.argument σ).romKnowledgeSound hσ K hres B Q hB) adversary Q hQ).trans_eq ?_
+  beta_reduce
+  rw [fsRomError_zero_add, fsKnowledgeError_eq]
 
 /-! ## The paper's extractor -/
 
@@ -92,7 +95,7 @@ theorem traceFrom_bind {α β : Type} (f : α → VerifierProgram β) :
   | .grind b k, h => by
     simp only [traceFrom, VerifierProgram.bind]
     rw [traceFrom_bind f k]
-  | .commit ht w k, h => by
+  | .commit ht w r k, h => by
     simp only [traceFrom, VerifierProgram.bind]
     rw [traceFrom_bind f k]
   | .query i ps k, h => by
@@ -132,7 +135,7 @@ theorem traceFrom_after_ret {α : Type} :
         obtain ⟨h1, h2⟩ := traceFrom_after_ret es _ k hx
         exact ⟨by simpa [VerifierProgram.after] using h1, by simp [h2, blankEv]⟩
       · simp at hx
-    case commit.commit ht w k ht' w' W' =>
+    case commit.commit ht w r k ht' w' W' =>
       split at hx
       · rename_i hc
         obtain ⟨rfl, rfl⟩ := hc
@@ -195,7 +198,7 @@ noncomputable def witnessSpec (x : X) (ext : List Ev → Option (W x)) (εmax : 
 /-- **The BCS transformation is knowledge sound for the paper's extractor**:
 `BcsKnowledgeSound`. -/
 theorem bcsKnowledgeSound_holds : BcsKnowledgeSound := by
-  intro X W I σ K ε εmax δ E height n hσ hKS hε hK hres
+  intro X W I σ K ε εmax δ E height n hσ hKS hε hK havail hres
   refine extractorTransfer_holds I σ (fun x ↦ traceFrom [] (K.cut x))
     (fun x tr words ↦ firstWitness (I.rel x) (E x) (fillWords tr words)) ε εmax δ E
     (fun x h ↦ ∃ l, l <+: h ∧ ∃ w, E x l = some w ∧ I.rel x w) height n hσ hKS hε
@@ -203,8 +206,7 @@ theorem bcsKnowledgeSound_holds : BcsKnowledgeSound := by
       rw [hK.program_eq x]
       exact (traceFrom_bind
         (fun t : VerifierProgram Unit ↦ t.bind fun _ ↦ VerifierProgram.ret true) (K.cut x)
-        []).symm) (fun hl ↦ ?_) (fun x ↦ ?_) ?_ hres
-  · exact hK.finalQuery (traceFrom_after_ret _ _ _ hl).1
+        []).symm) havail (fun x ↦ ?_) ?_ hres
   · refine ⟨witnessSpec I x (E x) εmax, fun hD ↦ le_of_eq_of_le
       (ite_eq_left (show [] = [] ∧ ∃ l', l' <+: ([] : List Ev) ∧ ∃ w, E x l' = some w ∧
         I.rel x w from hD)) zero_le,

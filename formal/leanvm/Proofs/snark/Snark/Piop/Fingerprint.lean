@@ -10,8 +10,10 @@
 
 module
 
+public import Common.FieldLaws
 public import Spec.Common.Field
 public import Snark.Bridges.ToArkLib.GrandProductPoly
+public import Mathlib.Basic.ENNReal.Inv
 
 /-!
 # Fingerprints and the products of the bus

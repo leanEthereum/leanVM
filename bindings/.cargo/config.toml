@@ -2,7 +2,8 @@
 # theirs at run time), and the root .cargo/config.toml builds with `target-cpu=native`. Released bindings
 # (wheels, addons, archives, libraries) must run on any machine of their target, so they pin a
 # portable baseline instead: AVX2 and PCLMULQDQ enable the x86_64 carry-less multiplication
-# kernels and are present on every AVX2-capable CPU; the aarch64 targets keep their defaults.
+# kernels and are present on every AVX2-capable CPU; Windows aarch64 enables AES (PMULL), and the
+# other aarch64 targets keep their defaults.
 # On this baseline, scripts/tier-rustc (RUSTC_WRAPPER) adds the experimental prover's CPU tiers, picked at run time.
 #
 # How the root's `target-cpu=native` is overridden. Cargo reads this file and the root's for every
@@ -49,6 +50,11 @@ rustflags = ["-C", "target-feature=+avx2,+pclmulqdq"]
 # load without the Visual C++ redistributable.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+avx2,+pclmulqdq,+crt-static"]
+
+# Windows 11 ARM64 CPUs support ARMv8 crypto (AES/PMULL); enabling `aes` keeps hardware carry-less
+# multiplication without scripts/tier-rustc on Windows hosts.
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+aes,+crt-static"]
 
 # jemalloc's default configuration, as `allocator`'s `library` feature sets it: a static library's linker drops that
 # setting's unreferenced object.

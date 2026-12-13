@@ -6,8 +6,17 @@
 
 module
 
-public import Guest.CoreMode.HeapLocSound
+import Guest.CoreMode.HeapLocSound
+public import Guest.CoreMode.HeapLocPre
 public import Guest.Memory.LoopPath
+public import Guest.CoreMode.HeapLocWit
+public import Guest.CoreMode.HeapCSpec
+import Guest.CoreMode.HeapLocReads
+import Guest.CoreMode.HeapLocFact
+import Guest.CoreMode.HeapLocSpec
+import Guest.CoreMode.HeapCRet
+import Common.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # `okLoop` meets `HeapCSpec`
@@ -397,6 +406,11 @@ theorem okLoop_spec (h : okLoop T pows sigOf f H n ends I = true) : HeapCSpec po
     ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦
       good_of (R := []) W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres nofun nofun hgw hr hm,
       fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hgw hM⟩⟩
+
+/-- **`HeapCSpec` from `okLoopD`**: as `okDisp_spec`. -/
+theorem okLoopD_spec (h : okLoopD T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
+  have h' := okLoop_spec (f := dispF f) h
+  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
 
 end
 

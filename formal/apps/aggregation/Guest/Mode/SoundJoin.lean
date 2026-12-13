@@ -1,6 +1,7 @@
 module
 
-public import Guest.Mode.SoundHint
+public import Guest.Mode.Sem
+public import Guest.Mode.Frame
 
 /-!
 # Residuals

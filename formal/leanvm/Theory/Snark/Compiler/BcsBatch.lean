@@ -8,7 +8,7 @@
 
 module
 
-public import Security.Snark
+public import Theory.Snark.Vcv
 
 /-!
 # Batch knowledge soundness
@@ -47,7 +47,7 @@ def batchRun (adversary : BatchAdversary A.Statement) :
 against the lazily sampled permutation from no edge; per pair, the statement, the proof, the
 verdict and the transcript. -/
 noncomputable def batchKnowledgeExperiment (adversary : BatchAdversary A.Statement) :
-    ProbComp (List (Outcome A.Statement)) :=
+    ProbComp (List (OutcomeVcv A.Statement)) :=
   Common.runWithRandomPermutation do
     let (results, transcript) ← (simulateQ Common.loggedOracles (A.batchRun adversary)).run []
     return results.map fun r ↦ ⟨r.1.1, r.1.2, r.2, transcript⟩
@@ -57,7 +57,7 @@ batch adversary whose run with the verifications makes at most `Q` calls of `π`
 coins free) outputs some pair the verifier accepts while the extractor on the transcript returns no
 witness of the relation with probability at most `bound Q`. -/
 def BatchKnowledgeSound {W : A.Statement → Type} (Relation : (x : A.Statement) → W x → Prop)
-    (extractor : StraightLineExtractor A.Statement W) (bound : ℕ → ENNReal) : Prop :=
+    (extractor : StraightLineExtractorVcv A.Statement W) (bound : ℕ → ENNReal) : Prop :=
   ∀ (adversary : BatchAdversary A.Statement) (Q : ℕ),
     Common.QueryCostAtMost (A.batchRun adversary) Common.permutationCallCost Q →
     Pr{let os ← A.batchKnowledgeExperiment adversary}[

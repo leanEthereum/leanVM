@@ -9,6 +9,9 @@ module
 public import Guest.Bridge.RefTrace
 public import Guest.BytecodeLevel.CompleteDeployed
 public import Guest.Data.NameStrings
+public import Guest.Memory.HonestX
+public import Guest.BytecodeLevel.CplSpec
+import Guest.BytecodeLevel.FrameAll
 
 /-!
 # The frame-to-instance map
@@ -18,7 +21,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.BytecodeLevel LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   LeanVM.Guest.BytecodeLevel Common.Parameters
 
 public section

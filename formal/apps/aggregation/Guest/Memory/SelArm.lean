@@ -7,8 +7,10 @@
 
 module
 
-public import Guest.Memory.Tree
+import Guest.Memory.Tree
 public import Guest.Renumber
+public import Guest.Memory.Eval
+import Mathlib.Tactic.NormNum
 
 /-!
 # A body at an arm of a selector

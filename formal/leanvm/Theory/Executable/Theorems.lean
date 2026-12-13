@@ -3,12 +3,11 @@ module
 public import Theory.Executable.Prover
 public import Theory.Executable.AdaptiveCompleteness
 public import Spec.Executable.Verifier
-public import Spec.Zkvm.Wire
 
 /-!
 # The theorems of `executable`
 
-The executable prover's end statements, one field of `Theorems` each: its script is honest and it is that script compiled (`Prover.lean`), so leanVM's completeness (`leanVmCompleteness` of `Zkvm.Statement.Theorems`, `leanvm/Security/LeanVm.lean`) covers it; leanVM is complete for it on a statement, execution and rate an adversary querying `π` and `π⁻¹` chooses (`AdaptiveCompleteness.lean`); its proofs survive the wire encoding (`LeanVM.Wire.WireDecodable`, `leanvm/Spec/Zkvm/Wire.lean`), so they decode from their encoding; and the deployed verifier on a proof's files (`LeanVM.verifyWire`, `Spec/Executable/Verifier.lean`) accepts only what leanVM's verifier accepts on the program, public input and proof the files decode to. `leanvm/Proofs/executable/Executable.lean` proves `Theorems` (`Executable.theorems_hold`) from leanVM's end theorems (`Zkvm.theorems_hold`) and the executable prover's proofs, with Lean's three axioms.
+The executable prover's end statements, one field of `Theorems` each: its script is honest and it is that script compiled (`Prover.lean`), so leanVM's completeness (`leanVmCompleteness` of `Zkvm.Statement.Theorems`, `leanvm/Security/LeanVm.lean`) covers it; leanVM is complete for it on a statement, execution and rate an adversary querying `π` and `π⁻¹` chooses (`AdaptiveCompleteness.lean`); and the deployed verifier on a proof's files (`LeanVM.verifyFiles`, `Spec/Executable/Verifier.lean`) accepts only what leanVM's verifier accepts on the program and public input the files decode to and the proof's bytes. `leanvm/Proofs/executable/Executable.lean` proves `Theorems` (`Executable.theorems_hold`) from leanVM's end theorems (`Zkvm.theorems_hold`) and the executable prover's proofs, with Lean's three axioms.
 -/
 
 @[expose] public section
@@ -27,27 +26,18 @@ structure Theorems : Prop where
   /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove`, on a statement, execution and
   rate an adversary querying `π` and `π⁻¹` chooses (`AdaptiveCompleteness.lean`). -/
   leanVmAdaptiveCompleteness : LeanVM.AdaptiveCompleteness
-  /-- **The executable prover's proofs survive the wire encoding**: a proof `LeanVM.Prover.prove`
-  makes over a permutation `F`, in `Id`, is `WireDecodable` with the hash it was proved with,
-  Keccak-256 over `F`, so it decodes from its encoding (`LeanVM.Wire.roundTrip`). -/
-  proveWireDecodable :
-    ∀ (F : KeccakState → KeccakState) (program : LeanIsaProgram) (input : PublicInput)
-      (execution : Execution program) (ρ fuel : ℕ) (proof : Proof),
-      LeanVM.Prover.prove (m := Id) F program input execution ρ fuel = some proof →
-      LeanVM.Wire.WireDecodable (keccak256With (m := Id) F) proof
-  /-- **The deployed verifier on a proof's files is leanVM's verifier**: when `LeanVM.verifyWire`
-  (`Spec/Executable/Verifier.lean`) accepts a bytecode file, a public input file and a proof's wire
-  encoding, they decode to a program, a public input and a proof (`LeanVM.decodeBytecode`,
-  `LeanVM.decodeInput`, `Proof.fromBytes` over Keccak-f[1600]), and leanVM's verifier over
-  Keccak-f[1600], the argument's (`LeanVM.leanVmArgument`, `leanvm/Security/LeanVm.lean`),
-  accepts that proof of that program on that public input. -/
-  verifyWire_sound :
-    ∀ bytecode publicInput proofBytes : List UInt8,
-      LeanVM.verifyWire bytecode publicInput proofBytes = true →
-      ∃ (program : LeanIsaProgram) (input : PublicInput) (proof : Proof),
+  /-- **The deployed verifier on a proof's files is leanVM's verifier**: when `LeanVM.verifyFiles`
+  (`Spec/Executable/Verifier.lean`) accepts a bytecode file, a public input file and a proof's
+  bytes, the files decode to a program and a public input (`LeanVM.decodeBytecode`,
+  `LeanVM.decodeInput`), and leanVM's verifier over Keccak-f[1600], the argument's
+  (`LeanVM.leanVmArgument`, `leanvm/Spec/Zkvm/LeanVm.lean`), accepts the proof of that program on
+  that public input. -/
+  verifyFiles_sound :
+    ∀ bytecode publicInput proof : List UInt8,
+      LeanVM.verifyFiles bytecode publicInput proof = true →
+      ∃ (program : LeanIsaProgram) (input : PublicInput),
         LeanVM.decodeBytecode bytecode = some program ∧
         LeanVM.decodeInput publicInput = some input ∧
-        Id.run (Proof.fromBytes (m := Id) keccakF1600 proofBytes) = some proof ∧
         Id.run (LeanVM.leanVmArgument.verifier (m := Id) keccakF1600 (program, input) proof) = true
 
 end Executable.Statement

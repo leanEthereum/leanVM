@@ -8,6 +8,7 @@
 module
 
 public import Snark.M3.Bus
+public import Spec.Iop.Multilinear
 
 /-!
 # The padding weight

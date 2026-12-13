@@ -12,12 +12,24 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
-# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
-# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+# leanVM's statement: what one reads to be convinced it is secure (`Security`) and what an implementer needs
+# (`Spec`); definitions and end statements only, on Lean's core alone.
 [[require]]
 name = "leanvm"
 path = "../.."
+
+# leanVM's component statements (`Theory`), the theorems the proofs go through: definitions and end
+# statements only, importing no proof.
+[[require]]
+name = "theory"
+path = "../../Theory"
 
 # The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
 [[require]]
@@ -52,12 +64,12 @@ rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "SnarkProofs"

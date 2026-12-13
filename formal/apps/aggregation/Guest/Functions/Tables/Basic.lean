@@ -8,9 +8,10 @@
 
 module
 
-public import Guest.Functions.Tables.Base
 public import Guest.BytecodeLevel.KernelList
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
+public import Guest.Functions.Common.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The function level of the bus and the tables: machinery
@@ -27,9 +28,8 @@ Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`)
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
+open Common.KeccakHash Common.Parameters
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P
 /-! ## Memory -/
 
 /-- Words read at `p·g^a` are words read at `p` from offset `a`. -/
-theorem tbReadsAt_gen_pow_mul {rd : Reader} {p : E} {a : ℕ} {xs : List E} :
+theorem tbReadsAt_gen_pow_mul {rd : K → Option E} {p : E} {a : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 

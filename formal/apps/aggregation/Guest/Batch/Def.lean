@@ -8,8 +8,9 @@
 
 module
 
-public import Guest.Statement.LeanVmGuestAdvice
-public import Guest.Facts.BytecodeShape
+public import Guest.Statement.LeanVmGuest
+import Mathlib.Data.Nat.Notation
+import Mathlib.Tactic.SplitIfs
 
 namespace LeanVM.Guest.Batch
 

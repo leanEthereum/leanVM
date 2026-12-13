@@ -12,7 +12,11 @@ public import Guest.Functions.Selectors.SelPartialComplete
 public import Guest.Data.NameStrings
 public import Guest.CoreData
 import Guest.ValRef
-import Guest.Data.ValNames.«shared_selector_tables_loop0»
+import Guest.Data.ValNames.shared_selector_tables_loop0
+import Guest.Functions.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `shared_selector_tables` is complete
@@ -30,8 +34,7 @@ import Guest.Data.ValNames.«shared_selector_tables_loop0»
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
+open Common.KeccakHash Common.Parameters
 open Finset
 
 @[expose] public section

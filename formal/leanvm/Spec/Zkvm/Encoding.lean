@@ -42,17 +42,15 @@ def derefFlags : DerefMode → K × K
   | .pc => (1, 0)
   | .fp => (0, 1)
 
-def layoutFlagWord (b : Bool) : K := if b then 1 else 0
-
-/-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether
-cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)`. -/
-def keccakOutputFlags (outCells : KeccakOutputCells) : K × K :=
-  (layoutFlagWord (outCells != .one), layoutFlagWord (outCells == .all))
+/-- `KECCAK`'s flag word: bit `0` `odd`, `1` `outOdd`, `2` `outTwo`, `3` `outAll`, `4` `val`,
+`5 + c` under `place = some c`. -/
+def keccakFlagWord (f : KeccakFlags) : K :=
+  K.ofBits (f.odd.toNat + 2 * f.outOdd.toNat + 4 * f.outTwo.toNat + 8 * f.outAll.toNat +
+    16 * f.val.toNat + (f.place.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
 §8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its two limbs, the
-`DEREF` store-mode flags and `KECCAK`'s layout and output flags as `0` or `1`, unused slots
-zero. -/
+`DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word, unused slots zero. -/
 def busEntry : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -62,10 +60,9 @@ def busEntry : LeanIsaInstruction → Vector K 13
       #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
         0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout,
-        layoutFlagWord inOdd, layoutFlagWord outOdd, (keccakOutputFlags outCells).1,
-        (keccakOutputFlags outCells).2]
+  | .keccak om otail ob8 ocap oout ox flags =>
+      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,
+        keccakFlagWord flags, 0]
 
 /-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 15, zero
 at slots 0 to 2. -/
@@ -92,7 +89,7 @@ def publicInputDigest (input : PublicInput) : Digest256 :=
 /-- The public input whose digest is `d` (`publicInputDigest`'s inverse): its four lanes as `K`
 words. -/
 def Semantics.PublicInput.ofDigest (d : Digest256) : PublicInput :=
-  ⟨![K.ofLane d[0], K.ofLane d[1], K.ofLane d[2], K.ofLane d[3]]⟩
+  ⟨fun i ↦ K.ofLane d[i]⟩
 
 end LeanVM
 
@@ -114,8 +111,8 @@ def laneOfBytes (b : List UInt8) : UInt64 :=
 
 /-- Read `n` values of `size` bytes each with `decode`, and the bytes after them; `none` if the
 bytes run out (checked on the next `size` bytes, not on the length of all the rest). -/
-def readMany {α : Type} (size : ℕ) (decode : List UInt8 → α) :
-    ℕ → List UInt8 → Option (List α × List UInt8)
+def readMany {α : Type} (size : Nat) (decode : List UInt8 → α) :
+    Nat → List UInt8 → Option (List α × List UInt8)
   | 0, b => some ([], b)
   | n + 1, b =>
     if (b.take size).length = size then
@@ -130,7 +127,7 @@ def digestOfBytes (b : List UInt8) : Digest256 :=
   Vector.ofFn fun j : Fin 4 ↦ laneOfBytes (b.drop (8 * j))
 
 /-- Read exactly the whole of a byte string as values of `size` bytes. -/
-def decodeAll {α : Type} (size : ℕ) (decode : List UInt8 → α) (b : List UInt8) :
+def decodeAll {α : Type} (size : Nat) (decode : List UInt8 → α) (b : List UInt8) :
     Option (List α) :=
   match readMany size decode (b.length / size) b with
   | some (xs, []) => some xs
@@ -164,17 +161,22 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-- The `KECCAK` output cells of its two flags `(out_two, out_all)`. -/
-def outCellsOf? (two all : K) : Option KeccakOutputCells :=
-  if two = 0 ∧ all = 0 then some .one
-  else if two = 1 ∧ all = 0 then some .two
-  else if two = 1 ∧ all = 1 then some .all
-  else none
+/-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
+past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
+def keccakFlagsOf? (word : K) : Option KeccakFlags :=
+  let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
+  let places := (List.finRange 8).filter fun c ↦ bit (5 + c.val)
+  if 2 ^ 13 ≤ word.lane.toNat ∨ 1 < places.length then none
+  else
+    let f : KeccakFlagBits :=
+      { odd := bit 0, outOdd := bit 1, outTwo := bit 2, outAll := bit 3, val := bit 4,
+        place := places.head? }
+    if h : f.valid = true then some ⟨f, h⟩ else none
 
 /-- The instruction of a bus entry (the inverse of `busEntry`, where it is one). -/
 def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   let op ← opcodeOf? (e.getD 0 0)
-  let x (i : ℕ) : K := e.getD i 0
+  let x (i : Nat) : K := e.getD i 0
   match op with
   | .xor => some (.xor (x 1) (x 2) (x 3))
   | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
@@ -184,10 +186,8 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
     some (.deref (x 1) (x 2) (x 3) mode)
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
-    let inOdd ← flagOf? (x 9)
-    let outOdd ← flagOf? (x 10)
-    let outCells ← outCellsOf? (x 11) (x 12)
-    some (.keccak ![x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) inOdd outOdd outCells)
+    let flags ← keccakFlagsOf? (x 11)
+    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) (pair (x 9) (x 10)) flags)
 
 /-- The program a bytecode table's shape and slots give: `16 · 2^logSize` words, `logSize` at most
 `maxLogBytecode`, instruction `i`'s bus entry its slots 3 to 15, words `i + 2^logSize · s`; not

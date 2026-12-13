@@ -8,9 +8,8 @@
 
 module
 
-public import Guest.CoreMode.PairHeap
-public import Guest.Bridge.AlignJump
-public import Guest.Bridge.StepRule
+import Guest.Bridge.StepRule
+public import Guest.CoreMode.PairDefs
 
 /-!
 # The pairing's jumps

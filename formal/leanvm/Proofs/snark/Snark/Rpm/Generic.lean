@@ -1,5 +1,5 @@
 /-
-  Snark.Rpm.Generic
+  Snark.RpmVcv.Generic
 
   The transfer from the random-permutation model to the two-oracle random-oracle model for any
   adversary querying `π` and `π⁻¹`, followed by any computation over the verifier's calls that
@@ -22,7 +22,7 @@ import Snark.Rpm.RpmRelabel
 `runAdversaryThen A V` (`Sponge/WithHash.lean`), here `detRunLogged A V` for a deterministic
 adversary (`Game.lean`, where `rpmRunLogged_le_det` bounds an adversary with coins by one): an
 adversary `A` against the lazily sampled permutation (its queries recorded, as in
-`Snark.Argument.knowledgeExperiment`), then a computation `V` on its output over the calls
+`Snark.Argument.knowledgeExperimentVcv`), then a computation `V` on its output over the calls
 `KeccakCalls`, with Keccak-256 the sponge over the same permutation and Keccak-f[1600] the
 permutation; its outputs and the transcript. It is the real world of a transfer game
 (`detRunLogged_evalDistEq`), and `Common.keccak256_transfer2` moves it to the random-oracle game
@@ -36,9 +36,9 @@ oracles, of as many queries as `A`, whose experiment (`romStep`) has `E` with pr
 that of `detRun A V` less `rpmError (Q + QV)` (`detRun_le_rom`): coins do not help (`exists_det`).
 -/
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common.Parameters Common Common.Transcript Common.Rpm
+open Common.Parameters Common Common.Transcript Common.RpmVcv
 open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -179,6 +179,6 @@ theorem romStep_eq (A : OracleComp KeccakCalls α) (V : α → OracleComp Keccak
   refine bind_congr fun p ↦ ?_
   simp only [romStep, Functor.map_map]
 
-end Snark.Rpm
+end Snark.RpmVcv
 
 end

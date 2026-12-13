@@ -1,6 +1,12 @@
 module
 
-public import Guest.Cost.Decoder.CompiledReplay
+public import Guest.Cost.Decoder.CompiledTables
+public import Guest.DecodeR.Main
+public import Zkvm.Cost.Extractor.Rewrites
+import Cost.Compiler
+import Guest.Cost.Decoder.CompiledLog
+import Guest.Cost.Decoder.CompiledReplay
+import Guest.Cost.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: the reads, the IV and the statement
@@ -18,8 +24,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 
 -- The recursions compiled on demand here, by the parameter they decrease: the compiler would
 -- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
-ram_measure LeanVM.Guest.DecodeR.xmssRunR := fun _ _ _ _ _ n ↦ n
-ram_measure LeanVM.Guest.DecodeR.sphincsRunR := fun _ _ _ _ _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.claimRunR := fun _ _ _ _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.claimsR := fun _ _ _ _ ss ↦ ss.length
 ram_measure LeanVM.Guest.DecodeR.wordsFromR := fun _ _ _ _ n ↦ n
 ram_measure LeanVM.Guest.DecodeR.packF := fun _ _ xs ↦ xs.length
 ram_measure LeanVM.Extraction.Fast.carry := fun _ _ _ _ _ _ ls ↦ ls.length

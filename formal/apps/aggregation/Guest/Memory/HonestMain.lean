@@ -11,6 +11,8 @@ module
 
 public import Guest.Memory.Uniform
 public import Guest.Memory.Discharge
+import Isa.Semantics.Lemmas
+import Mathlib.Data.List.GetD
 
 /-!
 # The honest tree of `main`
@@ -29,9 +31,7 @@ honest tree of `N` words exists.
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 
@@ -104,9 +104,7 @@ end LeanVM.Guest.Functions.Main
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions (LowDef)
 
 @[expose] public section

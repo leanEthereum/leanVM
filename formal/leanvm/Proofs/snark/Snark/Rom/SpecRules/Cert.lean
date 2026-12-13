@@ -61,7 +61,7 @@ theorem _root_.Iop.Spec.esc_le {Q : Bool → List Ev → Prop} (S : Spec P (fun 
     split_ifs with hD
     · exact zero_le
     · exact S.moveEnd (reach_nil_iff.2 hl) ha trivial hD
-  | .commit ht w k, l, hl, ha => by
+  | .commit ht w r k, l, hl, ha => by
     simp only [esc]
     split_ifs with hD
     · exact zero_le

@@ -9,6 +9,7 @@ module
 
 public import Iop.Interface.ClaimReduction.Basic
 public import Iop.RoundByRound.Returns
+public import Mathlib.Data.Set.Card
 
 /-!
 # Linear Σ-IOPs on candidate sets

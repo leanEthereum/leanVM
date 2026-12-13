@@ -1,6 +1,9 @@
 module
 
-public import Guest.Mode.SoundStep
+public import Guest.Mode.Abs
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 
 /-!
 # Words an instruction's immediates name

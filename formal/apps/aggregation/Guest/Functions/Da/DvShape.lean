@@ -6,15 +6,16 @@
 
 module
 
-public import Guest.Functions.Da.VerifyChk
 public import Guest.Functions.Da.DvBound
-public import Guest.Functions.Tables.FlatAtT
-public import Guest.Functions.Digest.Steps
+import Guest.Functions.Digest.Steps
 public import Guest.CompletenessBounds.Kids
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«da_pad»
-import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.da_pad
+import Guest.Data.ValNames.da_verify
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.Da.VerifyDefs
+import Guest.Value.FieldBits
 
 /-!
 # `da_verify`'s honest shape

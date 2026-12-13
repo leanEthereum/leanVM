@@ -9,6 +9,8 @@ module
 public import Guest.Functions.Common.NoWitMute
 public import Guest.Functions.Whir.HelperTables
 public import Guest.Functions.Place.ArmRoots
+import Guest.Memory.CalleeIdx
+import Guest.Functions.Common.Find
 
 /-!
 # The arms' mute check

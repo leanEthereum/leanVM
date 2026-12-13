@@ -7,12 +7,13 @@
 
 module
 
-public import Guest.BytecodeLevel.Static
-public import Guest.CheckStatic
-public import Guest.Value.Tower
+import Guest.BytecodeLevel.Static
+public import Guest.CheckStaticSound
+import Guest.Value.Tower
 public import Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
 public import Guest.Data.NameStrings
+public import Guest.BytecodeLevel.ShareOk
 
 /-!
 # The frame an instance runs on

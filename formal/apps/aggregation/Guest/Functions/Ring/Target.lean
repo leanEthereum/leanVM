@@ -9,14 +9,17 @@ module
 public import Guest.CoreRef
 public import Guest.Functions.Ring.Interface
 public import Guest.Functions.Ring.TargetMath
-public import Guest.Functions.KeccakGkr.Lib
-public import Guest.Functions.Common.Find
+import Guest.Functions.KeccakGkr.Lib
+import Guest.Functions.Common.Find
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«ring_switch_target»
-import Guest.Data.ValNames.«ring_switch_target_loop0»
+import Guest.Data.ValNames.ring_switch_target
+import Guest.Data.ValNames.ring_switch_target_loop0
 meta import Common.KernelRfl
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_target`
@@ -33,7 +36,7 @@ multiplies by `x^63`: `guest_target_eq`.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol Pcs Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Pcs.Verifier Common.Parameters

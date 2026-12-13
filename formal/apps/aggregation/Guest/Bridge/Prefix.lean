@@ -6,8 +6,7 @@
 
 module
 
-public import Guest.Bridge.Defs
-public import Guest.Pops
+public import Guest.Memory.Eval
 
 /-!
 # A path through leading atoms

@@ -10,7 +10,13 @@ module
 
 public import Guest.Functions.Selectors.SelPartial
 import Guest.ValRef
-import Guest.Data.ValNames.«sel_partial_nibble__L»
+import Guest.Data.ValNames.sel_partial_nibble__L
+import Guest.Functions.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 
 /-!
 # `sel_partial_nibble` is complete
@@ -26,7 +32,7 @@ the tables in memory (`eqLevels_getD`, `gTable_getD`).
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
 open Finset
 
 @[expose] public section

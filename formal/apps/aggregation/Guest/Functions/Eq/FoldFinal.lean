@@ -8,12 +8,13 @@
 module
 
 public import Guest.Functions.Eq.Meaning
-public import Guest.Functions.Common.Find
 import Guest.Functions.Common.Family
 import Guest.ValRef
-import Guest.Data.ValNames.«fold_final_msg__L»
+import Guest.Data.ValNames.fold_final_msg__L
 meta import Common.KernelRfl
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # `fold_final_msg`
@@ -28,8 +29,8 @@ evaluation.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
+open Common.KeccakHash Iop
 
 @[expose] public section
 

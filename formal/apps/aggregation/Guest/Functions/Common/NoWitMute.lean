@@ -9,6 +9,8 @@ module
 public import Guest.Functions.Common.MutePops
 public import Guest.Memory.NoWitness
 public import Guest.Memory.StaticRun
+public import Guest.CoreLemmas
+import Guest.Memory.CalleeIdx
 
 namespace LeanVM.Guest.Memory
 

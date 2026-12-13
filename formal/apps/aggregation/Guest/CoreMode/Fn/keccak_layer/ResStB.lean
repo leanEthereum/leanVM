@@ -9,8 +9,12 @@ module
 
 public import Guest.CoreMode.Fn.keccak_layer.ResStP
 import Guest.ValRef
-import Guest.Data.ValNames.«keccak_layer__L_loop0»
-import Guest.Data.ValNames.«keccak_layer__L_loop1»
+import Guest.Data.ValNames.keccak_layer__L_loop0
+import Guest.Data.ValNames.keccak_layer__L_loop1
+public import Guest.CoreMode.Fam.FamDefs
+public import Guest.Functions.Sig.Decide
+import Guest.BytecodeLevel.CplSpec
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The stream loops' cursors
@@ -21,7 +25,7 @@ cursor's product.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.Mode LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Functions LeanVM.Guest.Functions.VerifySub
 open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
@@ -43,7 +47,7 @@ public section
 theorem loop_atoms_top {first : ℕ} (hf : first < 2) (rem : Bool) {fn : Fn}
     (hfn : coreProgram.find? (stLoop first rem) = some fn) :
     (topAtoms fn.body).contains (.mul (.n 6) (.n 2) (.n 0)) = true ∧
-      (topAtoms fn.body).contains (.load (loopCur rem) (.n 6) 55) = true := by
+      (topAtoms fn.body).contains (.load (loopCur rem) (.n 6) 11) = true := by
   interval_cases first <;> cases rem
   · rw [Option.some.inj (hfn.symm.trans find_pack8_458)]; decide +kernel
   · rw [Option.some.inj (hfn.symm.trans find_packRem_459)]; decide +kernel

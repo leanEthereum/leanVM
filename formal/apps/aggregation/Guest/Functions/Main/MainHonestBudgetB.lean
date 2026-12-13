@@ -8,43 +8,48 @@
 module
 
 public import Guest.Functions.Main.MainHonestB
-public import Guest.Functions.Main.MainGoalsHClTBP
-public import Guest.Functions.Main.MainGoalsDvT
-public import Guest.Functions.Main.MainGoalsG
+public import Guest.Functions.Main.MainGoalsHL5TB
 public import Guest.Functions.Da.DvBound
-public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 public import Guest.Functions.Main.MainGoalsClT
-public import Guest.Functions.Digest.ClaimListAtTB
+public import Guest.Functions.Digest.ClaimDigestPlaced
+public import Guest.Functions.Digest.ListWords
 public import Guest.Functions.Main.AggAtTB
-public import Guest.Batch.Node
+import Guest.Batch.Node
 public import Guest.Functions.Main.MainGoalsHKid
-public import Guest.Functions.Main.AggAt
-public import Zkvm.Verifier.DeferredShape
 public import Guest.Functions.Main.MainGoalsHL5T
-public import Guest.Functions.Main.AggAtT
+public import Guest.Functions.Da.AtTB
+public import Guest.Functions.Da.Witness
+import Guest.Functions.Main.AggComplete
+import Guest.CompletenessBounds.BoundedR
+import Guest.Value.Bits
 
 /-!
 # `main` on an honest run, for the budget
 
-`mainPredsH w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
+`mainPredsH iv s w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
 each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pvs c` on child `c`'s
 `verify_sub`'s.
 -/
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
 open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDT Returns)
 
 @[expose] public section
 
+/-- The children's claims as `aggregate_claims` batches them. -/
+abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
+  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
+
 /-- **`main`'s callees' predicates for the budget.** -/
-def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
+def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
     MainPreds :=
-  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length,
+  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd,
+    aggHonest w.children.length w.batchingHints,
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
       (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
@@ -62,7 +67,7 @@ end LeanVM.Guest.Functions.Main
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.KeccakHash Common.Parameters
@@ -72,10 +77,6 @@ open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 @[expose] public section
 
 variable (fs : FnId → ℕ) (fp : ℕ) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-
-/-- The children's claims as `aggregate_claims` batches them. -/
-abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
-  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/
 theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
@@ -89,9 +90,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   rw [List.length_map] at hc
   have hmem := List.getElem_mem hc
   obtain ⟨hf, hd⟩ := hsh _ hmem
-  have r6 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
-  have r7 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
-  have r8 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
+  have r6 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r6 r7 r8
   have p6 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r6 c hc
   have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -105,40 +106,27 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   · have := p6 1 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow] at this
 
-set_option maxRecDepth 100000 in
-/-- `tabs = g_squares · g^236`'s word. -/
-theorem word_winTab : word 133823759239872512 0 = gen ^ winTabAt := by
-  show _ = gen ^ 236
-  rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
-  congr 1
-
 /-- **`main`'s words hold the bit windows at `tabs`**, the exponent table's window section. -/
 theorem hLmain_winTabs {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp iv s w)) :
-    WinTabs rd ((hm fs fp iv s w).et * word 133823759239872512 0) := by
-  have hq : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
-    List.mem_append_right _ (by simp [etL])
-  rw [word_winTab]
-  exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM hq)).2
+    WinTabs rd (hm fs fp iv s w).tabsW := by
+  rw [hm_tabsW, hTab, pow_add]
+  exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM et_mem)).2.1
 
 /-- **`main`'s words hold the bit windows' words at `tabs`**, in the exponent table's entry. -/
 theorem hLmain_tabsIn : ∀ e < 2 ^ 11, ∃ i,
-    ((hm fs fp iv s w).et * word 133823759239872512 0 * gen ^ e).limb 0 * addressOfIndex 0 =
+    ((hm fs fp iv s w).tabsW * gen ^ e).limb 0 * addressOfIndex 0 =
       addressOfIndex i ∧ Functions.Main.RegionL (hLmain fs fp iv s w) i := by
   intro e he
-  have hq : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
-    List.mem_append_right _ (by simp [etL])
   refine ⟨etB fs (mK0 (hData iv s w) fs fp) + (winTabAt + e + 0), ?_,
-    Da.regionL_of_mem hq (by rw [length_expTabAllWords]; simp only [winTabAt]; omega)⟩
-  rw [word_winTab]
-  show (gen ^ etB fs (mK0 (hData iv s w) fs fp) * gen ^ winTabAt * gen ^ e).limb 0 * addressOfIndex 0 = _
-  rw [← pow_add, ← pow_add, Da.limb0_gen_pow_mul]
+    Da.regionL_of_mem et_mem (by rw [length_expTabAllWords]; simp only [winTabAt]; omega)⟩
+  rw [hm_tabsW, hTab, ← pow_add, Da.limb0_gen_pow_mul]
   exact congrArg _ (by omega)
 end
 end LeanVM.Guest.Functions.Main
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.Parameters
@@ -152,24 +140,22 @@ variable {iv s w}
 
 /-- **`main`'s honest `aggregate_claims` call within `aggB`, by a tree of honest shape popping the batching's
 hints, every node exact.** -/
-theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
-    (h25 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
-          fn_idx% «aggregate_claims_loop0»))
+theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf : Lift.RunsFit fs cert)
+    (hri : RunsInj cert)
     (h26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs
           fn_idx% «aggregate_claims_loop1»))
     (h27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
           fn_idx% «aggregate_claims_loop2»))
-    (hbs : TotalLe coreProgram fs fn_idx% «batch_sumcheck__L23» (fun _ => SB fn_idx% «batch_sumcheck__L23»))
+    (hbs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23»)
     {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => (aggHonest (hm fs fp iv s w).nc t ∧
+          (hm fs fp iv s w).tabsW] (Returns [])
+        (fun rd t => (aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
         (aggB fs SB SK (hm fs fp iv s w).nc) := by
   intro hnc
@@ -182,9 +168,9 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
     have hpt : s.deferredClaim.bytecodePoint.length = 23 := by rw [hrel.hasBytecodeShape, hlog]
     rw [(batch_out hb.2).1, aggOut, aggRun, bsRun_len] at hpt
     exact hpt
-  have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
+  have hdst := mem_hLmain fs fp iv s w (i := 8) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
-  have := aggregate_claims_completeAtTBRE fs cert SB SK h25 h26 h27 hbs
+  have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
     (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
     (fun rd _ hM => hLmain_winTabs fs fp hM) (hLmain_tabsIn fs fp) hdst
@@ -197,18 +183,18 @@ end LeanVM.Guest.Functions.Main
 
 `MainGoalClXTB … SB SK`, `MainGoalClSTB`: the leanXMSS and leanSPHINCS lists' digests complete by
 trees of shape `clHonest` (`CompleteAtDTB`), within `clB fs SB SK` of the declared lists' lengths.
-`mainGoalClXTB`, `mainGoalClSTB`.
+`ClStatics`: the static bounds of the lists' callees; `mainGoalClTB` (`claim_list_digest_completeAtTB` on
+a buffer of `main`), `mainGoalClXTB`, `mainGoalClSTB`.
 -/
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (CompleteAtDT CompleteAtDTB Returns)
-open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -230,77 +216,52 @@ def MainGoalClSTB (SB SK : FnId → ℕ) : Prop :=
     (Returns (digestCells (hm fs fp iv s w).sd)) (clHonest (hm fs fp iv s w).nls)
     (clB fs SB SK (hm fs fp iv s w).nls)
 
-/-- **`claim_list_digest` on the leanXMSS table's declared claims, by a tree of honest shape, within
-`clB`.** -/
-theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
-    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-          fn_idx% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-          fn_idx% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+/-- The claim lists' static callees: `list_split`, `claim_list_chain`'s two loops and its tail. -/
+structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
+  ls : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)
+  l0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *
+    iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»)
+  l1 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre (fun a => logG (a.getD 1 0) *
+    iterK fs SK fn_idx% «claim_list_chain_loop1» + fs fn_idx% «claim_list_chain_loop1»)
+  t : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)
+
+/-- **`claim_list_digest` on the declared claims of buffer `i` (`0` leanXMSS, `1` leanSPHINCS), by a
+tree of honest shape, within `clB`**: a claim's cells `f c`, whose bytes are the claim's. -/
+theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UInt8} {f : α → Claim}
+    (hf : ∀ c, Node.cellBytes (f c) = bytes c) {L dups : List α}
+    (he : (hOwn iv s w).getD i [] = L.flatMap (fun c ↦ (f c).toList) ++ dups.flatMap (fun c ↦ (f c).toList))
+    (hn : L.length < 2 ^ 23) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
+    CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
+      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest bytes L)))
+      (clHonest L.length) (clB fs SB SK L.length) := by
+  have hl : (L.flatMap fun c ↦ (f c).toList).length = claimCells * L.length :=
+    mf_length_flatMap (fun c ↦ (f c).toList) (fun c ↦ claimCells_length (f c)) L
+  exact claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w) (eP := mfB fs fp iv s w i) hn hl
+    (fun rd h => by
+      have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
+      rw [he] at h1
+      exact (readsAt_append'.mp h1).1)
+    hS.ls hS.l0 hS.l1 hS.t (by rw [claimList_cells hf]; rfl)
+
+/-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/
+theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClXTB fs cert fp iv s w SB SK := by
   have hn : s.claims.xmss.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  have e : (hOwn iv s w).getD 0 [] =
-      s.claims.xmss.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) ++
-        (xPlan s w).duplicates.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) := by
-    rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap (fun c : LeanXmssClaim => claimCells c.1.root c.1.parameter c.2)
-    (fun c => mf_claimCells_length c.1.root c.1.parameter c.2) s.claims.xmss
-  have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
-    (eP := mfB fs fp iv s w 0) hn hl
-    (fun rd h => by
-      have h1 := mf_reads fs fp iv s w h (i := 0) (by omega)
-      rw [e] at h1
-      exact (readsAt_append'.mp h1).1)
-    hLS hL15 hL16 hCL
-  have ha : (hm fs fp iv s w).a77 = gen ^ mfB fs fp iv s w 0 := rfl
-  have hn' : (hm fs fp iv s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp iv s w).xd = claimListDigest HashSig.PublicKey.toBytes s.claims.xmss := rfl
-  unfold MainGoalClXTB clHonest
-  rw [ha, hn', hd, mf_xmss_digest]
-  exact key.lowMono (by norm_num)
+  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim
+    (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
-/-- **`claim_list_digest` on the leanSPHINCS table's declared claims, by a tree of honest shape,
-within `clB`.** -/
-theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
-    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-          fn_idx% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-          fn_idx% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+/-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
+theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClSTB fs cert fp iv s w SB SK := by
   have hn : s.claims.sphincs.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  have e : (hOwn iv s w).getD 1 [] =
-      s.claims.sphincs.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) ++
-        (sPlan s w).duplicates.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) := by
-    rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap (fun c : LeanSphincsClaim => claimCells c.1.publicSeed c.1.root c.2)
-    (fun c => mf_claimCells_length c.1.publicSeed c.1.root c.2) s.claims.sphincs
-  have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
-    (eP := mfB fs fp iv s w 1) hn hl
-    (fun rd h => by
-      have h1 := mf_reads fs fp iv s w h (i := 1) (by omega)
-      rw [e] at h1
-      exact (readsAt_append'.mp h1).1)
-    hLS hL15 hL16 hCL
-  have ha : (hm fs fp iv s w).a80 = gen ^ mfB fs fp iv s w 1 := rfl
-  have hn' : (hm fs fp iv s w).nls = s.claims.sphincs.length := rfl
-  have hd : (hm fs fp iv s w).sd = claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs := rfl
-  unfold MainGoalClSTB clHonest
-  rw [ha, hn', hd, mf_sphincs_digest]
-  exact key.lowMono (by norm_num)
+  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim
+    (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 end
 end LeanVM.Guest.Functions.Main
@@ -317,7 +278,7 @@ frame `fs g` once (`TotalLeOn … LoopPre`).
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
 open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB Returns)
 
@@ -327,24 +288,14 @@ open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB Returns)
 structure MainStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
   main : MainStaticsMain fs SB SK
   dv : Da.DvStaticB fs SB SK
-  ls : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)
-  l15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
-        fn_idx% «claim_list_chain_loop0»)
-  l16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
-        fn_idx% «claim_list_chain_loop1»)
-  cl : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)
-  l25 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop0» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
-        fn_idx% «aggregate_claims_loop0»)
+  cl : ClStatics fs SB SK
   l26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs
         fn_idx% «aggregate_claims_loop1»)
   l27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
         fn_idx% «aggregate_claims_loop2»)
-  bs : TotalLe coreProgram fs fn_idx% «batch_sumcheck__L23» (fun _ => SB fn_idx% «batch_sumcheck__L23»)
+  bs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23»
 
 /-- **`da_verify`'s words bound on the checked DA claim's witness.** -/
 def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=

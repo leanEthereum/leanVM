@@ -7,7 +7,8 @@
 module
 
 public import Guest.Memory.StaticVec
-public import Guest.Memory.StaticSound
+import Guest.Memory.StaticSound
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # Coordinates of the vector checker

@@ -6,9 +6,13 @@
 
 module
 
-public import Guest.Functions.Placement.Kappas
 public import Guest.Value.Pigeonhole
-public import LeanDa.Statement.LeanDa
+import LeanDa.Statement.LeanDa
+public import Guest.Functions.Common.Basic
+public import Spec.Zkvm.Verifier.Layout
+import Guest.Value.Bits
+import Isa.Parameters.Generator
+import Mathlib.Data.List.GetD
 
 /-!
 # Range checks, exponents and stack offsets
@@ -29,8 +33,9 @@ Ported from the BLAKE2s-era `Functions/Tables/Common` (branch `mumbai`), prefixe
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Verifier Iop
   Common.Parameters
+open Common
 
 @[expose] public section
 
@@ -57,7 +62,7 @@ theorem tb_rc_sound' {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {K : ℕ
   exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
 /-- A run of mapped words, entry by entry. -/
-theorem tbReadsAt_map_iff {rd : Reader} {p : E} {l : List ℕ} {f : ℕ → E} :
+theorem tbReadsAt_map_iff {rd : K → Option E} {p : E} {l : List ℕ} {f : ℕ → E} :
     ReadsAt rd p (l.map f) ↔ ∀ c < l.length, LoadHolds rd p c (f (l.getD c 0)) := by
   unfold ReadsAt
   constructor
@@ -224,7 +229,7 @@ non-increasing sizes and, on a tie, increasing groups; the columns of rank `r`'s
 `off` as `g^` the sizes before them, the earlier ranks' groups' and the group's earlier columns'.
 Then every column lies at `off` as `g^` its `stackOffsets` offset, and the ranks' groups' sizes sum
 to the columns'. -/
-theorem tb_group_stack_cert {rd : Reader} {off : E} {m : ℕ} (start κc π : ℕ → ℕ)
+theorem tb_group_stack_cert {rd : K → Option E} {off : E} {m : ℕ} (start κc π : ℕ → ℕ)
     (h0 : start 0 = 0) (hmono : ∀ g < m, start g ≤ start (g + 1))
     (hconst : ∀ g < m, ∀ c, start g ≤ c → c < start (g + 1) → κc c = κc (start g))
     (hπ : ∀ r < m, π r < m)

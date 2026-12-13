@@ -11,6 +11,8 @@ module
 public import Pcs.Whir.NovelBasis
 public import Iop.Bridges.ToArkLib.InnerProduct
 import Iop.Bridges.ToCompPoly.Multilinear
+import Common.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Column weights

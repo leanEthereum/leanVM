@@ -10,6 +10,8 @@ public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
 public import Guest.Renumber
 public import Guest.CoreMode.Fam.ParamRef
+public import Guest.GuestConst
+import Guest.Data.Consts
 import Guest.Data.Source
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
@@ -22,12 +24,12 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its exponent facts**: `g_bus_mu = g^|point|`, `|point| < 33`, `dims_g`'s first word `g^logMem`, `logMem ≤ 32`,
-which its precondition bounds (`EndExec.VtPQ`), and its other six, the tables' log-heights below `31`, which its body
+which its precondition bounds (`EndExec.VtPQ`), and its other `N_TABLES`, the tables' log-heights below `31`, which its body
 bounds (`Functions.Tables.vt_pads`). -/
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «verify_tables», param% verify_tables "g_bus_mu", none, 33),
     (fn_idx% «verify_tables», param% verify_tables "dims_g", some 0, 33)] ++
-  (List.range 6).map fun k ↦ (fn_idx% «verify_tables», param% verify_tables "dims_g", some (k + 1), 31)
+  (List.range (guest_const% N_TABLES)).map fun k ↦ (fn_idx% «verify_tables», param% verify_tables "dims_g", some (k + 1), 31)
 
 /-- **Its word `g_zc_n = g^n`, `n < 34`** (`EndExec.VtQ`). -/
 def expVals : List (FnId × ℕ × ℕ) := [(fn_idx% «verify_tables», val% «verify_tables» "g_zc_n", 34)]

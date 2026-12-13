@@ -10,8 +10,11 @@
 module
 
 public import Guest.CoreMode.PairRun
-public import Guest.CoreMode.PairKEq
+import Guest.CoreMode.PairKEq
 public import Guest.Bridge.AlignSound
+import Batteries.Tactic.PermuteGoals
+import Mathlib.Tactic.Set
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pairing pass's soundness

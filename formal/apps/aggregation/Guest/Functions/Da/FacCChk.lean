@@ -8,10 +8,10 @@
 module
 
 public import Guest.Functions.Da.Factors
-public import Guest.Functions.ForwardEval.Canon
-public import Guest.Functions.Tables.FlatAt
 import Guest.ValRef
-import Guest.Data.ValNames.«da_factors__L»
+import Guest.Data.ValNames.da_factors__L
+public import Guest.Memory.Straight
+public import Guest.Functions.ForwardEval.Eval
 
 namespace LeanVM.Guest.Functions.Da
 

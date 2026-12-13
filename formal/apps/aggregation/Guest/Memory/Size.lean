@@ -7,7 +7,8 @@
 
 module
 
-public import Guest.Memory.Retemp
+public import Guest.Memory.Tree
+public import Guest.Memory.Alloc
 
 /-!
 # Weights of call trees

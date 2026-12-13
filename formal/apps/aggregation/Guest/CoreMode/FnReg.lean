@@ -7,6 +7,8 @@
 
 module
 
+import Mathlib.Basic.IsEmpty.Defs
+
 /-!
 # Each function's own facts and families
 

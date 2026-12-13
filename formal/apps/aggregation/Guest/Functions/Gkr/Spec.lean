@@ -7,12 +7,13 @@
 
 module
 
-public import Guest.Functions.Gkr.InterfaceP
-public import Iop.RoundByRound.Prog
+import Iop.RoundByRound.Prog
 public import Guest.Functions.Sumcheck.MeaningP
 import Guest.Functions.Common.Run
 public import Snark.Piop.Field
 public import Theory.Pcs.Scheme
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The GKR walk on the carried sponge

@@ -10,6 +10,7 @@ module
 public import Pcs.RingVerifier
 public import Spec.Iop.StackClaim
 public import Theory.Iop.Stack
+import Pcs.RingVerifier
 
 /-!
 # Products of affine functions are multilinear

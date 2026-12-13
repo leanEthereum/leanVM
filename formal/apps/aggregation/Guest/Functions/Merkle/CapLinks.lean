@@ -7,8 +7,17 @@
 
 module
 
-public import Guest.Functions.Merkle.CapMaps
 public import Guest.Data.NameStrings
+public import Guest.Functions.Merkle.CapRef
+public import Guest.Pack.P4.Core
+public import Guest.Pack.P6.Core
+public import Guest.Pack.P11.Core
+public import Guest.Pack.P7.Core
+public import Guest.Pack.P10.Core
+public import Guest.Pack.P8.Core
+public import Guest.Pack.P13.Core
+meta import Guest.Ref.Elab
+meta import Guest.Functions.Merkle.CapRef
 
 /-!
 # `verify_merkle_cap__L2 .. L8`, linked
@@ -17,6 +26,52 @@ public import Guest.Data.NameStrings
 deployed depth, against the map `capMap` (`CapMaps.lean`); with `capVerified` it gives
 `verify_merkle_cap_SpecP` in every program that finds the functions.
 -/
+
+/-!
+# `verify_merkle_cap__L2 .. L8`, their links' maps
+
+`capMap d` is the map `cap_map%` computes at elaboration: the inference `infer`
+(`Guest.Ref.Link`) run on `verify_merkle_cap__L{d}`'s core function read off its definition
+(`LeanVM.Guest.Ref.Elab`) and on `capRef d`. Nothing here is trusted: `CapLinks.lean` checks it.
+-/
+
+namespace LeanVM.Guest.Functions
+
+open LeanVM.Guest.Ref
+
+meta section
+
+deriving instance Lean.ToExpr for CapName
+
+/-- `cap_map% d`: `infer` of `verify_merkle_cap__L{d}`'s core function and `capRef d`, as a literal
+map. -/
+syntax (name := capMapStx) "cap_map%" num : term
+
+open Lean Elab Term in
+def elabCapMap : TermElab := fun stx _ => do
+  let d := stx[1].isNatLit?.getD 0
+  let f := Name.mkStr (.mkStr `LeanVM.Guest.Fn s!"verify_merkle_cap__L{d}") "core"
+  return Ref.Elab.mapE (infer (← Ref.Elab.decFn f) (capRef d))
+
+end
+
+attribute [local term_elab capMapStx] elabCapMap
+
+@[expose] public section
+
+/-- The map of the specialization at each deployed depth, computed at elaboration. -/
+noncomputable def capMap : ℕ → Map CapName
+  | 2 => cap_map% 2
+  | 3 => cap_map% 3
+  | 4 => cap_map% 4
+  | 5 => cap_map% 5
+  | 6 => cap_map% 6
+  | 7 => cap_map% 7
+  | 8 => cap_map% 8
+  | _ => ⟨[]⟩
+
+end
+end LeanVM.Guest.Functions
 
 namespace LeanVM.Guest.Functions
 

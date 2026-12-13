@@ -8,8 +8,10 @@
 module
 
 public import Guest.Bridge.AllocDefs
-public import Guest.Bridge.JumpCellsSound
-public import Guest.Bridge.AlignSound
+import Guest.Bridge.AlignSound
+public import Guest.Bridge.JumpCellsDefs
+public import Guest.Memory.Placed
+import Mathlib.Tactic.Set
 
 /-!
 # The bump pointer's static part by offset

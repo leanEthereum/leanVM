@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.End
+import Guest.End
 public import Guest.JumpTable
 public import Guest.Glob
 public import Guest.Located.Basic
@@ -24,15 +24,15 @@ there and its argument and return cells holding the call's words (`Located.RLg`,
 that run, holding for runs of any length (`globSpec`: `funSpecReached_induction` over `bytecode_step`).
 
 `BytecodeSoundL` states the bytecode level as `Sound.lean` proves it (`bytecode_step`, `bytecode_mainL`), so that this module and
-the assembly above it do not import the certificates; `EndSound.lean` proves it, from the function level's
+the assembly above it do not import the certificates; `EndFinal.lean` proves it, from the function level's
 statements about the core IR there (`VsDimsKnown`, `VsKnown`, `ExpTablesSound`, `WalkKnown`).
 -/
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
   Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common.KeccakHash
+open LeanVM.Protocol Common.KeccakHash
 
 @[expose] public section
 

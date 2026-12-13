@@ -7,7 +7,6 @@
 
 module
 
-import Iop.Bridges.ToCompPoly.Multilinear
 public import CompPoly.Multilinear.Basic
 
 /-!

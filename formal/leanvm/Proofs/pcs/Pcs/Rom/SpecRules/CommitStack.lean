@@ -9,11 +9,6 @@ module
 
 public import Iop.RoundByRound.SpecRules.Frame
 public import Spec.Pcs.Whir
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # The stack's commitment
@@ -37,19 +32,20 @@ variable {εmax T : ENNReal}
 state after the root is `Post ()`, created by the commitment (the same specification as
 `commitStackSpec`, with the postcondition a parameter). The boundary after the root carries the
 continuation error `T`. -/
-noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate : ℕ)
-    (hT : T ≤ εmax) : Spec (commitStack logN logInvRate) (fun _ ↦ False) Post εmax 0 T :=
+noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate lanes : ℕ)
+    (hT : T ≤ εmax) : Spec (commitStack logN logInvRate lanes) (fun _ ↦ False) Post εmax 0 T :=
   Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
     cases config with
     | nil => exact Spec.fail
     | cons level _ =>
-      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
+      exact Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT
 
 /-- The invalid state of the stack's root, right after it: the postcondition. -/
-theorem commitSpec_invalid (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
+theorem commitSpec_invalid (Post : Unit → List Ev → Prop) {logN logInvRate lanes : ℕ}
+    (hT : T ≤ εmax)
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder logN logInvRate = some (level :: rest)) (h₀ : List Ev) (e : Ev) :
-    (commitSpec Post logN logInvRate hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+    (commitSpec Post logN logInvRate lanes hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   have hs : (liftOption (Whir.ladder logN logInvRate)).retSplit [e] =
       some (level :: rest, [], [e]) := by
     rw [hc]
@@ -60,8 +56,8 @@ theorem commitSpec_invalid (Post : Unit → List Ev → Prop) {logN logInvRate :
 
 /-- **The stack's root returns after exactly one commitment**, of the shape of the ladder's first
 level. -/
-theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
-    (h : (commitStack logN logInvRate).after m = some (.ret ())) :
+theorem commitStack_after_ret {logN logInvRate lanes : ℕ} {m : List Ev}
+    (h : (commitStack logN logInvRate lanes).after m = some (.ret ())) :
     ∃ level rest W, Whir.ladder logN logInvRate = some (level :: rest) ∧
       m = [Ev.commit (levelHeight logN level) (2 ^ level.fold) W] := by
   obtain ⟨cfg, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h

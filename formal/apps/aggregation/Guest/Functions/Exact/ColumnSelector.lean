@@ -8,10 +8,17 @@
 module
 
 public import Guest.Functions.Terminal.SelComplete
-public import Guest.Exact.Kids
+import Guest.Exact.Kids
 import Guest.ValRef
-import Guest.Data.ValNames.«column_selector__L»
+import Guest.Data.ValNames.column_selector__L
 import Guest.StmtsAppend
+public import Guest.Exact.Atoms
+public import Guest.Exact.Every
+public import Guest.Functions.Selectors.ColumnSelectorComplete
+public import Guest.CompletenessBounds.Kids
+import Guest.Exact.Free
+import Guest.Functions.Tables.FlatAtT
+import Mathlib.Tactic.NormNum
 
 /-!
 # `column_selector`, exact
@@ -25,7 +32,7 @@ namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
-open LeanVM.Protocol.Verifier Common.Parameters
+open Common.Parameters
 open LeanVM.Guest.Memory
 
 @[expose] public section

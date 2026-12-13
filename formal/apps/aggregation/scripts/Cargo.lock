@@ -113,15 +113,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "leanvm-rust-wire"
-version = "0.0.0"
-dependencies = [
- "fiat_shamir_prover",
- "keccak256",
- "verifier",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.186"
 source = "registry+https://github.com/rust-lang/crates.io-index"

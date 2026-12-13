@@ -16,9 +16,9 @@ completeness assumes one (`WithinLimits`, `Security/Snark.lean`).
 namespace LeanVM.Parameters
 
 /-- The least memory log-size, `2^1` cells, the public input's two. -/
-def minLogMem : ℕ := 1
+def minLogMem : Nat := 1
 
-def maxLogMem : ℕ := 30
+def maxLogMem : Nat := 30
 
 end LeanVM.Parameters
 

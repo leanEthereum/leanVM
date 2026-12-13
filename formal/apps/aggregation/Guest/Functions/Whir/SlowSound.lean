@@ -7,8 +7,10 @@
 module
 
 public import Guest.Functions.Whir.SlowLevel
-public import Guest.Functions.Whir.HelperAll
+import Guest.Functions.Whir.HelperAll
 import Guest.Functions.Common.Vc
+public import Guest.Functions.Whir.HelperTables
+public import Guest.CoreData
 
 /-!
 # `level_residual_slow`, every specialization
@@ -22,7 +24,7 @@ the kernel).
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 

@@ -3,7 +3,7 @@
 `Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`, each
 `Fn.«key».core`), and function `key`'s definitions sit, in its namespace `LeanVM.Guest.Fn.«key»`, in
 its pack `Guest/Pack/P<k>/Core.lean` (`packs.pack_of`), or, for a long function, in its own
-`Guest/Pack/<key>/Core*.lean` (`guest-core`'s `packCount`, `ownSize`); an old snapshot may
+`Guest/Pack/<key>/Core*.lean` (`PackHash.packCount`, `guest-core`'s `ownSize`); an old snapshot may
 hold them in `Guest/Fn/<key>/Core*.lean`.
 `legacy_texts(data)` gives each function's text in the form the packed `Data/Core{k}.lean` held
 before (function `j` as `core{j}`, its definitions in `namespace core{j}`), which the readers parse;
@@ -13,6 +13,17 @@ The core IR names a function by its index (`FnId`): core function `j` (from `0`)
 """
 import re
 from pathlib import Path
+
+# the guest's data, `guest-export`'s and `guest-core`'s
+GUEST_DATA = Path(__file__).resolve().parent.parent / 'Guest' / 'Data'
+
+
+def const(name):
+    """The guest's constant `name` (`Data/Consts.lean`'s `const_NAME`)."""
+    m = re.search(rf'^def const_{name} : Nat := (\d+)$', (GUEST_DATA / 'Consts.lean').read_text(encoding='utf-8'), re.M)
+    if m is None:
+        raise SystemExit(f'the guest has no constant {name}')
+    return int(m.group(1))
 
 
 def keys(data):

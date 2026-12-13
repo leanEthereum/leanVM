@@ -11,11 +11,7 @@ import Pcs.Proximity.AffineCombinerLemma43
 public import Pcs.Proximity.AffineCombinerDeployed
 import Common.Field
 import Common.FieldBits
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+import Mathlib.Tactic.Basify
 
 /-!
 # The fold-round lemma from [CWYZ26]

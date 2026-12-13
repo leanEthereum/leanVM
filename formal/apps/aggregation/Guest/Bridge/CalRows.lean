@@ -8,8 +8,9 @@ module
 
 public import Guest.Bridge.AllocFrDefs
 public import Guest.Bridge.Idx
-public import Guest.Bridge.JumpCellsPack
-public import Guest.CoreMode.Fam.LoopIdx
+import Guest.CoreMode.Fam.LoopIdx
+public import Guest.CoreMode.Fam.LoopFast
+public import Guest.Memory.GuestLoops.Data
 
 /-!
 # The listed callees' rows

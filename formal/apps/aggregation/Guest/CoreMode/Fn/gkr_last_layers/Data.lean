@@ -8,7 +8,7 @@ module
 
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
-public import Guest.Renumber
+public import Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_last_layers
 

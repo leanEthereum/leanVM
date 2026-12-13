@@ -7,10 +7,10 @@
 
 module
 
-public import Guest.Functions.Terminal.TermCompleteB
-public import Guest.Functions.Eq.RsWords
 public import Guest.Memory.GuestWords
 public import Guest.Data.NameStrings
+public import Guest.Functions.Eq.RsPlaced
+public import Guest.Functions.Selectors.InterfaceP
 
 /-!
 # The terminal's words at `BytecodeLevel.fs`
@@ -35,7 +35,7 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+open Common.KeccakHash Iop
 open LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Functions.Main (MemL RegionL)
 

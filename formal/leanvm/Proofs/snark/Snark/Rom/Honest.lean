@@ -31,7 +31,7 @@ def honestComp? (σ : Seed) (P : VerifierProgram Bool) (S :
 
 /-- `Rom.honestComp` is `Rom.honestComp?` with the empty proof for `none`. -/
 theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
-    Rom.honestComp σ P S fuel = (·.getD ⟨[], []⟩) <$> Rom.honestComp? σ P S fuel := by
+    Rom.honestComp σ P S fuel = (·.getD []) <$> Rom.honestComp? σ P S fuel := by
   unfold Rom.honestComp Rom.honestComp?
   rw [map_bind]
   simp only [map_eq_bind_pure_comp, Function.comp_def]

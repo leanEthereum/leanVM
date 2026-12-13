@@ -8,9 +8,14 @@ module
 
 public import Guest.Functions.Common.Basic
 public import Guest.Functions.Whir.IsZeroDef
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 import Guest.Functions.Common.Vc
 public import Guest.Data.NameStrings
+public import Guest.CoreData
+import Guest.Vc
+import Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `is_zero`

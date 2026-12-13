@@ -7,8 +7,11 @@
 
 module
 
-public import Guest.CoreMode.Fam.SelDefs
-public import Guest.Memory.SizeTotal
+import Guest.CoreMode.Fam.SelDefs
+import Guest.Memory.SizeTotal
+public import Guest.Memory.Static
+public import Guest.Memory.Alloc
+public import Guest.Memory.Fresh
 
 /-!
 # Facts carried down a valid tree
@@ -26,7 +29,7 @@ top-level atom satisfying `p` before any statement that can return, so on every 
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 
 @[expose] public section

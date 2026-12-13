@@ -10,6 +10,7 @@ module
 
 public import Theory.Iop.Verifier.RoundByRound
 public import Theory.Iop.Stack
+public import Mathlib.Data.Set.Card
 
 /-!
 # Polynomial commitment schemes
@@ -19,8 +20,10 @@ of a multilinear on the cube, and opens claims on it (`StackClaim`: a weight `w`
 holding of `q` when `Σ_x w(x)·q(x) = t`, `StackClaim.Holds`). Its sizes are the stack's variable
 count `μ` and a parameter `R` of the scheme (a rate), at which it is `Admissible`. It gives
 
-* **the commitment** `commit μ R`, at admissible sizes one commitment of the shape `rootShape μ R`
-  (height and width of the committed word);
+* **the commitment** `commit μ R lanes`, at admissible sizes one commitment of the shape
+  `rootShape μ R` (height and width of the committed word), a proof carrying the last
+  `rootRow μ R lanes` words of a leaf: `lanes` is the polynomial IOP's, the part of the stack it
+  fills (`FitsLanes μ lanes q`: the stack holds nothing past it), so the others are zero;
 * **the opening** `opening μ R claims` of at most `maxClaims` claims, run after the commitment
   with nothing committed in between: its contract is stated after any history whose only
   commitment is the root (`OnlyRoot`), which is the run's first commitment;
@@ -47,9 +50,10 @@ not unique: at most one candidate is left only after the out-of-domain sample, w
 compiler's.
 
 **Completeness** (`PolyCommitment.Complete`): at admissible sizes the commitment is one
-commitment of the root's shape, the honest word is well shaped, and the honest opening of at most
-`maxClaims` claims with multilinear weights that hold of `q` makes the opening accept after any
-history whose only commitment is `q`'s honest root, whatever the challenges.
+commitment of the root's shape, the honest word is well shaped and, of a stack that fits `lanes`,
+its leaves start with the zeros the proof leaves out (`word_rowShaped`), and the honest opening of
+at most `maxClaims` claims with multilinear weights that hold of `q` makes the opening accept
+after any history whose only commitment is `q`'s honest root, whatever the challenges.
 -/
 
 @[expose] public section
@@ -79,10 +83,15 @@ def OnlyRoot (ht w : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
 structure PolyCommitment where
   /-- The sizes `(μ, R)` the contracts hold at. -/
   Admissible : ℕ → ℕ → Prop
-  /-- The commitment of a stack of `μ` variables. -/
-  commit : ℕ → ℕ → VerifierProgram Unit
+  /-- The commitment of a stack of `μ` variables that fits `lanes` (the third argument). -/
+  commit : ℕ → ℕ → ℕ → VerifierProgram Unit
   /-- The height and width of the committed word. -/
   rootShape : ℕ → ℕ → ℕ × ℕ
+  /-- The words of a leaf of the committed word a proof carries, its last, for a stack that fits
+  `lanes` (the third argument); the others are zero. -/
+  rootRow : ℕ → ℕ → ℕ → ℕ
+  /-- The stack fits `lanes` (the second argument): it holds nothing past them. -/
+  FitsLanes : (μ : ℕ) → ℕ → Column μ → Prop
   /-- The opening of the claims. -/
   opening : ℕ → ℕ → List StackClaim → VerifierProgram Unit
   /-- The most claims one opening takes. -/
@@ -135,8 +144,9 @@ def ExtractsGood (μ R : ℕ) (claims : List StackClaim) (Bad : Column μ → Pr
 /-- **The scheme is sound by list decoding**: see the module docstring. -/
 structure Sound : Prop where
   /-- The commitment is one commitment of the root's shape. -/
-  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R →
-    C.commit μ R = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ lanes,
+    C.commit μ R lanes = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+      (C.rootRow μ R lanes)
   /-- Finitely many stacks are candidates of a word. -/
   cands_finite : ∀ {μ R : ℕ} (W : Word), C.Admissible μ R → (C.cands μ R W).Finite
   /-- **The list bound.** -/
@@ -163,11 +173,16 @@ structure Sound : Prop where
 /-- **The scheme is complete**: see the module docstring. -/
 structure Complete : Prop where
   /-- The commitment is one commitment of the root's shape. -/
-  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R →
-    C.commit μ R = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+  commit_eq : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ lanes,
+    C.commit μ R lanes = VerifierProgram.readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2
+      (C.rootRow μ R lanes)
   /-- The honest word is well shaped. -/
   word_wellShaped : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ q : Column μ,
     WellShaped (C.rootShape μ R).2 (C.word μ R q)
+  /-- **The honest word fits the root's row**: of a stack that fits `lanes`, every leaf of the
+  honest word starts with the zeros the proof leaves out (`RowShaped`). -/
+  word_rowShaped : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (lanes : ℕ) (q : Column μ),
+    C.FitsLanes μ lanes q → RowShaped (C.rootShape μ R).2 (C.rootRow μ R lanes) (C.word μ R q)
   /-- **The honest opening** of at most `maxClaims` claims with multilinear weights that hold of
   `q` is accepted after any history whose only commitment is `q`'s honest root, whatever the
   challenges. -/

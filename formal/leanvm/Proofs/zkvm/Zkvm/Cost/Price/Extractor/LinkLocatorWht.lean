@@ -1,8 +1,9 @@
 module
 
 public import Zkvm.Cost.Extractor.CompiledTransforms
-public import Zkvm.Cost.Price.Extractor.LinkTransforms
+import Zkvm.Cost.Price.Extractor.LinkTransforms
 public import Zkvm.Cost.Price.Extractor.LocatorWht
+import Zkvm.Cost.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices within the models: the locator's values by the transforms

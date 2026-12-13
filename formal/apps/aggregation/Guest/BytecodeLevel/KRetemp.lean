@@ -7,9 +7,9 @@
 
 module
 
-public import Guest.BytecodeLevel.Cells
-public import Guest.Memory.Size
+import Guest.BytecodeLevel.Cells
 public import Guest.Memory.Discharge
+public import Guest.BytecodeLevel.Defs
 
 /-!
 # Re-choosing the temporaries

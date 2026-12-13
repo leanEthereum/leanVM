@@ -7,11 +7,10 @@
 
 module
 
-public import Guest.Functions.Da.AtBase
 public import Guest.Memory.LiftPure
-public import Guest.Functions.Digest.CompleteSmall
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+import Guest.Functions.Digest.Interface
 
 /-!
 # Placed completeness of the claim lists, the shared part

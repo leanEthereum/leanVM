@@ -2,10 +2,10 @@ import Lake
 open Lake DSL
 
 /-!
-The root is no Lean project: the fifteen Lake packages are leanVM's (`leanvm`, its trees `Security`, `Spec` and
-`Theory`, and its proof projects `leanvm/Proofs/{fast_fields,common,cost,iop,pcs,isa,snark,zkvm,executable}`) and the
-apps (`apps/{hash_signatures,aggregation,lean_xmss,lean_sphincs,lean_da}`), each built in its own directory. `lake build`
-here runs `check-all.sh`, which builds and checks them as `.github/workflows/lean.yml` does.
+The root is no Lean project: the seventeen Lake packages are leanVM's (`leanvm`, its trees `Security` and `Spec`;
+`leanvm/Theory`; and its proof projects `leanvm/Proofs/{common,cost,iop,pcs,isa,snark,zkvm,executable}`) and the
+apps (`apps/{hash_signatures,aggregation,lean_xmss,lean_sphincs,lean_da,elf,lean_sig_asm}`), each built in its own
+directory. `lake build` here runs `check-all.sh`, which builds and checks them as `.github/workflows/lean.yml` does.
 -/
 
 package leanerVM

@@ -12,8 +12,10 @@ public import Guest.Functions.Selectors.SelectorTables
 public import Guest.Functions.Selectors.LayoutBasic
 public import Guest.CoreData
 import Guest.ValRef
-import Guest.Data.ValNames.«selector_tables»
+import Guest.Data.ValNames.selector_tables
 public import Guest.Data.NameStrings
+public import Guest.Functions.ForwardEval.Canon
+import Mathlib.Tactic.NormNum
 
 /-!
 # `selector_tables`, completely

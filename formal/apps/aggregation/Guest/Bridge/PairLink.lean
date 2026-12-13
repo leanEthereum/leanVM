@@ -8,7 +8,6 @@ module
 
 public import Guest.Bridge.ProgAlDefs
 public import Guest.Bridge.PairDefs
-import Guest.Bridge.JumpCellsPack
 import all Guest.Statement.Data.AdviceHints
 meta import Guest.KernelLit
 

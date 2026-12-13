@@ -8,7 +8,11 @@
 module
 
 public import Guest.CoreMode.HeapLocSig
-public import Guest.CoreMode.HeapLocDef
+import Guest.CoreMode.HeapLocDef
+public import Guest.CoreMode.HeapLocStep
+import Common.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Along a statement's items

@@ -6,12 +6,16 @@ public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import Pcs.Whir.Fast.Erasure
+public import Pcs.Whir.Sound.StackA
+import Cost.Compiler
+import Zkvm.Cost.Extractor.CompiledWords
 
 /-!
 # The fast extractor compiled: the descent
 
-`Protocol/Whir/Fast/`'s erasure decoding on subsets (`erasureDecWith`) and the descent across
-levels with it (`descTraceF`), and the stack's lanes (`stackA`).
+`Protocol/Whir/Fast/`'s erasure decoding on subsets (`erasureDecWith`) and the stack's lanes
+(`stackA`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -28,8 +32,6 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet Lea
 ram_measure Pcs.Whir.Fast.firstNear := fun _ _ _ _ _ _ _ r ↦ r
 
 ram_compile erasureDecWithC := erasureDecWith
-
-ram_compile descTraceFC measure fun _ _ _ _ _ tr _ ↦ sizeOf tr := descTraceF
 
 ram_compile stackAC := stackA
 

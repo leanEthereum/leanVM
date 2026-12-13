@@ -11,15 +11,10 @@ module
 public import Zkvm.EndToEnd.Complete.Claims
 public import Iop.RoundByRound.Script
 public import Snark.M3.PublicInput
-import Snark.Sponge.KeccakHash
 import Spec.Zkvm.LeanVm
 import Security.LeanVm
 import Security.Snark
 import Theory.Zkvm.CompletenessChoice
-import Zkvm.Facts.Verifier
-import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 import Isa.Semantics.Lemmas
 public import Snark.Sponge.Prover
 public import Pcs.Whir.NovelBasis

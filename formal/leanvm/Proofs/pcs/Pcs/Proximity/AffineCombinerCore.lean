@@ -8,10 +8,8 @@
 
 module
 
-import Pcs.Proximity.AffineCombinerDefs
 public import Mathlib.FieldTheory.RatFunc.Basic
-public import Mathlib.FieldTheory.Finiteness
-public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.FieldTheory.Finiteness
 public import Pcs.Proximity.JohnsonCount
 
 /-!

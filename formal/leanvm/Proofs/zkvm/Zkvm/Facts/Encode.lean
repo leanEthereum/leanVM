@@ -9,6 +9,7 @@ module
 public import Security.Snark
 public import Security.LeanVm
 public import Theory.Zkvm.CompletenessChoice
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The statement's encodings, unfolded
@@ -23,7 +24,7 @@ namespace LeanVM.CostMachine
 
 open Cost.Machine
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters Common.Transcript
 
 public section
@@ -41,6 +42,8 @@ theorem encode_fun {n : ℕ} (f : Fin n → α) : encode f = (List.ofFn f).flatM
 /-! ## Numbers, words, vectors, options -/
 
 @[simp] theorem encode_fin_val {n : ℕ} (i : Fin n) : encode i = [i.val] := rfl
+
+@[simp] theorem encode_uint8 (x : UInt8) : encode x = [x.toNat] := rfl
 
 @[simp] theorem encode_uint64 (x : UInt64) : encode x = [x.toNat] := rfl
 
@@ -70,7 +73,8 @@ theorem encode_vector {n : ℕ} (v : Vector α n) : encode v = v.toList.flatMap 
 
 theorem encode_derefMode (m : DerefMode) : encode m = [m.ctorIdx] := rfl
 
-theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx] := rfl
+theorem encode_keccakFlags (f : KeccakFlags) :
+    encode f = [(LeanVM.Arithmetization.keccakFlagWord f).lane.toNat] := rfl
 
 /-! The instructions: the tag, then the tuple of the operands. -/
 
@@ -89,14 +93,20 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (i j : Bool) (n : KeccakOutputCells) :
-    encode (LeanIsaInstruction.keccak om t b c o i j n) = 5 :: encode (om, t, b, c, o, i, j, n) :=
+@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K)
+    (f : KeccakFlags) :
+    encode (LeanIsaInstruction.keccak om t b c o x f) = 5 :: encode (om, t, b, c, o, x, f) :=
   rfl
 
 /-! ## The proof -/
 
-theorem encode_opening (o : Opening) :
-    encode o = encode o.leafIndex ++ (encode o.leaf ++ encode o.path) := rfl
+/-- A proof: its length, then its bytes. -/
+theorem encode_proof (π : Iop.Proof) : encode π = π.length :: π.map (·.toNat) := by
+  rw [List.map_eq_flatMap]
+  rfl
+
+theorem length_encode_proof (π : Iop.Proof) : (encode π).length = π.length + 1 := by
+  rw [encode_proof, List.length_cons, List.length_map]
 
 end
 

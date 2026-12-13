@@ -8,8 +8,10 @@
 module
 
 public import Guest.CheckSound
-public import Guest.CoreLemmas
+import Guest.CoreLemmas
 public import Guest.Local.Step
+import Isa.Parameters.Generator
+import Common.Field
 
 /-!
 # A function's run

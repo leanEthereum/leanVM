@@ -6,8 +6,11 @@
 
 module
 
-import Pcs.Parameters.Whir
 public import Spec.Pcs.Parameters
+public import Mathlib.Algebra.GroupWithZero.Nat
+public import Mathlib.Tactic.ToDual
+import Mathlib.Order.RelClasses
+import Mathlib.Tactic.Attr.Core
 
 /-!
 # The WHIR opening's program

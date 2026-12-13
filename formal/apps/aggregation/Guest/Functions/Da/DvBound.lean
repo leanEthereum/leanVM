@@ -7,9 +7,9 @@
 
 module
 
-public import Guest.Functions.Da.VerifyDefs
 public import Guest.Functions.Main.IterK
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.Interface
 
 /-!
 # `da_verify`'s words bound

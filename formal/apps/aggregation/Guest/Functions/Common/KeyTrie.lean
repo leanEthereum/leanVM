@@ -7,8 +7,8 @@
 
 module
 
-public import Mathlib.Data.List.Basic
 public import Guest.Core
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Matching by key

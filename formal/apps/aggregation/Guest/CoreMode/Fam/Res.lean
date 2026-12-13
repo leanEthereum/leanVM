@@ -11,8 +11,12 @@ module
 public import Guest.EndExecX
 public import Guest.Mode.ResFam
 public import Guest.BytecodeLevel.CplSpec
-public import Guest.Bridge.FrameMap
+import Guest.Bridge.FrameMap
 public import Guest.Data.NameStrings
+import Guest.EndExecEntry
+import Guest.ExecDecodable
+import Guest.Bytecode
+import Mathlib.Tactic.NormNum
 
 /-!
 # The residuals at the honest frames
@@ -32,7 +36,7 @@ reference's step gives the instruction (`ref_xor`, `ref_mul`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
 open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)

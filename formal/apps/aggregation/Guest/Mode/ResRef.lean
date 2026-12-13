@@ -1,6 +1,10 @@
 module
 
-public import Guest.Mode.InvRule
+public import Guest.Mode.Step
+public import Guest.Mode.SoundJoin
+public import Isa.Execute.Complete
+import Isa.Execute.Sound
+import Isa.Semantics.Lemmas
 
 /-!
 # The residuals, on the reference

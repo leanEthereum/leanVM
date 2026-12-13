@@ -8,13 +8,15 @@
 module
 
 public import Guest.Exact.Ok
-public import Guest.Functions.Bits.GPowerP
+import Guest.Functions.Bits.GPowerP
 public import Guest.CoreRef
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 import Guest.ValRef
-import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.Data.ValNames.shared_selector_tables
 import Guest.Value.FieldBits
 public import Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables`, exact

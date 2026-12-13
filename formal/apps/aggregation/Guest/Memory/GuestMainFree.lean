@@ -6,9 +6,10 @@
 
 module
 
-public import Guest.Memory.GuestMem
+import Guest.Memory.GuestMem
 public import Guest.Memory.SizeTotal
 public import Guest.Data.NameStrings
+public import Guest.CoreData
 
 /-!
 # No function of the guest calls `main`

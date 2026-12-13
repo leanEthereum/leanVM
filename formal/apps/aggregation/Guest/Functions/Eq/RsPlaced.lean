@@ -8,13 +8,16 @@
 module
 
 public import Guest.Functions.Eq.RsWords
-public import Guest.Functions.Tables.FlatAtT
-public import Guest.Functions.ForwardEval.PureIn
+import Guest.Functions.Tables.FlatAtT
+import Guest.Functions.ForwardEval.PureIn
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Data.ValNames.rs_eq_run
 import Guest.StmtsAppend
 import Common.KernelRfl
+public import Guest.Memory.LoopPre
+public import Guest.Memory.Size
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `rs_eq_run`, placed
@@ -32,7 +35,7 @@ namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
   Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

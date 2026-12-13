@@ -8,7 +8,9 @@
 module
 
 public import Guest.Bridge.AllocDefs
-public import Guest.Bridge.Track
+import Guest.Bridge.Track
+public import Guest.Memory.Placed
+import Mathlib.Data.List.Basic
 
 /-!
 # The allocation check's soundness

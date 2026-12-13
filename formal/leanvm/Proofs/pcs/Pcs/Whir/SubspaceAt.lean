@@ -8,6 +8,7 @@ module
 
 public import Spec.Pcs.Whir
 public import Pcs.Whir.Subspace
+public import Spec.Pcs.Whir
 
 /-!
 # The verifier's subspace polynomials

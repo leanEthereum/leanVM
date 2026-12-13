@@ -3,6 +3,7 @@ module
 public import Spec.Zkvm.Verifier.Lib
 public import Spec.Zkvm.Limits
 public import Spec.Zkvm.Encoding
+public import Std.Data.HashMap
 
 /-!
 # The address indices and the public boundary, executable
@@ -21,16 +22,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Common.Paramete
 
 /-- Insert `g^i ↦ i` into `m`, keyed by the lane of `g^i`, for the `n` indices `i` from `i₀`,
 where `x = g^i₀`: one multiplication and one insertion per index. -/
-def powIndexFrom : ℕ → ℕ → K → Std.HashMap UInt64 ℕ → Std.HashMap UInt64 ℕ
+def powIndexFrom : Nat → Nat → K → Std.HashMap UInt64 Nat → Std.HashMap UInt64 Nat
   | 0, _, _, m => m
   | n + 1, i, x, m => powIndexFrom n (i + 1) (x * g) (m.insert x.lane i)
 
 /-- **The index of the address space of `2^κ` words**: the lane of `g^i` ↦ `i`, for `i < 2^κ`. -/
-def powIndex (κ : ℕ) : Std.HashMap UInt64 ℕ := powIndexFrom (2 ^ κ) 0 1 ∅
+def powIndex (κ : Nat) : Std.HashMap UInt64 Nat := powIndexFrom (2 ^ κ) 0 1 ∅
 
 /-- The index of address `a` among `2^κ` words, looked up in `idx`: `some i` when `idx` maps the
 lane of `a` to `i < 2^κ` (`addressIndex?`, computed). -/
-def gLogIn (idx : Std.HashMap UInt64 ℕ) (κ : ℕ) (a : K) : Option (Fin (2 ^ κ)) :=
+def gLogIn (idx : Std.HashMap UInt64 Nat) (κ : Nat) (a : K) : Option (Fin (2 ^ κ)) :=
   match idx[a.lane]? with
   | some i => if h : i < 2 ^ κ then some ⟨i, h⟩ else none
   | none => none

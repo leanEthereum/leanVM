@@ -9,6 +9,8 @@ module
 public import Guest.Functions.KeccakGkr.LayerT
 public import Guest.Functions.KeccakGkr.KFormMath
 import Iop.ToMathlib.Finset
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_form`
@@ -20,7 +22,7 @@ total is `formVal` of the lane weights `f`, the lanes at `π`, and the shifts `s
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset

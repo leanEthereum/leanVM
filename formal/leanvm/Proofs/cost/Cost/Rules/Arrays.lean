@@ -1,8 +1,10 @@
 module
 
-public import Cost.Rules.CoreArrays
-public import Cost.Rules.Words
+import Cost.Rules.CoreArrays
+import Cost.Rules.Words
 public import Cost.Lang.Rewrite
+public import Cost.Runs
+import Cost.Rules.CoreData
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors

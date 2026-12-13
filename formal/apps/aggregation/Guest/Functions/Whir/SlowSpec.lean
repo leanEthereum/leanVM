@@ -10,6 +10,7 @@ module
 public import Guest.Functions.Whir.ResQuery
 public import Guest.Functions.Whir.IsZeroDef
 public import Guest.Data.NameStrings
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The slow residual, as `open_stacked` reads it

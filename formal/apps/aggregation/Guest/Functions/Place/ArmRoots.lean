@@ -6,11 +6,10 @@
 
 module
 
-public import Guest.Memory.CalleeIdx
+import Guest.Memory.CalleeIdx
 public import Guest.Functions.Common.NoWitMute
-public import Guest.Memory.SizeTotal
 public import Guest.CoreRef
-public import Guest.CoreIds
+import Guest.CoreIds
 
 /-!
 # The arms' callees, each subtree checked once

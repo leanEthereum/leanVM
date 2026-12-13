@@ -1,9 +1,11 @@
 module
 
-public import Cost.Rules.CoreScalar
-public import Cost.Rules.CoreCall
-public import Cost.Rules.CoreData
+import Cost.Rules.CoreScalar
+import Cost.Rules.CoreCall
+import Cost.Rules.CoreData
 import Cost.Lang.Rewrite
+public import Cost.Runs
+import Cost.Lang.FieldMul
 
 /-!
 # Rules: words, `K`, bytes, `decide`
@@ -264,15 +266,8 @@ theorem kBEq {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
     (hb : Runs P env u (encodeValue b) d) :
     Runs P env (.primitive .equal [t, u]) (encodeValue (a == b)) (c + d + Price.word) := by
   have : (a == b) = (a.lane == b.lane) := by
-    obtain ⟨x⟩ := a
-    obtain ⟨y⟩ := b
-    by_cases hxy : x = y
-    · subst hxy; simp [K.lane]
-    · have h1 : (⟨x⟩ : UInt64) ≠ ⟨y⟩ := fun e ↦ hxy (by cases e; rfl)
-      have h2 : ((⟨x⟩ : K) == ⟨y⟩) = false := by
-        show (x == y) = false
-        simp [hxy]
-      simp [K.lane, h1, h2]
+    rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+    exact ⟨congrArg K.lane, fun h ↦ by cases a; cases b; cases h; rfl⟩
   rw [this]
   exact wordBEq (a := a.lane) (b := b.lane) h hb
 
@@ -390,6 +385,15 @@ theorem u64ToUInt8 {t : Term} {a : UInt64} {c : ℕ} (h : Runs P env t (encodeVa
 /-- A byte's number: the same number. -/
 theorem uint8ToNat {t : Term} {x : UInt8} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
     Runs P env t (encodeValue x.toNat) c := h
+
+/-- `UInt8.ofNat n`: `n &&& 255`. -/
+theorem uint8OfNat {t : Term} {n : ℕ} {c : ℕ} (h : Runs P env t (encodeValue n) c) :
+    Runs P env (.primitive .bitwiseAnd [t, .literal (.nat 255)]) (encodeValue (UInt8.ofNat n))
+      (c + Price.op .bitwiseAnd n 255) :=
+  (nat₂ h (Runs.val _) (by
+    rw [enc_u8, UInt8.toNat_ofNat']
+    show some (MachineValue.nat _) = _
+    rw [show (255 : ℕ) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)
 
 theorem uint8Eq {t u : Term} {a b : UInt8} {inst : Decidable (a = b)} {c d : ℕ}
     (h : Runs P env t (encodeValue a) c) (hb : Runs P env u (encodeValue b) d) :

@@ -9,8 +9,10 @@ module
 public import Guest.Functions.Selectors.InterfaceP
 public import Guest.Functions.Tables.Squares
 import Guest.ValRef
-import Guest.Data.ValNames.«index_mle__L»
-import Guest.StmtsAppend
+import Guest.Data.ValNames.index_mle__L
+public import Guest.StmtsAppend
+import Guest.Functions.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `index_mle`
@@ -25,8 +27,7 @@ the last product (`imFound`, by kernel evaluation for all `n < 34`). The product
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-  Common.Parameters
+open Common.KeccakHash Iop Common.Parameters
 
 @[expose] public section
 

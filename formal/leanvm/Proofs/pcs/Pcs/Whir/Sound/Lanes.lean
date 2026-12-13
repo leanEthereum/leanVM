@@ -8,14 +8,14 @@
 
 module
 
-import Pcs.Whir.Sound.Weights
 public import Pcs.Whir.Sound.Sumcheck
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import Mathlib.Tactic
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List
-public import Iop.Verifier.EqKernel
+import Iop.Verifier.EqKernel
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # Lanes and folds

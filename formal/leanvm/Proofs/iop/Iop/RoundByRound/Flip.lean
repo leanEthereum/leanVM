@@ -11,6 +11,7 @@ module
 
 public import Iop.RoundByRound.SpecRules.Frame
 public import Theory.Iop.Verifier.Knowledge
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Flip probabilities and specifications
@@ -102,8 +103,8 @@ theorem reach_snoc_prefix {p : VerifierProgram α} {h₀ l : List Ev} {e : Ev}
     exact ⟨hr, by rw [ha]; simp⟩
 
 /-- After a commitment node, a run's next event is a well-shaped commitment of its shape. -/
-theorem reach_snoc_commit {p : VerifierProgram α} {h₀ l : List Ev} {e : Ev} {ht w : ℕ}
-    {k : VerifierProgram α} (hl : p.Reach h₀ (l ++ [e])) (hc : p.after l = some (.commit ht w k)) :
+theorem reach_snoc_commit {p : VerifierProgram α} {h₀ l : List Ev} {e : Ev} {ht w r : ℕ}
+    {k : VerifierProgram α} (hl : p.Reach h₀ (l ++ [e])) (hc : p.after l = some (.commit ht w r k)) :
     ∃ W, e = .commit ht w W ∧ WellShaped w W := by
   generalize hL : l ++ [e] = L' at hl
   cases hl with
@@ -162,7 +163,7 @@ theorem flipProb_le_one (St : List Ev → Prop) (h₀ : List Ev) :
     cases answer (h₀ ++ l) i ps with
     | none => exact zero_le
     | some rows => exact flipProb_le_one St h₀ (k rows) _
-  | .ret _, l | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
+  | .ret _, l | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _ _, l => by
     simp only [flipProb]; split_ifs <;> simp
 
 /-- The flip probability after a prefix is the flip probability of the run after it. -/
@@ -184,7 +185,7 @@ theorem flipProb_shift (St : List Ev → Prop) (h₀ l₁ : List Ev) :
       simp only
       rw [List.append_assoc]
       exact flipProb_shift St h₀ l₁ (k rows) _
-  | .ret _, m | .fail, m | .read _, m | .grind _ _, m | .commit _ _ _, m => by
+  | .ret _, m | .fail, m | .read _, m | .grind _ _, m | .commit _ _ _ _, m => by
     simp only [flipProb]
 
 /-- **The flip probability of a sequence**, while its first part does not return within the
@@ -212,7 +213,7 @@ theorem flipProb_bind_eq (St : List Ev → Prop) (h₀ l : List Ev) (f : α → 
       refine flipProb_bind_eq St h₀ l f hr (k rows) _ (hm.query rows) ?_
       rw [← List.append_assoc, after_snoc _ ha]
       simp [VerifierProgram.after]
-  | .fail, m, _, _ | .read _, m, _, _ | .grind _ _, m, _, _ | .commit _ _ _, m, _, _ => by
+  | .fail, m, _, _ | .read _, m, _, _ | .grind _ _, m, _, _ | .commit _ _ _ _, m, _, _ => by
     simp only [VerifierProgram.bind, flipProb]
 
 theorem flipProbCont_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : List Ev) :
@@ -228,7 +229,7 @@ theorem flipProbCont_le_one (St : List Ev → Prop) (T : ℝ≥0∞) (h₀ : Lis
   | .ret _, l => by
     simp only [flipProbCont]; split_ifs
     exacts [le_rfl, min_le_left _ _]
-  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
+  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _ _, l => by
     simp only [flipProbCont]; split_ifs <;> simp
 
 /-- **With no continuation error, the flip probability is WHIR's.** -/
@@ -244,7 +245,7 @@ theorem flipProbCont_zero (St : List Ev → Prop) (h₀ : List Ev) :
     | none => rfl
     | some rows => exact flipProbCont_zero St h₀ (k rows) _
   | .ret _, l => by simp only [flipProbCont, flipProb, min_eq_right zero_le]
-  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
+  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _ _, l => by
     simp only [flipProbCont, flipProb]
 
 /-- **The flip probability is at most the potential**: from `l`, if along the round's histories
@@ -281,7 +282,7 @@ theorem flipProbCont_le_V {p : VerifierProgram α} {Pre : List Ev → Prop}
         (by rw [← List.append_assoc, after_snoc _ ha]; simp [VerifierProgram.after])
       rw [← List.append_assoc] at h
       exact h.trans (S.query hl ha hans)
-  | .read _, m, hm, hl, ha | .grind _ _, m, hm, hl, ha | .commit _ _ _, m, hm, hl, ha => by
+  | .read _, m, hm, hl, ha | .grind _ _, m, hm, hl, ha | .commit _ _ _ _, m, hm, hl, ha => by
     simp only [flipProbCont]
     split_ifs with hs
     · exact S.moveEnd hl ha trivial (hSt m hm hl hs).1
@@ -357,7 +358,7 @@ theorem flipProbCont_false_le (T : ℝ≥0∞) (h₀ : List Ev) :
     | none => exact zero_le
     | some rows => exact flipProbCont_false_le T h₀ (k rows) _
   | .ret _, l => by simp [flipProbCont]
-  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by simp [flipProbCont]
+  | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _ _, l => by simp [flipProbCont]
 
 /-- **With the state `0` throughout and no return within the round**, the flip probability is
 `0`. -/
@@ -383,7 +384,7 @@ theorem flipProbCont_false_eq_zero (T : ℝ≥0∞) (h₀ : List Ev) :
       · simp [EndsMove]
       · exact hm e he
   | .ret a, l, h => absurd (by simp [VerifierProgram.after]) (h [] a noMoves_nil)
-  | .fail, l, _ | .read _, l, _ | .grind _ _, l, _ | .commit _ _ _, l, _ => by
+  | .fail, l, _ | .read _, l, _ | .grind _ _, l, _ | .commit _ _ _ _, l, _ => by
     simp [flipProbCont]
 
 /-! ## From specifications to round-by-round soundness -/
@@ -589,7 +590,7 @@ noncomputable def Spec.ofRbrSoundRel {p : VerifierProgram α} {Good Lang : List 
       cases q with
       | read k => simp [flipProbCont, hs]
       | grind b k => simp [flipProbCont, hs]
-      | commit ht w k => simp [flipProbCont, hs]
+      | commit ht w r k => simp [flipProbCont, hs]
       | _ => simp [IsMove] at hm
     · exact le_rfl
   retEnd {h₀ l a} hl ha hD := by

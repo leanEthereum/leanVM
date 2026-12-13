@@ -15,10 +15,12 @@ public import Snark.Rom.Extract
 
 A permutation input carries the capacity of the state the sponge holds, the answer of the
 permutation before it. Without failure, a permutation entry whose answer's capacity an input
-carries comes before the input's entry (`lt_of_cap`), so the permutations of a replay on the
-log's answers (`replayU (lookF ℓ)`) are first logged in the order the replay makes them
-(`replay_chain`). In particular, once one of them is first logged past the adversary's part of
-the log, so is every later one, and the state the replay ends with is a verifier's fresh answer.
+carries comes before the input's entry (`lt_of_cap`), so a duplex's input is first logged past
+the entry whose answer the sponge holds (`chain_step`, `duplex_chain`), and the permutations of a
+replay on the log's answers (`replayU (lookF ℓ)`) are first logged in the order the replay makes
+them (`replay_chain`). In particular, once one of them is first logged past the adversary's part
+of the log, so is every later one, and the state the replay ends with is a verifier's fresh
+answer.
 
 * `OutAt ℓ i u`: `u` is the answer of the permutation entry `i`.
 * `FirstAt ℓ j x`: the entry `j` is the first to answer `x`.
@@ -131,7 +133,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i x xs hst hg
+    · rename_i x rest hst hg
       simp only [hst, hg]
       obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hs hsp
@@ -151,7 +153,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i n xs hst hg
+    · rename_i n rest hst hg
       simp only [hst, hg]
       obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
       split_ifs at h with hp
@@ -172,28 +174,36 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
       subst hy
       exact ⟨j₂, hj₂, le_rfl, hfirst₂⟩
     · simp at h
-  | .commit height width k, s, _, _, i, h, hs => by
+  | .commit height width row k, s, _, _, i, h, hs => by
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i x0 x1 xs hst hg
+    · rename_i x0 rest0 hst hg
       simp only [hst, hg]
-      obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨i₀, hi₀, hout₀, hc₀⟩ := absorb_chain hf hs hsp0
-      obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hout₀ hsp1
-      obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf k _ h hout₁
-      rw [hsp0]
-      simp only [hsp1]
-      exact ⟨i', by omega, hout', hc₀.append (hc₁.append hc' hi₁ hi') hi₀ (by omega)⟩
+      split at h
+      · rename_i x1 rest hst1
+        simp only [hst1]
+        obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨i₀, hi₀, hout₀, hc₀⟩ := absorb_chain hf hs hsp0
+        obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hout₀ hsp1
+        obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf k _ h hout₁
+        rw [hsp0]
+        simp only [hsp1]
+        exact ⟨i', by omega, hout', hc₀.append (hc₁.append hc' hi₁ hi') hi₀ (by omega)⟩
+      · simp at h
     · simp at h
   | .query idx _ k, s, _, _, i, h, hs => by
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i r phase rest hr ho
-      simp only [hr, ho]
-      exact replay_chain hf _ _ h hs
+    · rename_i root height width row hr
+      simp only [hr]
+      split at h
+      · rename_i rows rest ho
+        simp only [ho]
+        exact replay_chain hf _ _ h hs
+      · simp at h
     · simp at h
 
 end

@@ -93,13 +93,18 @@ FEATURES = {
     'nohs': 'no read of a run\'s bound shifted by one (`fact` at `hi + 1`)',
     'rcpts': 'an index a top-level range check bounds among the points it can be (`CoreMode.rcPts`)',
     'vthi': 'a run up to a bound over bases before one up to a constant',
+    'fam': 'facts from top-level range checks and the function\'s own families, and runs its own families place '
+           '(`callcres.fam_facts`, `fam_runs`), after every other source',
 }
 # the features the core route turns on per function (`callc.py`, `callcres.py`): off by default
-PER_FN = {'der', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
+PER_FN = {'der', 'fam', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
 F = set(FEATURES) - PER_FN
 WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
 ARMRUN = [False]
+# the functions whose loads through their own frame run's address, of a cell their frame has written, are stores (the
+# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load, `CoreMode/Frame.lean`): set by `callc.py`
+FA_STORES = set()
 
 
 def callee(name):
@@ -403,6 +408,9 @@ class Pass:
     def __init__(self, key, sig, rules=True):
         self.key = key
         self.params, self.body = CORE[key][0], arm_body(key)
+        # its frame runs' cells by pointer and offset (`FA_STORES`)
+        self.fa_cells = {(s[1][1], i): v for s in stmts(self.body) if s[0] == 'a' and s[1][0] == 'frameAddr'
+                         for i, v in enumerate(s[1][2])} if callee(key) in FA_STORES or key in FA_STORES else {}
         self.dups = dup_guards(key) if 'dup' in F else []
         if self.dups:
             self.body = dup_body(self.dups, self.body)
@@ -550,7 +558,7 @@ class Pass:
             if rest.get(b, 0) < e:
                 return False
             rest[b] -= e
-        return not any(e % S for e in rest.values())
+        return not any(e % S if S else e for e in rest.values())
 
     def idx_in(self, c, r):
         """The index of the cell `c` in the run `r = (Q, S, lo, hi)`: `c = Q·g^(S·j)`, `j` an index, or `None`."""
@@ -561,6 +569,9 @@ class Pass:
                 return None
             rest[b] -= e
         rest = {b: e for b, e in rest.items() if e}
+        if S == 0:
+            # a run of its base alone (where its bounds are in order): no index names another cell
+            return None
         if any(e % S for e in rest.values()):
             return None
         do = (c[1] - Q[1]) % ORD if WRAP[0] else c[1] - Q[1]
@@ -948,6 +959,9 @@ class Pass:
         elif k == 'load':
             d, p, off = a[1:]
             c = shift(self.mono(st, p), off)
+            if d not in st.D and self.fa_cells.get((p, off)) in st.D:
+                # through the frame's own run's address, at a cell the frame has written: a store (`FA_STORES`)
+                self.define(st, d, None, 'load')
             if d in st.D:
                 self.stats['store'] += 1
                 if 'hv' in F:
@@ -1428,8 +1442,9 @@ class Pass:
         if G.ghosts and 'obj' in F:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
-        elif G.ghosts and all(a[0] in ('link', 'fp') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`): its tail call names its own ghosts (`tailG`)
+        elif G.ghosts and all(a[0] in ('link', 'fp', 'vg') for a in G.ghosts):
+            # a loop's caller's cells and frame (`CoreMode.loopGl`), or its body values (`CoreMode.vgK`): its tail call
+            # names its own ghosts (`tailG`)
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)
@@ -1649,18 +1664,24 @@ class Pass:
             u = []
             b = self.find_run(t, c, rs, u)
             return b is not None and b[3] and b[4] and not u
+        def count(t, Q):
+            # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
+            rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
+            n = 0
+            while n < 2 ** 12 and has(t, (Q, n), rs):
+                n += 1
+            return n
         for Q, offs in by.items():
-            ns = []
-            for j, t in enumerate(outs):
-                # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
-                rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
-                n = 0
-                while n < 2 ** 12 and has(t, (Q, n), rs):
-                    n += 1
-                ns.append(n)
-            K = (ns[-1] - ns[0]) // (len(outs) - 1)
+            # the first and the last arm's blocks give `K`; the others' only matter when `K >= 1`, which the first
+            # block's size may rule out (the last is at most `2 ** 12`)
+            first = count(outs[0], Q)
+            if first + len(outs) - 1 > 2 ** 12:
+                continue
+            last = count(outs[-1], Q)
+            K = (last - first) // (len(outs) - 1)
             if K < 1:
                 continue
+            ns = [first] + [count(t, Q) for t in outs[1:-1]] + [last]
             d = min(n - K * j for j, n in enumerate(ns))
             if d < 0 or K * (len(outs) - 1) + d < 2:
                 continue
@@ -1727,36 +1748,43 @@ DUPCALL = [False]
 
 
 def dup_guards(key):
-    """The guards of the top-level `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a
-    loop) whose `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`."""
+    """The guards of the `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a loop) whose
+    `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`; again in each
+    branch with that continuation (`dupN`)."""
     params, body = CORE[key][0], arm_body(key)
     if key in IS_LOOP:
         return []
-    adds, consts = {}, set()
-    for i, s in enumerate(body):
-        if s[0] == 'a' and s[1][0] == 'add':
-            adds[s[1][1]] = (s[1][2], s[1][3])
-        elif s[0] == 'a' and s[1][0] == 'const':
-            consts.add(s[1][1])
-        elif s[0] == 'ite':
-            rest = body[i + 1:]
-            a = adds.get(s[1])
-            if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
-                    any(x < len(params) for x in a) and any(x in consts for x in a):
-                return [s[1]]
-            # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
-            if DUPCALL[0] and rest and rest[-1][0] == 'ret' and all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
-                return [s[1]]
-    return []
+    out = []
+
+    def go(body, adds, consts):
+        adds, consts = dict(adds), set(consts)
+        for i, s in enumerate(body):
+            if s[0] == 'a' and s[1][0] == 'add':
+                adds[s[1][1]] = (s[1][2], s[1][3])
+            elif s[0] == 'a' and s[1][0] == 'const':
+                consts.add(s[1][1])
+            elif s[0] == 'ite':
+                rest = body[i + 1:]
+                a = adds.get(s[1])
+                if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
+                        any(x < len(params) for x in a) and any(x in consts for x in a):
+                    out.append(s[1])
+                    go(list(s[2]) + list(rest), adds, consts)
+                    go(list(s[3]) + list(rest), adds, consts)
+                    return
+                # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
+                if DUPCALL[0] and not out and rest and rest[-1][0] == 'ret' and \
+                        all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
+                    out.append(s[1])
+                    return
+    go(list(body), {}, set())
+    return list(dict.fromkeys(out))
 
 
 def dup_body(ds, ss):
-    """`dupB` (`heapc.dupB`)."""
-    for i, s in enumerate(ss):
-        if s[0] == 'ite' and s[1] in ds:
-            rest = list(ss[i + 1:])
-            return list(ss[:i]) + [('ite', s[1], list(s[2]) + rest, list(s[3]) + rest)]
-    return ss
+    """`dupN` (`heapc.dupB`)."""
+    import heapc
+    return heapc.dupB(ds, ss)
 
 
 # ---- inference of one function
@@ -2327,5 +2355,18 @@ def main():
         print('  res', len(P.res), cut(P.res))
 
 
-if __name__ == '__main__':
-    main()
+# ---- the route by name
+
+def route_names():
+    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
+    compiler names apart from its stable name, by the latter's entry."""
+    import route
+    import frame_data as FD
+    R, D = route.route_sub(), FD.load()
+    names = []
+    for n, g in D['fns'].items():
+        rt = R.get(n) or R.get(g['ns'])
+        if rt:
+            R[n] = rt
+            names.append(n)
+    return sorted(names), R

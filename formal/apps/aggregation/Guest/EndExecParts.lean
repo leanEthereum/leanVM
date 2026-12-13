@@ -8,8 +8,9 @@
 module
 
 public import Guest.EndExecPro
-public import Guest.CoreMode.Fam.RefOk
-public import Guest.CoreMode.Sig.«G1»
+public import Guest.CoreMode.Sig.G1
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # `ExecGaps` from its parts

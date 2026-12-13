@@ -1,6 +1,7 @@
 module
 
 public import Cost.Rules.Prim
+import Cost.Code.Data
 
 /-!
 # Core rules: the scalar primitives

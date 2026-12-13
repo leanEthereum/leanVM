@@ -9,7 +9,14 @@ module
 public import Guest.Functions.Tables.Kids.Loop9
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«shared_selector_tables»
+import Guest.Data.ValNames.shared_selector_tables
+import Guest.Functions.Tables.Kids.Families
+import Guest.Value.FieldBits
+import Isa.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables`, loading from a region

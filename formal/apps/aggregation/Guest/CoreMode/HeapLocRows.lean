@@ -8,7 +8,9 @@
 module
 
 public import Guest.CoreMode.HeapLocStep
-public import Guest.CoreMode.HeapLocSpec
+import Guest.CoreMode.HeapLocSpec
+public import Guest.CoreMode.HeapLocItem
+import Mathlib.Tactic.NormNum
 
 /-!
 # The rows hold on their scopes

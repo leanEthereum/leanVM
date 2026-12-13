@@ -9,14 +9,15 @@ module
 
 public import Guest.Functions.Place.ArmExactDef
 public import Guest.Functions.Place.ArmMuteDef
+import Guest.Functions.Place.ArmK
 
 namespace LeanVM.Guest.Functions.Arm
 
 @[expose] public section
 
 /-- Group 1's two checks in one kernel evaluation, which shares each function's callees' check (`idxdCallees`). -/
-theorem armFree1 : armGrpOk exLocR exRootS 1 = true ∧ armGrpOk nwLocR lqRootS 1 = true := by
-  decide +kernel
+theorem armFree1 : armGrpOk exLocR exRootS 1 = true ∧ armGrpOk nwLocR lqRootS 1 = true :=
+  armFree_kc (by decide +kernel)
 
 theorem armFreeE1 : armGrpOk exLoc exRootS 1 = true := armGrpOk_of exLocR_eq (fun h ↦ h) armFree1.1
 

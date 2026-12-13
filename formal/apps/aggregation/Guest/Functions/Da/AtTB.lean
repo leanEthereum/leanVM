@@ -10,16 +10,21 @@
 
 module
 
-public import Guest.Functions.Da.AtT
-public import Guest.Functions.Da.PaddingAt
-public import Guest.Functions.Da.PureAt
+import Guest.Functions.Da.PaddingAt
 public import Guest.CompletenessBounds.Bounded
 public import Guest.Memory.LoopPre
 public import Guest.Functions.Da.Offsets
 public import Guest.Functions.Main.IterK
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«da_padding»
+import Guest.Data.ValNames.da_padding
+import Guest.Functions.Da.AtBase
+public import Guest.Memory.Uniform
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Da.LevelsTab
+public import Guest.Memory.Size
+import Guest.Functions.Da.PaddingComplete
+import Guest.CompletenessBounds.Kids
 
 /-!
 # Bounded helpers
@@ -31,6 +36,74 @@ run's phantom frame). `DvStaticB fs SB SK`: the static bounds `da_verify`'s comp
 which a run charges once (`iterK fs SK g` per iteration and `fs g`). `padding_completeAtB`:
 `da_padding` complete within its frame.
 -/
+
+/-!
+# The pure callees
+
+`daPureSet`: the cell check, a blob's cell loop, the padding and its loop, the column offsets'
+doubling loops, the trees' `da_levels` and their level loops. `daPure`: it places
+nothing and calls only its own members (kernel evaluation).
+-/
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-- **The pure callees of `da_verify`**: the cell check, a blob's cell loop
+(`da_verify_blob_loop0`), the padding (`da_pad`, `da_pad_loop0`), the offsets' doubling loops
+(`da_column_offsets_loop0` to `da_column_offsets_loop6`), the DA levels and their loops (`dlTab`). -/
+def daPureSet : List FnId :=
+  [fn_idx% «da_verify_cell», fn_idx% «da_verify_blob_loop0», fn_idx% «da_pad», fn_idx% «da_pad_loop0»,
+      fn_idx% «da_column_offsets_loop0», fn_idx% «da_column_offsets_loop1»,
+    fn_idx% «da_column_offsets_loop2», fn_idx% «da_column_offsets_loop3»,
+        fn_idx% «da_column_offsets_loop4», fn_idx% «da_column_offsets_loop5»,
+        fn_idx% «da_column_offsets_loop6»] ++ dlTab.map (·.2.1) ++ dlTab.flatMap (·.2.2.2)
+
+/-- Every member's body places nothing and calls members only. -/
+noncomputable def daPureOk : Bool :=
+  daPureSet.all fun g => match coreProgram.find? g with
+    | some fn => Stmt.pureList daPureSet fn.body
+    | none => true
+
+theorem daPure_ok : daPureOk = true := by decide +kernel
+
+theorem daPure : coreProgram.PureIn daPureSet := by
+  intro g hg fn hf
+  have h := List.all_eq_true.mp daPure_ok g hg
+  rw [hf] at h
+  exact h
+
+end
+end LeanVM.Guest.Functions.Da
+
+/-!
+# Helpers for honest shapes
+
+`relAtInT_dmono`: as `relAtIn_dmono`.
+-/
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.Budget (NodeHonest)
+open LeanVM.Guest.Functions (CompleteAtDT)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+theorem relAtInT_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : FnId}
+    {args rets : List E} {T : Tree → Prop}
+    (h : RelAtInT coreProgram fs cert rd R D fp n f args rets T) (hD : ∀ i, D' i → D i) :
+    RelAtInT coreProgram fs cert rd R D' fp n f args rets T :=
+  let ⟨t, ⟨hn, hv, hb, hp, ht, hl, hd⟩, hT⟩ := h
+  ⟨t, ⟨hn, hv, hb, hp, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
+
+end
+end LeanVM.Guest.Functions.Da
 
 namespace LeanVM.Guest.Functions.Da
 

@@ -1,5 +1,6 @@
 module
 
+public import Zkvm.ExperimentVcv
 public import Spec.Zkvm.LeanVm
 public import Security.LeanVm
 public import Security.Snark
@@ -28,10 +29,10 @@ An adversary querying `π` and `π⁻¹` chooses a statement, an execution and a
 (`CompletenessChoice`, `leanvm/Security/LeanVm.lean`); a prover with the two calls that, on
 every choice, makes no proof on a choice out of scope or is the specification's honest prover at
 an honest witness (`SpecOnChoices`), then the verifier, run on it (`proveThenVerify`).
-`Rpm.adaptiveCompleteness_of_spec`: the choice is in scope and yet the verifier rejects with
-probability at most `completenessBound Q`, `Q` the adversary's queries.
+`RpmVcv.adaptiveCompleteness_of_spec`: the choice is in scope and yet the verifier rejects with
+probability at most `completenessBoundVcv Q`, `Q` the adversary's queries.
 
-* The adversary's coins do not help (`Snark.Rpm.rpmRun_le_det`), and `Snark.Rpm.detRun_le_rom`
+* The adversary's coins do not help (`Snark.RpmVcv.rpmRun_le_det`), and `Snark.RpmVcv.detRun_le_rom`
   moves the experiment to the two random oracles at a cost of
   `rpmError (Q + completenessPermCalls)`: the prover and the verifier follow the duplex discipline
   (`duplexVm_proveThenVerify`) and make at most `completenessPermCalls` permutation calls
@@ -41,7 +42,7 @@ probability at most `completenessBound Q`, `Q` the adversary's queries.
   rejected (`one_le_powPot_at`), and each of the `Q + completenessQueries` queries raises it in
   expectation by at most `missK 27 ^ 2^35` (`Snark.Rom.prEvent_romExperiment_le_powPot`).
 
-The errors are within `completenessBound Q` (`completenessErrors_le`). The executable prover is
+The errors are within `completenessBoundVcv Q` (`completenessErrors_le`). The executable prover is
 such a prover, and its experiment is this one in distribution: `LeanVM.adaptiveCompleteness_holds`
 (`leanvm/Proofs/executable/Executable/Prover/Complete/Rpm.lean`).
 -/
@@ -51,6 +52,7 @@ open scoped ENNReal
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
+open Common.Parameters
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open Snark (KeccakCalls)
@@ -78,8 +80,9 @@ private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {
 
 end LeanVM.Protocol.EndToEnd.Complete
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
+open Common.Parameters
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier Common.KeccakHash LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol.LeanIsa (stackOf)
@@ -103,7 +106,7 @@ def SpecOnChoices (A : HonestProverWithHash) : Prop :=
 proof. -/
 def proveThenVerify (A : HonestProverWithHash) (c : CompletenessChoice) :
     OracleComp KeccakCalls Bool :=
-  (·.getD ⟨[], []⟩) <$> A c.program c.input c.execution c.ρ (2 ^ 35) >>=
+  (·.getD []) <$> A c.program c.input c.execution c.ρ (2 ^ 35) >>=
     Snark.Rom.verifierComp (leanVmSeeding.toSeed (c.program, c.input))
       (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
 
@@ -114,7 +117,7 @@ of scope, or the specification's honest prover at an honest witness then the ver
 private theorem proveThenVerify_cases (hA : SpecOnChoices A) (c : CompletenessChoice) :
     (¬ c.Valid ∧ proveThenVerify A c = Snark.Rom.verifierComp
       (leanVmSeeding.toSeed (c.program, c.input))
-      (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input)) ⟨[], []⟩) ∨
+      (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input)) []) ∨
       ∃ w s, HonestFor c.program c.input c.execution c.ρ w s ∧ proveThenVerify A c =
         Snark.Rom.honestComp (leanVmSeeding.toSeed (c.program, c.input))
           (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
@@ -129,7 +132,7 @@ private theorem proveThenVerify_cases (hA : SpecOnChoices A) (c : CompletenessCh
 
 /-- The prover then the verifier follow the duplex discipline. -/
 private theorem duplexVm_proveThenVerify (hA : SpecOnChoices A) (c : CompletenessChoice) :
-    Snark.Rpm.DuplexVm (proveThenVerify A c) [] := by
+    Snark.RpmVcv.DuplexVm (proveThenVerify A c) [] := by
   rcases proveThenVerify_cases hA c with ⟨-, h⟩ | ⟨w, s, -, h⟩
   · rw [h]
     exact Snark.duplexVm_verifierComp leanVmSeeding (c.program, c.input) _ _
@@ -161,7 +164,7 @@ private theorem isTotalQueryBound_proveThenVerify (hA : SpecOnChoices A)
 
 /-- The prover then the verifier make at most `completenessPermCalls` permutation calls. -/
 private theorem isWeightBound_proveThenVerify (hA : SpecOnChoices A) (c : CompletenessChoice) :
-    Common.QueryCostAtMost (proveThenVerify A c) Snark.Rpm.hashBlocks
+    Common.QueryCostAtMost (proveThenVerify A c) Snark.RpmVcv.hashBlocks
       (completenessPermCalls (2 ^ 35)) := by
   have hres := Prover.resources_leanVmProgram c.program (publicInputDigest c.input)
   have hW := widthsLE_leanVmProgram (bytecodeWords c.program) (publicInputDigest c.input)
@@ -169,9 +172,9 @@ private theorem isWeightBound_proveThenVerify (hA : SpecOnChoices A) (c : Comple
   rcases proveThenVerify_cases hA c with ⟨-, h⟩ | ⟨w, s, hw, h⟩
   · have hN := isTotalQueryBound_proveThenVerify hA c
     rw [h] at hN ⊢
-    refine Snark.Rpm.isWeightBound_of_isTotalQueryBound Snark.Rpm.hashBlocks (2 ^ 30) hN ?_
+    refine Snark.RpmVcv.isWeightBound_of_isTotalQueryBound Snark.RpmVcv.hashBlocks (2 ^ 30) hN ?_
     exact (allQueriesSatisfy_bind (Snark.allQ_seedRun_toSeed leanVmSeeding_valid _) fun seed ↦
-      Snark.Rpm.allQ_runProof _ seed _ hW).mono fun _ h ↦ Snark.Rpm.hashBlocks_le_of_short h
+      Snark.RpmVcv.allQ_runProof _ seed _ hW hres.cost).mono fun _ h ↦ Snark.RpmVcv.hashBlocks_le_of_short h
   · rw [h, ← Prover.fsCompletenessCalls_leanVm]
     exact Snark.isWeightBound_honestVerifier leanVmSeeding_valid (c.program, c.input) hres.cost hW
       _ (fun chal ↦ (wins_of_honestFor hw chal).2) _
@@ -183,7 +186,7 @@ private theorem isWeightBound_proveThenVerify (hA : SpecOnChoices A) (c : Comple
 theorem completenessErrors_le (Q : ℕ) :
     ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * Snark.Rom.missK 27 ^ (2 ^ 35) +
         Snark.rpmError (Q + completenessPermCalls (2 ^ 35)) ≤
-      completenessBound Q := by
+      completenessBoundVcv Q := by
   have hq : completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by norm_num [completenessQueries]
   have hp : completenessPermCalls (2 ^ 35) ≤ 2 ^ 82 := by
     norm_num [completenessPermCalls, completenessQueries]
@@ -191,7 +194,7 @@ theorem completenessErrors_le (Q : ℕ) :
     exact_mod_cast Nat.add_le_add_left hq Q
   have hp' : ((Q + completenessPermCalls (2 ^ 35) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast Nat.add_le_add_left hp Q
-  rw [completenessBound, Snark.rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
+  rw [completenessBoundVcv, Snark.rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
     mul_comm _ (_ ^ 2)]
   exact add_le_add (mul_le_mul' hq' missK_pow_le)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
@@ -199,16 +202,16 @@ theorem completenessErrors_le (Q : ℕ) :
 /-- **Adaptive completeness for a prover that is the specification on every choice**: an
 adversary of at most `Q` queries to `π` and `π⁻¹` chooses; the choice is in scope and yet the
 verifier rejects the prover's proof, or the prover makes none, with probability at most
-`completenessBound Q`. -/
-theorem adaptiveCompleteness_of_spec (hA : SpecOnChoices A) (B : CompletenessAdversary) {Q : ℕ}
+`completenessBoundVcv Q`. -/
+theorem adaptiveCompleteness_of_spec (hA : SpecOnChoices A) (B : CompletenessAdversaryVcv) {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
-    Pr{let outcome ← Prod.fst <$> Snark.Rpm.runAdversaryThen B (proveThenVerify A)}[
-        outcome.1.Valid ∧ outcome.2 = false] ≤ completenessBound Q := by
+    Pr{let outcome ← Prod.fst <$> Snark.RpmVcv.runAdversaryThen B (proveThenVerify A)}[
+        outcome.1.Valid ∧ outcome.2 = false] ≤ completenessBoundVcv Q := by
   -- the statement's event
   let E : CompletenessChoice × Bool → Prop := fun z ↦ z.1.Valid ∧ z.2 = false
   rw [prEvent_map]
-  obtain ⟨A₀, hA₀, h1⟩ := Snark.Rpm.rpmRun_le_det hB (proveThenVerify A) E
-  obtain ⟨A', hA', h2⟩ := Snark.Rpm.detRun_le_rom A₀ (proveThenVerify A)
+  obtain ⟨A₀, hA₀, h1⟩ := Snark.RpmVcv.rpmRun_le_det hB (proveThenVerify A) E
+  obtain ⟨A', hA', h2⟩ := Snark.RpmVcv.detRun_le_rom A₀ (proveThenVerify A)
     (duplexVm_proveThenVerify hA) hA₀ (isWeightBound_proveThenVerify hA) E
   have hE : (fun w : (CompletenessChoice × Bool) × KeccakCalls.QueryCache ↦ E w.1) =
       fun w ↦ w.1.1.Valid ∧ w.1.2 = false :=
@@ -221,9 +224,9 @@ theorem adaptiveCompleteness_of_spec (hA : SpecOnChoices A) (B : CompletenessAdv
       rw [h, simulateQ_bind] at hrej
       obtain ⟨π, hπ, hrej⟩ := Option.bind_eq_some_iff.mp hrej
       exact one_le_powPot_at hw (by norm_num) (by norm_num) hπ hrej
-  rw [← hE, ← prEvent_map, ← Snark.Rpm.romStep_eq] at h3
+  rw [← hE, ← prEvent_map, ← Snark.RpmVcv.romStep_eq] at h3
   exact h1.trans (h2.trans ((add_le_add h3 le_rfl).trans (completenessErrors_le Q)))
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

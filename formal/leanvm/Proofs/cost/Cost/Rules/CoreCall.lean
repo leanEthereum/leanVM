@@ -1,7 +1,12 @@
 module
 
-public import Cost.Rules.Kit
+import Cost.Rules.Kit
 import Cost.Code.Call
+public import Cost.Runs
+import Cost.Code.Data
+import Cost.Repr
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Core rules: calls, closures applied, bodies

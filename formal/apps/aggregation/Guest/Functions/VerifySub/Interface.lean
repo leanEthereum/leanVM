@@ -6,23 +6,10 @@
 
 module
 
-import Guest.Functions.Tables.Interface
-import Guest.Functions.Placement.Interface
-import Guest.Functions.KeccakGkr.Interface
-import Guest.Functions.Ring.Interface
-import Guest.Functions.Bits.Meaning
-import Guest.Statement.LeanVmGuest
-import LeanXmss.Scheme
-public import Sphincs.Statement.LeanSphincs
-public import LeanXmss.Statement.LeanXmss
-import LeanDa.Scheme
-public import Spec.Common.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import Guest.Functions.Common.Basic
-public import Guest.CoreData
-public import Guest.Statement.LeanVmGuestBatching
-import Zkvm.Facts.Verifier
+import Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import Guest.Data.Consts
 
 /-!
 # `verify_sub`: the interface
@@ -31,33 +18,34 @@ import Zkvm.Facts.Verifier
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
 `keccak_cells(…, final=0)`, the announced sizes (`readAnnouncedSizes`), the stack's root
 (`commitStack`), the bus challenges and GKR (`verify_bus_gkr`), the bus leaves, the table
-sumcheck and the public input (`verify_tables`), the Keccak reduction (`verify_keccak`), the
-ring switch (`ring_switch_target`, `c_table`), the batching challenge, the placement
+sumcheck and the public input (`verify_tables`), the `KECCAK` table's claims (`keccak_claims`), the
+Keccak reduction (`verify_keccak`), the ring switch (`ring_switch_target`, `c_table`), the batching
+challenge, the placement
 (`certify_placement`), the stacked opening (`open_stacked__L{j}`) and its terminal
 (`check_opening_terminal`); it stores the claim on the bytecode the run leaves at `defer_out`
 (`Protocol.Verifier.BytecodeClaim.toWords`: the bus point's `BYTECODE_LOG = 19` row coordinates, the four bus challenges,
 the value).
 
 * `bytecodeVars`: the deferred claim's point has `23` coordinates;
-* `VerifySubPre`: `g_squares` holds the exponent table and its window section (`ExpTables`,
-  `ExpWinTab`).
+* `VerifySubPre`: `g_squares` holds the exponent table, its window section and its split tables
+  (`ExpTables`, `ExpWinTab`, `ExpSplitTab`).
 -/
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-  Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions Common.Parameters
+open Common.KeccakHash
 
 @[expose] public section
 
 /-- `BYTECODE_VARS`: the deferred claim's point has `23` coordinates. -/
-abbrev bytecodeVars : ℕ := 23
+abbrev bytecodeVars : ℕ := guest_const% BYTECODE_VARS
 
 /-- What `verify_sub`'s callers establish: the exponent table at `g_squares` with its window
-section (`exponent_tables`, the function level's `ExpTables` and `ExpWinTab`). -/
+section and its split tables (`exponent_tables`, the function level's `ExpTables`, `ExpWinTab` and
+`ExpSplitTab`). -/
 def VerifySubPre (rd : Reader) : List E → Prop
-  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq
+  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq ∧ ExpSplitTab rd sq
   | _ => False
 
 end

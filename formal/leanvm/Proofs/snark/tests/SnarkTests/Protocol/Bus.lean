@@ -8,11 +8,17 @@ import CompPoly.Multivariate.Operations
 import Mathlib.Algebra.MvPolynomial.CommRing
 import Snark.M3.BusSecurity
 
--- tests/SnarkTests/Protocol/Bus.lean
-section
+/-!
+# Tests: the bus phase
+
+The parts, in order:
+
+* Bus phase tests
+* Bus phase knowledge-soundness tests
+-/
 
 /-!
-# Bus phase tests
+## Bus phase tests
 
 On an instance built for the bus (`busToy`): one table of height 2 with a value column `a` and a
 count column `c`, one constraint (`a` is Boolean), one push flush `(0, a, c, 0, …)`, its slot 0 the
@@ -53,7 +59,7 @@ namespace SnarkTests.Bus
 open Common.Parameters Iop Snark Snark.Bus M3.Generic CompPoly CPoly CMlPolynomialEval OracleComp
   OracleSpec
 
-/-! ## The instance -/
+/-! ### The instance -/
 
 /-- One table of height two and width two. -/
 abbrev shape : Shape := ⟨1, fun _ ↦ 1, fun _ ↦ 2⟩
@@ -130,7 +136,7 @@ abbrev busToy : OracleInstance where
   cols := layout.read
   aux := Staged.trivial _ _
 
-/-! ## Sizes and side conditions -/
+/-! ### Sizes and side conditions -/
 
 #guard busToy.μBus = 2
 #guard busToy.busClaims = 1
@@ -161,7 +167,7 @@ theorem conditions : Conditions busToy where
       simp [SnarkTests.Bus.flush]
     · simp at hf
 
-/-! ## The tie order -/
+/-! ### The tie order -/
 
 /-- The kind of a block, for the guards. -/
 def kind {I : OracleInstance} : Source I → String
@@ -175,7 +181,7 @@ def kind {I : OracleInstance} : Source I → String
 #guard (sorted busToy 1).map kind = ["boundary", "boundary"]
 #guard (sorted busToy 2).map kind = ["count"]
 
-/-! ## The honest stack -/
+/-! ### The honest stack -/
 
 /-- `a = [1, 1]`, `c = [x, x + 1]`. -/
 def honest : Column 2 := ⟨#v[1, 1, K.ofBits 2, K.ofBits 3]⟩
@@ -204,14 +210,14 @@ def oracles (q : Column 2) : ∀ i, TheOracle busToy i := fun _ ↦ q
 -- The honest roots pass the check.
 #guard decide ((rootsHonest busToy ((((), (α, β)), oracles honest), ())).2 ≠ 0)
 
-/-! ## The leaves at a point -/
+/-! ### The leaves at a point -/
 
 #guard ∀ k : Fin 3, evalMle (sideLeaves busToy k α β honest) ζ =
   (∑ b, (blocks busToy k).selectorWeight (conditions.fits k) b ζ *
     (src busToy k b).leafEval α β honest ((blocks busToy k).lowPoint (conditions.fits k) b ζ)) +
   (1 + ∑ b, (blocks busToy k).selectorWeight (conditions.fits k) b ζ)
 
-/-! ## The last step -/
+/-! ### The last step -/
 
 /-- The leaf claims, true at `ζ`. -/
 def v (k : Fin 3) : E := evalMle (sideLeaves busToy k α β honest) ζ
@@ -238,7 +244,7 @@ def out : BusOut busToy := busOut conditions last (honestValues conditions hones
 -- none (its blocks are boundary blocks), the count side's one.
 #guard ∀ j, (out.forms 0 j).length = 17 ∧ (out.forms 1 j).length = 0 ∧ (out.forms 2 j).length = 1
 
-/-! ## The zero-count mutation: the check `R_c ≠ 0` is load-bearing -/
+/-! ### The zero-count mutation: the check `R_c ≠ 0` is load-bearing -/
 
 /-- A count cell `0`. -/
 def zeroCount : Column 2 := ⟨#v[1, 1, K.ofBits 2, 0]⟩
@@ -281,7 +287,7 @@ theorem roots_unchecked_escape {I : OracleInstance} (h : Conditions I) (s : I.St
       Multiset.coe_eq_coe.mpr hb]
   · rfl
 
-/-! ## The pad -/
+/-! ### The pad -/
 
 -- The count side padded with `0` has product `0`: the honest roots would fail the check.
 #guard (∏ x : Fin (2 ^ busToy.μBus),
@@ -313,13 +319,8 @@ def e1 : E := 1
 
 end SnarkTests.Bus
 
-end
-
--- tests/SnarkTests/Protocol/BusSecurity.lean
-section
-
 /-!
-# Bus phase knowledge-soundness tests
+## Bus phase knowledge-soundness tests
 
 * **The challenges' bound rests on the products.** A stack whose only failing clause is the
   balance (`a = [1, 0]`: the push tuple `(0, x + 1)` is pulled as `(1, x + 1)`) has different
@@ -345,7 +346,7 @@ open Common.Parameters Iop Snark Snark.Bus M3.Generic SnarkTests.Bus CompPoly CP
   CMlPolynomialEval
 open scoped NNReal
 
-/-! ## The challenges' bound rests on the products -/
+/-! ### The challenges' bound rests on the products -/
 
 /-- `a = [1, 0]`: Boolean, counts nonzero, but unbalanced. -/
 def unbalanced : Column 2 := ⟨#v[1, 0, K.ofBits 2, K.ofBits 3]⟩
@@ -361,7 +362,7 @@ def pullUnbalanced : CMlPolynomialEval E busToy.μBus := pullLeaves busToy α β
 #guard (∏ x : Fin (2 ^ busToy.μBus), pushUnbalanced[x]) ≠
   ∏ x : Fin (2 ^ busToy.μBus), pullUnbalanced[x]
 
-/-! ## Padding rows under the linear fingerprint (Proposition `prop:pad`) -/
+/-! ### Padding rows under the linear fingerprint (Proposition `prop:pad`) -/
 
 /-- The all-ones tuple. -/
 def onesTuple : Vector K 16 := Vector.replicate 16 1
@@ -510,5 +511,3 @@ example (s : withSep.Stmt) (o : ∀ i, TheOracle withSep i)
   ∏ x : Fin (2 ^ withSep.μBus), (pullLeaves withSep α β collide)[x]
 
 end SnarkTests.BusSecurity
-
-end

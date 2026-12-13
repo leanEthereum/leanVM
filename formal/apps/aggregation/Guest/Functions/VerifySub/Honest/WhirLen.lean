@@ -7,9 +7,10 @@
 
 module
 
-public import Guest.Functions.VerifySub.Honest.KidsB
-public import Zkvm.Verifier.DeferredShape
-public import Pcs.Verifier.WhirTarget
+import Pcs.Verifier.WhirTarget
+public import Guest.Functions.VerifySub.Honest.Kids
+public import Zkvm.Verifier.Deferred
+import Guest.Functions.VerifySub.RunId
 
 /-!
 # The opening
@@ -22,7 +23,7 @@ level a variable (`ladder_sum_lt`). `ChildSegs.w_point_length`: the honest openi
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Functions LeanVM.Parameters Common.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Functions Common Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
   Pcs.Verifier Common Common.KeccakHash Common.Transcript
@@ -140,11 +141,11 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : Functions.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
-  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF1600 e)
+  exact hp a (returns_of_runId e)
 
 namespace ChildSegs
 

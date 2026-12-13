@@ -7,9 +7,10 @@
 module
 
 public import Guest.Functions.Whir.CHonCall
-public import Guest.Functions.Whir.CHonLvP
-public import Guest.Functions.Whir.CHonMemLv
-public import Guest.Functions.FiatShamir.Templates
+import Guest.Functions.Whir.CHonMemLv
+import Guest.Functions.FiatShamir.Templates
+public import Guest.Functions.Whir.CHonStatic
+public import Guest.Functions.Whir.CHonBuf
 
 /-!
 # A non-final level's calls, honestly
@@ -24,31 +25,24 @@ The pieces: the cursor's words of the level (`segR`, `segF`), the buffers' fixed
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions Common
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions Common
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters Common.Transcript
 
 @[expose] public section
 
-theorem rdCell_one (S : KeccakState) : rdCell S 1 = cellsOfState S false 1 := rfl
-
 /-- **A grind's lane** from its proof of work. -/
 theorem grind_lane {s : Fs} {bits : ℕ} (hb : bits ≠ 0) {n : E}
     (h : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
-    ((cellsOfState (s.nonceState n) false 1).limb 0).lane.toNat % 2 ^ bits = 0 :=
+    ((powCell (s.nonceState n)).limb 0).lane.toNat % 2 ^ bits = 0 :=
   (grindOk_iff hb n).mp (Or.inr h)
-
-theorem roundsTr_length : ∀ (n : ℕ) (fs : List E) (cl : E) (xs : List E), fs.length = 5 →
-    (roundsTr n fs cl xs).1.length = 5
-  | 0, _, _, _, h => h
-  | n + 1, _, _, _, _ => roundsTr_length n _ _ _ (roundRets_take_length _ _ _ _)
 
 /-! ## The cursor's words -/
 
 section Cursor
 
-variable {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} {xs ys : List E}
+variable {rd : K → Option E} {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} {xs ys : List E}
 
 /-- The words `ys`, a suffix of the cursor's, from their offset. -/
 theorem readsAt_suffix (h : ReadsAt rd cur xs) (hs : ys <:+ xs) :
@@ -82,12 +76,12 @@ theorem own_length {j : ℕ} (hj : j < (osSizesL h.c).length) :
   rw [h.own_getD hj, ownAt, fitTo_length]
 
 /-- **A buffer's words are fixed.** -/
-theorem fixedAt_own {j o m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_own {j o m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQposA)
     (hom : o + m ≤ (osSizesL h.c).getD j 0) :
     FixedAt h.c b h.own cur tabs xs (osPtrA h.c b j * gen ^ o) m :=
   fixedAt_buf hj hne (by rw [h.own_length hj]; exact hom)
 
-theorem fixedAt_own0 {j m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_own0 {j m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQposA)
     (hom : m ≤ (osSizesL h.c).getD j 0) :
     FixedAt h.c b h.own cur tabs xs (osPtrA h.c b j) m := by
   have := h.fixedAt_own (b := b) (cur := cur) (tabs := tabs) (xs := xs) (o := 0) (m := m) hj hne (by omega)
@@ -117,11 +111,8 @@ theorem foldsEnd_le (hS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) 
 /-- Sample `j` of level `l`'s positions. -/
 def word (l j : ℕ) : E := (h.L l).word h.logN j
 
-/-- `λ⁻¹` the queries of level `l` take, `0` at the final level. -/
-def lamInv (l : ℕ) : E := if l = h.c.yrLevel then 0 else h.li l
-
-/-- The carried capacity before level `l`, the closing rounds' after the levels. -/
-def capAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).cap else (h.Lf.F3 h.logN).cap
+/-- The sponge's state before level `l`, the closing rounds' after the levels. -/
+def SAt (l : ℕ) : KeccakState := if l ≤ h.c.yrLevel then (h.L l).S else (h.Lf.F3 h.logN).state
 
 /-- The guest's claim before level `l`, after the final level's folds after the levels. -/
 def claimAt (l : ℕ) : E := if l ≤ h.c.yrLevel then h.gclAt l else h.cl1F

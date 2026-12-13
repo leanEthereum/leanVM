@@ -6,7 +6,10 @@
 
 module
 
-public import Guest.Bridge.Cells
+import Guest.Bridge.Cells
+public import Isa.Execute.CompleteHint
+public import Guest.Exact.Defs
+public import Guest.Bridge.Defs
 
 /-!
 # The computed hints' cells, exposed

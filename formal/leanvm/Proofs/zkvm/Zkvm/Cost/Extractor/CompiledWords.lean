@@ -6,6 +6,7 @@ public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+import Cost.Compiler
 
 /-!
 # The fast extractor compiled: the committed words

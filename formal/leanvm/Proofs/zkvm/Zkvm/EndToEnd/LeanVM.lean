@@ -22,18 +22,17 @@ public import Mathlib.Tactic
 The statements are in leanVM's trees: the ISA, the extractor and the main theorem in `leanvm/Security/`
 (`Security/LeanVm.lean`), the verifier and the commitment scheme's verifier programs in `leanvm/Spec/`,
 the commitment scheme's security in `leanvm/Theory/Pcs/`; they import no proof.
-Completeness is an instance of the generic Fiat-Shamir transform's (`Zkvm/Prover/Complete.lean`), its bound the random-oracle error and the random-permutation transfer's (`Zkvm/EndToEnd/LeanVMRpm.lean`), and knowledge soundness is an instance of the
-generic Fiat-Shamir theorem (`Zkvm/EndToEnd/Instance.lean`), its numbers in
+Completeness is an instance of the generic Fiat-Shamir transform's (`Zkvm/Prover/Complete.lean`), its bound the random-oracle error and the random-permutation transfer's (`Zkvm/EndToEnd/LeanVMRpm.lean`), and knowledge soundness is the agreement-set extractor's
+(`Zkvm/EndToEnd/LeanVMSoundAS.lean` in the two-oracle model, `Zkvm/EndToEnd/LeanVMRpmAS.lean` in the
+random-permutation model), its numbers in `Zkvm.EndToEnd.LeanVMSoundAS` and
 `Zkvm.EndToEnd.ErrorBounds`.
 
 **The completeness error**: the statement's `completenessError fuel` is the random-oracle theorem's (`completenessError_eq`), below `2^-257` at a fuel of `2^35` nonces per proof of work (`completenessError_le`).
 
 **Scope and trust.**
 
-* A proof is the Rust verifier's `Proof`: the scalar stream and one full Merkle path per query,
-  with its position, grouped in phases (`Spec/Common/Verifier/Transcript.lean`). Its wire encoding, which
-  prunes the paths, is the statement's `Proof.fromBytes` / `Proof.toBytes`, proved to invert each
-  other in `Zkvm/Wire/`.
+* A proof is bytes, read at both ends as `Spec/Common/Verifier/Transcript.lean` gives: what the
+  sponge absorbs from the front, the pruned Merkle openings from the back.
 * That `verifier` is the Rust verifier is test evidence: it accepts the Rust prover's proofs,
   and on mutated proofs it gives the Rust verifier's verdict every time
   (`scripts/fuzz-verifier.py`).
@@ -50,7 +49,7 @@ open scoped ENNReal
 /-! ## The completeness error -/
 
 /-- The statement's completeness error is the random-oracle theorem's,
-`(13710 + 54825 · (2^29 + 2·fuel + 2)) · (1 - 2^-27 · (1 - 2^-64))^fuel`. -/
+`(13778 + 55097 · (2^29 + 2·fuel + 2)) · (1 - 2^-27 · (1 - 2^-64))^fuel`. -/
 theorem completenessError_eq (fuel : ℕ) :
     completenessError fuel = Complete.completenessError fuel :=
   Complete.completenessError_eq fuel

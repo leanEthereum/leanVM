@@ -7,10 +7,14 @@
 
 module
 
-public import Guest.Functions.Da.Interface
 import Guest.Functions.Da.CellLink
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify_cell»
+import Guest.Data.ValNames.da_verify_cell
+public import Guest.Functions.Common.Basic
+public import Guest.Pack.P7.Core
+public import LeanDa.Statement.LeanDa
+import Guest.CoreRef
+public import Guest.Functions.Da.Interface
 
 /-!
 # `da_verify_cell`, completely
@@ -23,7 +27,7 @@ the symbols (`da_verify_cell_complete_vals`).
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref Common.Parameters
-open Common.KeccakHash LeanVM.Guest.Functions.Digest
+open Common.KeccakHash
 
 @[expose] public section
 
@@ -38,14 +42,8 @@ private theorem check_bwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
     {C : CallRel} {rd : Reader} {ρ : X → E} {kret : List E → Prop}
     (hsat : Cmd.SatList rd ρ r.body) (hret : kret (r.rets.map (Tm.eval ρ))) :
     f.params.map (m.sig ρ) = r.params.map ρ ∧ (∀ p ∈ pos, m.sig ρ (.n p.1) = ρ p.2) ∧
-      Stmt.HoldsList C rd (m.sig ρ) f.body False kret := by
-  unfold Map.check at h
-  rw [Bool.and_eq_true] at h
-  split at h
-  · rw [Bool.and_eq_true] at h
-    exact Map.pieces_bwd_at (Kc := 0) (P := [f.body]) (Q := [r.body]) (Tm.eqbs_sound h.2.1)
-      (by simp) (by simp) h.2.2 hpos hsat hret
-  · exact absurd h.2 (by simp)
+      Stmt.HoldsList C rd (m.sig ρ) f.body False kret :=
+  Map.check_bwd_at h hpos hsat hret
 
 /-- **`da_verify_cell` is complete, its hinted symbols exposed**: a valuation of its parameter `lv`
 holding the symbols at `.n 1 ..= .n 128`, on which its body holds under every call relation,

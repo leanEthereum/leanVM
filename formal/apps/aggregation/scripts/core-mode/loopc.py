@@ -22,8 +22,9 @@ def idx(G, np, i):
         if i[1] >= 2 ** 62:
             raise No('bound')
         return I.num(i[1])
-    if i[0] == 'ex' and i[1][0] == 'fr' and i[2] == 0 and par_cell(G, np, i[1][1]):
-        return I.base(i[1][1] - 2)
+    if i[0] == 'ex' and i[1][0] == 'fr' and i[2] < 2 ** 28 and par_cell(G, np, i[1][1]):
+        # (`CoreMode.idxO`: the parameter's word times `g^c`)
+        return I.shift(I.base(i[1][1] - 2), i[2])
     raise No('bound')
 
 
@@ -44,11 +45,16 @@ def exp_cells(G):
 
 
 def idx_kx(G, ps, i):
-    """`CoreMode.idxKX`: `idx_k`, or an entry run's bound cell's exponent among `ps`."""
+    """`CoreMode.idxKX`: `idx_k`, or an entry run's bound cell's exponent among `ps`, with no offset."""
     if idx_k(G, i):
         return True
     return (i[0] == 'ex' and i[1][0] == 'fr' and i[2] == 0 and i[1][1] in exp_cells(G) and i[1][1] in ps and
             i[1][1] in G['entry'] and i[1][1] < 2 ** 28)
+
+
+def idx_ko(G, ps, i):
+    """`CoreMode.idxKO`: `idx_kx`, or a bound with an offset (its exponent by a residual, `CoreMode.offRes`)."""
+    return idx_kx(G, ps, i) or (i[0] == 'ex' and i[2] != 0)
 
 
 def run_h(r, np, gl):
@@ -74,14 +80,15 @@ def run_h(r, np, gl):
     return (I.mk(((callc.gslot(gl[dd][0], np), 1),), k + d), S, I.num(lo[1]), h)
 
 
-def run(G, np, r, ps=None, gl=None):
-    """`CoreMode.rngT`, its bounds `rngKX` (with the cells `ps`, if given), constant bounds `rngC`'s normal form;
-    with links `gl`, `rngTG`: a run over a linked caller's cell first (`run_h`)."""
+def run(G, np, r, ps=None, gl=None, off=False):
+    """`CoreMode.rngT`, its bounds `rngKX` (with the cells `ps`, if given; `rngKO` with `off`, an entry run's),
+    constant bounds `rngC`'s normal form; with links `gl`, `rngTG`: a run over a linked caller's cell first
+    (`run_h`)."""
     h = run_h(r, np, gl)
     if h is not None:
         return h
     q, lo, hi, S, d = r
-    ok = (lambda i: idx_k(G, i)) if ps is None else (lambda i: idx_kx(G, ps, i))
+    ok = (lambda i: idx_k(G, i)) if ps is None else (lambda i: (idx_ko if off else idx_kx)(G, ps, i))
     if not (ok(lo) and ok(hi)):
         raise No('run bound')
     R = (I.shift(mono(G, np, q), d), S, idx(G, np, lo), idx(G, np, hi))
@@ -110,13 +117,16 @@ def own_sig(G, np, ps=None, gl=None):
     lo, hi = G['term'][0]
     if lo != ('ex', ('fr', 2), 0) or not par_cell(G, np, 2):
         raise No('counter')
+    if hi[0] == 'ex' and hi[2] != 0:
+        # (`CoreMode.sigOkLP`: the termination fact's bounds with no offset)
+        raise No('bound offset')
     ei = idx(G, np, hi)
     h = I.Sig(np)
     h.term = [(I.base(0), ei)]
     h.ctr, h.bnd = 0, (('num', ei[1]) if not ei[0] else 1)
     h.pre = [mono(G, np, m) for m in G['pre']]
     post_ps = None if ps is None else exp_cells(G)
-    h.preR = [run(G, np, r, ps, gl) for r in G['preR']] + (addr_runs(np, gl) if gl else [])
+    h.preR = [run(G, np, r, ps, gl, off=ps is not None) for r in G['preR']] + (addr_runs(np, gl) if gl else [])
     if gl:
         # the caller's cells linked to ghosts (`CoreMode.loopGl`) or to parameters the tail call passes on (`sigOkLP`),
         # the caller's frame address the last ghost; each cell a run's base or upper bound (`dsIn`)

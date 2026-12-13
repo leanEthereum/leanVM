@@ -280,8 +280,15 @@ def Balanced : Prop := (tuples cols .push).Perm (tuples cols .pull)
 def CountsNonzero : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j → (cols ⟨j, i⟩).values.get x ≠ 0
 
-/-- Every padding row holds its table's public padding row. -/
-def PaddingHonest : Prop := ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val → row cols j x = I.padRow j
+/-- Every padding row agrees with its table's public padding row where the bus reads it: its count
+cells are the padding row's, and each of its flushes' tuples is the padding row's (§8.3). Another
+cell need not be (a derived column's, an index read off the row number there); what an honest
+prover commits, and what completeness, not soundness, needs. -/
+def PaddingHonest : Prop :=
+  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val →
+    (∀ c ∈ I.counts j, row cols j x c = I.padRow j c) ∧
+    ∀ f : Fin (I.flushes j).length,
+      (I.flushes j)[f].2.map (·.eval (row cols j x)) = (I.flushes j)[f].2.map (·.eval (I.padRow j))
 
 /-- Cells `0` and `1` of every column the statement fixes hold their values. -/
 def PublicLinesHold (input : I.Stmt) : Prop :=

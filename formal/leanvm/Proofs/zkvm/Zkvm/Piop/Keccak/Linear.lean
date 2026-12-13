@@ -9,11 +9,16 @@ module
 
 public import Zkvm.Piop.Keccak.Bits
 import Common.FieldBits
-public import Mathlib.Algebra.CharP.Two
+public import Common.FieldLaws
+import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic.Ring
 import Iop.ToMathlib.Finset
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Linarith
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 /-!
 # The linear map over `E` and its transpose

@@ -9,9 +9,13 @@ module
 
 public import Guest.Functions.Bits.MeaningP
 import Guest.Functions.Common.Vc
-public import Guest.Pack.P41.Core
+public import Guest.Pack.P9.Core
 import Guest.Value.FieldBits
 public import Guest.Data.NameStrings
+public import Guest.CoreFind
+import Guest.Vc
+import Guest.Value.Bits
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `g_power_of_word`

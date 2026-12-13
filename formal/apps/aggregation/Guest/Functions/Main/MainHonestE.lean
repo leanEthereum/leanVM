@@ -8,10 +8,11 @@
 module
 
 public import Guest.Functions.Main.MainHonestBudgetBR
-public import Guest.CompletenessBounds.BoundedE
-public import Guest.Exact.Kids
-public import Guest.Exact.FreeMain
+import Guest.CompletenessBounds.BoundedE
+import Guest.Exact.Kids
+import Guest.Exact.FreeMain
 public import Guest.Data.NameStrings
+import Guest.Functions.Main.RelAtInE
 
 /-!
 # `main` on an honest run, every node exact
@@ -26,7 +27,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.KeccakHash Common.Parameters
@@ -102,24 +103,17 @@ structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] ++ lxTagWords) (Returns []) p.withExact.P2
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW]) (Returns []) p.withExact.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns [])
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
-        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
-        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
-        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.withExact.P5 b.B5
+      ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
 
 variable {fs cert fp iv s w}
 
@@ -146,13 +140,12 @@ variable {bytecode : List K}
 and route S ones exact for free. -/
 theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
-    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
+    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
-    MainGoalsTBR fs cert fp iv s w SB SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
+    MainGoalsTBR fs cert fp iv s w SB SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
       (mainBsH fs SB SK Bv s w) := by
-  have hg : MainStaticGoalsB fs cert fp iv s w SB SK := mainStaticGoalsB_of hbl hr hl hxc hsc hS.main
+  have hg : MainStaticGoalsB fs cert fp iv s w SB SK := mainStaticGoalsB_of hbl hr hl hS.main
   exact ⟨hR.clx, hR.cls,
     fun hn => (((hg.l1 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l1 hn rd hl hL t rets htn hv).andEvery
       (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
@@ -166,9 +159,8 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
 satisfying `(mainPredsHP …).withExact`. -/
 theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
-    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
+    (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
     ∃ (n : ℕ) (L : Functions.Main.Layout), n ≤ Bmain fs SB SK Bv fp iv s w ∧
       Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
@@ -179,9 +171,9 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
         RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
           (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (hm fs fp iv s w) ∧
             KidsT (mCalls σ (hm fs fp iv s w))
-              ((fun _ => True) :: mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bv Pvs s w q).withExact rd) ks ∧
+              ((fun _ => True) :: mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
-  main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hxc hsc hS hPS hR)
+  main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hS hPS hR)
 
 end
 end LeanVM.Guest.Functions.Main

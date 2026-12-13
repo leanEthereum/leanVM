@@ -1,12 +1,19 @@
 module
 
-public import Cost.Compiler.Lemmas
+public import Cost.Compiler.Lemmas  -- shake: keep
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
 public meta import Lean.Meta.Match.MatcherApp.Basic
 public meta import Lean.Meta.Constructions.SparseCasesOn
 public meta import Lean.Meta.Tactic.Simp.Main
 public meta import Cost.Rules.Data
+public import Mathlib.Tactic.Attr.Core
+public import Lean.MetavarContext
+import Cost.Rules.CoreDict
+import Cost.Rules.Arrays
+import Cost.Rules.Words
+import Cost.Rules.Nat
+import Common.Field
 
 /-!
 # The compiler's tables and context
@@ -55,11 +62,12 @@ def rules : List (Name × Name) := [
   (``List.toArray, ``Rule.listToArray), (``Array.getD, ``Rule.arrGetD),
   (``GetElem?.getElem?, ``Rule.arrGetElem?), (``GetElem.getElem, ``Rule.arrGetElem),
   (``GetElem.getElem, ``Rule.vecGetElem), (``Vector.get, ``Rule.vecGet),
-  (``Vector.toArray, ``Rule.vecToArray), (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb0),
-  (``CompPoly.Extension.Ext.coeff, ``Rule.eLimb1),
+  (``Vector.toArray, ``Rule.vecToArray), (``Common.Parameters.E.limb, ``Rule.eLimb0),
+  (``Common.Parameters.E.limb, ``Rule.eLimb1),
   (``Common.Parameters.E.ofLimbs, ``Rule.eOfLimbs), (``Decidable.decide, ``Rule.u8Lt),
   (``Common.Parameters.K.ofLane, ``Rule.kOfLane), (``UInt8.toNat, ``Rule.uint8ToNat),
-  (``UInt64.ofNat, ``Rule.uint64OfNat), (``HShiftLeft.hShiftLeft, ``Rule.natShiftLeft),
+  (``UInt64.ofNat, ``Rule.uint64OfNat), (``UInt8.ofNat, ``Rule.uint8OfNat),
+  (``HShiftLeft.hShiftLeft, ``Rule.natShiftLeft),
   (``Vector.toList, ``Rule.vecToList), (``Vector.mk, ``Rule.vecMk),
   (``Subtype.val, ``Rule.subtypeVal), (``Subtype.mk, ``Rule.subtypeMk),
   (``Array.mk, ``Rule.arrayMk), (``Fin.val, ``Rule.finVal), (``Fin.mk, ``Rule.finMk),
@@ -83,10 +91,11 @@ def rewrites : List (Name × Name) := [
   (``Array.zipWith, ``Rewrite.arrayZipWith), (``HPow.hPow, ``Rewrite.natTwoPow),
   (``HPow.hPow, ``Rewrite.pow_eq_powSq), (``Decidable.decide, ``Rewrite.decideEqList),
   (``ite, ``Rewrite.iteApp), (``Nat.succ, ``Rewrite.natSucc),
-  (``CompPoly.Extension.Ext.coeff, ``Rewrite.eLimbVar), (``dite, ``Rewrite.diteApp),
+  (``Common.Parameters.E.limb, ``Rewrite.eLimbVar), (``dite, ``Rewrite.diteApp),
   (``Decidable.decide, ``Rewrite.decideEqArray), (``Decidable.decide, ``Rewrite.decideEqE),
   (``Decidable.decide, ``Rewrite.decideEqSubtype), (``Decidable.decide, ``Rewrite.decideForallFin),
-  (``Decidable.decide, ``Rewrite.decideEqFin), (``Decidable.decide, ``Rewrite.decideBAll),
+  (``Decidable.decide, ``Rewrite.decideEqFin), (``Decidable.decide, ``Rewrite.decideEqSomeNat),
+  (``Decidable.decide, ``Rewrite.decideBAll),
   (``Decidable.decide, ``Rewrite.decideMemList), (``Common.Parameters.K.ofBits, ``Rewrite.kOfBits),
   (``HAdd.hAdd, ``Rewrite.eAdd), (``HMul.hMul, ``Rewrite.eMul), (``OfNat.ofNat, ``Rewrite.eZero),
   (``OfNat.ofNat, ``Rewrite.eOne), (``Array.ofFn, ``Rewrite.arrOfFn),
@@ -127,6 +136,12 @@ initialize ruleExt : SimplePersistentEnvExtension (Name × Name) (List (Name × 
   registerSimplePersistentEnvExtension {
     addEntryFn := fun l e ↦ l ++ [e]
     addImportedFn := fun as ↦ as.foldl (fun l a ↦ l ++ a.toList) [] }
+
+/-- Constants registered by `ram_outline`: compiled to functions of their own whatever their size. -/
+initialize outlineExt : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n ↦ s.insert n
+    addImportedFn := fun as ↦ as.foldl (fun s a ↦ a.foldl (fun s n ↦ s.insert n) s) {} }
 
 /-- All rules present in the environment: `rules`, then those `ram_rule` registered. -/
 def allRules : MetaM (List (Name × Name)) := do

@@ -7,7 +7,7 @@
 module
 
 public import Guest.Bridge.Track
-public import Guest.Logic
+import Isa.Semantics.Lemmas
 
 /-!
 # The tree track along the reference run

@@ -7,12 +7,9 @@
 module
 
 public import Guest.Data.FrameSizes
-public import Guest.Bytecode
-public import Guest.Pow
 public import Guest.Data.Pows
-public import Guest.Statement.Data.Bytecode00
-public import Guest.Code
-public import Guest.Memory.Walk
+public import Guest.Data.Functions
+import Mathlib.Tactic.Ring
 
 /-!
 # The entries of the jump table
@@ -26,7 +23,7 @@ the trie's target there (`Mode.slotOk`, `Mode.JumpTables`).
 
 namespace LeanVM.Guest.JumpTable
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec LeanVM.Guest
 
 @[expose] public section
 
@@ -38,7 +35,7 @@ noncomputable def entryOk (s t : ℕ) : Bool :=
     | _ => false
 
 /-- Key `s` is the slot of an instruction `s - Data.mainCells` of `__jump_tables`. -/
-def keysOk (s _ : ℕ) : Bool :=
+noncomputable def keysOk (s _ : ℕ) : Bool :=
   Nat.ble Data.mainCells s && Nat.blt (s - Data.mainCells) Data.f0.instructionCount
 
 /-- `p` at every entry of the trie, whose key `n` is the global key `a * n + b`. -/

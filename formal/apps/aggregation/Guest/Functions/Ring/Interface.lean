@@ -9,8 +9,9 @@ module
 
 public import Guest.Functions.Common.Basic
 public import Guest.CoreData
-import Guest.Functions.Eq.Meaning
 public import Guest.Data.NameStrings
+public import Spec.Pcs.RingSwitch
+public import Spec.Zkvm.Verifier.Layout
 
 /-!
 # The ring switch: the interface
@@ -34,9 +35,8 @@ their converse holds only over a memory holding the honest scratch; it is stated
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-  Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open LeanVM.Protocol LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions Common.Parameters
+open Common.KeccakHash LeanVM.Protocol.Verifier Pcs.Verifier
   Common.Parameters
 
 @[expose] public section

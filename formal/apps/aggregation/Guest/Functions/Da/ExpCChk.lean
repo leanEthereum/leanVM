@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Da.Expand
 public import Guest.Functions.ForwardEval.Canon
-public import Guest.Functions.Tables.FlatAt
+public import Guest.Memory.Straight
 
 namespace LeanVM.Guest.Functions.Da
 

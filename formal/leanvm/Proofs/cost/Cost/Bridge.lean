@@ -1,9 +1,10 @@
 module
 
-public import Cost.Code.Basic
-public import Cost.Code.Arrays
-public import Cost.Code.Data
-public import Cost.Code.Call
+import Cost.Code.Basic
+public import Cost.Repr
+public import Cost.Compile
+public import Cost.Steps
+public import Cost.Lang.Encoding
 
 /-!
 # The prelude and the epilogue
@@ -526,6 +527,8 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
   obtain ⟨s₃, w₃, pc₃, hHP₃, hFP₃, hRet, hArg, hA⟩ := callSeq_spec (img := preImg L l) (a := a)
     cE cF cG cJ (by rw [hpb]; decide) (by omega) (limbs_le_of ha (by omega)) i0 i1
     (ipool 1 (by omega)) (ipool 2 (by omega)) s₂ pc₂ hHP₂ hA₂
+  -- each `omega` below pays for every fact about a state in context: drop the spent ones
+  clear pc₁ pc₂ hHP₂
   set H := L.heapBase with hH
   set n := l.length with hn
   have hcell : ∀ x, regEnd ≤ x → x < H + n + 1 → s₃.m x = preImg L l x := fun x h₁ h₂ ↦
@@ -533,6 +536,7 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
   refine ⟨s₃, ((w₁.reads.trans w₂).trans w₃.reads).mono (by omega), pc₃, hHP₃, ?_, ?_,
     fun x hx ↦ hA.2 x hx (by unfold regEnd; omega)⟩
   · -- the invariant
+    clear hFP₃ hRet hArg
     refine ⟨(hA.zero).trans i0, (hA.one).trans i1, ⟨fun j hj ↦ ?_, fun k hk ↦ ?_, fun i hi ↦ ?_⟩,
       fun x hx ↦ hx.1, fun x hx hD ↦ by rw [hHP₃] at hx; omega, ⟨by omega, by omega⟩⟩
     · exact ⟨⟨by unfold regEnd; omega, by omega⟩,

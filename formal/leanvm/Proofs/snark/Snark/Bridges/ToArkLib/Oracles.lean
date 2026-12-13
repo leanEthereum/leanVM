@@ -7,7 +7,6 @@
 
 module
 
-public import ArkLib.OracleReduction.OracleInterface
 
 /-!
 # The empty and the singleton oracle family

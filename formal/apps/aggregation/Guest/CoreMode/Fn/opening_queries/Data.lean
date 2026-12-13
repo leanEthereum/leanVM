@@ -1,16 +1,30 @@
 /-
   Guest.CoreMode.Fn.opening_queries.Data
 
-  `opening_queries`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its counts of query pairs `n_iters_g` and of odd queries `odd_g` at level 0, which `level_queries` passes as constants, carried down from its callers (`CoreMode.carryExpB`).
+  `opening_queries`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its count of iterations `n_iters_g`, which `level_queries` range checks, and of the level's last query `n_last`, a constant of `level_queries`, carried down from its callers and along its loops (`CoreMode.carryExpB`); its semantic contract, the opened queries' folds (`CoreMode/Fam/FoldDefs.lean`).
 -/
 
 module
 
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
-public import Guest.Renumber
 public import Guest.CoreMode.Fam.ParamRef
-import Guest.Data.Source
+public import Guest.GuestConst
+public import Guest.CoreMode.Fam.FoldDefs
+public import Guest.CoreMode.Fam.OpenSemDefs
+public import Guest.Functions.Opening.QueriesLoops
+public import Guest.Functions.Whir.HelperTables
+import Guest.Data.Consts
+import Guest.ValRef
+import Guest.Data.ValNames.opening_queries__L_loop0
+import Guest.Data.ValNames.opening_queries__L0_L4_L16_L6_loop0
+import Guest.Data.ValNames.opening_queries__L0_L4_L16_L12_loop0
+import Guest.Data.ValNames.opening_queries__L0_L4_L16_L18_loop0
+import Guest.Data.ValNames.opening_queries__L0_L4_L16_L24_loop0
+import Guest.Data.ValNames.opening_queries__L1_L6_L32_L12_loop0
+import Guest.Data.ValNames.opening_queries__L1_L6_L32_L18_loop0
+import Guest.Data.ValNames.opening_queries__L1_L6_L32_L24_loop0
+public import Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
@@ -18,22 +32,84 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- Its specializations whose counts are carried. -/
+/-- Its specializations. -/
 def fns : List FnId :=
-  [fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0»,
-    fn_idx% «opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0»]
+  [fn_idx% «opening_queries__L0_L4_L16_L6», fn_idx% «opening_queries__L0_L4_L16_L12»,
+    fn_idx% «opening_queries__L0_L4_L16_L18», fn_idx% «opening_queries__L0_L4_L16_L24»,
+    fn_idx% «opening_queries__L1_L6_L32_L12», fn_idx% «opening_queries__L1_L6_L32_L18»,
+    fn_idx% «opening_queries__L1_L6_L32_L24»]
+
+/-- Their loops. -/
+def loops : List FnId :=
+  [fn_idx% «opening_queries__L0_L4_L16_L6_loop0», fn_idx% «opening_queries__L0_L4_L16_L12_loop0»,
+    fn_idx% «opening_queries__L0_L4_L16_L18_loop0», fn_idx% «opening_queries__L0_L4_L16_L24_loop0»,
+    fn_idx% «opening_queries__L1_L6_L32_L12_loop0», fn_idx% «opening_queries__L1_L6_L32_L18_loop0»,
+    fn_idx% «opening_queries__L1_L6_L32_L24_loop0»]
 
 /-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
-caller pins so (`level_queries`, from its constants). -/
+caller pins so (`level_queries`: the count by its range check, the last query a constant) or its own parameter so
+bounded (the loops' tail calls). -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% opening_queries "n_iters_g", 0, 268435456)) ++
-    ((fns).map fun k ↦ (k, param% opening_queries "odd_g", 0, 268435456))
+    ((fns).map fun k ↦ (k, param% opening_queries "n_last", 0, guest_const% LIG_POS_CAP)) ++
+    ((loops).map fun k ↦ (k, valf% «opening_queries» «_loop0» "n_last", 0, guest_const% LIG_POS_CAP))
 
 /-- **Its exponent facts**, the carried bounds' upper ones. -/
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% opening_queries "n_iters_g", none, 268435456)) ++
-    ((fns).map fun k ↦ (k, param% opening_queries "odd_g", none, 268435456))
+    ((fns).map fun k ↦ (k, param% opening_queries "n_last", none, guest_const% LIG_POS_CAP)) ++
+    ((loops).map fun k ↦ (k, valf% «opening_queries» «_loop0» "n_last", none, guest_const% LIG_POS_CAP))
+
+/-- **Its loops' ghost words** (`CoreMode.vgK`), values of its body: the run of the path before, read back from the links
+(`prev`), and that path's tie (`slot[1]`), at level 0 of an iteration's first path only (its second is
+tied to the first's run, the frame's own). The cells its path reads through `prev` are its semantic precondition's
+(`CFun.xpre`): there where the tie's exponent is not `0`, as `prev` is `0` on a level's first path. -/
+def vgLoops : List (FnId × List ℕ) :=
+  [(fn_idx% «opening_queries__L0_L4_L16_L6_loop0»,
+      [val% «opening_queries__L0_L4_L16_L6_loop0» "s0.e.s1.i0:opening_query.s5#1",
+        val% «opening_queries__L0_L4_L16_L6_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L16_L12_loop0»,
+      [val% «opening_queries__L0_L4_L16_L12_loop0» "s0.e.s1.i0:opening_query.s5#1",
+        val% «opening_queries__L0_L4_L16_L12_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L16_L18_loop0»,
+      [val% «opening_queries__L0_L4_L16_L18_loop0» "s0.e.s1.i0:opening_query.s5#1",
+        val% «opening_queries__L0_L4_L16_L18_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L0_L4_L16_L24_loop0»,
+      [val% «opening_queries__L0_L4_L16_L24_loop0» "s0.e.s1.i0:opening_query.s5#1",
+        val% «opening_queries__L0_L4_L16_L24_loop0» "slot[1]"]),
+    (fn_idx% «opening_queries__L1_L6_L32_L12_loop0»,
+      [val% «opening_queries__L1_L6_L32_L12_loop0» "s0.t.s8#1",
+        val% «opening_queries__L1_L6_L32_L12_loop0» "slot[1]@1"]),
+    (fn_idx% «opening_queries__L1_L6_L32_L18_loop0»,
+      [val% «opening_queries__L1_L6_L32_L18_loop0» "s0.t.s8#1",
+        val% «opening_queries__L1_L6_L32_L18_loop0» "slot[1]@1"]),
+    (fn_idx% «opening_queries__L1_L6_L32_L24_loop0»,
+      [val% «opening_queries__L1_L6_L32_L24_loop0» "s0.t.s8#1",
+        val% «opening_queries__L1_L6_L32_L24_loop0» "slot[1]@1"])]
+
+/-- **Its callers and its loops'** (`Res.callersM`): the `level_queries` specializations call a specialization, which
+enters its loop. -/
+def glCallers : List (FnId × List FnId) :=
+  (fns.map (·, Functions.Whir.lqTable.map (·.1))) ++ (loops.zip fns).map fun p ↦ (p.1, [p.2])
+
+/-- `opening_queries`' contract over its slots `cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros`: the
+opened queries' folds at return. -/
+def oqSem : SemC :=
+  ⟨9, 0, fun _ _ _ ↦ False, OpenedAt (param% opening_queries "queries") (param% opening_queries "n_last")⟩
+
+/-- **Its semantic contracts** (`FnReg.semOf`): each specialization's (`oqSem`), its loop's (`oqLoopSem`), and the
+level-0 rows' functions' (`l0RowSem`, `l0RowsSem`), whose stores leave the level-0 folds. -/
+def sems : List (FnId × SemC) :=
+  Functions.openingQueriesLoops.map (fun p ↦ (p.1, oqSem)) ++
+    Functions.openingQueriesLoops.map (fun p ↦ (p.2.1, oqLoopSem p.2.2.2.base p.2.2.2.pd)) ++
+    Functions.level0RowFns.map (·, l0RowSem) ++ Functions.level0RowsFns.map (·, l0RowsSem)
+
+/-- **Their obligations are proved by hand** (`CoreMode.semB`): each loop with the run before's windows exempt at
+entry (`oqXpre`), the others with no run exempt. -/
+def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
+  Functions.openingQueriesLoops.map (fun p ↦ (p.1, (fun _ ↦ false), fun _ ↦ false)) ++
+    Functions.openingQueriesLoops.map (fun p ↦ (p.2.1, oqXpre 10 p.2.2.2.pd, fun _ ↦ false)) ++
+    (Functions.level0RowFns ++ Functions.level0RowsFns).map (·, (fun _ ↦ false), fun _ ↦ false)
 
 end
 

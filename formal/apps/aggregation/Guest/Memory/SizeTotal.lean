@@ -6,7 +6,9 @@
 
 module
 
-public import Guest.Memory.Size
+public import Guest.Memory.Tree
+public import Guest.Memory.Alloc
+public import Guest.Memory.Fresh
 
 /-!
 # The words of a path, the callees of a block

@@ -1,14 +1,13 @@
 module
 
 public import Spec.Zkvm.LeanVm
-public import Spec.Zkvm.Wire
 
 /-!
-# The deployed verifier on a proof's bytes
+# The deployed verifier on a proof's files
 
-`verifyWire` is what `lake exe leanvm-verify` runs on a proof's three files (`cli/LeanvmVerify.lean`): the bytecode, the public input and the proof's wire encoding. It decodes the bytecode into the program it encodes (`decodeBytecode`: the words, `decodeWords`, then the program they are the table of, `decodeProgram`, `leanvm/Spec/Zkvm/Encoding.lean`, which accepts the tables the Rust verifier accepts, the encodings of a program), the public input into its four lanes (`decodeInput`), and the proof from its wire encoding over Keccak-f[1600] (`Proof.fromBytes`, `leanvm/Spec/Zkvm/Wire.lean`); anything that does not decode is rejected. Then it runs leanVM's verifier, the argument's over Keccak-f[1600] (`leanVmArgument.verifier`, `leanvm/Security/LeanVm.lean`), on the decoded program, public input and proof.
+`verifyFiles` is what `lake exe leanvm-verify` runs on a proof's three files (`cli/LeanvmVerify.lean`): the bytecode, the public input and the proof. It decodes the bytecode into the program it encodes (`decodeBytecode`: the words, `decodeWords`, then the program they are the table of, `decodeProgram`, `leanvm/Spec/Zkvm/Encoding.lean`, which accepts the tables the Rust verifier accepts, the encodings of a program) and the public input into its four lanes (`decodeInput`); anything that does not decode is rejected. The proof is its file's bytes (`Iop.Proof`). Then it runs leanVM's verifier, the argument's over Keccak-f[1600] (`leanVmArgument.verifier`, `leanvm/Spec/Zkvm/LeanVm.lean`), on them.
 
-`Executable.Statement.Theorems.verifyWire_sound` (`Theory/Executable/Theorems.lean`) states that its acceptance is that verifier's on what the files decode to. The driver runs it compiled from proved substitutions (`@[csimp]`).
+`Executable.Statement.Theorems.verifyFiles_sound` (`Theory/Executable/Theorems.lean`) states that its acceptance is that verifier's on what the files decode to. The driver runs it compiled from proved substitutions (`@[csimp]`).
 -/
 
 @[expose] public section
@@ -27,15 +26,14 @@ def decodeBytecode (bytes : List UInt8) : Option LeanIsaProgram :=
 def decodeInput (bytes : List UInt8) : Option PublicInput :=
   (decodeDigest bytes).map PublicInput.ofDigest
 
-/-- **The deployed verifier on a proof's files**: the program, the public input and the proof they
-decode to (`decodeBytecode`, `decodeInput`, `Proof.fromBytes` over Keccak-f[1600]), then leanVM's
-verifier over Keccak-f[1600] on them; `false` if a file does not decode. -/
-def verifyWire (bytecode publicInput proof : List UInt8) : Bool :=
-  match decodeBytecode bytecode, decodeInput publicInput,
-      Id.run (Proof.fromBytes (m := Id) keccakF1600 proof) with
-  | some program, some input, some proof =>
+/-- **The deployed verifier on a proof's files**: the program and the public input they decode to
+(`decodeBytecode`, `decodeInput`), then leanVM's verifier over Keccak-f[1600] on them and the
+proof's bytes; `false` if a file does not decode. -/
+def verifyFiles (bytecode publicInput proof : List UInt8) : Bool :=
+  match decodeBytecode bytecode, decodeInput publicInput with
+  | some program, some input =>
     Id.run (leanVmArgument.verifier (m := Id) keccakF1600 (program, input) proof)
-  | _, _, _ => false
+  | _, _ => false
 
 end LeanVM
 

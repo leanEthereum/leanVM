@@ -1,5 +1,5 @@
 /-
-  Snark.Rpm.Transfer
+  Snark.RpmVcv.Transfer
 
   The pieces of the transfer from the random-permutation model to the two-oracle random-oracle
   model that no verifier fixes: the duplex discipline on bytes, the games' query costs, and the
@@ -32,9 +32,9 @@ import Snark.Rpm.RpmRelabel
   the random-oracle experiment's plus `rpmError N`.
 -/
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common.Parameters Common Iop Common.Rpm
+open Common.Parameters Common Iop Common.RpmVcv
 open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -185,6 +185,6 @@ theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleCo
     simp [Common.romRun2, Common.advS2]
   rw [e1, (run'_toRHF _ _).prEvent_eq, cmap_empty, run'_bind_eq, prEvent_map]
 
-end Snark.Rpm
+end Snark.RpmVcv
 
 end

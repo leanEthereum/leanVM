@@ -11,7 +11,7 @@ module
 
 public import Iop.Bridges.ToCompPoly.PowerBatching
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import Snark.Piop.Field
+public import Snark.Piop.FieldOracle
 
 /-!
 # The invalid state of a relation

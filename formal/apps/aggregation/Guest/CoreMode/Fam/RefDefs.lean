@@ -7,14 +7,15 @@
 
 module
 
-public import Guest.Bridge.TrackHonest
 public import Guest.Executor
 public import Guest.Memory.GuestExtra
 public import Guest.Data.NameStrings
+public import Guest.Exact.Every
+public import Guest.Complete
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Node LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   LeanVM.Node Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)

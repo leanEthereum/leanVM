@@ -6,8 +6,9 @@
 
 module
 
-public import Guest.Memory.GuestCalleesOk
-public import Guest.Memory.GuestIdx
+import Guest.Memory.GuestCalleesOk
+public import Guest.Memory.Family
+import Guest.CoreIds
 
 namespace LeanVM.Guest.Memory
 

@@ -13,9 +13,12 @@ import Pcs.Proximity.Counting
 public import Common.FieldBits
 public import Iop.Verifier.Multiaffine
 public import Theory.Pcs.Scheme
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+public import Spec.Iop.Multilinear
+import Cslib.Tactic.Membership
+import ToCslib.Data.Fin.Cases
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # Weighted claims and the sumcheck step
@@ -170,7 +173,7 @@ theorem card_sumcheck_bad_le {m κ : ℕ} (Φ : List E → E) (hΦ : IsMultiaffi
     rw [← honest_sum Φ g hΦ, ← hσ, polyEval_three, polyEval_three, ← heq]
     simp
   refine le_of_eq_of_le ?_ (card_quadratic_eq_le _ _ hne)
-  congr 1
+  refine congrArg Finset.card ?_
   ext s
   simp only [Finset.mem_filter, Finset.mem_univ, true_and, polyEval_three, ← honest_eval Φ g hΦ]
   simp

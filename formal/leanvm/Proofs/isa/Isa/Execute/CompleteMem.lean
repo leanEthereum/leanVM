@@ -1,6 +1,6 @@
 module
 
-public import Isa.Execute.CompleteLog
+public import Isa.Execute.Mem
 
 /-!
 # The executor's memory agrees with a reference

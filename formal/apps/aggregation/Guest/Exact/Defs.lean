@@ -11,6 +11,7 @@ module
 public import Guest.Pops
 public import Guest.Memory.Fresh
 public import Spec.Isa.Execute
+import Common.FieldLaws
 
 /-!
 # Exact hints

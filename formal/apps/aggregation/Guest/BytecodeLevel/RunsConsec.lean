@@ -7,8 +7,9 @@
 
 module
 
-public import Guest.BytecodeLevel.RunsFit
+import Guest.BytecodeLevel.RunsFit
 public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.BytecodeLevel.Defs
 
 /-!
 # The deployed frame runs, consecutive

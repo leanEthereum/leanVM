@@ -1,7 +1,7 @@
 module
 
 public import Cost.Lang
-public import Cost.Lang.Encoding
+public import Mathlib.Logic.Function.Basic
 
 /-!
 # The RAM simulation's interface
@@ -51,6 +51,15 @@ open Cost.Machine
 open Cost.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
+
+/-- The statement's memory update is `Function.update`. -/
+@[simp] theorem _root_.Cost.Machine.update_eq_update (m : ℕ → ℕ) (d v : ℕ) :
+    Cost.Machine.update m d v = Function.update m d v := by
+  funext a
+  by_cases h : a = d
+  · subst h
+    simp [Cost.Machine.update]
+  · simp [Cost.Machine.update, h]
 
 /-! ## Registers -/
 

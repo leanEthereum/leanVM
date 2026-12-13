@@ -14,13 +14,17 @@ public import Zkvm.EndToEnd.Front.BusStack
 public import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.EndToEnd.Complete.BusLayout
 import Snark.Gadgets.PaddingWeight
-import Snark.Gadgets.EqKernel
 public import Zkvm.EndToEnd.Front.InstanceWith
 public import Snark.M3.TableSumcheck
 public import Zkvm.EndToEnd.Complete.BusTables
 import Iop.ToMathlib.List
 import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Front.CommitInvalid
+import Zkvm.EndToEnd.Complete.Flushes
+import Zkvm.EndToEnd.Complete.FlushesCount
+import Iop.Verifier.Tables
+import Snark.Gadgets.LayoutArith
+import CompPoly.Multivariate.Operations
 
 /-!
 # The bus phase's forms and totals are the protocol's
@@ -132,7 +136,8 @@ theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 2 := by
   unfold M3.Generic.Instance.B
   rw [← (stEquiv prog s fl).sum_comp]
   change ∑ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = 2
-  simp [constraints_opIdx_length]
+  simp only [constraints_opIdx_length, Fin.sum_univ_succ, Fin.sum_univ_zero]
+  decide
 
 /-- **The boundary columns**: the memory columns, then `BYTECODE_FINAL_COUNTERS`. -/
 theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =
@@ -679,7 +684,7 @@ variable (prog : LeanIsaProgram) (s : Sizes)
 /-- The bus phase's result on what it read is the tail of `verify_bus_balance` on those reads. -/
 theorem result_eq_busOut (L : Verifier.Layout) (w : BusWit) :
     w.result L = Complete.busOut L w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
-      w.bytecodePoint := rfl
+      w.bytecodePoint w.value := rfl
 
 /-- **The verifier's forms**: the three sides' folds over their blocks with their selectors. -/
 theorem result_forms (w : BusWit) :

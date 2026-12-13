@@ -8,7 +8,11 @@
 module
 
 public import Guest.CoreMode.HeapLoc
-public import Guest.CoreMode.HeapFactWit
+public import Guest.CoreMode.HeapFact
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The lean heap check's cells, decoded

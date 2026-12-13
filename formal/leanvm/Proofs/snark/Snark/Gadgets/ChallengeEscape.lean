@@ -8,9 +8,8 @@
 
 module
 
-import Iop.RoundByRound.Prog
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import Snark.Piop.Field
+import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import Snark.Piop.FieldOracle
 
 /-!
 # Escape averages of front phases

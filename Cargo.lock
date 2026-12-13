@@ -35,6 +35,7 @@ dependencies = [
 name = "allocator"
 version = "0.1.0"
 dependencies = [
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 
@@ -839,6 +840,7 @@ dependencies = [
  "clap",
  "experimental_dispatch",
  "isa",
+ "keccak256",
  "lean_da",
  "lean_sphincs",
  "lean_xmss",

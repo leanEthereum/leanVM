@@ -9,11 +9,13 @@ module
 
 public import Guest.BytecodeLevel.CplSpec
 public import Guest.BytecodeLevel.Frame
-public import Guest.BytecodeLevel.KFacts
-public import Guest.BytecodeLevel.Sound
 import Guest.BytecodeLevel.CplPath
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+import Guest.BytecodeLevel.RunsFit
+import Guest.SoundFacts
+import Guest.CoreIds
+import Clean.Circuit.Explicit
 
 /-!
 # The frames of the honest memory
@@ -27,7 +29,7 @@ given that the completeness check keeps a path's call sites apart (`SitesApart`)
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 

@@ -6,10 +6,12 @@
 
 module
 
-public import Guest.Functions.Da.LevelsChk0
-public import Guest.Functions.Da.LevelsChk1
+import Guest.Functions.Da.LevelsChk0
+import Guest.Functions.Da.LevelsChk1
 import Guest.ValRef
-import Guest.Data.ValNames.«da_levels__L»
+import Guest.Data.ValNames.da_levels__L
+public import Guest.Functions.Da.LevelsTab
+import Mathlib.Tactic.Ring
 
 /-!
 # `da_levels`, sound
@@ -22,7 +24,7 @@ depth of `DlDepth`, are checked (`LevelsChk*`).
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters

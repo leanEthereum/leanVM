@@ -7,12 +7,15 @@
 
 module
 
-public import Guest.Functions.KeccakGkr.Lib
-public import Guest.Functions.Terminal.Template
 public import Guest.Data.NameStrings
 public import Guest.CoreData
 import Guest.ValRef
-import Guest.Data.ValNames.«check_opening_terminal_loop0»
+import Guest.Data.ValNames.check_opening_terminal_loop0
+public import Guest.Functions.Common.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+public import Mathlib.Order.Interval.Finset.Nat
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # The public input's chain
@@ -25,9 +28,8 @@ import Guest.Data.ValNames.«check_opening_terminal_loop0»
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-  Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier Finset Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions Common.Parameters
+open Finset Common.Parameters
 
 @[expose] public section
 
@@ -43,23 +45,21 @@ def loop15T : List Stmt :=
     .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#3")) (word 2 0)), .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#4")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#3"))),
     .callIf (.n (val% «check_opening_terminal_loop0» "s2#2")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")], .ret []]
 
+/-- The parameters `loop15Check` and `loop15Found` name. -/
+abbrev loop15Params : List V := [.n (val% «check_opening_terminal_loop0» "xk"),
+    .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"),
+    .n (val% «check_opening_terminal_loop0» "point1")]
+
 /-- `check_opening_terminal_loop0`, found by index, has four parameters and the body `loop15T`. -/
 noncomputable def loop15Check : Bool :=
-  match coreProgram.find? fn_idx% «check_opening_terminal_loop0» with
-  | some fn => decide (fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]) && stmtsEqb fn.body loop15T
-  | none => false
+  fnIs coreProgram (fn_idx% «check_opening_terminal_loop0») loop15Params
+    loop15T
 
 theorem loop15Check_eq : loop15Check = true := by decide +kernel
 
 theorem loop15Found : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some fn ∧
-    fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")] ∧ fn.body = loop15T := by
-  have h := loop15Check_eq
-  unfold loop15Check at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    fn.params = loop15Params ∧ fn.body = loop15T := by
+  exact fnIs_sound loop15Check_eq
 
 /-- One step of the chain at `x`: `chain[x·g] = chain[x]·p1[x]`. -/
 def PiStep (rd : Reader) (chain p1 x : E) : Prop :=

@@ -8,11 +8,14 @@
 module
 
 public import Guest.Exact.Ok
-public import Guest.Functions.Eq.RsEqRun
+import Guest.Functions.Eq.RsEqRun
 import Guest.ValRef
-import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Data.ValNames.rs_eq_run
 import Guest.Value.FieldBits
 public import Guest.Data.NameStrings
+import Guest.Functions.Common.Find
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `rs_eq_run`, exact

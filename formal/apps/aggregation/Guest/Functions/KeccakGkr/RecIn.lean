@@ -6,7 +6,8 @@
 
 module
 
-public import Guest.Memory.LiftPure
+public import Spec.Common.Field
+import Mathlib.Data.Nat.Notation
 
 /-!
 # Words in a region
@@ -18,7 +19,7 @@ which the pack rounds' loops read and write.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics Common.Parameters
+open Common.Parameters
 
 @[expose] public section
 

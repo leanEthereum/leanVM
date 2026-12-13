@@ -7,8 +7,12 @@
 
 module
 
-public import Guest.CoreMode.CoreLink
+import Guest.CoreMode.CoreLink
 public import Guest.CoreMode.LoopSig
+import Guest.CoreMode.HeapCRun
+import Common.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # A loop helper's caller's cells
@@ -29,7 +33,7 @@ heap run's cells written is its mode run (`rngH_rw`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW names_shift)
@@ -51,10 +55,10 @@ def glDs (gl : List (ℕ × ℕ × ℕ)) : List ℕ := gl.dropLast.map (·.1)
 /-- **The slot of the caller's frame address**: the last link's. -/
 def glFs (gl : List (ℕ × ℕ × ℕ)) : ℕ := (gl.getLast?.map (·.2.1)).getD 0
 
-/-- **A loop's links and ghost count**: none, or links of caller's cells other than `0` (`glDs`, to its parameters or
-its ghost slots), then the caller's frame address (`d = 0`) to a slot past the parameters (`glFs`). -/
-def lgOk (np : ℕ) (gl : List (ℕ × ℕ × ℕ)) (ng : ℕ) : Bool :=
-  (gl.isEmpty && Nat.beq ng 0) ||
+/-- **A loop's links**: none, or links of caller's cells other than `0` (`glDs`, to its parameters or its ghost
+slots), then the caller's frame address (`d = 0`) to a slot past the parameters (`glFs`). -/
+def lgOk (np : ℕ) (gl : List (ℕ × ℕ × ℕ)) : Bool :=
+  gl.isEmpty ||
     (decide (gl = gl.dropLast ++ [(0, glFs gl, 0)]) && (glDs gl).all (fun d ↦ !Nat.beq d 0) && Nat.ble np (glFs gl))
 
 /-- **A loop run's upper bound over its caller's cells**: a constant below `2^62`, or the exponent of a linked
@@ -91,9 +95,9 @@ entry reads). -/
 def dsIn (G : Mode.Sig) (gl : List (ℕ × ℕ × ℕ)) : Bool :=
   (glDs gl).all fun d ↦ G.preR.any fun r ↦ decide (r.q.bs = [(.hp 1 d, 1)]) || decide (r.hi = .ex (.hp 1 d) 0)
 
-theorem lgOk_spec {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} {ng : ℕ} (h : lgOk np gl ng = true) :
-    (gl = [] ∧ ng = 0) ∨ (gl = gl.dropLast ++ [(0, glFs gl, 0)] ∧ (∀ d ∈ glDs gl, d ≠ 0) ∧ np ≤ glFs gl) := by
-  simp only [lgOk, Bool.or_eq_true, Bool.and_eq_true, List.isEmpty_iff, Nat.beq_eq, decide_eq_true_eq,
+theorem lgOk_spec {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} (h : lgOk np gl = true) :
+    gl = [] ∨ (gl = gl.dropLast ++ [(0, glFs gl, 0)] ∧ (∀ d ∈ glDs gl, d ≠ 0) ∧ np ≤ glFs gl) := by
+  simp only [lgOk, Bool.or_eq_true, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq,
     List.all_eq_true, Bool.not_eq_true', Nat.ble_eq] at h
   rcases h with h | ⟨⟨h1, h2⟩, h3⟩
   · exact Or.inl h
@@ -103,9 +107,9 @@ theorem lgOk_spec {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} {ng : ℕ} (h : lgO
     simp at this
 
 /-- **A loop's link of a cell it names**, and its caller's frame address's. -/
-theorem lgOk_link {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} {ng : ℕ} (h : lgOk np gl ng = true) {d : ℕ} (hd : d ∈ glDs gl) :
+theorem lgOk_link {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} (h : lgOk np gl = true) {d : ℕ} (hd : d ∈ glDs gl) :
     d ≠ 0 ∧ (∃ b k, (d, b, k) ∈ gl) ∧ (0, glFs gl, 0) ∈ gl := by
-  rcases lgOk_spec h with ⟨rfl, -⟩ | ⟨h1, h2, -⟩
+  rcases lgOk_spec h with rfl | ⟨h1, h2, -⟩
   · simp [glDs] at hd
   refine ⟨h2 d hd, ?_, ?_⟩
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hd
@@ -114,9 +118,9 @@ theorem lgOk_link {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} {ng : ℕ} (h : lgO
     rwa [← h1] at this
 
 /-- **A loop's link of a cell other than `0`** is a link of a cell it names. -/
-theorem lgOk_ds {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} {ng : ℕ} (h : lgOk np gl ng = true) {d b k : ℕ}
+theorem lgOk_ds {np : ℕ} {gl : List (ℕ × ℕ × ℕ)} (h : lgOk np gl = true) {d b k : ℕ}
     (hm : (d, b, k) ∈ gl) (hd : d ≠ 0) : d ∈ glDs gl := by
-  rcases lgOk_spec h with ⟨rfl, -⟩ | ⟨h1, -, -⟩
+  rcases lgOk_spec h with rfl | ⟨h1, -, -⟩
   · cases hm
   · rw [h1] at hm
     rcases List.mem_append.mp hm with hm | hm

@@ -9,7 +9,9 @@
 module
 
 public import Guest.ExecCore
-public import Guest.CoreLemmas
+public import Guest.Core
+public import Common.KBits
+import Mathlib.Util.CompileInductive
 
 /-!
 # The checker
@@ -21,7 +23,7 @@ valuation the soundness proof uses reads every value from its cell.
 
 * An atom (`atomOk`) must be implied by atoms in the book: a `SET` of its constant, an `XOR` of
   its three cells in any order (characteristic two), a `MUL`, a `DEREF`, the three instructions of
-  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its thirteen
+  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its seventeen
   read and thirteen written cells, filed under its first written cell), copies and
   `assert ==` by sharing a cell or by a copy fact, and `addr` by the product of a cell holding the
   frame pointer and a known power of `g`. The walk passes items into the book until the atom is
@@ -68,16 +70,34 @@ noncomputable def getF (t : Trie α) : ℕ → Option α :=
     (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
       (fun m _ ↦ Bool.rec (gr (Nat.div m 2)) (gl (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0)) n) t
 
-/-- `Trie.set`, for the kernel. -/
+/-- `Trie.set`, for the kernel: the trie cased and the new child forced (`Trie.seq` unfolded) by `Trie.rec`
+itself. The trie is evaluated by a nested call: hand it on evaluated (`Trie.seq`), not as a fold's
+unevaluated accumulator. -/
 noncomputable def setF (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
-    (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
+    (fun _ s t n ↦ Trie.rec (motive := fun _ ↦ Trie α)
       (Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) .nil .nil)
-        (fun m _ ↦ Bool.rec ((s .nil (Nat.div m 2)).seq fun r ↦ .node none .nil r)
-          ((s .nil (Nat.div m 2)).seq fun l ↦ .node none l .nil) (Nat.beq (Nat.mod m 2) 0)) n)
-      (fun v l r ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
-        (fun m _ ↦ Bool.rec ((s r (Nat.div m 2)).seq fun r ↦ .node v l r)
-          ((s l (Nat.div m 2)).seq fun l ↦ .node v l r) (Nat.beq (Nat.mod m 2) 0)) n)) d
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none .nil (.node v' l' r')) (s .nil (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none (.node v' l' r') .nil) (s .nil (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n)
+      (fun v l r _ _ ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v l .nil)
+            (fun v' l' r' _ _ ↦ .node v l (.node v' l' r')) (s r (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v .nil r)
+            (fun v' l' r' _ _ ↦ .node v (.node v' l' r') r) (s l (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n) t) d
+
+/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
+one of its key. -/
+noncomputable def trieGo (l : List (ℕ × α)) : Trie α → Trie α :=
+  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
+
+theorem trieGo_cons (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
+    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Trie.seq_eq _ _
 
 /-- The child a key `m + 1` goes to: the left one at `m` even, the right one otherwise, at
 `m / 2`. -/
@@ -274,16 +294,16 @@ noncomputable def inKOk (a b : ℕ) : Bool :=
     | .jump _ od of => od == a && of == b
     | _ => false
 
-/-- A `KECCAK` reading the cells `ins` in the layout `inOdd` and writing the cells `outs` in the
-layout `outOdd`: found under its first written cell, its read cells `keccakIns` and its written
-cells `keccakOuts` of its offsets, as many as its `out_cells`. -/
-noncomputable def keccakOk (ins outs : List ℕ) (inOdd outOdd : Bool) : Bool :=
+/-- A `KECCAK` with the flags `flags` reading the cells `ins` and writing its output run `outs`
+(`Emit.keccakCount flags` cells): found under its first written cell, its read cells `keccakIns` and
+its written cells `keccakOuts` of its offsets. -/
+noncomputable def keccakOk (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags) : Bool :=
   match outs with
   | [] => false
   | o :: _ => (look B o).any fun x ↦ match x with
-    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC) =>
-        out == o && iO == inOdd && oO == outOdd && ins == keccakIns m0 m1 m2 m3 tail b8 cap &&
-          outs == keccakOuts out oC.cellCount
+    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) =>
+        out == o && fl == flags && ins == keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 &&
+          outs == keccakOuts out (Core.keccakOutCount flags)
     | _ => false
 
 /-- `fp[x]` holds the frame pointer through a hinted cell: `DEREF *(fp[h]) = fp` and
@@ -350,7 +370,7 @@ noncomputable def atomOk (loc : Trie ℕ) : Core.Atom → Bool
   | .rangeCheck x y t1 t2 k =>
       rangeOk B (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => inKOk B (cellOf loc a) (cellOf loc b)
-  | .keccak ins outs inOdd outOdd => keccakOk B (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccak ins outs flags => keccakOk B (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => addrOk F B ψ loc (cellOf loc p) run
   | .hint _ => true
   | .touch t p => loadOk B (cellOf loc t) (cellOf loc p) 0
@@ -372,7 +392,7 @@ inductive LAtom where
   | ne (x i p : ℕ)
   | range (x y t1 t2 k : ℕ)
   | inK (a b : ℕ)
-  | keccak (ins outs : List ℕ) (inOdd outOdd : Bool)
+  | keccak (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   | addr (p : ℕ) (run : List ℕ)
   | none
 
@@ -388,7 +408,7 @@ noncomputable def locate (loc : Trie ℕ) : Core.Atom → LAtom
   | .rangeCheck x y t1 t2 k =>
       .range (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => .inK (cellOf loc a) (cellOf loc b)
-  | .keccak ins outs inOdd outOdd => .keccak (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccak ins outs flags => .keccak (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => .addr (cellOf loc p) (cellsOf loc run)
   | .hint _ => .none
   | .touch t p => .load (cellOf loc t) (cellOf loc p) 0
@@ -416,8 +436,8 @@ def LAtom.seq {β : Type} (a : LAtom) (k : LAtom → β) : β :=
       k (.range (listElementOrDefault l 0 0) (listElementOrDefault l 1 0) (listElementOrDefault l 2
           0) (listElementOrDefault l 3 0) (listElementOrDefault l 4 0))
   | .inK a b => natSeq a fun a ↦ natSeq b fun b ↦ k (.inK a b)
-  | .keccak ins outs inOdd outOdd =>
-      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs inOdd outOdd)
+  | .keccak ins outs flags =>
+      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs flags)
   | .addr p run => natSeq p fun p ↦ natsSeq run fun run ↦ k (.addr p run)
   | .none => k .none
 
@@ -451,7 +471,7 @@ noncomputable def atomOkL : LAtom → Bool
   | .ne x i p => neOk B x i p
   | .range x y t1 t2 k => rangeOk B x y t1 t2 k
   | .inK a b => inKOk B a b
-  | .keccak ins outs inOdd outOdd => keccakOk B ins outs inOdd outOdd
+  | .keccak ins outs flags => keccakOk B ins outs flags
   | .addr p run => addrOkC F B ψ p run
   | .none => true
 
@@ -1206,6 +1226,7 @@ noncomputable def chkL (X : Fx) : List Core.Stmt → CS → List Core.Atom → R
           else .fail
       | none => .fail
   | .ret vs :: _, st, P => bif retOk X vs st P then .done else .fail
+termination_by ss => sizeOf ss
 
 /-- The other arms of a `match`, each from its offset, ending as arm `0` does, `r`: at its join,
 or in the next chained `match`'s table jump. -/
@@ -1216,6 +1237,7 @@ noncomputable def chkArms (X : Fx) (r : Res) :
       | some st => chkL X a st [] == r
       | none => false) && chkArms X r as ts B bnd
   | _, _, _, _ => false
+termination_by as => sizeOf as
 
 /-- **A chained `match`**, entered from the previous one's arms by a table jump through slot
 `log fp[x]` into the arms `succ`: the `match` on the value in `fp[x]`, one arm per target, each
@@ -1245,6 +1267,7 @@ noncomputable def chainL (X : Fx) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : T
           else .fail
       | _, _ => .fail
   | _, _ => .fail
+termination_by ss => sizeOf ss
 end
 
 /-! ## A function, by windows
@@ -1327,8 +1350,11 @@ noncomputable def winEnd (C : Cert) (i : ℕ) (idx : Trie Exec.Seg) (r : Res) : 
       | none => true)
   else r == .done
 
-/-- The frame cell of each core value: the windows' cells in order. -/
-def Cert.locs (C : Cert) : List ℕ := C.cells.flatten
+/-- The frame cell of each core value: the windows' cells in order, joined by the recursors (`Core.flatR`, a
+step a cell for the kernel, where `List.flatten` goes through its structural encoding). -/
+def Cert.locs (C : Cert) : List ℕ := Core.flatR C.cells
+
+theorem Cert.locs_eq (C : Cert) : C.locs = C.cells.flatten := Core.flatR_eq C.cells
 
 /-- Store the cells of `ps` into `t`. -/
 noncomputable def insTrie : List (ℕ × ℕ × ℕ) → Trie ℕ → Trie ℕ
@@ -1363,7 +1389,7 @@ def atomVals : Core.Atom → List Core.V
   | .load d q _ => [d, q]
   | .assertNe x i q => [x, i, q]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr q run => q :: run
   | .hint _ => []
   | .touch t q => [t, q]

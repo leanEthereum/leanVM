@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.Check
+public import Guest.CoreLemmas
 
 /-!
 # A body's end
@@ -20,7 +20,7 @@ completeness, sharing and frame checks read them; this module imports none of th
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 

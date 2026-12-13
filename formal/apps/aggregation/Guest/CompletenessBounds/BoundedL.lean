@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.CompletenessBounds.BoundedR
+public import Guest.CompletenessBounds.Bounded
 
 /-!
 # Loops by trees of a predicate of the memory

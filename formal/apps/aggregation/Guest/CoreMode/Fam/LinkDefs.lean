@@ -9,8 +9,10 @@ module
 
 public import Guest.CoreMode.Fam.Down
 public import Guest.Functions.Digest.Chain
-public import Guest.Memory.StaticCut
 public import Guest.Memory.Family
+public import Guest.Memory.StaticRun
+public import Guest.BytecodeLevel.Cells
+public import Guest.Memory.SizeTotal
 
 /-!
 # Linking a callee's parameters to its caller's frame

@@ -6,11 +6,14 @@
 
 module
 
-public import Guest.Functions.Main.Loops
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.Functions.Common.Vc
+public import Guest.Functions.Da.Interface
+import Guest.Functions.Digest.Range
+import Guest.Vc
+import Guest.Value.Bits
 
 /-!
 # `da_padding`
@@ -23,9 +26,8 @@ against `g^M`, `M = DA_MAX_ROWS`), and the returned `gap_g` with `gap_g · n_blo
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
-open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.Parameters
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 

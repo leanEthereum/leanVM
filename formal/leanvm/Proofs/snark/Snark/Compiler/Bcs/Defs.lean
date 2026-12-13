@@ -68,6 +68,12 @@ noncomputable def fsRomError (ε δ : ℝ≥0∞) (n Q : ℕ) : ℝ≥0∞ :=
       (ε + ((5 * (Q + fsVerifierCalls n) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
     δ + (fsVerifierCalls n : ℝ≥0∞) * ((n / 2 : ℕ) * (2 ^ 256 : ℝ≥0∞)⁻¹)
 
+/-- The two-oracle error without the cut's availability, then the availability. -/
+theorem fsRomError_zero_add (ε δ : ℝ≥0∞) (n Q : ℕ) :
+    fsRomError ε 0 n Q + δ = fsRomError ε δ n Q := by
+  simp only [fsRomError, add_zero]
+  exact add_right_comm _ _ _
+
 theorem fsKnowledgeError_eq (ε δ : ℝ≥0∞) (n Q : ℕ) :
     fsKnowledgeError ε δ n Q =
       fsRomError ε δ n Q + ((Q + fsVerifierCalls n * 2 ^ 30 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := rfl

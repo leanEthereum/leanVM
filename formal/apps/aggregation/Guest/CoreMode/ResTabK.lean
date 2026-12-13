@@ -8,6 +8,7 @@
 module
 
 public import Guest.CoreMode.ResTab
+public import Guest.CoreMode.ResSplit
 
 /-!
 # The residuals' tries, for the kernel

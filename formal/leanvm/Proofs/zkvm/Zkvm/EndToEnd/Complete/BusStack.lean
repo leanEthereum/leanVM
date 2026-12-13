@@ -10,11 +10,13 @@
 module
 
 import Zkvm.EndToEnd.Front.LayoutStack
-public import Iop.Verifier.Tables
+import Iop.Verifier.Tables
 import Snark.Gadgets.LayoutArith
 import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
 public import Spec.Zkvm.Verifier.Lib
+public import Zkvm.EndToEnd.Claims
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Stacked leaves

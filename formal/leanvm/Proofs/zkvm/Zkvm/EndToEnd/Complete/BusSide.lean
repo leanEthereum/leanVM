@@ -15,6 +15,8 @@ import Zkvm.Verifier
 import Zkvm.EndToEnd.Front.LayoutStack
 import Snark.Gadgets.LayoutArith
 public import Pcs.Whir.NovelBasis
+import Iop.Verifier.Tables
+import Common.Log2Ceil
 
 /-!
 # One side of the leaf decomposition
@@ -37,7 +39,7 @@ blocks added and the side's total. This module states what it computes:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Common.Parameters
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Common Common.Parameters
 open LeanVM.Protocol.EndToEnd.Front Snark.Gadgets Finset
 
 @[expose] public section

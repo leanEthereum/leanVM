@@ -7,15 +7,18 @@
 module
 
 public import Guest.Functions.Eq.Meaning
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 import Guest.Functions.Common.Family
 import Guest.ValRef
-import Guest.Data.ValNames.«eq_prefix_chain»
-import Guest.Data.ValNames.«eq_prefix_run__L»
+import Guest.Data.ValNames.eq_prefix_chain
+import Guest.Data.ValNames.eq_prefix_run__L
 import Guest.Functions.Common.Vc
 meta import Common.KernelRfl
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+import Guest.Vc
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `eq_prefix_run`, `eq_prefix_chain`

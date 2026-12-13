@@ -18,8 +18,8 @@ public import Theory.Iop.Interface.ClaimReduction
 /-!
 # The SNARK of a polynomial IOP in WHIR's terms
 
-* `snarkIopKnowledgeSound_holds`: the accepting program is the announcement then the compiled IOP (`accepts_toIop`); the compiled IOP is round-by-round knowledge sound in WHIR's sense at every announcement (`whirCompiledKnowledgeSound_holds`, the reduction's entry error raised to `ε`), and the announcement reads only (`rbrKnowledgeSound_bind`).
-* `snarkIopAgrees_holds`: the specification `programSpecA`: the announcement dead; the root and its out-of-domain sample invalid only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims, its start restricted to the runs of the announcement (`Spec.restrictStart`); the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), returning in an invalid state only on runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this invalid state holds (`programSpecA_invalid_first`).
+* `snarkIopKnowledgeSound_holds`: the accepting program is the announcement then the compiled IOP with the check after the opening (`accepts_toIop`), which fails more than the compiled IOP of the linear Σ-IOP (`compileChecked_failsMore`, `RbrKnowledgeSound.of_failsMore`); the compiled IOP is round-by-round knowledge sound in WHIR's sense at every announcement (`whirCompiledKnowledgeSound_holds`, the reduction's entry error raised to `ε`), and the announcement reads only (`rbrKnowledgeSound_bind`).
+* `snarkIopAgrees_holds`: the specification `programSpecA` of the program without the check (`SnarkPiop.program0`), carried to the program, which fails more (`Spec.ofFailsMore`): the announcement dead; the root and its out-of-domain sample invalid only at an answer whose decoded candidates leave exactly one consistent with the out-of-domain claim, decoding to a witness (`Spec.atRet`, `AgreeW`); the reduction from no refuted stack (its soundness at the empty set) carrying that agreement to the claims, its start restricted to the runs of the announcement (`Spec.restrictStart`); the opening by the scheme's agreement (`PolyCommitment.ExtractorAgrees`), returning in an invalid state only on runs on which the scheme's extractor returns the consistent candidate. WHIR's extractor finds its first witness exactly at the out-of-domain answer, where this invalid state holds (`programSpecA_invalid_first`).
 * `snarkArgumentKnowledgeSound_holds`: the two, through `ExtractorTransfer`.
 -/
 
@@ -120,20 +120,22 @@ theorem scalarOnly_oodSample (bits μ : ℕ) : ScalarOnly (oodSample bits μ) :=
 
 /-- **At the out-of-domain answer**: the root alone, with a word, and the out-of-domain claim's
 weight multiaffine. -/
-theorem rootOod_ret_data {C : PolyCommitment} {μ R : ℕ}
-    (hc : C.commit μ R = readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2)
-    {h₀ l : List Ev} {ood : StackClaim} (hr : (rootOod C μ R).Reach h₀ l)
-    (ha : (rootOod C μ R).after l = some (.ret ood)) :
+theorem rootOod_ret_data {C : PolyCommitment} {μ R lanes : ℕ}
+    (hc : C.commit μ R lanes =
+      readCommitment (C.rootShape μ R).1 (C.rootShape μ R).2 (C.rootRow μ R lanes))
+    {h₀ l : List Ev} {ood : StackClaim} (hr : (rootOod C μ R lanes).Reach h₀ l)
+    (ha : (rootOod C μ R lanes).after l = some (.ret ood)) :
     OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2 (commits l) ∧
       IsMultiaffine μ ood.1 := by
   obtain ⟨_, n₁, n₂, rfl, h1, h2⟩ := after_bind_ret ha
   rw [hc] at h1
   obtain ⟨W, rfl⟩ := readCommitment_after_ret h1
   have hn₂ := (scalarOnly_oodSample C.oodGrind μ).commits_nil h2
-  have hr₁ : (rootOod C μ R).Reach h₀ ([] ++ [Ev.commit (C.rootShape μ R).1
+  have hr₁ : (rootOod C μ R lanes).Reach h₀ ([] ++ [Ev.commit (C.rootShape μ R).1
       (C.rootShape μ R).2 W]) := reach_of_append n₂ (by simpa using hr)
-  have hroot : (rootOod C μ R).after [] = some (.commit (C.rootShape μ R).1
-      (C.rootShape μ R).2 ((VerifierProgram.ret ()).bind fun _ ↦ oodSample C.oodGrind μ)) := by
+  have hroot : (rootOod C μ R lanes).after [] = some (.commit (C.rootShape μ R).1
+      (C.rootShape μ R).2 (C.rootRow μ R lanes)
+      ((VerifierProgram.ret ()).bind fun _ ↦ oodSample C.oodGrind μ)) := by
     rw [rootOod, hc]; rfl
   obtain ⟨W', he, hw⟩ := reach_snoc_commit hr₁ hroot
   obtain rfl : W = W' := by injection he
@@ -159,11 +161,13 @@ theorem annSplit_eq (x : S.Statement) (h : List Ev) :
     · rfl
     · exact absurd ⟨(a, l₁, l₂), retSplit_eq_some_iff.1 hr⟩ hs
 
-/-- **The accepting program** of the SNARK's IOP is the announcement then the compiled IOP. -/
+/-- **The accepting program** of the SNARK's IOP is the announcement then the compiled IOP with
+the check after the opening. -/
 theorem accepts_toIop (C : PolyCommitment) (prover : (x : S.Statement) → S.Witness x → Script Unit)
     (x : S.Statement) :
     (S.toIop C prover).accepts x = (S.announce x).bind fun a ↦
-      compile C (S.reduction x a) (S.stackLog x a) (S.rate x a) := by
+      compileChecked C (S.reduction x a) (S.check x a) (S.stackLog x a) (S.rate x a)
+        (S.lanes x a) := by
   have hret : (fun _ : Unit ↦ (VerifierProgram.ret true).bind fun b ↦
       VerifierProgram.require (b = true)) = VerifierProgram.ret := by
     funext u
@@ -175,7 +179,7 @@ theorem accepts_toIop (C : PolyCommitment) (prover : (x : S.Statement) → S.Wit
 /-- The linear Σ-IOP at an announcement, with its entry error raised to `ε`. -/
 theorem reduction_sound {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε) {x : S.Statement}
     {l : List Ev} {a : S.Announcement} (ha : (S.announce x).after l = some (.ret a)) :
-    (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
+    (S.lsi x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
       (StackClaims (S.stackLog x a)) ε ε (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) := by
   obtain ⟨L, hL, hP⟩ := hS.reduction ha
   exact hP.mono (fun _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ h ↦ h) hL le_rfl le_rfl
@@ -185,7 +189,7 @@ theorem reduction_sound {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C �
 theorem reduction_refuting {C : PolyCommitment} {ε : ℝ≥0∞} (hS : S.Sound C ε)
     {x : S.Statement} {l : List Ev} {a : S.Announcement}
     (ha : (S.announce x).after l = some (.ret a)) :
-    (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (S.lsi x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   (S.reduction_sound hS ha).refuting (hS.shape ha)
 
@@ -197,18 +201,26 @@ theorem _root_.Snark.snarkIopKnowledgeSound_holds : SnarkIopKnowledgeSound := by
   intro S C dec ε hC hε hS hro hg prover x
   show RbrKnowledgeSound ((S.toIop C prover).accepts x) [] (S.Relation x) _ _
   rw [S.accepts_toIop C prover x]
+  have hf : ∀ a, FailsMore
+      (compileChecked C (S.reduction x a) (S.check x a) (S.stackLog x a) (S.rate x a) (S.lanes x a))
+      (compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)) := fun a ↦
+    compileChecked_failsMore C (S.reduction x a) (hS.checkDecides x a) _ _ _
+  refine RbrKnowledgeSound.of_failsMore (FailsMore.bind_right hf _) ?_
   refine rbrKnowledgeSound_bind (hro x)
-    (ε := fun a ↦ whirErrors C (S.stackLog x a) (S.rate x a) ε ε)
-    (E := fun a h ↦ (whirExtractor C dec (S.stackLog x a) (S.rate x a) h).bind (S.decode x a))
+    (ε := fun a ↦ whirErrors C (S.stackLog x a) (S.rate x a) (S.lanes x a) ε ε)
+    (E := fun a h ↦ (whirExtractor C dec (S.stackLog x a) (S.rate x a) (S.lanes x a) h).bind (S.decode x a))
     (fun h a l₁ l₂ hs ↦ ⟨by simp [whirErrs, S.annSplit_eq, hs],
       by simp [whirExt, S.annSplit_eq, hs]⟩) fun l a ha ↦ ?_
   have hadm := hS.admissible ha
-  refine whirCompiledKnowledgeSound_holds C dec hC.whirSound hadm _ (S.Valid x a) ε ε
+  refine whirCompiledKnowledgeSound_holds C dec hC.whirSound hadm (S.lanes x a) _ (S.Valid x a) ε ε
     (S.reduction_sound hS ha) (hS.shape ha) hε (hC.ood_lt_one hadm)
-    (fun m b k hm ↦ hg x (l ++ m) b (k.bind fun _ ↦ .ret true) ?_)
-    (S.Relation x) (S.decode x a) fun q hq ↦ hS.decode q ha hq
-  rw [program_eq_bind, after_bind_append _ ha, after_bind_of_after _ _ _ hm]
-  rfl
+    (fun m b k hm ↦ ?_) (S.Relation x) (S.decode x a) fun q hq ↦ hS.decode q ha hq
+  obtain ⟨q', hq', hfq⟩ := (hf a).after_rev hm
+  cases hfq with
+  | @grind _ k' _ _ =>
+    refine hg x (l ++ m) b (k'.bind fun _ ↦ .ret true) ?_
+    rw [program_eq_bind, after_bind_append _ ha, after_bind_of_after _ _ _ hq']
+    rfl
 
 /-- The errors past the announcement are within `ε`. -/
 theorem whirErrs_le {C : PolyCommitment} {dec : ListDecoder} {ε : ℝ≥0∞} (hC : C.WhirReady dec)
@@ -256,14 +268,14 @@ def AgreeC (C : PolyCommitment) (dec : ListDecoder) (claims : List StackClaim) (
 stacks, the agreement carried along (the reduction commits nothing), to the claims with the
 out-of-domain claim last. -/
 noncomputable def redSpecA
-    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.lsi x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) (ood : StackClaim) :
-    Spec (((S.reduction x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
+    Spec (((S.lsi x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood]))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) (S.AgreeC x a C dec) ε ε
       (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
   ((Spec.frameInv (Classical.choice (hP ∅ Set.finite_empty (by simp) (by simp) _ le_rfl))
       (fun h ↦ S.AgreeW x a C dec ood (commits h)) fun h₀ l hl hJ ↦
-        ((S.reduction x a).scalarOnly ()).keep (S.AgreeW x a C dec ood) h₀ l hl hJ).mono
+        ((S.lsi x a).scalarOnly ()).keep (S.AgreeW x a C dec ood) h₀ l hl hJ).mono
       (Pre' := fun h ↦ S.AgreeW x a C dec ood (commits h))
       (fun h hp ↦ ⟨fun hn ↦ by
         obtain ⟨W, q, -, ⟨hlen, -⟩, -⟩ := hp
@@ -285,12 +297,12 @@ noncomputable def redSpecA
 /-- **Up to the opening**: the root and its out-of-domain sample invalid only at an agreeing
 answer, then the reduction carrying the agreement to the claims. -/
 noncomputable def prefixSpecA
-    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.lsi x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) :
-    Spec (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)) (fun _ ↦ False)
+    Spec (openingClaims C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)) (fun _ ↦ False)
       (S.AgreeC x a C dec) ε 0 (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims) :=
-  Spec.congr (openingClaims_eq_rootOod C _ _ _).symm
-    ((Spec.atRet (rootOod C (S.stackLog x a) (S.rate x a))
+  Spec.congr (openingClaims_eq_rootOod C _ _ _ _).symm
+    ((Spec.atRet (rootOod C (S.stackLog x a) (S.rate x a) (S.lanes x a))
       (fun ood h ↦ S.AgreeW x a C dec ood (commits h)) (le_refl ε)).bind
       (S.redSpecA x a hP))
 
@@ -299,13 +311,13 @@ to the opening returning them. -/
 def OpenPreA (C : PolyCommitment) (dec : ListDecoder) (claims : List StackClaim) (h : List Ev) :
     Prop :=
   S.AgreeC x a C dec claims h ∧ ∃ h₀ l, h = h₀ ++ l ∧ (S.announce x).after h₀ = some (.ret a) ∧
-    (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).after l = some (.ret claims)
+    (openingClaims C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).after l = some (.ret claims)
 
 /-- The data of one opening start. -/
 def OpenAt (C : PolyCommitment) (dec : ListDecoder) (claims : List StackClaim)
     (i : (List Ev × List Ev) × StackClaim × Word × Column (S.stackLog x a)) : Prop :=
   (S.announce x).after i.1.1 = some (.ret a) ∧
-    (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).after i.1.2 =
+    (openingClaims C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).after i.1.2 =
       some (.ret claims) ∧ i.2.1 ∈ claims ∧ Fit C (S.stackLog x a) claims ∧
     firstWordC (commits (i.1.1 ++ i.1.2)) = some i.2.2.1 ∧
     OnlyRoot (C.rootShape (S.stackLog x a) (S.rate x a)).1
@@ -350,9 +362,9 @@ include hC hε in
 /-- **After the announcement `a`**: up to the opening, its start restricted to the runs of the
 announcement returning `a`, then the opening and acceptance. -/
 noncomputable def tailSpecA (hS : S.Sound C ε)
-    (hP : (S.reduction x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
+    (hP : (S.lsi x a).Refuting C.maxClaims (S.stackLog x a) (S.Valid x a) ε ε
       (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)) :
-    Spec ((compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true)
+    Spec ((compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).bind fun _ ↦ .ret true)
       (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
   Spec.congr (by rw [compile_eq, VerifierProgram.bind_assoc])
     (((S.prefixSpecA (dec := dec) x a hP).restrictStart
@@ -364,17 +376,17 @@ open Classical in
 /-- **After the announcement `a`**: `tailSpecA` where the announcement returns `a` along some
 history, dead otherwise. -/
 noncomputable def bodySpecA (hS : S.Sound C ε) :
-    Spec ((compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true)
+    Spec ((compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).bind fun _ ↦ .ret true)
       (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
   if h : ∃ l, (S.announce x).after l = some (.ret a) then
     S.tailSpecA hC hε x a hS (S.reduction_refuting hS h.choose_spec)
   else Spec.dead
 
 include hC hε in
-/-- **The agreement's specification of the program**: the announcement dead, then
-`bodySpecA`. -/
+/-- **The agreement's specification of the program without the check**: the announcement dead,
+then `bodySpecA`. -/
 noncomputable def programSpecA (hS : S.Sound C ε) :
-    Spec (S.program C x) (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
+    Spec (S.program0 C x) (fun _ ↦ False) (fun b h ↦ b = false ∨ S.SchemeWitness C x h) ε 0 0 :=
   (Spec.dead (p := S.announce x) (Post := fun _ _ ↦ False) (L := 0) (T := 0)).bind
     fun a ↦ S.bodySpecA hC hε x a hS
 
@@ -391,28 +403,28 @@ theorem programSpecA_invalid_nil (hS : S.Sound C ε) : ¬ (S.programSpecA hC hε
 /-- **An invalid state at an agreeing out-of-domain answer**: past the announcement `a` along
 `l₀`, at the out-of-domain answer `ood` along `l`, where the out-of-domain claim agrees. -/
 theorem programSpecA_invalid_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : StackClaim}
-    (hr : (S.program C x).Reach [] (l₀ ++ l)) (ha : (S.announce x).after l₀ = some (.ret a))
-    (ho : (rootOod C (S.stackLog x a) (S.rate x a)).after l = some (.ret ood))
+    (hr : (S.program0 C x).Reach [] (l₀ ++ l)) (ha : (S.announce x).after l₀ = some (.ret a))
+    (ho : (rootOod C (S.stackLog x a) (S.rate x a) (S.lanes x a)).after l = some (.ret ood))
     (hag : S.AgreeW x a C dec ood (commits (l₀ ++ l))) :
     (S.programSpecA hC hε x hS).Invalid [] (l₀ ++ l) := by
   have hadm := hS.admissible ha
   have hne : l ≠ [] :=
-    ne_nil_of_retSplit (hC.whirSound.commit_eq hadm) (retSplit_self ho)
+    ne_nil_of_retSplit (hC.whirSound.commit_eq hadm (S.lanes x a)) (retSplit_self ho)
   -- The runs of the parts.
   have hbody := (reach_of_reach_bind_of_retSplit hr (retSplit_of_after _ l₀ l ha)).2
   rw [List.nil_append] at hbody
-  have hcomp : (compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).Reach l₀ l := by
-    refine reach_of_bind_after hbody (q := restOf C (S.reduction x a) (S.stackLog x a)
+  have hcomp : (compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).Reach l₀ l := by
+    refine reach_of_bind_after hbody (q := restOf C (S.lsi x a) (S.stackLog x a)
       (S.rate x a) ood) ?_
     rw [compile_eq_rootOod, ← List.append_nil l, after_bind_append _ ho]
     simp only [VerifierProgram.after]
-  have hoafter : (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).after l =
-      some (((S.reduction x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood])) := by
+  have hoafter : (openingClaims C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).after l =
+      some (((S.lsi x a).prog ()).bind fun cs ↦ .ret (cs ++ [ood])) := by
     rw [openingClaims_eq_rootOod, ← List.append_nil l, after_bind_append _ ho]
     simp only [VerifierProgram.after]
-  have hoc : (openingClaims C (S.reduction x a) (S.stackLog x a) (S.rate x a)).Reach l₀ l :=
+  have hoc : (openingClaims C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).Reach l₀ l :=
     reach_of_bind_after (f := C.opening (S.stackLog x a) (S.rate x a)) hcomp hoafter
-  have hroot : (rootOod C (S.stackLog x a) (S.rate x a)).Reach l₀ l := by
+  have hroot : (rootOod C (S.stackLog x a) (S.rate x a) (S.lanes x a)).Reach l₀ l := by
     rw [openingClaims_eq_rootOod] at hoc
     exact reach_of_bind_after hoc ho
   -- The invalid state along the parts.
@@ -433,7 +445,7 @@ theorem programSpecA_invalid_ood (hS : S.Sound C ε) {l₀ l : List Ev} {ood : S
 /-- **Where WHIR's extractor first finds a witness**, the agreement's invalid state holds: that is
 the out-of-domain answer, at which the out-of-domain claim agrees. -/
 theorem programSpecA_invalid_first (hS : S.Sound C ε) (hro : ReadsOnly (S.announce x)) {h : List Ev}
-    (hr : (S.program C x).Reach [] h) (hw : (S.toIop C (fun _ _ ↦ .ret ())).FirstWitness x
+    (hr : (S.program0 C x).Reach [] h) (hw : (S.toIop C (fun _ _ ↦ .ret ())).FirstWitness x
       (S.whirExt C dec x) h) :
     (S.programSpecA hC hε x hS).Invalid [] h := by
   obtain ⟨⟨w, hpe, hR⟩, hfirst⟩ := hw
@@ -444,9 +456,9 @@ theorem programSpecA_invalid_first (hS : S.Sound C ε) (hro : ReadsOnly (S.annou
   simp only [hs] at hpe
   obtain ⟨rfl, ha⟩ := retSplit_eq_some_iff.1 hs
   have hadm := hS.admissible ha
-  have hcm := hC.whirSound.commit_eq hadm
+  have hcm := hC.whirSound.commit_eq hadm (S.lanes x a)
   obtain ⟨q, hpq, hdq⟩ := Option.bind_eq_some_iff.1 hpe
-  rcases hs₂ : (rootOod C (S.stackLog x a) (S.rate x a)).retSplit l with _ | ⟨ood, l₁, l₂⟩
+  rcases hs₂ : (rootOod C (S.stackLog x a) (S.rate x a) (S.lanes x a)).retSplit l with _ | ⟨ood, l₁, l₂⟩
   · simp [whirExtractor, oodSplit_eq, hs₂] at hpq
   obtain ⟨rfl, ho⟩ := retSplit_eq_some_iff.1 hs₂
   rw [whirExtractor_of_split hs₂] at hpq
@@ -470,9 +482,9 @@ theorem programSpecA_invalid_first (hS : S.Sound C ε) (hro : ReadsOnly (S.annou
   obtain rfl := Option.some.inj hdec
   have hbody := (reach_of_reach_bind_of_retSplit hr (retSplit_of_after _ l₀ l₁ ha)).2
   rw [List.nil_append] at hbody
-  have hroot : (rootOod C (S.stackLog x a) (S.rate x a)).Reach l₀ l₁ := by
-    have hcomp : (compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).Reach l₀ l₁ := by
-      refine reach_of_bind_after hbody (q := restOf C (S.reduction x a) (S.stackLog x a)
+  have hroot : (rootOod C (S.stackLog x a) (S.rate x a) (S.lanes x a)).Reach l₀ l₁ := by
+    have hcomp : (compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).Reach l₀ l₁ := by
+      refine reach_of_bind_after hbody (q := restOf C (S.lsi x a) (S.stackLog x a)
         (S.rate x a) ood) ?_
       rw [compile_eq_rootOod, ← List.append_nil l₁, after_bind_append _ ho]
       simp only [VerifierProgram.after]
@@ -494,8 +506,10 @@ end SnarkPiop
 /-- **The scheme's extractor agrees with WHIR's on good runs**: `SnarkIopAgrees`. -/
 theorem snarkIopAgrees_holds : SnarkIopAgrees := by
   intro S C dec ε hC hε hS hro prover x
-  refine ⟨S.programSpecA hC hε x hS, fun hD ↦ absurd hD (S.programSpecA_invalid_nil hC hε x hS),
-    fun h hr _ hw ↦ S.programSpecA_invalid_first hC hε x hS (hro x) hr hw⟩
+  have hf := S.program_failsMore C hS.checkDecides x
+  refine ⟨(S.programSpecA hC hε x hS).ofFailsMore hf,
+    fun hD ↦ absurd hD (S.programSpecA_invalid_nil hC hε x hS),
+    fun h hr _ hw ↦ S.programSpecA_invalid_first hC hε x hS (hro x) (hf.reach hr) hw⟩
 
 /-- **The SNARK's argument is knowledge sound for an extractor of its cut**:
 `SnarkArgumentKnowledgeSound`. -/

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Memory.Size
-public import Guest.Value.Bits
+import Guest.Value.Bits
 public import Guest.CoreData
 import Guest.Value.FieldBits
 

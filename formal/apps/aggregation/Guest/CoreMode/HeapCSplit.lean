@@ -8,7 +8,7 @@ module
 
 public import Guest.CoreMode.HeapC
 public import Guest.CoreMode.HeapCSpec
-public import Guest.CoreMode.WalkS
+import Guest.CoreMode.WalkS
 
 /-!
 # A certificate split at a selector
@@ -25,6 +25,7 @@ namespace LeanVM.Guest.CoreMode
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Exec (Trie)
+open Common
 
 public section
 

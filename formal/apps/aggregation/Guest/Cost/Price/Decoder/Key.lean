@@ -2,7 +2,6 @@ module
 
 public import Guest.Cost.Price.Decoder.Lanes
 public import Guest.DecodeR.Decode
-public import Guest.DecoderTables.Bounds
 
 /-!
 # The fast decoder's prices: the entry map's keys

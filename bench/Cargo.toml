@@ -28,3 +28,6 @@ bench_harness.workspace = true
 rand.workspace = true
 tracing.workspace = true
 clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+keccak256.workspace = true

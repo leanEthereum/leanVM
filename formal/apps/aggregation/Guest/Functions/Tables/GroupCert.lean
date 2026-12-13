@@ -7,7 +7,13 @@
 
 module
 
-public import Guest.Functions.Placement.Common
+import Guest.Functions.Placement.Common
+public import Spec.Zkvm.Verifier.Layout
+import Cslib.Tactic.Membership
+import Mathlib.Data.List.GetD
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Set
+import Mathlib.Order.Interval.Finset.Nat
 
 /-!
 # Certification by groups (at 40f877dc)

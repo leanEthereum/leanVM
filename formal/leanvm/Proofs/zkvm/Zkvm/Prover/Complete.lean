@@ -20,7 +20,7 @@ section
 /-!
 # leanVM's resources and the honest prover's completeness
 
-leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Security/LeanVm.lean`) whose seeding is valid (`leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), whose program reads first (`leanVmProgram_read`) and, on every statement, costs at most `leanVmCost` quarters of a call at commitment height `costHeight = 28`, commits at most `128` words wide and grinds at most `27` bits, each proof of work followed by a challenge (`resources_leanVmProgram`). The transform's completeness error at these resources is `completenessError fuel + rpmError (completenessPermCalls fuel)` (`fsCompletenessError_leanVm`), at most `2^-256` at a fuel of `2^35` (`Rpm.completenessRpm_le`); `LeanVM.completeness_holds` is proved in `Zkvm/EndToEnd/Instance.lean`.
+leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Security/LeanVm.lean`) whose seeding is valid (`leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), whose program reads first (`leanVmProgram_read`) and, on every statement, costs at most `leanVmCost` quarters of a call at commitment height `costHeight = 28`, commits at most `128` words wide and grinds at most `27` bits, each proof of work followed by a challenge (`resources_leanVmProgram`). The transform's completeness error at these resources is `completenessError fuel + rpmError (completenessPermCalls fuel)` (`fsCompletenessError_leanVm`), at most `2^-256` at a fuel of `2^35` (`RpmVcv.completenessRpm_le`); `LeanVM.completeness_holds` is proved in `Zkvm/EndToEnd/Instance.lean`.
 
 `honestComp_complete`: the specification's honest prover against the random permutation (`EndToEnd.Complete.honestComp`) plays a strategy that wins every interactive run (`wins_of_honestFor`), so the transform's completeness for such a strategy (`Snark.complete_of_wins`) bounds its rejection by the same error.
 -/
@@ -40,45 +40,45 @@ theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
 
 /-- **The widths at the program's nodes**: every commitment of a program of widths at most `W`,
 after any history, is at most `W` words wide. -/
-theorem widths_of_widthsLE {W : ℕ} {α : Type} {p : VerifierProgram α} (hp : Rpm.WidthsLE W p) :
-    ∀ h ht w k, p.after h = some (.commit ht w k) → w ≤ W := by
+theorem widths_of_widthsLE {W : ℕ} {α : Type} {p : VerifierProgram α} (hp : RpmVcv.WidthsLE W p) :
+    ∀ h ht w r k, p.after h = some (.commit ht w r k) → w ≤ W := by
   induction p with
   | ret a =>
-    rintro (_ | ⟨e, h⟩) ht w k hh
+    rintro (_ | ⟨e, h⟩) ht w r k hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp [VerifierProgram.after] at hh
   | fail =>
-    rintro (_ | ⟨e, h⟩) ht w k hh
+    rintro (_ | ⟨e, h⟩) ht w r k hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp [VerifierProgram.after] at hh
   | read k ih =>
-    rintro (_ | ⟨e, h⟩) ht w k' hh
+    rintro (_ | ⟨e, h⟩) ht w r k' hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hh
-      exact ih _ (hp _) h ht w k' hh
+      exact ih _ (hp _) h ht w r k' hh
   | sample k ih =>
-    rintro (_ | ⟨e, h⟩) ht w k' hh
+    rintro (_ | ⟨e, h⟩) ht w r k' hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hh
-      exact ih _ (hp _) h ht w k' hh
+      exact ih _ (hp _) h ht w r k' hh
   | grind b k ih =>
-    rintro (_ | ⟨e, h⟩) ht w k' hh
+    rintro (_ | ⟨e, h⟩) ht w r k' hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hh
       split_ifs at hh
-      exact ih hp h ht w k' hh
-  | commit ht₀ w₀ k ih =>
-    rintro (_ | ⟨e, h⟩) ht w k' hh
+      exact ih hp h ht w r k' hh
+  | commit ht₀ w₀ r₀ k ih =>
+    rintro (_ | ⟨e, h⟩) ht w r k' hh
     · simp only [VerifierProgram.after, Option.some.injEq, VerifierProgram.commit.injEq] at hh
       exact hh.2.1 ▸ hp.1
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hh
       split_ifs at hh
-      exact ih hp.2 h ht w k' hh
+      exact ih hp.2 h ht w r k' hh
   | query i ps k ih =>
-    rintro (_ | ⟨e, h⟩) ht w k' hh
+    rintro (_ | ⟨e, h⟩) ht w r k' hh
     · simp [VerifierProgram.after] at hh
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hh
-      exact ih _ (hp _) h ht w k' hh
+      exact ih _ (hp _) h ht w r k' hh
 
 /-- **The resources of the verifier program** on the program's bytecode: cost `leanVmCost` at
 height `costHeight` (`costLE_leanVmProgram`), widths at most `128` (`widthsLE_leanVmProgram`), a
@@ -87,14 +87,15 @@ most `27` bits (`moves_leanVm_twentySeven`). -/
 theorem resources_leanVmProgram (prog : LeanIsaProgram) (publicInput : Digest256) :
     Resources (leanVmVerifierProgram (bytecodeWords prog) publicInput) costHeight leanVmCost 27 where
   cost := costLE_leanVmProgram _ _
-  widths := widths_of_widthsLE (Rpm.widthsLE_leanVmProgram _ _)
+  widths := widths_of_widthsLE (RpmVcv.widthsLE_leanVmProgram _ _)
+  rows := Pcs.Whir.Sound.Rows.rowsFit (EndToEnd.Sound.rows_leanVmProgram _ _)
   grindThenSample := EndToEnd.Sound.grindThenSample_leanVmProgram _ _
   grindBits _ _ _ hg := ((moves_leanVm_twentySeven prog publicInput).after hg).1
 
 /-- **The transform's calls at leanVM's resources** are the statement's completeness queries. -/
 theorem fsCompletenessCalls_leanVm (fuel : ℕ) :
     fsCompletenessCalls costHeight leanVmCost fuel = LeanVM.completenessQueries fuel := by
-  have hc : leanVmCost = 54825 := by decide
+  have hc : leanVmCost = 55097 := by decide +kernel
   norm_num [fsCompletenessCalls, fsVerifierCalls, costHeight, hc, LeanVM.completenessQueries]
   omega
 

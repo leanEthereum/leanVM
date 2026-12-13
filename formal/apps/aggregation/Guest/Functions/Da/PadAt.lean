@@ -11,18 +11,23 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Da.DvHonest
-public import Guest.Functions.Da.LoopsComplete
+import Guest.Functions.Da.LoopsComplete
 public import Guest.Functions.Da.AtTB
 public import Guest.Functions.Da.DvShape
-public import Guest.Functions.Da.FlatOut
-public import Guest.Functions.Digest.Steps
+import Guest.Functions.Da.FlatOut
+import Guest.Functions.Digest.Steps
 public import Guest.Data.NameStrings
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«da_pad»
+import Guest.Data.ValNames.da_pad
 import Guest.StmtsAppend
+public import Guest.Functions.Terminal.KidsDepBP
+import Guest.Functions.Da.LevelsComplete
+import Guest.Functions.Da.VerifyChk
+import Guest.Functions.Da.Help
+import Mathlib.Data.List.GetD
 
 /-!
 # The roots' tree, placed
@@ -36,7 +41,7 @@ namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
+open LeanVM.Guest.Value.Keccak Common.KeccakHash
 open Common.Parameters
 open Common.Parameters (gen eOfNat)
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest

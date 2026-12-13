@@ -55,6 +55,13 @@ def ratio_words():
     return {L(n): w for n, w in _table('RATIO_WORDS').items()}
 
 
+def ratio_group(n):
+    """The functions `RATIOV` counts in one subtree with `n` (those of its Lean name), by core name; `n` alone if it
+    lists none."""
+    by = {L(m): v[1] for m, v in _table('RATIOV').items()}
+    return [m for m in by if by[m] == by[n]] if n in by else [n]
+
+
 def ordered(name):
     """A table `{stable name: (order, ...)}` in its order, as `(core name, rest...)`."""
     return [(L(n),) + tuple(v[1:]) for n, v in sorted(_table(name).items(), key=lambda e: e[1][0])]
@@ -84,13 +91,17 @@ class Cnt:
         import checker
         self.g, self.fam = g, fam
         S = g.closure(roots(g, fam))
-        self.certs = [checker.gen(g.fns, g.omega_cnt(k), only=S)[1] for k in range(6)]
-        self.om = [g.omega_cnt(k) for k in range(6)]
+        self.certs = [checker.gen(g.fns, g.omega_cnt(k), only=S)[1] for k in range(len(g.C))]
+        self.om = [g.omega_cnt(k) for k in range(len(g.C))]
         self._fs = g.fs_words()
         self._ratio = {}
 
     def stat(self, k, n):
-        c = self.certs[k][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); return c[2][0]
+        c = self.certs[k].get(n)
+        if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
+            genfiles.keep_going('vscount: no static count of %s: %r' % (n, c))
+            return c[2][0] if c is not None and c[0] == 'stat' else 0
+        return c[2][0]
 
     def loop(self, k, n):
         c = self.certs[k][n]; assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c)
@@ -100,12 +111,15 @@ class Cnt:
         return self._fs.get(n, 2)
 
     def ratioA(self, r):
-        """The largest `pathMax / fs` over `r`'s closure, in thousandths rounded up, per opcode index."""
+        """The largest `pathMax / fs` over the closure of `r` and of the functions `RATIOV` counts with it (one
+        subtree, `ratio_group`), in thousandths rounded up, per opcode index."""
         if r not in self._ratio:
             g = self.g
             fsN = lambda j: g.main_frame if j == 1 else max(2, g.fsz[j])
-            J = sorted(g.by[n] for n in g.closure([r]))
-            self._ratio[r] = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(6)]
+            J = sorted(g.by[n] for n in g.closure(ratio_group(r)))
+            A = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(len(g.C))]
+            for n in ratio_group(r):
+                self._ratio[n] = A
         return self._ratio[r]
 
     def weight(self, k, n):
@@ -122,7 +136,7 @@ class Cnt:
 
     def walk(self, k, n, call_if=None, dispatch=None):
         """`n`'s frame weight, its calls' `weight`s, `call_if` of each conditional call's callee, and the largest
-        certificate of each dispatch's arms (or `dispatch` of them, unless `None`)."""
+        `weight` of each dispatch's arms (or `dispatch` of them, unless `None`)."""
         from ratio import blk_callees
         t = self.om[k][n]
         for st in self.g.fns[self.g.by[n]]['body']:
@@ -132,9 +146,9 @@ class Cnt:
                 t += call_if(st[2])
             elif st[0] == 'dispatch':
                 d = dispatch(st[2]) if dispatch else None
-                t += max(self.stat(k, f) for f in st[2]) if d is None else d
+                t += max(self.weight(k, f) for f in st[2]) if d is None else d
             else:
-                assert st[0] in ('atom', 'ret') or (st[0] == 'ite' and not blk_callees([st])), (n, st[0])
+                assert st[0] in ('atom', 'ret') or (st[0] in ('ite', 'match') and not blk_callees([st])), (n, st[0])
         return t
 
 
@@ -167,7 +181,7 @@ def write(g, OPS):
     `head` (`(order, doc, imports)`, the module's), `names`, `tables`, `check` (strings) and `out` (run once
     written)."""
     D = os.path.join(g.lv, 'Guest', 'Count')
-    parts = [p for h in fnrules.hooks('count_parts') for p in h(g, OPS)]
+    parts = [p for ps in fnrules.each('count_parts', g, OPS) for p in ps]
     for hp in sorted((p for p in parts if 'head' in p), key=lambda p: p['head'][0]):
         M = hp['mod']
         ps = sorted((p for p in parts if p['mod'] == M), key=lambda p: p['key'])
@@ -188,4 +202,9 @@ def write(g, OPS):
                 % (pre, P.lower(), pre, lop, pre))
         for p in ps:
             if 'out' in p:
-                p['out']()
+                try:
+                    p['out']()
+                except Exception as e:
+                    if not genfiles.keeping():
+                        raise
+                    genfiles.keep_going('vscount: %s\'s part %s fails: %r' % (M, p['key'], e))

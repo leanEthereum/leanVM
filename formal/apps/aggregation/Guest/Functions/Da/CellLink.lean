@@ -11,7 +11,6 @@ public import Guest.Functions.Da.CellRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
 public import Guest.Pack.P7.Core
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import Guest.Data.Source
 meta import Guest.Ref.Elab
 meta import Guest.Functions.Da.CellRef
 

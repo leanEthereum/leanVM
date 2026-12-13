@@ -8,10 +8,7 @@
 
 module
 
-public import Guest.Functions.Whir.Split
-public import Guest.ExpTables
 public import Guest.Functions.Common.Sponge
-import Iop.RoundByRound.Prog
 import Snark.Piop.Field
 public import Theory.Pcs.Scheme
 
@@ -34,7 +31,8 @@ level's `match` on the rate dispatches into helpers specialized on the rate's sh
 * `WhirEnd`, `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final
   `require`, returning what the terminal reads; `WhirEnd.Accepts` the terminal's check;
   `verifyWhir_split`: `verifyWhir` is `whirOpen` then `require Accepts` (proved here).
-* `stackShape μ r`: the shape `commitStack` gives the stack's root (`commitStack_eq`, proved).
+* `stackShape μ r`, `stackRow μ r lanes`: the shape `commitStack` gives the stack's root and the
+  root's entry in a run (`commitStack_eq`, proved).
 * `RunsWith p s xs os roots a s' roots'`: `RunsTo` (`Functions/Common/Sponge.lean`) with the openings
   `os` read and the commitments `roots` growing to `roots'`, on any rest of the stream and of the
   openings.
@@ -72,7 +70,7 @@ open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protoc
 leaving a sponge the guest carries as `s'` and the commitments `roots'`, on any rest of the stream
 and of the phases. -/
 def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) (a : α) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)) : Prop :=
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (a : α) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (orest : List (List Opening)),
     ∃ sp' : Sponge, s'.Carries sp' ∧ runId p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
 

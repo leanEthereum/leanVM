@@ -1,6 +1,11 @@
 module
 
-public import Cost.Rules.Kit
+import Cost.Rules.Kit
+public import Cost.Runs
+import Cost.Code.Data
+import Cost.Repr
+import Mathlib.Data.Nat.Basic
+import Mathlib.Order.Basic
 
 /-!
 # Core rules: leaves, lists, constructors, fields, closures, `let`, `case`

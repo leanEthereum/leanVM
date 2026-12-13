@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.CoreMode.Fam.ResF
+import Guest.CoreMode.Fam.ResF
 public import Guest.CoreMode.Fam.FamDefs
 
 /-!
@@ -17,7 +17,7 @@ public import Guest.CoreMode.Fam.FamDefs
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Guest.Mode LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Res (powOf powOf1)
 

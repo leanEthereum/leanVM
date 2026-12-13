@@ -27,7 +27,7 @@ the sponge, commits every word by its Merkle root, opens rows with their paths a
 proof-of-work nonces, `fuel` per proof of work; `none` if a search finds none. -/
 def runProver {m : Type → Type} [Monad m] (P : ProverScript) (π : KeccakState → m KeccakState)
     (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program)
-    (ρ fuel : ℕ) : m (Option Proof) :=
+    (ρ fuel : Nat) : m (Option Proof) :=
   leanVmArgument.prover π (P program input execution ρ) (program, input) fuel
 
 /-- **The executable prover is a compiled script**: on a valid execution within the verifier's
@@ -36,7 +36,7 @@ is `runProver` of its script `LeanVM.Prover.executableScript` (`Spec/Executable/
 -/
 def ProveRunsExecutableScript : Prop :=
   ∀ {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (program : LeanIsaProgram)
-    (input : PublicInput) (execution : Execution program) (ρ fuel : ℕ),
+    (input : PublicInput) (execution : Execution program) (ρ fuel : Nat),
     ValidExecution program input execution → execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
     Prover.prove π program input execution ρ fuel =
       runProver Prover.executableScript π program input execution ρ fuel

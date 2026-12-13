@@ -6,10 +6,10 @@
 
 module
 
-public import Guest.Functions.Merkle.Meaning
-public import Guest.Functions.Opening.Meaning
 public import Snark.Sponge.KeccakHash
 public import Zkvm.FiatShamir.WithHash
+public import Guest.Functions.Opening.Interface
+public import Guest.Functions.Common.HashPair
 
 /-!
 # Climbing at the deployed hash

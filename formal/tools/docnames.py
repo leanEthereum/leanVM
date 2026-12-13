@@ -5,7 +5,7 @@
   python3 -I tools/docnames.py --paths        (the comments of every project's `.lean` files, and `formal/*.md`)
 
 A backticked name that looks like a Lean declaration (`foo_bar`, `Foo.barBaz`, `fooBar`) and does not
-appear in any `.lean` file of the fifteen packages is printed with its place: most are declarations
+appear in any `.lean` file of the seventeen packages is printed with its place: most are declarations
 renamed or removed since the prose was written. The prose also cites leanVM's Rust and Python, so
 some hits are not Lean names; read them, do not trust the list blindly.
 
@@ -26,11 +26,11 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The packages, by their directories: leanVM's (`leanvm`, its trees, and its proof projects, nested in it) and the apps.
-PROJECTS = ["leanvm/Proofs/fast_fields", "leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop",
-            "leanvm/Proofs/pcs", "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm",
-            "leanvm/Proofs/executable", "leanvm", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs",
-            "apps/lean_da", "apps/aggregation"]
+# The packages, by their directories: leanVM's (`leanvm`, its proof projects and `Theory`, nested in it) and the apps.
+PROJECTS = ["leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop", "leanvm/Proofs/pcs",
+            "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm", "leanvm/Proofs/executable", "leanvm",
+            "leanvm/Theory", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs", "apps/lean_da",
+            "apps/aggregation", "apps/elf", "apps/lean_sig_asm"]
 # The first folders of a cited path that start at a package: the trees' (`leanvm/`, `apps/`), `Proofs/`, and a
 # package's own folder (`zkvm/`, `aggregation/`).
 HEADS = {p.split("/")[0] for p in PROJECTS} | {p.rsplit("/", 1)[-1] for p in PROJECTS} | {"Proofs"}

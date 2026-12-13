@@ -2,7 +2,7 @@
 
   python3 -I lake-build.py DIR [TARGET ...] [--jobs N] [--mem GB] [--cap GB] [--no-scope] [--seed] [--dev [--dev-kernel ties|all|none]] [--keep-going]
 
-Lake has no job limit, and a parallel build of lean_vm's generated kernel-checked families runs more of them at once than
+Lake has no job limit, and a parallel build of the guest's generated kernel-checked families runs more of them at once than
 a machine holds. Lake still decides what is built, with which options, and writes every trace: it runs `lean` and
 `leanir` from a sysroot whose two binaries are this script (`LEAN_SYSROOT`, `LAKE_OVERRIDE_LEAN`), and the script runs
 the real ones unchanged, with Lake's arguments and environment, once it admits the module. Lake's thread pool
@@ -45,6 +45,9 @@ in Lake's traces and the build directory is separate, so a dev `.olean` never sa
 Outside CI, the run turns on Lake's local artifact cache (`LAKE_ARTIFACT_CACHE`, `LAKE_RESTORE_ARTIFACTS`, unless set):
 every module's build products are stored by their trace's hash, in the toolchain's directory or `LAKE_CACHE_DIR`, so
 other clones of the repository and a return to an earlier branch reuse them instead of rebuilding.
+
+With `LAKE_BUILD_PROFILE_DIR`, write a TSV per Lake invocation containing only its successful module builds.
+An instruction count of zero in this table means it was not measured.
 """
 
 from __future__ import annotations
@@ -230,9 +233,10 @@ def read_table(path: Path) -> dict[str, list[float]]:
     return table
 
 
-def write_table(path: Path, table: dict[str, list[float]]) -> None:
-    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.1f}\n" for m, (w, c, r, a, i) in sorted(table.items()))
-    path.write_text(HEADER + "".join(rows), encoding="utf-8")
+def write_table(path: Path, table: dict[str, list[float]], *, notes: str = "", instruction_digits: int = 1) -> None:
+    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.{instruction_digits}f}\n"
+            for m, (w, c, r, a, i) in sorted(table.items()))
+    path.write_text(notes + HEADER + "".join(rows), encoding="utf-8")
 
 
 def seed_rows(pkg: Path, table: dict[str, list[float]]) -> dict[str, list[float]]:
@@ -266,23 +270,27 @@ def header_imports(path: Path) -> list[str]:
 
 def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
     """The imports of each file of the package and of its path dependencies, theirs included, by its module name's
-    parts: from its package's directory, or its source directory (`tests/`, `cli/`)."""
+    parts: from its package's directory, or its source directory (`tests/`, `cli/`); a package whose sources are
+    found from its parent (`srcDir = ".."`, `leanvm/Theory`) from its parent, so `Theory/X.lean` is `Theory.X`."""
     files = {}
-    deps, todo = [], [pkg.resolve()]
+    deps, todo, base = [], [pkg.resolve()], {}
     while todo:
         config = todo.pop() / "lakefile.toml"
-        for r in tomllib.loads(config.read_text(encoding="utf-8")).get("require", []) if config.exists() else []:
+        doc = tomllib.loads(config.read_text(encoding="utf-8")) if config.exists() else {}
+        up = any(lib.get("srcDir") == ".." for lib in doc.get("lean_lib", []))
+        base[config.parent] = config.parent.parent if up else config.parent
+        for r in doc.get("require", []):
             dep = (config.parent / r["path"]).resolve() if "path" in r else None
             if dep and dep != pkg.resolve() and dep not in deps:
                 deps.append(dep)
                 todo.append(dep)
-    for src in [pkg, *deps]:
+    for src in [pkg.resolve(), *deps]:
         for root, dirs, names in os.walk(src):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("target", "node_modules", "scripts")]
             for name in names:
                 if name.endswith(".lean"):
                     path = Path(root) / name
-                    parts = path.relative_to(src).with_suffix("").parts
+                    parts = path.relative_to(base[src]).with_suffix("").parts
                     files[parts[1:] if parts[0] in ("tests", "cli") else parts] = header_imports(path)
     return files
 
@@ -420,6 +428,7 @@ class Scheduler:
                  keep_going: bool = False) -> None:
         self.slots, self.budget, self.table, self.tail = slots, budget, table, tail
         self.keep_going = keep_going
+        self.measured: dict[str, list[float]] = {}
         self.cv = threading.Condition()
         self.waiting: dict[int, tuple[float, int]] = {}  # ticket -> (priority, need)
         self.running: dict[int, Run] = {}
@@ -494,8 +503,10 @@ class Scheduler:
                 self.done += 1
                 self.setup_bytes += int(reply[7])
                 # an uncounted run (macOS, a kernel that refuses) keeps the last count
-                known = instructions / 1e9 or self.table.get(run.name, [0.0] * 5)[4]
-                self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, known]
+                row = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, instructions / 1e9]
+                self.measured[run.name] = row
+                known = row[4] or self.table.get(run.name, [0.0] * 5)[4]
+                self.table[run.name] = [*row[:4], known]
             elif again:
                 self.killed.append(run.name)  # its wrapper runs it again
             else:
@@ -585,7 +596,7 @@ COLD_C = (
     "*/.lake/packages/mathlib/*", "*/.lake/packages/batteries/*", "*/.lake/packages/aesop/*", "*/.lake/packages/Qq/*",
     "*/.lake/packages/proofwidgets/*", "*/.lake/packages/plausible/*", "*/.lake/packages/importGraph/*",
     "*/.lake/packages/LeanSearchClient/*", "*/.lake/packages/Cli/*",
-    "*/Statement/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
+    "*/Statement/Data/*", "*/Guest/Data/*", "*/Guest/Pack/*",
 )
 
 
@@ -775,6 +786,7 @@ def main() -> None:
                                                          encoding="utf-8")
             env["LAKE_BUILD_KERNEL"] = str(work / "kernel" / "modules.txt")
         log(f"{pkg.name}: {opts.jobs} at once within {budget / GB:.1f} GB, {len(table)} modules' records")
+        started_ns = time.time_ns()
         start, ticks = time.monotonic(), cpu_ticks()
         code = subprocess.run([*lake, "build", "-q", *opts.targets], cwd=pkg, env=env, check=False).returncode
         elapsed, (busy1, all1) = time.monotonic() - start, cpu_ticks()
@@ -784,6 +796,12 @@ def main() -> None:
         shutil.rmtree(work, ignore_errors=True)
     local.parent.mkdir(exist_ok=True)
     write_table(local, scheduler.table)
+    if profile := os.environ.get("LAKE_BUILD_PROFILE_DIR"):
+        folder = Path(profile)
+        folder.mkdir(parents=True, exist_ok=True)
+        targets = "\t".join(opts.targets)
+        write_table(folder / f"{started_ns}-{pkg.name}-{os.getpid()}.tsv", scheduler.measured,
+                    notes=f"# targets\t{targets}\n# profiled build exit code\t{code}\n", instruction_digits=9)
     if opts.seed:
         write_table(seed, seed_rows(pkg, scheduler.table))
     peak = cgroup_file("memory.peak")

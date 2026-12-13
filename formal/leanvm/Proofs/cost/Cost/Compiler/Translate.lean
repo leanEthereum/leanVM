@@ -2,6 +2,7 @@ module
 
 public import Cost.Compiler.Price
 public meta import Cost.Compiler.Price
+public import Cost.Compiler.Lemmas
 
 /-!
 # The translation
@@ -606,8 +607,8 @@ partial def translateSparse (ctx : Ctx) (f : Name) (e : Expr) :
   translateCasesCore ctx major bodyOf (fun x ↦ pure (mkAppN e.getAppFn (at_ x))) e
 
 /-- Whether the non-recursive definition `f` (applied in `e` to all its parameters) is compiled to
-a function of its own rather than unfolded: a large body (more than `outlineSize` nodes), not an
-instance, a projection, a matcher or a reducible definition. -/
+a function of its own rather than unfolded: a large body (more than `outlineSize` nodes) or one
+`ram_outline` registered, not an instance, a projection, a matcher or a reducible definition. -/
 partial def shouldOutline (f : Name) (e : Expr) : MetaM Bool := do
   let env ← getEnv
   let some (.defnInfo info) := env.find? f | return false
@@ -616,6 +617,7 @@ partial def shouldOutline (f : Name) (e : Expr) : MetaM Bool := do
   if (← getReducibilityStatus f) == .reducible then return false
   let arity ← forallTelescopeReducing info.type fun xs _ ↦ pure xs.size
   unless e.getAppNumArgs == arity do return false
+  if (outlineExt.getState env).contains f then return true
   return info.value.approxDepth.toNat > 0 && exprSize info.value > outlineSize
 where
   outlineSize : Nat := 40

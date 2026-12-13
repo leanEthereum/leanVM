@@ -7,9 +7,10 @@
 module
 
 public import Guest.BytecodeLevel.ShareW
-public import Guest.BytecodeLevel.ShareFacts
-public import Guest.BytecodeLevel.Static
-public import Guest.TrieExact
+import Guest.BytecodeLevel.ShareFacts
+import Guest.BytecodeLevel.Static
+public import Guest.Memory.Fresh
+import Mathlib.Tactic.NormNum
 
 /-!
 # Facts of the sharing check's pieces

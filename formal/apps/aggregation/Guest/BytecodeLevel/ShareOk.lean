@@ -9,7 +9,6 @@ module
 
 public import Guest.BytecodeLevel.ShareFacts
 public import Guest.BytecodeLevel.Cells
-public import Guest.CheckWinC
 
 /-!
 # What the sharing check gives

@@ -2,8 +2,6 @@ module
 
 public import Zkvm.Extraction.Fast.SortedMap
 public import Mathlib.Data.Nat.Notation
-import Mathlib.Tactic.Set
-import Mathlib.Tactic.ByContra
 import Mathlib.Data.List.Nodup
 import all Zkvm.Extraction.Fast.SortedMap
 

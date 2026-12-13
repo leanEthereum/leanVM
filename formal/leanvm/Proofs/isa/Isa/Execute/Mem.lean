@@ -1,5 +1,6 @@
 module
 
+public import Common.FieldLaws
 public import Spec.Isa.Execute
 
 /-!

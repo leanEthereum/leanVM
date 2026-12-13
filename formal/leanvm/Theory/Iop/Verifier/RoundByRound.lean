@@ -10,6 +10,8 @@ module
 public import Spec.Iop.Verifier.Interact
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
+-- The fields' laws: `K` and `E` are finite fields, `E` a `K`-algebra.
+public import Common.FieldLaws
 
 /-!
 # Round-by-round specifications of verifier programs
@@ -68,7 +70,7 @@ namespace VerifierProgram
 def IsMove : VerifierProgram α → Prop
   | read _ => True
   | grind _ _ => True
-  | commit _ _ _ => True
+  | commit _ _ _ _ => True
   | _ => False
 
 /-- The runs of `p` started after the history `h₀`: local histories, every opening answered from
@@ -81,7 +83,7 @@ inductive Reach (p : VerifierProgram α) (h₀ : List Ev) : List Ev → Prop whe
       Reach p h₀ (l ++ [Ev.sample c])
   | grind {l b k} : Reach p h₀ l → p.after l = some (grind b k) →
       Reach p h₀ (l ++ [Ev.grind b])
-  | commit {l ht w k} (word : Word) : Reach p h₀ l → p.after l = some (commit ht w k) →
+  | commit {l ht w r k} (word : Word) : Reach p h₀ l → p.after l = some (commit ht w r k) →
       WellShaped w word → Reach p h₀ (l ++ [Ev.commit ht w word])
   | query {l i ps k rows} : Reach p h₀ l → p.after l = some (query i ps k) →
       answer (h₀ ++ l) i ps = some rows → Reach p h₀ (l ++ [Ev.query rows])
@@ -115,7 +117,7 @@ structure Spec (p : VerifierProgram α) (Pre : List Ev → Prop) (Post : α → 
   grind : ∀ {h₀ l b k}, p.Reach h₀ l → p.after l = some (.grind b k) → Invalid h₀ l →
     Invalid h₀ (l ++ [Ev.grind b])
   /-- A well-shaped commitment preserves the invalid state. -/
-  commit : ∀ {h₀ l ht w k} (word : Word), p.Reach h₀ l → p.after l = some (.commit ht w k) →
+  commit : ∀ {h₀ l ht w r k} (word : Word), p.Reach h₀ l → p.after l = some (.commit ht w r k) →
     WellShaped w word → Invalid h₀ l → Invalid h₀ (l ++ [Ev.commit ht w word])
   /-- The potential is a supermartingale over a challenge. -/
   sample : ∀ {h₀ l k}, p.Reach h₀ l → p.after l = some (.sample k) →

@@ -9,7 +9,7 @@ section
 # Tests: Clean's field interface, and what a plain file can decide
 
 A classic test for kernel evaluation. Guards on `instFiniteFieldK`; the check that instance
-search for `Field K` still finds CompPoly's structure now that Clean's `FiniteField.toField` is
+search for `Field K` still finds `Common.FieldLaws`' structure now that Clean's `FiniteField.toField` is
 in scope; and kernel checks of `E` arithmetic that only a plain file can run.
 -/
 
@@ -25,8 +25,8 @@ open LeanVM.Parameters Common.Parameters
 /-- The size Clean sees is `2^64`. -/
 example : FiniteField.size K = 2 ^ 64 := rfl
 
-/-- With Clean's `FiniteField.toField` in scope, instance search still finds CompPoly's field. -/
-example : (inferInstance : Field K) = BF64.instField := rfl
+/-- With Clean's `FiniteField.toField` in scope, instance search still finds `Common.FieldLaws`' field. -/
+example : (inferInstance : Field K) = Common.Parameters.instFieldK := rfl
 
 /-- `fromNat` inverts `val`, through the interface's own lemma. -/
 example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fromNat_val x

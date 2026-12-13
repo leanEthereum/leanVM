@@ -6,7 +6,11 @@
 
 module
 
-public import Guest.Emit.Complete.Leaf
+import Guest.Emit.Complete.Leaf
+public import Guest.Emit.Complete.Step
+import Guest.Emit.Complete.Call
+import Guest.Emit.Complete.Atom
+import Common.Field
 
 /-!
 # Branches
@@ -19,7 +23,7 @@ block ends with `SET ed (pc tJ)`, `JUMP one ed fp` to the join when the nonzero 
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 

@@ -13,8 +13,7 @@ import GuestTests.Spec.NodeVectors
 * the IV of the node vectors (`NodeVectors.iv`) and the guest's Fiat-Shamir IV the Rust
   reports (`Manifest.fiatShamirIv`, `fiat_shamir_iv`) are `deployedIv guestProgram`, the Keccak-256 IV of the assembled
   guest's `2^23` bytecode words: so the Lean `guestProgram` is the bytecode the Rust proves, every
-  instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`); and so is the
-  statement's pin `expectedGuestIv` (`Guest/Statement/LeanVmGuest.lean`);
+  instruction;
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
 The other vectors are `#guard`s of `GuestTests.Protocol.Typed`'s section `LeanVMTests.Spec.Node`.
@@ -23,11 +22,11 @@ The exit code is `0` when every check passes.
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests Common
 
-/-- The guest's IV, evaluated once: `deployedIv guestArray` unfolded, so that its bytecode words
-compile as `Zkvm.Cli.FastBytecode` restates them. -/
-def guestIv : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
+/-- The guest's IV, evaluated once: `deployedIv guestProgram` unfolded, so that its bytecode words
+compile as `LeanVM.Cli.FastBytecode` restates them. -/
+def guestIv : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestProgram)
 
-example : guestIv = deployedIv guestProgram := by rw [guestIv, guestArray_eq]
+example : guestIv = deployedIv guestProgram := rfl
 
 /-- `Manifest.fiatShamirIv`, two cells, as a digest. -/
 def manifestIv : Option Digest256 :=

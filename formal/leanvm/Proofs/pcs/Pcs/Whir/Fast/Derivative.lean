@@ -8,9 +8,12 @@
 module
 
 public import Pcs.Whir.Fast.NovelPoly
-import Pcs.Extraction.Novel
 import Pcs.ToMathlib.Array
 import Pcs.ToMathlib.Nat
+import Pcs.Prover.Ntt
+public import Mathlib.Algebra.Polynomial.Derivative
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The derivative in the novel basis

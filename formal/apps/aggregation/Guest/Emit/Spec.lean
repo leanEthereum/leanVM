@@ -10,11 +10,8 @@ module
 
 public import Guest.Emit.Check
 public import Guest.Glob
-public import Guest.SoundBase
 public import Guest.Local.Base
-public import Guest.BytecodeLevel.CplOk
-public import Guest.BytecodeLevel.ShareOk
-public import Guest.CheckStatic
+public import Guest.CheckStaticSound
 
 /-!
 # What the emitter's checks give

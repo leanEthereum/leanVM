@@ -6,9 +6,9 @@
 
 module
 
-public import Guest.CoreMode.CoreRes
 public import Guest.CoreMode.Fn.level_positions.Data
 import Guest.Data.Source
+public import Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

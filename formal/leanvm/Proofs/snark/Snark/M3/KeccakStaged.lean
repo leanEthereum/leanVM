@@ -10,6 +10,7 @@ module
 public import Snark.M3.Instance
 public import Snark.M3.Seams
 import Iop.ToMathlib.Finset
+import Mathlib.Tactic.LinearCombination
 
 open Iop
 section
@@ -23,8 +24,11 @@ check this with challenges of its own: the Keccak reduction's first claim compar
 point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is
 carried through the table sumcheck as a zero test that the sumcheck's challenges evaluate one
 coordinate at a time, and after the table sumcheck it is the predicate at `inst`
-(`KeccakRegion.HoldsOn`): for every lane, the multilinear extension of the difference
-(`KeccakRegion.delta`) over the steps vanishes at `inst`.
+(`KeccakRegion.HoldsOn`): for every output word the region names (`KeccakRegion.outWords`: the
+lanes first, then any windows of them), the multilinear extension of the difference
+(`KeccakRegion.delta`) over the steps vanishes at `inst`. The test is per output word, not per
+lane: the reduction weighs the middle state's bits by the output words, and a word that is a
+window of a lane is not an `E`-linear function of the lane.
 
 The table sumcheck binds the variables highest first (its point is its challenges reversed), so
 the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the extension of `δ` on
@@ -33,7 +37,9 @@ the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the e
 (`holdsOn_nil`); with everything bound it is the extension at the point (`zeroOnHi_full`); and a
 fresh coordinate keeps a failing test failing except at one value at most
 (`card_zeroOnHi_cons_le`), the escape the table sumcheck's rounds absorb within their own
-`3/|E|`.
+`3/|E|`: a candidate alive after a round either had a true claim and passed the test before it,
+or the challenge is among the round polynomial's three agreements with the honest one, or it is
+the test's one root.
 
 Written from the specification (the Keccak reduction's first claim); nothing here transcribes
 Rust.
@@ -177,39 +183,41 @@ namespace KeccakRegion
 
 variable {S : Shape} (r : KeccakRegion S)
 
-/-- Lane `l` of the difference at step `x`: lane `l` of the first twelve rounds of the input
-state, minus the committed word in slot `25 + l`; zero past the steps. -/
-def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
+/-- Output word `w` of a state as an element of `E`. -/
+def outWordE (a : KeccakState) (w : ℕ) : E := ofK (K.ofLane ((r.outWords a).getD w 0))
+
+/-- Output word `w` of the difference at step `x`: word `w` of the first twelve rounds of the
+input state, minus word `w` of the state committed in slots `25 … 49`; zero past the steps. -/
+def delta (c : Column (r.logSteps + 6)) (w : Fin r.nWords) (x : ℕ) : E :=
   if hx : x < 2 ^ r.logSteps then
-    ofK (stateLanes (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
+    r.outWordE (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) w - r.outWordE (r.state c 25 ⟨x, hx⟩) w
   else 0
 
-/-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
-passes the zero test. -/
+/-- The Keccak predicate along the bound coordinates `acc` (high first): every output word's
+difference passes the zero test. -/
 def HoldsOn (c : Column (r.logSteps + 6)) (acc : List E) : Prop :=
-  ∀ l : Fin 25, KeccakZero.ZeroOnHi (r.delta c l) acc r.logSteps
+  ∀ w : Fin r.nWords, KeccakZero.ZeroOnHi (r.delta c w) acc r.logSteps
 
-/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate. -/
+/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate: the output
+words hold the lanes. -/
 theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c := by
   unfold HoldsOn Holds
   simp only [KeccakZero.zeroOnHi_nil, delta]
   constructor
   · intro h x
-    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
-      fun l ↦ by
-        have := h l x.val x.isLt
-        rw [dite_eq_left x.isLt, sub_eq_zero] at this
-        exact (ofK_injective this).symm
-    rw [← laneState_stateLanes (keccakSegment 0 (r.state c 0 x))]
-    unfold state
-    refine congrArg laneState ?_
-    funext l
-    exact hl l
-  · intro h l x hx
-    rw [dite_eq_left hx, sub_eq_zero]
-    refine congrArg ofK ?_
-    rw [← h ⟨x, hx⟩]
-    simp only [state, stateLanes_laneState]
+    have hl : ∀ l : Fin 25, stateLanes (r.state c 25 x) l =
+        stateLanes (keccakSegment 0 (r.state c 0 x)) l := fun l ↦ by
+      have e := h ⟨l.val, lt_of_lt_of_le l.isLt r.lanes_le⟩ x.val x.isLt
+      rw [dite_eq_left x.isLt, sub_eq_zero, outWordE, outWordE, r.outWords_lane _ l.isLt,
+        r.outWords_lane _ l.isLt] at e
+      unfold stateLanes
+      exact (ofK_injective e).symm
+    calc r.state c 25 x = laneState (stateLanes (r.state c 25 x)) :=
+          (laneState_stateLanes _).symm
+      _ = laneState (stateLanes (keccakSegment 0 (r.state c 0 x))) := congrArg laneState (funext hl)
+      _ = keccakSegment 0 (r.state c 0 x) := laneState_stateLanes _
+  · intro h w x hx
+    rw [dite_eq_left hx, sub_eq_zero, ← h ⟨x, hx⟩]
 
 /-- The Keccak predicate passes the test at every point. -/
 theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : List E)

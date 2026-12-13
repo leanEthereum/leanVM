@@ -13,6 +13,7 @@ import Zkvm.Piop.Arithmetization.Bytecode
 public import Iop.Bridges.ToCompPoly.Multilinear
 public import Security.Isa
 public import Theory.Pcs.Scheme
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Fixed public columns

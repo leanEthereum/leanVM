@@ -2,16 +2,26 @@ module
 
 public import Common.FieldBits
 meta import Common.FieldBits
-meta import CompPoly.Fields.Binary.BF64
+import Common.FieldBridgeK
 public import Isa.Parameters.Generator
 meta import Isa.Parameters.Generator
 public import Security.Isa
-
--- tests/LeanVMTests/Parameters/Field.lean
-section
+public import Common.PowN
 
 /-!
-# Tests: fields and limbs
+# Tests: the field and the generator
+
+The parts, in order:
+
+* Fields and limbs
+* The field arithmetic as compiled
+* The generator
+-/
+
+open Common.Parameters
+
+/-!
+## Fields and limbs
 
 Executable checks (`#guard`, compiled) of the limb view, the defining relation, and `IsInK` on
 concrete words, with mutated words; and kernel checks
@@ -21,11 +31,11 @@ predicate on them.
 
 namespace LeanVMTests.Parameters
 
-open LeanVM.Parameters Common.Parameters
+open Common.Parameters
 
 public section
 
-/-! ## Limbs and the defining relation -/
+/-! ### Limbs and the defining relation -/
 
 #guard (E.ofLimbs 1 (K.ofBits 2)).limb 0 = 1
 #guard (E.ofLimbs 1 (K.ofBits 2)).limb 1 = K.ofBits 2
@@ -35,7 +45,7 @@ public section
 #guard y ^ 2 ≠ E.ofLimbs 1 1
 #guard toString (E.ofLimbs 1 (K.ofBits 2)) = "E(0x00000000000000020000000000000001)"
 
-/-! ## `IsInK` -/
+/-! ### `IsInK` -/
 
 #guard IsInK (ofK (K.ofBits 5))
 #guard IsInK (E.ofLimbs (K.ofBits 7) 0)
@@ -47,47 +57,44 @@ public section
 example : IsInK (E.ofLimbs (K.ofBits 7) 0) ∧ ¬ IsInK (E.ofLimbs (K.ofBits 7) 1) := by
   decide +kernel
 
-/-! ## Field structure -/
+/-! ### Field structure -/
 
 -- Natural-number casts follow characteristic two; wire words preserve their bits.
 #guard (2 : K) = 0
 #guard K.ofBits 2 ≠ (2 : K)
 #guard (K.ofBits 2).toBitVec = 2#64
 
-/-- Instance search finds CompPoly's field structure on `K`; nothing else is installed. -/
-example : (inferInstance : Field K) = BF64.instField := rfl
+/-- Instance search finds `Common.FieldLaws`' field structure on `K`; nothing else is installed. -/
+example : (inferInstance : Field K) = Common.Parameters.instFieldK := rfl
 
 end
+
 end LeanVMTests.Parameters
 
-end
-
--- tests/LeanVMTests/Parameters/FieldWords.lean
-section
-
 /-!
-# Tests: the field arithmetic as compiled
+## The field arithmetic as compiled
 
-`FastFields.FieldWords` and `FastFields.QuadExt` change what `K` and `E`
-arithmetic compiles to, never what it is: `mul_eq_mulWords` and `instMul_eq_instMulFast` are
-theorems. The compiled checks (`#guard`) below run the word-level product, inverse and the
-unrolled quadratic product against vectors computed independently (arbitrary-precision integers: the
-carry-less product reduced by `x^64 + x^4 + x^3 + x + 1`, and `y^2 = x·y + 1`), including the
-operands that stop the loop early (`1`) or run it in full (`2^64 - 1`, a top bit). The kernel
-checks evaluate `mulWords` and CompPoly's `BF64.mul` on the same words, independently of the
-compiler. A wrong vector is a mutation each check rejects (`K.ofBits 0x1A ≠ …` below).
+The statement's `K` and `E` arithmetic is on machine words (`Statement.Field`). The compiled
+checks (`#guard`) below run the product, the inverse and the quadratic product against vectors
+computed independently (arbitrary-precision integers: the carry-less product reduced by
+`x^64 + x^4 + x^3 + x + 1`, and `y^2 = x·y + 1`), including the operands `1` and `2^64 - 1` (a
+top bit). The kernel checks evaluate the statement's product and CompPoly's `BF64` product on the
+same words, independently of the compiler. A wrong vector is a mutation each check rejects
+(`K.ofBits 0x1A ≠ …` below).
 -/
 
 namespace LeanVMTests.Parameters.FieldWords
 
-open LeanVM.Parameters Common.Parameters
+open Common.Parameters
 
 public section
 
-/-! ## `K` -/
+/-! ### `K` -/
 
 #guard K.ofBits 0xDEADBEEFCAFEBABE * K.ofBits 0x0123456789ABCDEF = K.ofBits 0xFBB6712092FD6A8C
 #guard K.ofBits 0xFFFFFFFFFFFFFFFF * K.ofBits 0xFFFFFFFFFFFFFFFF = K.ofBits 0x5555555555555513
+-- A factor of at most 32 bits: the fast product reads eight nibbles.
+#guard K.ofBits 0x12345678 * K.ofBits 0xDEADBEEFCAFEBABE = K.ofBits 0xD33DDC3F62DB55A8
 #guard K.ofBits 0xDEADBEEFCAFEBABE * 1 = K.ofBits 0xDEADBEEFCAFEBABE
 #guard 1 * K.ofBits 0xDEADBEEFCAFEBABE = K.ofBits 0xDEADBEEFCAFEBABE
 #guard K.ofBits 0x8000000000000000 * K.ofBits 2 = K.ofBits 0x1B
@@ -97,16 +104,17 @@ public section
 #guard K.ofBits 0xDEADBEEFCAFEBABE * (K.ofBits 0xDEADBEEFCAFEBABE)⁻¹ = 1
 #guard (0 : K)⁻¹ = 0
 
-/-- The word-level product and CompPoly's agree in the kernel on a full-length operand. -/
-example : BF64.mulWords (K.ofBits 0xDEADBEEFCAFEBABE) (K.ofBits 0x0123456789ABCDEF) =
-    BF64.mul (K.ofBits 0xDEADBEEFCAFEBABE) (K.ofBits 0x0123456789ABCDEF) := by
+/-- CompPoly's product and the statement's agree in the kernel on a full-length operand. -/
+example : (K.ofBits 0xDEADBEEFCAFEBABE).toBF * (K.ofBits 0x0123456789ABCDEF).toBF =
+    (K.ofBits 0xDEADBEEFCAFEBABE * K.ofBits 0x0123456789ABCDEF).toBF := by
   decide +kernel
 
 /-- … and on the reduction's edge: the top bit times `x`. -/
-example : BF64.mulWords (K.ofBits 0x8000000000000000) (K.ofBits 2) = K.ofBits 0x1B := by
+example : (K.ofBits 0x8000000000000000).toBF * (K.ofBits 2).toBF =
+    (K.ofBits 0x1B).toBF := by
   decide +kernel
 
-/-! ## `E` -/
+/-! ### `E` -/
 
 /-- Two words of `E` with limbs that are bignums, small, and all ones. -/
 def x : E := E.ofLimbs (K.ofBits 0xDEADBEEFCAFEBABE) (K.ofBits 0xFFFFFFFFFFFFFFFF)
@@ -130,15 +138,11 @@ def z : E := E.ofLimbs (K.ofBits 0x8000000000000001) (K.ofBits 0x1B)
   E.ofLimbs (K.ofBits 0xfbbffa3000b331c0) (K.ofBits 0xbf494d14ce4eadf8)
 
 end
+
 end LeanVMTests.Parameters.FieldWords
 
-end
-
--- tests/LeanVMTests/Parameters/Generator.lean
-section
-
 /-!
-# Tests: the generator
+## The generator
 
 `gpow k` is bit `k` for `k < 64`, pinning `g = x`, and `gpow 64` is the reduction tail
 `x^4 + x^3 + x + 1 = K.ofBits 0x1b` of the modulus (`crates/primitives/src/field/gf2_64.rs`,
@@ -152,21 +156,29 @@ open LeanVM.Parameters Common.Parameters
 
 public section
 
-/-! ## `g = x` -/
+/-! ### `g = x` -/
 
 #guard addressOfIndex 0 = 1
 #guard addressOfIndex 1 = g
-#guard (List.range 64).all fun k ↦ addressOfIndex k = BF64.ofBitVec (1#64 <<< k)
+#guard (List.range 64).all fun k ↦ addressOfIndex k = K.ofBitVec (1#64 <<< k)
 #guard addressOfIndex 64 = K.ofBits 0x1b
 
 /-- `gpow k` is bit `k` for `k < 64`, checked in the kernel. -/
-example : ∀ k < 64, addressOfIndex k = BF64.ofBitVec (1#64 <<< k) := by decide +kernel
+example : ∀ k < 64, addressOfIndex k = K.ofBitVec (1#64 <<< k) := by
+  have h : ∀ k < 64, K.ofBits (powLoopN 64 1 2 k) = K.ofBitVec (1#64 <<< k) := by decide +kernel
+  intro k hk
+  show g ^ k = _
+  rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 k (by omega)]
+  exact h k hk
 
-/-! ## Nearby false statements -/
+/-! ### Nearby false statements -/
 
 /-- `g^3` fails the `3`-check: its order divides `(2^64 - 1)/3`, so addresses `(g^3)^i` and
 `(g^3)^(i + (2^64 - 1)/3)` would collide. The check is load-bearing. -/
-example : (g ^ 3) ^ ((2 ^ 64 - 1) / 3) = 1 := by decide +kernel
+example : (g ^ 3) ^ ((2 ^ 64 - 1) / 3) = 1 := by
+  rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 3 (by norm_num),
+    K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]
+  decide +kernel
 
 /-- `gpow` wraps at the order: `g^(2^64 - 1) = g^0`. -/
 example : addressOfIndex (2 ^ 64 - 1) = addressOfIndex 0 := by
@@ -175,5 +187,5 @@ example : addressOfIndex (2 ^ 64 - 1) = addressOfIndex 0 := by
   exact g_pow_card_sub_one
 
 end
+
 end LeanVMTests.Parameters
-end

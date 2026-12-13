@@ -6,13 +6,13 @@
 
 module
 
-public import Guest.CoreMode.CoreRes
 public meta import Guest.CoreRef
 public import Guest.GuestConst
 import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«da_pad»
+import Guest.Data.ValNames.da_pad
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.HeapCSig
 
 namespace LeanVM.Guest.CoreMode
 

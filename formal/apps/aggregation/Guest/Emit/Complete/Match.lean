@@ -9,6 +9,10 @@
 module
 
 public import Guest.Emit.Complete.Ite
+import Guest.Emit.Complete.Call
+import Guest.BytecodeLevel.Table
+import Guest.Emit.Complete.Atom
+import Common.Field
 
 /-!
 # Table jumps
@@ -23,7 +27,7 @@ through the jump table (`JTHolds`, `BytecodeLevel.tbl_armWord`).
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 

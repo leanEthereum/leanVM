@@ -1,11 +1,16 @@
 module
 
-public import Zkvm.Cost.Extractor.CompiledDescent
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import Zkvm.Cost.Extractor.CompiledTransforms
+public import Zkvm.Cost.Extractor.CompiledTranscript
+import Zkvm.Cost.Extractor.Rewrites
+import Cost.Compiler
+import Zkvm.Cost.Extractor.CompiledWords
+import Zkvm.Cost.Extractor.CompiledDescent
 
 /-!
 # The fast extractor compiled: the candidate run
@@ -24,12 +29,6 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet Lea
 @[expose] public section
 
 ram_compile powTableDC measure fun _ _ n _ _ ↦ n := powTableD
-
-ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
-
-ram_compile cellsAgreeC measure fun _ _ _ _ cs ↦ cs.length := cellsAgree
-
-ram_compile keccakCellsOKC := keccakCellsOK
 
 ram_compile execDC := execD
 

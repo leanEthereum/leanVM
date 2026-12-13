@@ -1,27 +1,33 @@
-{"version": "1.3.0",
+{
+ "version": "1.3.0",
  "packagesDir": ".lake/packages",
- "packages":
- [{"url": "https://github.com/Verified-zkEVM/PolyFun",
+ "packages": [
+  {
+   "url": "https://github.com/Verified-zkEVM/PolyFun",
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "528b3b1fda285487e55704409bd1b058dc18fcad",
+   "rev": "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429",
    "name": "PolyFun",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "528b3b1fda285487e55704409bd1b058dc18fcad",
+   "inputRev": "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429",
    "inherited": false,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/Verified-zkEVM/VCVio",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/VCVio",
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "f1e63c780de398fb62206dd5890f27e1ad64e0e6",
+   "rev": "de1c84d6a948a3f7f6b379d94dd4358904188b34",
    "name": "VCVio",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "f1e63c780de398fb62206dd5890f27e1ad64e0e6",
+   "inputRev": "de1c84d6a948a3f7f6b379d94dd4358904188b34",
    "inherited": false,
-   "configFile": "lakefile.lean"},
-  {"url": "https://github.com/Verified-zkEVM/ArkLib",
+   "configFile": "lakefile.lean"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/ArkLib",
    "type": "git",
    "subDir": null,
    "scope": "",
@@ -30,8 +36,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "608f550b89b881cc1c9c6c32825fcc61b53c96ab",
    "inherited": false,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/Verified-zkEVM/CompPoly",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/Verified-zkEVM/CompPoly",
    "type": "git",
    "subDir": null,
    "scope": "",
@@ -40,8 +48,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "afb9b1363984a70f10e24bd597f6ff40ebc8afbb",
    "inherited": false,
-   "configFile": "lakefile.lean"},
-  {"url": "https://github.com/leanprover-community/mathlib4",
+   "configFile": "lakefile.lean"
+  },
+  {
+   "url": "https://github.com/leanprover-community/mathlib4",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -50,40 +60,50 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "v4.36.0",
    "inherited": false,
-   "configFile": "lakefile.lean"},
-  {"type": "path",
+   "configFile": "lakefile.lean"
+  },
+  {
+   "type": "path",
    "scope": "",
    "name": "leanvm",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "../..",
    "copy": false,
-   "configFile": "lakefile.toml"},
-  {"type": "path",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
+   "scope": "",
+   "name": "theory",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../../Theory",
+   "copy": false,
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
    "scope": "",
    "name": "common",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "../common",
    "copy": false,
-   "configFile": "lakefile.toml"},
-  {"type": "path",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "type": "path",
    "scope": "",
    "name": "iop",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
    "dir": "../iop",
    "copy": false,
-   "configFile": "lakefile.toml"},
-  {"type": "path",
-   "scope": "",
-   "name": "fast_fields",
-   "manifestFile": "lake-manifest.json",
-   "inherited": true,
-   "dir": "../fast_fields",
-   "copy": false,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover/cslib",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover/cslib",
    "type": "git",
    "subDir": null,
    "scope": "leanprover",
@@ -92,8 +112,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "v4.36.0",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
    "type": "git",
    "subDir": null,
    "scope": "",
@@ -102,8 +124,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "5ecbeec205ce3e9e4a5b7cb900c181884856ba19",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/plausible",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/plausible",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -112,8 +136,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/LeanSearchClient",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/LeanSearchClient",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -122,8 +148,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/import-graph",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/import-graph",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -132,8 +160,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/ProofWidgets4",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/ProofWidgets4",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -142,8 +172,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
    "inherited": true,
-   "configFile": "lakefile.lean"},
-  {"url": "https://github.com/leanprover-community/aesop",
+   "configFile": "lakefile.lean"
+  },
+  {
+   "url": "https://github.com/leanprover-community/aesop",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -152,8 +184,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "master",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/quote4",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/quote4",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -162,8 +196,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "master",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover-community/batteries",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover-community/batteries",
    "type": "git",
    "subDir": null,
    "scope": "leanprover-community",
@@ -172,8 +208,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
    "inherited": true,
-   "configFile": "lakefile.toml"},
-  {"url": "https://github.com/leanprover/lean4-cli",
+   "configFile": "lakefile.toml"
+  },
+  {
+   "url": "https://github.com/leanprover/lean4-cli",
    "type": "git",
    "subDir": null,
    "scope": "leanprover",
@@ -182,7 +220,10 @@
    "manifestFile": "lake-manifest.json",
    "inputRev": "v4.36.0",
    "inherited": true,
-   "configFile": "lakefile.toml"}],
+   "configFile": "lakefile.toml"
+  }
+ ],
  "name": "pcs",
  "lakeDir": ".lake",
- "fixedToolchain": false}
+ "fixedToolchain": false
+}

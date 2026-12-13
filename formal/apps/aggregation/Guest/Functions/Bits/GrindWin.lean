@@ -8,6 +8,9 @@ module
 
 public import Guest.Functions.Bits.Grind
 public import Guest.Exact.Defs
+import Guest.Functions.Bits.GrindData
+import Guest.Value.Bits
+import Mathlib.Tactic.Positivity
 
 /-!
 # `grind_check` inlined, exact at its honest values
@@ -20,7 +23,7 @@ above bit `b`, the executor's windows (`windowsExp`), and every other atom is no
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+open Iop
 
 @[expose] public section
 

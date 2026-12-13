@@ -1,18 +1,22 @@
 module
 
-public import Guest.Cost.Decoder.CompiledLog
+public import Zkvm.Cost.Rules.Flat
+public import Zkvm.Cost.Extractor.CompiledEntry
+public import Guest.Cost.Decoder.Bytes
+import Cost.Compiler
+import Guest.Cost.Decoder.CompiledLog
 
 /-!
 # The fast decoder compiled: the flat input and output
 
-The decoder's input read off the flat array (`Zkvm/Cost/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
-decoding flattened (`Zkvm/Cost/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
-`layerAt` (`Zkvm/Cost/Rules/Flat.lean`).
+The decoder's input read off the flat array (`Cost/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
+decoding flattened (`Cost/Lang/Flat/Encode.lean`'s `flatDecoding`), and the bytes of claims and
+leanXMSS signatures (`Cost/Decoder/Bytes.lean`).
 -/
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -20,9 +24,11 @@ open LeanVM.Ram.Lang.Flat
 
 ram_compile readDecoderInputC := readDecoderInput
 
-ram_given layerAtC := layerAt_ramRuns
-
 ram_compile flatDecodingC := flatDecoding
+
+ram_compile bytesOntoC measure fun k _ _ ↦ k := bytesOnto
+
+ram_compile xmssSigBytesC := xmssSigBytes
 
 end
 

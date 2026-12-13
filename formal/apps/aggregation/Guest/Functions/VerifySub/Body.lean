@@ -7,11 +7,12 @@
 module
 
 public import Guest.Functions.VerifySub.Template
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 import Guest.ValRef
-import Guest.Data.ValNames.«verify_sub»
+import Guest.Data.ValNames.verify_sub
 import Guest.KernelLit
 public import Guest.Data.NameStrings
+public import Guest.CoreData
 
 namespace LeanVM.Guest.Functions.VerifySub
 

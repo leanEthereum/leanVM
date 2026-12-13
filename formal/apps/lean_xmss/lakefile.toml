@@ -6,9 +6,15 @@ defaultTargets = ["LeanXmssStatement", "LeanXmss", "XmssSecurity", "XmssSecurity
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
-# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
-# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+# leanVM's statement, on Lean core alone: what one reads to be convinced it is secure (`Security`) and what an
+# implementer needs (`Spec`); definitions and end statements only, importing no proof.
 [[require]]
 name = "leanvm"
 path = "../../leanvm"
@@ -39,12 +45,12 @@ rev = "v4.36.0"
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio.git"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 # leanXMSS, the statement's (`LeanXmss/Statement/LeanXmss.lean`): definitions only, importing no proof.
 [[lean_lib]]
@@ -57,8 +63,9 @@ name = "LeanXmss"
 [[lean_lib]]
 name = "XmssSecurity"
 
-# The crate's known answers (EthLib vectors) against the statement's key generation, signer and
-# verifier, compiled (cli/XmssKat.lean); not a default target.
+# The crate's known answer on the statement's leanXMSS, its verifier, public parameter and one-time
+# signer, compiled (cli/XmssKat.lean). Not a default target: the gate's `lean_xmss` stage and the
+# `lean-xmss-formalization` job build and run it.
 [[lean_exe]]
 name = "xmss-kat"
 root = "XmssKat"

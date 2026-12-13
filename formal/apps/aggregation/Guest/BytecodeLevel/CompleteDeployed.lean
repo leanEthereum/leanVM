@@ -9,12 +9,17 @@ module
 
 public import Guest.BytecodeLevel.CplSpec
 public import Guest.BytecodeLevel.Complete
-public import Guest.BytecodeLevel.CplAll
-public import Guest.BytecodeLevel.FrameAll
-public import Guest.BytecodeLevel.KFacts
-public import Guest.BytecodeLevel.Chained
-public import Guest.BytecodeLevel.Chain
+import Guest.BytecodeLevel.CplAll
+import Guest.BytecodeLevel.FrameAll
+import Guest.BytecodeLevel.KFacts
+import Guest.BytecodeLevel.Chained
+import Guest.BytecodeLevel.Chain
 public import Guest.Data.NameStrings
+public import Guest.EndComplete
+import Guest.BytecodeLevel.KRetemp
+import Guest.Memory.GuestFresh
+import Guest.SoundFacts
+import Guest.BytecodeLevel.Table
 
 /-!
 # The bytecode level's completeness at the deployed instance
@@ -24,19 +29,14 @@ The instance is the certificates' (`BytecodeLevel.fs`, `BytecodeLevel.H`, `Bytec
 Every compiled function runs by the kernel's completeness checks (`cplRun_all`, `cplOk_all`),
 and every running instance's frame holds what its check reads (`frameHolds_cover`; the chained
 `match`es' targets by `Chained.chainOk_all`, `chainApart_of`), so the honest
-memory runs from `main`'s entry to the end (`bytecodeDeployed`) within the counts (`bytecodeDeployedCount`). With the
-checker's facts (`kFactsAll`), the counts' invariance under the re-choice of temporaries
-(`cntRetemp`, by `coreProgram_fresh`) and the jump table in `main`'s cells (`tableC_node`), every
-piece of `End.CompleteParts` but `main`'s completeness is proved:
-
-`guest_complete_bytecode : MainComplete fs cert cnt b → GuestCompleteWithin b`, for every budget `b`.
+memory runs from `main`'s entry to the end (`bytecodeDeployed`) within the counts (`bytecodeDeployedCount`).
 -/
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
-open LeanVM.Guest.End (mainEntry GuestCompleteWithin MainComplete Budget)
+open LeanVM.Guest.End (mainEntry)
 
 @[expose] public section
 
@@ -60,23 +60,6 @@ theorem bytecodeDeployedCount : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_id
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
   bytecode_count bytecodeHyps
-
-/-- **Every piece of completeness but `main`'s**, at the deployed instance. -/
-theorem completeParts_bytecode {b : Budget} (hm : MainComplete fs cert cnt b) :
-    End.CompleteParts fs H C cert cnt b where
-  main := hm
-  kfacts := kFactsAll
-  cntRetemp := cntRetemp coreProgram_fresh
-  table := fun _ _ _ _ ht ↦ tableC_node ht
-  bytecodeLevel := bytecodeDeployed
-  count := bytecodeDeployedCount
-
-/-- **The guest's completeness within a budget `b`, from `main`'s completeness within it** at the
-deployed frame sizes and certificate cells: `NodeRelation` within the limits, the caps agreeing
-and the node within `b` give a valid execution of the guest on
-the statement's digest of committed size at most `2^30`. -/
-theorem guest_complete_bytecode {b : Budget} (hm : MainComplete fs cert cnt b) : GuestCompleteWithin b :=
-  End.guest_complete_of_parts (completeParts_bytecode hm)
 
 end
 end LeanVM.Guest.BytecodeLevel

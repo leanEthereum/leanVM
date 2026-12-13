@@ -15,13 +15,15 @@ public import Zkvm.EndToEnd.Sound.Moves
 /-!
 # leanVM's wire is the generic wire M3
 
-`leanVmWire ev hev pd : Snark.M3.Generic.Wire Layout` is leanVM's data in the generic wire's
+`leanVmWire ev hev : Snark.M3.Generic.Wire Layout` is leanVM's data in the generic wire's
 record, every field leanVM's own definition: the vocabulary (`leanVmVocab`: `Form`, `Placement`,
 `BusBlock`, `busLayout`, `Table`, `ColumnClaim`, a table's column claim on its global column), the
 slot bits `busBits`, the tables `tables`, each side's blocks and the tables' log-heights read off
 the layout, the boundary hook (`leanVmHook`: the memory and final-counter reads and their claims,
 the bytecode's share and its sumcheck, the fixed polynomial's check `ev`, and the framework
-fingerprints of `fingerprints`), and the public phase (`publicInputPhase` at the digest `pd`).
+fingerprints of `fingerprints`), and no public phase: leanVM reads the public input with the Keccak
+phase, in its derived columns' reduction (`pubKeccak`, `Zkvm/Piop/Reductions.lean`), whose first
+challenges share the public challenge's round.
 
 * `verifyBusBalance_eq`: the bus phase is the generic `wire`, its result read as a `BusResult`;
 * `tablePhaseClaims_eq`: the table phase on the claim list is the generic `tablePhase`;
@@ -65,11 +67,11 @@ abbrev leanVmVocab : Vocab where
   colClaim table column point value := ⟨globalColumnBases.getD table.opcode 0 + column, point, value⟩
 
 /-- **leanVM's boundary hook's return** on what it read: the memory and final-counter claims at
-the point's low coordinates, the bytecode's point, and the push and pull sides' framework
-fingerprints (state, memory, bytecode) with the bytecode's share. -/
+the point's low coordinates, the bytecode's point and the value claimed there, and the push and
+pull sides' framework fingerprints (state, memory, bytecode) with the bytecode's share. -/
 def leanVmHookRet (layout : Layout) (weights point memory : List E)
-    (memoryFinal bytecodeFinal share : E) (bytecodePoint : List E) :
-    List ColumnClaim × List E × List E × List E :=
+    (memoryFinal bytecodeFinal share : E) (bytecodePoint : List E) (value : E) :
+    List ColumnClaim × (List E × E) × List E × List E :=
   let memoryLow := point.take layout.logMemory
   let bytecodeLow := point.take layout.logBytecode
   let claims : List ColumnClaim :=
@@ -78,19 +80,21 @@ def leanVmHookRet (layout : Layout) (weights point memory : List E)
       bytecodeFinal⟩]
   let fp := fingerprints weights memory memoryLow bytecodeLow share
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
-  (claims, bytecodePoint, fp (gpow 0) 1 1, fp pcFinal memoryFinal bytecodeFinal)
+  (claims, (bytecodePoint, value), fp (gpow 0) 1 1, fp pcFinal memoryFinal bytecodeFinal)
 
 /-- **leanVM's boundary hook**: the memory cell's two limbs and the two final counters at the
 point's low coordinates, the bytecode's share and its sumcheck, the fixed polynomial's check `ev`,
 and the return `leanVmHookRet`. -/
 def leanVmHook (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (weights point : List E) : VerifierProgram (List ColumnClaim × List E × List E × List E) := do
+    (weights point : List E) :
+    VerifierProgram (List ColumnClaim × (List E × E) × List E × List E) := do
   let memory ← VerifierProgram.readScalars 2
   let memoryFinal ← VerifierProgram.readScalar
   let bytecodeFinal ← VerifierProgram.readScalar
   let (share, bytecodePoint, value) ← bytecodeShare weights (point.take layout.logBytecode)
   ev layout.bytecode bytecodePoint value
   return leanVmHookRet layout weights point memory memoryFinal bytecodeFinal share bytecodePoint
+    value
 
 /-- leanVM's hook, its share's triple read by projections. -/
 theorem leanVmHook_eq (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
@@ -102,7 +106,7 @@ theorem leanVmHook_eq (ev : List K → List E → E → VerifierProgram Unit) (l
       ((bytecodeShare weights (point.take layout.logBytecode)).bind fun r ↦
         (ev layout.bytecode r.2.1 r.2.2).bind fun _ ↦ VerifierProgram.ret r).bind fun r ↦
       VerifierProgram.ret
-        (leanVmHookRet layout weights point memory memoryFinal bytecodeFinal r.1 r.2.1) := by
+        (leanVmHookRet layout weights point memory memoryFinal bytecodeFinal r.1 r.2.1 r.2.2) := by
   unfold leanVmHook
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   rfl
@@ -120,15 +124,15 @@ theorem scalarOnly_leanVmHook {ev : List K → List E → E → VerifierProgram 
             (ScalarLe.require (B := 0) _).scalarOnly.bind fun _ ↦ .ret _).bind fun _ ↦
         (hev _ _ _).bind fun _ ↦ .ret _)
 
-/-- **leanVM's wire**: its vocabulary, slot bits, tables, blocks, log-heights, boundary hook and
-public phase at the digest `pd`. -/
+/-- **leanVM's wire**: its vocabulary, slot bits, tables, blocks, log-heights and boundary hook,
+and no public phase. -/
 abbrev leanVmWire (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, ScalarOnly (ev w p v)) (pd : Digest256) : Wire Layout where
+    (hev : ∀ w p v, ScalarOnly (ev w p v)) : Wire Layout where
   V := leanVmVocab
   slotBits := busBits
   tables := tables
   defaultTable := (default : Table)
-  Extra := List E
+  Extra := List E × E
   frameworkLogRows layout := [0, layout.logMemory, layout.logBytecode]
   push := Layout.push
   pull := Layout.pull
@@ -136,23 +140,22 @@ abbrev leanVmWire (ev : List K → List E → E → VerifierProgram Unit)
   tableLogHeights := Layout.tableLogHeights
   hook := leanVmHook ev
   hook_scalarOnly := scalarOnly_leanVmHook hev
-  pub layout := publicInputPhase layout pd
-  pub_scalarOnly layout := (EndToEnd.Sound.moves_publicInputPhase layout pd).scalarOnly
+  pub _ := .ret []
+  pub_scalarOnly _ := .ret _
 
 /-- The generic bus's result as leanVM's. -/
 def toBusResult {ev : List K → List E → E → VerifierProgram Unit}
-    {hev : ∀ w p v, ScalarOnly (ev w p v)} {pd : Digest256} (r : BusOut (leanVmWire ev hev pd)) :
+    {hev : ∀ w p v, ScalarOnly (ev w p v)} (r : BusOut (leanVmWire ev hev)) :
     BusResult :=
-  ⟨r.claims, r.extra, r.point, r.forms, r.totals⟩
+  ⟨r.claims, r.extra.1, r.extra.2, r.point, r.forms, r.totals⟩
 
 variable (ev : List K → List E → E → VerifierProgram Unit) (hev : ∀ w p v, ScalarOnly (ev w p v))
-  (pd : Digest256)
 
 /-- **The bus phase is the generic wire's**, its result read as leanVM's. -/
 theorem verifyBusBalance_eq (layout : Layout) :
-    verifyBusBalance ev layout =
-      (wire (leanVmWire ev hev pd) layout).bind fun r ↦ .ret (toBusResult r) := by
-  unfold verifyBusBalance wire gkrRoots busResult
+    verifyBusBalanceEv ev layout =
+      (wire (leanVmWire ev hev) layout).bind fun r ↦ .ret (toBusResult r) := by
+  unfold verifyBusBalanceEv verifyBusBalance wire gkrRoots busResult
   simp only [verifyGkrGrandProducts_eq]
   dsimp only [leanVmWire]
   simp only [leanVmHook, leanVmHookRet, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
@@ -170,9 +173,9 @@ theorem tableTermsClaims_eq (cP fP point : List E) :
     exact congrArg _ (funext fun _ ↦ tableTermsClaims_eq cP fP point rest _ _ _)
 
 /-- **The table phase on the claim list is the generic table phase.** -/
-theorem tablePhaseClaims_eq (layout : Layout) (r : BusOut (leanVmWire ev hev pd)) :
+theorem tablePhaseClaims_eq (layout : Layout) (r : BusOut (leanVmWire ev hev)) :
     tablePhaseClaims layout (toBusResult r) =
-      Snark.M3.Generic.tablePhase (leanVmWire ev hev pd) layout r := by
+      Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout r := by
   unfold tablePhaseClaims Snark.M3.Generic.tablePhase tableSumcheckClaims
     Snark.M3.Generic.tableSumcheckClaims
   simp only [tableTermsClaims_eq]
@@ -180,11 +183,34 @@ theorem tablePhaseClaims_eq (layout : Layout) (r : BusOut (leanVmWire ev hev pd)
 
 /-- **The bus and the table phase are the generic wire's.** -/
 theorem busTable_eq (layout : Layout) :
-    (verifyBusBalance ev layout).bind (tablePhaseClaims layout) =
-      (wire (leanVmWire ev hev pd) layout).bind
-        (Snark.M3.Generic.tablePhase (leanVmWire ev hev pd) layout) := by
-  rw [verifyBusBalance_eq ev hev pd, VerifierProgram.bind_assoc]
+    (verifyBusBalanceEv ev layout).bind (tablePhaseClaims layout) =
+      (wire (leanVmWire ev hev) layout).bind
+        (Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout) := by
+  rw [verifyBusBalance_eq ev hev, VerifierProgram.bind_assoc]
   simp only [VerifierProgram.ret_bind, tablePhaseClaims_eq]
+
+/-- **The generic core at leanVM's wire is the bus and the table phase**, the wire having no
+public phase. -/
+theorem core_prog_eq (layout : Layout) (x : Unit) :
+    (Snark.M3.Generic.core (leanVmWire ev hev) layout).prog x =
+      (wire (leanVmWire ev hev) layout).bind
+        (Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout) := by
+  show (((wire (leanVmWire ev hev) layout).bind
+      (Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout)).bind fun cl ↦
+        VerifierProgram.ret (cl ++ [])) = _
+  simp only [List.append_nil, VerifierProgram.bind_ret]
+
+/-- **The generic core returning the hook's extra at leanVM's wire** is the bus and the table
+phase, the wire having no public phase. -/
+theorem coreExtra_prog_eq (layout : Layout) (x : Unit) :
+    (Snark.M3.Generic.coreExtra (leanVmWire ev hev) layout).prog x =
+      (wire (leanVmWire ev hev) layout).bind fun bus ↦
+        (Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout bus).bind fun cl ↦
+          VerifierProgram.ret (cl, bus.extra) := by
+  show ((wire (leanVmWire ev hev) layout).bind fun bus ↦
+      (Snark.M3.Generic.tablePhase (leanVmWire ev hev) layout bus).bind fun cl ↦
+        VerifierProgram.ret (cl ++ [], bus.extra)) = _
+  simp only [List.append_nil]
 
 end
 

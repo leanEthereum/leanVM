@@ -9,6 +9,8 @@
 module
 
 public import Pcs.Whir.Sound.Tuple
+import Cslib.Tactic.Membership
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # A fold round

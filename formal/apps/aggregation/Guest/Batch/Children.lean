@@ -9,9 +9,9 @@
 module
 
 public import Guest.Batch.Sound
-public import Zkvm.Verifier.DeferredShape
-public import Guest.Batch.Node
-public import Guest.AcceptableChild
+import Guest.Batch.Node
+public import Zkvm.Facts.Verifier
+import Zkvm.Verifier.Deferred
 
 /-!
 # A node's children
@@ -34,7 +34,7 @@ latter is bounded with Keccak-256 and Keccak-f[1600] built from one random permu
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters Common.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
   Common.Parameters
 open LeanVM.Node
 

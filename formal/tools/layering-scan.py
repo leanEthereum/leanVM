@@ -4,7 +4,9 @@
   python3 -I tools/layering-scan.py FORMAL_DIR [PATH...]
 
 Each Lake package is a directory under `FORMAL_DIR` with a `lakefile.toml`, named by its path from there
-(`leanvm`, `leanvm/Proofs/zkvm`, `apps/aggregation`); a file belongs to the deepest package holding it. A module
+(`leanvm`, `leanvm/Theory`, `leanvm/Proofs/zkvm`, `apps/aggregation`); a file belongs to the deepest package
+holding it, and its module is named from the package's source directory (`SOURCE`: `leanvm/Theory`'s is
+`leanvm`, so its modules are `Theory.*`). A module
 root (the first component of a module name) belongs to the package whose lakefile declares it: a library's
 `roots` (its name by default) and `globs`, an executable's `root` (its name by default). A root no package
 declares is an external package's (Lean's, Mathlib, VCVio, CompPoly, ...). The imports are a file's direct
@@ -14,9 +16,10 @@ imports. Fails, listing each hit as `file:line: import`, on:
   package `P` does not require, directly or not (`[[require]]` with a `path`): Lake builds it in a workspace
   that holds that package (`apps/aggregation`'s), never in `P`'s own;
 * a root two packages declare, and a local `require` that names no package;
-* in leanVM's trees (the package `leanvm`: `Security`, `Spec`, `Theory`), an import of anything but the three
-  trees and the externals (`EXTERNAL`: Mathlib, VCVio, CompPoly, FastFields), so of no `Proofs/` project and
-  no app, and:
+* in leanVM's trees (the package `leanvm`: `Security` and `Spec`, on Lean's core alone, `CORE`; the package
+  `leanvm/Theory`: `Theory`), an import of anything but the three trees and the externals (`CORE` in Security
+  and Spec; in Theory `EXTERNAL`: Lean's core, Mathlib, VCVio, CompPoly, and of `common`, which `theory` requires,
+  the fields' instances and VCVio's model, `THEORY_COMMON`), so of no other `Proofs/` project and no app, and:
   * Spec imports Spec and Security's foundation files, never `Security.LeanVm`;
   * Security's foundation files (`Isa`, `Permutation`, `CostMachine`, `Snark`) may import any Spec module that does not itself import `Security/LeanVm`.
     They import each other too; `Security.LeanVm` imports Spec and Security; neither imports Theory;
@@ -25,7 +28,8 @@ imports. Fails, listing each hit as `file:line: import`, on:
     components below it: those whose proof project (`leanvm/Proofs/<c>`) `<c>` requires, directly or not;
 * in leanVM (`leanvm` and `leanvm/Proofs/*`), an import of an app's module (a root of a package of `apps/`);
 * in an app's statement, a file under `apps/A/R/Statement/` (`R` a root of `apps/A`), an import of anything but
-  the externals, leanVM's three trees and the apps' statements (`R'.Statement.*`);
+  the externals, leanVM's three trees and the apps' statements (`R'.Statement.*`); but `apps/lean_sig_asm`'s
+  statement, which reads the ELF host and the ingested assembly, is fenced by `tools/statement-scan.py`;
 * in leanVM's trees and the apps' statements, an `import all` of anything but the guest's generated data
   (`Guest.Statement.Data.*`, from `apps/aggregation/Guest/Statement/` alone);
 * in the generic layers (`GENERIC`: `common`, `cost`, `iop`, `pcs`, `snark`; their proof projects
@@ -49,11 +53,19 @@ import tomllib
 
 IDENT = re.compile(r"(?:«[^»]*»|[^\s.«»/()\[\]{},:;\-][^\s.«»/()\[\]{},:;]*)(?:\.(?:«[^»]*»|[^\s.«»/()\[\]{},:;]+))*")
 HEADER_WORDS = {"module", "public", "private", "meta", "all"}
-# What leanVM's trees and the apps' statements may import besides leanVM's trees and the statements.
-EXTERNAL = {"Mathlib", "VCVio", "CompPoly", "FastFields"}
-# leanVM's package, its trees, its main theorem, its proof projects' folder, and the apps' folder.
-LEANVM, TREES, MAIN = "leanvm", ("Security", "Spec", "Theory"), "Security.LeanVm"
+# What Security and Spec may import besides themselves: Lean's core. What Theory and the apps' statements may
+# import besides leanVM's trees and the statements.
+CORE = {"Init", "Std"}
+EXTERNAL = CORE | {"Mathlib", "VCVio", "CompPoly"}
+# leanVM's package, Theory's, its trees, its main theorem, its proof projects' folder, and the apps' folder.
+LEANVM, THEORY, TREES, MAIN = "leanvm", "leanvm/Theory", ("Security", "Spec", "Theory"), "Security.LeanVm"
 PROOFS, APPS = "leanvm/Proofs/", "apps/"
+# A package whose sources are found from another directory (`srcDir`): Theory's modules are `Theory.*`.
+SOURCE = {THEORY: LEANVM}
+# The app whose statement `tools/statement-scan.py` fences: it reads the ELF host and the ingested assembly.
+FENCED = "apps/lean_sig_asm"
+# What Theory imports of `common`: the fields' instances and VCVio's random-permutation model.
+THEORY_COMMON = {"Common.FieldLaws", "Common.RandomPermutation"}
 # The layers below the instance, which name none of it.
 GENERIC = {"common", "cost", "iop", "pcs", "snark"}
 INSTANCE = re.compile(r"leanvm|leanisa|crates/verifier", re.IGNORECASE)
@@ -266,10 +278,13 @@ class Leanvm:
         """Why the module of leanVM's trees may not import `imported`, or `None` if it may."""
         tree, root = module.split(".")[0], first(imported)
         names, parts = imported.split("."), module.split(".")
-        if root in EXTERNAL:
+        if tree != "Theory" and root in CORE or tree == "Theory" and (root in EXTERNAL or imported in THEORY_COMMON):
             return None
         if root not in TREES:
-            return "leanVM's trees import only Security, Spec, Theory, Mathlib, VCVio, CompPoly and FastFields"
+            if tree != "Theory":
+                return "Security and Spec import only Security, Spec and Lean's core (Init, Std)"
+            return ("Theory imports only Security, Spec, Theory, Lean's core, Mathlib, VCVio, CompPoly and "
+                    + ", ".join(sorted(THEORY_COMMON)))
         if tree == "Spec":
             if root == "Theory" or imported == MAIN:
                 return "Spec imports only Spec, Security's foundation files and the externals"
@@ -307,12 +322,13 @@ def scan(formal: str, paths: list[str]) -> list[str]:
                 for m in INSTANCE.finditer(text):
                     hits.append(f"{path}:{text.count(chr(10), 0, m.start()) + 1}: names the instance "
                                 f"(`{m.group(0)}`) in a generic layer")
-            parts = here[len(project) + 1 :].split("/")
-            module = here[len(project) + 1 : -len(".lean")].replace("/", ".")
-            in_trees = project == LEANVM and parts[0] in TREES
-            leanvm = project == LEANVM or project.startswith(PROOFS)
-            statement = (project.startswith(APPS) and len(parts) > 2 and owner.get(parts[0]) == project
-                         and parts[1] == "Statement")
+            source = SOURCE.get(project, project)
+            parts = here[len(source) + 1 :].split("/")
+            module = here[len(source) + 1 : -len(".lean")].replace("/", ".")
+            in_trees = project in (LEANVM, THEORY) and parts[0] in TREES
+            leanvm = project in (LEANVM, THEORY) or project.startswith(PROOFS)
+            statement = (project.startswith(APPS) and project != FENCED and len(parts) > 2
+                         and owner.get(parts[0]) == project and parts[1] == "Statement")
             for line, imported, all_ in header_imports(path):
                 q = owner.get(first(imported))
                 if leanvm and q is not None and q.startswith(APPS):
@@ -323,11 +339,11 @@ def scan(formal: str, paths: list[str]) -> list[str]:
                     why = rules.check(module, imported)
                     if why:
                         hits.append(f"{path}:{line}: {module} imports {imported}: {why}")
-                if statement and not (first(imported) in EXTERNAL or first(imported) in TREES and q == LEANVM
+                if statement and not (first(imported) in EXTERNAL or first(imported) in TREES and q in (LEANVM, THEORY)
                                       or q is not None and q.startswith(APPS)
                                       and imported.split(".")[1:2] == ["Statement"]):
-                    hits.append(f"{path}:{line}: a statement imports {imported}, neither Mathlib, VCVio, CompPoly, "
-                                f"FastFields, leanVM's Security, Spec, Theory nor an app's statement")
+                    hits.append(f"{path}:{line}: a statement imports {imported}, neither Lean's core, Mathlib, VCVio, "
+                                f"CompPoly, leanVM's Security, Spec, Theory nor an app's statement")
                 if (in_trees or statement) and all_ and not (imported.startswith(DATA)
                                                              and here.startswith(DATA_IMPORTER)):
                     hits.append(f"{path}:{line}: a statement imports all of {imported}: only the guest's statement "

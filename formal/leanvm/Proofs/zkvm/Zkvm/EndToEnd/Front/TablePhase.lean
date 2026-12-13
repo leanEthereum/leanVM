@@ -96,24 +96,25 @@ structure BusWit where
   share : E
   /-- The point the share's sumcheck leaves the bytecode at. -/
   bytecodePoint : List E
+  /-- The value the proof claims at `bytecodePoint`. -/
+  value : E
 
 /-- The bus phase's result on what it read (`Complete.busOut`). -/
 def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
   Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
-    w.bytecodePoint
+    w.bytecodePoint w.value
 
-/-- **leanVM's wire** at the public-input digest `pd`, with the fixed polynomial's check
-`computedBytecodeValue`. -/
-abbrev leanVmW (pd : Digest256) : Snark.M3.Generic.Wire Verifier.Layout :=
+/-- **leanVM's wire**, with the fixed polynomial's check `computedBytecodeValue`. -/
+abbrev leanVmW : Snark.M3.Generic.Wire Verifier.Layout :=
   leanVmWire computedBytecodeValue
-    (fun w p v ↦ (EndToEnd.Sound.moves_computedBytecodeValue w p v).scalarOnly) pd
+    (fun w p v ↦ (EndToEnd.Sound.moves_computedBytecodeValue w p v).scalarOnly)
 
 /-- The read as the generic wire's: the hook's return on the memory values, the final counters,
 the share and the bytecode's point. -/
-def BusWit.toGen (pd : Digest256) (layout : Verifier.Layout) (w : BusWit) :
-    Snark.M3.Generic.BusWit (leanVmW pd) :=
+def BusWit.toGen (layout : Verifier.Layout) (w : BusWit) :
+    Snark.M3.Generic.BusWit leanVmW :=
   ⟨w.alphas, w.beta, w.point, w.values,
-    leanVmHookRet layout w.alphas w.point w.memory w.mf w.bf w.share w.bytecodePoint⟩
+    leanVmHookRet layout w.alphas w.point w.memory w.mf w.bf w.share w.bytecodePoint w.value⟩
 
 /-! ## The table phase's quantities and identities -/
 
@@ -141,7 +142,7 @@ def xiGrindBits : ℕ := grindingBits (nCons + nTrees - 1)
 noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
   L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
 
-theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide
+theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide +kernel
 
 variable (I : OracleInstance) (hI : Bus.Conditions I) (input : I.Stmt) (layout : Verifier.Layout)
 
@@ -190,8 +191,8 @@ structure TableFid (colOf : I.ColumnId → ℕ) (w : BusWit) : Prop where
 
 /-- The claims' values of leanVM's hook return: the memory values and the final counters. -/
 theorem leanVmHookRet_values (layout : Verifier.Layout) (weights point memory : List E)
-    (mf bf share : E) (bytecodePoint : List E) (hm : memory.length = 2) :
-    (leanVmHookRet layout weights point memory mf bf share bytecodePoint).1.map
+    (mf bf share : E) (bytecodePoint : List E) (value : E) (hm : memory.length = 2) :
+    (leanVmHookRet layout weights point memory mf bf share bytecodePoint value).1.map
         (·.value) = memory ++ [mf, bf] := by
   match memory, hm with
   | [a, b], _ => rfl
@@ -199,27 +200,28 @@ theorem leanVmHookRet_values (layout : Verifier.Layout) (weights point memory : 
 /-- **leanVM's hook read into an instance**: the boundary values are the claims' values (the
 memory limbs and the final counters), and a good return is one on two memory limbs whose share is
 the bytecode's true share. -/
-def leanVmHookFid (pd : Digest256) : HookFid (leanVmW pd) I where
+def leanVmHookFid : HookFid leanVmW I where
   vals hk := vecOf I.busClaims (hk.1.map (·.value))
-  Good layout alphas point hk := ∃ (memory : List E) (mf bf share : E) (bytecodePoint : List E),
+  Good layout alphas point hk := ∃ (memory : List E) (mf bf share : E) (bytecodePoint : List E)
+    (value : E),
     memory.length = 2 ∧
     share = shareTotal (vecOf (2 ^ 4) alphas)
       (slotValues layout.bytecode (point.take layout.logBytecode)) ∧
-    hk = leanVmHookRet layout alphas point memory mf bf share bytecodePoint
+    hk = leanVmHookRet layout alphas point memory mf bf share bytecodePoint value
 
 /-- The boundary values of leanVM's hook return are the memory values and the final counters. -/
-theorem vals_leanVmHookRet (pd : Digest256) (layout : Verifier.Layout)
-    (weights point memory : List E) (mf bf share : E) (bytecodePoint : List E)
+theorem vals_leanVmHookRet (layout : Verifier.Layout)
+    (weights point memory : List E) (mf bf share : E) (bytecodePoint : List E) (value : E)
     (hm : memory.length = 2) :
-    (leanVmHookFid I pd).vals (leanVmHookRet layout weights point memory mf bf share
-      bytecodePoint) = vecOf I.busClaims (memory ++ [mf, bf]) :=
+    (leanVmHookFid I).vals (leanVmHookRet layout weights point memory mf bf share
+      bytecodePoint value) = vecOf I.busClaims (memory ++ [mf, bf]) :=
   congrArg (vecOf I.busClaims) (leanVmHookRet_values layout weights point memory mf bf share
-    bytecodePoint hm)
+    bytecodePoint value hm)
 
 /-- The boundary values of a read's generic form are the read's. -/
-theorem vals_toGen (pd : Digest256) (w : BusWit) (hm : w.memory.length = 2) :
-    (leanVmHookFid I pd).vals (w.toGen pd layout).hook = w.vals I :=
-  vals_leanVmHookRet I pd layout _ _ _ _ _ _ _ hm
+theorem vals_toGen (w : BusWit) (hm : w.memory.length = 2) :
+    (leanVmHookFid I).vals (w.toGen layout).hook = w.vals I :=
+  vals_leanVmHookRet I layout _ _ _ _ _ _ _ _ hm
 
 variable {εmax : ℝ≥0∞} (cands : List Ev → Option (Set (∀ i, TheOracle I i)))
 
@@ -229,11 +231,11 @@ protocol's last message, `values_keep`), then the bytecode's share (`shareCheckS
 candidate oracle `o₀`; each of its rounds' challenges at `2/|E|`). The bytecode has
 `2 ^ (logBytecode + busBits)` words and its log-size is within the push side's depth, as
 `build_layout` makes them. -/
-noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.Gadgets.CandsStable cands)
+noncomputable def leanVmHookSpec (hs : Snark.Gadgets.CandsStable cands)
     (o₀ : ∀ i, TheOracle I i) (he : roundError 1 2 + 0 ≤ εmax)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus) :
-    HookSpec (leanVmW pd) I hI (leanVmHookFid I pd) cands input layout εmax :=
+    HookSpec leanVmW I hI (leanVmHookFid I) cands input layout εmax :=
   fun alphas beta point values T hT _ hpl _ ↦
   let ℓ := Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩
   let P : List Ev → Prop := HistoryInvalidState cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ
@@ -251,11 +253,11 @@ noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.Gadgets.CandsStabl
   (shareCheckSpec (T := T) I o₀
       (by rw [hbc, List.length_take, hpl, Nat.min_eq_left hlb]; rfl) (P' bf)
       (fun _ l hp ↦ ⟨hp.1, hp.2.append hs l⟩) hT he).bind' fun r ↦
-  (Spec.ret (Post := fun hk h ↦ (leanVmHookFid I pd).Good layout alphas point hk ∧
-      HistoryInvalidState cands (Seam.bus I) (input, Bus.busOut hI ℓ ((leanVmHookFid I pd).vals hk)) h)
-    (leanVmHookRet layout alphas point memory mf bf r.1 r.2.1)).mono
-    (fun _ hp ↦ ⟨⟨memory, mf, bf, r.1, r.2.1, hp.1.1, hp.2, rfl⟩, by
-      rw [vals_leanVmHookRet I pd layout alphas point memory mf bf r.1 r.2.1 hp.1.1]
+  (Spec.ret (Post := fun hk h ↦ (leanVmHookFid I).Good layout alphas point hk ∧
+      HistoryInvalidState cands (Seam.bus I) (input, Bus.busOut hI ℓ ((leanVmHookFid I).vals hk)) h)
+    (leanVmHookRet layout alphas point memory mf bf r.1 r.2.1 r.2.2)).mono
+    (fun _ hp ↦ ⟨⟨memory, mf, bf, r.1, r.2.1, r.2.2, hp.1.1, hp.2, rfl⟩, by
+      rw [vals_leanVmHookRet I layout alphas point memory mf bf r.1 r.2.1 r.2.2 hp.1.1]
       exact hp.1.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-! ## The identities as the generic ones -/
@@ -266,17 +268,17 @@ def refClaim (colOf : I.ColumnId → ℕ) (c : Snark.ColumnClaim I) : Verifier.C
 
 /-- **The leanISA identities are the generic ones** at the read's generic form, the memory values
 two. -/
-theorem tableFid_gen (pd : Digest256) (colOf : I.ColumnId → ℕ) (w : BusWit)
+theorem tableFid_gen (colOf : I.ColumnId → ℕ) (w : BusWit)
     (hm : w.memory.length = 2) (fid : TableFid I hI input layout colOf w) :
-    Snark.M3.Generic.TableFid (leanVmW pd) I hI (leanVmHookFid I pd) input layout
-      (refClaim I colOf) (w.toGen pd layout) := by
-  have hv := vals_toGen I layout pd w hm
-  have hs : Snark.M3.Generic.busStmt (leanVmW pd) I hI (leanVmHookFid I pd) input
-      (w.toGen pd layout) = busStmt I hI input w := by
+    Snark.M3.Generic.TableFid leanVmW I hI (leanVmHookFid I) input layout
+      (refClaim I colOf) (w.toGen layout) := by
+  have hv := vals_toGen I layout w hm
+  have hs : Snark.M3.Generic.busStmt leanVmW I hI (leanVmHookFid I) input
+      (w.toGen layout) = busStmt I hI input w := by
     simp only [Snark.M3.Generic.busStmt, busStmt, hv]
     rfl
-  have ht : ∀ ξ ch claim, Snark.M3.Generic.tableStmt (leanVmW pd) I hI (leanVmHookFid I pd) input
-      (w.toGen pd layout) ξ ch claim = tableStmt I hI input w ξ ch claim := fun ξ ch claim ↦ by
+  have ht : ∀ ξ ch claim, Snark.M3.Generic.tableStmt leanVmW I hI (leanVmHookFid I) input
+      (w.toGen layout) ξ ch claim = tableStmt I hI input w ξ ch claim := fun ξ ch claim ↦ by
     simp only [Snark.M3.Generic.tableStmt, tableStmt, hs]
   refine ⟨tables_width_pos, fid.rounds, fun ξ ↦ ?_, fun ξ ch evs hch hsh ↦ ?_,
     fun ξ ch claim evs hch hsh c hc ↦ ?_, fid.rows⟩

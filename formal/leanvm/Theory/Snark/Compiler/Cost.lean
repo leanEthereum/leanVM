@@ -39,25 +39,25 @@ variable {α : Type}
 
 /-- The cost of opening `k` positions of a commitment of height at most `height`, in quarters:
 `k · (1 + height)` hash queries. -/
-def openCost (height k : ℕ) : ℕ := 4 * (k * (1 + height))
+def openCost (height k : Nat) : Nat := 4 * (k * (1 + height))
 
 /-- **The cost of a program**, in quarters of a query. `Costs height p n Q`: every commitment of
-`p` has height at most `height`, every run of `p` costs at most `n` (a read `1`, a sample `4`, a
-proof of work `5`, a commitment `2`, an opening of `k` positions `openCost height k`), and every
-value `p` returns satisfies `Q`. -/
-def Costs (height : ℕ) : VerifierProgram α → ℕ → (α → Prop) → Prop
+`p` has height at most `height` and rows of at most `64` words, every run of `p` costs at most `n`
+(a read `1`, a sample `4`, a proof of work `5`, a commitment `2`, an opening of `k` positions
+`openCost height k`), and every value `p` returns satisfies `Q`. -/
+def Costs (height : Nat) : VerifierProgram α → Nat → (α → Prop) → Prop
   | ret a, _, Q => Q a
   | fail, _, _ => True
   | read k, n, Q => 1 ≤ n ∧ ∀ x, Costs height (k x) (n - 1) Q
   | sample k, n, Q => 4 ≤ n ∧ ∀ c, Costs height (k c) (n - 4) Q
   | grind _ k, n, Q => 5 ≤ n ∧ Costs height k (n - 5) Q
-  | commit h _ k, n, Q => h ≤ height ∧ 2 ≤ n ∧ Costs height k (n - 2) Q
+  | commit h _ r k, n, Q => h ≤ height ∧ r ≤ 64 ∧ 2 ≤ n ∧ Costs height k (n - 2) Q
   | query _ ps k, n, Q => openCost height ps.length ≤ n ∧
       ∀ rows, Costs height (k rows) (n - openCost height ps.length) Q
 
 /-- **The cost of a program, without a postcondition**: every run of `p` costs at most `n`, every
 commitment having height at most `height`. -/
-def CostLE (height : ℕ) (p : VerifierProgram α) (n : ℕ) : Prop := Costs height p n fun _ ↦ True
+def CostLE (height : Nat) (p : VerifierProgram α) (n : Nat) : Prop := Costs height p n fun _ ↦ True
 
 end Iop.VerifierProgram
 

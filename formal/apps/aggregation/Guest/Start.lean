@@ -10,14 +10,10 @@ module
 public import Spec.Zkvm.LeanVm
 public import Security.LeanVm
 public import Theory.Zkvm.CompletenessChoice
-public import Zkvm.Facts.Verifier
-public import Spec.Common.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import Zkvm.EndToEnd.Front.PubPhase
-public import Guest.JumpTable
-public import Guest.Statement.LeanVmGuest
+import Guest.Statement.LeanVmGuest
 public import Guest.Facts.Guest
+import Guest.Bytecode
+import Clean.Circuit.Basic
 
 /-!
 # The run's start
@@ -35,7 +31,7 @@ the start reaches `main`'s entry).
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common
 
 @[expose] public section
 

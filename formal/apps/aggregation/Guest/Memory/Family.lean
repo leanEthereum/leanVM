@@ -12,7 +12,6 @@ public import Guest.Memory.StaticVec
 public import Guest.Memory.Walk
 public import Guest.Memory.GuestCallees
 public import Guest.CoreData
-public import Guest.CoreIds
 
 /-!
 # Certificate families

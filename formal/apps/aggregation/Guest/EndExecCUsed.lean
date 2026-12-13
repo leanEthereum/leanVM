@@ -8,9 +8,12 @@
 module
 
 public import Guest.Bridge.AllocCells
-public import Clean.Utils.Field
-public import Guest.Mode.SoundOp
-public import Guest.EndExecXOp
+import Clean.Utils.Field
+import Guest.Mode.SoundOp
+import Guest.EndExecXOp
+public import Isa.Execute.Complete
+import Isa.Semantics.Lemmas
+import Common.Field
 
 /-!
 # The cells a hint writes
@@ -26,6 +29,7 @@ ones before it reach.
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
+open Common
 
 @[expose] public section
 

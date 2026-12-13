@@ -9,7 +9,9 @@
 module
 
 public import Guest.Functions.Main.KidsT
-public import Guest.Memory.LiftPure
+import Guest.Memory.LiftPure
+import Guest.Memory.GuestFresh
+import Guest.Memory.Retemp
 
 /-!
 # Bounded placed completeness

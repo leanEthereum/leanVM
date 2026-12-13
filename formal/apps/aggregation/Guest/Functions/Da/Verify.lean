@@ -6,20 +6,30 @@
 
 module
 
-public import Guest.Functions.Da.Weights
-public import Guest.Functions.Da.Pad
-public import Guest.Functions.Da.Padding
+import Guest.Functions.Da.Weights
+import Guest.Functions.Da.Padding
 public import Guest.Functions.Da.VerifyMath
-public import Guest.Functions.Main.LoopsC
-public import Guest.Functions.Main.Facts
+import Guest.Functions.Main.Unfolds
 public import Guest.Data.NameStrings
 public import Guest.GuestConst
-public import Guest.Functions.Digest.Loops
+import Guest.Functions.Digest.Loops
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify»
-import Guest.Data.ValNames.«da_verify_loop0»
+import Guest.Data.ValNames.da_verify
+import Guest.Data.ValNames.da_verify_loop0
+import Guest.Functions.Da.VerifyChk
+import Guest.Functions.Da.Help
+import Guest.Data.ValNames.da_pad_loop0
+import Guest.Functions.Common.Vc
+public import Guest.Value.KeccakConst
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Da.BlobDefs
+public import Guest.Functions.Main.Interface
+public import Guest.Functions.Main.Frames
+import Guest.Functions.Da.Blob
+import Guest.Vc
+import Guest.Value.Bits
 
 /-!
 # `da_verify`, sound
@@ -35,11 +45,80 @@ the blob roots and the padding blob roots (`pad_sound`, `levels_root_of`), its r
 count's word (`pairHashV_sound`).
 -/
 
+/-!
+# The padding blobs
+
+`da_pad(roots, n_blob_g, gap_g)` (`dpadBody`) runs `da_pad_loop0` from `1` while `gap_g ≠ 1`, each
+iteration writing `DA_PAD_BLOB`'s cells at `roots·n_blob_g²·x²`. `pad_sound`: at `gap_g = g^d`,
+every padding blob `j < d`'s cells.
+-/
+
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
+open Common.KeccakHash
+
+@[expose] public section
+
+variable {rd : Reader}
+
+theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad_loop0» (x :: ps) []) :
+    (∀ N roots nb, ps = [N, roots, nb] →
+      LoadHolds rd (roots * nb ^ 2 * x ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
+      LoadHolds rd (roots * nb ^ 2 * x ^ 2) 1 (digestHalves daPadBlobDigest).2) ∧
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «da_pad_loop0» (x * gen :: ps) []) := by
+  have hok := padL_ok
+  simp only [Bool.and_eq_true, decide_eq_true_eq, padLOk] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm4⟩, hm5⟩, hm6⟩, hm7⟩, hc8⟩, hl8⟩, hc9⟩, hl9⟩ := hok
+  obtain ⟨σ, hx, hps, hall, hnext⟩ :=
+    loop_stepF (dv_loops_idx.2) hshape h
+  refine ⟨fun N roots nb hN ↦ ?_, hnext⟩
+  have hat := atoms_of_flat hall
+  have hpar : (coreProgram.getD idx% «da_pad_loop0» default).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
+      V.n (val% «da_pad_loop0» "n_blob_g")] := by
+    rw [loopShape_params hshape hlen]; rfl
+  rw [hpar, hN] at hps
+  simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
+  obtain ⟨-, h2, h3⟩ := hps
+  have p7 : σ (.n (val% «da_pad_loop0» "pad")) = roots * nb ^ 2 * x ^ 2 := by
+    rw [isMul_sound hm7 hat, isMul_sound hm5 hat, isMul_sound hm6 hat, isMul_sound hm4 hat, h2, h3,
+      hx, sq, sq]
+  have c8 := hasAtom_sound hc8 hat
+  have c9 := hasAtom_sound hc9 hat
+  simp only [Atom.Holds] at c8 c9
+  have l8 := load_sound hl8 hat
+  have l9 := load_sound hl9 hat
+  rw [p7, c8] at l8
+  rw [p7, c9] at l9
+  have hp := daPadBlob_cells
+  simp only [Prod.ext_iff] at hp
+  rw [← hp.1, ← hp.2]
+  exact ⟨l8, l9⟩
+
+/-- **`da_pad`'s run** at `gap = g^d`: the padding blobs `j < d`. -/
+theorem pad_sound {roots nb : E} {d : ℕ} (hd : d < ordG)
+    (hrel : coreProgram.Rel rd fn_idx% «da_pad» [roots, nb, gen ^ d] []) :
+    ∀ j < d, LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
+      LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 1 (digestHalves daPadBlobDigest).2 := by
+  revert hrel
+  rw [rel_iff_fnSem find_da_pad]
+  vc [word_one]
+  rintro ⟨-, hcall, -⟩
+  exact loop_sound (f := fn_idx% «da_pad_loop0») (ps := [gen ^ d, roots, nb]) hd rfl
+    (fun y hy => by
+      obtain ⟨k1, k2⟩ := padL_step hy
+      exact ⟨k1 _ _ _ rfl, k2⟩) hcall
+
+end
+end LeanVM.Guest.Functions.Da
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
@@ -68,7 +147,7 @@ theorem b_stepW {C : CallRel} {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {x : E} {
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «da_verify_loop0» default).params = [V.n (val% «da_verify_loop0» "xi"), V.n (val% «da_verify_loop0» "bound"), V.n (val% «da_verify_loop0» "weights"),
       V.n (val% «da_verify_loop0» "roots")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps
@@ -140,7 +219,7 @@ variable {C : CallRel} {Vm : FrameMap}
 lies below `coreProgram.Rel`, on a memory image holding the count table at its argument, the
 returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` opens. -/
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
-    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
+    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "tabs"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
     ∃ (root : Digest256) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
   have hok := dv_ok

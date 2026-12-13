@@ -9,8 +9,9 @@
 module
 
 public import Pcs.Proximity.JohnsonCount
-public import Mathlib.Algebra.Polynomial.Roots
-public import Mathlib.Data.Set.Finite.Lattice
+import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Algebra.Polynomial.Eval.Defs
+public import Mathlib.Algebra.Polynomial.Degree.Defs
 
 /-!
 # Affine combiners: definitions

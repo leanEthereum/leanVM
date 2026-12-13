@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Whir.Fast.Subsets
-public import Pcs.Whir.Params.DescentCheck
+import Pcs.Whir.Params.DescentCheck
 
 /-!
 # The subsets' check

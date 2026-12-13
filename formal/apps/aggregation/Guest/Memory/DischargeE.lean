@@ -7,7 +7,11 @@
 
 module
 
-public import Guest.Memory.DischargeX
+import Guest.Memory.DischargeX
+public import Guest.Memory.HintsIn
+public import Guest.Memory.Discharge
+public import Guest.Memory.HonestX
+import Isa.Semantics.Lemmas
 
 /-!
 # The hint-only cells

@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Common.Atoms
 public import Guest.Renumber
 import Guest.Functions.Common.Basic
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 
 /-!
 # Loops of atoms
@@ -22,8 +22,7 @@ values `A` computes.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

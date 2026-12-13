@@ -9,6 +9,7 @@ module
 public import Guest.Functions.Whir.CHonLv
 public import Guest.Functions.Whir.CFinA
 public import Guest.Functions.Place.OsBos
+public import Guest.Functions.Whir.COpened
 
 /-!
 # The buffers' honest words
@@ -17,7 +18,7 @@ public import Guest.Functions.Place.OsBos
 each level's Merkle cap cells and flags. From it: the levels' records `recs`, every fold
 challenge `G`, the guest's claims `gclAt`, the closing rounds `tr` and their challenges `T`,
 `λ⁻¹`, and each buffer's words (`ownAt j`, of buffer `j`'s size, `osSizesL` order: the head's
-twelve, each non-final level's message, the final lane, the finish's seven); `own`.
+eleven, each non-final level's message, the final lane, the finish's seven); `own`.
 
 `fitTo n xs`: `xs` cut or zero-padded to `n` words. `segAt`: a buffer split by levels at offsets,
 `segAt_at` reading a level's word back where the segments are disjoint.
@@ -25,7 +26,7 @@ twelve, each non-final level's message, the final lane, the finish's seven); `ow
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Pcs.Verifier Common Common.KeccakHash Common.Parameters
@@ -80,6 +81,8 @@ structure OsHD where
   Ls : List LvAt
   cv : ℕ → ℕ → E
   fv : ℕ → ℕ → E
+  /-- Level 0's zero lanes. -/
+  z : ℕ
 
 namespace OsHD
 
@@ -104,10 +107,10 @@ def G : List E := h.Lf.s1.alphas
 def gclAt (i : ℕ) : E := (h.L i).gcl (lvsRecs h.logN h.Ls i)
 
 /-- The guest's claim after the final level's folds. -/
-def cl1F : E := (roundsTr (h.lv h.c.yrLevel).folds h.Lf.cap (h.gclAt h.c.yrLevel) h.Lf.rw).2
+def cl1F : E := (roundsTr (h.lv h.c.yrLevel).folds h.Lf.S (h.gclAt h.c.yrLevel) h.Lf.rw).2
 
-/-- The closing rounds, the guest's: challenges, final claim, capacity. -/
-def tr : List E × E × List E := tailRun h.Lf.fw.pairs (h.Lf.F3 h.logN).cap h.cl1F
+/-- The closing rounds, the guest's: challenges, final claim, state. -/
+def tr : List E × E × KeccakState := tailRun h.Lf.fw.pairs (h.Lf.F3 h.logN).state h.cl1F
 
 /-- The tail challenges. -/
 def T : List E := h.tr.1
@@ -168,12 +171,30 @@ def oodC : List E := (List.range h.c.levels.length).map fun e ↦
 /-- `pos_totals`: each rate's positions' total. -/
 def posTotC : List E := (List.range ligNRates).map fun r ↦ gw (h.c.posTotal.getD r 0)
 
-/-- `query_positions`: each level's positions from its offset. -/
-def qposC : List E :=
-  (List.range (osPosTotal h.c)).map
-    (segAt h.c.levels.length (fun l ↦ (h.lv l).posOff) (fun l ↦ (h.lv l).squeezes * (128 / (h.lv l).depth))
-      fun l k ↦ eOfNat (qwPosOf (h.lv l).depth ((h.L l).word h.logN (k / (128 / (h.lv l).depth)))
-        (k % (128 / (h.lv l).depth))))
+/-- Level `l`'s query `k`'s position, as the decoders store it. -/
+def qposAt (l k : ℕ) : E :=
+  eOfNat (qwPosOf (h.lv l).depth ((h.L l).word h.logN (k / (128 / (h.lv l).depth)))
+    (k % (128 / (h.lv l).depth)))
+
+/-- Level `l`'s query `k`'s row's fold. -/
+def qfoldAt (l k : ℕ) : E :=
+  foldRow (lanesOf (lvBase l) (((h.L l).phase.map (·.leaf)).getD k []))
+    (K.ofBits (((h.L l).qs h.logN).getD k 0)) (h.L l).rounds
+
+/-- A word of the queries' cells by level: level `l`'s word `e - posOff` of `val l`. -/
+def qsegAt (val : ℕ → ℕ → E) (e : ℕ) : E :=
+  segAt h.c.levels.length (fun l ↦ (h.lv l).posOff)
+    (fun l ↦ (h.lv l).squeezes * (128 / (h.lv l).depth)) val e
+
+/-- `queries`: each level's queries' cells from its offset: their positions, then, `qMark` and
+`qFold` further, their marks and their rows' folds. The windows' pointers between are the
+decoders' and not read. -/
+def qryC : List E :=
+  (List.range (osPosTotal h.c + qFold)).map fun i ↦
+    if i < qWins then h.qsegAt h.qposAt i
+    else if i < qMark then 0
+    else if i < qFold then h.qsegAt (fun l k ↦ markOf (h.L l).phase k) (i - qMark)
+    else h.qsegAt h.qfoldAt (i - qFold)
 
 /-! ## Each level's buffers -/
 
@@ -189,13 +210,13 @@ def hsFC : List E := (List.range (h.c.yrLen + (h.lv h.c.yrLevel).folds)).map fun
 /-- Buffer `j`'s honest words, before fitting to its size. -/
 def ownW (j : ℕ) : List E :=
   let y := h.c.yrLevel
-  if j < 12 then
-    [h.fmsgC, h.rootsC, h.fchC, h.coefsC, h.betasC, h.musC, h.hsC, h.oodzC, h.oodC, h.posTotC, h.qposC,
-      []].getD j []
-  else if j < 12 + y then h.sentC (j - 12)
-  else if j = 12 + y then h.hsFC
+  if j < 11 then
+    [h.fmsgC, h.rootsC, h.fchC, h.coefsC, h.betasC, h.musC, h.hsC, h.oodzC, h.oodC, h.posTotC,
+      h.qryC].getD j []
+  else if j < 11 + y then h.sentC (j - 11)
+  else if j = 11 + y then h.hsFC
   else [h.T, finPtC h.c h.G h.T, finPt1C h.c h.G h.T, finBdC h.c h.G h.T h.recs, finLsC h.c h.G h.T h.recs,
-      finLaC h.c h.G h.T h.recs, finIchC h.c h.G h.T h.recs h.li h.tr.2.1].getD (j - (13 + y)) []
+      finLaC h.c h.G h.T h.recs, finIchC h.c h.G h.T h.recs h.li h.tr.2.1].getD (j - (12 + y)) []
 
 /-- **Buffer `j`'s honest words**, of its size. -/
 def ownAt (j : ℕ) : List E := fitTo ((osSizesL h.c).getD j 0) (h.ownW j)

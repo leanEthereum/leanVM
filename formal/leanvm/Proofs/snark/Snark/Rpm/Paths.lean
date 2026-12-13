@@ -1,5 +1,5 @@
 /-
-  Snark.Rpm.Paths
+  Snark.RpmVcv.Paths
 
   The Keccak-256 evaluations a transcript holds (`keccakEvaluationsOfTranscript`, `Theory/Snark/Compiler/Transcript.lean`,
   on lane states) are `common`'s (`Common.pathsOf`, on byte states) read on lanes.
@@ -27,9 +27,9 @@ is bytes `136 … 199`, the message `keccakUnpad`'s). The two bookkeepings corre
 (`transcriptPaths_eq`).
 -/
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common.Parameters Common Common.KeccakHash Common.Rpm
+open Common.Parameters Common Common.KeccakHash Common.RpmVcv
 open Common.Transcript
 
 /-- The simulator's bookkeeping on byte states. -/
@@ -337,6 +337,6 @@ theorem hashesOf_transcriptPaths (T : PermutationTranscript) :
   rw [transcriptPaths_eq, lookupEvaluation, hashesOfB, List.find?_map, Option.map_map]
   rfl
 
-end Snark.Rpm
+end Snark.RpmVcv
 
 end

@@ -7,8 +7,13 @@
 
 module
 
-public import Guest.BytecodeLevel.Cells
+import Guest.BytecodeLevel.Cells
 public import Guest.Data.NameStrings
+public import Guest.BytecodeLevel.Defs
+public import Guest.BytecodeLevel.ArmBound
+public import Guest.Memory.Size
+import Guest.CheckSound
+import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # Counts as weights
@@ -99,10 +104,6 @@ theorem costArms_nil (σ : Val) (x : V) : ∀ (k : ℕ) (arms : List (List Stmt)
 end
 
 /-! ## The separately counted arms -/
-
-/-- The weights: the most a path runs, and for `main_loop2` its arms' counts `C`. -/
-noncomputable def ωArm (C : Opcode → ℕ) (op : Opcode) (f : FnId) : ℕ :=
-  pathMax f op + if f = fn_idx% «main_loop2» then C op else 0
 
 /-- Only `main_loop2` (function `Data.armFn`, leanXMSS's check inline) counts arms separately. -/
 theorem cplArms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.cplArms j [] = [] := by

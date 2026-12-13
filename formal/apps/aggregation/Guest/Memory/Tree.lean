@@ -10,6 +10,10 @@
 module
 
 public import Guest.Memory.Eval
+import Guest.CoreLemmas
+import Isa.Parameters.Generator
+import Common.Field
+public import Mathlib.Data.Nat.Find
 
 /-!
 # From `Program.Rel` to a call tree

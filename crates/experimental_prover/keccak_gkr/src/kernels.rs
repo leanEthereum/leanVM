@@ -504,6 +504,7 @@ mod neon {
     use primitives::field::gf2_64::aarch64::{
         pmull, pmull_hi as mul_hi_scheduled, pmull_hi_asm as mul_hi, pmull_lo_asm as mul_lo,
     };
+    use primitives::field::neon::xor3_u64;
 
     use super::*;
 
@@ -643,26 +644,28 @@ mod neon {
 
     /// Two slots at a time, their sums over the row kept in registers. The padding slots are
     /// skipped: [`extend`] never writes them, and nothing reads their sums.
+    ///
+    /// Each slot's product stays in the low lane of its own register, where its products with the
+    /// weights read it, so no lanes are interleaved. A sum's five terms are added with
+    /// `xor3_u64`: two EOR3s and an EOR where the `sha3` target feature is.
     #[inline(always)]
     pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
         unsafe {
             let w: [[uint64x2_t; 2]; 5] = std::array::from_fn(|x| std::array::from_fn(|k| vdupq_n_u64(weights[x][k])));
             for p in (0..2 * MIXED).step_by(2) {
                 let z: [uint64x2_t; 5] = std::array::from_fn(|x| load(e[x].as_ptr().add(p)));
-                let mut sums = [[vdupq_n_u64(0); 2]; 2];
-                for x in 0..5 {
+                // Per slot of the two, the products `e[x + 1] e[x + 2]`, each in its low lane.
+                let products: [[uint64x2_t; 2]; 5] = std::array::from_fn(|x| {
                     let (zb, zc) = (z[(x + 1) % 5], z[(x + 2) % 5]);
-                    let pair = vzip1q_u64(mul_lo_scheduled(zb, zc), mul_hi_scheduled(zb, zc));
-                    for k in 0..2 {
-                        sums[k][0] = veorq_u64(sums[k][0], mul_lo_scheduled(pair, w[x][k]));
-                        sums[k][1] = veorq_u64(sums[k][1], mul_hi_scheduled(pair, w[x][k]));
-                    }
-                }
-                for (k, sums) in sums.iter().enumerate() {
-                    for (h, &sum) in sums.iter().enumerate() {
+                    [mul_lo_scheduled(zb, zc), mul_hi_scheduled(zb, zc)]
+                });
+                for k in 0..2 {
+                    for h in 0..2 {
+                        let term = |x: usize| mul_lo_scheduled(products[x][h], w[x][k]);
                         let (v, l) = lane(p + h);
                         let slot = (&mut acc.0[k][v].0[l] as *mut u128).cast::<u64>();
-                        vst1q_u64(slot, veorq_u64(vld1q_u64(slot), sum));
+                        let first = xor3_u64(term(0), term(1), term(2));
+                        vst1q_u64(slot, xor3_u64(vld1q_u64(slot), first, veorq_u64(term(3), term(4))));
                     }
                 }
             }

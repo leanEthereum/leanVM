@@ -9,14 +9,11 @@ module
 
 public import Guest.Functions.Bits.Grind
 public import Guest.Functions.Bits.GrindFwd
-public import Guest.Functions.Bits.GrindRc
-public import Guest.Functions.Bits.GrindWin
+import Guest.Functions.Bits.GrindWin
 public import Guest.Memory.Uniform
-public import Guest.Memory.Size
 public import Guest.Memory.PopsNil
-public import Guest.Functions.Main.RelAtInE
-public import Guest.Exact.Free
-public import Guest.CompletenessBounds.Bounded
+public import Guest.Exact.Defs
+import Guest.Value.Bits
 
 /-!
 # `grind_check`, placed

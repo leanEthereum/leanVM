@@ -10,10 +10,9 @@
 
 module
 
-public import Guest.CoreMode.Route
 public import Guest.CoreMode.ResIx
-public import Guest.CoreMode.ResSplit
-public import Guest.TrieFacts
+import Guest.TrieFacts
+public import Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.CoreMode
 

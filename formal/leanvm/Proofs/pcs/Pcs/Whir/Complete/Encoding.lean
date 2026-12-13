@@ -9,7 +9,6 @@
 module
 
 public import Iop.Verifier.Tables
-import Pcs.Whir.ColumnWeight
 public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
 public import Spec.Iop.Multilinear
@@ -19,6 +18,8 @@ public import Theory.Iop.Verifier.RoundByRound
 public import Theory.Pcs.Scheme
 public import Spec.Pcs.Whir
 import Pcs.Whir.SubspaceAt
+public import Iop.RoundByRound.Prog
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The honest words
@@ -153,6 +154,23 @@ theorem wellShaped_stackWord (μ R : ℕ) (q : Column μ) :
     WellShaped (2 ^ laneBits) (stackWord μ R q) := by
   intro p
   simp [stackWord]
+
+/-- **A stack word's leaf starts with the zero lanes**: where the stack's cells from lane `lanes`
+on are zero, the first `2^6 - lanes` words of every leaf are zero. -/
+theorem take_stackWord {μ R lanes : ℕ} (q : Column μ)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (p : ℕ) :
+    (stackWord μ R q p).take (2 ^ laneBits - lanes) =
+      List.replicate (2 ^ laneBits - lanes) 0 := by
+  refine List.ext_getElem (by simp [stackWord]) fun i h₁ _ ↦ ?_
+  have hi : i < 2 ^ laneBits - lanes := by simpa [stackWord] using h₁
+  simp only [stackWord, List.getElem_take, List.getElem_reverse, List.getElem_map,
+    List.getElem_range, List.length_map, List.length_range, List.getElem_replicate]
+  split
+  · refine sum_eq_zero fun x _ ↦ ?_
+    rw [blockK, hq _ (by
+      rw [Nat.mul_comm]
+      exact (Nat.mul_le_mul_left _ (by omega)).trans (Nat.le_add_left _ _)), zero_mul]
+  · rfl
 
 /-- The stack in the WHIR variable order: entry `i` is the cell at the index rotated by the six
 lane bits, `⌊i / 64⌋ + 2^(μ−6)·(i mod 64)`. -/

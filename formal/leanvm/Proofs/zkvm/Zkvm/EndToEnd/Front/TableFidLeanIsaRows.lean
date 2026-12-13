@@ -8,8 +8,10 @@
 
 module
 
-public import Zkvm.EndToEnd.Complete.Flushes
 public import Theory.Pcs.Scheme
+import Zkvm.EndToEnd.Complete.Flushes
+public import Zkvm.Piop.LeanIsa
+import CompPoly.Multivariate.Operations
 
 /-!
 # The verifier's tables at values in `E`

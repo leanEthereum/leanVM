@@ -10,6 +10,9 @@ module
 public import Guest.Functions.Terminal.InterfaceP
 public import Guest.Functions.Eq.MeaningP
 import Iop.ToMathlib.List
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # Equality weights, factored

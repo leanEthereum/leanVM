@@ -9,13 +9,12 @@
 
 module
 
+public import Common.FieldLaws
 import Zkvm.EndToEnd.Front.LayoutStack
 public import Iop.Bridges.ToCompPoly.AmbientStacking
-public import Spec.Zkvm.Verifier.Lib
 import Snark.Gadgets.LayoutArith
-public import ArkLib.OracleReduction.OracleInterface
-public import VCVio.OracleComp.Constructions.SampleableType
 public import Pcs.Whir.NovelBasis
+public import Spec.Zkvm.Verifier.Layout
 
 /-!
 # Stacking a list of blocks

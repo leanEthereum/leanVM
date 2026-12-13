@@ -21,11 +21,13 @@ import sys
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The packages, by their directories: leanVM's (`leanvm`, its trees, and its proof projects, nested in it) and the apps.
-PROJECTS = ["leanvm/Proofs/fast_fields", "leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop",
-            "leanvm/Proofs/pcs", "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm",
-            "leanvm/Proofs/executable", "leanvm", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs",
-            "apps/lean_da", "apps/aggregation"]
+# The packages, by their directories: leanVM's (`leanvm`, its proof projects and `Theory`, nested in it) and the apps.
+PROJECTS = ["leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop", "leanvm/Proofs/pcs",
+            "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm", "leanvm/Proofs/executable", "leanvm",
+            "leanvm/Theory", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs", "apps/lean_da",
+            "apps/aggregation"]
+# A package whose sources are found from another directory (`srcDir`): `Theory`'s modules are `Theory.*`.
+SOURCE = {"leanvm/Theory": "leanvm"}
 # The hub's workspace (the guest's, every package) and `executable`'s own.
 GUEST, EXECUTABLE = "apps/aggregation", "leanvm/Proofs/executable"
 IMPORT = re.compile(r"(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)")
@@ -57,7 +59,7 @@ def header(path):
 
 def module_name(project, path):
     """As `tools/deps.py` names it: from the package's directory; `tests/` and `cli/` are source directories."""
-    rel = os.path.relpath(path, os.path.join(ROOT, project))[:-len(".lean")]
+    rel = os.path.relpath(path, os.path.join(ROOT, SOURCE.get(project, project)))[:-len(".lean")]
     for src in ("tests/", "cli/"):
         if rel.startswith(src):
             rel = rel[len(src):]

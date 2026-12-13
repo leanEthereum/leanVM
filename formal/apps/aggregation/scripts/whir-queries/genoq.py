@@ -1,4 +1,5 @@
-"""Write Functions/Opening/QueriesBody{0..3}.lean and `QueriesFns.lean`'s `oqFns_all` cases."""
+"""Write Functions/Opening/QueriesBody{0..3}.lean and `QueriesFns.lean`'s `oqFns_all` cases: `opening_queries`' specializations, their
+loops and, at level 0, `opening_first` (`gen.oq_specs`)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
@@ -23,29 +24,32 @@ module
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol.Verifier Common.Parameters
 
 @[expose] public section
 '''
 parts = [[d for d in sp if gen.chunk_of(d['name'], 4) == k] for k in range(4)]
 for k, part in enumerate(parts):
     out = [HEAD % ('QueriesBody%d' % k,
-                   "The bodies of the `opening_queries` specializations in the core packs `P{j}`, `j %% 4 = %d`, and of\n  their loop helpers are the templates (definitional equalities the kernel checks, `kernel_rfl`)." % k,
-                   'public import Guest.Functions.Opening.QueriesT\npublic import Guest.Data.NameStrings\n'
-                   + gen.pack_imports(x for d in part for x in (d['name'], d['loop'])).rstrip('\n')
-                   + '\nimport Guest.KernelLit')]
+                   "The bodies of the `opening_queries` specializations in the core packs `P{j}`, `j %% 4 = %d`, of their loop\n  helpers and, at level 0, of `opening_first`, are the templates (definitional equalities the kernel checks,\n  `kernel_rfl`)." % k,
+                   'public import Guest.Functions.Opening.QueriesLoops\n'
+                   + gen.pack_imports(x for d in part for x in (d['name'], d['loop'], d['first']) if x).rstrip('\n')
+                   + '\nimport Guest.KernelLit\nimport Guest.Functions.Opening.TemplatesK')]
     for d in part:
         sh = shape(d)
-        loop = gen.stable[d['loop']]
-        loopT = ('oqLoop1T %s.oq fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
+        key, loop = gen.key_of(d['name']), gen.stable[d['loop']]
+        first = 'fn_idx% «' + gen.stable[d['first']] + '»' if d['first'] else '1'
+        loopT = ('oqLoop1T %s.oq level0RowsFns fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
                 ('oqLoop0T %s.oq fn_idx%% «%s»' % (sh, loop))
         out.append('''/-- `%s`. -/
-kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq fn_idx%% «%s»
+kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq %s fn_idx%% «%s» on_copies
 
 /-- `%s`. -/
-kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s
-''' % (d['name'], gen.key_of(d['name']), gen.key_of(d['name']), sh, loop, loop, gen.key_of(d['name']), loop,
-       loopT))
+kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s on_copies
+''' % (d['name'], key, key, sh, first, loop, loop, key, loop, loopT))
+        if d['first']:
+            out.append('''/-- `%s`. -/
+kernel_rfl oqFirstBody_%s : (Fn.«%s».core).body = oqFirstT %s.oq level0RowFns on_copies
+''' % (d['first'], key, gen.stable[d['first']], sh))
     out.append('end\nend LeanVM.Guest.Functions\n')
     genfiles.write(D + 'QueriesBody%d.lean' % k, gen.wrap('\n'.join(out)))
 # QueriesFns.lean: from `MARK` on, each entry of `openingQueriesLoops` (in `gen.oq_specs`' order)
@@ -56,6 +60,10 @@ s = open(p).read()
 i = s.index(MARK)
 out = [s[:i] + MARK]
 for k, d in enumerate(sp):
+    key, loop = gen.key_of(d['name']), gen.stable[d['loop']]
+    # at level 0, `opening_first` too
+    first = (',\n    fn%% «%s», coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqFirstBody_%s'
+             % (gen.stable[d['first']], gen.stable[d['first']], key)) if d['first'] else ''
     out.append('''set_option linter.style.nameCheck false in
 set_option maxRecDepth 100000 in
 /-- Entry %d, `%s`. -/
@@ -63,9 +71,8 @@ theorem oqFns_%s : OqFns (openingQueriesLoops.getD %d oqNone) := by
   unfold OqFns
   exact ⟨fn%% «%s», fn%% «%s»,
     coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqBody_%s,
-    coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqLoopBody_%s⟩
-''' % (k, d['name'], gen.key_of(d['name']), k, d['name'], gen.stable[d['loop']], d['name'],
-       gen.key_of(d['name']), gen.stable[d['loop']], gen.key_of(d['name'])))
+    coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqLoopBody_%s%s⟩
+''' % (k, d['name'], key, k, d['name'], loop, d['name'], key, loop, key, first))
 out.append('''/-- **Every entry's functions are found with the templates' bodies.** -/
 theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by
   intro p hp

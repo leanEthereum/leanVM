@@ -6,8 +6,8 @@
 
 module
 
-public import Guest.Memory.Uniform
 public import Guest.Functions.Common.Find
+public import Guest.Memory.Placed
 
 namespace LeanVM.Guest.Functions.Tables
 

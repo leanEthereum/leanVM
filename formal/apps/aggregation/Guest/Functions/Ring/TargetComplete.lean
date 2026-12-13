@@ -9,13 +9,13 @@ module
 
 public import Guest.Functions.Ring.Loop14Complete
 public import Guest.Functions.Tables.FlatAt
-public import Guest.Functions.ForwardEval.PureIn
-public import Guest.Memory.LiftPure
+import Guest.Functions.ForwardEval.PureIn
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«ring_switch_target»
+import Guest.Data.ValNames.ring_switch_target
 import Guest.StmtsAppend
 import Common.KernelRfl
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_target`, placed
@@ -31,8 +31,7 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions Common.Parameters
 open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
   Common.Parameters
 open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
@@ -85,6 +84,14 @@ def rstLoadOk : Atom → Bool
   | .load _ (.n 1) off => decide (off < 8)
   | .load _ (.n 13) off => decide (off < 8)
   | _ => false
+
+theorem rstLoadOk_cases {a : Atom} (h : rstLoadOk a = true) : ∃ d off,
+    (a = .load d (.n 1) off ∧ off < 8) ∨ (a = .load d (.n 13) off ∧ off < 8) := by
+  unfold rstLoadOk at h
+  split at h
+  · exact ⟨_, _, Or.inl ⟨rfl, by simpa using h⟩⟩
+  · exact ⟨_, _, Or.inr ⟨rfl, by simpa using h⟩⟩
+  · simp at h
 
 theorem rst_needs : (rtAtoms rstPre).all (fun a => decide (a ∈ rstS) || !needsSide a ||
     rstLoadOk a) = true := by decide +kernel
@@ -233,15 +240,11 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
     simp only [hns, Bool.not_true, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq] at hok
     rcases hok with h | h
     · exact absurd h haS
-    · match a, h with
-      | .load d (.n 1) off, h =>
-        simp only [rstLoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, e1]
+    · obtain ⟨d, off, ⟨rfl, hl8⟩ | ⟨rfl, hl8⟩⟩ := rstLoadOk_cases h
+      · simp only [Side, ite_neg' haS, e1]
         exact rt_side_of_load (hmc off (by omega))
-      | .load d (.n 13) off, h =>
-        simp only [rstLoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, e13]
-        have := chain_load hch (j := 8) le_rfl h
+      · simp only [Side, ite_neg' haS, e13]
+        have := chain_load hch (j := 8) le_rfl hl8
         rw [← loadHolds_mul_gen_pow] at this
         exact rt_side_of_load this
   have hstores : ∀ a ∈ rtAtoms rstPre, a ∈ rstS → a.Holds rd σ := by
@@ -292,8 +295,8 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
       rw [← rst_body'] at h
       exact h⟩
   obtain ⟨s', ch', hs', hc', hsl', hmc', hr⟩ := ring_switch_target_holds rd _ _ hrel
-  have e1' : s' = s := rt_readsAt_unique (by rw [hs', hs]; rfl) hsl' hsl
-  have e2' : ch' = chs := rt_readsAt_unique (by rw [hc', hc]; rfl) hmc' hmc
+  have e1' : s' = s := readsAt_unique hsl' hsl (by rw [hs', hs]; rfl)
+  have e2' : ch' = chs := readsAt_unique hmc' hmc (by rw [hc', hc]; rfl)
   subst e1' e2'
   simpa using hr
 

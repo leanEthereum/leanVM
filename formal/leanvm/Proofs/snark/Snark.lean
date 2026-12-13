@@ -25,6 +25,8 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
 
 * `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial IOP on one stack
   compiles with any complete polynomial commitment scheme to a complete verifier;
+  `Snark.compiledCheckedComplete_holds`: so does one with a check after the opening that its
+  honest data passes;
 * `Snark.whirCompiledKnowledgeSound_holds` (`Snark/Compiler/Whir.lean`): the compilation in WHIR's
   round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in WHIR's sense;
 * `Snark.compiledIopKnowledgeSound_holds` and `Snark.compiledIopComplete_holds`
@@ -40,7 +42,8 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
   compiled IOP, whose verifier commits first;
 * `Snark.snarkIopKnowledgeSound_holds`, `Snark.snarkIopAgrees_holds` and
   `Snark.snarkArgumentKnowledgeSound_holds` (`Snark/Compiler/Bcs/SnarkIop.lean`): the SNARK of a
-  polynomial IOP, a challenge-free announcement then the compiled IOP, is round-by-round knowledge
+  polynomial IOP, a challenge-free announcement then the compiled IOP with a check after the
+  opening that fails or returns, is round-by-round knowledge
   sound with WHIR's extractor, any scheme ready for WHIR's compiler has its extractor agree with
   WHIR's on good runs, and so the SNARK's argument is knowledge sound for any extractor of a cut
   that returns a witness where the scheme's does.
@@ -60,6 +63,10 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 /-- info: 'Snark.compiledComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.compiledComplete_holds
+
+/-- info: 'Snark.compiledCheckedComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.compiledCheckedComplete_holds
 
 /-- info: 'Snark.whirCompiledKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -148,6 +155,7 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 /-- **The end theorems of the generic SNARK**, `Theory/Snark/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledComplete := Snark.compiledComplete_holds
+  compiledCheckedComplete := Snark.compiledCheckedComplete_holds
   whirCompiledKnowledgeSound := Snark.whirCompiledKnowledgeSound_holds
   compiledIopKnowledgeSound := Snark.compiledIopKnowledgeSound_holds
   compiledIopComplete := Snark.compiledIopComplete_holds

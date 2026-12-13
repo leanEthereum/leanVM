@@ -85,8 +85,9 @@ open Pcs.Prover (stackWordFast openingByWeights)
 @[expose] public section
 
 /-- **At admissible sizes the stack's root is one commitment** of level 0's shape. -/
-theorem commitStack_eq {μ R : ℕ} (hadm : Whir.Admissible μ R) :
-    commitStack μ R = VerifierProgram.readCommitment (μ - laneBits + R) (2 ^ laneBits) := by
+theorem commitStack_eq {μ R : ℕ} (hadm : Whir.Admissible μ R) (lanes : ℕ) :
+    commitStack μ R lanes =
+      VerifierProgram.readCommitment (μ - laneBits + R) (2 ^ laneBits) lanes := by
   obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
   simp only [commitStack, hc, Iop.liftOption, VerifierProgram.bind_eq,
     VerifierProgram.ret_bind, levelHeight]
@@ -116,6 +117,10 @@ theorem stackedWhir_complete (hc : StackedOpeningComplete) :
     change WellShaped (2 ^ laneBits) (stackWordFast μ R q.values.toArray)
     rw [Pcs.Prover.Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q]
     exact Whir.Complete.wellShaped_stackWord μ R q
+  word_rowShaped {μ R} hadm lanes q hq := by
+    change RowShaped (2 ^ laneBits) lanes (stackWordFast μ R q.values.toArray)
+    rw [Pcs.Prover.Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q]
+    exact ⟨hq.1, Whir.Complete.wellShaped_stackWord μ R q, Whir.Complete.take_stackWord q hq.2⟩
   opening hadm q claims hl hh hm chal h hroot := (hc hadm q claims hl hh hm chal).2 h hroot
 
 end

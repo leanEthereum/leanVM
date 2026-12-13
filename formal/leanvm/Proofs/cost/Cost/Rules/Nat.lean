@@ -1,7 +1,8 @@
 module
 
-public import Cost.Rules.CoreData
-public import Cost.Rules.CoreScalar
+import Cost.Rules.CoreData
+import Cost.Rules.CoreScalar
+public import Cost.Runs
 
 /-!
 # Rules: natural numbers

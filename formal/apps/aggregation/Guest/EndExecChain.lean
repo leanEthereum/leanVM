@@ -6,11 +6,16 @@
 
 module
 
-public import Guest.EndExecXTrace
-public import Guest.Bridge.JumpCellsDeployed
 public import Guest.BytecodeLevel.CompleteDeployed
 import Guest.BytecodeLevel.ArmsFresh
 import Guest.StmtsAppend
+public import Guest.Bridge.JumpCells
+public import Guest.CoreMode.Fam.RefDefs
+import Guest.BytecodeLevel.Chain
+import Guest.BytecodeLevel.Chained
+import Guest.BytecodeLevel.CplAll
+import Guest.BytecodeLevel.CplPath
+import Clean.Circuit.Basic
 
 /-!
 # The chained `match`es' arms, one target cell per chain
@@ -20,7 +25,7 @@ import Guest.StmtsAppend
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest.Bridge LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   LeanVM.Guest.Bridge Common.Parameters
 open LeanVM.Guest.BytecodeLevel
 

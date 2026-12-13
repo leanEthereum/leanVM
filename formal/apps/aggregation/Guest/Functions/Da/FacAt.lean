@@ -8,13 +8,17 @@
 module
 
 public import Guest.Functions.Da.FacCChk
-public import Guest.Functions.Da.FactorsChk
+import Guest.Functions.Da.FactorsChk
 public import Guest.Functions.Da.HonestDefs
-public import Guest.Functions.Da.Interface
-public import Guest.Functions.Tables.FlatAtT
+import Guest.Functions.Da.Interface
+import Guest.Functions.Tables.FlatAtT
 import Guest.ValRef
-import Guest.Data.ValNames.«da_factors__L»
+import Guest.Data.ValNames.da_factors__L
 public import Guest.Data.NameStrings
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Tables.FlatAt
+import Guest.Functions.Da.AtBase
+import Guest.Value.Bits
 
 /-!
 # `da_factors`, placed

@@ -1,6 +1,8 @@
 module
 
-public import Zkvm.Extraction.Run
+import Zkvm.Extraction.Run
+public import Zkvm.Extraction.Extractor
+import Isa.Semantics.Lemmas
 
 /-!
 # Address lookups by binary search

@@ -6,8 +6,11 @@
 
 module
 
-public import Guest.CoreMode.PairJump
-public import Guest.CoreMode.PairC
+import Guest.CoreMode.PairC
+public import Guest.CoreMode.HeapCSig
+public import Guest.CoreMode.PairDefs
+public import Guest.Bridge.AlignSpec
+import Guest.CoreMode.PairHeap
 
 /-!
 # Normalizations over `WrittenC`
@@ -29,16 +32,16 @@ variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {sigOf : FnId → HSi
 /-- **Atoms that are no heap events** write nothing: what is written after them was before. -/
 theorem writtenC_skips {p p' : List Stmt} (hn : Skips stopL p p') {es : List Ev} {vs : List V}
     (hp : walk σ p = .ret es vs) :
-    ∃ evs es', es = evs ++ es' ∧ walk σ p' = .ret es' vs ∧ (∀ e ∈ evs, EvM sigOf rd σ e) ∧
+    ∃ evs es', es = evs ++ es' ∧ walk σ p' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
       ∀ pre x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x := by
   obtain ⟨as, has, hpos⟩ := hn
   rw [hpos] at hp
   obtain ⟨es', hes', rfl⟩ := walk_atoms_ret hp
-  refine ⟨as.map Ev.atom, es', rfl, hes', evM_atoms _, fun pre x hx ↦ ?_⟩
+  refine ⟨as.map Ev.atom, es', rfl, hes', quiet_atoms _, fun pre x hx ↦ ?_⟩
   rcases writtenC_append hx with h | ⟨e, he, hw⟩
   · exact h
   · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp he
-    exact absurd hw (no_writes_of_stopL (has b hb))
+    exact absurd hw (no_atW_of_stopL (has b hb))
 
 /-- An event that is no atom and no call adds nothing to `WrittenC`. -/
 theorem writtenC_noAtom {e : Ev} (he : ∀ a, e ≠ .atom a) (hc : ∀ f a r, e ≠ .call f a r) {pre : List Ev} {x : K}

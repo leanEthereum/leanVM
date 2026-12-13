@@ -16,8 +16,8 @@ namespace LeanVM.Guest.Data
 
 open LeanVM.Parameters LeanVM.Semantics Common.Parameters
 
-def a (i : ℕ) : K := addressOfIndex i
+def a (i : Nat) : K := addressOfIndex i
 
-def k (k0 k1 : ℕ) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1)
+def k (k0 k1 : Nat) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1)
 
 end LeanVM.Guest.Data

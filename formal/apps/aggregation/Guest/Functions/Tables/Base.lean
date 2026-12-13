@@ -9,10 +9,8 @@
 module
 
 public import Guest.Functions.Common.Basic
-public import Guest.CoreLemmas
-public import Guest.Value.Keccak
-public import Guest.Value.Bits
 public import Zkvm.FiatShamir.WithHash
+public import Guest.Functions.Common.Typed
 
 /-!
 # The function level of the bus and the tables: vocabulary
@@ -36,10 +34,10 @@ open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protoc
 
 @[expose] public section
 
-/-- `Compile.run` with the deployed hash and permutation. -/
-abbrev tbRun {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
-    VerifierProgramState) :=
-  Snark.runWithHash (m := Id) keccak256 keccakF1600 p s
+/-- The typed run with the deployed hash and permutation. -/
+abbrev tbRun {α : Type} (p : VerifierProgram α) (s : TypedState) : Option (α ×
+    TypedState) :=
+  runTyped (m := Id) keccak256 keccakF1600 p s
 
 /-- The check `ev` of the fixed polynomial of `words` accepts `value` at `point`, consuming
 nothing (`computedBytecodeValue` where the value is the polynomial's, `claimedBytecodeValue` where

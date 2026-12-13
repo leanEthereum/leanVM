@@ -8,8 +8,8 @@
 module
 
 public import Guest.Emit.CallSim
-public import Guest.Emit.CtlSim
-public import Guest.Emit.FaDefer
+import Guest.Emit.CtlSim
+import Guest.Emit.FaDefer
 
 /-!
 # The body's claim

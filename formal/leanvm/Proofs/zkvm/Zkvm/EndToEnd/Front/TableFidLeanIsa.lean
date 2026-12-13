@@ -14,6 +14,8 @@ public import Zkvm.EndToEnd.Front.BusTable
 import Zkvm.EndToEnd.Complete.TableMath
 import Zkvm.EndToEnd.Front.LayoutStack
 public import Zkvm.FiatShamir.RunWithHash
+import Iop.Verifier.Tables
+import Common.Log2Ceil
 
 /-!
 # The table phase's identities at leanISA
@@ -72,17 +74,17 @@ theorem powersFrom_eq (base : E) : ∀ (n : ℕ) (acc : E),
     simp only [pow_zero, mul_one, Function.comp_def, pow_succ']
     exact congrArg (_ :: ·) (List.map_congr_left fun i _ ↦ by ring)
 
-/-- The number of constraints of the verifier's tables. -/
+/-- The number of constraints of the verifier's tables: `JUMP`'s two. -/
 theorem nCons_eq : nCons = 2 := by
   unfold nCons
   rw [Complete.refNConstraints]
   rfl
 
-/-- The constraint powers: `1, ξ`. -/
-theorem cpsOf_eq (ξ : E) : cpsOf ξ = [1, ξ] := by
+/-- The constraint powers: `ξ^0, ξ^1`. -/
+theorem cpsOf_eq (ξ : E) : cpsOf ξ = (List.range 2).map (ξ ^ ·) := by
   simp [cpsOf, nCons_eq, nTrees, powers, powersFrom_eq, List.range_succ]
 
-/-- The form powers: `ξ², ξ³, ξ⁴`. -/
+/-- The form powers: `ξ^2, ξ^3, ξ^4`. -/
 theorem fpsOf_eq (ξ : E) : fpsOf ξ = [ξ ^ 2, ξ ^ 3, ξ ^ 4] := by
   simp [fpsOf, nCons_eq, nTrees, powers, powersFrom_eq, List.range_succ]
 
@@ -136,7 +138,8 @@ theorem result_forms_shape (w : BusWit) :
     _ _ b1 b2 (Complete.owner_lt_six s (Complete.countBlocks_owned s) _)
   exact ⟨c1, c2⟩
 
-/-- The constraints' part of table `t` in the verifier's final value: only `JUMP` has any. -/
+/-- The constraints' part of table `t` in the verifier's final value: `JUMP`'s at the powers
+`1, ξ`, the other tables none. -/
 def refCons (ξ : E) (t : Fin 6) (ev : List E) : E :=
   if t = 4 then dot [1, ξ] (jumpConstraints ev) else 0
 
@@ -196,27 +199,17 @@ theorem refTableTerms_eq (w : BusWit) (ξ : E) (pt : List E) (evs : List (List E
     simpa using this.symm
   rw [hrows] at hs ⊢
   rw [list_six evs [] hev] at hs ⊢
-  have e0 : ∀ ev, (tables.getD ((0 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e1 : ∀ ev, (tables.getD ((1 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e2 : ∀ ev, (tables.getD ((2 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e3 : ∀ ev, (tables.getD ((3 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e5 : ∀ ev, (tables.getD ((5 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e4 : (tables.getD ((4 : Fin 6) : ℕ) default).constraints = jumpConstraints := rfl
-  have n0 : (tables.getD ((0 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n1 : (tables.getD ((1 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n2 : (tables.getD ((2 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n3 : (tables.getD ((3 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n4 : (tables.getD ((4 : Fin 6) : ℕ) default).nConstraints = 2 := rfl
   have hpt : bus.point = w.point := rfl
-  simp only [refTableTerms, refRow, e0, e1, e2, e3, e4, e5, n0, n1, n2, n3, n4, hpt,
-    Iop.dot_nil_right, add_zero, zero_add, List.drop_zero, Fin.sum_univ_six, refCons,
-    refForms]
+  simp only [refTableTerms, refRow, tables_constraints, tables_nConstraints, Fin.isValue,
+    Fin.reduceEq, ↓reduceIte, hpt, zero_add, List.drop_zero, Fin.sum_univ_six, refCons, refForms]
   have hd : ∀ (t : Fin 6) (col : ℕ → E),
       dot (fpsOf ξ) ((bus.forms.getD t []).map (·.evaluate col)) =
       ∑ k ∈ range 3, ξ ^ (2 + k) * ((bus.forms.getD t []).getD k {}).evaluate col :=
     fun t col ↦ dot_fpsOf _ _ (hf3 t t.isLt) col
+  have h2 : List.take 2 (List.map (fun x ↦ ξ ^ x) (List.range 2)) = [1, ξ] := by
+    simp [List.range_succ]
   simp only [hd, cpsOf_eq]
-  simp
+  simp [h2]
 
 /-! ## The weights -/
 
@@ -343,6 +336,16 @@ theorem sum_fin_length {α : Type} (l : List α) (c : ℕ) (ξ : E) (g : α → 
   rw [List.getD_eq_getElem _ _ (by simp), List.getElem_map]
   rfl
 
+/-- The constraints before opcode table `t`: `JUMP`'s two for `KECCAK`, none for `JUMP`. -/
+theorem constraintsBefore (t : Fin 6) (ht : t.val ≤ 5) :
+    (∑ u ∈ range t, if h : u < 6 then
+      ((leanIsaWith prog s fl).constraints (opI prog s fl ⟨u, h⟩)).length else 0) =
+      if t = 5 then 2 else 0 := by
+  have hl : ∀ u (hu : u < 6), ((leanIsaWith prog s fl).constraints (opI prog s fl ⟨u, hu⟩)).length =
+      if (⟨u, hu⟩ : Fin 6) = 4 then 2 else 0 :=
+    fun u hu ↦ constraints_opIdx_length ⟨u, hu⟩
+  fin_cases t <;> simp_all [Finset.sum_range_succ]
+
 /-- The constraints of opcode table `t`, batched by `ξ` at their positions, are the verifier's. -/
 theorem consPart_eq (ξ : E) (t : Fin 6)
     (e : Fin ((leanIsaWith prog s fl).width (stEquiv prog s fl t).1) → E) (ev : List E)
@@ -361,26 +364,17 @@ theorem consPart_eq (ξ : E) (t : Fin 6)
     sum_fin_length ((leanIsaWith prog s fl).constraints (stEquiv prog s fl t).1) c₀ ξ
       (fun P ↦ evalRow P e)]
   have hlen := constraints_opIdx_length t
-  by_cases ht : t = 4
-  · subst ht
-    have hc : c₀ = 0 := by
-      simp only [c₀]
-      refine Finset.sum_eq_zero fun u hu ↦ ?_
-      have hu' : u < 4 := Finset.mem_range.mp hu
-      simp only [show u < 6 by omega, ↓reduceDIte]
-      have := constraints_opIdx_length ⟨u, by omega⟩
-      rw [ite_eq_right_of_eq_false _ _
-        (eq_false fun h ↦ by have := congrArg Fin.val h; simp at this; omega)]
-        at this
-      exact this
+  by_cases ht4 : t = 4
+  · subst ht4
+    have hc : c₀ = 0 := (constraintsBefore prog s 4 (by decide)).trans (by decide)
     have hmap : ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 4).1).map
         (evalRow · e) = jumpConstraints ev := (jumpConstraints_evalE e ev hev).symm
     rw [hc, hmap, show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 4).1).length = 2
       from hlen, refCons, ite_eq_left_of_eq_true _ _ (eq_true rfl), jumpConstraints_getD]
     simp [Finset.sum_range_succ, Iop.dot_cons]
   · rw [show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl t).1).length = 0 from
-      hlen.trans (ite_eq_right_of_eq_false _ _ (eq_false ht)), refCons,
-      ite_eq_right_of_eq_false _ _ (eq_false ht), Finset.sum_range_zero]
+      hlen.trans (by simp [ht4]), Finset.sum_range_zero]
+    simp only [refCons, ht4, ↓reduceIte]
 
 /-- **What a table owes is the verifier's**: at values `e` of opcode table `t`'s columns, read as
 `ev`, the protocol's constraints and forms batched by `ξ` are the verifier's. -/
@@ -465,7 +459,8 @@ theorem refTableTerms_snd (cps fps pt : List E) :
     rw [refTableTerms, refTableTerms_snd cps fps pt rest evs]
     simp
 
-/-- The bus phase's claims, listed: the two memory limbs, `MEMORY_FINAL_COUNTERS` and `BYTECODE_FINAL_COUNTERS`. -/
+/-- The bus phase's claims, listed: the two memory limbs, `MEMORY_FINAL_COUNTERS` and
+`BYTECODE_FINAL_COUNTERS`. -/
 theorem result_claims (w : BusWit) (hm : w.memory.length = 2) :
     (w.result (verifierLayout prog s)).claims =
       [⟨0, w.point.take s.logMem, w.memory.getD 0 0⟩, ⟨1, w.point.take s.logMem, w.memory.getD 1 0⟩,
@@ -499,13 +494,13 @@ theorem busOut_columns_mem (w : BusWit) (hp : w.point.length = (leanIsaWith prog
       (w.result (verifierLayout prog s)).claims := by
   simp only [Bus.busOut, Vector.toList_ofFn, List.mem_ofFn] at hc
   obtain ⟨⟨i, hi⟩, rfl⟩ := hc
-  have h5 : (leanIsaWith prog s fl).busClaims = 4 := by
+  have h4 : (leanIsaWith prog s fl).busClaims = 4 := by
     show (leanIsaWith prog s fl).boundaryColumns.length = 4
     rw [boundaryColumns_leanIsa]
     rfl
-  have hi5 : i < 4 := h5 ▸ hi
+  have hi4 : i < 4 := h4 ▸ hi
   have hiL : i < (leanIsaWith prog s fl).boundaryColumns.length := by
-    rw [boundaryColumns_leanIsa]; exact hi5
+    rw [boundaryColumns_leanIsa]; exact hi4
   have hbc := List.getElem_of_eq (boundaryColumns_leanIsa prog s) hiL
   -- The type inferred: stated, it makes the elaborator unfold the instance's columns.
   have hκ := (leanIsaWith_conditions prog s fl).κ_le_of_boundaryColumn (List.getElem_mem hiL)
@@ -664,24 +659,22 @@ theorem logBytecode_le_μBus :
 def zeroOracle : ∀ i, TheOracle (leanIsaWith prog s fl) i :=
   fun _ ↦ ⟨Vector.replicate _ 0⟩
 
-variable (pd : Digest256)
-
 /-- **The table identities at leanISA, on leanVM's wire**: at every good read of the bus phase of
 the right shape, `tableFid_leanIsa` read as the generic identities (`tableFid_gen`). -/
-theorem tableFid_leanIsa_gen (w : Snark.M3.Generic.BusWit (leanVmW pd))
+theorem tableFid_leanIsa_gen (w : Snark.M3.Generic.BusWit leanVmW)
     (hpl : w.point.length = (leanIsaWith prog s fl).μBus) (hvl : w.values.length = 3)
-    (hg : (leanVmHookFid (leanIsaWith prog s fl) pd).Good (verifierLayout prog s) w.alphas w.point
-      w.hook) (h16 : w.alphas.length = 2 ^ (leanVmW pd).slotBits) :
-    Snark.M3.Generic.TableFid (leanVmW pd) (leanIsaWith prog s fl)
-      (leanIsaWith_conditions prog s fl) (leanVmHookFid (leanIsaWith prog s fl) pd) input
+    (hg : (leanVmHookFid (leanIsaWith prog s fl)).Good (verifierLayout prog s) w.alphas w.point
+      w.hook) (h16 : w.alphas.length = 2 ^ leanVmW.slotBits) :
+    Snark.M3.Generic.TableFid leanVmW (leanIsaWith prog s fl)
+      (leanIsaWith_conditions prog s fl) (leanVmHookFid (leanIsaWith prog s fl)) input
       (verifierLayout prog s) (refClaim (leanIsaWith prog s fl) refCol) w := by
-  obtain ⟨memory, mf, bf, share, bytecodePoint, hm, hsh, hk⟩ := hg
+  obtain ⟨memory, mf, bf, share, bytecodePoint, value, hm, hsh, hk⟩ := hg
   obtain ⟨alphas, beta, point, values, hook⟩ := w
   dsimp only at hpl hvl hsh hk h16 ⊢
   subst hk
   exact tableFid_gen (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input
-    (verifierLayout prog s) pd refCol ⟨alphas, beta, point, values, memory, mf, bf, share,
-      bytecodePoint⟩ hm
+    (verifierLayout prog s) refCol ⟨alphas, beta, point, values, memory, mf, bf, share,
+      bytecodePoint, value⟩ hm
     (tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) _ ⟨hpl, hvl, hm, hsh⟩ h16)
 
 end LeanIsaSpec

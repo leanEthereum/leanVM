@@ -9,6 +9,9 @@
 module
 
 public import Guest.Memory.Uniform
+import Guest.Memory.GuestWf
+import Guest.Memory.GuestFresh
+import Guest.Memory.Retemp
 
 /-!
 # Pure functions, placed

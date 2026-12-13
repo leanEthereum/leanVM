@@ -7,7 +7,6 @@
 
 module
 
-public import Guest.CoreMode.CoreRes
 public import Guest.CoreMode.Fam.ExpCDefs
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings

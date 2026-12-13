@@ -1,7 +1,6 @@
 module
 
 public import Theory.Zkvm.CompletenessChoice
-public import VCVio.EvalDist.ProbabilityNotation
 public import Spec.Executable.Prover.Prove
 
 /-!
@@ -21,34 +20,31 @@ statement: every honest prover, compiled, on a statement fixed in advance.
 namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop
-open OracleComp OracleSpec
-open Common (queryPermutation)
-open scoped ENNReal
 
 /-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
-the honest prover (`LeanVM.Prover.prove`, `Spec/Executable/Prover/Prove.lean`, trying `2^35` nonces per
-proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
-`π`, the whole game run against the lazily sampled permutation. The outcome is the choice and the
-verdict. -/
-noncomputable def adaptiveCompletenessExperiment (adversary : CompletenessAdversary) :
-    ProbComp (CompletenessChoice × Bool) :=
-  Common.runWithRandomPermutation do
-    let choice ← adversary
-    let accepted ← proveAndVerify choice.program choice.input
-      (Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
-        (2 ^ 35))
-    return (choice, accepted)
+the honest prover (`LeanVM.Prover.prove`, `Spec/Executable/Prover/Prove.lean`, trying `2^35` nonces
+per proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the
+same `π` (`Rpm.queryPermutation`). The outcome is the choice and the verdict. -/
+def adaptiveCompletenessExperiment (adversary : CompletenessAdversary) :
+    Rpm.Comp (CompletenessChoice × Bool) := do
+  let choice ← adversary
+  let accepted ← proveAndVerify Rpm.queryPermutation choice.program choice.input
+    (Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ
+      (2 ^ 35))
+  return (choice, accepted)
 
 /-- **Completeness in the random-permutation model**: an adversary of at most `Q` queries to `π`
-and `π⁻¹` (its coins free) chooses a program, a public input, an execution and a rate; the choice
-is in scope and yet the honest prover's proof is rejected, or none is made, with probability at
-most `completenessBound Q` (`2^-256` for a statement fixed in advance, `Q = 0`). The `2^35` nonces
-per proof of work cover the widest grind within the cap, the bus's `27` bits (`busGrindingBits` at
-depth `30`), and miss it with probability at most `2^-320`. -/
+and `π⁻¹` on every path (its coins free) chooses a program, a public input, an execution and a
+rate; against the lazily sampled permutation, the choice is in scope and yet the honest prover's
+proof is rejected, or none is made, with probability at most `completenessBound Q` (`2^-256` for a
+statement fixed in advance, `Q = 0`). The `2^35` nonces per proof of work cover the widest grind
+within the cap, the bus's `27` bits (`busGrindingBits` at depth `30`), and miss it with probability
+at most `2^-320`. -/
 def AdaptiveCompleteness : Prop :=
-  ∀ (adversary : CompletenessAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let outcome ← adaptiveCompletenessExperiment adversary}[outcome.1.Valid ∧ outcome.2 = false] ≤
+  ∀ (adversary : CompletenessAdversary) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (adaptiveCompletenessExperiment adversary))
+        (fun outcome ↦ outcome.1.Valid ∧ outcome.2 = false) ≤
       completenessBound Q
 
 end LeanVM

@@ -17,13 +17,22 @@ import Isa.Semantics.KeccakCells
 import Theory.Pcs.Scheme
 import Zkvm.Facts.Verifier
 
--- tests/LeanVMTests/Protocol/PublicInput.lean
+/-!
+# Tests: the table sumcheck and its neighbours
+
+The parts, in order:
+
+* Public-input phase tests
+* Protocol spine tests
+* Stack of columns controls
+* Sumcheck tests
+* Table sumcheck tests
+-/
+
 open IopTests SnarkTests
 
-section
-
 /-!
-# Public-input phase tests
+## Public-input phase tests
 
 Every guard changes one thing.
 
@@ -91,7 +100,7 @@ def received (I : M3.Generic.OracleInstance) (h : I.tableClaims = 3) (h0 : 0 < I
   Vector.cast h.symm (Vector.ofFn fun i ↦
     ⟨⟨⟨0, h0⟩, ⟨i.val, by omega⟩⟩, Vector.cast hτ.symm (boolVec x), ofK (v i)⟩)
 
-/-! ## The point -/
+/-! ### The point -/
 
 /-- The table `[1, 2, 3, 4]` on two variables. -/
 def table : CMlPolynomialEval K 2 := #v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4]
@@ -112,7 +121,7 @@ def offLine : Vector E 2 := #v[y, ofK 1]
 #guard CMlPolynomialEval.eval₂Mle table (algebraMap K E) offLine ≠
   (1 - y) * ofK 1 + y * ofK (K.ofBits 2)
 
-/-! ## The check -/
+/-! ### The check -/
 
 /-- A second sampled challenge, `y² + 1`. -/
 def r₂ : E := y * y + 1
@@ -147,7 +156,7 @@ def extra : List E := [1 + y, 0]
 #guard trueValues toy honest (1: K) r₂ = expectedValues toy (1: K) r₂
 #guard trueValues toy honest (1: K) 0 = expectedValues toy (1: K) 0
 
-/-! ## A wrong stack -/
+/-! ### A wrong stack -/
 
 /-- Column 2 changed to `[1, 1]`: cell 1 is not the statement's `0`. -/
 def badLine : Column 3 := ⟨#v[1, 1, 1, 1, 1, 1, 0, 0]⟩
@@ -171,7 +180,7 @@ def badLine : Column 3 := ⟨#v[1, 1, 1, 1, 1, 1, 0, 0]⟩
 #guard ¬ check toy stmt0 y (trueValues toy honest 0 y)
 #guard check toy stmt0 1 (trueValues toy honest 0 1)
 
-/-! ## The pool -/
+/-! ### The pool -/
 
 -- The verifier keeps the statement and pools the received claims first, then the line.
 #guard (pooled toy stmt1 y).1 = 1
@@ -192,7 +201,7 @@ def badLine : Column 3 := ⟨#v[1, 1, 1, 1, 1, 1, 0, 0]⟩
 #guard ¬ accepts toy (fun _ _ _ ↦ true) stmt1 y extra
 #guard ¬ accepts toy (fun _ _ _ ↦ true) stmt1 y []
 
-/-! ## Which values are sent -/
+/-! ### Which values are sent -/
 
 /-- The toy with its line's value not sent. -/
 abbrev noneSent : M3Instance :=
@@ -245,7 +254,7 @@ def limbValues : List E := [1, 1, 0]
 #guard ¬ ∀ c ∈ (pooled threeLimbs stmtLimbs y).2.columns.toList, c.Holds badTopLimb
 #guard ∀ c ∈ ((pooled threeLimbs stmtLimbs y).2.columns.toList.take 5), c.Holds badTopLimb
 
-/-! ## Two sent lines -/
+/-! ### Two sent lines -/
 
 /-- Two limbs with zero public words, both values sent. -/
 abbrev twoLimbs : M3Instance :=
@@ -348,7 +357,7 @@ example (c : E) : accepts toy (fun _ _ _ ↦ true) stmtBad c (trueValues toy bad
     simp only [accepts, Bool.and_true, decide_eq_true_eq]
     exact trueValues_length toy badLine 1 c, noCheck_pub c⟩
 
-/-! ### The check weakened to its first value -/
+/-! #### The check weakened to its first value -/
 
 /-- Limb 0 is `[0, 0]`, as its line says; limb 1 is `[1, 0]`, against its line. -/
 def oneBadLimb : Column 3 := ⟨#v[0, 0, 1, 0, 0, 0, 0, 0]⟩
@@ -402,7 +411,7 @@ example (c : E) : accepts twoLimbs
     simp only [accepts, Bool.and_eq_true, decide_eq_true_eq]
     exact ⟨rfl, by simp [firstOnlyMsg, expectedValues]⟩, firstOnly_pub c⟩
 
-/-! ### An unsent line's claim dropped -/
+/-! #### An unsent line's claim dropped -/
 
 /-- The pool with an unsent line's claim at zero, as if that claim were dropped, on
 `noneSent`. -/
@@ -446,7 +455,7 @@ example (c : E) : accepts noneSent (check noneSent) stmtDropped c [] = true ∧
       Seam.pub noneSent :=
   ⟨rfl, dropped_pub c⟩
 
-/-! ### A check the honest prover fails -/
+/-! #### A check the honest prover fails -/
 
 /-- The statement `1` with the received claims true of the honest stack: in the table seam. -/
 def stmtHonest : K × TableOut toy :=
@@ -476,7 +485,7 @@ example : accepts toy (fun s r cs ↦ check toy s r cs && decide (cs.length = 2)
   rw [accepts, show decide ((expectedValues toy stmtHonest.1 y).length = 2) = false from rfl,
     Bool.and_false, Bool.and_false]
 
-/-! ### The unsent line pooled at the constant zero -/
+/-! #### The unsent line pooled at the constant zero -/
 
 /-- The pool with every unsent line's claim at the constant `0`, as earlier deployed verifiers
 pooled the top limb (`cpu/mod.rs` at leanVM `a386121f84292f6fa663aaa3e570c15bc0240ea2`),
@@ -578,7 +587,7 @@ example (c : E) : accepts topOne (check topOne) stmtTop c [1, 1] = true ∧
 #guard ¬ ∀ c ∈ (verdict topOne (pooledFrom topOne) stmtTop y [1, 1]).2.columns.toList,
   c.Holds goodLimbs
 
-/-! ### The bad challenge is attained -/
+/-! #### The bad challenge is attained -/
 
 -- On `oneBadLimb`, limb 1 holds the cells `(1, 0)` against `(0, 0)`. A prover that sends its
 -- stack's true values passes the check at `r = 1` and at no other challenge tried, and at that
@@ -593,13 +602,8 @@ end Refutations
 
 end LeanVMTests.Protocol.PublicInput
 
-end
-
--- tests/LeanVMTests/Protocol/Spine.lean
-section
-
 /-!
-# Protocol spine tests
+## Protocol spine tests
 
 `Holds` on the toy: the honest stack passes, each of the four checkable clauses fails alone on
 a stack with one cell changed (the public line on either of its two cells), and balance is a
@@ -614,7 +618,7 @@ open LeanVM.Parameters LeanVM.Protocol Iop Snark SnarkTests.Toy CompPoly CPoly O
   Common.Parameters
 open scoped NNReal
 
-/-! ## The toy instance is honest -/
+/-! ### The toy instance is honest -/
 
 -- The honest stack satisfies the relation at statement `1` (cell 0 of column 2 is `1`). The toy
 -- has no padding row (its row count is its height), so its padding rows are honest vacuously.
@@ -698,7 +702,7 @@ def badBalanceSum : Column 3 := ⟨#v[0, 0, 1, 1, 1, 0, 0, 0]⟩
 #guard (toy.toOracle.tuples honest .push).map (fun t ↦ t.get 1) = [1, 1]
 #guard (toy.toOracle.tuples honest .push).map (fun t ↦ t.get 2) = [0, 0]
 
-/-! ## What the schedule reads off the toy -/
+/-! ### What the schedule reads off the toy -/
 
 -- The one table has a constraint, so it is a sumcheck table; its height is the largest.
 #guard toy.SumcheckTable 0
@@ -722,7 +726,7 @@ example (input : K) (q : Column 3) :
 example (input : K) (q : Column 3) :
     ((input, fun _ : Fin 1 ↦ q), ()) ∈ Seam.commitHonest toy ↔ toy.toOracle.Honest input q := Iff.rfl
 
-/-! ## The bus seam bounds the degree of its row polynomials -/
+/-! ### The bus seam bounds the degree of its row polynomials -/
 
 /-- The toy's constraint is a row polynomial of the bus seam: degree at most `d = 2`. -/
 example : toy.RowPoly 0 := ⟨constraint, by decide +kernel⟩
@@ -731,7 +735,7 @@ example : toy.RowPoly 0 := ⟨constraint, by decide +kernel⟩
 example : ¬ ((CMvPolynomial.X 2 * CMvPolynomial.X 2 * CMvPolynomial.X 2 :
     CMvPolynomial 3 K).totalDegree ≤ toy.d) := by decide +kernel
 
-/-! ## Refinements -/
+/-! ### Refinements -/
 
 /-- A refinement transports an extracted witness slot: the doubled relation on `ℕ`. -/
 def double :
@@ -744,13 +748,8 @@ example : ∀ w' ∈ (some 6).map (double.map ()), ((), w') ∈ {p : Unit × ℕ
 
 end LeanVMTests.Protocol.Spine
 
-end
-
--- tests/LeanVMTests/Protocol/Stack.lean
-section
-
 /-!
-# Stack of columns controls
+## Stack of columns controls
 
 The fixture is the three blocks of heights 4, 2, 1 of `IopTests.Stacking`. The
 reading law is checked on a column no honest prover would commit and at a point outside `K`; a
@@ -767,7 +766,7 @@ namespace LeanVMTests.Protocol.Stack
 
 open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval Common.Parameters
 
-/-! ## The honest stack -/
+/-! ### The honest stack -/
 
 -- Blocks at their windows, zero in the one uncovered cell.
 #guard (blocks.stackColumn tables 3).values = #v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4, K.ofBits 5, K.ofBits 6, K.ofBits 7, 0]
@@ -780,7 +779,7 @@ open LeanVM.Parameters LeanVM.Protocol Iop Snark CompPoly CMlPolynomialEval Comm
 #guard (blocks.readColumn blocks_total_le (blocks.stackColumn tables 3)
   (2 : Fin 3)).values.toList = [K.ofBits 7]
 
-/-! ## The reading law on an arbitrary column -/
+/-! ### The reading law on an arbitrary column -/
 
 /-- A column that is not the stack of the fixture's blocks, with a nonzero uncovered cell. -/
 def arbitrary : Column 3 := ⟨#v[K.ofBits 9, K.ofBits 8, K.ofBits 7, K.ofBits 6, K.ofBits 5, K.ofBits 4, K.ofBits 3, K.ofBits 2]⟩
@@ -821,7 +820,7 @@ example : ¬ IsInK u := by decide
     (algebraMap K E) #v[u] ≠
   eval₂Mle arbitrary.values (algebraMap K E) #v[u, 1, 0]
 
-/-! ## Alignment needs the largest block first -/
+/-! ### Alignment needs the largest block first -/
 
 -- Sizes 0, 1, 2 in that order are not a `Blocks`.
 example : ¬ Antitone (![0, 1, 2] : Fin 3 → ℕ) := fun h ↦
@@ -837,7 +836,7 @@ def smallFirst : CMlPolynomialEval K 3 := #v[K.ofBits 7, K.ofBits 5, K.ofBits 6,
 #guard slice (k := 1) (m := 2) (blocks.stackColumn tables 3).values (2 : Fin 4) =
   (#v[K.ofBits 5, K.ofBits 6] : CMlPolynomialEval K 1)
 
-/-! ## The aligned layout in an instance -/
+/-! ### The aligned layout in an instance -/
 
 /-- Three blocks of height 2, the columns of the toy instance. -/
 def toyBlocks : Blocks where
@@ -871,7 +870,7 @@ abbrev toyAligned : M3Instance := { Toy.toy with layout := toyLayout }
 #guard ¬ toyAligned.toOracle.Holds (1: K) ⟨#v[1, 1, 1, 1, K.ofBits 2, 0, 0, 0]⟩
 #guard ¬ toyAligned.toOracle.Holds (0: K) Toy.honest
 
-/-! ## Evaluation at an arbitrary point -/
+/-! ### Evaluation at an arbitrary point -/
 
 /-- A point of `E^3` off the cube and outside `K`. -/
 def ζ : Vector E 3 := #v[u, u + 1, u * u]
@@ -898,7 +897,7 @@ def weight : E := ∑ b : Fin blocks.n, blocks.selectorWeight blocks_total_le b 
 #guard evalMle (blocks.stackAt tablesE 3 1) ζ ≠ covered
 #guard evalMle (blocks.stackAt tablesE 3 1) ζ ≠ covered + 1
 
-/-! ## Strided slots -/
+/-! ### Strided slots -/
 
 /-- One block of height `2 ^ 3`, filling a stack of height `2 ^ 3`. -/
 def oneBlock : Blocks where
@@ -970,13 +969,8 @@ def alignedValue : E := eval₂Mle cells.values (algebraMap K E) #v[u, u + 1, 1]
 
 end LeanVMTests.Protocol.Stack
 
-end
-
--- tests/LeanVMTests/Protocol/Sumcheck.lean
-section
-
 /-!
-# Sumcheck tests
+## Sumcheck tests
 
 Over `E`, with no public data and no oracle, on a summand of degree two in two variables, the
 product of two tables' extensions.
@@ -1045,7 +1039,7 @@ def wtOne : CoordWeights E Unit 2 := unitWeights
 /-- The word with limbs `c0`, `c1`. -/
 def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
 
-/-! ## The plain sumcheck, by hand -/
+/-! ### The plain sumcheck, by hand -/
 
 /-- The claimed sum. -/
 def T : E := weightedSum V wtOne ctx
@@ -1095,7 +1089,7 @@ def vals : Vector E 2 := V.values ctx s2.2.1.reverse
 #guard V.values ((((finalOut s2 vals).1, noO), ())) (finalOut s2 vals).2.1 = (finalOut s2 vals).2.2
 #guard vals[0] = evalMle t₁ #v[r1, r0] ∧ vals[1] = evalMle t₂ #v[r1, r0]
 
-/-! ## What is rejected -/
+/-! ### What is rejected -/
 
 -- A round polynomial with its top coefficient changed.
 #guard ¬ SumcheckRound.check 0 (domain wtOne) s0 (q0.set 2 (q0[2] + 1))
@@ -1104,7 +1098,7 @@ def vals : Vector E 2 := V.values ctx s2.2.1.reverse
 -- Values other than the tables' at the final point.
 #guard ¬ finalCheck V s2 (vals.set 0 (vals[0] + 1))
 
-/-! ## The normalized sumcheck, by hand -/
+/-! ### The normalized sumcheck, by hand -/
 
 /-- The point of the equality polynomial. -/
 def p : Vector E 2 := #v[a, c]
@@ -1143,7 +1137,7 @@ def n2 : SumcheckRound.Stmt Unit E 2 :=
 #guard n2.2.2 = V.summand ctx #v[r1, r0]
 #guard finalCheck V n2 (V.values ctx n2.2.1.reverse)
 
-/-! ## The wire -/
+/-! ### The wire -/
 
 -- The wire carries `d` of the `d + 1` coefficients. With unit weights the check does not see
 -- `c_0` in characteristic two (its weight is `1 + 1 = 0`), so the plain round drops `c_1`, whose
@@ -1189,7 +1183,7 @@ def k0 : SumcheckRound.Message E 3 := #v[e 5 9, e 9 0x14, e 8 0x17, e 5 9]
 #guard decodeWire (domain wtOne () 0) 1 T3 #v[k0[0], k0[2], k0[3]] = k0
 #guard (decodeWire (domain wtOne () 0) 1 T3 #v[k0[0], k0[2], k0[3]])[1] = T3 + k0[2] + k0[3]
 
-/-! ## A summand of the table sumcheck's shape -/
+/-! ### The slot of the table sumcheck -/
 
 /-- The public data of the table sumcheck after its batching challenge. -/
 abbrev TableX : Type := (Toy.toy.Stmt × BusOut Toy.toy) × E
@@ -1203,9 +1197,9 @@ def Vtoy : Virtual E TableX (TheOracle Toy.toy) Unit Toy.toy.τmax Toy.toy.table
 
 /-! ## Completeness -/
 
-theorem y_ne_zero : y ≠ 0 := by simpa using Pcs.Ring.y_ne_ofK 0
+theorem y_ne_zero : y ≠ 0 := by simpa using Common.Parameters.y_ne_ofK 0
 
-theorem y_ne_one : y ≠ 1 := by simpa using Pcs.Ring.y_ne_ofK 1
+theorem y_ne_one : y ≠ 1 := by simpa using Common.Parameters.y_ne_ofK 1
 
 theorem nodes_injective : Function.Injective nodes := by
   intro i j h
@@ -1220,7 +1214,7 @@ theorem V_degree : ∀ ctx, IndividualDegreeLE (V.summand ctx) 2 := fun ctx k �
   rw [e]
   exact (DegreeLEAt.evalMle t₁).mul (DegreeLEAt.evalMle t₂)
 
-/-! ## Degree in each variable -/
+/-! ### Degree in each variable -/
 
 /-- A table on the low coordinate, lifted to two: it ignores the high coordinate. -/
 def tLift : CMlPolynomialEval E 2 := #v[a, b, a, b]
@@ -1257,7 +1251,7 @@ theorem tableShaped_degree : IndividualDegreeLE tableShaped 3 := by
       exact (((DegreeLEAt.coord_self (n := 2) (by omega)).mul he).mul hc).mono (by omega)
   · exact fun _ hk' ↦ absurd hk' hk
 
-/-! ## The final check is load-bearing -/
+/-! ### The final check is load-bearing -/
 
 -- For every statement, the one with its claim moved off the summand at its point is outside the
 -- last stage's relation, and without the final check the true values carry it into the output
@@ -1287,7 +1281,7 @@ example : ((((), (#v[], T)), noO), ()) ∈ relIn V wtOne firstIsA := ⟨rfl, rfl
 example : (family V unitWeights nodes firstIsA).Honest 2 :=
   family_honest V unitWeights nodes firstIsA V_degree nodes_injective
 
-/-! ## Knowledge soundness -/
+/-! ### Knowledge soundness -/
 
 open scoped NNReal
 
@@ -1343,13 +1337,8 @@ theorem unchecked_round_escape :
 
 end LeanVMTests.Protocol.Sumcheck
 
-end
-
--- tests/ZkvmTests/Protocol/TableSumcheck.lean
-section
-
 /-!
-# Table sumcheck tests
+## Table sumcheck tests
 
 On an instance with two sumcheck tables of log-heights 2 and 1, one column each, both columns
 Boolean, the taller table with a second constraint that is the zero polynomial; no bus, so the
@@ -1392,7 +1381,7 @@ namespace LeanVMTests.Protocol.TableSumcheck
 open LeanVM.Parameters LeanVM.Protocol Iop Snark Snark.TableSumcheck CompPoly CPoly
   CMlPolynomialEval Common.Parameters
 
-/-! ## A two-table instance -/
+/-! ### A two-table instance -/
 
 /-- Two tables of log-heights 2 and 1, one column each. -/
 abbrev shape : Shape := ⟨2, fun j ↦ if j.val = 0 then 2 else 1, fun _ ↦ 1⟩
@@ -1453,7 +1442,7 @@ abbrev twoTab : M3.Generic.OracleInstance where
 def t0 : twoTab.SumcheckTables := ⟨0, by decide⟩
 def t1 : twoTab.SumcheckTables := ⟨1, by decide⟩
 
-/-! ## Sizes and positions -/
+/-! ### Sizes and positions -/
 
 #guard twoTab.τmax = 2
 #guard twoTab.B = 3
@@ -1467,7 +1456,7 @@ def t1 : twoTab.SumcheckTables := ⟨1, by decide⟩
 #guard (columnPos twoTab ⟨t0, ⟨0, by decide⟩⟩ : ℕ) = 0
 #guard (columnPos twoTab ⟨t1, ⟨0, by decide⟩⟩ : ℕ) = 1
 
-/-! ## The bus phase's output, by hand -/
+/-! ### The bus phase's output, by hand -/
 
 /-- Values of `E`. -/
 def ζ0 : E := y + 1
@@ -1515,7 +1504,7 @@ def ctx : SumcheckRound.Ctx (Data twoTab) (TheOracle twoTab) Unit := ((x, oracle
 def dom : SumcheckRound.Weights E (Data twoTab) :=
   Sumcheck.domain (n := twoTab.τmax) Sumcheck.unitWeights
 
-/-! ## The weights -/
+/-! ### The weights -/
 
 def r0 : E := y * y * y
 def r1 : E := y + y * y
@@ -1525,7 +1514,7 @@ def r1 : E := y + y * y
 #guard prodWeight (tableWeights twoTab ζ t0) #v[r0, r1] = (1 + ζ0 + r0) * (1 + ζ1 + r1)
 #guard prodWeight (tableWeights twoTab ζ t1) #v[r0, r1] = (1 + ζ0 + r0) * r1
 
-/-! ## The target -/
+/-! ### The target -/
 
 /-- The verifier's target: the claimed values batched by `ξ`. -/
 def T : E := powerBatch (claimed twoTab x.1) ξ
@@ -1539,7 +1528,7 @@ def T : E := powerBatch (claimed twoTab x.1) ξ
 -- The sum of the summand over the cube is the target (`sum_tableSummand`).
 #guard Sumcheck.weightedSum (tableSummand twoTab) Sumcheck.unitWeights ctx = T
 
-/-! ## Runs of the rounds
+/-! ### Runs of the rounds
 
 The honest prover's round polynomials interpolate over `E`, which the interpreter computes slowly,
 and a definition is evaluated again by every guard that reads it, so
@@ -1580,7 +1569,7 @@ def run (ctx : SumcheckRound.Ctx (Data twoTab) (TheOracle twoTab) Unit)
 /-- The honest run's first statement: the derived target. -/
 def s0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab x.1 ξ T
 
-/-! ## An honest run, and the variable order -/
+/-! ### An honest run, and the variable order -/
 
 #guard
   let r := run ctx s0 false
@@ -1603,7 +1592,7 @@ def s0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab x.1 ξ T
   decide (r.s2.2.2 ≠ (tableSummand twoTab).summand ctx #v[c0, c1]) &&
   !Sumcheck.finalCheck (tableSummand twoTab) (r.s2.1, (r.s2.2.1.reverse, r.s2.2.2)) vals
 
-/-! ## A row violating a constraint -/
+/-! ### A row violating a constraint -/
 
 /-- Table 0's third cell is `2`, not Boolean. -/
 def bad : Column 3 := ⟨#v[1, 0, K.ofBits 2, 1, 0, 1, 0, 0]⟩
@@ -1636,7 +1625,7 @@ def b0 : SumcheckRound.Stmt (Data twoTab) E 0 := start twoTab xBad.1 ξ TBad
   !Sumcheck.finalCheck (tableSummand twoTab) r.s2
     ((tableSummand twoTab).values ctxBad r.s2.2.1.reverse)
 
-/-! ## Shared bus powers -/
+/-! ### Shared bus powers -/
 
 /-- What table `t` owes with side `s` at the table's own power `ξ^(B + 3t + s)` instead of the
 shared `ξ^(B + s)`. -/
@@ -1657,7 +1646,7 @@ def perTable : Sumcheck.Virtual E (Data twoTab) (TheOracle twoTab) Unit twoTab.�
 -- the totals.
 #guard Sumcheck.weightedSum perTable Sumcheck.unitWeights ctx ≠ T
 
-/-! ## Column groups -/
+/-! ### Column groups -/
 
 /-- A column group of log-height 3 beside the two sumcheck tables. -/
 abbrev groupShape : Shape := ⟨3, fun j ↦ if j.val = 0 then 3 else if j.val = 1 then 2 else 1,
@@ -1705,7 +1694,7 @@ abbrev withGroup : M3.Generic.OracleInstance where
 #guard withGroup.τmax = 2
 #guard withGroup.tableColumns = 2
 
-/-! ## A run on the toy instance -/
+/-! ### A run on the toy instance -/
 
 /-- The row polynomial `X_i` of the toy's table, within the degree bound. -/
 def toyRow (i : Fin 3) (j : Fin Toy.toy.ntab) : Toy.toy.RowPoly j :=
@@ -1808,5 +1797,3 @@ theorem round_unchecked_escape :
         (tableSummand_degree twoTab le_rfl) nodes_injective).next ctx 0 #v[] c (by decide)⟩⟩
 
 end LeanVMTests.Protocol.TableSumcheck
-
-end

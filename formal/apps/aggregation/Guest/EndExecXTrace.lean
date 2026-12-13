@@ -9,11 +9,14 @@
 module
 
 public import Guest.Bridge.StepRule
-public import Guest.Bridge.TrackHonest
-public import Isa.Execute.Complete
-public import Guest.EndExecDefs
-public import Guest.EndExecEntry
+import Guest.Bridge.TrackHonest
+import Guest.EndExecDefs
+import Guest.EndExecEntry
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.RefDefs
+import Guest.Bytecode
+import Clean.Circuit.Expression
+import Mathlib.Tactic.NormNum
 
 /-!
 # The tree track along the reference run

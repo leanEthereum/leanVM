@@ -6,10 +6,10 @@
 
 module
 
-public import Guest.Functions.Da.Padding
 public import Guest.Functions.Da.VectorMath
 import Guest.ValRef
-import Guest.Data.ValNames.«da_factors__L»
+import Guest.Data.ValNames.da_factors__L
+public import Guest.Functions.Digest.Lists
 
 /-!
 # `da_factors`

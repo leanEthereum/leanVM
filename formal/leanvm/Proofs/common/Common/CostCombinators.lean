@@ -22,21 +22,6 @@ section Combinators
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
 
-/-- Weight bounds add along a bind whose continuation is bounded on the support. -/
-theorem QueryCostAtMost.bind_of_support {α β : Type} {oa : OracleComp spec α}
-    {ob : α → OracleComp spec β} {a b : ℕ} (ha : QueryCostAtMost oa w a)
-    (hb : ∀ x ∈ support oa, QueryCostAtMost (ob x) w b) : QueryCostAtMost (oa >>= ob) w (a + b) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x =>
-    simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
-  | query_bind t k ih =>
-    rw [bind_assoc, isWeightBound_query_bind_iff]
-    rw [isWeightBound_query_bind_iff] at ha
-    refine ⟨ha.1.trans (Nat.le_add_right _ _), fun u ↦ ?_⟩
-    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
-    simp only [mem_support_bind_iff]
-    exact ⟨u, by simp, hx⟩
-
 /-- `mapM` makes the calls of its steps. -/
 theorem mapM_cost {α β : Type} (f : α → OracleComp spec β) (b : ℕ) (h : ∀ x, QueryCostAtMost (f x) w b) :
     ∀ l : List α, QueryCostAtMost (l.mapM f) w (l.length * b)

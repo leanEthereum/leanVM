@@ -1,7 +1,10 @@
 module
 
 public import LeanDa.WithHash
+public import Mathlib.Algebra.Group.Pi.Basic
 import Mathlib.Data.List.GetD
+import Mathlib.Data.List.OfFn
+import Mathlib.Tactic.Ring
 
 @[expose] public section
 
@@ -85,6 +88,7 @@ theorem paddedCell_cellsOfRows (rows : List (List E)) {i j : ℕ} (hi : i < rows
 theorem paddedCell_cellsOfRows_of_le (rows : List (List E)) {i : ℕ} (hi : rows.length ≤ i)
     (j : ℕ) : paddedCell (cellsOfRows rows) i j = 0 := by
   simp only [paddedCell, show ¬(i < rows.length ∧ j < 128) from fun h ↦ by omega, ↓reduceDIte]
+  rfl
 
 /-- A codeword's blob root, its tree built level by level, is the model's. -/
 theorem listBlobRoot_eq {rows : List (List E)} (hrows : ∀ row ∈ rows, row.length = 2 ^ logM)
@@ -101,7 +105,8 @@ theorem paddingBlobRoot_eq {rows : List (List E)} {i : ℕ} (hi : rows.length �
     paddingBlobRootWithHash H = blobRootWithHash H (cellsOfRows rows) i := by
   rw [paddingBlobRootWithHash, blobRootWithHash, ← treeRoot_map_range,
     show cellsPerRow = 2 ^ 7 from rfl, show List.replicate (2 ^ 7) (paddingCellWithHash H) =
-      (List.range (2 ^ 7)).map fun _ ↦ paddingCellWithHash H by simp]
+      (List.range (2 ^ 7)).map fun _ ↦ paddingCellWithHash H by
+      rw [List.map_const', List.length_range]]
   refine congrArg _ (List.map_congr_left fun j _ ↦ ?_)
   rw [cellLeavesWithHash, paddedCell_cellsOfRows_of_le rows hi, paddingCell_eq]
 

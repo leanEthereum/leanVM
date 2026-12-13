@@ -10,7 +10,9 @@ module
 public meta import Guest.Ref.Elab
 public meta import Guest.CoreRef
 public import Guest.Core
-public import Guest.ExecCore
+import Guest.ExecCore
+public import Guest.Ref.Elab
+public import Guest.CoreRef
 
 /-!
 # A loop helper's atoms, as a literal

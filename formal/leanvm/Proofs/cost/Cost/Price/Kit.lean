@@ -1,7 +1,9 @@
 module
 
 public import Cost.Rules.Words
-public import Cost.Dict
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Tactic.NormNum
+import Mathlib.Order.Basic
 
 /-!
 # Compiled prices: the kit

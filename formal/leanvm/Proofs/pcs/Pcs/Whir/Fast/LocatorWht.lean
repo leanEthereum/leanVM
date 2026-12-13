@@ -9,10 +9,13 @@ module
 
 public import Pcs.Whir.Fast.NovelPoly
 public import Pcs.Whir.Fast.Wht
-import Mathlib.LinearAlgebra.Lagrange
 import Mathlib.Data.LawfulXor.Basic
 import Pcs.ToMathlib.Array
 import Pcs.ToMathlib.Nat
+public import Common.Field
+import Mathlib.Data.List.GetD
+import Mathlib.Algebra.CharP.Lemmas
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The locator's values by the Walsh-Hadamard transform

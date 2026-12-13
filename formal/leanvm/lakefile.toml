@@ -1,10 +1,11 @@
 # leanVM's statement, definitions and end statements only, importing no proof: `Security` (what one reads to be
-# convinced leanVM is secure: the ISA, the ideal permutation model, the SNARK notion for leanISA, the main
-# theorem), `Spec` (what an implementer needs: the verifier and its pieces, the prover, the encodings) and
-# `Theory` (the component statements the proofs go through). The proofs are the projects of `Proofs/`.
+# convinced leanVM is secure: the ISA, the random-permutation model, the SNARK notion for leanISA, the main
+# theorem) and `Spec` (what an implementer needs: the verifier and its pieces, the prover, the encodings). The
+# component statements the proofs go through are the package `theory` (`Theory/`); the proofs are the projects of
+# `Proofs/`.
 name = "leanvm"
 version = "0.1.0"
-defaultTargets = ["Security", "Spec", "Theory"]
+defaultTargets = ["Security", "Spec"]
 
 [leanOptions]
 warningAsError = true
@@ -12,43 +13,15 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The fields' `@[csimp]` lemmas, which the statement's definitions compile with.
-[[require]]
-name = "fast_fields"
-path = "Proofs/fast_fields"
+# No requirement: the statement imports only Lean's core and `Std`.
 
-[[require]]
-name = "CompPoly"
-git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
-
-[[require]]
-name = "mathlib"
-scope = "leanprover-community"
-git = "https://github.com/leanprover-community/mathlib4"
-rev = "v4.36.0"
-
-[[require]]
-name = "VCVio"
-git = "https://github.com/Verified-zkEVM/VCVio.git"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
-
-[[require]]
-name = "PolyFun"
-git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
-
-# The ISA, the ideal permutation model, the cost machine, the SNARK notion for leanISA, and the main theorem.
+# The ISA, the random-permutation model, the cost machine, the SNARK notion for leanISA, and the main theorem.
 [[lean_lib]]
 name = "Security"
 globs = ["Security.+"]
 
-# What an implementer needs.
+# What an implementer needs, with the proved `@[csimp]` lemmas (`Spec/Common/Fast/`) that make the compiled
+# Keccak-f and field products fast.
 [[lean_lib]]
 name = "Spec"
 globs = ["Spec.+"]
-
-# The component statements.
-[[lean_lib]]
-name = "Theory"
-globs = ["Theory.+"]

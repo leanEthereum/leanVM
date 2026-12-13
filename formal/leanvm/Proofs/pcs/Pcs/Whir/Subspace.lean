@@ -9,11 +9,12 @@
 module
 
 import Common.FieldBits
+public import Common.FieldLaws
 public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.MvPolynomial.Basic
+import Mathlib.Algebra.CharP.Two
 public import Spec.Common.Field
 public import Theory.Pcs.Scheme
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Subspace vanishing polynomials

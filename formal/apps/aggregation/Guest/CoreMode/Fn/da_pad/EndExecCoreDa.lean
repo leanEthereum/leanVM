@@ -7,25 +7,32 @@
 
 module
 
-public import Guest.EndExecW
-public import Guest.CoreMode.Fam.MonoChain
-public import Guest.CoreMode.Fam.ResA
-public import Guest.CoreMode.Fam.RefAll
-public import Guest.CoreMode.Gen.TermCallers
+import Guest.EndExecW
+import Guest.CoreMode.Fam.MonoChain
+import Guest.CoreMode.Fam.ResA
+import Guest.CoreMode.Fam.RefAll
+import Guest.CoreMode.Gen.TermCallers
 public import Guest.Functions.Da.Interface
-public import Guest.Functions.Da.Padding
-public import Guest.Functions.Da.PadAt
-public import Guest.Functions.Da.AtBase
-public import Guest.Functions.Da.VerifyChk
+import Guest.Functions.Da.Padding
+import Guest.Functions.Da.PadAt
+import Guest.Functions.Da.VerifyChk
 public import Guest.Functions.Da.VerifyDefs
-public import Guest.Functions.Digest.Steps
+import Guest.Functions.Digest.Steps
 public import Guest.Functions.Main.Loops
 import Guest.ValRef
-import Guest.Data.ValNames.«da_pad»
-import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.da_pad
+import Guest.Data.ValNames.da_verify
 import Guest.StmtsAppend
 public import Guest.Data.Consts
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.Down
+public import Guest.CoreMode.Fam.RefDefs
+public import Guest.Functions.Tables.FlatAt
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Guest.CoreMode.HeapCRun
+import Guest.CoreMode.CoreRes
+import Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.EndExec
 
@@ -95,7 +102,7 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   have hmem : (fn_idx% «da_pad», fn_idx% «da_verify») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Functions.Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hdv : fI = fn_idx% «da_verify» := by

@@ -8,9 +8,10 @@ module
 
 public import Guest.Bridge.JumpCellsDefs
 public import Guest.Bridge.AlignSpec
-public import Guest.Memory.StaticSound
-public import Guest.Bridge.Track
+import Guest.Memory.StaticSound
+import Guest.Bridge.Track
 import Guest.StmtsAppend
+public import Guest.Memory.Static
 
 /-!
 # The jump cells' checks

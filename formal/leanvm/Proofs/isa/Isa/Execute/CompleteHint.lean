@@ -1,6 +1,10 @@
 module
 
 public import Isa.Execute.CompleteMem
+public import Isa.Execute.CompleteLog
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's hints are complete

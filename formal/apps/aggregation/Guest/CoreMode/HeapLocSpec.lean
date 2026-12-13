@@ -6,9 +6,8 @@
 
 module
 
-public import Guest.CoreMode.HeapLocItem
-public import Guest.CoreMode.HeapCSpec
 public import Guest.Memory.StaticRun
+public import Guest.CoreMode.HeapLocDec
 
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`

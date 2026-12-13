@@ -9,8 +9,13 @@
 module
 
 public import Guest.Functions.Bits.BusGrind
-public import Guest.Functions.Bits.GrindPlaced
-public import Guest.Functions.Tables.FlatAtT
+import Guest.Functions.Bits.GrindPlaced
+public import Guest.Functions.Main.RelAtInE
+import Guest.Exact.Free
+import Guest.Memory.GuestWf
+import Guest.Functions.Bits.GrindData
+import Guest.Value.Bits
+import Mathlib.Tactic.Positivity
 
 /-!
 # `bus_grind_check`, placed

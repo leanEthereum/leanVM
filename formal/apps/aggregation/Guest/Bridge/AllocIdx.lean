@@ -8,6 +8,8 @@
 module
 
 public import Guest.Bridge.AllocCur
+import Guest.Bridge.AlignSound
+import Mathlib.Tactic.Set
 
 /-!
 # A hint among the function's hints

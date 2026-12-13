@@ -6,11 +6,13 @@
 
 module
 
-public import Guest.Functions.Opening.QueriesPlacedE
-public import Guest.Functions.FiatShamir.LeafPlaced
-public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Functions.Place.HelperAt
+import Guest.Functions.Merkle.CapLinksAll
 public import Guest.Lift.OsCallees
 public import Guest.Functions.Place.OsMean
+import Guest.Memory.GuestFresh
+import Guest.Memory.Retemp
+import LeanDa.Statement.LeanDa
 
 /-!
 # Leaves, exact trees
@@ -32,6 +34,17 @@ open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- `CompleteAtE … B` from a tree whose size is shown equal to `B`. -/
+theorem CompleteAtE.of_eq {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
+    {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ}
+    (h : ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
+      Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ n = B ∧ ∀ rd, LowDef k rd →
+        MemL rd (Lout ++ Lown ++ Lin) →
+        RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets) :
+    CompleteAtE fs cert k f Lin args Out B := fun fp =>
+  let ⟨_, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
+  hn ▸ ⟨Lown, rets, Lout, ho, hw, hd, hr⟩
 
 /-- **A leaf's trees are exactly its frame.** -/
 theorem total_leaf_eq {f : FnId} {spec : List (ℕ × ℕ)} (hok : LeafSpecOk f spec) :

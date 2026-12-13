@@ -19,7 +19,7 @@ which `R` maps, given with an evaluator of `W`'s own extension that the party as
 weight given by its cube values alone would cost the asker `2 ^ n` to extend). The answer is the
 inner product `⟨W, t⟩ = Σ_x W(x)·φ(t(x))`. A table is a vector, on which ArkLib registers the
 position-query interface, so a consumer wraps its tables in a type of its own and declares the
-instance there (`Snark.Piop.Field` does, on `Column`).
+instance there (`Snark.Piop.FieldOracle` does, on `Column`).
 
 An evaluation `t̃(p)` is the answer to the equality kernel at `p` (`Weight.pair_eqWeight`), so
 the interface subsumes the evaluation interface; a weight that is no equality kernel is what a

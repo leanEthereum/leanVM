@@ -111,7 +111,7 @@ theorem flipProb_drop (St : List Ev → Prop) {h₀ : List Ev} (hc : commits h�
     cases answer ([] ++ l) i ps with
     | none => rfl
     | some rows => exact flipProb_drop St hc (k rows) _
-  | .ret _, l | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _, l => by
+  | .ret _, l | .fail, l | .read _, l | .grind _ _, l | .commit _ _ _ _, l => by
     simp only [flipProb]
 
 /-- A return has no event after it. -/

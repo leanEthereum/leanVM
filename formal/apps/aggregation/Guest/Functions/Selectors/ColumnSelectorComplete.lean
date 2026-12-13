@@ -10,6 +10,10 @@ module
 
 public import Guest.Functions.Selectors.ColumnSelector
 public import Guest.CoreData
+import Guest.Functions.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # `column_selector` is complete
@@ -27,8 +31,7 @@ multiply to `g^o` (`cs_digits`) (`csk_holdsPre`), and the returned eq product is
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
+open Common.KeccakHash Common.Parameters
 open Finset
 
 @[expose] public section

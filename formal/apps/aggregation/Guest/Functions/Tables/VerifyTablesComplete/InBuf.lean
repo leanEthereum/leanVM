@@ -6,7 +6,6 @@
 
 module
 
-public import Guest.Functions.Tables.VerifyTablesComplete.Hon
 public import Guest.Functions.ForwardEval.FlatIte
 
 /-!
@@ -21,7 +20,7 @@ buffer's own pointer variable at an offset below its length.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open Common.Parameters (gen)
 
 @[expose] public section

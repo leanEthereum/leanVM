@@ -1,11 +1,12 @@
 import Security.LeanVm
+import Zkvm.ExperimentVcv
 import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # leanVM's end statements before they were the generic argument's
 
-`Security/LeanVm.lean` states leanVM's knowledge soundness and completeness as the generic Fiat-Shamir argument's (`Snark.Argument`) at `LeanVM.leanVmArgument`. Here are the statements as they read before, verbatim, each name with an `Old` suffix: leanVM's own verifier, experiment, outcome, adversary and extractor shape. Each is proved equivalent to its new form, for every extractor and every prover; an extractor of the old, curried shape is one of the new through `uncurry` (and back through `curry`).
+`Security/LeanVm.lean` states leanVM's knowledge soundness and completeness as the generic Fiat-Shamir argument's (`Snark.Argument`) at `LeanVM.leanVmArgument`, read in VCVio by `Zkvm/ExperimentVcv.lean` (`KnowledgeSoundnessVcv`, `CompletenessVcv`). Here are the VCVio statements as they read before the generic argument, verbatim, each name with an `Old` suffix: leanVM's own verifier, experiment, outcome, adversary and extractor shape. Each is proved equivalent to its new form, for every extractor and every prover; an extractor of the old, curried shape is one of the new through `uncurry` (and back through `curry`).
 -/
 
 namespace ZkvmTests.Statement.OldStatement
@@ -81,7 +82,7 @@ def KnowledgeSoundnessOld (extractor : StraightLineExtractorOld) : Prop :=
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let outcome ← knowledgeSoundnessExperimentOld adversary}[
         BreaksKnowledgeSoundnessOld extractor outcome] ≤
-      knowledgeSoundnessBound Q
+      knowledgeSoundnessBoundVcv Q
 
 /-- **An honest prover**: on every valid execution within leanVM's limits (`WithinLimits`) and the
 verifier's size cap, at every rate exponent `1 ≤ ρ ≤ 4`, its script makes the interactive run of
@@ -139,14 +140,14 @@ def CompletenessOld : Prop :=
 /-! ## The extractor shapes -/
 
 /-- An old, curried extractor as a new one. -/
-def uncurry (extractor : StraightLineExtractorOld) : StraightLineExtractor :=
+def uncurry (extractor : StraightLineExtractorOld) : StraightLineExtractorVcv :=
   fun x transcript proof ↦ extractor x.1 x.2 transcript proof
 
 /-- A new extractor as an old, curried one. -/
-def curry (extractor : StraightLineExtractor) : StraightLineExtractorOld :=
+def curry (extractor : StraightLineExtractorVcv) : StraightLineExtractorOld :=
   fun program input transcript proof ↦ extractor (program, input) transcript proof
 
-theorem uncurry_curry (extractor : StraightLineExtractor) : uncurry (curry extractor) = extractor :=
+theorem uncurry_curry (extractor : StraightLineExtractorVcv) : uncurry (curry extractor) = extractor :=
   rfl
 
 theorem curry_uncurry (extractor : StraightLineExtractorOld) :
@@ -162,7 +163,7 @@ theorem leanVmVerifier_eq {m : Type → Type} [Monad m] (π : KeccakState → m 
   rfl
 
 /-- An outcome of the generic experiment as an old one. -/
-def toOld (o : Snark.Outcome leanVmArgument.Statement) : ExperimentOutcomeOld :=
+def toOld (o : Snark.OutcomeVcv leanVmArgument.Statement) : ExperimentOutcomeOld :=
   ⟨o.statement.1, o.statement.2, o.proof, o.accepted, o.transcript⟩
 
 /-- The lazy permutation's run of a mapped game is the mapped run. -/
@@ -175,8 +176,8 @@ theorem runWithRandomPermutation_map {α β : Type} (f : α → β)
 /-- The old experiment is the generic one's outcomes read as old ones. -/
 theorem knowledgeSoundnessExperimentOld_eq (adversary : RandomPermutationAdversaryOld) :
     knowledgeSoundnessExperimentOld adversary =
-      toOld <$> leanVmArgument.knowledgeExperiment adversary := by
-  unfold knowledgeSoundnessExperimentOld Snark.Argument.knowledgeExperiment
+      toOld <$> leanVmArgument.knowledgeExperimentVcv adversary := by
+  unfold knowledgeSoundnessExperimentOld Snark.Argument.knowledgeExperimentVcv
   rw [runWithRandomPermutation_map]
   refine congrArg _ ?_
   simp only [map_bind, map_pure, toOld]
@@ -184,14 +185,14 @@ theorem knowledgeSoundnessExperimentOld_eq (adversary : RandomPermutationAdversa
 
 /-- **Knowledge soundness is unchanged**, for every old extractor. -/
 theorem knowledgeSoundness_iff (extractor : StraightLineExtractorOld) :
-    KnowledgeSoundnessOld extractor ↔ KnowledgeSoundness (uncurry extractor) := by
+    KnowledgeSoundnessOld extractor ↔ KnowledgeSoundnessVcv (uncurry extractor) := by
   refine forall_congr' fun adversary ↦ forall_congr' fun Q ↦ imp_congr_right fun _ ↦ ?_
   rw [knowledgeSoundnessExperimentOld_eq, prEvent_map]
   rfl
 
 /-- **Knowledge soundness is unchanged**, for every new extractor. -/
-theorem knowledgeSoundness_iff' (extractor : StraightLineExtractor) :
-    KnowledgeSoundness extractor ↔ KnowledgeSoundnessOld (curry extractor) :=
+theorem knowledgeSoundness_iff' (extractor : StraightLineExtractorVcv) :
+    KnowledgeSoundnessVcv extractor ↔ KnowledgeSoundnessOld (curry extractor) :=
   (knowledgeSoundness_iff (curry extractor)).symm
 
 /-- **Honesty is unchanged**, for every prover. -/
@@ -199,11 +200,11 @@ theorem isHonest_iff (P : ProverScript) : IsHonestOld P ↔ IsHonest P :=
   Iff.rfl
 
 /-- **Completeness for a prover is unchanged**, for every prover. -/
-theorem completenessFor_iff (P : ProverScript) : CompletenessForOld P ↔ CompletenessFor P :=
+theorem completenessFor_iff (P : ProverScript) : CompletenessForOld P ↔ CompletenessForVcv P :=
   Iff.rfl
 
 /-- **Completeness is unchanged.** -/
-theorem completeness_iff : CompletenessOld ↔ Completeness :=
+theorem completeness_iff : CompletenessOld ↔ CompletenessVcv :=
   forall_congr' fun P ↦ imp_congr (isHonest_iff P) (completenessFor_iff P)
 
 /-- info: 'ZkvmTests.Statement.OldStatement.knowledgeSoundness_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/

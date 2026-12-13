@@ -8,13 +8,16 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Ring.Interface
-public import Guest.Functions.KeccakGkr.Lib
-public import Guest.Functions.Eq.RsEqRun
+import Guest.Functions.Eq.RsEqRun
 import Guest.ValRef
-import Guest.Data.ValNames.«ring_switch_weight»
+import Guest.Data.ValNames.ring_switch_weight
 meta import Common.KernelRfl
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Functions.Eq.MeaningP
+import Guest.Functions.Common.Find
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_weight`
@@ -28,9 +31,9 @@ With `p = 1 + r'` the factor is `1 + r_n^(2^k) + r'_n`, so the sum is
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
+open Common.KeccakHash Pcs.Verifier
 
 @[expose] public section
 

@@ -7,7 +7,8 @@
 module
 
 public import Guest.Memory.SizeTotal
-public import Guest.Value.Bits
+import Guest.Value.Bits
+public import Spec.Common.Field
 
 namespace LeanVM.Guest.Memory
 

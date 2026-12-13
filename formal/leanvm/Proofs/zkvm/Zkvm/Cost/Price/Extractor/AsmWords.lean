@@ -3,6 +3,8 @@ module
 public import Zkvm.Cost.Price.Extractor.AsmNodes
 public import Isa.Semantics.Lemmas
 public import Zkvm.FiatShamir.WithHash
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.Group.Defs
 
 /-!
 # Price models: the committed words

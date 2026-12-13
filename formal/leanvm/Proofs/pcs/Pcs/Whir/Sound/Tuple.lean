@@ -10,11 +10,16 @@ module
 
 public import Pcs.Whir.Sound.Sumcheck
 public import Pcs.Whir.NovelBasis
-import Pcs.Proximity.Johnson
 import Common.FieldBits
 import Theory.Pcs.Scheme
+public import Pcs.Whir.NovelSpan
+public import Mathlib.Algebra.Polynomial.Div
 public import Pcs.Proximity.JohnsonCount
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+import Cslib.Tactic.Membership
+import ToCslib.Data.Fin.Cases
+public import Mathlib.Algebra.Polynomial.RingDivision
+import Mathlib.Algebra.Polynomial.Roots
+import Mathlib.Algebra.Polynomial.FieldDivision
 
 /-!
 # Polynomial tuples and their claims

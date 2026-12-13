@@ -6,11 +6,13 @@
 
 module
 
-public import Guest.EndExecCoreRes
-public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
 public import Guest.CoreMode.Fn.gkr_layers.Data
 import Guest.ValRef
-import Guest.Data.ValNames.«gkr_layers__L»
+import Guest.Data.ValNames.gkr_layers__L
+public import Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layers
 

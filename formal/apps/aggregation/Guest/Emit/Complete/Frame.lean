@@ -7,7 +7,11 @@
 
 module
 
-public import Guest.Emit.Complete.Env
+import Guest.Emit.Complete.Env
+public import Guest.Emit.Complete.Seg
+public import Guest.Emit.Spec
+public import Guest.BytecodeLevel.CplSpec
+import Guest.BytecodeLevel.CplPath
 
 /-!
 # One instance's frame
@@ -21,7 +25,7 @@ goes from its target.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 

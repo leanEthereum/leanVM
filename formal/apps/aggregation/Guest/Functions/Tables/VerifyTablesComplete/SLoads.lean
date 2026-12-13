@@ -2,15 +2,17 @@
   Guest.Functions.Tables.VerifyTablesComplete.SLoads
 
   Where `verify_tables`' loads of statements `0 ..< block_index_mle` read: in `dims_g`, `table_rows`, the
-  exponent table, the four group buffers and `idxc_tab`, some through computed pointers.
+  exponent table and the four group buffers, some through computed pointers.
 -/
 
 module
 
 public import Guest.Functions.Tables.VerifyTablesComplete.SAll
-public import Guest.Functions.Tables.VerifyTablesComplete.InBuf
+import Guest.Functions.Tables.VerifyTablesComplete.InBuf
 import Guest.ValRef
-import Guest.Data.ValNames.«verify_tables»
+import Guest.Data.ValNames.verify_tables
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loads of statements `0 ..< block_index_mle`
@@ -21,9 +23,9 @@ holding statements say of the variables: `PF.pw e` (`σ v = g^a`, `a ≤ e`: a c
 `word (2^k)`, a product of two such, a word read from a buffer whose words are such) and
 `PF.pt b e` (`σ v = σ b · g^a`, `a ≤ e`), and checks every load against the buffers
 (`ptrRun_sound`). `vtS_loads`: statements `0 ..< block_index_mle`, whose loads read `dims_g` (`7`),
-`table_rows` (`6`), the exponent table (`236`, at `σ12 · g^κ` and `σ12 · g^gi`), the group buffers
-(`24` each, also at `σ(33+i) · g^gi`) and `idxc_tab` (`34`), from `dims_g`'s words (`g^` at most
-`32`) and the group order's (`g^` at most `23`).
+`table_rows` (`6`), the exponent table (`236`, at `g_squares · g^κ` and `g_squares · g^gi`) and the
+group buffers (`24` each, also at `group_* · g^gi`), from `dims_g`'s words (`g^` at most `32`) and the
+group order's (`g^` at most `23`).
 -/
 
 namespace LeanVM.Guest.Functions.Tables
@@ -273,14 +275,17 @@ end
 /-! ## Statements `0 ..< block_index_mle` -/
 
 /-- The buffers statements `0 ..< block_index_mle` load from: `dims_g`, `table_rows`, the exponent table, the
-group buffers, `idxc_tab`. -/
+group buffers. -/
 def vtBufsSIdx : List (ℕ × ℕ) :=
-  [(10, 7), (11, 6), (12, 236), (34, 24), (35, 24), (36, 24), (37, 24), (767, 34)]
+  [(val% «verify_tables» "dims_g", 7), (val% «verify_tables» "table_rows", 6), (val% «verify_tables» "g_squares", 236),
+    (val% «verify_tables» "group_key", 24), (val% «verify_tables» "group_size", 24),
+    (val% «verify_tables» "group_base", 24), (val% «verify_tables» "group_order", 24)]
 
 /-- The buffers the pointers' exponents come from: `dims_g` (`g^` at most `32`), the group order
 at the push and the pull side's slots (`g^` at most `23`). -/
 def vtPwsS : List (ℕ × ℕ × List ℕ) :=
-  [(10, 32, List.range 7), (37, 23, List.range 9 ++ (List.range 6).map (18 + ·))]
+  [(val% «verify_tables» "dims_g", 32, List.range 7),
+    (val% «verify_tables» "group_order", 23, List.range 9 ++ (List.range 6).map (18 + ·))]
 
 theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 19] [] ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
   simp only [vtPre_drop]; decide +kernel
@@ -295,8 +300,8 @@ theorem pw_of_reads {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {c
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-/-- **Where statements `0 ..< block_index_mle` load**: in `dims_g`, `table_rows`, the exponent table, the
-group buffers and `idxc_tab`, on `dims_g`'s and the group order's honest words. -/
+/-- **Where statements `0 ..< block_index_mle` load**: in `dims_g`, `table_rows`, the exponent table and the
+group buffers, on `dims_g`'s and the group order's honest words. -/
 theorem vtS_loads {bufs : List (E × ℕ)}
     (hV : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd (vtσ rd w args) s)
     (hb : ∀ q ∈ vtBufsSIdx, (vtσ rd w args (.n q.1), q.2) ∈ bufs) {lm : ℕ} (hlm : lm ≤ 32)
@@ -308,7 +313,7 @@ theorem vtS_loads {bufs : List (E × ℕ)}
   simp only [vtPwsS, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl <;> dsimp only at hj hl ⊢
   · simp only [List.mem_range] at hj
-    refine pw_of_reads hdims (by simp [vtTauList]; omega) ?_ hl
+    refine pw_of_reads hdims (by simp [vtTauList, nTables]; omega) ?_ hl
     rcases j with _ | j
     · exact ⟨lm, hlm, rfl⟩
     · refine ⟨τ j, by have := hτ j (by omega); omega, ?_⟩

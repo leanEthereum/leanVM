@@ -9,8 +9,8 @@ module
 
 public import Guest.Bridge.JumpCellsDefs
 public import Guest.Memory.Eval
-public import Guest.Bridge.Track
-public import Guest.CoreMode.Post
+import Guest.Bridge.Track
+import Guest.CoreMode.Post
 
 namespace LeanVM.Guest.Bridge
 

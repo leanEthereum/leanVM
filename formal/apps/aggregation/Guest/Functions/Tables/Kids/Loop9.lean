@@ -8,12 +8,15 @@
 module
 
 public import Guest.Functions.Tables.Kids.Walk
-public import Guest.Functions.Tables.Kids.Families
 public import Guest.Functions.Selectors.SharedTables
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«shared_selector_tables_loop0»
+import Guest.Data.ValNames.shared_selector_tables_loop0
 import Guest.StmtsAppend
+import Guest.Functions.Tables.Basic
+import Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables_loop0` and `shared_selector_tables`, loading from a region

@@ -8,7 +8,11 @@
 module
 
 public import Guest.CoreMode.Core
-public import Guest.CoreMode.HeapCSound
+import Guest.CoreMode.HeapCRun
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Mode facts and heap cells over slots
@@ -23,7 +27,7 @@ of constant bounds `RW` is its heap run written (`rw_slot`, `slot_rw`), its poin
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW)

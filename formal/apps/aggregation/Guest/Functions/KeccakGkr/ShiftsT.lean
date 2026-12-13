@@ -9,6 +9,10 @@ module
 
 public import Guest.Functions.KeccakGkr.LayerT
 public import Guest.Functions.KeccakGkr.ShiftMath
+import Guest.Value.Bits
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_shifts_eq`
@@ -21,7 +25,7 @@ shift `r`'s value is `Σ_z eq(a, (z + r) mod 64)·eq(b, z)`.
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset

@@ -8,9 +8,9 @@
 
 module
 
-public import Isa.Parameters.Generator
-public import Mathlib.Data.Finset.Card
-public import Mathlib.Data.List.Perm.Basic
+import Isa.Parameters.Generator
+import Mathlib.Data.Finset.Card
+public import Spec.Common.Field
 
 @[expose] public section
 

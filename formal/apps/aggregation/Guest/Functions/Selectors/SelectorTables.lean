@@ -7,12 +7,18 @@
 
 module
 
-public import Guest.Functions.Selectors.ColumnSelector
 public import Guest.CoreData
 import Guest.ValRef
-import Guest.Data.ValNames.«selector_tables»
-import Guest.StmtsAppend
+import Guest.Data.ValNames.selector_tables
+public import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Functions.Selectors.Interface
+import Guest.Functions.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Bound
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # `selector_tables`
@@ -30,7 +36,7 @@ The body is `stPre ++ [ret]` (`stFound`, by kernel evaluation): nibble `j`'s val
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
 
 @[expose] public section
 
@@ -68,23 +74,19 @@ def stPre : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «selector_tables» "sel_eq")) 256))] ⧺ ((List.range 8).map stNib).flatten ⧺
     [.atom (.copy (.n (val% «selector_tables» "s2#0")) (.n (val% «selector_tables» "sel_eq")))]
 
+/-- The parameters `stCheck` and `stFound` name. -/
+abbrev stParams : List V := [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]
+
 /-- The function found by index is the template. -/
 noncomputable def stCheck : Bool :=
-  match coreProgram.find? fn_idx% «selector_tables» with
-  | some fn => decide (fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]) && stmtsEqb fn.body (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
-  | none => false
+  fnIs coreProgram (fn_idx% «selector_tables») stParams
+    (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
 
 theorem stCheck_eq : stCheck = true := by decide +kernel
 
 theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
-    fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")] ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
-  have h := stCheck_eq
-  unfold stCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    fn.params = stParams ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
+  exact fnIs_sound stCheck_eq
 
 theorem stLevel_noRet (j w : ℕ) : Stmt.noRetList (stLevel j w) = true := by
   rw [stLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl

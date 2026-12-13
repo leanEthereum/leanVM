@@ -7,7 +7,7 @@
 module
 
 public import Guest.CoreMode.Fam.Down
-public import Guest.CoreMode.Fam.LoopTree
+import Guest.CoreMode.Fam.LoopTree
 
 /-!
 # Trees, their words and their bodies

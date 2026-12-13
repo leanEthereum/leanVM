@@ -8,6 +8,7 @@ module
 
 public import Spec.Common.Field
 public import Common.FieldBits
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Characteristic two

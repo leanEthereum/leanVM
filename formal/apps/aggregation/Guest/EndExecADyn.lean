@@ -7,13 +7,22 @@
 
 module
 
-public import Guest.EndExecW
+import Guest.EndExecW
 public import Guest.EndExecAReady
 public import Guest.Memory.Scope
-public import Guest.Checked.PowTree
-public import Guest.Functions.Placement.Common
-public import Guest.Functions.Whir.Finish
+import Guest.Checked.PowTree
+import Guest.Functions.Placement.Common
+import Guest.Functions.Whir.Finish
 public import Guest.Data.NameStrings
+import Guest.CoreMode.Gen.CarryOk
+import Guest.CoreMode.Fam.RefAll
+import Guest.Bridge.Pair
+import Guest.BytecodeLevel.CellsHold
+import Guest.Value.FieldBits
+import Isa.Parameters.Generator
+import Common.FieldBridge
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -36,7 +45,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Res (veq kvNz pinIn kIn upAt pinNz nzOf nzDepth siteNz nzStmt retNz upChk carryNzG
   carriedNz nzUp carryNz_all tabAt tabNz armNzB topSelsC selTabAt selTabB ownChk ownNz)
@@ -73,7 +82,7 @@ theorem exists_gpow {x : K} (hx : x ≠ 0) : ∃ n, x = addressOfIndex n := by
   have hf : Function.Injective f := fun i j h ↦
     Fin.ext (gpow_injOn i.2 j.2 (congrArg Units.val h))
   have hc : Nat.card Kˣ ≤ Nat.card (Fin (2 ^ 64 - 1)) := by
-    rw [Nat.card_units, BF64.nat_card_bf64, Nat.card_eq_fintype_card, Fintype.card_fin]
+    rw [Nat.card_units, K.nat_card, Nat.card_eq_fintype_card, Fintype.card_fin]
   obtain ⟨i, hi⟩ := (hf.bijective_of_nat_card_le hc).2 (Units.mk0 x hx)
   exact ⟨i, (congrArg Units.val hi).symm⟩
 
@@ -249,8 +258,7 @@ theorem tab_powOf {w : E} {e : ℕ} (h : Res.powOf w = some e) : w = ofK (addres
   unfold Res.powOf at h
   split_ifs at h with h1
   have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
-  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
-    simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
+  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 from K.ofBits_toNat _] at hk
   rw [eq_ofK_limb h1, hk]
 
 /-- **A table read is `NZ`** (`tabAt`): its index `J` range checked against `g^m` is `g^e`, `e ≤ m`, so
@@ -542,7 +550,7 @@ mutual
 theorem up_valid (hrd : MemNz rd) :
     ∀ (t : Tree) {args rets : List E}, t.Valid coreProgram rd args rets → UpOk t.name args rets
   | .node f σ _ kids, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ => by
-    have hname : fn.id = f := fn_name_of_find hf
+    have hname : fn.id = f := Program.id_of_find? hf
     have hG := carryNzG_of hf
     simp only [carryNzG, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at hG
     have hupc : ∀ ctx : List Ev, (∀ x ∈ ctx, x ∈ es) → UpCtx σ ctx := fun ctx hctx g a r hg ↦
@@ -616,7 +624,7 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
 theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
-  have hname : fn.id = f := fn_name_of_find hf
+  have hname : fn.id = f := Program.id_of_find? hf
   intro u hu
   -- what its own body pins
   have hown : ∀ u, ownChk fn u = true → NZ (σ u) := by

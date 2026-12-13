@@ -6,12 +6,10 @@
 
 module
 
-public import Guest.Bridge.RetempPops
-public import Guest.EndComplete
 public import Guest.BytecodeLevel.CompleteDeployed
-public import Guest.Memory.DischargeX
-public import Guest.Functions.Main.HintsX
-public import Guest.CompletenessBounds.FinalP
+import Guest.EndComplete
+public import Guest.CoreData
+public import Guest.Memory
 
 /-!
 # The tree track on the honest tree
@@ -21,10 +19,9 @@ The honest memory's tree, its temporaries re-chosen, pops the same (`pops_retemp
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Node LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   LeanVM.Node Common.Parameters
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode KFactsAll CntRetemp)
-open LeanVM.Guest.Budget (MainCompleteP)
 open LeanVM.Guest.Functions (LowDef)
 open LeanVM.Guest.Functions.Main (KFacts imageOf LConsistent Layout MemL)
 

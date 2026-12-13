@@ -6,10 +6,15 @@
 
 module
 
-public import Guest.BytecodeLevel.Cells
+import Guest.BytecodeLevel.Cells
 public import Guest.JumpTable
 public import Guest.Memory.HonestX
 public import Guest.Data.NameStrings
+public import Guest.BytecodeLevel.Defs
+public import Guest.CheckSound
+import Guest.CoreIds
+import Isa.Parameters.Generator
+import Common.Field
 
 /-!
 # The jump table in `main`'s cells
@@ -23,7 +28,7 @@ block's). So each slot is the first candidate at its cell (`tableC_node`). A pha
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Check (JTHolds)
 

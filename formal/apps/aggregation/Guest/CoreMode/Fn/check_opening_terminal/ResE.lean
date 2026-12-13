@@ -8,14 +8,15 @@
 
 module
 
-public import Guest.CoreMode.Fam.ResF
 public import Guest.EndExecCoreFn
-public import Guest.CoreMode.Fam.TermDefs
 public import Guest.Functions.Terminal.HoldsOf
 public import Guest.CoreMode.Fn.check_opening_terminal.Data
 import Guest.ValRef
-import Guest.Data.ValNames.«check_opening_terminal»
+import Guest.Data.ValNames.check_opening_terminal
 public import Guest.Data.NameStrings
+import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `check_opening_terminal`'s facts and families
@@ -64,7 +65,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)

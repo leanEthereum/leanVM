@@ -8,9 +8,10 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Bits.Meaning
-public import Guest.Functions.Bits.GPowerP
-public import Guest.Functions.Common.Find
+import Guest.Functions.Bits.GPowerP
+import Guest.Functions.Common.Find
 public import Guest.Data.NameStrings
+public import Guest.CoreFind
 
 namespace LeanVM.Guest.Functions
 

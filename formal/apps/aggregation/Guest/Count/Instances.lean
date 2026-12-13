@@ -3,7 +3,7 @@
 
   The budget's static hypotheses at the deployed frame sizes, from the certificate families: the
   words of `main`'s statically bounded callees and of its non-static callees' static callees
-  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `CompletenessBounds/MvCount`'s;
+  (`mainStatics`). `main`'s callees' instruction counts (`mainCounts`) are `Budget/DeployedBudget`'s;
   `open_stacked`'s callees' words (`osLeafBounds`) are `Count/VsOsAll`'s.
 -/
 
@@ -11,13 +11,13 @@ module
 
 public import Guest.CoreRef
 public import Guest.Count.Words
-public import Guest.CompletenessBounds.MainCount
 public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.Count.Fast
 public import Guest.Data.NameStrings
+import Guest.Value.Bits
 
 /-!
 # The budget's static hypotheses
@@ -30,7 +30,7 @@ once (`iterK_totalLeOn`), each function found by `wIdx` (a loop helper by `idx%`
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
 
 @[expose] public section
 
@@ -133,14 +133,16 @@ theorem dvStatic : Functions.Da.DvStaticB BytecodeLevel.fs wSB wSK where
 theorem mainStatics : Functions.Main.MainStatics BytecodeLevel.fs wSB wSK where
   main := mainStaticsMain
   dv := dvStatic
-  ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
-  l15 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
-  l16 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
-  cl := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel)
-  l25 := iterK_totalLeOn (j := idx% aggregate_claims_loop0) (by decide +kernel)
+  cl := {
+    ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
+    l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
+    l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
+    t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel) }
   l26 := iterK_totalLeOn (j := idx% aggregate_claims_loop1) (by decide +kernel)
   l27 := iterK_totalLeOn (j := idx% aggregate_claims_loop2) (by decide +kernel)
-  bs := wSB_totalLe (j := wIdx fn_idx% «batch_sumcheck__L23») (by decide +kernel)
+  bs := by
+    rw [← fsFast_eq, ← wSBFast_eq]
+    decide +kernel
 
 end
 end LeanVM.Guest.Count

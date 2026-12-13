@@ -7,7 +7,13 @@
 module
 
 public import Guest.Located.Replay
-public import Guest.SoundFacts
+import Guest.SoundFacts
+public import Guest.Functions.Main.Frames
+public import Guest.EndLoc
+import Zkvm.Extraction.Run
+import Guest.SoundBase
+import Clean.Circuit.Expression
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The replayed frame map unfolds the located relation
@@ -19,7 +25,7 @@ the checks.
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Protocol.Halting
 

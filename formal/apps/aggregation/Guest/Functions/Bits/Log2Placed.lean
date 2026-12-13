@@ -11,21 +11,30 @@ module
 public import Guest.Functions.Bits.Log2
 public import Guest.Functions.Bits.Tables
 public import Guest.CompletenessBounds.Bounded
-public import Guest.CompletenessBounds.BoundedE
+import Guest.CompletenessBounds.BoundedE
 public import Guest.Memory.Uniform
 import Guest.ValRef
-import Guest.Data.ValNames.«assert_small_g_power»
-import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+import Guest.Data.ValNames.assert_small_g_power
+import Guest.Data.ValNames.log2_ceil_in_the_exponent__L
 import Guest.Value.FieldBits
 meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Exact.Atoms
+public import Guest.Exact.Every
+public import Guest.Memory.PopsNil
+public import Guest.Memory.Size
+import Guest.Functions.Main.RelAtInE
+import Guest.Memory.GuestWf
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 
 /-!
 # `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed
 
 * `assert_small_g_power` is a leaf: on `g^e`, `e < 2^36`, and the exponent
-  table (`log2Lin sqE`, the `236` words of `exponent_tables`) it returns, within its frame. Its
+  table (`log2Lin sqE`, the `WIN_TAB_AT` words of `exponent_tables`) it returns, within its frame. Its
   range checks read the memory below `2^4` (`asg_rc_low`), its shares the table (`asg_shares`).
 * `log2_ceil_in_the_exponent` at the floor `fl` hints the `34` bits of `N` into
   a run of its frame (read by no instruction), range checks `L` and `L - fl` below `34` (the memory
@@ -41,11 +50,12 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Common.KeccakHash Iop
   Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open Common
 
 @[expose] public section
 
@@ -88,8 +98,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- The exponent table at `sqE` (`ExpTables`, as words). -/
 def log2Lin (sqE : ℕ) : Main.Layout := [(sqE, expTableWords)]
 
-theorem length_expTableWords : expTableWords.length = 236 := by
-  simp [expTableWords, length_etWordsN]
+theorem length_expTableWords : expTableWords.length = winTabAt := by
+  simp [expTableWords, length_etWordsN, winTabAt]
 
 theorem memL_single {rd : Reader} {b : ℕ} {w : List E} (h : MemL rd [(b, w)]) :
     ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) w := h (b, w) (List.mem_singleton_self _)
@@ -107,7 +117,7 @@ theorem limb_ofK_gpow_gen_off (b n off : ℕ) :
   simp only [Fin.isValue, Fin.val_zero, ↓reduceIte]
   rw [gpow_add', gpow_add']
 
-theorem regionL_log2Lin {sqE i : ℕ} (h1 : sqE ≤ i) (h2 : i < sqE + 236) :
+theorem regionL_log2Lin {sqE i : ℕ} (h1 : sqE ≤ i) (h2 : i < sqE + winTabAt) :
     RegionL (log2Lin sqE) i :=
   ⟨_, List.mem_singleton_self _, h1, by rw [length_expTableWords]; exact h2⟩
 
@@ -179,18 +189,20 @@ theorem asgHint_exact {rd : Reader} {σ : Val} {e : ℕ} (he : e < 2 ^ 36) (e0 :
   have hj : j < 9 := List.mem_range.mp hj
   rw [ed j hj, gen_pow_eq_ofK, ite_eq_right (show ¬ 128 ≤ 0 + 4 * j by omega), Nat.zero_add, Nat.shiftRight_eq_div_pow,
     show 2 ^ (4 * j) = 16 ^ j by rw [pow_mul]; rfl]
-  rfl
 
-/-- **`assert_small_g_power`, placed, bounded and exact**: within its frame, by a tree popping nothing, every node
-exact on the memory. -/
-theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36) :
-    CompleteAtDTBR fs cert κ fn_idx% «assert_small_g_power» (log2Lin sqE)
-      [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] (Returns [])
-      (fun rd t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) (fs fn_idx% «assert_small_g_power») := by
-  have h := completeAt_leafBE (fs := fs) (cert := cert) (Q := fun rd => ExactAt coreProgram rd)
+/-- **`assert_small_g_power`'s tree on a memory holding the exponent table**: of its frame's words, popping nothing,
+every node exact on the memory. -/
+theorem asg_relAtInT (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36) (fp : ℕ) (rd : Reader)
+    (hlow : LowDef κ rd) (hLin : MemL rd (log2Lin sqE)) :
+    RelAtInT coreProgram fs cert rd (RegionL (log2Lin sqE)) (RegionL []) fp (fs fn_idx% «assert_small_g_power»)
+      fn_idx% «assert_small_g_power» [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] []
+      (fun t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) := by
+  have h := relAtInT_leafBE (fs := fs) (cert := cert) (Q := fun rd => ExactAt coreProgram rd)
     find_assert_small_g_power asg_not_loop κ (log2Lin sqE) [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] [] []
-    (fun _ ↦ []) (fun _ ↦ []) (fun _ ↦ List.Forall₂.nil) ?_
+    (fun _ ↦ []) (fun _ ↦ []) (fun _ ↦ List.Forall₂.nil) ?_ fp rd hlow (fun q hq ↦ absurd hq (by simp [bufL]))
+    hLin
   · simpa only [List.sum_nil, Nat.add_zero] using h
+  clear hlow hLin rd fp
   intro fp rd hlow _ hLin
   have ht := expTables_of_memL hLin
   obtain ⟨σ, e0, e1, ep, ed, hh⟩ := asg_holds_ofD (C := fun _ _ _ ↦ True) (rd := rd)
@@ -222,9 +234,30 @@ theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 
     obtain ⟨j, hj, rfl⟩ := hA
     refine ⟨sqE + e / 16 ^ j % 16 + (34 + 16 * j), by rw [ep j hj, limb_ofK_gpow_gen_off], Or.inr ?_⟩
     have : e / 16 ^ j % 16 < 16 := Nat.mod_lt _ (by decide)
+    have hwt : 34 + 16 * 9 ≤ winTabAt := by decide
     exact regionL_log2Lin (by omega) (by omega)
   · rw [List.mem_singleton.mp ha]
     exact asgHint_exact he e0 ed
+
+/-- **`assert_small_g_power`, placed, bounded and exact**: within its frame, by a tree popping nothing, every node
+exact on the memory. -/
+theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36) :
+    CompleteAtDTBR fs cert κ fn_idx% «assert_small_g_power» (log2Lin sqE)
+      [gen ^ e, ofK (Common.Parameters.addressOfIndex sqE)] (Returns [])
+      (fun rd t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) (fs fn_idx% «assert_small_g_power») :=
+  fun fp ↦ ⟨fs fn_idx% «assert_small_g_power», [], [], [], le_rfl, ⟨rfl, rfl⟩, fun q hq ↦ absurd hq (by simp),
+    disj_nil, fun rd hlow hL ↦ asg_relAtInT κ hκ4 sqE e he fp rd hlow (by simpa using hL)⟩
+
+/-- **A words bound of `assert_small_g_power`'s trees is at least its frame**, where a memory holds the exponent
+table. -/
+theorem asg_fs_le {κ : ℕ} (hκ4 : 4 ≤ κ) {sqE B : ℕ}
+    (hT : TotalLe coreProgram fs fn_idx% «assert_small_g_power» (fun _ ↦ B))
+    (hex : ∃ rd, LowDef κ rd ∧ MemL rd (log2Lin sqE)) : fs fn_idx% «assert_small_g_power» ≤ B := by
+  obtain ⟨rd, hl, hm⟩ := hex
+  obtain ⟨t, ⟨hn, hv, hb, -, ht, -⟩, -⟩ := asg_relAtInT (fs := fs) (cert := fun _ _ ↦ 0) κ hκ4 sqE 0
+    (by norm_num) 0 rd hl hm
+  rw [← ht]
+  exact hT rd t _ _ hn hv hb
 
 /-! ## `log2_ceil_in_the_exponent`'s walk -/
 
@@ -545,6 +578,8 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
     by_cases hLf : L = fl
     · simp [h19.2 hLf, kids, extra, hLf]
     · simp [show σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) ≠ 0 from fun h ↦ hLf (h19.1 h), kids, extra, hLf]
+  -- the logs below `2^34` index the table's first words
+  have hwt : 34 ≤ winTabAt := by decide
   have h := RelAtInT.every_of_walk hf hw hlen hexact <| relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert)
     (R := RegionL (log2Lin sqE)) (D := RegionL []) (Dk := fun i ↦ False ∨ outRegion kids outs i)
     (N := Nk) (fp := fp) (args := [gen ^ N, q]) (rets := [gen ^ L])

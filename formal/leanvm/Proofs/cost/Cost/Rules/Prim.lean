@@ -1,8 +1,12 @@
 module
 
-public import Cost.Rules.Kit
+import Cost.Rules.Kit
 public import Cost.Code.Basic
-public import Cost.Code.Arrays
+public import Cost.Runs
+import Cost.Repr
+import Mathlib.Order.Basic
+import Mathlib.Tactic.Set
+import Mathlib.Data.Nat.Basic
 
 /-!
 # A primitive's code at an additive price

@@ -8,13 +8,15 @@
 
 module
 
-public import Guest.Functions.Bits.Grind
+import Guest.Functions.Bits.Grind
 public import Guest.Memory.LowDef
+public import Guest.Functions.Bits.GrindT
+import Guest.Value.Bits
 
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-  LeanVM.Protocol.Verifier Common.Parameters
+  Common.Parameters
 
 @[expose] public section
 

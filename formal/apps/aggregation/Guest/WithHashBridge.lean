@@ -11,8 +11,8 @@ import Zkvm.FiatShamir.WithHashBridge
 public import Guest.WithHash
 import LeanDa.WithHashBridge
 import LeanDa.Commitment
+import LeanXmss.Codec
 public import LeanXmss.WithHash
-public import Guest.AcceptableChild
 public import LeanDa.WithHash
 public import Guest.Facts.MerkleLeaf
 
@@ -34,7 +34,7 @@ is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash Common
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Protocol Snark LeanVM.Protocol.KeccakHash Common
   Common.KeccakHash Common.Parameters
 open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
 
@@ -45,23 +45,27 @@ theorem keccakHash_keccakF1600 :
   rw [HashSig.OverPermutation.keccakHash, keccak256With_keccakF1600]
   rfl
 
+-- The codeword's decoding stays folded: unfolded, the unifier decides the digits' sum.
+attribute [local irreducible] LeanXmss.Codeword.decode in
 /-- The statement's leanXMSS verification over `π` is the hash-query one with the hash Keccak-256
 over `π`. -/
 theorem xmss_verify_eq_verifyWithHash {m : Type → Type} [Monad m]
-    (π : KeccakState → m KeccakState) (pk : HashSig.PublicKey) (message : HashSig.Message)
-    (σ : LeanXmss.Signature) :
-    LeanXmss.Verification.verify π pk message σ =
+    (π : KeccakState → m KeccakState) (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) :
+    LeanXmss.Verification.verifyFields π pk message σ =
       @LeanXmss.Verification.verifyWithHash m _ ⟨HashSig.OverPermutation.keccakHash π⟩ pk message
           σ := rfl
 
 namespace Node
 
 /-- leanXMSS verification over Keccak-f[1600] is the hash-query verification with `keccakBits`. -/
-theorem xmssVerify_eq_withHash (pk : HashSig.PublicKey) (message : HashSig.Message)
-    (σ : LeanXmss.Signature) :
-    LeanXmss.verifyWithKeccak pk message σ =
+theorem xmssVerify_eq_withHash (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) :
+    LeanXmss.verifyWithKeccak pk.toPublicKey message σ.toSignature =
       Id.run (@LeanXmss.Verification.verifyWithHash Id _ ⟨keccakBits⟩ pk message σ) := by
-  rw [LeanXmss.verifyWithKeccak, xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]
+  rw [LeanXmss.verifyWithKeccak, LeanXmss.Verification.verify,
+    LeanXmss.PublicKeyFields.toPublicKey_fields, LeanXmss.SignatureFields.toSignature_fields,
+    xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]
 
 end Node
 

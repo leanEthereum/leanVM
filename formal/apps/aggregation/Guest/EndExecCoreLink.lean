@@ -7,9 +7,13 @@
 
 module
 
-public import Guest.EndExecCoreRes
 public import Guest.CoreMode.Fam.ResA
-public import Guest.CoreMode.CoreSound
+public import Guest.CoreMode.CoreGhost
+public import Guest.CoreMode.Gen.AnyLink
+import Guest.CoreMode.CoreFacts
+import Guest.Value.Bits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The caller's linked cells, sound
@@ -22,7 +26,7 @@ frame's header names its caller's frame, whose linked cells hold the slots' word
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.CoreMode (CFun slotW slotW_lt slotW_params')
 
@@ -51,7 +55,7 @@ theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
   obtain ⟨hname, hgl⟩ := hFe
-  have hn : F.1 = f := hname.symm.trans (find_name' hf)
+  have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal
@@ -91,7 +95,7 @@ theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
   obtain ⟨hname, hgl⟩ := hFe
-  have hn : F.1 = f := hname.symm.trans (find_name' hf)
+  have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal

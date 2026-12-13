@@ -11,6 +11,7 @@ module
 
 public import Guest.Memory
 public import Guest.Memory.Retemp
+import Isa.Parameters.Generator
 
 /-!
 # Discharging `HonestAt`
@@ -596,7 +597,7 @@ theorem DischargeHyps.classify {q : Write}
   | assertEq _ _ => exact (List.not_mem_nil hq).elim
   | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
   | assertInK _ _ => exact (List.not_mem_nil hq).elim
-  | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
+  | keccak _ _ _ => exact (List.not_mem_nil hq).elim
   | hint _ => exact (List.not_mem_nil hq).elim
 
 omit h in

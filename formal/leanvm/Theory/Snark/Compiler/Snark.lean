@@ -8,7 +8,7 @@
 
 module
 
-public import Security.Snark
+public import Theory.Snark.Vcv
 public import Theory.Snark.Compiler.Iop
 public import Theory.Snark.Compiler.Transcript
 public import Theory.Snark.Compiler.Cost
@@ -18,15 +18,15 @@ public import Theory.Snark.Compiler.Cost
 
 The generic BCS theorems' terms for a Fiat-Shamir argument (`Security/Snark.lean`): its seeding's validity (`Seeding.Valid`), a verifier program's resources, the SNARK of a polynomial IOP, the extractor of a cut and the errors.
 
-**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
+**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a claim reduction from no statement on a stack of `stackLog x a` variables at rate `rate x a` fitting `lanes x a` lanes, returning stack claims and data the verifier checks after the opening (`check x a`, failing or returning; its claims part `lsi x a` is a linear Σ-IOP, `LinearSigmaIop Unit`), a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP with the check after the opening (`compileChecked`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 
-**The extractor of a cut** (`cutExtractor`) reads the transcript (`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers of its first forward queries; it seeds the sponge on them, replays a cut of the program (`replayU`), inverts every root the cut read through the evaluations (`committedWordC`) and runs an extractor on the cut's data and the words.
+**The extractor of a cut** (`cutExtractor`) reads the transcript (`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers of the forward queries the simulator answers with `F` (`RpmVcv.fwdF0`); it seeds the sponge on them, replays a cut of the program (`replayU`), inverts every root the cut read through the evaluations (`committedWordC`) and runs an extractor on the cut's data and the words.
 
 **The errors.** Knowledge soundness is bounded by `fsKnowledgeError ε δ n Q` for an adversary of `Q` queries to `π` and `π⁻¹`, programs of cost `n` quarters of a call (`Resources`) and a valid seeding (`Seeding.Valid`: the IV's preimage and the public digest name the statement, and the preimage has at most `2^37 + 9` bytes): `(Q + V)·(ε + 5(Q + V)/2^256) + δ + V·(n/2)/2^256 + (Q + V·2^30)²/2^508`, with `V = 2 + n/4` the verifier's calls (`fsVerifierCalls`):
 
 * `(Q + V)·ε`: some query of the adversary or the verifier leaves the invalid state, round by round;
 * `5(Q + V)²/2^256`: a fresh answer collides with or predicts one the log refers to;
-* `δ`: the verifier's fresh answer passes the final query's proof of work (`FinalQuery`), once in all;
+* `δ`: the verifier accepts a proof on whose transcript the cut does not replay (`Argument.CutAvailable`), an assumption on the argument and the cut;
 * `V·(n/2)/2^256`: a verifier's fresh hash answer is one of the at most `n/2` roots the replay reads;
 * `(Q + V·2^30)²/2^508`: the sponge over one random permutation in place of two independent random functions, for the adversary's `Q` calls and the verifier's at most `V·2^30` permutation calls (every hash input of at most `2^37 + 9` bytes, every commitment at most `128` words wide).
 
@@ -68,7 +68,9 @@ structure Resources (p : VerifierProgram Bool) (height n bits : ℕ) : Prop wher
   /-- The cost. -/
   cost : p.CostLE height n
   /-- The widths. -/
-  widths : ∀ h ht w k, p.after h = some (.commit ht w k) → w ≤ 128
+  widths : ∀ h ht w r k, p.after h = some (.commit ht w r k) → w ≤ 128
+  /-- Every commitment's rows fit its leaves: a proof carries at most `width` words of a leaf. -/
+  rows : ∀ h ht w r k, p.after h = some (.commit ht w r k) → r ≤ w
   /-- A challenge follows every proof of work. -/
   grindThenSample : ∀ h b k, p.after h = some (.grind b k) → ∃ k', k = .sample k'
   /-- The proofs of work's bits. -/
@@ -78,8 +80,8 @@ structure Resources (p : VerifierProgram Bool) (height n bits : ℕ) : Prop wher
 `n / 4` (`Snark/Rom/Cost.lean`). -/
 def fsVerifierCalls (n : ℕ) : ℕ := 2 + n / 4
 
-/-- **The knowledge-soundness error** of the transform, for a round-by-round error `ε`, a final
-query's error `δ`, programs of cost `n` and an adversary of `Q` queries (module docstring). -/
+/-- **The knowledge-soundness error** of the transform, for a round-by-round error `ε`, the cut's
+availability `δ` (`Argument.CutAvailable`), programs of cost `n` and an adversary of `Q` queries (module docstring). -/
 noncomputable def fsKnowledgeError (ε δ : ENNReal) (n Q : ℕ) : ENNReal :=
   ((Q + fsVerifierCalls n : ℕ) : ENNReal) *
       (ε + ((5 * (Q + fsVerifierCalls n) : ℕ) : ENNReal) / 2 ^ 256) +
@@ -112,26 +114,56 @@ def cutExtractOn {X : Type} {W : X → Type} {D : Type} (σ : Seeding X)
     (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (proof : Proof) : Option (W x) :=
   (σ.seedOn H F x).bind fun seed ↦
-    (replayU F (cut x) ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩).bind fun r ↦
+    (replayU F (cut x) ⟨⟨seed, [], none⟩, proof, [], {}⟩).bind fun r ↦
       extract x r.1.1 (r.2.roots.map fun c ↦
-        (c.2.1, c.2.2, Extraction.committedWordC H keys c.1 c.2.1 c.2.2))
+        (c.2.1, c.2.2.1, Extraction.committedWordC H keys c.1 c.2.1 c.2.2.1))
 
 /-- **The straight-line extractor of a cut**: `cutExtractOn` on the transcript's Keccak-256
-evaluations (their messages the keys) and the answers of its first forward queries. -/
+evaluations (their messages the keys) and the answers of the forward queries the simulator answers
+with `F` (`RpmVcv.fwdF0`). -/
 def cutExtractor {X : Type} {W : X → Type} {D : Type} (σ : Seeding X)
     (cut : X → VerifierProgram (D × VerifierProgram Unit))
     (extract : (x : X) → D → List (ℕ × ℕ × Word) → Option (W x)) :
-    StraightLineExtractor X W := fun x transcript proof ↦
-  let evaluations := keccakEvaluationsOfTranscript (permutationQueries transcript)
+    StraightLineExtractorVcv X W := fun x transcript proof ↦
+  let evaluations := keccakEvaluationsOfTranscript (permutationQueriesVcv transcript)
   cutExtractOn σ cut extract x (lookupEvaluation evaluations) (evaluations.map (·.1))
-    (Rpm.firstForward (permutationQueries transcript)) proof
+    (RpmVcv.fwdF0 (permutationQueriesVcv transcript)) proof
+
+/-- **The cut replays on answers**: the seed on `H` and `F`, then the replay of the cut on `F`,
+return; what the extractor of the cut reads before its words. -/
+def cutReplaysOn {X : Type} {D : Type} (σ : Seeding X)
+    (cut : X → VerifierProgram (D × VerifierProgram Unit)) (x : X)
+    (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) (proof : Proof) : Bool :=
+  ((σ.seedOn H F x).bind fun seed ↦
+    replayU F (cut x) ⟨⟨seed, [], none⟩, proof, [], {}⟩).isSome
+
+/-- **The cut replays on a transcript**: on its Keccak-256 evaluations and its `F` answers
+(`RpmVcv.fwdF0`), as `cutExtractor` reads them. -/
+def cutReplays {X : Type} {D : Type} (σ : Seeding X)
+    (cut : X → VerifierProgram (D × VerifierProgram Unit)) (x : X) (transcript : Common.OracleQueryLog)
+    (proof : Proof) : Bool :=
+  cutReplaysOn σ cut x
+    (lookupEvaluation (keccakEvaluationsOfTranscript (permutationQueriesVcv transcript)))
+    (RpmVcv.fwdF0 (permutationQueriesVcv transcript)) proof
+
+/-- **The cut is available within `δ`**: an adversary of at most `Q` queries to `π` and `π⁻¹` makes
+the verifier accept a proof on whose transcript the cut does not replay with probability at most
+`δ`. A proof carries no positions of its openings, so this is the argument's to show: the generic
+theorems take it as an assumption. -/
+def Argument.CutAvailable (A : Argument) {D : Type}
+    (cut : A.Statement → VerifierProgram (D × VerifierProgram Unit)) (δ : ENNReal) : Prop :=
+  ∀ (adversary : AdversaryVcv A.Statement) (Q : ℕ),
+    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
+    Pr{let o ← A.knowledgeExperimentVcv adversary}[
+        o.accepted ∧ cutReplays A.seeding cut o.statement o.transcript o.proof = false] ≤ δ
 
 /-! ## The SNARK of a polynomial IOP -/
 
 /-- **A polynomial IOP made a SNARK's**: statements with witnesses and a relation, the seeding,
 and per statement an announcement program, and at an announcement `a` a linear Σ-IOP from no
-statement on a stack of `stackLog x a` variables at rate `rate x a`, a relation on stacks and a
-decoder of witnesses. -/
+statement on a stack of `stackLog x a` variables at rate `rate x a` fitting `lanes x a` lanes,
+returning stack claims and data checked after the opening, a relation on stacks and a decoder of
+witnesses. -/
 structure SnarkPiop where
   /-- The statements. -/
   Statement : Type
@@ -149,8 +181,14 @@ structure SnarkPiop where
   stackLog : Statement → Announcement → ℕ
   /-- The commitment's rate parameter at an announcement. -/
   rate : Statement → Announcement → ℕ
-  /-- The linear Σ-IOP at an announcement. -/
-  reduction : Statement → Announcement → LinearSigmaIop Unit
+  /-- The lanes the stack fits at an announcement (`PolyCommitment.FitsLanes`). -/
+  lanes : Statement → Announcement → ℕ
+  /-- What the reduction defers to the check after the opening. -/
+  Deferred : Type
+  /-- The reduction at an announcement: stack claims, and the data checked after the opening. -/
+  reduction : Statement → Announcement → ClaimReduction Unit (List StackClaim × Deferred)
+  /-- The check after the opening, on the reduction's data: it fails or returns. -/
+  check : Statement → Announcement → Deferred → VerifierProgram Unit
   /-- The stacks the reduction is knowledge sound for. -/
   Valid : (x : Statement) → (a : Announcement) → Column (stackLog x a) → Prop
   /-- The witness of a stack. -/
@@ -160,11 +198,15 @@ namespace SnarkPiop
 
 variable (S : SnarkPiop) (C : PolyCommitment)
 
-/-- **The verifier program** with the scheme `C`: the announcement, then the compiled IOP;
-accept where it returns. -/
+/-- **The linear Σ-IOP** at an announcement: the reduction's stack claims. -/
+def lsi (x : S.Statement) (a : S.Announcement) : LinearSigmaIop Unit :=
+  (S.reduction x a).comp (ClaimReduction.pure Prod.fst)
+
+/-- **The verifier program** with the scheme `C`: the announcement, then the compiled IOP with the
+check after the opening; accept where it returns. -/
 def program (x : S.Statement) : VerifierProgram Bool := do
   let a ← S.announce x
-  compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)
+  compileChecked C (S.reduction x a) (S.check x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)
   return true
 
 /-- **The argument** of the IOP with the scheme `C`. -/
@@ -174,23 +216,25 @@ def argument : Argument := ⟨S.Statement, S.seeding, S.program C⟩
 the scheme is admissible, the linear Σ-IOP is sound as a claim reduction
 from `Valid` to its claims holding after a commitment (`ClaimReduction.Sound`), with error `ε`, an
 entry error `L ≤ ε` and the opening's entry error for `C.maxClaims` claims as continuation error,
-it returns fewer than `C.maxClaims` claims with multiaffine weights, and every valid stack decodes
-to a witness of the relation. -/
+it returns fewer than `C.maxClaims` claims with multiaffine weights, every valid stack decodes
+to a witness of the relation, and the check after the opening fails or returns. -/
 structure Sound (ε : ENNReal) : Prop where
   /-- The scheme is admissible at an announcement. -/
   admissible : ∀ {x l a}, (S.announce x).after l = some (.ret a) →
     C.Admissible (S.stackLog x a) (S.rate x a)
   /-- The linear Σ-IOP is knowledge sound. -/
   reduction : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∃ L ≤ ε,
-    (S.reduction x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
+    (S.lsi x a).Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ S.Valid x a q)
       (StackClaims (S.stackLog x a)) L ε (C.entryError (S.stackLog x a) (S.rate x a) C.maxClaims)
   /-- The linear Σ-IOP returns fewer than `C.maxClaims` claims, with multiaffine weights. -/
   shape : ∀ {x l a}, (S.announce x).after l = some (.ret a) → ∀ l' cs,
-    ((S.reduction x a).prog ()).after l' = some (.ret cs) →
+    ((S.lsi x a).prog ()).after l' = some (.ret cs) →
     cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine (S.stackLog x a) c.1
   /-- A valid stack decodes to a witness. -/
   decode : ∀ {x l a} (q : Column (S.stackLog x a)), (S.announce x).after l = some (.ret a) →
     S.Valid x a q → ∃ w, S.decode x a q = some w ∧ S.Relation x w
+  /-- The check after the opening fails or returns: it reads, draws, commits and opens nothing. -/
+  checkDecides : ∀ x a d, S.check x a d = .ret () ∨ S.check x a d = .fail
 
 end SnarkPiop
 

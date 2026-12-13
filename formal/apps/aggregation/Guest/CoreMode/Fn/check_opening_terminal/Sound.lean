@@ -6,9 +6,9 @@
 
 module
 
-public import Guest.EndExecCoreRes
-public import Guest.CoreMode.Fn.check_opening_terminal.TermQ
+import Guest.CoreMode.Fn.check_opening_terminal.TermQ
 public import Guest.CoreMode.Fn.check_opening_terminal.Data
+public import Guest.EndExecCoreFn
 
 namespace LeanVM.Guest.CoreMode.Own.check_opening_terminal
 

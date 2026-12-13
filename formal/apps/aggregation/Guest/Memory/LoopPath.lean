@@ -8,6 +8,8 @@ module
 
 public import Guest.Memory.StaticSound
 public import Guest.Memory.StaticRun
+import Common.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # A loop helper's path

@@ -9,7 +9,6 @@ module
 
 public import Guest.Functions.Whir.Template
 public import Guest.Functions.Whir.Vanish
-public import Guest.Pow
 public import Guest.Functions.Opening.NovelEval
 
 /-!
@@ -27,7 +26,7 @@ bits `i < bits` of `c` with `mulN`, the product of `K` on words (`ofBits_mulN`).
   `μ = logCols`;
 * `hsScale_final` (`osHsFinal`): the final lane's is `hsNorm yrLog (yrLog + 1) c`.
 
-With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these turn the guest's
+With `residual_high_eq` and `ffVal_eq_novelEval` these turn the guest's
 `novel_eval` into the verifier's `novelEval`.
 -/
 

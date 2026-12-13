@@ -6,11 +6,12 @@
 
 module
 
-public import Guest.Bytecode
-public import Guest.SoundBase
-public import Guest.CheckSound
+import Guest.Bytecode
+import Guest.SoundBase
+import Guest.CheckSound
 import all Guest.Data.Functions
 import all Guest.Statement.Data.AdviceHints
+public import Guest.Glob
 
 /-!
 # Distinct entries

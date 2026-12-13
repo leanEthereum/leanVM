@@ -8,7 +8,6 @@ module
 
 public import Guest.Functions.Common.Spec
 public import Guest.Functions.Whir.HelperTables
-public import Guest.Functions.Whir.HelperT
 
 namespace LeanVM.Guest.Functions.Whir
 

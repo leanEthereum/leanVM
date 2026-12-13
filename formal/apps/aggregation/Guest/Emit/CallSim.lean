@@ -7,9 +7,13 @@
 
 module
 
-public import Guest.Emit.AtomSim
-public import Guest.Local.Base
-public import Guest.Emit.SelOk
+import Guest.Emit.AtomSim
+import Guest.Local.Base
+import Guest.Emit.SelOk
+public import Guest.Emit.RunSim
+import Common.Field
+import Mathlib.Algebra.GroupWithZero.Idempotent
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Calls, loop tails and returns

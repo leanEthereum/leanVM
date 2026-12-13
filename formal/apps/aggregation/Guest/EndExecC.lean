@@ -8,12 +8,17 @@ module
 
 public import Guest.EndExecX
 public import Guest.EndExecCUsed
-public import Guest.Bridge.Pair
-public import Guest.Bridge.PairEvery
-public import Guest.Bridge.FrameMap
-public import Guest.Bridge.PairCells
+import Guest.Bridge.Pair
+import Guest.Bridge.PairEvery
+import Guest.Bridge.FrameMap
+import Guest.Bridge.PairCells
 public import Guest.EndExecYAdv
 public import Guest.Data.NameStrings
+import Guest.Bridge.Cells
+import Guest.Mode.HintsCtx
+import Guest.Memory.GuestFresh
+import Isa.Semantics.Lemmas
+import Clean.Circuit.Explicit
 
 /-!
 # The computed hints on the reference
@@ -25,12 +30,13 @@ What is assumed beyond the tracks' premises: `HintsAl` (each function's alignmen
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Mode (HintIn adviceHints_incr ctx_hints)
 open LeanVM.Guest.Bridge (FnAl ProgAl entOf alOf compiles destOk)
 open LeanVM.Guest.End (mainEntry)
 open LeanVM.Prover.Exec
+open Common
 
 @[expose] public section
 

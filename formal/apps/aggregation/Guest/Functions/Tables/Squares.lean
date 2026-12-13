@@ -7,10 +7,12 @@
 
 module
 
-public import Guest.Functions.Tables.Basic
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
+public import Spec.Common.Field
+import Common.Field
+public import Mathlib.Algebra.Group.Defs
 
 /-!
 # The squares of `g`
@@ -23,7 +25,7 @@ local until a shared module has it.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Guest.Value Common.Parameters
+open Common.Parameters
 
 @[expose] public section
 

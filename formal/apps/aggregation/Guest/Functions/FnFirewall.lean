@@ -15,117 +15,44 @@ import Guest.Functions.Whir.LqSound
 import Guest.Functions.Whir.LrSound
 import Guest.Functions.Sig.Bytes
 import Guest.Functions.Sig.Codeword
-import Guest.Functions.Sig.CodewordComplete
-import Guest.Functions.Sig.CompleteBasic
-import Guest.Functions.Sig.CompleteKit
-import Guest.Functions.Sig.CwComplete
-import Guest.Functions.Sig.CwKeep
 import Guest.Functions.Sig.Decide
-import Guest.Functions.Sig.Digest80
 import Guest.Functions.Sig.Frame
-import Guest.Functions.Sig.FwdComplete
 import Guest.Functions.Sig.InterfaceP
-import Guest.Functions.Sig.KMsgComplete
-import Guest.Functions.Sig.KeccakMsg
-import Guest.Functions.Sig.Merkle
-import Guest.Functions.Sig.MerkleComplete
-import Guest.Functions.Sig.SeqComplete
 import Guest.Functions.Sig.Shapes
-import Guest.Functions.Sig.Shifts
-import Guest.Functions.Sig.SpWotsCompleteStmt
-import Guest.Functions.Sig.SpWotsGroups
-import Guest.Functions.Sig.SpWotsLayout
-import Guest.Functions.Sig.SpWotsLinks
-import Guest.Functions.Sig.SpWotsLinks0
-import Guest.Functions.Sig.SpWotsLinks1
-import Guest.Functions.Sig.SpWotsLinks2
-import Guest.Functions.Sig.SpWotsLinks3
-import Guest.Functions.Sig.SpWotsLinks4
-import Guest.Functions.Sig.SpWotsLinks5
-import Guest.Functions.Sig.SpWotsLinksAll
-import Guest.Functions.Sig.SpWotsRef
-import Guest.Functions.Sig.SpWotsSound
-import Guest.Functions.Sig.SpWotsT
-import Guest.Functions.Sig.SphincsAdrs
-import Guest.Functions.Sig.SphincsBottomComplete
-import Guest.Functions.Sig.SphincsBridge
-import Guest.Functions.Sig.SphincsBridgeCells
-import Guest.Functions.Sig.SphincsBytes
-import Guest.Functions.Sig.SphincsBytesComplete
-import Guest.Functions.Sig.SphincsComplete
-import Guest.Functions.Sig.SphincsCompleteBlocks
-import Guest.Functions.Sig.SphincsCompleteConv
-import Guest.Functions.Sig.SphincsCompleteHolds
-import Guest.Functions.Sig.SphincsCompleteSpec
-import Guest.Functions.Sig.SphincsData
-import Guest.Functions.Sig.SphincsDigestComplete
-import Guest.Functions.Sig.SphincsDigestT
-import Guest.Functions.Sig.SphincsFields
-import Guest.Functions.Sig.SphincsFieldsComplete
-import Guest.Functions.Sig.SphincsForsComplete
-import Guest.Functions.Sig.SphincsForsT
-import Guest.Functions.Sig.SphincsGlue
-import Guest.Functions.Sig.SphincsHash
-import Guest.Functions.Sig.SphincsHtComplete
-import Guest.Functions.Sig.SphincsLayersComplete
-import Guest.Functions.Sig.SphincsLoads
-import Guest.Functions.Sig.SphincsPathComplete
-import Guest.Functions.Sig.SphincsSig
-import Guest.Functions.Sig.SphincsSound
-import Guest.Functions.Sig.SphincsSoundAddrs
-import Guest.Functions.Sig.SphincsSoundBlocks
-import Guest.Functions.Sig.SphincsSoundDigest
-import Guest.Functions.Sig.SphincsSoundFors
-import Guest.Functions.Sig.SphincsSoundHt
-import Guest.Functions.Sig.SphincsSoundKey
-import Guest.Functions.Sig.SphincsSoundLayer
-import Guest.Functions.Sig.SphincsSoundPath
-import Guest.Functions.Sig.SphincsSoundWots
-import Guest.Functions.Sig.SphincsStagesComplete
-import Guest.Functions.Sig.SphincsT
-import Guest.Functions.Sig.SphincsTopComplete
-import Guest.Functions.Sig.WotsArm
-import Guest.Functions.Sig.WotsComplete
-import Guest.Functions.Sig.WotsCongr
-import Guest.Functions.Sig.WotsGroup
-import Guest.Functions.Sig.WotsGroupComplete
-import Guest.Functions.Sig.WotsSound
-import Guest.Functions.Sig.WotsT
-import Guest.Functions.Sig.XmssBound
-import Guest.Functions.Sig.XmssCore
-import Guest.Functions.Sig.XmssGroups
-import Guest.Functions.Sig.XmssLayer
-import Guest.Functions.Sig.XmssScheme
-import Guest.Functions.Sig.XmssSegArms
-import Guest.Functions.Sig.XmssSegCodeC
-import Guest.Functions.Sig.XmssSegComplete
-import Guest.Functions.Sig.XmssSegCoreC
-import Guest.Functions.Sig.XmssSegCwC
-import Guest.Functions.Sig.XmssSegData
-import Guest.Functions.Sig.XmssSegDigestC
-import Guest.Functions.Sig.XmssSegEnds
-import Guest.Functions.Sig.XmssSegLayerC
-import Guest.Functions.Sig.XmssSegPath
-import Guest.Functions.Sig.XmssSegPathC
-import Guest.Functions.Sig.XmssSegSound
-import Guest.Functions.Sig.XmssSegStepC
-import Guest.Functions.Sig.XmssSegT
-import Guest.Functions.Sig.XmssSegWinSpec
-import Guest.Functions.Sig.XmssStep
-import Guest.Functions.Sig.XmssT
-import Guest.Functions.Sig.XmssWindows
+import Guest.Functions.Sig.SpLayerRef
+import Guest.Functions.Sig.SpLayerLinks
+import Guest.Functions.Sig.SpLayerLinks0
+import Guest.Functions.Sig.SpLayerLinks1
+import Guest.Functions.Sig.SpLayerLinks2
+import Guest.Functions.Sig.SpLayerLinks3
+import Guest.Functions.Sig.SpLayerLinksAll
+import Guest.Functions.Sig.SpLayerMeaning
+import Guest.Functions.Sig.SphincsRef
+import Guest.Functions.Sig.SphincsLinks
+import Guest.Functions.Sig.SphincsLinksAll
+import Guest.Functions.Sig.SphincsMdBits
+import Guest.Functions.Sig.SphincsDigest
+import Guest.Functions.Sig.SphincsVerify
+import Guest.Functions.Sig.XmssRef
+import Guest.Functions.Sig.XmssLinks
+import Guest.Functions.Sig.XmssLinksAll
 
 import Guest.Functions.Merkle.CapLinks
-import Guest.Functions.Merkle.CapMaps
 import Guest.Functions.Merkle.CapRef
 import Guest.Functions.Merkle.Climb
 import Guest.Functions.Merkle.Meaning
 import Guest.Functions.Opening.FoldAlg
 import Guest.Functions.Opening.Interface
+import Guest.Functions.Opening.LeafPops
+import Guest.Functions.Opening.LeafRun
+import Guest.Functions.Opening.Level
+import Guest.Functions.Opening.Level0
+import Guest.Functions.Opening.Level0T
+import Guest.Functions.Opening.LoopFrames
 import Guest.Functions.Opening.Meaning
+import Guest.Functions.Opening.Nodes
 import Guest.Functions.Opening.NovelEval
 import Guest.Functions.Opening.NovelSum
-import Guest.Functions.Opening.QueriesCap
 import Guest.Functions.Opening.QueriesComplete1
 import Guest.Functions.Opening.QueriesComplete2
 import Guest.Functions.Opening.QueriesFlat
@@ -139,12 +66,11 @@ import Guest.Functions.Opening.QueriesPlaced1
 import Guest.Functions.Opening.QueriesRow
 import Guest.Functions.Opening.QueriesSound
 import Guest.Functions.Opening.QueriesT
-import Guest.Functions.Opening.QueriesW
 import Guest.Functions.Opening.QueriesWalk
 import Guest.Functions.Opening.Residual
-import Guest.Functions.Opening.WalkDefs
 import Guest.Functions.Opening.WalkMatch
 import Guest.Functions.Opening.WalkPath
+import Guest.Functions.Opening.WalkTie
 import Guest.Functions.Opening.Witness
 import Guest.Functions.Sumcheck.MeaningP
 import Guest.Functions.Sumcheck.Run
@@ -221,6 +147,10 @@ import Guest.Functions.Opening.QueriesBody0
 import Guest.Functions.Opening.QueriesBody1
 import Guest.Functions.Opening.QueriesBody2
 import Guest.Functions.Opening.QueriesBody3
+import Guest.Functions.Opening.Level0Body0
+import Guest.Functions.Opening.Level0Body1
+import Guest.Functions.Opening.Level0Body2
+import Guest.Functions.Opening.Level0Body3
 import Guest.Functions.Bits.QueryWindowsBody0
 import Guest.Functions.Bits.QueryWindowsBody1
 
@@ -238,10 +168,7 @@ import Guest.Functions.Tables.VerifyTablesComplete.BStack
 import Guest.Functions.Selectors.IndexMle
 import Guest.Functions.Selectors.InterfaceP
 import Guest.Functions.Selectors.LayoutBasic
-import Guest.Functions.Gkr.EvalC
-import Guest.Functions.Gkr.Fs
 import Guest.Functions.Gkr.InterfaceP
-import Guest.Functions.Gkr.Round
 import Guest.Functions.Gkr.Spec
 import Guest.Functions.Gkr.SpecInv
 import Guest.Functions.KeccakGkr.Algebra
@@ -255,7 +182,6 @@ import Guest.Functions.KeccakGkr.LayerCBlock
 import Guest.Functions.KeccakGkr.LayerRmfe
 import Guest.Functions.KeccakGkr.LayerSpec
 import Guest.Functions.KeccakGkr.Lib
-import Guest.Functions.KeccakGkr.Mask
 import Guest.Functions.KeccakGkr.ShiftMath
 import Guest.Functions.KeccakGkr.VkSpec
 import Guest.Functions.Da.DualMath
@@ -317,16 +243,21 @@ open Lean Elab Command in
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
     (`Guest.Functions.Merkle.CapRef, []),
-    (`Guest.Functions.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`Guest.Functions.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`Guest.Functions.Merkle.Climb, []),
     (`Guest.Functions.Merkle.Meaning, []),
     (`Guest.Functions.Opening.FoldAlg, []),
     (`Guest.Functions.Opening.Interface, []),
+    (`Guest.Functions.Opening.LeafPops, []),
+    (`Guest.Functions.Opening.LeafRun, []),
+    (`Guest.Functions.Opening.Level, []),
+    (`Guest.Functions.Opening.Level0, []),
+    (`Guest.Functions.Opening.Level0T, []),
+    (`Guest.Functions.Opening.LoopFrames, []),
     (`Guest.Functions.Opening.Meaning, []),
+    (`Guest.Functions.Opening.Nodes, []),
     (`Guest.Functions.Opening.NovelEval, []),
     (`Guest.Functions.Opening.NovelSum, []),
-    (`Guest.Functions.Opening.QueriesCap, []),
     (`Guest.Functions.Opening.QueriesComplete1, []),
     (`Guest.Functions.Opening.QueriesComplete2, []),
     (`Guest.Functions.Opening.QueriesFlat, []),
@@ -340,12 +271,11 @@ open Lean Elab Command in
     (`Guest.Functions.Opening.QueriesRow, []),
     (`Guest.Functions.Opening.QueriesSound, []),
     (`Guest.Functions.Opening.QueriesT, []),
-    (`Guest.Functions.Opening.QueriesW, []),
     (`Guest.Functions.Opening.QueriesWalk, []),
     (`Guest.Functions.Opening.Residual, []),
-    (`Guest.Functions.Opening.WalkDefs, []),
     (`Guest.Functions.Opening.WalkMatch, []),
     (`Guest.Functions.Opening.WalkPath, []),
+    (`Guest.Functions.Opening.WalkTie, []),
     (`Guest.Functions.Opening.Witness, []),
     (`Guest.Functions.Sumcheck.MeaningP, []),
     (`Guest.Functions.Sumcheck.Run, []),
@@ -431,10 +361,7 @@ open Lean Elab Command in
     (`Guest.Functions.Selectors.IndexMle, []),
     (`Guest.Functions.Selectors.InterfaceP, []),
     (`Guest.Functions.Selectors.LayoutBasic, []),
-    (`Guest.Functions.Gkr.EvalC, []),
-    (`Guest.Functions.Gkr.Fs, []),
     (`Guest.Functions.Gkr.InterfaceP, []),
-    (`Guest.Functions.Gkr.Round, []),
     (`Guest.Functions.Gkr.Spec, []),
     (`Guest.Functions.Gkr.SpecInv, []),
     (`Guest.Functions.KeccakGkr.Algebra, []),
@@ -448,7 +375,6 @@ open Lean Elab Command in
     (`Guest.Functions.KeccakGkr.LayerRmfe, []),
     (`Guest.Functions.KeccakGkr.LayerSpec, []),
     (`Guest.Functions.KeccakGkr.Lib, []),
-    (`Guest.Functions.KeccakGkr.Mask, []),
     (`Guest.Functions.KeccakGkr.ShiftMath, []),
     (`Guest.Functions.KeccakGkr.VkSpec, []),
     (`Guest.Functions.Da.DualMath, []),
@@ -491,14 +417,14 @@ open Lean Elab Command in
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
-    (Q ++ `QueryWindowsT, some [], []), (Q ++ `QueryWindowsLib, some [], []),
+    (Q ++ `QueryWindowsT, some [], []),
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`Guest.Functions.FiatShamir.Message, some [], []),
-    (`Guest.Functions.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
-      [`Guest.Functions.Sig.Interface]),
+    (`Guest.Functions.Sig, some [`main_loop2, `main_loop3, `sp_layer], []),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`Guest.Functions.Opening.QueriesBody, none, []),
+    (`Guest.Functions.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
     (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),

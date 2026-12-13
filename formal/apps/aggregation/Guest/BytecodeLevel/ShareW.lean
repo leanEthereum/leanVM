@@ -8,7 +8,8 @@
 module
 
 public import Guest.BytecodeLevel.ShareDefs
-public import Guest.Emit.EmitK
+public import Guest.BytecodeLevel.Tail
+import Mathlib.Util.CompileInductive
 
 /-!
 # The sharing check's pieces

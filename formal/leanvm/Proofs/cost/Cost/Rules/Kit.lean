@@ -1,7 +1,9 @@
 module
 
 public import Cost.Runs
-public import Cost.Code.Data
+import Cost.Code.Data
+import Cost.Repr
+import Mathlib.Data.Nat.Basic
 
 /-!
 # What the core rules share

@@ -10,6 +10,10 @@ module
 
 public import Guest.Functions.Selectors.BlockSelectorTab
 public import Guest.Functions.Selectors.ColumnSelectorComplete
+import Guest.Functions.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # `block_selector_tab` is complete
@@ -27,8 +31,7 @@ products are the bits' eq weight and `g`-power product (`bt_reindex`).
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
+open Common.KeccakHash Common.Parameters
 open Finset
 
 @[expose] public section

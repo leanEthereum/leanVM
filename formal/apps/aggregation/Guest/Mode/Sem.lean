@@ -1,8 +1,13 @@
 module
 
 public import Guest.Mode.Abs
-public import Guest.Mode.Frame
-public import Isa.Execute.CompleteLog
+import Guest.Mode.Frame
+import Isa.Execute.CompleteLog
+public import Isa.Execute.Mem
+import Isa.Execute.Op
+import Common.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
 
 /-!
 # What the mode walk's state means

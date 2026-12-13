@@ -10,6 +10,9 @@ module
 public import Guest.Functions.Whir.Flat
 import Guest.Value.FieldBits
 import Guest.StmtsAppend
+public import Guest.Functions.Common.Basic
+import Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # Flat loops

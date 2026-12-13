@@ -53,13 +53,52 @@ HEAPC = {
     'shared_selector_tables': "a bound between monomials from its dispatch on a product, which no arm's root gives",
     'verify_keccak': "a table of runs at words, for the runs a callee's `postQ` promotes at a load",
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
+    'claim_list_chain': "a run needed among the last cells of a run made up below a strided run's bound (`ptsIn`), "
+                        'residues split at a constant (`runOkC`), a cell of a made-up run at a call (`der`)',
+    'child_claim_list_any': 'a cell of a made-up run at a call (`der`)',
+    'child_claim_list_mono': 'a cell of a made-up run at a load (`der`)',
 }
+
+
+def in_heapc(k):
+    """Whether `k`'s heap check is `heapOkC`'s (`HEAPC`, or a certificate naming frame run cells at calls, `HCert.fac`,
+    or a loop helper's guaranteed at return, `HCert.fas`, which the items do not read)."""
+    return k in HEAPC or k in fac_fns()
+
+
+_FAC = []
+
+
+def fac_fns():
+    """The functions whose certificate names frame run cells at calls or reads (`HCert.fac`, `far`), and the loop
+    helpers whose certificate names frame run cells at return (`HCert.fas`)."""
+    if not _FAC:
+        _FAC.append({k for R, loop in results() for k in R
+                     if getattr(R[k].get('cert'), 'fac', None) or getattr(R[k].get('cert'), 'far', None) or
+                     loop and getattr(R[k].get('cert'), 'fas', None)})
+    return _FAC[0]
+
+
+import fnrules  # noqa: E402
+# (`opening_first`'s specializations)
+HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): its stored run's windows"
+              for k in fnrules.shapes('opening_first')})
+# (`level_positions`' specializations: their squeeze rows' sponge cells, `8` on)
+HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): a squeeze row's sponge cells"
+              for k in fnrules.shapes('level_positions')})
+# (the records carrying a sponge pointer, the sponge's cells `8` on: the GKR layers', the Keccak layers' rounds',
+# `verify_keccak`'s rounds', `aggregate_claims`' pending records, and the functions passing them on)
+HEAPC.update({k + s: "a pointer run's needed offsets not from `0` (`rngOf`): a record's sponge cells"
+              for f, ss in (('gkr_layer', ('', '_loop0')), ('gkr_layers', ('', '_loop0')), ('gkr_last_layers', ('',)),
+                            ('keccak_layer', ('', '_loop0', '_loop1')), ('verify_keccak', ('_loop0',)),
+                            ('aggregate_claims', ('', '_loop0')))
+              for k in fnrules.names(f) for s in ss})
 
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
 
 # the functions whose top-level dispatches the walk reads as matches of their calls (`HLoc.okDisp`, `disp_low`)
-DISPL = {'verify_tables'}
+DISPL = {'verify_tables'} | {k + '_loop0' for k, s in fnrules.shapes('opening_queries').items() if s[0] == 1}
 
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
@@ -461,7 +500,7 @@ class Gen:
             rs = X.resAt(w[1])
             if rs is None or rs[0] != 'subP' or rs[1] != c or len(rs[2]) != len(w[2]):
                 raise Unsup('perm')
-            out.append(dict(kind=K.PERM, r2=w[1], c=cc))
+            out.append(dict(kind=K.PERM, r2=w[1], c=cc, Y=self.guard))
             for c2, n in zip(rs[2], w[2]):
                 self._wit(st, c2, ('ev', n), q, ctx, out)
         elif k == 'pf':
@@ -499,6 +538,21 @@ class Gen:
             m = self.member(st, c, R, r, w[2], q, ctx, 0, False)
             if m is None:
                 m = self.sub(st, c, R, r, w[2], q)
+            out.append(m)
+        elif k == 'evs':
+            # the points `Q·g^t`, `t < k`, of events `n..n+k-1`: a heap hint's, whose run row is `(Q, 1, 0, k)`
+            n, kk, res = w[1], w[2], w[3]
+            refs = {st.rw.get(n + t) for t in range(kk)}
+            ref = refs.pop() if len(refs) == 1 else None
+            Q = st.sc.get(n)
+            if ref is None or ref[0] != 'R' or Q is None:
+                raise Unsup('evs')
+            R, r = C.evsR(Q, kk), ref[1]
+            if self.rows['R'][r][:4] != (self.cell(Q), 1, 0, kk):
+                raise Unsup('evs-row')
+            m = self.member(st, c, R, r, res, q, ctx, 0, False)
+            if m is None:
+                m = self.sub(st, c, R, r, res, q)
             out.append(m)
         else:
             raise Unsup('wit:' + k)
@@ -1228,6 +1282,8 @@ class Gen:
         if vps:
             raise Unsup('disp-vp')
         abs_, i = C.abHead(ws, i)
+        if C.apHead(ws, i)[0]:
+            raise Unsup('disp-abp')
         if any(b[1] != 0 or b[4] != 1 or b[3][0] or b[3][1] >= M20 for b in abs_):
             raise Unsup('disp-abx')
         blk_rows = {}                   # block index -> per arm (row, start, end)
@@ -1292,9 +1348,11 @@ class Gen:
                 sel_rows[j] = self.row('E', (x, self.cell(((), j)), scope(q, q + 1, q)))
                 self.emit(q, kind=K.CONST, lv=1, r1=sel_rows[j], J=x, c=j, X=scope(q, q + 1, q))
             sj = C.condSt(mx, j, st.cd, st)
-            if (sj.n, sj.nr) != (st.n, st.nr):
-                # an earlier dispatch's arm's guarantees on this selector (`condSt`): no row holds them
-                raise Unsup('disp-cond')
+            # the arm's witnesses number the callee's guarantees after an earlier dispatch's arm's on this selector
+            # (`condSt`): no row holds the latter, so the arm is walked without them (a witness naming one fails)
+            cn, cnr = sj.n, sj.nr
+            if (cn, cnr) != (st.n, st.nr):
+                sj = st.copy()
             ga, gsl = self.ghosts(G, g, args)
             its = []
             wsj = Wits(ws)
@@ -1308,9 +1366,9 @@ class Gen:
                 d = bhi[1]
                 Qj = C.abArmR(j, blk)
                 w0 = ws[i] if i < len(ws) else None
-                if w0 is not None and w0[0] == 'run' and w0[1] >= st.nr and not w0[2]:
+                if w0 is not None and w0[0] == 'run' and w0[1] >= cnr and not w0[2]:
                     # the callee's guarantee run `z`, covering the arm's run by constant bounds
-                    z = w0[1] - st.nr
+                    z = w0[1] - cnr
                     gR = C.instR(ma + C.monos(st.env, rets), G.postR[z]) if z < len(G.postR) else None
                     if gR is None or gR[0] != Qj[0] or gR[1] != Qj[1] or gR[2][0] or gR[3][0] or \
                             gR[2][1] > 0 or gR[3][1] < Qj[3][1]:
@@ -1321,15 +1379,15 @@ class Gen:
                 serials = [w[1] if w[0] == 'ev' else None for w in ws[i + 1:i + 1 + Qj[3][1]]] \
                     if C.constR(Qj) else []
                 if w0 is not None and w0[0] == 'pts' and C.constR(Qj) and Qj[2][1] == 0 and serials and \
-                        all(u is not None and u >= st.n for u in serials):
+                        all(u is not None and u >= cn for u in serials):
                     npts = Qj[3][1]
                     msj0 = ma + C.monos(st.env, rets)
                     zs = []
                     for u in range(npts):
                         c = C.cshift(bq, bS * u)
                         z = next((z for z, cc in enumerate(G.post) if C.instC(msj0, cc) == c), None)
-                        if z is None or serials[u] is None or serials[u] < st.n:
-                            raise Unsup('disp-ab-pts', j, t, u, c, z, serials, st.n, ws[i:i + 1 + n])
+                        if z is None or serials[u] is None or serials[u] < cn:
+                            raise Unsup('disp-ab-pts', j, t, u, c, z, serials, cn, ws[i:i + 1 + n])
                         zs.append(z)
                     arm_pts.append((t, zs))
                     i += 1 + npts
@@ -2001,7 +2059,9 @@ def chunks_of(path, k, n):
     pack = os.path.basename(os.path.dirname(path))
     for m in re.findall(rf'^public import Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
         sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
-    cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
+    # in the body's order, whatever the order of the modules that define them
+    cs = sorted(re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec),
+                key=lambda c: int(c[0]))
     assert [c for _, _, c in cs] == body.group(1).split(', '), k
     assert int(cs[-1][1]) + 1 == n, k
     return [(f'core.{c}', int(lo), int(hi) - int(lo) + 1) for lo, hi, c in cs]
@@ -2143,6 +2203,14 @@ class Cert:
             return f'(HLoc.dispL ({t}))'
         return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
+    def fw(self):
+        """The wrapper `F` of the walk's statements (`F`), as a function."""
+        if self.chunks is None:
+            return 'id'
+        if self.disp:
+            return 'HLoc.dispL'
+        return f'(Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else 'id'
+
     def slice(self, pc):
         """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
         the body."""
@@ -2166,21 +2234,23 @@ class Cert:
         for j, pc in enumerate(self.ps):
             ds = []
             if j <= self.last:
-                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by decide +kernel)')
+                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by rw [← HLoc.itemsK.kc_eq]; decide +kernel)')
             if pc.i1 is not None:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 I1 = '[]' if j >= self.last else f'[{pc.next}]'
                 c1 = self.ps[j + 1]
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
-                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  {lp} (by decide +kernel)')
+                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n'
+                          f'  HLoc.pieceOk_take {self.fw()} ({lp} (by rw [← HLoc.pieceOkK.kc_eq]; decide +kernel))')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
-                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  {lw} (by decide +kernel)')
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n'
+                          f'  HLoc.walkOk_{"drop" if self.chunks is None else "app"} {self.fw()} ({lw} (by rw [← HLoc.walkOkK.kc_eq]; decide +kernel))')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
@@ -2190,9 +2260,15 @@ class Cert:
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
         # the body (its chunks joined by `Core.flatR`) by the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
         b0, P0 = 'core.body', 'rfl'
-        if self.loop:
+        if self.loop and fn == 'core':
+            # the loop's end from the loop table (`Res.endOfFn_at`), not from its tail on the body
+            out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true :=\n'
+                   f'  HLoc.preLoop_of_E (Res.endOfFn_at (j := idx% «{self.k}») (by rw [coreProgram_length]; decide)'
+                   f' (by kernel_rfl)) (by rw [← HLoc.preLoopE.kc_eq]; decide +kernel)']
+        elif self.loop:
+            B, P = (f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})') if self.disp else (b0, P0)
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
-                          f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
+                   f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {B}) {P}]; decide +kernel']
         else:
             if self.arm or (self.sel and not self.disp):
                 x = self.sel[1] if self.arm else self.sel[0]
@@ -2201,7 +2277,7 @@ class Cert:
                 B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
             else:
                 B, P = b0, P0
-            proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
+            proof = 'rw [← HLoc.preBodyF.kc_eq]; decide +kernel' if self.fused is None else f'exact {self.fused}'
             out = [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
                 f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
@@ -2253,6 +2329,8 @@ class Cert:
         start = ['HLoc.walkOk_drop0']
         if self.chunks is not None:
             start = [f'{self.sh}chunks']
+            if self.loop and self.disp:
+                start = ['HLoc.dispF_body'] + start
             if not self.loop:
                 start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_dispF' if self.disp else
                          'HLoc.bodyC_nil'] + start
@@ -2287,7 +2365,7 @@ class Function:
 
     def data(self):
         sig = (f'/-- `{self.k}`\'s signatures: its own, its callees\'. -/\nabbrev sigOf : FnId → HSig :=\n'
-               '  fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {}')
+               '  CoreMode.sigOfL core.id hcert.sig csigs')
         out = [namespace(f'{self.ns}.HeapLoc', [sig] + ([] if self.split else self.certs[0].data()))]
         if self.split:
             out += [namespace(c.ns, c.data()) for c in self.certs]
@@ -2317,7 +2395,7 @@ class Function:
                 out.append(namespace(self.ns, decls))
             else:
                 arms = ',\n    '.join(f'({c.ns}.tabs, {c.g.n})' for c in self.certs)
-                pre_all = f'theorem HeapLoc.preAll : HLoc.splitPreF core hcert {b0} [\n    {arms}] = true := by\n  decide +kernel'
+                pre_all = f'theorem HeapLoc.preAll : HLoc.splitPreF core hcert {b0} [\n    {arms}] = true := by\n  rw [← HLoc.splitPreF.kc_eq]; decide +kernel'
                 decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
                          f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.splitOkF_of_pre HeapLoc.preAll']
                 # the fused check first: the arms' `pre` read it
@@ -2349,7 +2427,7 @@ class Function:
                      f'  exact {chain}']
         else:
             c = self.certs[0]
-            nm = 'okLoop' if c.loop else 'okDisp' if self.disp else 'okBody'
+            nm = ('okLoopD' if self.disp else 'okLoop') if c.loop else 'okDisp' if self.disp else 'okBody'
             final = [f'/-- `{self.k}`\'s heap check. -/\ntheorem heap_okL : HLoc.{nm} HeapLoc.tabs pows HeapLoc.sigOf '
                      f'core hcert {c.g.n} HeapLoc.ends HeapLoc.items = true :=\n  HeapLoc.ok']
         return out + [namespace(self.ns, final)]
@@ -2492,15 +2570,26 @@ def sel_certs(k, sel, H0, rk):
     return out
 
 
+_RESULTS = []
+
+
+def results():
+    """The bodies with calls' and the loop helpers' results, `(R, loop)`, loaded once (before the workers fork)."""
+    if not _RESULTS:
+        import callc
+        import loopcc
+        _RESULTS.extend(((callc.results()[0], False), (loopcc.results()[0], True)))
+    return _RESULTS
+
+
 def functions(only=None):
     """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads: a body with calls, each arm
     of a split or (`sel`, `HLoc.okSel`) of a dispatch's selector, a loop helper (`arms` the arm's index, else `None`;
     `H` the reason the encoding does not cover the function, if one)."""
     import callc
-    import loopcc
-    for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
+    for R, loop in results():
         for k in sorted(R):
-            if only and k not in only or k in HEAPC:
+            if only and k not in only or in_heapc(k):
                 continue
             H = R[k]['cert']
             sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
@@ -2576,11 +2665,51 @@ def walk(H, sigOf, params, body):
     return g2
 
 
+class Text:
+    """A `Function`'s text, written in a worker process (`collect`): what `files_of` and `big` read of it."""
+
+    def __init__(self, f):
+        self.k, self.units, self.po, self.imports = f.k, f.units, f.po, f.imports
+        # in the order they are read (`pre` sets what `chain` reads)
+        self._data, self._checks, self._pre, self._chain = f.data(), f.checks(), f.pre(), f.chain()
+
+    def data(self):
+        return self._data
+
+    def checks(self):
+        return self._checks
+
+    def pre(self):
+        return self._pre
+
+    def chain(self):
+        return self._chain
+
+
 def collect(only=None):
-    """The functions every certificate of which the encoding covers, as `Function`s; the others' reasons."""
+    """The functions every certificate of which the encoding covers, as `Text`s; the others' reasons. Each function on
+    its own, in worker processes (`pmap.py`), the longest bodies first."""
+    from pmap import pmap
+    ks = {k for R, _ in results() for k in R if (not only or k in only) and not in_heapc(k)}
+    ks = sorted(ks, key=lambda k: -len(I.CORE[k][1]))
+    fns, why = [], {}
     import heap
-    import callc
     po = heap.pack_of()
+
+    def one(k):
+        FALLBACKS.clear()
+        fs, w = _collect({k}, po)
+        return [Text(f) for f in fs], w, list(FALLBACKS)
+    for fs, w, fb in pmap(one, ks):
+        fns += fs
+        why.update(w)
+        FALLBACKS.extend(fb)
+    return sorted(fns, key=lambda f: f.k), why
+
+
+def _collect(only, po):
+    """`collect`'s functions as `Function`s, in this process; `po`: `heap.pack_of()`."""
+    import callc
     gens = collections.defaultdict(list)
     why = {}
     sels = {}
@@ -2609,10 +2738,12 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
+        imports = {'Guest.CoreMode.HeapLocFast', genfiles.pack_module('CoreMode.Pows', pack),
                    f'Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
+        if loop:
+            imports.add('Guest.CoreMode.Fam.LoopIdx')
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []

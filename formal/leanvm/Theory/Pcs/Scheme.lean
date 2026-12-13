@@ -16,6 +16,8 @@ public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Data.Set.Card
 public import Mathlib.Data.Nat.Choose.Basic
+-- The fields' laws: `K` and `E` are finite fields, `E` a `K`-algebra.
+public import Common.FieldLaws
 
 /-!
 # The stacked polynomial commitment scheme
@@ -24,8 +26,8 @@ The prover commits one stack: a column `q : Column μ` of `2^μ` values in `K`, 
 multilinear on the cube. The verifier's programs (`Spec/Pcs/Whir.lean`) give the
 scheme's three phases:
 
-* **commit**, `commitStack μ R`: the stack's root, a level-0 word of `2^(μ − 6 + R)` columns of
-  `2^6` words each (`ShapeOK₀`);
+* **commit**, `commitStack μ R lanes`: the stack's root, a level-0 word of `2^(μ − 6 + R)`
+  columns of `2^6` words each (`ShapeOK₀`), of which a proof carries the last `lanes`;
 * **claims**, `StackClaim`s: a weight function `w` and a value `t`, which hold of a stack when the
   weight's values on the cube, paired with the stack, give the value (`StackClaim.Holds`);
 * **opening**, `verifyStackedOpening μ R claims`: at most `maxStackedClaims` claims, batched with
@@ -69,10 +71,11 @@ local history the specification walks (the contract is stated for each start his
 
 ## Completeness
 
-`StackedOpeningComplete`: for admissible sizes, a stack `q` and at most `maxStackedClaims` claims
+`StackedOpeningComplete`: for admissible sizes, a stack `q` that fits `lanes` (`StackFits`: its
+cells past `lanes` lanes are zero) and at most `maxStackedClaims` claims
 with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 (`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
-`Spec/Pcs/Prover/Whir.lean`) makes `commitStack μ R` followed by
+`Spec/Pcs/Prover/Whir.lean`) makes `commitStack μ R lanes` followed by
 `verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
 `Theory.Iop.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
 `verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
@@ -215,8 +218,8 @@ def ExtractsGood (ext : OpeningExtractor) (μ R A : ℕ) (claims : List StackCla
 
 /-- **The stacked opening is sound by list decoding**, at the level-0 agreement threshold
 `thr μ R`, with the list bound `listMax μ R` and the extractor `ext`: the commitment
-(`commitStack μ R`) binds the prover to the candidates of its word at the threshold, at most
-`listMax μ R` of them, and the opening (`verifyStackedOpening μ R claims`) of at most
+(`commitStack μ R lanes`) binds the prover to the candidates of its word at the threshold, at
+most `listMax μ R` of them, and the opening (`verifyStackedOpening μ R claims`) of at most
 `maxStackedClaims` claims (`StackClaim`) is round-by-round knowledge sound for them. -/
 structure StackedOpeningSoundWith (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor) : Prop where
   /-- Finitely many stacks are candidates of a word at the threshold. -/
@@ -265,6 +268,12 @@ def honestStackedProver (μ R : ℕ) (q : Column μ) (claims : List StackClaim) 
   Script.commitS (stackWordFast μ R q.values.toArray)
   openingByWeights μ R q.values.toArray claims
 
+/-- **The stack fits `lanes` lanes**: at most `2^6` of them, and its cells from
+`lanes · 2^(μ − 6)` on are zero, so the first `2^6 − lanes` words of every leaf of its word, the
+words a proof leaves out, are zero. -/
+def StackFits (μ lanes : ℕ) (q : Column μ) : Prop :=
+  lanes ≤ 2 ^ Pcs.laneBits ∧ ∀ x, lanes * 2 ^ (μ - Pcs.laneBits) ≤ x → q.values.getD x 0 = 0
+
 /-- **The honest root** of the stack `q`, as `commits` lists it: level 0's shape, `2^(μ−6+R)`
 leaves of `2^6` words, and the word `stackWordFast`. -/
 def honestRoot (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
@@ -272,17 +281,18 @@ def honestRoot (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
 
 /-- **The stacked opening is complete**: for admissible sizes `μ R`, a stack `q` and at most
 `maxStackedClaims` claims with multilinear weights that all hold of `q`, whatever the challenges,
-the honest prover makes the commitment (`commitStack μ R`) followed by the opening
-(`verifyStackedOpening μ R claims`) accept in the interactive run, every committed word well
-shaped; and the honest opening (`openingByWeights`) makes the opening accept after any history
-whose only commitment is the honest root (`honestRoot`), so that the opening can follow other
-phases. -/
+the honest prover makes the commitment (`commitStack μ R lanes`, for any `lanes` that `q` fits)
+followed by the opening (`verifyStackedOpening μ R claims`) accept in the interactive run, every
+committed word well shaped; and the honest opening (`openingByWeights`) makes the opening accept
+after any history whose only commitment is the honest root (`honestRoot`), so that the opening can
+follow other phases. -/
 def StackedOpeningComplete : Prop :=
   ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ) (claims : List StackClaim),
     claims.length ≤ maxStackedClaims → (∀ c ∈ claims, StackClaim.Holds μ c q) →
     (∀ c ∈ claims, IsMultilinearFn μ c.1) → ∀ chal : List Ev → E,
-    (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims).interact chal
-      (honestStackedProver μ R q claims) [] = some () ∧
+    (∀ lanes, StackFits μ lanes q →
+      (commitStack μ R lanes >>= fun _ ↦ verifyStackedOpening μ R claims).interact chal
+        (honestStackedProver μ R q claims) [] = some ()) ∧
     ∀ h : List Ev, commits h = [honestRoot μ R q] →
       (verifyStackedOpening μ R claims).interact chal
         (openingByWeights μ R q.values.toArray claims) h = some ()

@@ -8,8 +8,7 @@
 module
 
 public import Guest.Functions.ForwardEval.Eval
-import Guest.Value.KeccakLayout
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 
 /-!
 # Holding an evaluated body
@@ -22,8 +21,7 @@ import Guest.StmtsAppend
 
 namespace LeanVM.Guest.Functions.ForwardEval
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 
@@ -31,9 +29,10 @@ variable {rd : Reader} {S : List Atom} {w : Nat → E}
 
 /-! ## Side conditions -/
 
-/-- The atoms whose side condition is not automatic. -/
+/-- The atoms whose side condition is not automatic (a `KECCAK`'s is its relation). -/
 def needsSide : Atom → Bool
-  | .load .. | .assertEq .. | .assertInK .. | .assertNe .. | .rangeCheck .. | .frameAddr .. | .touch .. => true
+  | .load .. | .assertEq .. | .assertInK .. | .assertNe .. | .rangeCheck .. | .frameAddr .. | .touch ..
+  | .keccak .. => true
   | .mul d x y => !(decide (x.idx < d.idx) && decide (y.idx < d.idx))
   | _ => false
 
@@ -51,7 +50,8 @@ theorem atoms_holds {σ : Val} {atoms : List Atom} (hg : ∀ a ∈ atoms, Good r
       simp only [Side]
       rw [ite_pos' hns]
       trivial
-    | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch => simp [needsSide] at hns
+    | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch | keccak =>
+      simp [needsSide] at hns
     | _ => trivial
   · rcases hn a ha hns with h | h
     · exact h

@@ -3,6 +3,8 @@ module
 public import Guest.Cost.Decoder.CompiledEntry
 public import Cost.Size
 public import Guest.Cost.Lang
+import Cost.Rules.CoreData
+import Cost.Rules.CoreCall
 
 /-!
 # The decoder's program

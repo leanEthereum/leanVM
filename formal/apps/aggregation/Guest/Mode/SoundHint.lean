@@ -1,6 +1,14 @@
 module
 
-public import Guest.Mode.SoundOp
+import Guest.Mode.SoundOp
+public import Guest.Mode.Sem
+public import Isa.Execute.Hint
+public import Isa.Execute.CompleteHint
+import Guest.Mode.SoundStep
+import Isa.Execute.Op
+import Common.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 /-!
 # One hint of the walk is sound
 
@@ -13,6 +21,7 @@ namespace LeanVM.Guest.Mode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest Common.Parameters
 open LeanVM.Prover.Exec
+open Common
 
 @[expose] public section
 

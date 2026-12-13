@@ -7,7 +7,10 @@
 
 module
 
-public import Guest.CoreMode.HeapLocRows
+import Guest.CoreMode.HeapLocRows
+public import Guest.CoreMode.HeapLocItem
+public import Guest.CoreMode.HeapLocFrame
+import Mathlib.Tactic.Ring
 
 /-!
 # Signature cells at a site

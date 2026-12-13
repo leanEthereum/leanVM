@@ -7,15 +7,18 @@
 
 module
 
-public import Guest.Functions.Da.AtBase
-public import Guest.Functions.Da.PaddingComplete
+import Guest.Functions.Da.PaddingComplete
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«da_padding»
-import Guest.StmtsAppend
+import Guest.Data.ValNames.da_padding
+public import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.CoreData
+public import Guest.Memory.Alloc
+import Guest.Functions.Da.Interface
+import Guest.Memory.Uniform
 
 /-!
 # `da_padding`, placed
@@ -29,7 +32,7 @@ namespace LeanVM.Guest.Functions.Da
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open Common.Parameters
 open Common.Parameters (gen)
-open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (LowDef CompleteAtD Returns disj_nil)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

@@ -74,7 +74,7 @@ fn public_input(loop_steps: usize) -> [F128; 2] {
 pub(crate) struct Fixture {
     pub program: Program,
     pub public_input: [F128; 2],
-    pub proof: lean_vm_core::cpu::Proof,
+    pub proof: Vec<u8>,
     /// What verifying it leaves.
     pub summary: verifier::Summary,
     /// The public input as the verifiers take it, its 256 bits.

@@ -67,20 +67,22 @@ theorem zero_image_not_satisfied (S : List Skel) (hrows : ∀ op, Skel.count op 
   have h1 := congrArg (fun e : Option E ↦ e.map (·.limb 1)) this
   simp [badInput, PublicInput.word0, limb_zero] at h1
 
+/-- A lone `XOR` skeleton at `(g^5, 1)`. -/
+def loneSk : Skel :=
+  { pc := addressOfIndex 5, fp := 1,
+    ins := .xor (addressOfIndex 0) (addressOfIndex 0) (addressOfIndex 0) }
+
 /-- The state pair does not balance on its own: a single skeleton stepping from `(g^5, 1)` pushes
 a state nobody pulls. `skelWitness_satisfiedBy` takes the balance as a hypothesis, and the run's
 rotation with the boundary is what discharges it (`Completeness.Theorem`). -/
 theorem lone_skeleton_state_unbalanced :
-    ¬ (#[1, 1] :: ([(⟨addressOfIndex 5, 1, .xor (addressOfIndex 0) (addressOfIndex 0)
-        (addressOfIndex 0)⟩ : Skel)].map fun sk ↦
+    ¬ (#[1, 1] :: ([loneSk].map fun sk ↦
         #[(nextOf zeroImage sk).pc, (nextOf zeroImage sk).fp])).Perm
-      (#[jumpProg.pcFinal, 1] :: ([(⟨addressOfIndex 5, 1, .xor (addressOfIndex 0) (addressOfIndex 0)
-          (addressOfIndex 0)⟩ : Skel)].map
+      (#[jumpProg.pcFinal, 1] :: ([loneSk].map
         fun sk ↦ #[sk.pc, sk.fp])) := by
   intro h
   have hmem : (#[1, 1] : Array K) ∈ (#[jumpProg.pcFinal, 1] ::
-      ([(⟨addressOfIndex 5, 1, .xor (addressOfIndex 0) (addressOfIndex 0) (addressOfIndex 0)⟩ :
-          Skel)].map fun sk ↦ #[sk.pc, sk.fp])) :=
+      ([loneSk].map fun sk ↦ #[sk.pc, sk.fp])) :=
     h.mem_iff.mp List.mem_cons_self
   simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hmem
   have hfin : jumpProg.pcFinal = d₀ := by

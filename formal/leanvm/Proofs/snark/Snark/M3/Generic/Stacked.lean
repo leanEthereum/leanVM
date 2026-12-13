@@ -39,6 +39,26 @@ def stacked (derived : ClaimReduction (List W.V.Claim) (X × List C)) (close : C
     (liftY : Y → List StackClaim) (lift : C → StackClaim) : LinearSigmaIop Unit :=
   (((core W lay).comp derived).comp (close.frame (List C))).comp (stackBeside liftY lift)
 
+/-- **The stacked M3 returning the hook's extra**: `stacked`'s program, returning beside its stack
+claims the extra the bus's hook returned (`coreExtra`), for a check after the opening. -/
+def stackedExtra (derived : ClaimReduction (List W.V.Claim) (X × List C))
+    (close : ClaimReduction X Y) (liftY : Y → List StackClaim) (lift : C → StackClaim) :
+    ClaimReduction Unit (List StackClaim × W.Extra) where
+  prog _ := ((coreExtra W lay).prog ()).bind fun r ↦
+    (((derived.comp (close.frame (List C))).comp (stackBeside liftY lift)).prog r.1).bind
+      fun cs ↦ .ret (cs, r.2)
+  scalarOnly _ := ((coreExtra W lay).scalarOnly ()).bind fun r ↦
+    (((derived.comp (close.frame (List C))).comp (stackBeside liftY lift)).scalarOnly r.1).bind
+      fun _ ↦ .ret _
+
+/-- The stacked M3 returning the extra, its claims kept, is the stacked M3. -/
+theorem stackedExtra_fst (derived : ClaimReduction (List W.V.Claim) (X × List C))
+    (close : ClaimReduction X Y) (liftY : Y → List StackClaim) (lift : C → StackClaim) :
+    ((stackedExtra W lay derived close liftY lift).comp (ClaimReduction.pure Prod.fst)).prog () =
+      (stacked W lay derived close liftY lift).prog () := by
+  simp only [stackedExtra, stacked, ClaimReduction.comp, ClaimReduction.pure, ← coreExtra_fst,
+    VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.bind_ret]
+
 /-- **The stacked M3 is sound** in every context, from the stacks whose instance read holds to the
 stack claims: `core_sound`'s data with the derived columns' reduction's input relation `Mid` as
 the public phase's output, `derived` sound from `Mid` to `close`'s input relation read off the

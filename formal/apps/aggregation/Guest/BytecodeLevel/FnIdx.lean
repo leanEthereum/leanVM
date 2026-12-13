@@ -6,10 +6,12 @@
 
 module
 
-public import Guest.BytecodeLevel.Cells
-public import Guest.CoreData
-public import Guest.CoreIds
+import Guest.BytecodeLevel.Cells
+import Guest.CoreData
+import Guest.CoreIds
 import all Guest.Data.Functions
+public import Guest.BytecodeLevel.Defs
+import Guest.CheckSound
 
 namespace LeanVM.Guest.BytecodeLevel
 

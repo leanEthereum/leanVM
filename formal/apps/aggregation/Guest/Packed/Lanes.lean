@@ -6,7 +6,11 @@
 
 module
 
-public import Mathlib.Data.Nat.Bitwise
+public import Mathlib.Algebra.Group.Nat.Defs
+import Mathlib.Algebra.GroupWithZero.Nat
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Attr.Core
+import Mathlib.Tactic.Push
 
 /-!
 # Lane vectors

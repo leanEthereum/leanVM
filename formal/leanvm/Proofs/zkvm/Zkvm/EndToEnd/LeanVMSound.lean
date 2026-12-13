@@ -16,8 +16,9 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 The verifier is leanVM's (`crates/verifier`), its Fiat-Shamir sponge a duplex sponge over
 Keccak-f[1600] and its Merkle hash Keccak-256 (`verify`). That `verifier` is the Rust verifier is
-test evidence, not proof. Knowledge soundness and completeness are instances of the generic
-Fiat-Shamir theorems (`Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
+test evidence, not proof. Completeness is an instance of the generic Fiat-Shamir theorem
+(`Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`); knowledge soundness is the
+agreement-set extractor's (`Zkvm/EndToEnd/LeanVMSoundAS.lean`, `Zkvm/EndToEnd/LeanVMRpmAS.lean`).
 -/
 
 namespace LeanVM

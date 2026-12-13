@@ -1,6 +1,11 @@
 module
 
 public import Cost.Code.Basic
+import Cost.Repr
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Order.Basic
+import Batteries.Tactic.PermuteGoals
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Arrays at the heap pointer

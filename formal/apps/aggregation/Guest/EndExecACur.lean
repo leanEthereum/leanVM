@@ -8,11 +8,19 @@
 module
 
 public import Guest.EndExecAKeep
-public import Guest.EndExecJumpCells
-public import Guest.Bridge.StepOff
+import Guest.EndExecJumpCells
+import Guest.Bridge.StepOff
 public import Guest.Bridge.AllocCur
-public import Guest.Bridge.AllocChk.All
-public import Guest.Bridge.JumpCells.All
+import Guest.Bridge.AllocChk.All
+import Guest.Bridge.JumpCells.All
+import Guest.Bridge.ProgAl
+import Guest.Bridge.JumpCells
+import Guest.Bridge.FrameMap
+import Guest.Bridge.JumpCellsSound
+import Guest.Bridge.TrackHonest
+import Guest.Memory.GuestFresh
+import Guest.Bytecode
+import Clean.Air.Verifier
 
 /-!
 # The cursor along the run

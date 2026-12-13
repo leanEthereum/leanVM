@@ -237,20 +237,20 @@ theorem Argument.verified_replay (A : Argument) :
 /-- The verifier accepted the pair, and the extractor on the transcript `T` returns no witness of
 the relation. -/
 def Breaks {X : Type} {W : X → Type} (Relation : (x : X) → W x → Prop)
-    (extractor : StraightLineExtractor X W) (T : OracleQueryLog) (r : (X × Proof) × Bool) : Prop :=
+    (extractor : StraightLineExtractorVcv X W) (T : OracleQueryLog) (r : (X × Proof) × Bool) : Prop :=
   r.2 = true ∧ ¬ ∃ w, extractor r.1.1 T r.1.2 = some w ∧ Relation r.1.1 w
 
 open Classical in
 /-- **The first break**: the first pair of `rs` that `Breaks` on `T`, or `d` if there is none. -/
 noncomputable def firstBreak {X : Type} {W : X → Type} (Relation : (x : X) → W x → Prop)
-    (extractor : StraightLineExtractor X W) (d : X × Proof) (rs : List ((X × Proof) × Bool))
+    (extractor : StraightLineExtractorVcv X W) (d : X × Proof) (rs : List ((X × Proof) × Bool))
     (T : OracleQueryLog) : X × Proof :=
   match rs.find? fun r ↦ decide (Breaks Relation extractor T r) with
   | some r => r.1
   | none => d
 
 theorem firstBreak_spec {X : Type} {W : X → Type} {Relation : (x : X) → W x → Prop}
-    {extractor : StraightLineExtractor X W} (d : X × Proof) {rs : List ((X × Proof) × Bool)}
+    {extractor : StraightLineExtractorVcv X W} (d : X × Proof) {rs : List ((X × Proof) × Bool)}
     {T : OracleQueryLog} (h : ∃ r ∈ rs, Breaks Relation extractor T r) :
     ∃ r ∈ rs, Breaks Relation extractor T r ∧ firstBreak Relation extractor d rs T = r.1 := by
   classical
@@ -272,8 +272,8 @@ variable (A : Argument)
 /-- **Batch knowledge soundness from knowledge soundness**, at the same bound, for any extractor:
 see the module docstring. -/
 theorem batchKnowledgeSound_of_knowledgeSound {W : A.Statement → Type}
-    {Relation : (x : A.Statement) → W x → Prop} {extractor : StraightLineExtractor A.Statement W}
-    {bound : ℕ → ENNReal} (h : A.KnowledgeSound Relation extractor bound) :
+    {Relation : (x : A.Statement) → W x → Prop} {extractor : StraightLineExtractorVcv A.Statement W}
+    {bound : ℕ → ENNReal} (h : A.KnowledgeSoundVcv Relation extractor bound) :
     A.BatchKnowledgeSound Relation extractor bound := by
   classical
   intro B Q hQ
@@ -284,27 +284,27 @@ theorem batchKnowledgeSound_of_knowledgeSound {W : A.Statement → Type}
   obtain ⟨x₀⟩ := hX
   let M := (simulateQ loggedOracles (A.batchRun B)).run []
   let pick : List ((A.Statement × Proof) × Bool) × OracleQueryLog → A.Statement × Proof :=
-    fun p ↦ firstBreak Relation extractor (x₀, ⟨[], []⟩) p.1 p.2
-  let adv : Adversary A.Statement := (pick <$> M : OracleComp RandomPermutationOracles _)
+    fun p ↦ firstBreak Relation extractor (x₀, []) p.1 p.2
+  let adv : AdversaryVcv A.Statement := (pick <$> M : OracleComp RandomPermutationOracles _)
   refine le_trans ?_ (h adv Q (Common.isWeightBound_map _ (queryCostAtMost_logged hQ [])))
   have hb : A.batchKnowledgeExperiment B =
       (simulateQ lazyRandomPermutationOracles M).run [] >>= fun q ↦
-        pure (q.1.1.map fun r ↦ (⟨r.1.1, r.1.2, r.2, q.1.2⟩ : Outcome A.Statement)) := by
+        pure (q.1.1.map fun r ↦ (⟨r.1.1, r.1.2, r.2, q.1.2⟩ : OutcomeVcv A.Statement)) := by
     change runWithRandomPermutation (M >>= fun p ↦ pure (p.1.map fun r ↦
-      (⟨r.1.1, r.1.2, r.2, p.2⟩ : Outcome A.Statement))) = _
+      (⟨r.1.1, r.1.2, r.2, p.2⟩ : OutcomeVcv A.Statement))) = _
     simp [runWithRandomPermutation, StateT.run'_eq]
   have hadv : (simulateQ loggedOracles adv).run [] = (fun r ↦ (pick r, r.2)) <$> M := by
     simp only [adv, simulateQ_map, StateT.run_map]
     rw [logged_logged, Functor.map_map]
-  have hs : A.knowledgeExperiment adv =
+  have hs : A.knowledgeExperimentVcv adv =
       (simulateQ lazyRandomPermutationOracles M).run [] >>= fun q ↦
         (fun v : Bool × PermutationEdges KeccakState ↦
-            (⟨(pick q.1).1, (pick q.1).2, v.1, q.1.2⟩ : Outcome A.Statement)) <$>
+            (⟨(pick q.1).1, (pick q.1).2, v.1, q.1.2⟩ : OutcomeVcv A.Statement)) <$>
           (simulateQ lazyRandomPermutationOracles
             (A.verifier queryPermutation (pick q.1).1 (pick q.1).2)).run q.2 := by
     change runWithRandomPermutation ((simulateQ loggedOracles adv).run [] >>= fun p ↦
       A.verifier queryPermutation p.1.1 p.1.2 >>= fun acc ↦
-        pure (⟨p.1.1, p.1.2, acc, p.2⟩ : Outcome A.Statement)) = _
+        pure (⟨p.1.1, p.1.2, acc, p.2⟩ : OutcomeVcv A.Statement)) = _
     rw [hadv]
     simp [runWithRandomPermutation, StateT.run'_eq]
   rw [hb, hs]
@@ -318,7 +318,7 @@ theorem batchKnowledgeSound_of_knowledgeSound {W : A.Statement → Type}
     obtain ⟨o, ho, hacc, hw⟩ := hbad
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp ho
     exact ⟨r, hr, hacc, hw⟩
-  obtain ⟨r, hr, ⟨hacc, hw⟩, hpick⟩ := firstBreak_spec (x₀, ⟨[], []⟩) hbreak
+  obtain ⟨r, hr, ⟨hacc, hw⟩, hpick⟩ := firstBreak_spec (x₀, []) hbreak
   have hu : (rs, E) ∈ support ((simulateQ lazyRandomPermutationOracles (A.batchRun B)).run []) := by
     rw [← lazy_logged (A.batchRun B) [] [], support_map]
     exact ⟨_, hq, rfl⟩
@@ -354,14 +354,14 @@ theorem queryCostAtMost_verifier (hσ : A.seeding.Valid) {height n bits : ℕ}
     QueryCostAtMost (A.verifier queryPermutation x proof) permutationCallCost
       (fsVerifierCalls n * 2 ^ 30) := by
   rw [A.verifier_queryPermutation]
-  refine queryCostAtMost_simulateQ _ Rpm.hashBlocks _ (fun t ↦ ?_)
+  refine queryCostAtMost_simulateQ _ RpmVcv.hashBlocks _ (fun t ↦ ?_)
     (A.isWeightBound_verifierCalls hσ hres (x, proof))
   rcases t with d | s
   · have := Common.isWeightBound_absorbWith (Q' := 0)
       (g := fun s : KeccakState ↦ (pure #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2,
         Keccak.lane s 3] : OracleComp RandomPermutationOracles Digest256))
       (fun _ ↦ Common.isWeightBound_pure _ _ _) (d.length / rate) (Vector.replicate 25 0) d
-    simpa [Rpm.hashBlocks, keccakCallsOverQueryPermutation, Common.KeccakHash.keccak256With, rate] using this
+    simpa [RpmVcv.hashBlocks, keccakCallsOverQueryPermutation, Common.KeccakHash.keccak256With, rate] using this
   · exact Common.isWeightBound_query permutationCallCost (.inr (.forward s))
 
 /-- **The calls of a batch adversary with its verifications**: its own `Q`, and the verifier's
@@ -381,7 +381,7 @@ theorem queryCostAtMost_batchRun (hσ : A.seeding.Valid) {height n bits : ℕ}
 /-- **The batch bound at the adversary's own calls and the number of pairs**: for an adversary of
 `Q` calls of its own and at most `k` pairs, the bound at `Q + k · fsVerifierCalls n · 2^30`. -/
 theorem BatchKnowledgeSound.le_of_pairs {W : A.Statement → Type}
-    {Relation : (x : A.Statement) → W x → Prop} {extractor : StraightLineExtractor A.Statement W}
+    {Relation : (x : A.Statement) → W x → Prop} {extractor : StraightLineExtractorVcv A.Statement W}
     {bound : ℕ → ENNReal} (h : A.BatchKnowledgeSound Relation extractor bound)
     (hσ : A.seeding.Valid) {height n bits : ℕ} (hres : ∀ x, Resources (A.program x) height n bits)
     (adversary : OracleComp RandomPermutationOracles (List (A.Statement × Proof))) {Q k : ℕ}

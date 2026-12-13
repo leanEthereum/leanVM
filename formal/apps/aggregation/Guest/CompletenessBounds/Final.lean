@@ -7,14 +7,13 @@
 module
 
 public import Guest.CoreRef
-public import Guest.EndComplete
-public import Guest.Functions.Main.KidsT
-public import Guest.CompletenessBounds.Static
 public import Guest.CompletenessBounds.MainCount
-public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.CompletenessBounds.Instrs
-public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
+public import Guest.Functions.Main.MainWords
+public import Guest.Functions.Main.MainGoalsDvT
+import Guest.Functions.Main.MainGoalsG
+import Guest.Facts.SubMultiset
 
 /-!
 # `main`'s budget
@@ -29,7 +28,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Node LeanVM.Protocol Common
 open LeanVM.Guest.End (Budget work bytecode)
@@ -50,8 +49,8 @@ def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ →
 children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
 theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 := by
-  have hx := hl.signatureClaimsHeld.2.2.1.length_le
-  have hs := hl.signatureClaimsHeld.2.2.2.length_le
+  have hx := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.1).length_le
+  have hs := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2).length_le
   have hc := hl.coverageSlotsBelow2Pow23
   have hx' := List.sum_le_sum (l := w.children)
     (f := fun ch ↦ ch.statement.claims.xmss.length)

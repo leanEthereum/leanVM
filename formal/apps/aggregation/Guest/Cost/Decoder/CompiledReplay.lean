@@ -1,6 +1,10 @@
 module
 
 public import Guest.Cost.Decoder.CompiledTables
+import Zkvm.Cost.Extractor.Rewrites
+import Cost.Compiler
+import Guest.Cost.Decoder.CompiledLog
+import Guest.Cost.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: the replay

@@ -9,11 +9,13 @@ module
 public import Security.Snark
 public import Theory.Snark.Compiler.Snark
 public import Snark.Compiler.Sound
+public import Snark.Compiler.FailsMore
 
 /-!
 # The compiler's programs
 
-* `compile_eq`, `SnarkPiop.program_eq_bind`: the compiled IOP is the run up to the opening, then the opening; the SNARK's program is the announcement, then the compiled IOP, then acceptance.
+* `compile_eq`, `compileChecked_eq`, `SnarkPiop.program_eq_bind`: the compiled IOP is the run up to the opening, then the opening (then the check); the SNARK's program is the announcement, then the compiled IOP with the check after the opening, then acceptance.
+* `SnarkPiop.program0`, `SnarkPiop.program_failsMore`: the SNARK's program without the check, the announcement then the compiled IOP of the linear Σ-IOP (`SnarkPiop.lsi`), and the program fails more than it where the check fails or returns.
 * `retSplit_bind_none`: a sequence has not returned where its first part has not.
 * `Spec.restrictStart`: a specification from no invalid state, its invalid state kept to runs whose start history satisfies a predicate, so that where the program returns in an invalid state the history is such a start followed by a whole run of the program.
 -/
@@ -41,8 +43,18 @@ theorem retSplit_bind_none {p : VerifierProgram α} {f : α → VerifierProgram 
     cases hs
 
 /-- The compiled IOP as a `bind`. -/
-theorem compile_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
-    compile C P μ R = (openingClaims C P μ R).bind fun claims ↦ C.opening μ R claims := rfl
+theorem compile_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R lanes : ℕ) :
+    compile C P μ R lanes = (openingClaims C P μ R lanes).bind fun claims ↦ C.opening μ R claims :=
+  rfl
+
+/-- The compiled IOP with a check after the opening as a chain of `bind`s. -/
+theorem compileChecked_eq {D : Type} (C : PolyCommitment)
+    (P : ClaimReduction Unit (List StackClaim × D)) (check : D → VerifierProgram Unit)
+    (μ R lanes : ℕ) :
+    compileChecked C P check μ R lanes = (C.commit μ R lanes).bind fun _ ↦
+      (oodSample C.oodGrind μ).bind fun ood ↦ (P.prog ()).bind fun r ↦
+        (C.opening μ R (r.1 ++ [ood])).bind fun _ ↦ check r.2 :=
+  rfl
 
 /-! ## Restricting the start -/
 
@@ -107,7 +119,22 @@ variable (S : SnarkPiop)
 /-- The program as a chain of `bind`s. -/
 theorem program_eq_bind (C : PolyCommitment) (x : S.Statement) :
     S.program C x = (S.announce x).bind fun a ↦
-      (compile C (S.reduction x a) (S.stackLog x a) (S.rate x a)).bind fun _ ↦ .ret true := rfl
+      (compileChecked C (S.reduction x a) (S.check x a) (S.stackLog x a) (S.rate x a)
+        (S.lanes x a)).bind fun _ ↦ .ret true := rfl
+
+/-- **The program without the check**: the announcement, then the compiled IOP of the linear
+Σ-IOP, then acceptance. -/
+def program0 (C : PolyCommitment) (x : S.Statement) : VerifierProgram Bool :=
+  (S.announce x).bind fun a ↦
+    (compile C (S.lsi x a) (S.stackLog x a) (S.rate x a) (S.lanes x a)).bind fun _ ↦ .ret true
+
+/-- **The program fails more than the program without the check**, where the check fails or
+returns. -/
+theorem program_failsMore (C : PolyCommitment)
+    (hc : ∀ x a d, S.check x a d = .ret () ∨ S.check x a d = .fail) (x : S.Statement) :
+    FailsMore (S.program C x) (S.program0 C x) :=
+  FailsMore.bind_right (fun a ↦ (compileChecked_failsMore C (S.reduction x a) (hc x a) _ _ _).map
+    fun _ ↦ true) _
 
 end SnarkPiop
 

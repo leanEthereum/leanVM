@@ -12,6 +12,9 @@ reaches the guest's data, as `Guest/ViewFirewall.lean` does. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus,
+    `Common.Field, `Common.FieldBits, `Common.MulN, `Common.MulNBits, `Common.MulNPoly, `Common.PowN,
+    `Common.GetElemDecide, `Common.KeccakLanes]
   let forbidden := [`Guest.Bridge.Prefix, `Guest.Bridge.Cells, `Guest.Bridge.Track,
     `Guest.Bridge.RefTrace,
     `Guest.Bridge.RefHonest, `Guest.Bridge.TrackHonest, `Guest.Mode,
@@ -24,8 +27,7 @@ open Lean Elab Command in
     `Security.Snark, `Security.CostMachine, `Cost, `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
     `Theory.Snark.Theorems, `Theory.Zkvm.Corollaries, `Theory.Pcs.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (m == `Common.Field ||
-      m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes))) ||
+    (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`Spec.Snark.Prover).isPrefixOf m && m != `Spec.Isa.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \

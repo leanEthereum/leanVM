@@ -7,8 +7,9 @@
 
 module
 
-public import Guest.Functions.Digest.Loops
+import Guest.Functions.Digest.Loops
 import Guest.Value.FieldBits
+public import Guest.Functions.Digest.LoopsDefs
 
 /-!
 # Loops, completely
@@ -21,9 +22,8 @@ import Guest.Value.FieldBits
 
 namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters
 
 @[expose] public section

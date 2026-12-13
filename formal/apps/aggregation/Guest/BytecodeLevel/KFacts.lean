@@ -7,13 +7,16 @@
 
 module
 
-public import Guest.BytecodeLevel.Cells
-public import Guest.BytecodeLevel.KRetemp
-public import Guest.BytecodeLevel.ArmsFresh
-public import Guest.BytecodeLevel.RunsFit
-public import Guest.BytecodeLevel.ShareOk
-public import Guest.BytecodeLevel.Sound
+import Guest.BytecodeLevel.Cells
+import Guest.BytecodeLevel.KRetemp
+import Guest.BytecodeLevel.ArmsFresh
+import Guest.BytecodeLevel.RunsFit
+import Guest.BytecodeLevel.ShareOk
 public import Guest.EndComplete
+public import Guest.BytecodeLevel.ShareFacts
+public import Guest.BytecodeLevel.Defs
+import Guest.BytecodeLevel.Static
+import Clean.Circuit.Basic
 
 /-!
 # Frame runs in the cells
@@ -30,7 +33,7 @@ cell, no temporary's being there and the runs' candidates agreeing (`run_kfact`)
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 

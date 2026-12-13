@@ -2,20 +2,22 @@ module
 
 public import Cost.Price.Kit
 public import Zkvm.Cost.Lang
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Price models of the extractor's assembly: the kit
 
-What the models of `extractF`'s other parts (`Price/Extractor/Asm*.lean`: Keccak-f, the sponge
+What the models of `extractFDL`'s other parts (`Price/Extractor/Asm*.lean`: Keccak-f, the sponge
 and the seed, the paths, the words, the run, the top level) add to `Kit.lean`:
 
 * the dictionary's read and write at a key of at most `28` limbs (`dget`, `dset`, `dictGet_le`):
-  every key `extractF` builds is below `2^1792` (a packed state has `25` limbs, a tag a byte);
+  every key `extractFDL` builds is below `2^1792` (a packed state has `25` limbs, a tag a byte);
 * a primitive on numbers below `2^128` (`num`: counts, indices, lengths, at most `6` limb
   operations), `2^k` as a shift (`pow2`);
 * `K`'s power by a counter (`kpow`), a list's entry by a walk (`nth`), a match (`opt`);
 * the prices taken from elsewhere (`g*`: the transcript's keys, the layout, the levels): each a
-  cap, constant over every argument `extractF` passes, that the assembly proves
+  cap, constant over every argument `extractFDL` passes, that the assembly proves
   of the real price.
 -/
 
@@ -81,7 +83,7 @@ theorem nth_eq (i : ℕ) : nth i = (i + 1) * step + stop := by
 
 /-! ## Prices taken as caps
 
-Each is the price of a function `extractF` calls on a fixed shape, which its own link prices:
+Each is the price of a function `extractFDL` calls on a fixed shape, which its own link prices:
 the assembly proves the function's price below the cap. -/
 
 /-- `fwdD d x`: a packed key, a read, an unpacked state. -/
@@ -90,16 +92,14 @@ def gFwd : ℕ := 2 ^ 15
 def gPack : ℕ := 2 ^ 13
 /-- `unpackState`. -/
 def gUnpack : ℕ := 2 ^ 15
-/-- `capKey`. -/
-def gCapKey : ℕ := 2 ^ 14
-/-- `tagKey t k`, on every key `extractF` builds. -/
+/-- `tagKey t k`, on every key `extractFDL` builds. -/
 def gTagKey : ℕ := 2 ^ 8
 /-- `digestKey`. -/
 def gDigestKey : ℕ := 2 ^ 12
 /-- `prog.instructions i`. -/
 def gInstr : ℕ := 2 ^ 8
 /-- `instructionSlots`. -/
-def gSlots : ℕ := 2 ^ 13
+def gSlots : ℕ := 2 ^ 14
 /-- `versionTag`. -/
 def gVersion : ℕ := 2 ^ 15
 /-- `lvC μ R i`, the fold table's literal rebuilt (`lvC_price_le`). -/

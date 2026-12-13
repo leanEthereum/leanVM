@@ -7,9 +7,15 @@
 
 module
 
-public import Guest.Functions.Tables.VerifyTables.Shared
-public import Guest.Functions.Selectors.ColumnSelector
-public import Guest.Functions.Selectors.BlockSelectorTab
+import Guest.Functions.Selectors.ColumnSelector
+import Guest.Functions.Selectors.BlockSelectorTab
+public import Guest.Functions.Selectors.InterfaceP
+public import Guest.Functions.Tables.Base
+public import Guest.Functions.Tables.VerifyTables.Base
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Guest.Functions.Tables.VerifyTables.SharedT
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # A block's selector

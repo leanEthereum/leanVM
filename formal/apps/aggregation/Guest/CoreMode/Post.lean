@@ -8,8 +8,10 @@
 module
 
 public import Guest.CoreMode.HeapSound
-public import Guest.Bridge.Track
+import Guest.Bridge.Track
 public import Guest.CoreLemmas
+import Mathlib.Tactic.Ring
+import Common.FieldLaws
 
 /-!
 # The heap guarantees at a return

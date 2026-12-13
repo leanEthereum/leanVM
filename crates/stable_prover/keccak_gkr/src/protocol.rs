@@ -20,14 +20,13 @@ pub struct Claim {
     pub weights: Vec<F128>,
 }
 
-/// The first claim's weights: on the outputs at the caller's `instance` point, a random combination
-/// of the lanes as words, bit `z` of a word weighing `x^z`, at a random segment.
-pub fn first_claim(instance: &[F128], segment: &[F128], r_lane: &[F128]) -> Claim {
-    let lanes = eq_table(r_lane);
+/// The first claim: on the outputs at the caller's `instance` point, with the caller's position `weights`, at a random
+/// segment.
+pub fn first_claim(instance: &[F128], segment: &[F128], weights: Vec<F128>) -> Claim {
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
         point: [&instance[4..], segment].concat(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+        weights,
     }
 }
 

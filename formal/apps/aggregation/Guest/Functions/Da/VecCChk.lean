@@ -7,11 +7,11 @@
 
 module
 
-public import Guest.Functions.Da.VecFnChk
 public import Guest.Functions.Terminal.KidsDep
 import Guest.ValRef
-import Guest.Data.ValNames.«da_vector»
+import Guest.Data.ValNames.da_vector
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.VecFn
 
 namespace LeanVM.Guest.Functions.Da
 

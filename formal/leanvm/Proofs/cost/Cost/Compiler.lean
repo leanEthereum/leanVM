@@ -40,8 +40,9 @@ captured by a closure.
 
 Around it: `ram_measure` (a recursion's measure), `ram_rewrite` (a definition compiled through an
 equal form), `ram_enc` (a type encoded by its constructors), `ram_literal` (a constant compiled as
-a literal), `ram_rule` (a constant translated by a given rule), `ram_given` (a function compiled by
-hand). Nothing here is trusted: the kernel checks
+a literal), `ram_rule` (a constant translated by a given rule), `ram_outline` (a small definition
+compiled to a function of its own), `ram_given` (a function compiled by hand). Nothing here is
+trusted: the kernel checks
 every proof the compiler builds.
 -/
 
@@ -124,6 +125,13 @@ syntax (name := ramMeasure) "ram_measure " ident " := " term : command
     Term.synthesizeSyntheticMVarsNoPostponing
     let m ← instantiateMVars m
     modifyEnv (measureExt.addEntry · (f, m))
+
+/-- `ram_outline f…`: compile each definition `f` to a function of its own, however small its body,
+so that a price can cite it. -/
+elab "ram_outline " fs:ident+ : command => Command.liftTermElabM do
+  for f in fs do
+    let f ← realizeGlobalConstNoOverloadWithInfo f
+    modifyEnv (outlineExt.addEntry · f)
 
 /-- `ram_rule f rule`: translate an application of the constant `f` by `rule` (a `Rule`), tried
 after the compiler's own rules. -/

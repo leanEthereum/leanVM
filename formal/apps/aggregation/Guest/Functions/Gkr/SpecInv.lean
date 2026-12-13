@@ -7,13 +7,16 @@
 
 module
 
-public import Guest.Functions.Gkr.Spec
+import Guest.Functions.Gkr.Spec
 public import Guest.Functions.Tables.RunF
+public import Guest.Functions.Sumcheck.MeaningP
+import Guest.Functions.Common.Run
 
 /-!
 # The GKR walk, read back
 
-An accepting run from a carried sponge is the carried run (`RunsTo.toT`), which is deterministic:
+An accepting run from a carried sponge is the carried run (`RunsTo.toT`, to a sponge of the same
+capacity and queue), which is deterministic:
 the reads, samples, `require`s, the equality-mode sumcheck (`gkrRun`) and a step of the walk read
 back from it (`runT_readN_some`, `runT_sumcheck5_some`, `gkrStep_invT`).
 
@@ -35,13 +38,15 @@ open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protoc
 
 /-! ## Runs as carried runs -/
 
-/-- **An accepting run is the carried run**, on any rest of the stream. -/
+/-- **An accepting run is the carried run**, on any rest of the stream, to a sponge of the same
+capacity and queue. -/
 theorem RunsTo.toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) (rest : List E) :
-    runT p ⟨s, none, xs ++ rest, [], []⟩ = some (a, ⟨s', none, rest, [], []⟩) := by
-  obtain ⟨sp', hc', he⟩ := h sp hc rest [] []
-  obtain ⟨e1, e2⟩ := eq_fsOfT (g := none) hc'
-  rw [runT_of_runId p ⟨s, none, xs ++ rest, [], []⟩ sp hc a _ he, ← e1, ← e2]
+    (h : RunsTo p s xs a s') (rest : List E) :
+    ∃ s'', s''.Sim s' ∧ runT p ⟨s, none, xs ++ rest, [], []⟩ = some (a, ⟨s'', none, rest, [], []⟩) := by
+  obtain ⟨sp', hc', he⟩ := h ⟨s.state, s.pend, none⟩ ⟨rfl, rfl, rfl⟩ rest [] []
+  obtain ⟨s'', hr, hT⟩ := runT_of_runId p ⟨s, none, xs ++ rest, [], []⟩ _ ⟨rfl, rfl, rfl⟩ a _ he
+  rw [hc'.2.2] at hr hT
+  exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
 
 /-! ## The carried run, read back -/
 
@@ -59,7 +64,7 @@ theorem runT_pure_some {α : Type} {a b : α} {st st' : TSt}
   simp only [runT, Option.some.injEq, Prod.mk.injEq] at h
   exact ⟨h.1.symm, h.2.symm⟩
 
-theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
+theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
     {x : E} {st' : TSt} (h : runT VerifierProgram.readScalar ⟨s, none, zs, os, R⟩ = some (x, st')) :
     ∃ zs', zs = x :: zs' ∧ st' = ⟨s.absorb x dsObserve, none, zs', os, R⟩ := by
   cases zs with
@@ -69,14 +74,14 @@ theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : L
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨zs', rfl, rfl⟩
 
-theorem runT_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
+theorem runT_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
     runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ =
       some (s.squeeze.1, ⟨s.squeeze.2, none, zs, os, R⟩) :=
   rfl
 
 /-- `n` reads take the next `n` words, absorbed. -/
 theorem runT_readN_some : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (st' : TSt),
     runT (VerifierProgram.readScalars n) ⟨s, none, zs, os, R⟩ = some (xs, st') →
       ∃ rest, xs.length = n ∧ zs = xs ++ rest ∧ st' = ⟨s.absorbAll xs dsObserve, none, rest, os, R⟩
   | 0, s, zs, os, R, xs, st', h => by
@@ -93,7 +98,7 @@ theorem runT_readN_some : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List 
 
 /-- `n` samples squeeze `n` challenges. -/
 theorem runT_sampleN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ)),
+    (R : List (Digest256 × ℕ × ℕ × ℕ)),
     runT (VerifierProgram.sampleChallenges n) ⟨s, none, zs, os, R⟩ = some ((s.squeezeN n).1,
       ⟨(s.squeezeN n).2, none, zs, os, R⟩)
   | 0, s, zs, os, R => rfl
@@ -115,7 +120,7 @@ theorem runT_require_some {c : Prop} [Decidable c] {st st' : TSt} {u : Unit}
 /-- **The equality-mode sumcheck of five coefficients, read back**: its rounds' four words each,
 and `gkrRun` of them. -/
 theorem runT_sumcheck5_some : ∀ (es : List E) (claim : E) (s : Fs) (zs : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (r : List E × E) (st' : TSt),
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) (r : List E × E) (st' : TSt),
     runT (sumcheck claim 5 (es.map some)) ⟨s, none, zs, os, R⟩ = some (r, st') →
       ∃ (cs : List (List E)) (rest : List E), cs.length = es.length ∧ (∀ c ∈ cs, c.length = 4) ∧
         zs = cs.flatten ++ rest ∧

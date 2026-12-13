@@ -53,6 +53,7 @@ aggregation = { path = "crates/aggregation" }
 libc = "0.2"
 rand = "0.9"
 sha3 = "0.11"
+tikv-jemalloc-sys = "0.7"
 tikv-jemallocator = "0.7"
 tracing = "0.1.26"
 tracing-forest = { version = "0.3.0", features = ["ansi", "smallvec"] }

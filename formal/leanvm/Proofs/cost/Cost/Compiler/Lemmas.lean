@@ -1,10 +1,13 @@
 module
 
-public import Cost.Rules.Data
-public import Cost.Rules.Nat
-public import Cost.Rules.Words
-public import Cost.Rules.Arrays
-public import Cost.Rules.CoreDict
+-- The rules the proofs `ram_compile` builds name: its users import them through here.
+public import Cost.Rules.Data  -- shake: keep
+public import Cost.Rules.Nat  -- shake: keep
+public import Cost.Rules.Words  -- shake: keep
+public import Cost.Rules.Arrays  -- shake: keep
+public import Cost.Rules.CoreDict  -- shake: keep
+public import Cost.Rules.CoreData  -- shake: keep
+public import Cost.Rules.CoreCall  -- shake: keep
 
 /-!
 # The compiler's lemmas

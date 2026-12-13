@@ -6,9 +6,8 @@
 
 module
 
-public import Guest.Functions.Main.CompleteP
-public import Guest.Functions.Main.RelAtInE
 public import Guest.Exact.Free
+public import Guest.Memory.Uniform
 
 /-!
 # Callees whose every valid tree satisfies `Q`

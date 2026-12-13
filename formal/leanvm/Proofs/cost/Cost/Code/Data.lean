@@ -2,7 +2,7 @@ module
 
 public import Cost.Compile
 public import Cost.Steps
-public import Cost.Repr
+import Cost.Repr
 public import Cost.Code.Basic
 
 /-!

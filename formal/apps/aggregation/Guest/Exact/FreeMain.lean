@@ -8,7 +8,6 @@ module
 
 public import Guest.Exact.Free
 public import Guest.CoreRef
-public import Guest.CoreIds
 public import Guest.Data.NameStrings
 
 /-!

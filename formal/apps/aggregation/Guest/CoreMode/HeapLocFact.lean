@@ -8,6 +8,9 @@
 module
 
 public import Guest.CoreMode.HeapLocRows
+import Common.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Facts

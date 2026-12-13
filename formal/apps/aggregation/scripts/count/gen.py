@@ -58,9 +58,12 @@ def static_names():
 
 
 def ratiov_roots():
-    """The functions `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
-    name)`."""
-    return [(N, n) for n, N in vscount.ordered('RATIOV')]
+    """The subtrees `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
+    names)`: the functions of one Lean name are the roots of one subtree."""
+    out = {}
+    for n, N in vscount.ordered('RATIOV'):
+        out.setdefault(N, []).append(n)
+    return list(out.items())
 
 
 def fam_roots(g):
@@ -85,7 +88,7 @@ class G:
         assert len(js) == 1, 'one function counts its arms separately, not %s' % js
         self.xj = js[0] - 1  # its core index
         self.xn = self.fns[self.xj]['name']
-        self.C = [self.arm_max(k) for k in range(6)]
+        self.C = [self.arm_max(k) for k in range(len(OPS))]
         lean = open(os.path.join(self.D, 'CplArms.lean'), encoding='utf-8').read()
         m = re.search(r'def armMax : List ℕ := \[([\d, ]*)\]', lean)
         assert m and [int(x) for x in m.group(1).split(',')] == self.C, \
@@ -166,7 +169,9 @@ class G:
             om = self.omega_cnt(k)
             cert = checker.gen(self.fns, om, only=S)[1]
             miss = sorted(S - set(cert))
-            assert not miss, '%s: closure functions not certified: %s' % (lop, miss)
+            if miss:
+                genfiles.keep_going('count: %s: closure functions not certified: %s' % (lop, miss))
+                S = S - set(miss)
             out.append((lop, P, k, om, cert))
         return S, out
 
@@ -223,10 +228,10 @@ def cmd_loops(g):
     # find the definitions its tail reads
     costs = [1 + len(g.fns[i]['body']) * (5 if facts[i][0] else 1) for i in range(g.N)]
     MB = sum(costs) / 6 + 1
-    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
+    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', 'loops_rangeK',
                         lambda i: costs[i], RB=MB / 3, MB=MB,
                         doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
-                        imp='Guest.CoreMode.Fam.LoopFast')
+                        imp='Guest.Memory.LoopsFast')
     print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
 
 
@@ -253,7 +258,7 @@ def cmd_words(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_step, checker.add, ctx(j), rho, ss),
                      writelean.lean_acc, 'chkS_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestWords', 'w', data, 'chkS true Data.wcertJ Data.womegaJ',
-                                   'Res.chkS_range', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
+                                   'chkS_rangeF', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting words.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestWords.lean'), tpl('GuestWords.lean').replace('NFNS', str(g.N)))
     print('words: certified %d of %d; %d ranges, %d parts' % (len(cert), g.N, len(rs), len(mods)))
@@ -332,7 +337,7 @@ def cmd_cnt(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_stepV, checker.addv, ctx(j), rho, ss),
                      writelean.lean_accv, 'chkV_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestCnt', 'cnt', data, 'chkV Data.cntJ Data.cntOmJ',
-                                   'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
+                                   'chkV_rangeF', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
               tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', str(g.xj + 1)).replace('@ARMS@', vec(g.C)))
@@ -413,7 +418,7 @@ def cmd_static(g, wcert=None, fams=None):
 
 
 def cmd_words_by_index(g):
-    tab = ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name'))
+    tab = ''.join(vscount.fnrules.each('count_words_by_name', g))
     path = os.path.join(g.lv, 'Guest', 'Count', 'Words.lean')
     write_tpl(path, tpl('Words.lean').replace('@TABLES@', tab).replace('NFNS', str(g.N)))
     print('words by index: %d functions' % g.N)

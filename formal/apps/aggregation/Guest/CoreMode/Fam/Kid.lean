@@ -7,8 +7,9 @@
 module
 
 public import Guest.BytecodeLevel.CompleteDeployed
-public import Guest.EndExecW
+import Guest.EndExecW
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.RefDefs
 
 /-!
 # A callee's returns
@@ -20,7 +21,7 @@ arguments: the callee is an honest instance there (`honest_kid`), valid on the c
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel (kidsValid_get calls_ne_main inst_runs bytecodeHyps)
 
@@ -37,7 +38,10 @@ theorem kid_rets (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram Byte
     ∀ k < c.rets.length, r.img.read (addressOfIndex (kfp + (2 + c.args.length + k))) =
       some (σ (c.rets.getD k (.n 0))) := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  rcases insts_good r.T _ r.hdr (Covers.valid hH.toHonest hXh.covers) I hI with ⟨args, rets, hv⟩ | ⟨_, _, hph⟩
+  swap
+  · rw [ht] at hph; cases hph
+  rw [ht] at hv
   obtain ⟨fn', hf', -, es', vs', hw', -, -, hkv⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hw] at hw'

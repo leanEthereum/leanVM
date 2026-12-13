@@ -7,12 +7,12 @@
 
 module
 
-public import Guest.Functions.Main.MainGoalsHL5
-public import Guest.Functions.Main.MainHonestT
-public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«main_loop4»
+import Guest.Data.ValNames.main_loop4
+public import Guest.Functions.Main.MainGoalsHKid
+public import Guest.Functions.Main.KidsT
+import Guest.Functions.Da.AtBase
 
 /-!
 # The children loop's trees
@@ -32,8 +32,7 @@ open Common.Parameters
 open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ
-  fn_name_of_find)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ)
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtL completeAtL_tail Returns Kid OutsOk
   CallsMatch RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of
   within_append bufL bufL_within bufL_disj bufL_region LowDef)

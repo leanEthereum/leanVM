@@ -8,7 +8,7 @@
 
 module
 
-public import Guest.CompletenessBounds.Kids
+public import Guest.Memory.Size
 
 /-!
 # A tree's weight bound

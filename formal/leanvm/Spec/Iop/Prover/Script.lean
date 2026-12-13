@@ -24,7 +24,7 @@ def wire : Option E → List E → List E
 
 /-- The grind after a round polynomial of these coefficients in the round's mode, for its degree,
 the equality factor included. -/
-def roundGrind (mode : Option E) (c : List E) : ℕ :=
+def roundGrind (mode : Option E) (c : List E) : Nat :=
   grindingBits (c.length - 1 + if mode.isSome then 1 else 0)
 
 /-- **A stateful sumcheck prover**: per round the coefficients `round st` (constant first) on the

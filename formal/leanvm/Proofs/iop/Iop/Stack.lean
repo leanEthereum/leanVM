@@ -11,6 +11,7 @@ public import Spec.Iop.StackClaim
 public import Theory.Iop.Stack
 public import Iop.Bridges.ToCompPoly.AmbientStacking
 import Common.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The stack of columns

@@ -1,14 +1,22 @@
 module
 
 public import Guest.Cost.Lang.Flat.Read
+public import Guest.Cost.Decoder.CompiledWalk
+import Guest.ValRef
+import Guest.Data.ValNames.main
 public import Guest.Cost.Decoder.CompiledSigs
+public import Guest.Cost.Decoder.CompiledReplay
+public import Guest.Cost.Decoder.CompiledLog
+import Guest.Fast.DiscreteLog
+import Cost.Compiler
 
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry
 
-The witness (`decWitR`: the children, the raw signatures, the direct DA check), the decoder from
-a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary returned,
-`decodeSitesD_snd`), and the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
+The witness (`decWitR`: the children of their walks, the raw checks, the direct DA check), the
+decoder from a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary
+returned and the children's walks from the bytecode's length, `kidOutsK`; `decodeSitesD_snd`), and
+the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
 decoder run from the dictionary it is given with the fallback logarithm in its tables built once
 (`discreteLogWith discreteLogTables`, which is `discreteLog`), its decoding flattened
 (`flatDecoding`). The program's function `0` calls the entry with the empty dictionary's token;
@@ -20,7 +28,7 @@ namespace LeanVM.Ram.Decoder
 
 open Cost.Ram
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
   Common.Parameters
 open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
@@ -44,16 +52,20 @@ ram_compile daOptRC := @daOptR
 ram_compile decWitRC := @decWitR
 
 /-- **The fast decoder from the dictionary `d`** (`decodeSites`), the dictionary it leaves; the
-sites' cells built once. -/
+sites' cells built once, the children's walks from the bytecode's length. -/
 def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
   let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
-  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
+  let outs := kidOutsK T Fast.whirTabs (16 * 2 ^ prog.logSize) d L dl₀
+    (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0
+  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T d L dl₀ outs⟩)
 
 theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S :=
-  rfl
+    (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S := by
+  unfold decodeSitesD decodeSites
+  dsimp only
+  rw [← length_bytecodeWords, kidOutsK_eq]
 
 ram_compile decodeSitesDC := @decodeSitesD
 

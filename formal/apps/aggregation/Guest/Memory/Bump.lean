@@ -6,8 +6,12 @@
 
 module
 
-public import Isa.Execute.CompleteHint
 public import Guest.Memory.Tree
+public import Isa.Execute.Hint
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 
 /-!
 # The bump pointer's moves
@@ -20,6 +24,7 @@ public import Guest.Memory.Tree
 namespace LeanVM.Guest.Memory
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec Common.Parameters
+open Common
 
 @[expose] public section
 

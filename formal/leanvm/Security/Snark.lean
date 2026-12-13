@@ -3,7 +3,6 @@ module
 public import Spec.Iop.Verifier.Program
 public import Spec.Snark.Prover.Run
 public import Security.Permutation
-public import VCVio.EvalDist.ProbabilityNotation
 public import Spec.Zkvm.Limits
 public import Security.CostMachine
 public import Spec.Zkvm.Verifier.Announced
@@ -15,7 +14,7 @@ The third of `Security`'s four parts (leanISA, the permutation model, the SNARK 
 
 **The argument.** A Fiat-Shamir argument (`Argument`) has statements `x`, a verifier program `program x` per statement (the verifier language, `Spec/Iop/Verifier/Program.lean`), and a seeding of the sponge from the statement (`Seeding`): the IV is Keccak-256 of the statement's preimage bytes, the seed the permutation of the IV and the statement's public digest. Over a permutation `π`, the verifier seeds the sponge and runs the program on the proof (`runProof`, every challenge squeezed from the sponge, every commitment a Merkle root, every opening authenticated); a script (`Prover.Script`) is compiled by the standard runner (`Prover.runScript`, `Spec/Snark/Prover/Run.lean`), which owns the transcript, the Merkle trees and the nonce searches.
 
-**The model** is the random-permutation model: the adversary flips coins and queries `π` and `π⁻¹`, its transcript recorded; the experiment runs it, then the verifier on its statement and proof, against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowledge soundness (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the proof and the adversary's transcript (its permutation queries `permutationQueries`), nothing else. Completeness (`Argument.completenessExperiment`) compiles a script by the argument's prover and runs the verifier on its proof.
+**The model** is the random-permutation model (`Rpm`): the adversary flips coins and queries `π` and `π⁻¹`, its transcript recorded (`Rpm.Log`); the experiment runs it, then the verifier on its statement and proof (`Argument.knowledgeExperiment`), and the game is run against one lazily sampled permutation (`Rpm.run`), its probabilities in `Rat` (`Rpm.Pr`). Knowledge soundness (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the proof and the adversary's transcript (its permutation queries `permutationQueries`), nothing else. Completeness (`Argument.completenessExperiment`) compiles a script by the argument's prover and runs the verifier on its proof.
 -/
 
 @[expose] public section
@@ -25,8 +24,6 @@ namespace Snark
 open Common.Parameters Common Common.Transcript Iop Common.Parameters
 open Common.KeccakHash
 open Iop.Prover (Script)
-open OracleComp OracleSpec
-open Common (RandomPermutationOracles OracleQueryLog PermutationQuery queryPermutation)
 
 /-! ## The argument -/
 
@@ -67,7 +64,7 @@ def verifier {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) 
 /-- **A script compiled** over a permutation `π`: the seed, then the script run against the
 program (`Prover.runScript`), `fuel` nonces per proof of work; `none` if a search finds none. -/
 def prover {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (script : Script Unit)
-    (x : A.Statement) (fuel : ℕ) : m (Option Proof) := do
+    (x : A.Statement) (fuel : Nat) : m (Option Proof) := do
   let seed ← A.seeding.seedWith π x
   Prover.runScript π (A.program x) script seed fuel
 
@@ -75,9 +72,9 @@ end Argument
 
 /-! ## Knowledge soundness -/
 
-/-- An adversary: a computation with private coins and access to `π` and `π⁻¹` that outputs a
+/-- An adversary: a computation of the model (`Rpm.Comp`: coins, `π` and `π⁻¹`) that outputs a
 statement and a proof. -/
-abbrev Adversary (X : Type) : Type := OracleComp RandomPermutationOracles (X × Proof)
+abbrev Adversary (X : Type) : Type := Rpm.Comp (X × Proof)
 
 /-- An outcome of the experiment: the statement and proof, the verdict, and the adversary's
 transcript. -/
@@ -88,13 +85,13 @@ structure Outcome (X : Type) where
   proof : Proof
   /-- The verifier accepted the proof. -/
   accepted : Bool
-  /-- The adversary's queries and their answers, in order. -/
-  transcript : OracleQueryLog
+  /-- The adversary's queries and their answers, in order (`Rpm.Log`). -/
+  transcript : Rpm.Log
 
-/-- **A straight-line extractor**: from the statement, the adversary's transcript and the proof, a
-witness, or none. -/
+/-- **A straight-line extractor**: from the statement, the adversary's transcript (`Rpm.Log`: its
+coins, its calls of `π` and `π⁻¹` and their answers) and the proof, a witness, or none. -/
 abbrev StraightLineExtractor (X : Type) (W : X → Type) : Type :=
-  (x : X) → OracleQueryLog → Proof → Option (W x)
+  (x : X) → Rpm.Log → Proof → Option (W x)
 
 /-- **An extractor returns only witnesses**: whatever it returns on a statement, on any transcript
 and any proof, accepted or not, is a witness of `Relation` for the statement. -/
@@ -102,48 +99,48 @@ def ReturnsValidWitnesses {X : Type} {W : X → Type} (Relation : (x : X) → W 
     (extractor : StraightLineExtractor X W) : Prop :=
   ∀ x transcript proof w, extractor x transcript proof = some w → Relation x w
 
-/-- **The experiment**: the adversary, its queries recorded, then the verifier over `π` on its
-statement and proof, against the lazily sampled permutation from no edge. -/
-noncomputable def Argument.knowledgeExperiment (A : Argument) (adversary : Adversary A.Statement) :
-    ProbComp (Outcome A.Statement) :=
-  Common.runWithRandomPermutation do
-    let ((x, proof), transcript) ← (simulateQ Common.loggedOracles adversary).run []
-    let accepted ← A.verifier queryPermutation x proof
-    return ⟨x, proof, accepted, transcript⟩
+/-- **The experiment**: the adversary, each of its queries recorded (`Rpm.recordQuery`) from an
+empty transcript, then the verifier over `π` (`Rpm.queryPermutation`) on its statement and proof.
+The game is run against the lazily sampled permutation from no edge (`Rpm.run`). -/
+def Argument.knowledgeExperiment (A : Argument) (adversary : Adversary A.Statement) :
+    Rpm.Comp (Outcome A.Statement) := do
+  let ((x, proof), transcript) ← (adversary.interp Rpm.recordQuery).run []
+  let accepted ← A.verifier Rpm.queryPermutation x proof
+  return ⟨x, proof, accepted, transcript⟩
 
 /-- **Knowledge soundness**, for the extractor `extractor` and the relation `Relation`: an
-adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) makes the verifier accept while
-the extractor returns no witness of the relation with probability at most `bound Q`. -/
+adversary of at most `Q` queries to `π` and `π⁻¹` on every path (`Rpm.permutationCallCost`, its
+coins free) makes the verifier accept while the extractor returns no witness of the relation,
+against the lazily sampled permutation, with probability at most `bound Q`. -/
 def Argument.KnowledgeSound (A : Argument) {W : A.Statement → Type}
     (Relation : (x : A.Statement) → W x → Prop) (extractor : StraightLineExtractor A.Statement W)
-    (bound : ℕ → ENNReal) : Prop :=
-  ∀ (adversary : Adversary A.Statement) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let o ← A.knowledgeExperiment adversary}[
+    (bound : Nat → Rat) : Prop :=
+  ∀ (adversary : Adversary A.Statement) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (A.knowledgeExperiment adversary)) (fun o ↦
         o.accepted ∧ ¬ ∃ w, extractor o.statement o.transcript o.proof = some w ∧
-          Relation o.statement w] ≤
+          Relation o.statement w) ≤
       bound Q
 
 /-! ## Completeness -/
 
 /-- **The completeness experiment** for the script `script` on the statement `x`: its compiled
-proof, `fuel` nonces per proof of work, then the verifier's verdict on it, both over `π`, against
-the lazily sampled permutation; no proof is a failure. -/
-noncomputable def Argument.completenessExperiment (A : Argument) (script : Script Unit)
-    (x : A.Statement) (fuel : ℕ) : ProbComp Bool :=
-  Common.runWithRandomPermutation do
-    match ← A.prover queryPermutation script x fuel with
-    | none => pure false
-    | some proof => A.verifier queryPermutation x proof
+proof, `fuel` nonces per proof of work, then the verifier's verdict on it, both over `π`
+(`Rpm.queryPermutation`); no proof is a failure. It is run against the lazily sampled permutation
+(`Rpm.run`). -/
+def Argument.completenessExperiment (A : Argument) (script : Script Unit) (x : A.Statement)
+    (fuel : Nat) : Rpm.Comp Bool := do
+  match ← A.prover Rpm.queryPermutation script x fuel with
+  | none => pure false
+  | some proof => A.verifier Rpm.queryPermutation x proof
 
 /-! ## The transcript's permutation queries -/
 
-/-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
-def permutationQueries (transcript : OracleQueryLog) : List
-    (PermutationQuery KeccakState × KeccakState) :=
+/-- The permutation queries of a transcript and their answers, oldest first, its coins left out. -/
+def permutationQueries (transcript : Rpm.Log) : List (Rpm.PermutationQuery × KeccakState) :=
   transcript.filterMap fun
-    | ⟨.inl _, _⟩ => none
-    | ⟨.inr q, y⟩ => some (q, y)
+    | ⟨.coin _, _⟩ => none
+    | ⟨.permutation q, y⟩ => some (q, y)
 
 end Snark
 
@@ -173,7 +170,7 @@ encoded statement, transcript and proof within its budget, its size at most
 
 namespace LeanVM
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics Common
 
 abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 
@@ -194,17 +191,17 @@ row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`,
 `Spec/Zkvm/Verifier/Layout.lean`). The memory has three columns of `2^κ` rows (its two limbs and its
 final counts), and the bytecode's counts one of `2^logSize` rows (`columnKappas`). Each opcode has
 a table of one row per instruction of that opcode the execution executes (`Execution.opcodeCount`),
-with `13, 13, 7, 14, 14, 28` committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`,
-`JUMP`, `KECCAK` (of the `KECCAK` table's `92` columns, the `25` input lanes and `14` more ride
-`q_keccak`'s slots and the `25` output lanes are not committed); and `q_keccak` has `2^6` rows per
-row of the `KECCAK` table. -/
+with `13, 13, 7, 14, 14, 33` committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`,
+`JUMP`, `KECCAK` (of the `KECCAK` table's `128` columns, the `25` input lanes and `14` more ride
+`q_keccak`'s slots and the `35` output words and `21` input words are not committed); and
+`q_keccak` has `2^6` rows per row of the `KECCAK` table. -/
 noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
-    (execution : Execution program) : ℕ :=
-  let height (op : Opcode) : ℕ := 2 ^ Nat.clog 2 (execution.opcodeCount op)
-  let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (execution.opcodeCount .keccak)) 9
+    (execution : Execution program) : Nat :=
+  let height (op : Opcode) : Nat := 2 ^ log2Ceil (execution.opcodeCount op)
+  let keccakHeight : Nat := 2 ^ max (log2Ceil (execution.opcodeCount .keccak)) 9
   3 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 28 * keccakHeight + 2 ^ 6 * keccakHeight
+    14 * height .jump + 33 * keccakHeight + 2 ^ 6 * keccakHeight
 
 end LeanVM
 
@@ -220,16 +217,19 @@ open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile Iop Snark
 
 variable {α : Type} [Encode α]
 
-instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
-  .via fun | .forward x => (0, x) | .inverse y => (1, y)
+/-- A call of the permutation: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`. -/
+instance : Encode Rpm.PermutationQuery where
+  encode
+    | .forward x => 0 :: encode x
+    | .inverse y => 1 :: encode y
 
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
+    (transcript : Rpm.Log) (proof : Proof) : List Nat :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
 /-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
 modulo `2^64`), the steps; `none` on any other length. -/
-def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (Execution program)
+def decodeExecution (program : Semantics.LeanIsaProgram) : List Nat → Option (Execution program)
   | κ :: rest =>
     if h : rest.length = 2 * 2 ^ κ + 1 then
       some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
@@ -239,7 +239,7 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 
 /-! ## The extractor's budget -/
 
-def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
+def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : Nat) : Nat :=
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
 end

@@ -7,12 +7,13 @@
 
 module
 
-public import Iop.Verifier.Tables
-public import Zkvm.EndToEnd.Complete.TableMath
-public import Mathlib.Algebra.Polynomial.Roots
+import Iop.Verifier.Tables
+import Mathlib.Algebra.Polynomial.Roots
 import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
+public import Mathlib.Data.Set.Card
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The Boolean cube

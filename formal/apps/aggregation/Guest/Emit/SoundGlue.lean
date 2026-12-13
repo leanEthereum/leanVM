@@ -8,6 +8,12 @@ module
 
 public import Guest.Emit.Sound
 public import Guest.Emit.Spec
+import Guest.Emit.CtlSim
+import Guest.Emit.AtomSim
+import Guest.Emit.SelOk
+import Guest.SoundBase
+import Common.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # `RunSound` from the emitter's checks
@@ -40,7 +46,7 @@ The body ends in a `ret` (`retOk`), so its claim under any continuation is under
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.EmitFacts Common.Parameters
 
 public section

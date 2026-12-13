@@ -15,7 +15,6 @@ public import Guest.Count.Fast
 public import Guest.Count.VtMax
 public import Guest.Count.VbgMax
 public import Guest.Functions.KeccakGkr.VkCW
-public import Guest.Functions.VerifySub.BoundsB
 public import Guest.KernelLit
 
 namespace LeanVM.Guest.Count

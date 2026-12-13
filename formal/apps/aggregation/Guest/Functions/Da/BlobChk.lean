@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.Da.BlobDefs
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 import Guest.Functions.Digest.Lists
 public import Guest.Data.NameStrings
 

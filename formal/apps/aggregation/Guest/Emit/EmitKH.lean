@@ -22,8 +22,8 @@ end. The hooks see states, never change them: the emitter's state of `walkLH H` 
 `sIteH`, `sMatchH`, `aConsH` are `sIte`, `sMatch`, `aCons` (the emitter's `emitS` at `.ite`,
 `.match_` and `emitArms`' step) with the blocks' walks on pairs and the hooks called.
 
-For the kernel, a hook should force the fields it builds (the recursors of `nseqK`, `bseqK`,
-`lseqK`; `force`, called before each statement) and read the states' fields directly.
+For the kernel, a hook reads the states' fields directly. The companion is never forced: its
+fields are evaluated where read, and a window's end is compared with literals (`Emit/WinC.lean`).
 -/
 
 namespace LeanVM.Guest.Emit
@@ -57,8 +57,6 @@ structure Hooks (C : Type) where
   matchOut : C → C → C
   /-- A block's end: the state there. -/
   nil : St → C → C
-  /-- The companion evaluated (the identity), before each statement. -/
-  force : C → C
 
 variable {C : Type} (H : Hooks C)
 
@@ -152,7 +150,7 @@ noncomputable def walkLH (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) : List Co
     (fun c f args ↦ liftH H (.callIf c f args) (sCallIf X cl fs np c f args))
     (fun x fs' args rets ↦ liftH H (.dispatch x fs' args rets) (sDispatch X cl fs np x fs' args rets))
     (fun vs ↦ liftH H (.ret vs) (sRet X cl fs np vs)) (fun p ↦ (lNil p.1, H.nil p.1 p.2))
-    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), H.force p.2)))
+    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), p.2)))
     (fun _ _ _ _ _ _ _ _ _ p ↦ p)
     (fun a as ra ras first jn one fpc nx sc0 ent c0 j ↦
       aConsH H X cl fs np first jn one fpc nx sc0 ent c0 j a as ra (ras first jn one fpc nx sc0 ent c0))
@@ -167,7 +165,7 @@ noncomputable def walkSH (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) : Core.St
     (fun c f args ↦ liftH H (.callIf c f args) (sCallIf X cl fs np c f args))
     (fun x fs' args rets ↦ liftH H (.dispatch x fs' args rets) (sDispatch X cl fs np x fs' args rets))
     (fun vs ↦ liftH H (.ret vs) (sRet X cl fs np vs)) (fun p ↦ (lNil p.1, H.nil p.1 p.2))
-    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), H.force p.2)))
+    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), p.2)))
     (fun _ _ _ _ _ _ _ _ _ p ↦ p)
     (fun a as ra ras first jn one fpc nx sc0 ent c0 j ↦
       aConsH H X cl fs np first jn one fpc nx sc0 ent c0 j a as ra (ras first jn one fpc nx sc0 ent c0))
@@ -183,7 +181,7 @@ noncomputable def walkAH (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
     (fun c f args ↦ liftH H (.callIf c f args) (sCallIf X cl fs np c f args))
     (fun x fs' args rets ↦ liftH H (.dispatch x fs' args rets) (sDispatch X cl fs np x fs' args rets))
     (fun vs ↦ liftH H (.ret vs) (sRet X cl fs np vs)) (fun p ↦ (lNil p.1, H.nil p.1 p.2))
-    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), H.force p.2)))
+    (fun s _ rs rss p ↦ rss (rs (chainOk s (forceS p.1), p.2)))
     (fun _ _ _ _ _ _ _ _ _ p ↦ p)
     (fun a as ra ras first jn one fpc nx sc0 ent c0 j ↦
       aConsH H X cl fs np first jn one fpc nx sc0 ent c0 j a as ra (ras first jn one fpc nx sc0 ent c0))
@@ -244,7 +242,7 @@ theorem walkLH_fst (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
     ∀ (ss : List Core.Stmt) (p : St × C), (walkLH H X cl fs np ss p).1 = walkL X cl fs np ss p.1
   | [], p => rfl
   | s :: ss, p => by
-      show (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
+      show (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).1 =
         walkL X cl fs np ss (walkS X cl fs np s (chainOk s (forceS p.1)))
       rw [walkLH_fst X cl fs np ss, walkSH_fst X cl fs np s]
 

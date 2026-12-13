@@ -7,9 +7,9 @@
 module
 
 public import Guest.Pops
-public import Guest.Memory
-public import Guest.Memory.PopsNil
-import Guest.StmtsAppend
+import Guest.Memory.PopsNil
+public import Guest.StmtsAppend
+public import Guest.Memory.Placed
 
 /-!
 # The tree track

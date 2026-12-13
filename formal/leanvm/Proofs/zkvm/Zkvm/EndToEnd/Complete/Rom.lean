@@ -30,10 +30,10 @@ theorem `Rom.romComplete` its first step) bounds the rejection of its proof by
 
   `completenessError fuel = Q · (1 - 2^-27 (1 - 2^-64))^fuel`,
 
-`Q = (1 + 1) + 54825 · (2^29 + 2·fuel + 2) + 13708` the queries of the prover and the verifier
-together (`completenessQueries`): the seed's hash and permutation, `leanVmCost = 54825`
+`Q = (1 + 1) + 55097 · (2^29 + 2·fuel + 2) + 13776` the queries of the prover and the verifier
+together (`completenessQueries`): the seed's hash and permutation, `leanVmCost = 55097`
 moves of the program each costing the prover at most `proverFactor costHeight fuel =
-2^29 + 2·fuel + 2` queries, and the verifier's `leanVmQueryBound = 13708`
+2^29 + 2·fuel + 2` queries, and the verifier's `leanVmQueryBound = 13776`
 (`LeanVM.Prover.honestComp_complete`). Every proof of work the honest prover meets has at most `27` bits, the
 bus's at the widest (`busGrindLE_twentySeven`), WHIR's at most `17`, and the Keccak GKR's before
 `s` also asks its challenge to lie outside `K` (`grindSample`), which a nonce's does with probability
@@ -66,7 +66,7 @@ noncomputable def honestComp (prog : LeanIsaProgram) (input : PublicInput) (t : 
     Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmProver prog h.choose_spec.choose ρ (stackOf prog h.choose_spec.choose h.choose)) fuel
-  else pure ⟨[], []⟩
+  else pure []
 
 /-- The queries of the honest prover and the verifier together, at a fuel of `fuel`: the seed's
 hash and permutation, the program's moves at the prover's factor, and the verifier's bound. -/
@@ -128,7 +128,7 @@ theorem wins_of_honestFor {prog : LeanIsaProgram} {input : PublicInput} {t : Exe
   unfold HonestFor at hw
   with_reducible
     exact runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
-      (m3Honest_stackOf hw.2.1 hw.2.2.1) chal
+      (m3Honest_stackOf hw.2.1 hw.2.2.1) (zeroPastBlocks_stackOf w) chal
 
 /-- `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ 2^-320`: `missK 27 ≤ (1 - 2^-28)^2` and
 `(1 - 2^-28)^(2^36) ≤ 2^-320`. -/

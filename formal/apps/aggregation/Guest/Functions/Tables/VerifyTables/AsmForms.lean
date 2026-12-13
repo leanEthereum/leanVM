@@ -7,26 +7,31 @@
 
 module
 
-public import Guest.Functions.Tables.VerifyTables.AsmRun
-public import Guest.Functions.Tables.VerifyTables.FormsT0
-public import Guest.Functions.Tables.VerifyTables.FormsT1
-public import Guest.Functions.Tables.VerifyTables.FormsT2
-public import Guest.Functions.Tables.VerifyTables.FormsT3
-public import Guest.Functions.Tables.VerifyTables.FormsT4
-public import Guest.Functions.Tables.VerifyTables.FormsT5
-public import Guest.Functions.Tables.VerifyTables.PullSels
+import Guest.Functions.Tables.VerifyTables.FormsT0
+import Guest.Functions.Tables.VerifyTables.FormsT1
+import Guest.Functions.Tables.VerifyTables.FormsT2
+import Guest.Functions.Tables.VerifyTables.FormsT3
+import Guest.Functions.Tables.VerifyTables.FormsT4
+import Guest.Functions.Tables.VerifyTables.FormsT5
+import Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«verify_tables»
-public import Guest.Functions.Tables.VerifyTables.SelsAll
-public import Guest.Functions.Tables.VerifyTables.SpecTotals
+import Guest.Data.ValNames.verify_tables
+import Guest.Functions.Tables.VerifyTables.SpecTotals
+public import Guest.Functions.Tables.VerifyTables.Pi
+public import Guest.Functions.Tables.VerifyTables.SpecLayout
+public import Guest.Functions.Tables.VerifyTables.SpecBus
+public import Guest.Functions.Tables.VerifyTables.PullSels
 
 /-!
 # The evaluations and the forms' values
 
 `vtEvT σ t`: table `t`'s `width_t` evaluations, the guest's values at `vtEvB (base_t + c)`;
-`vtEvsT σ`: the six lists, whose concatenation is the `153` words read (`vt_evsT_flatten`).
+`vtEvsT σ`: the six lists, which together are the `N_COL_EVALS` words (`vt_evsT_read`).
 `vt_forms_val`: table `t`'s three bus forms, evaluated at its evaluations, are the guest's form
-values `vtFV[t]` (push, pull, count).
+values `vtFV[t]` (push, pull, count), on the window `VtF`, given the blocks' selectors and the pull
+blocks' copies of the push ones (`VtPullSelsH`, generated in `PullSels`), which are read outside it.
 -/
 
 namespace LeanVM.Guest.Functions.Tables
@@ -38,22 +43,26 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 
 @[expose] public section
 
-/-- The tables' widths. -/
-def vtW6 : List ℕ := [13, 13, 7, 14, 14, 92]
+/-- The tables' widths, the number of evaluations each table's loop reads (the guest's
+`TABLE_WIDTHS`). -/
+def vtWd : List ℕ := [13, 13, 7, 14, 14, 128]
 
-/-- The tables' first evaluations. -/
-def vtB6 : List ℕ := [0, 13, 26, 33, 47, 61]
+theorem vtWd_eq : ∀ t < 6, (tables.getD t default).width = vtWd.getD t 0 := by decide +kernel
+
+/-- Each table's first evaluation read (the guest's `TABLE_COL_BASE`). -/
+def vtB7 : List ℕ := [0, 13, 26, 33, 47, 61]
+
+/-- Table `t`'s column `c`: the evaluation read for it. -/
+def vtEvAt (σ : Val) (t c : ℕ) : E := σ (.n (vtEvB (vtB7.getD t 0 + c)))
 
 /-- Table `t`'s evaluations. -/
-def vtEvT (σ : Val) (t : ℕ) : List E :=
-  (List.range (vtW6.getD t 0)).map fun c ↦ σ (.n (vtEvB (vtB6.getD t 0 + c)))
+def vtEvT (σ : Val) (t : ℕ) : List E := (List.range (vtWd.getD t 0)).map (vtEvAt σ t)
 
 /-- The six tables' evaluations. -/
-def vtEvsT (σ : Val) : List (List E) :=
-  [vtEvT σ 0, vtEvT σ 1, vtEvT σ 2, vtEvT σ 3, vtEvT σ 4, vtEvT σ 5]
+def vtEvsT (σ : Val) : List (List E) := (List.range 6).map (vtEvT σ)
 
-theorem vt_evT_getD (σ : Val) (t c : ℕ) (hc : c < vtW6.getD t 0) :
-    (vtEvT σ t).getD c 0 = σ (.n (vtEvB (vtB6.getD t 0 + c))) := by
+theorem vt_evT_getD (σ : Val) (t c : ℕ) (hc : c < vtWd.getD t 0) :
+    (vtEvT σ t).getD c 0 = vtEvAt σ t c := by
   rw [vtEvT, List.getD_eq_getElem _ _ (by simpa using hc)]
   simp
 
@@ -62,28 +71,41 @@ theorem vt_range_add_map (f : ℕ → E) (a b : ℕ) :
   rw [List.range_add, List.map_append, List.map_map]
   rfl
 
-/-- The six lists are the `153` words. -/
-theorem vt_evsT_flatten (σ : Val) : (vtEvsT σ).flatten = vtEvs σ := by
-  rw [vtEvs, show (153 : ℕ) = 13 + 13 + 7 + 14 + 14 + 92 from rfl, vt_range_add_map,
-    vt_range_add_map, vt_range_add_map, vt_range_add_map, vt_range_add_map]
-  simp only [vtEvsT, vtEvT, vtW6, vtB6, List.flatten_cons, List.flatten_nil, List.append_nil,
-    List.append_assoc, List.getD_cons_zero, List.getD_cons_succ, Nat.zero_add]
-
-theorem vtEvsT_length (σ : Val) : (vtEvsT σ).length = 6 := rfl
-
-theorem vt_tables_six : tables = [tables.getD 0 default, tables.getD 1 default,
-    tables.getD 2 default, tables.getD 3 default, tables.getD 4 default, tables.getD 5 default] :=
-  rfl
+theorem vtEvsT_length (σ : Val) : (vtEvsT σ).length = 6 := by simp [vtEvsT]
 
 /-- The evaluations fit the tables' widths. -/
 theorem vt_evsT_widths (σ : Val) {α : Type} (X : List α) :
     ∀ p ∈ List.zip (List.zip tables X) (vtEvsT σ), p.2.length = p.1.1.width := by
   intro p hp
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
-  have h6 : (vtEvsT σ).length = 6 := rfl
-  have hi6 : i < 6 := by simp only [List.length_zip] at hi; omega
-  simp only [List.getElem_zip]
-  interval_cases i <;> rfl
+  have hi7 : i < 6 := by simp only [List.length_zip, vtEvsT_length] at hi; omega
+  simp only [List.getElem_zip, vtEvsT, List.getElem_map, List.getElem_range, vtEvT,
+    List.length_map, List.length_range]
+  rw [← List.getD_eq_getElem tables default (by simp [tables]; omega), vtWd_eq i hi7]
+
+/-- The evaluations, table by table, are the `N_COL_EVALS` words. -/
+theorem vt_evsT_flatten (σ : Val) : (vtEvsT σ).flatten = vtEvs σ := by
+  have e : ∀ t, vtEvAt σ t = fun c ↦ σ (.n (vtEvB (vtB7.getD t 0 + c))) := fun _ ↦ rfl
+  rw [vtEvsT, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl, vtEvs,
+    show vtNEv = 13 + 13 + 7 + 14 + 14 + 128 from rfl, vt_range_add_map,
+    vt_range_add_map, vt_range_add_map, vt_range_add_map, vt_range_add_map]
+  simp only [vtEvT, e, vtWd, vtB7, List.map_cons, List.map_nil, List.flatten_cons,
+    List.flatten_nil, List.append_nil, List.append_assoc, List.getD_cons_zero,
+    List.getD_cons_succ, Nat.zero_add, Nat.reduceAdd]
+
+/-- **The words the table loop reads**: each table's evaluations, in turn, are the
+`N_COL_EVALS` words. -/
+theorem vt_evsT_read (σ : Val) (X : List (Table × ℕ × List Form × E))
+    (hX : X.map (·.1) = tables) : (List.zip X (vtEvsT σ)).flatMap (·.2) = vtEvs σ := by
+  have hXl : X.length = 6 := by simpa [tables] using congrArg List.length hX
+  rw [← vt_evsT_flatten, List.flatMap_def]
+  congr 1
+  exact List.map_snd_zip (by simp [vtEvsT, hXl])
+
+theorem vt_hev4 (σ : Val) : ∀ c < 14, σ (.n (vtEvB (47 + c))) = (vtEvT σ 4).getD c 0 :=
+  fun c hc ↦ by
+    rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+    simp [vtEvAt, vtB7]
 
 /-- A list of length `3`, by its entries. -/
 theorem vt_three {α : Type} (l : List α) (h : l.length = 3) (d : α) :
@@ -93,9 +115,9 @@ theorem vt_three {α : Type} (l : List α) (h : l.length = 3) (d : α) :
 
 /-- The bus forms' shape: six tables, three sides. -/
 theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.length = 6)
-    (weights : List E) (β : E) (p memory : List E) (mf bf bv tv0 tv1 tv2 : E) :
-    (vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf bv tv0 tv1 tv2).1.length = 6 ∧
-      ∀ t < 6, ((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf bv tv0 tv1 tv2).1.getD t
+    (weights : List E) (β : E) (p memory : List E) (mf bf share tv0 tv1 tv2 : E) :
+    (vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.length = 6 ∧
+      ∀ t < 6, ((vtAcc2 (layoutOf bc lm rows) weights β p memory mf bf share tv0 tv1 tv2).1.getD t
         []).length = 3 := by
   obtain ⟨hpush, hpull, hcount⟩ := vt_layout_blocks bc lm hr
   have own := vt_blocks_owner_lt rows
@@ -111,62 +133,79 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
-  [[2579, 2600, 2609], [2868, 2889, 2898], [3053, 3066, 3071], [3339, 3360, 3369],
-    [3664, 3689, 3698], [5454, 5567, 5622]]
-
-section
-variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-include hμ
+  [[2616, 2637, 2646], [2905, 2926, 2935], [3090, 3103, 3108], [3376, 3397, 3406],
+    [3701, 3726, 3735], [6058, 6187, 6250]]
 
 /-- **The forms' values.** -/
-theorem vt_forms_val {σ : Val} (h : VtH Lm.read σ) (bc : List K) (hbc : bc.length = 2 ^ 23)
-    {point : List E} (hz : ReadsAt Lm.read (σ (.n (val% «verify_tables» "zeta"))) point)
-    (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
-    (hE : ExpTablesAt Lm.read (σ (.n (val% «verify_tables» "g_squares")))) {lm : ℕ} (hlm : lm ≤ 32)
-    {rows : List ℕ} (hr : rows.length = 6) (hτ : ∀ t < 6, vtHt rows t < 33)
-    (hkb : ∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList (vtHt rows)).getD i 0)
-    {weights : List E} (hwl : weights.length = 16)
-    (hW : ReadsAt Lm.read (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
+theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
+    (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
+    (hP : ∀ i < 55, σ (.n (vtPushPadData.getD i default).2.2.1) =
+      blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
+    (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
+      blockSel (vtSizesC (vtHt rows)) point.length i point)
+    (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
+    (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
     ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
-        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
-        (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0")))).1.getD t []).map
+        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
+        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
+        (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1.getD t []).map
         (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := by
-  obtain ⟨-, -, -, -, -, -, -, -, hP, -, hC, -⟩ :=
-    vt_sels hμ Lm h hz hmu hml hE hlm hτ hkb
-  have hw : ∀ i < 16, LoadHolds Lm.read (σ (.n (val% «verify_tables» "fp_w"))) i (weights.getD i 0) :=
+  obtain ⟨q0, q1, q2, q3, q4, q5⟩ := hpull
+  have hw : ∀ i < 16, LoadHolds rd (σ (.n (val% «verify_tables» "fp_w"))) i (weights.getD i 0) :=
     fun i hi ↦ by
       have := hW i (by omega)
       rwa [← List.getD_eq_getElem _ 0] at this
   obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point
-    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
-    (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
+    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
+        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
+        (σ (.n (val% «verify_tables» "s46.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
   simp only at e0 e1 e2
   rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]
-  have hev : ∀ c < vtW6.getD t 0, σ (.n (vtEvB (vtB6.getD t 0 + c))) = (vtEvT σ t).getD c 0 :=
-    fun c hc ↦ (vt_evT_getD σ t c hc).symm
   interval_cases t
-  · simp only [vtFV, List.getD_cons_zero, List.map_cons, List.map_nil]
-    rw [vtSide00 h hw hev, vtSide10 h hw hev, vtPullSels0 h, vtSide20 h hev]
+  · have hev : ∀ c < 13, σ (.n (vtEvB (0 + c))) = (vtEvT σ 0).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.map_cons, List.map_nil]
+    rw [vtSide00 hF hw hev, vtSide10 hF q0 hw hev, q0, vtSide20 hF hev]
     rfl
-  · simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
-    rw [vtSide01 h hw hev, vtSide11 h hw hev, vtPullSels1 h, vtSide21 h hev]
+  · have hev : ∀ c < 13, σ (.n (vtEvB (13 + c))) = (vtEvT σ 1).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
+    rw [vtSide01 hF hw hev, vtSide11 hF q1 hw hev, q1, vtSide21 hF hev]
     rfl
-  · simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
-    rw [vtSide02 h hw hev, vtSide12 h hw hev, vtPullSels2 h, vtSide22 h hev]
+  · have hev : ∀ c < 7, σ (.n (vtEvB (26 + c))) = (vtEvT σ 2).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
+    rw [vtSide02 hF hw hev, vtSide12 hF q2 hw hev, q2, vtSide22 hF hev]
     rfl
-  · simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
-    rw [vtSide03 h hw hev, vtSide13 h hw hev, vtPullSels3 h, vtSide23 h hev]
+  · have hev : ∀ c < 14, σ (.n (vtEvB (33 + c))) = (vtEvT σ 3).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
+    rw [vtSide03 hF hw hev, vtSide13 hF q3 hw hev, q3, vtSide23 hF hev]
     rfl
-  · simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
-    rw [vtSide04 h hw hev, vtSide14 h hw hev, vtPullSels4 h, vtSide24 h hev]
+  · have hev : ∀ c < 14, σ (.n (vtEvB (47 + c))) = (vtEvT σ 4).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
+    rw [vtSide04 hF hw hev, vtSide14 hF q4 hw hev, q4, vtSide24 hF hev]
     rfl
-  · simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
-    rw [vtSide05 h hw hev, vtSide15 h hw hev, vtPullSels5 h, vtSide25 h hev]
+  · have hev : ∀ c < 128, σ (.n (vtEvB (61 + c))) = (vtEvT σ 5).getD c 0 :=
+      fun c hc ↦ by
+        rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
+        simp [vtEvAt, vtB7]
+    simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
+    rw [vtSide05 hF hw hev, vtSide15 hF q5 hw hev, q5, vtSide25 hF hev]
     rfl
-
-end
 
 end
 end LeanVM.Guest.Functions.Tables

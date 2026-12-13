@@ -7,7 +7,12 @@
 
 module
 
-public import Guest.CoreMode.CorePtr
+import Guest.CoreMode.CorePtr
+public import Guest.CoreMode.Core
+import Guest.CoreMode.HeapCRun
+import Common.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The caller's cells, linked to slots
@@ -22,7 +27,7 @@ reference whose parameter cells hold their slots' words and whose caller's linke
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW names_shift)

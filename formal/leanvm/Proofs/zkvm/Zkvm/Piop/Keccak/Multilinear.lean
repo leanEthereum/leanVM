@@ -10,11 +10,14 @@ module
 import Zkvm.Piop.Keccak.Linear
 public import Snark.Gadgets.SumcheckComplete
 import Iop.ToMathlib.Finset
-public import Iop.Verifier.EqKernel
 public import Isa.Semantics.Lemmas
 public import Theory.Pcs.Scheme
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
+import Iop.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Multilinear sums

@@ -13,9 +13,10 @@ module
 public import Guest.Functions.Da.VerifyMath
 public import Guest.Functions.Da.AtBase
 public import Guest.Functions.Da.CellComplete
-public import Guest.Functions.Da.LevelsComplete
-public import Guest.Functions.Da.Help
+import Guest.Functions.Da.LevelsComplete
+import Guest.Functions.Da.Help
 import Iop.ToMathlib.Finset
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify`'s honest words
@@ -34,9 +35,9 @@ For `r` blobs of cells `syms i h` (`128` symbols each) padded to `2^L`, the chal
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Common.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common.KeccakHash
 open LeanVM.Guest.Functions.Digest
 
 @[expose] public section

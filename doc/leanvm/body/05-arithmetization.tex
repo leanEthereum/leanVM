@@ -1,7 +1,7 @@
 % !TeX root = ../drafts/05-arithmetization.tex
 \section{Arithmetization framework}\label{sec:arith}
 
-The arithmetization is inspired by the M3 model (multi-multiset matching)~\cite{m3}. Executed rows are unordered, and an instance is accepted exactly when every table's constraints hold and the bus balances.
+The arithmetization is inspired by the M3 model (multi-multiset matching)~\cite{m3}. Executed rows are unordered. An instance is accepted exactly when every table's constraints hold and the bus balances.
 
 \subsection{M3 model}\label{sec:m3}
 
@@ -98,7 +98,7 @@ All $\nside$ trees leave the pass on claims at one shared terminal point $\zeta$
 
 GKR (\S\ref{sec:gkr}) leaves one claim per side $s$: the value of $\widetilde V^{s}_0(\zeta)$, the extension of that side's leaves at the terminal point $\zeta\in\E^{\mu}$. This subsection reduces it to one sum per table, over its rows, of a polynomial of degree at most $d=2$ in its columns: exactly what the \emph{table sumcheck} (\S\ref{sec:air}) proves.
 
-\paragraph{Blocks.} The leaves of side $s$ are a stack (\S\ref{sec:stacking}) whose pieces are its \emph{blocks}: one per flush of each table on that side, and one per boundary set (\S\ref{sec:m3}, \S\ref{sec:lookup}). Block $b$ holds $2^{\kappa_b}$ leaves $L_b(x)$ and sits at the public selector $\mathsf{sel}_b$; for the block of a flush $\btup_{j,f}$, $\kappa_b=\tau_j$, and $L_b(x)$ is $\beta-\pi_\alpha(\btup_{j,f}(x))$ on an executed row, $(\alpha,\beta)$ the fingerprint; an honest prover puts $1$ on a padding row. One difference with the stacking at commitment (\S\ref{sec:stacking}) is the padding: $1$s rather than $0$s.
+\paragraph{Blocks.} The leaves of side $s$ are a stack (\S\ref{sec:stacking}) whose polynomials are its \emph{blocks}: one per flush of each table on that side, and one per boundary set (\S\ref{sec:m3}, \S\ref{sec:lookup}). Block $b$ holds $2^{\kappa_b}$ leaves $L_b(x)$ and sits at the public selector $\mathsf{sel}_b$; for the block of a flush $\btup_{j,f}$, $\kappa_b=\tau_j$, and $L_b(x)$ is $\beta-\pi_\alpha(\btup_{j,f}(x))$ on an executed row, $(\alpha,\beta)$ the fingerprint; an honest prover puts $1$ on a padding row. One difference with the stacking at commitment (\S\ref{sec:stacking}) is the padding: $1$s rather than $0$s.
 
 In leanVM, the push and pull sides list the state boundary ($\kappa_b=0$), the memory's seed or finalization ($\kmem$) and the bytecode's ($\kbc$), then every table's flushes on that side, tables in opcode order (\S\ref{sec:bytecode}) and flushes in the order of \S\ref{sec:tables}. The count side lists every table's count columns, in the same table order and in column order. Each side is placed by the rule of \S\ref{sec:stacking}, largest first and ties in this order, and padded to $2^{\mu}$ leaves, $\mu=\lceil\log_2\sum_b2^{\kappa_b}\rceil$ over the push side's blocks (the deepest; the stack's floor of $2^{16}$ does not apply).
 \begin{equation}\label{eq:gkr_leaves}
@@ -157,7 +157,7 @@ Since $\prod_{k=\tau_j}^{\taumax-1}x_k$ sums to $1$ over $\cube{\taumax-\tau_j}$
 \[
   \sum_{x\in\cube{\taumax}}F(x)\;\qeq\;\sum_{s=1}^{\nside}\xi^{\,\nconstot+s-1}\mathsf{rem}_{s},
 \]
-the verifier computing the right side itself. Each summand of $F$ has individual degree $d+1=3$, the constraint contributing $d$ and the $\eq$ factor one, so the round-by-round errors are $3/|\E|$ per round (Fact~\ref{fact:sumcheck}), $4/|\E|$ where the round's challenge is also a coordinate of the \texttt{KECCAK} table's point (\S\ref{keccak:segments}), and $(\nconstot+\nside-1)/|\E|$ for $\xi$, the batch's degree in it (Corollary~\ref{cor:idtest}). Rounds bind $X_{\taumax-1}$ first, so $T_j$ joins only at round $\taumax-\tau_j$: hence \emph{back-loaded}. The end yields one claim per column, $T_j$'s at $\fc_{<\tau_j}$, settled by the PCS opening (\S\ref{sec:stacking}).
+the verifier computing the right side itself. Each summand of $F$ has individual degree $d+1=3$, the constraint contributing $d$ and the $\eq$ factor one, so the round-by-round errors are $3/|\E|$ per round (Fact~\ref{fact:sumcheck}), $4/|\E|$ for a round whose challenge is a coordinate of the \texttt{KECCAK} table's point (\S\ref{keccak:other}), and $(\nconstot+\nside-1)/|\E|$ for $\xi$, the batch's degree in it (Corollary~\ref{cor:idtest}). Rounds bind $X_{\taumax-1}$ first, so $T_j$ joins only at round $\taumax-\tau_j$: hence \emph{back-loaded}. The end yields one claim per column, $T_j$'s at $\fc_{<\tau_j}$, settled by the PCS opening (\S\ref{sec:stacking}).
 
 \subsection{Example: proving elliptic curve multiplication}\label{sec:arith-example}
 

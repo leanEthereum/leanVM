@@ -7,9 +7,11 @@
 
 module
 
-public import Guest.Emit.Complete.Call
 public import Guest.Emit.Complete.Hook
-public import Guest.BytecodeLevel.FnIdx
+import Guest.BytecodeLevel.FnIdx
+public import Guest.Emit.Complete.Frame
+public import Guest.Emit.Complete.Env
+import Guest.BytecodeLevel.CplPath
 
 /-!
 # The induction's statement
@@ -25,7 +27,7 @@ callees' (`kS`).
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 

@@ -8,7 +8,6 @@
 module
 
 public import Spec.Snark.Prover.Run
-public import Iop.RoundByRound.Script
 public import Snark.Gadgets.SumcheckComplete
 public import Snark.Sponge.WithHash
 public import Snark.Sponge.Prover
@@ -236,7 +235,7 @@ variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakSt
 /-- **The run sees only the moves**: related script states give the same proof. -/
 theorem runFrom_ocorr (fuel : ℕ) {γ : Type} :
     ∀ (P : VerifierProgram γ) (S₁ : Option (Script α)) (S₂ : Option (Script β)) (sp : Sponge)
-      (cs : List Tree), OCorr R S₁ S₂ →
+      (cs : List (Tree × ℕ)), OCorr R S₁ S₂ →
       runFromWithHash H F fuel P S₁ sp cs = runFromWithHash H F fuel P S₂ sp cs := by
   intro P
   induction P with
@@ -261,7 +260,7 @@ theorem runFrom_ocorr (fuel : ℕ) {γ : Type} :
     · simp only
       congr 1; funext r; congr 1
       exact ih _ _ _ _ h.after.2.2.1
-  | commit ht w k ih =>
+  | commit ht w row k ih =>
     intro S₁ S₂ sp cs h
     simp only [runFromWithHash, h.wordOf]
     congr 1; funext tree; congr 1; funext sp0; congr 1; funext sp1; congr 1
@@ -276,7 +275,7 @@ theorem runFrom_ocorr (fuel : ℕ) {γ : Type} :
 
 /-- **Scripts that make the same moves give the same proof.** -/
 theorem runFrom_corr (fuel : ℕ) {γ : Type} (P : VerifierProgram γ) {H₁ : Script α} {H₂ : Script β}
-    (h : Corr R H₁ H₂) (sp : Sponge) (cs : List Tree) :
+    (h : Corr R H₁ H₂) (sp : Sponge) (cs : List (Tree × ℕ)) :
     runFromWithHash H F fuel P (some H₁) sp cs = runFromWithHash H F fuel P (some H₂) sp cs :=
   runFrom_ocorr H F fuel P _ _ sp cs h
 
@@ -311,7 +310,7 @@ theorem interact_corr (chal : List Ev → E) {γ : Type} :
     cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
     simp only [VerifierProgram.interact]
     exact ih _ _ _ hc.2
-  | commit ht w k ih =>
+  | commit ht w r k ih =>
     intro H₁ H₂ h hc
     cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
     obtain ⟨rfl, hc⟩ := hc
@@ -322,7 +321,10 @@ theorem interact_corr (chal : List Ev → E) {γ : Type} :
     simp only [VerifierProgram.interact]
     rcases answer h i ps with _ | rows
     · rfl
-    · exact ih rows _ _ _ (hc rows)
+    · by_cases hp : PositionsInRange h i ps
+      · simp only [hp, ↓reduceIte]
+        exact ih rows _ _ _ (hc rows)
+      · simp only [hp, ↓reduceIte]
 
 end Run
 

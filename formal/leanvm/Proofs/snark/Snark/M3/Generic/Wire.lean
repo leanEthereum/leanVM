@@ -317,6 +317,19 @@ def core (W : Wire Lay) (lay : Lay) : ClaimReduction Unit (List W.V.Claim) where
   scalarOnly _ := ((scalarOnly_wire W lay).bind (scalarOnly_tablePhase W lay)).bind fun _ ↦
     (W.pub_scalarOnly lay).bind fun _ ↦ .ret _
 
+/-- **The M3 core returning the hook's extra**: `core`'s program, returning beside its claims the
+extra the bus's hook returned. -/
+def coreExtra (W : Wire Lay) (lay : Lay) : ClaimReduction Unit (List W.V.Claim × W.Extra) where
+  prog _ := (wire W lay).bind fun bus ↦ (tablePhase W lay bus).bind fun cl ↦
+    (W.pub lay).bind fun pc ↦ .ret (cl ++ pc, bus.extra)
+  scalarOnly _ := (scalarOnly_wire W lay).bind fun bus ↦
+    (scalarOnly_tablePhase W lay bus).bind fun _ ↦ (W.pub_scalarOnly lay).bind fun _ ↦ .ret _
+
+/-- The core returning the extra, its claims kept, is the core. -/
+theorem coreExtra_fst (W : Wire Lay) (lay : Lay) (x : Unit) :
+    ((coreExtra W lay).prog x).bind (fun r ↦ .ret r.1) = (core W lay).prog x := by
+  simp only [coreExtra, core, coreProg, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+
 end
 
 end Snark.M3.Generic

@@ -7,7 +7,6 @@
 module
 
 public import Guest.Functions.Whir.InterfaceW
-public import Guest.Functions.Main.Frames
 public import Guest.CoreData
 
 namespace LeanVM.Guest.Functions.Whir

@@ -9,7 +9,7 @@
 
 module
 
-public import Security.Permutation
+public import Common.RandomPermutation
 public import Spec.Iop.Verifier.Program
 
 /-!
@@ -19,18 +19,21 @@ A straight-line extractor reads the statement, the proof and the adversary's tra
 else (`Security/Snark.lean`). These are the transcript's readings it is built from; every one is
 computable and deterministic.
 
-* `permutationQueries` (`Security/Snark.lean`): the transcript's queries to `π` and `π⁻¹` with their
-  answers, its coins left out.
+* `permutationQueriesVcv` (`Theory/Snark/Vcv.lean`): the transcript's queries to `π` and `π⁻¹`
+  with their answers, its coins left out.
 * `keccakEvaluationsOfTranscript`, `lookupEvaluation`: the byte strings whose whole padded sponge
   path the transcript holds as a chain of forward queries from the zero state, and their
   Keccak-256 digests.
-* `Rpm.firstForward`: the answer of the transcript's first forward query at a state.
+* `RpmVcv.firstForward`: the answer of the transcript's first forward query at a state;
+  `RpmVcv.fwdF0`: the answers of the forward queries the simulator answers with `F` (no edge holds
+  the input, and it completes no rooted path), which the cut extractor replays on.
 * `Extraction.committedWordC`: the word under a Merkle root, the tree inverted top down through
   answered hashes (`committedLeaves`): a node's children are the halves of its unique answered
   64-byte preimage, a leaf the words of its unique answered preimage; zeros elsewhere.
 * `replayU`: the verifier program's compiled run with the permutation answered by a partial
-  function, commitments absorbed as their roots and openings returned unverified; it needs no
-  hash.
+  function, commitments absorbed as their roots and openings read off the proof's bytes
+  unverified (`skipOpening`: the rows at the distinct positions, then the siblings the pruned
+  opening carries, `siblingCount`); it needs no hash.
 -/
 
 open Iop Common.Transcript
@@ -99,16 +102,43 @@ def lookupEvaluation (P : List (Bytes × Digest256)) (x : Bytes) : Option Digest
 
 end Snark
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common
+open Common Common.KeccakHash
 
 /-- **The answer of the first forward query of a transcript at `x`.** -/
 def firstForward (T : List (Common.PermutationQuery KeccakState × KeccakState)) (x : KeccakState) :
     Option KeccakState :=
   (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
-end Snark.Rpm
+
+/-! ### The transcript's `F` answers -/
+
+/-- **Whether the simulator answers a forward query at `x` with `F`**, in the replay `σ`: no edge
+holds `x`, and the chain with `x`'s capacity, if any, extended by the block to `x`, pads no
+message. -/
+def answersByF (σ : TranscriptReplay) (x : KeccakState) : Bool :=
+  (Common.forwardLookup σ.edges x).isNone &&
+    match σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+    | some (s, bs) => (keccakUnpadded (bs ++ (List.range 17).flatMap fun i ↦
+        wordBytes (Keccak.lane s i ^^^ Keccak.lane x i))).isNone
+    | none => true
+
+/-- One query: the replay's step, and a forward query the simulator answers with `F` booked with
+its answer, newest first. -/
+def fStep (a : TranscriptReplay × List (KeccakState × KeccakState)) :
+    Common.PermutationQuery KeccakState × KeccakState →
+      TranscriptReplay × List (KeccakState × KeccakState)
+  | (.forward x, y) => (a.1.step (.forward x, y), if answersByF a.1 x then (x, y) :: a.2 else a.2)
+  | (.inverse y, x) => (a.1.step (.inverse y, x), a.2)
+
+/-- **The transcript's `F` answers**: at `x`, the answer of the forward query at `x` that the
+simulator answers with `F`, if there is one. -/
+def fwdF0 (T : List (Common.PermutationQuery KeccakState × KeccakState)) (x : KeccakState) :
+    Option KeccakState :=
+  ((T.foldl fStep (⟨[], [(Vector.replicate 25 0, [])]⟩, [])).2.find? (·.1 = x)).map (·.2)
+
+end Snark.RpmVcv
 
 namespace Snark.Extraction
 
@@ -185,34 +215,88 @@ namespace Snark
 
 open Common.Parameters Common Common.KeccakHash
 
+/-! ## An opening skipped
+
+A replay that checks nothing still has to pass over a pruned opening's bytes, read from the back of
+the proof (`openWith`), and how many there are depends on the positions: the rows at the distinct
+ones, then at each level one sibling per node whose sibling is not the next node. None of it needs
+a hash. -/
+
+/-- The distinct positions of an opening, ascending. -/
+def distinctPositions (positions : List ℕ) : List ℕ := positions.eraseDups.mergeSort (· ≤ ·)
+
+/-- The leaves an opening reads at the positions `qs`, after the leaves `acc`: each
+`width - row` zeros then `row` words; and the bytes left. -/
+def readLeaves (width row : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
+    Option (List (ℕ × List K) × Bytes) :=
+  qs.foldlM (m := Option) (init := (acc, bytes)) fun (acc, bytes) q ↦
+    (takeRowBack row bytes).map fun (words, bytes) ↦
+      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+
+/-- One level of an opening on its nodes' positions, ascending: the siblings read and the parents'
+positions (`pairUp`, without the digests). `paired` says the first node is its predecessor's
+sibling, which gives no parent. -/
+def levelWalk : Bool → List ℕ → ℕ × List ℕ
+  | _, [] => (0, [])
+  | true, _ :: rest => levelWalk false rest
+  | false, i :: rest =>
+    let paired := decide (i % 2 = 0 ∧ rest.head? = some (i + 1))
+    let r := levelWalk paired rest
+    (if paired then r.1 else r.1 + 1, i / 2 :: r.2)
+
+/-- The siblings an opening of `height` levels reads, from the nodes at `positions`. -/
+def siblingCount : ℕ → List ℕ → ℕ
+  | 0, _ => 0
+  | height + 1, positions =>
+    let r := levelWalk false positions
+    r.1 + siblingCount height r.2
+
+/-- The bytes before the last `n`, if there are `n`. -/
+def dropBytesBack (n : ℕ) (bytes : Bytes) : Option Bytes :=
+  if n ≤ bytes.length then some (bytes.take (bytes.length - n)) else none
+
+/-- **An opening skipped**: the rows at `positions`, in the queries' order, each `width - row`
+zeros then its row, and the bytes left before the opening, its siblings passed over unread. -/
+def skipOpening (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+    Option (List (List K) × Bytes) :=
+  match readLeaves width row (distinctPositions positions) [] bytes with
+  | none => none
+  | some (leaves, bytes) =>
+    (dropBytesBack (32 * siblingCount height (distinctPositions positions)) bytes).map fun rest ↦
+      (positions.map fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD [], rest)
+
 /-! ## The replay -/
 
 /-- **The replay**: the compiled run of a program with the permutation answered by `F`, a missing
-answer stopping it, commitments absorbed as their roots, openings returned as the proof's leaves
-unverified; no hash. -/
+answer stopping it, commitments absorbed as their roots, openings read off the proof's bytes
+unverified (`skipOpening`); no hash, and nothing recorded (`Read`). -/
 def replayU (F : KeccakState → Option KeccakState) {α : Type} :
     VerifierProgram α → VerifierProgramState → Option (α × VerifierProgramState)
   | .ret a, s => some (a, s)
   | .fail, _ => none
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
-      replayU F (k x) { s with sponge := sp, stream := xs }
+  | .read k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
+      replayU F (k x) { s with sponge := sp, proof := rest }
     | _, _ => none
   | .sample k, s => (squeeze (m := Option) F s.sponge).bind fun r ↦
       replayU F (k r.1) { s with sponge := r.2 }
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
-      if powOk bits r.1 then replayU F k { s with sponge := r.2, stream := xs } else none
+  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
+      if powOk bits r.1 then replayU F k { s with sponge := r.2, proof := rest } else none
     | _, _ => none
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-      (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-      let root := digestFromHalves (x0, x1)
-      replayU F k { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, height, width)] }
+  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest0), none => match takeScalar rest0 with
+      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
+        replayU F k { s with sponge := sp1, proof := rest,
+                             roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
+      | none => none
     | _, _ => none
-  | .query i _ k, s => match s.roots[i]?, s.openings with
-    | some _, phase :: rest => replayU F (k (phase.map (·.leaf))) { s with openings := rest }
-    | _, _ => none
+  | .query i ps k, s => match s.roots[i]? with
+    | some (_, height, width, row) => match skipOpening height width row ps s.proof with
+      | some (rows, rest) => replayU F (k rows) { s with proof := rest }
+      | none => none
+    | none => none
 
 end Snark
 

@@ -1,37 +1,29 @@
 module
 
 public import Spec.Iop.Verifier.Program
-import Common.Prob
 public import Snark.Sponge.WithHash
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import Mathlib.Tactic
-public import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import Snark.Rpm.Paths
-import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-import Common.Keccak
 public import Common.Lanes
+public import Mathlib.Tactic
+import VCVio.EvalDist.Monad.Basic
 
-open Common.Rpm
+/-!
+# The random-permutation experiment as a transfer game
 
-section
+In order:
+
+* adversaries with coins do no better than deterministic ones (`exists_det`, `exists_det_rpm`),
+  and the random-permutation runs bounded by deterministic ones (`rpmRunLogged_le_det`,
+  `rpmRun_le_det`);
+* the adversary and the verifier's calls on the bytes of `common`'s two-oracle transfer (`advR`,
+  `toRHF`, `romAdv`).
+-/
+
+namespace Snark.RpmVcv
 
 @[expose] public section
 
 /-!
-# Adversaries with coins
+## Adversaries with coins
 
 Against an oracle that answers a coin uniformly, its state unchanged, and a query with a state
 that the old state, the query and the answer determine, an adversary with coins does no better
@@ -49,11 +41,10 @@ the best continuation at each answer. Two instances:
   the proofs run (`detRunLogged`, `detRun`).
 -/
 
+section
+
 open OracleComp OracleSpec
 open scoped ENNReal
-
-namespace Snark.Rpm
-
 open Common Common.Transcript
 
 /-- Oracle calls, coins free. -/
@@ -255,19 +246,10 @@ theorem rpmRun_le_det {α β : Type} {B : OracleComp (unifSpec + Common.permutat
   refine ⟨A, hA, hle.trans (le_of_eq ?_)⟩
   rw [detRun_eq_map, prEvent_map]
 
-end Snark.Rpm
-
 end
-
-end
-
--- Snark/Rpm/Game.lean
-section
-
-@[expose] public section
 
 /-!
-# The experiment as a transfer game
+## The experiment as a transfer game
 
 `common`'s two-oracle transfer (`Common.keccak256_transfer2`) is stated for games
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
@@ -282,9 +264,9 @@ section
 * `cmap`: a cache of the byte oracles read on lanes.
 -/
 
-namespace Snark.Rpm
+section
 
-open Common.Parameters Common Common.Transcript
+open Common.Parameters Common Common.Transcript Common.RpmVcv
 open Common.KeccakHash
 open OracleComp OracleSpec
 
@@ -348,8 +330,8 @@ def cmap (c : HFS.QueryCache) :
     | .inl m => (c (.inl m)).map Digest256.ofRpm
     | .inr s => (c (.inr (KState.toRpm s))).map KState.ofRpm
 
-end Snark.Rpm
-
 end
 
 end
+
+end Snark.RpmVcv

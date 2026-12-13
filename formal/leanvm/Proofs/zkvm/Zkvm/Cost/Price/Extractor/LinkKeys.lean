@@ -1,12 +1,13 @@
 module
 
-public import Zkvm.Cost.Price.Extractor.LinkKit
-public import Zkvm.Cost.Extractor.CompiledEntry
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+import Zkvm.Cost.Price.Extractor.LinkKit
+public import Zkvm.Cost.Price.Extractor.AsmKit
+public import Zkvm.Cost.Extractor.CompiledTranscript
 
 /-!
 # Compiled prices within the models: keys and bytes

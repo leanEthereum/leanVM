@@ -9,8 +9,8 @@ module
 
 public import Guest.Functions.Tables.Kids.Direct
 public import Guest.Functions.Tables.FlatAt
-public import Guest.Functions.ForwardEval.Canon
 import Guest.StmtsAppend
+import Guest.Memory.GuestWf
 
 /-!
 # `RelIn` along a derivation
@@ -24,8 +24,7 @@ calling itself, `relIn_of_flat` at `C = relN rd n` gives the induction on the de
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 
 @[expose] public section
 
@@ -125,11 +124,6 @@ theorem loads_via {pre : List Stmt} {tbl : List (ℕ × ℕ)} (h : pre.all (load
       exact this
     | _ => simp [Stmt.loadS] at hsq
   | _ => simp [Stmt.loadS] at hsq
-
-/-- An atom, a call, a conditional call or a dispatch. -/
-def seqB : Stmt → Bool
-  | .atom _ | .call .. | .callIf .. | .dispatch .. => true
-  | _ => false
 
 /-- Neither a call, a conditional call nor a dispatch. -/
 def noCallSB : Stmt → Bool

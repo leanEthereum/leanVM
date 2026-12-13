@@ -1,7 +1,9 @@
 module
 
-public import Guest.Cost.Price.Decoder.Replay
-public import Guest.Cost.Price.Decoder.LinkKit
+import Guest.Cost.Price.Decoder.LinkKit
+public import Guest.Cost.Price.Decoder.Lanes
+public import Guest.Cost.Decoder.CompiledTables
+import Zkvm.Cost.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the lane table's reads
@@ -17,7 +19,7 @@ namespace LeanVM.Ram.Price.Dec
 
 open Cost.Ram
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Ram Cost.Ram LeanVM.Ram.Price Cost.Ram.Price LeanVM.Ram.Price.Ext Cost.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located Common.Parameters
 
 @[expose] public section

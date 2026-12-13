@@ -9,20 +9,24 @@ module
 
 public import Guest.CoreMode.Fam.RefDefs
 public import Guest.CoreMode.Fam.Down
-public import Guest.Memory.HonestX
+import Guest.Memory.HonestX
 public import Guest.Data.NameStrings
+import Guest.BytecodeLevel.Cells
+import Mathlib.Tactic.NormNum
 
 /-!
 # Carried down from the root
 
 `Res.fs_pos`: every frame has a word. `root_main`: the honest tree's root instance is `main`'s.
 `insts_all`: a fact each instance passes to its callees (`Res.KidStep`) and that `main`'s instance has
-holds at every honest instance (`Res.insts_down` from the root).
+holds at every honest instance (`Res.insts_down` from the root). `kid_fn`, `params_get`: a callee's parameter words, the
+call's arguments'.
 -/
 
 namespace LeanVM.Guest.Res
 
 open LeanVM.Guest
+open Common.Parameters
 
 public section
 
@@ -35,6 +39,7 @@ end LeanVM.Guest.Res
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open Common.Parameters
 
 public section
 
@@ -62,6 +67,37 @@ theorem insts_all (hr : r.Ok) {Q : Inst → Prop}
   have hv := Covers.valid hH.toHonest hXh.covers
   exact Res.insts_down hs r.T _ r.hdr hv (fun J h ↦ h) fun J rest he ↦
     hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt
+
+/-- **An honest instance is valid on the reference memory**, as the reference tree is (`Covers.valid`). -/
+theorem Ref.Ok.instValid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
+  obtain ⟨rd, hH, hXh⟩ := hr.honest
+  rcases insts_good r.T _ r.hdr (Covers.valid hH.toHonest hXh.covers) I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
+  · rw [ht] at hval; exact ⟨args, rets, hval⟩
+  · rw [ht] at hph; cases hph
+
+/-- **A callee's frame, at a call entered**: its parameters are the call's argument words. -/
+theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : FnId} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids)
+    (hval : c.taken = true → J.t.Valid P rd (c.args.map σI) (c.rets.map σI))
+    (hph : c.taken = false → ∃ g σ', J.t = .phantom g σ') :
+    ∃ fn, P.find? g = some fn ∧ fn.params.map σ = c.args.map σI := by
+  have hct : c.taken = true := by
+    cases h : c.taken
+    · obtain ⟨g', σ', h'⟩ := hph h
+      rw [hJt] at h'; cases h'
+    · rfl
+  have hJv := hval hct
+  rw [hJt] at hJv
+  obtain ⟨fn, hfn, hpar, -⟩ := hJv
+  exact ⟨fn, hfn, hpar⟩
+
+/-- **A callee's parameter word**: from its parameters `v_0 .. v_(n-1)` matched to a call's argument words. -/
+theorem params_get {σ : Val} {n : ℕ} {l : List E} (h : ((List.range n).map V.n).map σ = l) {k : ℕ} (hk : k < n)
+    {x : E} (hx : l[k]? = some x) : σ (.n k) = x := by
+  have := congrArg (·[k]?) h
+  simpa [List.getElem?_map, List.getElem?_range hk, hx] using this
 
 end
 

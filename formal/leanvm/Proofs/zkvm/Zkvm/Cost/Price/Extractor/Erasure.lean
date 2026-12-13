@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.Cost.Price.Extractor.LocatorWht
-public import Pcs.Whir.Fast.Erasure
+public import Pcs.Whir.Fast.Subsets
 
 /-!
 # Price models: the erasure decoder

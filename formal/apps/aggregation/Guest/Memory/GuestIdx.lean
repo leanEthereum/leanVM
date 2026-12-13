@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.CoreIds
+import Guest.CoreIds
 public import Guest.CoreData
 
 namespace LeanVM.Guest

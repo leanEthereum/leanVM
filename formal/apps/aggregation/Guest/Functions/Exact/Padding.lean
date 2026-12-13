@@ -10,8 +10,12 @@ module
 public import Guest.Exact.Ok
 public import Guest.Functions.Tables.Padding
 import Guest.ValRef
-import Guest.Data.ValNames.«padding_weight__L»
-import Guest.Data.ValNames.«padding_weight__L0»
+import Guest.Data.ValNames.padding_weight__L
+import Guest.Data.ValNames.padding_weight__L0
+import Guest.Functions.Tables.Basic
+import Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `padding_weight`, exact

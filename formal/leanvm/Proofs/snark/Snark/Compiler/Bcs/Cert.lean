@@ -111,7 +111,7 @@ theorem esc_congr {D D' : List Ev → Prop} : ∀ (p : VerifierProgram Bool) (h 
         · exact hm e he
       simpa using hD _ hm'
     · rfl
-  | .ret true, h, hD | .read _, h, hD | .grind _ _, h, hD | .commit _ _ _, h, hD => by
+  | .ret true, h, hD | .read _, h, hD | .grind _ _, h, hD | .commit _ _ _ _, h, hD => by
     have h0 := hD [] noMoves_nil
     simp only [List.append_nil] at h0
     simp only [esc]
@@ -138,7 +138,7 @@ theorem esc_le_flipProb (St : List Ev → Prop) : ∀ (p : VerifierProgram Bool)
   | .ret true, h => by
     simp only [esc, ret_bind, VerifierProgram.require, ↓reduceIte, flipProb]
     split_ifs <;> simp_all
-  | .read _, h | .grind _ _, h | .commit _ _ _, h => by
+  | .read _, h | .grind _ _, h | .commit _ _ _ _, h => by
     simp only [esc, VerifierProgram.bind, flipProb]
     split_ifs <;> simp_all
   | .ret false, _ => by simp [esc]
@@ -201,7 +201,7 @@ noncomputable def cert : CertG (I.verifier x) Good where
     (S.read c (reach_nil_iff.2 hl) ha) hD
   grind {h b k} hl ha hD := certInvalid_move St S hfirst (.grind hl ha) (by simp [EndsMove])
     (S.grind (reach_nil_iff.2 hl) ha) hD
-  commit {h ht w k} word hl ha hw hD := certInvalid_move St S hfirst (.commit word hl ha hw)
+  commit {h ht w r k} word hl ha hw hD := certInvalid_move St S hfirst (.commit word hl ha hw)
     (by simp [EndsMove]) (S.commit word (reach_nil_iff.2 hl) ha hw) hD
   group {h p} hl hb ha _ hD := by
     unfold certInvalid at hD

@@ -7,19 +7,22 @@
 
 module
 
-public import Guest.Functions.Place.ArmOkA
-public import Guest.Functions.Place.ArmOkB
-public import Guest.Functions.Place.ArmFree0
-public import Guest.Functions.Place.ArmFree1
-public import Guest.Functions.Place.ArmFree2
-public import Guest.Functions.Place.ArmFree3
-public import Guest.Functions.Place.ArmFree4
-public import Guest.Functions.Place.ArmFree5
+import Guest.Functions.Place.ArmOkA
+import Guest.Functions.Place.ArmOkB
+import Guest.Functions.Place.ArmFree0
+import Guest.Functions.Place.ArmFree1
+import Guest.Functions.Place.ArmFree2
+import Guest.Functions.Place.ArmFree3
+import Guest.Functions.Place.ArmFree4
+import Guest.Functions.Place.ArmFree5
 public import Guest.Functions.Place.OsPlace
-public import Guest.Functions.Whir.Sound
+import Guest.Functions.Whir.Sound
 public import Guest.Functions.Whir.WinEx
 public import Guest.BytecodeLevel.Table
 import Guest.StmtsAppend
+public import Guest.Functions.Place.ArmExactDef
+public import Guest.Functions.Whir.Flat
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The arms, exact at every node
@@ -34,7 +37,7 @@ hints on its path exact, as `flatNodeT_every` asks.
 
 namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.Whir LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
   LeanVM.Guest.Functions.Whir Common.Parameters
 
 @[expose] public section
@@ -154,6 +157,7 @@ theorem winHint_exact_of_winEx {σ : Val} {pre : List Stmt} {body : List Stmt} {
   refine winA_of_blockAtoms hfl hW a hpre ?_ rd
   unfold isWinHint at hwin
   split at hwin
+  · rfl
   · rfl
   · exact absurd hwin Bool.false_ne_true
 

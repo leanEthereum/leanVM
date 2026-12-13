@@ -10,8 +10,6 @@ import Theory.Zkvm.CompletenessChoice
 import Common.Transfer
 import Zkvm.Facts.Verifier
 import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 import Common.Prob
 public import Zkvm.FiatShamir.WithHash
 import Common.ByteArray
@@ -35,10 +33,10 @@ widths (`widthsLE_leanVmProgram`) and its seeding's version tag (`versionTag_len
 
 @[expose] public section
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
-  Snark Snark.Rpm Common Common.Parameters
+  Snark Snark.RpmVcv Common Common.Parameters
 
 open Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier Common.KeccakHash
 
@@ -51,8 +49,8 @@ open OracleComp OracleSpec
 
 theorem bytecodeWords_length (prog : LeanIsaProgram) :
     (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by
-  simp [bytecodeWords, List.length_flatMap]
-  omega
+  simp only [bytecodeWords, List.length_flatMap, List.length_map, List.length_finRange,
+    List.map_const', List.sum_replicate, smul_eq_mul]
 
 theorem bytecode_length (prog : LeanIsaProgram) :
     ((bytecodeWords prog).flatMap K.toBytes).length ≤ 2 ^ 37 := by
@@ -65,12 +63,12 @@ theorem bytecode_length (prog : LeanIsaProgram) :
 
 section
 
-open Snark.Rpm.WidthsLE
+open Snark.RpmVcv.WidthsLE
 
 variable {W : ℕ} {α β : Type}
 
 /-- A program without commitments. -/
-theorem _root_.Snark.Rpm.WidthsLE.of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
+theorem _root_.Snark.RpmVcv.WidthsLE.of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
     (h : Moves g False Q G p) : WidthsLE W p := by
   induction p with
   | ret a => trivial
@@ -78,7 +76,7 @@ theorem _root_.Snark.Rpm.WidthsLE.of_moves {g : ℕ → Prop} {Q G : α → Prop
   | read k ih => exact fun x ↦ ih x (h x)
   | sample k ih => exact fun x ↦ ih x (h x)
   | grind b k ih => exact ih h.2.2
-  | commit ht w k ih => exact h.1.elim
+  | commit ht w r k ih => exact h.1.elim
   | query i ps k ih => exact h.1.elim
 
 end
@@ -147,8 +145,8 @@ theorem widthsLE_verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis 
   WidthsLE.liftOption_seq fun config hc ↦
     widthsLE_whirLevels logN _ evaluateBasis config 0 _ (ladder_folds _ _ _ hc)
 
-theorem widthsLE_commitStack (logN logInvRate : ℕ) :
-    WidthsLE maxWidth (commitStack logN logInvRate) :=
+theorem widthsLE_commitStack (logN logInvRate lanes : ℕ) :
+    WidthsLE maxWidth (commitStack logN logInvRate lanes) :=
   WidthsLE.liftOption_seq fun config hc ↦ by
     cases config with
     | nil => exact WidthsLE.fail
@@ -167,17 +165,18 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
-  refine WidthsLE.seq (widthsLE_commitStack _ _) fun _ ↦
+  refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
     WidthsLE.seq (widthsLE_readOod _) fun _ ↦
-    WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance moves_computedBytecodeValue layout))
+    WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance layout))
       fun bus ↦
       WidthsLE.seq (WidthsLE.of_moves (moves_tablePhase layout bus)) fun _ ↦
         WidthsLE.seq (WidthsLE.of_moves (moves_publicInputPhase layout publicInput)) fun _ ↦
           WidthsLE.seq (WidthsLE.of_moves (moves_keccakPhase _ _)) fun r ↦ ?_
-  obtain ⟨claims, keccakPoint, keccakSlices⟩ := r
+  obtain ⟨keccakPoint, keccakSlices⟩ := r
   refine WidthsLE.seq (WidthsLE.of_moves (moves_ringSwitch keccakPoint keccakSlices)) fun r ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
   dsimp only
+  refine WidthsLE.seq ?_ fun _ ↦ WidthsLE.of_moves (moves_computedBytecodeValue _ _ _)
   rw [verifyStackedOpening_nf]
   exact WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
     (Moves.require _)) fun _ ↦
@@ -196,6 +195,6 @@ theorem versionTag_length : versionTag.length = 9 := by
   rw [versionTag, String.length_toList_toUTF8]
   decide
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

@@ -6,7 +6,11 @@
 
 module
 
-public import Guest.Mode.SoundHint
+import Guest.Mode.SoundHint
+public import Isa.Execute.Hint
+import Guest.Mode.Frame
+import Isa.Parameters.Generator
+import Common.Field
 
 /-!
 # Heap hints write their destinations

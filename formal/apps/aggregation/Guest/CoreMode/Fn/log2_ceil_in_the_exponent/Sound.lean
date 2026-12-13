@@ -10,8 +10,14 @@ module
 public import Guest.EndExecCoreFn
 public import Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
 import Guest.ValRef
-import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+import Guest.Data.ValNames.log2_ceil_in_the_exponent__L
 public import Guest.Data.NameStrings
+public import Guest.Functions.Bits.MeaningP
+import Guest.EndExecW
+import Guest.Functions.Bits.Log2
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Guest.CoreMode.Gen.CarryOk
 
 namespace LeanVM.Guest.EndExec
 
@@ -39,7 +45,7 @@ theorem nzVal_lce {name : FnId} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? n
   subst hpar
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have h23 : 23 ≤ r.κ := twentyThree_le_logMem _
-  obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht rets).mp hrel
+  obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht r.img.read rfl rets).mp hrel
   intro h0
   rw [h0, zero_mul] at he
   exact Value.gen_pow_ne_zero _ he

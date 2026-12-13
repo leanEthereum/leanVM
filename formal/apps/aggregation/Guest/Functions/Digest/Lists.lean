@@ -8,20 +8,21 @@ module
 
 public import Guest.Functions.Digest.Chain
 import Guest.CoreIds
+public import Guest.CoreData
 
 /-!
 # Chains over loaded cells
 
 A straight-line body (`splitBody`: atoms, then a `ret`) that loads its message cells through a
 pointer (`loadsOk`), hashes them by a padded chain (`ChainSpec.check`) and returns copies of the
-digest's cells (`retOk`) returns the digest of the cells read (`straight_digest`). `find_of_idx`:
+digest's cells (`retOk`): the checks of such a body. `find_of_idx`:
 function `j` (from `0`) found at its index `j + 1`; `find_run`: a run of them.
 -/
 
 namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
 
 open scoped VDec
 
@@ -53,11 +54,11 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
   | .call .. :: _, _, _, h | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by
     simp [splitBody] at h
 
-/-- The blocks of the `KECCAK` atoms of a list, in order. -/
+/-- The blocks of the `KECCAK` atoms of a list, in order: read and written values. -/
 noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
   List.rec (motive := fun _ => List (List V × List V)) []
     (fun a _ r => match a with
-      | .keccak i o _ _ => (i, o) :: r
+      | .keccak i o _ => (i, o) :: r
       | _ => r) atoms
 
 /-! ## Loads -/
@@ -100,21 +101,8 @@ theorem loads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {msg : 
 
 /-- The returned values are copies of the chain's digest cells. -/
 noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
-  atoms.any (isCopyAt r0 (s.outV (s.nb - 1) 0)) && atoms.any (isCopyAt r1 (s.outV (s.nb - 1) 1))
-
-/-- **A straight-line padded chain from the zero state returns the digest of its cells.** -/
-theorem straight_digest {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {r0 r1 : V}
-    (hc : s.check atoms = true) (hfin : s.final = true) (hinit : s.init = none)
-    (hr : retOk atoms s r0 r1 = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    [σ r0, σ r1] = digestCells (keccak256 (cellsBytes ((s.vals σ).take (s.len / 16)))) := by
-  have h0 : ∀ c : Fin 13, s.initCell σ c =
-      cellsOfState (absorbChunks 0 zeroState []) false c := fun c => by
-    rw [ChainSpec.initCell, hinit]
-    exact (cellsOfState_zero false c).symm
-  have hd := chain_final hc hfin hat (pre := []) (n := 0) rfl h0
-  rw [List.nil_append] at hd
-  simp only [retOk, Bool.and_eq_true] at hr
-  rw [copy_sound hr.1 hat, copy_sound hr.2 hat, digestCells, ← hd]
+  atoms.any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
+    atoms.any (isCopyAt r1 (s.lastOuts.getD 1 default))
 
 theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
     coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by

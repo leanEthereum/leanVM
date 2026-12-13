@@ -8,6 +8,8 @@ public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+import Cost.Rules.CoreData
+import Cost.Rules.CoreCall
 
 /-!
 # The extractor's program

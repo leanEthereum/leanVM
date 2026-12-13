@@ -34,7 +34,7 @@ by a decoder of witnesses.
 linear Σ-IOP from no statement (`LinearSigmaIop Unit`) sound as a claim reduction from `Valid` to
 its stack claims holding (`ClaimReduction.Sound` after any history with a commitment, entry error
 `L`, error `ε` after the grind, the opening's entry error as continuation error), returning fewer
-than `C.maxClaims` claims with multiaffine weights, the compiled verifier `compile C P μ R` (the
+than `C.maxClaims` claims with multiaffine weights, the compiled verifier `compile C P μ R lanes` (the
 same construction as `Compiler/Iop.lean`'s) is round-by-round knowledge sound from the empty
 history for any relation `Rel` into which a decoder takes every valid stack, with WHIR's extractor
 followed by the decoder, and per-round errors (`whirErrors`, after the discount):
@@ -66,16 +66,16 @@ open Iop.PolyCommitment (oodError)
 
 /-- **The root and its out-of-domain sample**, the compiled verifier's first part: the scheme's
 commitment, then `oodSample`, returning the out-of-domain claim. -/
-def rootOod (C : PolyCommitment) (μ R : ℕ) : VerifierProgram StackClaim :=
-  (C.commit μ R).bind fun _ ↦ oodSample C.oodGrind μ
+def rootOod (C : PolyCommitment) (μ R lanes : ℕ) : VerifierProgram StackClaim :=
+  (C.commit μ R lanes).bind fun _ ↦ oodSample C.oodGrind μ
 
 open Classical in
 /-- **The out-of-domain answer along a history**: where `rootOod` returned along `h`, the claim it
 returned, the history up to there and the rest (unique where it exists); `none` before. -/
-noncomputable def oodSplit (C : PolyCommitment) (μ R : ℕ) (h : List Ev) :
+noncomputable def oodSplit (C : PolyCommitment) (μ R lanes : ℕ) (h : List Ev) :
     Option (StackClaim × List Ev × List Ev) :=
   if hs : ∃ s : StackClaim × List Ev × List Ev,
-      h = s.2.1 ++ s.2.2 ∧ (rootOod C μ R).after s.2.1 = some (.ret s.1) then
+      h = s.2.1 ++ s.2.2 ∧ (rootOod C μ R lanes).after s.2.1 = some (.ret s.1) then
     some hs.choose
   else none
 
@@ -89,18 +89,18 @@ noncomputable def oodDecode (dec : ListDecoder) (μ R : ℕ) (W : Word) (c : Sta
 /-- **WHIR's extractor** (Theorem 7.5) on a prefix `h`: past the out-of-domain answer, the
 decoded candidate of the root's word consistent with the out-of-domain claim; before it,
 nothing. -/
-noncomputable def whirExtractor (C : PolyCommitment) (dec : ListDecoder) (μ R : ℕ)
+noncomputable def whirExtractor (C : PolyCommitment) (dec : ListDecoder) (μ R lanes : ℕ)
     (h : List Ev) : Option (Column μ) :=
-  match oodSplit C μ R h with
+  match oodSplit C μ R lanes h with
   | some (ood, l₁, _) => (firstWordC (commits l₁)).bind fun W ↦ oodDecode dec μ R W ood
   | none => none
 
 /-- **The compiled verifier's per-round errors** (after the discount): before the out-of-domain
 answer, the out-of-domain point's `2^-g·C(L, 2)·μ/|E|`; at the answer, the reduction's entry
 error `L`; after it, `ε`. -/
-noncomputable def whirErrors (C : PolyCommitment) (μ R : ℕ) (L ε : ENNReal) (h : List Ev) :
+noncomputable def whirErrors (C : PolyCommitment) (μ R lanes : ℕ) (L ε : ENNReal) (h : List Ev) :
     ENNReal :=
-  match oodSplit C μ R h with
+  match oodSplit C μ R lanes h with
   | none => (2 : ENNReal)⁻¹ ^ C.oodGrind * oodError (C.listMax μ R) μ
   | some (_, _, []) => L
   | some _ => ε
@@ -114,20 +114,20 @@ holding after a commitment, with entry error `L`, error `ε` and the opening's e
 multiaffine weights, with `C.err ≤ ε`, an out-of-domain error below `1`, and every proof of work
 of the compiled verifier at most `64` bits, compiles to a verifier round-by-round knowledge sound
 from the empty history, for every relation `Rel` into which `decode` takes every valid stack, with
-WHIR's extractor followed by `decode` and the errors `whirErrors C μ R L ε`. -/
+WHIR's extractor followed by `decode` and the errors `whirErrors C μ R lanes L ε`. -/
 def WhirCompiledKnowledgeSound : Prop :=
   ∀ (C : PolyCommitment) (dec : ListDecoder), C.WhirSound dec → ∀ {μ R : ℕ}, C.Admissible μ R →
-    ∀ (P : LinearSigmaIop Unit) (Valid : Column μ → Prop) (ε L : ENNReal),
+    ∀ (lanes : ℕ) (P : LinearSigmaIop Unit) (Valid : Column μ → Prop) (ε L : ENNReal),
       P.Sound (fun h ↦ commits h ≠ []) (fun _ q ↦ Valid q) (StackClaims μ) L ε
         (C.entryError μ R C.maxClaims) →
       (∀ l cs, (P.prog ()).after l = some (.ret cs) →
         cs.length < C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine μ c.1) →
       C.err ≤ ε → oodError (C.listMax μ R) μ < 1 →
-      (∀ l b k, (compile C P μ R).after l = some (.grind b k) → b ≤ 64) →
+      (∀ l b k, (compile C P μ R lanes).after l = some (.grind b k) → b ≤ 64) →
       ∀ {Wit : Type} (Rel : Wit → Prop) (decode : Column μ → Option Wit),
         (∀ q, Valid q → ∃ w, decode q = some w ∧ Rel w) →
-        RbrKnowledgeSound (compile C P μ R) [] Rel (whirErrors C μ R L ε)
-          fun h ↦ (whirExtractor C dec μ R h).bind decode
+        RbrKnowledgeSound (compile C P μ R lanes) [] Rel (whirErrors C μ R lanes L ε)
+          fun h ↦ (whirExtractor C dec μ R lanes h).bind decode
 
 end Snark
 

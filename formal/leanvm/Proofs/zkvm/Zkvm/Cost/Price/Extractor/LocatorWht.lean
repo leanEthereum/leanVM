@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.Cost.Price.Extractor.Transforms
-public import Pcs.Whir.Fast.LocatorWht
+import Mathlib.Tactic.Ring
 
 /-!
 # Price models: the locator's values by the Walsh-Hadamard transforms

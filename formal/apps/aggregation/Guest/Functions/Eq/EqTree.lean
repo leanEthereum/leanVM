@@ -9,8 +9,11 @@ module
 
 public import Guest.Functions.Common.Atoms
 public import Guest.Functions.Common.Basic
-import Guest.StmtsAppend
-public import Iop.Verifier.EqKernel
+public import Guest.StmtsAppend
+import Iop.Verifier.EqKernel
+public import Spec.Iop.Multilinear
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `eqtree`
@@ -28,8 +31,8 @@ public import Iop.Verifier.EqKernel
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier Iop
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
+open Iop
 
 @[expose] public section
 

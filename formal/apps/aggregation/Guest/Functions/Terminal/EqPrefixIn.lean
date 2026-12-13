@@ -7,14 +7,18 @@
 
 module
 
-public import Guest.Functions.Eq.EqPrefix
-public import Guest.Functions.Tables.FlatAt
+import Guest.Functions.Eq.EqPrefix
+import Guest.Functions.Tables.FlatAt
 public import Guest.Memory.LiftPure
 import Guest.ValRef
-import Guest.Data.ValNames.«eq_prefix_chain»
-import Guest.Data.ValNames.«eq_prefix_run__L»
+import Guest.Data.ValNames.eq_prefix_chain
+import Guest.Data.ValNames.eq_prefix_run__L
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Functions.Eq.MeaningP
+import Guest.Memory.GuestWf
+import Guest.Value.Bits
+import Isa.Parameters.Generator
 
 /-!
 # The prefix chains, loading their regions
@@ -29,7 +33,7 @@ namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
-open LeanVM.Protocol.Verifier Common.Parameters
+open Common.Parameters
 open LeanVM.Guest.Memory
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

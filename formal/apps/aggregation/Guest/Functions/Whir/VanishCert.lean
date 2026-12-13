@@ -6,10 +6,11 @@
 
 module
 
-public import Guest.Functions.Whir.Config
-public import Pcs.Parameters.Whir
 public import Zkvm.Facts.Verifier
 import Common.MulN
+public import Spec.Common.Field
+import Common.Field
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The subspace roots, certified

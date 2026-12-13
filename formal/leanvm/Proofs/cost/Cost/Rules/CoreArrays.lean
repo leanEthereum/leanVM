@@ -1,6 +1,11 @@
 module
 
 public import Cost.Rules.Prim
+public import Cost.Code.Arrays
+import Cost.Repr
+import Mathlib.Tactic.Set
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Core rules: the array primitives

@@ -7,6 +7,9 @@
 module
 
 public import Guest.Check
+import Mathlib.Tactic.SplitIfs
+import Mathlib.Algebra.Group.Defs
+import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # Lists as tries

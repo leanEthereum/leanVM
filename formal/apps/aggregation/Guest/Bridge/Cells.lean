@@ -9,6 +9,7 @@ module
 public import Guest.Bridge.Defs
 public import Guest.Exact.Defs
 public import Isa.Execute.CompleteHint
+import Common.Field
 
 /-!
 # The hint bridge's cells

@@ -7,11 +7,12 @@
 module
 
 public import Guest.Exact.Ok
-public import Guest.Functions.Bits.GPower
+import Guest.Functions.Bits.GPower
 import Guest.ValRef
-import Guest.Data.ValNames.«g_power_of_word»
+import Guest.Data.ValNames.g_power_of_word
 import Guest.Value.FieldBits
 public import Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `g_power_of_word`, exact

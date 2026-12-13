@@ -7,8 +7,9 @@
 module
 
 public import Guest.Memory.PopsNil
-public import Guest.Memory.CalleeIdx
-public import Guest.Functions.Common.Find
+import Guest.Memory.CalleeIdx
+import Guest.Functions.Common.Find
+public import Guest.Memory.Family
 
 /-!
 # Functions without witness hints

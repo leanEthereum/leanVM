@@ -8,12 +8,14 @@
 
 module
 
-public import Guest.Memory.CalleeIdx
+import Guest.Memory.CalleeIdx
 public import Guest.Memory.Fresh
 public import Guest.Memory.Tree
 public import Guest.Memory.SizeTotal
-public import Guest.CoreIds
+import Guest.CoreIds
 public import Guest.Data.NameStrings
+meta import Guest.KernelCopy
+public import Guest.Memory.Family
 
 /-!
 # One check for the memory layer
@@ -52,7 +54,7 @@ noncomputable def atomAll (p : V → Bool) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun d _ => p d) (fun d a b => p d && p a && p b)
     (fun d a b => p d && p a && p b) (fun d s => p d && p s) (fun d q _ => p d && p q)
     (fun a b => p a && p b) (fun x i q => p x && p i && p q) (fun x y _ _ k => p x && p y && p k)
-    (fun a b => p a && p b) (fun ins outs _ _ => vsAll p ins && vsAll p outs)
+    (fun a b => p a && p b) (fun ins outs _ => vsAll p ins && vsAll p outs)
     (fun q run => p q && vsAll p run) (fun h => vsAll p (hintUses h)) (fun _ q => p q) a
 
 theorem atomAll_eq (p : V → Bool) (a : Atom) : atomAll p a = (atomUses a).all p := by
@@ -227,8 +229,8 @@ end Walk
 noncomputable def atomTmpsR (a : Atom) : List ℕ :=
   Atom.rec (motive := fun _ => List ℕ) (fun _ _ => []) (fun _ _ _ => []) (fun _ _ _ => [])
     (fun _ _ => []) (fun _ _ _ => []) (fun _ _ => []) (fun _ _ _ => [])
-    (fun _ _ t1 t2 _ => [t1.idx, t2.idx]) (fun _ _ => []) (fun _ _ _ _ => []) (fun _ _ => [])
-    (fun _ => []) (fun t _ => [t.idx]) a
+    (fun _ _ t1 t2 _ => [t1.idx, t2.idx]) (fun _ _ => []) (fun _ _ _ => [])
+    (fun _ _ => []) (fun _ => []) (fun t _ => [t.idx]) a
 
 /-- A block's temporaries' indices (`Stmt.tmpsList`), by the recursors, `appR` for `++`. -/
 noncomputable def tmpsR (ss : List Stmt) : List ℕ :=
@@ -347,6 +349,14 @@ theorem memBody_end {tt : NTree ℕ} {j : ℕ} {ts : List ℕ} {l : List Stmt} {
 theorem memF_of {tt : NTree ℕ} {j : ℕ} {fn : Fn} {ts : List ℕ} (h : tmpsR fn.body = ts)
     (hh : memHead tt j fn ts = true) (hb : memBody tt j ts fn.body = true) : memF tt j fn = true := by
   rw [memF, h, hh, hb]; rfl
+
+/-! ## For the kernel
+
+The generated checks (`GuestMem/`, `lake exe guest-memory`) decide `memF`, `memHead`, `memBody` and `tmpsR` on their
+copies (`kernel_copy`), `&&` and the matchers as recursors; `calleeIdx`, which `CountFast` copies, kept. -/
+
+kernel_copy memF within LeanVM.Guest.Memory keep calleeIdx
+  unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
 
 /-! ## Soundness -/
 

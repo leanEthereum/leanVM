@@ -34,9 +34,20 @@ def project_of(path):
     d = os.path.dirname(os.path.abspath(path))
     while d.startswith(ROOT) and d != ROOT:
         if any(os.path.exists(os.path.join(d, f)) for f in ("lakefile.toml", "lakefile.lean")):
-            return d
+            return workspace_of(d)
         d = os.path.dirname(d)
     sys.exit(f"{path}: not in a Lake project of {ROOT}")
+
+
+def workspace_of(proj):
+    """Where to run Lake for a file of `proj`: a project that the gate builds in the guest's workspace
+    (`check-all.sh`'s together build), its own holding no packages, runs there rather than cloning
+    and building its dependencies again."""
+    guest = os.path.join(ROOT, "apps", "aggregation")
+    if not os.path.isdir(os.path.join(proj, ".lake", "packages")) and \
+            os.path.isdir(os.path.join(guest, ".lake", "packages")):
+        return guest
+    return proj
 
 
 class Node:

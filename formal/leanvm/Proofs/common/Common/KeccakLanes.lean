@@ -1,18 +1,20 @@
 module
 
 public import Spec.Common.Field
+public import Common.KBits
+import Mathlib.Tactic.NormNum
 
 /-!
 # Keccak states as `K` lanes
 
 A Keccak state's 25 lanes, as words of `K` (`stateLanes`), and back (`laneState`); `K.ofLane` and
 `K.lane` are inverse (`K.ofLane_lane`, `K.lane_ofLane`), so lanes determine words
-(`K.lane_injective`). `keccakSegment m` is rounds `12m` to `12m + 11` of Keccak-f[1600].
+(`K.lane_injective`, `Common.KBits`); a word is read back from its eight bytes
+(`KeccakHash.wordBytes_injective`). `keccakSegment m` is rounds `12m` to `12m + 11` of
+Keccak-f[1600].
 -/
 
-namespace Common
-
-open Common.Parameters
+namespace Common.Parameters
 
 @[expose] public section
 
@@ -24,9 +26,15 @@ open Common.Parameters
 /-- A lane is the lane of its word. -/
 @[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
-/-- Lanes determine words. -/
-theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
-  rw [← K.ofLane_lane a, ← K.ofLane_lane b, h]
+end
+
+end Common.Parameters
+
+namespace Common
+
+open Common.Parameters
+
+@[expose] public section
 
 /-! ## States as lanes -/
 
@@ -54,3 +62,35 @@ def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
 end
 
 end Common
+
+namespace Common.KeccakHash
+
+@[expose] public section
+
+theorem wordBytes_length (w : UInt64) : (wordBytes w).length = 8 := rfl
+
+/-- A word is read back from its eight bytes. -/
+theorem wordBytes_injective : Function.Injective wordBytes := by
+  intro a b h
+  simp only [wordBytes, List.range, List.range.loop, List.map_cons, List.map_nil,
+    List.cons.injEq] at h
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, -⟩ := h
+  apply UInt64.toNat_inj.mp
+  have ha := a.toNat_lt
+  have hb := b.toNat_lt
+  replace h0 := congrArg UInt8.toNat h0
+  replace h1 := congrArg UInt8.toNat h1
+  replace h2 := congrArg UInt8.toNat h2
+  replace h3 := congrArg UInt8.toNat h3
+  replace h4 := congrArg UInt8.toNat h4
+  replace h5 := congrArg UInt8.toNat h5
+  replace h6 := congrArg UInt8.toNat h6
+  replace h7 := congrArg UInt8.toNat h7
+  simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow,
+    Nat.mul_zero, Nat.mul_one] at h0 h1 h2 h3 h4 h5 h6 h7
+  norm_num at h0 h1 h2 h3 h4 h5 h6 h7 ha hb
+  omega
+
+end
+
+end Common.KeccakHash

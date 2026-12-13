@@ -1,13 +1,13 @@
 module
 
 public import Zkvm.Cost.End.ExtractorProgram
-public import Cost.SizeEval
 public import Zkvm.Cost.Lang
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+import Cost.SizeEval
 
 /-!
 # The extractor's program, evaluated
@@ -29,19 +29,19 @@ open Cost.Ram
 
 /-- **The evaluation.** -/
 theorem extractorProgram_eval :
-    ramSizeOf (densify 0 extractorBodies) = 288261 ∧
-      ramLengthOf (densify 0 extractorBodies) = 120056 ∧
+    ramSizeOf (densify 0 extractorBodies) = 306293 ∧
+      ramLengthOf (densify 0 extractorBodies) = 127561 ∧
       termsMax badLiteral (densify 0 extractorBodies) = 0 ∧
       (layoutOf ⟨densify 0 extractorBodies⟩).heapBase +
-        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 718 := by
+        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 721 := by
   have h : Eval.evalK (densify 0 extractorBodies) =
-      (288261, 120056, 0, 718) := by
+      (306293, 127561, 0, 721) := by
     decide +kernel
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem extractorProgram_supported_size :
-    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 288261 :=
+    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 306293 :=
   eval_ofList extractorBodies_incr extractorBodies_ne extractorProgram_eval.1
     extractorProgram_eval.2.1 (by decide) extractorProgram_eval.2.2.1
 
@@ -50,12 +50,12 @@ theorem extractorProgram_supported : RamSupported extractorProgram = true :=
   extractorProgram_supported_size.1
 
 /-- **The size of the extractor's compilation.** -/
-theorem extractorProgram_size : (compile extractorProgram).size = 288261 :=
+theorem extractorProgram_size : (compile extractorProgram).size = 306293 :=
   extractorProgram_supported_size.2
 
 /-- The heap's base and the largest frame. -/
 theorem extractorProgram_layout :
-    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 718 := by
+    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 721 := by
   rw [extractorProgram, layoutOf_ofList (IncrFrom.of_incrFromB extractorBodies_incr)
     extractorBodies_ne]
   exact extractorProgram_eval.2.2.2

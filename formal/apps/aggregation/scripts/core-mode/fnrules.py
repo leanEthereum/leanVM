@@ -17,11 +17,15 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   SPLITS       `g`-power splits (`CoreMode.splitsC`)
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
   CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry
+  SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
+  FA_STORES    functions whose loads through their own frame runs' addresses, of cells their frame has written, are
+               stores (`infer.FA_STORES`)
   CORE_WIN, PAIR_WIN, FRAME_WIN: functions checked in windows of their own sizes, and the sizes (`windows.py`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):
   STATIC       the entry's statically bounded callees `Count/Static.lean` bounds: `(order, kind, Lean name)`, kind
                `const`, `loop` or one its `count_static` writes
-  RATIOV       functions counted within ratios of their words (`Count/RatioV*`): `(order, Lean name)`
+  RATIOV       functions counted within ratios of their words (`Count/RatioV*`): `(order, Lean name)`; the functions
+               of one Lean name are the roots of one subtree
   COUNT_SHAPE  functions counted by their trees' shapes (`count_walk`, `count_parts`), not a certificate: the family
                letter whose certificates cover their other callees
   RATIO_WORDS  callees counted within a ratio of these words: a number, or a function of the counts and the name
@@ -29,7 +33,8 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
 Hooks (functions; each answers for its own core names only, else `None`/`False`):
   fam(k, r)        a ghost-free residual of the function's family (`CoreMode.resFamG`'s own families)
   ghost(k, r)      a residual of its ghost family (no bound on its values)
-  sub(k, c)        a read `c` witnessed by a residual `sub c R` of its family: that residual
+  sub(k, c)        a read `c` witnessed by a residual `sub c R` of its family: that residual (`('under', None, r)`:
+                   stated under the site's path)
   exp_bound(k, x)  an exponent bound of `x`, plus one, its family proves (`expQB`)
   arg_bound(k, x), arg_bound_mono(k, x), sel_bound(k, x): bounds of a callee's argument, a word times `g^c`, a
                    parameter as a selector
@@ -45,6 +50,7 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   count_walk(C, k, n): its instructions at opcode index `k` by its tree's shape, from its family's counts `C`
   count_words_by_name(g): text appended to `Count/Words.lean`'s tables
   count_parts(g, OPS): its parts of the count modules (`vscount.write`)
+  count_os_words(fs, L, f): its words' bound as a callee of an opening arm that no certificate bounds (`vsos.py`)
   deployed_value(W, name), deployed_parts(W): its values of `Functions.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)
 """
@@ -77,16 +83,32 @@ def src(k):
     return re.sub(r'__L\d+(_L\d+)*$', '', k)
 
 
-def _load():
-    mods = {}
-    for p in sorted(glob.glob(os.path.join(FN, '*.py'))):
-        name = os.path.basename(p)[:-3]
-        spec = importlib.util.spec_from_file_location('fn_' + name, p)
+def rule(name):
+    """The rule file `fn/<name>.py`, loaded once: what a rule file reads of another function's (a caller's contract
+    is made of its callees')."""
+    mod = 'fn_' + name
+    if mod not in sys.modules:
+        spec = importlib.util.spec_from_file_location(mod, os.path.join(FN, name + '.py'))
         m = importlib.util.module_from_spec(spec)
-        sys.modules['fn_' + name] = m
+        sys.modules[mod] = m
         spec.loader.exec_module(m)
-        mods[name] = m
-    return mods
+    return sys.modules[mod]
+
+
+def _load():
+    out = {}
+    for p in sorted(glob.glob(os.path.join(FN, '*.py'))):
+        n = os.path.basename(p)[:-3]
+        try:
+            out[n] = rule(n)
+        except (Exception, SystemExit) as e:
+            sys.path.append(os.path.join(HERE, '..'))
+            import genfiles
+            if not genfiles.keeping():
+                raise
+            sys.modules.pop('fn_' + n, None)
+            genfiles.keep_going('fnrules: the rule file fn/%s.py fails to load: %r' % (n, e))
+    return out
 
 
 
@@ -94,6 +116,26 @@ def _own(f, k):
     if src(k) != f:
         raise SystemExit('fnrules: fn/%s.py names %s, of %s' % (f, k, src(k)))
     return k
+
+
+_GUEST = []
+_LACKED = set()
+
+
+def _in_guest(f, name, k):
+    """Whether the guest has the function `k` that rule file `f`'s table `name` names, by compiler or stable name
+    (`Data/NameStrings.lean`); an entry for a function it lacks is reported (`genfiles.keep_going`) and left out."""
+    if not _GUEST:
+        t = open(os.path.join(HERE, '..', '..', 'Guest', 'Data', 'NameStrings.lean'), encoding='utf-8').read()
+        _GUEST.append({x for p in re.findall(r'abbrev «([^»]+)» : String := "([^"]+)"', t) for x in p})
+    if k in _GUEST[0]:
+        return True
+    if (f, name, k) not in _LACKED:
+        _LACKED.add((f, name, k))
+        sys.path.append(os.path.join(HERE, '..'))
+        import genfiles
+        genfiles.keep_going('fnrules: fn/%s.py\'s %s names %s, which the guest lacks' % (f, name, k))
+    return False
 
 
 def table(name):
@@ -106,15 +148,17 @@ def table(name):
         if isinstance(t, dict):
             out = {} if out is None else out
             for k, v in t.items():
-                out[_own(f, k[0] if isinstance(k, tuple) else k)] = v
+                k0 = _own(f, k[0] if isinstance(k, tuple) else k)
+                if _in_guest(f, name, k0):
+                    out[k0] = v
         elif isinstance(t, (set, frozenset)):
             out = set() if out is None else out
-            out |= {_own(f, k) for k in t}
+            out |= {_own(f, k) for k in t if _in_guest(f, name, k)}
         else:
             out = [] if out is None else out
             for e in t:
-                _own(f, e[0])
-            out += list(t)
+                if _in_guest(f, name, _own(f, e[0])):
+                    out.append(e)
     return out
 
 
@@ -127,6 +171,25 @@ def hooks(name):
 
 
 _HOOKS = {}
+
+
+def each(name, *args):
+    """Every rule file's hook `name` called on `args`, the results listed; under `regen-guest.sh --keep-going` a hook
+    that fails is reported (`genfiles.keep_going`) and left out."""
+    out = []
+    for f, m in MODS.items():
+        h = getattr(m, name, None)
+        if not callable(h):
+            continue
+        try:
+            out.append(h(*args))
+        except Exception as e:
+            sys.path.append(os.path.join(HERE, '..'))
+            import genfiles
+            if not genfiles.keeping():
+                raise
+            genfiles.keep_going('fnrules: fn/%s.py\'s %s fails: %r' % (f, name, e))
+    return out
 
 
 def first(name, *args):
@@ -151,7 +214,7 @@ def param(f, p):
     runtime scalar."""
     if not _PARAMS:
         t = open(SOURCE, encoding='utf-8').read()
-        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*\{ name := "[^"]*", params := \[(.*?)\], returnShapes', t, re.S):
+        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*data% ⟨"[^"]*", \[(.*?)\], \[', t, re.S):
             _PARAMS[name] = re.findall(r'⟨"([^"]+)", \(([^)]*)\)⟩', ps)
     ps = _PARAMS[f]
     for i, (n, kind) in enumerate(ps):
@@ -170,14 +233,16 @@ def fn_ids(names):
 
 def guest_const(name):
     """The guest's constant `name` (`guest_const%`)."""
-    t = open(CONSTS, encoding='utf-8').read()
-    return int(re.search(r'def const_%s : Nat := (\d+)' % name, t).group(1))
+    if os.path.join(HERE, '..') not in sys.path:
+        sys.path.append(os.path.join(HERE, '..'))
+    import coredata
+    return coredata.const(name)
 
 
 def guest_arr(name):
     """The guest's constant array `name` of numbers (`Data.arr_NAME`)."""
     t = open(CONSTS, encoding='utf-8').read()
-    body = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*\[(.*?)\]' % name, t, re.S).group(1)
+    body = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*data%% \[(.*?)\]' % name, t, re.S).group(1)
     return [int(a) for a, _ in re.findall(r'\((\d+), (\d+)\)', body)]
 
 
@@ -488,5 +553,10 @@ def shapes(f):
             for k in re.findall(r'abbrev «(%s__L\d+(?:_L\d+)*)» :' % re.escape(f), t)}
 
 
-# last: a rule file may use the helpers above (`param`, `guest_const`, `val`, `valf`, `pos`, `shapes`)
+def names(f):
+    """Source function `f`'s core names: its specializations (`shapes`), else `f` itself."""
+    return sorted(shapes(f)) or [f]
+
+
+# last: a rule file may use the helpers above (`param`, `guest_const`, `val`, `valf`, `pos`, `shapes`, `names`)
 MODS = _load()

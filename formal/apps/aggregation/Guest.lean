@@ -5,9 +5,11 @@ public import Executable
 public import Guest.Batch.Children
 public import Guest.Batch.Rpm
 public import Guest.Batch.Transcript
-public import Guest.EndRpm
-public import Guest.CompletenessBounds.Closed
+public import Guest.EndFinal
+public import Guest.Batch.End
 public import Guest.FreshClaim
+public import Guest.Binding
+public import Guest.Child.Agree
 public import Guest.EndExecHonest
 public import Guest.EndExecFinal
 public import Guest.Statement.Theorems
@@ -15,6 +17,7 @@ public import Guest.Statement.Corollaries
 public import Guest.WithHash
 public import Guest.Corollaries
 public import Guest.Cost.End.DecoderFacts
+public import Guest.Cost.End.DecoderObligations
 public import Guest.Cost.Lang.Flat.Parse
 public import Guest.CoreMode.HeapLocSound
 public import Guest.CoreMode.HeapLocLoop
@@ -39,38 +42,33 @@ the cost machine (`GuestKnowledgeSoundness`, `Guest/Statement/LeanVmGuest.lean`)
 `LeanVM.CostMachine.guestWitnessDecoderProgram`, the proofs' decoder `LeanVM.Guest.End.decode`
 written for the compiler (`Guest/Cost/Decoder/`), compiled to the machine (`Ram.compile`,
 `Cost/Compile.lean`), within `Cost.Machine.maxProgramSize` (`Guest/Cost/End/DecoderSize.lean`) and
-computing `decode` on every valid execution within leanVM's limits within its budget
-(`Guest/Cost/End/DecoderFacts.lean`: `decoderFacts`, its price `Guest/Cost/Price/Decoder/`).
+computing `decode` on every valid execution within leanVM's limits within its budget, the
+decoder's obligations holding (`Guest/Cost/End/DecoderFacts.lean`: `decoderFacts`, its price `Guest/Cost/Price/Decoder/`).
 `theorems_hold` and `corollaries_hold` take no hypothesis (the `example` after `theorems_hold` pins
 the statement). Its fields are proved by `theorems_hold_of`, for any decoder program with the facts
 its compilation must provide for `decode` (`DecoderFacts`), whose decodings explain the input by
 `guest_knowledge`.
 
-Each theorem below proves a proposition of `Statement/`, in the
-random-permutation model where an adversary is involved, except the memory-decoder forms
-`MemoryGuestKnowledge` and `MemoryAggregateSound`, which are `guest`'s own definitions
-(`Guest/EndKnow.lean`, `Guest/EndRpm.lean`), steps to `Statement`'s `GuestKnowledgeSoundness` and
-`AggregateSound`; the final `example`, after `theorems_hold`, checks the end theorem against
-`Guest.Statement.Theorems` itself:
+Each theorem below proves a proposition of `Statement/`, except the memory-decoder form
+`MemoryGuestKnowledge`, `guest`'s own definition (`Guest/EndFinal.lean`), a step to `Statement`'s
+`GuestKnowledgeSoundness`; the final `example`, after `theorems_hold`, checks the end theorem
+against `Guest.Statement.Theorems` itself:
 
-* `LeanVM.Guest.End.guest_knowledge : MemoryGuestKnowledge decode` (`guest`'s
-  definition) and `LeanVM.Guest.Binding.digest_binds : StatementDigestBinds`
-  (`Guest/Statement/LeanVmGuest.lean`;
-  with `LeanVM.knowledgeSoundness_holds` they compose to `LeanVM.Guest.End.aggregate_sound_outer :
-  MemoryAggregateSound decode transcriptExtractor`): the leanISA guest program, its
-  witness named by the decoder of memories `LeanVM.Guest.End.decode`
-  (`Guest/EndFinal.lean`); `GuestKnowledgeSoundness D` of
-  `Guest/Statement/LeanVmGuest.lean` follows
-  for a decoder program `D` that computes it within its size bound and budget
-  (`LeanVM.Ram.End.guestKnowledge_of_decode`), the compiled
-  `LeanVM.CostMachine.guestWitnessDecoderProgram`;
-* `LeanVM.Guest.Batch.batch_sound_holds : BatchingSound` (`Guest/Statement/LeanVmGuest.lean`): the
-  batching over the model's `π`, sound in the random-permutation model (`Batch/Transcript.lean`);
+* `LeanVM.Guest.End.guest_knowledge : DecoderObligations → MemoryGuestKnowledge decode` (`guest`'s
+  definition, its obligations `LeanVM.Ram.End.decoderObligations_hold`,
+  `Guest/Cost/End/DecoderObligations.lean`) and `LeanVM.Guest.Binding.digest_binds :
+  StatementDigestBinds` (`Guest/Statement/LeanVmGuest.lean`): the leanISA guest program, its
+  witness named by the decoder of memories `LeanVM.Guest.End.decode` (`Guest/EndDecode.lean`);
+  `GuestKnowledgeSoundness D` of `Guest/Statement/LeanVmGuest.lean` follows for a decoder program
+  `D` that computes it within its size bound and budget (`LeanVM.Ram.End.guestKnowledge_of_decode`),
+  the compiled `LeanVM.CostMachine.guestWitnessDecoderProgram`;
+* `LeanVM.Guest.Batch.batchingSound_holds : BatchingSound` (`Guest/Statement/LeanVmGuest.lean`):
+  the batching over the model's `π`, sound in the random-permutation model, from its form in VCVio
+  (`batchingSound_holds_vcv`, `Guest/Batch/End.lean`);
 * `LeanVM.Guest.EndExec.guestExecution_complete_holds : GuestExecutionComplete`
-  (`Guest/Statement/LeanVmGuestCompleteness.lean`): the executor runs the guest program to completion on
-  the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on every node
-  within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
-  Keccak-256 collision (`OpeningsCollide`); with `LeanVM.adaptiveCompleteness_holds` it gives
+  (`Guest/Statement/LeanVmGuestCompleteness.lean`): the executor runs the guest program to completion
+  on the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on
+  every node within the deployed limits; with `LeanVM.adaptiveCompleteness_holds` it gives
   `GuestProverComplete`, the guest's prover's proof accepted on a choice an adversary makes, a
   corollary (`Guest/Statement/Corollaries.lean`).
 
@@ -78,40 +76,30 @@ random-permutation model where an adversary is involved, except the memory-decod
 ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`Guest/EndExecHonest.lean`): the
 executor `LeanVM.Prover.Exec.execute` runs the guest program to completion on the proofs' advice
 (`LeanVM.Guest.honestAdvice`, its streams `LeanVM.Guest.Hints.honestStreams`), within `2^30` committed
-cells, on every node `GuestExecutionComplete` covers unless a child's proof exhibits a Keccak-256
-collision (`OpeningsCollide`), given `ExecGaps`
-(`Guest/EndExec.lean`), which `execGaps` proves (`Guest/EndExecFinal.lean`: the core
-route's certificates, kernel-checked, the reference run and its alignment, the hint tracks, the residuals
-and the termination facts). `Guest/Statement/LeanVmGuestAdvice.lean`'s advice is that advice
+cells, on every node `GuestExecutionComplete` covers, given `ExecGaps` (`Guest/EndExec.lean`), which
+`execGaps` proves (`Guest/EndExecFinal.lean`: the core route's certificates, kernel-checked, the
+reference run and its alignment, the hint tracks, the residuals and the termination facts).
+`Guest/Statement/LeanVmGuestAdvice.lean`'s advice is that advice
 (`LeanVM.Guest.ProverGuest.honestPushes_eq`, `EndExec.prover_guestAdvice_eq`), which gives
 `guestExecution_complete_holds`.
 
-The other theorems pinned below are steps or corollaries: the guest's batching
-of its children's deferred claims (`LeanVM.Guest.Batch.children_sound`, and in the
-random-permutation model `batch_rpm`, `batch_rpm_bits`, `batch_stream_sound_holds`), `decode_binds`, `guest_sound`,
-`aggregate_knowledge`, the guest's completeness on the children it accepts
-(`LeanVM.Guest.Budget.guest_complete_on_acceptable_children`, `AcceptableChild`,
-`Guest/AcceptableChild.lean`; a node `NodeRelation` admits has such children, or a child's
-proof exhibits a Keccak-256 collision, by `LeanVM.Guest.Child.acceptableChildren_or_collide`; an
-honest proof's child is one, by `LeanVM.Guest.Budget.guest_child_complete` (`Guest/Prover/EndChild.lean`), so the executor runs the guest program to completion on honest children with no collision alternative (`LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children`, `guestExecution_complete_on_verified_honest_children`, `Guest/Prover/EndExec.lean`); a child the deployed verifier
-accepts has a true fresh claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`,
-from zkvm's `LeanVM.verifyDeferred_of_leanVmVerifier`), and the guest's completeness within its
-deployed budget (`LeanVM.Guest.Budget.guest_complete`, `guest_complete_numeric`).
-The batching's two-oracle random-oracle model (`LeanVM.Guest.Batch.batch_rom`, `batch_rom_bits`) is a
-proof step: its theorems are not pinned here (`tests/GuestTests/Vc.lean` checks their
-footprints). The build fails if their axiom footprint ever grows beyond Lean's three standard axioms. -/
+The other theorems pinned below are steps: the guest's batching of its children's deferred claims
+(`LeanVM.Guest.Batch.children_sound`, and in the random-permutation model `batch_rpm`,
+`batch_rpm_bits`, `batch_stream_sound_holds`), `decode_binds`, `guest_sound`, the children a node
+`NodeRelation` admits being ones the guest program accepts (`LeanVM.Guest.Child.acceptableChildren`,
+`AcceptableChild`, `Guest/AcceptableChild.lean`), and a child the deployed verifier accepts having a
+true fresh claim (`LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`, from zkvm's
+`LeanVM.verifyDeferred_of_leanVmVerifier`). The batching's two-oracle random-oracle model
+(`LeanVM.Guest.Batch.batch_rom`, `batch_rom_bits`) is a proof step: its theorems are not pinned here
+(`tests/GuestTests/Vc.lean` checks their footprints). The build fails if their axiom footprint ever
+grows beyond Lean's three standard axioms. -/
 
 example : LeanVM.Node.MemoryGuestKnowledge LeanVM.Guest.End.decode :=
-  LeanVM.Guest.End.guest_knowledge
+  LeanVM.Guest.End.guest_knowledge LeanVM.Ram.End.decoderObligations_hold
 example : LeanVM.Node.StatementDigestBinds := LeanVM.Guest.Binding.digest_binds
-example : LeanVM.Node.MemoryAggregateSound LeanVM.Guest.End.decode
-    LeanVM.transcriptExtractor :=
-  LeanVM.Guest.End.aggregate_sound_outer
 example : LeanVM.Guest.Completeness.GuestExecutionComplete :=
   LeanVM.Guest.EndExec.guestExecution_complete_holds
-example : LeanVM.Guest.Completeness.GuestCompleteOnAcceptableChildren :=
-  LeanVM.Guest.Budget.guest_complete_on_acceptable_children
-example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batch_sound_holds
+example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batchingSound_holds
 
 /-- info: 'LeanVM.Guest.Batch.children_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -129,9 +117,9 @@ example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batch_sound_hol
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_stream_sound_holds
 
-/-- info: 'LeanVM.Guest.Batch.batch_sound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Batch.batchingSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Batch.batch_sound_holds
+#print axioms LeanVM.Guest.Batch.batchingSound_holds
 
 /-- info: 'LeanVM.Guest.End.guest_knowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -141,37 +129,13 @@ example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batch_sound_hol
 #guard_msgs in
 #print axioms LeanVM.Guest.End.decode_binds
 
-/-- info: 'LeanVM.Guest.Binding.digest_binds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Binding.digest_binds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Binding.digest_binds
-
-/-- info: 'LeanVM.Guest.End.aggregate_sound_outer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_sound_outer
-
-/-- info: 'LeanVM.Guest.End.aggregate_knowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_knowledge
-
-/-- info: 'LeanVM.Guest.End.aggregate_complete_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_complete_of
 
 /-- info: 'LeanVM.Guest.End.guest_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.End.guest_sound
-
-/-- info: 'LeanVM.Guest.Budget.guest_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guest_complete
-
-/-- info: 'LeanVM.Guest.Budget.guestComplete_mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guestComplete_mono
-
-/-- info: 'LeanVM.Guest.Budget.guest_complete_numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guest_complete_numeric
 
 /-- info: 'LeanVM.Guest.EndExec.execute_guest_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -189,17 +153,13 @@ info: 'LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children' depen
 #guard_msgs in
 #print axioms LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children
 
-/-- info: 'LeanVM.Guest.Child.acceptableChildren_or_collide' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Child.acceptableChildren' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Child.acceptableChildren_or_collide
+#print axioms LeanVM.Guest.Child.acceptableChildren
 
 /-- info: 'LeanVM.Guest.EndExec.guestExecution_complete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.EndExec.guestExecution_complete_holds
-
-/-- info: 'LeanVM.Guest.Budget.guest_complete_on_acceptable_children' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guest_complete_on_acceptable_children
 
 /--
 info: 'LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier' depends on axioms: [propext,
@@ -214,10 +174,11 @@ from its facts (`DecoderFacts`, for the proofs' decoder `LeanVM.Guest.End.decode
 theorem Guest.theorems_hold_of {PD : Cost.Ram.Lang.MachineProgram}
     (FD : LeanVM.Ram.End.DecoderFacts PD fun t ↦ LeanVM.Guest.End.decode t.memory) :
     Guest.Statement.Theorems (guestWitnessDecoder := Cost.Ram.compile PD) where
-  guestKnowledgeSoundness := LeanVM.Ram.End.guestKnowledge_of_decode FD
+  guestKnowledgeSoundness :=
+    LeanVM.Ram.End.guestKnowledge_of_decode LeanVM.Ram.End.decoderObligations_hold FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
-  batchingSound := LeanVM.Guest.Batch.batch_sound_holds
+  batchingSound := LeanVM.Guest.Batch.batchingSound_holds
 
 /-- info: 'Guest.theorems_hold_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -229,7 +190,7 @@ the compiled decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`, from its f
 theorem Guest.theorems_hold :
     Guest.Statement.Theorems
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  Guest.theorems_hold_of LeanVM.Ram.End.decoderFacts
+  Guest.theorems_hold_of (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold)
 
 /-- info: 'Guest.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -245,31 +206,9 @@ example :
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   Guest.theorems_hold
 
-example : LeanVM.Guest.Completeness.GuestChildComplete := LeanVM.Guest.Budget.guest_child_complete
-
 /-- info: 'LeanVM.Guest.Completeness.GuestChoice.toChoice_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Completeness.GuestChoice.toChoice_valid
-
-/-- info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Budget.guest_child_complete
-
-/--
-info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children
-
-/--
-info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
 
 /-- **Every corollary**, `Guest/Statement/Corollaries.lean`, for the compiled extractor and
 decoder programs: from `Zkvm.theorems_hold`, `Executable.theorems_hold` and `Guest.theorems_hold`. -/

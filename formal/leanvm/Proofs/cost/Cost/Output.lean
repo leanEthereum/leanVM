@@ -3,6 +3,7 @@ module
 public import Cost.Runs
 import Cost.Bridge
 import Cost.Rules.Kit
+public import Cost.Lang.Encoding
 
 /-!
 # The compiled program's output

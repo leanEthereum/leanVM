@@ -2,6 +2,7 @@ module
 
 public import Guest.DecoderTables.GuestTables
 public import Guest.DecoderTables.GuestLanes
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's frame cells, packed four to a number

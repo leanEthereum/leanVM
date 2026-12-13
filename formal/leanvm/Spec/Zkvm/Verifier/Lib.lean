@@ -44,7 +44,7 @@ open Common.KeccakHash Common
 
 /-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
 exponent. -/
-def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
+def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := do
   let announced ← VerifierProgram.readScalars (2 + tables.length)
   VerifierProgram.require (announced.all fun value ↦ value.limb 1 = 0)
   let logMemory := kToNat ((announced.headD 0).limb 0)
@@ -87,15 +87,31 @@ def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgr
   return List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩)
     [memory0, memory1] publicLimbs
 
-/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's point and its output lanes' evaluations,
-`values[keccakOut..keccakOut + 25]`, are the Keccak reduction's claim on the permutation's output.
-The reduction's column claims, and the point and slices of `q_keccak` it leaves for ring
-switching. -/
-def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) : VerifierProgram
-    (List ColumnClaim × List E × List E) :=
+/-- The variables of the word index the `KECCAK` table's claims are batched by: the output words
+from `0`, the input words from `keccakInputBase`. -/
+def keccakWordBits : Nat := 7
+def keccakInputBase : Nat := 48
+
+/-- **The `KECCAK` table's claims** on its output words `out` and its input words `input`, at the
+table's point, as one claim on the output's bits and one on the input words, batched by an equality
+table `e` over `keccakWordBits` challenges (degree `7` in them, with no grind): what the Keccak
+reduction takes. Each is its weights, per bit and per word, and its value. -/
+def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List E × E)) := do
+  let weights := eqKernel (← VerifierProgram.sampleChallenges keccakWordBits)
+  let outputWeights := weights.take keccakOutputWords
+  let inputWeights := (weights.drop keccakInputBase).take keccakInputWords
+  return ((keccakOutputWeights outputWeights, dot outputWeights out),
+    (inputWeights, dot inputWeights input))
+
+/-- Step 6, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
+go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
+def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
+    VerifierProgram (List E × List E) := do
   let (point, values) := evaluations.getD opKeccak ([], [])
-  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point
-    ((List.range 25).map fun lane ↦ values.getD (keccakOut + lane) 0)
+  let (output, inputs) ← keccakClaims
+    ((List.range keccakOutputWords).map fun w ↦ values.getD (keccakOut + w) 0)
+    ((List.range keccakInputWords).map fun v ↦ values.getD (keccakInw + v) 0)
+  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point output inputs
 
 /-- Step 7's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
 carries the placement's selector. -/
@@ -104,7 +120,7 @@ def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : Sta
   (fun x ↦ qkeccakPlacement.eqAbove x * weight (x.take qkeccakPlacement.variableCount), target)
 
 /-- The verifier's steps, without the check that the proof is consumed (`runProof`), the fixed
-polynomial's claimed value checked by `bytecodeValue`. The stacked opening's claims are the
+polynomial's claimed value checked last by `bytecodeValue`. The stacked opening's claims are the
 ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
 claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
@@ -112,23 +128,24 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   -- 2] the stack's commitment, and its out-of-domain sample
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   -- 3] the bus
-  let bus ← verifyBusBalance bytecodeValue layout
+  let bus ← verifyBusBalance layout
   -- 4] the table sumcheck, and the tables' column claims
   let evaluations ← tablePhase layout bus
   let claims := bus.claims ++ tableColumnClaims evaluations
   -- 5] the public input
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
-  -- 6] KECCAK validity, by GKR over the rounds
-  let (outputs, keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  let claims := claims ++ outputs
+  -- 6] KECCAK validity: the table's claims, then GKR over the rounds
+  let (opening, slices) ← keccakPhase layout evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
-  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  let (target, weight) ← ringSwitch opening slices
   verifyStackedOpening layout.stackLog logInverseRate
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (·.onStack layout) ++ [ood])
+    (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
+  -- 8] the bus's bytecode claim
+  bytecodeValue layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ### The fixed polynomial's value -/
 
@@ -233,8 +250,8 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Common.Parameters
 
-def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
-  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
+def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × Nat) :=
+  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)
 
 end LeanVM.Protocol.Verifier
 

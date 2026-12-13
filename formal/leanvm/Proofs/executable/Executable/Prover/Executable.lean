@@ -8,7 +8,7 @@ public import Executable.FiatShamir.WithHashProver
 /-!
 # The executable prover
 
-The executable prover is an honest prover (`LeanVM.completeness_holds`, `Zkvm/EndToEnd/Instance.lean`, covers it): its script is honest (`executableScript_isHonest`: at the execution's witness it makes the specification's moves, `corr_honestScript`, `Executable/Prover/Assemble.lean`, and the specification's honest script follows the verifier program to acceptance), and `prove` is that script compiled (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's `GuestChildComplete` reads (`apps/aggregation/Guest/Prover/EndChild.lean`).
+The executable prover is an honest prover (`completeness_holds_vcv`, `Zkvm/EndToEnd/Instance.lean`, covers it): its script is honest (`executableScript_isHonest`: at the execution's witness it makes the specification's moves, `corr_honestScript`, `Executable/Prover/Assemble.lean`, and the specification's honest script follows the verifier program to acceptance), and `prove` is that script compiled (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's completeness reads (`apps/aggregation/Guest/Prover/EndExec.lean`).
 -/
 
 @[expose] public section
@@ -73,7 +73,7 @@ theorem executableScript_isHonest : IsHonest executableScript := by
   obtain ⟨⟨-, hw, hs, hadm, -⟩, -⟩ := childFor_trace hv hcap hρ
   have hq := m3Honest_stackOf hw hs
   obtain ⟨b, hb, -, -, hbt⟩ := Iop.Prover.interact_of_follows chal _ _ []
-    (follows_leanVmProgram hadm hρ hq.1 _ (leanVmPhases_honest hadm hq))
+    (follows_leanVmProgram hadm hρ hq.1 (zeroPastBlocks_stackOf _) _ (leanVmPhases_honest hadm hq))
   simp only [executableScript, hW]
   change VerifierProgram.interact chal
     (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _ [] = _

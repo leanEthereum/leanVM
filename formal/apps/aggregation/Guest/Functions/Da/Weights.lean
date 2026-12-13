@@ -6,12 +6,15 @@
 
 module
 
-public import Guest.Functions.Da.Blob
-public import Guest.Functions.Da.VerifyChk
-public import Guest.Functions.Main.Facts
+import Guest.Functions.Da.Blob
+import Guest.Functions.Da.VerifyChk
 import Guest.ValRef
-import Guest.Data.ValNames.«da_weights»
+import Guest.Data.ValNames.da_weights
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Da.BlobDefs
+public import Guest.Functions.Da.VectorMath
+import Guest.Functions.Da.VecFn
 
 /-!
 # `da_weights`, sound

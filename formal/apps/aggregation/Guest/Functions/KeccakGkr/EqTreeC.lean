@@ -8,7 +8,10 @@
 module
 
 public import Guest.Functions.Eq.EqTree
-public import Guest.Functions.KeccakGkr.LayerCBlock
+import Guest.Functions.KeccakGkr.LayerCBlock
+public import Guest.Functions.ForwardEval.Eval
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `eqtree`, completely

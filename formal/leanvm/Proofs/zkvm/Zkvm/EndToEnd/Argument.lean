@@ -47,14 +47,14 @@ theorem leanVmSeeding_valid : leanVmSeeding.Valid where
     have hb' := List.append_cancel_left hb
     have hlen : (bytecodeWords x.1).length = (bytecodeWords x'.1).length := by
       have := congrArg List.length hb'
-      rw [Rpm.flatMap_kBytes_length, Rpm.flatMap_kBytes_length] at this
+      rw [RpmVcv.flatMap_kBytes_length, RpmVcv.flatMap_kBytes_length] at this
       omega
     exact Prod.ext (EndToEnd.Front.bytecodeWords_injective (Rom.flatMap_kBytes_inj hlen hb'))
       (EndToEnd.Complete.publicDigest_injective hpd)
   short x := by
     show (versionTag ++ (bytecodeWords x.1).flatMap K.toBytes).length ≤ _
-    rw [List.length_append, Rpm.versionTag_length]
-    have := Rpm.bytecode_length x.1
+    rw [List.length_append, RpmVcv.versionTag_length]
+    have := RpmVcv.bytecode_length x.1
     omega
 
 /-- The argument's seeding is leanVM's seed of the random-oracle theorem. -/

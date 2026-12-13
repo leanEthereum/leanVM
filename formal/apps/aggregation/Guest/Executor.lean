@@ -9,7 +9,6 @@ module
 public import Spec.Isa.Execute
 public import Guest.Statement.Data.AdviceHints
 public import Guest.Hints
-public import Guest.Facts.Guest
 
 /-!
 # The guest's execution
@@ -27,7 +26,7 @@ bytecode only through its length, `2^23` words. The proofs are about these; `Sta
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
   Common Common.Parameters
 open LeanVM.Prover LeanVM.Prover.Exec
 

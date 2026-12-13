@@ -9,7 +9,10 @@ module
 public import Guest.Functions.Tables.Kids.Walk
 public import Guest.Functions.Selectors.BlockSelectorTab
 import Guest.ValRef
-import Guest.Data.ValNames.«block_selector_tab__L»
+import Guest.Data.ValNames.block_selector_tab__L
+import Guest.Functions.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `block_selector_tab`, loading from a region

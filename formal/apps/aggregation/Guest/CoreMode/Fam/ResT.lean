@@ -9,10 +9,20 @@ module
 
 public import Guest.CoreMode.Fam.Res
 public import Guest.CoreMode.Fam.LoopTree
-public import Guest.CoreMode.Gen.LoopCheck
-public import Guest.EndExecEntry
-public import Guest.CoreMode.Fam.RefAll
-public import Guest.CoreMode.Fam.LoopEnd
+import Guest.CoreMode.Gen.LoopCheck
+import Guest.EndExecEntry
+import Guest.CoreMode.Fam.RefAll
+import Guest.CoreMode.Fam.LoopIdx
+public import Guest.Memory.GuestLoops.Data
+import Guest.Mode.SoundOp
+import Guest.BytecodeLevel.Chain
+import Guest.BytecodeLevel.Chained
+import Guest.BytecodeLevel.FrameAll
+import Guest.BytecodeLevel.RunsFit
+import Guest.BytecodeLevel.CplAll
+import Guest.SoundFacts
+import Guest.SoundBase
+import Clean.Circuit.Explicit
 
 /-!
 # The termination facts of the entered instances
@@ -32,7 +42,7 @@ entry is function `j`'s.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Res (termChk endOfFn endOfFn_tail endOfFn_lt bodyOf entL ProgOk CtrOk endVal)
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
@@ -48,7 +58,7 @@ theorem termChk_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
 theorem progOk_guest : ProgOk coreProgram where
   loop f fn hf hl := by
     have h := termChk_find hf
-    have hn := fn_name_of_find hf
+    have hn := Program.id_of_find? hf
     simp only [termChk, bodyOf, hl, Bool.not_true, Bool.false_or, ↓reduceIte, Bool.and_eq_true] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp h2
@@ -84,14 +94,26 @@ theorem termOk_of {K : Mode.Cert} {j : ℕ} (h : termOkB K j = true) : TermOk K 
   · exact Or.inl h
   · exact Or.inr ⟨j, h1, h2, h3, h4, h5⟩
 
-/-- `termOkB` with the loop's end by `Res.endOfFnK`, for the kernel. -/
-noncomputable def termOkK (K : Mode.Cert) (j : ℕ) : Bool :=
-  K.F.sig.term.isEmpty || (decide (1 ≤ j) && decide (j < nFns) && (fnOf j).entryPc == K.F.entry &&
-    (coreOf j).loop && decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((Res.endOfFnK (coreOf j)).getD none))]))
+/-- `termOkB` for the kernel, function `j`'s entry given as `e` and its loop facts read from `Data.loopsJ`
+(`Res.loopsJ_of`): it evaluates neither `fnOf j` nor the body. -/
+noncomputable def termOkJ (K : Mode.Cert) (j e : ℕ) : Bool :=
+  K.F.sig.term.isEmpty || (Nat.ble 1 j && Nat.blt j nFns && Nat.beq e K.F.entry && (Data.loopsJ (j - 1)).1 &&
+    decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((Data.loopsJ (j - 1)).2.getD none))]))
 
-/-- `TermOk K` from the kernel's check `termOkK`. -/
-theorem termOk_of_K {K : Mode.Cert} {j : ℕ} (h : termOkK K j = true) : TermOk K :=
-  termOk_of (by rwa [termOkK, Res.endOfFnK_eq] at h)
+theorem coreOf_getElem? {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : coreProgram[j - 1]? = some (coreOf j) := by
+  have h : j - 1 < coreProgram.length := by have := End.coreProgram_length'; omega
+  exact nth_eq_getElem? default h
+
+/-- `TermOk K` from the kernel's check `termOkJ`, at function `j` of code `c`. -/
+theorem termOk_of_J {K : Mode.Cert} {j : ℕ} {c : CompiledFunction} (hc : fnOf j = c)
+    (h : termOkJ K j c.entryPc = true) : TermOk K := by
+  simp only [termOkJ, Bool.or_eq_true, List.isEmpty_iff, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq,
+    Nat.beq_eq, decide_eq_true_eq] at h
+  rcases h with h | ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
+  · exact Or.inl h
+  · have hl := Res.loopsJ_of (coreOf_getElem? h1 h2)
+    rw [hl] at h4 h5
+    exact Or.inr ⟨j, h1, h2, hc ▸ h3, h4, h5⟩
 
 theorem ridx_fr {M : ℕ → E} {fp o e : ℕ} (h : M (fp + o) = ofK (addressOfIndex e)) (he : e < 2 ^ 62) :
     Mode.RIdx M fp (.ex (.fr o) 0) e :=

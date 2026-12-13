@@ -8,6 +8,11 @@
 module
 
 public import Guest.CoreMode.CoreSlot
+import Guest.CoreMode.HeapCRun
+import Guest.Mode.SoundOp
+import Isa.Semantics.Lemmas
+import Common.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # Exponent bounds and pointer runs
@@ -26,7 +31,7 @@ reference's `2 ^ κ` cells, so that each pointer cell's word is the reference's.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW PW PtrW)

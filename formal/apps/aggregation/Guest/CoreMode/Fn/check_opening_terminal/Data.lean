@@ -9,10 +9,11 @@ module
 
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
-public import Guest.Renumber
 public import Guest.CoreMode.Fam.ParamRef
 public import Guest.Functions.Tables.InterfaceP
-import Guest.Data.Source
+public import Guest.Data.Source
+import Guest.GuestConst
+import Guest.Data.Consts
 
 namespace LeanVM.Guest.Res
 
@@ -45,7 +46,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «check_opening_terminal», param% check_opening_terminal "tau_keccak_g", none, 31),
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some 0, 1)] ++
-  ((List.range 7).map fun k ↦
+  ((List.range (guest_const% N_TABLES + 1)).map fun k ↦
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some (k + 1), 31)) ++
   [(fn_idx% «check_opening_terminal», param% check_opening_terminal "gmv", none, 31)]
 

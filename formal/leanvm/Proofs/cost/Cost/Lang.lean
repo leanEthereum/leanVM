@@ -2,6 +2,10 @@ module
 
 public import Security.CostMachine
 public import Spec.Common.Field
+public import Mathlib.Data.Nat.Notation
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Basic
+public import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # The compiler's language
@@ -235,6 +239,8 @@ export MachineEncoding (encodeValue)
 
 open Common.Parameters
 
+/-- A byte: its number. -/
+instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding ℕ := ⟨.nat⟩
 instance {n : ℕ} : MachineEncoding (Fin n) := ⟨fun i ↦ .nat i.val⟩

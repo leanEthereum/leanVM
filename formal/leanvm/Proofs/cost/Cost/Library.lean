@@ -1,7 +1,9 @@
 module
 
-public import Cost.Compiler
-public import Cost.Lang.InitLib
+import Cost.Compiler
+public import Cost.Rules.Words
+public import Cost.Rules.Nat
+import Cost.Lang.InitLib
 
 /-!
 # The RAM compiler's library

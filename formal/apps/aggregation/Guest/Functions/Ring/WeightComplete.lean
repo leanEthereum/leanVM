@@ -13,8 +13,10 @@ public import Guest.Functions.Eq.RsPlaced
 public import Guest.Functions.KeccakGkr.FlatG
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«ring_switch_weight»
+import Guest.Data.ValNames.ring_switch_weight
 import Guest.StmtsAppend
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_weight`, placed
@@ -28,7 +30,7 @@ its one callee, `rs_eq_run`, is complete, placed, its chain returned (`RsOut`), 
 
 namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
   Common.Parameters

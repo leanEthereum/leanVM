@@ -1,4 +1,5 @@
 import Zkvm.Piop.Arithmetization.Soundness.Theorem
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
 import ZkvmTests.Arithmetization.Completeness.Fixture
 
 /-!

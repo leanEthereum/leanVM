@@ -7,8 +7,11 @@
 
 module
 
-public import Guest.Functions.Common.Atoms
-import Guest.Value.Bits
+public import Spec.Common.Field
+public import Common.FieldLaws
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # `residual_query`
@@ -29,8 +32,7 @@ reads the share against the verifier.
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open Common.Parameters
 
 @[expose] public section
 

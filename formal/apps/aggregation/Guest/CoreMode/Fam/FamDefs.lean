@@ -9,9 +9,7 @@
 module
 
 public import Guest.CoreMode.Fam.SelDefs
-public import Guest.Data.Pows
 public import Guest.CoreMode.Fam.CarryDefs
-public import Guest.ExpTables
 public import Guest.Memory.StaticRun
 
 /-!
@@ -25,7 +23,7 @@ a constant of `as`, `g^(N - 1)`, bounds `v`'s exponent below `N`.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Exec (PowTree)
 open LeanVM.Guest.BytecodeLevel (cellJ fsN)

@@ -1,5 +1,5 @@
 /-
-  Snark.Rpm.RomRelabel
+  Snark.RpmVcv.RomRelabel
 
   The random oracles of `common` (on bytes) against the two random oracles
   on lanes (`KeccakCalls.randomOracle`): a computation read through the bijections of
@@ -11,7 +11,6 @@ module
 
 public import Spec.Iop.Verifier.Program
 public import Snark.Rpm.Game
-import Common.Lemmas
 import Common.RomComm
 public import Snark.Sponge.WithHash
 
@@ -30,9 +29,9 @@ public import Snark.Sponge.WithHash
   one oracle query per query of the adversary to `π` or `π⁻¹`.
 -/
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common.Parameters Common Common.Transcript Common.Rpm
+open Common.Parameters Common Common.Transcript Common.RpmVcv
 open Common.KeccakHash
 open OracleComp OracleSpec
 
@@ -269,6 +268,6 @@ theorem isWeightBound_romAdv {α : Type}
   exact Common.isWeightBound_map _ (Common.isWeightBound_run_simulateQ _ wR wHF
     isWeightBound_advImpl2 (isWeightBound_advR hA) _)
 
-end Snark.Rpm
+end Snark.RpmVcv
 
 end

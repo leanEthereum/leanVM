@@ -8,7 +8,6 @@
 module
 
 public import Guest.CompletenessBounds.Bounded
-public import Guest.Lift.Sig
 public import Guest.Lift.RegD
 public import Guest.Memory.Size
 

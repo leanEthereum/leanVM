@@ -6,13 +6,13 @@
 
 module
 
-public import Guest.CoreMode.CoreRes
 public meta import Guest.CoreRef
 import Guest.ValRef
-import Guest.Data.ValNames.«keccak_layer__L»
-import Guest.Data.ValNames.«keccak_layer__L0»
-import Guest.Data.ValNames.«keccak_layer__L1»
+import Guest.Data.ValNames.keccak_layer__L
+import Guest.Data.ValNames.keccak_layer__L0
+import Guest.Data.ValNames.keccak_layer__L1
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.HeapCSig
 
 namespace LeanVM.Guest.CoreMode
 

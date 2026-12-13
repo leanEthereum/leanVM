@@ -7,10 +7,17 @@
 
 module
 
-public import Guest.EndExecAGaps
-public import Guest.EndExecYWit
-public import Guest.EndExecAExtra
-public import Guest.EndExecYShape
+import Guest.EndExecYWit
+import Guest.EndExecAExtra
+import Guest.EndExecYShape
+public import Guest.EndExecAKeep
+import Guest.EndExecYAl
+import Guest.EndExecCAlign
+import Guest.Bridge.ProgAl
+import Guest.Bridge.JumpCells
+import Guest.Bridge.FrameMap
+import Guest.Mode.HintsCtx
+import Isa.Execute.Sound
 
 /-!
 # The cells the hints use

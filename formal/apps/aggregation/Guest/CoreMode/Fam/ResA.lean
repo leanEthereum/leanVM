@@ -8,10 +8,19 @@
 
 module
 
-public import Guest.CoreMode.Fam.ResS
 public import Guest.CoreMode.Fam.LinkDefs
-public import Guest.Functions.Digest.Range
 public import Guest.Data.NameStrings
+public import Guest.CoreMode.Fam.RefDefs
+public import Isa.Execute.Complete
+public import Guest.BytecodeLevel.CplSpec
+public import Guest.Functions.Digest.Interface
+import Guest.CoreMode.Fam.ResT
+import Guest.CoreMode.Fam.RefAll
+import Guest.BytecodeLevel.CompleteDeployed
+import Guest.BytecodeLevel.FrameAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # Linked callees' table reads
@@ -27,7 +36,7 @@ the counter (`loop_path`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
 open LeanVM.Guest.Bridge (FnAl)
@@ -118,7 +127,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
-  have hnI : fnI.id = fI := fn_name_of_find hfI
+  have hnI : fnI.id = fI := Program.id_of_find? hfI
   have hcall := Res.calls_sites (hL.callers fnI hfnI) hw c hc
   simp only [Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, beq_iff_eq, Bool.and_eq_true, hnI,
     hcf] at hcall
@@ -185,7 +194,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     obtain ⟨-, e0, -, hsh, -⟩ := progOk_guest.loop f fn hfn hl
     obtain ⟨p0, prest, c0, i0, es1, hps, hw1, hes, -, -⟩ := Res.loop_path hsh hw hh
     subst hes
-    have hnm : fn.id = f := fn_name_of_find hfn
+    have hnm : fn.id = f := Program.id_of_find? hfn
     rw [Res.loop_calls, hnm] at hci
     have hi : i = (calls es1).length := by
       by_contra hne

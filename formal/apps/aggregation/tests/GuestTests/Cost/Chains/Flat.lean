@@ -1,15 +1,17 @@
 import Cost.Library
-import Guest.Cost.Rules.Flat
+import Zkvm.Cost.Rules.Flat
 import Zkvm.Cost.Lang.Flat.Read
 import Guest.Cost.Lang.Flat.Parse
 import Guest.Cost.Lang.Flat.Encode
+import Cost.Compiler.Lemmas
+import Cost.Compiler.Price
+import Cost.Compiler
 
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Zkvm/Cost/Lang/Flat/Read.lean`'s readers and `Zkvm/Cost/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
-leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
-compiled by hand (`ram_given`, `Zkvm/Cost/Rules/Flat.lean`).
+`Zkvm/Cost/Lang/Flat/Read.lean`'s readers and `Zkvm/Cost/Lang/Flat/Encode.lean`'s encoders, under fresh names;
+the decoder's memory vector, compiled by hand (`ram_given`, `Zkvm/Cost/Rules/Flat.lean`).
 -/
 
 namespace CostTests.Ram.Chains
@@ -19,21 +21,15 @@ open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Ram.Lang.Flat
 /-! ## The readers -/
 
 ram_compile readKsC measure fun _ n _ ↦ n := readKs
-ram_compile readDigestsC measure fun _ n _ ↦ n := readDigests
+ram_compile readBytesC measure fun _ n _ ↦ n := readBytes
 ram_compile readInstrsC measure fun _ n _ ↦ n := readInstrs
 ram_compile readExecutionC := readExecution
 
 /-! ## The encoders -/
 
-ram_given layerAtC := LeanVM.Ram.layerAt_ramRuns
-ram_rewrite layers_eq_layerAt
-ram_compile flatBitsFromC measure fun _ n _ i _ ↦ n - i := @flatBitsFrom
 ram_compile flatMemoryFromC measure fun n _ i _ ↦ n - i := @flatMemoryFrom
 ram_compile flatExecutionC := @flatExecution
-ram_compile flatForsFromC measure fun _ i _ ↦ Sphincs.forsTreeCount - i := flatForsFrom
-ram_compile flatSphincsLayersFromC measure fun _ i _ ↦ Sphincs.layerCount - i :=
-  flatSphincsLayersFrom
-ram_compile flatSphincsSignatureC := flatSphincsSignature
+ram_compile flatSphincsRawsC := flatSphincsRaws
 
 /-! ## The memory vector -/
 
@@ -76,28 +72,26 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
 #guard_msgs (whitespace := lax) in
 #check @readExecutionC.price_eq
 /--
-info: layerAtC.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
-  Cost.Ram.Lang.Includes P layerAtC.costDeps →
-    ∀ (σ : Sphincs.Signature) (i : Sphincs.Layer),
-      Cost.Ram.RunsBody P layerAtC.costIdx [Cost.Ram.Lang.encodeValue σ, Cost.Ram.Lang.encodeValue i]
-        (Cost.Ram.Lang.encodeValue (layerAt σ i)) (layerAtC.price σ i)
--/
-#guard_msgs (whitespace := lax) in
-#check @layerAtC.costSpec
-/--
-info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List ℕ),
-  flatSphincsSignatureC.price σ tail =
-    Cost.Ram.Price.field + Cost.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
-              Cost.Ram.Price.call 3 +
-            flatForsFromC.price σ.forsOpening
-              (fun a ↦ flatSphincsSignatureC.lam0.price σ a + Cost.Ram.Price.capture 1) 0
-              (flatSphincsLayersFrom σ 0 tail) +
-          Cost.Ram.Price.call 3 +
-        Cost.Ram.Price.ctor 2 +
+info: flatSphincsRawsC.price_eq : ∀ (a : List (LeanVM.Node.LeanSphincsClaim × Sphincs.Signature))
+  (a_1 : List ℕ),
+  flatSphincsRawsC.price a a_1 =
+    (List.casesOn a 0 fun head tail ↦
+          Cost.Ram.Price.field + Cost.Ram.Price.field + Cost.Ram.Price.field +
+                          Cost.Ram.Price.arrToList Sphincs.signatureByteCount +
+                        Cost.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsRaws.c0.price tail a_1 +
+                      Cost.Ram.Price.call 2 +
+                    Cost.Ram.Auto.LeanVM.Ram.Lang.Flat.flatBytes.c0.price head.2.bytes.toList
+                      (flatSphincsRaws tail a_1) +
+                  Cost.Ram.Price.call 2 +
+                Cost.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsClaim.c0.price head.1
+                  (flatBytes head.2.bytes.toList (flatSphincsRaws tail a_1)) +
+              Cost.Ram.Price.call 2 +
+            Cost.Ram.Price.fields 2) +
+        Cost.Ram.Price.case +
       Cost.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
-#check @flatSphincsSignatureC.price_eq
+#check @flatSphincsRawsC.price_eq
 /--
 info: memoryVectorC.costSpec : ∀ (P : Cost.Ram.Lang.MachineProgram),
   Cost.Ram.Lang.Includes P memoryVectorC.costDeps →

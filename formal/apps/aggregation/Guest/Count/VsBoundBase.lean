@@ -9,6 +9,7 @@ module
 
 public import Guest.Count.VsOsDefs
 import Guest.Functions.Whir.RateFree
+public import Guest.Functions.Place.OsSpec
 
 namespace LeanVM.Guest.Count
 
@@ -40,7 +41,7 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
   have hK (ri : ℕ) : Functions.osKidsB BytecodeLevel.fs wSBos (osCfgR m ri) = Functions.osKidsB BytecodeLevel.fs wSBos (osCfg m) := by
     unfold Functions.osKidsB Functions.osCallees
     rw [← osBody_rate]
-  unfold osC osCF Functions.osBos
+  unfold osC osCF osCFWith Functions.osBos
   rw [fsFast_eq]
   simp only [hK]
   exact foldl_max_map_add0 _ _ _ _ (by decide)

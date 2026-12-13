@@ -6,10 +6,11 @@
 
 module
 
-public import Iop.RoundByRound.Prog
 public import Spec.Zkvm.Verifier.Lib
 public import Snark.Piop.Field
 public import Theory.Pcs.Scheme
+import Iop.RoundByRound.Prog
+public import Spec.Zkvm.Verifier.Keccak
 
 /-!
 # A Keccak layer's pack rounds

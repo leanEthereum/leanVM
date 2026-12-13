@@ -7,7 +7,8 @@
 
 module
 
-public import Guest.Functions.ForwardEval.Canon
+public import Guest.Functions.ForwardEval.Eval
+import Mathlib.Data.List.GetD
 
 /-!
 # (List K → List E → Prog E) on two memories
@@ -22,8 +23,9 @@ returns with it.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
+open Common
 
 @[expose] public section
 
@@ -162,9 +164,10 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
     | assertNe x i p => simp only [newA, hs x (by simp [Atom.vals])]
     | rangeCheck x y t1 t2 k => exact absurd ⟨x, y, t1, t2, k, rfl⟩ hrc
     | touch t p => exact absurd ⟨t, p, rfl⟩ htc
-    | keccak ins outs i o =>
-      simp only [newA]
-      rw [List.map_congr_left (fun v hm ↦ hs v (by simp [Atom.vals, hm]))]
+    | keccak ins outs f =>
+      have hi : ins.map (Functions.Val.ofArgs l1) = ins.map (Functions.Val.ofArgs l2) :=
+        List.map_congr_left fun v hv ↦ hs v (by simp [Atom.vals, hv])
+      simp only [newA, hlen, hi]
     | frameAddr p run => simp only [newA, hlen]
     | hint h =>
       cases h with

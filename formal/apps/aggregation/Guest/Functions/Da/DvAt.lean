@@ -10,16 +10,27 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Da.BlobLAt
-public import Guest.Functions.Da.BlobAt
 public import Guest.Functions.Da.VecAt
-public import Guest.Value.KeccakDuplex
 public import Guest.Data.NameStrings
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify»
+import Guest.Data.ValNames.da_verify
 import Guest.StmtsAppend
+public import Guest.Functions.Da.CellLAt
+import Guest.Functions.Da.PadAt
+import Guest.Data.ValNames.da_verify_blob
+public import Guest.Functions.Da.DvShape
+public import Guest.Functions.Terminal.KidsDepBP
+public import Guest.Functions.Da.BlobDefs
+import Guest.Functions.Da.FlatOut
+import Guest.Functions.Da.LevelsComplete
+import Guest.Functions.Da.VerifyChk
+import Guest.Functions.Da.BlobChk
+import Guest.Functions.Da.Help
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify`, placed
@@ -28,16 +39,207 @@ Its `HeapBuf`, the roots' tree at `bb = fp + fs da_verify` (`rootsCells`). Its c
 rows' count (`padding_completeAtB`), the dual codeword (`vec_completeAtB`), the weights (`ws_completeAtB`, on
 `da_vector`'s buffers read off its result, `dvVb`), the blob loop (`blobL_completeAtTB` of `blob_completeAtB`, on the
 weights read off their result, `dvW`), the padding blobs (`pad_completeAtB`), the tree over the roots (`dl_rel`); then
-the count's word, read off the caller's table, and the tree's root hashed with it (`dvKIns`, `dvK_good`).
+the count's word, read off the caller's table, and the tree's root hashed with it (`dvRoot`, `pair_holds`).
 `dvNHzC r L z Tb`: its honest shape exposing the hinted words, its blob loop by a tree of `Tb`; `dv_completeAtB_z`:
 complete within `dvB`, returning the root's cells and the challenge.
 -/
+
+/-!
+# A blob, placed
+
+On a layout holding the weights at `g^bw` (`wtsCells q`, column `h`'s expansion at `g^(q h)`): blob `i`'s region at
+`bb = fp + fs da_verify_blob` (`regionCells syms z i`), its cell loop (`cellL_completeAtTB`) and its tree
+(`da_levels__L128_L7`). `blobNH`: its honest shape; `blob_completeAtB`: complete within its frame, its region and its
+callees' static bounds, returning the blob's root.
+-/
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.Value.Keccak
+open Common.Parameters (gen eOfNat)
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
+  Returns completeAt_flatDepRet flatCalls namedP)
+open LeanVM.Guest.Budget (NodeHonest)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
+open Common.KeccakHash
+
+@[expose] public section
+
+/-- `da_verify_blob`'s body before its `ret`. -/
+def blobPre : List Stmt := blobBody.dropLast
+
+theorem blob_body : (fn% «da_verify_blob»).body = blobPre ⧺ [.ret [.n (val% «da_verify_blob» "s5#0"), .n (val% «da_verify_blob» "s5#0[1]")]] := by
+  have hok := blob_ok
+  unfold blobOk at hok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  rw [stmtsEqb_sound hok.2]
+  rfl
+
+theorem blob_params : (fn% «da_verify_blob»).params = [.n (val% «da_verify_blob» "weights")] := by
+  have hok := blob_ok
+  unfold blobOk at hok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact hok.1
+
+theorem blob_allocs : blobPre.filterMap Main.Stmt.allocSz = [(.n (val% «da_verify_blob» "base"), .inl 641)] := rfl
+
+theorem blob_loads : blobPre.filterMap Functions.Stmt.loadS = [(.n (val% «da_verify_blob» "base"), 512), (.n (val% «da_verify_blob» "base"), 640)] := rfl
+
+theorem blob_flatCalls (σ : Val) : flatCalls blobPre σ =
+    [Main.mkCall σ (none, fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob» "s2#0"), .n (val% «da_verify_blob» "weights"), .n (val% «da_verify_blob» "base")], []),
+      Main.mkCall σ (none, fn_idx% «da_levels__L128_L7», [.n (val% «da_verify_blob» "base")], [.n (val% «da_verify_blob» "b0"), .n (val% «da_verify_blob» "b1")])] := rfl
+
+/-- `da_verify_blob`'s callees, its region at `bb`. -/
+noncomputable def blobKids (r : ℕ) (syms : ℕ → ℕ → List E) (z : E) (i bw : ℕ) (Lin : Layout) (bb : ℕ) :
+    List KidD :=
+  [fun _ => ⟨fn_idx% «da_verify_blob_loop0», true, [1, gen ^ bw, gen ^ bb],
+      (bb, regionCells syms z i) :: Lin, Returns []⟩,
+    fun _ => ⟨fn_idx% «da_levels__L128_L7», true, [gen ^ bb], [(bb, regionCells syms z i)],
+      Returns (digestCells (blobLeaf r syms i))⟩]
+
+/-- The predicates on `da_verify_blob`'s callees' trees: its cells holding `syms i k`. -/
+def blobTs (syms : ℕ → ℕ → List E) (i : ℕ) : List (Tree → Prop) :=
+  [cellLFrom (fun k => cellNH (syms i k)) 128 0, fun _ => True]
+
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+
+/-- **`da_verify_blob`'s honest shape** on blob `i`'s cells. -/
+def blobNH (SB SK : FnId → ℕ) (syms : ℕ → ℕ → List E) (i : ℕ) : Tree → Prop :=
+  NodeHonest coreProgram fn_idx% «da_verify_blob» (fun _ => True) (flatCalls blobPre) (fun _ => [641])
+    (namedP fs [fn_idx% «da_verify_blob_loop0», fn_idx% «da_levels__L128_L7»]
+      [cellB fs SK, SB fn_idx% «da_levels__L128_L7»] (blobTs syms i))
+
+/-- **`da_verify_blob` is complete, placed, by a tree of its honest shape, within its frame, its region and its
+callees' static bounds**: blob `i < r` of cells `syms i` orthogonal to the dual codeword of `z`, the weights at
+`g^bw`; it returns the blob's root. -/
+theorem blob_completeAtB {SB : FnId → ℕ}
+    {SK : FnId → ℕ} (hcl : TotalLeOn coreProgram fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
+      (fun _ => cellB fs SK))
+    (hdl : TotalLe coreProgram fs fn_idx% «da_levels__L128_L7» (fun _ => SB fn_idx% «da_levels__L128_L7»))
+    {r i : ℕ} (hi : i < r) {syms : ℕ → ℕ → List E} (hsl : ∀ k, (syms i k).length = 128) {z : E}
+    (hdot : ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
+      dualAt z (128 * h + e) * (syms i h).getD e 0 = 0) {bw : ℕ} {q : ℕ → ℕ} {Lin : Layout}
+    (hWm : (bw, wtsCells q) ∈ Lin) (hCm : ∀ k < 128, (q k, colRun z k) ∈ Lin) :
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
+      (Returns (digestCells (blobLeaf r syms i))) (blobNH fs SB SK syms i)
+      (fs fn_idx% «da_verify_blob» + 641 + (cellB fs SK + SB fn_idx% «da_levels__L128_L7»)) := by
+  have hlen := length_blobLeaves syms i
+  have hroot : cellRoot 7 (blobLeaves syms i) = digestHalves (blobLeaf r syms i) := by
+    rw [blobLeaf, ite_pos' hi, blobLeaves, ← cellRoot_mRoot]
+    rfl
+  refine ((completeAt_flatDepRet (fs := fs) (cert := cert) find_da_verify_blob
+    (by rw [Program.loop_of_find? find_da_verify_blob]; decide +kernel) 16 Lin [gen ^ bw]
+    (fun _ _ => digestCells (blobLeaf r syms i)) _ blob_body (by decide) (by decide) (by decide) [641]
+    (fun _ => [regionCells syms z i]) (fun _ => .cons (by rw [length_regionCells]) .nil)
+    (fun fp => blobKids r syms z i bw Lin (fp + fs fn_idx% «da_verify_blob»))
+    [fn_idx% «da_verify_blob_loop0», fn_idx% «da_levels__L128_L7»]
+    [cellB fs SK, SB fn_idx% «da_levels__L128_L7»] (blobTs syms i) (fun _ => True)
+    (fun _ => .cons (fun _ => rfl) (.cons (fun _ => rfl) .nil))
+    (fun fp => ⟨fun _ => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
+      fun _ => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩, trivial⟩)
+    (fun _ _ _ _ => rfl) (fun fp outs ho => ?_) (fun fp outs ho rd _ hB hLin _ => ?_)
+    (fun fp outs hlen ho rd _ hB _ _ => ?_)).mono ?_ (fun _ h => h))
+  · -- the cell loop
+    exact cellL_completeAtTB hcl hsl List.mem_cons_self (List.mem_cons_of_mem _ hWm)
+      (fun k hk => List.mem_cons_of_mem _ (hCm k hk))
+  · -- the blob's tree
+    refine pureB_static daPure (List.mem_append_left _ (List.mem_append_right _ (by decide)))
+      (fun rd hm => ?_) hdl
+    have hregR := reads_of_memL hm List.mem_cons_self
+    rw [regionCells, List.append_assoc, readsAt_append] at hregR
+    have hc := da_levels_complete 7 (Or.inr rfl) rd _ (blobLeaves syms i) (by rw [hlen]; norm_num)
+      (treeMem_of_reads (by rw [hlen]; norm_num) hregR.1)
+    rw [hroot] at hc
+    exact hc
+  · -- the callees' regions
+    have hown : ∀ j, RegionL [(fp + fs fn_idx% «da_verify_blob», regionCells syms z i)] j →
+        RegionL (bufL (fp + fs fn_idx% «da_verify_blob») [641] [regionCells syms z i]) j := fun j hj => by
+      simpa [bufL, bases] using hj
+    match outs with
+    | [] => trivial
+    | o :: os =>
+    refine ⟨fun _ j hj => ?_, ?_⟩
+    · obtain ⟨p, hp, h1, h2⟩ := hj
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact Or.inl (Or.inr (hown j ⟨_, List.mem_cons_self, h1, h2⟩))
+      · exact Or.inl (Or.inl ⟨p, hp, h1, h2⟩)
+    match os with
+    | [] => trivial
+    | o2 :: os => exact ⟨fun _ j hj => Or.inl (Or.inr (hown j hj)), by cases os <;> trivial⟩
+  · -- what the callees read
+    have hB' : MemL rd [(fp + fs fn_idx% «da_verify_blob», regionCells syms z i)] := by simpa [bufL, bases] using hB
+    intro p hp
+    match outs with
+    | [] => simp [kidsAt, Kid.lins] at hp
+    | [o] =>
+      simp only [kidsAt, blobKids, Kid.lins, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+        List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact hB' _ List.mem_cons_self
+      · exact hLin _ hp
+    | o :: o2 :: os =>
+      simp only [kidsAt, blobKids, Kid.lins, List.flatMap_cons, List.mem_append, List.mem_cons] at hp
+      rcases hp with (rfl | hp) | (rfl | hp) | hp
+      · exact hB' _ List.mem_cons_self
+      · exact hLin _ hp
+      · exact hB' _ List.mem_cons_self
+      · simp at hp
+      · cases os <;> simp at hp
+  · -- the valuation
+    set bb := fp + fs fn_idx% «da_verify_blob»
+    have hB' : ReadsAt rd (gen ^ bb) (regionCells syms z i) :=
+      reads_of_memL (L := [(bb, regionCells syms z i)]) (by simpa [bufL, bases] using hB) List.mem_cons_self
+    match outs, hlen with
+    | [o1, o2], _ =>
+    have h2 : o2.1 = digestCells (blobLeaf r syms i) := (show OutsOk [_, _] [o1, o2] from ho).2.1 rfl |>.1
+    have h1 : o1.1 = [] := (show OutsOk [_, _] [o1, o2] from ho).1 rfl |>.1
+    have l512 : LoadHolds rd (gen ^ bb) 512 (word 0 0) := loadHolds_of_reads hB'
+      (by rw [length_regionCells]; norm_num) (by
+        rw [word_zero, show (512 : ℕ) = 512 + 0 from rfl, regionCells_sum (by norm_num), runSum_zero])
+    have l640 : LoadHolds rd (gen ^ bb) 640 (word 0 0) := loadHolds_of_reads hB'
+      (by rw [length_regionCells]; norm_num) (by
+        rw [word_zero, show (640 : ℕ) = 512 + 128 from rfl, regionCells_sum le_rfl, runSum_full hdot])
+    refine ⟨Val.ofArgs [gen ^ bw, gen ^ bb, word 0 0, word 1 0, word 0 0, word 0 0,
+      (digestHalves (blobLeaf r syms i)).1, (digestHalves (blobLeaf r syms i)).2,
+      (digestHalves (blobLeaf r syms i)).1, (digestHalves (blobLeaf r syms i)).2],
+      by rw [blob_params]; rfl, fun s hs => ?_, ?_, rfl, ?_, ?_, fun p hp => ?_, trivial⟩
+    · simp only [blobPre, blobBody, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact True.intro
+    · rw [blob_body]
+      refine holdsList_straight _ _ _ _ (fun s hs => ?_) (by simp [digestCells, ofArgs_n])
+      simp only [blobPre, blobBody, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      all_goals simp only [SHolds, Atom.Holds, ofArgs_n, List.getD_cons_succ, List.getD_cons_zero]
+      exacts [l512, l640, by rw [word_zero, add_zero]]
+    · rw [blob_allocs]
+      simp [ofArgs_n, bases, gen_pow_eq_ofK]
+    · rw [blob_flatCalls]
+      simp only [List.map_cons, List.map_nil, Main.mkCall, kidsAt, blobKids, CallsMatch, ofArgs_n,
+        List.getD_cons_succ, List.getD_cons_zero, h1, h2, digestCells, word_one]
+      exact ⟨trivial, trivial, fun _ => ⟨trivial, trivial⟩, trivial, trivial, fun _ => ⟨trivial, trivial⟩,
+        trivial⟩
+    · rw [blob_loads] at hp
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      have hr : ∀ j, j < 641 → RegionL (bufL bb [641] [regionCells syms z i]) (bb + j) := fun j hj =>
+        regionL_of_mem (xs := regionCells syms z i) (by simp [bufL, bases]) (by rw [length_regionCells]; exact hj)
+      rcases hp with rfl | rfl
+      · exact ⟨bb + 512, by simp only [ofArgs_n, List.getD_cons_succ, List.getD_cons_zero]; rw [limb0_gen_pow_mul],
+          Or.inr (Or.inl (hr _ (by norm_num)))⟩
+      · exact ⟨bb + 640, by simp only [ofArgs_n, List.getD_cons_succ, List.getD_cons_zero]; rw [limb0_gen_pow_mul],
+          Or.inr (Or.inl (hr _ (by norm_num)))⟩
+  · simp only [List.sum_cons, List.sum_nil]
+    omega
+
+end
+end LeanVM.Guest.Functions.Da
 
 namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash Common.KeccakHash
+open LeanVM.Guest.Value.Keccak Common.KeccakHash
 open Common.Parameters
 open Common.Parameters (gen eOfNat)
 open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
@@ -103,19 +305,16 @@ noncomputable def dvKids (r L : ℕ) (syms : ℕ → ℕ → List E) (z : E) (bb
     fun _ => ⟨daLevelsName L, true, [gen ^ bb], [(bb, rootsCells r L syms)],
       Returns (digestCells (daTree r L syms))⟩]
 
-/-- The words `da_verify`'s last `KECCAK` reads: the tree's root's cells, the count's word and a zero,
-then the padding. -/
-def dvKIns (r : ℕ) (c0 c1 : E) : List E :=
-  [c0, c1, word r 0, word 0 0, word 1 0, word 0 0, word 0 0, word 0 0, word 9223372036854775808 0,
-    word 0 0, word 0 0, word 0 0, word 0 0]
+/-- The cells `da_verify`'s last `KECCAK` writes: the digest of the tree's root's cells, the count's
+word and a zero. -/
+def dvRoot (r : ℕ) (c0 c1 : E) : E × E := digestHalves (keccak256 (cellsBytes [c0, c1, word r 0, 0]))
 
 /-- `da_verify`'s valuation, its count table at `g^tb`. -/
 def dvVals (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) : List E :=
   [gen ^ tb, gen ^ r, gen ^ (2 ^ L - r), z, gen ^ q.1, gen ^ (q.2.1 + 2 ^ 7), gen ^ q.2.2.1, gen ^ q.2.2.2,
     gen ^ bw, word 325 0, gen ^ bb, word 1 0, word 1 0 + gen ^ r, word 1 0, c0, c1, gen ^ tb * gen ^ r,
     word r 0, word 1 0, word 0 0, word 0 0, word 0 0, word 0 0, word 9223372036854775808 0,
-    kecOut (dvKIns r c0 c1) false false 0, kecOut (dvKIns r c0 c1) false false 1,
-    kecOut (dvKIns r c0 c1) false false 0, kecOut (dvKIns r c0 c1) false false 1, z]
+    (dvRoot r c0 c1).1, (dvRoot r c0 c1).2, (dvRoot r c0 c1).1, (dvRoot r c0 c1).2, z]
 
 /-- **`da_verify`'s honest valuation exposing its challenge `z`.** -/
 def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop := dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z
@@ -134,33 +333,6 @@ theorem dvNH_of_zC {r L : ℕ} {z : E} {Tb : Tree → Prop} {t : Tree} (h : dvNH
     (.cons (fun _ h => h) (.cons (fun _ h => h) (.cons (fun _ h => h) (.cons (fun _ _ => trivial)
       (.cons (fun _ h => h) (.cons (fun _ h => h) .nil))))))
 
-/-- **The last `KECCAK`'s equations** on `da_verify`'s valuation: its outputs are the permutation's
-of its inputs (`dvKIns`). -/
-theorem dvK_good {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) :
-    Good rd [] (fun _ => 0) (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb))
-      (.keccak [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1"), .n (val% «da_verify» "s10#1"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"), .n (val% «da_verify» "s10#2[3]"), .n (val% «da_verify» "s10#3"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"), .n (val% «da_verify» "s10#2[3]"),
-        .n (val% «da_verify» "s10#2[4]")] [.n (val% «da_verify» "commitment[0]"), .n (val% «da_verify» "commitment[1]")] false false) := by
-  have hins : [V.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1"), .n (val% «da_verify» "s10#1"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"), .n (val% «da_verify» "s10#2[3]"), .n (val% «da_verify» "s10#3"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"), .n (val% «da_verify» "s10#2[3]"),
-      .n (val% «da_verify» "s10#2[4]")].map (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb)) = dvKIns r c0 c1 := by
-    simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, dvKIns, List.getD_cons_succ,
-      List.getD_cons_zero]
-  refine ⟨rfl, Or.inr (Or.inl rfl), fun c hc => ?_⟩
-  rw [hins]
-  obtain ⟨c, hc13⟩ := c
-  simp only [List.length_cons, List.length_nil] at hc
-  interval_cases c
-  · show kecOut (dvKIns r c0 c1) false false 0 = _
-    simp only [kecOut, show (0 : ℕ) < 13 by decide, ↓reduceDIte]
-  · show kecOut (dvKIns r c0 c1) false false 1 = _
-    simp only [kecOut, show (1 : ℕ) < 13 by decide, ↓reduceDIte]
-
-/-- **The last `KECCAK` holds** on `da_verify`'s valuation. -/
-theorem dvK_holds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) :
-    SHolds (fun _ _ _ => True) rd (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb))
-      (.atom (.keccak [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1"), .n (val% «da_verify» "s10#1"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"), .n (val% «da_verify» "s10#2[3]"), .n (val% «da_verify» "s10#3"), .n (val% «da_verify» "s10#2[1]"), .n (val% «da_verify» "s10#2[2]"),
-        .n (val% «da_verify» "s10#2[3]"), .n (val% «da_verify» "s10#2[4]")] [.n (val% «da_verify» "commitment[0]"), .n (val% «da_verify» "commitment[1]")] false false)) :=
-  holds_of_good (dvK_good (rd := rd) r L z q bw bb c0 c1 tb) trivial
-
 /-- **`da_verify`'s statements hold** on its valuation, the count table read. -/
 theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ)
     (hload : LoadHolds rd (gen ^ tb * gen ^ r) 0 (word r 0)) :
@@ -171,7 +343,12 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
-    | exact dvK_holds r L z q bw bb c0 c1 tb
+    | exact pair_holds (rd := rd) rfl (by decide)
+        (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero,
+          Ref.hash2Ins, Ref.hash2Msgs, word_zero, List.cons_append, List.nil_append])
+        (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero])
+        (l0 := c0) (l1 := c1) (r0 := word r 0) (r1 := 0) (o0 := (dvRoot r c0 c1).1)
+        (o1 := (dvRoot r c0 c1).2) rfl
     | simp only [SHolds, Atom.Holds, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero]
   all_goals first
     | exact hload
@@ -411,20 +588,10 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS
       (digestHalves (daTree r L syms)).1 (digestHalves (daTree r L syms)).2 tb
     rw [← hσ] at hall hdisp
     -- the last `KECCAK`'s outputs: the root's cells
-    have hat : ∀ a ∈ atomsIn dvP, a.Holds rd σ := fun a ha => by
-      obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp ha
-      cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
-      subst hsa
-      exact hall _ hs
     have hkr : (σ (.n (val% «da_verify» "commitment[0]")), σ (.n (val% «da_verify» "commitment[1]"))) = digestHalves (daRoot r L syms) := by
-      have hok := dv_ok
-      unfold dvOk at hok
-      simp only [Bool.and_eq_true] at hok
-      obtain ⟨⟨⟨⟨-, hph⟩, -⟩, -⟩, -⟩ := hok
-      have h := pairHashV_sound hph hat
-      rw [hσ] at h ⊢
-      simp only [ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero, word_zero] at h ⊢
-      rw [h, daRoot_cells hr]
+      rw [hσ]
+      simp only [ofArgs_n, dvVals, dvRoot, List.getD_cons_succ, List.getD_cons_zero]
+      rw [daRoot_cells hr]
     have hne : (1 : E) + gen ^ r ≠ 0 := one_add_gen_pow_ne_zero (by omega) (by unfold ordG; omega)
     refine ⟨σ, by rw [hσ]; rfl, hdisp, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hb]

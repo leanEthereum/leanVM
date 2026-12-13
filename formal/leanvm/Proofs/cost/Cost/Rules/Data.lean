@@ -1,7 +1,8 @@
 module
 
-public import Cost.Rules.CoreCall
-public import Cost.Rules.CoreData
+import Cost.Rules.CoreCall
+import Cost.Rules.CoreData
+public import Cost.Runs
 
 /-!
 # Rules: variables, literals, `let`, constructors, fields, matches, calls, closures

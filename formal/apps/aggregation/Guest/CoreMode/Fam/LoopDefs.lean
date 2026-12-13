@@ -7,9 +7,9 @@
 
 module
 
-public import Guest.Memory.StaticCut
-public import Guest.Memory.Family
 public import Guest.Data.NameStrings
+public import Guest.Memory.StaticRun
+public import Guest.Memory.Alloc
 
 /-!
 # The loops' checks

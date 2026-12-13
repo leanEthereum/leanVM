@@ -7,9 +7,7 @@
 
 module
 
-public import Guest.CheckView
 public import Guest.Glob
-public import Guest.FunctionTable
 
 /-!
 # Signatures and plain windows

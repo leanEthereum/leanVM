@@ -8,8 +8,7 @@ module
 
 public import Guest.BytecodeLevel.Tail
 public import Guest.Memory.Alloc
-public import Guest.Memory.Fresh
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 
 /-!
 # Paths through a body

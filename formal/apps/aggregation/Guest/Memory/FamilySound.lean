@@ -8,8 +8,11 @@
 module
 
 public import Guest.Memory.Family
-public import Guest.Memory.CalleeIdx
+import Guest.Memory.CalleeIdx
 public import Guest.Memory.StaticVecSound
+public import Guest.Memory.GuestIdx
+public import Guest.Memory.Size
+public import Guest.Memory.StaticSound
 
 namespace LeanVM.Guest.Memory
 

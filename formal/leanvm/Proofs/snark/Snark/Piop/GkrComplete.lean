@@ -10,11 +10,13 @@ module
 
 public import Snark.Piop.GkrSound
 public import Snark.Gadgets.SumcheckComplete
-public import Iop.Verifier.Tables
 public import Iop.Interface.ClaimReduction.Basic
+import Iop.Verifier.Tables
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List
 import Snark.Gadgets.LayoutArith
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Completeness of the grand-product GKR

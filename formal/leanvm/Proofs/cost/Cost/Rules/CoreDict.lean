@@ -1,9 +1,14 @@
 module
 
-public import Cost.Rules.CoreData
+import Cost.Rules.CoreData
 import Cost.Code.Call
 import Cost.Code.Basic
-import Cost.Code.Arrays
+public import Cost.Runs
+import Cost.Rules.Kit
+import Cost.Code.Data
+import Cost.Repr
+import Mathlib.Data.Nat.Basic
+import Mathlib.Order.Basic
 
 /-!
 # Core rules: the dictionary

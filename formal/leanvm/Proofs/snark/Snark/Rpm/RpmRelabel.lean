@@ -1,5 +1,5 @@
 /-
-  Snark.Rpm.RpmRelabel
+  Snark.RpmVcv.RpmRelabel
 
   The random-permutation experiment on lane states is the real world
   of `common`'s transfer game, on byte states.
@@ -9,7 +9,6 @@ module
 
 public import Spec.Iop.Verifier.Program
 public import Snark.Rpm.Game
-import Common.Keccak
 public import Snark.Sponge.WithHash
 
 @[expose] public section
@@ -27,9 +26,9 @@ are its calls in the model (`post_relabel`), and an honest computation in the mo
 world `Common.realGame2` of its game (`rpmHonest_evalDistEq`).
 -/
 
-namespace Snark.Rpm
+namespace Snark.RpmVcv
 
-open Common.Parameters Common Common.Transcript Common.Rpm
+open Common.Parameters Common Common.Transcript Common.RpmVcv
 open Common.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -153,6 +152,6 @@ theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp KeccakCalls β) :
   simp only [RR, QueryImpl.simulateQ_compose]
   exact EvalDistEq.rfl
 
-end Snark.Rpm
+end Snark.RpmVcv
 
 end

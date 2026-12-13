@@ -7,9 +7,12 @@
 
 module
 
-public import Guest.CoreMode.Fam.ResT
+import Guest.CoreMode.Fam.ResT
 public import Guest.CoreMode.Fam.SelDefs
-public import Guest.CoreMode.Fam.RefAll
+import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.Res
+import Guest.Mode.SoundOp
+import Clean.Circuit.WitnessIR
 
 /-!
 # The residuals by family
@@ -25,7 +28,7 @@ parameter is nonzero at every honest instance (`NzVal`, the function level's).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)

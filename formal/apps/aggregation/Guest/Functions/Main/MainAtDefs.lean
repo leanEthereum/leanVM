@@ -7,16 +7,16 @@
 
 module
 
-public import Guest.Functions.Main.MainWalkChk
 public import Guest.Functions.Main.MainCore
 public import Guest.Functions.Main.ExpTablesAt
 public import Guest.Data.NameStrings
+public import Guest.Memory.Uniform
 
 /-!
 # `main`, placed: the definitions
 
 `MainData`: what `main`'s oracle supplies besides pointers. At `fp`, `main` allocates from
-`b0 = fp + fs fn_idx% «main»` the two claim tables, the coverage table, the byte table, the DA digests, the
+`b0 = fp + fs fn_idx% «main»` the two claim tables, the coverage table, the DA digests, the
 children's digests, fresh and carried claims, the running counts and the deferred claim
 (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
 after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `main`'s other callees
@@ -26,7 +26,7 @@ in call order, each reading `main`'s words `Lin`, the conditional blocks' only w
 namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common Common.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.Verifier Common Common.KeccakHash
   Common.Parameters
 open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Functions (Kid Returns bufL)
@@ -61,7 +61,7 @@ def MainData.T : ℕ := d.X + d.Y
 
 /-- `main`'s `HeapBuf` sizes, in allocation order. -/
 def mSizes : List ℕ :=
-  [4 * d.X, 4 * d.Y, d.T, 256, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
+  [claimCells * d.X, claimCells * d.Y, d.T, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
 
 /-- The buffers' first words from `b0`. -/
 def mPos (b0 : ℕ) : List ℕ := Memory.bases b0 (mSizes d)
@@ -76,9 +76,8 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
     nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
     a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
-    a119 := gen ^ p.getD 3 0, aDa := gen ^ p.getD 4 0,
-    a394 := gen ^ p.getD 5 0, a400 := gen ^ p.getD 6 0, a406 := gen ^ p.getD 7 0,
-    a409 := gen ^ p.getD 8 0, a417 := gen ^ p.getD 9 0, xd := d.xd, sd := d.sd,
+    aDa := gen ^ p.getD 3 0, a394 := gen ^ p.getD 4 0, a400 := gen ^ p.getD 5 0, a406 := gen ^ p.getD 6 0,
+    a409 := gen ^ p.getD 7 0, a417 := gen ^ p.getD 8 0, xd := d.xd, sd := d.sd,
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
@@ -95,19 +94,17 @@ def mKids (m : MainIn) (Lin : Functions.Main.Layout) : List Kid :=
         Returns []⟩,
     ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
         Returns []⟩,
-    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117,
-        m.a77] ++ lxTagWords, Lin,
+    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117, m.a77, m.tabsW], Lin,
       Returns []⟩,
-    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X,
-        gen ^ m.nrx,
-      m.a80, m.a119], Lin, Returns []⟩] ++
-  (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.a119], Lin, Returns m.daR⟩] else []) ++
+    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X, gen ^ m.nrx,
+      m.a80, m.tabsW], Lin, Returns []⟩] ++
+  (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
   [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), [one, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ X, m.a80,
     m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2,
     m.a394, m.et, m.a400], Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
-    [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417,
-      m.et * word 133823759239872512 0], Lin, Returns []⟩]) ++
+    [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417, m.tabsW], Lin,
+      Returns []⟩]) ++
   [⟨fn_idx% «statement_digest», true, [(digestHalves m.iv).1, (digestHalves m.iv).2,
     (digestHalves m.xd).1, (digestHalves m.xd).2, (digestHalves m.sd).1, (digestHalves m.sd).2,
     (digestHalves m.dap).1, (digestHalves m.dap).2, m.a417], Lin, Returns (digestCells m.sdg)⟩]

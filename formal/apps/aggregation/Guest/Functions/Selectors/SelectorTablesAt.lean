@@ -8,10 +8,12 @@
 module
 
 public import Guest.Functions.Selectors.SelectorTablesComplete
-public import Guest.Functions.Tables.FlatAtT
+import Guest.Functions.Tables.FlatAtT
 import Guest.ValRef
-import Guest.Data.ValNames.«selector_tables»
+import Guest.Data.ValNames.selector_tables
 public import Guest.Data.NameStrings
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Tables.FlatAt
 
 /-!
 # `selector_tables`, placed

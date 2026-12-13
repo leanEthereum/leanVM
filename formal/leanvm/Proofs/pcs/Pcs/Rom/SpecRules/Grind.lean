@@ -7,16 +7,15 @@
 
 module
 
-import Iop.RoundByRound.SpecRules.Basic
 public import Spec.Iop.Verifier.Interact
 public import Theory.Iop.Verifier.RoundByRound
 public import Theory.Pcs.Security
 public import Common.FieldBits
 import Common.Field
 public import Spec.Pcs.Parameters
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+public import Spec.Common.Verifier.Transcript
+public import Mathlib.Basic.ENNReal.Basic
+import Mathlib.Basic.ENNReal.Inv
 
 /-!
 # Grinds

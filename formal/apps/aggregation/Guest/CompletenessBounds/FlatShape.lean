@@ -7,7 +7,9 @@
 
 module
 
-public import Guest.CompletenessBounds.Kids
+import Guest.CompletenessBounds.Kids
+public import Guest.Functions.Main.KidsT
+public import Guest.Memory.Size
 
 /-!
 # A node's callees by position

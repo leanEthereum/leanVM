@@ -10,6 +10,8 @@ module
 public import Guest.Emit.CplK
 public import Guest.Emit.HooksMap
 public import Guest.BytecodeLevel.ShareW
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Set
 
 /-!
 # Sharing on the emitter's walk
@@ -39,7 +41,7 @@ their output, and the cells through the emitter's own cell function.
 Written for the kernel, whose cost is its reduction steps and the terms it instantiates: `Bool.rec`
 for every test; a hit tested first and returning the companion unchanged, a miss taken apart in
 `nmMiss`; an atom's and a statement's cases closed terms (`atomS`, `stmtS`), so that unfolding
-them copies none; the companion never forced (the identity `force`).
+them copies none; the companion never forced.
 
 Each statement's site is checked as the walk pops it (`chk`): its pooled constants are fixed cells
 of those constants, so their `SET`s hold of the cells' words.
@@ -174,7 +176,7 @@ noncomputable def atomS (q : SQ) (cl : Core.V → ℕ) (s : Site) (st' : St) (a 
     (fun x y t1 t2 k q cl _ _ c ↦ andOk (ShareW.listedA q.F (.rangeCheck x y t1 t2 k))
       (nm q cl k no (nm q cl y no (nm q cl x no c))))
     (fun x y q cl _ _ c ↦ nm q cl y no (nm q cl x no c))
-    (fun ins outs _ _ q cl _ _ c ↦ nmL q cl outs (nmL q cl ins c))
+    (fun ins outs _ q cl _ _ c ↦ nmL q cl outs (nmL q cl ins c))
     (fun p run q cl _ _ c ↦ andOk (ShareW.listedA q.F (.frameAddr p run)) (nmL q cl (p :: run) c))
     (fun h q cl _ _ c ↦ nmL q cl h.vals c)
     (fun t p q cl _ _ c ↦ andOk (ShareW.listedA q.F (.touch t p)) (nm q cl p no c))
@@ -223,7 +225,6 @@ noncomputable def hooks (q : SQ) (cl : Core.V → ℕ) : Hooks SC where
   armOut _ _ c0 r a := ⟨bif r.top then a.vn else Nat.land r.vn a.vn, Nat.lor r.pend a.pend, c0.lk, a.ok, false⟩
   matchOut c r := ⟨r.vn, r.pend, c.lk, r.ok, false⟩
   nil _ c := c
-  force c := c
 
 /-- The fixed cells with a constant, as a bit set. -/
 noncomputable def statKOf (P : BytecodeLevel.Plumb) : ℕ :=
@@ -246,7 +247,7 @@ def allK (f : ℕ → Bool) (l : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ Bool.rec false r (f c)) l
 
 /-- **The function's lists**: the fixed cells, temporaries, runs, call sites and table targets as `listsOk` and
-`apartOkL` check them, no value's cell among `l` (the choices' cells, which `locOk` bounds) a call site's or a
+`apartOkL` check them, no value's cell among `l` (the choices' cells, which `CellsOk` bounds) a call site's or a
 table target's, and in `main` every one below `mc`. -/
 noncomputable def staticsK (C : Cert) (P : BytecodeLevel.Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (l : List ℕ) : Bool :=
   BytecodeLevel.listsOk P fs && BytecodeLevel.apartOkL C P main mc &&
@@ -257,16 +258,15 @@ end ShareK
 
 open CplK in
 /-- **The emitter's check, completeness's and sharing's in one run**: `emitOkK2CL`'s walk with the
-sharing companion beside the completeness one, its verdict and the static lists (`staticsK`); `main` whether it is
-`main`, `mc` `main`'s bound on its cells, `lkc` the core loads to file. -/
+sharing companion beside the completeness one, its verdict and the static lists (`staticsK`); the cells read through
+`cl`, which `ck` checks; `main` whether it is `main`, `mc` `main`'s bound on its cells, `lkc` the core loads to file. -/
 noncomputable def emitOkK2CLS (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ)))
-    (selfs : List (FnId × List ℕ)) (T : Trie ℕ) (main : Bool) (mc lkc : ℕ) : Bool :=
+    (selfs : List (FnId × List ℕ)) (cl : Core.V → ℕ) (ck : Bool) (main : Bool) (mc lkc : ℕ) : Bool :=
   BytecodeLevel.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
-    locOk T A.locs && ShareK.staticsK C P A.fs main mc A.locs &&
-    (fun cl : Core.V → ℕ ↦
-      (fun sq : ShareK.SQ ↦
+    ck && ShareK.staticsK C P A.fs main mc A.locs &&
+    ((fun sq : ShareK.SQ ↦
         cf.params.all (fun v ↦ Nat.blt (cl v) A.fs) &&
         (fun q : (St × CplK.CS × ShareK.SC) × Bool ↦
             finalOk X jt code fresh q.1.1 && finalC P q.1.2.1 && q.1.2.2.ok && q.2)
@@ -275,20 +275,19 @@ noncomputable def emitOkK2CLS (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choi
             (init cf.params.length X.main A.fp0 A.sites,
               c0Of cf A X (qOf cf A P selfs acs), ShareK.c0Of sq cl cf)))
         (ShareK.sqOf cf A P (fun i ↦ cl ⟨[], 0, i⟩) lkc) &&
-        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl) (cellOf T)
+        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl)
 
 
 /-- **`emitOkK2CLS` decides `emitOkK2CL`**: the paired walk's completeness companion and cuts are the
 walk's with the completeness hooks alone. -/
 theorem ShareK.emitOkK2CL_of_CLS {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))}
-    {selfs : List (FnId × List ℕ)} {T : Trie ℕ} {main : Bool} {mc lkc : ℕ}
-    (h : emitOkK2CLS X jt cf A code fresh C ss P acs selfs T main mc lkc = true) :
-    emitOkK2CL X jt cf A code fresh C ss P acs selfs T = true := by
+    {selfs : List (FnId × List ℕ)} {cl : Core.V → ℕ} {ck : Bool} {main : Bool} {mc lkc : ℕ}
+    (h : emitOkK2CLS X jt cf A code fresh C ss P acs selfs cl ck main mc lkc = true) :
+    emitOkK2CL X jt cf A code fresh C ss P acs selfs cl ck = true := by
   unfold emitOkK2CLS at h
   simp only [Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨hlast, hfp⟩, hT⟩, -⟩, ⟨⟨⟨⟨-, ⟨⟨⟨hfo, hfc⟩, -⟩, hcut⟩⟩, hret⟩, har⟩, hen⟩⟩ := h
-  set cl := cellOf T
   set np := cf.params.length
   set H1 := CplK.hooks X cl np (CplK.qOf cf A P selfs acs)
   set H2 := ShareK.hooks (ShareK.sqOf cf A P (fun i ↦ cl ⟨[], 0, i⟩) lkc) cl

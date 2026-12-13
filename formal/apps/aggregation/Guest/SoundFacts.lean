@@ -7,9 +7,12 @@
 
 module
 
-public import Guest.SoundBase
-public import Guest.Checked.Static
-public import Guest.Emit.All
+import Guest.SoundBase
+import Guest.Emit.All
+public import Guest.CheckStaticSound
+public import Guest.Glob
+public import Guest.JumpTable
+import Guest.Checked.PowTree
 
 /-!
 # The checks' facts

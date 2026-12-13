@@ -9,7 +9,7 @@ module
 public import Guest.Renumber
 public import Guest.Word
 public import Guest.Pow
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 
 /-!
 # `grind_check`'s body

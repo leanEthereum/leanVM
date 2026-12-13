@@ -8,17 +8,12 @@
 
 module
 
-public import Guest.Statement.LeanVmGuest
-public import LeanDa.Scheme
-public import Spec.Common.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanDa.WithHashBridge
-public import Guest.WithHash
+import Spec.Common.Fast.Keccak
+public import LeanDa.Statement.LeanDa
 
 namespace LeanVM.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
+open Common.KeccakHash Common Common.Parameters
 
 @[expose] public section
 

@@ -15,7 +15,7 @@ public import Pcs.Verifier.Moves
 
 * `NoCommitQ`: no commitment on any path; a history along such a program commits nothing (`NoCommitQ.commits_nil`), and the final level's rest is one (`noCommitQ_finRest`).
 * `returns_of_after`: a program returns along a history only a value it may return; `returns_foldRounds`, `returns_midTailPre`: the `α`s the fold rounds and a level's rest hand on.
-* `firstPositions`, `finalDepth`, `finalCount`: the positions a challenge names first, and the final level's query depth and count of a ladder (`Pcs/Bridge/StackedWhirCut.lean`).
+* `finalDepth`, `finalCount`: the final level's query depth and count of a ladder (`Pcs/Bridge/StackedWhirCut.lean`).
 -/
 
 namespace Pcs.Whir.Sound
@@ -33,7 +33,7 @@ def NoCommitQ {α : Type} : VerifierProgram α → Prop
   | .read k => ∀ x, NoCommitQ (k x)
   | .sample k => ∀ c, NoCommitQ (k c)
   | .grind _ k => NoCommitQ k
-  | .commit _ _ _ => False
+  | .commit _ _ _ _ => False
   | .query _ _ k => ∀ rows, NoCommitQ (k rows)
 
 theorem NoCommitQ.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -44,7 +44,7 @@ theorem NoCommitQ.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun c ↦ ih c (hp c)
   | grind b k ih => exact ih hp
-  | commit _ _ _ _ => exact hp.elim
+  | commit _ _ _ _ _ => exact hp.elim
   | query _ _ k ih => exact fun rows ↦ ih rows (hp rows)
 
 /-- **A history along a program without commitments commits nothing.** -/
@@ -65,7 +65,7 @@ theorem NoCommitQ.commits_nil {α : Type} :
     split at ha
     · exact NoCommitQ.commits_nil (p := k) (h := es) hp ha
     · simp at ha
-  | .commit _ _ _, _, _, hp, _ => hp.elim
+  | .commit _ _ _ _, _, _, hp, _ => hp.elim
   | .query _ _ k, e :: es, _, hp, ha => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at ha
     exact NoCommitQ.commits_nil (h := es) (hp _) ha
@@ -150,10 +150,10 @@ theorem returns_of_after {α : Type} {a : α} : ∀ {p : VerifierProgram α} {l 
     split at h
     · exact .grind _ (returns_of_after h)
     · simp at h
-  | .commit ht w k, e :: es, h => by
+  | .commit ht w r k, e :: es, h => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
     split at h
-    · exact .commit _ _ (returns_of_after h)
+    · exact .commit _ _ _ (returns_of_after h)
     · simp at h
   | .query i ps k, e :: es, h => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
@@ -181,11 +181,7 @@ theorem returns_midTailPre {logN index : ℕ} {level next : Whir.Level} {s : Whi
   rw [VerifierProgram.returns_ret h]
   rfl
 
-/-! ## The final proof of work -/
-
-/-- The positions a challenge names first: `n` of `depth` bits (`sample_queries`'s first chunk). -/
-def firstPositions (depth n : ℕ) (c : E) : List ℕ :=
-  (List.range n).map fun i ↦ (eToNat c >>> (i * depth)) % 2 ^ depth
+/-! ## The final level's depth and count -/
 
 /-- The final level's query depth of a ladder whose levels start after `a` folds. -/
 def finalDepth (logN a : ℕ) (levels : List Whir.Level) : ℕ :=

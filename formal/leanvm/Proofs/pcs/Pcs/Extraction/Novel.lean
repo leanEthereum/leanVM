@@ -44,7 +44,7 @@ theorem point_wordBasis (v : ℕ) : point wordBasis v = K.ofBits v :=
 theorem independent_wordBasis : Independent wordBasis 64 := by
   intro i hi m hm h
   rw [point_wordBasis, wordBasis] at h
-  have h2 : 2 ^ i < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) hi
+  have h2 : 2 ^ i < 2 ^ 64 := Nat.pow_lt_pow_right Nat.one_lt_two hi
   exact absurd (K.ofBits_injOn (show m < 2 ^ 64 by omega) h2 h) (by omega)
 
 /-- Its subspace polynomials are the extractor's, in characteristic two. -/

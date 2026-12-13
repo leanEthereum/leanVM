@@ -7,6 +7,8 @@
 module
 
 public import Guest.Functions.Common.MutePops
+public import Guest.CoreLemmas
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Pops along a body

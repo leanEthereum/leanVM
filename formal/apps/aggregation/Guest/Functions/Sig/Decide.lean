@@ -6,8 +6,8 @@
 
 module
 
-public import Guest.Renumber
-import Mathlib.Data.List.GetD
+public import Guest.Core
+import Common.Field
 
 /-!
 # Deciding atom equality

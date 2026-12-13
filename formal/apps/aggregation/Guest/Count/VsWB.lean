@@ -10,7 +10,7 @@ module
 
 public import Guest.CoreRef
 public import Guest.Count.VsWords
-public import Guest.Count.Fast
+import Guest.Count.Fast
 public import Guest.Count.StaticV
 public import Guest.Count.VsCountData
 public import Guest.Data.NameStrings
@@ -47,31 +47,19 @@ theorem kuSKFast_eq : kuSKFast = kuSK := by
   · rfl
   · dsimp only; rw [kuSK_idx (wNameIdx_spec h)]
 
-/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
-noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
-  match wNameIdx f with
-  | some j => if f = fn_idx% main_loop2 then BytecodeLevel.ωArm BytecodeLevel.xmssArmC op f
-      else (BytecodeLevel.plumbOf (j + 1)).pmax.getD (BytecodeLevel.opIdx op) 0
-  | none => BytecodeLevel.ωArm BytecodeLevel.xmssArmC op f
-
-theorem ωArmFast_eq : ωArmFast = BytecodeLevel.ωArm BytecodeLevel.xmssArmC := by
-  funext op f
-  unfold ωArmFast
-  rcases h : wNameIdx f with _ | j
-  · rfl
-  · dsimp only
-    split_ifs with hx
-    · rfl
-    · rw [ωArm_idx (wNameIdx_spec h) hx]
-
 set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
+/-- `verify_tables`' closed form at the lookups by index, every opcode in one decision: the opcodes' forms share
+their callees' bounds. -/
+theorem vtWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
+    (fun op => Nat.beq (vtWForm (ωArmFast op) (kuSBFast op) (kuSKFast op)) (kcVtW op)) = true := by
+  decide +kernel
+
 /-- **`verify_tables`' weight bound at the deployed instance**: its closed form (`vtWeightB_form`) at the
 lookups by index. -/
 theorem vtWB_eq (op : Opcode) : Functions.VerifySub.vtWB vsWords op = kcVtW op := by
   refine (vtWeightB_form op).trans ?_
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← kuSKFast_eq]
-  cases op <;> decide +kernel
+  exact Nat.eq_of_beq_eq_true (List.all_eq_true.mp vtWForm_all op (by cases op <;> simp))
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 40000000 in

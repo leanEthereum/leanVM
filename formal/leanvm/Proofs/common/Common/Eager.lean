@@ -17,7 +17,6 @@ This is the lazy/eager sampling principle, restricted to a finite subdomain of a
 one.
 -/
 
-set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -49,6 +48,7 @@ theorem mem_support_randomOracle_run {t : κ} {c : O.QueryCache} {z}
     subst hz
     exact Or.inl rfl
 
+omit [DecidableEq κ] [(t : O.Domain) → SampleableType (O.Range t)] in
 theorem unifFwd_run (n : ℕ) (c : O.QueryCache) :
     (unifFwdImpl O n).run c = (·, c) <$> (unifSpec.query n : ProbComp (Fin (n + 1))) := by
   simpa using unifFwdImpl.simulateQ_run (hashSpec := O) (unifSpec.query n : ProbComp (Fin (n + 1))) c
@@ -86,6 +86,7 @@ theorem simulateQ_eagerImpl_liftM (g : {d // P d} → R) {α : Type} (p : ProbCo
     (fun _ ↦ rfl)]
   exact unifFwdImpl.simulateQ_run p c
 
+omit [Fintype R] [Nonempty R] [Fintype { d // P d }] in
 /-- Moving a cached `P`-answer into the table. -/
 theorem run'_eagerImpl_cacheQuery (g : {d // P d} → R) (d : D) (hd : P d) (u : R)
     {α : Type} (Y : OracleComp (EagerSpec hs D R) α) (c : (hs + (D →ₒ R)).QueryCache)
@@ -133,6 +134,7 @@ theorem run'_eagerImpl_cacheQuery (g : {d // P d} → R) (d : D) (hd : P d) (u :
         exact (randomOracle_run_comm (O := hs + (D →ₒ R)) (.inr d') (.inr d)
           (by rintro ⟨⟩; exact hd' hd) s u) ▸ EvalDistEq.rfl
 
+omit [DecidablePred P] in
 /-- Resampling one cell of a uniform table, in distribution. -/
 theorem uniform_update_evalDistEq {α : Type} (d : {d // P d})
     (ψ : ({d // P d} → R) → ProbComp α) :
@@ -143,6 +145,7 @@ theorem uniform_update_evalDistEq {α : Type} (d : {d // P d})
   exact _root_.EvalDistEq.of_evalDist_eq (evalDist_bind_bind_update _ _
     SampleableType.evalDist_uniformSample SampleableType.evalDist_uniformSample d ψ)
 
+omit [DecidableEq D] [Fintype R] [Nonempty R] [DecidablePred P] in
 theorem common_step_evalDistEq {β γ : Type} (step : ProbComp β) (f : β → ProbComp γ)
     (f' : ({d // P d} → R) → β → ProbComp γ)
     (h : ∀ b, f b =ᵈ (($ᵗ ({d // P d} → R) : ProbComp _) >>= fun g ↦ f' g b)) :

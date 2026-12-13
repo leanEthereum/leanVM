@@ -2,14 +2,15 @@
   Zkvm.EndToEnd.KnowledgeSoundness
 
   The straight-line knowledge extractor and its knowledge soundness, the end statement
-  `LeanVM.KnowledgeSoundness` of `Security/LeanVm.lean`.
+  `LeanVM.KnowledgeSoundness` of `Security/LeanVm.lean` in its VCVio form (`KnowledgeSoundnessVcv`,
+  `Zkvm/ExperimentVcv.lean`).
 -/
 
 module
 
-public import Zkvm.Extraction.AgreementSet.Lite
-import Zkvm.EndToEnd.LeanVMRpmASC
-import Zkvm.EndToEnd.Instance
+public import Zkvm.Extraction.AgreementSet.TopL
+public import Zkvm.ExperimentVcv
+import Zkvm.EndToEnd.LeanVMRpmAS
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
@@ -19,18 +20,18 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 /-!
 # The knowledge extractor and its knowledge soundness
 
-`transcriptExtractor`: the agreement-set extractor on the lite layout
-(`Extraction.AgreementSet.transcriptExtractorL`, `Extraction/AgreementSet/Lite.lean`) on the adversary's transcript:
-it replays the verifier's transcript operations over the transcript's first forward answers,
-inverts every committed root's Merkle tree through the transcript's Keccak-256 evaluations, and
-descends from the final polynomial to level 0's stack, each fold round decoding the previous
-round's word with at most one error on the columns where the current tuple agrees with it; it
-runs the one stack it finds. **`knowledgeSoundness_holds`**: it satisfies `KnowledgeSoundness`,
-with the end statement's bound: whatever it returns, the agreement-set extractor over Newton's
-decoder returns (`extractL_eq`, `extractP_eq`, `extractC_eq`, `extractA_eq`, `extractM_of_ASF`,
-`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound: the SNARK's
-argument is knowledge sound for the extractor of leanVM's cut (`knowledgeSoundnessAS`,
-`Snark.snarkArgumentKnowledgeSound_holds`).
+`transcriptExtractor`: the agreement-set extractor on the transcript's indices
+(`Extraction.AgreementSet.extractML`, `Extraction/AgreementSet/TopL.lean`) on the adversary's
+transcript: it replays the verifier's transcript operations over the transcript's forward answers
+the simulator took from `F` (`Snark.RpmVcv.fwdF0`) up to the first permutation they do not answer and
+reads the rest of the proof without the sponge, inverts every committed root's Merkle tree through
+the transcript's Keccak-256 evaluations, and descends from the final polynomial to level 0's stack,
+each fold round past the stuck point lifted, each one before it decoding the previous round's word
+with at most one error on the columns where the current tuple agrees with it; it runs the one stack
+it finds. **`knowledgeSoundness_holds_vcv`**: it satisfies `KnowledgeSoundnessVcv`, with the end
+statement's bound: whatever the agreement-set extractor over Newton's decoder returns, it returns
+(`extractML_of_AS`), and that one is knowledge sound (`knowledgeSoundnessAS_holds`,
+`Zkvm/EndToEnd/LeanVMRpmAS.lean`).
 -/
 
 open Snark
@@ -40,29 +41,22 @@ namespace LeanVM
 @[expose] public section
 
 /-- **The knowledge extractor**, in the random-permutation model: the agreement-set extractor on
-the adversary's transcript (`Extraction.AgreementSet.transcriptExtractorL`). -/
-def transcriptExtractor : StraightLineExtractor := Extraction.AgreementSet.transcriptExtractorL
+the transcript's indices (`Extraction.AgreementSet.extractML`). -/
+def transcriptExtractor : StraightLineExtractorVcv :=
+  fun x T π ↦ Extraction.AgreementSet.extractML x.1 x.2 (permutationQueriesVcv T) π
 
 /-- An extractor that returns whatever a knowledge-sound extractor returns is knowledge sound. -/
-theorem KnowledgeSoundness.of_imp {E₁ E₂ : StraightLineExtractor}
+theorem KnowledgeSoundnessVcv.of_imp {E₁ E₂ : StraightLineExtractorVcv}
     (h : ∀ x T proof t, E₁ x T proof = some t → E₂ x T proof = some t)
-    (h₁ : KnowledgeSoundness E₁) : KnowledgeSoundness E₂ := fun A Q hQ ↦
+    (h₁ : KnowledgeSoundnessVcv E₁) : KnowledgeSoundnessVcv E₂ := fun A Q hQ ↦
   (prEvent_mono _ _ _ fun _ ho ↦ ⟨ho.1, fun ⟨t, ht, hv⟩ ↦ ho.2 ⟨t, h _ _ _ _ ht, hv⟩⟩).trans
     (h₁ A Q hQ)
 
-/-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
-theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
-  KnowledgeSoundness.of_imp (fun ⟨prog, input⟩ T π t h ↦ by
-    have h1 : transcriptExtractorASC Pcs.Whir.Sound.newtonValsDecoder (prog, input) T π =
-        some t := by
-      rw [transcriptExtractorASC_eq]; exact h
-    have h2 := Protocol.EndToEnd.Sound.extractASF_of_extractASC Pcs.Whir.Sound.newtonValsDecoder h1
-    have h3 := Extraction.AgreementSet.extractM_of_ASF Pcs.Whir.Sound.newtonValsDecoder (T := T) h2
-    show Extraction.AgreementSet.extractL prog input (permutationQueries T) π = some t
-    rw [Extraction.AgreementSet.extractL_eq, Extraction.AgreementSet.extractP_eq, Extraction.AgreementSet.extractC_eq,
-      Extraction.AgreementSet.extractA_eq]
-    exact h3)
-    (knowledgeSoundnessAS Pcs.Whir.Sound.newtonNearDecoder)
+/-- **Knowledge soundness holds** (in the random-permutation model, VCVio's form), for
+`transcriptExtractor`. -/
+theorem knowledgeSoundness_holds_vcv : KnowledgeSoundnessVcv transcriptExtractor :=
+  KnowledgeSoundnessVcv.of_imp (fun _ _ _ _ h ↦ Extraction.AgreementSet.extractML_of_AS h)
+    (knowledgeSoundnessAS_holds Pcs.Whir.Sound.newtonNearDecoder)
 
 end
 

@@ -8,8 +8,10 @@
 
 module
 
-public import Isa.Semantics.Lemmas
 public import Spec.Zkvm.Limits
+import Isa.Semantics.Lemmas
+public import Security.Isa
+public import Mathlib.Data.Nat.Log
 
 /-!
 # Write-once images

@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.CoreMode.HeapLocK
+public import Guest.CoreMode.HeapLoc
 
 /-!
 # Whole-body checks by recursors
@@ -199,14 +199,15 @@ def ngAtom (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun d _ => okV d) (fun d a b => okV d && (okV a && okV b))
     (fun d a b => okV d && (okV a && okV b)) (fun d s => okV d && okV s) (fun d p _ => okV d && okV p)
     (fun a b => okV a && okV b) (fun x i p => okV x && (okV i && okV p)) (fun x y _ _ k => okV x && (okV y && okV k))
-    (fun a b => okV a && okV b) (fun ins outs _ _ => allV ins && allV outs) (fun p run => okV p && allV run)
+    (fun a b => okV a && okV b) (fun ins outs _ => allV ins && allV outs)
+    (fun p run => okV p && allV run)
     ngHint (fun _ p => okV p) a
 
 /-- An atom's temporaries below `DB` (`atomTmps`), by the recursor. -/
 def ngAtomT (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ t1 t2 _ => okV t1 && okV t2) (fun _ _ => true)
-    (fun _ _ _ _ => true) (fun _ _ => true) (fun _ => true) (fun t _ => okV t) a
+    (fun _ _ _ => true) (fun _ _ => true) (fun _ => true) (fun t _ => okV t) a
 
 theorem allV_append (a b : List V) : allV (a ++ b) = (allV a && allV b) := by
   rw [allV_eq, allV_eq, allV_eq, List.all_append]
@@ -223,7 +224,7 @@ theorem ngHint_eq (h : Hint) : ngHint h = allV (hintUses h) := by
 
 theorem ngAtom_eq (a : Atom) : ngAtom a = allV (atomUses a) := by
   cases a with
-  | keccak ins outs _ _ => show (allV ins && allV outs) = _; rw [← allV_append]; rfl
+  | keccak ins outs _ => show (allV ins && allV outs) = _; rw [← allV_append]; rfl
   | hint h => exact ngHint_eq h
   | _ => simp [ngAtom, atomUses, allV, okV]
 
@@ -370,8 +371,8 @@ theorem atomsAllL_eq {P : Atom → Bool} {c : Stmt → Bool} (hA : ∀ a, P a = 
 def ldChk (R Ra : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun d p off => !(readWitT R d p off).isSome || (readWitT Ra d p off).isSome) (fun _ _ => true)
-    (fun _ _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true)
-    (fun _ => true) (fun _ _ => true) a
+    (fun _ _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true)
+    (fun _ _ => true) (fun _ => true) (fun _ _ => true) a
 
 theorem readsIn_eq (R Ra : Trie (List (ℕ × ℕ × Wit))) (ss : List Stmt) :
     atomsAllL (ldChk R Ra) ss = readsIn R Ra ss := by
@@ -407,14 +408,21 @@ theorem splitOkF_eq {f : Fn} {H : HCert} {B : List Stmt} (h : B = f.body) : spli
   rw [splitOkF, splitOk, noGhostF_eq h, h]
   congr 1; congr 1; funext R; exact readsArmsF_eq rfl H 0 H.arms
 
-/-- **`preBody`** of a function whose body is `B`, its top-level atoms by the recursors. -/
+/-- No frame run cell at return holds whatever the atoms (`faOk` lists the body's runs first). -/
+theorem faOk_or (as : List Atom) (D : Trie Unit) (l : List (ℕ × ℕ)) : (l.isEmpty || faOk as D l) = faOk as D l := by
+  cases l
+  · rw [faOk, Exec.listSeq_eq]; rfl
+  · rfl
+
+/-- **`preBody`** of a function whose body is `B`, its top-level atoms by the recursors, none read when no frame run
+cell is guaranteed at return. -/
 def preBodyF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool :=
-  paramsN f.params 0 && faOk (topAtomsR B) (dstKeys (topAtomsR B)) H.fas && H.arms.isEmpty &&
+  paramsN f.params 0 && (H.fas.isEmpty || faOk (topAtomsR B) (dstKeys (topAtomsR B)) H.fas) && H.arms.isEmpty &&
     H.sig.term.isEmpty && entryOk T n f.params.length H
 
 theorem preBodyF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h : B = f.body) :
     preBodyF T f H n B = preBody T f H n := by
-  rw [preBodyF, preBody, topAtomsR_eq, h]
+  rw [preBodyF, faOk_or, preBody, topAtomsR_eq, h]
 
 /-- Arm `r` of a split, its body `Bd` (`selD`): its reads in `R` read in its certificate (`readsArmsF`'s test), and its
 `preBodyF` against its tables `T` to its end `n`. -/
@@ -480,6 +488,37 @@ def preLoopF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool :=
 theorem preLoopF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h : B = f.body) :
     preLoopF T f H n B = preLoop T f H n := by
   subst h; rfl
+
+/-- **A loop helper with dispatches**: `okLoop` of the function with its top-level dispatches as matches
+(`dispF`). -/
+def okLoopD (T : Tabs) (pows : Exec.PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+    Bool :=
+  okLoop T pows sigOf (dispF f) H n ends I
+
+theorem dispF_body (f : Fn) : (dispF f).body = dispL f.body := rfl
+
+/-- **`preLoop` with the loop's end given** as `e`, `endOfFn f` (`preLoop_of_E`): its tail by `Res.endOfFn_tail`, where
+`preLoop` evaluates `loopTail` on the body. -/
+def preLoopE (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (e : Option (Option ℕ)) : Bool :=
+  paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
+    H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n f.params.length H &&
+    match lpOf f H with
+    | some (_, ei) => match endOf ei with
+      | some endc => e == some endc
+      | none => false
+    | none => false
+
+theorem preLoop_of_E {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {e : Option (Option ℕ)} (he : Res.endOfFn f = e)
+    (h : preLoopE T f H n e = true) : preLoop T f H n = true := by
+  subst he
+  unfold preLoopE at h
+  unfold preLoop
+  rcases hl : lpOf f H with _ | ⟨_, ei⟩
+  · simp [hl] at h
+  rcases hc : endOf ei with _ | endc
+  · simp [hl, hc] at h
+  simp only [hl, hc, Bool.and_eq_true, beq_iff_eq] at h ⊢
+  exact ⟨h.1, by rw [Res.loopTailK_eq]; exact Res.endOfFn_tail h.2⟩
 
 end
 

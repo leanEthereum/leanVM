@@ -15,7 +15,6 @@ public import Guest.CompletenessBounds.Static
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 public import Guest.Memory.SizeTotal
-public import Guest.Statement.LeanVmGuest
 
 /-!
 # `verify_tables`' words
@@ -29,16 +28,15 @@ them.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
-  Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions Common.Parameters
+open Common.KeccakHash Common.Parameters
+open LeanVM.Guest.Memory
 
 @[expose] public section
 
 /-- **`verify_tables`' words facts** at the frame sizes `fs`: a loop's words per iteration, its run's one phantom
-frame charged once by the `TotalLeOn … LoopPre` fact. -/
+frame charged once by the `TotalLeOn … LoopPre` fact; the rounds loop's words per iteration hold its frame, and its
+tail frame is at most its frame. -/
 structure VtWords (fs : FnId → ℕ) : Type where
   Kf : FnId → ℕ
   Ksh : ℕ
@@ -50,6 +48,8 @@ structure VtWords (fs : FnId → ℕ) : Type where
     (fun a ↦ ∃ n < 64, a.getD 5 0 = gen ^ n) (fun _ ↦ Ksh)
   h10 : TotalLeOn coreProgram fs fn_idx% «verify_tables_loop0» LoopPre (fun a ↦ logG (a.getD 1 0) *
       K10 + fs fn_idx% «verify_tables_loop0»)
+  hK10 : fs fn_idx% «verify_tables_loop0» ≤ K10
+  htk10 : fs (tailKey fn_idx% «verify_tables_loop0») ≤ fs fn_idx% «verify_tables_loop0»
 
 /-- **`verify_tables`' weights facts** at the weights `ω op` (an opcode's instructions per frame). -/
 structure VtWeights (ω : Opcode → FnId → ℕ) : Type where

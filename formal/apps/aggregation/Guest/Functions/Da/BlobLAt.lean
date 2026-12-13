@@ -8,12 +8,18 @@
 
 module
 
-public import Guest.Functions.Da.PadAt
-public import Guest.Functions.Da.CellLAt
+import Guest.Functions.Da.PadAt
+import Guest.Functions.Da.CellLAt
 import Guest.ValRef
-import Guest.Data.ValNames.«da_verify_loop0»
+import Guest.Data.ValNames.da_verify_loop0
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.DvHonest
+public import Guest.Functions.Da.LoopsComplete
+public import Guest.CompletenessBounds.Bounded
+public import Guest.CompletenessBounds.Kids
+import Guest.Functions.Main.NodeHonestAt
+import Guest.Memory.GuestWf
 
 /-!
 # The blob loop, within its bound
@@ -34,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
   Common.Parameters
 open Common.Parameters
 open Common.Parameters (gen)
-open LeanVM.Protocol.KeccakHash Common.KeccakHash
+open Common.KeccakHash
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.Functions (CompleteAtDTB CompleteAtL completeAtL_tail Returns DisjL Within disj_append

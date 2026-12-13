@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Tables.VerifyTables.FormsPad
 public import Guest.Functions.Tables.VerifyTables.Sels
-public import Zkvm.EndToEnd.Complete.FlushesCount
+import Zkvm.EndToEnd.Complete.FlushesCount
 public import Zkvm.EndToEnd.Complete.FlushesC
 public import Zkvm.EndToEnd.Complete.BusSide
 

@@ -1,8 +1,10 @@
 module
 
-public import Guest.Cost.Price.Decoder.LinkLanes
-public import Zkvm.Cost.Price.Extractor.LinkAsmRunner
-public import Zkvm.Cost.Price.Extractor.LinkAsmRead
+import Zkvm.Cost.Price.Extractor.LinkAsmRunner
+import Zkvm.Cost.Price.Extractor.LinkAsmRead
+public import Guest.Cost.Decoder.CompiledEntry
+import Guest.Cost.Price.Decoder.LinkKit
+import Zkvm.Cost.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the fallback logarithm
@@ -22,7 +24,7 @@ namespace LeanVM.Ram.Price.Dec
 
 open Cost.Ram Cost.Ram.Price
 
-open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
+open LeanVM.Ram Cost.Ram LeanVM.Ram.Price Cost.Ram.Price LeanVM.Ram.Price.Ext Cost.Ram.Price.Ext LeanVM.Ram.Decoder Cost.Ram.Auto
 open _root_.LeanVM.Parameters LeanVM.Extraction.Fast Common.Parameters
 open Cost.Machine
 open Cost.Machine (limbs)

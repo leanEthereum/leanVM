@@ -1,6 +1,6 @@
 module
 
-public import Common.Indifferentiability.Main
+public import Common.Indifferentiability
 public import Common.Defs
 
 @[expose] public section

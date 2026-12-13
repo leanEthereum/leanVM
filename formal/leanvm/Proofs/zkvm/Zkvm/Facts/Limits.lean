@@ -3,6 +3,7 @@ module
 public import Spec.Zkvm.Limits
 public import Security.Snark
 public import Isa.Semantics.Lemmas
+import Mathlib.Tactic.NormNum
 
 /-!
 # Executions within leanVM's limits

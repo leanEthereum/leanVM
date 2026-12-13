@@ -4,13 +4,8 @@ import Spec.Zkvm.LeanVm
 import Security.LeanVm
 import Security.Snark
 import Theory.Zkvm.CompletenessChoice
-public import CompPoly.Univariate.Basic
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Algebra.CharP.Lemmas
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.FieldTheory.Finite.Basic
-public import Security.Permutation
+public import Common.RandomPermutation
+public import Common.FieldLaws
 public import Spec.Zkvm.AddressIndex
 public import Pcs.Extraction.NovelInv
 public import Theory.Snark.Compiler.Transcript
@@ -49,7 +44,8 @@ size bound and a budget (`LeanVM.extractorComputedBy`, `Security/Snark.lean`). T
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Spec/Zkvm/AddressIndex.lean`) are shared with the honest prover's run.
 
-**Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
+**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`Common.FieldLaws`;
+github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher).
 -/
 
@@ -60,7 +56,6 @@ namespace LeanVM.Extraction
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
   Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier Pcs.Parameters.Whir Common.KeccakHash
-open CompPoly
 
 /-! ### 1. The announced sizes and the stack's root -/
 
@@ -68,19 +63,18 @@ open CompPoly
 the stack's root; the layout and the WHIR rate exponent. -/
 def announceSizesAndRoot (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   return (layout, logInverseRate)
 
 /-- The verifier's state after its steps 1 and 2 on the proof `π`: the announced layout and rate
 exponent, and the state, whose first root is the stack's; `none` if the steps reject. The layout
-and the rate are the ones the stream announces (`announced`, which the statement's budget reads):
+and the rate are the ones the proof announces (`announced`, which the statement's budget reads):
 `LeanVM.Extraction.Fast.announced_of_afterRoot`. -/
 def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
-  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π.stream, π.openings, []⟩
+  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π, [], {}⟩
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common.Parameters
 open LeanVM.Protocol.Verifier Common.KeccakHash
-open CompPoly
 
 /-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane
 `⌊i / 2^κ⌋`, `κ = μ − 6` (of a decoded lane's `2^(κ+1)` coefficients, its low part). -/

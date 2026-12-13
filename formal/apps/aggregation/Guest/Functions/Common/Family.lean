@@ -8,10 +8,11 @@
 module
 
 public import Guest.Functions.Common.Basic
-public import Guest.Functions.Common.Find
+import Guest.Functions.Common.Find
 public import Guest.Functions.Common.Spec
 public import Guest.CoreRef
 public import Guest.KernelLit
+public import Guest.CoreData
 
 /-!
 # Families of core functions

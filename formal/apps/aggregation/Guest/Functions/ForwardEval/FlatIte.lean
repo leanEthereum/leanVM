@@ -24,7 +24,7 @@ the list. `InBuf`, `LoadsInBuf`: loads inside buffers.
 
 namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open LeanVM.Guest.Functions.ForwardEval
 open Common.Parameters (gen)
 

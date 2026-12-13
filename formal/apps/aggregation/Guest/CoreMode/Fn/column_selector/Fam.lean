@@ -6,9 +6,10 @@
 
 module
 
-public import Guest.CoreMode.CoreRes
 import Guest.ValRef
-import Guest.Data.ValNames.«column_selector__L»
+import Guest.Data.ValNames.column_selector__L
+public import Guest.CoreMode.Defs
+public import Guest.Functions.Selectors.ColumnSelector
 
 namespace LeanVM.Guest.CoreMode
 

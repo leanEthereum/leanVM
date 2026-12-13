@@ -7,9 +7,8 @@
 
 module
 
-public import Guest.Memory.StaticSound
+import Guest.Memory.StaticSound
 public import Guest.BytecodeLevel.Cells
-public import Guest.Mode.Step
 public import Guest.CoreMode.Fam.ParamRef
 public import Guest.CoreMode.Gen.FnData
 import Guest.Data.Consts
@@ -30,7 +29,7 @@ returns passes every top-level statement once those before it have no `ret`.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.BytecodeLevel (cellJ fsN)

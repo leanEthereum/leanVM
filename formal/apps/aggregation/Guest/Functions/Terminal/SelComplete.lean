@@ -8,10 +8,13 @@
 
 module
 
-public import Guest.Functions.Selectors.SelectorTablesAt
-public import Guest.Functions.Selectors.ColumnSelectorComplete
-public import Guest.Functions.Tables.VerifyTablesComplete.Kids
-public import Guest.Functions.Terminal.Template
+import Guest.Functions.Selectors.ColumnSelectorComplete
+public import Guest.Functions.Selectors.SelectorTablesComplete
+public import Guest.CompletenessBounds.Bounded
+public import Guest.Functions.Tables.FlatAt
+public import Guest.Functions.Selectors.ColumnSelector
+import Guest.Functions.Tables.FlatAtT
+import Mathlib.Tactic.NormNum
 
 /-!
 # The column selectors, placed
@@ -30,7 +33,7 @@ no callee: within its frame).
 namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open Common.KeccakHash
 open Finset
 
 @[expose] public section
@@ -77,7 +80,7 @@ namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
   Common.Parameters
-open LeanVM.Protocol.Verifier Common.Parameters
+open Common.Parameters
 open LeanVM.Guest.Memory
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

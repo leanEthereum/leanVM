@@ -24,11 +24,11 @@ def text : String := Id.run do
   let ns := fun (l : List V) => s!"[{", ".intercalate (l.map fun v => toString v.idx)}]"
   let call := fun (c : OsCfg) (q : ℕ × OsLv × List V × List V) =>
     let (lvl, lv, args, rets) := q
-    let nm := osOqName c lvl lv
+    let nm := osOqName lvl lv
     let sh := openingQueriesLoops.findIdx (·.1 == nm)
-    let e := openingQueriesLoops.getD sh (0, 0, oqShapeZero)
-    s!"⟨{sh}, {osQueriesName c lvl lv}, {nm}, {e.2.1}, " ++
-      s!"{lv.queries / (1 + lvBase lvl)}, {lv.queries % (1 + lvBase lvl)}, {lv.depth}, {lv.capDepth}, " ++
+    let e := openingQueriesLoops.getD sh (0, 0, 0, oqShapeZero)
+    s!"⟨{sh}, {osQueriesName c lvl lv}, {nm}, {e.2.2.1}, {e.2.1}, " ++
+      s!"{lv.queries}, {lvBase lvl}, {lv.depth}, {lv.capDepth}, " ++
       s!"{ns args}, {ns rets}⟩"
   let cfgs := (List.range (ligNSizes * ligNRates)).map fun j =>
     let c := osCfgAt j
@@ -58,16 +58,18 @@ namespace LeanVM.Guest.Fast
 
 /-- A level's `level_queries` dispatch, in numbers: its `opening_queries` callee's entry of
 `openingQueriesLoops` (its shape), the indices of the `level_queries` specialization, of its
-`opening_queries` callee and of that callee's loop (`Fast/FunctionNames.lean`), the loop's
-iterations, the odd first query (level 0), the level's depth and cap depth, the cells of the
+`opening_queries` callee, of its first position's function (`opening_first` at level 0) and of
+that callee's loop (`Fast/FunctionNames.lean`), the level's
+sampled queries, its base (`1` at level 0, `0` deeper), its depth and cap depth, the cells of the
 dispatch's arguments and of its returns. -/
 structure OsCall where
   sh : Nat
   lq : Nat
   fn : Nat
+  first : Nat
   loop : Nat
-  N : Nat
-  odd : Nat
+  queries : Nat
+  base : Nat
   depth : Nat
   cd : Nat
   args : List Nat

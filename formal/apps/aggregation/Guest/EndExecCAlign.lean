@@ -7,17 +7,21 @@
 module
 
 public import Guest.EndExecC
-public import Guest.EndExecCDeref
-public import Guest.EndExecJumpCells
-public import Guest.Bridge.ProgAl
-public import Guest.Bridge.PairChk.All
-public import Guest.Mode.HintsData
-public import Guest.Bridge.JumpCellsPack
+import Guest.EndExecJumpCells
+import Guest.Bridge.ProgAl
+import Guest.Bridge.PairChk.All
+import Guest.Mode.HintsData
+import Guest.Bridge.JumpCellsPack
+public import Guest.Bridge.PairLink
+import Guest.BytecodeLevel.FrameAll
+import Guest.BytecodeLevel.FnIdx
+import Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The computed hints on the deployed alignment
 
-`hintsAl_alignA`: each function's alignment reads its advice `adviceOf j`, entry `j` of `Data.adviceFns` from its entry over its code's length (`Bridge.PairJ`), whose hints at its pcs are the advice's (`Mode.hintsAt_fns`). `pairOk_alignA`: every function's computed hints pass the data check (`Bridge.PairChk.pairJ_all`). `hintComputed_alignA`: so `ExecGaps.hintComputed` holds on the deployed guest for every `Y`, given the reference holding the hint-only cells' values (`ExtraRef`). `DerefPow` follows from the reference step (`derefPow_all`).
+`hintsAl_alignA`: each function's alignment reads its advice `adviceOf j`, entry `j` of `Data.adviceFns` from its entry over its code's length (`Bridge.PairJ`), whose hints at its pcs are the advice's (`Mode.hintsAt_fns`). `pairOk_alignA`: every function's computed hints pass the data check (`Bridge.PairChk.pairJ_all`). `hintComputed_alignA`: so `ExecGaps.hintComputed` holds on the deployed guest for every `Y`, given the reference holding the hint-only cells' values (`ExtraRef`).
 -/
 
 namespace LeanVM.Guest.EndExec

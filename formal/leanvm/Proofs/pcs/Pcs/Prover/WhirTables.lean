@@ -10,10 +10,11 @@ public import Spec.Iop.Multilinear
 public import Spec.Pcs.Prover.Mle
 public import Spec.Pcs.Prover.Ntt
 public import Spec.Pcs.Prover.Whir
-public import Pcs.Prover.Ntt
-public import Pcs.Prover.Mle
-public import Pcs.Whir.Complete.Opening
+import Pcs.Prover.Ntt
+import Pcs.Prover.Mle
 import Pcs.ToMathlib.Array
+public import Pcs.Whir.Complete.Encoding
+import Iop.Verifier.EqKernel
 
 /-!
 # The opening's tables

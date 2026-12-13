@@ -7,8 +7,9 @@
 module
 
 public import Guest.BytecodeLevel.Sound
-public import Guest.Functions.VerifySub.Front
+import Guest.Functions.VerifySub.Front
 public import Guest.Data.NameStrings
+public import Guest.Functions.VerifySub.Template
 
 /-!
 # `verify_sub`'s window table (`VsTabsKnown`)

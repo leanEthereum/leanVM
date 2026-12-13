@@ -1,8 +1,10 @@
 module
 
-public import Guest.Cost.Price.Decoder.Key
-public import Guest.Cost.Price.Decoder.Pre
+import Guest.Cost.Price.Decoder.Key
 public import Guest.DecoderTables.Bounds
+public import Guest.DecodeR.Decode
+public import Cost.Price
+import Isa.Parameters.Generator
 
 /-!
 # The fast decoder's prices: the pc table and the entry map's key
@@ -10,15 +12,15 @@ public import Guest.DecoderTables.Bounds
 * **the pc table**: at most one function at a pc (`pcTable_getD_length_le_one`: the guest's entry
   pcs increase, `pcFold_getD_le` as filled so far), so a pc's word is at most `nFns`
   (`le_of_unpackFns`);
-* **an entry's key**, plus one, has at most `139` limbs (`limbs_entryAddrR_le`), read and
-  written at `436` and `442` (`dict_entry_le`).
+* **an entry's key**, plus one, has at most `151` limbs (`limbs_entryAddrR_le`), read and
+  written at `472` and `478` (`dict_entry_le`).
 
 The compiled replay is bounded in `LinkReplay.lean`.
 -/
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Ram LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Extraction.Fast
+open LeanVM.Ram LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Extraction.Fast
   Common.Parameters Cost.Ram
 open Cost.Machine
 open Cost.Machine (Op limbs)
@@ -93,9 +95,9 @@ theorem le_of_unpackFns {v N : ℕ} (h1 : (unpackFns v).length ≤ 1)
 
 /-! ## The entry map's key -/
 
-/-- The entry map's key of function `j < nFns`, plus one: at most `139` limbs (`135` digits). -/
+/-- The entry map's key of function `j < nFns`, plus one: at most `151` limbs (`147` digits). -/
 theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ}
-    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 139 := by
+    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 151 := by
   have ha := Guest.DecoderTables.argCount_le j
   have hr := Guest.DecoderTables.retCount_le j
   have hj' := nFns_lt
@@ -120,7 +122,7 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) this
 
 theorem dict_entry_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ} (hj : j < nFns) :
-    Price.dictGet (entryAddrR d L fp j) ≤ 436 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 442 := by
+    Price.dictGet (entryAddrR d L fp j) ≤ 472 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 478 := by
   have := limbs_entryAddrR_le d L fp hj
   simp only [Price.dictGet, Price.dictSet, Price.dictCell, Glue.values, A]
   omega

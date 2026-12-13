@@ -8,10 +8,16 @@ module
 
 public import Guest.EndExecCoreRes
 public import Guest.EndExecCoreSplit
-public import Guest.Functions.Exact.RsEqRun
 public import Guest.CoreMode.Fn.rs_eq_run.Fam
 import Guest.ValRef
-import Guest.Data.ValNames.«rs_eq_run»
+import Guest.Data.ValNames.rs_eq_run
+public import Guest.EndExecCoreFn
+import Guest.Functions.Eq.RsEqRun
+import Guest.Value.FieldBits
+import Clean.Circuit.Explicit
+public import Guest.Functions.Exact.RsEqRun
+import Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.EndExec
 

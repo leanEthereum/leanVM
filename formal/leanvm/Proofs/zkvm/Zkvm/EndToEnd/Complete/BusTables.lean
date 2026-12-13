@@ -9,11 +9,13 @@
 module
 
 public import Zkvm.EndToEnd.Complete.BusFramework
-public import Zkvm.EndToEnd.Complete.Flushes
+import Zkvm.EndToEnd.Complete.Flushes
 public import Zkvm.EndToEnd.Complete.BusSide
 import Iop.ToMathlib.List
 import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
+import Zkvm.EndToEnd.Complete.FlushesCount
+import Iop.Verifier.Tables
 
 /-!
 # The table blocks

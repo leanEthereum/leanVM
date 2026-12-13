@@ -6,8 +6,10 @@
 
 module
 
-public import Guest.CoreMode.HeapLocDefC
-public import Guest.CoreMode.HeapLocFact
+import Guest.CoreMode.HeapLocDefC
+import Guest.CoreMode.HeapLocFact
+public import Guest.CoreMode.HeapLocDef
+import Guest.CoreMode.HeapLocSpec
 
 /-!
 # The rows of an accepted body

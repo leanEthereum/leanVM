@@ -8,9 +8,9 @@
 module
 
 public import Guest.CompletenessBounds.MainCount
-public import Guest.Functions.Main.MainWords
-public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
+public import Guest.Complete
+import Mathlib.Tactic.Ring
 
 /-!
 # The instruction budget

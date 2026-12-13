@@ -8,7 +8,6 @@
 module
 
 public import Snark.M3.Bus
-public import Snark.Bridges.ToArkLib.GrandProductSecurity
 
 /-!
 # Knowledge soundness of the bus phase

@@ -7,10 +7,11 @@
 
 module
 
-public import Guest.Functions.KeccakGkr.Lib
-public import Guest.Functions.Common.Run
-public import Guest.Functions.Gkr.Spec
+import Guest.Functions.Common.Run
+import Guest.Functions.Gkr.Spec
 public import Zkvm.Verifier.KeccakPack
+public import Guest.Functions.KeccakGkr.InterfaceP
+import Iop.RoundByRound.Prog
 
 /-!
 # A layer on the carried sponge

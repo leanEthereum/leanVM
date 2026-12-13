@@ -1,6 +1,6 @@
 module
 
-public import Zkvm.Cost.Price.Extractor.LinkKit
+import Zkvm.Cost.Price.Extractor.LinkKit
 public import Zkvm.Cost.Extractor.CompiledEntry
 public import Zkvm.Cost.Price.Extractor.AsmKeccak
 public import Zkvm.Verifier.Load
@@ -12,7 +12,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 /-!
 # Compiled prices within the models: Keccak-f
 
-The compiled Keccak-f (`keccakFDC`, `Zkvm/Cost/Extractor/CompiledKeccak.lean`) within its model
+The compiled Keccak-f (`keccakFDC`, `Zkvm/Cost/Extractor/CompiledDecode.lean`) within its model
 (`keccakFDM`, `AsmKeccak.lean`): a rotation, θ, ρπ and χι each within a numeral, a round within
 the model's round (**`keccakFD_price_le`**). The rotations are read from an array of entries below
 `2^64` (`RotsBelow`).

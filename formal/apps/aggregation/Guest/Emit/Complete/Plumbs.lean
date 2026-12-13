@@ -6,8 +6,11 @@
 
 module
 
-public import Guest.Emit.Complete.Atom
+import Guest.Emit.Complete.Atom
 public import Guest.BytecodeLevel.Defs
+public import Guest.Emit.Complete.Seg
+import Guest.CheckSound
+import Common.Field
 
 /-!
 # Plumbing
@@ -23,7 +26,7 @@ them (`emitFa`).
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 

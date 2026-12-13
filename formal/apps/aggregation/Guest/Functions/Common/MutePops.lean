@@ -7,6 +7,7 @@
 module
 
 public import Guest.Functions.Sig.PopsKit
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Mute functions

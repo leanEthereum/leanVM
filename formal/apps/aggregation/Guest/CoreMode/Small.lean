@@ -7,7 +7,8 @@
 
 module
 
-public import Guest.ExecDecodable
+import Guest.ExecDecodable
+public import Guest.Mode.InvCert
 
 namespace LeanVM.Guest.CoreMode
 

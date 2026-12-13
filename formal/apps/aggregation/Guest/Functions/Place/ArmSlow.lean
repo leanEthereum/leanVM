@@ -6,9 +6,9 @@
 
 module
 
-public import Guest.Functions.Place.ArmDataDefs
-public import Guest.Functions.Place.ArmXT
 public import Guest.Functions.Place.ArmMuteDef
+public import Guest.Functions.Place.ArmExactDef
+public import Guest.Functions.Place.OsProtoSpec
 
 /-!
 # The slow residuals' facts

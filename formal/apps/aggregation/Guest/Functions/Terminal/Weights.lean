@@ -11,6 +11,7 @@ public import Zkvm.Verifier.Claims
 public import Guest.Functions.Terminal.EqMath
 public import Guest.Functions.Terminal.Sum
 import Iop.ToMathlib.List
+import Zkvm.Facts.Verifier
 
 /-!
 # The claims' weights, factored

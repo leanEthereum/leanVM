@@ -10,6 +10,8 @@ module
 public import Guest.BytecodeLevel.Tail
 public import Guest.BytecodeLevel.Cells
 public import Guest.BytecodeLevel.Count
+public import Guest.CheckSound
+public import Guest.Memory.Placed
 
 /-!
 # What the completeness check reads and gives

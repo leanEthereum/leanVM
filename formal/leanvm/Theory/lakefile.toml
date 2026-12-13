@@ -1,0 +1,55 @@
+# leanVM's component statements, the theorems the proofs go through: definitions and end statements only. Stated on
+# leanVM's statement (`leanvm`) with Mathlib and VCVio, the fields' laws and VCVio's random-permutation model read
+# from `common`. The package directory is `Theory/`, so the sources (modules `Theory.*`) are found from its parent,
+# by their subdirectories (a glob of all `Theory.+` would reach the package's own `.lake/`).
+name = "theory"
+version = "0.1.0"
+defaultTargets = ["Theory"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
+
+# leanVM's statement: `Security` and `Spec`.
+[[require]]
+name = "leanvm"
+path = ".."
+
+# The fields' laws (`Common.FieldLaws`) and VCVio's random-permutation model (`Common.RandomPermutation`).
+[[require]]
+name = "common"
+path = "../Proofs/common"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio.git"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[lean_lib]]
+name = "Theory"
+srcDir = ".."
+globs = ["Theory.Executable.+", "Theory.Iop.+", "Theory.Pcs.+", "Theory.Snark.+", "Theory.Zkvm.+"]

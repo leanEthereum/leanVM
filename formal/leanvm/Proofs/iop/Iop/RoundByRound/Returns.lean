@@ -33,12 +33,12 @@ inductive Returns : VerifierProgram α → α → Prop where
   /-- After sampling a challenge. -/
   | sample {k : E → VerifierProgram α} {a : α} (x : E) : Returns (k x) a → Returns (sample k) a
   /-- After a proof of work. -/
-  | grind (bits : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (grind bits k) a
+  | grind (bits : Nat) {k : VerifierProgram α} {a : α} : Returns k a → Returns (grind bits k) a
   /-- After a commitment. -/
-  | commit (height width : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (commit height
-      width k) a
+  | commit (height width row : Nat) {k : VerifierProgram α} {a : α} : Returns k a →
+      Returns (commit height width row k) a
   /-- After an opening. -/
-  | query (i : ℕ) (positions : List ℕ) {k : List (List K) → VerifierProgram α} {a : α} (rows : List
+  | query (i : Nat) (positions : List Nat) {k : List (List K) → VerifierProgram α} {a : α} (rows : List
       (List K)) :
       Returns (k rows) a → Returns (query i positions k) a
 
@@ -57,9 +57,9 @@ theorem returns_bind {p : VerifierProgram α} {f : α → VerifierProgram β} {b
   | grind b k ih =>
     cases h with
     | grind _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .grind _ ha, hb⟩
-  | commit hh w k ih =>
+  | commit hh w r k ih =>
     cases h with
-    | commit _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ ha, hb⟩
+    | commit _ _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ _ ha, hb⟩
   | query i ps k ih =>
     cases h with
     | query _ _ r h => obtain ⟨a, ha, hb⟩ := ih r h; exact ⟨a, .query _ _ r ha, hb⟩

@@ -1,14 +1,20 @@
 import Snark.Bridges.ToArkLib.GrandProduct
 import Snark.Bridges.ToArkLib.Oracles
-import Snark.Piop.Field
+import Snark.Piop.FieldOracle
 import SnarkTests.Protocol.Toy
 import Snark.Bridges.ToArkLib.GrandProductSecurity
 
--- tests/SnarkTests/Protocol/GrandProduct.lean
-section
+/-!
+# Tests: the grand product
+
+The parts, in order:
+
+* Grand-product tests
+* Grand-product knowledge-soundness tests
+-/
 
 /-!
-# Grand-product tests
+## Grand-product tests
 
 Over `E`, with no public data and no oracle, on trees of four, eight and sixteen leaves.
 
@@ -80,7 +86,7 @@ instance {nside μ : ℕ} (l : Unit → (∀ i, NoOracle i) → Fin nside → CM
     (inferInstanceAs (Decidable (∀ s, evalMle (l p.1.1.1 p.1.2 s) p.1.1.2.1 = p.1.1.2.2 s)))
     (List.decidableBAll _ _)
 
-/-! ## An honest run of `gkr 1 2`, by hand -/
+/-! ### An honest run of `gkr 1 2`, by hand -/
 
 /-- The root of the four-leaf tree. -/
 def root : Fin 1 → E := fun _ ↦ a * b * c
@@ -108,7 +114,7 @@ def t1 : LayerStmt Unit E 1 (0 + 2) :=
 #guard t1.2.1.toList = [c, a]
 #guard ((t1, noO), ()) ∈ relOut 1 2 four noRiders
 
-/-! ## An honest run of `gkr 3 4`, by hand -/
+/-! ### An honest run of `gkr 3 4`, by hand -/
 
 /-- The roots of the three sixteen-leaf trees. -/
 def roots16 : Fin 3 → E := fun s ↦ ∏ i : Fin 16, (sixteen () noO s)[i]
@@ -198,7 +204,7 @@ def next : LayerStmt Unit E 3 (2 + 2) :=
 -- The output relation holds: each tree's new value is its leaves' extension at the new point.
 #guard ((next, noO), ()) ∈ relOut 3 4 sixteen noRiders
 
-/-! ## An honest run of `gkr 3 3`, by hand -/
+/-! ### An honest run of `gkr 3 3`, by hand -/
 
 /-- Three trees of eight leaves. -/
 def eight : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 3 :=
@@ -244,7 +250,7 @@ def fin3 : LayerStmt Unit E 3 (1 + 2) :=
 #guard fin3.2.1.toList = [c, b, a]
 #guard ((fin3, noO), ()) ∈ relOut 3 3 eight noRiders
 
-/-! ## What is rejected -/
+/-! ### What is rejected -/
 
 /-- The trees with one leaf changed. -/
 def tampered : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :=
@@ -263,7 +269,7 @@ def q0' : SumcheckRound.Message E 4 := roundPoly 3 4 tampered 2 2 lctx 0 #v[]
 -- The descendants' products are checked against the claim: a wrong claim is rejected.
 #guard ¬ combineCheck 3 2 2 (s2.1, (s2.2.1, s2.2.2 + 1)) ch
 
-/-! ## Riders -/
+/-! ### Riders -/
 
 /-- A rider on one variable whose table is `(1, 0)`: its extension `1 - x` vanishes at `1`
 only. -/
@@ -299,13 +305,8 @@ def constRider : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolyno
 
 end SnarkTests.GrandProduct
 
-end
-
--- tests/SnarkTests/Protocol/GrandProductSecurity.lean
-section
-
 /-!
-# Grand-product knowledge-soundness tests
+## Grand-product knowledge-soundness tests
 
 Over `E`, on the trees of the grand-product tests.
 
@@ -327,7 +328,7 @@ open Common.Parameters Snark Snark.Gkr Snark.SumcheckRound SnarkTests.GrandProdu
   CMlPolynomialEval
 open scoped NNReal
 
-/-! ## The riders are tracked -/
+/-! ### The riders are tracked -/
 
 instance {n : ℕ} (t : CMlPolynomialEval E n) (σ : Partial E) : Decidable (RestrictedZero t σ) :=
   inferInstanceAs (Decidable (∀ b : Fin (2 ^ n), evalMle t (σ.point b) = 0))
@@ -343,7 +344,7 @@ instance (rd : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolynomi
 #guard RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[one] : Vector E 1))
 #guard ¬ RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[a] : Vector E 1))
 
-/-! ## The round check is load-bearing -/
+/-! ### The round check is load-bearing -/
 
 /-- The second step's family, on the tests' three sixteen-leaf trees. -/
 def Φ : SumcheckRound.Family E (LayerX Unit E 3 2) NoOracle Unit 4 :=
@@ -366,7 +367,7 @@ theorem unchecked_round_escape (x : LayerX Unit E 3 2) :
     ⟨fun r hr ↦ absurd hr List.not_mem_nil,
       (family_honest 3 4 sixteen noRiders 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩⟩
 
-/-! ## The descendants' check is load-bearing -/
+/-! ### The descendants' check is load-bearing -/
 
 /-- A verifier that reads the descendants without checking them accepts a statement outside the
 sumcheck's final relation: from a final claim off by one, the honest descendants land in the
@@ -380,7 +381,7 @@ theorem unchecked_children_escape (x : LayerX Unit E 3 2) (cv : Vector E 2) :
   exact ⟨fun hmem ↦ one_ne_zero (add_eq_left.mp hmem.2),
     ⟨fun r hr ↦ absurd hr List.not_mem_nil, rfl⟩⟩
 
-/-! ## Partial points -/
+/-! ### Partial points -/
 
 /-- Two sumcheck challenges of a radix-four layer. -/
 def χ : Vector E 2 := #v[a, b]
@@ -399,5 +400,3 @@ def u : Vector E 2 := #v[c, one]
 #guard (List.range 3).map (combPartial u) = [some c, some one, none]
 
 end SnarkTests.GrandProductSecurity
-
-end

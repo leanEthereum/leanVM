@@ -7,9 +7,11 @@
 
 module
 
-public import Guest.Functions.Da.LevelsSound
 public import LeanDa.WithHash
-public import Guest.WithHash
+public import Guest.KeccakBytes
+public import Guest.Functions.Da.Interface
+import Guest.Functions.Main.DigestCells
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's trees as LeanDA's
@@ -28,7 +30,7 @@ a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.ke
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common Common.KeccakHash
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main

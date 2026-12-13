@@ -9,10 +9,11 @@ module
 
 public import Guest.Functions.Da.Tree
 public import Guest.Functions.Da.DualMath
-public import Guest.WithHashBridge
+import Guest.WithHashBridge
 public import Guest.Value.KeccakConst
 import Iop.ToMathlib.Finset
 import LeanDa.WithHashBridge
+import Guest.Functions.Main.DigestCells
 
 /-!
 # The claim `da_verify` returns is opened
@@ -30,7 +31,7 @@ the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common Common.KeccakHash
@@ -178,7 +179,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     intro row hrow'
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hrow'
     have hi' := List.mem_range.mp hi
-    rw [LeanDa.innerProduct]
+    rw [LeanDa.innerProduct_eq_sum]
     have hfun : ∀ b : Fin (2 ^ 14), LeanDa.dualCodewordAt z b *
         ((List.range 128).flatMap (syms i)).getD b 0 =
         dualAt z b * ((List.range 128).flatMap (syms i)).getD b 0 := fun b => by

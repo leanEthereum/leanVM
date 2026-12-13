@@ -9,6 +9,7 @@ module
 
 public import Guest.Functions.Bits.Log2Placed
 public import Guest.Data.NameStrings
+import Mathlib.Tactic.NormNum
 
 /-!
 # `log2_ceil_in_the_exponent__L{0,16}_L34`, placed
@@ -21,11 +22,12 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open Common.Parameters
 open Common.Parameters (gen)
-open Iop (log2Ceil)
+open Common (log2Ceil)
+open Common.Parameters (gen)
+open Common
 
 @[expose] public section
 

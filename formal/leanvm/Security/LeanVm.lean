@@ -3,7 +3,6 @@ module
 public import Spec.Zkvm.LeanVm
 public import Security.Snark
 public import Spec.Iop.Verifier.Interact
-public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The main theorem: leanVM is a SNARK for leanISA
@@ -22,25 +21,23 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark Common
   Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Common.KeccakHash
-open OracleComp OracleSpec
-open scoped ENNReal
 
 /-! ### Knowledge soundness -/
 
 /-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
 error of every verifier message after its proof of work, for each query and each of the verifier's
-own calls, and a quadratic term. -/
-noncomputable def knowledgeSoundnessBound (Q : ℕ) : ℝ≥0∞ :=
-  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+own calls, and a quadratic term: `(Q + 2^14) / 2^125 + 5 (Q + 2^14)² / 2^256`. -/
+def knowledgeSoundnessBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 14) / 2 ^ 125 + 5 * ((Q : Rat) + 2 ^ 14) ^ 2 / 2 ^ 256
 
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: the
 generic knowledge soundness of leanVM's argument (`Snark.Argument.KnowledgeSound`). In its
 experiment (`Snark.Argument.knowledgeExperiment`) an adversary of at most `Q` queries to `π` and
-`π⁻¹` (its coins free) outputs a statement and a proof; the verifier accepts while the extractor
-returns no valid execution of the program on the input within leanVM's limits (`WithinLimits`; no
-execution, `none`, counts) with probability at most `knowledgeSoundnessBound Q`. The extractor
-must output some valid execution of the program on the input, not necessarily the one the proof
-commits to. -/
+`π⁻¹` on every path (its coins free) outputs a statement and a proof; against the lazily sampled
+permutation, the verifier accepts while the extractor returns no valid execution of the program on
+the input within leanVM's limits (`WithinLimits`; no execution, `none`, counts) with probability at
+most `knowledgeSoundnessBound Q`. The extractor must output some valid execution of the program on
+the input, not necessarily the one the proof commits to. -/
 def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
   leanVmArgument.KnowledgeSound
     (fun (x : ProgramAndInput) (execution : Execution x.1) ↦
@@ -53,7 +50,7 @@ def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
 of its moves against the verifier's program (`Prover.Script`): the scalars it sends, the words it
 commits and its proofs of work, each a function of the challenges and opened rows so far. -/
 abbrev ProverScript : Type :=
-  (program : LeanIsaProgram) → PublicInput → Execution program → ℕ → Prover.Script Unit
+  (program : LeanIsaProgram) → PublicInput → Execution program → Nat → Prover.Script Unit
 
 /-- **An honest prover**: on every valid execution within leanVM's limits (`WithinLimits`) and the
 verifier's size cap, at every rate exponent `1 ≤ ρ ≤ 4`, its script makes the interactive run of
@@ -61,7 +58,7 @@ leanVM's argument's program accept for every choice of the verifier's challenges
 (`VerifierProgram.AlwaysAccepts`): perfect interactive completeness, a property of the script
 against the verifier program alone. -/
 def IsHonest (P : ProverScript) : Prop :=
-  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
+  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : Nat),
     ValidExecution program input execution → WithinLimits execution →
     execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
     (leanVmArgument.program (program, input)).AlwaysAccepts (P program input execution ρ)
@@ -75,12 +72,12 @@ that cap the widest grind is the bus's, `busGrindingBits` of a push tree of dept
 `27` bits, and `2^35 = 2^27 · 2^8` nonces miss a `27`-bit proof of work with probability at most
 `2^-320`. -/
 def CompletenessFor (P : ProverScript) : Prop :=
-  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
+  ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : Nat),
     ValidExecution program input execution → WithinLimits execution →
     execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← leanVmArgument.completenessExperiment (P program input execution ρ)
-        (program, input) (2 ^ 35)}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
+    Rpm.Pr (Rpm.run (leanVmArgument.completenessExperiment (P program input execution ρ)
+        (program, input) (2 ^ 35))) (· = false) ≤
+      1 / 2 ^ 256
 
 /-- **Completeness in the random-permutation model**: Fiat-Shamir compilation keeps perfect
 interactive completeness. Every honest prover (`IsHonest`), compiled, is complete
@@ -102,7 +99,6 @@ leanVM's end statements, one field of `Theorems` each, from the notions above, f
 
 namespace Zkvm.Statement
 
-open OracleComp in
 /-- **The end theorems of leanVM**, for the extractor program, a cost-machine program
 (`LeanVM.extractorComputedBy`), named at every use. -/
 structure Theorems (leanVmKnowledgeExtractor : Cost.Machine.Program) : Prop where
@@ -116,19 +112,19 @@ structure Theorems (leanVmKnowledgeExtractor : Cost.Machine.Program) : Prop wher
   counts). -/
   leanVmSecurityLevel :
     (∀ adversary : Snark.Adversary LeanVM.leanVmArgument.Statement,
-      Common.QueryCostAtMost adversary Common.permutationCallCost (2 ^ 120) →
-      Pr{let o ← LeanVM.leanVmArgument.knowledgeExperiment adversary}[
+      adversary.QueryCostAtMost Rpm.permutationCallCost (2 ^ 120) →
+      Rpm.Pr (Rpm.run (LeanVM.leanVmArgument.knowledgeExperiment adversary)) (fun o ↦
           o.accepted ∧ ¬ ∃ w, LeanVM.extractorComputedBy leanVmKnowledgeExtractor o.statement
             o.transcript o.proof = some w ∧
-            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w] ≤
-        (2 : ENNReal)⁻¹ ^ 4) ∧
+            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w) ≤
+        1 / 2 ^ 4) ∧
     (∀ adversary : Snark.Adversary LeanVM.leanVmArgument.Statement,
-      Common.QueryCostAtMost adversary Common.permutationCallCost (2 ^ 123) →
-      Pr{let o ← LeanVM.leanVmArgument.knowledgeExperiment adversary}[
+      adversary.QueryCostAtMost Rpm.permutationCallCost (2 ^ 123) →
+      Rpm.Pr (Rpm.run (LeanVM.leanVmArgument.knowledgeExperiment adversary)) (fun o ↦
           o.accepted ∧ ¬ ∃ w, LeanVM.extractorComputedBy leanVmKnowledgeExtractor o.statement
             o.transcript o.proof = some w ∧
-            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w] <
-        (2 : ENNReal)⁻¹)
+            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w) <
+        1 / 2)
   /-- leanVM is complete for every honest prover: Fiat-Shamir compilation keeps perfect
   interactive completeness (`Completeness`). -/
   leanVmCompleteness : LeanVM.Completeness

@@ -9,11 +9,15 @@ module
 
 public import Guest.BytecodeLevel.CplSpec
 public import Guest.BytecodeLevel.CplOk
-public import Guest.BytecodeLevel.Table
-public import Guest.BytecodeLevel.Sound
-public import Guest.Memory.GuestMainFree
+import Guest.BytecodeLevel.Table
+import Guest.Memory.GuestMainFree
 import all Guest.Data.Functions
 public import Guest.Data.NameStrings
+public import Guest.JumpTable
+import Guest.SoundFacts
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
+import Common.FieldLaws
 
 /-!
 # The bytecode level's completeness
@@ -31,7 +35,7 @@ the honest memory itself or its extension by the hints' heap words (`Memory.hone
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.End (mainEntry JumpTables)
 

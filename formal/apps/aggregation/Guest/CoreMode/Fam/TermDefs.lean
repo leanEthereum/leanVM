@@ -7,12 +7,10 @@
 
 module
 
-public import Guest.CoreMode.Fam.FamDefs
 public import Guest.CoreMode.Fam.ParamRef
 public import Guest.CoreMode.Gen.FnData
-public import Guest.Functions.Terminal.InterfaceP
-public import Guest.Functions.Selectors.ColumnSelector
 import Guest.Data.Consts
+import Guest.BytecodeLevel.Cells
 
 /-!
 # The dimension facts' family

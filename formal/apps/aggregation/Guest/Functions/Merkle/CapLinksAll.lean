@@ -9,6 +9,7 @@ module
 
 public import Guest.Functions.Merkle.CapLinks
 public import Guest.Functions.Common.Family
+import Guest.Functions.Common.Find
 
 namespace LeanVM.Guest.Functions
 

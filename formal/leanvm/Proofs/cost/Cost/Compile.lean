@@ -1,7 +1,10 @@
 module
 
-public import Cost.Steps
+import Cost.Steps
 public import Cost.Price
+public import Cost.Defs
+import Mathlib.Order.Defs.LinearOrder
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The compiler to the RAM

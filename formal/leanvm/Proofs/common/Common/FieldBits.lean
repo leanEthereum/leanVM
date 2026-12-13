@@ -8,6 +8,7 @@
 module
 
 public import Common.Field
+import Common.FieldBridgeK
 
 /-!
 # The words of `K`
@@ -29,16 +30,16 @@ theorem K.ofBits_one : K.ofBits 1 = 1 := rfl
 
 /-- `K.ofBits` reads only the low `64` bits. -/
 theorem K.ofBits_mod (n : ℕ) : K.ofBits (n % 2 ^ 64) = K.ofBits n :=
-  congrArg BF64.ofBitVec (BitVec.eq_of_toNat_eq (by simp))
+  K.ext (BitVec.eq_of_toNat_eq (by simp))
 
 /-- A word below `2^64` is read back exactly. -/
 theorem K.toNat_ofBits {n : ℕ} (hn : n < 2 ^ 64) : (K.ofBits n).toBitVec.toNat = n := by
-  simpa [K.ofBits] using hn
+  simpa using hn
 
 /-- Every element is the word of its bits. -/
 theorem K.ofBits_toNat (a : K) : K.ofBits a.toBitVec.toNat = a := by
-  apply BF64.ext
-  simp [K.ofBits]
+  apply K.ext
+  simp
 
 /-- Words below `2^64` are distinct field elements. -/
 theorem K.ofBits_injOn : Set.InjOn K.ofBits {n | n < 2 ^ 64} := by
@@ -65,8 +66,8 @@ theorem two_pow_add_eq_xor {i v : ℕ} (hv : v < 2 ^ i) : 2 ^ i + v = 2 ^ i ^^^ 
 
 /-- Sum in `K` is bitwise exclusive or of words. -/
 theorem K.ofBits_xor (a b : ℕ) : K.ofBits (a ^^^ b) = K.ofBits a + K.ofBits b := by
-  simp only [K.ofBits, BitVec.ofNat_xor]
-  rfl
+  apply K.ext
+  simp only [K.toBitVec_ofBits, K.toBitVec_add, BitVec.ofNat_xor]
 
 /-- `x_{2^i + v} = x^i + x_v` for `v < 2^i`. -/
 theorem K.ofBits_two_pow_add {i v : ℕ} (hv : v < 2 ^ i) :
@@ -132,9 +133,11 @@ theorem ofBits_two_pow_mul {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
     have : 2 ^ 64 ≤ 2 ^ s * v :=
       le_trans (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt hs)) (Nat.le_mul_of_pos_right _ hv)
     omega
+  apply K.toBF_injective
+  rw [K.toBF_mul, K.toBF_ofBits, K.toBF_ofBits, K.toBF_ofBits]
   apply BF64.toQuot_injective
   rw [BF64.toQuot_mul]
-  simp only [BF64.toQuot, BF64.toPolyBF64, K.ofBits, BF64.toBitVec_ofBitVec, ofNat_two_pow_mul]
+  simp only [BF64.toQuot, BF64.toPolyBF64, BF64.toBitVec_ofBitVec, ofNat_two_pow_mul]
   have hx : BinaryField.toPoly (BitVec.ofNat 64 (2 ^ s)) = Polynomial.X ^ s := by
     have := BinaryField.toPoly_one_shiftLeft (w := 64) s hs
     rw [Nat.one_shiftLeft] at this

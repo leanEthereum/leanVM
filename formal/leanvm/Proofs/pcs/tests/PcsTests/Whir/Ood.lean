@@ -4,11 +4,23 @@ import Pcs.Proximity.Interleaved
 import Pcs.Proximity.Johnson
 import Pcs.Proximity.JohnsonCount
 import Iop.Proximity.Ood
-
-section
+import Mathlib.Tactic.ReduceModChar
 
 /-!
-# Counting controls
+# Tests: WHIR's counting, lists and out-of-domain separation
+
+The parts, in order:
+
+* Counting controls
+* Interleaved words and lists
+* Johnson bound controls
+* Out-of-domain separation controls
+-/
+
+namespace PcsTests.Whir
+
+/-!
+## Counting controls
 
 * Two queries into `Fin 3` landing in a two-element set: `2² = 4` of the `9` query vectors.
 * The discrepancy `(1, -1)` batches to `1 - λ`, zero at the single value `λ = 1 = J - 1`.
@@ -19,7 +31,7 @@ section
 distinctness hypotheses carry the bounds.
 -/
 
-namespace PcsTests.Whir
+section
 
 open Pcs.Whir Finset
 
@@ -70,14 +82,10 @@ example (bad : Fin 2 → ZMod 5 → Prop) [∀ U, DecidablePred (bad U)]
     (univ.filter fun s ↦ ∃ U ∈ (univ : Finset (Fin 2)), bad U s).card ≤ 2 := by
   simpa using card_filter_exists_le univ bad h
 
-end PcsTests.Whir
-
 end
 
-section
-
 /-!
-# Interleaved words and lists
+## Interleaved words and lists
 
 A two-row word on three points of `ZMod 5`, against the code of polynomials of degree below `2`
 (lines). The interleaved codeword with rows `X + 1` and `0` agrees with it on the two first
@@ -88,7 +96,7 @@ agreeing at one point, so `eq_of_mem_code_of_agreeOn` fails with `k - 1 = 1` agr
 place of `k = 2`.
 -/
 
-namespace PcsTests.Whir
+section
 
 open Pcs.Whir Polynomial
 
@@ -147,14 +155,10 @@ example : ¬ ∀ u ∈ ReedSolomon.code dom3 2, ∀ v ∈ ReedSolomon.code dom3 
   revert this
   decide
 
-end PcsTests.Whir
-
 end
 
-section
-
 /-!
-# Johnson bound controls
+## Johnson bound controls
 
 * The two disjoint pairs `{0,1}, {2,3}` of `Fin 4` attain the integer bound
   `jl 4 2 0 = 4·2 / 4 = 2`.
@@ -165,7 +169,7 @@ section
   of the whole of `Fin 4` each have `(√(1/4) + 1/4) · 4 = 3` points, and `5 > 4`.
 -/
 
-namespace PcsTests.Whir
+section
 
 open Pcs.Whir Finset ReedSolomon.HiddenDerivative
 
@@ -213,15 +217,10 @@ example : ¬ ∀ (L : Finset (Fin 5)) (T : Fin 5 → Finset (Fin 4)),
   rw [sqrt_quarter] at this
   norm_num at this
 
-end PcsTests.Whir
-
 end
 
--- tests/PcsTests/Whir/Ood.lean
-section
-
 /-!
-# Out-of-domain separation controls
+## Out-of-domain separation controls
 
 The tables of `0` and of `x₀ x₁` on two variables over `ZMod 5` have equal extensions at the
 `9` points with `x₀ = 0` or `x₁ = 0`, within the bound `κ |F|^(κ-1) = 2 · 5 = 10`. The tables of
@@ -232,7 +231,7 @@ A three-table list collides at at most `C(3, 2) · 10 = 30` of the `25` points.
 hypothesis of `card_evalMle_eq_le` is load-bearing.
 -/
 
-namespace PcsTests.Whir
+section
 
 open Finset CompPoly CMlPolynomialEval
 open Iop (card_evalMle_eq_le card_ood_collision_le card_vector_eq_pow)
@@ -276,6 +275,6 @@ example : ¬ ∀ g g' : CMlPolynomialEval (ZMod 5) 2,
   rw [hall, Finset.card_univ, card_vector_eq_pow, ZMod.card] at h1
   norm_num at h1
 
-end PcsTests.Whir
-
 end
+
+end PcsTests.Whir

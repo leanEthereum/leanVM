@@ -1,25 +1,90 @@
 /-
   Guest.Functions.Main.L5RPops
 
-  `main`'s children loop on route R: `MainGoalsRR.l5` from its callees' trees on the memory (`mainGoalL5TBR`), each
+  The entries every valid tree of `main`'s children loop (`main_loop4`) of the honest shape pops:
+  per child, its counts (`child_meta`), its two claim lists' digests', its deferred claim
+  (`child_defer`) and DA digest (`child_da`) as the memory holds them, `verify_sub`'s. Then the loop
+  on route R: `MainGoalsRR.l5` from its callees' trees on the memory (`mainGoalL5TBR`), each
   child's claim lists popping their entries and `verify_sub` the child's hints, stream by stream; and `MainSegs.kids`.
 -/
 
 module
 
-public import Guest.Functions.Main.MainGoalsHClTBP
-public import Guest.CompletenessBounds.FinalP
 import Guest.ValRef
-import Guest.Data.ValNames.«main_loop4»
-public import Guest.Functions.Main.L5Pops
+import Guest.Data.ValNames.main_loop4
 public import Guest.Functions.Main.MainPushes
 public import Guest.Functions.Main.MainPopsSR
 public import Guest.Functions.Main.MainGoalsDvT
-public import Guest.Functions.Main.MainGoalsG
+import Guest.Functions.Main.MainGoalsG
 public import Guest.Functions.Main.MainHonestBudgetB
-public import Guest.Functions.Da.DvAtP
 public import Guest.Functions.Main.MainHonestBudgetBR
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.DaPops
+public import Guest.Functions.Main.MainGoalsHL5T
+public import Guest.Functions.Main.MainPops
+import Guest.Functions.Main.MainNoWit
+import Guest.Functions.Digest.ClaimPops
+import Guest.CompletenessBounds.BoundedR
+import Guest.Functions.Digest.Range
+import Guest.Value.FieldBits
+import Guest.Value.Bits
+import Clean.Circuit.Explicit
+
+/-!
+# The children loop's pops
+
+* `l5Seg`: child `c`'s entries, its callees' given;
+* `l5_popS`, `l5_chk`: `main_loop4`'s body's skeleton of entries and the products its proof reads, by the kernel.
+-/
+
+namespace LeanVM.Guest.Functions.Main
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
+  atomsIn atoms_of_flat holdsList_flat)
+
+@[expose] public section
+
+variable {rd : Reader}
+
+/-- **Child `c`'s entries in `main_loop4`**: its counts, its claim lists' digests' `px`, `ps`, its deferred claim and DA
+digest, `verify_sub`'s `pv`. -/
+def l5Seg (ex es : ℕ) (px ps : List Pop) (defer : List E) (da : E × E) (pv : List Pop) : List Pop :=
+  ("child_meta", [gen ^ ex, gen ^ es]) :: (px ++ ps ++ [("child_defer", defer), ("child_da", [da.1, da.2])] ++ pv)
+
+theorem l5_popS : (l5Pre ++ [l5Tail]).filterMap Stmt.popS = [some ("child_meta", .stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]), none, none,
+    some ("child_defer", .heap (.n (val% «main_loop4» "carried")) 0 24), some ("child_da", .heap (.n (val% «main_loop4» "child_da")) 0 2), none, none, none] := by
+  decide +kernel
+
+theorem l5_chk : l5Pre.all Digest.Stmt.flat = true ∧ monoIs (atomsIn l5Pre) (.n (val% «main_loop4» "carried")) (.n (val% «main_loop4» "child_carried")) (.n (val% «main_loop4» "xc")) 24 = true ∧
+    monoIs (atomsIn l5Pre) (.n (val% «main_loop4» "child_da")) (.n (val% «main_loop4» "da_digests")) (.n (val% «main_loop4» "xc")) 2 = true ∧ genMulOk (atomsIn l5Pre) (.n (val% «main_loop4» "s21#4")) (.n (val% «main_loop4» "xc")) = true ∧
+    genMulOk (atomsIn l5Pre) (.n (val% «main_loop4» "s21#1")) (.n (val% «main_loop4» "xc")) = true ∧ (atomsIn l5Pre).any (isAddAt (.n (val% «main_loop4» "s21#2")) (.n (val% «main_loop4» "s21#1")) (.n (val% «main_loop4» "bound"))) = true := by
+  decide +kernel
+
+/-- A heap destination through `g^a` of a run the memory holds reads the run. -/
+theorem l5_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L : List E} (h : ReadsAt rd (gen ^ a) L) :
+    Dest.words rd σ (.heap p 0 L.length) = L := by
+  rw [words_heap σ hp]
+  refine List.ext_getElem (by simp) fun k h1 h2 => ?_
+  rw [List.getElem_map, List.getElem_range, Nat.zero_add]
+  obtain ⟨-, hl⟩ := h k h2
+  rw [gen_pow_eq_ofK, addr_ofK] at hl
+  rw [hl]
+  rfl
+
+theorem l5_tail_args (σ : Val) :
+    ([V.n (val% «main_loop4» "s21#4"), .n (val% «main_loop4» "bound"), .n (val% «main_loop4» "written"),
+      .n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "lx_slots_g"),
+      .n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"),
+      .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_carried"),
+      .n (val% «main_loop4» "da_digests"), .n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"),
+      .n (val% «main_loop4» "child_pi"), .n (val% «main_loop4» "g_squares"),
+      .n (val% «main_loop4» "child_fresh")] : List V).map σ =
+      σ (.n (val% «main_loop4» "s21#4")) :: ((List.range 16).map V.n).tail.map σ := rfl
+
+end
+end LeanVM.Guest.Functions.Main
 
 /-!
 # `da_verify` and `aggregate_claims`, route R
@@ -33,9 +98,57 @@ public import Guest.Data.NameStrings
 * `mainGoalsRR_agE`: the same with every node exact (`mainGoalAgTBRE`).
 -/
 
+/-!
+# `da_verify`, popping its hints
+
+`daPopsW z w`: the check's entries on a witness; `da_verify_completeAtTBP`: `da_verify` complete within `dvB` by
+trees of its honest shape whose valid instances pop them.
+-/
+
+namespace LeanVM.Guest.Functions.Da
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open Common.Parameters (gen)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Returns)
+open Common.KeccakHash
+
+@[expose] public section
+
+/-- The check's entries on a witness `w`, its challenge `z`: its blob count, its challenge, its blobs' cells. -/
+def daPopsW (z : E) (w : LeanVM.Da.MatrixWitness) : List Pop :=
+  ("da_n_blobs", [gen ^ w.rows.length]) :: ("da_challenge", [z]) :: daSymPops w
+
+variable {fs SB SK : FnId → ℕ} (cert : FnId → V → ℕ)
+
+/-- **`da_verify` is complete, placed, on a witness opening `(root, z)`, by a tree of its honest shape whose valid
+instances pop its hints**, within `dvB`. -/
+theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.MatrixWitness}
+    {root : Common.Digest256} {z : E} (hw : w.Opens root z) (hS : DvStaticB fs SB SK)
+    {Lin : Functions.Main.Layout} {tb : ℕ} (hbt : ∀ rd, Functions.Main.MemL rd Lin → CountWords rd (gen ^ tb))
+    (hbr : ∀ v ≤ LeanDa.maxRows, Functions.Main.RegionL Lin (tb + v)) :
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify» Lin [gen ^ tb]
+      (Returns (digestCells root ++ [z]))
+      (fun t => dvNH w.rows.length (wLog w) t ∧ ∀ (rd : Reader) (args rets : List E),
+        t.Valid coreProgram rd args rets → t.pops coreProgram rd = daPopsW z w)
+      (dvB fs SB SK w.rows.length (wLog w)) := by
+  have hr1 := hw.1
+  have hr : w.rows.length ≤ 1024 := le_trans hw.2.1 (by decide)
+  have hL : 2 ^ wLog w = LeanDa.maxRows := rfl
+  have hsl := wSyms_len hw
+  rw [opens_eq hw]
+  refine (dv_completeAtB_z fs cert hrf hS hr1 hw.2.1 hL hsl (wDot hw) hbt hbr).mono le_rfl
+    fun t ht => ⟨dvNH_of_zC ht, fun rd args rets hv => ?_⟩
+  obtain ⟨k3, args3, v3, t3, e⟩ := dv_pops hr1 hr ht hv
+  rw [e, blobL_pops (fun j tc args' rets' _ htc hv' => blob_pops (hsl j) htc hv') _ 0 k3 args3 [] (by omega) t3 v3,
+    daPopsW, daSymPops, List.range_eq_range']
+
+end
+end LeanVM.Guest.Functions.Da
+
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.Parameters
@@ -62,7 +175,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) {iv : Digest
 `hDvB`.** -/
 theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs cert)
     {SB SK : FnId → ℕ} (hS : Da.DvStaticB fs SB SK) : (hm fs fp iv s w).nd = 1 →
-    CompleteAtDTB fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
+    CompleteAtDTB fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR)
       (fun t => hDvNH w t ∧ ∀ (rd : Reader) (args rets : List E), t.Valid coreProgram rd args rets →
         t.pops coreProgram rd = daPopsH w) (hDvB fs SB SK w) := by
@@ -71,65 +184,64 @@ theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs
   rw [hR, hDvNH, hDvB, daPopsH, hp]
   simp only [Option.map_some, Option.getD_some]
   have hN : LeanDa.maxRows = 32 := rfl
+  rw [hm_tabsW]
   exact (Da.da_verify_completeAtTBP cert hrf hw hS (Lin := hLmain fs fp iv s w)
-    (tb := hPos iv s w fs fp 3) (fun _ hM v hv => bytes_hold hM v (by omega))
+    (tb := hTab fs fp iv s w) (fun _ hM v hv => bytes_hold hM v (by omega))
     (fun v hv => bytes_region (by omega))).lowMono (by norm_num)
 
 /-- **`MainGoalsRR.dv`**, `q` popping `da_verify`'s honest entries. -/
 theorem mainGoalsRR_dv (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ}
     {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pd rd = daPopsH w) : (hm fs fp iv s w).nd = 1 →
-    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
-      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bv Pvs s w q).Pd (mainBsH fs SB SK Bv s w).Bd :=
+    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
+      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bv Pvs iv s w q).Pd (mainBsH fs SB SK Bv s w).Bd :=
   fun h1 => ((mainGoalDvTBP fs cert fp hn hrf hS.dv h1).with_total.withPops (ps := fun _ => daPopsH w)
     fun rd _ _ _ _ hv hT => hT.1.2 rd _ _ hv).mono le_rfl fun rd _ h => ⟨⟨h.1.1.1, h.1.2⟩, h.2.trans (hq rd).symm⟩
 
 /-- **`main`'s honest `aggregate_claims` call within `aggB`, by a tree of honest shape popping the batching's
 hints.** -/
-theorem mainGoalAgTBR (SB SK : FnId → ℕ)
-    (h25 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
-          fn_idx% «aggregate_claims_loop0»))
+theorem mainGoalAgTBR (SB SK : FnId → ℕ) (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert)
     (h26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs
           fn_idx% «aggregate_claims_loop1»))
     (h27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
           fn_idx% «aggregate_claims_loop2»))
-    (hbs : TotalLe coreProgram fs fn_idx% «batch_sumcheck__L23» (fun _ => SB fn_idx% «batch_sumcheck__L23»))
+    (hbs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23»)
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => aggHonest (hm fs fp iv s w).nc t ∧ t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
+        (fun rd t => aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
+          t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
         (aggB fs SB SK (hm fs fp iv s w).nc) := fun h0 =>
-  (mainGoalAgTBRE fs fp cert SB SK h25 h26 h27 hbs hbl hrel hl h0).mono le_rfl fun _ _ h => h.1
+  (mainGoalAgTBRE fs fp cert SB SK hrf hri h26 h27 hbs hbl hrel hl h0).mono le_rfl fun _ _ h => h.1
 
 /-- **`MainGoalsRR.ag`**, `q` popping the batching's hints. -/
 theorem mainGoalsRR_ag (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
+    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs s w q).Pa (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
-  (mainGoalAgTBR fs cert fp SB SK hS.l25 hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
+  (mainGoalAgTBR fs cert fp SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨h.1.1, h.2⟩, h.1.2.trans (hq rd).symm⟩
 
 /-- **`MainGoalsRR.ag`, every node exact**, `q` popping the batching's hints. -/
 theorem mainGoalsRR_agE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
+    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-      (fun rd t => (mainPredsHP fs SB SK Bv Pvs s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
+      (fun rd t => (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
       (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
-  (mainGoalAgTBRE fs fp cert SB SK hS.l25 hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
+  (mainGoalAgTBRE fs fp cert SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨⟨h.1.1.1, h.2⟩, h.1.1.2.trans (hq rd).symm⟩, h.1.2⟩
 
 end
@@ -222,7 +334,7 @@ end LeanVM.Guest.Functions.Main
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.Parameters

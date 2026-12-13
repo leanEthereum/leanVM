@@ -8,6 +8,8 @@
 module
 
 public import Guest.Functions.Placement.Common
+import Mathlib.Data.List.GetD
+import Mathlib.Algebra.BigOperators.Ring.List
 
 /-!
 # Aligned stacks

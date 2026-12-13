@@ -5,8 +5,7 @@ public import Theory.Executable.Theorems
 public import Executable.Prover.Executable
 public import Executable.Prover.Complete.Rpm
 public import Executable.Prover.Complete.Fixed
-public import Executable.Wire.HonestProver
-public import Executable.Wire.Verifier
+public import Executable.Verifier
 
 public section
 
@@ -24,15 +23,10 @@ public section
   for the executable prover on a statement, execution and rate an adversary querying `π` and
   `π⁻¹` chooses (`AdaptiveCompleteness`), from `LeanVM.Rpm.adaptiveCompleteness_of_spec`
   (`leanvm/Proofs/zkvm/Zkvm/EndToEnd/Complete/Rpm.lean`);
-* `LeanVM.Wire.proveWithHash_wireDecodable` (`Executable/Wire/HonestProver.lean`): the honest
-  prover's proofs, with any hash, are within the wire round trip's hypotheses (`WireDecodable`,
-  `leanvm/Spec/Zkvm/Wire.lean`), so `LeanVM.Wire.roundTrip` applies to them; the executable
-  prover is the honest prover with Keccak-256 over its permutation
-  (`LeanVM.Prover.prove_eq_withHash`);
-* `LeanVM.verifyWire_sound_holds` (`Executable/Wire/Verifier.lean`): what the deployed verifier
-  on a proof's files (`LeanVM.verifyWire`) accepts decodes to a program, a public input and a
-  proof leanVM's verifier accepts; `leanvm-verify` compiles `verifyWire` as `LeanVM.verifyWire_eq`
-  states it.
+* `LeanVM.verifyFiles_sound_holds` (`Executable/Verifier.lean`): what the deployed verifier on a
+  proof's files (`LeanVM.verifyFiles`) accepts decodes to a program and a public input on which
+  leanVM's verifier accepts the proof's bytes; `leanvm-verify` compiles `verifyFiles` as
+  `LeanVM.verifyFiles_eq` states it.
 
 The other theorems pinned below are steps, among them adaptive completeness on any prover of a
 choice (`LeanVM.completeness_of_choice`, `Executable/Prover/Complete/Fixed.lean`), which the guest's
@@ -63,17 +57,13 @@ example : LeanVM.AdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
 #guard_msgs in
 #print axioms LeanVM.completeness_fixed
 
-/-- info: 'LeanVM.Wire.proveWithHash_wireDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.verifyFiles_sound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Wire.proveWithHash_wireDecodable
+#print axioms LeanVM.verifyFiles_sound_holds
 
-/-- info: 'LeanVM.verifyWire_sound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.verifyFiles_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.verifyWire_sound_holds
-
-/-- info: 'LeanVM.verifyWire_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.verifyWire_eq
+#print axioms LeanVM.verifyFiles_eq
 
 /-- **The end theorems of the executable prover**, `Theory/Executable/Theorems.lean`: from
 `Zkvm.theorems_hold` and the executable prover's proofs. -/
@@ -81,10 +71,7 @@ theorem Executable.theorems_hold : Executable.Statement.Theorems where
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
   leanVmAdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
-  proveWireDecodable F program input execution ρ fuel _ hp :=
-    LeanVM.Wire.proveWithHash_wireDecodable
-      ((LeanVM.Prover.prove_eq_withHash (m := Id) F program input execution ρ fuel).symm.trans hp)
-  verifyWire_sound := LeanVM.verifyWire_sound_holds
+  verifyFiles_sound := LeanVM.verifyFiles_sound_holds
 
 /-- info: 'Executable.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

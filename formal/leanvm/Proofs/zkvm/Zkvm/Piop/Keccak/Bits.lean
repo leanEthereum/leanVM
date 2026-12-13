@@ -8,11 +8,10 @@
 
 module
 
-public import Spec.Zkvm.Verifier.Lib
-import Zkvm.Facts.Verifier
 import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+public import Spec.Zkvm.Verifier.Keccak
+import Mathlib.Data.Nat.Notation
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Keccak-f on bits

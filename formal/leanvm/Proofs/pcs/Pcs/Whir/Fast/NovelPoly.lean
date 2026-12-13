@@ -7,10 +7,13 @@
 
 module
 
-public import Pcs.Prover.Ntt
 public import Pcs.Extraction.NovelInv
+import Pcs.Prover.Ntt
 import Pcs.Extraction.Novel
 import Pcs.ToMathlib.Array
+public import Pcs.Whir.NovelBasis
+public import Spec.Pcs.Prover.Ntt
+import CompPoly.Univariate.Raw.Core
 
 /-!
 # Novel-basis polynomials and the transforms

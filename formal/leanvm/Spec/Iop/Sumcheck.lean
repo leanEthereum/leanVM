@@ -31,7 +31,7 @@ def liftOption {α : Type} : Option α → VerifierProgram α
 /-- Read a round polynomial of `count` coefficients, deriving the one the claim fixes, then grind
 for its degree; its coefficients, constant first. The last argument is the equality factor,
 `none` in plain mode. -/
-def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (List E)
+def sumcheckRoundPoly (count : Nat) (claim : E) : Option E → VerifierProgram (List E)
   | none => do
     let constant ← VerifierProgram.readScalar
     let tail ← VerifierProgram.readScalars (count - 2)
@@ -44,7 +44,7 @@ def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (
 
 /-- A sumcheck from `claim`, a round per equality factor (`none` in plain mode), each reading its
 polynomial and sampling its challenge; the challenges in order, and the final claim. -/
-def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (List E × E)
+def sumcheck (claim : E) (count : Nat) : List (Option E) → VerifierProgram (List E × E)
   | [] => return ([], claim)
   | equality :: equalities => do
     let message ← sumcheckRoundPoly count claim equality

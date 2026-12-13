@@ -247,9 +247,9 @@ theorem _root_.Iop.OnlyRoot.firstWord {ht w : ℕ} {cs : List (ℕ × ℕ × Wor
   exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
 
 /-- **A well-shaped commitment is the root alone.** -/
-theorem onlyRoot_readCommitment {ht w : ℕ} {e : Ev}
+theorem onlyRoot_readCommitment {ht w r : ℕ} {e : Ev}
     (hw : ∀ ht' w' W, e = Ev.commit ht' w' W → WellShaped w' W)
-    (ha : (VerifierProgram.readCommitment ht w).after [e] = some (.ret ())) :
+    (ha : (VerifierProgram.readCommitment ht w r).after [e] = some (.ret ())) :
     OnlyRoot ht w (commits [e]) := by
   cases e with
   | commit ht' w' W =>
@@ -269,14 +269,15 @@ variable {C : PolyCommitment}
 is `Post ()`, created by the commitment. The boundary after the root carries the continuation
 error `T`. -/
 noncomputable def _root_.Iop.PolyCommitment.rootSpec (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
-    (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
-    Spec (C.commit μ R) (fun _ ↦ False) Post εmax 0 T :=
-  Spec.congr (hC.commit_eq hadm).symm (Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT)
+    (lanes : ℕ) (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
+    Spec (C.commit μ R lanes) (fun _ ↦ False) Post εmax 0 T :=
+  Spec.congr (hC.commit_eq hadm lanes).symm (Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT)
 
 /-- The invalid state of the root, right after it: the postcondition. -/
 theorem _root_.Iop.PolyCommitment.rootSpec_invalid (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
-    (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev) (e : Ev) :
-    (rootSpec hC hadm Post hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+    (lanes : ℕ) (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev)
+    (e : Ev) :
+    (rootSpec hC hadm lanes Post hT).Invalid h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   rw [rootSpec, Spec.congr_invalid]
   exact Iff.rfl
 
@@ -320,8 +321,8 @@ noncomputable def appendOpening {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ}
 /-! ## The compiled run up to the opening -/
 
 /-- `openingClaims` as a chain of `bind`s. -/
-theorem openingClaims_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
-    openingClaims C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind fun ood ↦
+theorem openingClaims_eq (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R lanes : ℕ) :
+    openingClaims C P μ R lanes = (C.commit μ R lanes).bind fun _ ↦ (oodSample C.oodGrind μ).bind fun ood ↦
       (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := rfl
 
 /-- **The invalid state the root creates**: the commitments are the root alone, with a word. -/
@@ -339,7 +340,7 @@ abbrev invalidLeft (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop
 
 section Prefix
 
-variable {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+variable {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R) (lanes : ℕ)
 
 include hC hadm in
 theorem invalidLeft_finite (Valid : Column μ → Prop) (W : Word) (z : List E) (y : E) :
@@ -419,10 +420,10 @@ include hC hadm hP in
 precondition; entry error `0`, continuation error the opening's entry error for `C.maxClaims`
 claims. -/
 noncomputable def prefixSpec (hL : L ≤ ε) (hε : C.err ≤ ε) :
-    Spec (openingClaims C P μ R) (fun _ ↦ False) (OpenPre C μ R Valid) ε 0
+    Spec (openingClaims C P μ R lanes) (fun _ ↦ False) (OpenPre C μ R Valid) ε 0
       (C.entryError μ R C.maxClaims) :=
-  Spec.congr (openingClaims_eq C P μ R).symm <|
-    (rootSpec hC hadm (fun _ h ↦ RootInvalid C μ R (commits h))
+  Spec.congr (openingClaims_eq C P μ R lanes).symm <|
+    (rootSpec hC hadm lanes (fun _ h ↦ RootInvalid C μ R (commits h))
       (oodEntry_le (ood_le hC hadm hε))).bind fun _ ↦
       (commitOodSpec C.oodGrind (C.cands μ R)
         (fun W ↦ ⟨hC.cands_finite W hadm, hC.card_cands_le W hadm⟩) (RootInvalid C μ R)
@@ -430,8 +431,9 @@ noncomputable def prefixSpec (hL : L ≤ ε) (hε : C.err ≤ ε) :
       afterOodSpec hC hadm P hP ood
 
 /-- After the root, `openingClaims` is at the OOD sample: it has not returned. -/
-theorem openingClaims_retSplit_root {e : Ev} (hce : (C.commit μ R).after [e] = some (.ret ())) :
-    (openingClaims C P μ R).retSplit [e] = none := by
+theorem openingClaims_retSplit_root {e : Ev}
+    (hce : (C.commit μ R lanes).after [e] = some (.ret ())) :
+    (openingClaims C P μ R lanes).retSplit [e] = none := by
   refine retSplit_eq_none_of_after (q := (oodSample C.oodGrind μ).bind fun ood ↦
     (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])) ?_ fun a ha ↦ ?_
   · rw [openingClaims_eq, show [e] = [e] ++ [] from rfl, VerifierProgram.after_bind_append _ hce]
@@ -445,13 +447,13 @@ include hC hadm hP in
 /-- **The invalid state right after the root** is the root's: wherever the root's commitment `e`
 leaves the root alone. -/
 theorem prefixSpec_invalid (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : Ev}
-    (hce : (C.commit μ R).after [e] = some (.ret ()))
+    (hce : (C.commit μ R lanes).after [e] = some (.ret ()))
     (hpost : RootInvalid C μ R (commits (h₀ ++ [e]))) :
-    (prefixSpec hC hadm P hP hL hε).Invalid h₀ [e] := by
+    (prefixSpec hC hadm lanes P hP hL hε).Invalid h₀ [e] := by
   rw [prefixSpec, Spec.congr_invalid]
   refine (Spec.bindInvalid_some (VerifierProgram.retSplit_self hce)).2
     ⟨fun _ ↦ ?_, Spec.start_invalid _ _ hpost⟩
-  exact (rootSpec_invalid hC hadm _ _ h₀ e).2 hpost
+  exact (rootSpec_invalid hC hadm lanes _ _ h₀ e).2 hpost
 
 end Prefix
 

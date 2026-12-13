@@ -16,7 +16,6 @@ public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.M3.PublicInput
 public import Zkvm.Piop.LeanIsa
 public import Zkvm.EndToEnd.Front.InstanceWith
-public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!
 # The public-input phase as a specification
@@ -166,7 +165,7 @@ def pubLayoutHypWith : Prop :=
   ∀ (j : Fin 2) (r v : E) (q : Column layout.stackLog),
     H ⟨j.val, pubPoint layout r, v⟩ q →
       Snark.ColumnClaim.Holds (toI q)
-        (⟨LeanIsa.memCol j.castSucc, PublicInput.linePoint s.logMem_pos r, v⟩ :
+        (⟨LeanIsa.memCol j.castSucc, (PublicInput.linePoint s.logMem_pos r : Vector E s.logMem), v⟩ :
           Snark.ColumnClaim (leanIsaWith prog s fl))
 
 /-- A good challenge of the program: some candidate satisfies the earlier claims, the public

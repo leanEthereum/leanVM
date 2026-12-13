@@ -9,6 +9,11 @@ module
 public import Guest.Functions.Bits.Grind
 public import Guest.Functions.ForwardEval.Eval
 import Guest.StmtsAppend
+import Guest.Functions.Bits.GrindData
+import Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `grind_check` inlined, evaluated
@@ -29,7 +34,6 @@ in `VerifySub/Template`); `gcInlineT` is it at `off = 0`.
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section

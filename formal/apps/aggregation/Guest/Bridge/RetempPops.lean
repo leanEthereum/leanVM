@@ -6,8 +6,8 @@
 
 module
 
-public import Guest.Bridge.Track
 public import Guest.Memory.Retemp
+public import Guest.Pops
 
 /-!
 # The pops of a re-chosen tree

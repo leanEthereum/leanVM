@@ -36,7 +36,6 @@ structure Hooks.Hom (H₁ : Hooks C₁) (H₂ : Hooks C₂) (π : C₂ → C₁)
   armOut : ∀ sA sJ c0 r a, π (H₂.armOut sA sJ c0 r a) = H₁.armOut sA sJ (π c0) (π r) (π a)
   matchOut : ∀ c r, π (H₂.matchOut c r) = H₁.matchOut (π c) (π r)
   nil : ∀ st c, π (H₂.nil st c) = H₁.nil st (π c)
-  force : ∀ c, π (H₂.force c) = H₁.force (π c)
 
 /-- **Two companions side by side.** -/
 def Hooks.prod {C₁ C₂ : Type} (H₁ : Hooks C₁) (H₂ : Hooks C₂) : Hooks (C₁ × C₂) where
@@ -50,15 +49,14 @@ def Hooks.prod {C₁ C₂ : Type} (H₁ : Hooks C₁) (H₂ : Hooks C₂) : Hook
   armOut sA sJ c0 r a := (H₁.armOut sA sJ c0.1 r.1 a.1, H₂.armOut sA sJ c0.2 r.2 a.2)
   matchOut c r := (H₁.matchOut c.1 r.1, H₂.matchOut c.2 r.2)
   nil st c := (H₁.nil st c.1, H₂.nil st c.2)
-  force c := (H₁.force c.1, H₂.force c.2)
 
 theorem Hooks.hom_fst {C₁ C₂ : Type} (H₁ : Hooks C₁) (H₂ : Hooks C₂) : Hooks.Hom H₁ (H₁.prod H₂) Prod.fst :=
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl,
-    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ ↦ rfl⟩
+    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl⟩
 
 theorem Hooks.hom_snd {C₁ C₂ : Type} (H₁ : Hooks C₁) (H₂ : Hooks C₂) : Hooks.Hom H₂ (H₁.prod H₂) Prod.snd :=
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl,
-    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ ↦ rfl⟩
+    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl⟩
 
 /-- **Hooks that read their companions through `π`**: each hook's result, under `π`, is the same from the
 companions' images under `π`. -/
@@ -73,7 +71,6 @@ structure Hooks.Resp (H : Hooks C₁) (π : C₁ → C₁) : Prop where
   armOut : ∀ sA sJ c0 r a, π (H.armOut sA sJ (π c0) (π r) (π a)) = π (H.armOut sA sJ c0 r a)
   matchOut : ∀ c r, π (H.matchOut (π c) (π r)) = π (H.matchOut c r)
   nil : ∀ st c, π (H.nil st (π c)) = π (H.nil st c)
-  force : ∀ c, π (H.force (π c)) = π (H.force c)
 
 /-- **The hooks, then `π`.** -/
 def Hooks.post (H : Hooks C₁) (π : C₁ → C₁) : Hooks C₁ where
@@ -87,7 +84,6 @@ def Hooks.post (H : Hooks C₁) (π : C₁ → C₁) : Hooks C₁ where
   armOut sA sJ c0 r a := π (H.armOut sA sJ c0 r a)
   matchOut c r := π (H.matchOut c r)
   nil st c := π (H.nil st c)
-  force c := π (H.force c)
 
 /-- **Hooks that read their companions through `π` carry the hooks followed by `π`**: their walk, under `π`, is
 a walk from the companion's image (`walkLH_map`), so companions with one image walk to one image. -/
@@ -96,7 +92,7 @@ theorem Hooks.hom_post {H : Hooks C₁} {π : C₁ → C₁} (h : H.Resp π) : H
     fun sA sA' c2 cA ↦ (h.iteElse sA sA' c2 cA).symm, fun sA c2 cA ↦ (h.iteEnd1 sA c2 cA).symm,
     fun sA sA' c2 cA cB ↦ (h.iteEnd sA sA' c2 cA cB).symm, fun x st st2 c ↦ (h.matchIn x st st2 c).symm,
     fun c0 r ↦ (h.armIn c0 r).symm, fun sA sJ c0 r a ↦ (h.armOut sA sJ c0 r a).symm,
-    fun c r ↦ (h.matchOut c r).symm, fun st c ↦ (h.nil st c).symm, fun c ↦ (h.force c).symm⟩
+    fun c r ↦ (h.matchOut c r).symm, fun st c ↦ (h.nil st c).symm⟩
 
 /-- A pair's companion projected. -/
 def mapP (π : C₂ → C₁) (p : Emit.St × C₂) : Emit.St × C₁ := (p.1, π p.2)
@@ -174,10 +170,10 @@ theorem walkLH_map {H₁ : Hooks C₁} {H₂ : Hooks C₂} {π : C₂ → C₁} 
       show (lNil p.1, π (H₂.nil p.1 p.2)) = (lNil p.1, H₁.nil p.1 (π p.2))
       rw [hm.nil]
   | s :: ss, p => by
-      show mapP π (walkLH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), H₂.force p.2))) =
-        walkLH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), H₁.force (π p.2)))
+      show mapP π (walkLH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), p.2))) =
+        walkLH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), π p.2))
       rw [walkLH_map hm X cl fs np ss, walkSH_map hm X cl fs np s]
-      simp only [mapP, hm.force]
+      simp only [mapP]
 
 theorem walkSH_map {H₁ : Hooks C₁} {H₂ : Hooks C₂} {π : C₂ → C₁} (hm : Hooks.Hom H₁ H₂ π)
     (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :

@@ -7,11 +7,15 @@
 module
 
 public import Guest.EndExecY
-public import Guest.EndExecYAdvAl
-public import Guest.Bridge.ProgAl
-public import Guest.Mode.HintsData
+import Guest.Bridge.ProgAl
+import Guest.Mode.HintsData
 import all Guest.Data.Functions
 import all Guest.Statement.Data.AdviceHints
+import Guest.Bridge.PairChk.All
+import Guest.BytecodeLevel.FrameAll
+import Guest.BytecodeLevel.FnIdx
+import Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The deployed alignment's advice
@@ -20,6 +24,36 @@ import all Guest.Statement.Data.AdviceHints
 advice's at that pc, since the check's advice is the advice's own for the function (`adviceOf_fns`),
 whose entries lie in its pcs (`Mode.hintsAt_fns`).
 -/
+
+/-!
+## The alignment's advice
+
+`adviceOf_fns`: compiled function `j`'s advice in the alignment check (`Bridge.adviceOf j`) is the
+`j`-th of the advice's functions, of its code's length: the data check's (`Bridge.PairJ`) for every
+function but `__jump_tables`, which `adviceOf_zero` decides.
+-/
+
+namespace LeanVM.Guest.EndExec
+
+open LeanVM.Guest
+
+public section
+
+/-- `__jump_tables`' advice, which the data check leaves out. -/
+theorem adviceOf_zero :
+    Data.adviceFns[0]? = some (Bridge.adviceOf 0) ∧ (Bridge.adviceOf 0).2.1 = (fnOf 0).instructionCount := by
+  decide +kernel
+
+theorem adviceOf_fns {j : ℕ} (hj : j < nFns) :
+    Data.adviceFns[j]? = some (Bridge.adviceOf j) ∧ (Bridge.adviceOf j).2.1 = (fnOf j).code.length := by
+  rw [CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (BytecodeLevel.fnOf_memC hj))]
+  rcases Nat.eq_zero_or_pos j with rfl | h1
+  · exact adviceOf_zero
+  · exact (Bridge.PairChk.pairJ_all j h1 (by have : nFns = fn_count% := rfl; omega)).2
+
+end
+
+end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 

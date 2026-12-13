@@ -38,7 +38,7 @@ Fix an argument `A`, a statement `x` whose program `P = A.program x` moves first
 * **The random-oracle model** (`Rom.romComplete`): `S` wins every interactive run with well-shaped
   words (`wins_of_alwaysAccepts`), so the rejection probability with two random functions is at
   most `fsCompletenessCalls height n fuel · (1 - 2^-bits (1 - 2^-64))^fuel`.
-* **The transfer** (`Rpm.rpm_le_of_rom`): the honest prover and the verifier follow the duplex
+* **The transfer** (`RpmVcv.rpm_le_of_rom`): the honest prover and the verifier follow the duplex
   discipline (`duplexVm_honestComp`, `duplexVm_verifierComp`: the seed's permutation input is zero
   past the IV and the digest) and make at most `fsCompletenessCalls height n fuel · 2^30`
   permutation calls (`isWeightBound_honestVerifier`): every query is a permutation or a hash of a
@@ -79,13 +79,13 @@ theorem prover_queryPermutation (script : Script Unit) (x : A.Statement) (fuel :
 prover of the script's replay, then the random-oracle theorem's verifier, both with Keccak-256
 and Keccak-f[1600] answered by the model. -/
 theorem completenessExperiment_eq (script : Script Unit) (x : A.Statement) (fuel : ℕ) :
-    A.completenessExperiment script x fuel =
+    A.completenessExperimentVcv script x fuel =
       (simulateQ keccakCallsOverRandomPermutation (do
         match ← Rom.honestComp? (A.seeding.toSeed x) (A.program x) (Strategy.ofScript script 0)
             fuel with
         | none => pure false
         | some proof => Rom.verifierComp (A.seeding.toSeed x) (A.program x) proof)).run' [] := by
-  simp only [Argument.completenessExperiment, Common.runWithRandomPermutation,
+  simp only [Argument.completenessExperimentVcv, Common.runWithRandomPermutation,
     prover_queryPermutation, verifier_queryPermutation]
   rw [← Snark.simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
   simp only [simulateQ_bind]
@@ -102,21 +102,24 @@ section Empty
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
   (F : KeccakState → m KeccakState)
 
+/-- The empty proof holds no scalar. -/
+theorem takeScalar_nil : takeScalar ([] : Bytes) = none := rfl
+
 /-- **No program moving first by neither `.ret true` nor `.sample` accepts the empty proof**: it
 rejects, with no call. -/
 theorem runProof_empty {P : VerifierProgram Bool}
     (hP : P ≠ .ret true ∧ ∀ k, P ≠ .sample k) (sd : KeccakState) :
-    runProofWithHash H F P sd ⟨[], []⟩ = pure false := by
+    runProofWithHash H F P sd [] = pure false := by
   cases P with
   | ret a =>
     cases a
     · simp only [runProofWithHash, runWithHash, pure_bind]
     · exact absurd rfl hP.1
   | fail => simp only [runProofWithHash, runWithHash, pure_bind]
-  | read k => simp only [runProofWithHash, runWithHash, pure_bind]
+  | read k => simp only [runProofWithHash, runWithHash, takeScalar_nil, pure_bind]
   | sample k => exact absurd rfl (hP.2 k)
-  | grind b k => simp only [runProofWithHash, runWithHash, pure_bind]
-  | commit ht w k => simp only [runProofWithHash, runWithHash, pure_bind]
+  | grind b k => simp only [runProofWithHash, runWithHash, takeScalar_nil, pure_bind]
+  | commit ht w r k => simp only [runProofWithHash, runWithHash, takeScalar_nil, pure_bind]
   | query i ps k => simp only [runProofWithHash, runWithHash, List.getElem?_nil, pure_bind]
 
 end Empty
@@ -125,7 +128,7 @@ end Empty
 proof**, once it has its seed. -/
 theorem verifierComp_empty (σ : Rom.Seed) {P : VerifierProgram Bool}
     (hP : P ≠ .ret true ∧ ∀ k, P ≠ .sample k) :
-    Rom.verifierComp σ P ⟨[], []⟩ =
+    Rom.verifierComp σ P [] =
       σ.run callKeccak256 callKeccakF1600 >>= fun _ ↦ pure false := by
   simp only [Rom.verifierComp, Rom.verify, runProof_empty _ _ hP]
 
@@ -134,12 +137,12 @@ theorem verifierComp_empty (σ : Rom.Seed) {P : VerifierProgram Bool}
 that runs `V` on the empty proof instead, against any stateful implementation of the calls. -/
 theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT σ ProbComp))
     (X : OracleComp KeccakCalls (Option Proof)) (V : Proof → OracleComp KeccakCalls Bool)
-    (Y : OracleComp KeccakCalls α) (hV : V ⟨[], []⟩ = Y >>= fun _ ↦ pure false) (s : σ) :
+    (Y : OracleComp KeccakCalls α) (hV : V [] = Y >>= fun _ ↦ pure false) (s : σ) :
     (simulateQ impl (do
       match ← X with
       | none => pure false
       | some proof => V proof)).run' s =ᵈ
-      (simulateQ impl ((·.getD ⟨[], []⟩) <$> X >>= V)).run' s := by
+      (simulateQ impl ((·.getD []) <$> X >>= V)).run' s := by
   rw [bind_map_left]
   simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
   refine EvalDistEq.bind_right _ fun ⟨r, s'⟩ ↦ ?_
@@ -155,11 +158,11 @@ theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT 
 
 /-- **The specification's honest prover of any strategy follows the duplex discipline.** -/
 theorem duplexVm_honestComp {X : Type} (σ : Seeding X) (x : X) (P : VerifierProgram Bool)
-    (S : Strategy) (fuel : ℕ) : Rpm.DuplexVm (Rom.honestComp (σ.toSeed x) P S fuel) [] := by
-  rw [Rpm.duplexVm_iff_duplexP]
-  simp only [Rom.honestComp, proveM, bind_assoc]
+    (S : Strategy) (fuel : ℕ) : RpmVcv.DuplexVm (Rom.honestComp (σ.toSeed x) P S fuel) [] := by
+  rw [RpmVcv.duplexVm_iff_duplexP]
+  simp only [Rom.honestComp, proveM]
   exact (duplexP_seedRun_toSeed σ x []).bind fun seed h' hs ↦
-    (Rpm.duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
+    (RpmVcv.duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
 
 /-! ## The permutation calls -/
 
@@ -168,10 +171,10 @@ verifier, make at most `fsCompletenessCalls height n fuel · 2^30` permutation c
 program of cost `n` whose commitments are at most `128` words wide. -/
 theorem isWeightBound_honestVerifier {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X)
     {P : VerifierProgram Bool}
-    {height n : ℕ} (hP : P.CostLE height n) (hW : Rpm.WidthsLE Rpm.maxWidth P) (S : Strategy)
+    {height n : ℕ} (hP : P.CostLE height n) (hW : RpmVcv.WidthsLE RpmVcv.maxWidth P) (S : Strategy)
     (hs : ∀ chal, shapedI P S chal) (fuel : ℕ) :
     Common.QueryCostAtMost (Rom.honestComp (σ.toSeed x) P S fuel >>= Rom.verifierComp (σ.toSeed x) P)
-      Rpm.hashBlocks (fsCompletenessCalls height n fuel * 2 ^ 30) := by
+      RpmVcv.hashBlocks (fsCompletenessCalls height n fuel * 2 ^ 30) := by
   have hN : IsTotalQueryBound (Rom.honestComp (σ.toSeed x) P S fuel >>=
       Rom.verifierComp (σ.toSeed x) P) (fsCompletenessCalls height n fuel) := by
     refine (isTotalQueryBound_bind (Rom.isTotalQueryBound_honestComp hP S fuel) fun proof ↦
@@ -179,13 +182,13 @@ theorem isWeightBound_honestVerifier {X : Type} {σ : Seeding X} (hσ : σ.Valid
     simp only [Seeding.toSeed, List.length_cons, List.length_nil, fsCompletenessCalls,
       fsVerifierCalls, proverFactor]
     omega
-  refine Rpm.isWeightBound_of_isTotalQueryBound Rpm.hashBlocks (2 ^ 30) hN
-    ((allQueriesSatisfy_bind ?_ fun proof ↦ ?_).mono fun _ h ↦ Rpm.hashBlocks_le_of_short h)
+  refine RpmVcv.isWeightBound_of_isTotalQueryBound RpmVcv.hashBlocks (2 ^ 30) hN
+    ((allQueriesSatisfy_bind ?_ fun proof ↦ ?_).mono fun _ h ↦ RpmVcv.hashBlocks_le_of_short h)
   · unfold Rom.honestComp
     exact allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ x) fun seed ↦
-      allQueriesSatisfy_bind (Rpm.allQ_proveM _ _ seed fuel hW hs) fun _ ↦ Rpm.allQ_pure _
+      allQueriesSatisfy_bind (RpmVcv.allQ_proveM _ _ seed fuel hW hs) fun _ ↦ RpmVcv.allQ_pure _
   · exact allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ x) fun seed ↦
-      Rpm.allQ_runProof _ seed proof hW
+      RpmVcv.allQ_runProof _ seed proof hW hP
 
 /-! ## The theorems -/
 
@@ -202,7 +205,7 @@ theorem complete_of_wins {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X)
         (Rom.honestComp (σ.toSeed x) P S fuel >>= Rom.verifierComp (σ.toSeed x) P)).run' []}[
         v = false] ≤
       fsCompletenessError height n bits fuel := by
-  have hW : Rpm.WidthsLE Rpm.maxWidth P := widthsLE_of_after hres.widths
+  have hW : RpmVcv.WidthsLE RpmVcv.maxWidth P := widthsLE_of_after hres.widths
   have hQ : ((σ.toSeed x).hs.length + 1 + n * proverFactor height fuel +
       ((σ.toSeed x).hs.length + 1 + n / 4) : ℕ) = fsCompletenessCalls height n fuel := by
     simp only [Seeding.toSeed, List.length_cons, List.length_nil, fsCompletenessCalls,
@@ -211,7 +214,7 @@ theorem complete_of_wins {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X)
     (fun h b k hg _ ↦ hres.grindBits h b k hg) (fun chal ↦ (hS chal).1) (fun chal ↦ (hS chal).2)
     hres.cost
   rw [hQ] at hrom
-  exact Rpm.rpm_le_of_rom _ _ ((duplexVm_honestComp σ x P S fuel).bind fun proof ↦
+  exact RpmVcv.rpm_le_of_rom _ _ ((duplexVm_honestComp σ x P S fuel).bind fun proof ↦
     duplexVm_verifierComp σ x P proof)
     (isWeightBound_honestVerifier hσ x hres.cost hW S (fun chal ↦ (hS chal).2) fuel) hrom
 

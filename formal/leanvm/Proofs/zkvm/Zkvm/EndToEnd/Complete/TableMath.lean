@@ -11,12 +11,14 @@ module
 
 public import Snark.Gadgets.SumcheckComplete
 import Zkvm.Verifier
-public import Iop.Verifier.Tables
+import Iop.Verifier.Tables
 import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas
 public import Theory.Pcs.Scheme
 public import Zkvm.FiatShamir.RunWithHash
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # Multilinear facts for the table sumcheck

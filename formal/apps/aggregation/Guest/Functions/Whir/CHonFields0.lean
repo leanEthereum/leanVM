@@ -6,9 +6,8 @@
 
 module
 
-public import Guest.Functions.Whir.CHonBuf
 public import Guest.Functions.Whir.CHonStatic
-public import Guest.Functions.Whir.LastRun
+public import Guest.Functions.Whir.CHonLv
 
 /-!
 # The fields' small facts
@@ -18,7 +17,7 @@ public import Guest.Functions.Whir.LastRun
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
   Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 

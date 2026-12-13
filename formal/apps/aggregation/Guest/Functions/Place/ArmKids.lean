@@ -1,47 +1,49 @@
 /-
   Guest.Functions.Place.ArmKids
 
-  `open_stacked`'s callees at the merged template placed, from the helpers' placed statements:
-  per level `level_positions` and `level_queries`, after the levels `level_residual`, the named
-  callees everywhere.
+  `open_stacked`'s callees at the merged template placed, from their placed statements: the head's
+  bounds, per level `opening_message`, `squeeze_point_from`, `level_positions`, `is_zero` and
+  `level_queries`, after the levels the closing rounds, `fold_final_msg`, `is_zero` and the residuals.
 -/
 
 module
 
-public import Guest.Functions.Place.ArmLay
-public import Guest.Functions.Place.OsKidsOT
+public import Guest.Functions.Place.ArmShape
+public import Guest.Functions.Place.ArmPtrs
 public import Guest.Functions.Place.LqAtOP
 public import Guest.Functions.Place.Lq
 public import Guest.Functions.Place.Lr
 public import Guest.Functions.Place.ArmXT
 public import Guest.Functions.Place.LpAtE
+import Guest.Functions.Whir.CParting
+import Guest.Functions.Place.LpProof
+public import Guest.Hints
 public import Guest.Functions.Place.ArmSlow
 public import Guest.Data.NameStrings
-public import Guest.Functions.Place.ArmDataBody0
-public import Guest.Functions.Place.ArmDataBody1
-public import Guest.Functions.Place.ArmDataBody2
-public import Guest.Functions.Place.ArmDataBody3
-public import Guest.Functions.Place.ArmDataLv0
-public import Guest.Functions.Place.ArmDataLv1
 public import Guest.Functions.Place.HelperAt
 public import Guest.Functions.Bits.QueryWindowsAt
 public import Guest.Functions.Whir.SlowSpec
 public import Guest.Functions.Whir.Config
 public import Guest.Functions.Whir.HelperTables
 public import Guest.Lift.RegD
+public import Guest.Functions.Place.OsKidsB
+public import Guest.Functions.Place.ArmDataDefs
+public import Guest.Functions.FiatShamir.LeafPlaced
+public import Guest.Functions.FiatShamir.SqueezePointC
+public import Guest.Functions.FiatShamir.TailRoundC
+public import Guest.Functions.Common.Demands
+public import Guest.Functions.Place.KidsDemT
+import Mathlib.Data.List.GetD
 
 /-!
-# `level_residual_slow`, placed
+# The callees of an arm, by kind
 
-`level_residual_slow__L{pre}_L{yr}_L{vo}(positions, fold_cs, tail_cs, λ, z, g^(Q / resBatch), g^(Q % resBatch))`
-returns `0` at `z = 0` and, at `z = 1`, the unfactored sum over its `Q` positions (`slowVal`).
-
-**The statement** (`LsAtO`): on every memory holding the caller's words `Lin` (the positions `p k`,
-`k < Q`, at `positions`, the challenges `cs t` at `fold_cs` for `t < pre` and at `tail_cs` for the
-`yr` after, all where `RegPtrs` says), at a flag `z ∈ {0, 1}`, the helper relates its arguments to
-`slowVal`, within the optional bound. `level_residual_slow_completeAt_Spec`: every entry of `lrsTable`
-at every query count `resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2^32`, within every bound of
-its trees on the arguments of that count.
+* `CompleteAtDTBR.withTotal`: a callee's tree within its name's bound;
+* the Fiat-Shamir callees placed with their runs, no demand (`om_completeAtDem`, `spf_completeAtDem`,
+  `otr_completeAtDem`);
+* `OsKidK`, `osKidKs`: the body's calls' kinds in body order, each at its index (`osKidKs_ix`); `osKV`: a call's values
+  (`osCVA`'s entry); `osKidD`, `osKidDs`: the calls with demands, `KidOk` each one's completeness;
+* `ArmKidHyps`: what the arm's lift takes of its callees and caller.
 -/
 
 namespace LeanVM.Guest.Functions
@@ -49,94 +51,202 @@ namespace LeanVM.Guest.Functions
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
-open LeanVM.Guest.Functions.Whir
 open Common.Parameters
 open Common.Parameters (gen)
+open Common
 
 @[expose] public section
 
-/-- **`level_residual_slow` at `(name, pre, yr, vo)` and `Q` queries, placed at an optional words bound**: its loads
-among the caller's words, on every memory holding the positions `p` and the challenges `cs`, at a flag `z ∈ {0, 1}`,
-complete, returning `slowVal`. -/
-def LsAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId) (Q pre yr vo : ℕ)
-    (Bd : Option ℕ) : Prop :=
-  ∀ (Lin : Layout) (P F T lam z : E) (p cs : ℕ → E), (z = 0 ∨ z = 1) →
-    RegPtrs [(0, Q), (1, pre), (2, yr)] [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)]
-      (RegionL Lin) →
-    (∀ rd, LowDef κ rd → MemL rd Lin →
-      (∀ k < Q, LoadHolds rd P k (p k)) ∧ (∀ t < pre, LoadHolds rd F t (cs t)) ∧
-        ∀ j < yr, LoadHolds rd T j (cs (pre + j))) →
-    CompleteAtO fs cert κ name Lin [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)]
-      (Returns [slowVal Q (pre + yr) vo p cs lam z]) Bd
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
-/-- **`level_residual_slow` is complete placed at every specialization**: for frame runs fitting their frames, their
-cells consecutive, on memories defined below `2^κ`, at every entry of `lrsTable` and query count
-`resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2^32`, within every bound of its trees on the arguments of that
-count. -/
-def level_residual_slow_completeAt_Spec : Prop :=
-  ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
-    11 ≤ κ → ∀ e ∈ lrsTable, ∀ Q, resBatch ≤ Q → Q ≤ 2 ^ 20 → ∀ Bd : Option ℕ,
-      (∀ B ∈ Bd, (∀ f, fs f < 2 ^ 32) ∧
-        TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 5 0 = ofK (addressOfIndex (Q / resBatch)) ∧
-          a.getD 6 0 = ofK (addressOfIndex (Q % resBatch))) (fun _ ↦ B)) →
-      LsAtO fs cert κ e.1 Q e.2.1 e.2.2.1 e.2.2.2.1 Bd
+/-- **A callee placed within the bound of its name, by a tree of that many words at most.** -/
+theorem CompleteAtDTBR.withTotal {κ : ℕ} {f : FnId} {Lin : Layout} {args : List E}
+    {Out : List E → Layout → Prop} {T : Reader → Tree → Prop} {Bk : FnId → ℕ}
+    (h : CompleteAtDTBR fs cert κ f Lin args Out T (Bk f)) :
+    CompleteAtDTBR fs cert κ f Lin args Out (fun rd t ↦ T rd t ∧ t.total fs ≤ Bk t.name) (Bk f) := fun fp ↦
+  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm ↦
+    let ⟨t, ht, hT⟩ := hr rd hl hm
+    ⟨t, ht, hT, by rw [ht.2.2.2.2.1, ht.1]; exact hn⟩⟩
+
+/-! ## The Fiat-Shamir callees, placed with their runs -/
+
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier hiding Layout
+open Common.Transcript
+open Common
+
+/-- A run held at `p` reads its state's cells. -/
+theorem readsCells_of_runHeld {rd : Reader} {p : E} {S : KeccakState} (h : Whir.RunHeld rd p S) :
+    ReadsAt rd p (cellsList S) := fun k hk => by
+  have hk' : k < 13 := by simpa [cellsList] using hk
+  have := h k hk'
+  interval_cases k <;> exact this
+
+/-- A straight leaf's one frame run fits its frame. -/
+theorem runLeafOk_fit {f : FnId} {spec : List (ℕ × ℕ)} {P R D j m : ℕ} (hok : RunLeafOk f spec P R D j m)
+    (hfit : Lift.RunsFit fs cert) : cert f (.n R) + m ≤ fs f := by
+  obtain ⟨fn, as, vs, hf, hs, -, -, -, -, hru, -, -⟩ := hok
+  have hm : (V.n R, m) ∈ runs (as.map Ev.atom) := by rw [hru]; exact List.mem_singleton_self _
+  obtain ⟨e, he, hre⟩ := List.mem_filterMap.mp hm
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
+  cases a with
+  | frameAddr p run =>
+    cases run with
+    | nil => simp [Ev.run?] at hre
+    | cons r rs =>
+      simp only [Ev.run?, Option.some.injEq, Prod.mk.injEq] at hre
+      obtain ⟨rfl, rfl⟩ := hre
+      exact hfit f fn hf p _ rs (by rw [blockAtoms_straight hs]; exact ha)
+  | _ => simp [Ev.run?] at hre
+
+/-- **What a callee returning its one run of `T` at its frame pointer gives**: the results, the run at
+`fp + cert f (.n R)`, no demand. -/
+def RunOutAt (cert : FnId → V → ℕ) (f : FnId) (R : ℕ) (T : KeccakState) (pre post : List E) :
+    ℕ → List E → Layout → Layout → Prop := fun fp rets Lout Ldem =>
+  rets = pre ++ ofK (addressOfIndex (fp + cert f (.n R))) :: post ∧
+    Lout = [(fp + cert f (.n R), cellsList T)] ∧ Ldem = []
+
+/-- **A straight leaf returning its one frame run, with no demand**: at every frame pointer within `fs f` words, its
+run at `fp + cert f (.n R)`, its loads fixed on the memories holding its words, its relation holding on those
+memories holding the run. -/
+theorem completeAtDem_of_runLeafOk {f : FnId} {spec : List (ℕ × ℕ)} {P R D m : ℕ} {pre post : List E}
+    (hok : RunLeafOk f spec P R D pre.length m) (hfit : Lift.RunsFit fs cert) (κ : ℕ) {Lin : ℕ → Layout}
+    {args : List E} {T : KeccakState} (hm : (cellsList T).length = m)
+    (hfix : ∀ fp, FixedReads κ spec args (Lin fp))
+    (hrel : ∀ fp rd, LowDef κ rd → MemL rd ((fp + cert f (.n R), cellsList T) :: Lin fp) →
+      coreProgram.Rel rd f args (pre ++ ofK (addressOfIndex (fp + cert f (.n R))) :: post)) :
+    CompleteAtDem fs cert κ f Lin args (RunOutAt cert f R T pre post) (fun _ _ => True) (fs f) := by
+  intro fp
+  have hw : Within ([(fp + cert f (.n R), cellsList T)] ++ []) fp (fs f) := by
+    have := runLeafOk_fit hok hfit
+    intro q hq
+    simp only [List.append_nil, List.mem_singleton] at hq
+    subst hq
+    dsimp only
+    omega
+  refine ⟨fs f, [], _, _, [], le_rfl, ⟨rfl, rfl, rfl⟩, hw, by rw [List.append_nil]; exact List.pairwise_singleton _ _,
+    fun rd hl hL => ?_⟩
+  have hL' : MemL rd ([(fp + cert f (.n R), cellsList T)] ++ Lin fp) := by simpa using hL
+  have hreg : RegPtrs spec args (RegionL (Lin fp)) :=
+    fixedReads_region (hfix fp) ⟨rd, hl, (Main.memL_append.mp hL').2⟩
+  have hj : (pre ++ ofK (addressOfIndex (fp + cert f (.n R))) :: post)[pre.length]? =
+      some (ofK (addressOfIndex (fp + cert f (.n R)))) := by simp
+  have h := (relAtInT_of_runLeafOkAt hok κ hreg hfit fp hm hj (hrel fp)).2 rd hl hL'
+  have e : (fun i => RegionL (Lin fp) i ∨ RegionL ([] : Layout) i) = RegionL (Lin fp) := by
+    funext i
+    simp [RegionL]
+  rw [e]
+  exact h
+
+
+private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
+    ReadsAt rd p xs ∧ LoadHolds rd p xs.length x := by
+  refine ⟨fun k hk => ?_, ?_⟩
+  · have := h k (by simp; omega)
+    rwa [List.getElem_append_left hk] at this
+  · simpa using h xs.length (by simp)
+
+private theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
+  | 0, _ => rfl
+  | n + 1, s => by simp only [Fs.squeezeN, List.length_cons, squeezeN_length n]
+
+/-- **`opening_message__L{n}_L1` placed with its run, no demand**: through the run of `S` at `t`, the words `xs` and
+the nonce at the cursor `cu`, `xs` at `out`, on every memory holding its words. -/
+theorem om_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn : (n, 1) ∈ omDeployed)
+    (S : KeccakState) (xs : List E) (hl : xs.length = n) (nn t cu out : E) (Lin : ℕ → Layout)
+    (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
+      Whir.RunHeld rd t S ∧ ReadsAt rd cu (xs ++ [nn]) ∧ ReadsAt rd out xs) :
+    CompleteAtDem fs cert κ (omName (n, 1)) Lin [t, cu, out]
+      (RunOutAt cert (omName (n, 1)) (omRunP n - 15) (omState ⟨S, []⟩ xs (some nn))
+        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powCell (omState ⟨S, []⟩ xs (some nn))]
+        [cu * gen ^ (n + 1)])
+      (fun _ _ => True) (fs (omName (n, 1))) := by
+  have hsim := (sim_ofWords S).omState xs (some nn)
+  refine completeAtDem_of_runLeafOk (om_ok n hn) hfit κ (by simp [cellsList]) (fun fp q hq => ?_)
+    (fun fp rd hl' hm => ?_)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · exact ⟨xs ++ [nn], by simp [hl], fun rd hl hm => (hM fp rd hl hm).2.1⟩
+    · exact ⟨xs, hl, fun rd hl hm => (hM fp rd hl hm).2.2⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+  · obtain ⟨hrun, hcu, hout⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
+    refine (opening_message_holds (n, 1) hn rd _ _).mpr ?_
+    obtain ⟨hcur, hnn⟩ := readsAt_append_one hcu
+    simp only [MeaningOpeningMessage, ↓reduceIte]
+    refine ⟨xs, hl, hcur, hout, nn, fun _ => hl ▸ hnn, capOf S,
+      (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+    rw [hsim]
+    exact ⟨_, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+
+/-- **`squeeze_point_from__L{n}` placed with its run, no demand**: through the run of `S` at `t`, the point at `p`
+holding `z` and the `n - 1` squeezes from `S`, on every memory holding its words. -/
+theorem spf_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn : n ∈ spfDeployed)
+    (S : KeccakState) (t z p : E) (Lin : ℕ → Layout)
+    (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
+      Whir.RunHeld rd t S ∧ ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
+    CompleteAtDem fs cert κ (spfName n) Lin [t, z, p]
+      (RunOutAt cert (spfName n) (13 * (n - 1)) ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state [] [])
+      (fun _ _ => True) (fs (spfName n)) := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hn
+  rw [List.mem_range] at hi
+  have hsq := (sim_ofWords S).squeezeN_succ (i + 4)
+  rw [show i + 6 - 1 = i + 4 + 1 by omega] at hM ⊢
+  refine completeAtDem_of_runLeafOk (spf_ok i hi) hfit κ (by simp [cellsList]) (fun fp q hq => ?_)
+    (fun fp rd hl' hm => ?_)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact ⟨_, by simp [squeezeN_length], fun rd hl hm => (hM fp rd hl hm).2⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+  · obtain ⟨hrun, hpt⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
+    refine (squeeze_point_from_holds (i + 6) hn rd _ _).mpr ?_
+    simp only [MeaningSqueezePointFrom]
+    rw [show i + 6 - 1 = i + 4 + 1 by omega]
+    refine ⟨capOf S, (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+    rw [hsq]
+    exact ⟨hpt, _, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+
+/-- `opening_tail_round` is a straight leaf loading the cursor's two words and the input run, returning the run of
+its permutation first. -/
+theorem otr_ok : RunLeafOk fn_idx% «opening_tail_round» [(1, 2), (0, 13)] 33 20 34 0 13 :=
+  runLeafOk_of find_opening_tail_round (by decide +kernel)
+
+/-- **`opening_tail_round` placed with its run, no demand**: through the run of `S` at `t`, the round's words `c0`,
+`c2` at the cursor `p`, on every memory holding its words. -/
+theorem otr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState) (c0 c2 t p cl x : E)
+    (Lin : ℕ → Layout)
+    (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) → Whir.RunHeld rd t S ∧ ReadsAt rd p [c0, c2]) :
+    CompleteAtDem fs cert κ fn_idx% «opening_tail_round» Lin [t, p, cl, x]
+      (RunOutAt cert fn_idx% «opening_tail_round» 20 ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state []
+        [p * gen ^ 2, c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
+          (cl + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2),
+          ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1])
+      (fun _ _ => True) (fs fn_idx% «opening_tail_round») := by
+  have hsim := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
+  refine completeAtDem_of_runLeafOk otr_ok hfit κ (by simp [cellsList]) (fun fp q hq => ?_)
+    (fun fp rd hl' hm => ?_)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact ⟨[c0, c2], rfl, fun rd hl hm => (hM fp rd hl hm).2⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+  · obtain ⟨hrun, hpt⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
+    refine (opening_tail_round_holds rd _ _).mpr ?_
+    simp only [MeaningOpeningTailRound]
+    refine ⟨c0, c2, hpt, capOf S, (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+    rw [hsim]
+    exact ⟨_, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
 
 end
 end LeanVM.Guest.Functions
-/-!
-# The arms' decided facts
 
-`armBody_ok`, `armLv_ok`: `BodyOk` and `LvFacts` (`ArmDataDefs`) at every arm `m < 11` and rate
-`ri < 4`, from the kernel's checks, one per arm, in modules of their own (`ArmDataBody{k}`,
-`ArmDataLv{k}`): one check of all the arms at once holds too much memory, and in one module they
-run one after another.
--/
-
-namespace LeanVM.Guest.Functions.Arm
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
-
-@[expose] public section
-
-/-- **Every arm's body has its decided facts at every rate** (a kernel check per arm: all at once
-hold too much memory). -/
-theorem armBody_ok {m : ℕ} (ri : ℕ) (hm : m < 11) : BodyOk (osCfgR m ri) := by
-  rw [bodyOk_rate]
-  interval_cases m
-  exacts [armBody_0, armBody_1, armBody_2, armBody_3, armBody_4, armBody_5, armBody_6, armBody_7,
-    armBody_8, armBody_9, armBody_10]
-
-theorem armLv_all : ∀ m < 11, ∀ ri < 4, ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l := by
-  intro m hm
-  interval_cases m
-  exacts [armLv_0, armLv_1, armLv_2, armLv_3, armLv_4, armLv_5, armLv_6, armLv_7, armLv_8, armLv_9,
-    armLv_10]
-
-/-- **Every arm's levels have their decided facts at every rate.** -/
-theorem armLv_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
-    ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l :=
-  armLv_all m hm ri hri
-
-end
-end LeanVM.Guest.Functions.Arm
 /-!
 # The callees, placed
 
-* `LrAtO`: `level_residual`'s placed statement (`LrAtD`) at an optional words bound; `lrAtO_of_D` at none.
-* `winW … l p`: level `l`'s slice of `query_win_ptrs`, its `level_positions` at `p` (the window
+* `winW … l p`: level `l`'s windows' pointers in the queries' cells, its `level_positions` at `p` (the
   pointers into its decoders' runs, `winPtrsA`); `runsS … l p`: those runs.
-* `osLvPops H l`: level `l`'s `level_queries` entries at the honest witness; `arm_lq_ok`: its
-  `level_queries` frame by `LqAtOP` on `Lk`, its window pointers and the decoders' runs, popping them.
-* `arm_lp_ok`: level `l`'s `level_positions` frame by `LpAtOE` on `Lk` and its window pointers, popping nothing and
-  exact at every node.
-* `arm_lv_ok`: on a body holding at the dispatch relation on every memory holding the callees'
-  words `Lk` (`osLkA`, one such memory existing), with the helpers' dispatches at their honest
-  values (`OsHelperVals`), level `l`'s frames satisfy `OsLvKOkOT`: the calls before its positions
-  named, `level_positions` by `arm_lp_ok`, `level_queries` by `arm_lq_ok`; within a bound, the trees satisfy
-  `armXT` and `level_queries`' pop `osLvPops`.
-* `arm_rest_ok`: the frames after the levels: the closing rounds' and `fold_final_msg` named, the
-  residuals' by `LrAtO` on `Lk`; `arm_rest_okT`: within a bound by trees satisfying `armXT`.
+* `osLq_static`: a level's honest data as `level_queries`' static facts; `osFold_fn`: its folds a function of its
+  positions' words.
+* `osKidD`, `osKidDs`, `KidOk`: the calls with demands; `ArmKidHyps`: the arm's hypotheses.
 -/
 
 namespace LeanVM.Guest.Functions.Arm
@@ -148,17 +258,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Common.Parameters
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open Common
 
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
-
-/-! ## The helpers' statements at an optional bound -/
-
-theorem lrAtO_of_D {name : FnId} {cols nhs hbits : ℕ} (h : LrAtD fs cert κ name cols nhs hbits) :
-    LrAtO fs cert κ name cols nhs hbits none :=
-  fun q hq1 hq2 Lin P BD HS M D p hsv h1 h2 h3 ↦
-    (h q hq1 (lt_of_le_of_lt hq2 (by decide)) Lin P BD HS M D p hsv h1 h2 h3).toO
 
 /-! ## Small facts -/
 
@@ -170,78 +274,6 @@ theorem regionL_append_right {L L' : Layout} {i : ℕ} (h : RegionL L' i) : Regi
   obtain ⟨q, hq, h1, h2⟩ := h
   exact ⟨q, List.mem_append_right _ hq, h1, h2⟩
 
-theorem mkCall_f' (σ : Val) (x : Option V × FnId × List V × List V) :
-    (Main.mkCall σ x).f = x.2.1 := by
-  obtain ⟨cv, f, a, r⟩ := x
-  cases cv <;> rfl
-
-/-- A level's frames after its positions: `is_zero`'s, then its `level_queries`'. -/
-theorem mem_lvK_B {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {s : OsSt} {c' : Call}
-    (h : c' ∈ (lvK σ c lvl lv s).B) :
-    c'.f = fn_idx% «is_zero» ∨ c' = Main.mkCall σ (none, selName σ c lvl (osQueriesName c lvl),
-      (osQCallOf c lvl lv (osPreQ c lvl lv s)).1, (osQCallOf c lvl lv (osPreQ c lvl lv s)).2) := by
-  simp only [lvK, List.mem_append, List.mem_map, List.mem_singleton] at h
-  rcases h with ⟨x, hx, rfl⟩ | h
-  · left
-    rw [mkCall_f']
-    exact lvIzF_f hx
-  · exact Or.inr h
-
-theorem osSizesL_length {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) :
-    (osSizesL c).length = 20 + c.yrLevel := by
-  simp [osSizesL, Nat.min_eq_left h]
-  omega
-
-theorem osSizesL_hi {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) (j : ℕ) :
-    (osSizesL c).getD (12 + c.yrLevel + j) 0 =
-      [c.yrLen + (c.levels.getD c.yrLevel default).folds, yrLogCap, pointCap, pointCap,
-        c.levels.length * ligColsCap, c.levels.length, c.levels.length, 2 * c.levels.length].getD j 0 := by
-  unfold osSizesL
-  dsimp only
-  rw [List.getD_append_right _ _ _ _ (by simp [Nat.min_eq_left h]; omega)]
-  congr 1
-  simp [Nat.min_eq_left h]
-  omega
-
-/-- A level's statements are the body's. -/
-theorem mem_osLevels (c : OsCfg) : ∀ (lvl : ℕ) (lvs : List OsLv) (s0 : OsSt) (i : ℕ)
-    (hi : i < lvs.length) (s : Stmt),
-    s ∈ (osLevel c (lvl + i) lvs[i] (osLevels c lvl (lvs.take i) s0).2).1 →
-      s ∈ (osLevels c lvl lvs s0).1
-  | _, [], _, _, hi, _, _ => absurd hi (by simp)
-  | lvl, lv :: rest, s0, 0, _, s, h => by
-    have e : (osLevels c lvl (lv :: rest) s0).1 = (osLevel c lvl lv s0).1 ++
-        (osLevels c (lvl + 1) rest (osLevel c lvl lv s0).2).1 := rfl
-    rw [e]
-    exact List.mem_append_left _ h
-  | lvl, lv :: rest, s0, i + 1, hi, s, h => by
-    have e : (osLevels c lvl (lv :: rest) s0).1 = (osLevel c lvl lv s0).1 ++
-        (osLevels c (lvl + 1) rest (osLevel c lvl lv s0).2).1 := rfl
-    rw [e]
-    refine List.mem_append_right _ (mem_osLevels c (lvl + 1) rest _ i (by simpa using hi) s ?_)
-    rw [show lvl + 1 + i = lvl + (i + 1) by omega]
-    exact h
-
-theorem lvPre_sub_body {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) {s : Stmt}
-    (h : s ∈ lvPre c l (osLvA c l) (osLvSt c l)) : s ∈ osBodyPre c := by
-  have h1 : s ∈ (osLevel c (0 + l) c.levels[l] (osLevels c 0 (c.levels.take l) (osHead c).2).2).1 := by
-    rw [Nat.zero_add, levels_getElem_eq hl, osLevel_split]
-    exact List.mem_append_left _ h
-  have h2 := mem_osLevels c 0 c.levels (osHead c).2 l hl s h1
-  unfold osBodyPre
-  exact List.mem_append_left _ (List.mem_append_right _ h2)
-
-/-- A named statement's frame names a callee of `osKindOf`. -/
-theorem named_of_plain {c : OsCfg} (hB : (osBodyPre c).all bodyOkS = true) {σ : Val}
-    {pre : List Stmt} (hsub : ∀ s ∈ pre, s ∈ osBodyPre c) {c' : Call}
-    (hc : c' ∈ (pre.filterMap Main.Stmt.callS).map (Main.mkCall σ)) :
-    ∃ K, osKindOf c'.f = some K := by
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc
-  obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
-  have hok := bodyOkS_call (List.all_eq_true.mp hB s (hsub s hs)) hsx
-  rw [mkCall_f']
-  exact Option.isSome_iff_exists.mp hok
-
 /-! ## The window pointers -/
 
 /-- Level `l`'s window pointers, its `level_positions` at `p`. -/
@@ -249,15 +281,16 @@ def winPtrsA (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (l p : 
   sqWinPtrs fs cert (lpLvP (osLvA c l).depth (osLvA c l).capDepth) (lpLoopA c l)
     (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes p)
 
-/-- Level `l`'s slice of `query_win_ptrs`, at the level's offset, its `level_positions` at `p`. -/
+/-- Level `l`'s windows' pointers in the queries' cells, `qWins` past its positions, its
+`level_positions` at `p`. -/
 def winW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 l p : ℕ) : Layout :=
-  [(baseA c b0 osIxQbpA + (osLvA c l).posOff, winPtrsA fs cert c l p)]
+  [(baseA c b0 osIxQposA + qWins + (osLvA c l).posOff, winPtrsA fs cert c l p)]
 
 /-- Level `l`'s decoders' runs, its `level_positions` at `p`. -/
 def runsS (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (D : ℕ → OsLvData) (l p : ℕ) :
     Layout :=
   lpRuns fs cert (osPositionsName (osLvA c l)) (lpLoopA c l) (osLvA c l).squeezes
-    (osLvA c l).depth (osLvA c l).capDepth (D l).w0 (D l).capL p
+    (osLvA c l).depth (osLvA c l).capDepth (D l).S (sqSample (D l).w0 (D l).S) p
 
 theorem winPtrsA_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (l p : ℕ) :
     (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (128 / (osLvA c l).depth) := by
@@ -265,616 +298,644 @@ theorem winPtrsA_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsC
   rfl
 
 theorem winW_eq (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 l p : ℕ) :
-    winW fs cert c b0 l p = [(baseA c b0 osIxQbpA + (osLvA c l).posOff, winPtrsA fs cert c l p)] := rfl
+    winW fs cert c b0 l p =
+      [(baseA c b0 osIxQposA + qWins + (osLvA c l).posOff, winPtrsA fs cert c l p)] := rfl
 
+/-- Query `k`'s windows' pointer, `qWins` past its position. -/
 theorem regionL_winW {c : OsCfg} {b0 l p k : ℕ}
     (hk : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth)) :
-    RegionL (winW fs cert c b0 l p) (baseA c b0 osIxQbpA + (osLvA c l).posOff + k) := by
+    RegionL (winW fs cert c b0 l p) (baseA c b0 osIxQposA + (osLvA c l).posOff + (qWins + k)) := by
   rw [winW_eq]
-  exact ⟨_, List.mem_singleton_self _, by simp, by simp only [winPtrsA_length]; omega⟩
+  refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
+  · dsimp only; omega
+  · simp only [winPtrsA_length]; omega
+
+/-- Query `k`'s windows' pointer, loaded from the level's cells. -/
+theorem winW_load {rd : Reader} {c : OsCfg} {b0 l p k : ℕ} (hm : MemL rd (winW fs cert c b0 l p))
+    (hk : k < (winPtrsA fs cert c l p).length) :
+    LoadHolds rd (ofK (addressOfIndex (baseA c b0 osIxQposA + (osLvA c l).posOff))) (qWins + k)
+      (winPtrsA fs cert c l p)[k] :=
+  (loadHolds_ofK_iff (by omega)).mp (memL_run_load hm hk)
 
 /-! ## A level -/
 
-/-- Level `l`'s `level_queries` entries at the honest witness: its cap and flags, then its queries' rows and walks'
-children. -/
-def osLvPops {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l : ℕ) : List Pop :=
-  lqCapE (H.capW l) (H.flW l) ++ oqPops (oqSA c l) (oqW (H.qs l) (H.rows l) (H.sibs l)) (oqQA c l)
+section Honest
 
-/-- **Level `l`'s `level_queries` frame is placed popping its honest entries**, its `level_positions` at
-any `p`. -/
-theorem arm_lq_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
-    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout} {b0 : ℕ} {σ : Val}
-    (hdo : ∀ s ∈ osBodyA c, DispOk σ s) (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hsel : ∀ l (f : OsLv → FnId), selName σ c l f = f (osLvA c l))
-    (hyr : c.yrLevel < c.levels.length)
-    (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames c →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
-      e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)))
-    {l : ℕ} (hl : l < c.levels.length) (hF : LvFacts c l)
-    (hin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).calls,
-      c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (p : ℕ) :
-    ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).B, c'.f ≠ fn_idx% «is_zero» →
-      CompleteAtOP fs cert κ c'.f (osLkA c b0 H.own Lin ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p)
-        (c'.args.map σ) (Returns (c'.rets.map σ)) (Bd.map (· c'.f)) (fun _ ↦ osLvPops H l) := by
-  intro c' hc' hiz
-  set Lk := osLkA c b0 H.own Lin with hLk
-  have hlen : H.own.length = (osSizesL c).length := H.own_len.length_eq
-  have hSL := osSizesL_length (c := c) hyr.le
-  obtain ⟨-, hlqE, -, hpo, hqS, hper, -, -, hpdcd, hfinE, hfo, hnhs, -, -, hQ⟩ := hF
-  have h3 : 3 < (osSizesL c).length := by omega
-  have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
-  have hlen3 : (osOwnA H.own 3).length = 2 * c.nFolds := by
-    rw [osOwnA, forall₂_getD_len H.own_len h3]; rfl
-  have hlen9 : (osOwnA H.own osIxQposA).length = osPosTotal c := by
-    rw [osOwnA, forall₂_getD_len H.own_len h9]; rfl
-  have hposIn : ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      (osLvA c l).posOff + k < osPosTotal c := fun k hk ↦ posOff_add_lt hl hpo hk
-  have hposR : ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      RegionL Lk (baseA c b0 osIxQposA + ((osLvA c l).posOff + k)) := fun k hk ↦
-    regionL_lkA_buf hlen h9 (by decide) (by rw [← osOwnA, hlen9]; exact hposIn k hk)
-  have hposL : ∀ rd, MemL rd Lk → ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      LoadHolds rd (ofK (addressOfIndex (baseA c b0 osIxQposA + (osLvA c l).posOff))) k
-        ((osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0) := fun rd hm k hk ↦ by
-    rw [← osPtrA_mul]
-    exact osMemA_load_mul (osMemA_of_lk hlen hm) h9 (by decide) (by rw [hlen9]; exact hposIn k hk)
-  have hnm0 := osKids_names hdo _ (hin _ (List.mem_append_right _ (List.mem_cons_of_mem _ hc')))
-  replace hc' := (mem_lvK_B hc').resolve_left hiz
-  have hnm : osQueriesName c l (osLvA c l) ∈ osCalleeNames c := by
-    subst hc'
-    rw [← hsel l (osQueriesName c l)]
-    exact hnm0
-  subst hc'
-  have hE := hlq _ hlqE hnm
-  simp only at hE
-  obtain ⟨-, -, ha, hr, -⟩ := hHV l hl
-  set ehs : ℕ := if l = c.yrLevel then baseA c b0 (osIxLaneA c) else baseA c b0 osIxHsA + l * hsStride
-    with hehs
-  have hhs : osHsPtrA c b0 l = ofK (addressOfIndex ehs) := by
-    unfold osHsPtrA
-    split
-    · next h => simp only [hehs, h, ↓reduceIte]; rfl
-    · next h => simp only [hehs, h, ↓reduceIte, osPtrA_mul]
-  set lam' : E := if l = c.yrLevel then 0 else (H.D l).lam
-  set lamInv' : E := if l = c.yrLevel then 0 else (H.D l).lamInv
-  set eb : ℕ → ℕ := sqEb fs cert (lpLvP (osLvA c l).depth (osLvA c l).capDepth) (lpLoopA c l)
-    (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes p)
-  have hbat : (H.D l).batched = lqSum (oqSA c l) (oqOddA c l)
-      (lqIters (osLvA c l).queries (lvBase l)) lamInv' (H.rounds l) (H.qs l) (H.rows l) := by
-    rw [H.batched_eq l hl]
-    unfold lqSum
-    by_cases hf : l = c.yrLevel
-    · simp only [hfinE.mpr hf, ↓reduceIte]
-    · have hf' : ¬ (oqSA c l).final = 1 := fun h ↦ hf (hfinE.mp h)
-      simp only [hf', ↓reduceIte]
-      have hN : oqNA c l = lqIters (osLvA c l).queries (lvBase l) := by
-        clear * - hf'
-        unfold oqNA lqIters lvBase
-        split_ifs <;> simp_all
-      simp only [lamInv', hf, ↓reduceIte, hN]
-  show CompleteAtOP fs cert κ (selName σ c l (osQueriesName c l)) _ ((osLqCallOf c l).1.map σ)
-    (Returns ((osLqCallOf c l).2.map σ)) (Bd.map (· (selName σ c l (osQueriesName c l)))) _
-  have hP : osLvPops H l = lqCapE (H.capW l) (H.flW l) ++
-      oqPops (oqSA c l) (oqW (H.qs l) (H.rows l) (H.sibs l)) (osLvA c l).queries := by
-    rw [osLvPops, hQ]
-  rw [hsel, ha, hr, osPtrA_mul, osPtrA_mul, osPtrA_mul, hhs, hbat, hP]
-  have hst := H.static l hl
-  rw [hQ] at hst
-  obtain ⟨hcl, hfll, hvr, hcq⟩ := H.caps l hl
-  rw [hQ] at hcq
-  have h2fo : ∀ j < 2 * (oqSA c l).folds, 2 * (osLvA c l).foldsOff + j < (osOwnA H.own 3).length :=
-    fun j hj ↦ by rw [hlen3]; omega
-  refine hE (Lk ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p) lam' lamInv'
-    (baseA c b0 3 + 2 * (osLvA c l).foldsOff) ehs (baseA c b0 osIxQposA + (osLvA c l).posOff)
-    (baseA c b0 osIxQbpA + (osLvA c l).posOff) (H.rounds l) (H.hsv l) eb (H.qs l) (H.rows l)
-    (H.sibs l) (H.capW l) (H.flW l) (osRootA H.own l).1 (osRootA H.own l).2 (H.rounds_len l hl)
-    (H.hsv_len l hl) hst ⟨hcl, hfll, hvr, hcq⟩ ⟨fun j hj ↦ ?_, fun hf j hj ↦ ?_, fun k hk ↦ ⟨?_, ?_, fun i hi ↦ ?_⟩⟩
-    (fun rd hlow hm ↦ ?_)
-  · rw [Nat.add_assoc]
-    exact regionL_append_left (regionL_append_left (regionL_lkA_buf hlen h3 (by decide) (h2fo j hj)))
-  · have hfin : l = c.yrLevel := hfinE.mp hf
-    have hix : osIxLaneA c < (osSizesL c).length := by unfold osIxLaneA; omega
-    have hlane : (osOwnA H.own (osIxLaneA c)).length = c.yrLen + (osLvA c l).folds := by
-      rw [osOwnA, forall₂_getD_len H.own_len hix, osIxLaneA, show 12 + c.yrLevel = 12 + c.yrLevel + 0 by rfl,
-        osSizesL_hi hyr.le 0, hfin]
-      rfl
-    simp only [hehs, hfin, ↓reduceIte]
-    refine regionL_append_left (regionL_append_left (regionL_lkA_buf hlen hix
-      (by simp only [osIxLaneA, osIxQbpA]; omega) ?_))
-    rw [← osOwnA, hlane]
-    exact lt_of_lt_of_le hj (hnhs hfin)
-  · have hk' : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := lt_of_lt_of_le hk hqS
-    have := hposR k hk'
-    rw [← Nat.add_assoc] at this
-    exact regionL_append_left (regionL_append_left this)
-  · exact regionL_append_left (regionL_append_right (regionL_winW (lt_of_lt_of_le hk hqS)))
-  · have hk' : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := lt_of_lt_of_le hk hqS
-    change i < qwN ((oqSA c l).pd + (osLvA c l).capDepth) (osLvA c l).capDepth at hi
-    rw [hpdcd] at hi
-    exact regionL_append_right (sqGroup_region (lv := lpLvP (osLvA c l).depth (osLvA c l).capDepth) hk' hi)
-  · -- the words
-    obtain ⟨hmkw, hms⟩ := Main.memL_append.mp hm
-    obtain ⟨hmk, hmw⟩ := Main.memL_append.mp hmkw
-    have hM := osMemA_of_lk hlen hmk
-    obtain ⟨q1, q2⟩ := H.qMem b0 rd hM l hl
-    rw [osPtrA_mul] at q1
-    refine ⟨q1, fun hf ↦ by rw [← hhs]; exact q2 hf, fun k hk ↦ ⟨?_, ?_, fun i hi ↦ ?_⟩⟩
-    · have hk' : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := lt_of_lt_of_le hk hqS
-      have hper' : 0 < osPerA c l := hper
-      have hj : k / osPerA c l < (osLvA c l).squeezes :=
-        Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hk')
-      have hdm := Nat.div_add_mod k (osPerA c l)
-      have := hposL rd hmk k hk'
-      have hv := H.posW l hl (k / osPerA c l) hj (k % osPerA c l) (Nat.mod_lt _ hper')
-      rw [Nat.add_assoc, Nat.mul_comm, hdm] at hv
-      rw [hv, ← H.qs_eq l hl k (by rw [hQ]; exact hk)] at this
-      exact this
-    · have hk' : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := lt_of_lt_of_le hk hqS
-      have hkl : k < (sqWinPtrs fs cert (lpLvP (osLvA c l).depth (osLvA c l).capDepth) (lpLoopA c l)
-          (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes p)).length := by
-        simp only [sqWinPtrs, List.length_map, List.length_range]; exact hk'
-      have := memL_run_load hmw hkl
-      simp only [winPtrsA, sqWinPtrs, List.getElem_map, List.getElem_range] at this
-      have e : qwPtrAt cert (sqDecName (lpLvP (osLvA c l).depth (osLvA c l).capDepth))
-          (sqDecPos fs (lpLvP (osLvA c l).depth (osLvA c l).capDepth) (lpLoopA c l)
-            (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes p)
-            (k / sqPer (lpLvP (osLvA c l).depth (osLvA c l).capDepth)))
-          (lpLvP (osLvA c l).depth (osLvA c l).capDepth).depth
-          (lpLvP (osLvA c l).depth (osLvA c l).capDepth).capDepth
-          (k % sqPer (lpLvP (osLvA c l).depth (osLvA c l).capDepth)) = ofK (addressOfIndex (eb k)) := by
-        rw [qwPtrAt, ofK_addr_mul_gen_pow]; rfl
-      rw [e] at this
-      exact this
-    · have hk' : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := lt_of_lt_of_le hk hqS
-      change i < qwN ((oqSA c l).pd + (osLvA c l).capDepth) (osLvA c l).capDepth at hi
-      change LoadHolds rd (ofK (addressOfIndex (eb k))) i
-        (gen ^ qwVal ((oqSA c l).pd + (osLvA c l).capDepth) (osLvA c l).capDepth (H.qs l k) i)
-      rw [hpdcd] at hi ⊢
-      have := sqGroup_wins (fs := fs) (cert := cert) (lv := lpLvP (osLvA c l).depth (osLvA c l).capDepth)
-        (L := lpLoopA c l) hms hk' hi
-      rw [H.qs_eq l hl k (by rw [hQ]; exact hk)]
-      exact this
+variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
 
-/-- **`CompleteAtPOE` within a bound is `OsCompleteAtPBT` by a tree popping nothing, exact at every node.** -/
-theorem poe_toPBT {f : FnId} {Lin : ℕ → Layout} {args rets : List E} {Lout : ℕ → Layout} {B : ℕ}
-    (h : CompleteAtPOE fs cert κ f Lin args rets Lout (some B)) :
-    OsCompleteAtPBT fs cert κ f Lin args rets Lout
-      (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) B := fun fp ↦
-  let ⟨n, Lown, hW, hD, hn, hr⟩ := h fp
-  ⟨n, Lown, hW, hD, hn B rfl, hr⟩
+theorem osTieA_succ (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l j : ℕ) :
+    osTieA H l (j + 1) = if Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd then
+      2 + Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) else 1 := by
+  unfold osTieA
+  rw [show (if j + 1 = 0 then none else some (H.ops l (j + 1 - 1))) = some (H.ops l j) by simp]
+  rfl
 
-/-- **Level `l`'s `level_positions` frame is placed by a tree popping nothing, exact at every node**, at any `p`. -/
-theorem arm_lp_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
-    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
-    (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs) {b0 : ℕ}
-    {σ : Val} (hdo : ∀ s ∈ osBodyA c, DispOk σ s)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
-    (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hsel : ∀ l (f : OsLv → FnId), selName σ c l f = f (osLvA c l))
-    (hyr : c.yrLevel < c.levels.length)
-    (hlp : ∀ l < c.levels.length, osPositionsName (osLvA c l) ∈ osCalleeNames c → LpAtOE fs cert κ (osPositionsName (osLvA c l)) (lpLoopA c l)
-      (osLvA c l).squeezes (osLvA c l).depth (osLvA c l).capDepth (Bd.map (· (osPositionsName (osLvA c l)))))
-    {l : ℕ} (hl : l < c.levels.length) (hF : LvFacts c l)
-    (hin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).calls,
-      c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) :
-    CompleteAtPOE fs cert κ (lvK σ c l (osLvA c l) (osLvSt c l)).sq.f
-      (fun p ↦ osLkA c b0 H.own Lin ++ winW fs cert c b0 l p)
-      ((lvK σ c l (osLvA c l) (osLvSt c l)).sq.args.map σ) ((lvK σ c l (osLvA c l) (osLvSt c l)).sq.rets.map σ)
-      (runsS fs cert c H.D l) (Bd.map (· (lvK σ c l (osLvA c l) (osLvSt c l)).sq.f)) := by
-  set Lk := osLkA c b0 H.own Lin with hLk
-  have hlen : H.own.length = (osSizesL c).length := H.own_len.length_eq
-  have hSL := osSizesL_length (c := c) hyr.le
-  obtain ⟨rd0, hl0, hm0⟩ := hex
-  obtain ⟨-, -, -, hpo, -, -, -, -, -, -, -, -, -, -, -⟩ := hF
-  have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
-  have hlen9 : (osOwnA H.own osIxQposA).length = osPosTotal c := by
-    rw [osOwnA, forall₂_getD_len H.own_len h9]; rfl
-  have hposIn : ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      (osLvA c l).posOff + k < osPosTotal c := fun k hk ↦ posOff_add_lt hl hpo hk
-  have hposR : ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      RegionL Lk (baseA c b0 osIxQposA + ((osLvA c l).posOff + k)) := fun k hk ↦
-    regionL_lkA_buf hlen h9 (by decide) (by rw [← osOwnA, hlen9]; exact hposIn k hk)
-  have hposL : ∀ rd, MemL rd Lk → ∀ k < (osLvA c l).squeezes * (128 / (osLvA c l).depth),
-      LoadHolds rd (ofK (addressOfIndex (baseA c b0 osIxQposA + (osLvA c l).posOff))) k
-        ((osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0) := fun rd hm k hk ↦ by
-    rw [← osPtrA_mul]
-    exact osMemA_load_mul (osMemA_of_lk hlen hm) h9 (by decide) (by rw [hlen9]; exact hposIn k hk)
-  have hnm : osPositionsName (osLvA c l) ∈ osCalleeNames c := by
-    have := osKids_names hdo _ (hin _ (List.mem_append_right _ (List.mem_cons_self ..)))
-    rw [← hsel l osPositionsName]
-    exact this
-  have hE := hlp l hl hnm
-  obtain ⟨ha, hr, -⟩ := hHV l hl
-  show CompleteAtPOE fs cert κ (selName σ c l osPositionsName) (fun p ↦ Lk ++ winW fs cert c b0 l p)
-    ((osLpCallOf c l).1.map σ) ((osLpCallOf c l).2.map σ) (runsS fs cert c H.D l)
-    (Bd.map (· (selName σ c l osPositionsName)))
-  rw [hsel, ha, hr, osPtrA_mul, osPtrA_mul]
-  refine hE (H.D l).w0 (H.D l).capL (baseA c b0 osIxQposA + (osLvA c l).posOff)
-    (baseA c b0 osIxQbpA + (osLvA c l).posOff)
-    tabs (fun p ↦ Lk ++ winW fs cert c b0 l p) (H.capL_len l hl) (fun fp k hk ↦ ⟨?_, ?_⟩)
-    (fun fp t ht ↦ ?_) (fun fp rd hlow hm ↦ ?_)
-  · have := hposR k hk
-    rw [← Nat.add_assoc] at this
-    exact regionL_append_left this
-  · exact regionL_append_right (regionL_winW hk)
-  · obtain ⟨i, hi, hR⟩ := os_addr_in_regionL
-      (fun rd hl' hm ↦ ((hLin rd hl' hm).2 t (lt_of_lt_of_le ht (by norm_num [winTabBits]))).2)
-      hl0 (memL_lin_of_lkA hm0)
-    exact ⟨i, hi, regionL_append_left (regionL_lkA_lin hR)⟩
-  · obtain ⟨hmk, hmw⟩ := Main.memL_append.mp hm
-    refine ⟨(hLin rd hlow (memL_lin_of_lkA hmk)).2, fun j hj i hi ↦ ⟨?_, ?_⟩⟩
-    · have hk : j * (128 / (osLvA c l).depth) + i < (osLvA c l).squeezes * (128 / (osLvA c l).depth) := by
-        have : (j + 1) * (128 / (osLvA c l).depth) ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth) :=
-          Nat.mul_le_mul_right _ hj
-        rw [Nat.add_mul, one_mul] at this
-        omega
-      have := hposL rd hmk _ hk
-      rw [← Nat.add_assoc, H.posW l hl j hj i hi] at this
-      exact this
-    · obtain ⟨hk, he⟩ := sqWinPtrs_get (fs := fs) (cert := cert)
-        (lv := lpLvP (osLvA c l).depth (osLvA c l).capDepth) (L := lpLoopA c l)
-        (b := lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes fp) hj hi
-      have := memL_run_load (ws := sqWinPtrs fs cert (lpLvP (osLvA c l).depth (osLvA c l).capDepth)
-        (lpLoopA c l) (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l))
-          (osLvA c l).squeezes fp)) hmw hk
-      rw [he] at this
-      exact this
+/-- Every query's position is an opened one. -/
+theorem osOpened_of (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    {k : ℕ} (hk : k < (osLvA c l).queries) : ∃ j < H.nd l, H.qs l k = H.ops l j := by
+  have hm : k ∈ (List.range (H.nd l)).map (H.slot l) ++
+      (List.range ((osLvA c l).queries - H.nd l)).map fun r ↦ (H.reps l r).1 :=
+    (H.cover l hl).mem_iff.mpr (List.mem_range.mpr hk)
+  rcases List.mem_append.mp hm with h | h
+  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp h
+    exact ⟨j, List.mem_range.mp hj, (H.slot_ok l hl j (List.mem_range.mp hj)).2⟩
+  · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
+    obtain ⟨-, ⟨j, hj, hs⟩, he⟩ := H.reps_ok l hl r (List.mem_range.mp hr)
+    exact ⟨j, hj, by rw [he, ← hs]; exact (H.slot_ok l hl j hj).2⟩
 
-/-- **Level `l`'s frames are placed**, its `level_positions` at any `p`, within a bound by trees satisfying `armXT`,
-its `level_queries` popping `osLvPops`. -/
-theorem arm_lv_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
-    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
-    (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs) {b0 : ℕ}
-    {σ : Val}
-    (hall : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → ∃ σ',
-      Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b0 H.own Lin))) rd σ' (osBodyA c) ∧
-        CallAg (osBodyA c) σ' σ)
-    (hdo : ∀ s ∈ osBodyA c, DispOk σ s)
-    (hfl : ∀ s ∈ osBodyA c, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    (hB : (osBodyPre c).all bodyOkS = true)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
-    (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hsel : ∀ l (f : OsLv → FnId), selName σ c l f = f (osLvA c l))
-    (hyr : c.yrLevel < c.levels.length)
-    (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
-      (L' : Layout), RegPtrs K.spec args (RegionL L') →
-      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
-      CompleteAtO fs cert κ f L' args (Returns rets) (Bd.map (· f)))
-    (hnamedT : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
-      (L' : Layout), RegPtrs K.spec args (RegionL L') →
-      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
-      CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f))
-    (hlp : ∀ l < c.levels.length, osPositionsName (osLvA c l) ∈ osCalleeNames c → LpAtOE fs cert κ (osPositionsName (osLvA c l)) (lpLoopA c l)
-      (osLvA c l).squeezes (osLvA c l).depth (osLvA c l).capDepth (Bd.map (· (osPositionsName (osLvA c l)))))
-    (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames c →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
-      e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)))
-    {l : ℕ} (hl : l < c.levels.length) (hF : LvFacts c l)
-    (hin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).calls,
-      c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) :
-    OsLvKOkOT fs cert κ σ (osLkA c b0 H.own Lin) (winW fs cert c b0 l) (runsS fs cert c H.D l) Bd armXT armXT
-      (fun rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t)
-      (lvK σ c l (osLvA c l) (osLvSt c l)) := by
-  have hq := arm_lq_ok (Lin := Lin) (b0 := b0) H hdo hHV hsel hyr hlq hl hF hin
-  have hsq := arm_lp_ok (Bd := Bd) H hLin hdo hex hHV hsel hyr hlp hl hF hin
-  have hqx : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).B, c'.f ≠ fn_idx% «is_zero» → armExactS c'.f = false := by
-    intro c' hc' hiz
-    replace hc' := (mem_lvK_B hc').resolve_left hiz
-    subst hc'
-    show armExactS (selName σ c l (osQueriesName c l)) = false
-    rw [hsel]
-    have h := armExactS_lq hF.2.1
-    exact h
-  have hBin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).B,
-      c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ) :=
-    fun c' hc' ↦ hin c' (List.mem_append_right _ (List.mem_cons_of_mem _ hc'))
-  refine ⟨⟨fun c' hc' ht ↦ ?_, rfl, hsq.toPO, fun p c' hc' ht ↦ ?_⟩,
-    fun Bk hBk c' hc' ht ↦ ?_, fun Bk hBk ↦ ?_, fun Bk hBk p c' hc' ht ↦ ?_⟩
-  · -- before the positions: named
-    have hcb := hin c' (List.mem_append_left _ hc')
-    obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ lvPre_sub_body hl hs) hc'
-    exact os_kid_namedO hall hdo hfl hex hcb ht hK (hnamed c'.f (osKids_names hdo c' hcb) K hK · · _)
-  · by_cases hiz : c'.f = fn_idx% «is_zero»
-    · have hK : osKindOf c'.f = some .iz := by rw [hiz]; exact osKindOf_isZero
-      have hcb := hBin c' hc'
-      exact os_kid_namedX (X := fun a r ↦ CompleteAtO fs cert κ c'.f
-          (osLkA c b0 H.own Lin ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p) a (Returns r)
-          (Bd.map (· c'.f))) hall hdo hfl hex hcb ht hK fun a r _ hpre ↦
-        hnamed c'.f (osKids_names hdo c' hcb) .iz hK a r _ (fun _ hp ↦ by simp [OsKind.spec] at hp)
-          fun rd hl hm ↦ hpre rd hl (Main.memL_append.mp (Main.memL_append.mp hm).1).1
-    · exact (hq p c' hc' hiz).toO
-  · have hcb := hin c' (List.mem_append_left _ hc')
-    obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ lvPre_sub_body hl hs) hc'
-    exact os_kid_namedX hall hdo hfl hex hcb ht hK (hnamedT Bk hBk c'.f (osKids_names hdo c' hcb) K hK · · _)
-  · obtain rfl : Bd = some Bk := hBk
-    exact (poe_toPBT hsq).mono le_rfl fun _ _ h _ ↦ h.2
-  · obtain rfl : Bd = some Bk := hBk
-    by_cases hiz : c'.f = fn_idx% «is_zero»
-    · have hK : osKindOf c'.f = some .iz := by rw [hiz]; exact osKindOf_isZero
-      have hcb := hBin c' hc'
-      have h := os_kid_namedX (X := fun a r ↦ CompleteAtDTBR fs cert κ c'.f
-          (osLkA c b0 H.own Lin ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p) a (Returns r) armXT
-          (Bk c'.f)) hall hdo hfl hex hcb ht hK fun a r _ hpre ↦
-        hnamedT Bk rfl c'.f (osKids_names hdo c' hcb) .iz hK a r _ (fun _ hp ↦ by simp [OsKind.spec] at hp)
-          fun rd hl hm ↦ hpre rd hl (Main.memL_append.mp (Main.memL_append.mp hm).1).1
-      exact h.monoN le_rfl fun _ t hn h ↦ ⟨fun hne ↦ absurd (hn.trans hiz) hne, h⟩
-    · exact (hq p c' hc' hiz).toDTBR.monoN le_rfl fun _ t hn h ↦
-        ⟨fun _ ↦ h, armXT_of_not (by rw [hn]; exact hqx c' hc' hiz)⟩
+/-- A query's position's word in the queries' cells. -/
+theorem osPos_word (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    (hqS : (osLvA c l).queries ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth))
+    (hper : 0 < 128 / (osLvA c l).depth) {k : ℕ} (hk : k < (osLvA c l).queries) :
+    (osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0 = eOfNat (H.qs l k) := by
+  have hper' : 0 < osPerA c l := hper
+  have hj : k / osPerA c l < (osLvA c l).squeezes :=
+    Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact lt_of_lt_of_le hk hqS)
+  have hv := H.posW l hl (k / osPerA c l) hj (k % osPerA c l) (Nat.mod_lt _ hper')
+  rw [Nat.add_assoc, Nat.mul_comm, Nat.div_add_mod k (osPerA c l)] at hv
+  rw [hv, ← H.qs_eq l hl k hk]
 
-/-! ## After the levels -/
+/-- **A level's folds are a function of its positions' words**: queries of one position have one fold. -/
+theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    (hF : LvFacts c l) :
+    ∃ fo : E → E, ∀ k < (osLvA c l).queries,
+      fo ((osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0) =
+        (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 := by
+  classical
+  have hd : (osLvA c l).depth ≤ 28 := (qwShape_all _ (lpTable_facts _ hF.1).2).2.1
+  have h64 : ∀ k < (osLvA c l).queries, H.qs l k < 2 ^ 64 := fun k hk ↦ by
+    obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
+    rw [hjk]
+    exact lt_of_lt_of_le (H.ops_lt l hl j hj) (Nat.pow_le_pow_right (by decide) (by omega))
+  refine ⟨fun x ↦ if h : ∃ k, k < (osLvA c l).queries ∧ eOfNat (H.qs l k) = x then
+    (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + h.choose) 0 else 0, fun k hk ↦ ?_⟩
+  rw [osPos_word H hl hF.2.2.2.2.1 hF.2.2.2.2.2.1 hk]
+  have hex : ∃ k', k' < (osLvA c l).queries ∧ eOfNat (H.qs l k') = eOfNat (H.qs l k) := ⟨k, hk, rfl⟩
+  obtain ⟨hk', he⟩ := hex.choose_spec
+  obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
+  simp only [dite_eq_left hex]
+  rw [H.folds l hl j hj _ hk' ((eOfNat_inj (h64 _ hk') (h64 _ hk) he).trans hjk),
+    H.folds l hl j hj k hk hjk]
 
-/-- The residual frames, each at its level: `is_zero`'s, the calls of `level_residual` and
+/-- **Level `l`'s static facts**, as `level_queries` takes them: its opened positions tied in order, the marks and
+folds its queries' cells end with, the final level's folds the final polynomial's values. -/
+theorem osLq_static (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    (hpd : (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth) :
+    LqStatic (oqSA c l) (osLvA c l).capDepth (osLvA c l).queries
+      (if l = c.yrLevel then (osLvA c l).logCols else 0)
+      (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0) (if l = c.yrLevel then c.yrLog + 1 else 0)
+      (if l = c.yrLevel then 1 else 0) (H.rounds l) (H.hsv l) (H.qs l)
+      (fun k ↦ (osOwnA H.own osIxQposA).getD (qMark + (osLvA c l).posOff + k) 0)
+      (fun k ↦ (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0)
+      (H.nd l) (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l) (fun r ↦ (H.reps l r).1)
+      (fun r ↦ (H.reps l r).2) := by
+  refine ⟨H.nd_pos l hl, H.nd_le l hl, ⟨fun j hj ↦ ⟨(H.slot_ok l hl j hj).1, ?_, H.rows_len l hl j hj,
+    H.sibs_len l hl j hj⟩, fun _ ↦ rfl, fun j hj ↦ ?_⟩, fun j hj ↦ ⟨(H.slot_ok l hl j hj).2,
+      (H.marks l hl).1 j hj, H.folds l hl j hj _ (H.slot_ok l hl j hj).1 (H.slot_ok l hl j hj).2⟩,
+    fun r hr ↦ ?_, fun hf ↦ ?_⟩
+  · rw [hpd]
+    exact H.ops_lt l hl j hj
+  · -- neighbouring positions part in the cap, or below it where their paths meet
+    obtain ⟨h1, h2, h3⟩ := Whir.xor_parting (H.ops_mono l hl j hj)
+    rw [osTieA_succ]
+    by_cases ht : Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd
+    · exact Or.inr ⟨_, ht, by simp only [ht, ↓reduceIte], h1, h2, h3, H.ties l hl j hj ht⟩
+    · exact Or.inl ⟨by simp only [ht, ↓reduceIte], Whir.parting_cap (Nat.le_of_not_lt ht) h1 h2 h3⟩
+  · obtain ⟨h1, ⟨j, hj, hs⟩, he⟩ := H.reps_ok l hl r hr
+    have hjs := H.slot_ok l hl j hj
+    have hm1 := (H.marks l hl).1 j hj
+    rw [hs] at hjs hm1
+    refine ⟨h1, hjs.1, hm1, (H.marks l hl).2 r hr, he, ?_⟩
+    show (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + (H.reps l r).1) 0 =
+      (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + (H.reps l r).2) 0
+    rw [H.folds l hl j hj _ h1 (he.trans hjs.2), H.folds l hl j hj _ hjs.1 hjs.2]
+  · have hy : l = c.yrLevel := by
+      by_contra h
+      exact absurd hf (by simp [h])
+    subst hy
+    simp only [↓reduceIte]
+    refine ⟨H.hsv_len, fun k hk ↦ ?_⟩
+    obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
+    show (osOwnA H.own osIxQposA).getD (qFold + (osLvA c c.yrLevel).posOff + k) 0 = _
+    rw [H.folds c.yrLevel hl j hj k hk hjk, hjk]
+    exact H.finals j hj
+
+end Honest
+
+/-! ## The callees with demands -/
+
+/-- The kinds of the body's calls: the head's two `assert_small_g_power`; per level `opening_message`,
+`squeeze_point_from` (non-final), `level_positions`, `is_zero` of `λ` (non-final), `level_queries`; the closing rounds;
+the finish's `fold_final_msg`, the basis rows' `is_zero`, per non-final level `level_residual`, `is_zero` and
 `level_residual_slow`. -/
-theorem mem_resFrames (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
-    ∀ (lvl : ℕ) (lvs : List OsLv) (mats : List OsMat) (k : ℕ) (x : Option V × FnId × List V × List V),
-      x ∈ resFrames c rts tch ich bd ls la lvl lvs mats k → x.2.1 = fn_idx% «is_zero» ∨ ∃ j < lvs.length,
-        x = (none, osResidualName (lvs.getD j default),
-          ((osResCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).1,
-          ((osResCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).2) ∨
-        x = (none, osSlowName c (lvs.getD j default),
-          ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).1,
-          ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).2)
-  | _, [], _, _, x, h => by simp [resFrames] at h
-  | lvl, lv :: rest, mats, k, x, h => by
-    rw [resFrames, List.mem_append] at h
-    rcases h with h | h
-    · unfold resFrames1 at h
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl | rfl
-      · exact Or.inr ⟨0, by simp, Or.inl (by simp [osResCallsL])⟩
-      · exact Or.inl rfl
-      · exact Or.inr ⟨0, by simp, Or.inr (by simp [osSlowCallsL])⟩
-    · rcases mem_resFrames c rts tch ich bd ls la (lvl + 1) rest _ _ x h with h | ⟨j, hj, h⟩
-      · exact Or.inl h
-      refine Or.inr ⟨j + 1, by simp; omega, ?_⟩
-      simp only [osResCallsL, osSlowCallsL, List.getD_cons_succ] at h ⊢
-      exact h
+inductive OsKidK where
+  | asg (i : ℕ)
+  | om (l : ℕ)
+  | spf (l : ℕ)
+  | lp (l : ℕ)
+  | izl (l : ℕ)
+  | lq (l : ℕ)
+  | otr (j : ℕ)
+  | ffm
+  | izb (l : ℕ)
+  | res (l : ℕ)
+  | izr (l : ℕ)
+  | slow (l : ℕ)
 
-/-- **The finish's frames**: `fold_final_msg`, `is_zero`'s, then non-final level `j`'s calls of
-`level_residual` and `level_residual_slow`. -/
-theorem mem_finFrames {σ : Val} {c : OsCfg} {x : Option V × FnId × List V × List V}
-    (h : x ∈ finFrames σ c) :
-    x = (none, foldFinalMsgName c.yrLog,
-        [.n osFmsg, .n (osTail c (osLevels c 0 c.levels (osHead c).2).2).2.2],
-        [.n (osTail c (osLevels c 0 c.levels (osHead c).2).2).2.1.k]) ∨ x.2.1 = fn_idx% «is_zero» ∨
-      ∃ j < (c.levels.take c.yrLevel).length, x = (none, osResidualName (osLvA c j),
-        ((osLrCalls c).getD j ([], [])).1, ((osLrCalls c).getD j ([], [])).2) ∨
-        x = (none, osSlowName c (osLvA c j), ((osSlowCalls c).getD j ([], [])).1,
-          ((osSlowCalls c).getD j ([], [])).2) := by
-  unfold finFrames at h
-  dsimp only at h
-  rw [osFinishA_callSF, List.mem_cons] at h
-  rcases h with rfl | h
-  · exact Or.inl rfl
-  dsimp only at h
-  rw [List.mem_append] at h
-  rcases h with h | h
-  · exact Or.inr (Or.inl (osBases_callSF σ c _ _ _ _ 0 _ _ x h))
-  · rcases mem_resFrames c _ _ _ _ _ _ 0 _ _ _ x h with h | ⟨j, hj, h⟩
-    · exact Or.inr (Or.inl h)
-    · refine Or.inr (Or.inr ⟨j, hj, ?_⟩)
-      have hj' : j < c.yrLevel := by simp at hj; omega
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hj', ↓reduceIte] at h
-      exact h
+/-- **The body's calls' kinds, in body order.** -/
+def osKidKs (c : OsCfg) : List OsKidK :=
+  [.asg 0, .asg 1] ++ (List.range c.levels.length).flatMap (fun l ↦
+      if l = c.yrLevel then [.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l]) ++
+    (List.range c.yrLog).map .otr ++ [.ffm] ++ (List.range c.yrLevel).map .izb ++
+    (List.range c.yrLevel).flatMap fun l ↦ [.res l, .izr l, .slow l]
 
-theorem tl_sub_body {c : OsCfg} {s : Stmt} (h : s ∈ osTlA c) : s ∈ osBodyPre c := by
-  unfold osBodyPre
-  exact List.mem_append_right _ h
+/-- The index of level `l`'s first call. -/
+def osLvIx (c : OsCfg) : ℕ → ℕ
+  | 0 => 2
+  | l + 1 => osLvIx c l + if l = c.yrLevel then 3 else 5
 
-/-- **The frames after the levels are placed.** -/
-theorem arm_rest_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
-    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout} {b0 : ℕ} {σ : Val}
-    (hall : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → ∃ σ',
-      Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b0 H.own Lin))) rd σ' (osBodyA c) ∧
-        CallAg (osBodyA c) σ' σ)
-    (hdo : ∀ s ∈ osBodyA c, DispOk σ s)
-    (hfl : ∀ s ∈ osBodyA c, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    (hB : (osBodyPre c).all bodyOkS = true)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
-    (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hyr : c.yrLevel < c.levels.length)
-    (hLv : ∀ l < c.levels.length, LvFacts c l)
-    (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
-      (L' : Layout), RegPtrs K.spec args (RegionL L') →
-      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
-      CompleteAtO fs cert κ f L' args (Returns rets) (Bd.map (· f)))
-    (hlr : ∀ j < c.yrLevel, osResidualName (osLvA c j) ∈ osCalleeNames c → LrAtOq fs cert κ (osResidualName (osLvA c j)) (osLvA c j).logCols (osLvA c j).folds
-      (osLvA c j).highBits (osLvA c j).queries (Bd.map (· (osResidualName (osLvA c j)))))
-    (hffm : (osKindOf (foldFinalMsgName c.yrLog)).isSome = true) (hsf : SlowFacts c)
-    (hls : ∀ j < c.yrLevel, osSlowName c (osLvA c j) ∈ osCalleeNames c →
-      LsAtO fs cert κ (osSlowName c (osLvA c j)) (osLvA c j).queries (osLvA c j).prefixLen c.yrLog
-        (osLvA c j).vanish (Bd.map (· (osSlowName c (osLvA c j)))))
-    {c' : Call}
-    (hc' : c' ∈ ((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
-      (finFrames σ c).map (Main.mkCall σ))
-    (hin : c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c'.taken = true) :
-    CompleteAtO fs cert κ c'.f (osLkA c b0 H.own Lin) (c'.args.map σ) (Returns (c'.rets.map σ))
-      (Bd.map (· c'.f)) := by
-  set Lk := osLkA c b0 H.own Lin with hLk
-  have hlen : H.own.length = (osSizesL c).length := H.own_len.length_eq
-  have hSL := osSizesL_length (c := c) hyr.le
-  have hnm : ∀ K, osKindOf c'.f = some K →
-      CompleteAtO fs cert κ c'.f Lk (c'.args.map σ) (Returns (c'.rets.map σ)) (Bd.map (· c'.f)) :=
-    fun K hK ↦ os_kid_namedO hall hdo hfl hex hin ht hK
-      (hnamed c'.f (osKids_names hdo c' hin) K hK · · Lk)
-  rcases List.mem_append.mp hc' with hc | hc
-  · obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ tl_sub_body hs) hc
-    exact hnm K hK
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc
-  rcases mem_finFrames hx with rfl | hiz | ⟨j, hj, rfl | rfl⟩
-  · obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hffm
-    exact hnm K hK
-  · exact hnm .iz (by rw [mkCall_f', hiz]; exact osKindOf_isZero)
-  rotate_left
-  · -- a slow call
-    have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-    have hjl : j < c.levels.length := by omega
-    obtain ⟨-, -, -, -, hlrv⟩ := hHV j hjl
-    obtain ⟨-, -, hsa, hsr⟩ := hlrv hjy
-    obtain ⟨-, -, -, hpo, hqS, hper, -⟩ := hLv j hjl
-    obtain ⟨hyl, hsl⟩ := hsf
-    obtain ⟨hfo, -, -⟩ := hsl j hjy
-    show CompleteAtO fs cert κ (osSlowName c (osLvA c j)) Lk
-      (((osSlowCalls c).getD j ([], [])).1.map σ) (Returns (((osSlowCalls c).getD j ([], [])).2.map σ))
-      (Bd.map (· (osSlowName c (osLvA c j))))
-    rw [hsa, hsr]
-    have h2 : 2 < (osSizesL c).length := by omega
-    have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
-    have htc : osIxTchA c < (osSizesL c).length := by unfold osIxTchA; omega
-    have hlen2 : (osOwnA H.own 2).length = c.nFolds := by
-      rw [osOwnA, forall₂_getD_len H.own_len h2]; rfl
-    have hlen9 : (osOwnA H.own osIxQposA).length = osPosTotal c := by
-      rw [osOwnA, forall₂_getD_len H.own_len h9]; rfl
-    have hlenT : (osOwnA H.own (osIxTchA c)).length = yrLogCap := by
-      rw [osOwnA, forall₂_getD_len H.own_len htc, osIxTchA,
-        show 13 + c.yrLevel = 12 + c.yrLevel + 1 by omega, osSizesL_hi hyr.le 1]
-      rfl
-    have hpos : ∀ i < (osLvA c j).queries, (osLvA c j).posOff + i < osPosTotal c :=
-      fun i hi ↦ posOff_add_lt hjl hpo (lt_of_lt_of_le hi hqS)
-    unfold osSlowRetA
-    refine hls j hjy (osKids_names hdo _ hin) Lk _ _ _ _ _ _ _ (zeroOf_01 _) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
-    · have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
-          addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
-        rw [osPtrA_mul, limb_ofK_addr, Nat.add_assoc]
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
-      rcases hq' with rfl | rfl | rfl <;> simp only at ht
-      · exact ⟨_, hptr osIxQposA _ t, regionL_lkA_buf hlen h9 (by decide)
-          (by rw [← osOwnA, hlen9]; exact hpos t ht)⟩
-      · exact ⟨_, hptr osIxFchA _ t, regionL_lkA_buf hlen h2 (by decide) (by rw [← osOwnA, hlen2]; omega)⟩
-      · exact ⟨_, limb_ofK_addr _ t, regionL_lkA_buf hlen htc (by simp only [osIxTchA, osIxQbpA]; omega)
-          (by rw [← osOwnA, hlenT]; omega)⟩
-    · have hM := osMemA_of_lk hlen hm
-      refine ⟨fun i hi ↦ ?_, fun t ht ↦ ?_, fun t ht ↦ ?_⟩
-      · exact osMemA_load_mul hM h9 (by decide) (by rw [hlen9]; exact hpos i hi)
-      · simp only [ht, ↓reduceIte]
-        exact osMemA_load_mul hM h2 (by decide) (by rw [hlen2]; omega)
-      · simp only [show ¬ ((osLvA c j).prefixLen + t < (osLvA c j).prefixLen) by omega, ↓reduceIte,
-          Nat.add_sub_cancel_left]
-        exact osMemA_load hM htc (by simp only [osIxTchA, osIxQbpA]; omega) (by rw [hlenT]; omega)
-  -- a residual dispatch
-  have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-  have hjl : j < c.levels.length := by omega
-  obtain ⟨-, -, -, -, hlrv⟩ := hHV j hjl
-  obtain ⟨ha, hr, -, -⟩ := hlrv hjy
-  obtain ⟨-, -, -, hpo, hqS, -, -, -, -, -, -, -, hcols, hfolds, -⟩ := hLv j hjl
-  have hE := hlr j hjy (osKids_names hdo _ hin)
-  show CompleteAtO fs cert κ (osResidualName (osLvA c j)) Lk
-    (((osLrCalls c).getD j ([], [])).1.map σ) (Returns (((osLrCalls c).getD j ([], [])).2.map σ))
-    (Bd.map (· (osResidualName (osLvA c j))))
-  rw [ha, hr]
-  have h6 : 6 < (osSizesL c).length := by omega
-  have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
-  have hbd : osIxBdA c < (osSizesL c).length := by unfold osIxBdA; omega
-  have hlen6 : (osOwnA H.own 6).length = c.levels.length * hsStride := by
-    rw [osOwnA, forall₂_getD_len H.own_len h6]; rfl
-  have hlen9 : (osOwnA H.own osIxQposA).length = osPosTotal c := by
-    rw [osOwnA, forall₂_getD_len H.own_len h9]; rfl
-  have hlenB : (osOwnA H.own (osIxBdA c)).length = c.levels.length * ligColsCap := by
-    rw [osOwnA, forall₂_getD_len H.own_len hbd, osIxBdA,
-      show 16 + c.yrLevel = 12 + c.yrLevel + 4 by omega, osSizesL_hi hyr.le 4]
-    rfl
-  have hstep : ∀ (w j' : ℕ), j' < c.levels.length → ∀ t < w, j' * w + t < c.levels.length * w :=
-    fun w j' hj' t ht ↦ by
-      have : (j' + 1) * w ≤ c.levels.length * w := Nat.mul_le_mul_right _ hj'
-      rw [Nat.add_mul, one_mul] at this; omega
-  have hpos : ∀ i < (osLvA c j).queries, (osLvA c j).posOff + i < osPosTotal c :=
-    fun i hi ↦ posOff_add_lt hjl hpo (lt_of_lt_of_le hi hqS)
-  refine hE Lk (osPtrA c b0 osIxQposA * gen ^ (osLvA c j).posOff)
-    (osPtrA c b0 (osIxBdA c) * gen ^ (j * ligColsCap)) (osPtrA c b0 osIxHsA * gen ^ (j * hsStride))
-    (H.D j).mu (fun s ↦ (osOwnA H.own (osIxBdA c)).getD (j * ligColsCap + s) 0)
-    (fun i ↦ (osOwnA H.own osIxQposA).getD ((osLvA c j).posOff + i) 0)
-    ((List.range (osLvA c j).folds).map fun i ↦ (osOwnA H.own osIxHsA).getD (j * hsStride + i) 0)
-    (by simp) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
-  · have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
-        addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
-      rw [osPtrA_mul, limb_ofK_addr, Nat.add_assoc]
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
-    rcases hq' with rfl | rfl | rfl
-    · exact ⟨_, hptr osIxQposA _ t, regionL_lkA_buf hlen h9 (by decide)
-        (by rw [← osOwnA, hlen9]; exact hpos t ht)⟩
-    · exact ⟨_, hptr (osIxBdA c) _ t, regionL_lkA_buf hlen hbd (by simp only [osIxBdA, osIxQbpA]; omega)
-        (by rw [← osOwnA, hlenB]; exact hstep _ _ hjl _ (lt_of_lt_of_le ht hcols))⟩
-    · exact ⟨_, hptr osIxHsA _ t, regionL_lkA_buf hlen h6 (by decide)
-        (by rw [← osOwnA, hlen6]; exact hstep _ _ hjl _ (lt_of_lt_of_le ht hfolds))⟩
-  · have hM := osMemA_of_lk hlen hm
-    refine ⟨fun i hi ↦ ?_, fun s hs ↦ ?_, fun t ht ↦ ?_⟩
-    · exact osMemA_load_mul hM h9 (by decide) (by rw [hlen9]; exact hpos i hi)
-    · exact osMemA_load_mul hM hbd (by simp only [osIxBdA, osIxQbpA]; omega)
-        (by rw [hlenB]; exact hstep _ _ hjl _ (lt_of_lt_of_le hs hcols))
-    · have hv : ((List.range (osLvA c j).folds).map fun i ↦
-          (osOwnA H.own osIxHsA).getD (j * hsStride + i) 0).getD t 0 =
-          (osOwnA H.own osIxHsA).getD (j * hsStride + t) 0 := by
-        rw [List.getD_eq_getElem _ _ (by simpa using ht)]
-        simp
-      rw [hv]
-      exact osMemA_load_mul hM h6 (by decide)
-        (by rw [hlen6]; exact hstep _ _ hjl _ (lt_of_lt_of_le (by simpa using ht) hfolds))
+/-- The index of level `l`'s `level_positions` call. -/
+def osLpIx (c : OsCfg) (l : ℕ) : ℕ := osLvIx c l + if l = c.yrLevel then 1 else 2
 
-/-- **The frames after the levels are placed within a bound by trees satisfying `armXT`.** -/
-theorem arm_rest_okT {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
-    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
-    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout} {b0 : ℕ} {σ : Val}
-    (hall : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → ∃ σ',
-      Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b0 H.own Lin))) rd σ' (osBodyA c) ∧
-        CallAg (osBodyA c) σ' σ)
-    (hdo : ∀ s ∈ osBodyA c, DispOk σ s)
-    (hfl : ∀ s ∈ osBodyA c, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    (hB : (osBodyPre c).all bodyOkS = true)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
-    (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hyr : c.yrLevel < c.levels.length)
-    (hLv : ∀ l < c.levels.length, LvFacts c l)
-    (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
-      (L' : Layout), RegPtrs K.spec args (RegionL L') →
-      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
-      CompleteAtO fs cert κ f L' args (Returns rets) (Bd.map (· f)))
-    (hnamedT : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
-      (L' : Layout), RegPtrs K.spec args (RegionL L') →
-      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
-      CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f))
-    (hlr : ∀ j < c.yrLevel, osResidualName (osLvA c j) ∈ osCalleeNames c → LrAtOq fs cert κ (osResidualName (osLvA c j)) (osLvA c j).logCols (osLvA c j).folds
-      (osLvA c j).highBits (osLvA c j).queries (Bd.map (· (osResidualName (osLvA c j)))))
-    (hffm : (osKindOf (foldFinalMsgName c.yrLog)).isSome = true) (hsf : SlowFacts c)
-    (hls : ∀ j < c.yrLevel, osSlowName c (osLvA c j) ∈ osCalleeNames c →
-      LsAtO fs cert κ (osSlowName c (osLvA c j)) (osLvA c j).queries (osLvA c j).prefixLen c.yrLog
-        (osLvA c j).vanish (Bd.map (· (osSlowName c (osLvA c j)))))
-    {Bk : FnId → ℕ} (hBk : Bk ∈ Bd) {c' : Call}
-    (hc' : c' ∈ ((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
-      (finFrames σ c).map (Main.mkCall σ))
-    (hin : c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c'.taken = true) :
-    CompleteAtDTBR fs cert κ c'.f (osLkA c b0 H.own Lin) (c'.args.map σ) (Returns (c'.rets.map σ)) armXT
-      (Bk c'.f) := by
-  have hO := arm_rest_ok H hall hdo hfl hB hex hHV hyr hLv hnamed hlr hffm hsf hls hc' hin ht
-  obtain rfl : Bd = some Bk := hBk
-  have hnm : ∀ K, osKindOf c'.f = some K → CompleteAtDTBR fs cert κ c'.f (osLkA c b0 H.own Lin) (c'.args.map σ)
-      (Returns (c'.rets.map σ)) armXT (Bk c'.f) :=
-    fun K hK ↦ os_kid_namedX hall hdo hfl hex hin ht hK (hnamedT Bk rfl c'.f (osKids_names hdo c' hin) K hK · · _)
-  rcases List.mem_append.mp hc' with hc | hc
-  · obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ tl_sub_body hs) hc
-    exact hnm K hK
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc
-  rcases mem_finFrames hx with rfl | hiz | ⟨j, hj, rfl | rfl⟩
-  · obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hffm
-    exact hnm K hK
-  · exact hnm .iz (by rw [mkCall_f', hiz]; exact osKindOf_isZero)
-  · have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-    have hjl : j < c.levels.length := by omega
-    refine hO.toB.toDTB.toR.monoN le_rfl fun _ _ hn _ ↦ armXT_of_not ?_
-    rw [hn]
-    show armExactS (osResidualName (osLvA c j)) = false
-    have h := armExactS_lr ((hLv j hjl).2.2.1 hjy).1
-    exact h
-  · have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-    refine hO.toB.toDTB.toR.monoN le_rfl fun _ _ hn _ ↦ armXT_of_not ?_
-    rw [hn]
-    show armExactS (osSlowName c (osLvA c j)) = false
-    exact (hsf.2 j hjy).2.1
+/-- The index of the first closing round's call. -/
+def osTlIx (c : OsCfg) : ℕ := osLvIx c c.levels.length
+
+/-- The index of the finish's first call, `fold_final_msg`'s. -/
+def osFnIx (c : OsCfg) : ℕ := osTlIx c + c.yrLog
+
+/-- **A call's index in body order.** -/
+def OsKidK.ix (c : OsCfg) : OsKidK → ℕ
+  | .asg i => i
+  | .om l => osLvIx c l
+  | .spf l => osLvIx c l + 1
+  | .lp l => osLpIx c l
+  | .izl l => osLvIx c l + 3
+  | .lq l => osLvIx c l + if l = c.yrLevel then 2 else 4
+  | .otr j => osTlIx c + j
+  | .ffm => osFnIx c
+  | .izb l => osFnIx c + 1 + l
+  | .res l => osFnIx c + 1 + c.yrLevel + 3 * l
+  | .izr l => osFnIx c + 1 + c.yrLevel + 3 * l + 1
+  | .slow l => osFnIx c + 1 + c.yrLevel + 3 * l + 2
+
+/-- Level `l`'s message's words: the final level's lane, a non-final level's two words and folds. -/
+def osOmN (c : OsCfg) (l : ℕ) : ℕ :=
+  if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 2 + (osLvA c l).folds
+
+/-- A call's callee. -/
+def OsKidK.f (c : OsCfg) : OsKidK → FnId
+  | .asg _ => fn_idx% «assert_small_g_power»
+  | .om l => omName (osOmN c l, 1)
+  | .spf l => spfName (osLvA c l).logCols
+  | .lp l => osPositionsName (osLvA c l)
+  | .izl _ | .izb _ | .izr _ => fn_idx% «is_zero»
+  | .lq l => osQueriesName c l (osLvA c l)
+  | .otr _ => fn_idx% «opening_tail_round»
+  | .ffm => foldFinalMsgName c.yrLog
+  | .res l => osResidualName (osLvA c l)
+  | .slow l => osSlowName c (osLvA c l)
+
+/-- A call's selector count (a dispatch's selector leads its values) and argument count. -/
+def OsKidK.sig : OsKidK → ℕ × ℕ
+  | .asg _ => (0, 2)
+  | .om _ | .spf _ => (0, 3)
+  | .lp _ => (1, 5)
+  | .izl _ | .izb _ | .izr _ => (0, 1)
+  | .lq _ => (1, 6)
+  | .otr _ => (0, 4)
+  | .ffm => (0, 2)
+  | .res _ => (0, 6)
+  | .slow _ => (0, 7)
+
+/-- The first value of the run a Fiat-Shamir callee returns. -/
+def OsKidK.runR (c : OsCfg) : OsKidK → ℕ
+  | .om l => omRunP (osOmN c l) - 15
+  | .spf l => 13 * ((osLvA c l).logCols - 1)
+  | .otr _ => 20
+  | _ => 0
+
+/-- The run a Fiat-Shamir callee placed at `p` returns. -/
+def OsKidK.runAt (cert : FnId → V → ℕ) (c : OsCfg) (K : OsKidK) (p : ℕ) : ℕ := p + cert (K.f c) (.n (K.runR c))
+
+/-- **The callees' returned pointers, the callees at the frame pointers `fps`**: `opening_message`'s,
+`squeeze_point_from`'s and the closing rounds' runs, `level_positions`' last row. -/
+def osPkOf (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp : ℕ) (fps : List ℕ) : OsKidPtrs where
+  mid l := (ofK (addressOfIndex ((OsKidK.om l).runAt cert c (fps.getD (osLvIx c l) 0))),
+    ofK (addressOfIndex ((OsKidK.spf l).runAt cert c (fps.getD (osLvIx c l + 1) 0))),
+    lpLast fs cert (osPositionsName (osLvA c l)) (lpLoopA c l) (osLvA c l).squeezes (osLvA c l).depth
+      (osLvA c l).capDepth (fps.getD (osLpIx c l) 0) (ofK (addressOfIndex (osFrI cert c f fp (2 * l + 1)))))
+  fin := (ofK (addressOfIndex ((OsKidK.om c.yrLevel).runAt cert c (fps.getD (osLvIx c c.yrLevel) 0))),
+    lpLast fs cert (osPositionsName (osLvA c c.yrLevel)) (lpLoopA c c.yrLevel) (osLvA c c.yrLevel).squeezes
+      (osLvA c c.yrLevel).depth (osLvA c c.yrLevel).capDepth (fps.getD (osLpIx c c.yrLevel) 0)
+      (ofK (addressOfIndex ((OsKidK.om c.yrLevel).runAt cert c (fps.getD (osLvIx c c.yrLevel) 0)))))
+  ts := (List.range c.yrLog).map fun j ↦
+    ofK (addressOfIndex ((OsKidK.otr j).runAt cert c (fps.getD (osTlIx c + j) 0)))
+
+/-- The cells of the queries' buffer, the windows' pointers of the levels' `level_positions` at `fps` written
+`qWins` past the positions. -/
+def osOwnQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (own : List (List E)) (fps : List ℕ) : List E :=
+  (own.getD osIxQposA []).take qWins ++ qbpA c (fun l ↦ winPtrsA fs cert c l (fps.getD (osLpIx c l) 0)) ++
+    (own.getD osIxQposA []).drop (qWins + (qbpA c fun l ↦ winPtrsA fs cert c l (fps.getD (osLpIx c l) 0)).length)
+
+/-- The frame pointers of the calls before call `k` from `pre`, then call `k`'s own, `p`. -/
+def fixK (k : ℕ) (pre : List ℕ) (p : ℕ) : List ℕ := (List.range k).map (pre.getD · 0) ++ [p]
+
+/-- Level `l`'s calls' values (`osCVA`'s level part). -/
+def osLvCV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z : ℕ) (Sp : OsSpD)
+    (l : ℕ) : List (List E) :=
+  if l = c.yrLevel then
+    cvFin c (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
+      (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxCoefsA) (osPtrA c b osIxQposA) tabs (gen ^ z)
+  else
+    cvMid l (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osMidWA c b own Sp l)
+      (args.getD 0 0) (osPtrA c b 7) (osPtrA c b osIxCoefsA) (osPtrA c b osIxHsA)
+      (osPtrA c b osIxQposA) tabs (gen ^ z)
+
+/-- The closing rounds' calls' values (`osCVA`'s). -/
+def osTlCV (c : OsCfg) (cur tabs : E) (Sp : OsSpD) (tcl : E) : List (List E) :=
+  tailCV tabs Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
+    (cur * gen ^ osCurOffA c c.levels.length) Sp.ts
+
+/-- **A call's values** (its selector, arguments and returns), `osCVA`'s entry of its kind. -/
+def osKV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z e1 e2 : ℕ) (Sp : OsSpD)
+    (tcl res : E) : OsKidK → List E
+  | .asg i => [gen ^ (if i = 0 then e1 else e2), args.getD 8 0]
+  | .om l => (osLvCV c args b cur tabs own z Sp l).getD 0 []
+  | .spf l => (osLvCV c args b cur tabs own z Sp l).getD 1 []
+  | .lp l => (osLvCV c args b cur tabs own z Sp l).getD (if l = c.yrLevel then 1 else 2) []
+  | .izl l => (osLvCV c args b cur tabs own z Sp l).getD 3 []
+  | .lq l => (osLvCV c args b cur tabs own z Sp l).getD (if l = c.yrLevel then 2 else 4) []
+  | .otr j => (osTlCV c cur tabs Sp tcl).getD j []
+  | .ffm => (osFinCVA c b own (osLvDA c Sp) res).getD 0 []
+  | .izb l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + l) []
+  | .res l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + c.yrLevel + 3 * l) []
+  | .izr l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + c.yrLevel + 3 * l + 1) []
+  | .slow l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + c.yrLevel + 3 * l + 2) []
+
+section Kids
+
+variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
+
+/-- A call's values at the pointers of the callees at `fps`. -/
+def osKVAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1)
+    (name : FnId) (fp : ℕ) (fps : List ℕ) (K : OsKidK) : List E :=
+  osKV c args (fp + fs name) cur tabs H.own H.z H.e1 H.e2
+    (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) H.tcl res K
+
+/-- The runs a call placed at `p` returns: a Fiat-Shamir callee's state run, `level_positions`' decoders' and loop's
+runs. -/
+def OsKidK.lout (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) :
+    OsKidK → ℕ → Layout
+  | .om l, p => [((OsKidK.om l).runAt cert c p, cellsList (osMsgOutA c H.Sp l))]
+  | .spf l, p => [((OsKidK.spf l).runAt cert c p,
+      cellsList ((⟨osMsgOutA c H.Sp l, []⟩ : Fs).squeezeN ((osLvA c l).logCols - 1)).2.state)]
+  | .lp l, p => runsS fs cert c (osLvDA c H.Sp) l p
+  | .otr j, p => [((OsKidK.otr j).runAt cert c p, cellsList (osTailStA c H.Sp (j + 1)))]
+  | _, _ => []
+
+/-- A call's demand placed at `p`: `level_positions`' windows' pointers in the queries' cells. -/
+def OsKidK.dem (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 : ℕ) : OsKidK → ℕ → Layout
+  | .lp l, p => winW fs cert c b0 l p
+  | _, _ => []
+
+/-- The runs and demands of the calls before call `k`, the calls at `ps`. -/
+def osPrevL (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (b0 : ℕ)
+    (ps : List ℕ) (k : ℕ) : Layout :=
+  (List.range k).flatMap fun j ↦
+    ((osKidKs c).getD j (.asg 0)).lout fs cert H (ps.getD j 0) ++
+      ((osKidKs c).getD j (.asg 0)).dem fs cert c b0 (ps.getD j 0)
+
+/-- **A call of kind `K` with its demand at the arm's frame pointer `fp`**: its values read off `osKV` at the pointers
+of the calls before it (and, for its returns, its own), its words the caller's (`osLkA`), the body's frame runs and
+the earlier calls' runs and demands, its runs `K.lout` and its demand `K.dem`. -/
+def osKidD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1)
+    (name : FnId) (Lin : Layout) (fp : ℕ) (K : OsKidK) : KidDem where
+  f := K.f c
+  taken := true
+  args pre := ((osKVAt fs cert H name fp (fixK (K.ix c) pre 0) K).drop K.sig.1).take K.sig.2
+  Lin qs := osLkA c (fp + fs name) H.own Lin ++ osFrL cert c name H.Sp fp ++
+    osPrevL fs cert H (fp + fs name) qs.dropLast (K.ix c)
+  Out qs rets Lout Ldem :=
+    rets = (osKVAt fs cert H name fp (fixK (K.ix c) qs.dropLast (qs.getLastD 0)) K).drop (K.sig.1 + K.sig.2) ∧
+      Lout = K.lout fs cert H (qs.getLastD 0) ∧ Ldem = K.dem fs cert c (fp + fs name) (qs.getLastD 0)
+
+/-- **The arm's callees with demands at the frame pointer `fp`**, in body order. -/
+def osKidDs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1)
+    (name : FnId) (Lin : Layout) (fp : ℕ) : List KidDem :=
+  (osKidKs c).map (osKidD fs cert H name Lin fp)
+
+/-- A call's trees' predicate (`armTsR`'s, the levels' `level_queries` popping their honest entries). -/
+def OsKidK.T (fs : FnId → ℕ) (Bk : FnId → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) :
+    OsKidK → Reader → Tree → Prop
+  | .om l | .spf l | .lp l => lvTB fs (some Bk) (fun _ ↦ armXT) l
+  | .izl l | .lq l => lvTB fs (some Bk)
+      (fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t) l
+  | _ => bdT fs (some Bk) armXT
+
+/-- The callees' trees' predicates. -/
+def osKidTs (fs : FnId → ℕ) (Bk : FnId → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) :
+    List (Reader → Tree → Prop) :=
+  (osKidKs c).map (OsKidK.T fs Bk H)
+
+/-- The callees' bounds: a callee's frame or its name's bound. -/
+def osKidBs (fs : FnId → ℕ) (c : OsCfg) (Bk : FnId → ℕ) : List ℕ :=
+  (osKidKs c).map fun K ↦ max (fs (K.f c)) (Bk (K.f c))
+
+/-- **A call of kind `K` is complete with its demand** after every prefix of frame pointers, within its bound, by a
+tree of its predicate. -/
+def KidOk (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bk : FnId → ℕ)
+    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (name : FnId) (Lin : Layout) (fp : ℕ) (K : OsKidK) :
+    Prop :=
+  ∀ ps, CompleteAtDem fs cert κ (K.f c) (fun p ↦ (osKidD fs cert H name Lin fp K).Lin (ps ++ [p]))
+    ((osKidD fs cert H name Lin fp K).args ps) (fun p ↦ (osKidD fs cert H name Lin fp K).Out (ps ++ [p]))
+    (K.T fs Bk H) (max (fs (K.f c)) (Bk (K.f c)))
+
+end Kids
+
+/-! ## The calls' indices -/
+
+theorem osLvIx_ge (c : OsCfg) : ∀ l, 2 ≤ osLvIx c l
+  | 0 => le_rfl
+  | l + 1 => by
+    have := osLvIx_ge c l
+    simp only [osLvIx]
+    split <;> omega
+
+theorem osKidKs_lv_ix (c : OsCfg) : ∀ n, ((List.range n).flatMap (fun l ↦
+      if l = c.yrLevel then [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l])).map
+      (OsKidK.ix c) = List.range' 2 (osLvIx c n - 2)
+  | 0 => rfl
+  | n + 1 => by
+    have h2 := osLvIx_ge c n
+    obtain ⟨a, ha⟩ : ∃ a, osLvIx c n = 2 + a := ⟨osLvIx c n - 2, by omega⟩
+    rw [List.range_succ, List.flatMap_append, List.map_append, osKidKs_lv_ix c n, ha, Nat.add_sub_cancel_left]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    by_cases hn : n = c.yrLevel
+    · have e1 : osLvIx c (n + 1) - 2 = a + 3 := by simp only [osLvIx, ite_eq_left hn]; omega
+      simp only [ite_eq_left hn, List.map_cons, List.map_nil, OsKidK.ix, osLpIx, ha, e1]
+      rw [← List.range'_append_1 (s := 2) (m := a) (n := 3)]
+      simp [List.range'_succ, Nat.add_assoc]
+    · have e1 : osLvIx c (n + 1) - 2 = a + 5 := by simp only [osLvIx, ite_eq_right hn]; omega
+      simp only [ite_eq_right hn, List.map_cons, List.map_nil, OsKidK.ix, osLpIx, ha, e1]
+      rw [← List.range'_append_1 (s := 2) (m := a) (n := 5)]
+      simp [List.range'_succ, Nat.add_assoc]
+
+theorem osKidKs_res_ix (c : OsCfg) : ∀ k, ((List.range k).flatMap fun l ↦ [OsKidK.res l, .izr l, .slow l]).map
+    (OsKidK.ix c) = List.range' (osFnIx c + 1 + c.yrLevel) (3 * k)
+  | 0 => rfl
+  | k + 1 => by
+    rw [List.range_succ, List.flatMap_append, List.map_append, osKidKs_res_ix c k]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.map_cons, List.map_nil, OsKidK.ix]
+    rw [show 3 * (k + 1) = 3 * k + 3 by ring, ← List.range'_append_1]
+    simp [List.range'_succ, Nat.add_assoc]
+
+private theorem range'_app {s m t n : ℕ} (h : t = s + m) :
+    List.range' s m ++ List.range' t n = List.range' s (m + n) := by
+  subst h; exact List.range'_append_1
+
+/-- **The calls' kinds' indices are their positions.** -/
+theorem osKidKs_ix (c : OsCfg) : (osKidKs c).map (OsKidK.ix c) = List.range (osKidKs c).length := by
+  have h2 := osLvIx_ge c c.levels.length
+  obtain ⟨X, hX⟩ : ∃ X, osLvIx c c.levels.length = X := ⟨_, rfl⟩
+  have hT : osTlIx c = X := hX
+  have hF : osFnIx c = X + c.yrLog := by rw [osFnIx, hT]
+  have hTl : (List.range c.yrLog).map (fun j ↦ OsKidK.ix c (.otr j)) = List.range' X c.yrLog := by
+    rw [List.range'_eq_map_range]; simp [OsKidK.ix, hT]
+  have hB : (List.range c.yrLevel).map (fun l ↦ OsKidK.ix c (.izb l)) =
+      List.range' (X + c.yrLog + 1) c.yrLevel := by
+    rw [List.range'_eq_map_range]; simp [OsKidK.ix, hF, Nat.add_assoc]
+  have e : (osKidKs c).map (OsKidK.ix c) =
+      List.range' 0 (2 + (X - 2) + c.yrLog + 1 + c.yrLevel + 3 * c.yrLevel) := by
+    simp only [osKidKs, List.map_append, List.map_map, Function.comp_def, osKidKs_lv_ix, osKidKs_res_ix, hTl, hB,
+      hF, hX, List.map_cons, List.map_nil]
+    simp only [OsKidK.ix, hF]
+    rw [show [0, 1] = List.range' 0 2 from rfl, show [X + c.yrLog] = List.range' (X + c.yrLog) 1 from rfl,
+      range'_app (s := 0) (m := 2) (t := 2) rfl,
+      range'_app (s := 0) (m := 2 + (X - 2)) (t := X) (by omega),
+      range'_app (s := 0) (m := 2 + (X - 2) + c.yrLog) (t := X + c.yrLog) (by omega),
+      range'_app (s := 0) (m := 2 + (X - 2) + c.yrLog + 1) (t := X + c.yrLog + 1) (by omega),
+      range'_app (s := 0) (m := 2 + (X - 2) + c.yrLog + 1 + c.yrLevel) (t := X + c.yrLog + 1 + c.yrLevel)
+        (by omega)]
+  rw [e]
+  have hl := congrArg List.length e
+  rw [List.length_map, List.length_range'] at hl
+  rw [hl, List.range_eq_range']
+
+/-- A call of the body's kinds sits at its index. -/
+theorem osKidKs_getD_ix {c : OsCfg} {K : OsKidK} (hK : K ∈ osKidKs c) :
+    K.ix c < (osKidKs c).length ∧ (osKidKs c).getD (K.ix c) (.asg 0) = K := by
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hK
+  have e := congrArg (·[j]?) (osKidKs_ix c)
+  simp only [List.getElem?_map, List.getElem?_range hj, List.getElem?_eq_getElem hj, Option.map_some,
+    Option.some.injEq] at e
+  rw [e]
+  exact ⟨hj, by rw [List.getD_eq_getElem _ _ hj]⟩
+
+/-- **Callees with demands, each of its own predicate and bound, from each one's completeness.** -/
+theorem kidsDemT_map {α : Type} {κ : ℕ} (D : α → KidDem) (T : α → Reader → Tree → Prop) (B : α → ℕ) :
+    ∀ Ks : List α, (∀ K ∈ Ks, (D K).taken = true → ∀ ps, CompleteAtDem fs cert κ (D K).f
+      (fun p ↦ (D K).Lin (ps ++ [p])) ((D K).args ps) (fun p ↦ (D K).Out (ps ++ [p])) (T K) (B K)) →
+      KidsDemT fs cert κ (Ks.map D) (Ks.map T) (Ks.map B)
+  | [], _ => trivial
+  | K :: Ks, h => ⟨h K List.mem_cons_self, kidsDemT_map D T B Ks fun K' hK' ↦ h K' (List.mem_cons_of_mem _ hK')⟩
+
+/-! ## Completeness with demands, helpers -/
+
+/-- **`CompleteAtDem` at a larger bound, by a tree of a weaker predicate** knowing the tree's name, validity and
+buffers. -/
+theorem CompleteAtDem.monoV {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
+    {Out : ℕ → List E → Layout → Layout → Prop} {T T' : Reader → Tree → Prop} {B B' : ℕ}
+    (h : CompleteAtDem fs cert κ f Lin args Out T B) (hB : B ≤ B')
+    (hT : ∀ rd t rets, t.name = f → t.Valid coreProgram rd args rets → t.BufsOk coreProgram → T rd t → T' rd t) :
+    CompleteAtDem fs cert κ f Lin args Out T' B' := fun fp ↦
+  let ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, Ldem, hn.trans hB, ho, hw, hd, fun rd hl hm ↦
+    let ⟨t, ht, hTt⟩ := hr rd hl hm
+    ⟨t, ht, hT rd t rets ht.1 ht.2.1 ht.2.2.1 hTt⟩⟩
+
+/-- `CompleteAtDem` with its results described otherwise. -/
+theorem CompleteAtDem.out {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
+    {Out Out' : ℕ → List E → Layout → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
+    (h : CompleteAtDem fs cert κ f Lin args Out T B) (hO : ∀ fp rets Lout Ldem, Out fp rets Lout Ldem →
+      Out' fp rets Lout Ldem) :
+    CompleteAtDem fs cert κ f Lin args Out' T B := fun fp ↦
+  let ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, Ldem, hn, hO fp rets Lout Ldem ho, hw, hd, hr⟩
+
+private theorem regionL_or_nil' (L : Layout) : (fun i ↦ RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
+  funext i
+  simp [RegionL]
+
+/-- **A callee returning no buffer, complete at every caller's words `Lin p`, is complete with no demand.** -/
+theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
+    {T : Reader → Tree → Prop} {B : ℕ} (h : ∀ p, CompleteAtDTBR fs cert κ f (Lin p) args (Returns rets) T B) :
+    CompleteAtDem fs cert κ f Lin args (fun _ r Lo Ld ↦ r = rets ∧ Lo = [] ∧ Ld = []) T B := fun fp ↦
+  let ⟨n, Lown, rets', Lout, hn, ⟨hr, hlo⟩, hw, hd, hR⟩ := h fp fp
+  ⟨n, Lown, rets', Lout, [], hn, ⟨hr, hlo, rfl⟩, hw, hd, fun rd hlw hm ↦ by
+    have := hR rd hlw (by simpa using hm)
+    rwa [regionL_or_nil']⟩
+
+/-- **Every arm's final level is its last.** -/
+theorem arm_yr : ∀ m < 11, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).levels.length := by
+  intro m hm ri
+  rw [osCfgR_levels_length]
+  change (osCfg m).yrLevel + 1 = osNLevels m
+  revert m
+  decide +kernel
+
+/-! ## A call's words and results -/
+
+section KidD
+
+variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
+
+/-- A call's words after the frame pointers `ps`: the caller's, the frame runs, the earlier calls' runs and demands. -/
+theorem osKidD_Lin (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (name : FnId) (Lin : Layout) (fp : ℕ)
+    (K : OsKidK) (ps : List ℕ) (p : ℕ) :
+    (osKidD fs cert H name Lin fp K).Lin (ps ++ [p]) =
+      osLkA c (fp + fs name) H.own Lin ++ osFrL cert c name H.Sp fp ++ osPrevL fs cert H (fp + fs name) ps (K.ix c) := by
+  simp [osKidD]
+
+/-- A call's results placed at `p` after the frame pointers `ps`. -/
+theorem osKidD_Out (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (name : FnId) (Lin : Layout) (fp : ℕ)
+    (K : OsKidK) (ps : List ℕ) (p : ℕ) (rets : List E) (Lout Ldem : Layout) :
+    (osKidD fs cert H name Lin fp K).Out (ps ++ [p]) rets Lout Ldem ↔
+      rets = (osKVAt fs cert H name fp (fixK (K.ix c) ps p) K).drop (K.sig.1 + K.sig.2) ∧
+        Lout = K.lout fs cert H p ∧ Ldem = K.dem fs cert c (fp + fs name) p := by
+  simp [osKidD]
+
+/-- A call's arguments after the frame pointers `ps`. -/
+theorem osKidD_args (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (name : FnId) (Lin : Layout) (fp : ℕ)
+    (K : OsKidK) (ps : List ℕ) :
+    (osKidD fs cert H name Lin fp K).args ps = ((osKVAt fs cert H name fp (fixK (K.ix c) ps 0) K).drop K.sig.1).take
+      K.sig.2 := rfl
+
+/-- The frame pointers of the calls before call `k`, then its own: before `k`, `ps`'s. -/
+theorem fixK_getD {k : ℕ} {ps : List ℕ} {p j : ℕ} (hj : j < k) : (fixK k ps p).getD j 0 = ps.getD j 0 := by
+  unfold fixK
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hj)]
+  simp [hj, List.getD_eq_getElem?_getD]
+
+theorem fixK_getD_self {k : ℕ} {ps : List ℕ} {p : ℕ} : (fixK k ps p).getD k 0 = p := by
+  simp [fixK, List.getD_eq_getElem?_getD]
+
+end KidD
+
+/-! ## A valuation on the rate -/
+
+/-- The valuation on the rate's selector `g^ri`. -/
+def σRate (ri : ℕ) : Val := fun _ ↦ ofK (addressOfIndex ri)
+
+/-- At the rate's selector, every dispatch of an arm enters an arm of its own. -/
+theorem dispOk_rate {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
+    ∀ s ∈ osBodyA (osCfgR m ri), DispOk (σRate ri) s := by
+  obtain ⟨hBall, -⟩ := armBody_ok ri hm
+  intro s hs
+  match s, hs with
+  | .dispatch x fs' a r, hs =>
+    have hb' : bodyOkS (.dispatch x fs' a r) = true := by
+      simpa [isLrCall] using List.all_eq_true.mp hBall _ hs
+    obtain ⟨hx, hl4⟩ := bodyOkS_dispatch hb'
+    subst hx
+    exact ⟨ri, by omega, by omega, rfl⟩
+  | .atom _, _ => trivial
+  | .call .., _ => trivial
+  | .callIf .., _ => trivial
+  | .ite .., _ => trivial
+  | .match_ .., _ => trivial
+  | .ret _, _ => trivial
+
+/-! ## The arm's hypotheses -/
+
+/-- **What the arm's lift takes of its callees and its caller**: the arm's shape, the frames' runs fitting their
+frames, the named callees' placed statements and bounds, the helpers' (`LpAtOE`, `LqAtOP`, `LrAtOq`, `LsAtO`), the
+exponent table's pointer, the caller's words holding the cursor's words, the window table, the sponge's parameter and
+the split tables. -/
+structure ArmKidHyps (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bk : FnId → ℕ) (m ri : ℕ) {args : List E}
+    {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
+    (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (sqE etabs : ℕ) : Prop where
+  hm : m < 11
+  hri : ri < 4
+  hκ : 11 ≤ κ
+  hrf : Lift.RunsFit fs cert
+  htl : ∀ f, fs (tailKey f) ≤ fs f
+  hasg : fn_idx% «assert_small_g_power» ∈ osCalleeNames (osCfgR m ri) →
+    TotalLe coreProgram fs fn_idx% «assert_small_g_power» (fun _ ↦ Bk fn_idx% «assert_small_g_power»)
+  hnamedT : ∀ f ∈ osCalleeNames (osCfgR m ri), ∀ K, osKindOf f = some K → K.leaf = true →
+    ∀ (args rets : List E) (L' : Layout), RegPtrs K.spec args (RegionL L') →
+    (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
+    CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f)
+  hnamedB : ∀ f ∈ osCalleeNames (osCfgR m ri), (osKindOf f).isSome = true →
+    TotalLe coreProgram fs f (fun _ ↦ Bk f)
+  hlp : ∀ l < (osCfgR m ri).levels.length, osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) →
+    LpAtOE fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
+    (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
+    (osLvA (osCfgR m ri) l).capDepth (some (Bk (osPositionsName (osLvA (osCfgR m ri) l))))
+  hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
+    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
+    e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
+    e.2.2.2.2.2.2.2.2.2.2 (some (Bk e.1))
+  hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
+    LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
+    (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
+    (osLvA (osCfgR m ri) j).queries (some (Bk (osResidualName (osLvA (osCfgR m ri) j))))
+  hls : ∀ j < (osCfgR m ri).yrLevel,
+    osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
+    LsAtO fs cert κ (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) (osLvA (osCfgR m ri) j).queries
+      (osLvA (osCfgR m ri) j).prefixLen (osCfgR m ri).yrLog (osLvA (osCfgR m ri) j).vanish
+      (some (Bk (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j))))
+  hsq : args.getD 8 0 = ofK (addressOfIndex sqE)
+  hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ PtrAt rd H.Sp.fs0 H.Sp.S0
+  hTabs : SplitAt κ Lin tabs etabs
+  hLsq : ∀ rd, MemL rd Lin → MemL rd (log2Lin sqE)
+  hRsq : ∀ i, RegionL (log2Lin sqE) i → RegionL Lin i
+
+/-! ## The queries' cells -/
+
+/-- The queries' cells of the honest data: the positions, then `qFold` more. -/
+theorem osOwnQ_lenW {m ri : ℕ} (hm : m < 11) {own : List (List E)}
+    (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) :
+    (own.getD osIxQposA []).length = osPosTotal (osCfgR m ri) + qFold := by
+  have hyr := (armBody_ok ri hm).2.2.2.2
+  have hSL := osSizesL_length (c := osCfgR m ri) hyr.le
+  rw [forall₂_getD_len hown (by simp only [osIxQposA]; omega)]
+  rfl
+
+/-- The queries' cells: as many as the honest data's. -/
+theorem osOwnQ_length {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
+    (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
+    (osOwnQ fs cert (osCfgR m ri) own fps).length = (own.getD osIxQposA []).length := by
+  have hW := osOwnQ_lenW hm hown
+  have hP := armPos_ok m hm ri hri
+  have hF : qWins ≤ qFold := by decide
+  simp only [osOwnQ, List.length_append, List.length_take, List.length_drop, qbpA_length]
+  omega
+
+/-- The queries' cells: the honest data's before the windows' pointers. -/
+theorem osOwnQ_take {m ri : ℕ} (hm : m < 11) (_hri : ri < 4) {own : List (List E)}
+    (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
+    (osOwnQ fs cert (osCfgR m ri) own fps).take qWins = (own.getD osIxQposA []).take qWins := by
+  have hW := osOwnQ_lenW hm hown
+  have hF : qWins ≤ qFold := by decide
+  rw [osOwnQ, List.append_assoc, List.take_left' (by rw [List.length_take]; omega)]
+
+/-- The queries' cells: the honest data's from the marks on. -/
+theorem osOwnQ_drop {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
+    (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
+    (osOwnQ fs cert (osCfgR m ri) own fps).drop qMark = (own.getD osIxQposA []).drop qMark := by
+  have hW := osOwnQ_lenW hm hown
+  have hP := armPos_ok m hm ri hri
+  have hF : qWins ≤ qFold := by decide
+  have hM : qWins + qWins ≤ qMark := by decide
+  have hl : ((own.getD osIxQposA []).take qWins ++
+      qbpA (osCfgR m ri) (fun l ↦ winPtrsA fs cert (osCfgR m ri) l (fps.getD (osLpIx (osCfgR m ri) l) 0))).length =
+      qWins + osPosTotal (osCfgR m ri) := by
+    simp only [List.length_append, List.length_take, qbpA_length]
+    omega
+  rw [osOwnQ, List.drop_append, List.drop_eq_nil_of_le (by rw [hl]; omega), List.nil_append,
+    List.drop_drop, hl, qbpA_length]
+  congr 1
+  omega
 
 end
 end LeanVM.Guest.Functions.Arm

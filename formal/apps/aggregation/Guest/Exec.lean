@@ -8,8 +8,13 @@
 module
 
 public import Guest.ExecCore
-public import Guest.Bytecode
+import Guest.Bytecode
 public import Guest.Logic
+public import Guest.Statement.LeanVmGuest
+public import Guest.Data.Functions
+import Isa.Semantics.Lemmas
+import Isa.Parameters.Generator
+import Common.Field
 
 namespace LeanVM.Guest.Exec
 

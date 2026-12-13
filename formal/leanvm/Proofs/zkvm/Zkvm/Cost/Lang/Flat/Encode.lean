@@ -4,6 +4,7 @@ public import Security.Snark
 public import Security.LeanVm
 public import Theory.Zkvm.CompletenessChoice
 import Zkvm.Facts.Encode
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The flat encoders of an execution and of a proof
@@ -12,7 +13,7 @@ The statement's encodings (`CostMachine.Encode`, `Security/CostMachine.lean`,
 `Security/Snark.lean`) written as plain loops for `ram_compile`: each type's encoder takes
 the list that follows its numbers (`tail`) and conses onto it, so every number is consed once; a
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
-from index `i` on, by recursion on `n - i`; no type class.
+from index `i` on, by recursion on `n - i`; a vector of bytes its list's; no type class.
 
 `flatExecution t = Cost.Machine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
 limbs, the steps. A decoding's encoders are `Guest/Cost/Lang/Flat/Encode.lean`'s.
@@ -29,19 +30,19 @@ open LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM.CostMachine Com
 /-! ## Loops over `Fin n` -/
 
 /-- The flattening of the values `F i, …, F (n - 1)`, then `tail`, given its step. -/
-theorem finLoop_eq {n : ℕ} (F : Fin n → List ℕ) (tail : List ℕ) (G : ℕ → List ℕ)
+theorem finLoop_eq {β : Type} {n : ℕ} (F : Fin n → List β) (tail : List β) (G : ℕ → List β)
     (hG : ∀ i, G i = if h : i < n then F ⟨i, h⟩ ++ G (i + 1) else tail) :
     ∀ i, G i = ((List.ofFn F).drop i).flatten ++ tail := by
   intro i
   induction h : n - i generalizing i with
   | zero =>
-    rw [hG, dite_eq_right_of_eq_false (by simp only [eq_iff_iff, iff_false, not_lt]; omega),
+    rw [hG, dite_eq_right_of_eq_false (by simp only [eq_iff_iff, iff_false, Nat.not_lt]; omega),
       List.drop_of_length_le (by simp only [List.length_ofFn]; omega)]
     rfl
   | succ k ih =>
     have hi : i < n := by omega
     rw [hG, dite_eq_left_of_eq_true (eq_true hi), ih (i + 1) (by omega)]
-    conv_rhs => rw [List.drop_eq_getElem_cons (by simp only [List.length_ofFn]; exact hi)]
+    conv => rhs; rw [List.drop_eq_getElem_cons (by simp only [List.length_ofFn]; exact hi)]
     simp
 
 /-- A function of `Fin n` is its values' encodings, flattened. -/
@@ -74,16 +75,6 @@ def flatE (x : E) (tail : List ℕ) : List ℕ :=
   (x.limb 0).lane.toNat :: (x.limb 1).lane.toNat :: tail
 
 theorem flatE_eq (x : E) (tail : List ℕ) : flatE x tail = encode x ++ tail := rfl
-
-/-- Bit vectors `f i, …, f (n - 1)`, then `tail`. -/
-def flatBitsFrom {w n : ℕ} (f : Fin n → BitVec w) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < n then (f ⟨i, h⟩).toNat :: flatBitsFrom f (i + 1) tail else tail
-termination_by n - i
-
-theorem flatBits_eq {w n : ℕ} (f : Fin n → BitVec w) (tail : List ℕ) :
-    flatBitsFrom f 0 tail = encode f ++ tail := by
-  rw [finLoop_eq (fun i ↦ encode (f i)) tail (flatBitsFrom f · tail)
-    (fun i ↦ by rw [flatBitsFrom]; rfl) 0, List.drop_zero, encode_fin]
 
 /-- Words `f i, …, f (n - 1)` of a memory, then `tail`. -/
 def flatMemoryFrom {n : ℕ} (f : Fin n → E) (i : ℕ) (tail : List ℕ) : List ℕ :=
@@ -126,25 +117,6 @@ theorem flatEs_eq (l : List E) (tail : List ℕ) :
     l.length :: flatEs l tail = encode l ++ tail :=
   listLoop_eq flatEs flatE flatE_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- Words of `K`, then `tail`. -/
-def flatKs : List K → List ℕ → List ℕ
-  | [], tail => tail
-  | x :: xs, tail => x.lane.toNat :: flatKs xs tail
-
-theorem flatKs_eq (l : List K) (tail : List ℕ) :
-    l.length :: flatKs l tail = encode l ++ tail :=
-  listLoop_eq flatKs (fun x t ↦ x.lane.toNat :: t) (fun _ _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- Keccak digests, then `tail`. -/
-def flatDigests : List Digest256 → List ℕ → List ℕ
-  | [], tail => tail
-  | d :: ds, tail => flatDigest d (flatDigests ds tail)
-
-theorem flatDigests_eq (l : List Digest256) (tail : List ℕ) :
-    l.length :: flatDigests l tail = encode l ++ tail :=
-  listLoop_eq flatDigests flatDigest flatDigest_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
 /-- Pairs of words, then `tail`. -/
 def flatEPairs : List (E × E) → List ℕ → List ℕ
   | [], tail => tail
@@ -165,45 +137,32 @@ theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
   listLoop_eq flatRows (fun r t ↦ r.length :: flatEs r t) flatEs_eq
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-! ## Proofs -/
+/-! ## Bytes -/
 
-/-- A Merkle opening: its leaf's position, its leaf, its path. -/
-def flatOpening (o : Opening) (tail : List ℕ) : List ℕ :=
-  o.leafIndex :: o.leaf.length :: flatKs o.leaf (o.path.length :: flatDigests o.path tail)
-
-theorem flatOpening_eq (o : Opening) (tail : List ℕ) :
-    flatOpening o tail = encode o ++ tail := by
-  rw [flatOpening, flatDigests_eq, flatKs_eq]
-  show _ = (([o.leafIndex] ++ encode o.leaf) ++ encode o.path) ++ tail
-  simp only [List.append_assoc, List.cons_append, List.nil_append]
-
-/-- Openings, then `tail`. -/
-def flatOpenings : List Opening → List ℕ → List ℕ
+/-- Bytes, then `tail`. -/
+def flatBytes : List UInt8 → List ℕ → List ℕ
   | [], tail => tail
-  | o :: os, tail => flatOpening o (flatOpenings os tail)
+  | b :: bs, tail => b.toNat :: flatBytes bs tail
 
-theorem flatOpenings_eq (l : List Opening) (tail : List ℕ) :
-    l.length :: flatOpenings l tail = encode l ++ tail :=
-  listLoop_eq flatOpenings flatOpening flatOpening_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- Phases of openings, then `tail`. -/
-def flatPhases : List (List Opening) → List ℕ → List ℕ
-  | [], tail => tail
-  | p :: ps, tail => p.length :: flatOpenings p (flatPhases ps tail)
-
-theorem flatPhases_eq (l : List (List Opening)) (tail : List ℕ) :
-    l.length :: flatPhases l tail = encode l ++ tail :=
-  listLoop_eq flatPhases (fun p t ↦ p.length :: flatOpenings p t) flatOpenings_eq
+theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
+    l.length :: flatBytes l tail = encode l ++ tail :=
+  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- A proof: its stream, its openings. -/
-def flatProof (π : Proof) (tail : List ℕ) : List ℕ :=
-  π.stream.length :: flatEs π.stream (π.openings.length :: flatPhases π.openings tail)
+/-- A vector of bytes, then `tail`. -/
+theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
+    flatBytes v.toList tail = encode v ++ tail := by
+  rw [encode_vector]
+  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
 
-theorem flatProof_eq (π : Proof) (tail : List ℕ) : flatProof π tail = encode π ++ tail := by
-  rw [flatProof, flatPhases_eq, flatEs_eq]
-  show _ = (encode π.stream ++ encode π.openings) ++ tail
-  rw [List.append_assoc]
+/-! ## Proofs -/
+
+/-- A proof: its length, its bytes. -/
+def flatProof (π : Proof) (tail : List ℕ) : List ℕ :=
+  π.length :: flatBytes π tail
+
+theorem flatProof_eq (π : Proof) (tail : List ℕ) : flatProof π tail = encode π ++ tail :=
+  flatBytes_eq π tail
 
 end
 

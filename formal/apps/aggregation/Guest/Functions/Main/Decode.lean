@@ -9,7 +9,8 @@ module
 
 public import Guest.Functions.Main.World
 import Guest.ValRef
-import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.main
+import Guest.Functions.Main.Basic
 
 /-!
 # The decoders, read off the coverage table
@@ -22,7 +23,7 @@ child's statement is its records' (`kidStmt_eq`).
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters
 open LeanVM.Guest.Functions.Digest LeanVM.Node

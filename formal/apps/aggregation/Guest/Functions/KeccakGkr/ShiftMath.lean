@@ -10,6 +10,10 @@ module
 public import Zkvm.Piop.Keccak.Multilinear
 import Iop.ToMathlib.Finset
 public import Zkvm.FiatShamir.RunWithHash
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Shifts of equality weights, by the carry

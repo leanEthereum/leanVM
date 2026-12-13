@@ -7,12 +7,16 @@
 module
 
 public import Guest.Functions.Da.Tree
-public import Guest.Functions.Da.Factors
+public import Guest.Functions.Digest.LoopsDefs
+import Guest.Functions.Da.LevelsSound
+import Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # LeanDA's shared lemmas
 
-* `loop_params`: a checked loop's parameters;
+* `loopShape_params`: a checked loop's parameters;
 * `shift`: reading through `p·g^a·(g^j)^c` at `k` is reading `p` at `a + c·j + k`;
 * `leaves_of_reads`: leaves a `da_levels` run read (`ReadsAt` of their cells) are the nodes the
   memory holds;
@@ -22,7 +26,7 @@ public import Guest.Functions.Da.Factors
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common Common.KeccakHash Common.Parameters
@@ -33,7 +37,7 @@ open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 variable {rd : Reader}
 
 /-- Unpacking a checked loop's parameters. -/
-theorem loop_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
+theorem loopShape_params {j : ℕ} {f : FnId} (hshape : loopShapeF (coreProgram.getD j default) f = true)
     {n : ℕ} (hlen : (coreProgram.getD j default).params.length = n) :
     (coreProgram.getD j default).params = (List.range n).map V.n := by
   have hs := hshape

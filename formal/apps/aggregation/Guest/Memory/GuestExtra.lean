@@ -10,7 +10,11 @@ module
 
 public import Guest.Memory.DischargeE
 public import Guest.Bridge.ProgAlDefs
-public import Guest.BytecodeLevel.KFacts
+import Guest.BytecodeLevel.KFacts
+public import Guest.BytecodeLevel.ShareFacts
+import Guest.BytecodeLevel.Cells
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The guest's hint-only cells
@@ -27,7 +31,7 @@ are fresh (`extraFresh_guest`) and name one value (`extraUses_guest`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.BytecodeLevel
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.BytecodeLevel
   Common.Parameters
 
 @[expose] public section

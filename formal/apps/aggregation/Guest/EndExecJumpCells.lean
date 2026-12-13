@@ -6,7 +6,13 @@
 
 module
 
-public import Guest.EndExecChain
+import Guest.EndExecChain
+public import Guest.EndExecXTrace
+import Guest.Bridge.JumpCellsDeployed
+import Guest.BytecodeLevel.FrameAll
+import Guest.BytecodeLevel.Complete
+import Guest.SoundBase
+import Guest.Bytecode
 
 /-!
 # The jumps' cells on every node's reference run

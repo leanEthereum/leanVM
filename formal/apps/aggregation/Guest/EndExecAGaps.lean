@@ -6,10 +6,11 @@
 
 module
 
-public import Guest.EndExecAFrSize
-public import Guest.EndExecADyn
+import Guest.EndExecAFrSize
+import Guest.EndExecADyn
 public import Guest.EndExecAKeep
 public import Guest.EndExecAReady
+import Guest.EndExecAFrame
 
 /-!
 # The allocation track's facts, all proved

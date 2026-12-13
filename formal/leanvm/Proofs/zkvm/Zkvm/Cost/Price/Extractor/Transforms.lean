@@ -1,8 +1,9 @@
 module
 
 public import Cost.Price.Kit
-public import Pcs.Whir.Fast.Derivative
 public import Zkvm.Cost.Lang
+import Mathlib.Tactic.Ring
+import Mathlib.Order.Basic
 
 /-!
 # Price models: the transforms

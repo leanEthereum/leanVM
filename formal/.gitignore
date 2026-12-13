@@ -29,15 +29,15 @@ __pycache__/
 /apps/aggregation/Guest/Emit/All.lean
 /apps/aggregation/Guest/VsAt.lean
 /apps/aggregation/Guest/WalkKnownAll.lean
-/apps/aggregation/Guest/WalkLq[0-9]*.lean
+/apps/aggregation/Guest/WalkLqAll.lean
 /apps/aggregation/Guest/WalkLqOk[0-9]*.lean
-/apps/aggregation/Guest/WalkOq[0-9]*.lean
+/apps/aggregation/Guest/WalkOqAll.lean
 /apps/aggregation/Guest/WalkOqOk[0-9]*.lean
-/apps/aggregation/Guest/WalkOs[0-9]*.lean
+/apps/aggregation/Guest/WalkOsAll.lean
 /apps/aggregation/Guest/WalkOsOk[0-9]*.lean
 /apps/aggregation/Guest/Functions/Bits/QueryWindowsData.lean
+/apps/aggregation/Guest/Functions/Opening/Level0Body[0-9]*.lean
 /apps/aggregation/Guest/Functions/Opening/QueriesBody[0-9]*.lean
-/apps/aggregation/Guest/Functions/Opening/QueriesPlacedE.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/Air.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/CountTotal.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/FormsDiff.lean
@@ -49,10 +49,8 @@ __pycache__/
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/SelBlocks.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/SharedT.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTables/SortT.lean
+/apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/APull.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/BGlueGen.lean
-/apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/BTwin.lean
-/apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/FAir.lean
-/apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/FForms[0-9]*.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/RcReads.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/SGrpT.lean
 /apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/SShT.lean
@@ -71,12 +69,13 @@ __pycache__/
 /apps/aggregation/Guest/Count/Deployed*.lean
 /apps/aggregation/Guest/Count/Fast.lean
 /apps/aggregation/Guest/Count/MvCount*.lean
+/apps/aggregation/Guest/Count/OsCnt[0-9]*.lean
+/apps/aggregation/Guest/Count/OsCntAll.lean
 /apps/aggregation/Guest/Count/RatioV.lean
 /apps/aggregation/Guest/Count/RatioVChk*.lean
 /apps/aggregation/Guest/Count/RatioVData.lean
 /apps/aggregation/Guest/Count/Static.lean
 /apps/aggregation/Guest/Count/VsCount*.lean
-/apps/aggregation/Guest/Count/VsOs[0-9]*.lean
 /apps/aggregation/Guest/Count/VsOsAll.lean
 /apps/aggregation/Guest/Count/VsOsTab.lean
 /apps/aggregation/Guest/Count/Words.lean
@@ -101,6 +100,8 @@ __pycache__/
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /apps/aggregation/Guest/Functions/Tables/VerifyTablesComplete/FDataD.lean
 /apps/aggregation/Guest/DecoderTables/GuestLanes.lean
+/apps/aggregation/Guest/Fast/XmssTables.lean
+/apps/aggregation/Guest/Fast/SphincsTables.lean
 /apps/aggregation/Guest/Sites/Cells.lean
 /apps/aggregation/Guest/Bridge/Align/
 /apps/aggregation/Guest/Bridge/AlignCtx/

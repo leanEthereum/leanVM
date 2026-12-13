@@ -7,10 +7,9 @@
 
 module
 
-public import Snark.Prover.Corr
 public import Spec.Iop.Prover.Script
 public import Snark.Gadgets.SumcheckComplete
-public import Snark.Piop.Field
+import Snark.Piop.Field
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators
 

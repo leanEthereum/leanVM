@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Da.VectorMath
-public import Guest.Functions.Da.AtBase
+public import Guest.Memory.Uniform
 
 /-!
 # The honest words of the dual codeword's builders
@@ -23,7 +23,7 @@ public import Guest.Functions.Da.AtBase
 
 namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 

@@ -9,11 +9,12 @@ module
 
 public import Pcs.Whir.Sound.Spec
 import Pcs.Rom.SpecRules.CommitStack
+public import VCVio.OracleComp.QueryTracking.WriterCost
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
+import Iop.RoundByRound.SpecRules.Frame
 
 /-!
 # The opening, cut at the final polynomial

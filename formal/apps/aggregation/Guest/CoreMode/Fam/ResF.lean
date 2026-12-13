@@ -7,13 +7,12 @@
 
 module
 
-public import Guest.CoreMode.Fam.ResS
 public import Guest.CoreMode.Fam.FamDefs
-public import Guest.Functions.Placement.Common
-public import Guest.EndExecYPtr
-public import Guest.CoreMode.Fam.ResA
-public import Guest.EndExecW
-public import Guest.Functions.Tables.Basic
+import Guest.Functions.Placement.Common
+import Guest.Checked.PowTree
+import Clean.Circuit.Basic
+import Guest.CoreMode.Fam.RefDefs
+import Guest.BytecodeLevel.CplSpec
 
 /-!
 # The families' shared checks, sound
@@ -27,7 +26,7 @@ most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e <
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
+open LeanVM.Guest.Memory LeanVM.Guest.Mode LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
   LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
@@ -86,8 +85,7 @@ theorem powOf_sound {w : E} {e : ℕ} (h : powOf w = some e) : w = ofK (addressO
   unfold powOf at h
   split_ifs at h with h1
   have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
-  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
-    simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
+  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 from K.ofBits_toNat _] at hk
   rw [eq_ofK_limb h1, hk]
 
 theorem constOf_sound {as : List Atom} {k : V} {w : E} (h : constOf as k = some w) : Atom.const k w ∈ as := by

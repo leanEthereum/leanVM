@@ -8,13 +8,12 @@
 
 module
 
-import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import Iop.RoundByRound.Prog
 import Snark.Sponge.KeccakHash
 public import Common.FieldBits
-import Snark.Piop.Field
+import Snark.Piop.FieldOracle
+import Common.KeccakLanes
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 /-!
 # Encodings and uniformity for the random-oracle theorem

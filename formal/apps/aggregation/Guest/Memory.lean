@@ -12,7 +12,7 @@ module
 public import Guest.Memory.Alloc
 public import Guest.Memory.Tree
 public import Guest.Memory.Placed
-public import Guest.Code
+import Isa.Parameters.Generator
 
 /-!
 # The honest memory

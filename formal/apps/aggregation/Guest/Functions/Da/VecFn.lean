@@ -6,12 +6,13 @@
 
 module
 
-public import Guest.Functions.Da.Offsets
-public import Guest.Functions.Da.Expand
 import Guest.ValRef
-import Guest.Data.ValNames.«da_vector»
+import Guest.Data.ValNames.da_vector
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Functions.Da.VectorMath
+public import Guest.Functions.Main.Loops
+import Guest.Functions.Da.Interface
 
 /-!
 # `da_vector`

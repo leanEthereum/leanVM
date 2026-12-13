@@ -5,6 +5,8 @@ public import Spec.Zkvm.LeanVm
 public import Security.LeanVm
 public import Security.Snark
 public import Theory.Zkvm.CompletenessChoice
+import Isa.Execute.Sound
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's execution commits no more than the reference

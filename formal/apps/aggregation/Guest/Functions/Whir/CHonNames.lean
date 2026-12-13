@@ -16,7 +16,7 @@ public import Guest.Data.NameStrings
 closing rounds, `fold_final_msg`, each level's message and out-of-domain squeeze;
 the helpers it dispatches into (`level_positions`, `level_queries`, `level_residual`,
 `level_residual_slow`) to none.
-`Whir/CHonNames{0..3}.lean` decide it for the 11 arms at each rate.
+`Whir/CHonNamesAll.lean` decides it for the 11 arms at each rate.
 -/
 
 namespace LeanVM.Guest.Functions.Whir
@@ -36,8 +36,9 @@ def HonNames (c : OsCfg) : Prop :=
     osKindOf (omName (2 + (lv l).folds, 1)) = some (.msg (2 + (lv l).folds) 1) ∧
     osKindOf (spfName (lv l).logCols) = some (.spf (lv l).logCols) ∧
     osKindOf (osResidualName (lv l)) = none ∧ osKindOf (osSlowName c (lv l)) = none) ∧
-  ∀ l < c.levels.length,
-    osKindOf (osPositionsName (lv l)) = none ∧ osKindOf (osQueriesName c l (lv l)) = none
+  (∀ l < c.levels.length,
+    osKindOf (osPositionsName (lv l)) = none ∧ osKindOf (osQueriesName c l (lv l)) = none) ∧
+  osKindOf fn_idx% «assert_small_g_power» = none
 
 instance (c : OsCfg) : Decidable (HonNames c) := by
   unfold HonNames; dsimp only; infer_instance

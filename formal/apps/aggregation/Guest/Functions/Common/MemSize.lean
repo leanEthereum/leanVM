@@ -8,6 +8,8 @@ module
 
 public import Guest.ExpTables
 import Guest.Functions.Common.Basic
+import Isa.Parameters.Generator
+import Mathlib.Tactic.NormNum
 
 /-!
 # The memory's size
@@ -18,7 +20,7 @@ import Guest.Functions.Common.Basic
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core Common.Parameters
 
 @[expose] public section
 

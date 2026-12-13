@@ -9,6 +9,9 @@ module
 public import Security.Isa
 import Isa.Semantics.KeccakCells
 import Common.KernelRfl
+import Mathlib.Data.Fintype.Basic
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The lanes of the cells of a Keccak state
@@ -47,7 +50,8 @@ def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCel
 /-- The limb holding lane `l`. -/
 def laneLimb (odd : Bool) (l : ℕ) : Fin 2 := ⟨laneLimbIdx odd l, laneLimbIdx_lt odd l⟩
 
-private theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
+/-- `lane_stateOfCells` on a numeral. -/
+theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
     Keccak.lane (stateOfCells cells odd) l =
       ((cells ⟨laneCellIdx odd l, laneCellIdx_lt odd hl⟩).limb (laneLimb odd l)).lane := by
   cases odd <;> interval_cases l <;> kernel_rfl

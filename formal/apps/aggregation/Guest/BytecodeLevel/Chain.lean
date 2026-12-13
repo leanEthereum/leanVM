@@ -8,10 +8,12 @@
 module
 
 public import Guest.BytecodeLevel.Frame
-public import Guest.BytecodeLevel.CplPath
+import Guest.BytecodeLevel.CplPath
 public import Guest.BytecodeLevel.CellsHold
-public import Guest.BytecodeLevel.Table
+import Guest.BytecodeLevel.Table
 public import Guest.BytecodeLevel.ChainDefs
+import Isa.Parameters.Generator
+import Common.Field
 
 /-!
 # The chained `match`es' targets apart
@@ -36,7 +38,7 @@ use (`named_chain`), so none is at `ts[k]` (`chainApart_of`).
 
 namespace LeanVM.Guest.BytecodeLevel
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.Check LeanVM.Guest.Exec
 

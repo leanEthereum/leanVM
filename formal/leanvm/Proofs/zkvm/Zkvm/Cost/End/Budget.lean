@@ -16,7 +16,7 @@ program's whole RAM price (that run and `Price.io`) fits its budget (the stateme
 for the decoder), and its heap stays below `heapCap`.
 
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
-  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5242880·2^μ`, `147456`
+  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5451724·2^μ`, `196608`
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
   an output of at most `2·2^μ + 2` (the memory within the stack);
@@ -38,7 +38,7 @@ open LeanVM.Semantics
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
 def extractorPriceBound (μ N : ℕ) : ℕ :=
-  2 ^ 34 + 1742500 * (μ * 2 ^ μ) + 5242880 * 2 ^ μ + 147456 * N
+  2 ^ 34 + 2 ^ 33 + 1742500 * (μ * 2 ^ μ) + 5451724 * 2 ^ μ + 196608 * N
 
 /-! ## Arithmetic -/
 

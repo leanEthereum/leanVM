@@ -7,10 +7,11 @@
 
 module
 
-public import Guest.Emit.Complete.Hook
-public import Guest.Emit.Spec
-public import Guest.BytecodeLevel.CplPath
-public import Guest.BytecodeLevel.Table
+import Guest.Emit.Complete.Hook
+public import Guest.Emit.Complete.Out
+public import Guest.Emit.CplK
+public import Guest.BytecodeLevel.Frame
+import Mathlib.Data.List.Nodup
 
 /-!
 # The completeness proof's frame

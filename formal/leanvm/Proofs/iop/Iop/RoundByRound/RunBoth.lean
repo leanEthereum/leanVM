@@ -44,11 +44,12 @@ noncomputable def runBoth : VerifierProgram α → Script β → List Ev → Opt
   | .read k, .send x S, h => runBoth (k x) S (h ++ [Ev.read x])
   | .sample k, .sample S, h => runBoth (k (chal h)) (S (chal h)) (h ++ [Ev.sample (chal h)])
   | .grind b k, .grind _ S, h => runBoth k S (h ++ [Ev.grind b])
-  | .commit ht w k, .commit W S, h =>
-    if WellShaped w W then runBoth k S (h ++ [Ev.commit ht w W]) else none
+  | .commit ht w r k, .commit W S, h =>
+    if RowShaped w r W then runBoth k S (h ++ [Ev.commit ht w W]) else none
   | .query i ps k, .query S, h =>
     match answer h i ps with
-    | some rows => runBoth (k rows) (S rows) (h ++ [Ev.query rows])
+    | some rows =>
+      if PositionsInRange h i ps then runBoth (k rows) (S rows) (h ++ [Ev.query rows]) else none
     | none => none
   | _, _, _ => none
 
@@ -93,7 +94,7 @@ theorem interact_bind_of_runBoth {f : α → VerifierProgram γ} {g : β → Scr
       simpa only [VerifierProgram.bind, Script.bind, VerifierProgram.interact] using
         ih S _ a b h' hr
     | _ => simp [runBoth] at hr
-  | commit ht w k ih =>
+  | commit ht w r k ih =>
     intro H h a b h' hr
     cases H with
     | commit W S =>
@@ -109,8 +110,9 @@ theorem interact_bind_of_runBoth {f : α → VerifierProgram γ} {g : β → Scr
       simp only [runBoth] at hr
       split at hr
       · rename_i rows hrows
-        simpa only [VerifierProgram.bind, Script.bind, VerifierProgram.interact, hrows] using
-          ih rows (S rows) _ a b h' hr
+        split_ifs at hr with hp
+        simpa only [VerifierProgram.bind, Script.bind, VerifierProgram.interact, hrows, hp,
+          ↓reduceIte] using ih rows (S rows) _ a b h' hr
       · cases hr
     | _ => simp [runBoth] at hr
 
@@ -152,7 +154,7 @@ theorem runBoth_bind {f : α → VerifierProgram γ} {g : β → Script δ} :
       simp only [runBoth] at hr
       simpa only [VerifierProgram.bind, Script.bind, runBoth] using ih S _ a b h' hr
     | _ => simp [runBoth] at hr
-  | commit ht w k ih =>
+  | commit ht w r k ih =>
     intro H h a b h' hr
     cases H with
     | commit W S =>
@@ -168,14 +170,15 @@ theorem runBoth_bind {f : α → VerifierProgram γ} {g : β → Script δ} :
       simp only [runBoth] at hr
       split at hr
       · rename_i rows hrows
-        simpa only [VerifierProgram.bind, Script.bind, runBoth, hrows] using
+        split_ifs at hr with hp
+        simpa only [VerifierProgram.bind, Script.bind, runBoth, hrows, hp, ↓reduceIte] using
           ih rows (S rows) _ a b h' hr
       · cases hr
     | _ => simp [runBoth] at hr
 
-/-- **The honest root**: a well-shaped word is read as the commitment. -/
-theorem runBoth_readCommitment {ht w : ℕ} {W : Word} (hW : WellShaped w W) (h : List Ev) :
-    runBoth chal (VerifierProgram.readCommitment ht w) (Script.commitS W) h =
+/-- **The honest root**: a word that fits the commitment's row is read as the commitment. -/
+theorem runBoth_readCommitment {ht w r : ℕ} {W : Word} (hW : RowShaped w r W) (h : List Ev) :
+    runBoth chal (VerifierProgram.readCommitment ht w r) (Script.commitS W) h =
       some ((), (), h ++ [Ev.commit ht w W]) := by
   simp only [VerifierProgram.readCommitment, Script.commitS, runBoth, hW, ↓reduceIte]
 

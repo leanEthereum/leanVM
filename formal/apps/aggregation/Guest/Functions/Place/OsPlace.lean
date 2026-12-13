@@ -9,8 +9,10 @@ module
 
 public import Guest.Memory.Uniform
 public import Guest.Functions.Tables.FlatAt
-public import Guest.Functions.Place.HelperAt
 public import Guest.Functions.Main.KidsT
+public import Guest.Functions.Opening.WalkMatch
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Ring
 
 /-!
 # Straight-line bodies returning buffers, placed
@@ -18,18 +20,23 @@ public import Guest.Functions.Main.KidsT
 `os_addr_in_regionL`: a load that holds on every memory holding the function's buffers and the caller's words lies
 in their region. `osLoutJ`: the returned buffers `js`' layout (`os_bufL_getD`, `os_perm_pick`). `CompleteAtOT`: the
 placed form at an optional words bound, by a tree of a predicate; `FlatNodeT`: a flat body's node with its callees'
-trees satisfying their predicates (`OsPlaceR.lean` proves it).
+trees satisfying their predicates (`OsPlaceR.lean` proves it). `Stmt.quietS`: the atoms (`Atom.quiet`) of a
+`match`'s arms the placed form walks through.
 -/
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- A quiet atom statement. -/
+def _root_.LeanVM.Guest.Core.Stmt.quietS : Stmt → Bool
+  | .atom a => a.quiet
+  | _ => false
 
 /-- **A word every memory holding `M` holds at `A` lies in `M`'s region.** -/
 theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
@@ -49,9 +56,10 @@ theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
     rw [Main.addr_ofK]
     have hne : addressOfIndex (q.1 + k) ≠ A := fun he
         => hn (q.1 + k) he.symm ⟨q, hq, by omega, by omega⟩
+    show rd2 _ = _
     simp only [rd2, hne, ↓reduceIte]
     rw [← Main.addr_ofK]; exact (hL q hq k hk).2
-  have := hall rd2 hlow2 hL2
+  have : rd2 A = some v := hall rd2 hlow2 hL2
   simp only [rd2, ↓reduceIte, Option.some.injEq] at this
   exact one_ne_zero (by linear_combination this : (1 : E) = 0)
 

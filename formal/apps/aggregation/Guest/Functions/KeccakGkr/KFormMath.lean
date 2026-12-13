@@ -7,8 +7,12 @@
 
 module
 
-public import Guest.Functions.KeccakGkr.Algebra
+import Guest.Functions.KeccakGkr.Algebra
 import Iop.ToMathlib.Finset
+public import Guest.Functions.KeccakGkr.InterfaceP
+public import Zkvm.Piop.Keccak.Multilinear
+public import Zkvm.Piop.Keccak.Linear
+import Mathlib.Data.List.GetD
 
 /-!
 # `keccak_form` as math

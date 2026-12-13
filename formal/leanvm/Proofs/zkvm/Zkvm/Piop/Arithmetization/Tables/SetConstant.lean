@@ -10,6 +10,9 @@ module
 public import Zkvm.Piop.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import Isa.Semantics.Lemmas
+public import Zkvm.Piop.Arithmetization.Channels
+import Common.Field
 
 @[expose] public section
 
@@ -121,7 +124,8 @@ def SetSpec (r : SetRow K) (next : Registers K) (data : ProverData K) : Prop :=
 once, so that the unifier need not see it through `decode`. -/
 private theorem setConstant_entry (o k0 k1 : K) :
     #v[Opcode.setConstant.busCode] ++ #v[o, k0, k1, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
-      busEntry (.setConstant o (E.ofLimbs k0 k1)) := rfl
+      busEntry (.setConstant o (E.ofLimbs k0 k1)) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 

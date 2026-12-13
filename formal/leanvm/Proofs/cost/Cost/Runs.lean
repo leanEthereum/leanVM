@@ -3,6 +3,11 @@ module
 public import Cost.Compile
 public import Cost.Dict
 public import Cost.Price
+public import Cost.Steps
+import Mathlib.Order.Basic
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Init
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Runs on the RAM

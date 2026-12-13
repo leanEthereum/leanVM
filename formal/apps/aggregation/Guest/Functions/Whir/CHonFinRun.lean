@@ -7,29 +7,52 @@
 module
 
 public import Guest.Functions.Whir.CHonInv
-public import Guest.Functions.Whir.CHonFin
-public import Guest.Functions.Whir.CHonStaticAll
-public import Guest.Functions.Whir.CHonAllocAll
-public import Guest.Functions.Whir.Vanish
-public import Guest.Functions.Whir.HsScale
-public import Guest.Functions.Whir.CHonFields0
+public import Guest.Functions.Whir.CHonStatic
+public import Guest.Functions.Place.OsMean
+import Guest.Functions.Whir.CHonStaticAll
+import Guest.Functions.Whir.Vanish
+import Guest.Functions.Whir.HsScale
+import Guest.Functions.Whir.CHonFields0
+import Guest.Functions.Whir.CHonMemLv
+import Guest.Functions.Whir.CHonLvP
+import Guest.Functions.Whir.LevelRun
+import Guest.Functions.Whir.SqLoop
 
 /-!
 # The finish's run facts
 
-On `hR : HonRun μ r … cfg Ls`, at `h := hdOf μ r Ls`: the finish's static facts
+`RecRun h i`: what each non-final level's record holds on the run. On `hR : HonRun μ r … cfg Ls`,
+at `h := hdOf μ r lanes Ls`: the finish's static facts
 (`HonRun.finStatic_run`), each non-final level's record facts (`HonRun.recRun_run`), the final
 lane's length (`HonRun.hylen`, `HonRun.hfold`) and `fold_final_msg`'s kind (`HonRun.hffm`).
 -/
 
 namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Guest.Functions LeanVM.Parameters Common.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
   LeanVM.Guest.Functions Common Common.Parameters
 open LeanVM.Protocol Pcs LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common Common.Transcript
 
 @[expose] public section
+
+/-- What each non-final level's record holds on the run. -/
+structure RecRun (h : OsHD) (i : ℕ) : Prop where
+  ix : (h.L i).ix = i
+  F : ((h.L i).osRec h.logN).F = ((h.c.levels.getD i default)).foldsOff + ((h.c.levels.getD i default)).folds
+  mu : ((h.L i).osRec h.logN).mu = ((h.c.levels.getD i default)).logCols
+  ql : ((h.L i).osRec h.logN).qs.length = ((h.c.levels.getD i default)).queries
+  hl : ((h.L i).osRec h.logN).high.length = ((h.c.levels.getD i default)).folds
+  z0 : ((h.L i).osRec h.logN).z0.length = ((h.c.levels.getD i default)).logCols
+  Q : ((h.c.levels.getD i default)).queries ≤ ((h.c.levels.getD i default)).squeezes * sqPer ((h.c.levels.getD i default))
+  qs : ∀ k < ((h.c.levels.getD i default)).queries, ((h.L i).osRec h.logN).qs.getD k 0 =
+    qwPosOf ((h.c.levels.getD i default)).depth ((h.L i).word h.logN (k / sqPer ((h.c.levels.getD i default)))) (k % sqPer ((h.c.levels.getD i default)))
+
+theorem OsHD.recs_getD (h : OsHD) (hL : h.Ls.length = h.c.levels.length) (hyr : h.c.yrLevel + 1 = h.c.levels.length)
+    {i : ℕ} (hi : i < h.c.yrLevel) : h.recs.getD i default = (h.L i).osRec h.logN := by
+  have hi' : i < h.Ls.length := by omega
+  simp only [OsHD.recs, lvsRecs, OsHD.L, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_take,
+    hi, ↓reduceIte, List.getElem?_eq_getElem hi', Option.map_some, Option.getD_some]
 
 theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by decide +kernel
 
@@ -50,9 +73,9 @@ theorem sqCount_mul {P q : ℕ} (hP : 1 ≤ P) : q ≤ sqCount P q * P := by
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
-  (hR : HonRun μ r target S root xs os w cfg Ls)
+  (hR : HonRun μ r lanes target S root xs os w cfg Ls)
 include hR
 
 /-- The final level's folds end at `nFolds`. -/
@@ -67,13 +90,13 @@ theorem fin_s1 : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1
 /-- A non-final level's record. -/
 theorem rec_eq {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     ∃ rw W, (Ls.getD i default).d = .next rw W ∧ (Ls.getD i default).rw = rw ∧
-      (Ls.getD i default).osRec μ = W.osRec μ (Ls.getD i default).level (Ls.getD i default).s1
-        (Ls.getD i default).F ∧
+      (Ls.getD i default).osRec μ = W.osRec μ i (Ls.getD i default).level (Ls.getD i default).s1
+        (Ls.getD i default).F (Ls.getD i default).rounds ∧
       NextOk μ i (Ls.getD i default).level (Ls.getD i default).s1 (Ls.getD i default).F
         (Ls.getD i default).R W := by
   obtain ⟨rw, W, hd, -, -, -, -, hok, -⟩ := hR.step hi
   have hrw : (Ls.getD i default).rw = rw := by unfold LvAt.rw; rw [hd]
-  refine ⟨rw, W, hd, hrw, by unfold LvAt.osRec; rw [hd], ?_⟩
+  refine ⟨rw, W, hd, hrw, by unfold LvAt.osRec; rw [hd, hR.ix (by have := hR.yr; omega)], ?_⟩
   rw [LvAt.s1, LvAt.F, hrw]
   exact hok
 
@@ -117,12 +140,12 @@ theorem lvFin {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
   obtain ⟨-, -, -, h1, -, -, -, hqu, -, -, -, -, h2, -, -, -, -, -, -, -, -, h3, -, -, -, -, -, -, -, -, -,
     h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hR.mid hi
   rw [← e] at hv hs
-  exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
+  exact ⟨h4, h5, h6, h7, h3, Nat.le_of_succ_le h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
 /-- **The finish's static facts.** -/
 theorem finStatic_run :
-    FinStatic (hdOf μ r Ls).c (hdOf μ r Ls).G (hdOf μ r Ls).T (hdOf μ r Ls).recs := by
-  show FinStatic (osCfgR (μ - minOpenLog) (r - 1)) (hdOf μ r Ls).G (hdOf μ r Ls).T (hdOf μ r Ls).recs
+    FinStatic (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs := by
+  show FinStatic (osCfgR (μ - minOpenLog) (r - 1)) (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs
   have hy := hR.yr
   have hL := hR.len
   obtain ⟨cF, -, -, -, cn2, cyr, cyl, -, -, clane, cmu, -, -⟩ := hR.cand
@@ -138,22 +161,22 @@ theorem finStatic_run :
     hs1, ?_, clane, cmu, fun i hi ↦ ?_, fun i hi ↦ (hHS.mid hi).1⟩
   · show (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel).length = _
     simp only [lvsRecs, List.length_map, List.length_take]; omega
-  · show (tailRun Lf.fw.pairs (Lf.F3 μ).cap (hdOf μ r Ls).cl1F).1.length = _
+  · show (tailRun Lf.fw.pairs (Lf.F3 μ).state (hdOf μ r lanes Ls).cl1F).1.length = _
     rw [tailRun_length, hfw, hok.plen2]
     show μ - Lf.s1.alphas.length = _
     rw [hs1]; omega
-  · rw [(hdOf μ r Ls).recs_getD hL hy hi]
+  · rw [(hdOf μ r lanes Ls).recs_getD hL hy hi]
     exact hR.rec_F hi
 
 /-- **Each non-final level's record facts.** -/
-theorem recRun_run : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel, RecRun (hdOf μ r Ls) i := by
+theorem recRun_run : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel, RecRun (hdOf μ r lanes Ls) i := by
   intro i hi
   obtain ⟨rw, W, hd, -, he, hok⟩ := hR.rec_eq hi
   obtain ⟨-, hf, -, -, hdep, hq, -, -, hP, hsq, -⟩ := hR.mid hi
   have hmu := hR.rec_mu hi
   have hdep' : (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD i default)).depth = (Ls.getD i default).dp μ := by
     rw [hdep]; show _ = μ - (Ls.getD i default).s1.alphas.length + _; rw [hmu]
-  refine ⟨hR.rec_F hi, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hR.ix (by have := hR.yr; omega), hR.rec_F hi, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show ((Ls.getD i default).osRec μ).mu = _
     rw [he]; exact hmu
   · show ((Ls.getD i default).osRec μ).qs.length = _
@@ -176,10 +199,10 @@ theorem recRun_run : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel, RecRun 
     exact LvAt.qs_getD_eq _ _ hdep' hq k hk
 
 /-- `2 ^ yrLog = yrLen`. -/
-theorem hylen : 2 ^ (hdOf μ r Ls).c.yrLog = (hdOf μ r Ls).c.yrLen := hR.cand.2.2.2.2.2.2.2.1
+theorem hylen : 2 ^ (hdOf μ r lanes Ls).c.yrLog = (hdOf μ r lanes Ls).c.yrLen := hR.cand.2.2.2.2.2.2.2.1
 
 /-- The final lane holds `yrLen` words at least. -/
-theorem hfold : (hdOf μ r Ls).c.yrLen ≤ (hdOf μ r Ls).Lf.fw.fold.length := by
+theorem hfold : (hdOf μ r lanes Ls).c.yrLen ≤ (hdOf μ r lanes Ls).Lf.fw.fold.length := by
   obtain ⟨cF, -, -, -, -, -, cyl, cylen, -⟩ := hR.cand
   obtain ⟨rw, W, hd, -, -, -, -, hok, -⟩ := hR.last
   have hrw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rw = rw := by unfold LvAt.rw; rw [hd]
@@ -193,8 +216,8 @@ theorem hfold : (hdOf μ r Ls).c.yrLen ≤ (hdOf μ r Ls).Lf.fw.fold.length := b
   omega
 
 /-- `fold_final_msg`'s kind. -/
-theorem hffm : osKindOf (foldFinalMsgName (hdOf μ r Ls).c.yrLog) =
-    some (.ffm (hdOf μ r Ls).c.yrLog) := by
+theorem hffm : osKindOf (foldFinalMsgName (hdOf μ r lanes Ls).c.yrLog) =
+    some (.ffm (hdOf μ r lanes Ls).c.yrLog) := by
   have hm := hR.cand.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [foldFinalMsgNames, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   show osKindOf (foldFinalMsgName (osCfgR (μ - minOpenLog) (r - 1)).yrLog) =

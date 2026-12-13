@@ -6,10 +6,7 @@
 
 module
 
-public import Guest.Functions.Whir.CFinRs
-public import Guest.Functions.Whir.CLoop
-public import Guest.CoreData
-public import Guest.Functions.Whir.DataSpec
+public import Guest.Functions.Whir.CFinEval
 
 /-!
 # The residual loops' pieces, honestly

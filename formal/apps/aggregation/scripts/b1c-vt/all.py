@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write every module `scripts/b1c-vt` generates from `verify_tables`' core IR and the guest's
 constants: `Guest/Functions/Tables/VerifyTables/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
-the selectors, the forms' data) and their completeness twins in `Tables/VerifyTablesComplete/`. Run from `apps/aggregation`
+the selectors, the forms' data) and the completeness' generated modules in `Tables/VerifyTablesComplete/`. Run from `apps/aggregation`
 after `guest-core` (`regen-guest.sh`, step `vt`):
 
     python3 -I scripts/b1c-vt/all.py [--check]
@@ -21,8 +21,11 @@ ROOT = HERE.parent.parent
 TABLES = Path('Guest/Functions/Tables')
 sys.path.insert(0, str(HERE.parent))
 import genfiles  # noqa: E402
+from coredata import const  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
 
+# the tables, and KECCAK's, whose forms are written in three modules (`mk.gen_t5`)
+NT, TK = const('N_TABLES'), const('TABLE_KECCAK')
 # (generator and its arguments, the modules it writes whole, the module its stdout is)
 JOBS = [
     (['gendiff.py'], ['VerifyTables/FormsDiff'], None),
@@ -33,14 +36,11 @@ JOBS = [
     (['genshared.py'], ['VerifyTables/SharedT'], None),
     (['gensort.py'], ['VerifyTables/SortT'], None),
     (['gentotal.py'], ['VerifyTables/PushPad', 'VerifyTables/PushFw', 'VerifyTables/PullTotal', 'VerifyTables/CountTotal'], None),
-    (['genpull.py'], ['VerifyTables/PullSels'], None),
-] + [(['mk.py', str(t)], [f'VerifyTables/FormsT{t}'], None) for t in range(5)] + [
+    (['genpull.py'], ['VerifyTables/PullSels', 'VerifyTablesComplete/APull'], None),
+] + [(['mk.py', str(t)], [f'VerifyTables/FormsT{t}'], None) for t in range(NT) if t != TK] + [
     (['-c', 'import mk; mk.gen_t5()'], ['VerifyTables/FormsT5a', 'VerifyTables/FormsT5b', 'VerifyTables/FormsT5'], None),
     (['genair.py'], ['VerifyTables/Air'], None),
     (['gencsort.py'], ['VerifyTablesComplete/SGrpT'], None),
-    (['gentwins.py'], [f'VerifyTablesComplete/F{b}' for b in
-                       ['Forms0', 'Forms1', 'Forms2', 'Forms3', 'Forms4', 'Forms5', 'Forms5a', 'Forms5b', 'Air']], None),
-    (['genbtwin.py'], [], 'VerifyTablesComplete/BTwin'),
     (['genaux.py'], [], 'VerifyTablesComplete/RcReads'),
     (['genbglue.py'], [], 'VerifyTablesComplete/BGlueGen'),
     (['genstores.py'], [], 'VerifyTablesComplete/Stores'),

@@ -14,7 +14,6 @@ public import Snark.Extraction.Committed
 public import Theory.Snark.Compiler.Transcript
 public import Security.Snark
 public import Snark.Extraction.Merkle
-import Snark.Sponge.WithHash
 
 /-!
 # The keys of the extractor's evaluations

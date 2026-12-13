@@ -4,6 +4,7 @@ public import Zkvm.Extraction.AgreementSet.Fast.Keys
 public import Zkvm.Extraction.Fast.Replay
 import Common.Lanes
 import Snark.Sponge.KeccakHash
+import Common.KeccakLanes
 import Snark.Rpm.Paths
 public import Isa.Semantics.Lemmas
 public import Zkvm.FiatShamir.WithHash
@@ -47,7 +48,7 @@ theorem laneOf_xor (s x i : ℕ) : laneOf s i ^^^ laneOf x i = laneOf (s ^^^ x) 
 
 theorem lane_unpackState (n : ℕ) {i : ℕ} (hi : i < 25) :
     Keccak.lane (unpackState n) i = laneOf n i := by
-  rw [Common.Rpm.lane_eq_getElem _ _ hi, unpackState, Vector.getElem_ofFn]
+  rw [RpmVcv.lane_eq_getElem _ _ hi, unpackState, Vector.getElem_ofFn]
 
 /-- **The block read off the packed states.** -/
 theorem blockBytesP_eq (s x : ℕ) :
@@ -137,7 +138,7 @@ theorem bytesNum_blockBytesP (s x : ℕ) : bytesNum (blockBytesP s x) = (s ^^^ x
 theorem bytesNum_padded {m : Bytes} (hm : m.length < 136) :
     bytesNum (keccakPadded m) = bytesNum m + 2 ^ (8 * m.length) + 2 ^ 1087 := by
   have hp : keccakPadded m = Common.keccakPadBytes m := by
-    rw [Common.Rpm.keccakPadBytes_eq_padBlock m hm, keccakPadded, Nat.div_eq_of_lt (by exact hm),
+    rw [Common.RpmVcv.keccakPadBytes_eq_padBlock m hm, keccakPadded, Nat.div_eq_of_lt (by exact hm),
       Nat.mul_zero, List.take_zero, List.drop_zero, List.nil_append]
   have e : (2 : ℕ) ^ (8 * 135) * 128 = 2 ^ 1087 := by
     rw [show (128 : ℕ) = 2 ^ 7 from rfl, ← pow_add, show 8 * 135 + 7 = 1087 from rfl]
@@ -289,9 +290,9 @@ theorem unpadLenP_eq (s x : ℕ) : unpadLenP s x =
   subst hB
   cases h : keccakUnpaddedFast bs with
   | some m =>
-    rw [keccakUnpaddedFast_eq, Rpm.unpad_eq_some_iff] at h
+    rw [keccakUnpaddedFast_eq, RpmVcv.unpad_eq_some_iff] at h
     have hm : m.length < 136 := by
-      have := Rpm.length_padded m
+      have := RpmVcv.length_padded m
       rw [h, hlen] at this
       omega
     obtain ⟨hK, h1, h2, h3⟩ := padded_num (t := 1087) (bytesNum_lt m) (by omega)
@@ -316,11 +317,11 @@ theorem unpadLenP_eq (s x : ℕ) : unpadLenP s x =
         have hp : keccakPadded (bs.take r) = bs := by
           have hl : (bs.take r).length = r := List.length_take_of_le (by omega)
           refine bytesNum_inj ?_ ?_
-          · rw [Rpm.length_padded, hl, hlen, Nat.div_eq_of_lt (by omega)]
+          · rw [RpmVcv.length_padded, hl, hlen, Nat.div_eq_of_lt (by omega)]
           · rw [bytesNum_padded (by rw [hl]; omega), hl, bytesNum_take]
             generalize (2 : ℕ) ^ 1087 = P at hV' hB' ⊢
             omega
-        rw [keccakUnpaddedFast_eq, (Rpm.unpad_eq_some_iff _ _).mpr hp] at h
+        rw [keccakUnpaddedFast_eq, (RpmVcv.unpad_eq_some_iff _ _).mpr hp] at h
         cases h
     · rfl
 

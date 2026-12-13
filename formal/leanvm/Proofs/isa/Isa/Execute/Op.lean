@@ -1,8 +1,10 @@
 module
 
 public import Isa.Execute.Hint
-public import Isa.Semantics.KeccakCells
 public import Common.FieldBits
+import Common.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Order.SuccPred.Nat
 
 /-!
 # The executor's instructions are steps

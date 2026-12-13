@@ -7,16 +7,8 @@
 module
 
 public import Guest.Statement.LeanVmGuest
-public import LeanXmss.Scheme
-public import Sphincs.Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Spec.Common.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import Zkvm.Facts.Verifier
-public import Guest.Start
 public import Guest.Core
-public import Zkvm.EndToEnd.Complete.Public
+import Zkvm.EndToEnd.Complete.Public
 
 /-!
 # The public input
@@ -29,14 +21,14 @@ two cells of the public input's digest at `g^0`, `g^1`, as `main` loads them thr
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node Common.Parameters
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash Common.KeccakHash
+open LeanVM.Protocol Common.KeccakHash
 
 @[expose] public section
 
 theorem one_eq_ofK : (1 : E) = ofK 1 := rfl
 
 /-- A word of the memory at `g^i` is a load through the pointer `1` at offset `i`. -/
-theorem loadHolds_one {rd : Reader} {i : ℕ} {d : E} (h : rd (addressOfIndex i) = some d) :
+theorem loadHolds_one {rd : K → Option E} {i : ℕ} {d : E} (h : rd (addressOfIndex i) = some d) :
     LoadHolds rd 1 i d := by
   refine ⟨(isInK_iff 1).mpr ⟨1, one_eq_ofK⟩, ?_⟩
   rw [one_eq_ofK, limb_ofK]

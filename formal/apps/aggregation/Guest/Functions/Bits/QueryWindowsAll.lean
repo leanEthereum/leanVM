@@ -1,13 +1,14 @@
 /-
   Guest.Functions.Bits.QueryWindowsAll
 
-  `decode_query_windows` is sound at each of its 43 specializations.
+  `decode_query_windows` is sound at each of its specializations.
 -/
 
 module
 
 public import Guest.Functions.Bits.QueryWindows
-public import Guest.Functions.Bits.QueryWindowsData
+import Guest.Functions.Bits.QueryWindowsData
+public import Guest.CoreData
 
 /-!
 # `decode_query_windows`, every specialization

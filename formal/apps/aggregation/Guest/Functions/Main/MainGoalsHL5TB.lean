@@ -6,13 +6,15 @@
 
 module
 
-public import Guest.Functions.Main.MainGoalsHL5T
-public import Guest.Functions.Main.KidCoverAtB
-public import Guest.CompletenessBounds.Bounded
-public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 import Guest.ValRef
-import Guest.Data.ValNames.«main_loop4»
+import Guest.Data.ValNames.main_loop4
+public import Guest.Memory.Alloc
+public import Guest.Statement.LeanVmGuest
+import Guest.Functions.Da.AtBase
+import Guest.Functions.Main.KidsT
+import Guest.Limits
+import Guest.CompletenessBounds.Bounded
 
 /-!
 # The children loop, bounded
@@ -31,8 +33,7 @@ open Common.Parameters
 open Common.Parameters (gen)
 open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ
-  fn_name_of_find)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ)
 open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtL completeAtL_tail KidsDTB
   kidsBoundL Returns Kid OutsOk CallsMatch RegionsOk outRegion
   DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of within_append bufL bufL_within

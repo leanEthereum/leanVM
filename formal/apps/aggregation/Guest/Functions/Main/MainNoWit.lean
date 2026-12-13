@@ -6,9 +6,10 @@
 
 module
 
-public import Guest.Functions.Common.NoWitMute
+import Guest.Functions.Common.NoWitMute
 public import Guest.CoreRef
 public import Guest.Data.NameStrings
+public import Guest.Memory.NoWitness
 
 /-!
 # `main`'s callees without witness hints

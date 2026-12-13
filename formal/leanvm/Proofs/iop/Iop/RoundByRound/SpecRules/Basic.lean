@@ -54,7 +54,7 @@ def retSplit : VerifierProgram α → List Ev → Option (α × List Ev × List 
     ((k c).retSplit es).map fun s ↦ (s.1, Ev.sample c :: s.2.1, s.2.2)
   | grind b k, Ev.grind b' :: es =>
     if b = b' then (k.retSplit es).map fun s ↦ (s.1, Ev.grind b' :: s.2.1, s.2.2) else none
-  | commit h w k, Ev.commit h' w' word :: es =>
+  | commit h w _ k, Ev.commit h' w' word :: es =>
     if h = h' ∧ w = w' then
       (k.retSplit es).map fun s ↦ (s.1, Ev.commit h' w' word :: s.2.1, s.2.2)
     else none
@@ -73,7 +73,7 @@ theorem retSplit_spec : ∀ (p : VerifierProgram α) (l : List Ev) {a : α} {l�
   | read k, [], _, _, _, h => by simp [retSplit] at h
   | sample k, [], _, _, _, h => by simp [retSplit] at h
   | grind _ k, [], _, _, _, h => by simp [retSplit] at h
-  | commit _ _ k, [], _, _, _, h => by simp [retSplit] at h
+  | commit _ _ _ k, [], _, _, _, h => by simp [retSplit] at h
   | query _ _ k, [], _, _, _, h => by simp [retSplit] at h
   | read k, e :: es, _, _, _, h => by
     cases e <;> simp only [retSplit, Option.map_eq_some_iff, reduceCtorEq] at h
@@ -108,7 +108,7 @@ theorem retSplit_spec : ∀ (p : VerifierProgram α) (l : List Ev) {a : α} {l�
       obtain ⟨rfl, h2⟩ := retSplit_spec _ es hs
       exact ⟨rfl, by simpa [after] using h2⟩
     · simp at h
-  | commit ht w k, e :: es, _, _, _, h => by
+  | commit ht w _ k, e :: es, _, _, _, h => by
     cases e <;> simp only [retSplit, reduceCtorEq] at h
     rename_i ht' w' word
     split at h
@@ -320,7 +320,7 @@ private theorem bindRun {p : VerifierProgram α} {f : α → VerifierProgram β}
     · exact absurd hq (after_ne_ret_of_retSplit_eq_none hs _)
     · obtain ⟨rfl, -⟩ := ha
       exact .grind hr hq
-  | @commit l ht w k word _ ha hw ih =>
+  | @commit l ht w r k word _ ha hw ih =>
     refine bindRun_step _ ih (fun hr hs ↦ ?_)
       (fun a l₁ l₂ _ hf he ↦ .commit word hf (he.trans ha) hw)
     obtain ⟨q, hq⟩ := hr.after_isSome

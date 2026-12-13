@@ -109,7 +109,7 @@ def pAtom : Atom → String
   | .assertNe x inv p => s!".assertNe {pV x} {pV inv} {pV p}"
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
-  | .keccak ins outs inOdd outOdd => s!".keccak {pVs ins} {pVs outs} {inOdd} {outOdd}"
+  | .keccak ins outs f => s!".keccak {pVs ins} {pVs outs} {keccakFlagsTerm f}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"
@@ -223,7 +223,9 @@ partial def pBlock (n : String) (b : List Stmt) : M Lines := do
     define s!"statements {st} to {st + c.size - 1} of {if n.isEmpty then "the body" else n}"
       name (listLit (c.toList.map (·.1)))
     names := names.push name
-  return ["Core.flatR [" ++ ", ".intercalate names.toList ++ "]"]
+  let t := "Core.flatR [" ++ ", ".intercalate names.toList ++ "]"
+  -- a nested block is an argument of its `ite` or `match`
+  return [if n.isEmpty then t else "(" ++ t ++ ")"]
 
 /-- Nested blocks, defined apart when they are long together. -/
 partial def pNested (bs : List (String × List Stmt)) : M (List Lines) := do
@@ -505,12 +507,11 @@ end LeanVM.Guest.Data
 
 /-! ## Packs -/
 
-/-- **The layout's one choice**: the core IR's `packCount` packs, `Pack/P{i}/Core.lean`, function
-`key` in pack `packOf packCount key` (`Guest/PackHash.lean`, shared with the other per-function
+/-! **The layout's one choice**: the core IR's `packCount` packs (`PackHash.lean`), `Pack/P{i}/Core.lean`, function
+`key` in pack `packOf packCount key` (shared with the other per-function
 generators), so that an edit of one function rebuilds its pack only and an added, removed or
 renumbered function moves no other; a function longer than `ownSize`, or split over files, is a
 pack of its own, `Pack/<key>/Core.lean` (`Core1.lean`, … beside it). -/
-def packCount : Nat := 64
 
 /-- A function longer than this has a pack of its own. -/
 def ownSize : Nat := 300000

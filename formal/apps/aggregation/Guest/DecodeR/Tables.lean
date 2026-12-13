@@ -3,6 +3,9 @@ module
 public import Guest.Located.ReplayFast
 public import Zkvm.Cost.Tables.Pow
 public import Guest.DecoderTables.Entries
+import Isa.Semantics.Lemmas
+import Isa.Parameters.Generator
+import Clean.Circuit.Explicit
 
 /-!
 # The fast decoder's tables, in the dictionary

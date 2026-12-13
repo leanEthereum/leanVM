@@ -1,4 +1,7 @@
 import Cost.Library
+import Cost.Compiler.Lemmas
+import Cost.Compiler.Price
+import Cost.Compiler
 
 /-!
 # Tests: `ram_compile` on the library's functions and the project's kind of types

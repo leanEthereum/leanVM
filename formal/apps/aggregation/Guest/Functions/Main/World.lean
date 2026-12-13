@@ -9,7 +9,10 @@ module
 
 public import Guest.Functions.Main.Kids
 import Guest.ValRef
-import Guest.Data.ValNames.«main»
+import Guest.Data.ValNames.main
+import Guest.Functions.Digest.Range
+import Guest.Value.Bits
+import Mathlib.Tactic.Linarith
 
 /-!
 # `main`'s coverage table, filled
@@ -21,7 +24,7 @@ chosen, `raw_slots`; a child's claims' its records'), the writers in their regio
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters
@@ -133,7 +136,7 @@ theorem raw_slots (MF : MainFacts C rd σ) :
   have hs : ∀ j, j < lg σ 5 → ∃ s, s < LSS σ ∧
       LoadHolds rd (σ (.n (val% «main» "cover"))) (LXS σ + s) (gen ^ (lg σ 2 + j)) := by
     intro j hj
-    obtain ⟨s, hbl, hl, -⟩ := MF.raws j hj
+    obtain ⟨-, s, hbl, hl⟩ := MF.raws j hj
     refine ⟨s, belowLog_lt (by omega) h41 hbl, ?_⟩
     rw [h40, hc2, ← pow_add, ← pow_add, loadHolds_gen_pow_iff, Nat.add_zero] at hl
     exact hl

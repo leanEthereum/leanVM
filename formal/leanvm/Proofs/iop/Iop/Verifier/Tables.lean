@@ -13,8 +13,9 @@ public import Spec.Iop.StackClaim
 public import Theory.Iop.Stack
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List
-public import Iop.Verifier.EqKernel
 import Common.Field
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Tables on the cube
@@ -272,14 +273,6 @@ theorem getD_eqKernel (p : List E) (j : ℕ) (hj : j < 2 ^ p.length) :
   have := (eqKernel_general p [1]).2 0 j (by simp) hj
   simpa [eqKernel] using this
 
-/-- Pairing a table of `2^|p|` entries with the equality kernel at `p` is its multilinear
-extension at `p`. -/
-theorem dot_eqKernel (t p : List E) (ht : t.length = 2 ^ p.length) :
-    dot t (eqKernel p) =
-      ∑ j ∈ range (2 ^ p.length), t.getD j 0 * eqEval (boolPoint p.length j) p := by
-  rw [dot_eq_sum _ _ (by rw [ht, eqKernel_length]), ht]
-  exact sum_congr rfl fun j hj ↦ by rw [getD_eqKernel p j (mem_range.mp hj)]
-
 /-! ## The round polynomial -/
 
 /-- The constant coefficient `h(0) = Σ_x W(0,x)·g(0,x)` of the round polynomial. -/
@@ -349,7 +342,7 @@ theorem foldPairs_axpy (s c : E) : ∀ (W T : List E), W.length = T.length →
     simp only [axpy] at ih ⊢
     simp only [List.zipWith_cons_cons, foldPairs]
     rw [ih]
-    congr 1; ring
+    exact List.cons_eq_cons.2 ⟨by ring, rfl⟩
   | _ :: _, [], h => by simp at h
   | [], _ :: _, h => by simp at h
   | _ :: _ :: _, [_], h => by simp at h

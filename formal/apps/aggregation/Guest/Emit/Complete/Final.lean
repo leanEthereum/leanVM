@@ -6,7 +6,14 @@
 
 module
 
-public import Guest.Emit.Complete.Run
+import Guest.Emit.Complete.Run
+public import Guest.Emit.CplK
+public import Guest.Emit.Spec
+public import Guest.BytecodeLevel.CplOk
+import Guest.Emit.Complete.Plumbs
+import Guest.SoundBase
+import Guest.TrieExact
+import Mathlib.Tactic.Set
 
 /-!
 # Completeness from the emitter's check
@@ -21,7 +28,7 @@ counts, at most `pmax`, and the path's call sites written fresh, so apart.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
@@ -31,7 +38,7 @@ theorem cellOf_mkT_eq {l : List ℕ} (h : l.length < 2 ^ indexDepth) (v : V) :
     cellOf (mkT indexDepth l) v = l.getD v.idx 0 := by
   rw [cellOf_mkT h]
   unfold cellOf
-  rw [locTrieFrom_getK l 0 .nil v.idx (by omega)]
+  rw [locTrieFrom_getF l 0 .nil v.idx (by omega)]
   by_cases hv : v.idx < l.length
   · simp [hv, List.getD_eq_getElem?_getD]
   · simp [hv, getF_eq, Trie.get, List.getD_eq_getElem?_getD]

@@ -9,16 +9,12 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Main.MainGoals
-public import Guest.Functions.Main.KidCoverAt
-public import Guest.Functions.Digest.ClaimListAt
-public import Guest.Limits
-public import Zkvm.Verifier.Load
-public import Guest.Batch.Node
+import Zkvm.Verifier.Load
 public import Guest.Data.NameStrings
 public import Guest.Memory.Uniform
-public import Guest.Functions.Digest.LoopComplete
-import Guest.Functions.Common.Find
+import Guest.Functions.Digest.LoopComplete
 import Guest.Functions.Digest.Lists
+import Guest.Functions.Da.AtBase
 
 /-!
 # `main`'s first loops, checked
@@ -69,18 +65,16 @@ end LeanVM.Guest.Functions.Main
 
 * `mfL1_rel`, `mfL2_rel`: the loops are atoms and a heap hint, so they hold on every memory
   (`loopF_complete` at an explicit valuation of each block);
-* the claim tables' cells' (`claimCells`) bytes are the bytes the Spec's list digest hashes (`mf_xmss_digest`, `mf_sphincs_digest`);
 * `mf_reads`: buffer `i` of `hLmain` holds `hOwn`'s list `i`.
 -/
 
 namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
   LeanVM.Guest.Value.Keccak Common.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node Common
   Common.KeccakHash Common.Parameters
 open LeanVM.Guest.Functions.Digest
-open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Functions (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 
 @[expose] public section
@@ -88,12 +82,11 @@ open LeanVM.Guest.Functions (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 /-! ## The loops -/
 
 /-- `main_loop0`'s and `main_loop1`'s valuation at the counter `x`, the end `N`, the table `a` and
-the
-declared count's `b`. -/
+the declared count's `b`. -/
 def mfσ1 (x N a b : E) : Val :=
-  Functions.Val.ofArgs [x, N, a, b, b * x, b * x * (b * x), b * x * (b * x) * (b * x * (b * x)),
-    a * (b * x * (b * x) * (b * x * (b * x))), word 2 0, x * word 2 0, x * word 2 0 + N,
-    word 2 0, x * word 2 0]
+  let d := b * x
+  Functions.Val.ofArgs [x, N, a, b, d, d * d, d * d * (d * d), d * d * (d * d) * d, a * (d * d * (d * d) * d),
+    word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
 
 theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop0» [1, gen ^ m, a, b] [] := by
@@ -103,11 +96,11 @@ theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     intro j _
     refine ⟨mfσ1 (gen ^ j) (gen ^ m) a b, rfl, ?_⟩
     rw [show loopPre (coreProgram.getD idx% «main_loop0» default) = (core% «main_loop0» body).take
-        10 from rfl]
+        11 from rfl]
     intro t ht
     simp only [core_eq% «main_loop0» body, List.take_succ_cons, List.take_zero, List.mem_cons,
       List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
   have h := loopF_complete hf mfL1_shape rfl hblk 0 (by omega)
   rwa [pow_zero] at h
@@ -120,51 +113,16 @@ theorem mfL2_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     intro j _
     refine ⟨mfσ1 (gen ^ j) (gen ^ m) a b, rfl, ?_⟩
     rw [show loopPre (coreProgram.getD idx% «main_loop1» default) = (core% «main_loop1» body).take
-        10 from rfl]
+        11 from rfl]
     intro t ht
     simp only [core_eq% «main_loop1» body, List.take_succ_cons, List.take_zero, List.mem_cons,
       List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
   have h := loopF_complete hf mfL2_shape rfl hblk 0 (by omega)
   rwa [pow_zero] at h
 
-/-! ## Cells and bytes -/
-
-theorem mf_lane_ofLane (w : UInt64) : K.lane (K.ofLane w) = w := rfl
-
-/-- A cell read off 16 bytes has them as its bytes. -/
-theorem mf_cellBytes_ofBytes {b : List UInt8} (h : 16 ≤ b.length) :
-    cellBytes (cellOfBytes b) = b.take 16 := by
-  simp only [cellBytes, cellOfBytes, limb_ofLimbs, Matrix.cons_val_zero, Matrix.cons_val_one,
-    K.toBytes, kOfBytes, mf_lane_ofLane]
-  rw [wordBytes_laneOfBytes (by omega), wordBytes_laneOfBytes (by simp; omega),
-    ← List.take_add]
-
-theorem mf_cellsBytes_aux : ∀ (n : ℕ) (b : List UInt8), b.length = 16 * n →
-    ((List.range n).map fun i => cellOfBytes (b.drop (16 * i))).flatMap cellBytes = b
-  | 0, b, h => by simp_all
-  | n + 1, b, h => by
-    rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons, List.map_map]
-    have e : ((fun i => cellOfBytes (b.drop (16 * i))) ∘ Nat.succ) =
-        fun i => cellOfBytes ((b.drop 16).drop (16 * i)) := by
-      funext i
-      simp only [Function.comp, List.drop_drop]
-      congr 2
-      omega
-    rw [e, mf_cellsBytes_aux n (b.drop 16) (by simp; omega), Nat.mul_zero, List.drop_zero,
-      mf_cellBytes_ofBytes (by omega), List.take_append_drop]
-
-/-- **Bytes of a multiple of 16 are the bytes of their cells.** -/
-theorem mf_cellsBytes_ofBytes {b : List UInt8} {n : ℕ} (h : b.length = 16 * n) :
-    cellsBytes (cellsOfBytes b) = b := by
-  unfold cellsOfBytes cellsBytes
-  rw [h, Nat.mul_div_cancel_left _ (by omega)]
-  exact mf_cellsBytes_aux n b h
-
-theorem mf_cellsBytes_flatMap {α : Type} (l : List α) (f : α → List E) :
-    cellsBytes (l.flatMap f) = l.flatMap fun a => cellsBytes (f a) := by
-  simp only [cellsBytes, List.flatMap_assoc]
+/-! ## Lengths -/
 
 theorem mf_length_flatMap {α : Type} {k : ℕ} (f : α → List E) (hf : ∀ a, (f a).length = k) :
     ∀ l : List α, (l.flatMap f).length = k * l.length
@@ -173,35 +131,6 @@ theorem mf_length_flatMap {α : Type} {k : ℕ} (f : α → List E) (hf : ∀ a,
     simp only [List.flatMap_cons, List.length_append, List.length_cons, hf,
       mf_length_flatMap f hf l, Nat.mul_add, Nat.mul_one]
     omega
-
-/-! ### The signature claims -/
-
-theorem mf_claimBytes_length (r p : BitVec 128) (m : BitVec 256) : (claimBytesOf r p m).length = 64 := by
-  simp [claimBytesOf, HashSig.littleEndianBytes]
-
-theorem mf_claimCells_length (r p : BitVec 128) (m : BitVec 256) : (claimCells r p m).length = 4 := by
-  simp [claimCells, cellsOfBytes, mf_claimBytes_length]
-
-theorem mf_claimCells_bytes (r p : BitVec 128) (m : BitVec 256) :
-    cellsBytes (claimCells r p m) = claimBytesOf r p m :=
-  mf_cellsBytes_ofBytes (n := 4) (by rw [mf_claimBytes_length])
-
-/-- **The leanXMSS list's digest is its cells'.** -/
-theorem mf_xmss_digest (l : List LeanXmssClaim) :
-    claimListDigest HashSig.PublicKey.toBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.root c.1.parameter c.2)) := by
-  rw [claimListDigest, claimListPreimage, mf_cellsBytes_flatMap]
-  congr 2
-  funext c
-  exact (mf_claimCells_bytes _ _ _).symm
-
-/-- **The leanSPHINCS list's digest is its cells'.** -/
-theorem mf_sphincs_digest (l : List LeanSphincsClaim) :
-    claimListDigest Sphincs.PublicKey.toBytes l =
-      keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.publicSeed c.1.root c.2)) := by
-  rw [claimListDigest, claimListPreimage, mf_cellsBytes_flatMap]
-  congr 2
-  funext c
-  exact (mf_claimCells_bytes _ _ _).symm
 
 /-! ## `main`'s buffers -/
 
@@ -222,14 +151,14 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
 /-- `main`'s buffer `i`'s first word. -/
 abbrev mfB (i : ℕ) : ℕ := (Memory.bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).getD i 0
 
-theorem mf_mem {i : ℕ} (hi : i < 10) :
+theorem mf_mem {i : ℕ} (hi : i < 9) :
     (mfB fs fp iv s w i, (hOwn iv s w).getD i []) ∈ bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w))
       (hOwn iv s w) :=
   mf_mem_bufL _ _ _ i (by simp only [mSizes, List.length_cons, List.length_nil]; omega)
     (by simp only [hOwn, List.length_cons, List.length_nil]; omega)
 
 /-- **Buffer `i` holds `main`'s honest words.** -/
-theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 10) :
+theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
     ReadsAt rd (gen ^ mfB fs fp iv s w i) ((hOwn iv s w).getD i []) :=
   Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp iv s w hi)
 

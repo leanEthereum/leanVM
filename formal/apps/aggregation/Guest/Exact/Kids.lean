@@ -7,8 +7,10 @@
 
 module
 
-public import Guest.Exact.Free
+import Guest.Exact.Free
 public import Guest.CompletenessBounds.Kids
+public import Guest.Exact.Atoms
+public import Guest.Exact.Every
 
 /-!
 # Every node, from the callees' predicates

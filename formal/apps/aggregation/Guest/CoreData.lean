@@ -7,12 +7,8 @@
 module
 
 public import Guest.Data.Core
-public import Guest.CoreFind
 public import Guest.Data.Names
-public import Guest.Renumber
-public import Guest.Data.Functions
 import all Guest.Data.Functions
-public import Guest.Code
 
 /-!
 # The guest's core IR

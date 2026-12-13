@@ -8,10 +8,7 @@
 
 module
 
-public import Guest.Functions.Terminal.KidsDepB
-public import Guest.CompletenessBounds.FlatShape
-public import Guest.CompletenessBounds.Bounded
-public import Guest.Functions.Tables.FlatAtT
+public import Guest.Functions.Terminal.KidsDep
 
 /-!
 # Dependent callees within their bounds, by index
@@ -21,8 +18,7 @@ public import Guest.Functions.Tables.FlatAtT
 
 namespace LeanVM.Guest.Functions
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-  Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Common.Parameters
 open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section

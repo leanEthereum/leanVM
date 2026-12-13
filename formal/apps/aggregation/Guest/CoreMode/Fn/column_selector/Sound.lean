@@ -6,12 +6,18 @@
 
 module
 
-public import Guest.EndExecCoreRes
-public import Guest.CoreMode.Fn.column_selector.ResCs
-public import Guest.CoreMode.Fn.column_selector.CsQ
+import Guest.CoreMode.Fn.column_selector.ResCs
+import Guest.CoreMode.Fn.column_selector.CsQ
 public import Guest.CoreMode.Fn.column_selector.Fam
 import Guest.ValRef
-import Guest.Data.ValNames.«column_selector__L»
+import Guest.Data.ValNames.column_selector__L
+public import Guest.EndExecCoreFn
+import Guest.CoreMode.Fam.MonoChain
+import Guest.EndExecW
+import Guest.CoreMode.Fam.RefAll
+import Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 `cs_holds` (`cs`): at an honest instance of `column_selector__L{κ}`, its callers hand it an offset `g^o`, `2^κ ∣ o`, and the nibble shares (`csQ_all`), so its lowest digit is `g^(2^(4-w)·q)`, `q < 2^w` (`cs_digit`), the read `[sel_eq]·[digit₀]·g^off` the `q`-th cell of the strided table.
@@ -19,7 +25,7 @@ import Guest.Data.ValNames.«column_selector__L»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
@@ -32,7 +38,7 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = Functions.Tables.lName Functions.columnSelectorS κ) :
     (csSub κ).Holds σ := by
   have hκ28 : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hfn : f = Functions.Tables.lName Functions.columnSelectorS κ := by rw [← find_name' hf, hname]
+  have hfn : f = Functions.Tables.lName Functions.columnSelectorS κ := by rw [← Program.id_of_find? hf, hname]
   obtain ⟨fn', hfc, hps, hbody⟩ := Functions.Tables.csFound hκ
   rw [← hfn] at hfc
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfc)
@@ -41,11 +47,11 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   rw [hps] at hH
   obtain ⟨o, ho, hal, h0, hG⟩ := hH
   -- the body at the instance's valuation
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
   have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
   rw [hbody, holdsList_append, holdsList_noRet _ (Functions.Tables.csPre_noRet κ)] at hb
-  obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img hb.1 hG ho hal h0
+  obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img rfl hb.1 hG ho hal h0
   rw [csW_sub] at hdv
   -- the run
   set w := Functions.Tables.csW κ 0 with hw'
@@ -84,7 +90,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   obtain ⟨κ, hκ, rfl⟩ := List.mem_map.mp hc
   intro r hr I hI σ bufs kids ht fn hf x hx
   obtain rfl : x = CoreMode.csSub κ := of_decide_eq_true hx
-  exact cs_holds hr hI ht hf (List.mem_range.mp hκ) (find_name' hf)
+  exact cs_holds hr hI ht hf (List.mem_range.mp hκ) (Program.id_of_find? hf)
 
 end
 

@@ -8,8 +8,10 @@
 module
 
 public import Guest.Memory.LiftPure
-public import Guest.Functions.Selectors.Interface
-public import Guest.Functions.Selectors.LayoutBasic
+import Guest.Functions.Selectors.LayoutBasic
+import Guest.Value.Bits
+import Isa.Parameters.Generator
+import Mathlib.Data.List.GetD
 
 /-!
 # Leaves with direct loads

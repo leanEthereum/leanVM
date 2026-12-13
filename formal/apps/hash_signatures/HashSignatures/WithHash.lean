@@ -1,13 +1,15 @@
 module
 
 public import HashSignatures.Statement.SufCma
+public import HashSignatures.SufCma
 public import Common.WithHash
+public import HashSignatures.TwoHash.Scheme
 
 /-!
 # The SUF-CMA game with a hash oracle
 
-The statement's SUF-CMA game and signature schemes are over the permutation `π` alone
-(`Security/Permutation.lean`): every hash is Keccak-256 over `π`.
+The SUF-CMA game in VCVio (`HashSignatures/SufCma.lean`) and the signature schemes are over the
+permutation `π` alone: every hash is Keccak-256 over `π`.
 The proofs reason with the hash a query of its own (the game's `SufCma.SchemeHashSpec`), which a
 random oracle answers in the random-oracle steps and Keccak-256 over `π` in the
 random-permutation model (`SufCma.schemeHashOverPermutation`, Keccak-256 over `π` its digest read as a little-endian number, `digestBytesEquivBitVec`). This is the game in that form
@@ -97,10 +99,10 @@ structure SchemeWithHash (Seed PK SK Req Resp F : Type) where
 variable {Seed PK SK Req Resp F : Type}
 
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
-queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
-leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`HashSignatures.StaticSwap` shows the
-two have the same success when `rederive` reruns queries of `derive`.) -/
+queries only) and continues (`rest`), but the secret key keeps `keep seed d` (leanXMSS's keeps
+the seed), from which the signer derives the rest again (`rederive`) and signs as `signWith` of the
+derived value. (`HashSignatures.StaticSwap` shows the two have the same success when `rederive`
+reruns queries of `derive`.) -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/
   derive : Seed → OracleComp SchemeHashSpec D

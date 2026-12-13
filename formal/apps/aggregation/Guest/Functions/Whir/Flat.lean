@@ -7,8 +7,11 @@
 
 module
 
-public import Guest.Functions.Whir.DataSpecP
 import Guest.StmtsAppend
+public import Guest.Functions.Whir.Template
+import Guest.Value.Bits
+import Guest.CoreLemmas
+import Mathlib.Data.List.GetD
 
 /-!
 # Flat bodies
@@ -321,6 +324,11 @@ theorem gcPre_isAtom (b : ℕ) : (gcPre b).all Stmt.isAtom = true := by
   rintro s ⟨l, ⟨i, -, rfl⟩, hs⟩
   simp only [gcIterAt, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+
+/-- `n` lanes of `L` words hold `placed` words, and `n - 1` do not. -/
+theorem lanes_eq_div {placed L n e e' : ℕ} (hL : 0 < L) (h1 : placed + L - 1 = e + n * L)
+    (h2 : n * L = e' + placed) : (placed + L - 1) / L = n :=
+  Nat.div_eq_of_lt_le (by omega) (by rw [Nat.succ_mul]; omega)
 
 end
 end LeanVM.Guest.Functions.Whir

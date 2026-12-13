@@ -1,6 +1,10 @@
 module
 
-public import Guest.Cost.Decoder.CompiledFlat
+public import Guest.Cost.Decoder.Lib
+public import Zkvm.Cost.Extractor.CompiledRunner
+import Cost.Compiler
+import Guest.Cost.Decoder.CompiledLog
+import Guest.Cost.Decoder.CompiledFlat
 
 /-!
 # The fast decoder compiled: the tables

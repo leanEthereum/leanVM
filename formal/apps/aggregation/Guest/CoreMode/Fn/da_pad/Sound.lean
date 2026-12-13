@@ -6,10 +6,14 @@
 
 module
 
-public import Guest.EndExecCoreRes
-public import Guest.CoreMode.Fn.da_pad.EndExecCoreDa
+import Guest.EndExecCoreRes
+import Guest.CoreMode.Fn.da_pad.EndExecCoreDa
 public import Guest.CoreMode.Fn.da_pad.Fam
 public import Guest.Data.NameStrings
+public import Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Guest.CoreMode.HeapCRun
 
 namespace LeanVM.Guest.EndExec
 
@@ -26,7 +30,7 @@ theorem daPadGap_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
   | .lt a (.num m), h => by
     simp only [CoreMode.daPadGap, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hm, hn⟩, rfl⟩, hmr⟩ := h
-    have hf' : f = fn_idx% «da_pad» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «da_pad» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨k, hk, e2⟩ := daPadQ_all hr I hI σ bufs kids ht
     exact ltF_of_pow (e := k) hm (by omega) (by rw [e2, Value.gen_pow_eq_ofK])

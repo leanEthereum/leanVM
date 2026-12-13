@@ -1,8 +1,8 @@
 module
 
 public import Zkvm.FiatShamir.WithHashBridge
-public import Snark.Sponge.ExperimentBridge
 public import Snark.Rom.Bridge
+import Snark.Sponge.ExperimentBridge
 public import Guest.WithHash
 import Zkvm.Prover.Refine
 
@@ -53,7 +53,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
         let z ← A
         let accepted ← runBatching queryPermutation prog z.2
         return (z, accepted)) =
-      Prod.fst <$> Rpm.runAdversaryThen A fun z ↦
+      Prod.fst <$> RpmVcv.runAdversaryThen A fun z ↦
         runBatchingWithHash callKeccak256 callKeccakF1600 prog z.2 := by
   have hB : ∀ proof : Proof,
       simulateQ lazyRandomPermutationOracles (runBatching queryPermutation prog proof) =
@@ -67,7 +67,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
   have hA : (simulateQ lazyRandomPermutationOracles A).run [] =
       (fun p ↦ (p.1, p.2.1)) <$> (simulateQ loggedRandomPermutationOracles A).run ([], []) :=
     (logged_run_forget A [] []).symm
-  simp only [runWithRandomPermutation, Rpm.runAdversaryThen, simulateQ_bind, simulateQ_pure,
+  simp only [runWithRandomPermutation, RpmVcv.runAdversaryThen, simulateQ_bind, simulateQ_pure,
     StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hB]
 
 /-- **`BatchingStreamSound`, from the experiment with the two calls.** -/

@@ -256,6 +256,34 @@ theorem Seeding.verifierFam_anyProgram (hσ : σ.Valid) (z : X × Proof) :
       verifierComp (σ.toSeed z.1) (program z.1) z.2 := by
   simp only [verifierFam, Seeding.toSeeds, σ.nodeAt_stmtHistory program hσ]
 
+/-- A read, then programs whose commitments' rows fit, has commitments whose rows fit. -/
+theorem rowsFit_read {k : E → VerifierProgram Bool} (hk : ∀ x, RowsFit (k x)) :
+    RowsFit (.read k) := by
+  intro h ht w r k' ha
+  rcases h with _ | ⟨e, h⟩
+  · simp [VerifierProgram.after] at ha
+  · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at ha
+    exact hk _ h ht w r k' ha
+
+/-- Failing commits nothing. -/
+theorem rowsFit_fail : RowsFit (.fail : VerifierProgram Bool) := by
+  intro h ht w r k ha
+  rcases h with _ | ⟨e, h⟩ <;> simp [VerifierProgram.after] at ha
+
+/-- Reading scalars, then programs whose commitments' rows fit. -/
+theorem rowsFit_readEs : ∀ (n : ℕ) {k : List E → VerifierProgram Bool},
+    (∀ es, RowsFit (k es)) → RowsFit (readEs n k)
+  | 0, _, hk => hk []
+  | n + 1, k, hk => rowsFit_read fun e ↦ rowsFit_readEs n (k := fun es ↦ k (e :: es)) fun _ ↦ hk _
+
+/-- **The rows of every statement's program fit, so do `anyProgram`'s.** -/
+theorem Seeding.rowsFit_anyProgram (hfit : ∀ x, RowsFit (program x)) :
+    RowsFit (σ.anyProgram program) :=
+  rowsFit_read fun _ ↦ rowsFit_readEs _ fun _ ↦ rowsFit_readEs _ fun _ ↦ by
+    unfold Seeding.programOf
+    split
+    exacts [hfit _, rowsFit_fail]
+
 /-! ## The certificate -/
 
 variable {G : X → List Ev → Prop} (C : ∀ x, CertG (program x) (G x))
@@ -320,7 +348,7 @@ noncomputable def Seeding.anyCert (hσ : σ.Valid) : CertG (σ.anyProgram progra
     exact (C x).grind (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx
   commit := by
-    intro h ht w k word hr ha hw hD
+    intro h ht w r k word hr ha hw hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyInvalid_split program C hD
     have hax := σ.after_stmtHistory program hσ x
     rw [List.append_assoc, σ.anyInvalid_iff program C hσ]

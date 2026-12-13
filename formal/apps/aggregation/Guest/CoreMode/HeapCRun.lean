@@ -8,6 +8,11 @@ module
 
 public import Guest.CoreMode.HeapC
 public import Guest.CoreMode.HeapSound
+import Isa.Parameters.Generator
+import Common.Field
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # Words, exponents, runs and monomials

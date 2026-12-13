@@ -6,8 +6,8 @@
 
 module
 
-public import Guest.CoreMode.HeapCStmt
-public import Guest.TrieFacts
+import Guest.TrieFacts
+public import Guest.CoreMode.HeapCInv
 
 /-!
 # The heap check's facts, one at a time

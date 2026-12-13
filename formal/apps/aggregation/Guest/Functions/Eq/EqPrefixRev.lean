@@ -6,15 +6,21 @@
 
 module
 
-public import Guest.Functions.Eq.EqPrefix
+import Guest.Functions.Eq.EqPrefix
 import Guest.ValRef
-import Guest.Data.ValNames.«eq_prefix_chain_rev»
-import Guest.Data.ValNames.«eq_prefix_run_rev__L»
+import Guest.Data.ValNames.eq_prefix_chain_rev
+import Guest.Data.ValNames.eq_prefix_run_rev__L
 import Guest.Functions.Common.Vc
 import Guest.Functions.Common.Family
-import Guest.StmtsAppend
+public import Guest.StmtsAppend
 meta import Common.KernelRfl
 public import Guest.Data.NameStrings
+public import Guest.Functions.Eq.MeaningP
+public import Guest.CoreData
+import Guest.Vc
+import Guest.Functions.Common.Find
+import Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # `eq_prefix_run_rev`, `eq_prefix_chain_rev`

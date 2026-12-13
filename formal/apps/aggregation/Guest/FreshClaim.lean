@@ -6,14 +6,14 @@
 
 module
 
-public import Guest.Batch.Def
 public import Guest.Start
-public import Zkvm.Verifier.Defers
+import Zkvm.Verifier.Defers
+public import Guest.Statement.LeanVmGuest
 
 @[expose] public section
 
 /-!
-# The fresh claim of an accepted child
+# The fresh claim of a child the verifier accepts
 
 A child whose proof the deployed verifier accepts has a true fresh claim
 (`freshClaim_holds_of_leanVmVerifier`): the deferring verifier accepts the proof with exactly one
@@ -26,7 +26,7 @@ namespace LeanVM.Guest.Completeness
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Common
   Common.Parameters
-open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
+open LeanVM.Node LeanVM.Guest
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
 theorem childrenProven_of_nodeRelation {bytecode : List K} {iv : Digest256}

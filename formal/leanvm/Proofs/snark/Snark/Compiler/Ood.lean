@@ -14,7 +14,8 @@ import Common.Field
 public import Theory.Snark.Compiler.Iop
 public import Iop.Bridges.ToCompPoly.Multilinear
 public import Iop.RoundByRound.SpecRules.Frame
-public import ArkLib.Data.CodingTheory.ReedSolomon
+import Mathlib.RingTheory.SimpleRing.Principal
+public import Mathlib.Data.Set.Card
 
 /-!
 # The root's OOD binding

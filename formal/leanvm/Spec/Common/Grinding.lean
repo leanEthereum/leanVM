@@ -1,7 +1,5 @@
 module
 
-public import Mathlib.Data.Nat.Notation
-
 /-!
 # The security target and the grinding rule
 
@@ -17,11 +15,11 @@ namespace Common.Grinding
 
 /-- Every verifier message's round-by-round error, after its grind, is at most
 `2^-securityBits`. -/
-def securityBits : ℕ := 125
+def securityBits : Nat := 125
 
 /-- The grind before a verifier message whose round-by-round error is `numerator / |E|`,
 `|E| = 2^128`: the fewest bits that bring it to `2^-securityBits`. -/
-def grindingBits (numerator : ℕ) : ℕ :=
+def grindingBits (numerator : Nat) : Nat :=
   (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
 
 end Common.Grinding

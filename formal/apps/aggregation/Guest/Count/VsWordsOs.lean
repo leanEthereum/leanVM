@@ -2,15 +2,15 @@
   Guest.Count.VsWordsOs
 
   `verify_sub`'s callees' words with `open_stacked`'s at the deployed frame sizes
-  (`VsWordsOs BytecodeLevel.fs`): `vsWords` and `open_stacked`'s arms' callees from the words certificates
-  (`Count/VsOsAll`).
+  (`VsWordsOs BytecodeLevel.fs`): `vsWords`, `open_stacked`'s arms' callees from the words certificates
+  (`Count/VsOsAll`) and `level_queries`' closed bound (`Count/VsOsLq`).
 -/
 
 module
 
 public import Guest.Count.VsWords
-public import Guest.Count.VsBoundBase
 public import Guest.Count.VsOsAll
+public import Guest.Count.VsOsLq
 public import Guest.Functions.VerifySub.BoundsB
 
 namespace LeanVM.Guest.Count
@@ -29,6 +29,7 @@ noncomputable def vsWordsOs : Functions.VerifySub.VsWordsOs BytecodeLevel.fs whe
   toVsWords := vsWords
   Bnd := wSBos
   hleaf := osLeafBounds
+  hlq := osLqBounds
   hfs := fs_lt
   htl := BytecodeLevel.fs_tailKey_le
 

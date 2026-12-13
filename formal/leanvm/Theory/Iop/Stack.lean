@@ -5,6 +5,8 @@ public import Spec.Iop.StackClaim
 public import Spec.Iop.Verifier.Script
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+-- The fields' laws: `K` and `E` are finite fields, `E` a `K`-algebra.
+public import Common.FieldLaws
 
 /-!
 # A committed stack and claims on it
@@ -28,7 +30,7 @@ namespace Iop
 open Common.Parameters CompPoly
 
 /-- A column of height `2^n`: the values of a `K`-multilinear on the cube, low bit first. A
-structure rather than an abbreviation so that its oracle interface (`Snark.Piop.Field`) does not
+structure rather than an abbreviation so that its oracle interface (`Snark.Piop.FieldOracle`) does not
 overlap ArkLib's position-query interface on `Vector`. -/
 structure Column (n : ℕ) where
   /-- The value table, CompPoly's hypercube representation. -/

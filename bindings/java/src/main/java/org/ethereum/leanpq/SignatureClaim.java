@@ -3,7 +3,7 @@ package org.ethereum.leanpq;
 import java.util.Arrays;
 import java.util.HexFormat;
 
-/** A claim proven by an {@link Aggregate}: the 32-byte public key signed the 32-byte message. */
+/** A claim proven by an {@link Aggregate}: the 36-byte public key signed the 36-byte message. */
 public final class SignatureClaim {
     private final byte[] publicKey;
     private final byte[] message;
@@ -21,7 +21,7 @@ public final class SignatureClaim {
         return message.clone();
     }
 
-    /** Writes this claim's 64-byte {@code pk|msg} record at {@code offset}. */
+    /** Writes this claim's 72-byte {@code pk|msg} record at {@code offset}. */
     void writeRecord(byte[] records, int offset) {
         System.arraycopy(publicKey, 0, records, offset, publicKey.length);
         System.arraycopy(message, 0, records, offset + publicKey.length, message.length);

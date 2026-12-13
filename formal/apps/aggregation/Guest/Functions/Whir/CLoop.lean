@@ -6,8 +6,10 @@
 
 module
 
-public import Guest.Functions.Whir.Loops
+import Guest.Functions.Whir.Loops
 import Guest.StmtsAppend
+public import Guest.Functions.Whir.Flat
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Loops, honestly

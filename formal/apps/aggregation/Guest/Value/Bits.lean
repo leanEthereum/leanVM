@@ -10,7 +10,8 @@ module
 
 public import Guest.Value.Tower
 import Isa.Parameters.Generator
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Linarith
 
 /-!
 # Bits, counts and logs
@@ -28,12 +29,13 @@ booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruct
   (for `hint_decompose_bits_exponent`); together, `g_power_of_word_spec`, for bits pinned in the
   exponent and weighed over the coordinate basis;
 * `log2Ceil_certified` and `verify_log2_ceil_sound`: `verify_log2_ceil`'s two bounds
-  pin its hinted log to `max floor (log2Ceil W)` (`Spec/Iop/Multilinear.lean`, `log2Ceil`).
+  pin its hinted log to `max floor (log2Ceil W)` (`Spec/Common/Keccak.lean`, `log2Ceil`).
 -/
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Common.Parameters
+open LeanVM.Parameters Iop Common.Parameters
+open Common
 
 @[expose] public section
 

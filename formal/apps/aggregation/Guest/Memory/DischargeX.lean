@@ -8,8 +8,6 @@
 module
 
 public import Guest.Memory.Discharge
-public import Guest.Memory.HonestX
-public import Guest.Memory.HintsIn
 
 /-!
 # Discharging `HonestX`

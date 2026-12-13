@@ -1,10 +1,10 @@
 module
 
-public import Isa.Execute.Mem
-public import Isa.Semantics.Lemmas
-public import Isa.Parameters.Generator
-import Mathlib.Data.List.Forall2
+import Isa.Semantics.Lemmas
+public import Mathlib.Data.List.Forall2
 import Mathlib.Tactic.Ring
+public import Spec.Isa.Execute
+import Common.FieldLaws
 
 /-!
 # The executor's logarithms are right
@@ -38,7 +38,7 @@ theorem IdxOk.insert {I : Idx} (hI : IdxOk I) {y : K} {k : ℕ} (hy : g ^ k = y)
   · exact hI w j h
 
 theorem IdxOk.get {I : Idx} (hI : IdxOk I) {y : K} {k : ℕ} (h : I[y.lane]? = some k) : g ^ k = y :=
-  K.lane_injective (hI _ _ h)
+  Common.Parameters.K.lane_injective (hI _ _ h)
 
 theorem fill_ok (gs : K) (step : ℕ) (hgs : gs = g ^ step) :
     ∀ (n k : ℕ) (y : K) (I : Idx), y = g ^ k → IdxOk I → IdxOk (fill gs step n k y I)
@@ -51,7 +51,7 @@ theorem baby_ok : IdxOk baby := fill_ok g 1 (pow_one g).symm _ 0 1 ∅ (pow_zero
 /-! ## Searches -/
 
 theorem gInv_mul_g : gInv * g = 1 := by
-  rw [mul_comm]; exact Common.Parameters.FieldModulus.x_mul_inv_word
+  decide +kernel
 
 theorem giant_mul : giant * g ^ 2 ^ 17 = 1 := by
   rw [giant, ← mul_pow, gInv_mul_g, one_pow]
@@ -156,21 +156,20 @@ def OpOf : LeanIsaInstruction → Op → Prop
   | .deref o1 o2 o3 mode, .deref a1 a2 a3 mode' =>
     g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3 ∧ mode' = mode
   | .jump oc od of, .jump c d f => g ^ c = oc ∧ g ^ d = od ∧ g ^ f = of
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells, .keccak ins out inOdd' outOdd' count =>
-    inOdd' = inOdd ∧ outOdd' = outOdd ∧ count = outCells.cellCount ∧ g ^ out = oout ∧
+  | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>
+    flags' = flags ∧ g ^ out = oout ∧
       ∃ l : List ℕ, ins = l.toArray ∧
-        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap c)
-          (List.finRange 13) l
+        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c) (List.finRange 17) l
   | _, _ => False
 
 theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpOf ins op := by
   cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout ox flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
-    exact ⟨rfl, rfl, rfl, offOf_ok hk, l, rfl,
+    exact ⟨rfl, offOf_ok hk, l, rfl,
       (optMapM_ok _ _ _ hl).imp fun _ _ h ↦ offOf_ok h⟩
   | _ =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,

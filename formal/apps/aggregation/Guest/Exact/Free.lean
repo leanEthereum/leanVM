@@ -9,8 +9,9 @@ module
 
 public import Guest.Exact.Every
 public import Guest.Exact.Atoms
-public import Guest.Memory.CalleeIdx
-public import Guest.Functions.Common.Find
+import Guest.Memory.CalleeIdx
+import Guest.Functions.Common.Find
+public import Guest.Memory.Family
 
 /-!
 # Exact for free

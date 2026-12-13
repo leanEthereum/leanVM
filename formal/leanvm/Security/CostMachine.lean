@@ -1,10 +1,9 @@
 module
 
-public import Mathlib.Data.Nat.Notation
-public import Mathlib.Logic.Function.Basic
 public import Spec.Common.Field
 public import Security.Isa
 public import Spec.Iop.Verifier.Program
+public import Spec.Zkvm.Encoding
 
 /-!
 # The cost machine and its data
@@ -43,11 +42,11 @@ namespace Cost.Machine
 @[expose] public section
 
 /-- A number's 64-bit limbs, at least one. -/
-def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
+def limbs (n : Nat) : Nat := n.log2 / 64 + 1
 
 /-- The loop of `carryless`: `out` plus `a·x^i` for each set bit `i` of `b`, `a` shifted and `b`
 consumed a bit a step, at most `fuel` steps. -/
-def carrylessAux : (fuel a b out : ℕ) → ℕ
+def carrylessAux : (fuel a b out : Nat) → Nat
   | 0, _, _, out => out
   | fuel + 1, a, b, out =>
     if b = 0 then out
@@ -55,14 +54,14 @@ def carrylessAux : (fuel a b out : ℕ) → ℕ
 
 /-- `carryless a b`: the product of two binary polynomials, bit `i` of a number the coefficient of
 `x^i`. -/
-def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
+def carryless (a b : Nat) : Nat := carrylessAux b a b 0
 
 /-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,
 the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
 inductive Op where
   | add | sub | mul | div | and | xor | shiftLeft | shiftRight | carrylessMultiply | lessThan
 
-def Op.eval : Op → ℕ → ℕ → ℕ
+def Op.eval : Op → Nat → Nat → Nat
   | .add, a, b => a + b
   | .sub, a, b => a - b
   | .mul, a, b => a * b
@@ -77,7 +76,7 @@ def Op.eval : Op → ℕ → ℕ → ℕ
 /-- An operation's price: the most limbs of an operand or its result (for a product, quotient or
 carry-less product, the product of the operands' limb counts if more); a comparison's, the limbs of
 its shorter operand. -/
-def Op.price (o : Op) (a b : ℕ) : ℕ :=
+def Op.price (o : Op) (a b : Nat) : Nat :=
   match o with
   | .lessThan => min (limbs a) (limbs b)
   | .mul | .div | .carrylessMultiply => max (limbs (o.eval a b)) (limbs a * limbs b)
@@ -85,33 +84,37 @@ def Op.price (o : Op) (a b : ℕ) : ℕ :=
 
 inductive Instruction where
   /-- `m[d] := n`. -/
-  | const (d n : ℕ)
+  | const (d n : Nat)
   /-- `m[d] := m[a] o m[b]`. -/
-  | op (o : Op) (d a b : ℕ)
+  | op (o : Op) (d a b : Nat)
   /-- `m[d] := m[m[a]]`. -/
-  | load (d a : ℕ)
+  | load (d a : Nat)
   /-- `m[m[a]] := m[v]`. -/
-  | store (a v : ℕ)
+  | store (a v : Nat)
   /-- If `m[c] ≠ 0`, `pc := m[a]`. -/
-  | jumpIf (c a : ℕ)
+  | jumpIf (c a : Nat)
   /-- `m[d] :=` the next input number (`0` once the input is exhausted). -/
-  | input (d : ℕ)
+  | input (d : Nat)
   /-- Output `m[v]`. -/
-  | output (v : ℕ)
+  | output (v : Nat)
 
 abbrev Program := List Instruction
 
 /-- The machine's state: the program counter, the memory, the input left, the output so far, the
 price so far. -/
 structure State where
-  pc : ℕ
-  m : ℕ → ℕ
-  input : List ℕ
-  output : List ℕ
-  cost : ℕ
+  pc : Nat
+  m : Nat → Nat
+  input : List Nat
+  output : List Nat
+  cost : Nat
 
-def State.assign (s : State) (d v c : ℕ) : State :=
-  { s with pc := s.pc + 1, m := Function.update s.m d v, cost := s.cost + c }
+/-- The memory `m` with cell `d` set to `v`. -/
+def update (m : Nat → Nat) (d v : Nat) : Nat → Nat := fun a ↦ if a = d then v else m a
+
+/-- `m[d] := v` at price `c`, `pc` advanced. -/
+def State.assign (s : State) (d v c : Nat) : State :=
+  { s with pc := s.pc + 1, m := update s.m d v, cost := s.cost + c }
 
 /-- One step: an instruction's effect and price, `pc` advanced unless it jumps. -/
 def Instruction.step (s : State) : Instruction → State
@@ -124,29 +127,29 @@ def Instruction.step (s : State) : Instruction → State
   | .output v => { s with pc := s.pc + 1, output := s.output ++ [s.m v], cost := s.cost + 1 }
 
 /-- The state where the run stops (`pc` past the last instruction), within `fuel` steps. -/
-def run (program : Program) : (fuel : ℕ) → State → Option State
+def run (program : Program) : (fuel : Nat) → State → Option State
   | 0, _ => none
   | n + 1, s => match program[s.pc]? with
     | none => some s
     | some i => run program n (i.step s)
 
-def Instruction.numbers : Instruction → List ℕ
+def Instruction.numbers : Instruction → List Nat
   | .const d n => [d, n]
   | .op _ d a b => [d, a, b]
   | .load d a | .store d a | .jumpIf d a => [d, a]
   | .input d | .output d => [d]
 
-def Program.size (program : Program) : ℕ :=
+def Program.size (program : Program) : Nat :=
   ((program.flatMap Instruction.numbers).map limbs).sum
 
 /-- **The largest program size** (`Program.size`): `2^20` limbs. -/
-def maxProgramSize : ℕ := 2 ^ 20
+def maxProgramSize : Nat := 2 ^ 20
 
 /-- **The output within a budget**: the output of `program` on `input` (preceded by its length) if
 its size is at most `maxProgramSize` and the run's price, the sum of its steps' prices, is at
 most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel never stops a
 run of price at most `budget`. -/
-def output (program : Program) (budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
+def output (program : Program) (budget : Nat) (input : List Nat) : Option (List Nat) :=
   if program.size ≤ maxProgramSize then
     (run program (budget + 1) ⟨0, fun _ ↦ 0, input.length :: input, [], 0⟩).bind fun s ↦
       if s.cost ≤ budget then some s.output else none
@@ -173,7 +176,7 @@ namespace Cost.Machine
 @[expose] public section
 
 class Encode (α : Type) where
-  encode : α → List ℕ
+  encode : α → List Nat
 
 export Encode (encode)
 
@@ -183,18 +186,19 @@ open Common.Parameters
 
 variable {α β : Type} [Encode α] [Encode β]
 
-instance : Encode ℕ := ⟨fun n ↦ [n]⟩
+instance : Encode Nat := ⟨fun n ↦ [n]⟩
 instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
 instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
-instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
+instance {n : Nat} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
-instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance {n : Nat} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt8 := .via (·.toNat)
 instance : Encode UInt64 := .via (·.toNat)
-instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance {w : Nat} : Encode (BitVec w) := .via (·.toNat)
 instance : Encode Bool := .via (·.toNat)
 instance : Encode K := .via (·.lane)
 instance : Encode E := .via (·.limb)
-instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 
 end
@@ -218,7 +222,8 @@ open Cost.Machine
 open LeanVM.Parameters LeanVM.Semantics Common.Transcript Iop
 
 instance : Encode DerefMode := .via (·.ctorIdx)
-instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+/-- A `KECCAK`'s flags as their flag word (`keccakFlagWord`). -/
+instance : Encode KeccakFlags := .via fun f ↦ (LeanVM.Arithmetization.keccakFlagWord f).lane
 
 instance : Encode LeanIsaInstruction where
   encode
@@ -227,13 +232,11 @@ instance : Encode LeanIsaInstruction where
     | .setConstant o k => 2 :: encode (o, k)
     | .deref a b c m => 3 :: encode (a, b, c, m)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
+    | .keccak om t b c o x f => 5 :: encode (om, t, b, c, o, x, f)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
-instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
-instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 

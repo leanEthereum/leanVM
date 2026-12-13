@@ -11,10 +11,11 @@ Scans the hand-written Lean files for `val% f "name"`, `pos% f "name"` and `span
 the names cited: `V.«f/name»` a value's number, `S.«f/name»` the position of the top-level statement
 that names it first (by that value's source name or path; `ret`, a body's final `ret`; `NAME+d` the
 statement `d` past `NAME`'s, those between naming no new value). A cited name the core IR no longer
-has fails, naming the proofs that cite it: the function changed, and those proofs follow it.
+has fails, naming the proofs that cite it, after every file is written with the names that resolve: the function
+changed, and those proofs follow it.
 `--check` writes nothing and fails when a file differs. Run from `apps/aggregation`.
 """
-import os, re, subprocess, sys
+import concurrent.futures, os, re, subprocess, sys
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import genfiles  # noqa: E402
@@ -93,8 +94,11 @@ def render(f, rows):
 def main():
     check = "--check" in sys.argv
     dump = sys.argv[sys.argv.index("--dump") + 1] if "--dump" in sys.argv else None
-    c = cited()
-    t = names(dump) if c else {}
+    # the compiled guest's names, read by the guest-core executable while the citations are scanned
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        future = pool.submit(names, dump)
+        c = cited()
+        t = future.result() if c else {}
     bad, files = [], {}
     fnames = {g for (g, _, _) in t}
     for f, cs in sorted(c.items()):
@@ -122,14 +126,18 @@ def main():
             else:
                 rows[(k, n)] = i
         files[os.path.join(OUT, f + ".lean")] = render(f, rows)
-    if bad:
-        print("\n".join(bad), file=sys.stderr)
-        return 1
+    # every cited function's file is written from the IR, its names that resolve; a stale citation is reported after,
+    # failing the run (or, under `--keep-going`, listed), so the modules citing only current names still build
     existing = [os.path.join(OUT, x) for x in (os.listdir(OUT) if os.path.isdir(OUT) else [])]
     stale = genfiles.sync(files, existing, check)
-    genfiles.fail_if_stale(stale, check)
     if not check:
         print(f"val-names: {sum(len(r) for r in c.values())} names of {len(files)} functions, {len(stale)} written or removed")
+    if bad and not genfiles.keeping():
+        print("\n".join(bad), file=sys.stderr)
+        return 1
+    for b in bad:
+        genfiles.keep_going("val-names: " + b)
+    genfiles.fail_if_stale(stale, check)
     return 0
 
 if __name__ == "__main__":

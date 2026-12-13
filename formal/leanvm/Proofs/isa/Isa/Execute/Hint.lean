@@ -1,6 +1,7 @@
 module
 
 public import Isa.Execute.Dlog
+public import Isa.Execute.Mem
 
 /-!
 # The executor's hints are harmless

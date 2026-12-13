@@ -8,13 +8,14 @@
 
 module
 
-public import Guest.Batch.Prog
 public import Snark.Rom.SpecRules.Cert
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Iop.Bridges.ToCompPoly.PowerBatching
 public import Guest.AcceptableChild
-public import Guest.Facts.BytecodeShape
 public import Snark.Piop.Field
+public import Guest.Batch.Sound
+import Iop.Verifier.Tables
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The batching's invalid-state specification
@@ -38,7 +39,7 @@ discounted by the proof of work before it:
 
 namespace LeanVM.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters Common.Parameters LeanVM.Protocol Iop LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   Common.Parameters
 open LeanVM.Node
 open scoped ENNReal

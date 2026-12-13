@@ -14,6 +14,9 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus,
+    `Common.Field, `Common.FieldBits, `Common.MulN, `Common.MulNBits, `Common.MulNPoly, `Common.PowN,
+    `Common.GetElemDecide, `Common.KeccakLanes]
   let forbidden := [`Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Functions, `Snark.Piop, `Zkvm.Piop,
     `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Spec.Pcs.Prover, `Spec.Iop.Prover, `Spec.Iop.Verifier.Script,
     `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier,
@@ -23,8 +26,7 @@ open Lean Elab Command in
     `Guest.Statement.Corollaries,
     `Theory.Snark.Theorems, `Theory.Zkvm.Corollaries, `Theory.Pcs.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (m == `Common.Field ||
-      m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes))) ||
+    (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`Guest.Mode).isPrefixOf m && m != `Guest.Mode.Abs && m != `Guest.Mode.Bucket) ||
       ((`Spec.Snark.Prover).isPrefixOf m && m != `Spec.Isa.Execute)
   unless reached.isEmpty do

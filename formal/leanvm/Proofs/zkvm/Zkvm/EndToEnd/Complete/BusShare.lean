@@ -9,10 +9,13 @@
 module
 
 public import Zkvm.EndToEnd.Complete.BusFramework
-public import Zkvm.Piop.Keccak.Multilinear
+import Zkvm.Piop.Keccak.Multilinear
 import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
 public import Zkvm.FiatShamir.RunWithHash
+public import Snark.Gadgets.SumcheckComplete
+public import Iop.Verifier.Tables
+import Iop.Verifier.EqKernel
 
 /-!
 # The bytecode's share

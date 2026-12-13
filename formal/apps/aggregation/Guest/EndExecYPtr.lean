@@ -2,13 +2,18 @@
   Guest.EndExecYPtr
 
   The heap witness pointers as powers below `maxCells`: those a spine pins (`ptr_pow`), and what is left
-  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecYWitCells`).
+  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecFinal`).
 -/
 
 module
 
-public import Guest.EndExecY
-public import Guest.Bridge.WitSound
+public import Guest.Bridge.WitDefs
+public import Guest.CoreMode.Fam.RefDefs
+import Guest.EndExecDefs
+import Guest.BytecodeLevel.CellsHold
+import Guest.Memory.GuestFresh
+import Isa.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The heap witness pointers
@@ -19,13 +24,14 @@ reference), and a word of the memory by a load through it at offset `0` or a hea
 (`Ref.Ok.hintWords`).
 
 Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a power below
-`maxCells`. The deployed guest has three: `dup_claims` in `main_loop0` and `main_loop1`, and
-`child_defer` in `main_loop4`, each a pointer into `main`'s buffers computed from parameters.
+`maxCells`. In the deployed guest: `dup_claims` in `main_loop0` and `main_loop1`, `child_defer` in
+`main_loop4` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
+computed from or passed as parameters.
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
   Common.Parameters
 open LeanVM.Prover.Exec
 
@@ -37,7 +43,8 @@ def WitPtrRes : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
-        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b)
+        Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = false →
+          ∃ b < maxCells, σ p = ofK (Common.Parameters.g ^ b)
 
 end
 

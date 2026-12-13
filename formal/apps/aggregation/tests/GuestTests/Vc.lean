@@ -8,7 +8,6 @@ import Guest.Bytecode
 import Guest.Data.Names
 import Guest.Mode.JumpTables
 import Guest.EndFinal
-import Guest.EndRpm
 import Guest.Facts.BytecodeShape
 import Guest.Exec
 import Guest.Check
@@ -18,8 +17,6 @@ import Guest.Logic
 import Guest.Packed.NatLit
 import Guest.Packed.Lanes
 import Guest.Functions.Merkle.CapLinks
-import Guest.Functions.Sig.SpWotsRef
-import Guest.Functions.Sig.SpWotsCompleteStmt
 import Guest.VcTactic
 import Guest.Renumber
 import Guest.Emit.Check
@@ -35,17 +32,43 @@ import GuestTests.Manifest
 import GuestTests.Programs
 import Guest.Expand
 import Guest.Interp
-
--- tests/GuestTests/AdviceData.lean
-section
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.ReduceModChar
 
 /-!
-# The guest's advice text against its data
+# Tests: the guest, its data, its logic and its tools
+
+The parts, in order:
+
+* The guest's advice text against its data
+* The batching's soundness
+* The guest bytecode
+* The decoder chooses nothing and runs no verifier
+* The end theorems' axioms
+* The symbolic executor and the checker's bounds on guest functions
+* The guest's soundness, its witness named
+* The program logic on a hand-built program
+* Packed vectors
+* The link check rejects
+* The `vc` tactic's conditions
+* The emitter on small functions
+* Bits, logs and orders
+* The Keccak library
+* The tower and integers
+* The guest's generated data against the Rust's manifest
+* Expand
+-/
+
+/-!
+## The guest's advice text against its data
 
 `scripts/guest-export` writes the guest's advice twice: as the text the executor parses
 (`Data.adviceText`, `parseAdvice`) and as data (`Statement.Data.AdviceHints`), which the alignment's
 hints are proved to be (`EndExec.advAl_alignA`). The text parses to the data.
 -/
+
+section
 
 open LeanVM.Guest.Data
 
@@ -55,15 +78,12 @@ open LeanVM.Guest.Data
 
 end
 
--- tests/GuestTests/Batch.lean
-section
-
 /-!
-# Tests: the batching's soundness
+## The batching's soundness
 
 * `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
   `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `Snark.Rpm.detRun_le_rom`, rest on Lean's three standard axioms.
+  transfer they use, `Snark.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
   has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
@@ -76,7 +96,7 @@ section
 
 namespace LeanVMTests.Guest.Batch
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
+open Snark.Rom LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common
   Common.Parameters Common.Transcript
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Common.KeccakHash
 open LeanVM.Guest.Batch
@@ -113,9 +133,9 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
-/-- info: 'Snark.Rpm.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Snark.RpmVcv.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Snark.Rpm.detRun_le_rom
+#print axioms Snark.RpmVcv.detRun_le_rom
 
 /-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
 example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.batchSeed ∧
@@ -151,21 +171,18 @@ example : {x : E | x ^ 2 + x = 0}.ncard = 2 := by
 
 end LeanVMTests.Guest.Batch
 
-end
-
--- tests/GuestTests/Bytecode.lean
-section
-
 /-!
-# The guest bytecode
+## The guest bytecode
 
-`guest_fetch_of` at the first and last pcs of the largest compiled function after `__loop2_main`
-(`sp_wots`, over chunks in three modules), at a `KECCAK` of each layout, at the first and last pcs
-of `verify_sig_lean_sphincs` and its first `KECCAK`, at `main`'s entry, at pc `0`, and the padding;
-each side condition is one `decide +kernel`. The expected instructions are those of the guest's
-`DBG_DISASM` dump. The functions are named by their stable names (`fn_idx%`) and the pcs are
-offsets from their entries, so another function's change moves none. And the offset form of
-`KECCAK`'s cells.
+`guest_fetch_of` at the first and last pcs of `sp_layer`, the leanSPHINCS layer (over chunks in
+several modules), and at four of its `KECCAK`s (a value step placing its value at byte `0` of a
+fresh slot, one placing it at byte `8` of a key grid's cells, a key's block writing its thirteen
+cells, and its last, a placed digest in the odd layout), at the first and last pcs of the function
+after it, `statement_digest`, and its first and last `KECCAK`s, at `main`'s entry and its `KECCAK`,
+a plain digest, at pc `0`, and the padding; each side condition is one `decide +kernel`. The
+expected instructions are those of the guest's generated bytecode. The functions are named by
+their stable names (`fn_idx%`) and the pcs are offsets from their entries, so another function's
+change moves none. And the offset form of `KECCAK`'s cells, and its flags' validity.
 -/
 
 namespace LeanVMTests.Guest.Bytecode
@@ -176,66 +193,85 @@ example : Data.functions.length = fn_count% := by decide +kernel
 
 example : Data.codeLen = (Data.functions.map (·.instructionCount)).sum := by decide +kernel
 
-/-- `sp_wots`, the largest function after `__loop2_main`. -/
-abbrev spWots : CompiledFunction := Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)
+/-- `sp_layer`, the leanSPHINCS layer. -/
+noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_layer»]'(by decide +kernel)
 
-theorem spWots_mem : spWots ∈ Data.functions := List.getElem_mem _
+theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
-example : spWots.name = "sp_wots" ∧ spWots.instructionCount = 23650 ∧ spWots.chunks.length = 12 := by
+example : spLayer.name = "sp_layer" ∧ spLayer.instructionCount = 12620 ∧ spLayer.chunks.length = 7 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[9] = 1`. -/
-example : guestProgram.fetch (addressOfIndex spWots.entryPc) = some (OffsetInstruction.set 9 1
+/-- Its first instruction, `SET fp[10] = y`. -/
+example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 10 0
+    1).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
+
+/-- Its last, the return `JUMP if fp[60] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12619)) = some (OffsetInstruction.jump 60 0
+    1).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 12619) (by decide +kernel) rfl (by decide +kernel)
+
+/-- A value step: the slots `fp[5]` and `fp[54]` read as the input's bytes `40` to `75` (`val`),
+its value placed at byte `0` of the fresh slot `fp[57]`, `fp[58]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 49)) =
+    some (OffsetInstruction.keccak 2 14 61 61 61 59 61 57 5 54
+        (.mk { outTwo := true, val := true, place := some 0 })).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 49) (by decide +kernel) rfl (by decide +kernel)
+
+/-- A chain's last step, its value placed at byte `8` of the key grid's cells `fp[65]`,
+`fp[66]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 194)) =
+    some (OffsetInstruction.keccak 2 16 302 61 61 59 61 65 299 60
+        (.mk { outTwo := true, val := true, place := some 4 })).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 194) (by decide +kernel) rfl (by decide +kernel)
+
+/-- A key's first block, its slots the zero run at `fp[61]`, writing its thirteen cells from
+`fp[1982]` in the odd layout. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12571)) =
+    some (OffsetInstruction.keccak 2 20 65 66 67 71 61 1982 61 61
+        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 12571) (by decide +kernel) rfl (by decide +kernel)
+
+/-- Its last `KECCAK`, a key's last block, in the odd layout, its value placed at byte `0` of
+`fp[2083]`, `fp[2084]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12616)) =
+    some (OffsetInstruction.keccak 2085 2086 2036 2037 2038 2088 2043 2083 61 61
+        (.mk { odd := true, outTwo := true, place := some 0 })).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 12616) (by decide +kernel) rfl (by decide +kernel)
+
+/-- `statement_digest`, the function after `sp_layer`. -/
+noncomputable abbrev stmtDigest : CompiledFunction :=
+  Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
+
+theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
+
+example : stmtDigest.name = "statement_digest" ∧
+    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 69 := by
+  decide +kernel
+
+/-- Its first instruction, `SET fp[41] = 1`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 41 1
     0).toLeanIsaInstruction :=
-  guest_fetch_of spWots_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[9] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (spWots.entryPc + 23649)) = some (OffsetInstruction.jump 9 0
+/-- Its last, the return `JUMP if fp[41] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 68)) = some (OffsetInstruction.jump 41 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spWots_mem (i := 23649) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 68) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A `KECCAK` writing the odd layout, all thirteen cells, `KECCAK fp[974..+13] odd =
-keccak_f(fp[987], fp[988], fp[989], fp[990], tail = fp[991..+4], b8 = fp[995],
-cap = fp[961..+4]) even`. -/
-example : guestProgram.fetch (addressOfIndex (spWots.entryPc + 23636)) =
-    some (OffsetInstruction.keccak 987 988 989 990 991 995 961 974 false
-        true .all).toLeanIsaInstruction :=
-  guest_fetch_of spWots_mem (i := 23636) (by decide +kernel) rfl (by decide +kernel)
+/-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
+slots at `fp[45]`, writing its state from `fp[49]` in the odd layout (`outAll`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 34)) =
+    some (OffsetInstruction.keccak 2 3 4 5 13 17 45 49 45 45
+        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+  guest_fetch_of stmtDigest_mem (i := 34) (by decide +kernel) rfl (by decide +kernel)
 
-/-- The next, reading the odd layout and writing one cell, the 16-byte digest,
-`KECCAK fp[844..+1] even = keccak_f(fp[996], fp[997], fp[998], fp[999], tail = fp[1000..+4],
-b8 = fp[1005], cap = fp[983..+4]) odd`. -/
-example : guestProgram.fetch (addressOfIndex (spWots.entryPc + 23647)) =
-    some (OffsetInstruction.keccak 996 997 998 999 1000 1005 983 844 true
-        false .one).toLeanIsaInstruction :=
-  guest_fetch_of spWots_mem (i := 23647) (by decide +kernel) rfl (by decide +kernel)
-
-/-- `verify_sig_lean_sphincs`, the function after `sp_wots`. -/
-abbrev sphincs : CompiledFunction := Data.functions[fn_idx% «verify_sig_lean_sphincs»]'(by decide +kernel)
-
-theorem sphincs_mem : sphincs ∈ Data.functions := List.getElem_mem _
-
-example : sphincs.name = "verify_sig_lean_sphincs" ∧ sphincs.entryPc = spWots.entryPc + spWots.instructionCount ∧
-    sphincs.instructionCount = 3882 := by
-  decide +kernel
-
-/-- Its first instruction, `DEREF *(fp[2]·g^0) = fp[4]`. -/
-example : guestProgram.fetch (addressOfIndex sphincs.entryPc) = some (OffsetInstruction.deref 2 0 4
-    .cell).toLeanIsaInstruction :=
-  guest_fetch_of sphincs_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
-
-/-- Its last, the return `JUMP if fp[15] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (sphincs.entryPc + 3881)) = some (OffsetInstruction.jump 15 0
-    1).toLeanIsaInstruction :=
-  guest_fetch_of sphincs_mem (i := 3881) (by decide +kernel) rfl (by decide +kernel)
-
-/-- Its first `KECCAK`, `H_msg`'s first call, writing the two-cell digest, `KECCAK fp[8..+2] =
-keccak_f(fp[7], fp[4], fp[5], fp[6], tail = fp[11..+4], b8 = fp[16], cap = fp[18..+4])`, both
-layouts even. -/
-example : guestProgram.fetch (addressOfIndex (sphincs.entryPc + 14)) =
-    some (OffsetInstruction.keccak 7 4 5 6 11 16 18 8 false
-        false .two).toLeanIsaInstruction :=
-  guest_fetch_of sphincs_mem (i := 14) (by decide +kernel) rfl (by decide +kernel)
+/-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
+`fp[102]`, writing the digest's two cells from `fp[42]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 65)) =
+    some (OffsetInstruction.keccak 106 107 108 109 110 115 102 42 45 45
+        (.mk { odd := true, outTwo := true })).toLeanIsaInstruction :=
+  guest_fetch_of stmtDigest_mem (i := 65) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -243,14 +279,12 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
-/-- `main`'s `KECCAK`, both layouts even: the digest of the DA claim it checks directly
-(`keccak([root_0, root_1], [z_0, z_1], own_da[0:2])`), written in place, two cells,
-`KECCAK fp[384..+2] even = keccak_f(fp[379], fp[380], fp[381], fp[387], tail = fp[386..+4],
-b8 = fp[391], cap = fp[387..+4]) even`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 726)) =
-    some (OffsetInstruction.keccak 379 380 381 387 386 391 387 384 false
-        false .two).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 726) (by decide +kernel) rfl
+/-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[82]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 119)) =
+    some (OffsetInstruction.keccak 77 78 79 85 84 89 85 82 85 85
+        (.mk { outTwo := true })).toLeanIsaInstruction :=
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 119) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
@@ -267,40 +301,41 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : sphincs.code[3881]? = some (OffsetInstruction.jump 15 0 1) := by
-  rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem sphincs_mem)
+example : stmtDigest.code[68]? = some (OffsetInstruction.jump 41 0 1) := by
+  rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
 
-/-! ## `KECCAK`'s cells in offset form -/
+/-! ### `KECCAK`'s cells in offset form -/
 
-example : keccakIns 139 140 141 142 143 147 29 =
-    [139, 140, 141, 142, 143, 144, 145, 146, 147, 29, 30, 31, 32] := by decide
+/-- `sp_layer`'s value step reads its cells at these offsets. -/
+example : keccakIns 2 14 61 61 61 59 61 5 54 =
+    [2, 14, 61, 61, 61, 62, 63, 64, 59, 61, 62, 63, 64, 5, 6, 54, 55] := by decide
 
-example : keccakOuts 3296 13 = (List.range 13).map (3296 + ·) := rfl
+/-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
+`out + k`. -/
+example (c : Fin 17) :
+    keccakInputCellOffset
+        (quad (addressOfIndex 2) (addressOfIndex 14) (addressOfIndex 61) (addressOfIndex 61))
+        (addressOfIndex 61) (addressOfIndex 59) (addressOfIndex 61)
+        (pair (addressOfIndex 5) (addressOfIndex 54)) c =
+      addressOfIndex ((keccakIns 2 14 61 61 61 59 61 5 54).getD c 0) := by
+  rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
-example : keccakOuts 844 1 = [844] := rfl
+example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
 
-/-- The instruction's read addresses are the offsets `keccakIns`, its written ones `keccakOuts`. -/
-example (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex 139, addressOfIndex 140, addressOfIndex 141,
-        addressOfIndex 142] (addressOfIndex 143) (addressOfIndex 147) (addressOfIndex 29) c =
-      addressOfIndex ((keccakIns 139 140 141 142 143 147 29).getD c 0) := by
-  rw [keccakInOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
-
-example (k : Fin 13) : g ^ k.val * addressOfIndex 3296 = addressOfIndex ((keccakOuts 3296 13).getD k
-    0) := by
-  rw [keccakOutOffset_gpow, keccakOuts_getD _ _ k.isLt]
+/-- A placed write is a mode of the two-cell write in the even layout; `val` reads an even
+block. -/
+example : ({ outTwo := true, val := true, place := some 4 } : KeccakFlagBits).valid = true ∧
+    ({ outAll := true, place := some 0 } : KeccakFlagBits).valid = false ∧
+    ({ outTwo := true, outOdd := true, place := some 0 } : KeccakFlagBits).valid = false ∧
+    ({ odd := true, val := true } : KeccakFlagBits).valid = false := by
+  decide
 
 end LeanVMTests.Guest.Bytecode
 
-end
-
--- The decoder chooses nothing
-section
-
 /-!
-# Tests: the decoder chooses nothing and runs no verifier
+## The decoder chooses nothing and runs no verifier
 
 `LeanVM.Guest.End.decode` reads its witness off the memory, through the sorted table of its
 addresses, and off the frames the replayed run entered. The traversal below follows every definition
@@ -324,6 +359,8 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   deferring verifier, the DA opening or the batching. (It runs the machine, whose `KECCAK`
   instruction checks Keccak-f[1600], the guest's own in-circuit check.)
 -/
+
+section
 
 open Lean Meta Elab Command
 
@@ -378,12 +415,12 @@ def forbidden : List String := ["xmssVerify", "sphincsVerify", "LeanXmss.verify"
   "verifyDeferred", "verifyDeferredWith", "Verifier.verify", "verifyWith",
   "MatrixWitness.Opens", "Batch.batch", "Batch.batchWith"]
 
-/-- The classical readers `decode` must not reach: the address index by `Classical.choose`, the
-memory's and the bytecode's readers through it, and the frames decided classically. -/
+/-- The classical readers `decode` must not reach: the address index by `Classical.choose` and the
+memory's and the bytecode's readers through it. -/
 def reads : List Name := [``LeanVM.Semantics.addressIndex?, ``LeanVM.Semantics.MemoryImage.read,
-  ``LeanVM.Semantics.LeanIsaProgram.fetch, ``LeanVM.Guest.Located.frameOf]
+  ``LeanVM.Semantics.LeanIsaProgram.fetch]
 
-/-! ## Classical constructs, positive controls, no verifier
+/-! ### Classical constructs, positive controls, no verifier
 
 One traversal from `decode`, stopping at what any of the three checks flags: where none flags a
 constant, it is the traversal each check would make alone. Its hits, split by check: the classical
@@ -408,7 +445,7 @@ run_meta do
   logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.Functions.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
   logInfo (showHits (hits.filter fun p ↦ endsWithAny p.2 forbidden))
 
-/-! ## A traversal that flags a choice -/
+/-! ### A traversal that flags a choice -/
 
 /-- info: [LeanVM.Semantics.addressIndex? uses Classical.choose] -/
 #guard_msgs in
@@ -418,17 +455,15 @@ run_meta do
 
 end
 
--- tests/GuestTests/End.lean
-section
-
 /-!
-# Tests: the end theorems' axioms
+## The end theorems' axioms
 
-The guest's soundness theorems for the deployed bytecode (`Guest.EndFinal`, and in the
-random-permutation model `Guest.EndRpm`) and the pieces
-they rest on, the bytecode level from the kernel-checked certificates (`Guest.EndSound`) and the function level's
+The guest's soundness theorems for the deployed bytecode (`Guest.EndFinal`) and the pieces
+they rest on, the bytecode level from the kernel-checked certificates (`Guest.EndFinal`) and the function level's
 statements, rest on Lean's three standard axioms only.
 -/
+
+section
 
 open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 
@@ -448,19 +483,14 @@ open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 #guard_msgs in
 #print axioms LeanVM.Guest.Functions.VerifySub.verify_sub_sound_w
 
-/-- info: 'LeanVM.Guest.End.aggregate_knowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_knowledge
-
 /-- info: 'LeanVM.Guest.End.guest_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.End.guest_sound
 
-/-! ## The statements, as the specification states them -/
+/-! ### The statements, as the specification states them -/
 
-example : MemoryGuestKnowledge decode := guest_knowledge
-
-example : MemoryAggregateSound decode transcriptExtractor := aggregate_sound_outer
+example (hD : DecoderObligations) : MemoryGuestKnowledge decode :=
+  guest_knowledge hD
 
 /-- The decoder reads the IV and the statement off `main`'s frame, through the index of the
 memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
@@ -472,26 +502,22 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsPiOf`. -/
+at, each child's proof by `VerifySub.vsBytesOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = Functions.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
-      Functions.VerifySub.vsPiOf := by
+      (Functions.VerifySub.vsBytesOf bytecode) := by
   rw [decode_eq hκ]
 
 end
 
--- tests/GuestTests/Exec.lean
-section
-
 /-!
-# The symbolic executor and the checker's bounds on guest functions
+## The symbolic executor and the checker's bounds on guest functions
 
 `exec` evaluated by the kernel on compiled functions of the guest:
 
-* `claim_list_last__L0`, straight code with a `KECCAK`: its one segment, and its contract by
-  `exec_sound`, the run returning in fewer steps, gives `KeccakCellsRelation` of the
-  thirteen cells it reads (`m0..m3`, the runs from `tail` and `cap`, `b8`) and the two it writes,
-  the digest;
+* `statement_digest`, straight code with four `KECCAK`s: its one segment, and its contract by
+  `exec_sound`, the run returning in fewer steps, gives its last `KECCAK`'s relation (`Holds`):
+  the digest's two cells it writes;
 * the selectors bounded by booleanity (`Check.selBound`): `r_g` of `shared_selector_tables`
   (`(1 + b₀(1 + g))(1 + b₁(1 + g²))`, below `g^4`) and `rem_g` of `verify_keccak`
   (`(1 + b₀(1 + g))(1 + b₁(1 + g²))(1 + b₂(1 + g⁴))`, below `g^8`), from the atoms of the
@@ -504,35 +530,32 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec Common.Pa
 
 def F0 : Facts := {}
 
-/-! ## A `KECCAK`: `claim_list_last__L0` -/
+/-! ### `KECCAK`s: `statement_digest` -/
 
-/-- Its `KECCAK`: the thirteen cells `fp[26], fp[9], fp[10], fp[11]`, `fp[12..15]`, `fp[28]`,
-`fp[17..20]`, in the even layout, to the two cells `fp[6..7]`, in the even layout. -/
-def hashIns : OffsetInstruction := .keccak 26 9 10 11 12 28 17 6 false false .two
+/-- Its last `KECCAK`: the message cells `fp[106..109]`, the run `fp[110..113]` and `fp[115]`, the
+previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
+`fp[42..43]`. -/
+def hashIns : OffsetInstruction :=
+  .keccak 106 107 108 109 110 115 102 42 45 45 (.mk { odd := true, outTwo := true })
 
-/-- `claim_list_last__L0`, compiled. -/
-abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «claim_list_last__L0»]'(by decide +kernel)
+/-- `statement_digest`, compiled. -/
+noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
 
 theorem hash_mem : hashFn ∈ Data.functions := List.getElem_mem _
 
-theorem hash_name : hashFn.name = "claim_list_last__L0" := by
+theorem hash_name : hashFn.name = "statement_digest" := by
   decide +kernel
 
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
-    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 21) hashIns),
+    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 65) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
   decide +kernel
 
-/-- **`claim_list_last__L0`'s contract**: a halting run entering it, on the run from `(g^0, 1)`,
-returns, in fewer steps, with its `KECCAK` holding: the cells it reads hold a state whose
-Keccak-f[1600]'s first two cells the cells it writes hold. -/
+/-- **`statement_digest`'s contract**: a halting run entering it, on the run from `(g^0, 1)`,
+returns, in fewer steps, its last `KECCAK` having held. -/
 theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
-    FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦ ∃ input output : Fin 13 → E,
-      (∀ c : Fin 13, L.read (fp * addressOfIndex (keccakInOff 26 9 10 11 12 28 17 c.val)) = some
-          (input c)) ∧
-      (∀ c : Fin 13, c.val < KeccakOutputCells.two.cellCount →
-        L.read (fp * addressOfIndex (6 + c.val)) = some (output c)) ∧
-      KeccakCellsRelation input false output false .two) := by
+    FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦
+      Holds L (hashFn.entryPc + 65) fp hashIns) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
@@ -546,7 +569,7 @@ theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
   rw [hkind] at hr
   exact ⟨k', hlt, r, hr, hall _ (List.elem_iff.mp hmem), hsafe⟩
 
-/-! ## Selectors bounded by booleanity -/
+/-! ### Selectors bounded by booleanity -/
 
 open LeanVM.Guest.Check in
 /-- The atoms of every path of a function, filed in one book. -/
@@ -566,10 +589,10 @@ theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl ad
   | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
 
 /-- `shared_selector_tables`, compiled. -/
-abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
+noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
 
 /-- `verify_keccak`, compiled. -/
-abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
+noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
 
 theorem names : selTabs.name = "shared_selector_tables" ∧ verifyKeccak.name = "verify_keccak" := by
   decide +kernel
@@ -583,207 +606,49 @@ open LeanVM.Guest.Check in
 /-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
 by `fileAll`. -/
 private theorem rem_g_bounds :
-    selBound (bookOf verifyKeccak) selFuel 52 = some 8 ∧
-      selBound (bookOf verifyKeccak) selFuel 45 = some 2 ∧
-      selBound (bookOf verifyKeccak) selFuel 44 = none := by
+    selBound (bookOf verifyKeccak) selFuel 44 = some 4 ∧
+      selBound (bookOf verifyKeccak) selFuel 41 = some 2 ∧
+      selBound (bookOf verifyKeccak) selFuel 40 = none := by
   rw [bookOf, ← fileAll_eq]
   decide +kernel
 
 open LeanVM.Guest.Check in
-/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))(1 + b₂(1 + g⁴))` in `fp[52]`, the remainder of a
-layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 8`. -/
-theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 52 = some 8 := rem_g_bounds.1
+/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[44]`, the remainder of a
+layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 4`. -/
+theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 44 = some 4 := rem_g_bounds.1
 
 open LeanVM.Guest.Check in
-/-- Its first factor `1 + b₀(1 + g)` in `fp[45]`: `g^e` with `e < 2`. -/
-theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 45 = some 2 := rem_g_bounds.2.1
+/-- Its first factor `1 + b₀(1 + g)` in `fp[41]`: `g^e` with `e < 2`. -/
+theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 41 = some 2 := rem_g_bounds.2.1
 
 open LeanVM.Guest.Check in
-/-- A selector bound is only claimed of such a selector: `fp[44] = b₀·(1 + g)` is none. -/
-theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 44 = none := rem_g_bounds.2.2
+/-- A selector bound is only claimed of such a selector: `fp[40] = b₀·(1 + g)` is none. -/
+theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 40 = none := rem_g_bounds.2.2
 
 end LeanVMTests.Guest.Exec
 
-end
-
--- tests/GuestTests/Hints.lean
-section
-
 /-!
-# The honest hint generator on a raw-signature leaf
+## The guest's soundness
 
-A leaf holding one leanXMSS claim by a signature: the streams it pops and the number of entries
-of each, the node's own entries in full, and the signature's entries as `lean_xmss_hints` lays
-them out (its leaf index shifted by each multiple of 8 and those windows, then per layer the 16
-siblings on its path, the randomizer, its 15 digit groups in one push and 58 chain values). The signature is not a valid one: the generator computes what an honest
-run pops, whatever it is given. And the coverage planner on claims held twice: by a raw signature
-and two children, and by both children. `lake exe guest-diff` checks the generator against Rust
-aggregations.
+* The binding of the statement digest rests on Lean's standard axioms only.
+* Why the existential form of soundness (`End.guest_sound`) says little: the empty statement holds
+  under any IV and any deferred value (`∃ w, NodeRelation …` of a statement with no claims, no
+  children and the point at zero), so a digest of it exists for almost every public input.
 -/
 
-namespace LeanVMTests.Guest.Hints
-
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest Common
-  Common.KeccakHash
-open LeanVM.Guest.Hints LeanVM.Guest.Coverage
-
-def key : HashSig.PublicKey := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
-
-def message : HashSig.Message := BitVec.ofNat 256 0x9abc
-
-def signature : LeanXmss.Signature :=
-  ⟨⟨0x10002, by decide⟩, fun l ↦ ⟨BitVec.ofNat 128 (l.val + 7), fun i ↦ BitVec.ofNat 128 i.val,
-    fun i ↦ BitVec.ofNat 128 (100 + i.val)⟩⟩
-
-def iv : Digest256 := keccak256 [1, 2, 3]
-
-def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
-
-def witness : NodeWitness := ⟨[], [((key, message), signature)], [], none, ⟨0, [], 0⟩⟩
-
-def streams : Streams := honestStreams [] iv leaf witness
-
-/- The streams, in the order of their first push, and their entry counts. -/
-#guard streams.map (fun s ↦ (s.1, s.2.length)) ==
-  [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
-    ("lx_index", 1), ("lx_windows", 1), ("lx_path", 32), ("randomizer", 2), ("lx_digits", 2),
-    ("chain_starts", 116), ("leaf_defer", 1), ("da_pick", 1)]
-
-def get (n : String) : List Entry := (streams.lookup n).getD []
-
-#guard get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]]
-#guard get "fiat_shamir_iv" == [digestCells iv]
-#guard get "signers_split" == [[count 0, count 0, count 1]]
-#guard get "claims" == [claimCells key.root key.parameter message]
-#guard get "raw_index" == [[count 0]]
-#guard get "leaf_defer" == [[5]]
-/- No blob matrix and no child: the node publishes its own slot, zeros. -/
-#guard get "da_pick" == [[count 0]]
-
-/- The leaf index `2^16 + 2` shifted right by `0, 8, 16, 24`, and those shifts' low bytes in the
-exponent. -/
-#guard get "lx_index" == [[word 0x10002 0, word 0x100 0, word 1 0, word 0 0]]
-#guard get "lx_windows" == [[count 2, count 0, count 1, count 0]]
-
-/- The randomizers and the chain values, bottom layer first. -/
-#guard get "randomizer" == [[cell128 (BitVec.ofNat 128 7)], [cell128 (BitVec.ofNat 128 8)]]
-#guard get "chain_starts" == (List.range 116).map fun i ↦ [cell128 (BitVec.ofNat 128 (i % 58))]
-
-/- The sibling of every node on the path, bottom first: at level `l` of the bottom tree, `100 + l`
-(the guest orders each pair by the index's bit, which its window's dispatch arm fixes). -/
-#guard ((get "lx_path").take 16).zipIdx.all fun (e, l) ↦
-  e == [cell128 (BitVec.ofNat 128 (100 + l))]
-
-/- Each layer's digits in one push, 15 groups of 4 (58 digits): an entry of 15 cells. -/
-#guard (get "lx_digits").map List.length == [15, 15]
-
-/- A digit group's index: its digits little endian in base 4, in the exponent; leanXMSS's groups of
-4, leanSPHINCS's of 3, one push each. -/
-#guard digitHints lxDigitGroup [1, 2, 3, 0, 1] == [[count 57], [count 1]]
-#guard digitGroups [1, 2, 3, 0] == [("digits", [count 57]), ("digits", [count 0])]
-
-/- A list of `n` claims splits into `n / 136` whole frames of eight groups, then the rest's whole
-groups of 17 and the claims after them; `exponent_bytes` puts each byte in the exponent. -/
-#guard listSplit 40 == [count 0, count 2, count 6]
-#guard listSplit 300 == [count 2, count 1, count 11]
-#guard exponentBytes [1, 2, 3] == [count 1, count 2, count 3]
-
-/-! ## Coverage -/
-
-/- `b` is held by the raw signature, then by both children, which take duplicate slots after the
-declared `a, b, c`; `d`, undeclared, takes one too. -/
-#guard let r := coveragePlan ["a", "b", "c"] ["b"] [["a", "b"], ["b", "c", "d"]]
-  (r.duplicates, r.directSlots, r.childSlots) == (["b", "b", "d"], [1], [[0, 3], [4, 2, 5]])
-
-end LeanVMTests.Guest.Hints
-
-end
-
--- tests/GuestTests/Knowledge.lean
 section
 
-/-!
-# Tests: the guest's soundness, its witness named
-
-* The end theorems from their hypotheses rest on Lean's three standard axioms only.
-* The decoder reads the IV and the statement off `main`'s frame, by definition, and the witness
-  off `main`'s valuation, the memory and the memory's frame map.
-* The named form implies the existential one (`∃ w, NodeRelation …` at the input's digest).
-* Why the existential one says little: the empty statement holds under any IV and any deferred
-  value (`∃ w, NodeRelation …` of a statement with no claims, no children and the point at zero), so a digest
-  of it exists for almost every public input.
--/
-
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
   Common.Parameters
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions
   Common
 open LeanVM.Protocol.Verifier
 
-/-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.guest_knowledge_of
-
-/-- info: 'LeanVM.Guest.End.aggregate_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_knowledge_of
-
-/-- info: 'LeanVM.Guest.End.aggregate_sound_outer_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_sound_outer_of
-
-/-- info: 'LeanVM.Guest.End.decode_binds_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.decode_binds_of
-
-/-- info: 'LeanVM.Guest.End.guest_knowledge_V' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.guest_knowledge_V
-
-/-- info: 'LeanVM.Guest.End.aggregate_sound_outer_V' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.aggregate_sound_outer_V
-
-/-- info: 'LeanVM.Guest.End.decode_binds_V' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.decode_binds_V
-
-/-- info: 'LeanVM.Guest.Binding.statementDigest_binds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Binding.statementDigest_binds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Binding.statementDigest_binds
 
-/-- info: 'LeanVM.Guest.Located.unfoldsV_RL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.Located.unfoldsV_RL
-
-/-! ## The decoder reads `main`'s frame -/
-
-example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).iv = Functions.Main.decIv (valG L 1 (certOf 1)) := rfl
-
-example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).statement = Functions.Main.decStmt (valG L 1 (certOf 1)) L.read := rfl
-
-example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).witness = W (valG L 1 (certOf 1)) L.read (Located.frameV L) := rfl
-
-/-- A call's valuation in the frame map is the valuation of the call's frame. -/
-example {κ : ℕ} (L : MemoryImage κ) (f : FnId) (args rets : List E) :
-    Located.frameV L f args rets = frameVal L certOf f (addressOfIndex (Located.frameOf L f args
-        rets)) :=
-  rfl
-
-/-! ## The named form implies the existential one -/
-
-example (W : Val → Reader → FrameMap → NodeWitness) (h : SoundHyps W) (input : PublicInput)
-    (t : Execution guestProgram) (hv : ValidExecution guestProgram input t)
-    (hl : LeanVM.WithinLimits t) :
-    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
-      ∃ w, NodeRelation bytecode iv s w := by
-  obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv hl
-  exact ⟨_, _, hd, hrel.hasBytecodeShape, _, hrel⟩
-
-/-! ## The existential one is nearly vacuous -/
+/-! ### The existential one is nearly vacuous -/
 
 /-- The statement with no claims and its deferred claim at the zero point, value `v`. -/
 def emptyStatement (v : E) : NodeStatement :=
@@ -796,17 +661,15 @@ example (iv : Digest256) (v : E) (hints : BatchingHints) :
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
-  refine ⟨⟨by simp, by simp, by simp [emptyStatement], by simp [emptyStatement]⟩,
+  refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
+    ⟨[], by simp [emptyStatement], by simp⟩⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
 end
 
--- tests/GuestTests/Logic.lean
-section
-
 /-!
-# The program logic on a hand-built program
+## The program logic on a hand-built program
 
 `tiny` lays out three functions the way the compiler does, in `2^5` slots:
 
@@ -864,7 +727,7 @@ macro "fetch% " mem:term:max pc:term:max ins:term:max : term =>
 
 theorem tiny_pc {pc : ℕ} (h : pc < 31) : pc < 2 ^ tiny.logSize - 1 := h
 
-/-! ## Constants -/
+/-! ### Constants -/
 
 theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0).limb 0 = addressOfIndex 0 :=
     by decide +kernel
@@ -883,7 +746,7 @@ section
 
 variable {κ : ℕ} {L : MemoryImage κ}
 
-/-! ## Soundness -/
+/-! ### Soundness -/
 
 /-- `seven` returns with `fp[2] = 7`. -/
 theorem seven_spec :
@@ -961,7 +824,7 @@ theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
   · rw [ite_eq_right hc0] at h
     exact ⟨k, by omega, _, retRegs_eq_some_iff.mpr ⟨d, f, hd, hf, rfl⟩, trivial, h⟩
 
-/-! ## Completeness -/
+/-! ### Completeness -/
 
 /-- On a memory holding what an honest run writes (`main`'s frame `1`, `seven`'s frame `p`),
 `main` reaches the final registers. -/
@@ -1009,13 +872,8 @@ end
 
 end LeanVMTests.Guest.Logic
 
-end
-
--- tests/GuestTests/Packed.lean
-section
-
 /-!
-# Packed vectors
+## Packed vectors
 
 `nat_hex%` against Lean's numerals, and lane vectors evaluated by the kernel.
 -/
@@ -1047,13 +905,8 @@ example : lanesEq 4 [0xc, 0x3] 0x9a3c = false := by decide +kernel
 
 end LeanVMTests.Guest.Packed
 
-end
-
--- tests/GuestTests/RefLink.lean
-section
-
 /-!
-# The link check rejects
+## The link check rejects
 
 `Linked` (`Guest.Ref.Link`) is `false` on a core function and a reference function that
 differ: `verify_merkle_cap__L2` against the reference function at another depth, with a read
@@ -1061,15 +914,13 @@ dropped, with a hash's input cells swapped, with one name for two cells, and wit
 blocks exchanged; `verify_merkle_cap__L4` against it without the zero branch's pins. A miniature
 with an assertion, a range check, a `KECCAK` and a `match` against its reference function: its
 mutants (the arms exchanged, dropped or repeated, the scrutinee, the range check's bound and
-operands, the assertion dropped or changed, a `KECCAK`'s layout flags, read cells and outputs, a
-wrong map, two owners of one name, a core assignment added, a value read after the join that
-defines it in one arm or block, a value not `V.n k`), a name pinned at a value that does not own
-it, the changes the check accepts, and the check in pieces with wrong cuts and boundaries.
+operands, the assertion dropped or changed, a `KECCAK`'s layout flag, `val` flag, read cells and
+outputs, a wrong map, two owners of one name, a core assignment added, a value read after the join
+that defines it in one arm or block, a value not `V.n k`), a name pinned at a value that does not
+own it, the changes the check accepts, and the check in pieces with wrong cuts and boundaries.
 `keccak_cells` of nine cells into two (`sponge`) is linked to a function lowered as the compiler
-lowers it, whose second block reads the state's cells where the padding is zero, and not to that
-function with a zero cell added or its outputs swapped.
-`sp_wots`'s meaning (`MeaningSpWots`) rejects arguments of the wrong shape and a fourth word whose
-digits do not sum to `128`, and its completeness contract's hypotheses are satisfiable.
+lowers it, the second block added to the state the first wrote, and not to that function with its
+last padding byte changed or its outputs swapped.
 -/
 
 namespace LeanVMTests.Guest.RefLink
@@ -1115,7 +966,7 @@ example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
     | .ifNz c _ n => .ifNz c [] n
     | c => c) 4) = false := by decide +kernel
 
-/-! ## Assertions, range checks, `KECCAK` and `match` -/
+/-! ### Assertions, range checks, `KECCAK` and `match` -/
 
 namespace Mini
 
@@ -1138,7 +989,8 @@ def f : Fn where
   body := [.atom (.hint (.witness "w" (.stack [.n 2]))), .atom (.const (.n 3) (word 2 0)),
     .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)),
     .match_ (.n 2) [[.atom (.copy (.n 7) (.n 0))], [.atom (.copy (.n 7) (.n 1))]],
-    .atom (.keccak (.n 7 :: List.replicate 12 (.n 0)) [.n 8] false false),
+    .atom (.keccak [.n 7, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0,
+      .n 0, .n 0, .n 0] [.n 8] {}),
     .atom (.assertEq (.n 8) (.n 1)), .ret [.n 8]]
 
 /-- Its reference function. -/
@@ -1146,7 +998,9 @@ def r : Func N where
   params := [.a, .b]
   body := [.range (.v .x) (.v .y) (.v .t1) (.v .t2) (.const (word 2 0)),
     .match_ (.v .x) [[.eq (.v .m) (.v .a)], [.eq (.v .m) (.v .b)]],
-    .keccak (.v .m :: List.replicate 12 (.v .a)) [.v .o] false false, .eq (.v .o) (.v .b)]
+    .keccak [.v .m, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a, .v .a,
+      .v .a, .v .a, .v .a] [.v .o] {},
+    .eq (.v .o) (.v .b)]
   rets := [.v .o]
 
 /-- `r`, its commands changed by `g`. -/
@@ -1191,15 +1045,15 @@ example : Linked f (mutant (List.map fun
 example : Linked f (mutant List.dropLast) = false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak ins outs i _ => .keccak ins outs i true
+    | .keccak ms os _ => .keccak ms os { odd := true }
     | c => c)) = false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak (i :: ins) outs a b => .keccak (i :: ins.map fun _ => .v .b) outs a b
+    | .keccak (i :: ms) os fl => .keccak (i :: ms.map fun _ => .v .b) os fl
     | c => c)) = false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak ins outs a b => .keccak ins (outs ++ outs) a b
+    | .keccak ms os fl => .keccak ms (os ++ os) fl
     | c => c)) = false := by decide +kernel
 
 example : (Map.ofList (m.ent.set 7 (.v .m, false)) : Map N).check f r = false := by decide +kernel
@@ -1212,7 +1066,7 @@ example : Linked (fm fun b => b.take 6 ++ [.atom (.const (.n 0) (word 7 0))] ++ 
     false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak ins outs _ o => .keccak ins outs true o
+    | .keccak ms os _ => .keccak ms os { val := true }
     | c => c)) = false := by decide +kernel
 
 /-- The assertion's second operand changed. -/
@@ -1258,7 +1112,7 @@ example : Linked (fm List.tail) r = true := by decide +kernel
 
 example : Linked (fm (· ++ [.atom (.const (.n 9) (word 7 0))])) r = true := by decide +kernel
 
-/-! ## In pieces -/
+/-! ### In pieces -/
 
 /-- The known values after the parameters. -/
 def K0 : Nat := (m.uses 0 f.params).getD 0
@@ -1303,123 +1157,81 @@ example : (infer f2 r2).body 3 ((cutAt [1] f2.body).getD 1 []) r2.body r2.rets =
 
 end Mini
 
-/-! ## `keccak_cells` into two cells -/
+/-! ### `keccak_cells` into two cells -/
 
 namespace Sponge
 
-open LeanVM.Guest.Core
+open LeanVM.Parameters Common.Parameters LeanVM.Guest.Core
 
-/-- The names: the argument, nine message cells, the state before block `b`, the two outputs. -/
+/-- The names: the argument, nine message cells, the state's cells, the two outputs. -/
 inductive SN where
   | a
   | msg (i : ℕ)
-  | st (b c : ℕ)
+  | tk (j : ℕ)
   | o (j : ℕ)
   deriving DecidableEq
 
 instance : Coded SN where
   code n := match n with
-    | .a => 0 | .msg i => 3 * i + 1 | .st b c => 3 * (13 * b + c) + 2 | .o j => 3 * j + 3
+    | .a => 0 | .msg i => 3 * i + 1 | .tk j => 3 * j + 2 | .o j => 3 * j + 3
 
 /-- `keccak_cells(msg, out)`, nine hinted cells into two, lowered as the compiler lowers it: block
-`1` XORs cells `0`, `1` and `8` (the message's last cell, the padding's `0x01` and `0x80`) and reads
-cells `2` to `7`. -/
-def f (zero : List Stmt := []) (c2 : V := .n 14) : Fn where
+`0` reads the nine cells, the zero capacity and the zero slots (the padding run `[0x01, 0, 0, 0,
+0]`) and writes its state, in the odd layout; block `1` reads cell `8` and the padding (`0x01` at
+byte `144`, `0x80` at byte `271`) added to the state's rate cells, the state's capacity and the zero
+slots, and writes the digest. -/
+def f (pad : E := word 0 9223372036854775808) : Fn where
   id := 0
   params := [.n 0]
   body := [.atom (.hint (.witness "w" (.stack ((List.range 9).map (.n <| · + 1))))),
-    .atom (.const (.n 10) (word 1 0)), .atom (.const (.n 11) (word 0 0)),
-    .atom (.keccak ((List.range 9).map (.n <| · + 1) ++ List.replicate 4 (.n 11))
-      ((List.range 13).map (.n <| · + 12)) false true),
-    .atom (.add (.n 25) (.n 12) (.n 9)), .atom (.add (.n 26) (.n 13) (.n 10)),
-    .atom (.const (.n 27) (word 0 9223372036854775808)), .atom (.add (.n 28) (.n 20) (.n 27))] ++
-    zero ++
-    [.atom (.keccak ([.n 25, .n 26, c2] ++ (List.range 5).map (.n <| · + 15) ++
-      .n 28 :: (List.range 4).map (.n <| · + 21)) [.n 29, .n 30] true false),
-    .ret [.n 29, .n 30]]
+    .atom (.const (.n 10) (word 1 0)), .atom (.const (.n 11) 0), .atom (.const (.n 12) 0),
+    .atom (.const (.n 13) 0), .atom (.const (.n 14) 0),
+    .atom (.keccak ((List.range 9).map (.n <| · + 1) ++ [.n 11, .n 12, .n 13, .n 14] ++
+      [.n 11, .n 12, .n 13, .n 14]) ((List.range 13).map (.n <| · + 15)) { outAll := true, outOdd := true }),
+    .atom (.add (.n 28) (.n 15) (.n 9)), .atom (.add (.n 29) (.n 16) (.n 10)),
+    .atom (.const (.n 30) pad), .atom (.add (.n 31) (.n 23) (.n 30)),
+    .atom (.keccak [.n 28, .n 29, .n 17, .n 18, .n 19, .n 20, .n 21, .n 22, .n 31, .n 24, .n 25, .n 26,
+      .n 27, .n 11, .n 12, .n 13, .n 14] [.n 32, .n 33] { odd := true, outTwo := true }),
+    .ret [.n 32, .n 33]]
 
 /-- Its reference function, the outputs `o0`, `o1`. -/
 def r (o0 : Tm SN := .v (.o 0)) (o1 : Tm SN := .v (.o 1)) : Func SN where
   params := [.a]
-  body := sponge (fun b c => .v (.st b c)) ((List.range 9).map (.v <| .msg ·)) 9 [o0, o1]
+  body := sponge (fun j => .v (.tk j)) ((List.range 9).map (.v <| .msg ·)) 9 [o0, o1]
   rets := [.v (.o 0), .v (.o 1)]
 
 example : Linked f r = true := by decide +kernel
 
-/-- Cell `2` of block `1` XORed with the zero padding cell. -/
-example : Linked (f [.atom (.add (.n 31) (.n 14) (.n 11))] (.n 31)) r = false := by decide +kernel
+/-- The last padding byte changed. -/
+example : Linked (f (word 0 1)) r = false := by decide +kernel
 
 /-- The outputs swapped. -/
 example : Linked f (r (.v (.o 1)) (.v (.o 0))) = false := by decide +kernel
 
 end Sponge
 
-/-! ## `sp_wots`'s meaning is not vacuous -/
-
-namespace SpWots
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-  LeanVM.Guest.Functions.Sig Common.Parameters
-open LeanVM.Protocol.Verifier Iop
-
-example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by
-  rintro ⟨_, _, _, _, _, h, -⟩
-  simp at h
-
-/-- A zero fourth word encodes digits of sum `0`, not `128`. -/
-example (rd : Reader) (pp a0 a1 l : E) : ¬ MeaningSpWots rd [pp, a0, a1, 0] [l] := by
-  rintro ⟨_, _, _, d, _, h, -, hd, hsum, -⟩
-  have h0 : (0 : E) = eOfNat128 (spX d 64) := (List.cons.inj (List.cons.inj (List.cons.inj
-    (List.cons.inj h).2).2).2).1
-  let d' : ℕ → ℕ := fun j => if j < 64 then d j else 0
-  have hd' : ∀ j, d' j < 4 := fun j => by
-    simp only [d']; split_ifs with hj; exacts [hd j hj, by norm_num]
-  have hx : spX d 64 = spX d' 64 := spX_congr fun i hi => by simp [d', hi]
-  have e := congrArg eToNat h0
-  rw [← eOfNat128_zero, eToNat_eOfNat128, eToNat_eOfNat128, hx,
-    Nat.mod_eq_of_lt (spX_lt hd' le_rfl)] at e
-  have hz : ∀ i ∈ Finset.range 64, d i = 0 := fun i hi => by
-    have hi := Finset.mem_range.mp hi
-    rw [show d i = d' i by simp [d', hi], ← spX_digit hd' hi, ← e]
-    simp
-  rw [Finset.sum_congr rfl hz] at hsum
-  simp at hsum
-
-/-- The completeness contract's hypotheses hold of the digits all `2`. -/
-example {C : CallRel} {rd : Reader} (hm : MemOK rd 64) :
-    ∃ σ : Val, σ (.n 0) = 0 ∧ σ (.n 1) = 0 ∧ σ (.n 2) = 0 ∧
-      σ (.n 3) = eOfNat128 (spX (fun _ => 2) 64) ∧
-      Stmt.HoldsList C rd σ (Fn.«sp_wots».core).body False
-        (fun rs => rs = [spLeafCell 0 0 0 (fun _ => 2) fun _ => 0]) :=
-  sp_wots_complete_cells (fun _ => by norm_num) (by simp) hm
-
-end SpWots
-
 end LeanVMTests.Guest.RefLink
 
-end
-
--- tests/GuestTests/Vc.lean
-section
-
 /-!
-# The `vc` tactic's conditions
+## The `vc` tactic's conditions
 
 A function with every kind of statement and of atom, and the condition `vc` gives it, matched up
 to reducible unfolding: a read of a defined value its word, a value an equation defines (a
-constant, a copy, a product, the product a range check names, the inverse an assertion pins, a
-`KECCAK`'s two written cells) substituted, a branch that falls through to the rest of its block
-and a `match` split; and the same condition, `Expr.equal` to it, computed in chunks of one
+constant, a copy, a product, the product a range check names, the inverse an assertion pins)
+substituted, a `KECCAK`'s written cells the permuted state of the cells it reads, a branch
+that falls through to the rest of its block and a `match` split; and the same condition, `Expr.equal` to it, computed in chunks of one
 statement, cut in the branches and the arms. Cut at every statement, a let-bound argument, tail of
 the body or type, and a rule whose proof needs a let-variable's value, give the expected condition;
 and cuts that would tell apart two terms of one word (so `vc` computes without generalizing) give
-the same condition as no cuts. Under `keccak_cells_all_fn`, chained thirteen-cell `KECCAK`s keep
-their written cells as words, each `KECCAK` one equation.
+the same condition as no cuts. Two `KECCAK`s chained through a state: the first writes its
+thirteen cells, the second reads them.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core Common Common.Parameters
+open Common Common.Parameters
 
 namespace LeanVMTests.Guest.Vc
+
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- Calls the functions `1`, `2` (a `callIf`) and `3`, `4` (a `dispatch`'s arms). -/
 noncomputable def body : List Stmt := [
@@ -1434,12 +1246,18 @@ noncomputable def body : List Stmt := [
   .atom (.assertInK (.n 2) (.n 3)),
   .atom (.frameAddr (.n 11) [.n 2, .n 5]),
   .atom (.touch (.n 12) (.n 11)),
-  .atom (.keccak [.n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 1]
-    [.n 13, .n 14] false false),
+  .atom (.const (.n 18) 0),
+  .atom (.keccak [.n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 1, .n 1, .n 1, .n 1, .n 1,
+    .n 18, .n 18, .n 18, .n 18] [.n 13, .n 14] { outTwo := true }),
   .callIf (.n 13) 2 [.n 2],
   .dispatch (.n 14) [3, 4] [.n 2] [.n 15],
   .ite (.n 5) [.atom (.const (.n 16) 0)] [.atom (.mul (.n 16) (.n 5) (.n 6))],
   .match_ (.n 2) [[.ret [.n 16]], [.atom (.add (.n 17) (.n 16) (.n 1)), .ret [.n 17, .n 15]]]]
+
+/-- The `KECCAK`'s output, the permuted state of the cells it reads. -/
+noncomputable abbrev bodyOut (x2 a : E) : KeccakState :=
+  keccakF1600 (stateOfCells (cells13 [x2, word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a, a, a, a, a])
+    false)
 
 example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0, .n 1], body⟩ [p, a] rets ↔
@@ -1448,11 +1266,10 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
           ∃ x11, IsInK x11 ∧
             (∀ k < 2, ∀ w, rd (x11.limb 0 * addressOfIndex k) = some w → w = [x2, x5].getD k 0) ∧
             ∃ x12, LoadHolds rd x11 0 x12 ∧
-              let S := keccakF1600 (stateOfCells (cells13 [x2, word 1 0, x2, word 1 0, x2,
-                word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a]) false)
-              IsInK (cellsOfState S false 0) ∧ (cellsOfState S false 0 ≠ 0 → C 2 [x2] []) ∧
-              ∃ x15, (∃ j, cellsOfState S false 1 = ofK (addressOfIndex j) ∧
-                  ∃ (_ : j < 2), C [3, 4][j] [x2] [x15]) ∧ IsInK x5 ∧
+              IsInK (cellsOfState (bodyOut x2 a) false 0) ∧ (cellsOfState (bodyOut x2 a) false 0 ≠ 0 → C 2 [x2] []) ∧
+              ∃ x15, (∃ j, cellsOfState (bodyOut x2 a) false 1 = ofK (addressOfIndex j) ∧
+                  ∃ (_ : j < 2), C [3, 4][j] [x2] [x15]) ∧
+                IsInK x5 ∧
                 (x5 = 0 → x2 = ofK (addressOfIndex 0) ∧ [0] = rets ∨
                   x2 = ofK (addressOfIndex 1) ∧ [0 + a, x15] = rets) ∧
                 (x5 ≠ 0 → x2 = ofK (addressOfIndex 0) ∧ [x5 * x6] = rets ∨
@@ -1521,42 +1338,39 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets rets' : List E) (h : rets = 
   same_cond
 
 noncomputable def sponge : List Stmt := [
-  .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0]
-    [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13] false true),
-  .atom (.add (.n 14) (.n 1) (.n 0)),
-  .atom (.keccak [.n 14, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13]
-    [.n 15, .n 16, .n 17, .n 18, .n 19, .n 20, .n 21, .n 22, .n 23, .n 24, .n 25, .n 26, .n 27]
-    true false),
-  .ret [.n 15]]
+  .atom (.const (.n 15) (word 0 0)),
+  .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0,
+    .n 15, .n 15, .n 15, .n 15]
+    [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13]
+    (.mk { outAll := true, outOdd := true } rfl)),
+  .atom (.keccak [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13,
+    .n 15, .n 15, .n 15, .n 15] [.n 14] (.mk { odd := true } rfl)),
+  .ret [.n 14]]
+
+/-- The first `KECCAK`'s output cells, in the odd layout. -/
+noncomputable abbrev spongeSt (p : E) : Fin 13 → E :=
+  cellsOfState (keccakF1600 (stateOfCells (cells13 [p, p, p, p, p, p, p, p, p, p, p, p, p]) false)) true
 
 example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0], sponge⟩ [p] rets ↔
-      ∃ x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13,
-        cells13 [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13] =
-          cellsOfState (keccakF1600 (stateOfCells (cells13 [p, p, p, p, p, p, p, p, p, p, p, p, p])
-            false)) true ∧
-        ∃ x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27,
-          cells13 [x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27] =
-            cellsOfState (keccakF1600 (stateOfCells
-              (cells13 [x1 + p, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13]) true)) false ∧
-          [x15] = rets := by
-  vc [-keccak_cells_all, keccak_cells_all_fn]
+      [cellsOfState (keccakF1600 (stateOfCells (cells13 [spongeSt p 0, spongeSt p 1, spongeSt p 2,
+        spongeSt p 3, spongeSt p 4, spongeSt p 5, spongeSt p 6, spongeSt p 7, spongeSt p 8, spongeSt p 9,
+        spongeSt p 10, spongeSt p 11, spongeSt p 12]) true)) false 0] = rets := by
+  vc
   with_reducible exact Iff.rfl
 
 end LeanVMTests.Guest.Vc
 
-end
-
--- tests/GuestTests/Emit/Toy.lean
-section
-
 /-!
-# Tests: the emitter on small functions
+## The emitter on small functions
 
 `emitOk` and `freshOk` decided by the kernel on a straight-line function returning a copy (the
 `MUL` matched up to its operands' order, a wrong cell rejected) and on an `ite` whose target is
 resolved through the powers of `g` (`PowTree`) and checked at the join.
 -/
+
+section
+
 open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Core LeanVM.Semantics
 
 noncomputable def toyFn : Fn := ⟨0, [], [.atom (.const ⟨[], 0, 1⟩ 0), .ret [⟨[], 0, 1⟩]]⟩
@@ -1580,11 +1394,8 @@ example : freshOk iteX iteFn iteA = true := by decide +kernel
 
 end
 
--- tests/GuestTests/Value/Bits.lean
-section
-
 /-!
-# Tests: bits, logs and orders
+## Bits, logs and orders
 
 Compiled checks (`#guard`) of `Guest.Value.Bits` and `Pigeonhole`: bit reconstructions
 over the coordinate basis and in the exponent, `verify_log2_ceil`'s bounds on the honest log and
@@ -1596,7 +1407,7 @@ namespace LeanVMTests.Guest.Value
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value Common.Parameters
 
-/-! ## Bits -/
+/-! ### Bits -/
 
 #guard bitsVal (Nat.testBit 0b1011) 4 = 11
 #guard (∑ i ∈ Finset.range 4, bitE (Nat.testBit 11 i) * coordBasis i) = eOfNat 11
@@ -1607,9 +1418,10 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value Com
 #guard eOfNat 2 * coordBasis 0 + 0 * coordBasis 1 = 0 * coordBasis 0 + 1 * coordBasis 1
 #guard eOfNat 2 * eOfNat 2 ≠ eOfNat 2
 
-/-! ## `verify_log2_ceil` -/
+/-! ### `verify_log2_ceil` -/
 
-example : max 0 (log2Ceil 5) = 3 ∧ max 4 (log2Ceil 5) = 4 ∧ log2Ceil 8 = 3 ∧ log2Ceil 0 = 0 := by
+example : max 0 (Common.log2Ceil 5) = 3 ∧ max 4 (Common.log2Ceil 5) = 4 ∧ Common.log2Ceil 8 = 3 ∧
+    Common.log2Ceil 0 = 0 := by
   decide
 -- For `W = 5` the guest's product `(E(W mod 2^L) + E(W))·(E(W) + E(2^L))` vanishes at `L = 3`
 -- and not at `L = 2`: so `L = 3` passes the upper bound and the minimality (at
@@ -1617,7 +1429,7 @@ example : max 0 (log2Ceil 5) = 3 ∧ max 4 (log2Ceil 5) = 4 ∧ log2Ceil 8 = 3 �
 #guard (eOfNat (5 % 2 ^ 3) + eOfNat 5) * (eOfNat 5 + eOfNat (2 ^ 3)) = 0
 #guard (eOfNat (5 % 2 ^ 2) + eOfNat 5) * (eOfNat 5 + eOfNat (2 ^ 2)) ≠ 0
 
-/-! ## Sorted orders -/
+/-! ### Sorted orders -/
 
 /-- Four blocks' sizes. -/
 def sizes : ℕ → ℕ := fun i ↦ [3, 5, 5, 2].getD i 0
@@ -1629,7 +1441,7 @@ example : [1, 2, 0, 3] = (List.range 4).mergeSort (stackLe sizes) :=
     have hi : i < 3 := by simp at h; omega
     interval_cases i <;> simp [sizes]
 
-/-! ## Axioms -/
+/-! ### Axioms -/
 
 /-- info: 'LeanVM.Guest.Value.bits_of_reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1649,27 +1461,22 @@ example : [1, 2, 0, 3] = (List.range 4).mergeSort (stackLe sizes) :=
 
 end LeanVMTests.Guest.Value
 
-end
-
--- tests/GuestTests/Value/Keccak.lean
-section
-
 /-!
-# Tests: the Keccak library
+## The Keccak library
 
 * The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF1600` and
   `keccak256`, and Keccak-256 of the empty string against its published value.
 * **The theorems' hypotheses are the compiler's chain.** `chain` runs the `KECCAK`s exactly as
-  `keccak_chain` and `keccak_final` describe them (block `k` reading the previous output plus the
-  padded cells from `17k / 2`, in the layouts `inLayout k` and `outLayout B k`) on messages of
-  every shape the guest hashes: lengths `0`, `48`, `64`, `80`, `128` (one block), `136`, `272`,
-  `292` (`SP_ENCODING_BYTES`, ending four bytes into a cell), `1088` (a claim group, whole
-  blocks) and `2000`; its digest cells are `digestHalves (keccak256 message)`. A nonzero byte
-  past `len` in the last cell breaks it (the hypothesis `hz` is needed).
+  `chain_absorb` and `final_chain` describe them (block `k` reading the padded cells from `17k / 2`
+  in the layout `inLayout k`, added to the state before it) on messages of every shape the guest
+  hashes: lengths `0`, `48`, `64`, `80`, `128` (one block), `136`, `272`, `292` (ending four bytes
+  into a cell), `1360` (a claim group, whole blocks) and `2000`; its output cells are
+  `digestHalves (keccak256 message)`. A nonzero byte past `len` in the last cell breaks it (the
+  hypothesis `hz` is needed).
 * `padCells_bytes` on the same shapes; the `state=` continuation after a whole-block prefix.
 * The duplex step against the Spec's `duplex`, and a scalar's cells.
-* **Templates for the function level**: `keccak_one` on a lowered `keccak(a, b, out)` and `keccak_duplex` on a
-  lowered `fs_pack` + `fs_perm`, the atoms' cells given as `cells13` lists, discharged by `simp`.
+* **Templates for the function level**: `Ref.hash2_pair` on a lowered `keccak(a, b, out)` and
+  `KeccakHolds.out_duplex` on a lowered `fs_pack` + `fs_perm`.
 * The axioms of the main theorems.
 -/
 
@@ -1678,7 +1485,7 @@ namespace LeanVMTests.Guest.Value.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash Common Common.Parameters
 open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
 
-/-! ## The evaluator -/
+/-! ### The evaluator -/
 
 /-- A state with every lane different. -/
 def s1 : KeccakState := Vector.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64
@@ -1696,22 +1503,19 @@ def bytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ (i * 37 + 11).t
 #guard (keccak256 []).toList =
   [4333579421379646149, 13836122230913597074, 4262519377828905189, 8116759062988257915]
 
-/-! ## The compiler's chain -/
+/-! ### The compiler's chain -/
 
-/-- One `KECCAK`: the cells `KeccakCellsRelation` makes it write (cells as lists, computed once). -/
-def perm (I : List E) (inOdd outOdd : Bool) : List E :=
-  List.ofFn (cellsOfState (keccakF1600 (stateOfCells (fun c ↦ I.getD c 0) inOdd)) outOdd)
+/-- Block `k` of the cells `P` after the state `S`: its nine message cells from `17k / 2` added to
+the cells of `S` in its layout, permuted (a plain `KECCAK`'s output, `KeccakHolds.out_plain`). -/
+def block (P : List E) (S : KeccakState) (k : ℕ) : KeccakState :=
+  keccakF1600 (stateOfCells (fun c ↦ cellsOfState S (inLayout k) c +
+    if c.val < 9 then (P.drop (17 * k / 2)).getD c 0 else 0) (inLayout k))
 
-/-- `emit_keccak_message` over the cells `P`, `B` blocks from the cells `st0`: block `k` reads the
-previous output plus the cells from `17k / 2`, the capacity unchanged. -/
-def chain (P : List E) (st0 : List E) (B : ℕ) : List E :=
-  (List.range B).foldl (fun O k ↦
-    perm (List.ofFn fun c : Fin 13 ↦
-      if c.val < 9 then O.getD c 0 + P.getD (17 * k / 2 + c) 0 else O.getD c 0) (inLayout k)
-      (outLayout B k)) st0
+/-- `emit_keccak_message` over the cells `P`, `B` blocks after the state `S0`. -/
+def chain (P : List E) (S0 : KeccakState) (B : ℕ) : KeccakState := (List.range B).foldl (block P) S0
 
-/-- The zero cells. -/
-def zeroCells : List E := List.replicate 13 0
+/-- The output cells of a state: its first two cells in the even layout. -/
+def outCells (S : KeccakState) : E × E := (cellsOfState S false 0, cellsOfState S false 1)
 
 /-- Canonical message cells whose bytes reach `len` and are zero past it. -/
 def msgCells (len : ℕ) : List E :=
@@ -1728,45 +1532,42 @@ def msgCells (len : ℕ) : List E :=
 def msg (len : ℕ) : List UInt8 := (cellsBytes (msgCells len)).take len
 
 /-- The lengths the guest hashes. -/
-def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
+def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1360, 2000]
 
 -- The bytes past `len` are zero, and `len` fits.
 #guard lens.all fun len ↦ (cellsBytes (msgCells len)).drop len |>.all (· = 0)
 -- `padCells_bytes`.
 #guard lens.all fun len ↦
   (cellsBytes (padCells (msgCells len) len)).take (rate * (len / rate + 1)) = padBytes (msg len)
--- `keccak_final_digest` with no prefix: the chain's digest cells are the hash.
+-- `final_chain` with no prefix: the chain's output cells are the hash's.
 #guard lens.all fun len ↦
-  let O := chain (padCells (msgCells len) len) zeroCells (len / rate + 1)
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (msg len))
--- And the chain's whole output is `keccak_final`'s state.
+  outCells (chain (padCells (msgCells len) len) zeroState (len / rate + 1)) =
+    digestHalves (keccak256 (msg len))
+-- And the chain's state is the sponge's (`chain_absorb`).
 #guard lens.all fun len ↦
-  chain (padCells (msgCells len) len) zeroCells (len / rate + 1) =
-    List.ofFn (cellsOfState (absorbChunks (len / rate + 1) zeroState (padBytes (msg len))) false)
+  chain (padCells (msgCells len) len) zeroState (len / rate + 1) =
+    absorbChunks (len / rate + 1) zeroState (padBytes (msg len))
 -- A nonzero byte past `len` in the last cell changes the digest.
 #guard
-  let cells := msgCells 292 ++ []
+  let cells := msgCells 292
   let bad := cells.set 18 (cells.getD 18 0 + E.ofLimbs (K.ofBits (2 ^ 40)) 0)
-  let O := chain (padCells bad 292) zeroCells 3
-  (O.getD 0 0, O.getD 1 0) ≠ digestHalves (keccak256 (msg 292))
+  outCells (chain (padCells bad 292) zeroState 3) ≠ digestHalves (keccak256 (msg 292))
 
-/-! ## `state=` after a whole-block prefix (`claim_list_digest`) -/
+/-! ### `state=` after a whole-block prefix (`claim_list_digest`) -/
 
--- A claim group of `68` cells (`1088` bytes, eight blocks) absorbed with `final=0`, then the
+-- A claim group of `85` cells (`1360` bytes, ten blocks) absorbed with `final=0`, then the
 -- rest with the default `final`: the digest of the concatenation.
 #guard
-  let pre := msgCells 1088
-  let st := chain pre zeroCells 8
-  let O := chain (padCells (msgCells 80) 80) st 1
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (cellsBytes pre ++ msg 80))
+  let pre := msgCells 1360
+  let st := chain pre zeroState 10
+  outCells (chain (padCells (msgCells 80) 80) st 1) = digestHalves (keccak256 (cellsBytes pre ++ msg 80))
 -- `keccak_cells([0], digest, state=, len=0)`: the padding alone.
 #guard
-  let pre := msgCells 1088
-  let st := chain pre zeroCells 8
-  let O := chain (padCells [0] 0) st 1
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (cellsBytes pre))
+  let pre := msgCells 1360
+  let st := chain pre zeroState 10
+  outCells (chain (padCells [0] 0) st 1) = digestHalves (keccak256 (cellsBytes pre))
 
-/-! ## The seed and the duplex -/
+/-! ### The seed and the duplex -/
 
 /-- Two digests. -/
 def d1 : Digest256 := keccak256 (bytes 5)
@@ -1780,88 +1581,74 @@ def pending : List (E × ℕ) :=
   [(E.ofLimbs (K.ofBits 5) (K.ofBits 6), 1),
     (E.ofLimbs (K.ofBits 8) 0, 4)]
 
--- `keccak_duplex`: the rate cells, then the capacity of `s1`'s cells.
-#guard perm (List.ofFn fun c : Fin 13 ↦
-    if c.val < 8 then rateCell pending c else cellsOfState s1 false c) false false =
-  List.ofFn (cellsOfState (keccakF1600 (Common.Transcript.duplexInput ⟨s1, pending, none⟩)) false)
+-- `stateOfCells_duplex`: the rate cells in the even layout, `s1`'s cells `8..12`.
+#guard stateOfCells (duplexCells s1 pending) false = Common.Transcript.duplexInput ⟨s1, pending, none⟩
 -- `rateCell_scalar`: a scalar's cells are the scalar and its tag in the `y` limb.
 #guard (rateCell pending 2, rateCell pending 3) = scalarCells (pending.getD 1 (0, 0)).1 4
 #guard scalarCells (pending.getD 0 (0, 0)).1 1 = (E.ofLimbs (K.ofBits 5) (K.ofBits 6), y)
--- `challengeOf`: the state's first cell.
+-- `challengeOf`: the state's cell `0`.
 #guard Common.Transcript.challengeOf s1 = cellsOfState s1 false 0
 
-/-! ## The baked constants -/
+/-! ### The baked constants -/
 
 #guard toNats LeanVM.Guest.Batch.batchSeed = toNats batchSeedValue
-#guard (List.range 5).all fun c ↦
-  LeanVM.Guest.litField (aggSeed.getD c 0) =
-    cellsOfState LeanVM.Guest.Batch.batchSeed false (Fin.ofNat 13 (8 + c))
 
-/-! ## Templates -/
+/-! ### Templates -/
 
--- `keccak([a0, a1], [b0, b1], out)`: 64 bytes, the tail the padding run (`0x01`, then zeros),
--- `b8` the constant `0x80 << 56`, the capacity the zero run.
-example (a0 a1 b0 b1 : E) (I O : Fin 13 → E)
-    (hI : I = LeanVM.Guest.Core.cells13 [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
-      LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0])
-    (hK : KeccakCellsRelation I false O false .all) :
-    (O 0, O 1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) := by
-  have := (keccak_one (cells := [a0, a1, b0, b1]) (len := 64) (by simp) (by decide)
-    (getD_cellsBytes_of_le (by simp))
-    (fun c hc ↦ by
-      subst hI
-      fin_cases c <;> simp_all [padCells, xorByte, padRead, rate, byteCell,
-        LeanVM.Guest.Core.cells13])
-    (fun c hc ↦ by subst hI; fin_cases c <;> simp_all [LeanVM.Guest.Core.cells13]) hK).2
-  rwa [List.take_of_length_le (by simp)] at this
+open LeanVM.Guest.Core in
+-- `keccak([a0, a1], [b0, b1], out)`: one fresh block, the 64 bytes, the padding's `0x01`, zeros,
+-- `b8` the constant `0x80 << 56`, the zero capacity and the zero slots.
+example {a0 a1 b0 b1 o0 o1 : E}
+    (hK : KeccakHolds { outTwo := true } [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
+      LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
+    (o0, o1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) :=
+  LeanVM.Guest.Ref.hash2_pair ⟨rfl, rfl, hK⟩
 
--- `fs_pack(rate, 0, x, DS_OBSERVE)` then `keccak(rate[0:2], [0, 0], nxt, cap=sp)`.
-example (S : KeccakState) (x : E) (I O : Fin 13 → E)
-    (hI : I = LeanVM.Guest.Core.cells13 [x, E.ofLimbs 0 (K.ofBits 1), 0, 0, 0, 0,
-      0, 0, cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
-      cellsOfState S false 11, cellsOfState S false 12])
-    (hK : KeccakCellsRelation I false O false .all) :
-    O = cellsOfState (keccakF1600 (Common.Transcript.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
+open LeanVM.Guest.Core in
+-- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
+example {S : KeccakState} {x : E} {outs : List E}
+    (hK : KeccakHolds { outAll := true } [x, E.ofLimbs 0 (K.ofBits 1), 0, 0, 0, 0, 0, 0,
+      cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11,
+      cellsOfState S false 12, 0, 0, 0, 0] outs) :
+    KeccakWrites { outAll := true } (keccakF1600 (Common.Transcript.duplexInput ⟨S, [(x, 1)], none⟩)) outs := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01
-  refine keccak_duplex (fun c hc ↦ ?_) (fun c hc ↦ ?_) hK
-  · subst hI
-    fin_cases c <;> simp at hc
+  refine hK.out_duplex rfl rfl (fun c hc ↦ ?_) (fun c hc ↦ ?_)
+  · fin_cases c <;> simp at hc
     · exact h01.1.symm
     · exact h01.2.symm
     all_goals exact (rateCell_past _ (by simp)).symm
-  · subst hI
-    fin_cases c <;> simp at hc <;> rfl
+  · fin_cases c <;> simp at hc <;> rfl
 
-/-! ## Axioms -/
+/-! ### Axioms -/
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccak_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Value.Keccak.chain_absorb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms keccak_chain
+#print axioms chain_absorb
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccak_final_digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Value.Keccak.final_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms keccak_final_digest
+#print axioms final_chain
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccak_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Value.Keccak.padCells_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms keccak_one
+#print axioms padCells_bytes
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccak_whole' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Core.KeccakHolds.out_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms keccak_whole
+#print axioms LeanVM.Guest.Core.KeccakHolds.out_duplex
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccak_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Ref.sponge_digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms keccak_duplex
+#print axioms LeanVM.Guest.Ref.sponge_digest
+
+/-- info: 'LeanVM.Guest.Ref.hash2_pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Guest.Ref.hash2_pair
 
 /-- info: 'LeanVM.Guest.Value.Keccak.paddingBlobRoot_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms paddingBlobRoot_eq
-
-/-- info: 'LeanVM.Guest.Value.Keccak.aggSeed_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms aggSeed_cells
 
 /-- info: 'LeanVM.Guest.Value.Keccak.keccakF_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1869,13 +1656,8 @@ example (S : KeccakState) (x : E) (I O : Fin 13 → E)
 
 end LeanVMTests.Guest.Value.Keccak
 
-end
-
--- tests/GuestTests/Value/Tower.lean
-section
-
 /-!
-# Tests: the tower and integers
+## The tower and integers
 
 Compiled checks (`#guard`) of `Guest.Value.Tower` on concrete words, each split or pin
 with a mutation the guest's constraint rejects: a wrong hinted limb, an overlapping split.
@@ -1886,7 +1668,7 @@ namespace LeanVMTests.Guest.Value
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Guest.Value
 
-/-! ## The tower -/
+/-! ### The tower -/
 
 #guard y * y⁻¹ = 1
 #guard y⁻¹ = E.ofLimbs g 1
@@ -1902,7 +1684,7 @@ def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222)
 -- Mutation: a wrong low limb.
 #guard ¬ IsInK ((w + ofK (K.ofBits 0x1112)) * y⁻¹)
 
-/-! ## Integers -/
+/-! ### Integers -/
 
 #guard eOfNat 0b1010 + eOfNat 0b0110 = eOfNat 0b1100
 #guard eOfNat (2 ^ 11) * eOfNat 5 = eOfNat (2 ^ 11 * 5)
@@ -1923,20 +1705,15 @@ def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222)
 
 end LeanVMTests.Guest.Value
 
-end
-
--- tests/GuestTests/Data.lean
-section
-
 /-!
-# The guest's generated data against the Rust's manifest
+## The guest's generated data against the Rust's manifest
 
 `scripts/guest-export` writes the compiled guest (its code `Guest/Statement/Data/Bytecode*.lean`, its
 function table `Guest/Data/Functions.lean`), its source
 AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
 of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code
-length, the function count, the instructions of each opcode, the source's functions and constant
-arrays, the source's placeholders' log size.
+length, the function count, the source's functions and constant arrays, the source's placeholders'
+log size; the instructions of each opcode by a compiled run (`OpcodeCounts.lean`).
 That `guestProgram` is the bytecode the Rust proves, every instruction, is
 `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fiatShamirIv`).
 -/
@@ -1945,26 +1722,10 @@ namespace LeanVMTests.Guest.Data
 
 open LeanVM.Guest LeanVM.Guest.Data
 
-/-- The opcode index of an instruction: `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`. -/
-def opIdx : OffsetInstruction → Nat
-  | .xor .. => 0
-  | .mul .. => 1
-  | .set .. => 2
-  | .deref .. => 3
-  | .jump .. => 4
-  | .keccak .. => 5
-
-/-- The instructions of each opcode in the padded bytecode. -/
-def opcodeCounts : List Nat :=
-  let code := functions.flatMap (·.chunks.flatten)
-  let pad := 2 ^ logSize - codeLen
-  (List.range 6).map fun i ↦ (code.filter (opIdx · == i)).length + if i == 2 then pad else 0
-
 #guard logSize = Manifest.logSize
 #guard codeLen = Manifest.codeLen
-#guard functions.length = Manifest.functionCount
-#guard (functions.map (·.instructionCount)).sum = codeLen
-#guard opcodeCounts = Manifest.opcodeCounts
+example : functions.length = Manifest.functionCount := by decide +kernel
+example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kernel
 
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize
@@ -1979,15 +1740,13 @@ def opcodeCounts : List Nat :=
 
 end LeanVMTests.Guest.Data
 
-end
+/-! ## Expand -/
 
--- tests/GuestTests/Expand.lean
-section
+namespace LeanVMTests.Guest.Expand
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Source LeanVM.Guest.Interp Common.Parameters
 open LeanVMTests.Guest.Programs
-
-namespace LeanVMTests.Guest.Expand
+open Common.KeccakHash (digestHalves keccak256)
 
 /-- `g^i ↦ i` below `2^14`, the interpreter's discrete logarithm. -/
 def logs : Std.HashMap Nat Nat := Id.run do
@@ -2018,7 +1777,7 @@ def isOk {α : Type} : Except String α → Bool
   | .ok _ => true
   | .error _ => false
 
-/-! ## The compiler's test programs
+/-! ### The compiler's test programs
 
 Every `crates/zkdsl_compiler/tests/programs/*.py`, which the Rust prover proves and verifies on its
 annotated public input, expands and runs on it; changing the first public word makes every
@@ -2106,7 +1865,7 @@ def #2(%#0):
   %s1#2[3] = 0
   %s1#2[4] = 0
   %s1#3 = 9223372036854775808
-  [%s0#0, %s0#0[1]] even = keccak_f([%s1#0, %s1#0[1], %s1#1, %s1#1[1], %s1#2, %s1#2[1], %s1#2[2], %s1#2[3], %s1#3, %s1#2[1], %s1#2[2], %s1#2[3], %s1#2[4]] even)
+  [%s0#0, %s0#0[1]] = keccak_f([%s1#0, %s1#0[1], %s1#1, %s1#1[1], %s1#2, %s1#2[1], %s1#2[2], %s1#2[3], %s1#3, %s1#2[1], %s1#2[2], %s1#2[3], %s1#2[4], %s1#2[1], %s1#2[2], %s1#2[1], %s1#2[2]])
   %s2#0 = %s0#0
   %s2#0[1] = %s0#0[1]
   return %s2#0, %s2#0[1]
@@ -2121,14 +1880,14 @@ def #3(%#0):
   %s1#2[3] = 0
   %s1#2[4] = 0
   %s1#3 = 9223372036854775808
-  [%s0#0, %s0#0[1]] even = keccak_f([%s1#0, %s1#0[1], %s1#1, %s1#1[1], %s1#2, %s1#2[1], %s1#2[2], %s1#2[3], %s1#3, %s1#2[1], %s1#2[2], %s1#2[3], %s1#2[4]] even)
+  [%s0#0, %s0#0[1]] = keccak_f([%s1#0, %s1#0[1], %s1#1, %s1#1[1], %s1#2, %s1#2[1], %s1#2[2], %s1#2[3], %s1#3, %s1#2[1], %s1#2[2], %s1#2[3], %s1#2[4], %s1#2[1], %s1#2[2], %s1#2[1], %s1#2[2]])
   %s2#0 = %s0#0
   %s2#0[1] = %s0#0[1]
   return %s2#0, %s2#0[1] -/
 #guard_msgs in
 #eval IO.println (showProgram prog_const_params.program)
 
-/-! ## Guest functions
+/-! ### Guest functions
 
 `@inline` helpers run through a `main` of their own, on the guest's definitions. -/
 
@@ -2171,13 +1930,13 @@ def packMain (a b : Expr) : Source.Program :=
 #guard isOk (runMain (packMain (.lit 3) (.lit 5)) [word 3 5, 0])
 #guard !isOk (runMain (packMain (.lit 3) (.lit 5)) [word 3 6, 0])
 
-/-! ## The Keccak builtins
+/-! ### The Keccak builtins
 
 Each against the Spec: `keccak` and `keccak_cells` compute Keccak-256 of the message's bytes, each
 cell its two low limbs as sixteen little-endian bytes (`Protocol.KeccakHash.keccak256`), the
-digest in its two cells (`digestHalves`); `state=` continues the sponge where `final=0` left it;
-`cap=` is one Keccak-f[1600] on the eight message cells, zero, and the previous output's last five
-cells. A wrong digest fails. -/
+digest in its two cells (`digestHalves`); `state=` continues the sponge where `final=0` left it,
+from the thirteen-cell state it wrote, and on `keccak` is the overwrite duplex step, the eight
+message cells over that state's rate, its cells `8..12` kept. A wrong digest fails. -/
 
 open Common.KeccakHash in
 /-- The digest of the first `len` bytes of the cells, as two cells. -/
@@ -2213,7 +1972,7 @@ def keccak64 : Source.Program :=
   %s1#4[3] = 0
   %s1#4[4] = 0
   %s1#5 = 9223372036854775808
-  [%s0#0, %s0#0[1]] even = keccak_f([%s1#0, %s1#1, %s1#2, %s1#3, %s1#4, %s1#4[1], %s1#4[2], %s1#4[3], %s1#5, %s1#4[1], %s1#4[2], %s1#4[3], %s1#4[4]] even)
+  [%s0#0, %s0#0[1]] = keccak_f([%s1#0, %s1#1, %s1#2, %s1#3, %s1#4, %s1#4[1], %s1#4[2], %s1#4[3], %s1#5, %s1#4[1], %s1#4[2], %s1#4[3], %s1#4[4], %s1#4[1], %s1#4[2], %s1#4[1], %s1#4[2]])
   %s3#0 = 1
   %s0#0 = mem[%s3#0 g^0]
   %s4#0 = 1
@@ -2273,31 +2032,38 @@ def keccakState : Source.Program :=
 
 #guard isOk (runMain keccakState (cellsDigest (counting 0 20) 320))
 
-/-- `keccak([1, 2], [3, 4], s)`, then the duplex step `keccak([5, 6], [7, 8], t, cap=s)`, its
-first two cells published. -/
+/-- `keccak_cells([1, 2, 3, 4], s, final=0)`, the block zero-extended and its state written, then
+the duplex step `keccak([5, 6], [7, 8], t, state=s)`, its two first cells published. -/
 def keccakCap : Source.Program :=
   hashMain [st (.let_ "s" (.stackBuf 13)), st (.let_ "t" (.stackBuf 13)),
-    st (.call "keccak" [.list [.lit 1, .lit 2], .list [.lit 3, .lit 4], .var "s"]),
+    st (.call "keccak_cells" [.list [.lit 1, .lit 2, .lit 3, .lit 4], .var "s", kw "final" (.lit 0)]),
     st (.call "keccak" [.list [.lit 5, .lit 6], .list [.lit 7, .lit 8], .var "t",
-      kw "cap" (.var "s")]),
+      kw "state" (.var "s")]),
     st (.store (.var "h") (.lit 0) (.index (.var "t") (.lit 0))),
     st (.store (.var "h") (.lit 1) (.index (.var "t") (.lit 1)))]
 
-open LeanVM.Semantics Common in
-/-- Keccak-f[1600] of the thirteen cells, both layouts even. -/
-def permCells (cells : List E) : List E :=
-  (List.finRange 13).map (cellsOfState (keccakF1600 (stateOfCells (fun c => cells.getD c.val 0) false))
-    false)
+open LeanVM.Semantics in
+/-- A sponge block of the cells in the even layout after the state `S`: added to its rate cells. -/
+def absorbCells (cells : List E) (S : KeccakState) : KeccakState :=
+  keccakF1600 (stateOfCells (fun c => cellsOfState S false c + if c.val < 9 then cells.getD c.val 0 else 0) false)
 
-/-- The duplex step's output: the message `5, 6, 7, 8`, zero, then the first permutation's
-cells `8` to `12`. -/
+open LeanVM.Semantics in
+/-- The duplex step of the cells after the state `S`: its eight rate cells over the state's, the
+state's cells `8..12` kept. -/
+def duplexCells (cells : List E) (S : KeccakState) : KeccakState :=
+  keccakF1600 (stateOfCells (fun c => if c.val < 8 then cells.getD c.val 0 else cellsOfState S false c) false)
+
+open LeanVM.Semantics in
+/-- A state's two output cells. -/
+def outCells (S : KeccakState) : List E := [cellsOfState S false 0, cellsOfState S false 1]
+
+open LeanVM.Semantics in
+/-- The duplex step's output: the message `5, 6, 7, 8` over the first block's output. -/
 def capOut : List E :=
-  let s := permCells (lits [1, 2, 3, 4] ++
-    [keccakPadValue, 0, 0, 0, byteWord 135 0x80, 0, 0, 0, 0])
-  permCells (lits [5, 6, 7, 8] ++ [0, 0, 0, 0] ++ s.drop 8)
+  outCells (duplexCells (lits [5, 6, 7, 8]) (absorbCells (lits [1, 2, 3, 4]) LeanVM.Guest.Value.Keccak.zeroState))
 
-#guard isOk (runMain keccakCap (capOut.take 2))
-#guard !isOk (runMain keccakCap ((permCells (lits [5, 6, 7, 8] ++ List.replicate 9 0)).take 2))
+#guard isOk (runMain keccakCap capOut)
+#guard !isOk (runMain keccakCap (outCells (duplexCells (lits [5, 6, 7, 8]) LeanVM.Guest.Value.Keccak.zeroState)))
 
 /-- `g_power_of_word(v)`: `unroll`, bit hints, booleanity by a second write, and the product of
 `1 + b·(1 + g^(2^j))`. -/
@@ -2311,7 +2077,7 @@ def gpowMain (v : Nat) : Source.Program :=
 #guard isOk (runMain (gpowMain 63) [gpowE 63, 0])
 #guard !isOk (runMain (gpowMain 5) [gpowE 6, 0])
 
-/-! ## Loop captures
+/-! ### Loop captures
 
 A `mul_range` helper takes its captured values in and never out. A name its body binds in its own
 scope is the body's own, also when an `if` that folds only once `unroll` has substituted its
@@ -2336,7 +2102,7 @@ def carryMain (folded : Bool) : Source.Program :=
   | .error e => e == "in __loop0_main: unbound variable `t`"
   | .ok _ => false
 
-/-! ## A fused `match` runs its scrutinee first
+/-! ### A fused `match` runs its scrutinee first
 
 As an unfused one does (`miscompiles::fused_match_evaluates_its_selector_first`): the scrutinee
 allocates `first` and the arms' argument `second`, and arm `i` returns `second·g^(10 i)`, so
@@ -2362,5 +2128,3 @@ def scrutineeFirst (arg1 : Expr) : Source.Program :=
   isOk (runMain (scrutineeFirst arg1) [0, 0])
 
 end LeanVMTests.Guest.Expand
-
-end

@@ -131,6 +131,14 @@ impl E {
         Self { c0, c1 }
     }
 
+    /// Its transport image: its two words, `c0` first.
+    pub fn to_bytes(self) -> [u8; 16] {
+        let mut bytes = [0; 16];
+        bytes[..8].copy_from_slice(&self.c0.to_le_bytes());
+        bytes[8..].copy_from_slice(&self.c1.to_le_bytes());
+        bytes
+    }
+
     pub fn square(self) -> Self {
         let (s0, s1) = (spread(self.c0), spread(self.c1));
         // y^2 = x y + 1.

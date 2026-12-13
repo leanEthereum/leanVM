@@ -8,14 +8,14 @@
 
 module
 
-public import Guest.CoreFind
 public import Guest.Renumber
 public import Guest.Word
 public import Guest.CoreLemmas
-import Guest.Value.Keccak
-public import Guest.Value.Bits
+import Guest.Value.Bits
 public import Guest.ExpTables
-public import Mathlib.Data.List.GetD
+public import Common.Field
+import Guest.Value.FieldBits
+import Isa.Parameters.Generator
 
 /-!
 # The function level: shared vocabulary
@@ -35,7 +35,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 * `loop_iff`: a `mul_range` loop helper, from `g^k` to its end `N`, holds
   exactly when `N = g^m` for the first `m > k` the loop reaches and its body holds at every `g^j`,
   `k ≤ j < m`.
-* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`.
+* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`; `fnIs`, `fnIs_sound`:
+  a function's parameters and body, by one such check.
 * `RangeChecked rd x k`: what a range-check atom asks of memory (`rangeCheck_iff` gives its
   meaning on a memory image).
 * `WinTabs rd tabs` (`Guest/ExpTables.lean`): the bit-window table `exponent_tables` writes
@@ -46,8 +47,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Common.Parameters
-open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-  Common.Parameters
+open Common.KeccakHash Common.Parameters
 
 @[expose] public section
 
@@ -117,13 +117,13 @@ theorem limb0_mul_ofK (p : E) (c : K) : (p * ofK c).limb 0 = p.limb 0 * c := by
 /-! ## Memory runs -/
 
 /-- The words `xs` lie in memory from `p`: word `k` at `p·g^k`. -/
-def ReadsAt (rd : Reader) (p : E) (xs : List E) : Prop :=
+def ReadsAt (rd : K → Option E) (p : E) (xs : List E) : Prop :=
   ∀ k (hk : k < xs.length), LoadHolds rd p k xs[k]
 
-theorem readsAt_nil (rd : Reader) (p : E) : ReadsAt rd p [] := fun _ hk => absurd hk (by simp)
+theorem readsAt_nil (rd : K → Option E) (p : E) : ReadsAt rd p [] := fun _ hk => absurd hk (by simp)
 
 /-- A load through `p·g^j` at offset `k` is the load at offset `j + k`. -/
-theorem loadHolds_mul_gen_pow (rd : Reader) (p : E) (j k : ℕ) (w : E) :
+theorem loadHolds_mul_gen_pow (rd : K → Option E) (p : E) (j k : ℕ) (w : E) :
     LoadHolds rd (p * gen ^ j) k w ↔ LoadHolds rd p (j + k) w := by
   have hg : Common.Parameters.addressOfIndex j ≠ 0 := pow_ne_zero _ g_ne_zero
   rw [gen_pow_eq_ofK]
@@ -140,9 +140,14 @@ theorem loadHolds_mul_gen_pow (rd : Reader) (p : E) (j k : ℕ) (w : E) :
         pow_add]
     exact h
 
-theorem loadHolds_unique {rd : Reader} {p : E} {k : ℕ} {w w' : E} (h : LoadHolds rd p k w)
+theorem loadHolds_unique {rd : K → Option E} {p : E} {k : ℕ} {w w' : E} (h : LoadHolds rd p k w)
     (h' : LoadHolds rd p k w') : w = w' :=
   Option.some.inj (h.2.symm.trans h'.2)
+
+/-- Two runs of words at one address, of one length, are equal. -/
+theorem readsAt_unique {rd : K → Option E} {p : E} {xs ys : List E} (h1 : ReadsAt rd p xs)
+    (h2 : ReadsAt rd p ys) (hl : xs.length = ys.length) : xs = ys :=
+  List.ext_getElem hl fun k hk hk' ↦ loadHolds_unique (h1 k hk) (h2 k hk')
 
 /-- Blocks without a return, one per index below `n`, hold exactly when each does. -/
 theorem holdsList_range_flatten {C : CallRel} {rd : Reader} {σ : Val} (n : ℕ)
@@ -159,10 +164,10 @@ theorem holdsList_range_flatten {C : CallRel} {rd : Reader} {σ : Val} (n : ℕ)
 /-- What a range check `rangeCheck x y t1 t2 k` asks of memory, for some complement and touched
 words: `x` and `k / x` are readable addresses (`rangeCheck_iff` makes it `x = g^e`, `e < K`, on a
 memory image of at most `2^32` words). -/
-def RangeChecked (rd : Reader) (x k : E) : Prop :=
+def RangeChecked (rd : K → Option E) (x k : E) : Prop :=
   ∃ y t1 t2 : E, LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
 
-theorem WinTabs.lt {rd : Reader} {tabs : E} (h : WinTabs rd tabs) {n : ℕ} (hn : n < 2 ^ 11) :
+theorem WinTabs.lt {rd : K → Option E} {tabs : E} (h : WinTabs rd tabs) {n : ℕ} (hn : n < 2 ^ 11) :
     LoadHolds rd tabs n (eOfNat n) := h n hn
 
 /-! ## Building valuations -/
@@ -321,14 +326,15 @@ def atomEqb : Atom → Atom → Bool
   | .mul d a b, .mul d' a' b' => vEqb d d' && vEqb a a' && vEqb b b'
   | .copy d a, .copy d' a' => vEqb d d' && vEqb a a'
   | .load d p o, .load d' p' o' => vEqb d d' && vEqb p p' && o == o'
-  | .keccak i o x y, .keccak i' o' x' y' => vsEqb i i' && vsEqb o o' && x == x' && y == y'
+  | .keccak m o f, .keccak m' o' f' => vsEqb m m' && vsEqb o o' && decide (f = f')
+  | .frameAddr p r, .frameAddr p' r' => vEqb p p' && vsEqb r r'
   | a, b => decide (a = b)
 
 theorem atomEqb_sound {a b : Atom} (h : atomEqb a b = true) : a = b := by
   cases a <;> cases b <;> simp only [atomEqb, Bool.and_eq_true, decide_eq_true_eq, vEqb_iff,
     vsEqb_iff, beq_iff_eq, Bool.false_eq_true] at h <;>
     first | exact h | (rw [h.1, eEqb_sound h.2]) | (obtain ⟨⟨h1, h2⟩, h3⟩ := h; subst h1 h2 h3; rfl) |
-      (obtain ⟨h1, h2⟩ := h; subst h1 h2; rfl) | (obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h; subst h1 h2 h3 h4; rfl)
+      (obtain ⟨h1, h2⟩ := h; subst h1 h2; rfl)
 
 mutual
 /-- Statements compared structurally. -/
@@ -407,7 +413,7 @@ theorem armsEqb_sound : ∀ {s t : List (List Stmt)}, armsEqb s t = true → s =
 end
 
 /-- The table's window section, read through `tabs = q·g^236`, is `WinTabs`. -/
-theorem winTabs_of_expWinTab {rd : Reader} {q : E} (h : ExpWinTab rd q) :
+theorem winTabs_of_expWinTab {rd : K → Option E} {q : E} (h : ExpWinTab rd q) :
     WinTabs rd (q * gen ^ winTabAt) := fun n hn =>
   (loadHolds_mul_gen_pow rd q winTabAt n _).mpr (h n hn)
 
@@ -426,6 +432,23 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
         (σ c ≠ 0 → Stmt.HoldsList C rd σ n True kret)) ∧ next := by
   rw [holds_noRet (.ite c z n) (by simp [Stmt.noRet, hz, hn]) next kret]
   rfl
+
+
+/-- **Function `f` of `P` has parameters `ps` and body `b`**, the body compared by `stmtsEqb`: the
+check that ties a function to its template, decided by the kernel. -/
+def fnIs (P : Program) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
+  match P.find? f with
+  | some fn => decide (fn.params = ps) && stmtsEqb fn.body b
+  | none => false
+
+theorem fnIs_sound {P : Program} {f : FnId} {ps : List V} {b : List Stmt} (h : fnIs P f ps b = true) :
+    ∃ fn : Fn, P.find? f = some fn ∧ fn.params = ps ∧ fn.body = b := by
+  unfold fnIs at h
+  split at h
+  next fn hf =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
+  next => exact absurd h (by simp)
 
 end
 end LeanVM.Guest.Functions

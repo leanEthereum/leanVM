@@ -3,6 +3,7 @@ module
 public import Guest.CoreMode.Frame
 public import Guest.Check
 public import Guest.Bridge.AlignDefs
+import Mathlib.Util.CompileInductive
 
 /-!
 # The frame walk, for the kernel
@@ -217,6 +218,12 @@ noncomputable def cellMem {β : Type} (A : FSt) (a o d : ℕ) (k : Trie Sym → 
     fun v ↦ k (Option.casesOn (motive := fun _ ↦ Trie Sym) (getF A.st.env d) (setF v envDepth A.st.env d)
       fun _ ↦ A.st.env) A.st.mem
 
+/-- `ownW`. -/
+noncomputable def ownWK (A : FSt) (a o : ℕ) : Bool :=
+  Option.casesOn (motive := fun _ ↦ Bool) (getF A.st.env a) false fun s ↦
+    Sym.casesOn (motive := fun _ ↦ Bool) s false (fun _ ↦ false) fun e ↦
+      Nat.blt (Nat.add e o) pcLim &&! bhas A.w (Nat.add e o)
+
 /-- A `DEREF` of mode `cell` after `cellF` (its fields `w nz hq`): `addS` when `d = a`, `nextF`. -/
 noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
     (w nz : ℕ) (hq : Trie Unit) : FRes :=
@@ -229,7 +236,8 @@ noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : F
       (fun _ ↦ derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp)
       fun e ↦ bif! Nat.blt (Nat.add e o) pcLim then
           derefGo Fn run i c pend A a o d .cell env mem
-            (bif! bhas w d then badd w (Nat.add e o) else w) nz hq hs (setF d envDepth A.cp (Nat.add e o))
+            (bif! bhas w d then badd w (Nat.add e o) else bif! bhas A.w (Nat.add e o) then badd w d else w) nz hq hs
+            (setF d envDepth A.cp (Nat.add e o))
         else derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp
 
 /-- `DEREF` of mode `cell` (`cellF`). -/
@@ -240,10 +248,10 @@ noncomputable def iDerefCell (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : 
   else bif! bhas ob i then cellNext Fn run i c pend A a o d (badd A.w d) (badd A.nz a) (addQK A.hq a o)
   else cellNext Fn run i c pend A a o d A.w (badd A.nz a) A.hq
 
-/-- `DEREF`. -/
+/-- `DEREF`: a store's offset reads the pointer's word (`ownWK`) only when its frame side is unwritten. -/
 noncomputable def iDeref (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt)
     (a o d : ℕ) (mode : DerefMode) : FRes :=
-  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d) then
+  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d ||! ownWK A a o) then
     DerefMode.casesOn (motive := fun _ ↦ FRes) mode
       (iDerefCell Fn ob run i c pend A a o d)
       (derefGo Fn run i c pend A a o d .pc A.st.env
@@ -381,12 +389,21 @@ noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
   Option.casesOn (motive := fun _ ↦ FRes) (getF Fn.nzr i) (insK Fn sb ob run i c ins pend A)
     fun os ↦ forceK (addNzs A os) (insK Fn sb ob run i c ins pend)
 
-/-- The hints `hs` at offset `i`, then the rest. -/
+/-- `freshF`. -/
+noncomputable def freshK (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) fun _ _ _ _ _ _ _ out _ _ f ↦
+      Option.casesOn (motive := fun _ ↦ Bool) f.place true fun _ ↦
+        (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out))
+
+/-- A placed `KECCAK`'s fresh cells (`freshK`), the hints `hs` at offset `i`, then the rest. -/
 noncomputable def offK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)
     (pend : FPend) (hs : List Hint) (A : FSt) : FRes :=
-  List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
-    Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
-      forceK A (nzrK Fn sb ob run i c ins pend)
+  bif! freshK Fn A ins then
+    List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
+      Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
+        forceK A (nzrK Fn sb ob run i c ins pend)
+  else none
 
 /-- `hintsC`. -/
 noncomputable def hintsK (c : HC) (pc : ℕ) : List Hint :=
@@ -451,14 +468,6 @@ noncomputable def frameOkK (Fn : FFun) (Sl : List ℕ) (C : List (List OffsetIns
     match frameRunC Fn (ofNatsR Sl) (ofNatsR Fn.Ol) C 0 Fn.hints (some (entryF Fn)) [] with
     | some (none, []) => true
     | _ => false
-
-/-- `Mode.pcsIncr`: the pcs from `p` on increase. -/
-noncomputable def pcsIncrGo (l : List (ℕ × List Hint)) : ℕ → Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun a _ ih p ↦ andK (Nat.blt p a.1) (ih a.1)) l
-
-/-- `Mode.pcsIncr`, for the kernel. -/
-noncomputable def pcsIncrK (l : List (ℕ × List Hint)) : Bool :=
-  List.casesOn (motive := fun _ ↦ Bool) l true fun a l ↦ pcsIncrGo l a.1
 
 /-- The length of the chunks' concatenation, chunk by chunk. -/
 noncomputable def lenC {α : Type} (C : List (List α)) : ℕ :=

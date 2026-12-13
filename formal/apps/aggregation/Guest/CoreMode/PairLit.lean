@@ -57,7 +57,7 @@ public section
 /-- **The pairing's context with its tries stated**. -/
 theorem PairCtx.ofH_eq {X X' : AlignCtx} {H : HCert} {O S : Trie Unit} {O' S' : ℕ}
     {R : Trie (List (ℕ × ℕ × Wit))} (hX : X = X') (hR : H.readT = R) (hO : bitsT O 0 1 = O') (hS : bitsT S 0 1 = S') :
-    PairCtx.ofH X H O S = ⟨X', R, O', S'⟩ := by
+    PairCtx.ofH X H O S = ⟨X', R, H.farK, O', S'⟩ := by
   subst hX hR hO hS; rfl
 
 end

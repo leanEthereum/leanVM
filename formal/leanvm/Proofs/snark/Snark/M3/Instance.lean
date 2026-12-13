@@ -7,8 +7,7 @@
 module
 
 import Spec.Common.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Spec.Common.Fast.Field
 import Iop.RoundByRound.Prog
 import Snark.Sponge.KeccakHash
 import Common.FieldBits
@@ -48,6 +47,14 @@ structure KeccakRegion (S : Shape) where
   logSteps : ℕ
   /-- The column holds `64` slots of `2 ^ logSteps` words. -/
   height : S.τ col.1 = logSteps + 6
+  /-- The number of output words the Keccak reduction checks per step. -/
+  nWords : ℕ
+  /-- The output words of a state the Keccak reduction checks, its lanes first. -/
+  outWords : KeccakState → List UInt64
+  /-- The lanes are among the output words. -/
+  lanes_le : 25 ≤ nWords
+  /-- Output word `w < 25` is lane `w`. -/
+  outWords_lane : ∀ (a : KeccakState) {w : ℕ}, w < 25 → (outWords a).getD w 0 = Keccak.lane a w
 
 /-- Word `x` of slot `slot` of the region's column: cell `x + 2^logSteps · slot`. -/
 def KeccakRegion.word {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) (slot : ℕ)

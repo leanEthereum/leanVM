@@ -7,8 +7,11 @@
 
 module
 
-public import Guest.Functions.KeccakGkr.ShiftMath
 public import Zkvm.FiatShamir.RunWithHash
+import Guest.Functions.KeccakGkr.ShiftMath
+public import Zkvm.Piop.Keccak.Multilinear
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Protocol.KeccakGkr
 

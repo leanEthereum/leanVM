@@ -21,8 +21,6 @@ same extractor and decoder programs, from their fields alone, and `apps/aggregat
 
 @[expose] public section
 
-open scoped ENNReal
-
 namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
@@ -38,7 +36,6 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
     ∃ p ∈ collisionCandidates decoding.iv decoding.statement (deployedIv Guest.guestProgram)
       statement, Collides p.1 p.2
 
-open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
 leanVM's argument (`Snark.Argument.knowledgeExperiment` of `leanVmArgument`, `Security/LeanVm.lean`), the
 adversary, querying `π` and `π⁻¹`, outputs a statement and a proof. The event: the verifier
@@ -49,14 +46,15 @@ the execution the knowledge extractor `extractor` reads off the adversary's tran
 proof does not explain `statement`: no execution is extracted, or the decoder program
 `guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
-`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
-`knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the IV and the
-collisions are of the deployed Keccak-256. -/
+`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability, against the lazily sampled
+permutation, is at most `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the
+IV and the collisions are of the deployed Keccak-256. -/
 def AggregateSound (guestWitnessDecoder : Cost.Machine.Program)
     (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let outcome ← leanVmArgument.knowledgeExperiment adversary}[∃ statement : NodeStatement,
+  ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (leanVmArgument.knowledgeExperiment adversary)) (fun outcome ↦
+      ∃ statement : NodeStatement,
       outcome.accepted ∧ outcome.statement.1 = Guest.guestProgram ∧
       publicInputDigest outcome.statement.2 =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
@@ -66,7 +64,7 @@ def AggregateSound (guestWitnessDecoder : Cost.Machine.Program)
         Cost.Machine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)
           (CostMachine.encodeGuestWitnessDecoderInput outcome.statement.1 execution) =
             some (Cost.Machine.encode decoding) ∧
-        ExplainsStatement statement decoding] ≤
+        ExplainsStatement statement decoding) ≤
       knowledgeSoundnessBound Q
 
 end LeanVM.Node
@@ -88,9 +86,9 @@ structure Corollaries
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- The guest's prover (`LeanVM.Guest.guestProve`), run on a node's statement and witness and a
   rate that an adversary of at most `Q` queries chooses, makes a proof the verifier rejects, or
-  none, on a choice in scope (a node `guestExecutionComplete` covers, no Keccak-256 collision in a
-  child's openings), with probability at most `completenessBound Q` in the random-permutation
-  model: from `guestExecutionComplete` and `leanVmAdaptiveCompleteness` (`GuestProverComplete`). -/
+  none, on a choice in scope (a node `guestExecutionComplete` covers), with probability at most
+  `completenessBound Q` in the random-permutation model: from `guestExecutionComplete` and
+  `leanVmAdaptiveCompleteness` (`GuestProverComplete`). -/
   guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Guest.Statement

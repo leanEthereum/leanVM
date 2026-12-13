@@ -10,7 +10,8 @@
 module
 
 public import VCVio.OracleComp.Constructions.SampleableType
-public import CompPoly.Univariate.ToPoly.Impl
+import CompPoly.Univariate.ToPoly.Impl
+public import CompPoly.Univariate.Basic
 
 /-!
 # A sumcheck round

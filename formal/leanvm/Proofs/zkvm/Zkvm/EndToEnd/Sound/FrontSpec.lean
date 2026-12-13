@@ -2,8 +2,8 @@
   Zkvm.EndToEnd.Sound.FrontSpec
 
   The front phases' specification at the leanISA instance: the bus's depth and the table
-  sumcheck's sizes, the errors at one candidate, and the bus, the table sumcheck and the public
-  input composed to the Keccak phase's precondition.
+  sumcheck's sizes, the errors at one candidate, and the public input and the Keccak phase
+  composed from the table seam to ring switching's precondition.
 -/
 
 module
@@ -24,6 +24,8 @@ public import Zkvm.Verifier.Cost
 public import Zkvm.FiatShamir.WithHash
 import Zkvm.Extraction.Defs
 import Snark.Sponge.Prover
+import Zkvm.EndToEnd.Complete.Flushes
+import Zkvm.EndToEnd.Complete.KeccakVirt
 
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
 open Iop Pcs Snark
@@ -116,21 +118,21 @@ section
 /-!
 # The front phases
 
-The M3 front, which `Zkvm/Piop/Reductions.lean` reads as a claim reduction (the generic core at `leanVmW`, `m3Front_prog`), is the generic M3 core (`Snark.M3.Generic.core_sound`) at leanVM's wire, at one candidate stack (`L₀ = 1`). Its leanVM parts here: the errors at `L₀ = 1` (`frontErrors`), and the public input at the table sumcheck's point (`pubPart`: `pubPhaseSpec`, ending in the Keccak phase's precondition `KeccakPre`), reached from the table seam on the wire by `tablePost_pubPre`.
+The M3 front, which `Zkvm/Piop/Reductions.lean` reads as a claim reduction (the generic core at `leanVmW`, `m3Front_prog`), is the generic M3 core (`Snark.M3.Generic.core_sound`) at leanVM's wire, at one candidate stack (`L₀ = 1`). Its leanVM parts here: the errors at `L₀ = 1` (`frontErrors`), and the public input then the Keccak phase at the table sumcheck's point (`pubPart`: `pubPhaseSpec`, then `keccakPhaseSpec`, ending in ring switching's precondition `KeccakOut`), from the table seam on the wire read by `tablePost_pubPre`. `Zkvm/Piop/Reductions.lean` reads `pubPart` as leanVM's derived columns' reduction (`pubKeccak`).
 
-The Keccak reduction that follows (`keccakPhaseSpec`) is read as a claim reduction in
-`Zkvm/Piop/Reductions.lean` (`keccakSub`).
-
-The public input's challenge and the Keccak reduction's six first challenges are one group, of
-error `7/|E|`; the table sumcheck's final values are read before it (`TableFid.rows`), so it is
-the bus and table phases' continuation error alone. Every other group's error, at `L₀ = 1`, is at
+The public input's challenge and the Keccak phase's eight first challenges are one group. Its error
+is `8/|E|`, not their sum (`pubPart`): if the candidate meets the claims so far and the Keccak
+predicate at the point, only the public challenge can save it (`1/|E|`), and the Keccak phase holds
+its invalid state (`keccakHeld`); otherwise the public challenge cannot, and the Keccak phase's
+entry error is `8/|E|` (`keccakPart`). The table sumcheck's final values are read before the group
+(`TableFid.rows`), so it is the bus and table phases' continuation error alone. Every other group's error, at `L₀ = 1`, is at
 most `8/|E| = 2^-125` after its grind (`frontErrors`); the bus's fingerprint group, of error
 `2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the entry error when it grinds none.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common.Parameters
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Common Common.Parameters
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.Gadgets
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Snark.M3.Generic (abError xiError)
@@ -174,16 +176,21 @@ theorem mul_errE_one (d : ℕ) :
     ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE d = (d : ℝ≥0∞) / Fintype.card E := by
   rw [KeccakGkr.errE, Nat.cast_one, one_mul, ENNReal.div_eq_inv_mul, mul_comm]
 
-/-- The Keccak reduction's entry error at `L₀ = 1`: its segment and lane challenges. -/
-noncomputable abbrev keccakEntry : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 6
+/-- The Keccak phase's entry error at `L₀ = 1`: the batching challenges and the segment
+challenge. -/
+noncomputable abbrev keccakEntry : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 8
 
-/-- The public input's entry error at `L₀ = 1`: its challenge, then the Keccak reduction's entry
-error. -/
-noncomputable abbrev pubEntry : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakEntry
+/-- The public input's entry error at `L₀ = 1`: the Keccak phase's, which covers the public
+challenge's (`pubPart`). -/
+noncomputable abbrev pubEntry : ℝ≥0∞ := keccakEntry
 
-theorem pubEntry_eq : pubEntry = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [pubEntry, keccakEntry, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul,
-    ENNReal.div_add_div_same]
+theorem pubEntry_eq : pubEntry = ((8 : ℕ) : ℝ≥0∞) / Fintype.card E := by
+  rw [pubEntry, keccakEntry, mul_errE_one]
+
+/-- The public challenge's error is within the Keccak phase's entry error. -/
+theorem pubChallenge_le : ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + 0 ≤ keccakEntry := by
+  rw [add_zero, keccakEntry, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul]
+  gcongr
   norm_num
 
 /-! ## The bus's depth -/
@@ -223,35 +230,108 @@ abbrev CS : List Ev → Set (Column (verifierLayout prog s).stackLog) := fun _ �
 
 variable {prog s S}
 
+/-- **The Keccak phase, to ring switching's precondition**, on at most one candidate. -/
+noncomputable def keccakPart (hS1 : S.ncard ≤ 1) (claims : List Verifier.ColumnClaim) :
+    Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
+      (KeccakOut prog s (CS prog s S)) εmsg keccakEntry 0 :=
+  keccakPhaseSpec prog s (CS prog s S) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1) zero_le
+    (by
+      rw [KeccakGkr.grindingBits_product, mul_errE_one]
+      exact discount_le 3 46 (by norm_num))
+    (le_εmsg (mul_errE_one 3) (by norm_num))
+    (le_εmsg (by rw [mul_errE_one, ENNReal.div_add_div_same]; norm_num) (N := 4) (by norm_num))
+    claims
+
+/-- The public input's claims are on the memory columns, so on no virtual column. -/
+theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
+    RetOK (fun pc : List Verifier.ColumnClaim ↦ ∀ c ∈ pc, c.column ∉ keccakVirtualColumns)
+      (publicInputPhase layout publicInput) :=
+  fun l a h c hc hm ↦ by
+    have := Complete.retOK_publicColumns _ _ l a h c hc
+    have hv : ∀ v ∈ keccakVirtualColumns, 107 ≤ v := by decide +kernel
+    exact absurd (hv _ hm) (by omega)
+
+/-- **The Keccak phase on a held invalid state**: when no candidate meets the public claims `pc`,
+which the phase keeps, no challenge of it escapes, and it ends in ring switching's precondition. -/
+noncomputable def keccakHeld (cl pc : List Verifier.ColumnClaim)
+    (hpc : ∀ c ∈ pc, c.column ∉ keccakVirtualColumns) :
+    Spec (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
+      (fun _ ↦ ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q) (KeccakOut prog s (CS prog s S))
+      εmsg 0 0 :=
+  have hk : (verifierLayout prog s).tableLogHeights.getD opKeccak 0 = s.τ 5 :=
+    tableLogHeights_keccak prog s
+  have hret : RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
+      r.1 = (cl ++ pc).filter (fun c ↦ c.column ∉ keccakVirtualColumns) ∧
+        r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64)
+      (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc)) := by
+    rw [KeccakGkr.keccakPhaseClaims_split, hk]
+    exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
+      (KeccakGkr.retOK_verifyKeccak _ _ _ _).bind fun r hr ↦ RetOK.ret ⟨rfl, hr⟩
+  (Spec.retInv (Spec.hold (Inv := ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q)
+      (Post := fun _ _ ↦ ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q)
+      (fun h _ _ ↦ h) zero_le) _ hret).mono (fun _ h ↦ h)
+    (fun r _ ⟨hinv, hr1, hl1, hl2⟩ ↦ ⟨⟨hl1, hl2⟩, fun q hq hG ↦ hinv q hq fun c hc ↦ by
+      have hm : c ∈ r.1 := by
+        rw [hr1]
+        exact List.mem_filter.mpr ⟨List.mem_append_right _ hc, by simpa using hpc c hc⟩
+      exact (wireHolds_of_not_mem prog s (hpc c hc) q).mpr (hG.1 c hm)⟩)
+    le_rfl le_rfl le_rfl
+
 open Classical in
-/-- **The public input at the table sumcheck's point `pt`**, after the table phase's claims `cl`:
-to the Keccak phase's precondition on the claims with the public claims appended, at most two
-more. -/
-noncomputable def pubPart (hS1 : S.ncard ≤ 1) (cl : List Verifier.ColumnClaim)
+/-- **The public input, then the Keccak phase**, holding the virtual claims at the low coordinates
+of the table sumcheck's point `pt`. Entry error `8/|E|`, for at most one candidate of `S`: if it
+meets the claims so far and the Keccak predicate at `pt`, only the public challenge can save it
+(`1/|E|`), and the Keccak phase holds its invalid state (`keccakHeld`); otherwise the public
+challenge cannot, the public phase holds its invalid state, and the Keccak phase's entry error is
+`8/|E|` (`keccakPart`). -/
+noncomputable def pubPart (hS : S.Finite) (hS1 : S.ncard ≤ 1) (cl : List Verifier.ColumnClaim)
     (pt : Vector E (leanIsaInstance prog s).τmax) :
     Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
-        fun pc ↦ .ret (cl ++ pc))
-      (fun h ↦ OutLanesAt s cl pt.toList ∧
+        fun pc ↦ keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
+      (fun h ↦ VirtAt s cl pt.toList ∧
         PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
           input pt h)
-      (fun cl' h ↦ cl'.length ≤ cl.length + 2 ∧ KeccakPre prog s (CS prog s S) cl' h)
-      εmsg pubEntry keccakEntry :=
-  if hout : OutLanesAt s cl pt.toList then
-    ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
-        (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
-        (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
-        (εmax := εmsg) (T := keccakEntry))
-      (fun pc ↦ pc.length ≤ 2) (retOK_publicInputPhase _ _)).mono
-      (Pre' := fun h ↦ OutLanesAt s cl pt.toList ∧
-        PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
-          input pt h)
-      (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun pc ↦
-      (Spec.ret (Post := fun cl' h ↦ cl'.length ≤ cl.length + 2 ∧
-          KeccakPre prog s (CS prog s S) cl' h) (cl ++ pc)).mono
-        (fun _ hp ↦ ⟨by rw [List.length_append]; omega,
-          pt, fun l ↦ (hout l).imp fun _ hv ↦ List.mem_append_left _ hv, hp.1⟩)
-        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hout hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+      (KeccakOut prog s (CS prog s S)) εmsg pubEntry 0 :=
+  if hv : VirtAt s cl pt.toList then
+    if hg : ∃ q ∈ S, ClaimsHoldBy (WireHolds prog s) cl q ∧
+        (leanIsaInstance prog s).auxAt pt.toList (toI prog s q) then
+      ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
+          (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
+          (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
+          (εmax := εmsg) (T := 0))
+        _ (pub_not_virtual _ _)).mono
+        (Pre' := fun h ↦ VirtAt s cl pt.toList ∧
+          PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
+            input pt h)
+        (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl pubChallenge_le le_rfl).bind' fun pc ↦
+        if hpc : ∀ c ∈ pc, c.column ∉ keccakVirtualColumns then
+          (keccakHeld cl pc hpc).mono (fun _ hp q hq hpcq ↦ by
+            obtain ⟨q₀, hq₀, hcl₀, haux₀⟩ := hg
+            obtain rfl : q = q₀ := (Set.ncard_le_one hS).mp hS1 q hq q₀ hq₀
+            exact hp.1 q hq ⟨fun c hc ↦ (List.mem_append.mp hc).elim (hcl₀ c) (hpcq c), haux₀⟩)
+            (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+        else Spec.dead.mono (fun _ hp ↦ hpc hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+    else
+      ((Spec.retInv (Spec.hold (p := Verifier.publicInputPhase (verifierLayout prog s)
+            (publicInputDigest input))
+          (Inv := ∀ q ∈ S, ¬ (ClaimsHoldBy (WireHolds prog s) cl q ∧
+            (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)))
+          (Post := fun pc h ↦ PubPost prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
+            (WireHolds prog s) cl pt pc h)
+          (fun hi _ _ q hq ⟨hc, ha⟩ ↦ hi q hq ⟨fun c hc' ↦ hc c (List.mem_append_left _ hc'), ha⟩)
+          (le_εmsg pubEntry_eq le_rfl) (T := keccakEntry))
+        _ (pub_not_virtual _ _)).mono
+        (Pre' := fun h ↦ VirtAt s cl pt.toList ∧
+          PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
+            input pt h)
+        (fun _ _ q hq hqg ↦ hg ⟨q, hq, hqg⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun pc ↦
+        if hpc : ∀ c ∈ pc, c.column ∉ keccakVirtualColumns then
+          (keccakPart hS1 (cl ++ pc)).mono
+            (fun _ hp ↦ keccakPre_of prog s (CS prog s S) (by simp)
+              (fun j hj ↦ (hv j hj).imp fun _ h ↦ List.mem_append_left _ h) hp.1)
+            (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+        else Spec.dead.mono (fun _ hp ↦ hpc hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+  else Spec.dead.mono (fun _ hp ↦ hv hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-- **The front phases' errors at `L₀ = 1`**, each at most `2^-125` after its grind. -/
 theorem frontErrors (hs : s.Admissible prog) :

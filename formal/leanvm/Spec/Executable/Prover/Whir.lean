@@ -49,21 +49,21 @@ def _root_.Pcs.Prover.RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc 
 
 /-- The block of `2^v` positions a placement at `index` selects on a cube of `2^μ` positions: its
 first position. -/
-def blockOff (μ v index : ℕ) : ℕ := index / 2 ^ v % 2 ^ (μ - v) * 2 ^ v
+def blockOff (μ v index : Nat) : Nat := index / 2 ^ v % 2 ^ (μ - v) * 2 ^ v
 
 /-- Add `s·vals[j]` at the positions `off + j`, `j < n`, in place. -/
-def addSlice (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Array E
+def addSlice (off : Nat) (vals : Array E) (s : E) : Nat → Array E → Array E
   | 0, acc => acc
   | n + 1, acc => addSlice off vals s n (acc.modify (off + n) (· + s * vals.getD n 0))
 
 /-- Add `s·w(y)` at every position `y` (the weight's formula; a claim of no other shape). -/
-def addFull (μ : ℕ) (w : List E → E) (s : E) (acc : Array E) : Array E :=
+def addFull (μ : Nat) (w : List E → E) (s : E) (acc : Array E) : Array E :=
   Array.ofFn (n := acc.size) fun y ↦ acc.getD y.val 0 + s * w (cubePoint μ y.val)
 
 /-- Add `s` times a claim's weight on the cube of `2^μ` positions, in the stack's order: a column
 claim's equality kernel on its block, the ring claim's `Φ ∘ eq` on the block of `q_keccak`, the
 out-of-domain claim's equality kernel on the whole stack. -/
-def addClaim (μ : ℕ) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
+def addClaim (μ : Nat) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
   match d with
   | .column layout c =>
     let pl := layout.placement c.column
@@ -85,13 +85,13 @@ def addClaim (μ : ℕ) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
     else addFull μ d.denote.1 s acc
 
 /-- The batched weight `Σ_k s_k·w_k` on the cube, in the stack's order. -/
-def basisNat (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E :=
+def basisNat (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   (List.zip scales claims).foldl (fun acc sd ↦ addClaim μ acc sd.1 sd.2)
     (Array.replicate (2 ^ μ) 0)
 
 /-- **The weight table of the starting claim** (`basisTable`): the batched weight at the rotated
 cube point, entry `i` at the stack position `⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
-def basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E :=
+def basisTableA (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   if 6 ≤ μ then
     let N := basisNat μ scales claims
     Array.ofFn (n := 2 ^ μ) fun i ↦ N.getD (i.val / 2 ^ 6 + 2 ^ (μ - 6) * (i.val % 2 ^ 6)) 0
@@ -103,7 +103,7 @@ def basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E
 /-- **The honest prover of the stacked opening** (`verify_stacked_opening`, then `verify_whir`):
 receive the batching challenge, then run the levels from the stack table and the weight table of
 the claims. -/
-def openingFast (μ R : ℕ) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
+def openingFast (μ R : Nat) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
   let c ← Script.sampleE
   let scales := powers c claims.length
   match Whir.ladder μ R with

@@ -1,25 +1,32 @@
 module
 
 public import Common.WithHash
+public import HashSignatures.SchemeNaturality
 public import Common.PiOnly
 public import HashSignatures.PiOnly
 public import Common.Linear
 public import HashSignatures.StaticSwap
 
--- Common/WithHashBridge.lean
-section
+/-!
+# Adv budget
+
+In parts:
+
+* The SUF-CMA game in VCVio is the hash-query form, the hash over `π`
+* SUF-CMA security at the adversary's own count
+-/
 
 @[expose] public section
 
 /-!
-# The statement's SUF-CMA game is the hash-query form, the hash over `π`
+## The SUF-CMA game in VCVio is the hash-query form, the hash over `π`
 
 The statement's signature schemes hash with Keccak-256 over the permutation they are given
 (`HashSig.OverPermutation.keccakHash`); the proofs' forms query a hash (`Common.WithHash`). With the
 model's permutation `π`, `SufCma.SchemeWithHash.overPermutation` is a hash-query scheme with each
-query answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`), a scheme of the
-statement's game, whose game is the hash-query one (`SufCma.forgeryGame_overPermutation`). Each
-scheme's project proves its statement's scheme is its hash-query form so answered.
+query answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`), a scheme of VCVio's
+game (`Common.SufCma`), whose game is the hash-query one (`SufCma.forgeryGame_overPermutation`).
+Each scheme's project proves its statement's scheme is its hash-query form so answered.
 -/
 
 open OracleComp OracleSpec
@@ -38,7 +45,7 @@ def SchemeWithHash.overPermutation (S : SchemeWithHash Seed PK SK Req Resp F) :
   verify pk f := simulateQ schemeHashOverPermutation (S.verify pk f)
   winningCondition := S.win
 
-/-- The statement's game of a hash-query scheme over `π` is its hash-query game. -/
+/-- VCVio's game of a hash-query scheme over `π` is its hash-query game. -/
 theorem forgeryGame_overPermutation (S : SchemeWithHash Seed PK SK Req Resp F)
     (main : PK → OracleComp (RandomPermutationOracles + (Req →ₒ Resp)) F) :
     forgeryGame S.overPermutation main = forgeryGameWithHash S main := rfl
@@ -47,21 +54,16 @@ end Common.SufCma
 
 end
 
-end
-
--- HashSignatures/AdvBudget.lean
-section
-
 @[expose] public section
 
 /-!
-# SUF-CMA security at the adversary's own count
+## SUF-CMA security at the adversary's own count
 
-The statement's `StronglyUnforgeable` charges an adversary for its own calls of `π` and `π⁻¹`
-only: key generation, the signer's answers and the forgery's verification are the game's. This
-file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of the
-adversary itself and at most `maxRequests` signing requests, success at most
-`(q + slack) / 2^bits`) to the statement's model:
+`StronglyUnforgeable` (the statement's, in VCVio) charges an adversary for its own calls of `π`
+and `π⁻¹` only: key generation, the signer's answers and the forgery's verification are the game's.
+This file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of
+the adversary itself and at most `maxRequests` signing requests, success at most
+`(q + slack) / 2^bits`) to the random-permutation model:
 
 * the kept-key and static-swap forms of a scheme win as often as the scheme against
   every adversary (`KeptKey.prob_romExperiment_eq`, `StaticSwap.success_eq`), so the bound passes
@@ -71,12 +73,13 @@ adversary itself and at most `maxRequests` signing requests, success at most
   indifferentiability simulator (`romAdv`), is a ROM adversary with the same own calls and the
   same requests (`romAdvOf_advHashCalls`, `romAdvOf_requestCalls`); the sponge's indifferentiability
   costs `Q² / 2^509` for the game's total `Q` of permutation calls, which worst-case bounds on key
-  generation, the signer and the verifier (`forgeryGame_cost`) keep below `2^129`, so that term is
-  less than one unit `2^-bits`.
+  generation, the signer and the verifier (`forgeryGame_cost`) keep below `2^161` once the
+  adversary's own calls are at most `2^bits`, so that term is less than one unit `2^-bits`.
 -/
 
 open OracleComp OracleSpec MeasureTheory
-open Common.Rpm
+open Common.RpmVcv
+open Common.RpmVcv
 open scoped ENNReal
 
 namespace Common
@@ -84,17 +87,6 @@ namespace Common
 section Weight
 
 variable {ι ι' : Type} {spec : OracleSpec.{0, 0} ι} {spec' : OracleSpec.{0, 0} ι'} {α : Type}
-
-/-- **A weight's bound scales.** -/
-theorem QueryCostAtMost.mul_weight {oa : OracleComp spec α} {w : ι → ℕ} {a : ℕ} (k : ℕ)
-    (h : QueryCostAtMost oa w a) : QueryCostAtMost oa (fun t ↦ k * w t) (k * a) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => trivial
-  | query_bind t k' ih =>
-    rw [isWeightBound_query_bind_iff] at h ⊢
-    refine ⟨Nat.mul_le_mul_left k h.1, fun u ↦ ?_⟩
-    rw [← Nat.mul_sub]
-    exact ih u (h.2 u)
 
 /-- **Weight bounds through a writer simulation.** -/
 theorem isWeightBound_run_simulateQ_writer {L : Type} [EmptyCollection L] [Append L]
@@ -327,21 +319,21 @@ theorem forgeryGame_cost (scheme : Scheme Seed PK SK Req Resp F)
 
 /-! ## The end theorem -/
 
-/-- `(q + slack) / 2^bits + Q² / 2^509 ≤ (q + slack + 1) · 2^-bits` for `Q ≤ 2^129`,
-`bits ≤ 128`. -/
-theorem add_sq_le_succ {q slack Q bits : ℕ} (hQ : Q ≤ 2 ^ 129) (hb : bits ≤ 128) :
+/-- `(q + slack) / 2^bits + Q² / 2^509 ≤ (q + slack + 1) · 2^-bits` for `Q ≤ 2^161`,
+`bits ≤ 160`. -/
+theorem add_sq_le_succ {q slack Q bits : ℕ} (hQ : Q ≤ 2 ^ 161) (hb : bits ≤ 160) :
     ((q : ℝ≥0∞) + slack) / ((2 ^ bits : ℕ) : ℝ≥0∞) + (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤
       ((q : ℝ≥0∞) + ((slack + 1 : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
   have h1 : ((q : ℝ≥0∞) + slack) / ((2 ^ bits : ℕ) : ℝ≥0∞) =
       ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
     rw [Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
   have h2 : (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (2 : ℝ≥0∞)⁻¹ ^ bits :=
-    calc (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 380 :=
-          sq_div_le_mul_inv_pow (k := 129) 380 hQ
-      _ ≤ (2 : ℝ≥0∞) ^ 129 * (2 : ℝ≥0∞)⁻¹ ^ 380 := by
+    calc (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 348 :=
+          sq_div_le_mul_inv_pow (k := 161) 348 hQ
+      _ ≤ (2 : ℝ≥0∞) ^ 161 * (2 : ℝ≥0∞)⁻¹ ^ 348 := by
           gcongr
           exact_mod_cast hQ
-      _ = (2 : ℝ≥0∞)⁻¹ ^ 251 := two_pow_mul_inv_pow 129 251
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 187 := two_pow_mul_inv_pow 161 187
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ bits := inv_two_pow_le_of_le (by omega)
   rw [h1]
   calc ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ bits + (Q : ℝ≥0∞) ^ 2 / 2 ^ 509
@@ -355,10 +347,10 @@ the hash a query whose ROM experiment is won with probability at most `(q + slac
 every adversary making `q` hash calls itself and `maxRequests` signing requests, and whose key
 generation, signer and verifier over `π` make at most `K`, `s` per request and `V` permutation
 calls on every path, with `K + maxRequests · s + V ≤ 2^128`, is strongly unforgeable over `π` at
-`bits ≤ 128` bits with the constant `slack + 1`: the adversary itself makes `q` calls of `π` and
+`bits ≤ 160` bits with the constant `slack + 1`: the adversary itself makes `q` calls of `π` and
 `π⁻¹`. -/
 theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Resp F)
-    {bits slack maxRequests K s V : ℕ} (hbits : bits ≤ 128)
+    {bits slack maxRequests K s V : ℕ} (hbits : bits ≤ 160)
     (hrom : RomBoundAdv S bits slack maxRequests)
     (hK : ∀ seed, QueryCostAtMost (S.overPermutation.generateKeys seed) permutationCallCost K)
     (hs : ∀ sk r, QueryCostAtMost (S.overPermutation.sign sk r) permutationCallCost s)
@@ -366,12 +358,13 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     (hsmall : K + maxRequests * s + V ≤ 2 ^ 128) :
     StronglyUnforgeable S.overPermutation maxRequests (slack + 1) bits := by
   intro q main hq hn
-  rcases le_or_gt q (2 ^ 128) with hcap | hcap
-  · set Q := K + (q + s * maxRequests) + V with hQdef
+  rcases le_or_gt q (2 ^ bits) with hcap | hcap
+  · set Q := K + (q + s * maxRequests) + V
     have hQ : QueryCostAtMost (forgeryGame S.overPermutation main) permutationCallCost Q :=
       forgeryGame_cost _ main hK hs hV hq hn
-    have hQle : Q ≤ 2 ^ 129 := by
+    have hQle : Q ≤ 2 ^ 161 := by
       have : s * maxRequests = maxRequests * s := Nat.mul_comm _ _
+      have : 2 ^ bits ≤ 2 ^ 160 := Nat.pow_le_pow_right (by norm_num) hbits
       omega
     -- the game with the hash oracle, then on bytes
     let mainH : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F := fun pk ↦ simulateQ embedS (main pk)
@@ -398,7 +391,7 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     exact add_sq_le_succ hQle hbits
   · have := Common.le_succ_mul_inv_two_pow_of_lt (p :=
       Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true])
-      (prEvent_le_one _) hbits (Q := q + slack) (by omega)
+      (prEvent_le_one _) (Q := q + slack) (bits := bits) (by omega)
     refine this.trans (le_of_eq ?_)
     push_cast
     ring
@@ -406,6 +399,4 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
 end SufCma
 
 end Common
-end
-
 end

@@ -1,8 +1,10 @@
 module
 
 public import Cost.Tables.Keys
-public import Isa.Semantics.Lemmas
 public import Zkvm.Cost.Lang
+import Isa.Semantics.Lemmas
+public import Spec.Common.Field
+import Isa.Parameters.Generator
 
 /-!
 # The table of powers of `g`

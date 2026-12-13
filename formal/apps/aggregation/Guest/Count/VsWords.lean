@@ -2,7 +2,7 @@
   Guest.Count.VsWords
 
   `verify_sub`'s callees' words at the deployed frame sizes (`VsWords BytecodeLevel.fs`), from the words
-  certificates (`wSB`, `wSK`), the function level's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
+  certificates (`wSB`, `wSK`), Functions-d's terminal words (`TermWordsFs`), `verify_bus_gkr`'s and
   `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`), and the terminal's
   callees' weights (`Count/Fn/check_opening_terminal`).
 -/
@@ -16,25 +16,28 @@ public import Guest.Count.Fn.verify_tables
 public import Guest.Count.Fn.verify_bus_gkr
 public import Guest.Count.Fn.check_opening_terminal
 public import Guest.Functions.Terminal.TermWordsFs
-public import Guest.Functions.Selectors.SharedWeight
 public import Guest.Count.RatioV
 public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters Common.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
 
 @[expose] public section
-
-theorem ratio_le {w A t B : ℕ} (h : 1000 * w ≤ A * t) (ht : t ≤ B) : w ≤ A * B / 1000 :=
-  (Nat.le_div_iff_mul_le (by norm_num)).mpr (by
-    have := Nat.mul_le_mul_left A ht; rw [Nat.mul_comm w]; omega)
 
 /-- `verify_sub`'s statically bounded callees (`vsStaticS`), each found by `wIdx` and checked. -/
 theorem st_ok : (Functions.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := by decide +kernel
 
 theorem st_totalLe : ∀ g ∈ Functions.VerifySub.vsStaticS, TotalLe coreProgram BytecodeLevel.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
+
+/-- `verify_sub`'s point-copy loop within `15` words per iteration (its certificate's) and its run's
+phantom frame. -/
+theorem rho_totalLeOn_fs :
+    TotalLeOn coreProgram BytecodeLevel.fs fn_idx% «verify_sub_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * 15 + BytecodeLevel.fs fn_idx% «verify_sub_loop0» :=
+  Functions.VerifySub.loopTotalLeOn_fs (by
+    rw [wcertOf_of_idx (j := idx% «verify_sub_loop0») (by decide +kernel)]; rfl)
 
 /-- **`verify_sub`'s callees' words at `BytecodeLevel.fs`.** -/
 noncomputable def vsWords : Functions.VerifySub.VsWords BytecodeLevel.fs where
@@ -44,6 +47,8 @@ noncomputable def vsWords : Functions.VerifySub.VsWords BytecodeLevel.fs where
   hst := st_totalLe
   vbg := vbgWords
   vt := vtWords
+  Krho := 15
+  hrho := rho_totalLeOn_fs
   B14 := 3204
   hl14 := Functions.VerifySub.l14_totalLeOn_fs
   Beqc := 184

@@ -14,12 +14,24 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
-# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
-# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+# leanVM's statement: what one reads to be convinced it is secure (`Security`) and what an implementer needs
+# (`Spec`); definitions and end statements only, on Lean's core alone.
 [[require]]
 name = "leanvm"
 path = "../.."
+
+# leanVM's component statements (`Theory`), the theorems the proofs go through: definitions and end
+# statements only, importing no proof.
+[[require]]
+name = "theory"
+path = "../../Theory"
 
 # leanVM, and through it every project below it and their packages, at guest's versions.
 [[require]]
@@ -29,6 +41,14 @@ path = "../zkvm"
 [[lean_lib]]
 name = "ExecutableProofs"
 globs = ["Executable.*"]
+
+# The fast prover's copier (`Executable/Prover/Fast/Copy.lean`), an elaborator that walks the
+# environment it runs on, compiled to a native library, so that the interpreter does not run it. It
+# imports only Lean. After `ExecutableProofs`.
+[[lean_lib]]
+name = "Elaborators"
+roots = ["Executable.Prover.Fast.Copy"]
+precompileModules = true
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
@@ -45,16 +65,16 @@ root = "LeanvmExecute"
 srcDir = "cli"
 
 # The statement's honest prover (`LeanVM.Prover.prove`), compiled, on a program, its public input
-# and an execution (cli/LeanvmProve.lean): writes the proof in the four-file format; not a
-# default target. apps/aggregation/scripts/prover-diff.py runs it against the Lean and the Rust verifier.
+# and an execution (cli/LeanvmProve.lean): writes the proof's bytes; not a default target.
+# apps/aggregation/scripts/prover-diff.py runs it against the Lean and the Rust verifier.
 [[lean_exe]]
 name = "leanvm-prove"
 root = "LeanvmProve"
 srcDir = "cli"
 
-# The deployed verifier, compiled, on the four proof files of the Rust prover; not a default
-# target. apps/aggregation/scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
-# positions of an honest proof from its `--events` mode.
+# The deployed verifier, compiled, on a proof's files (bytecode, public input, proof bytes); not a
+# default target. apps/aggregation/scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the
+# mutation positions of an honest proof from its `--events` mode.
 [[lean_exe]]
 name = "leanvm-verify"
 root = "LeanvmVerify"

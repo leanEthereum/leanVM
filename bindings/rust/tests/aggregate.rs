@@ -4,7 +4,8 @@
 use std::sync::LazyLock;
 
 use lean_pq::{
-    aggregate, aggregate_only, setup, sphincs, xmss, Aggregate, Error, Message, MAX_CHILDREN,
+    aggregate, aggregate_only, setup, sphincs, warm_memory, xmss, Aggregate, Error, Message,
+    MAX_CHILDREN,
 };
 
 /// Two signers, shared by every test so each key is generated once.
@@ -14,7 +15,7 @@ struct Signers {
 }
 
 static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
-    xmss: xmss::SecretKey::from_seed([5; 32]),
+    xmss: xmss::SecretKey::pruned([5; 32], 0..=7).unwrap(),
     sphincs: sphincs::SecretKey::from_seed([6; 32]),
 });
 
@@ -22,8 +23,8 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 static LEAF: LazyLock<Aggregate> =
     LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[]).unwrap());
 
-const FIRST: Message = [0x11; 32];
-const SECOND: Message = [0x22; 32];
+const FIRST: Message = [0x11; 36];
+const SECOND: Message = [0x22; 36];
 
 /// Claim lists as `Aggregate::from_bytes` takes them.
 type XmssClaims<'a> = &'a [(xmss::PublicKey, Message)];
@@ -32,7 +33,8 @@ type SphincsClaims<'a> = &'a [(sphincs::PublicKey, Message)];
 fn xmss_input(message: Message, leaf_index: u32) -> (xmss::PublicKey, Message, xmss::Signature) {
     // A fresh leanXMSS signature of the message at the leaf index.
     let key = &SIGNERS.xmss;
-    (key.public_key(), message, key.sign(&message, leaf_index))
+    let signature = key.sign(&message, leaf_index).unwrap();
+    (key.public_key(), message, signature)
 }
 
 fn sphincs_input(message: Message) -> (sphincs::PublicKey, Message, sphincs::Signature) {
@@ -118,7 +120,7 @@ fn proves_only_the_claims_asked_for() {
 #[test]
 fn rejects_claims_the_proof_does_not_prove() {
     let xmss_key = SIGNERS.xmss.public_key();
-    // The same 32 bytes, read as a leanSPHINCS key.
+    // The same 36 bytes, read as a leanSPHINCS key.
     let as_sphincs = sphincs::PublicKey::from_bytes(&xmss_key.to_bytes()).unwrap();
     let bytes = LEAF.to_bytes();
     Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[]).unwrap();
@@ -210,6 +212,18 @@ fn rejects_tampered_and_truncated_bytes() {
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
             "{error:?}"
+        );
+    }
+}
+
+#[test]
+fn warms_memory() {
+    warm_memory(1 << 20).unwrap();
+    warm_memory(0).unwrap();
+    if cfg!(unix) {
+        assert_eq!(
+            warm_memory(usize::MAX),
+            Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
 }

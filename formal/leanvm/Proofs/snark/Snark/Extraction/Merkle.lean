@@ -6,9 +6,8 @@ public import Spec.Iop.Verifier.Program
 public import Snark.Extraction.Committed
 public import Theory.Snark.Compiler.Transcript
 public import Security.Snark
-public import Mathlib.Data.List.Basic
+import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
-import Snark.Sponge.WithHash
 
 /-!
 # The computed committed word is the statement's (proofs)

@@ -1,8 +1,10 @@
 module
 
 public import Cost.Price.Kit
-public import Guest.DecodeR.Tables
 public import Guest.Cost.Lang
+public import Cost.Tables.Keys
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The fast decoder's prices: the dictionary's keys

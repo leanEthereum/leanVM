@@ -8,6 +8,7 @@
 module
 
 public import Spec.Common.Field
+public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!

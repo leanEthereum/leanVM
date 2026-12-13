@@ -3,6 +3,7 @@ module
 public import Guest.Fast.PreSig
 public import Guest.Glob
 public meta import Guest.KernelLit
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The functions' preconditions, a literal table

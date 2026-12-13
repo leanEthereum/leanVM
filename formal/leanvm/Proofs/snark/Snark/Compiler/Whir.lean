@@ -54,16 +54,16 @@ def restOf (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) (ood : St
     VerifierProgram Unit :=
   ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
 
-theorem compile_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
-    compile C P μ R = (rootOod C μ R).bind (restOf C P μ R) := by
-  show (openingClaims C P μ R).bind (C.opening μ R) =
-    (rootOod C μ R).bind fun ood ↦
+theorem compile_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R lanes : ℕ) :
+    compile C P μ R lanes = (rootOod C μ R lanes).bind (restOf C P μ R) := by
+  show (openingClaims C P μ R lanes).bind (C.opening μ R) =
+    (rootOod C μ R lanes).bind fun ood ↦
       ((P.prog ()).bind fun cs ↦ .ret (cs ++ [ood])).bind (C.opening μ R)
   simp only [openingClaims_eq, rootOod, VerifierProgram.bind_assoc]
 
-theorem openingClaims_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R : ℕ) :
-    openingClaims C P μ R =
-      (rootOod C μ R).bind fun ood ↦ (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := by
+theorem openingClaims_eq_rootOod (C : PolyCommitment) (P : LinearSigmaIop Unit) (μ R lanes : ℕ) :
+    openingClaims C P μ R lanes =
+      (rootOod C μ R lanes).bind fun ood ↦ (P.prog ()).bind fun cs ↦ .ret (cs ++ [ood]) := by
   simp only [openingClaims_eq, rootOod, VerifierProgram.bind_assoc]
 
 theorem readScalar_after_ret {y : E} {o : List Ev} (h : readScalar.after o = some (.ret y)) :
@@ -76,8 +76,8 @@ theorem readScalar_after_ret {y : E} {o : List Ev} (h : readScalar.after o = som
       rfl
     | _ => simp [readScalar, VerifierProgram.after] at h
 
-theorem readCommitment_after_ret {ht w : ℕ} {a : List Ev}
-    (h : (readCommitment ht w).after a = some (.ret ())) : ∃ W, a = [Ev.commit ht w W] := by
+theorem readCommitment_after_ret {ht w r : ℕ} {a : List Ev}
+    (h : (readCommitment ht w r).after a = some (.ret ())) : ∃ W, a = [Ev.commit ht w W] := by
   rcases a with _ | ⟨e, es⟩
   · simp [readCommitment, VerifierProgram.after] at h
   · cases e with
@@ -91,8 +91,9 @@ theorem readCommitment_after_ret {ht w : ℕ} {a : List Ev}
 
 /-- **`rootOod` returns right after the out-of-domain answer**: its runs to a return are the root's
 commitment, then the grind and the point, then the prover's read. -/
-theorem rootOod_ret {C : PolyCommitment} {μ R ht w : ℕ} (hc : C.commit μ R = readCommitment ht w)
-    {l : List Ev} {ood : StackClaim} (h : (rootOod C μ R).after l = some (.ret ood)) :
+theorem rootOod_ret {C : PolyCommitment} {μ R lanes ht w r : ℕ}
+    (hc : C.commit μ R lanes = readCommitment ht w r)
+    {l : List Ev} {ood : StackClaim} (h : (rootOod C μ R lanes).after l = some (.ret ood)) :
     ∃ W m y, l = Ev.commit ht w W :: (m ++ [Ev.read y]) := by
   obtain ⟨_, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h
   rw [hc] at h1
@@ -114,38 +115,38 @@ theorem endsMove_rootOod {W : Word} {ht w : ℕ} {m : List Ev} {y : E} :
 
 section Split
 
-variable {C : PolyCommitment} {dec : ListDecoder} {μ R : ℕ}
+variable {C : PolyCommitment} {dec : ListDecoder} {μ R lanes : ℕ}
 
-theorem oodSplit_eq (h : List Ev) : oodSplit C μ R h = (rootOod C μ R).retSplit h := by
+theorem oodSplit_eq (h : List Ev) : oodSplit C μ R lanes h = (rootOod C μ R lanes).retSplit h := by
   unfold oodSplit
   split_ifs with hs
   · exact (retSplit_eq_some_iff.2 hs.choose_spec).symm
-  · rcases hr : (rootOod C μ R).retSplit h with _ | ⟨a, l₁, l₂⟩
+  · rcases hr : (rootOod C μ R lanes).retSplit h with _ | ⟨a, l₁, l₂⟩
     · rfl
     · exact absurd ⟨(a, l₁, l₂), retSplit_eq_some_iff.1 hr⟩ hs
 
 theorem whirExtractor_of_split {h l₁ l₂ : List Ev} {ood : StackClaim}
-    (hs : (rootOod C μ R).retSplit h = some (ood, l₁, l₂)) :
-    whirExtractor C dec μ R h =
+    (hs : (rootOod C μ R lanes).retSplit h = some (ood, l₁, l₂)) :
+    whirExtractor C dec μ R lanes h =
       (firstWordC (commits l₁)).bind fun W ↦ oodDecode dec μ R W ood := by
   simp [whirExtractor, oodSplit_eq, hs]
 
 theorem whirExtractor_append {h l₁ l₂ : List Ev} {ood : StackClaim}
-    (hs : (rootOod C μ R).retSplit h = some (ood, l₁, l₂)) (m : List Ev) :
-    whirExtractor C dec μ R (h ++ m) = whirExtractor C dec μ R h := by
+    (hs : (rootOod C μ R lanes).retSplit h = some (ood, l₁, l₂)) (m : List Ev) :
+    whirExtractor C dec μ R lanes (h ++ m) = whirExtractor C dec μ R lanes h := by
   rw [whirExtractor_of_split hs, whirExtractor_of_split (retSplit_append m hs)]
 
-theorem whirErrors_none {h : List Ev} {L ε : ℝ≥0∞} (hs : (rootOod C μ R).retSplit h = none) :
-    whirErrors C μ R L ε h = (2 : ℝ≥0∞)⁻¹ ^ C.oodGrind * oodError (C.listMax μ R) μ := by
+theorem whirErrors_none {h : List Ev} {L ε : ℝ≥0∞} (hs : (rootOod C μ R lanes).retSplit h = none) :
+    whirErrors C μ R lanes L ε h = (2 : ℝ≥0∞)⁻¹ ^ C.oodGrind * oodError (C.listMax μ R) μ := by
   simp [whirErrors, oodSplit_eq, hs]
 
 theorem whirErrors_nil {h l₁ : List Ev} {ood : StackClaim} {L ε : ℝ≥0∞}
-    (hs : (rootOod C μ R).retSplit h = some (ood, l₁, [])) : whirErrors C μ R L ε h = L := by
+    (hs : (rootOod C μ R lanes).retSplit h = some (ood, l₁, [])) : whirErrors C μ R lanes L ε h = L := by
   simp [whirErrors, oodSplit_eq, hs]
 
 theorem whirErrors_cons {h l₁ l₂ : List Ev} {ood : StackClaim} {L ε : ℝ≥0∞}
-    (hs : (rootOod C μ R).retSplit h = some (ood, l₁, l₂)) (hne : l₂ ≠ []) :
-    whirErrors C μ R L ε h = ε := by
+    (hs : (rootOod C μ R lanes).retSplit h = some (ood, l₁, l₂)) (hne : l₂ ≠ []) :
+    whirErrors C μ R lanes L ε h = ε := by
   obtain ⟨e, es, rfl⟩ := List.exists_cons_of_ne_nil hne
   simp [whirErrors, oodSplit_eq, hs]
 
@@ -162,10 +163,11 @@ theorem oodDecode_eq (hd : C.ListDecodes dec) (hadm : C.Admissible μ R) {W : Wo
     (hu _ ((hd hadm W _).1 hex.exists.choose_spec.1) hex.exists.choose_spec.2)
 
 /-- No split past a history without one, along events that are no prover moves. -/
-theorem retSplit_none_ext {ht w : ℕ} (hc : C.commit μ R = readCommitment ht w) {l m : List Ev}
-    (hs : (rootOod C μ R).retSplit l = none) (hm : NoMoves m) :
-    (rootOod C μ R).retSplit (l ++ m) = none := by
-  rcases hs' : (rootOod C μ R).retSplit (l ++ m) with _ | ⟨ood, l₁, l₂⟩
+theorem retSplit_none_ext {ht w r : ℕ} (hc : C.commit μ R lanes = readCommitment ht w r)
+    {l m : List Ev}
+    (hs : (rootOod C μ R lanes).retSplit l = none) (hm : NoMoves m) :
+    (rootOod C μ R lanes).retSplit (l ++ m) = none := by
+  rcases hs' : (rootOod C μ R lanes).retSplit (l ++ m) with _ | ⟨ood, l₁, l₂⟩
   · rfl
   · exfalso
     obtain ⟨he, ha⟩ := retSplit_eq_some_iff.1 hs'
@@ -190,7 +192,7 @@ end Split
 section Specs
 
 variable {C : PolyCommitment} {dec : ListDecoder} (hC : C.WhirSound dec) {μ R : ℕ}
-  (hadm : C.Admissible μ R)
+  (hadm : C.Admissible μ R) (lanes : ℕ)
 
 /-- The out-of-domain point's error after its grind. -/
 noncomputable abbrev εood (C : PolyCommitment) (μ R : ℕ) : ℝ≥0∞ :=
@@ -208,10 +210,10 @@ include hC hadm in
 `RootInvalid`, the point's round within `εood` after its grind, ending in `OodPost` at the
 answer. -/
 noncomputable def preSpec (he : oodError (C.listMax μ R) μ < 1) :
-    Spec (rootOod C μ R) (fun _ ↦ False) (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R))
+    Spec (rootOod C μ R lanes) (fun _ ↦ False) (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R))
       (εood C μ R) 0 0 :=
-  (Spec.congr (hC.commit_eq hadm).symm (Spec.commitP (Pre := fun _ ↦ False)
-    (Post := fun _ h ↦ RootInvalid C μ R (commits h)) _ _ (fun _ _ h _ ↦ h.elim)
+  (Spec.congr (hC.commit_eq hadm lanes).symm (Spec.commitP (Pre := fun _ ↦ False)
+    (Post := fun _ h ↦ RootInvalid C μ R (commits h)) _ _ _ (fun _ _ h _ ↦ h.elim)
     (oodEntry_le (le_of_eq (by rw [add_zero]))))).bind fun _ ↦
     commitOodSpec C.oodGrind (C.cands μ R) (cands_bound hC hadm) (RootInvalid C μ R) he
       (le_of_eq (by rw [add_zero])) zero_le
@@ -219,8 +221,8 @@ noncomputable def preSpec (he : oodError (C.listMax μ R) μ < 1) :
 include hC hadm in
 /-- The invalid state right after a root that leaves the root alone. -/
 theorem preSpec_invalid_root (he : oodError (C.listMax μ R) μ < 1) {e : Ev}
-    (hce : (C.commit μ R).after [e] = some (.ret ())) (hpost : RootInvalid C μ R (commits [e])) :
-    (preSpec hC hadm he).Invalid [] [e] := by
+    (hce : (C.commit μ R lanes).after [e] = some (.ret ())) (hpost : RootInvalid C μ R (commits [e])) :
+    (preSpec hC hadm lanes he).Invalid [] [e] := by
   unfold preSpec
   rw [Spec.bind_invalid]
   refine (Spec.bindInvalid_some (VerifierProgram.retSplit_self hce)).2
@@ -335,31 +337,31 @@ end Specs
 
 section State
 
-variable {C : PolyCommitment} (dec : ListDecoder) {P : LinearSigmaIop Unit} {μ R : ℕ}
+variable {C : PolyCommitment} (dec : ListDecoder) {P : LinearSigmaIop Unit} {μ R lanes : ℕ}
   {Valid : Column μ → Prop} {ε L ε₁ : ℝ≥0∞}
-  (Spre : Spec (rootOod C μ R) (fun _ ↦ False)
+  (Spre : Spec (rootOod C μ R lanes) (fun _ ↦ False)
     (OodPost (firstCands (C.cands μ R)) (RootInvalid C μ R)) ε₁ 0 0)
   (Srest : ∀ ood, Spec (restOf C P μ R ood) (PreI C μ R Valid ood) (fun _ _ ↦ False) ε L 0)
 
 open Classical in
 /-- **The state function of the compiled verifier** (module docstring). -/
 noncomputable def whirState (l : List Ev) : Prop :=
-  l ≠ [] ∧ match (rootOod C μ R).retSplit l with
-    | none => ¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail
+  l ≠ [] ∧ match (rootOod C μ R lanes).retSplit l with
+    | none => ¬ Spre.Invalid [] l ∧ (rootOod C μ R lanes).after l ≠ some .fail
     | some (ood, l₁, l₂) =>
-      if ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q then ∃ c, Ev.sample c ∈ l₂
+      if ∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q then ∃ c, Ev.sample c ∈ l₂
       else ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
         (restOf C P μ R ood).after l₂ ≠ some .fail
 
-theorem whirState_none {l : List Ev} (hs : (rootOod C μ R).retSplit l = none) (hne : l ≠ []) :
-    whirState dec Spre Srest l ↔ ¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail := by
+theorem whirState_none {l : List Ev} (hs : (rootOod C μ R lanes).retSplit l = none) (hne : l ≠ []) :
+    whirState dec Spre Srest l ↔ ¬ Spre.Invalid [] l ∧ (rootOod C μ R lanes).after l ≠ some .fail := by
   unfold whirState
   rw [hs]
   exact and_iff_right hne
 
 theorem whirState_valid {l l₁ l₂ : List Ev} {ood : StackClaim}
-    (hs : (rootOod C μ R).retSplit l = some (ood, l₁, l₂)) (hne : l ≠ [])
-    (hv : ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q) :
+    (hs : (rootOod C μ R lanes).retSplit l = some (ood, l₁, l₂)) (hne : l ≠ [])
+    (hv : ∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q) :
     whirState dec Spre Srest l ↔ ∃ c, Ev.sample c ∈ l₂ := by
   unfold whirState
   rw [hs]
@@ -368,8 +370,8 @@ theorem whirState_valid {l l₁ l₂ : List Ev} {ood : StackClaim}
   exact and_iff_right hne
 
 theorem whirState_invalid {l l₁ l₂ : List Ev} {ood : StackClaim}
-    (hs : (rootOod C μ R).retSplit l = some (ood, l₁, l₂)) (hne : l ≠ [])
-    (hv : ¬ ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q) :
+    (hs : (rootOod C μ R lanes).retSplit l = some (ood, l₁, l₂)) (hne : l ≠ [])
+    (hv : ¬ ∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q) :
     whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
       (restOf C P μ R ood).after l₂ ≠ some .fail := by
   unfold whirState
@@ -382,9 +384,9 @@ end State
 
 /-! ## The compiler theorem -/
 
-theorem ne_nil_of_retSplit {C : PolyCommitment} {μ R ht w : ℕ}
-    (hc : C.commit μ R = readCommitment ht w) {l l₁ l₂ : List Ev} {ood : StackClaim}
-    (hs : (rootOod C μ R).retSplit l = some (ood, l₁, l₂)) : l ≠ [] := by
+theorem ne_nil_of_retSplit {C : PolyCommitment} {μ R lanes ht w r : ℕ}
+    (hc : C.commit μ R lanes = readCommitment ht w r) {l l₁ l₂ : List Ev} {ood : StackClaim}
+    (hs : (rootOod C μ R lanes).retSplit l = some (ood, l₁, l₂)) : l ≠ [] := by
   obtain ⟨rfl, ha⟩ := retSplit_eq_some_iff.1 hs
   obtain ⟨W, m, y, rfl⟩ := rootOod_ret hc ha
   simp
@@ -393,27 +395,29 @@ open Classical in
 /-- **The compiled IOP is round-by-round knowledge sound in WHIR's sense**:
 `Snark.WhirCompiledKnowledgeSound`. -/
 theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
-  intro C dec hC μ R hadm P Valid ε L hR hQ hε he hg Wit Rel decode hdec
+  intro C dec hC μ R hadm lanes P Valid ε L hR hQ hε he hg Wit Rel decode hdec
   have hP := hR.refuting hQ
-  have hc := hC.commit_eq hadm
+  have hc := hC.commit_eq hadm lanes
   set ht := (C.rootShape μ R).1
   set w := (C.rootShape μ R).2
-  have hroot : ∀ e, (C.commit μ R).after [e] = some (.ret ()) → RootInvalid C μ R (commits [e]) →
-      (preSpec hC hadm he).Invalid [] [e] := fun e hce hpost ↦ preSpec_invalid_root hC hadm he hce hpost
-  generalize preSpec hC hadm he = Spre at hroot
+  set r := C.rootRow μ R lanes
+  have hroot : ∀ e, (C.commit μ R lanes).after [e] = some (.ret ()) → RootInvalid C μ R (commits [e]) →
+      (preSpec hC hadm lanes he).Invalid [] [e] := fun e hce hpost ↦
+    preSpec_invalid_root hC hadm lanes he hce hpost
+  generalize preSpec hC hadm lanes he = Spre at hroot
   have Srest := restSpec hC hadm P hP hε
   rw [compile_eq_rootOod] at hg ⊢
-  have hp0 : ((rootOod C μ R).bind (restOf C P μ R)) =
-      .commit ht w (((VerifierProgram.ret ()).bind fun _ ↦ oodSample C.oodGrind μ).bind
+  have hp0 : ((rootOod C μ R lanes).bind (restOf C P μ R)) =
+      .commit ht w r (((VerifierProgram.ret ()).bind fun _ ↦ oodSample C.oodGrind μ).bind
         (restOf C P μ R)) := by
     rw [rootOod, hc]; rfl
-  have hr0 : (rootOod C μ R).after [] = some (.commit ht w
+  have hr0 : (rootOod C μ R lanes).after [] = some (.commit ht w r
       ((VerifierProgram.ret ()).bind fun _ ↦ oodSample C.oodGrind μ)) := by
     rw [rootOod, hc]; rfl
   -- After the answer, out of the valid region, the state is the rest's.
   have hI : ∀ {l l₁ l₂ : List Ev} {ood : StackClaim},
-      (rootOod C μ R).retSplit l = some (ood, l₁, l₂) →
-      ¬ (∃ q, whirExtractor C dec μ R l = some q ∧ Valid q) →
+      (rootOod C μ R lanes).retSplit l = some (ood, l₁, l₂) →
+      ¬ (∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q) →
       (whirState dec Spre Srest l ↔ ¬ (PreI C μ R Valid ood l₁ ∧ (Srest ood).Invalid l₁ l₂) ∧
         (restOf C P μ R ood).after l₂ ≠ some .fail) := fun hs hv ↦
     whirState_invalid dec Spre Srest hs (ne_nil_of_retSplit hc hs) hv
@@ -423,8 +427,8 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
             full := ?_ }, ?_⟩
   · -- The prover moves keep the state `0`.
     intro l e hl he hn
-    rcases hs : (rootOod C μ R).retSplit l with _ | ⟨ood, l₁, l₂⟩
-    · rcases hs' : (rootOod C μ R).retSplit (l ++ [e]) with _ | ⟨ood, l₁, l₂⟩
+    rcases hs : (rootOod C μ R lanes).retSplit l with _ | ⟨ood, l₁, l₂⟩
+    · rcases hs' : (rootOod C μ R lanes).retSplit (l ++ [e]) with _ | ⟨ood, l₁, l₂⟩
       · -- Before the answer: the prefix's invalid state.
         have hr := reach_of_reach_bind hl hs'
         rw [whirState_none dec Spre Srest hs' (by simp)]
@@ -432,7 +436,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         by_cases h0 : l = []
         · subst h0
           obtain ⟨W, rfl, hw⟩ := reach_snoc_commit hr hr0
-          have hce : (C.commit μ R).after [Ev.commit ht w W] = some (.ret ()) := by
+          have hce : (C.commit μ R lanes).after [Ev.commit ht w W] = some (.ret ()) := by
             rw [hc]; simp [readCommitment, VerifierProgram.after]
           have hshape := onlyRoot_readCommitment (e := Ev.commit ht w W)
             (fun _ _ _ h ↦ by cases h; exact hw) (by rwa [hc] at hce)
@@ -449,7 +453,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
           rintro rfl
           obtain ⟨W, m, y, h⟩ := rootOod_ret hc ha
           simpa using congrArg List.length h
-        by_cases hv : ∃ q, whirExtractor C dec μ R (l ++ [e]) = some q ∧ Valid q
+        by_cases hv : ∃ q, whirExtractor C dec μ R lanes (l ++ [e]) = some q ∧ Valid q
         · rw [whirState_valid dec Spre Srest hs' (by simp) hv]
           simp
         · rw [hI hs' hv]
@@ -474,7 +478,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
       obtain ⟨-, hr⟩ := reach_of_reach_bind_of_retSplit hl hs'
       rw [List.nil_append] at hr
       have hext := whirExtractor_append (dec := dec) hs [e]
-      by_cases hv : ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q
+      by_cases hv : ∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q
       · rw [whirState_valid dec Spre Srest hs' (by simp) (by rwa [hext])]
         have hn' := mt (whirState_valid dec Spre Srest hs (ne_nil_of_retSplit hc hs) hv).2 hn
         rintro ⟨c, hc'⟩
@@ -489,7 +493,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         exact fun h ↦ h.1 ⟨hD.1, (Srest ood).invalid_move hr he hD.2⟩
   · -- An accepted run has state `1`.
     intro l a hl ha
-    rcases hs : (rootOod C μ R).retSplit l with _ | ⟨ood, l₁, l₂⟩
+    rcases hs : (rootOod C μ R lanes).retSplit l with _ | ⟨ood, l₁, l₂⟩
     · exfalso
       rw [after_bind_of_retSplit_eq_none _ _ _ hs] at ha
       obtain ⟨q, hq, hqa⟩ := Option.map_eq_some_iff.1 ha
@@ -498,7 +502,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
     · rw [after_bind_of_retSplit_eq_some _ hs] at ha
       obtain ⟨-, hr⟩ := reach_of_reach_bind_of_retSplit hl hs
       rw [List.nil_append] at hr
-      by_cases hv : ∃ q, whirExtractor C dec μ R l = some q ∧ Valid q
+      by_cases hv : ∃ q, whirExtractor C dec μ R lanes l = some q ∧ Valid q
       · rw [whirState_valid dec Spre Srest hs (ne_nil_of_retSplit hc hs) hv]
         unfold restOf at ha
         obtain ⟨cs, m₁, m₂, rfl, -, h2⟩ := after_bind_ret ha
@@ -508,11 +512,11 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
         exact ⟨fun hD ↦ (Srest ood).post hr ha hD.2, by rw [ha]; simp⟩
   · -- A round flipping above its error at state `0` extracts.
     intro l q hl hb ha hn hlt
-    by_cases hv : ∃ q', whirExtractor C dec μ R l = some q' ∧ Valid q'
+    by_cases hv : ∃ q', whirExtractor C dec μ R lanes l = some q' ∧ Valid q'
     · obtain ⟨q', hq', hval⟩ := hv
       obtain ⟨wt, hw, hrel⟩ := hdec q' hval
       refine ⟨wt, ?_, hrel⟩
-      show (whirExtractor C dec μ R l).bind decode = some wt
+      show (whirExtractor C dec μ R lanes l).bind decode = some wt
       rw [hq']
       exact hw
     exfalso
@@ -529,21 +533,21 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
       rw [hp0] at ha
       exact hzero ha.symm (by simp)
     have hm : EndsMove l := hb.resolve_left h0
-    rcases hs : (rootOod C μ R).retSplit l with _ | ⟨ood, l₁, l₂⟩
+    rcases hs : (rootOod C μ R lanes).retSplit l with _ | ⟨ood, l₁, l₂⟩
     · -- Before the answer: the prefix's round.
       rw [after_bind_of_retSplit_eq_none _ _ _ hs] at ha
       obtain ⟨q₀, hq₀, rfl⟩ := Option.map_eq_some_iff.1 ha
       have hr := reach_of_reach_bind hl hs
-      have hnone : ∀ m, NoMoves m → (rootOod C μ R).retSplit (l ++ m) = none :=
+      have hnone : ∀ m, NoMoves m → (rootOod C μ R lanes).retSplit (l ++ m) = none :=
         fun m hm' ↦ retSplit_none_ext hc hs hm'
       have hbind := flipProb_bind_eq (whirState dec Spre Srest) [] l (restOf C P μ R)
         (fun m hm' a ↦ after_ne_ret_of_retSplit_eq_none (hnone m hm') a) q₀ [] noMoves_nil
         (by simpa using hq₀)
       simp only [List.append_nil] at hbind
       rw [hbind, whirErrors_none hs, grindDiscount_eq hg64] at hlt
-      have hstate : ¬ (¬ Spre.Invalid [] l ∧ (rootOod C μ R).after l ≠ some .fail) :=
+      have hstate : ¬ (¬ Spre.Invalid [] l ∧ (rootOod C μ R lanes).after l ≠ some .fail) :=
         fun h ↦ hn ((whirState_none dec Spre Srest hs h0).2 h)
-      by_cases hf : (rootOod C μ R).after l = some .fail
+      by_cases hf : (rootOod C μ R lanes).after l = some .fail
       · rw [hq₀, Option.some.injEq] at hf
         subst hf
         rw [flipProb_zero_of_not (q := .fail) (by simp) hn, mul_zero] at hlt
@@ -573,7 +577,7 @@ theorem whirCompiledKnowledgeSound_holds : WhirCompiledKnowledgeSound := by
             (restOf C P μ R ood).after (l₂ ++ m) ≠ some .fail := fun m _ _ hst ↦ by
         have hsm := retSplit_append m hs
         rw [List.append_assoc] at hsm
-        have hvm : ¬ ∃ q, whirExtractor C dec μ R (l₁ ++ (l₂ ++ m)) = some q ∧ Valid q := by
+        have hvm : ¬ ∃ q, whirExtractor C dec μ R lanes (l₁ ++ (l₂ ++ m)) = some q ∧ Valid q := by
           rwa [← List.append_assoc, whirExtractor_append hs]
         obtain ⟨h1, h2⟩ := (hI hsm hvm).1 hst
         exact ⟨fun h ↦ h1 ⟨hD.1, h⟩, h2⟩

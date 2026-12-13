@@ -8,12 +8,12 @@ module
 
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
-public import Guest.Renumber
 public import Guest.CoreMode.Fam.ParamRef
 import Guest.Data.Source
 import Guest.ValRef
-import Guest.Data.ValNames.«gkr_layer__L»
-import Guest.Data.ValNames.«gkr_layer__L_loop0»
+import Guest.Data.ValNames.gkr_layer__L
+import Guest.Data.ValNames.gkr_layer__L_loop0
+public import Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 

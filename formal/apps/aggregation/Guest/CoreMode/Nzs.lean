@@ -8,7 +8,8 @@ module
 
 public import Guest.CoreMode.Assemble
 public import Guest.CoreMode.Gen.FnData
-public import Guest.EndExecW
+public import Guest.CoreMode.CertAssemble
+public import Guest.CoreMode.Fam.ResT
 
 /-!
 # The core route's nonzero parameters

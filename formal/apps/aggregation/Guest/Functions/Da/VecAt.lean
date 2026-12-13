@@ -10,14 +10,17 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Da.VecCChk
-public import Guest.Functions.Da.FacAt
-public import Guest.Functions.Da.ExpAt
+import Guest.Functions.Da.FacAt
+import Guest.Functions.Da.ExpAt
 public import Guest.Functions.Da.OffAt
-public import Guest.Functions.Da.FlatOut
+import Guest.Functions.Da.FlatOut
 import Guest.ValRef
-import Guest.Data.ValNames.«da_vector»
+import Guest.Data.ValNames.da_vector
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Memory.LiftPure
+import Guest.Functions.Da.AtBase
+import Guest.Value.Bits
 
 /-!
 # `da_vector`, placed

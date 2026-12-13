@@ -9,7 +9,8 @@
 module
 
 public import Guest.Memory.ScopeDefs
-public import Guest.Bridge.Pair
+import Guest.Bridge.Pair
+public import Guest.Memory.Fresh
 
 /-!
 # Statements in their context, on a path

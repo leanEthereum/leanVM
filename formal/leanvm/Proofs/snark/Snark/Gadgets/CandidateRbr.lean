@@ -10,6 +10,7 @@ module
 
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.Gadgets.ChallengeEscape
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # The candidates' invalid state

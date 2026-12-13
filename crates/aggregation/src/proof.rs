@@ -11,30 +11,30 @@ use primitives::field::F128;
 /// the claims the receiver expects.
 #[derive(Clone, Debug)]
 pub struct AggregateProof {
-    /// The point of the deferred bytecode claim, `bytecode_vars()` long; its value is computed from it.
-    pub(super) bytecode_point: Vec<F128>,
-    pub(super) proof: verifier::Proof,
+    /// The deferred bytecode claim, its point `bytecode_vars()` long: [`Self::verify`] checks its value last.
+    pub(super) defer: DeferredBytecodeClaim,
+    pub(super) proof: Vec<u8>,
 }
 
-// Wire format: the deferred point (a u64 count, then each element as two u64 limbs, all little-endian),
-// then the VM proof. The encoding is canonical: the VM proof's decoder rejects trailing bytes.
+// Wire format: the deferred claim (each coordinate of its point, then its value, as two u64 limbs, all little-endian),
+// then the VM proof, the rest of the bytes. The point's length is the guest's `bytecode_vars()`, so it is not sent.
 
-pub(super) fn encode(point: &[F128], proof: &[u8]) -> Vec<u8> {
-    let mut out = (point.len() as u64).to_le_bytes().to_vec();
-    out.extend(point.iter().flat_map(|x| x.to_limbs()).flat_map(u64::to_le_bytes));
-    out.extend(proof);
-    out
+pub(super) fn encode(defer: &DeferredBytecodeClaim, proof: &[u8]) -> Vec<u8> {
+    let words = defer.to_words();
+    let claim = words.iter().flat_map(|x| x.to_limbs()).flat_map(u64::to_le_bytes);
+    claim.chain(proof.iter().copied()).collect()
 }
 
-/// The deferred point and the VM proof's bytes. A forged count allocates nothing.
-pub(super) fn decode(bytes: &[u8]) -> Option<(Vec<F128>, &[u8])> {
-    let (count, rest) = bytes.split_first_chunk::<8>()?;
-    let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
-    let (limbs, proof) = rest.split_at_checked(count.checked_mul(16)?)?;
-    let limb = |bytes: &[u8; 8]| u64::from_le_bytes(*bytes);
-    let pairs = limbs.as_chunks::<8>().0.as_chunks::<2>().0;
-    let point = pairs.iter().map(|[c0, c1]| F128::new(limb(c0), limb(c1))).collect();
-    Some((point, proof))
+/// The deferred claim, its point `vars` long, and the VM proof's bytes, `None` if the bytes are shorter than the claim.
+pub(super) fn decode(bytes: &[u8], vars: usize) -> Option<(DeferredBytecodeClaim, &[u8])> {
+    let (limbs, proof) = bytes.split_at_checked((vars + 1) * 16)?;
+    let word = |[c0, c1]: &[[u8; 8]; 2]| F128::new(u64::from_le_bytes(*c0), u64::from_le_bytes(*c1));
+    let (value, point) = limbs.as_chunks::<8>().0.as_chunks::<2>().0.split_last()?;
+    let defer = DeferredBytecodeClaim {
+        bytecode_point: point.iter().map(word).collect(),
+        bytecode_value: word(value),
+    };
+    Some((defer, proof))
 }
 
 /// Whether each list is strictly sorted, so that no claim counts twice.
@@ -44,32 +44,30 @@ pub(super) fn is_sorted(claims: &AggregateClaims) -> bool {
 
 impl AggregateProof {
     pub fn to_bytes(&self) -> Vec<u8> {
-        encode(&self.bytecode_point, &self.proof.to_bytes())
+        encode(&self.defer, &self.proof)
     }
 
-    /// Decode a proof, `None` if the bytes are not one. This does not verify: call [`Self::verify`].
+    /// Split the bytes into the deferred claim and the proof, `None` if they are shorter than the claim. This does not
+    /// verify: call [`Self::verify`].
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        let (bytecode_point, proof) = decode(bytes)?;
-        if bytecode_point.len() != bytecode_vars() {
-            return None;
-        }
-        let proof = verifier::Proof::from_bytes(proof)?;
-        Some(Self { bytecode_point, proof })
+        let (defer, proof) = decode(bytes, bytecode_vars())?;
+        Some(Self {
+            defer,
+            proof: proof.to_vec(),
+        })
     }
 
-    /// Whether this proves `claims`: the lists are sorted, the deferred claim holds, and the stark
-    /// proof is valid.
+    /// Whether this proves `claims`: the lists are sorted, the stark proof is valid, and the deferred claim holds.
     pub fn verify(&self, claims: &AggregateClaims) -> bool {
-        // The cheap check first: the rest evaluates the bytecode at a point the sender chose.
         if !is_sorted(claims) {
             return false;
         }
-        let defer = DeferredBytecodeClaim::recompute(self.bytecode_point.clone());
-        let pi = statement_digest(claims, &defer);
-        let verdict = verifier::verify_execution(unified_guest().bytecode(), &public_input_bytes(&pi), &self.proof);
-        if let Err(error) = &verdict {
+        let public_input = public_input_bytes(&statement_digest(claims, &self.defer));
+        if let Err(error) = verifier::verify_execution(unified_guest().bytecode(), &public_input, &self.proof) {
             tracing::debug!(%error, "the proof does not verify");
+            return false;
         }
-        verdict.is_ok()
+        // Last, so that only a valid proof buys this pass over the bytecode, at a point the sender chose.
+        DeferredBytecodeClaim::recompute(self.defer.bytecode_point.clone()) == self.defer
     }
 }

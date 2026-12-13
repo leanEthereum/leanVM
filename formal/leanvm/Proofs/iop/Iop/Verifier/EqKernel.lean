@@ -6,6 +6,7 @@
 
 module
 
+import Common.FieldLaws
 public import Spec.Iop.Multilinear
 public import Mathlib.Tactic.Ring
 

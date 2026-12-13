@@ -6,7 +6,9 @@
 
 module
 
-public import Guest.Bridge.AlignTrack
+import Guest.Bridge.AlignTrack
+public import Guest.Bridge.RefTrace
+public import Guest.Bridge.AlignSpec
 
 /-!
 # The alignment's jumps and the tree track

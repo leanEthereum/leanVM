@@ -10,7 +10,8 @@
 //!   supported on `[offset, offset + 2^|low_point|)`, which may reach past the
 //!   committed lanes, as the OOD sample's does),
 //! - **ring-switched claims** ([`RingSwitchOpen`]): bit-MLE evaluation claims
-//!   on the packed sub-block `q_keccak = stack[offset .. offset + 2^qkeccak_vars]`,
+//!   on the packed sub-block `q_keccak = stack[offset .. offset + 2^qkeccak_vars]`, which
+//!   may also reach past the committed lanes,
 //!   reduced per claim by [`super::ring_switch::prove_prepare`] and the
 //!   deferred finish path to an inner-product
 //!   claim `<q_keccak, rs_eq_ind> = sumcheck_claim` against the transparent
@@ -150,7 +151,7 @@ pub fn open_batch_mixed_whir_stacked(
         "q_keccak offset must be 2^qkeccak_vars-aligned"
     );
     assert!(
-        ring.offset + qkeccak_len <= stack.len(),
+        ring.offset + qkeccak_len <= 1 << log_n,
         "q_keccak slice must fit inside the stack"
     );
     assert!(
@@ -165,7 +166,8 @@ pub fn open_batch_mixed_whir_stacked(
 
     // 1. Ring-switch reduction: prepare every claim's s_hat_v (the caller bound
     //    them upstream), then sample one shared linear map.
-    let qkeccak = &stack[ring.offset..ring.offset + qkeccak_len];
+    // The part of q_keccak the stack holds, zero past it.
+    let qkeccak = &stack[ring.offset.min(stack.len())..(ring.offset + qkeccak_len).min(stack.len())];
     let mut rs_states = Vec::with_capacity(ring.claims.len());
     for claim in &ring.claims {
         assert_eq!(

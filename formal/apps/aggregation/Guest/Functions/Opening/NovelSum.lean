@@ -9,6 +9,9 @@ module
 
 public import Guest.Functions.Opening.FoldAlg
 import Iop.ToMathlib.Finset
+public import Common.FieldLaws
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Ring
 
 /-!
 # `novel_eval` in closed form

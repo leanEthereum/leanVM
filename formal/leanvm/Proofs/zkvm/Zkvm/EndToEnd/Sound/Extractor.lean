@@ -35,6 +35,7 @@ The extracted runs of the compiled verifier are `Snark/Compiler/Bcs/Runs/Runs.le
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
+open Common
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Common.Parameters
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
