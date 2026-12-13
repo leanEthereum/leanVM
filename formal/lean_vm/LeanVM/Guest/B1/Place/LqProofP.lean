@@ -333,7 +333,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     (hff : fin = 1 → FnIs (finalFoldsName mu nhs hbits) (osParams 3) (Whir.ffBody (ffLoopK mu nhs hbits)) ∧
       FnIs (ffLoopK mu nhs hbits) (osParams 4) (Whir.ffLoopBody mu nhs hbits (ffLoopK mu nhs hbits)) ∧
       1 ≤ nhs ∧ hbits ≤ mu + 1)
-    (hbase : (lqOqS base folds leaf d cd).base = base) (hb01 : base ≤ 1)
+    (hbase : (lqOqS base folds leaf d cd).base = base)
     (hcd8 : cd ≤ 8) (hK : osKindOf (merkleCapName cd) = some (.cap cd))
     (hpw : digitsVal (osPowDigits q) 1 = q) (hq1 : 1 ≤ q) (hqL : q < ligPosCap) (hfin01 : fin ≤ 1) :
     LqAtEPE fs cert κ name q base folds leaf d cd mu nhs hbits fin Qn := by
@@ -350,7 +350,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hreg
   obtain ⟨N, hNdef⟩ : ∃ N, N = lqIters q base := ⟨_, rfl⟩
   obtain ⟨odd, hodddef⟩ : ∃ o, o = lqOdd q base := ⟨_, rfl⟩
-  have hcnt : oqCount odd s.base N = q := by rw [hbase, hNdef, hodddef]; exact oqCount_lq hb01 q
+  have hcnt : oqCount odd s.base N = q := by rw [hbase, hNdef, hodddef]; exact oqCount_lq q _
   have hoddle : odd ≤ s.base := by
     rw [hbase, hodddef, lqOdd]
     split
@@ -388,6 +388,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   have hgq1 : gw (q - 1) = gen ^ (q - 1) := Whir.gw_eq (by rw [hU]; omega)
   have hgq : gw q = gen ^ q := Whir.gw_eq (by rw [hU]; omega)
   have hgN : gw N = gen ^ N := Whir.gw_eq (by rw [hU]; omega)
+  have hodd1 : odd ≤ 1 := by rw [hodddef, lqOdd]; split <;> omega
   have hgodd : gw odd = gen ^ odd := Whir.gw_eq (by rw [hU]; omega)
   -- the callees
   set kv : Kid := ⟨vmcN, true, [CAP, FL], capsL, Returns [r0, r1]⟩ with hkv
@@ -708,11 +709,11 @@ theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → �
       LqAtEPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 Qn := by
   intro e he
-  obtain ⟨hoq, hbase, hb01, -, hcd8, hK, hpw, hq1, hqc', hfin01, hF⟩ := lqTable_facts e he
+  obtain ⟨hoq, hbase, -, hcd8, hK, hpw, hq1, hqc', hfin01, hF⟩ := lqTable_facts e he
   have hcm := osKindEntry_ok hK
   simp only [osKindEntryOk, decide_eq_true_eq] at hcm
   refine lq_placedEPE fs cert hκ (lqTable_ok e he) (hOQ _ (oq_mem_of_entry hoq)) (hqn e he) (hqc _ hcm)
-    (hqf e he) (fun hfin ↦ ?_) hbase hb01 hcd8 hK hpw hq1 hqc' hfin01
+    (hqf e he) (fun hfin ↦ ?_) hbase hcd8 hK hpw hq1 hqc' hfin01
   obtain ⟨hm, h1, h2⟩ := hF hfin
   exact ⟨(lq_ff_fn hm).1, (lq_ff_fn hm).2, h1, h2⟩
 

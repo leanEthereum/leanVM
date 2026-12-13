@@ -13,12 +13,11 @@ each opening's queries; `DecodeR.decoderBytes` writes the bytes) off its frame `
 `d` an argument (`Fast.vsPiOfA`, at the sites' cells): `verify_sub`'s words, the size and rate
 (their selectors' exponents), the stream (the cursor's length by `cursorLenR`), then each level's
 `level_queries` dispatch (`levelR`): its arguments and returns in `open_stacked`'s frame, its
-callee's words (its iterations' counts, capped by the level's queries), the `opening_queries` call's
-frame, its first position's function's and its loop's (`oqItersR`), each opened position's record
-and path (`queryR`), its row (a level-0 row in the frame of its row's call, `l0RowR`, at the arm
-of its zero lanes; a deeper one in the loop's frame, `rowOfWords`), then one opening a sampled
-query: the opened position equal to the query's, with the cap's siblings off the memory
-(`openingsR`).
+callee's words, the `opening_queries` call's frame, its first path's function's and its loop's
+(`oqItersR`), as many paths as the level's queries, each path's record (`queryR`), its row (a
+level-0 row in the frame of its row's call, `l0RowR`, at the arm of its zero lanes; a deeper one in
+the loop's frame, `rowOfWords`), then one opening a sampled query: the first path at the query's
+position, with the cap's siblings off the memory (`openingsR`).
 
 The dispatches are the table's (`osCallsTab`); `osCalls_fns`: their callees are functions' indices,
 so the frame map reads them at their own cells. **`vsPiR_eq`**: the reader is `Fast.vsPiOfN` of
@@ -45,7 +44,7 @@ row's call's frame `fr`. -/
 def l0RowR (d : Dict) (L : MemoryImage κ) (fr : Option K) (z : ℕ) (rowC : List ℕ) : List K :=
   List.replicate z 0 ++ (fwList d L fr rowC).map (·.limb 0)
 
-/-- **An opened position's witness** (`oqQuery1W`): the position its record at `query` holds, its
+/-- **A path's witness** (`oqQuery1W`): the position its record at `query` holds, its
 row `row`, its path at the cells `sibC` of its frame `fo`. -/
 def queryR (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E) (row : List K)
     (sibC : List ℕ) : QW :=
@@ -56,7 +55,7 @@ def queryR (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E
 /-- The cells of a site's `n` keys from `k`. -/
 def siteRun (a : Array ℕ) (k n : ℕ) : List ℕ := (List.range n).map fun j ↦ siteAt a (k + j)
 
-/-- **The first position of level 0** off its function's frame `ff` (`oqFirstA`): its zero lanes,
+/-- **The first path of level 0** off its function's frame `ff` (`oqFirstA`): its zero lanes,
 the frame of its row's call, its record. -/
 def oqOddR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (s : Oq) (sh : ℕ) (ff : Option K) : QW :=
   let w := (fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray
@@ -106,12 +105,12 @@ def capSibsR (d : Dict) (L : MemoryImage κ) (cap : E) (D p : ℕ) : ℕ → ℕ
       (wordR d L (cap.limb 0 * addressOfIndex (2 * capSib D p j + 1))) ::
       capSibsR d L cap D p n (j + 1)
 
-/-- An opened position's opening, the cap's siblings off the memory (`toOpening`). -/
+/-- A path's opening, the cap's siblings off the memory (`toOpening`). -/
 def openingR (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (w : QW) : Opening :=
   ⟨w.1, w.2.1, w.2.2 ++ capSibsR d L cap cd (w.1 / 2 ^ (depth - cd)) cd 0⟩
 
 /-- **The sampled queries' openings** from query `j` on, `n` of them (`levelOsOf`): each's
-position off its cell at `qs·g^j`, the opened position of `ws` equal to it. -/
+position off its cell at `qs·g^j`, the first path of `ws` at it. -/
 def openingsR (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (ws : List QW) (qs : E) :
     ℕ → ℕ → List Opening
   | 0, _ => []
@@ -120,7 +119,7 @@ def openingsR (d : Dict) (L : MemoryImage κ) (cap : E) (cd depth : ℕ) (ws : L
         (osOpenedAt ws (kToNat ((wordR d L (qs.limb 0 * addressOfIndex j)).limb 0))) ::
       openingsR d L cap cd depth ws qs n (j + 1)
 
-/-- **A level's opened positions** (`oqsOfA`) off `opening_queries`' frame `fq`: the first
+/-- **A level's paths** (`oqsOfA`) off `opening_queries`' frame `fq`: the first
 position's off its function's frame when `odd = 1`, then the loop's `N` iterations'. -/
 def openedR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : OsCall) (fq : Option K)
     (odd N : ℕ) : List QW :=
@@ -137,12 +136,11 @@ def levelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fr : Option K)
   let A := (fwList d L fr (siteRun T.osCallWords (q * 9) 6)).toArray
   let vq := frR d c.lq A.toList (fwList d L fr (siteRun T.osCallWords (q * 9 + 6) 3))
   let lw := (fwList d L vq (siteRun T.lqWords (q * 6) 6)).toArray
-  let odd := min (logGTR d (lw.getD 3 0) 128) c.base
   let fq := frR d c.fn [lw.getD 0 0, lw.getD 1 0, A.getD 1 0, A.getD 3 0, A.getD 5 0,
     lw.getD 2 0, lw.getD 3 0, lw.getD 4 0, A.getD 4 0] []
   openingsR d L (lw.getD 5 0) c.cd c.depth
-    (openedR T d L c fq odd
-      (min (logGTR d (lw.getD 2 0) 128) ((c.queries - odd) / (1 + c.base))))
+    (openedR T d L c fq (if c.base = 1 then c.queries % 2 else 0)
+      (if c.base = 1 then c.queries / 2 else c.queries))
     (A.getD 3 0) c.queries 0
 
 /-- The levels' openings, dispatches `ci, ci + 1, …` of entry `j`. -/
@@ -174,7 +172,7 @@ theorem osCalls_fns : (osCallsTab.flatten.all fun c ↦
     isFunctionIndex c.lq && isFunctionIndex c.fn && isFunctionIndex c.loop) = true := by
   decide +kernel
 
-/-- **A dispatch's first position's function is a function's index.** -/
+/-- **A dispatch's first path's function is a function's index.** -/
 theorem osCalls_firstFn : (osCallsTab.flatten.all fun c ↦ isFunctionIndex c.first) = true := by
   decide +kernel
 
@@ -198,7 +196,6 @@ structure CallOk (c : OsCall) : Prop where
   canonFn : canonIndex c.fn = c.fn
   canonLoop : canonIndex c.loop = c.loop
   base : c.base = (oqS c.sh).base
-  baseLe : c.base ≤ 1
   first : c.first = (oqRep c.sh).first
   canonFirst : canonIndex c.first = c.first
 
@@ -212,18 +209,18 @@ theorem callOk {c : OsCall} (hc : c ∈ osCallsTab.flatten) : CallOk c := by
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h3
   have h4 := List.all_eq_true.mp osCalls_first c hc
   have h5 := List.all_eq_true.mp osCalls_firstFn c hc
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h4
+  simp only [Bool.and_eq_true, beq_iff_eq] at h4
   exact ⟨ha, hr, hs, hf, hl, h3.1, h3.2, canon_of_isFunctionIndex h2.1,
-    canon_of_isFunctionIndex h2.2.1, canon_of_isFunctionIndex h2.2.2, h4.1.1, h4.1.2, h4.2,
+    canon_of_isFunctionIndex h2.2.1, canon_of_isFunctionIndex h2.2.2, h4.1, h4.2,
     canon_of_isFunctionIndex h5⟩
 
-/-! ## An opened position -/
+/-! ## A path -/
 
 theorem siteRun_map {a : Array ℕ} {k n : ℕ} {f : ℕ → ℕ} (h : ∀ j < n, siteAt a (k + j) = f j) :
     siteRun a k n = (List.range n).map f :=
   List.map_congr_left fun j hj ↦ h j (List.mem_range.1 hj)
 
-/-- **An opened position's witness off the sites is `oqQuery1W`'s**, its path at the function
+/-- **A path's witness off the sites is `oqQuery1W`'s**, its path at the function
 `f`'s cells. -/
 theorem queryR_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
     {f : ℕ} (hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf f v)) (s : Oq) (query : E)
@@ -264,7 +261,7 @@ theorem rowOfWords_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
   rw [fwList_map, List.flatMap_map]
   simp only [← hσ]
 
-/-! ## The first position -/
+/-! ## The first path -/
 
 theorem l0Row_run (z : ℕ) :
     siteRun cellTabs.l0Row (z * 64) (64 - z) =
@@ -276,7 +273,7 @@ theorem l0Rows_run (z : ℕ) {q : ℕ} (hq : q < 2) :
       (List.range (l0N z)).map fun j ↦ cellOf (level0RowsFns.getD z 1) (l0Base z q + j) :=
   siteRun_map fun _ hj ↦ l0Rows_at (by omega) hq (by omega)
 
-/-- **The first position off the sites is `oqFirstA`'s**, its function's frame read at the
+/-- **The first path off the sites is `oqFirstA`'s**, its function's frame read at the
 callee's cells. -/
 theorem oqOddR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall} (hc : CallOk c)
     (args rets : List E) :
@@ -425,7 +422,7 @@ theorem osCalls_le {j : ℕ} : (osCallsTab.getD j []).length ≤ osMaxCalls := b
   · rw [List.getD_eq_default _ _ (by omega)]
     exact Nat.zero_le _
 
-/-- **`opening_queries`' opened positions off the sites are `oqsOfA`'s**, its frame read at the
+/-- **`opening_queries`' paths off the sites are `oqsOfA`'s**, its frame read at the
 callee's cells. -/
 theorem openedR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall} (hc : CallOk c)
     (args rets : List E) (odd N : ℕ) :
@@ -501,12 +498,11 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
       ((fwList d L vq (siteRun cellTabs.lqWords ((j * osMaxCalls + ci) * 6) 6)).toArray).getD t 0 =
       Vq (.n (lqVals.getD t 0)) := fun t ht ↦ by
     rw [siteRun, fwList_map, getD_toArray_map_range _ _ ht, lqWords_at hj hM ht, hVq]
-  unfold levelR levelOsA levelOsF levelOsQ levelOsAt levelOsOf lqOddA lqItersA OsCall.shape
+  unfold levelR levelOsA levelOsF levelOsQ levelOsAt levelOsOf OsCall.shape
   dsimp only
   rw [hargs, hrets, hvq, hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hlw 3 (by omega),
     hlw 4 (by omega), hlw 5 (by omega), hVq']
-  simp only [List.getD_toArray, lqVals, List.getD_cons_zero, List.getD_cons_succ,
-    hl.logGTR_eq (b := 128) (by omega)]
+  simp only [List.getD_toArray, lqVals, List.getD_cons_zero, List.getD_cons_succ]
   rw [openedR_eq d hl L hc, openingsR_eq, ← List.range_eq_range']
   rfl
 

@@ -5,7 +5,8 @@
   shape pops: per child, its counts (`child_meta`), its two claim lists' digests', its deferred
   claim (`child_defer`) and DA digest (`child_da`) as the memory holds them. Then the loop on
   route R: `MainGoalsRR.l5` from its callees' trees on the memory (`mainGoalL5TBR`), each child's
-  claim lists popping their entries; and `MainSegs.kids`.
+  claim lists popping their entries; and `MainSegs.kids`. The children's proofs' loop (`main_loop5`)
+  pops no entry but its `verify_sub` calls' (`l6From_popsS`).
 -/
 
 module
@@ -395,7 +396,7 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} {px
   | zero => intro _ _ _ _ _ h; exact h.elim
   | succ m ih =>
   intro c t rets hcm hv hL
-  obtain ⟨σ, bufs, ks, rfl, h18, h19, hcl, hK⟩ := hL
+  obtain ⟨σ, bufs, ks, rfl, h18, h19, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
   rw [find_l5] at hf0
   obtain rfl := Option.some.inj hf0
@@ -407,7 +408,7 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} {px
     exact Main.walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
   rw [hw'] at hw
   cases hw
-  rw [hcl] at hkv
+  rw [l5_calls σ] at hkv
   -- the valuation
   have hpar : ((List.range 14).map V.n).map σ = gen ^ c :: rest := by rw [← l5_params]; exact hp0
   have pr : ∀ i (hi : i < 14), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
@@ -491,16 +492,16 @@ theorem L5From.mono {ex es : ℕ → ℕ} {Pxs Pss Qxs Qss : ℕ → Tree → Pr
     (hx : ∀ c t, Pxs c t → Qxs c t) (hs : ∀ c t, Pss c t → Qss c t) :
     ∀ m c (t : Tree), L5From ex es Pxs Pss m c t → L5From ex es Qxs Qss m c t
   | 0, _, _, h => h.elim
-  | m + 1, c, _, ⟨σ, bufs, ks, e, h18, h19, hcl, hK⟩ =>
-    ⟨σ, bufs, ks, e, h18, h19, hcl, kidsT_imp hK (.cons (hx c) (.cons (hs c) (.cons (fun _ h => h)
+  | m + 1, c, _, ⟨σ, bufs, ks, e, h18, h19, hK⟩ =>
+    ⟨σ, bufs, ks, e, h18, h19, kidsT_imp hK (.cons (hx c) (.cons (hs c) (.cons (fun _ h => h)
       (.cons (L5From.mono hx hs m (c + 1)) .nil))))⟩
 
 /-- **`L6From`, the callees' predicates weakened.** -/
 theorem L6From.mono {Pvs Qvs : ℕ → Tree → Prop} (hv : ∀ c t, Pvs c t → Qvs c t) :
     ∀ m c (t : Tree), L6From Pvs m c t → L6From Qvs m c t
   | 0, _, _, h => h.elim
-  | m + 1, c, _, ⟨σ, bufs, ks, e, hcl, hK⟩ =>
-    ⟨σ, bufs, ks, e, hcl, kidsT_imp hK (.cons (hv c) (.cons (L6From.mono hv m (c + 1)) .nil))⟩
+  | m + 1, c, _, ⟨σ, bufs, ks, e, hK⟩ =>
+    ⟨σ, bufs, ks, e, kidsT_imp hK (.cons (hv c) (.cons (L6From.mono hv m (c + 1)) .nil))⟩
 
 end
 
@@ -583,7 +584,7 @@ theorem l6_chk : l6Pre.all Digest.Stmt.flat = true ∧
       (.n (val% «main_loop5» "#0[1]"))) = true := by
   decide +kernel
 
-
+/-- `main_loop5`'s body pops no entry. -/
 theorem l6_popS : (l6Pre ++ [l6Tail]).filterMap Stmt.popS = [none, none] := by decide +kernel
 
 /-- **A valid tree of `L6From` pops the children's `verify_sub` entries in order**, `verify_sub`'s trees popping
@@ -598,7 +599,7 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
   | zero => intro _ _ _ _ _ h; exact h.elim
   | succ m ih =>
   intro c t rets hcm hv hL
-  obtain ⟨σ, bufs, ks, rfl, hcl, hK⟩ := hL
+  obtain ⟨σ, bufs, ks, rfl, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
   rw [find_l6] at hf0
   obtain rfl := Option.some.inj hf0
@@ -608,7 +609,7 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
   have hw' : walk σ (coreProgram.getD idx% «main_loop5» default).body = .ret (l6Evs σ) [] := l6_walk σ
   rw [hw'] at hw
   cases hw
-  rw [hcl] at hkv
+  rw [l6_calls σ] at hkv
   -- the valuation
   have hpar : ((List.range 7).map V.n).map σ = gen ^ c :: rest := by rw [← l6_params]; exact hp0
   have pr : ∀ i (hi : i < 7), σ (.n i) = (gen ^ c :: rest).getD i 0 := by

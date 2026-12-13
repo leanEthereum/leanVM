@@ -222,8 +222,7 @@ theorem oqQ_step (hr : r.Ok) :
     obtain ⟨hrec, hst⟩ := lqQ_all hr I hI e.1 σI bufsI kidsI hIt e he rfl
     have hwin := lqW_all hr I hI e.1 σI bufsI kidsI hIt e he rfl
     obtain ⟨hq1, hq11⟩ := Whir.lq_queries he
-    obtain ⟨-, -, -, -, hcd8, -⟩ := lqTable_facts e he
-    obtain ⟨-, hcd2, -, -⟩ := Whir.lq_shape e he
+    obtain ⟨-, -, hcd2, hcd8, -⟩ := lqTable_facts e he
     obtain ⟨fn', hfn', -, hbody⟩ := Whir.lqTable_ok e he
     obtain rfl : fnI = fn' := Option.some.inj (hfI.symm.trans hfn')
     -- the call's site
@@ -234,14 +233,8 @@ theorem oqQ_step (hr : r.Ok) :
     obtain ⟨hname', hargs⟩ := hsites
     have hpd' := lq_oq_shape e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
-    have hlast : σI (.n Whir.lqLast) = gen ^ (e.2.1 - 1) := by
-      have hA := hbI
-      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hA
-      have h := hA.1 _ (by
-        rw [CoreMode.Own.level_queries.lqBodyA_split]
-        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _))
-      rw [Whir.stmtOk_atom, Whir.holds_const] at h
-      rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
+    have hlast : σI (.n Whir.lqLast) = gen ^ (e.2.1 - 1) :=
+      (Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)).2.2
     -- the callee's parameters
     obtain rfl : fn = fm := Option.some.inj (hfn.symm.trans hfm)
     rw [hpm, hargs] at hpar

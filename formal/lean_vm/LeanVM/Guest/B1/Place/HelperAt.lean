@@ -60,11 +60,6 @@ def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
 
-theorem CompleteAtO.toD {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    (h : CompleteAtO fs cert k f Lin args Out none) : CompleteAtD fs cert k f Lin args Out := fun fp ↦
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, _, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩
-
 theorem CompleteAtO.toB {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ}
     (h : CompleteAtO fs cert k f Lin args Out (some B)) : CompleteAtB fs cert k f Lin args Out B :=
   fun fp ↦

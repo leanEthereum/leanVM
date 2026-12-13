@@ -68,7 +68,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree
   | zero => intro _ _ _ _ _ h; exact h.elim
   | succ m ih =>
     intro c t args rets hv hL
-    obtain ⟨σ, bufs, ks, rfl, -, -, hcl, hK⟩ := hL
+    obtain ⟨σ, bufs, ks, rfl, -, -, hK⟩ := hL
     have hv' := hv
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [find_l5] at hf'
@@ -78,7 +78,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree
       exact Main.walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
     rw [hw'] at hw
     cases hw
-    rw [hcl] at hkv
+    rw [l5_calls σ] at hkv
     refine Tree.every_node.mpr ⟨exactAt_of_body find_l5 l5_pinned hv rd, everyKids_of_kidsT hkv
       (by simp [l5CallList, l5Ts, l5Ts3]) hK fun cl T hm _ t hn htv hT => ?_⟩
     simp only [l5CallList, l5Ts, l5Ts3, List.cons_append, List.nil_append, List.zip_cons_cons, List.zip_nil_right,
@@ -99,7 +99,7 @@ theorem l6From_every {rd : Reader} {Pvs : ℕ → Tree → Prop}
   | zero => intro _ _ _ _ _ h; exact h.elim
   | succ m ih =>
     intro c t args rets hv hL
-    obtain ⟨σ, bufs, ks, rfl, hcl, hK⟩ := hL
+    obtain ⟨σ, bufs, ks, rfl, hK⟩ := hL
     have hv' := hv
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [find_l6] at hf'
@@ -107,7 +107,7 @@ theorem l6From_every {rd : Reader} {Pvs : ℕ → Tree → Prop}
     have hw' : walk σ (coreProgram.getD idx% «main_loop5» default).body = .ret (l6Evs σ) [] := l6_walk σ
     rw [hw'] at hw
     cases hw
-    rw [hcl] at hkv
+    rw [l6_calls σ] at hkv
     refine Tree.every_node.mpr ⟨exactAt_of_body find_l6 l6_pinned hv rd, everyKids_of_kidsT hkv
       (by simp [l6CallList, l6Ts]) hK fun cl T hm _ t hn htv hT => ?_⟩
     simp only [l6CallList, l6Ts, List.zip_cons_cons, List.zip_nil_right, List.mem_cons, Prod.mk.injEq,

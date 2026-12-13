@@ -21,7 +21,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
 `main`'s body has no computed hint (`main_pinned`), `exponent_tables` is exact for free.
 
-`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop3`, the children's loop) and of `main_loop2`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
+`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop3`), of the children's two loops' (`main_loop4`, exact for free, and `main_loop5`, exact where its `verify_sub` trees are: `L5E`) and of `main_loop2`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
 (`main_loop0`, `main_loop1`, `statement_digest` for free).
 -/
 

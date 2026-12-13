@@ -19,8 +19,7 @@ import Mathlib.Tactic.Ring
 # `main` on an honest run, its callees discharged
 
 `log2_of_length`: a bytecode of `2^23` words has log `23`. `freshShaped_of`: the children's fresh
-claims have `23` coordinates. `VerifySubGoals`: each child's `verify_sub` call complete at the words
-`main`'s children's loop passes it.
+claims have `23` coordinates.
 -/
 
 /-!
@@ -272,16 +271,6 @@ theorem log2_of_length (hbl : bytecode.length = 2 ^ 23) : Nat.log2 bytecode.leng
 /-- **The children's fresh claims have `23` coordinates** (`kid_shapes`). -/
 theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) :
     FreshShaped w := fun c hc => (kid_shapes hbl hr c hc).1
-
-/-- **Each child's `verify_sub` on the honest run**, at the words `main`'s children's proofs' loop
-passes it (B1-d's `verify_sub` completeness, per honest child). -/
-def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
-    (s : NodeStatement) (w : NodeWitness) : Prop :=
-  ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp iv s w)
-    [(digestHalves (statementDigest iv w.children[c].statement)).1,
-      (digestHalves (statementDigest iv w.children[c].statement)).2,
-      (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
-      (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns [])
 
 end
 end LeanVM.Guest.B1.Main

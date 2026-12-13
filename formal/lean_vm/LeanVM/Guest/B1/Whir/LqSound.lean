@@ -17,7 +17,8 @@ import Mathlib.Tactic.NormNum
 /-!
 # `level_queries`, unfolded
 
-`lq_unfold`: under a call relation `C` unfolding at the frame map `V`, a call of a
+`lq_consts`: where a specialization's body holds, the counts and the last query's word it hands `opening_queries`,
+constants of the body. `lq_unfold`: under a call relation `C` unfolding at the frame map `V`, a call of a
 specialization whose body is `lqBody q base folds leaf d cd mu nhs hbits fin` on
 `[lam, coefs, hs, queries, zeros, tabs]`, its valuation `σ = V name args rets`: the cap and its
 flags (cells `lqCap`, `9`) checked to the root `[σ lqRoot, σ (lqRoot + 1)]`
@@ -40,6 +41,29 @@ theorem lqBodyA_flat (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqBodyA q base folds leaf d cd mu nhs hbits fin).all Stmt.flat = true := by
   by_cases hfin : fin = 1 <;>
     simp [lqBodyA, lqCalls, hfin, osHeap, Stmt.flat, osPowSteps_flat]
+
+/-- **The words `level_queries` hands `opening_queries`**: where its body holds at `σ`, the count of iterations, the
+odd count and the last query's word, constants of the body. -/
+theorem lq_consts {C : CallRel} {rd : Reader} {σ : Val} {q base folds leaf d cd mu nhs hbits fin : ℕ}
+    {rets : List E} (hq : q < u128Bound)
+    (hb : Stmt.HoldsList C rd σ (lqBody q base folds leaf d cd mu nhs hbits fin) False (· = rets)) :
+    σ (.n lqItersG) = gen ^ lqIters q base ∧ σ (.n lqOddG) = gen ^ lqOdd q base ∧
+      σ (.n lqLast) = gen ^ (q - 1) := by
+  rw [lqBody, holdsList_flat_ret _ (lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hb
+  have hc : ∀ k e, osCst k e ∈ lqBodyA q base folds leaf d cd mu nhs hbits fin → σ (.n k) = e :=
+    fun k e he ↦ by
+      have h := hb.1 _ he
+      rwa [osCst, stmtOk_atom, holds_const] at h
+  have hit : lqIters q base < u128Bound :=
+    lt_of_le_of_lt (by unfold lqIters; split_ifs <;> omega) hq
+  have hod : lqOdd q base < u128Bound :=
+    lt_of_le_of_lt (by unfold lqOdd; split_ifs <;> omega) (by decide : 2 < u128Bound)
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hc lqItersG (gw (lqIters q base)) (by simp [lqBodyA, lqCalls]),
+      gw_eq hit]
+  · rw [hc lqOddG (gw (lqOdd q base)) (by simp [lqBodyA, lqCalls]), gw_eq hod]
+  · rw [hc lqLast (gw (q - 1)) (by simp [lqBodyA, lqCalls]),
+      gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) hq)]
 
 /-- **`level_queries`, unfolded at `V`.** -/
 theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name : FnId}
@@ -72,13 +96,9 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
     intro i hi
     rw [← hp]
     simp [osParams, List.getD_eq_getElem?_getD, hi]
-  have hq' : q - 1 < u128Bound := lt_of_le_of_lt (Nat.sub_le _ _) hq1
+  have hcs := lq_consts hq1 (by rw [← hb]; exact hh)
   have hc2 : 2 ^ cd < u128Bound :=
     lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (Nat.le_succ cd)) hc1
-  have hit : lqIters q base < u128Bound :=
-    lt_of_le_of_lt (by unfold lqIters; split_ifs <;> omega) hq1
-  have hod : lqOdd q base < u128Bound := lt_of_le_of_lt (by unfold lqOdd; split_ifs <;> omega)
-    (by decide : 2 < u128Bound)
   rw [hb, lqBody, holdsList_flat_ret _ (lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hh
   obtain ⟨hok, hret⟩ := hh
   simp only [lqBodyA, allOk_append] at hok
@@ -88,10 +108,10 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_copy, osCp] at hcp hk
   simp only [lqCalls, allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom,
     holds_const, holds_mul, osCst, osMul, List.map_cons, List.map_nil] at hcalls
-  obtain ⟨⟨hvm, c12, m13, c14, m15, c16, c17, c18, hoq⟩, hfin⟩ := hcalls
+  obtain ⟨⟨hvm, c12, m13, c14, m15, -, -, -, hoq⟩, hfin⟩ := hcalls
   rw [ha 1 (by decide), ha 3 (by decide), ha 5 (by decide), ha 4 (by decide)] at hoq
-  refine ⟨ha, hvm, by rw [m13, c12, gw_eq hc1], by rw [m15, c14, gw_eq hc2], by rw [c16, gw_eq hit],
-    by rw [c17, gw_eq hod], by rw [c18, gw_eq hq'], hoq, fun h1 ↦ ?_, ?_⟩
+  refine ⟨ha, hvm, by rw [m13, c12, gw_eq hc1], by rw [m15, c14, gw_eq hc2], hcs.1, hcs.2.1, hcs.2.2, hoq,
+    fun h1 ↦ ?_, ?_⟩
   · simp only [h1, ↓reduceIte, allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom,
       holds_const, List.map_cons, List.map_nil] at hfin
     obtain ⟨c3, hff⟩ := hfin

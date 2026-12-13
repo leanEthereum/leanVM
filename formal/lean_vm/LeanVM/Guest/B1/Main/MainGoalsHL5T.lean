@@ -73,19 +73,18 @@ claim lists' digests', `Tt` on the tail call's, none on the statement digest's. 
 def l5Ts (Px Ps Tt : Tree → Prop) : List (Tree → Prop) := l5Ts3 Px Ps ++ [Tt]
 
 /-- **A `main_loop4` node for child `k`**: at a valuation `σ` holding `k`'s hinted counts
-(`child_meta`'s `g^ex`, `g^es`), its walk's calls `l5CallList σ`, its children
-satisfying `KidsT (l5CallList σ) (l5Ts Px Ps Tt)`. -/
+(`child_meta`'s `g^ex`, `g^es`), its children satisfying `KidsT (l5CallList σ) (l5Ts Px Ps Tt)` (its walk's
+calls, `l5_calls`). -/
 def L5Node (k : KidH) (Px Ps Tt : Tree → Prop) (t : Tree) : Prop :=
   ∃ σ bufs ks, t = .node fn_idx% «main_loop4» σ bufs ks ∧ σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ k.ex ∧
-    σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ k.es ∧ calls (l5Evs σ) = l5CallList σ ∧ KidsT (l5CallList σ) (l5Ts Px Ps Tt) ks
+    σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ k.es ∧ KidsT (l5CallList σ) (l5Ts Px Ps Tt) ks
 
 /-- **The `m` iterations from child `c`**: each a `main_loop4` node at a valuation holding its
-child's hinted counts (`ex c`, `es c`), its walk's calls `l5CallList σ`, its claim lists'
-calls' trees satisfying `Pxs c`, `Pss c` and its tail call's the next iteration's. -/
+child's hinted counts (`ex c`, `es c`), its claim lists' calls' trees satisfying `Pxs c`, `Pss c` and its tail call's the next iteration's. -/
 def L5From (ex es : ℕ → ℕ) (Pxs Pss : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
   | 0, _, _ => False
   | m + 1, c, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop4» σ bufs ks ∧ σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ ex c ∧
-      σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es c ∧ calls (l5Evs σ) = l5CallList σ ∧
+      σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es c ∧
       KidsT (l5CallList σ) (l5Ts (Pxs c) (Pss c) (L5From ex es Pxs Pss m (c + 1))) ks
 
 /-- **The honest children's statements' loop's trees**: iteration `c < nc` is a `main_loop4` node whose

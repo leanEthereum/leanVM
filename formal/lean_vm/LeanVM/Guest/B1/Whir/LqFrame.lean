@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.LqFrame
 
-  A frame map naming a valuation, and the shapes of `level_queries`' specializations.
+  A frame map naming a valuation, and the queries of `level_queries`' specializations.
 -/
 
 module
@@ -10,16 +10,14 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Whir.HelperAll
-public import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Place.LqProof
 
 /-!
-# A frame map at a valuation, `level_queries`' shapes
+# A frame map at a valuation, `level_queries`' queries
 
 * `frameMap_at`: where a function's body holds at `σ` on a call's words, its calls of `P.Rel` unfold at a frame map
   naming `σ` for that call;
-* `lq_shape`, `lq_queries`: an entry of `lqTable`: its `opening_queries`' path depth, the cap's, the tree's, its
-  queries' bounds.
+* `lq_queries`: an entry of `lqTable`'s queries' bounds.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -54,17 +52,10 @@ theorem frameMap_at {P : Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P.fin
     obtain ⟨fn', hf', hp', hb'⟩ := (hex g a r h).choose_spec
     exact ⟨fn', hf', hp', hb'⟩
 
-/-- An entry of `lqTable`: its `opening_queries`' path depth, the cap's, the tree's and its queries' bounds. -/
-theorem lq_shape : ∀ e ∈ lqTable,
-    (oqShapeK (oqKey e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1))).pd + e.2.2.2.2.2.2.1 =
-        e.2.2.2.2.2.1 ∧
-      2 ≤ e.2.2.2.2.2.2.1 ∧ e.2.2.2.2.2.1 ≤ 64 ∧ e.2.1 ≤ 2 ^ 11 := by
-  decide +kernel
-
 /-- An entry's queries: at least one, at most `2^11`. -/
 theorem lq_queries {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     1 ≤ e.2.1 ∧ e.2.1 ≤ 2 ^ 11 :=
-  ⟨(lqTable_facts e he).2.2.2.2.2.2.2.1, (lq_shape e he).2.2.2⟩
+  ⟨(lqTable_facts e he).2.2.2.2.2.2.1, ((lqTable_facts e he).2.2.2.2.2.2.2.1).le.trans (by decide)⟩
 
 end
 end LeanVM.Guest.B1.Whir

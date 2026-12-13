@@ -1568,7 +1568,7 @@ def open_query(queries, n_last, mark):
 
 @inline
 def opening_query(cap, flags, coefs, queries, link, mark, tabs, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
-    # One opened position: the hinted row hashed up its Merkle path, tied to the path whose run is
+    # One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is
     # at link[0], and folded at the position's point x round by round as the prover folded the
     # lanes, into the query's fold cell. A row is one hinted word a lane: a K lane at level 0, whose
     # leaf image lists the lanes from the top down, an E word deeper, which is already the leaf's
@@ -1807,14 +1807,14 @@ def level_queries(lam, coefs, hs, queries, zeros, tabs, n_queries: Const, base: 
     flags = HeapBuf(GEN ** (2 ** (cap_depth + 1)))
     hint_witness(flags[0:2 ** (cap_depth + 1)], "merkle_cap_active")
     root_0, root_1 = verify_merkle_cap(cap, flags, cap_depth)
-    # A cap leaf's cells and flag, offset past the levels above it. At level 0, two queries an
-    # iteration, g when one more leads.
+    # At level 0, two queries an iteration, g when one more leads.
     if const(base == 1):
         n_iters_g = GEN ** (n_queries // 2)
         odd_g = GEN ** (n_queries % 2)
     else:
         n_iters_g = GEN ** n_queries
         odd_g = 1
+    # A cap leaf's cells and flag, offset past the levels above it.
     opening_queries(cap * GEN ** (2 ** (cap_depth + 1)), flags * GEN ** (2 ** cap_depth), coefs, queries, tabs, n_iters_g, odd_g, GEN ** (n_queries - 1), zeros, base, folds, leaf_cells, depth - cap_depth)
     if const(final == 1):
         final_folds(queries, hs, GEN ** n_queries, mu, n_hs, hs_bits)

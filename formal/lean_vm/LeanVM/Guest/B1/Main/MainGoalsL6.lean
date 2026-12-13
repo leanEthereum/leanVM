@@ -20,6 +20,7 @@ import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Main.RawAt
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -127,16 +128,16 @@ theorem l6_calls (σ : Val) : calls (l6Evs σ) = l6CallList σ := by
 /-- The predicates on `main_loop5`'s calls' trees: `Pv` on `verify_sub`'s, `Tt` on the tail call's. -/
 def l6Ts (Pv Tt : Tree → Prop) : List (Tree → Prop) := [Pv, Tt]
 
-/-- **A `main_loop5` node**: its walk's calls `l6CallList σ`, its children satisfying `l6Ts Pv Tt`. -/
+/-- **A `main_loop5` node**: its children satisfying `l6Ts Pv Tt` on its walk's calls (`l6_calls`). -/
 def L6Node (Pv Tt : Tree → Prop) (t : Tree) : Prop :=
-  ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧ calls (l6Evs σ) = l6CallList σ ∧
+  ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧
     KidsT (l6CallList σ) (l6Ts Pv Tt) ks
 
 /-- **The `m` iterations from child `c`**: each a `main_loop5` node, `verify_sub`'s tree satisfying `Pvs c` and its
 tail call's the next iteration's. -/
 def L6From (Pvs : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
   | 0, _, _ => False
-  | m + 1, c, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧ calls (l6Evs σ) = l6CallList σ ∧
+  | m + 1, c, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧
       KidsT (l6CallList σ) (l6Ts (Pvs c) (L6From Pvs m (c + 1))) ks
 
 /-! ## The honest values -/
@@ -262,17 +263,10 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ l6Pre_straight
   have hal : allocs σ ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) = [] := by
     rw [hpa, show (l6Pre ++ [l6Tail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl
-  have hguard : σ (.n (val% «main_loop5» "s3#2")) = gen ^ (c + 1) + gen ^ nk := by
-    show gen ^ c * word 2 0 + gen ^ nk = _
-    rw [word_gen, pow_succ]
   have hnext : σ (.n (val% «main_loop5» "s3#4")) = gen ^ (c + 1) := by
     show gen ^ c * word 2 0 = _
     rw [word_gen, pow_succ]
-  have h59 : decide (σ (.n (val% «main_loop5» "s3#2")) ≠ 0) = decide (c + 1 ≠ nk) := by
-    rw [hguard]
-    refine decide_eq_decide.mpr ⟨fun h he => h (by rw [he]; exact e_add_eq_zero_iff.mpr rfl),
-      fun h he => h ?_⟩
-    exact Digest.gen_pow_inj' (by omega) (by omega) (e_add_eq_zero_iff.mp he)
+  have h59 : decide (σ (.n (val% «main_loop5» "s3#2")) ≠ 0) = decide (c + 1 ≠ nk) := guard_taken hnk hc
   have hcalls : calls ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) =
       [⟨fn_idx% «verify_sub», [.n (val% «main_loop5» "s1#1"), .n (val% «main_loop5» "s1#3"),
         .n (val% «main_loop5» "iv_0"), .n (val% «main_loop5» "iv_1"), .n (val% «main_loop5» "g_squares"),
@@ -306,7 +300,7 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
     rfl ?_ (fun i hi => Or.inl hi) ?_ (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
   · rw [hal, List.sum_nil, Nat.zero_add] at h
     obtain ⟨t, ht, ks', rfl, hk'⟩ := h
-    refine ⟨_, ht, σ, _, ks', rfl, l6_calls σ, ?_⟩
+    refine ⟨_, ht, σ, _, ks', rfl, ?_⟩
     rw [← l6_calls σ]
     exact hk'
   · rw [hal]
@@ -347,27 +341,11 @@ theorem l6_completeAtTBR {Bv : ℕ → ℕ} {Lin : Layout} {Pi nk : ℕ} {s0 s1 
       [(p c).1, (p c).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)) :
     ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» Lin [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh]
       (Returns []) (fun rd => L6From (Pvs rd) (nk - c) c)
-      (loopChainB fs fn_idx% «main_loop5» Bv (nk - c - 1) c) := by
-  have key : ∀ t c, c + 1 + t = nk → CompleteAtLR fs cert 23 fn_idx% «main_loop5» Lin
-      [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh] (Returns []) (fun rd => L6From (Pvs rd) (t + 1) c)
-      (· ≤ loopChainB fs fn_idx% «main_loop5» Bv t c) := by
-    intro t
-    induction t with
-    | zero =>
-      intro c hc
-      refine (l6_stepAtTBR fs cert (Bt := 0) (Tt := fun _ _ => False) hnk (by omega) (hmem c (by omega))
-        (hreg c (by omega)) (fun h => absurd h (by omega)) (hVT c (by omega))).mono
-        (fun x hx => le_of_le_of_eq hx ?_) fun _ _ ht => ht
-      simp only [loopChainB, show ¬ c + 1 < nk by omega, ↓reduceIte]
-    | succ t ih =>
-      intro c hc
-      refine (l6_stepAtTBR fs cert hnk (by omega) (hmem c (by omega)) (hreg c (by omega))
-        (fun _ => ih (c + 1) (by omega)) (hVT c (by omega))).mono (fun x hx => le_of_le_of_eq hx ?_)
-        fun _ _ ht => ht
-      simp only [loopChainB, show c + 1 < nk by omega, ↓reduceIte]
-  intro c hc
-  rw [show nk - c = nk - c - 1 + 1 by omega]
-  exact (key (nk - c - 1) c (by omega)).toDTBR
+      (loopChainB fs fn_idx% «main_loop5» Bv (nk - c - 1) c) :=
+  loopChain_complete fs cert (argsOf := fun c => [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh])
+    (T := fun t c rd => L6From (Pvs rd) t c)
+    fun _ c _ hc htail => (l6_stepAtTBR fs cert hnk (by omega) (hmem c (by omega)) (hreg c (by omega)) htail
+      (hVT c (by omega))).mono (fun _ h => h) fun _ _ ht => ht
 
 /-- **The honest children's proofs' loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
 iteration within its frame and `verify_sub`'s bound `Bv c`. -/

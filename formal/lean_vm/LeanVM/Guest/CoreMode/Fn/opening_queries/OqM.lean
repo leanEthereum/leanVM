@@ -6,7 +6,8 @@
 
 module
 
-import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMLink
+import LeanVM.Guest.B1.Opening.Marks
+import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
@@ -61,10 +62,29 @@ theorem lq_oq_base : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
   decide +kernel
 
 /-- A level's count of queries is read off its last query's word. -/
-theorem n_eq {x : E} {a b : ℕ} (ha1 : 1 ≤ a) (ha : a ≤ 2 ^ 11) (hxa : x = gen ^ (a - 1)) (hb1 : 1 ≤ b)
+private theorem n_eq {x : E} {a b : ℕ} (ha1 : 1 ≤ a) (ha : a ≤ 2 ^ 11) (hxa : x = gen ^ (a - 1)) (hb1 : 1 ≤ b)
     (hb : b ≤ 2 ^ 11) (hxb : x = gen ^ (b - 1)) : a = b := by
   have := gen_pow_inj (a := a - 1) (b := b - 1) (by omega) (by omega) (hxa.symm.trans hxb)
   omega
+
+/-- **A level's marks, from `opening_queries`' meaning** at its `n` paths, after `odd ≤ 1` alone. -/
+theorem marks_of_meaning {sh : OqShape} {cd n N odd : ℕ} {ws : List QW} {rd : Reader}
+    {capL flagsL coefs queries tabs nG oddG nLast zeros : E} {rets : List E}
+    (hm : MeaningOpeningQueries sh cd n N odd rd ws
+      [capL, flagsL, coefs, queries, tabs, nG, oddG, nLast, zeros] rets)
+    (hodd : odd ≤ 1) (hwl : ws.length = n) (hn : n < ordG) :
+    MarksInj rd queries n ∧ MarksCover rd queries odd n := by
+  obtain ⟨-, -, -, -, -, -, rounds, slots, -, -, -, hopen, -⟩ := hm
+  have hs : ∀ j < n, slots.getD j 0 < n ∧ LoadHolds rd queries (qMark + slots.getD j 0) (oqMark odd j) :=
+    fun j hj ↦ ⟨(hopen j (by omega)).1, (hopen j (by omega)).2.2.2.1⟩
+  have hmi := oqMark_inj hodd hn
+  obtain ⟨-, hcov⟩ := marks_cover (slot := fun j ↦ slots.getD j 0) hmi hs
+  refine ⟨fun j hj j' hj' v h h' ↦ ?_, fun j hj ↦ ?_⟩
+  · obtain ⟨k, hk, rfl⟩ := hcov j hj
+    obtain ⟨k', hk', rfl⟩ := hcov j' hj'
+    rw [hmi k hk k' hk' ((loadHolds_unique (hs k hk).2 h).trans (loadHolds_unique h' (hs k' hk').2))]
+  · obtain ⟨k, hk, rfl⟩ := hcov j hj
+    exact ⟨k, hk, (hs k hk).2⟩
 
 variable {r : Ref}
 
@@ -111,7 +131,7 @@ theorem oqM_step (hr : r.Ok) :
     have hbase := lq_oq_base e he p hp (hcf.symm.trans hname')
     have hb1' : p.2.2.2.base ≤ 1 := by rcases hb01 with h | h <;> omega
     -- the counts and the last query's word, constants of the caller's body
-    obtain ⟨hit, hod, hlast⟩ := lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)
+    obtain ⟨hit, hod, hlast⟩ := Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)
     -- the callee's parameters
     obtain rfl : fm = fn := Option.some.inj (hfm.symm.trans hfn)
     rw [hpm, hargs] at hpar
@@ -132,27 +152,14 @@ theorem oqM_step (hr : r.Ok) :
     subst hargsJ
     obtain ⟨N, odd, hm⟩ := opening_queries_all_sound p hp cd e.2.1 hcd2 hcd8 hq1 (by omega) hκ r.img
       r.img.read rfl _ V hU (fun _ _ _ h ↦ h) fm σ _ retsJ hfm hpJ hbJ hnl hrecs hT
-    obtain ⟨-, hnG, hNo, hoddG, hoddle, hwl, -⟩ := id hm
+    obtain ⟨-, hnG, -, hoddG, hoddle, hwl, -⟩ := id hm
     -- its counts, `level_queries`' constants
-    have hN : N = Whir.lqIters e.2.1 p.2.2.2.base := by
-      have hlt : Whir.lqIters e.2.1 p.2.2.2.base < 2 ^ 64 - 1 := by
-        unfold Whir.lqIters; split_ifs <;> omega
-      exact gen_pow_inj hNo hlt (hnG.symm.trans (by rw [p5, hit, hbase]))
-    have hO : odd = Whir.lqOdd e.2.1 p.2.2.2.base := by
-      by_cases h1 : p.2.2.2.base = 1
-      · have ev := (hoddG h1).symm.trans (by rw [p6, hod] : σ (.n oqMOdd) = gen ^ Whir.lqOdd e.2.1 e.2.2.1)
-        rw [← hbase, h1] at ev
-        rw [h1] at hoddle ⊢
-        exact gen_pow_inj (by omega) (by unfold Whir.lqOdd; split_ifs <;> omega) ev
-      · rw [show p.2.2.2.base = 0 by omega] at hoddle ⊢
-        unfold Whir.lqOdd
-        simp only [zero_ne_one, ↓reduceIte]
-        omega
+    obtain ⟨hN, hO⟩ := meaning_counts (N' := Whir.lqIters e.2.1 p.2.2.2.base)
+      (odd' := Whir.lqOdd e.2.1 p.2.2.2.base) hm hb1' (by unfold Whir.lqIters; split_ifs <;> omega)
+      (by unfold Whir.lqOdd; split_ifs <;> omega) (by rw [p5, hit, hbase]) fun _ ↦ by rw [p6, hod, hbase]
     have hcnt := lq_count e.2.1 p.2.2.2.base
     have hlen : (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N r.img.read σ V).length = e.2.1 := by
-      rw [hwl, hN, hO]
-      unfold oqCount Whir.lqOdd Whir.lqIters
-      split_ifs <;> omega
+      rw [hwl, hN, hO]; exact B1.oqCount_lq _ _
     obtain ⟨hinj, hcov⟩ := marks_of_meaning hm (le_trans hoddle hb1') hlen (lt_of_le_of_lt hq11 (by decide))
     exact ⟨e.2.1, N, odd, hq1, hq11, hnl, hnG, hoddle, hoddG, by rw [hN, hO]; exact hcnt, hinj, hcov⟩
   · -- the loop

@@ -203,7 +203,7 @@ end LeanVM.Guest.B1.Main
 # `main` on an honest run, within its words
 
 `MainBs`: the bounds of `main`'s non-static callees (its claim lists' digests, `da_verify`,
-`aggregate_claims`, the children's loop). `mBs`: every callee's bound, aligned with `mKids`: the
+`aggregate_claims`, the children's two loops). `mBs`: every callee's bound, aligned with `mKids`: the
 static ones' (`SB`, the loops' counts times `SK`), then `MainBs`'.
 `MainStaticGoalsB`: the static callees within those bounds (`mainStaticGoalsB_of`).
 `MainPreds.withTotal`: each non-static callee's predicate with its tree's words within its bound.

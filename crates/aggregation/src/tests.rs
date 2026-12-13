@@ -1500,6 +1500,7 @@ fn a_repeated_position_is_opened_again() {
             hints.entry_mut("merkle_slots", again)[0] = hints.entry_mut("merkle_slots", again - 1)[0]
         }),
     ];
+    aggregate(std::slice::from_ref(&child), vec![], vec![], None, OutputClaims::All).expect("the honest hints");
     for forgery in forgeries {
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }

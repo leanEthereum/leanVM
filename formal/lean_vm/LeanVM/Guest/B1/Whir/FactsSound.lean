@@ -323,13 +323,13 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     simp only [levelsB, decide_eq_true_eq] at hb
     obtain ⟨hlv, hk, -⟩ := drop_cons_getD hd
     have ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hpwQ,
-      hq, hq128, hd64, hvan0, hff, hnhs1, h64, hn2, hlc, hom, hlp, hlq, hcap⟩ := hb
+      hq, hq11', hd64, hvan0, hff, hnhs1, h64, hn2, hlc, hom, hlp, hlq, hcap⟩ := hb
     have hvan := hsem.van lvl hk
     rw [hlv] at hvan
     have hr := hrate lvl hk
     rw [hlv] at hr
     refine ⟨⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hpwQ,
-      ⟨_, _, _, qshOk_sound hq⟩, hq128.1, hq128.2, hd64, hlc, fun i hi ↦ ?_, h64, hn2,
+      ⟨_, _, _, qshOk_sound hq⟩, hq11', hd64, hlc, fun i hi ↦ ?_, h64, hn2,
       fun i hi ↦ ?_⟩, ?_⟩
     · rw [hlc] at hvan
       rw [osVals_getD hi, word_eOfNat, eOfNat, ← vanish_val hvan i (by omega), hvan0]
@@ -338,7 +338,7 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     · refine ⟨hcal.gc, fun a r hc ↦ ?_, hr,
         fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h10 h12 h13
           (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
-        lqOk_fn hlq, qCalls_of hcal hcap h6 hq128.1,
+        lqOk_fn hlq, qCalls_of hcal hcap h6 hq11',
         fun a r hc ↦ hcal.ff _ ((ff_mem _ _ _ _).mpr hff) hnhs1
           (by show c.yrLog + 1 ≤ lv.logCols + 1; omega) a r hc, hcal.tail⟩
       exact hcal.msg _ hom a r hc
@@ -351,12 +351,12 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
       h20, h21, h22, hq, h23, h24, hom, hspf, hlp, hlq, hcap, _⟩ := hm
     refine ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-        h20, h21, h22, ⟨_, _, _, qshOk_sound hq⟩, h23.1, h23.2, h24⟩, ?_,
+        h20, h21, h22, ⟨_, _, _, qshOk_sound hq⟩, h23, h24⟩, ?_,
       levelsOk_of hcal hsem hle hrate (lvl + 1) (lv' :: lvs) (next :: cfg) hd' hrest⟩
     refine ⟨hcal.gc, fun a r hc ↦ ?_, fun a r hc ↦ ?_, hr,
       fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h11 h14 h15
         (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
-      lqOk_fn hlq, qCalls_of hcal hcap h7 h23.1, hcal.iz⟩
+      lqOk_fn hlq, qCalls_of hcal hcap h7 h23, hcal.iz⟩
     · exact hcal.msg _ hom a r hc
     · exact hcal.spf _ hspf a r hc
   | _, [], _, _, hb => by simp [levelsB] at hb

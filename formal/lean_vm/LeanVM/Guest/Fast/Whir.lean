@@ -27,15 +27,14 @@ and rate `r` (`osCfgR m (r - 1)`: `osQCalls`, `osWordsLen`) and classical expone
   its level-0 rows' frames numbered (`canon_level0Row`, `canon_level0Rows`: the rows' functions
   are functions' indices);
 * `levelOsN`: a level's openings (`osLevelW`) from its `level_queries` dispatch in numbers
-  (`OsCall`): the paths off the callee's frame and its `opening_queries` call's
-  (`lqOddOf`, `lqItersOf`: the counts, capped by the level's queries), then one opening a sampled
-  query, the first path at the query's position.
+  (`OsCall`): the paths off the callee's frame and its `opening_queries` call's, as many as the
+  level's queries, then one opening a sampled query, the first path at the query's position.
 
 **Off arrays, consecutive cells incrementally.** `vsPiOfA T rd σ Vn cl` reads the same proof off
 the tables `T` (`WhirTabs`: the lanes of `g^k`, the stream words and the calls of each candidate),
 built once by the caller (`whirTabs`), and reads consecutive cells by stepping the address by `g`
-(`wordsFrom`: `readN`, `wordsAt`), the counts' and the zero lanes' exponents off the lanes
-(`lqOddA`, `lqItersA`, `oqIterA`, `oqFirstA`: `gLog7` searches the powers of `g`), a level-0
+(`wordsFrom`: `readN`, `wordsAt`), the zero lanes' exponents off the lanes (`oqIterA`, `oqFirstA`:
+`gLog7` searches the powers of `g`), a level-0
 iteration's rows' frame once (`oqIter1Z`, `oqFirstZ`), each loop iteration's frame at `x·g^j` by
 stepping `x` (`oqItersFrom`), the loop's other arguments once (`oqLoopArgs σ`, an argument), the
 selected candidate and its `open_stacked` frame once (`vsPiOfM`, `vsPiOfAt`); `vsPiOfA_tabs`: at
@@ -58,22 +57,13 @@ def oqsOfN (s : Oq) (odd first loop N : ℕ) (rd : Reader) (σ : Val) (Vn : NFra
 /-- The shape of the call `c`'s callee. -/
 def OsCall.shape (c : OsCall) : OqShape := oqShapeAt c.sh
 
-/-- The paths before the loop of the call `c`'s `opening_queries`, from
-`level_queries`' frame `Vq`: `odd_g`'s exponent, at most the level's base. -/
-def lqOddOf (c : OsCall) (Vq : Val) : ℕ := min (gLog7 (Vq (.n lqOddG))) c.base
-
-/-- The iterations of the call `c`'s `opening_queries` loop, from `level_queries`' frame `Vq`: the
-`g^iters`' exponent, at most what the level's queries leave. -/
-def lqItersOf (c : OsCall) (Vq : Val) : ℕ :=
-  min (gLog7 (Vq (.n lqItersG))) ((c.queries - lqOddOf c Vq) / (1 + c.base))
-
 /-- **A level's openings** from its `level_queries` dispatch `c`, the caller's frame `σ`
 (`osLevelW`): the paths off the `opening_queries` call's frames in the callee's frame `Vq`, then
 one opening a sampled query, the first path at the query's position. -/
 def levelOsN (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) : List Opening :=
   let A := c.args.map fun k ↦ σ (.n k)
   let Vq := Vn c.lq A (c.rets.map fun k ↦ σ (.n k))
-  let ws := oqsOfN c.shape.oq (lqOddOf c Vq) c.first c.loop (lqItersOf c Vq) rd
+  let ws := oqsOfN c.shape.oq (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
     (Vn c.fn (osOqArgs Vq A) []) Vn
   (List.range c.queries).map fun j ↦
     toOpening rd (Vq (.n lqCap)) c.cd c.depth (osOpenedAt ws (osQPos rd (A.getD 3 0) j))
@@ -147,7 +137,7 @@ theorem levelOsN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) {c : OsCfg} {r : Os
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs, hlq⟩, hn⟩, hf⟩, hl⟩, hq⟩, hb⟩, hdep⟩, hcd⟩, hra⟩, hrr⟩, ha⟩, hr⟩ := h
   subst hq hb hdep hcd hra hrr
   have hs' : oqShapeAt sh = oqShapeOf (osOqName lvl lv) := eq_of_shapeBEq hs
-  dsimp only [levelOsN, osLevelW, osOpenedW, OsCall.shape, lqOddOf, lqItersOf]
+  dsimp only [levelOsN, osLevelW, osOpenedW, OsCall.shape]
   rw [oqsOfN_eq]
   simp only [map_vIdx ha, map_vIdx hr, hn, hf, hl, hlq, hs']
 
@@ -299,34 +289,25 @@ theorem oqsOfA_eq (s : Oq) (odd first loop N : ℕ) (rd : Reader) (σ : Val) (Vn
   unfold oqsOfA oqsOfN oqsOf
   rw [h, oqFirstA_eq, List.range_eq_range']
 
-/-- The paths before the loop (`lqOddOf`), the exponent off the lanes. -/
-def lqOddA (lanes : List ℕ) (c : OsCall) (fr : Val) : ℕ :=
-  min (logGTWith lanes (fr (.n lqOddG)) 128) c.base
-
-/-- The loop's iterations (`lqItersOf`), the exponent off the lanes, `odd` the paths before the
-loop. -/
-def lqItersA (lanes : List ℕ) (c : OsCall) (fr : Val) (odd : ℕ) : ℕ :=
-  min (logGTWith lanes (fr (.n lqItersG)) 128) ((c.queries - odd) / (1 + c.base))
-
 /-- A level's openings, its paths `ws`, the cap's pointer `cap` and the queries' `qs` given: one a
 sampled query, the first path at the query's position. -/
 def levelOsOf (rd : Reader) (c : OsCall) (cap qs : E) (ws : List QW) : List Opening :=
   (List.range c.queries).map fun j ↦
     toOpening rd cap c.cd c.depth (osOpenedAt ws (osQPos rd qs j))
 
-/-- A level's openings, the frame `fr` of its `level_queries` callee, the `opening_queries`
-call's argument words `a` and the paths before the loop `odd` given (`levelOsN`). -/
+/-- A level's openings, the frame `fr` of its `level_queries` callee and the `opening_queries`
+call's argument words `a` given (`levelOsN`). -/
 def levelOsAt (lanes : List ℕ) (rd : Reader) (fr : Val) (Vn : NFrames) (c : OsCall) (qs : E)
-    (a : List E) (odd : ℕ) : List Opening :=
+    (a : List E) : List Opening :=
   levelOsOf rd c (fr (.n lqCap)) qs
-    (oqsOfA c.shape.oq lanes odd c.first c.loop (lqItersA lanes c fr odd) rd (Vn c.fn a []) Vn)
+    (oqsOfA c.shape.oq lanes (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
+      (Vn c.fn a []) Vn)
 
 /-- A level's openings, the `level_queries` dispatch's argument words `A` and the callee's frame
-`fr` given: the `opening_queries` call's argument words and the paths before the loop read
-once. -/
+`fr` given: the `opening_queries` call's argument words read once. -/
 def levelOsQ (lanes : List ℕ) (rd : Reader) (A : List E) (fr : Val) (Vn : NFrames) (c : OsCall) :
     List Opening :=
-  levelOsAt lanes rd fr Vn c (A.getD 3 0) (osOqArgs fr A) (lqOddA lanes c fr)
+  levelOsAt lanes rd fr Vn c (A.getD 3 0) (osOqArgs fr A)
 
 /-- A level's openings, the `level_queries` dispatch's argument words `A` given: its callee's frame
 read once. -/
@@ -341,8 +322,7 @@ def levelOsA (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsC
 
 theorem levelOsA_eq (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) :
     levelOsA gLanes rd σ Vn c = levelOsN rd σ Vn c := by
-  simp only [levelOsA, levelOsF, levelOsQ, levelOsAt, levelOsOf, levelOsN, lqOddA, lqItersA,
-    lqOddOf, lqItersOf, oqsOfA_eq, logGTWith_gLanes, ← gLog7_eq_logGT]
+  simp only [levelOsA, levelOsF, levelOsQ, levelOsAt, levelOsOf, levelOsN, oqsOfA_eq]
 
 /-- `open_stacked`'s tables, as arrays: the lanes of `g^k` (`gLanes`), each size and rate's stream
 words (`osWordsTab`) and `level_queries` dispatches (`osCallsTab`). -/

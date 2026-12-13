@@ -180,13 +180,11 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
             let opening = &paths[query];
             // The highest bit this position and the one before differ in: a walked level or one in the cap, or none at
             // the same position.
-            let tie = match before {
+            let tie = match before.map(|before| (opening.leaf_index ^ before).checked_ilog2()) {
                 None => 0,
-                Some(before) if before == opening.leaf_index => path_depth + 2,
-                Some(before) => match (opening.leaf_index ^ before).ilog2() as usize {
-                    level if level < path_depth => 2 + level,
-                    _ => 1,
-                },
+                Some(None) => path_depth + 2,
+                Some(Some(level)) if (level as usize) < path_depth => 2 + level as usize,
+                Some(Some(_)) => 1,
             };
             before = Some(opening.leaf_index);
             hints.push(("merkle_slots", vec![count(query), count(tie)]));

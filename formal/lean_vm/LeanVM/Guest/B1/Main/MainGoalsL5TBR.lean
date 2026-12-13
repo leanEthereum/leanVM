@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsL5TBR
 
-  `main`'s children loop on the honest run within its words, its callees' trees satisfying predicates of the
-  memory (`mainGoalL5TBR`), the children's claim lists given (`ChildListGoalsTBR`); the children's `verify_sub`
-  calls' goals for `main_loop5` (`VerifySubGoalsTBR`).
+  `main`'s children's statements' loop on the honest run within its words, its callees' trees satisfying
+  predicates of the memory (`mainGoalL5TBR`), the children's claim lists given (`ChildListGoalsTBR`); the
+  children's `verify_sub` calls' goals for `main_loop5` (`VerifySubGoalsTBR`).
 -/
 
 module
@@ -27,14 +27,12 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 
 /-!
-# The children loop, its callees' predicates of the memory
+# The children's statements' loop, its callees' predicates of the memory
 
 `l5_stepAtTBR`, `l5_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter,
 within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's claim lists' digests so;
 `mainGoalL5TBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so,
 for the children's proofs' loop (`MainGoalsL6`).
-`L5NodeD`, `L5FromD`, `l5_stepAtTBRD`: the same with a predicate on each statement digest's tree, implied by its
-digest of the child's statement (`MeaningStatementDigest`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -55,49 +53,14 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR Comp
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- The predicates on `main_loop4`'s block's three calls' trees, `Pd` on the statement digest's. -/
-def l5Ts3D (Px Ps Pd : Tree → Prop) : List (Tree → Prop) := [Px, Ps, Pd]
-
-/-- `l5Ts` with `Pd` on the statement digest's tree. -/
-def l5TsD (Px Ps Pd Tt : Tree → Prop) : List (Tree → Prop) := l5Ts3D Px Ps Pd ++ [Tt]
-
-/-- `L5Node` with `Pd` on the statement digest's tree. -/
-def L5NodeD (k : KidH) (Px Ps Pd Tt : Tree → Prop) (t : Tree) : Prop :=
-  ∃ σ bufs ks, t = .node fn_idx% «main_loop4» σ bufs ks ∧
-    σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ k.ex ∧ σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ k.es ∧
-    calls (l5Evs σ) = l5CallList σ ∧ KidsT (l5CallList σ) (l5TsD Px Ps Pd Tt) ks
-
-/-- `L5From` with `Pds c` on iteration `c`'s statement digest's tree. -/
-def L5FromD (ex es : ℕ → ℕ) (Pxs Pss Pds : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
-  | 0, _, _ => False
-  | m + 1, c, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop4» σ bufs ks ∧
-      σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ ex c ∧
-      σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es c ∧ calls (l5Evs σ) = l5CallList σ ∧
-      KidsT (l5CallList σ) (l5TsD (Pxs c) (Pss c) (Pds c) (L5FromD ex es Pxs Pss Pds m (c + 1))) ks
-
-/-- **A predicate of a callee's trees from their names, validity and memory.** -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.toRQ {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T : Tree → Prop} {Q : Reader → Tree → Prop} {B : ℕ}
-    (h : CompleteAtDTB fs cert k f Lin args Out T B)
-    (hQ : ∀ rd rets Lout, Out rets Lout → MemL rd Lin → ∀ t, t.name = f → t.Valid coreProgram rd args rets →
-      Q rd t) :
-    CompleteAtDTBR fs cert k f Lin args Out Q B := fun fp =>
-  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm =>
-    let ⟨t, ⟨hn', hv, hrest⟩, _⟩ := hr rd hl hm
-    ⟨t, ⟨hn', hv, hrest⟩, hQ rd rets Lout ho (Main.memL_append.mp hm).2 t hn' hv⟩⟩
-
 variable (fs cert)
 
-/-- **One child of `main_loop4` within its bound, placed, its tree exposed**, its statement digest's tree satisfying
-`Pd` (implied by its digest): its callees within their bounds, the tail call within `Bt`, their trees satisfying
-predicates of the memory. -/
-theorem l5_stepAtTBRD (SB : FnId → ℕ)
+/-- **One child of `main_loop4` within its bound, placed, its tree exposed**: its callees within their
+bounds, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
+theorem l5_stepAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
     {Bt Bx Bs : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
-    {lxt cover lxs lst spc lss s0 s1 : E} {k : KidH} {Px Ps Pd Tt : Reader → Tree → Prop}
-    (hPd : ∀ rd t args rets, t.name = fn_idx% «statement_digest» → t.Valid coreProgram rd args rets →
-      MeaningStatementDigest rd args rets → Pd rd t)
+    {lxt cover lxs lst spc lss s0 s1 : E} {k : KidH} {Px Ps Tt : Reader → Tree → Prop}
     (hnk : nk < 2 ^ 34) (hc : c + 1 ≤ nk)
     (hk : KidOkC Lin W D Pi Cr s0 s1 c k)
     (htail : c + 1 < nk → CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
@@ -110,7 +73,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
       [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns [])
-      (fun rd => L5NodeD k (Px rd) (Ps rd) (Pd rd) (Tt rd))
+      (fun rd => L5Node k (Px rd) (Ps rd) (Tt rd))
       (· ≤ fs fn_idx% «main_loop4» + (if c + 1 < nk then Bt else fs (tailKey fn_idx% «main_loop4»)) +
         l5K SB Bx Bs) := by
   -- the rest of the loop
@@ -130,18 +93,11 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
       (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hm => by
     obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
     exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
-  have ksdD : CompleteAtDTBR fs cert 23 fn_idx% «statement_digest» Lin
-      [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)]
-      (Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]) Pd (SB fn_idx% «statement_digest») :=
-    ksd.toRQ fun rd rets Lout ho hm t hn hv => by
-      obtain ⟨rfl, -⟩ := ho
-      obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-      exact hPd rd t _ _ hn hv ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
-  have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts3D (Px rd) (Ps rd) (Pd rd))
+  have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts3 (Px rd) (Ps rd))
       [Bx, Bs, SB fn_idx% «statement_digest»] :=
-    ⟨fun _ => hXT, fun _ => hST, fun _ => ksdD, trivial⟩
+    ⟨fun _ => hXT, fun _ => hST, fun _ => ksd.toR, trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5Ts3D (Px rd) (Ps rd) (Pd rd))
+    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5Ts3 (Px rd) (Ps rd))
       [Bx, Bs, SB fn_idx% «statement_digest»] hokB cur
   have hNB' : Nk ≤ Bx + Bs + SB fn_idx% «statement_digest» := by
     refine hNB.trans ?_
@@ -241,7 +197,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     refine List.ext_getElem (by simp [hargs]) fun i h1 h2 => ?_
     simp only [List.getElem_map, List.getElem_range]
     rw [pr i (by simpa using h1), List.getD_eq_getElem _ _ h2]
-  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := l5Ts3D (Px rd) (Ps rd) (Pd rd))
+  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := l5Ts3 (Px rd) (Ps rd))
     (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
@@ -267,7 +223,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     rfl ?_ (fun i hi => Or.inl hi) ?_ (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
   · rw [hal, List.sum_nil, Nat.zero_add] at h
     obtain ⟨t, ht, ks', rfl, hk'⟩ := h
-    refine ⟨_, ht, σ, _, ks', rfl, hV.v18, hV.v19, l5_calls σ, ?_⟩
+    refine ⟨_, ht, σ, _, ks', rfl, hV.v18, hV.v19, ?_⟩
     rw [← l5_calls σ]
     exact hk'
   · rw [hal]
@@ -321,27 +277,33 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     · refine ⟨W + c + 1, ?_, Or.inr (Or.inl rW1)⟩
       rw [hV.v56]; exact hW' 1
 
-/-- **One child of `main_loop4` within its bound, placed, its tree exposed**: its callees within their
-bounds, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
-theorem l5_stepAtTBR (SB : FnId → ℕ)
-    (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
-    {Bt Bx Bs : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
-    {lxt cover lxs lst spc lss s0 s1 : E} {k : KidH} {Px Ps Tt : Reader → Tree → Prop}
-    (hnk : nk < 2 ^ 34) (hc : c + 1 ≤ nk)
-    (hk : KidOkC Lin W D Pi Cr s0 s1 c k)
-    (htail : c + 1 < nk → CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
-      [gen ^ (c + 1), gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
-        gen ^ D, s0, s1, gen ^ Pi] (Returns []) Tt (· ≤ Bt))
-    (hXT : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
-      (Returns [k.cx.1, k.cx.2]) Px Bx)
-    (hST : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
-      [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2]) Ps Bs) :
-    CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
-      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
-        gen ^ D, s0, s1, gen ^ Pi] (Returns []) (fun rd => L5Node k (Px rd) (Ps rd) (Tt rd))
-      (· ≤ fs fn_idx% «main_loop4» + (if c + 1 < nk then Bt else fs (tailKey fn_idx% «main_loop4»)) +
-        l5K SB Bx Bs) :=
-  l5_stepAtTBRD fs cert SB hSD (Pd := fun _ _ => True) (fun _ _ _ _ _ _ _ => trivial) hnk hc hk htail hXT hST
+/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the
+rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
+theorem loopChain_complete {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ → List E}
+    {T : ℕ → ℕ → Reader → Tree → Prop} {K : ℕ → ℕ} {nk : ℕ}
+    (hstep : ∀ t c Bt, c + 1 + t = nk →
+      (c + 1 < nk → CompleteAtLR fs cert k g Lin (argsOf (c + 1)) (Returns []) (T t (c + 1)) (· ≤ Bt)) →
+      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c)
+        (· ≤ fs g + (if c + 1 < nk then Bt else fs (tailKey g)) + K c)) :
+    ∀ c < nk, CompleteAtDTBR fs cert k g Lin (argsOf c) (Returns []) (T (nk - c) c)
+      (loopChainB fs g K (nk - c - 1) c) := by
+  have key : ∀ t c, c + 1 + t = nk →
+      CompleteAtLR fs cert k g Lin (argsOf c) (Returns []) (T (t + 1) c) (· ≤ loopChainB fs g K t c) := by
+    intro t
+    induction t with
+    | zero =>
+      intro c hc
+      refine (hstep 0 c 0 hc fun h => absurd h (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
+        fun _ _ ht => ht
+      simp only [loopChainB, show ¬ c + 1 < nk by omega, ↓reduceIte]
+    | succ t ih =>
+      intro c hc
+      refine (hstep (t + 1) c _ hc fun _ => ih (c + 1) (by omega)).mono (fun x hx => le_of_le_of_eq hx ?_)
+        fun _ _ ht => ht
+      simp only [loopChainB, show c + 1 < nk by omega, ↓reduceIte]
+  intro c hc
+  rw [show nk - c = nk - c - 1 + 1 by omega]
+  exact (key (nk - c - 1) c (by omega)).toDTBR
 
 /-- **`main_loop4` is complete within its chain's words, placed, its trees exposed**: each iteration's
 callees within their bounds, their trees satisfying predicates of the memory. -/
@@ -361,29 +323,12 @@ theorem l5_completeAtTBR (SB : FnId → ℕ)
       [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns [])
       (fun rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (Pxs rd) (Pss rd) (nk - c) c)
-      (loopChainB fs fn_idx% «main_loop4» (fun c => l5K SB (Bxs c) (Bss c)) (nk - c - 1) c) := by
-  have key : ∀ t c, c + 1 + t = nk → CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
-      [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, gen ^ Cr,
-        gen ^ D, s0, s1, gen ^ Pi] (Returns [])
-      (fun rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (Pxs rd) (Pss rd) (t + 1) c)
-      (· ≤ loopChainB fs fn_idx% «main_loop4» (fun c => l5K SB (Bxs c) (Bss c)) t c) := by
-    intro t
-    induction t with
-    | zero =>
-      intro c hc
-      refine (l5_stepAtTBR fs cert SB hSD (Bt := 0) (Tt := fun _ _ => False) hnk (by omega)
-        (hk c (by omega)) (fun h => absurd h (by omega)) (hXT c (by omega))
-        (hST c (by omega))).mono (fun x hx => le_of_le_of_eq hx ?_) fun _ _ ht => ht
-      simp only [loopChainB, show ¬ c + 1 < nk by omega, ↓reduceIte]
-    | succ t ih =>
-      intro c hc
-      refine (l5_stepAtTBR fs cert SB hSD hnk (by omega) (hk c (by omega))
-        (fun _ => ih (c + 1) (by omega)) (hXT c (by omega)) (hST c (by omega))).mono
-        (fun x hx => le_of_le_of_eq hx ?_) fun _ _ ht => ht
-      simp only [loopChainB, show c + 1 < nk by omega, ↓reduceIte]
-  intro c hc
-  rw [show nk - c = nk - c - 1 + 1 by omega]
-  exact (key (nk - c - 1) c (by omega)).toDTBR
+      (loopChainB fs fn_idx% «main_loop4» (fun c => l5K SB (Bxs c) (Bss c)) (nk - c - 1) c) :=
+  loopChain_complete fs cert (argsOf := fun c => [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss,
+      gen ^ Cr, gen ^ D, s0, s1, gen ^ Pi])
+    (T := fun t c rd => L5From (fun c => (kid c).ex) (fun c => (kid c).es) (Pxs rd) (Pss rd) t c)
+    fun _ c _ hc htail => (l5_stepAtTBR fs cert SB hSD hnk (by omega) (hk c (by omega)) htail (hXT c (by omega))
+      (hST c (by omega))).mono (fun _ h => h) fun _ _ ht => ht
 
 variable {fs cert}
 
@@ -395,11 +340,6 @@ def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
       (digestHalves (statementDigest iv w.children[c].statement)).2,
       (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
       (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)
-
-theorem VerifySubGoalsTBR.goals {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {Pvs : Reader → ℕ → Tree → Prop} {Bv : ℕ → ℕ} (h : VerifySubGoalsTBR fs cert fp iv s w Pvs Bv) :
-    VerifySubGoals fs cert fp iv s w :=
-  fun c hc => ((h c hc).toDTB (T' := fun _ => True) fun _ _ _ => trivial).toDT.toD
 
 /-- **Each child's claim lists' digests complete within `Bxs c`, `Bss c` words, by trees satisfying `Pxs rd c`,
 `Pss rd c` on the memory `rd`.** -/

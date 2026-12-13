@@ -66,7 +66,6 @@ structure FinFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level)
   pwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries
   qsh : ∃ loop first sh, QShapeOk lvl lv loop first sh
   q11 : lv.queries ≤ 2 ^ 11
-  it : lv.queries / (1 + lvBase lvl) < 128
   d64 : lv.depth ≤ 64
   lc : lv.logCols = c.yrLog
   van : ∀ i < c.yrLog,
@@ -225,7 +224,7 @@ theorem osLevelLast_sound {V : FrameMap}
   have hW : osLevelW rd V c lvl lv ((osQCallOf c lvl lv h.2).1.map σ)
       ((osQCallOf c lvl lv h.2).2.map σ) = os := by rw [hargs]
   obtain ⟨rounds', hrl', hRA, hidx, hopen, hag, hfoldc, hzq⟩ :=
-    osLvQueries_open hU hsh hF.q0 hF.q11 hF.it hF.d64 hcal.q (A := A)
+    osLvQueries_open hU hsh hF.q0 hF.q11 hF.d64 hcal.q (A := A)
       (R := (osQCallOf c lvl lv h.2).2.map σ) hcapC hcpl hflg hit hodd hlast hoqC hroot
       (show SplitTabs rd (A.getD 5 0) from hst) qs hqsl
       (fun k hk ↦ (hpos k hk : _))

@@ -119,15 +119,13 @@ base; the cap's depth, its check named; `λ^q`'s digits; the queries within a le
 final level's `final_folds` deployed. -/
 def LqFacts (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
   (oqEntry (lqOqN base folds leaf d cd)).map (·.1) = some (lqOqN base folds leaf d cd) ∧
-    (lqOqS base folds leaf d cd).base = base ∧ base ≤ 1 ∧
-    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
+    (lqOqS base folds leaf d cd).base = base ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
     (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1)
 
 /-- `LqFacts` by numbers: the entry and shape of the numbers `k` (`Whir/OqKey`). -/
 def LqFactsK (k : List ℕ) (q base cd mu nhs hbits fin : ℕ) : Prop :=
-  (oqEntryK k).isSome ∧ (oqShapeK k).base = base ∧ base ≤ 1 ∧
-    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
+  (oqEntryK k).isSome ∧ (oqShapeK k).base = base ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
     (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1)
 

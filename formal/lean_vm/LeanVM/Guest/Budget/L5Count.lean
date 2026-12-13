@@ -41,7 +41,7 @@ open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts3 l5Evs l5Pre l5Tail l5Body
-  l5Body_split l5Pre_straight l5_body find_l5 L6From l6CallList l6Ts l6Evs l6_walk find_l6)
+  l5Body_split l5Pre_straight l5_body find_l5 l5_calls L6From l6CallList l6Ts l6Evs l6_walk find_l6 l6_calls)
 
 @[expose] public section
 
@@ -72,12 +72,12 @@ theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bo
         t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S MX MS) c m
   | 0, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, h, hv, hb => by
-    obtain ⟨σ, bufs, ks, rfl, -, -, hcalls, hKT⟩ := h
+    obtain ⟨σ, bufs, ks, rfl, -, -, hKT⟩ := h
     have hv' := hv
     obtain ⟨fn, hf, -, es', vs', hw, -, hes, hk⟩ := hv'
     have he := l5_walk hf hw
     subst he
-    rw [hcalls] at hk
+    rw [l5_calls σ] at hk
     have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l5CallList σ)
       (l5Ts (ccHonest (X c) (MX c)) (ccHonest (S c) (MS c))
         (L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) m (c + 1)))
@@ -136,7 +136,7 @@ theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → �
         t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (fun c => (omT op).getD 5 0 + V c) c m
   | 0, _, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, hN, h, hv, hb => by
-    obtain ⟨σ, bufs, ks, rfl, hcalls, hKT⟩ := h
+    obtain ⟨σ, bufs, ks, rfl, hKT⟩ := h
     have hv' := hv
     obtain ⟨fn, hf, -, es', vs', hw, -, hes, hk⟩ := hv'
     rw [find_l6, Option.some.injEq] at hf
@@ -145,7 +145,7 @@ theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → �
     rw [hw'] at hw
     injection hw with he
     subst he
-    rw [hcalls] at hk
+    rw [l6_calls σ] at hk
     have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l6CallList σ)
       (l6Ts (Pvs c) (L6From Pvs m (c + 1)))
       [V c, iterSum (fun c => (omT op).getD 5 0 + V c) (c + 1) m]

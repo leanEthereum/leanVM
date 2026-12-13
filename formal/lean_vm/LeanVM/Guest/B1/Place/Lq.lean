@@ -54,11 +54,9 @@ abbrev lqOqS (base folds leaf d cd : ℕ) : Oq := (oqShapeOf (lqOqN base folds l
 
 /-- `opening_queries` opens every query: its first paths and its iterations' two (level 0) or
 one (deeper) are the `q` queries. -/
-theorem oqCount_lq {base : ℕ} (hb : base ≤ 1) (q : ℕ) :
-    oqCount (lqOdd q base) base (lqIters q base) = q := by
-  obtain rfl | rfl : base = 0 ∨ base = 1 := by omega
-  · simp [oqCount, lqIters]
-  · simp only [oqCount, lqOdd, lqIters, ↓reduceIte]; omega
+theorem oqCount_lq (q base : ℕ) : oqCount (lqOdd q base) base (lqIters q base) = q := by
+  unfold oqCount lqOdd lqIters
+  split_ifs <;> omega
 
 /-- The honest cap and flags of `q` paths at cap depth `cd`: the cap checked to the root
 `(r0, r1)` on every memory holding both, each path's leaf climbed to its cap leaf's cells, which

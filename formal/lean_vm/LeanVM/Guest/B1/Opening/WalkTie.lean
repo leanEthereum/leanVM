@@ -204,6 +204,10 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
         fun j hj ↦ harm (.load _ _ _) (by
           simp only [List.mem_append, List.mem_map, List.mem_range]
           exact Or.inl (Or.inl (Or.inl ⟨j, hj, rfl⟩)))
+      obtain ⟨d0', s0⟩ := oqSameHalf_loads (half := 0) (fun a ha ↦ harm a (by
+        simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr ha))))
+      obtain ⟨d1', s1⟩ := oqSameHalf_loads (half := 1) (fun a ha ↦ harm a (by
+        simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
       refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd (hw 0 (by omega))), fun w0 f0 hq0 hl0 hrun ↦
         Or.inr ⟨⟨?_, ?_, ?_⟩, ?_⟩⟩
       · -- the windows: the position
@@ -221,19 +225,11 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
         · have := hwin (oqNpw s) le_rfl
           rwa [hcapv q hq, hcapv w0.1 hq0, ← e64] at this
       · -- the leaf digest
-        obtain ⟨d0', -⟩ := oqSameHalf_loads (half := 0) (fun a ha ↦ harm a (by
-          simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr ha))))
-        obtain ⟨d1', -⟩ := oqSameHalf_loads (half := 1) (fun a ha ↦ harm a (by
-          simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
         have e := (nodeAt_of_halves (((hrun.2 _ _ d0').1 0 (Nat.zero_le _)).1 rfl)
           (((hrun.2 _ _ d1').1 0 (Nat.zero_le _)).2 rfl)).unique (hc.node 0 (Nat.zero_le _))
         simp only [qwNode, climbNode_zero] at e
         exact e.symm
       · -- the siblings
-        obtain ⟨-, s0⟩ := oqSameHalf_loads (half := 0) (fun a ha ↦ harm a (by
-          simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr ha))))
-        obtain ⟨-, s1⟩ := oqSameHalf_loads (half := 1) (fun a ha ↦ harm a (by
-          simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
         show oqSibsOf s.pd A σ = w0.2.2
         refine List.ext_getElem (by rw [oqSibsOf_length, hl0]) fun l h1 h2 ↦ ?_
         have hl : l < s.pd := by rw [oqSibsOf_length] at h1; exact h1

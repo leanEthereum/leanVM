@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.B1.Opening.Interface
 import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Pigeonhole
 
 /-!
 # The marks of a level's queries
@@ -20,9 +21,9 @@ A level of `n` queries keeps query `s`'s cells at `Q·g^s`: its position at offs
 `slot j` with `oqMark odd j` (`open_query`), distinct for distinct paths. A cell holds one word, so
 two paths mark two queries, and `n` paths mark all `n` of them:
 
-* `slots_cover`: `n` distinct slots below `n` are all of them;
 * `oqMark_inj`: the paths' marks are distinct;
-* **`marks_cover`**: every query is the slot of exactly one path.
+* **`marks_cover`**: every query is the slot of exactly one path;
+* `meaning_counts`: a call's counts are the ones its words name.
 -/
 
 namespace LeanVM.Guest.B1
@@ -31,21 +32,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-/-- `n` distinct slots below `n` are all of them. -/
-theorem slots_cover {n : ℕ} {o : ℕ → ℕ} (ho : ∀ j < n, o j < n)
-    (hinj : ∀ j < n, ∀ j' < n, o j = o j' → j = j') : ∀ s < n, ∃ j < n, o j = s := by
-  have hcard : ((Finset.range n).image o).card = n := by
-    rw [Finset.card_image_of_injOn, Finset.card_range]
-    intro j hj j' hj' h
-    exact hinj j (Finset.mem_range.mp hj) j' (Finset.mem_range.mp hj') h
-  have hsub : (Finset.range n).image o ⊆ Finset.range n := fun s hs ↦ by
-    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hs
-    exact Finset.mem_range.mpr (ho j (Finset.mem_range.mp hj))
-  have heq := Finset.eq_of_subset_of_card_le hsub (by rw [hcard, Finset.card_range])
-  intro s hs
-  obtain ⟨j, hj, h⟩ := Finset.mem_image.mp (heq ▸ Finset.mem_range.mpr hs)
-  exact ⟨j, Finset.mem_range.mp hj, h⟩
 
 /-- **The paths' marks are distinct**: of `n < ordG` paths after `odd ≤ 1` alone. -/
 theorem oqMark_inj {odd n : ℕ} (hodd : odd ≤ 1) (hn : n < ordG) :
@@ -70,7 +56,21 @@ theorem marks_cover {rd : Reader} {Q : E} {n : ℕ} {slot : ℕ → ℕ} {mark :
     have h2 := (hs j' hj').2
     rw [← h] at h2
     exact hm j hj j' hj' (loadHolds_unique (hs j hj).2 h2)
-  exact ⟨hinj, slots_cover (fun j hj ↦ (hs j hj).1) hinj⟩
+  exact ⟨hinj, fun s hs' ↦ (cover_of_writeOnce (mem := id) (fun j hj ↦ (hs j hj).1) hinj (fun _ _ ↦ rfl) le_rfl
+    s hs').exists⟩
+
+/-- **A call's counts are the ones its words name**: its iterations `N'` (`n_iters_g = g^N'`) and, at level `0`,
+its paths before the loop `odd'` (`odd_g = g^odd'`). -/
+theorem meaning_counts {sh : OqShape} {cd n N odd : ℕ} {rd : Reader} {ws : List QW}
+    {capL flagsL coefs queries tabs nG oddG last zeros : E} {rets : List E} {N' odd' : ℕ}
+    (hm : MeaningOpeningQueries sh cd n N odd rd ws [capL, flagsL, coefs, queries, tabs, nG, oddG, last, zeros] rets)
+    (hb : sh.base ≤ 1) (hN' : N' < 2 ^ 64 - 1) (ho' : odd' ≤ sh.base) (hn : nG = gen ^ N')
+    (ho : sh.base = 1 → oddG = gen ^ odd') : N = N' ∧ odd = odd' := by
+  obtain ⟨-, hnG, hNo, hoddG, hoddle, -⟩ := hm
+  refine ⟨gen_pow_inj hNo hN' (hnG.symm.trans hn), ?_⟩
+  rcases (by omega : sh.base = 0 ∨ sh.base = 1) with h | h
+  · omega
+  · exact gen_pow_inj (by omega) (by omega) ((hoddG h).symm.trans (ho h))
 
 end
 end LeanVM.Guest.B1

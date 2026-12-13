@@ -156,7 +156,7 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   5 * lv.folds + 2 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧ lvl * hsStride < u128Bound ∧
   (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
   lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk lvl lv ∧
-  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
+  lv.queries ≤ 2 ^ 11 ∧ lv.depth ≤ 64 ∧
   -- the callees' names
   (2 + lv.folds, 1) ∈ omDeployed ∧ lv.logCols ∈ spfDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
@@ -182,7 +182,7 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 5 * lv.folds + 2 < u128Bound ∧ lvl * hsStride < u128Bound ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧
   QshOk lvl lv ∧
-  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
+  lv.queries ≤ 2 ^ 11 ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
   FfOk c lv ∧ 1 ≤ c.yrLen + lv.folds ∧
   c.yrLog < 64 ∧ c.yrLen + lv.folds ≤ 2 ^ (c.yrLog + 1) ∧ lv.logCols = c.yrLog ∧
   -- the callees' names

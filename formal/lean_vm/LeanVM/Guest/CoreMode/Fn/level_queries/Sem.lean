@@ -103,10 +103,6 @@ theorem lqBodyA_split (q base folds leaf d cd mu nhs hbits fin : ℕ) :
       lqPre q base cd ++ .call (oqName base folds leaf (d - cd)) lqOqArgs [] :: lqPost q mu nhs hbits fin := by
   simp only [lqBodyA, lqCalls, lqPre, lqPost, lqOqArgs, List.append_assoc, List.cons_append, List.nil_append]
 
-/-- Its last query's word, a constant before its `opening_queries` call. -/
-theorem lqLast_mem (q base cd : ℕ) : Stmt.atom (.const (.n lqLast) (gw (q - 1))) ∈ lqPre q base cd := by
-  simp [lqPre]
-
 theorem lqPre_calls (q base cd : ℕ) :
     callsIn (fun f a _ ↦ f == merkleCapName cd && a.length == 2) (lqPre q base cd) = true := by
   simp [lqPre, osHeap, callsIn]
