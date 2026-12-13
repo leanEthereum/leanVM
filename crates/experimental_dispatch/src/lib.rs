@@ -5,7 +5,7 @@ use isa::{Program, Prover, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
-use verifier::{E, Proof};
+use verifier::E;
 
 /// The experimental prover, dispatched on the CPU.
 pub struct ExperimentalProver;
@@ -47,7 +47,7 @@ macro_rules! tiers {
                 witness: &[(String, Vec<Vec<E>>)],
                 public_input: [E; 2],
                 log_inv_rate: usize,
-            ) -> Result<(Proof, Stats), String> {
+            ) -> Result<(Vec<u8>, Stats), String> {
                 match self {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),)*
                     Tier::base => base::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),
@@ -59,6 +59,14 @@ macro_rules! tiers {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::combine_rows(rows, weights),)*
                     Tier::base => base::ExperimentalProver::combine_rows(rows, weights),
                 }
+            }
+
+            /// Sets the mode of every copy this CPU runs, as [`__with_tier`] can run any.
+            fn set_low_memory(on: bool) {
+                $(#[$cfg] if Tier::$tier.runs_here() {
+                    $tier::ExperimentalProver::set_low_memory(on);
+                })*
+                base::ExperimentalProver::set_low_memory(on);
             }
 
             fn dot_rows(self, rows: &[u64], weights: &[E]) -> Vec<E> {
@@ -169,12 +177,16 @@ impl Prover for ExperimentalProver {
         base::ExperimentalProver::set_num_threads(n)
     }
 
+    fn set_low_memory(on: bool) {
+        Tier::set_low_memory(on)
+    }
+
     fn prove(
         program: &Program,
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
         log_inv_rate: usize,
-    ) -> Result<(Proof, Stats), String> {
+    ) -> Result<(Vec<u8>, Stats), String> {
         tier().prove(program, witness, public_input, log_inv_rate)
     }
 

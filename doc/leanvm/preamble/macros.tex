@@ -4,8 +4,8 @@
 %  A symbol means the same thing in the main matter and in the annexes.
 %  Where the source notes were merged, the annexes were adapted to the
 %  main matter, and where a letter was already taken the annex object was
-%  given a free symbol through the semantic macros below.  Where an Annex B
-%  letter differs from CWYZ26's, its comment below names the paper's letter.
+%  given a free symbol through the semantic macros below.  The map back to
+%  the notation of the cited papers is in Annex \ref{annex:pcs}, "Symbols".
 %
 %  Multilinear extensions are written \widetilde{\cdot} throughout
 %  (\mle below).  The hat is reserved for the normalized subspace
@@ -16,7 +16,7 @@
 \newcommand{\F}{\mathbb{F}}
 \newcommand{\Ftwo}{\mathbb{F}_2}
 \newcommand{\K}{K}            % F_{2^64}:  addresses, counters, committed lanes
-\newcommand{\E}{E}            % F_{2^128} = K[y]/(y^2+xy+1): words and challenges
+\newcommand{\E}{E}            % F_{2^192} = K[y]/(y^3+y+1): words and challenges
 \newcommand{\gen}{\mathsf{g}} % generator of K^*, order 2^64 - 1
 \newcommand{\one}{\mathds{1}}       % the unit of K
 
@@ -52,9 +52,13 @@
 \newcommand{\ain}{a_{\mathrm{in}}}             % the bits entering chi, in the one-layer example
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
-\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output lane #1, a virtual column
-\newcommand{\koutv}[1]{\mathsf{out}^{*}_{#1}} % the claimed value on it the reduction starts from [OutputClaim::lanes]
-\newcommand{\kmid}[1]{\mathsf{mid}_{#1}}   % segment 0's output lane #1, as a word (the VM's middle state)
+\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
+\newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
+\newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
+\newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
+\newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
+\newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
+\newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}
@@ -109,29 +113,28 @@
 \newcommand{\nv}{M}                      % variable count of a level   (was m_i)
 \newcommand{\nlev}{\Lambda}              % number of levels            (was r)
 \newcommand{\rate}{\rho}                 % code rate, the convention
+\newcommand{\rrate}{\bar\rho}            % reduced rate (k-1)/n, the Johnson bound's
 \newcommand{\rexp}{\nu}                  % rate exponent, rate = 2^-nu  (was R)
+\newcommand{\rad}{\varpi}               % proximity radius            (gamma in the papers)
+\newcommand{\slack}{\eta}                % Johnson slack, the convention
+\newcommand{\mcapar}{\theta}             % MCA parameter, the convention
+\newcommand{\dmin}{\delta_{\min}}        % relative minimum distance   (was delta)
 \newcommand{\rc}[1]{c^{(#1)}}            % round-#1 running claim      (was sigma_j)
 \newcommand{\nq}{\omega}                 % query count                 (was t_i)
+\newcommand{\qset}{\mathcal{Q}}          % sampled column indices      (was J_i)
 \newcommand{\blen}{n}                    % code block length, the convention
 \newcommand{\dom}{\mathcal{D}}           % evaluation domain           (was S)
 \newcommand{\orc}{Z}                     % oracle / interleaved word   (was C)
-\newcommand{\nrows}{N_{\mathrm{rows}}}    % committed rows of the level-0 oracle (R is the bus root)
+\newcommand{\nrows}{N_{\mathrm{rows}}}    % committed lanes of the level-0 oracle (R is the bus root)
 \newcommand{\nstack}{N_{\mathrm{stack}}}  % field elements placed in the stack, before the zero padding
-\newcommand{\lst}{\mathcal{L}}           % list of nearby polynomial tuples
-\newcommand{\cood}[1]{c_{\mathrm{ood},#1}} % out-of-domain answer at point #1 (was y)
-\newcommand{\aset}{\mathcal{A}}          % an agreement set
-\newcommand{\agr}{t}                     % an agreement, a number of points (A in CWYZ26)
-\newcommand{\dgr}{\mathsf{d}}            % a degree bound of a fold round (d in CWYZ26)
-\newcommand{\jl}{\mathsf{L}}             % the Johnson count L(t, d) of Theorem thm:johnson-general
-\newcommand{\afa}{\mathsf{a}}            % the affine combiner's constant coefficient (alpha in CWYZ26)
-\newcommand{\afb}{\mathsf{b}}            % its coefficient of X (beta in CWYZ26)
-\newcommand{\tabx}[1]{v_{X,#1}}         % a table value on X times the lane F
-\newcommand{\phigh}{\mathbf{h}}          % the high coefficients of a folded lane, sent in the clear
-\newcommand{\epsaff}{\varepsilon_{\mathrm{aff}}}  % the affine MCA error
-\newcommand{\imul}{\mathsf{m}}           % interpolation multiplicity  (m in CWYZ26)
-\newcommand{\iyz}{\mathsf{D}}            % its (Y,Z)-degree bound      (D in CWYZ26)
-\newcommand{\iz}{\mathsf{M}}             % its Z-degree bound          (M in CWYZ26)
-\newcommand{\ithr}{\mathsf{T}}           % the persistence threshold   (B in CWYZ26)
+\newcommand{\lst}{\mathcal{L}}           % list of nearby codewords    (was Lambda)
+\newcommand{\ffinal}{f^{\ast}}           % final plaintext table       (was p)
+\newcommand{\cood}{c_{\mathrm{ood}}}     % out-of-domain answer        (was y)
+\newcommand{\mcanum}{A_{\mathrm{mca}}}   % MCA error numerator         (was a)
+\newcommand{\mcanumi}[1]{A_{\mathrm{mca},#1}}  % ... at level #1
+\newcommand{\polyset}{\mathcal{G}}       % polynomials bound by a commitment
+\newcommand{\relopen}{\mathsf{R}_{\mathrm{open}}}
+\newcommand{\aset}{\mathcal{A}}          % an agreement set            (was A_j)
 
 % ---------- novel basis and additive NTT (Annex D) ----------
 \newcommand{\subsp}{\mathcal{U}}         % F_2-subspace                (was U_i)
@@ -141,7 +144,6 @@
 \newcommand{\ntmap}{\psi}                % linearized NTT map          (was q_d)
 \newcommand{\bfarr}{\mathsf{B}}          % NTT butterfly array         (was B)
 \newcommand{\mpoly}{\mathcal{P}}         % message polynomial          (was P_u)
-\newcommand{\nbc}{\varpi}                % q_d = X(X+1)/varpi_d  (a_i in the code)
 
 % ---------- data availability (\S\ref{sec:leanda}) ----------
 % The code itself reuses the PCS letters: k = message dimension, n = block

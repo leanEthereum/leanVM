@@ -8,10 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.Budget.FlatShape
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Tables.FlatAtT
+public import LeanVM.Guest.B1.Terminal.KidsDep
 
 /-!
 # Dependent callees within their bounds, by index
@@ -21,7 +18,7 @@ public import LeanVM.Guest.B1.Tables.FlatAtT
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

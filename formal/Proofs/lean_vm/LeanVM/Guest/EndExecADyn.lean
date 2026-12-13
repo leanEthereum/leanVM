@@ -7,13 +7,23 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked.PowTree
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.B1.Whir.Finish
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.CoreMode.Gen.CarryOk
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
+import Common.FieldBridge
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.CoreMode.Fam.ResF
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -72,7 +82,7 @@ theorem exists_gpow {x : K} (hx : x ≠ 0) : ∃ n, x = addressOfIndex n := by
   have hf : Function.Injective f := fun i j h ↦
     Fin.ext (gpow_injOn i.2 j.2 (congrArg Units.val h))
   have hc : Nat.card Kˣ ≤ Nat.card (Fin (2 ^ 64 - 1)) := by
-    rw [Nat.card_units, BF64.nat_card_bf64, Nat.card_eq_fintype_card, Fintype.card_fin]
+    rw [Nat.card_units, K.nat_card, Nat.card_eq_fintype_card, Fintype.card_fin]
   obtain ⟨i, hi⟩ := (hf.bijective_of_nat_card_le hc).2 (Units.mk0 x hx)
   exact ⟨i, (congrArg Units.val hi).symm⟩
 
@@ -92,7 +102,7 @@ theorem NZ.pow {x : E} (h : NZ x) : ∃ n, x = ofK (addressOfIndex n) := by
   exact ⟨n, by rw [Core.eq_ofK_limb h.1, hn]⟩
 
 theorem nz_gpow (n : ℕ) : NZ (ofK (addressOfIndex n)) :=
-  ⟨B2C.isInK_ofK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
+  ⟨Value.ofK_isInK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
 
 theorem NZ.mul {a b : E} (ha : NZ a) (hb : NZ b) : NZ (a * b) :=
   ⟨LeanVM.Guest.B1.isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
@@ -108,7 +118,7 @@ theorem NZ.of_mul {a b : E} (hd : NZ (a * b)) (ha : IsInK a) : NZ b := by
   have : b = ofK (x⁻¹ * y) := by
     rw [ofK_mul, ← hy, show ofK x⁻¹ = (ofK x)⁻¹ from map_inv₀ (algebraMap K E) x, inv_mul_cancel_left₀ ha0]
   rw [this]
-  exact B2C.isInK_ofK _
+  exact Value.ofK_isInK _
 
 /-! ## The checks' soundness -/
 
@@ -130,8 +140,8 @@ variable {rd : Reader} {σ : Val}
 theorem isInK_of_sq {x : E} (h : x = x * x) : IsInK x := by
   have h' : x * (x - 1) = 0 := by rw [mul_sub, mul_one, ← h, sub_self]
   rcases mul_eq_zero.mp h' with h0 | h1
-  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact B2C.isInK_ofK _
-  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact B2C.isInK_ofK _
+  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact Value.ofK_isInK _
+  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact Value.ofK_isInK _
 
 theorem pinIn_sound {v : V} {e : Ev} (hh : e.Holds rd σ) (hp : pinIn v e = true) : IsInK (σ v) := by
   rcases e with a | _ | _ | _
@@ -243,15 +253,6 @@ theorem pinNz_sound (hrd : ∀ a w, rd a = some w → a ≠ 0) {sp : List Ev} (h
       exact hup g args rets he c hc hg (σ w) (by rw [← List.map_append, List.getElem?_map, hwv]; rfl)
     · cases hw
 
-/-- A word the guest's powers name is that power of `g` (`Res.powOf`). -/
-theorem tab_powOf {w : E} {e : ℕ} (h : Res.powOf w = some e) : w = ofK (addressOfIndex e) := by
-  unfold Res.powOf at h
-  split_ifs at h with h1
-  have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
-  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
-    simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
-  rw [eq_ofK_limb h1, hk]
-
 /-- **A table read is `NZ`** (`tabAt`): its index `J` range checked against `g^m` is `g^e`, `e ≤ m`, so
 the word at `T·J·g^off` is the one the context stores at `T·g^(e + off)`. -/
 theorem tabAt_sound (hm : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds rd σ) {nz : V → Bool}
@@ -281,7 +282,7 @@ theorem tabAt_sound (hm : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds r
       · rename_i m hpow
         simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h2
         obtain ⟨hm28, hall⟩ := h2
-        rw [← veq_eq hk, hc, tab_powOf hpow, veq_eq hxJ] at r2
+        rw [← veq_eq hk, hc, powOf_sound hpow, veq_eq hxJ] at r2
         rw [veq_eq hxJ] at r1
         obtain ⟨e, he, hJe⟩ := hm.2 hm28 r1 r2 r3
         obtain ⟨e3, he3, h3⟩ := List.any_eq_true.mp (hall e (by omega))
@@ -526,9 +527,6 @@ end
 
 /-! ## The listed words of a valid tree -/
 
-theorem call_mem_calls {es : List Ev} {g : FnId} {args rets : List V} (h : Ev.call g args rets ∈ es) :
-    (⟨g, args, rets, true⟩ : Call) ∈ calls es := mem_calls_of_call h
-
 theorem carryNzG_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) : carryNzG fn = true :=
   carryNz_all fn (List.mem_of_find?_eq_some hf)
 
@@ -541,11 +539,11 @@ mutual
 theorem up_valid (hrd : MemNz rd) :
     ∀ (t : Tree) {args rets : List E}, t.Valid coreProgram rd args rets → UpOk t.name args rets
   | .node f σ _ kids, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ => by
-    have hname : fn.id = f := fn_name_of_find hf
+    have hname : fn.id = f := Program.id_of_find? hf
     have hG := carryNzG_of hf
     simp only [carryNzG, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at hG
     have hupc : ∀ ctx : List Ev, (∀ x ∈ ctx, x ∈ es) → UpCtx σ ctx := fun ctx hctx g a r hg ↦
-      Tree.KidsValid.up hrd σ kids (calls es) hk _ (call_mem_calls (hctx _ hg)) rfl
+      Tree.KidsValid.up hrd σ kids (calls es) hk _ (Memory.mem_calls_of_call (hctx _ hg)) rfl
     have hsp : ∀ x ∈ spineE fn.body, x ∈ es := by
       have := spineE_sub (σ := σ) fn.body (by rw [hw]; simp)
       rwa [hw] at this
@@ -615,7 +613,7 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
 theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
-  have hname : fn.id = f := fn_name_of_find hf
+  have hname : fn.id = f := Program.id_of_find? hf
   intro u hu
   -- what its own body pins
   have hown : ∀ u, ownChk fn u = true → NZ (σ u) := by
@@ -623,7 +621,7 @@ theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     obtain ⟨fn', hf', -, es, vs, hw, -, hh, hk⟩ := hv
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
     have hM := ref_memNz hr
-    have hup : UpCtx σ es := fun g a' r' hg ↦ Tree.KidsValid.up hM σ kids (calls es) hk _ (call_mem_calls hg) rfl
+    have hup : UpCtx σ es := fun g a' r' hg ↦ Tree.KidsValid.up hM σ kids (calls es) hk _ (Memory.mem_calls_of_call hg) rfl
     intro u hu
     rcases Bool.or_eq_true_iff.mp hu with hu | hu
     · exact armNzB_sound hM hw hh hup hu
@@ -682,7 +680,7 @@ theorem carryNzQ_step (hr : r.Ok) :
   obtain ⟨rfl, rfl⟩ := Out.ret.inj hw'
   have hpin : ∀ a, nzOf (kvNz fnI) ctx nzDepth a = true → NZ (σI a) := fun a ha ↦
     nzOf_sound hrd (kvNz_sound hr hI hIt hfI hQI) (fun x hx ↦ hh x (hctx x hx))
-      (fun g a' r' hg ↦ Tree.KidsValid.up hrd σI kidsI (calls es) hkI _ (call_mem_calls (hctx _ hg)) rfl) _ a ha
+      (fun g a' r' hg ↦ Tree.KidsValid.up hrd σI kidsI (calls es) hkI _ (Memory.mem_calls_of_call (hctx _ hg)) rfl) _ a ha
   have hsite : siteNz (kvNz fnI) ctx c.f c.args = true := by
     rcases s with a | _ | _ | ⟨g, a', r'⟩ | ⟨b, g, a'⟩ | ⟨x, gs, a', r'⟩ | _
     all_goals try (simp [Emits] at hem; done)
@@ -733,7 +731,7 @@ theorem dynPow_guest : DynPow := by
     exact hs
   have hrd := ref_memNz hr
   have hnz := nzOf_sound hrd (kvNz_sound hr hI hIt hf (carryNzQ_all hr I hI)) (fun x hx ↦ hh x (hctx x hx))
-    (fun g a' r' hg ↦ Tree.KidsValid.up hrd σ kids (calls es) hk _ (call_mem_calls (hctx _ hg)) rfl) _ _ hs'
+    (fun g a' r' hg ↦ Tree.KidsValid.up hrd σ kids (calls es) hk _ (Memory.mem_calls_of_call (hctx _ hg)) rfl) _ _ hs'
   obtain ⟨n, hn⟩ := hnz.pow
   classical
   have hex : ∃ e, I.t.val s = ofK (addressOfIndex e) := ⟨n, by rw [hIt]; exact hn⟩

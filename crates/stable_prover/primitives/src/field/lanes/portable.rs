@@ -3,25 +3,11 @@
 //! and the body a vector backend reuses for an operation it has no arm for.
 
 use super::Linear16;
-use crate::field::{F64, F128, F128Unreduced};
+use crate::field::{F64, F192, F192Unreduced};
 
-/// The carry-less product by schoolbook: `b * x^i` for every set bit `i` of `a`.
+/// The carry-less product: the verifier's, by integer multiplication.
 pub const fn mul_wide(a: u64, b: u64) -> u128 {
-    let mut acc = 0u128;
-    let mut i = 0;
-    while i < 64 {
-        if (a >> i) & 1 != 0 {
-            acc ^= (b as u128) << i;
-        }
-        i += 1;
-    }
-    acc
-}
-
-/// One `E` product.
-#[inline(always)]
-pub(crate) fn mul(a: F128, b: F128) -> F128 {
-    a.mul_unreduced(b).reduce()
+    verifier::clmul(a, b)
 }
 
 /// Eight `K` elements.
@@ -30,11 +16,11 @@ pub struct F64x8([F64; 8]);
 
 /// Eight `E` elements.
 #[derive(Clone, Copy, Debug)]
-pub struct F128x8([F128; 8]);
+pub struct F192x8([F192; 8]);
 
 /// Eight unreduced `E` sums of products.
 #[derive(Clone, Copy, Debug)]
-pub struct Acc8([F128Unreduced; 8]);
+pub struct Acc8([F192Unreduced; 8]);
 
 /// Eight sums of 128-bit carry-less products.
 #[derive(Clone, Copy, Debug)]
@@ -69,21 +55,21 @@ impl F64x8 {
     }
 }
 
-impl F128x8 {
-    pub const ZERO: Self = Self([F128::ZERO; 8]);
+impl F192x8 {
+    pub const ZERO: Self = Self([F192::ZERO; 8]);
 
     #[inline(always)]
-    pub fn splat(e: F128) -> Self {
+    pub fn splat(e: F192) -> Self {
         Self([e; 8])
     }
 
     #[inline(always)]
-    pub fn from_array(e: &[F128; 8]) -> Self {
+    pub fn from_array(e: &[F192; 8]) -> Self {
         Self(*e)
     }
 
     #[inline(always)]
-    pub fn to_array(self) -> [F128; 8] {
+    pub fn to_array(self) -> [F192; 8] {
         self.0
     }
 
@@ -106,7 +92,7 @@ impl F128x8 {
 }
 
 impl Acc8 {
-    pub const ZERO: Self = Self([F128Unreduced::ZERO; 8]);
+    pub const ZERO: Self = Self([F192Unreduced::ZERO; 8]);
 
     #[inline(always)]
     pub(super) fn xor(self, rhs: Self) -> Self {
@@ -115,14 +101,14 @@ impl Acc8 {
 
     /// Every lane reduced.
     #[inline(always)]
-    pub fn reduce(self) -> F128x8 {
-        F128x8(self.0.map(F128Unreduced::reduce))
+    pub fn reduce(self) -> F192x8 {
+        F192x8(self.0.map(F192Unreduced::reduce))
     }
 
     /// The sum of the eight lanes, reduced once.
     #[inline(always)]
-    pub fn sum(self) -> F128 {
-        self.0.into_iter().fold(F128Unreduced::ZERO, |s, x| s ^ x).reduce()
+    pub fn sum(self) -> F192 {
+        self.0.into_iter().fold(F192Unreduced::ZERO, |s, x| s ^ x).reduce()
     }
 }
 

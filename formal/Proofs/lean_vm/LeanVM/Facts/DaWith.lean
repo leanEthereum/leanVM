@@ -8,13 +8,8 @@
 
 module
 
-public import Security.LeanVmGuest
-public import LeanDa.Scheme
-public import Spec.Fast.Keccak
-public import Spec.Fast.QuadExt
-public import Spec.Fast.FieldWords
-public import LeanDa.WithHashBridge
-public import LeanVM.Guest.WithHash
+import Spec.Fast.Keccak
+public import Security.LeanDa
 
 namespace LeanVM.Da
 
@@ -25,11 +20,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 /-- **The membership challenge of a root**, as the outer verifier derives it
 (`membership_challenge`, `crates/verifier/src/da.rs`): the statement's
 `LeanDa.membershipChallengeWith` over Keccak-f[1600], its sponge seeded with the label's hash and
-the root, then the smallest valid nonce's ground challenge; zero for a root with no valid `u64`
-nonce, where the Rust search never ends. A DA claim's challenge is the root's where the outer
-verifier accepts it. -/
+the root, then one squeeze. A DA claim's challenge is the root's where the outer verifier accepts
+it. -/
 def membershipChallengeOf (root : Digest256) : E :=
-  (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)).getD 0
+  Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)
 
 end
 end LeanVM.Da

@@ -7,9 +7,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.CoreSound
+public import LeanVM.Guest.CoreMode.CoreGhost
+public import LeanVM.Guest.CoreMode.Gen.AnyLink
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.Value.Bits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The caller's linked cells, sound
@@ -50,7 +54,7 @@ theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
   obtain ⟨hname, hgl⟩ := hFe
-  have hn : F.1 = f := hname.symm.trans (find_name' hf)
+  have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal
@@ -90,7 +94,7 @@ theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
   obtain ⟨hname, hgl⟩ := hFe
-  have hn : F.1 = f := hname.symm.trans (find_name' hf)
+  have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal

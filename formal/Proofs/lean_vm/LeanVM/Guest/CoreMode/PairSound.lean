@@ -10,8 +10,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.PairKEq
+import LeanVM.Guest.CoreMode.PairKEq
 public import LeanVM.Guest.Bridge.AlignSound
+import Batteries.Tactic.PermuteGoals
+import Mathlib.Tactic.Set
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pairing pass's soundness

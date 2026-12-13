@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
+public import LeanVM.Guest.Emit.EmitK
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Order.Basic
 
 /-!
 # The emitter's output
@@ -176,7 +178,7 @@ theorem adv_eff (i : EInstr) (st : St) : Adv st (eff i st) := by
       · exact adv_rdC _ _
   | slot x f d => exact (adv_rdC _ _).trans (adv_freshW _ _)
   | jump oc od of => exact ((adv_rdC _ _).trans (adv_rdC _ _)).trans (adv_rdC _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out iO oO oc => exact (adv_rdL _ _).trans (adv_wDerefL _ _)
+  | keccak m0 m1 m2 m3 t b8 cap out x0 x1 f => exact (adv_rdL _ _).trans (adv_wDerefL _ _)
   | fail _ => exact Adv.refl _
 
 theorem adv_fileLoad (i : EInstr) (st : St) : Adv st (fileLoad i st) := by
@@ -237,7 +239,7 @@ theorem keeps_copyBnd (d s : ℕ) (st : St) : Keeps st (copyBnd d s st) := by
 
 theorem adv_withSc {a b : St} (sc : Scope) (h : Adv a b) : Adv a { b with sc := sc } := h.congr rfl rfl rfl rfl rfl
 
-theorem adv_setConst (u : Bool) (c k0 k1 : ℕ) (st : St) : Adv st (setConst u c k0 k1 st) :=
+theorem adv_setConst (u : Bool) (c k0 k1 k2 : ℕ) (st : St) : Adv st (setConst u c k0 k1 k2 st) :=
   (adv_put _ _).trans (adv_fileUnless _ _ _ _)
 
 theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k p st) := by
@@ -248,7 +250,7 @@ theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k 
 
 theorem adv_plumb1 (X : Ctx) (p : Plumb) (st : St) : Adv st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact adv_setConst false c k0 k1 st
+  | const c k0 k1 k2 => exact adv_setConst false c k0 k1 k2 st
   | gp c e => exact (adv_put _ _).trans (adv_setAvail _ _ _)
   | selfFp q o =>
       exact adv_withSc _ (((adv_freshW q st).trans (adv_put (.deref q 0 0 .fp) _)).trans
@@ -274,14 +276,13 @@ theorem pop_snd {st st0 : St} {s : Site} (h : pop st = (s, st0)) :
 theorem adv_pop' {st st0 : St} {s : Site} (h : pop st = (s, st0)) : Adv st st0 := by
   have := adv_pop st; rw [h] at this; exact this
 
-theorem adv_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : St) : Adv st (emitKeccak ins outs iO oO st) := by
+theorem adv_emitKeccak (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) :
+    Adv st (emitKeccak ins outs f st) := by
   unfold emitKeccak
   split
   · simp only [Bool.cond_eq_ite]
     split
-    · split
-      · exact adv_put _ _
-      · exact adv_push _ _
+    · exact adv_put _ _
     · exact adv_push _ _
   · exact adv_push _ _
 
@@ -316,11 +317,11 @@ macro "adv" : tactic => `(tactic| repeat' first
   | refine Adv.trans ?_ (adv_copyBnd _ _ _)
   | refine Adv.trans ?_ (adv_freshW _ _)
   | refine Adv.trans ?_ (adv_freshL _ _)
-  | refine Adv.trans ?_ (adv_setConst _ _ _ _ _)
+  | refine Adv.trans ?_ (adv_setConst _ _ _ _ _ _)
   | refine Adv.trans ?_ (adv_plumbs _ _ _)
   | refine Adv.trans ?_ (adv_fileFa _ _ _ _)
   | refine Adv.trans ?_ (adv_putArith _ _ _ _)
-  | refine Adv.trans ?_ (adv_emitKeccak _ _ _ _ _)
+  | refine Adv.trans ?_ (adv_emitKeccak _ _ _ _)
   | exact adv_same rfl rfl rfl rfl rfl)
 
 theorem adv_destWK (cl : Core.V → ℕ) (d : Core.Dest) (st : St) : Adv st (destWK cl d st) := by

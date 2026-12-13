@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.Exact.Atoms
+public import LeanVM.Guest.Exact.Pins
+public import LeanVM.Guest.Exact.Every
 
 /-!
 # Every node, from the callees' predicates
@@ -68,6 +71,15 @@ theorem exactAt_of_body {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
   obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hv
   rw [hf] at hf'; cases hf'
   exact exactAt_of_walk hf hw (exact_of_pinned hpin hw hes rd')
+
+/-- **A node whose function's computed hints pass `pinsAll` is exact**, on every reader. -/
+theorem exactAt_of_pins {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
+    (hpin : Stmt.blockPinOk isComputed pinsAll [] fn.body = true) {σ : Val} {bufs : List ℕ} {ks : List Tree}
+    {args rets : List E} (hv : (Tree.node f σ bufs ks).Valid P rd args rets) (rd' : Reader) :
+    ExactAt P rd' f σ := by
+  obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hv
+  rw [hf] at hf'; cases hf'
+  exact exactAt_of_walk hf hw (exact_of_pins hpin hw hes rd')
 
 end
 end LeanVM.Guest.Memory

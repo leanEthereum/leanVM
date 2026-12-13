@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.TrieFacts
 
 /-!
 # Reads and returned words
@@ -66,20 +69,6 @@ theorem keysGo_spec {T : Tabs} : ∀ {l : List (ℕ × List (ℕ × ℕ × Wit))
       | zero => exact beq_t h2
       | succ j => rw [show i + (j + 1) = i + 1 + j by omega]; exact hk j (by simpa using hj)
 
-/-- A word's reads in the trie of the reads are those of one of its entries. -/
-theorem readT_get : ∀ (l : List (ℕ × List (ℕ × ℕ × Wit))) (t : Exec.Trie (List (ℕ × ℕ × Wit))) {k : ℕ}
-    {b : List (ℕ × ℕ × Wit)}, Check.getF (l.foldl (fun t r ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq id) t) k =
-      some b → (∃ r ∈ l, r.1 = k ∧ r.2 = b) ∨ Check.getF t k = some b
-  | [], _, _, _, h => .inr h
-  | r :: l, t, _, _, h => by
-    rcases readT_get l _ h with ⟨r', hr', h1⟩ | h
-    · exact .inl ⟨r', List.mem_cons_of_mem _ hr', h1⟩
-    · dsimp only at h
-      rw [Exec.Trie.seq_eq] at h
-      rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
-      · exact .inl ⟨r, List.mem_cons_self .., rfl, rfl⟩
-      · exact .inr h
-
 /-- **A load the walk takes for no read has no read witness** (`notRead`): its destination is no key of the reads,
 or a key whose reads do not name its cell; the keys are the reads', strictly increasing (`entryOk`). -/
 theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T H.reads 0 0 = true)
@@ -108,7 +97,8 @@ theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T
       | none => rfl
       | some l' =>
         dsimp only
-        obtain ⟨r, hrm, rfl, rfl⟩ := (readT_get H.reads .nil hg).resolve_right fun h ↦ by cases h
+        have hm : (n, l') ∈ H.reads := (Check.trieGo_get H.reads .nil hg).resolve_right nofun
+        obtain ⟨r, hrm, rfl, rfl⟩ : ∃ r ∈ H.reads, r.1 = n ∧ r.2 = l' := ⟨_, hm, rfl, rfl⟩
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hrm
         cases h0 : Nat.beq hv 0
         · rw [h0] at h; dsimp only at h

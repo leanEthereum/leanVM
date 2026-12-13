@@ -8,16 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.PopsSeg
 public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Place.NoWitBits
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.certify_placement
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Place.ArmMuteDef
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.B1.Tables.InterfaceP
 
 /-!
 # The bodies' shapes
@@ -26,10 +29,52 @@ public import LeanVM.Guest.Data.NameStrings
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `243`, `verify_tables` at `355`, the `open_stacked` dispatch at `1588`;
-* `certify_placement` (`cpShape_ok`): the group order's hint at `135`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `17`, `zc_tau_max`'s at `2286`.
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `311`, `verify_tables` at `503`, the `open_stacked` dispatch at `1790`;
+* `certify_placement` (`cpShape_ok`): the group order's hint at `137`;
+* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
 -/
+
+/-!
+# Blocks with no witness hint, by a bit set
+
+`noWitBlock j l` checks each callee `g` of the block `l` by `noWitJ` over `g`'s subtree, again at every call
+site and at every depth a shared function is reached. `nwBits L` is the pass of `nwLocR` over the post-order of
+the roots `L` (`Arm.postOrder`, `Arm.goodStep`): every function under `L` is checked once, and each collected
+one passes `noWitJ` (`nwBits_sound`, by `Arm.goodFold`). `noWitBlockG j G l` reads the callees in the bit set
+`G`; `noWitBlockG_mute`: with `G = nwBits L`, the block is mute in `noWitS`, as `noWitBlock_mute` gives.
+-/
+
+namespace LeanVM.Guest.B1.Arm
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-- The functions under the roots `L` with no witness hint in their subtrees, a bit set. -/
+noncomputable def nwBits (L : List ℕ) : ℕ := (postOrder L).foldl (goodStep nwLocR) 0
+
+theorem nwBits_sound {L : List ℕ} {k : ℕ} (h : (nwBits L).testBit k = true) : ∃ d, noWitJ d k = true :=
+  ⟨_, goodFold (J := noWitJ) (fun _ ↦ rfl) (fun d j ↦ by rw [noWitJ_succ, nwLocR_eq]) _ (d := 0)
+    (by simp) k h⟩
+
+/-- `noWitBlock j l`, the callees read in the bit set `G`. -/
+noncomputable def noWitBlockG (j G : ℕ) (l : List Stmt) : Bool :=
+  noWitLR l && calleeOkLR (fun g ↦ match calleeIdx j g with | some k => G.testBit k | none => false) l
+
+/-- **A block passing `noWitBlockG` on `nwBits L` is mute.** -/
+theorem noWitBlockG_mute {j : ℕ} {L : List ℕ} {l : List Stmt} (h : noWitBlockG j (nwBits L) l = true) :
+    Stmt.muteList noWitS l = true := by
+  simp only [noWitBlockG, noWitLR_eq, calleeOkLR_eq, Bool.and_eq_true, List.all_eq_true] at h
+  refine Stmt.muteList_of_noWit l h.1 fun g hg ↦ ?_
+  have hk := h.2 g hg
+  split at hk
+  · rename_i k hk'
+    obtain ⟨d, hd⟩ := nwBits_sound hk
+    exact noWitS_iff.mpr ⟨d, k, calleeIdx_spec hk', hd⟩
+  · cases hk
+
+end
+end LeanVM.Guest.B1.Arm
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -59,19 +104,19 @@ def vsOpen : List FnId :=
 def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))
 
 /-- `verify_sub`'s table logs hint. -/
-def vsLogsA : Atom := .hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 6))
+def vsLogsA : Atom := .hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 Tables.nTables))
 
 /-- `verify_sub`'s call of `certify_placement`. -/
 def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub» "kappa_base"), .n (val% «verify_sub» "g_squares")] [.n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "col_offsets")]
 
 /-- `verify_sub`'s call of `verify_tables`. -/
 def vsVtS : Stmt :=
-  .call fn_idx% «verify_tables» ([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map .n)
-    ((List.range 10).map fun k => .n (608 + k))
+  .call fn_idx% «verify_tables» ([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map .n)
+    ((List.range 6).map fun k => .n (698 + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 1989, 1991].map .n)
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([114, 2102, 2101, 328, 331, 334, 718, 2104, 4].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
 /-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
@@ -82,26 +127,26 @@ noncomputable def vsShapeOk : Bool :=
   let l := (fn% «verify_sub»).body
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
-  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 46 && stmtAt l 55 (.atom vsLogsA) &&
-    segOk j G l 56 187 && stmtAt l 243 vsCpS && segOk j G l 244 111 && stmtAt l 355 vsVtS && segOk j G l 356 1232 &&
-    stmtAt l 1588 vsOsS && Arm.noWitBlockG j G (l.drop 1589)
+  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 102 && stmtAt l 111 (.atom vsLogsA) &&
+    segOk j G l 112 199 && stmtAt l 311 vsCpS && segOk j G l 312 191 && stmtAt l 503 vsVtS && segOk j G l 504 1286 &&
+    stmtAt l 1790 vsOsS && Arm.noWitBlockG j G (l.drop 1791)
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
 /-- `certify_placement`'s group order hint. -/
-def cpOrdA : Atom := .hint (.witness "col_group_order" (.heap (.n (val% «certify_placement» "group_order")) 0 9))
+def cpOrdA : Atom := .hint (.witness "col_group_order" (.heap (.n (val% «certify_placement» "group_order")) 0 (guest_const% N_COL_GROUPS)))
 
 /-- `certify_placement`'s shape. -/
 noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 135 && stmtAt l 135 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 136)
+  segOk j G l 0 137 && stmtAt l 137 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 138)
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 
 /-- `verify_tables`' block group order hint. -/
-def vtOrdA : Atom := .hint (.witness "block_group_order" (.heap (.n (val% «verify_tables» "group_order")) 0 24))
+def vtOrdA : Atom := .hint (.witness "block_group_order" (.heap (.n (val% «verify_tables» "group_order")) 0 nBlockGroups))
 
 /-- `verify_tables`' round count hint. -/
 def vtZcA : Atom := .hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")]))
@@ -111,8 +156,8 @@ noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 17 && stmtAt l 17 (.atom vtOrdA) && segOk j G l 18 2268 && stmtAt l 2286 (.atom vtZcA) &&
-    Arm.noWitBlockG j G (l.drop 2287)
+  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2374 && stmtAt l 2387 (.atom vtZcA) &&
+    Arm.noWitBlockG j G (l.drop 2388)
 
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 

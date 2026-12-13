@@ -15,7 +15,7 @@ pub fn run_fibonacci<P: Prover>(n: usize, log_inv_rate: usize, plan: Plan) {
 
     let (src, pi) = fibonacci_program(n);
     let program = isa::Program::from(compile(&parse(&src).unwrap()));
-    let public_input = verifier::Digest::from_halves(pi[0], pi[1]).0;
+    let public_input = stable_lean_vm_core::cpu::public_input_bytes(&pi.map(Into::into));
 
     // Only the final measured pass of each stage is traced (see `run_aggregation`).
     let ((proof, stats), prove_time) = plan.warm_then_measure(|last| {
@@ -38,7 +38,7 @@ pub fn run_fibonacci<P: Prover>(n: usize, log_inv_rate: usize, plan: Plan) {
         "    details                   : {}",
         crate::report::details(&stats, program.code_len())
     );
-    crate::report::print_proof_size(proof.to_bytes().len());
+    crate::report::print_proof_size(proof.len());
     let cycles_per_second = (stats.cycles as f64 / prove_time.mean()).round() as u64;
     println!(
         "  proving                     : {} s{}   {} cycles/s      peak memory {} GiB",
@@ -71,7 +71,7 @@ fn fibonacci_program(fib_n: usize) -> (String, [E; 2]) {
         previous = current;
         current = next;
     }
-    let public_input = [E::from(previous), E::new(0, 0)];
+    let public_input = [E::from(previous), E::ZERO];
 
     // `K` blocks: each reads its boundary pair into locals, runs `UNROLL`
     // Fibonacci `MUL`s in registers, and writes the next pair (4 DEREFs per

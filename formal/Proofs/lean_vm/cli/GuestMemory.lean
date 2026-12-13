@@ -182,7 +182,7 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
     temps ++ s!"\n/-- The large functions' temporaries, by core index (`bigTemps_spec`). -/\ndef Data.bigTemps : List (ℕ × List ℕ) := {bigList big}\n" ++ nsClose)
   -- small ranges
   let decls := small.map fun (a, n, w) =>
-    (s!"\nset_option maxRecDepth 100000 in\ntheorem memRange_{a} : RangeOk {chk} {a} {n} := by\n  unfold RangeOk; decide +kernel\n", w)
+    (s!"\nset_option maxRecDepth 100000 in\ntheorem memRange_{a} : RangeOk {chk} {a} {n} := by\n  unfold RangeOk; rw [← memF.kc_eq]; decide +kernel\n", w)
   let mut imports : Array String := #[]
   for (m, k) in (modules decls).zipIdx do
     let nm := s!"Part{pad2 k}"
@@ -197,7 +197,7 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
     let rngs := cut (body.map fun s => cost [s]) 0 body.size
     let body' := s!"Data.core{j}.body"
     let rdecls := rngs.map fun (a, n, w) =>
-      (s!"\nset_option maxRecDepth 100000 in\ntheorem mem{j}_{a} : memBody Data.takesT {j} temps{j} (({body'}.drop {a}).take {n}) = true := by\n  decide +kernel\n", w)
+      (s!"\nset_option maxRecDepth 100000 in\ntheorem mem{j}_{a} : memBody Data.takesT {j} temps{j} (({body'}.drop {a}).take {n}) = true := by\n  rw [← memBody.kc_eq]; decide +kernel\n", w)
     let mut names : Array String := #[]
     for (m, k) in (modules rdecls).zipIdx do
       let nm := s!"Big{j}_{k}"
@@ -216,8 +216,8 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
     out := out.push (gm / s!"Fn{j}.lean",
       header s!"LeanVM.Guest.Memory.GuestMem.Fn{j}" s!"Function {j} passes `memF`, by ranges of its statements." ++
       imps ++ "\n" ++ nsOpen ++
-      s!"\nset_option maxRecDepth 100000 in\n/-- Function {j}'s temporaries, by index. -/\ntheorem tmps{j} : (Stmt.tmpsList {body'}).map V.idx = temps{j} := by\n  rw [← tmpsR_eq]; decide +kernel\n" ++
-      s!"\nset_option maxRecDepth 100000 in\ntheorem head{j} : memHead Data.takesT {j} Data.core{j} temps{j} = true := by\n  decide +kernel\n" ++
+      s!"\nset_option maxRecDepth 100000 in\n/-- Function {j}'s temporaries, by index. -/\ntheorem tmps{j} : (Stmt.tmpsList {body'}).map V.idx = temps{j} := by\n  rw [← tmpsR_eq, ← tmpsR.kc_eq]; decide +kernel\n" ++
+      s!"\nset_option maxRecDepth 100000 in\ntheorem head{j} : memHead Data.takesT {j} Data.core{j} temps{j} = true := by\n  rw [← memHead.kc_eq]; decide +kernel\n" ++
       s!"\nset_option maxRecDepth 100000 in\ntheorem memRange_{j} : RangeOk {chk} {j} 1 := by\n" ++
       "\n".intercalate steps.toList ++
       s!"\n  exact RangeOk.one (fn := Data.core{j}) rfl (memF_of ((tmpsR_eq _).trans tmps{j}) head{j} h0)\n" ++ nsClose)

@@ -48,7 +48,7 @@ Check the diff against `AGENTS.md`, "Layout" (its rules), "Three verifiers, one 
 
 - a grind, a Fiat-Shamir label, or data from the proof stream observed again
 - a check in `crates/verifier` outside `Transcript::checked`
-- a hinted value in the guest that no constraint pins
+- a hinted value the guest reads that no constraint pins
 - `unsafe`, `core::arch`, uninitialized memory or per-machine tuning in the stable tree or the verifier
 - a second thread pool, rayon or nested dispatch
 - a crate that lost its `no_std` build
@@ -59,7 +59,7 @@ For a performance change: the optimization is in the experimental tree alone and
 
 ## Pass E: the statement (formal/)
 
-Did `formal/Spec/` or `formal/Security/` change, outside `Spec/Fast/` and `Spec/Lemmas/`? Did the guest or the zkDSL compiler change, which reaches it through the generated `Spec/Data/`? Then what is proved may have changed. `Spec/Prover/` is reviewed only as a genuine prover: check that it still computes an honest proof, not how. Check against `formal/CONTRIBUTING.md`, "Keep the trusted base small" and "Change the statement":
+Did `formal/Spec/`, `formal/Security/` or `formal/Bridge/` change? (`Spec/Fast/` holds proved `@[csimp]` fast forms of the statement's definitions; the gate checks it holds nothing else, so a reviewer may skip it.) Did the guest or the zkDSL compiler change, which reaches it through the generated `Spec/Data/`? Then what is proved may have changed. `Spec/Prover/` is reviewed only as a genuine prover: check that it still computes an honest proof, not how. Check against `formal/CONTRIBUTING.md`, "Keep the trusted base small" and "Change the statement":
 
 - Compare old and new for each changed definition and theorem, quantifiers and their order included. Look for each move that "Change the statement" rules out.
 - Is there one witness for all the new hypotheses together? Does the substitution test fail? Any degenerate form? (`formal-statements`, `references/vacuity.md`.)
@@ -68,7 +68,7 @@ Did `formal/Spec/` or `formal/Security/` change, outside `Spec/Fast/` and `Spec/
 
 ## Pass F: the Lean and the Rust (formal/)
 
-Where the change touches an object both carry (verifier, ISA, executor, hash inputs, encodings, parameters), read the Lean, then the Rust or the guest at the pull request's commit, and check that they agree: names, order of operations, every check, every transcript observation and its order, sizes and padding, byte and limb order, defaults where the Rust fails (`!`, `panic!`, junk values). `formal-statements`, `references/lean-and-rust.md`, lists the pitfalls. A disagreement is a finding: the Rust has a bug, or the statement must change. A citation by line number, or a Rust citation in `Spec/` or `Security/`'s comments, is a finding.
+Where the change touches an object both carry (verifier, ISA, executor, hash inputs, encodings, parameters), read the Lean, then the Rust or the guest at the pull request's commit, and check that they agree: names, order of operations, every check, every transcript observation and its order, sizes and padding, byte and limb order, defaults where the Rust fails (`!`, `panic!`, junk values). `formal-statements`, `references/lean-and-rust.md`, lists the pitfalls. A disagreement is a finding: the Rust has a bug, or the statement must change. A citation by line number, or a Rust citation in the comments of `Spec/` or `Security/`, is a finding.
 
 ## Pass G: trust and maintainability (formal/)
 

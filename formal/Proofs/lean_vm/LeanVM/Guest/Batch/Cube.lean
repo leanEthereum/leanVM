@@ -7,10 +7,12 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
-public import Mathlib.Algebra.Polynomial.Roots
+import LeanVM.Protocol.Whir.Complete.Tables
+import Mathlib.Algebra.Polynomial.Roots
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.EndToEnd.Claims
+public import Mathlib.Data.Set.Card
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The Boolean cube

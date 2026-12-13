@@ -20,9 +20,9 @@ open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
 /-- `Φ`'s challenges come in two rows of this many, `f_p` then `g_b`. -/
-def ringMapWidth : ℕ := 8
+def ringMapWidth : Nat := 8
 
-def frobenius8 (value : E) (p : ℕ) : E := value ^ 2 ^ (ringMapWidth * p)
+def frobenius8 (value : E) (p : Nat) : E := value ^ 2 ^ (ringMapWidth * p)
 
 /-- The inner stage `Ψ(v) = Σ_b g_b v^(2^b)`. -/
 def ringPsi (value : E) (g : List E) : E :=
@@ -50,11 +50,9 @@ def ringWeight (r rPrime coefficients : List E) : E :=
       (fun product (value, challenge) ↦ product * (1 + value + challenge)) c
     (acc.1 + product, acc.2.map fun value ↦ value * value)) (0, r)).1
 
-/-- Ring switching: one grind for the map's sixteen challenges and the stacked opening's batching
-challenge drawn next, the map, and the target `T` and the weight `W(u) = Φ(eq(point, u))` as a
-function of the opening point. -/
+/-- Ring switching: the map's sixteen challenges, and the target `T` and the weight
+`W(u) = Φ(eq(point, u))` as a function of the opening point. -/
 def ringSwitch (point s : List E) : VerifierProgram (E × (List E → E)) := do
-  VerifierProgram.grindProofOfWork Whir.batchGrindingBits
   let challenges ← VerifierProgram.sampleChallenges (2 * ringMapWidth)
   let f := challenges.take ringMapWidth
   let g := challenges.drop ringMapWidth

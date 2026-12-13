@@ -33,7 +33,7 @@ The proofs carry a postcondition (`DuplexP`): a computation follows the discipli
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -71,6 +71,9 @@ def HOnly {α : Type} : OracleComp KeccakCalls α → Prop
 section Rules
 
 variable {α β : Type}
+
+theorem duplexP_pure {a : α} {h : List KeccakState} {Q : α → List KeccakState → Prop} (hq : Q a h) :
+    DuplexP (pure a : OracleComp KeccakCalls α) h Q := hq
 
 theorem admissibleVm_mono {h h' : List KeccakState} (hs : h ⊆ h') {x : KeccakState}
     (hx : AdmissibleVm h x) : AdmissibleVm h' x := by
@@ -264,37 +267,12 @@ theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : sp.state 
 
 /-! ## The verifier -/
 
-theorem hOnly_climb : ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
-    HOnly (climbWithHash callKeccak256 node q path)
-  | _, _, [] => trivial
-  | node, q, s :: ss => by
-    simp only [climbWithHash]
-    split <;> exact (hOnly_queryH _).bind fun _ ↦ hOnly_climb _ _ ss
-
-theorem hOnly_openOne (root : Digest256) (height width q : ℕ) (o : Opening) :
-    HOnly (openOneWithHash callKeccak256 root height width q o) := by
-  simp only [openOneWithHash]
-  split
-  · exact (hOnly_queryH _).bind fun _ ↦ (hOnly_climb _ _ _).bind fun _ ↦ trivial
-  · trivial
-
-theorem hOnly_openAll (root : Digest256) (height width : ℕ) :
-    ∀ (qs : List ℕ) (os : List Opening), HOnly (openAllWithHash callKeccak256 root height width qs os)
-  | [], _ => trivial
-  | _ :: _, [] => trivial
-  | q :: qs, o :: os => by
-    simp only [openAllWithHash]
-    refine (hOnly_openOne _ _ _ _ _).bind fun b ↦ ?_
-    split
-    · exact (hOnly_openAll root height width qs os).bind fun _ ↦ trivial
-    · trivial
-
-theorem hOnly_openPhase (root : Digest256) (height width : ℕ) (ps : List ℕ) (phase : List Opening) :
-    HOnly (openPhaseWithHash callKeccak256 root height width ps phase) := by
-  unfold openPhaseWithHash
-  split
-  · exact (hOnly_openAll root height width ps phase).bind fun _ ↦ by split <;> trivial
-  · trivial
+/-- An opening queries the hash only. -/
+theorem hOnly_open (root : Digest256) (height width row : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    HOnly (openWithHash callKeccak256 root height width row ps bytes) :=
+  openWithHash_induction callKeccak256 (fun {_} c (_ : ℕ) ↦ HOnly c) (fun _ ↦ trivial)
+    (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width row ps bytes
+    (fun _ _ ↦ hOnly_queryH _) (fun _ _ ↦ hOnly_queryH _)
 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_run {α : Type} (P : VerifierProgram α) :
@@ -322,7 +300,7 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
       · exact ih _ _ hr
       · trivial
     · trivial
-  | commit height width k ih =>
+  | commit height width row k ih =>
     intro s h hs
     simp only [Compile.runWithHash]
     split
@@ -333,7 +311,7 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
     intro s h hs
     simp only [Compile.runWithHash]
     split
-    · refine ((hOnly_openPhase _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
+    · refine ((hOnly_open _ _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
       subst hh
       split
       · exact ih _ _ _ hs
@@ -395,26 +373,26 @@ theorem hOnly_buildTreeM (height : ℕ) (word : Word) : HOnly (buildTreeWithHash
     (hOnly_levelsM _ _).bind fun _ ↦ trivial
 
 /-- The nonce search keeps the discipline, and the sponge it searches at. -/
-theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+theorem duplexP_searchM (bits : ℕ) {h : List KeccakState} {sp : Sponge}
     (hs : sp.state ∈ h) :
-    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits o sp n count) h fun _ h' ↦ sp.state ∈ h'
+    ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits sp n count) h fun _ h' ↦ sp.state ∈ h'
   | 0, _ => hs
   | count + 1, n => by
     simp only [searchM]
     refine (duplexP_absorbNonce hs _).grow.bind fun r h' hr ↦ ?_
     split
     · exact hr.2 hs
-    · exact duplexP_searchM bits o (hr.2 hs) count (n + 1)
+    · exact duplexP_searchM bits (hr.2 hs) count (n + 1)
 
-theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+theorem duplexP_findNonceM (bits : ℕ) {h : List KeccakState} {sp : Sponge}
     (hs : sp.state ∈ h) (fuel : ℕ) :
-    DuplexP (findNonceM callKeccakF1600 bits o sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
+    DuplexP (findNonceM callKeccakF1600 bits sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
   simp only [findNonceM]
-  exact duplexP_searchM bits o hs _ _
+  exact duplexP_searchM bits hs _ _
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : VerifierProgram α) :
-    ∀ (sp : Sponge) (ev : List Ev) (cs : List Tree) (h : List KeccakState), sp.state ∈ h →
+    ∀ (sp : Sponge) (ev : List Ev) (cs : List (Tree × ℕ)) (h : List KeccakState), sp.state ∈ h →
       DuplexP (proveFromM callKeccak256 callKeccakF1600 S fuel P sp ev cs) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro sp ev cs h _; trivial
@@ -431,12 +409,12 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
   | grind bits k ih =>
     intro sp ev cs h hs
     simp only [proveFromM]
-    refine (duplexP_findNonceM bits _ hs fuel).bind fun r h' hr ↦ ?_
+    refine (duplexP_findNonceM bits hs fuel).bind fun r h' hr ↦ ?_
     split
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦
         (ih _ _ _ _ hr').bind fun _ _ _ ↦ trivial
-  | commit height width k ih =>
+  | commit height width row k ih =>
     intro sp ev cs h hs
     simp only [proveFromM]
     refine ((hOnly_buildTreeM _ _).duplexP h).bind fun tree h' hh ↦ ?_
@@ -450,16 +428,18 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
     · trivial
     · exact (ih _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
 
+-- `DuplexP` is read through its equations: unfolding it would run the computation.
+attribute [local irreducible] DuplexP in
 /-- **The specification's honest prover of any strategy follows the duplex discipline.** -/
 theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     DuplexVm (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel) [] := by
   rw [duplexVm_iff_duplexP]
-  simp only [Rom.honestComp, seedRun_leanVmSeed, proveM, bind_assoc]
+  simp only [Rom.honestComp, seedRun_leanVmSeed, proveM]
   exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦
-    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
+    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ duplexP_pure trivial
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

@@ -1,7 +1,32 @@
+
 import LeanVM.Prover.Fast.Copy
+import LeanVM.Prover.Fast.Arith
 import Spec.Verifier.Lib
 import Spec.LeanVmVerifier
 import LeanVM.Facts.Verifier
+
+/-!
+# The sponge's permutation input, compiled once per permutation
+
+`duplexInput` reads each of the sixteen rate lanes from the list of the waiting scalars' lanes,
+rebuilt for each; `duplexInput.fast` builds it once, as an array.
+-/
+
+namespace LeanVM.Protocol.Compile
+
+open LeanVM.Semantics
+
+/-- `duplexInput`, the waiting scalars' lanes built once. -/
+def duplexInput.fast (sp : Sponge) : KeccakState :=
+  let lanes := (pendingLanes sp.pending).toArray
+  Vector.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else Keccak.lane sp.state i
+
+/-- **`duplexInput` compiles with the lanes built once.** -/
+@[csimp] theorem duplexInput.fast_eq : @duplexInput = @duplexInput.fast := by
+  funext sp
+  simp [duplexInput, duplexInput.fast, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+
+end LeanVM.Protocol.Compile
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
@@ -41,9 +66,8 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `PRODUCT_BITS - 1`.
-  VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
-  let s ← VerifierProgram.sampleChallenge
+  -- claim.
+  let s := keccakLayerPoint (← VerifierProgram.sampleChallenge)
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
   -- 3] The pack and the segment: an equality-mode round per coordinate of the claim's point.
@@ -58,8 +82,7 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
   VerifierProgram.require
     (dot (eq.take keccakBits) claim.weights * (kappa * t0 + (kappa + t1) * t2) = value)
   -- 5] `t[k] = Σ_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's
-  -- input through the linear map. The next claim is quadratic in `beta`.
-  VerifierProgram.grindProofOfWork (grindingBits 2)
+  -- input through the linear map.
   let beta ← VerifierProgram.sampleChallenge
   let eqA := eq.toArray
   let weights := (List.range keccakBits).map fun j ↦

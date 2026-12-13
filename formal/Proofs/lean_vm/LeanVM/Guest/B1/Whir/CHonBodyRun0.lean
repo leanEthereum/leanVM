@@ -6,18 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonFinRun
+import LeanVM.Guest.B1.Whir.CHonFields0
+public import LeanVM.Guest.B1.Whir.CHonInv
+import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonRun
+import Mathlib.Data.List.GetD
 
 /-!
 # The run's facts for the body
 
-On an accepting run's honest data (`HonRun`): each level's carried capacity has five cells, its
-roots one entry a level before it (`br_Rlen`), the
-next root the message's cells (`br_rootN`), the final level's challenges extend each level's
-(`br_G`), its rounds counted by its row (`br_rl`), some of its positions (`br_q0`); the final
-lane's length, the closing rounds' words and
-count, the capacity after the positions' squeezes.
+On an accepting run's honest data (`HonRun`): each level's roots one entry a level before it
+(`br_Rlen`), the next root the halves the level read (`br_rootN`), the final level's challenges
+extend each level's (`br_G`), its rounds counted by its row (`br_rl`), some of its positions
+(`br_q0`); the closing rounds' words (`br_tsuf`) and count (`br_pl`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -29,50 +31,44 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
-  (hR : HonRun μ r target S root xs os w cfg Ls)
+  (hR : HonRun μ r lanes target S root xs os w cfg Ls)
 include hR
-
-theorem br_cap5 : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, (Ls.getD l default).cap.length = 5
-  | 0, _ => by rw [hR.start.2.1]; rfl
-  | l + 1, hl => by
-    have hy := hR.yr
-    obtain ⟨rw, W, -, -, -, -, -, -, -, hc, -⟩ := hR.step (l := l) (by omega)
-    rw [hc]; rfl
 
 theorem br_Rlen : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, (Ls.getD l default).R.length = l + 1
   | 0, _ => by rw [hR.start.2.2.1]; rfl
   | l + 1, hl => by
     have hy := hR.yr
-    obtain ⟨rw, W, -, -, -, -, -, -, -, -, hRR⟩ := hR.step (l := l) (by omega)
+    obtain ⟨pairs, W, -, -, -, -, -, -, -, hRR⟩ := hR.step (l := l) (by omega)
     rw [hRR, NextW.roots, List.length_append, br_Rlen l (by omega)]
     rfl
 
-/-- The next level's root entry. -/
+/-- The next level's root entry, its halves' top limbs zero. -/
 theorem br_Rnext {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
-    ∃ (rw : List E) (W : NextW), (Ls.getD l default).d = .next rw W ∧
-      (Ls.getD (l + 1) default).R.getD (l + 1) default =
-        (digestFromHalves (W.x0, W.x1), levelShape (μ - (Ls.getD l default).s1.alphas.length)
-          (Ls.getD (l + 1) default).level (2 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
+    ∃ (pairs : List (E × E)) (W : NextW), (Ls.getD l default).d = .next pairs W ∧ W.x0.limb 2 = 0 ∧
+      W.x1.limb 2 = 0 ∧ (Ls.getD (l + 1) default).R.getD (l + 1) default =
+        (digestFromHalves (W.x0, W.x1),
+          (levelHeight (μ - (Ls.getD l default).s1.alphas.length) (Ls.getD (l + 1) default).level,
+            3 * 2 ^ (Ls.getD (l + 1) default).level.fold, 3 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
   have hy := hR.yr
-  obtain ⟨rw, W, hd, -, -, -, -, -, -, -, hRR⟩ := hR.step hl
-  have hrw : (Ls.getD l default).rw = rw := by unfold LvAt.rw; rw [hd]
-  refine ⟨rw, W, hd, ?_⟩
+  obtain ⟨pairs, W, hd, -, -, -, hok, -, -, hRR⟩ := hR.step hl
+  have hpr : (Ls.getD l default).pairs = pairs := by unfold LvAt.pairs; rw [hd]
+  refine ⟨pairs, W, hd, hok.top.1, hok.top.2, ?_⟩
   rw [hRR, NextW.roots, List.getD_eq_getElem?_getD, List.getElem?_append_right
     (by rw [br_Rlen hR l (by omega)]), br_Rlen hR l (by omega), Nat.sub_self]
-  simp only [List.getElem?_cons_zero, Option.getD_some, LvAt.s1, hrw]
+  simp only [List.getElem?_cons_zero, Option.getD_some, hpr]
 
 theorem br_rootN {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
-    digestHalves ((hdOf μ r Ls).root (l + 1)) =
-      (((hdOf μ r Ls).L l).nw.x0, ((hdOf μ r Ls).L l).nw.x1) := by
-  obtain ⟨rw, W, hd, he⟩ := hR.br_Rnext hl
+    digestHalves ((hdOf μ r lanes Ls).root (l + 1)) =
+      (((hdOf μ r lanes Ls).L l).nw.x0, ((hdOf μ r lanes Ls).L l).nw.x1) := by
+  obtain ⟨pairs, W, hd, h0, h1, he⟩ := hR.br_Rnext hl
   show digestHalves ((Ls.getD (l + 1) default).R.getD (l + 1) default).1 =
     ((Ls.getD l default).nw.x0, (Ls.getD l default).nw.x1)
   rw [he]
   have hnw : (Ls.getD l default).nw = W := by unfold LvAt.nw; rw [hd]
   rw [hnw]
-  exact digestScalars_digestOfScalars _
+  exact digestScalars_digestOfScalars _ h0 h1
 
 /-- A level's `μ` and depth against its row. -/
 theorem br_dep {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
@@ -81,24 +77,24 @@ theorem br_dep {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.len
       (Ls.getD l default).level.queries = (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).queries ∧
       0 < (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).queries := by
   have hy := hR.yr
-  have hg := hR.alphas l hl
+  have hs := hR.s1_len hl
   by_cases hf : l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel
   · subst hf
     obtain ⟨-, hfold, hlog, -, hdepth, hqueries, hq0, -⟩ := hR.fin
     refine ⟨?_, hfold, hqueries, hq0⟩
     rw [hdepth]
     show _ = μ - (Ls.getD _ default).s1.alphas.length + _
-    rw [LvAt.s1, roundsSpec_alphas_length, hg, hfold, hlog]
+    rw [hs, hlog]
   · obtain ⟨-, hfold, hcols, -, hdepth, hqueries, hq0, -⟩ := hR.mid (l := l) (by omega)
     refine ⟨?_, hfold, hqueries, hq0⟩
     rw [hdepth]
     show _ = μ - (Ls.getD l default).s1.alphas.length + _
-    rw [LvAt.s1, roundsSpec_alphas_length, hg, hfold, hcols]
+    rw [hs, hcols]
 
 theorem br_rl : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
-    (Ls.getD i default).rounds.length = (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD i default)).folds := by
+    (Ls.getD i default).pairs.length = (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD i default)).folds := by
   intro i hi
-  rw [LvAt.rounds, rsRounds, roundsSpec_rounds_length]
+  rw [hR.pairs_len hi]
   exact (hR.br_dep hi).2.1
 
 /-- **Each level's challenges begin the final level's.** -/
@@ -108,30 +104,24 @@ theorem br_prefix : ∀ d l, l + d = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel 
   | d + 1, l, h => by
     have ih := br_prefix d (l + 1) (by omega)
     have e := (hR.stepS (l := l) (by omega)).1
-    obtain ⟨gs, hg, -⟩ := roundsSpec_alphas (Ls.getD (l + 1) default).level.fold (Ls.getD (l + 1) default).s
-      (Ls.getD (l + 1) default).cap (Ls.getD (l + 1) default).rw
     refine List.IsPrefix.trans ?_ ih
-    rw [LvAt.s1, rsSt, hg, e]
+    rw [← e]
     exact List.prefix_append _ _
 
-theorem br_G : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, ∀ j < (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds,
-    (hdOf μ r Ls).G.getD ((((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).foldsOff + j) 0 =
-      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).cap
-        (Ls.getD l default).rw).1.alphas.getD ((Ls.getD l default).s.alphas.length + j) 0 := by
+/-- **The final level's challenges at level `l`'s offset are level `l`'s.** -/
+theorem br_G : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
+    ∀ j < (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds,
+    (hdOf μ r lanes Ls).G.getD ((((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).foldsOff + j) 0 =
+      (Ls.getD l default).alphas.getD j 0 := by
   intro l hl j hj
   have hy := hR.yr
-  have hfold := (hR.br_dep hl).2.1
-  have hp := hR.br_prefix ((osCfgR (μ - minOpenLog) (r - 1)).yrLevel - l) l (by omega)
-  have hlen : (Ls.getD l default).s1.alphas.length = (Ls.getD l default).s.alphas.length +
-      (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds := by
-    rw [LvAt.s1, roundsSpec_alphas_length, hfold]
-  have e1 : (Ls.getD l default).s1 =
-      (roundsSpec (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).folds (Ls.getD l default).s (Ls.getD l default).cap
-        (Ls.getD l default).rw).1 := by rw [LvAt.s1, rsSt, hfold]
-  rw [← e1, ← hR.alphas l hl]
+  have hs := hR.s1_len hl
+  have ha := hR.alphas l hl
+  obtain ⟨t, ht⟩ := hR.br_prefix ((osCfgR (μ - minOpenLog) (r - 1)).yrLevel - l) l (by omega)
   show (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.getD _ 0 = _
-  obtain ⟨t, ht⟩ := hp
   rw [← ht, List.getD_append _ _ _ _ (by omega)]
+  show ((Ls.getD l default).s.alphas ++ (Ls.getD l default).alphas).getD _ 0 = _
+  rw [List.getD_append_right _ _ _ _ (by omega), ha, Nat.add_sub_cancel_left]
 
 theorem br_q0 : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, 0 < ((Ls.getD l default).qs μ).length := by
   intro l hl
@@ -140,47 +130,28 @@ theorem br_q0 : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, 0 < ((
 
 /-! ## The final level -/
 
-theorem br_lane : (hdOf μ r Ls).Lf.fw.fold.length =
-    (osCfgR (μ - minOpenLog) (r - 1)).yrLen + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).folds := by
-  obtain ⟨cF, -, -, -, -, -, cyl, cylen, -⟩ := hR.cand
-  obtain ⟨rw, W, hd, -, -, -, -, hok, -⟩ := hR.last
-  obtain ⟨-, ffold, -⟩ := hR.fin
-  have hrw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rw = rw := by unfold LvAt.rw; rw [hd]
-  have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
-  rw [← hrw] at hok
-  show (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.fold.length = _
-  rw [hfw, hok.flen]
-  show 2 ^ (μ - (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.length) + _ = _
-  rw [hR.fin_s1, show μ - (osCfgR (μ - minOpenLog) (r - 1)).nFolds = (osCfgR (μ - minOpenLog) (r - 1)).yrLog by omega, cylen,
-    ffold]
-
-theorem br_pl : (hdOf μ r Ls).Lf.fw.pairs.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
+theorem br_pl : (hdOf μ r lanes Ls).Lf.fw.pairs.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
   obtain ⟨cF, -⟩ := hR.cand
-  obtain ⟨rw, W, hd, -, -, -, -, hok, -⟩ := hR.last
-  have hrw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rw = rw := by unfold LvAt.rw; rw [hd]
+  obtain ⟨pairs, W, hd, -, -, -, hok, -⟩ := hR.last
+  have hpr : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).pairs = pairs := by
+    unfold LvAt.pairs; rw [hd]
   have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
-  rw [← hrw] at hok
+  have hs := hR.fin_s1
+  rw [LvAt.s1, hpr] at hs
   show (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs.length = _
-  rw [hfw, hok.plen2]
-  show μ - (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.length = _
-  rw [hR.fin_s1]; omega
+  rw [hfw, hok.plen2, hs]
+  omega
 
-theorem br_tsuf : tailWords (hdOf μ r Ls).Lf.fw.pairs <:+ xs := by
+theorem br_tsuf : tailWords (hdOf μ r lanes Ls).Lf.fw.pairs <:+ xs := by
   have hy := hR.yr
-  obtain ⟨rw, W, hd, -, -, hxs, -⟩ := hR.last
+  obtain ⟨pairs, W, hd, -, hxs, -⟩ := hR.last
   have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
   obtain ⟨p, hp⟩ := lvsAt_suffix hR.run (osCfgR (μ - minOpenLog) (r - 1)).yrLevel (by rw [hR.len]; omega)
   show tailWords (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs <:+ xs
   rw [hfw]
-  refine ⟨p ++ rw ++ W.fold ++ [W.nn], ?_⟩
+  refine ⟨p ++ tailWords pairs ++ W.poly ++ [W.nq], ?_⟩
   rw [hp, hxs]
   simp [FinW.words]
-
-omit hR in
-theorem br_f3 : ((hdOf μ r Ls).Lf.F3 (hdOf μ r Ls).logN).cap.length = 5 := by
-  show ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F3 μ).cap.length = 5
-  unfold LvAt.F3
-  split <;> exact squeezeN_cap_length _ _ rfl
 
 end HonRun
 

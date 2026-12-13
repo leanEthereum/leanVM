@@ -1,24 +1,28 @@
 /-
   LeanVM.Guest.B1.Whir.CLvCommit
 
-  A non-final level's next commitment honestly: the message and its OOD nonce, the OOD grind,
-  point and value, and the query nonce.
+  A non-final level's next commitment honestly: the root's halves absorbed, the OOD point and value,
+  and the query nonce.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.CLvMsg
-public import LeanVM.Guest.B1.Whir.CAtoms
-public import LeanVM.Guest.B1.Whir.CRoundsA
+import LeanVM.Guest.B1.Whir.CAtoms
+public import LeanVM.Guest.B1.Whir.CLow
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # A non-final level's message, honestly
 
-`osCommit_complete`: `sent` allocated at a given pointer; `opening_message` reads the next root's
-two cells, the high part and the OOD nonce (`omRets`), the root stored in `sent` and
-`level_roots`; the OOD grind's check; the OOD point (`squeeze_point_from`, returning `spfRets`);
-the value and the query nonce read and permuted (`commitS`), the zero run allocated if it was not.
-Its calls' values: `commitCV`.
+`osCommit_complete`: the next root's halves `x0, x1` read at the cursor into `level_roots` and
+permuted from the sponge's state `S` (`commitP1`), the OOD point's first coordinate that output's
+challenge, its pointer `t1`, the OOD point (`squeeze_point_from`, returning the pointer `t2` to the
+state `S2`), the OOD value `y0` and the query nonce `nq` packed with their top limbs (`osPackTop_blk`)
+and permuted from `S2` (`commitS3`), that output's challenge and proof-of-work lane
+(`osLanes2_blk`). Its call's values: `commitCV`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -28,323 +32,347 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
-/-- The OOD point's capacity after its squeezes (`squeeze_point_from`'s returns). -/
-def spfRets (cap msg : List E) (n1 : E) (n : ℕ) : List E :=
-  ((⟨capOf (omState cap msg (some n1)), []⟩ : Fs).squeezeN (n - 1)).2.cap
+/-- The root's halves' permutation from the state `S`. -/
+def commitP1 (S : KeccakState) (x0 x1 : E) : KeccakState :=
+  (⟨S, [(x0, dsObserve), (x1, dsObserve)]⟩ : Fs).perm
 
-/-- The query nonce's permutation after the OOD value. -/
-def commitS (cap msg : List E) (n1 : E) (n : ℕ) (y0 nq : E) : KeccakState :=
-  ((⟨spfRets cap msg n1 n, []⟩ : Fs).absorbAll [y0] dsObserve).nonceState nq
+/-- The OOD value's and the query nonce's permutation from the state `S2`. -/
+def commitS3 (S2 : KeccakState) (y0 nq : E) : KeccakState :=
+  (⟨S2, [(y0, dsObserve), (nq, dsPowNonce)]⟩ : Fs).perm
 
-theorem squeezeN_cap_length : ∀ (n : ℕ) (s : Fs), s.cap.length = 5 →
-    (s.squeezeN n).2.cap.length = 5
-  | 0, _, h => h
-  | n + 1, s, _ => squeezeN_cap_length n s.squeeze.2 (by simp [Fs.squeeze, capOf])
+/-- The commitment's call's values: `squeeze_point_from` at the pointer `t1`, the first coordinate,
+the OOD point's slot `oz`, its returned pointer `t2`. -/
+def commitCV (t1 ch oz t2 : E) : List (List E) := [[t1, ch, oz, t2]]
 
-theorem spfRets_length (cap msg : List E) (n1 : E) (n : ℕ) : (spfRets cap msg n1 n).length = 5 :=
-  squeezeN_cap_length _ _ (by simp [capOf])
+/-- A flat block holds where its statement list does. -/
+theorem allOk_of_holdsList {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt}
+    (hf : ss.all Stmt.flat = true) (h : Stmt.HoldsList C rd σ ss True (fun _ ↦ True)) : AllOk C rd σ ss :=
+  ((holdsList_flat ss hf True (fun _ ↦ True)).mp h).1
 
-/-- The cells the OOD value and the query nonce take: the capacity's copy, the value and the
-nonce with their tags. -/
-def oodVals (cp : List E) (y0 nq : E) : List E :=
-  cp ++ [y0, y0, word 0 1, nq, nq, word 0 4]
+theorem osPackTop_eq (cb co tag y : ℕ) : osPackTop cb co tag y = osLd y cb co :: fsPackT (.n y) (y + 1) tag :=
+  rfl
 
-theorem five_getD {l : List E} (h : l.length = 5) :
-    l = [l.getD 0 0, l.getD 1 0, l.getD 2 0, l.getD 3 0, l.getD 4 0] := by
-  match l, h with
-  | [a, b, c, d, e], _ => rfl
+/-- **A word packed with its top limb** (`osPackTop`) at its honest values: the word `x` loaded,
+its rate cells `Keccak.scalarCells x tag`. -/
+theorem osPackTop_blk {σ : Val} {cb co tag y : ℕ} (x : E) (hcb : cb < y)
+    (hl : ∀ C rd, HM M H C rd → LoadHolds rd (σ (.n cb)) co x) :
+    BlkA M H σ y (y + 9) (osPackTop cb co tag y) (fun σ' ↦ σ' (.n y) = x ∧
+      (σ' (.n (y + 6)), σ' (.n (y + 8))) = Keccak.scalarCells x tag) := by
+  refine blk_lst (x :: (List.range 8).map (fsPackVals x tag)) (by simp) fun C rd hH σ' ha hv ↦ ?_
+  have hx : σ' (.n y) = x := by simpa using hv 0 (by simp)
+  have hp : ∀ i < 8, σ' (.n (y + 1 + i)) = fsPackVals (σ' (.n y)) tag i := fun i hi ↦ by
+    rw [hx, show y + 1 + i = y + (i + 1) by omega, hv (i + 1) (by simp; omega)]
+    simp [List.getD_eq_getElem?_getD, hi]
+  have hok : FsPackOk σ' (.n y) (y + 1) tag := fsPackOk_of_vals hp
+  refine ⟨?_, hx, ?_⟩
+  · rw [osPackTop_eq, allOk_cons]
+    refine ⟨?_, allOk_of_holdsList (by simp [fsPackT, Stmt.flat]) ((holds_fsPackT _ _ _ _ _).mpr ⟨hok, trivial⟩)⟩
+    simp only [osLd, stmtOk_atom, holds_load]
+    rw [hx, ha _ hcb]
+    exact hl C rd hH
+  · have h5 := hp 5 (by omega)
+    have h7 := hp 7 (by omega)
+    rw [show y + 1 + 5 = y + 6 by omega, hx] at h5
+    rw [show y + 1 + 7 = y + 8 by omega, hx] at h7
+    rw [h5, h7]
+    rfl
 
-theorem commitS_eq (cp : List E) (y0 nq : E) :
-    ((⟨cp, []⟩ : Fs).absorbAll [y0] dsObserve).nonceState nq =
-      (⟨cp, [(y0, dsObserve), (nq, dsPowNonce)]⟩ : Fs).perm := by
-  simp [Fs.absorbAll, Fs.nonceState, Fs.absorb, rateScalars]
+/-- **The challenge and the proof-of-work lane** (`osLanes2`) of an output run of the state `S` at
+`J`: the challenge at `J + 19`, the lane at `J + 16`. -/
+theorem osLanes2_blk {σ : Val} {J : ℕ} {S : KeccakState}
+    (hS : ∀ C rd, HM M H C rd → σ (.n J) = cellsOfState S false 0 ∧ σ (.n (J + 1)) = cellsOfState S false 1) :
+    BlkA M H σ (J + 13) (J + 20) (osLanes2 J) (fun σ' ↦ σ' (.n (J + 19)) = challengeOf S ∧
+      σ' (.n (J + 16)) = powLane S) := by
+  refine BlkA.of_ne fun ⟨C0, rd0, h0⟩ ↦ ?_
+  obtain ⟨e0, e1⟩ := hS C0 rd0 h0
+  refine blk_lst ((List.range 7).map (challengeLanesVals (cellsOfState S false 0) (cellsOfState S false 1)))
+    (by simp) fun C rd hH σ' ha hv ↦ ?_
+  have e0' : σ' (.n J) = cellsOfState S false 0 := by rw [ha _ (by omega), e0]
+  have e1' : σ' (.n (J + 1)) = cellsOfState S false 1 := by rw [ha _ (by omega), e1]
+  have hv' : ∀ i < 7, σ' (.n (J + 13 + i)) = challengeLanesVals (σ' (.n J)) (σ' (.n (J + 1))) i := fun i hi ↦ by
+    rw [hv i (by simp; omega), e0', e1']
+    simp [List.getD_eq_getElem?_getD, hi]
+  have hok := challengeLanesOk_of_vals (s0 := .n J) (s1 := .n (J + 1)) (b := J + 13)
+    (by rw [e1']; exact cellsOfState_limb2 _ _ _) hv'
+  obtain ⟨vc, vl⟩ := challengeLanesT_values hok e0' e1'
+  refine ⟨?_, by rw [show J + 19 = J + 13 + 6 by omega]; exact vc, by rw [show J + 16 = J + 13 + 3 by omega]; exact vl⟩
+  rw [osLanes2_eq]
+  exact allOk_of_holdsList (by simp [challengeLanesT, challengeT, Stmt.flat])
+    ((holds_challengeLanesT _ _ _ _ _).mpr ⟨hok, trivial⟩)
 
-/-- The message's calls' values: `opening_message` at the capacity, the cursor and `sent`, and
-`squeeze_point_from` at the message's permutation and the OOD point's slot `oz`. -/
-def commitCV (cap msg : List E) (n1 cur pS oz : E) (folds logCols : ℕ) : List (List E) :=
-  [cap ++ [cur, pS] ++ omRets cap msg (some n1) cur (2 + folds + 1),
-    capOf (omState cap msg (some n1)) ++ [cellsOfState (omState cap msg (some n1)) false 0, oz] ++
-      spfRets cap msg n1 logCols]
+/-- The root's halves at the cursor, copied with their tags, stored in `level_roots`. -/
+def rootVals (x0 x1 : E) : List E := [x0, x0, word 0 1, x1, x1, word 0 1]
 
-/-- **A non-final level's message, honestly**. -/
-theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (x0 x1 : E) (high : List E) (n1 y0 nq pS : E)
+/-- **The root's halves** read at the cursor `cb·g^co` and stored at `level_roots`' slots
+`2lvl + 2`, `2lvl + 3`, their cells beside them. -/
+theorem rootCells_blk {σ : Val} {b cb co lvl : ℕ} (x0 x1 : E) (hcb : cb < b) (hr : osRoots c < b)
+    (hl : ∀ C rd, HM M H C rd → LoadHolds rd (σ (.n cb)) co x0 ∧ LoadHolds rd (σ (.n cb)) (co + 1) x1 ∧
+      LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 2) x0 ∧ LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 3) x1) :
+    BlkA M H σ b (b + 6) [osLd b cb co, osCp (b + 1) b, osCst (b + 2) (word 0 1),
+      osLd (b + 3) cb (co + 1), osCp (b + 4) (b + 3), osCst (b + 5) (word 0 1),
+      osLd b (osRoots c) (2 * lvl + 2), osLd (b + 3) (osRoots c) (2 * lvl + 3)]
+      (fun σ' ↦ ∀ j < 6, σ' (.n (b + j)) = (rootVals x0 x1).getD j 0) := by
+  refine blk_lst (rootVals x0 x1) (by simp [rootVals]) fun C rd hH σ' ha hv ↦ ⟨?_, hv⟩
+  have v0 := hv 0 (by simp [rootVals]); have v1 := hv 1 (by simp [rootVals])
+  have v2 := hv 2 (by simp [rootVals]); have v3 := hv 3 (by simp [rootVals])
+  have v4 := hv 4 (by simp [rootVals]); have v5 := hv 5 (by simp [rootVals])
+  simp only [rootVals, List.getD_cons_zero, List.getD_cons_succ, Nat.add_zero] at v0 v1 v2 v3 v4 v5
+  obtain ⟨l0, l1, l2, l3⟩ := hl C rd hH
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_copy, holds_const, osLd, osCp, osCst,
+    v0, v1, v2, v3, v4, v5, ha _ hcb, ha _ hr, true_and]
+  exact ⟨l0, l1, l2, l3⟩
+
+/-- A word with a zero top limb is its own first rate cell. -/
+theorem scalarCells_top0 {x : E} (h : x.limb 2 = 0) (t : ℕ) : Keccak.scalarCells x t = (x, word 0 t) := by
+  have := fsPackCellT_cells (σ := fun v ↦ if v = .n 2 then word 0 t else x) (x := .n 0) (b := 1) (t := t)
+    ⟨by simp, by simp⟩ (by simpa using h)
+  simpa using this.symm
+
+/-- **A non-final level's message, honestly**, from the sponge holding the state `S`: the root's
+halves `x0, x1`, the OOD value `y0` and the query nonce `nq` read at the cursor, the root stored in
+`level_roots`; the halves' permutation's output run held at `t1`, `squeeze_point_from` returning the
+pointer `t2` to the state `S2`; the sponge then the last permutation's output run. -/
+theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (hco : st.co + 4 < u128Bound) (S S2 : KeccakState)
+    (x0 x1 y0 nq t1 t2 : E) (htop : x0.limb 2 = 0 ∧ x1.limb 2 = 0)
     (hoff : (lvl + 1) * ligColsCap < u128Bound)
-    (hom : ∀ C rd, HM M H C rd → C (omName (2 + lv.folds, 1))
-      (st.fsv σ ++ [st.cur σ, pS])
-      (omRets (st.fsv σ) (x0 :: x1 :: high) (some n1) (st.cur σ) (2 + lv.folds + 1)))
-    (rd0 : Reader) (hl0 : LowDef 11 rd0)
-    (hlowg : ((cellsOfState (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) false 1).limb 0).lane.toNat %
-      2 ^ levelOodGrind = 0)
-    (htab : ∀ C rd, H C rd → LowAgree rd rd0) (htW : ∀ C rd, HM M H C rd → WinTabs rd (σ (.n osTabs)))
-    (hsent : ∀ C rd, HM M H C rd → LoadHolds rd pS 0 x0 ∧ LoadHolds rd pS 1 x1 ∧
-      LoadHolds rd (σ (.n osRoots)) (2 * lvl + 2) x0 ∧ LoadHolds rd (σ (.n osRoots)) (2 * lvl + 3) x1)
+    (hsp : ∀ C rd, HM M H C rd → SpHeld rd σ st.run st.sp S)
+    (hrd : ∀ C rd, HM M H C rd → ReadsAt rd (st.cur σ) [x0, x1, y0, nq])
+    (hroot : ∀ C rd, HM M H C rd → LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 2) x0 ∧
+      LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 3) x1)
+    (ht1 : ∀ C rd, HM M H C rd → StateAt rd t1 (commitP1 S x0 x1))
     (hspf : ∀ C rd, HM M H C rd → C (spfName lv.logCols)
-      (capOf (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) ++
-        [cellsOfState (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) false 0,
-          σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
-      (spfRets (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols))
-    (hys : ∀ C rd, HM M H C rd → ReadsAt rd (st.cur σ * gen ^ (2 + lv.folds + 1)) [y0, nq]) :
+      [t1, challengeOf (commitP1 S x0 x1), σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)] [t2])
+    (ht2 : ∀ C rd, HM M H C rd → PtrAt rd t2 S2) :
     BlkA M H σ st.k (osCommit c lvl lv st).2.k (osCommit c lvl lv st).1 (fun σ' ↦
-      OsStep σ σ' st (osCommit c lvl lv st).2 ∧
-      (osCommit c lvl lv st).2.F σ' =
-        ⟨capOf (commitS (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols y0 nq), []⟩ ∧
-      σ' (.n (osCommit c lvl lv st).2.word0) =
-        rdCell (commitS (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols y0 nq) 0 ∧
-      σ' (.n (osCommit c lvl lv st).2.pow0) =
-        rdCell (commitS (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols y0 nq) 1 ∧
+      OsStep c σ σ' st (osCommit c lvl lv st).2 ∧
+      σ' (.n (osCommit c lvl lv st).2.word0) = challengeOf (commitS3 S2 y0 nq) ∧
+      σ' (.n (osCommit c lvl lv st).2.pow0) = powLane (commitS3 S2 y0 nq) ∧
       (osCommit c lvl lv st).2.ys = [(osCommit c lvl lv st).2.ys.getD 0 0] ∧
       σ' (.n ((osCommit c lvl lv st).2.ys.getD 0 0)) = y0 ∧
-      σ' (.n (osCommit c lvl lv st).2.sent) = pS ∧ σ' (.n st.k) = gw (2 + lv.folds) ∧
-      (osCommit c lvl lv st).2.cur σ' = st.cur σ * gen ^ (2 + lv.folds) * gen ^ 3 ∧
+      (osCommit c lvl lv st).2.cur σ' = st.cur σ * gen ^ 4 ∧
       (osCommit c lvl lv st).2.claim = st.claim ∧
-      cvOf (osCommit c lvl lv st).1 σ' = commitCV (st.fsv σ) (x0 :: x1 :: high) n1 (st.cur σ) pS
-        (σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)) lv.folds lv.logCols) := by
-  set k := st.k with hk
-  set msg := x0 :: x1 :: high with hmsg
-  set cap := st.fsv σ with hcap
-  set cur := st.cur σ with hcur
-  set s0 : OsSt := { st with k := k + 2 } with hs0
-  set cu := osCurS s0 with hcu
-  set r := cu.2.2.k with hr
-  set g := r + 8 + gcLen levelOodGrind - 2 with hgd
-  have hgl : 3 ≤ gcLen levelOodGrind := by unfold gcLen; omega
-  have hg' : g = r + 8 + (gcLen levelOodGrind - 2) := by omega
-  set s1 : OsSt := { cu.2.2 with k := g + 2 } with hs1
+      cvOf (osCommit c lvl lv st).1 σ' = commitCV t1 (challengeOf (commitP1 S x0 x1))
+        (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) t2 ∧
+      (osCommit c lvl lv st).2.run = true ∧
+      RunOf σ' (osRun (osCommit c lvl lv st).2.sp 13) (commitS3 S2 y0 nq)) := by
+  refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ ?_
+  set b := st.k with hb
+  set cb := st.cb with hcbd
+  set co := st.co with hcod
   set row0 := (lvl + 1) * ligColsCap with hrow0
-  set o0 := osMatS c.plan osOodz row0 s1 with ho0
+  set P1 := commitP1 S x0 x1 with hP1
+  set S3 := commitS3 S2 y0 nq with hS3
+  have kB : osB c + 36 ≤ b := hsf.kB
+  have hcb : cb < b := hsf.below.cb
+  have hspk : st.sp < b := hsf.below.sp
+  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (b + 11) = (ss, p, j) := ⟨_, _, _, rfl⟩
+  have hpj : b + 11 ≤ j ∧ p + 5 ≤ j := by
+    cases hpad : st.pad with
+    | none =>
+      rw [hpad] at e
+      simp only [osPad, Prod.mk.injEq] at e
+      obtain ⟨-, h1, h2⟩ := e
+      omega
+    | some p0 =>
+      have := hsf.below.pad p0 hpad
+      rw [hpad] at e
+      simp only [osPad, Prod.mk.injEq] at e
+      obtain ⟨-, h1, h2⟩ := e
+      omega
+  set s1 : OsSt := { st with k := j + 17, pad := some p } with hs1
+  set o0 := osMatS c.plan (osOodz c) row0 s1 with ho0
   set q := o0.2.2.k with hq
-  set b := q + 10 with hbd
-  set p := (osPad o0.2.2.pad (b + 6)).2.1 with hp
-  set j := (osPad o0.2.2.pad (b + 6)).2.2 with hj
-  set S1 := omState cap msg (some n1) with hS1
-  set spf := spfRets cap msg n1 lv.logCols with hspf'
-  set S := commitS cap msg n1 lv.logCols y0 nq with hS
-  have k36 : 43 ≤ k := hsf.k
-  have kr : k + 2 ≤ r := osCurS_k s0
-  have kq : g + 2 ≤ q := osMatS_k c.plan osOodz row0 s1
-  have bj : b + 6 ≤ j := osPad_next _ _
-  have hpad0 : o0.2.2.pad = st.pad := rfl
-  have hpj : p + 4 < j := by
-    rcases osPad_ptr o0.2.2.pad (b + 6) (fun q' hq' ↦ by
-      rw [hpad0] at hq'; have := hsf.padB q' hq'; omega) with h | h <;> omega
-  have pcu : cu.2.1 < r := osMat_ptr_lt _ _ _ (show st.cb < k + 2 by have := hsf.below.cb; omega)
-  have po0 : o0.2.1 < q := osMatS_ptr_lt _ _ _ _ (show 26 < g + 2 by omega)
-  have hmb1 : MatsBelow s1.k s1.mats := show MatsBelow (g + 2) st.mats from fun m hm ↦ by
-    obtain ⟨a, b, d⟩ := hsf.below.mats m hm; exact ⟨by omega, by omega, by omega⟩
-  -- the heap and the cursor
-  have b1 := BlkA.seq (M := M) (H := H) (show k ≤ k + 2 by omega) kr (heap_blk σ (2 + lv.folds) k pS)
-    (B := cu.1) (OutB := fun σ' ↦ σ' (.n cu.2.1) = σ (.n st.cb) * gen ^ st.co) fun σ1 ha1 _ ↦ by
-      have hc := osCurS_blkA (M := M) (H := H) (st := s0) σ1 (show st.cb < k + 2 by have := hsf.below.cb; omega)
-        hsf.co
-      rw [ha1 st.cb hsf.below.cb] at hc
-      exact hc
-  -- the message, its grind and the root
-  have b2 := BlkA.seq (M := M) (H := H) (le_trans (by omega) kr) (show r ≤ r + 8 by omega) b1
-    (B := [.call (omName (2 + lv.folds, 1))
-      ((st.fs ++ [cu.2.1, k + 1]).map V.n) (osRun r 8)])
-    (OutB := fun σ' ↦ ∀ j < 8, σ' (.n (r + j)) =
-      (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0)
-    fun σ1 ha1 ho1 ↦ by
-      refine call_blk _ (omRets_length _ _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_
-      · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hi
-        rcases hi with hi | rfl | rfl
-        · have := hsf.below.fs i hi; omega
-        · exact pcu
-        · omega
-      · obtain ⟨⟨-, e1⟩, ecu⟩ := ho1 C rd hH
-        have hargs : (st.fs ++ [cu.2.1, k + 1]).map (fun i ↦ σ1 (.n i)) = cap ++ [cur, pS] := by
-          rw [List.map_append]
-          refine congrArg₂ (· ++ ·) (List.map_congr_left fun f hf ↦ ha1 f (hsf.below.fs f hf)) ?_
-          simp only [List.map_cons, List.map_nil]
-          rw [ecu, e1]
-          rfl
-        rw [hargs]
-        exact hom C rd hH
-  have b2g := BlkA.seq (M := M) (H := H) (show k ≤ r + 8 by omega)
-    (show r + 8 ≤ r + 8 + (gcLen levelOodGrind - 2) by omega) b2
-    (B := gcInlineT levelOodGrind (r + 8) (.n (r + 1)) (.n osTabs)) (OutB := fun _ ↦ True)
-    fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ by
-      obtain ⟨-, e2⟩ := ho1 C0 rd1 hH1
-      have e1 : σ1 (.n (r + 1)) = cellsOfState S1 false 1 := by
-        rw [e2 1 (by omega)]; simp [omRets, hS1]
-      refine gc_blk (b := levelOodGrind) (o := r + 8) (wi := r + 1) (ti := osTabs) rd0 hl0 (by decide)
-        (by omega) (by simp only [osTabs]; omega) (by rw [e1]; exact hlowg) htab fun C rd hH ↦ ?_
-      rw [ha1 _ (by simp only [osTabs]; omega)]
-      exact htW C rd hH
-  rw [← hg'] at b2g
-  have b3 := BlkA.seq (M := M) (H := H) (show k ≤ g by omega) (show g ≤ g + 2 by omega) b2g
-    (B := [osLd g (k + 1) 0, osLd g osRoots (2 * lvl + 2), osLd (g + 1) (k + 1) 1,
-      osLd (g + 1) osRoots (2 * lvl + 3)])
-    (OutB := fun σ' ↦ σ' (.n g) = x0 ∧ σ' (.n (g + 1)) = x1) fun σ1 ha1 ho1 ↦ by
-      refine BlkA.ofHM (lstF g [x0, x1]) fun C rd hH σ' ha hr' ↦ ?_
-      have v0 := lstF_at hr' (by simp) 0 (by simp)
-      have v1 := lstF_at hr' (by simp) 1 (by simp)
-      simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.add_zero] at v0 v1
-      obtain ⟨⟨⟨⟨-, e1⟩, -⟩, -⟩, -⟩ := ho1 C rd hH
-      obtain ⟨l0, l1, l2, l3⟩ := hsent C rd hH
-      have ep : σ' (.n (k + 1)) = pS := by rw [ha _ (by omega), e1]
-      have er : σ' (.n osRoots) = σ (.n osRoots) := by
-        rw [ha _ (show 14 < g by omega), ha1 _ (by show 14 < k; omega)]
-      refine ⟨?_, v0, v1⟩
-      simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd, ep, er, v0, v1]
-      exact ⟨l0, l2, l1, l3⟩
-  -- the OOD point
-  have b4 := BlkA.seq (M := M) (H := H) (show k ≤ g + 2 by omega) kq b3 (B := o0.1)
-    (OutB := fun σ' ↦ σ' (.n o0.2.1) = σ (.n osOodz) * gen ^ row0 ∧ MatsOk σ' o0.2.2.mats ∧
-      MatsBelow o0.2.2.k o0.2.2.mats) fun σ1 ha1 _ ↦ by
-      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := osOodz) (off := row0) (s := s1) σ1
-        (show 26 < g + 2 by omega) hmb1 (fun C rd hH ↦
-          matsOk_agree (hok C rd hH).mats hsf.below.mats fun i hi ↦ ha1 i hi) hoff
-      rw [ha1 osOodz (by show 26 < k; omega)] at h
+  have kq : j + 17 ≤ q := osMatS_k c.plan (osOodz c) row0 s1
+  have po0 : o0.2.1 < q := osMatS_ptr_lt _ _ _ _ (show osB c + 22 < j + 17 by omega)
+  have hmb1 : MatsBelow s1.k s1.mats := show MatsBelow (j + 17) st.mats from fun m hm ↦ by
+    obtain ⟨a, b', d⟩ := hsf.below.mats m hm; exact ⟨by omega, by omega, by omega⟩
+  have hcur : ∀ C rd, HM M H C rd → ∀ i (w : E), i < 4 → [x0, x1, y0, nq].getD i 0 = w →
+      LoadHolds rd (σ (.n cb)) (co + i) w := fun C rd hH i w hi hw ↦ by
+    have h := hrd C rd hH i (by simp; omega)
+    rw [List.getElem_eq_getD 0] at h
+    rw [hw, OsSt.cur, loadHolds_mul_gen_pow] at h
+    exact h
+  -- the root's halves
+  have bA := rootCells_blk (M := M) (H := H) (σ := σ) (b := b) (cb := cb) (co := co) (lvl := lvl) (c := c) x0 x1 hcb
+    (by show osB c + 14 < b; omega) fun C rd hH ↦
+      ⟨by simpa using hcur C rd hH 0 x0 (by omega) rfl, hcur C rd hH 1 x1 (by omega) rfl, (hroot C rd hH).1,
+        (hroot C rd hH).2⟩
+  -- the state's cells
+  have bB := BlkA.seq (M := M) (H := H) (show b ≤ b + 6 by omega) (show b + 6 ≤ b + 6 + 5 by omega) bA
+    (B := osStIn st.run st.sp (b + 6)) (OutB := fun σ' ↦ (osRun (b + 6) 5).map σ' = capOf S) fun σ1 ha1 _ ↦
+      stIn_blk (by omega) (fun h ↦ by have := hsf.below.run h; omega) fun C rd hH ↦
+        OsSt.spHeld_agree hsf.below ha1 (hsp C rd hH)
+  -- the padding run
+  have bC := BlkA.seq (M := M) (H := H) (show b ≤ b + 6 + 5 by omega) (show b + 6 + 5 ≤ j by omega) bB
+    (B := ss) (OutB := fun σ' ↦ PadRunOk σ' p) fun σ1 ha1 _ ↦ by
+      have h := osPad_blk (M := M) (H := H) (σ := σ1) (k := b + 11) (pad := st.pad)
+        (fun p0 h ↦ by have := hsf.below.pad p0 h; omega)
+        (fun C rd hC ↦ OsSt.padOk_agree hsf.below ha1 (hok C rd hC).pad)
+      rw [e] at h
       exact h
-  have b5 := BlkA.seq (M := M) (H := H) (show k ≤ q by omega) (show q ≤ q + 5 by omega) b4
-    (B := [.call (spfName lv.logCols)
-      ([r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map V.n) (osRun q 5)])
-    (OutB := fun σ' ↦ ∀ j < 5, σ' (.n (q + j)) = spf.getD j 0) fun σ1 ha1 ho1 ↦ by
-      refine call_blk _ (spfRets_length _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_
+  -- the halves' permutation
+  have bD := BlkA.seq (M := M) (H := H) (show b ≤ j by omega) (show j ≤ j + 13 by omega) bC
+    (B := [osPerm 2 [b + 1, b + 2, b + 4, b + 5] (p + 1) (b + 6) j])
+    (OutB := fun σ' ↦ RunOf σ' (osRun j 13) P1) fun σ1 _ ho1 ↦ by
+      obtain ⟨⟨hA, hc⟩, hz⟩ := ho1 C0 rd1 hH1
+      have v1 := hA 1 (by omega); have v2 := hA 2 (by omega)
+      have v4 := hA 4 (by omega); have v5 := hA 5 (by omega)
+      simp only [rootVals, List.getD_cons_zero, List.getD_cons_succ] at v1 v2 v4 v5
+      have hx : [b + 1, b + 2, b + 4, b + 5].map (fun j ↦ σ1 (.n j)) =
+          pendCells [(x0, dsObserve), (x1, dsObserve)] := by
+        simp only [List.map_cons, List.map_nil, v1, v2, v4, v5, pendCells, List.flatMap_cons, List.flatMap_nil,
+          scalarCells_top0 htop.1, scalarCells_top0 htop.2, List.cons_append, List.nil_append, List.append_nil]
+        rfl
+      exact permS_blk (M := M) (H := H) (σ := σ1) (k := 2) (xs := [b + 1, b + 2, b + 4, b + 5])
+        (z := p + 1) (cap := b + 6) (out := j) (S := S) (ps := [(x0, dsObserve), (x1, dsObserve)]) rfl
+        (by simp) (by simp) rfl (fun i hi ↦ by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+          rcases hi with rfl | rfl | rfl | rfl <;> omega)
+        (by omega) (by omega) hx (by simpa using hz) (by omega) hc
+  -- its challenge, its address
+  have bE := BlkA.seq (M := M) (H := H) (show b ≤ j + 13 by omega) (show j + 13 ≤ j + 13 + 3 by omega) bD
+    (B := challengeT (.n j) (.n (j + 1)) (j + 13)) (OutB := fun σ' ↦ σ' (.n (j + 13 + 2)) = challengeOf P1)
+    fun σ1 _ ho1 ↦ by
+      obtain ⟨-, hr⟩ := ho1 C0 rd1 hH1
+      have c0 := runOf_osRun hr 0 (by omega)
+      have c1 := runOf_osRun hr 1 (by omega)
+      refine blk_lst ((List.range 3).map (challengeVals (σ1 (.n j)) (σ1 (.n (j + 1))))) (by simp)
+        fun C rd hH σ' ha hv ↦ ?_
+      have hv' : ∀ i < 3, σ' (.n (j + 13 + i)) = challengeVals (σ' (.n j)) (σ' (.n (j + 1))) i := fun i hi ↦ by
+        rw [hv i (by simp; omega), ha _ (by omega), ha _ (by omega)]
+        simp [List.getD_eq_getElem?_getD, hi]
+      have hk := challengeOk_of_vals hv'
+      refine ⟨allOk_of_holdsList (by simp [challengeT, Stmt.flat]) ((holds_challengeT _ _ _ _ _).mpr ⟨hk, trivial⟩),
+        challengeT_value hk ?_ ?_⟩
+      · rw [ha _ (by omega)]; exact c0
+      · rw [ha _ (by omega)]; exact c1
+  have bF := BlkA.seq (M := M) (H := H) (show b ≤ j + 13 + 3 by omega) (show j + 16 ≤ j + 16 + 1 by omega) bE
+    (B := [addrT (j + 16) (osRun j 13)]) (OutB := fun σ' ↦ σ' (.n (j + 16)) = t1) fun σ1 _ ho1 ↦
+      addr_blk (by omega) (fun C rd hH ↦ (ho1 C rd hH).1.2) ht1
+  -- the OOD point's slot, `squeeze_point_from`
+  have bG := BlkA.seq (M := M) (H := H) (show b ≤ j + 16 + 1 by omega) kq bF (B := o0.1)
+    (OutB := fun σ' ↦ σ' (.n o0.2.1) = σ (.n (osOodz c)) * gen ^ row0 ∧ MatsOk σ' o0.2.2.mats ∧
+      MatsBelow o0.2.2.k o0.2.2.mats) fun σ1 ha1 _ ↦ by
+      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := osOodz c) (off := row0) (s := s1) σ1
+        (show osB c + 22 < j + 17 by omega) hmb1 (fun C rd hH ↦
+          matsOk_agree (hok C rd hH).mats hsf.below.mats fun i hi ↦ ha1 i hi) hoff
+      rw [ha1 (osOodz c) (by show osB c + 22 < b; omega)] at h
+      exact h
+  have bH := BlkA.seq (M := M) (H := H) (show b ≤ q by omega) (show q ≤ q + 1 by omega) bG
+    (B := [.call (spfName lv.logCols) ([j + 16, j + 15, o0.2.1].map V.n) (osRun q 1)])
+    (OutB := fun σ' ↦ ∀ i < 1, σ' (.n (q + i)) = [t2].getD i 0) fun σ1 ha1 ho1 ↦ by
+      refine call_blk _ rfl (fun i hi ↦ ?_) fun C rd hH ↦ ?_
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
-        rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
-      · obtain ⟨⟨⟨⟨-, e2⟩, -⟩, -⟩, eo, -⟩ := ho1 C rd hH
-        have e : ∀ j < 8, σ1 (.n (r + j)) =
-            (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0 := e2
-        have hargs : [r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map (fun i ↦ σ1 (.n i)) =
-            capOf S1 ++ [cellsOfState S1 false 0, σ (.n osOodz) * gen ^ row0] := by
+        rcases hi with rfl | rfl | rfl <;> omega
+      · obtain ⟨⟨⟨-, ech⟩, ea⟩, eo, -⟩ := ho1 C rd hH
+        have hargs : [j + 16, j + 15, o0.2.1].map (fun i ↦ σ1 (.n i)) =
+            [t1, challengeOf P1, σ (.n (osOodz c)) * gen ^ row0] := by
           simp only [List.map_cons, List.map_nil]
-          rw [e 2 (by omega), e 3 (by omega), e 4 (by omega), e 5 (by omega), e 6 (by omega),
-            show r = r + 0 from rfl, e 0 (by omega), eo]
-          simp [omRets, capOf, hS1]
+          rw [ea, show j + 15 = j + 13 + 2 by omega, ech, eo]
         rw [hargs]
         exact hspf C rd hH
-  -- the value and the query nonce
-  have b8 := BlkA.seq (M := M) (H := H) (show k ≤ q + 5 by omega) (show q + 5 ≤ b + 6 by omega) b5
-    (B := ((List.range 5).map fun i ↦ osCp (q + 5 + i) (q + i)) ++
-      [osLd b (r + 7) 0, osCp (b + 1) b, osCst (b + 2) (word 0 1),
-        osLd (b + 3) (r + 7) 1, osCp (b + 4) (b + 3), osCst (b + 5) (word 0 4)])
-    (OutB := fun σ' ↦ ∀ j < 11, σ' (.n (q + 5 + j)) = (oodVals spf y0 nq).getD j 0)
-    fun σ1 ha1 ho1 ↦ by
-      have hsl : spf.length = 5 := spfRets_length _ _ _ _
-      refine BlkA.ofHM (lstF (q + 5) (oodVals spf y0 nq)) fun C rd hH σ' ha hr' ↦ ?_
-      have hv : ∀ j < 11, σ' (.n (q + 5 + j)) = (oodVals spf y0 nq).getD j 0 := fun j hj ↦
-        lstF_at hr' (by simp [oodVals, hsl, hbd]) j (by simp [oodVals, hsl]; omega)
-      refine ⟨?_, hv⟩
-      obtain ⟨⟨⟨⟨⟨⟨-, -⟩, e2⟩, -⟩, -⟩, -⟩, e7⟩ := ho1 C rd hH
-      have hs : ∀ j < 5, σ' (.n (q + j)) = spf.getD j 0 := fun j hj ↦ by
-        rw [ha _ (by omega)]; exact e7 j hj
-      have hcb : σ' (.n (r + 7)) = cur * gen ^ (2 + lv.folds + 1) := by
-        rw [ha _ (by omega), e2 7 (by omega)]; simp [omRets, capOf]
-      have hys' := hys C rd hH
-      have l0 : LoadHolds rd (σ' (.n (r + 7))) 0 y0 := by rw [hcb]; exact hys' 0 (by simp)
-      have l1 : LoadHolds rd (σ' (.n (r + 7))) 1 nq := by rw [hcb]; exact hys' 1 (by simp)
-      have w : ∀ j, 5 ≤ j → j < 16 → σ' (.n (q + j)) = (oodVals spf y0 nq).getD (j - 5) 0 :=
-        fun j h1 h2 ↦ by
-          have := hv (j - 5) (by omega)
-          rwa [show q + 5 + (j - 5) = q + j by omega] at this
-      simp only [hbd, List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
-        List.cons_append, allOk_cons, allOk_nil, and_true, stmtOk_atom,
-        holds_copy, holds_load, holds_const, osCp, osLd, osCst, Nat.add_assoc, Nat.reduceAdd]
-      simp (disch := omega) only [w, hs, Nat.reduceSub, oodVals]
-      simp (disch := simp [hsl]) only [List.getD_append, List.getD_append_right, hsl, Nat.reduceSub,
-        List.getD_cons_zero, List.getD_cons_succ]
-      exact ⟨trivial, trivial, trivial, trivial, trivial, l0, trivial, trivial, l1, trivial,
-        trivial⟩
-  -- the zero run
-  have b8p := BlkA.seq (M := M) (H := H) (show k ≤ b + 6 by omega) bj b8 (B := (osPad o0.2.2.pad (b + 6)).1)
-    (OutB := fun σ' ↦ PadOk σ' (some p)) fun σ1 ha1 _ ↦
-      osPad_blk σ1 o0.2.2.pad (b + 6) (fun C rd hH ↦ by
-        rw [hpad0]; exact ((hok C rd hH).agree fun i hi ↦ ha1 i (by omega)).pad)
-        (fun q' hq' ↦ by rw [hpad0] at hq'; have := hsf.padB q' hq'; omega)
-  -- the permutation
-  have b9 := BlkA.seq (M := M) (H := H) (show k ≤ j by omega) (show j ≤ j + 13 by omega) b8p
-    (B := [osKeccak [b + 1, b + 2, b + 4, b + 5, p + 1, p + 2, p + 3, p + 4, q + 5, q + 6, q + 7,
-      q + 8, q + 9] j])
-    (OutB := fun σ' ↦ ∀ i < 13, σ' (.n (j + i)) = rdCell S i) fun σ1 ha1 ho1 ↦ by
-      have hsl : spf.length = 5 := spfRets_length _ _ _ _
-      refine keccak_blk ⟨spf, [(y0, dsObserve), (nq, dsPowNonce)]⟩ (by simp)
-        (by simp) (fun i hi ↦ by
+  -- the OOD value and the query nonce
+  have bI := BlkA.seq (M := M) (H := H) (show b ≤ q + 1 by omega) (show q + 1 ≤ q + 1 + 9 by omega) bH
+    (B := osPackTop cb (co + 2) 1 (q + 1)) (OutB := fun σ' ↦ σ' (.n (q + 1)) = y0 ∧
+      (σ' (.n (q + 1 + 6)), σ' (.n (q + 1 + 8))) = Keccak.scalarCells y0 1) fun σ1 ha1 _ ↦
+      osPackTop_blk y0 (by omega) fun C rd hH ↦ by
+        rw [ha1 _ hcb]; exact hcur C rd hH 2 y0 (by omega) rfl
+  have bJ := BlkA.seq (M := M) (H := H) (show b ≤ q + 1 + 9 by omega) (show q + 1 + 9 ≤ q + 1 + 9 + 9 by omega) bI
+    (B := osPackTop cb (co + 3) 4 (q + 1 + 9)) (OutB := fun σ' ↦ σ' (.n (q + 1 + 9)) = nq ∧
+      (σ' (.n (q + 1 + 9 + 6)), σ' (.n (q + 1 + 9 + 8))) = Keccak.scalarCells nq 4) fun σ1 ha1 _ ↦
+      osPackTop_blk nq (by omega) fun C rd hH ↦ by
+        rw [ha1 _ hcb]; exact hcur C rd hH 3 nq (by omega) rfl
+  -- the five words through `squeeze_point_from`'s pointer, the permutation
+  have bK := BlkA.seq (M := M) (H := H) (show b ≤ q + 1 + 9 + 9 by omega)
+    (show q + 1 + 9 + 9 ≤ q + 1 + 9 + 9 + 5 by omega) bJ
+    (B := stLoadT (.n q) (q + 1 + 9 + 9)) (OutB := fun σ' ↦ (osRun (q + 1 + 9 + 9) 5).map σ' = capOf S2)
+    fun σ1 _ ho1 ↦ stLoad_blk (by omega) fun C rd hH ↦ by
+      obtain ⟨⟨⟨-, e5⟩, -⟩, -⟩ := ho1 C rd hH
+      have := e5 0 (by omega)
+      simp only [Nat.add_zero, List.getD_cons_zero] at this
+      rw [this]; exact ht2 C rd hH
+  have bL := BlkA.seq (M := M) (H := H) (show b ≤ q + 1 + 9 + 9 + 5 by omega)
+    (show q + 1 + 9 + 14 ≤ q + 1 + 9 + 14 + 13 by omega) bK
+    (B := [osPerm 2 [q + 1 + 6, q + 1 + 8, q + 1 + 9 + 6, q + 1 + 9 + 8] (p + 1) (q + 1 + 9 + 9) (q + 1 + 9 + 14)])
+    (OutB := fun σ' ↦ RunOf σ' (osRun (q + 1 + 9 + 14) 13) S3) fun σ1 ha1 ho1 ↦ by
+      obtain ⟨⟨⟨-, ey⟩, en⟩, hc⟩ := ho1 C0 rd1 hH1
+      have hz : PadRunOk σ1 p := (ho1 C0 rd1 hH1).1.1.1.1.1.1.1.1.2
+      have hx : [q + 1 + 6, q + 1 + 8, q + 1 + 9 + 6, q + 1 + 9 + 8].map (fun j ↦ σ1 (.n j)) =
+          pendCells [(y0, dsObserve), (nq, dsPowNonce)] := by
+        have y1 := congrArg Prod.fst ey.2; have y2 := congrArg Prod.snd ey.2
+        have n1 := congrArg Prod.fst en.2; have n2 := congrArg Prod.snd en.2
+        simp only at y1 y2 n1 n2
+        simp only [List.map_cons, List.map_nil, y1, y2, n1, n2, pendCells, List.flatMap_cons,
+          List.flatMap_nil, List.cons_append, List.nil_append, List.append_nil]
+        rfl
+      exact permS_blk (M := M) (H := H) (σ := σ1) (k := 2) (z := p + 1) (cap := q + 1 + 9 + 9)
+        (out := q + 1 + 9 + 14) (S := S2) (ps := [(y0, dsObserve), (nq, dsPowNonce)]) rfl (by simp) (by simp) rfl
+        (fun i hi ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
-          rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            omega) (fun C rd hH ↦ ?_) |>.mono fun σ' h i hi ↦ by
-        rw [h i hi, hS, commitS, commitS_eq]
-      obtain ⟨⟨-, e8⟩, z⟩ := ho1 C rd hH
-      obtain ⟨z1, z2, z3, z4⟩ := z p rfl
-      have w : ∀ i, 5 ≤ i → i < 16 → σ1 (.n (q + i)) = (oodVals spf y0 nq).getD (i - 5) 0 :=
-        fun i h1 h2 ↦ by
-          have := e8 (i - 5) (by omega)
-          rwa [show q + 5 + (i - 5) = q + i by omega] at this
-      simp only [hbd, List.map_cons, List.map_nil, Nat.add_assoc, Nat.reduceAdd, z1, z2, z3, z4]
-      simp (disch := omega) only [w, Nat.reduceSub]
-      simp (disch := simp [hsl]) only [oodVals, List.getD_append, List.getD_append_right, hsl,
-        Nat.reduceSub, List.getD_cons_zero, List.getD_cons_succ]
-      conv_rhs => rw [five_getD hsl]
-      simp [pendCells, Keccak.scalarCells, dsObserve, dsPowNonce, word]
-      exact ⟨rfl, rfl⟩
-  have ek : (osCommit c lvl lv st).2.k = j + 13 := rfl
-  rw [ek]
-  refine BlkA.congr (BlkA.monoH b9.agree fun C rd hH σ' ha ⟨ho, hag⟩ ↦ ?_) (by
-    simp only [osCommit, List.append_assoc, List.cons_append, List.nil_append]; rfl)
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨eh0, eh1⟩, ecu⟩, e2⟩, -⟩, -⟩, eo, hm1, hb1⟩, espf⟩, e8⟩, hpadP⟩, e9⟩ := ho
-  have hok' := hok C rd hH
-  have hsl : spf.length = 5 := spfRets_length _ _ _ _
-  have w : ∀ i, 5 ≤ i → i < 16 → σ' (.n (q + i)) = (oodVals spf y0 nq).getD (i - 5) 0 :=
-    fun i h1 h2 ↦ by
-      have := e8 (i - 5) (by omega)
-      rwa [show q + 5 + (i - 5) = q + i by omega] at this
-  refine ⟨⟨⟨⟨rfl, ⟨?_, ?_, ?_, ?_⟩, by show 2 < u128Bound; unfold u128Bound; omega,
-    fun p' hp' ↦ ?_, by omega⟩, hm1, ?_⟩, by omega, hag⟩, ?_, ?_, ?_, rfl, ?_, ?_, eh0, ?_, rfl, ?_⟩
-  · intro f hf
-    have hf' : f ∈ [j + 8, j + 9, j + 10, j + 11, j + 12] := hf
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf'
-    rcases hf' with rfl | rfl | rfl | rfl | rfl <;> omega
-  · show r + 7 < j + 13; omega
-  · show st.claim < j + 13; have := hsf.below.claim; omega
-  · intro m hm; obtain ⟨a, b', d⟩ := hb1 m hm
-    exact ⟨by have : m.out < q := a; omega, by have : m.src < q := b'; omega,
-      by have : m.base < q := d; omega⟩
-  · have hq' : some p = some p' := hp'
-    simp only [Option.some.injEq] at hq'; subst hq'; omega
-  · intro p' hp'
-    have hq' : some p = some p' := hp'
-    simp only [Option.some.injEq] at hq'; subst hq'
-    obtain ⟨z1, z2, z3, z4⟩ := hpadP p rfl
-    exact ⟨z1, z2, z3, z4⟩
-  · show (⟨[j + 8, j + 9, j + 10, j + 11, j + 12].map (fun i ↦ σ' (.n i)), []⟩ : Fs) = _
-    simp only [List.map_cons, List.map_nil]
-    rw [e9 8 (by omega), e9 9 (by omega), e9 10 (by omega), e9 11 (by omega), e9 12 (by omega)]
-    simp only [capOf, ← rdCell_eq]
+          rcases hi with rfl | rfl | rfl | rfl <;> omega)
+        (by omega) (by omega) hx (by simpa using hz) (by omega) hc
+  set J := q + 1 + 9 + 14 with hJ
+  -- the challenge and the lane
+  have bM := BlkA.seq (M := M) (H := H) (show b ≤ J + 13 by omega) (show J + 13 ≤ J + 20 by omega) bL
+    (B := osLanes2 J) (OutB := fun σ' ↦ σ' (.n (J + 19)) = challengeOf S3 ∧ σ' (.n (J + 16)) = powLane S3)
+    fun σ1 _ ho1 ↦ by
+      refine osLanes2_blk fun C rd hH ↦ ?_
+      have hr : RunOf σ1 (osRun J 13) S3 := (ho1 C rd hH).2
+      exact ⟨by simpa using runOf_osRun hr 0 (by omega), runOf_osRun hr 1 (by omega)⟩
+  have hst2 : (osCommit c lvl lv st).2 =
+      { o0.2.2 with k := J + 20, sp := J, run := true, cb := cb, co := co + 4, word0 := J + 19, pow0 := J + 16,
+                    ys := [q + 1] } := by
+    simp only [osCommit, ← hb, e]
     rfl
-  · show σ' (.n j) = _
-    simpa using e9 0 (by omega)
-  · show σ' (.n (j + 1)) = _
-    exact e9 1 (by omega)
-  · show σ' (.n b) = y0
-    rw [show b = q + 10 from rfl, w 10 (by omega) (by omega)]
-    simp (disch := simp [hsl]) [oodVals, hsl]
-  · show σ' (.n (k + 1)) = pS; exact eh1
-  · simp only [OsSt.cur]
-    show σ' (.n (r + 7)) * gen ^ 2 = _
-    rw [e2 7 (by omega)]
-    simp [omRets, capOf, hcur]
-    ring
-  · have hcalls : (osCommit c lvl lv st).1.filterMap callVs =
-        [(st.fs ++ [cu.2.1, k + 1]).map V.n ++ osRun r 8,
-          [r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map V.n ++ osRun q 5] := by
-      unfold osCommit
-      dsimp only
-      simp only [calls_append, osHeap_calls, osCurS_calls, gcInlineT_calls, osMatS_calls, osPad_calls,
-        List.nil_append, List.append_nil]
+  have hstm : (osCommit c lvl lv st).1 = [osLd b cb co, osCp (b + 1) b, osCst (b + 2) (word 0 1),
+      osLd (b + 3) cb (co + 1), osCp (b + 4) (b + 3), osCst (b + 5) (word 0 1),
+      osLd b (osRoots c) (2 * lvl + 2), osLd (b + 3) (osRoots c) (2 * lvl + 3)] ++
+      osStIn st.run st.sp (b + 6) ++ ss ++ [osPerm 2 [b + 1, b + 2, b + 4, b + 5] (p + 1) (b + 6) j] ++
+      challengeT (.n j) (.n (j + 1)) (j + 13) ++ [addrT (j + 16) (osRun j 13)] ++ o0.1 ++
+      [.call (spfName lv.logCols) ([j + 16, j + 15, o0.2.1].map V.n) (osRun q 1)] ++
+      osPackTop cb (co + 2) 1 (q + 1) ++ osPackTop cb (co + 3) 4 (q + 1 + 9) ++ stLoadT (.n q) (q + 1 + 9 + 9) ++
+      [osPerm 2 [q + 1 + 6, q + 1 + 8, q + 1 + 9 + 6, q + 1 + 9 + 8] (p + 1) (q + 1 + 9 + 9) J] ++ osLanes2 J := by
+    simp only [osCommit, ← hb, e, challengeT, List.append_assoc, List.cons_append, List.nil_append]
+    rfl
+  rw [hst2, hstm]
+  refine BlkA.monoH bM.agree fun C rd hH σ' ha ⟨ho, hag⟩ ↦ ?_
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, hC⟩, -⟩, hE⟩, hF⟩, hG⟩, hH'⟩, hI⟩, -⟩, -⟩, hL⟩, hM⟩ := ho
+  have hok' := hok C rd hH
+  refine ⟨⟨⟨⟨⟨?_, fun _ ↦ ?_, ?_, ?_, fun p0 hp0 ↦ ?_, fun m hm ↦ ?_⟩, hco, ?_⟩, hG.2.1, fun p0 hp0 ↦ ?_⟩,
+    by show b ≤ J + 20; omega, hag⟩, hM.1, hM.2, rfl, hI.1, ?_, rfl, ?_, rfl, hL⟩
+  · show J < J + 20; omega
+  · show J + 13 ≤ J + 20; omega
+  · show cb < J + 20; omega
+  · show st.claim < J + 20; have := hsf.below.claim; omega
+  · cases Option.some.inj hp0; show p + 5 ≤ J + 20; omega
+  · obtain ⟨a, b', d⟩ := hG.2.2 m hm
+    exact ⟨by show _ < J + 20; omega, by show _ < J + 20; omega, by show _ < J + 20; omega⟩
+  · show osHeadK c ≤ J + 20; have := hsf.k; omega
+  · cases Option.some.inj hp0; exact hC
+  · show σ' (.n cb) * gen ^ (co + 4) = σ (.n cb) * gen ^ co * gen ^ 4
+    rw [hag cb hcb, pow_add, mul_assoc]
+  · have hcalls : ([osLd b cb co, osCp (b + 1) b, osCst (b + 2) (word 0 1),
+        osLd (b + 3) cb (co + 1), osCp (b + 4) (b + 3), osCst (b + 5) (word 0 1),
+        osLd b (osRoots c) (2 * lvl + 2), osLd (b + 3) (osRoots c) (2 * lvl + 3)] ++
+        osStIn st.run st.sp (b + 6) ++ ss ++ [osPerm 2 [b + 1, b + 2, b + 4, b + 5] (p + 1) (b + 6) j] ++
+        challengeT (.n j) (.n (j + 1)) (j + 13) ++ [addrT (j + 16) (osRun j 13)] ++ o0.1 ++
+        [Stmt.call (spfName lv.logCols) ([j + 16, j + 15, o0.2.1].map V.n) (osRun q 1)] ++
+        osPackTop cb (co + 2) 1 (q + 1) ++ osPackTop cb (co + 3) 4 (q + 1 + 9) ++ stLoadT (.n q) (q + 1 + 9 + 9) ++
+        [osPerm 2 [q + 1 + 6, q + 1 + 8, q + 1 + 9 + 6, q + 1 + 9 + 8] (p + 1) (q + 1 + 9 + 9) J] ++
+        osLanes2 J).filterMap callVs = [[j + 16, j + 15, o0.2.1].map V.n ++ osRun q 1] := by
+      have hss : ss.filterMap callVs = [] := by
+        have := osPad_calls st.pad (b + 11)
+        rw [e] at this
+        exact this
+      simp only [calls_append, osStIn_calls, hss]
       rfl
-    have e2' : ∀ j < 8, σ' (.n (r + j)) = (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0 := e2
     rw [cvOf_of_calls hcalls]
-    simp only [List.map_cons, List.map_nil, List.map_append, List.map_map]
-    rw [osRun_vals (omRets_length _ _ _ _ _) e2', osRun_vals (spfRets_length _ _ _ _) espf]
-    have efs : List.map (σ' ∘ V.n) st.fs = cap := List.map_congr_left fun f hf ↦ ha f (hsf.below.fs f hf)
-    simp only [efs, ecu, eh1, eo]
-    rw [e2' 2 (by omega), e2' 3 (by omega), e2' 4 (by omega), e2' 5 (by omega), e2' 6 (by omega),
-      show r = r + 0 from rfl, e2' 0 (by omega)]
-    simp [commitCV, omRets, capOf, hcur, OsSt.cur]
+    simp only [List.map_cons, List.map_nil, List.map_append]
+    rw [osRun_vals (n := 1) (rets := [t2]) rfl hH', hF, show j + 15 = j + 13 + 2 by omega, hE, hG.1]
+    rfl
 
 end
 end LeanVM.Guest.B1.Whir

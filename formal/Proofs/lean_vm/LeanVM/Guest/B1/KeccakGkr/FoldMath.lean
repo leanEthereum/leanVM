@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+public import LeanVM.Protocol.Keccak.Multilinear
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Protocol.KeccakGkr
 

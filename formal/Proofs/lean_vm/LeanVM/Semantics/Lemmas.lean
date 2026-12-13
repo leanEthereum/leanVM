@@ -8,9 +8,10 @@
 module
 
 public import Spec.LeanIsa
-public import Spec.Fast.QuadExt
-public import Spec.Fast.FieldWords
-public import LeanVM.Parameters.Isa
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.FinCases
 
 /-!
 # Lemmas about leanISA
@@ -71,12 +72,12 @@ theorem gLog?_gpow_eq_none {κ j : ℕ} (hj : 2 ^ κ ≤ j) (hj' : j < 2 ^ 64 - 
 
 /-! ## Readers and decision procedures -/
 
-/-- The limbs of the word at `a`, zero when there is none: `read`, as a row's two-limb column
+/-- The limbs of the word at `a`, zero when there is none: `read`, as a row's three-limb column
 (the arithmetization's row builders); specified by `ofLimbs_limbsAt`. -/
-noncomputable def MemoryImage.limbsAt {κ : ℕ} (L : MemoryImage κ) (a : K) : Vector K 2 :=
+noncomputable def MemoryImage.limbsAt {κ : ℕ} (L : MemoryImage κ) (a : K) : Vector K 3 :=
   match L.read a with
-  | some v => #v[v.limb 0, v.limb 1]
-  | none => #v[0, 0]
+  | some v => #v[v.limb 0, v.limb 1, v.limb 2]
+  | none => #v[0, 0, 0]
 
 /-! ## Memory -/
 
@@ -104,7 +105,7 @@ theorem MemoryImage.read_zero {κ : ℕ} (L : MemoryImage κ) : L.read 0 = none 
 /-- The limbs read back at an address that holds a word form that word. -/
 theorem MemoryImage.ofLimbs_limbsAt {κ : ℕ} {L : MemoryImage κ} {a : K} {v : E}
     (h : L.read a = some v) :
-    E.ofLimbs (L.limbsAt a)[0] (L.limbsAt a)[1] = v := by
+    E.ofLimbs (L.limbsAt a)[0] (L.limbsAt a)[1] (L.limbsAt a)[2] = v := by
   unfold MemoryImage.limbsAt
   rw [h]
   exact ofLimbs_limb v
@@ -115,19 +116,6 @@ theorem MemoryImage.limbsAt_getElem_zero {κ : ℕ} {L : MemoryImage κ} {a : K}
   unfold MemoryImage.limbsAt
   rw [h]
   rfl
-
-/-- The two words determine the input: no lane is dropped or shared. -/
-theorem PublicInput.words_injective :
-    Function.Injective fun p : PublicInput ↦ (p.word0, p.word1) := by
-  rintro ⟨p⟩ ⟨q⟩ h
-  simp only [Prod.mk.injEq, PublicInput.word0, PublicInput.word1] at h
-  congr 1
-  funext i
-  fin_cases i
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.2
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.2
 
 /-! ## Instruction -/
 
@@ -163,24 +151,19 @@ theorem LeanIsaProgram.fetch_zero (prog : LeanIsaProgram) : prog.fetch 0 = none 
 /-- A lane is the lane of its word. -/
 @[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
-/-- Lanes determine words. -/
-theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
-  rw [← K.ofLane_lane a, ← K.ofLane_lane b, h]
-
 /-! ## Step -/
 
 /-! ### Load-bearing lemmas -/
 
 /-- A counter that fetches nothing steps nowhere. -/
-theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r :
-    Registers K}
-    (h : prog.fetch r.pc = none) : step prog L r = none := by
+theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {r : Registers K} (h : prog.fetch r.pc = none) : step prog L r = none := by
   rw [step, h]; rfl
 
 /-- A step from a counter that fetches `ins` executes `ins`. -/
-theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r : Registers K}
-    {ins : LeanIsaInstruction} (h : prog.fetch r.pc = some ins) : step prog L r = execute L r
-        ins := by
+theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {r : Registers K} {ins : LeanIsaInstruction} (h : prog.fetch r.pc = some ins) :
+    step prog L r = execute L r ins := by
   rw [step, h]; rfl
 
 /-! ## Execution -/
@@ -204,7 +187,8 @@ variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
 
 /-- The loop: test for the final state, then fetch, execute, and continue. -/
 theorem run_succ (n : ℕ) (r : Registers K) :
-    run prog L (n + 1) r = if r = Registers.final prog then none else step prog L r >>= run prog L n :=
+    run prog L (n + 1) r =
+      if r = Registers.final prog then none else step prog L r >>= run prog L n :=
   rfl
 
 /-- Away from the final state, a step is taken. -/
@@ -241,7 +225,8 @@ theorem run_prefix {m n : ℕ} {r r'' : Registers K} (h : run prog L (m + n) r =
   exact Option.bind_eq_some_iff.mp h
 
 /-- A state that is stepped from is not the final state. -/
-theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K} (h : run prog L (n + 1) r = some r') :
+theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K}
+    (h : run prog L (n + 1) r = some r') :
     r ≠ Registers.final prog :=
   fun hr ↦ by rw [run_succ_of_eq hr] at h; exact Option.some_ne_none r' h.symm
 
@@ -253,12 +238,30 @@ theorem run_intermediate {n : ℕ} {r r' : Registers K} (h : run prog L n r = so
   obtain ⟨r₁, h₁, h₂⟩ := run_prefix h
   exact ⟨r₁, h₁, ne_final_of_run_succ h₂⟩
 
+/-- **A halting run never repeats a state**: from a repeated state the run would reach the final
+state before its end, where it halts. -/
+theorem run_injective {N : ℕ}
+    (hv : run prog L N Registers.initial = some (Registers.final prog)) {i j : ℕ} (hij : i < j)
+    (hj : j ≤ N) {r : Registers K} (hi : run prog L i Registers.initial = some r)
+    (hj' : run prog L j Registers.initial = some r) : False := by
+  obtain ⟨e, rfl⟩ : ∃ e, N = j + e := ⟨N - j, by omega⟩
+  have hre : run prog L e r = some (Registers.final prog) := by
+    have h := hv
+    rw [run_add, hj'] at h
+    exact h
+  have h1 : run prog L (i + e) Registers.initial = some (Registers.final prog) := by
+    rw [run_add, hi]
+    exact hre
+  obtain ⟨r₁, h₁, hne⟩ := run_intermediate hv (show i + e < j + e by omega)
+  rw [h₁] at h1
+  exact hne (Option.some.inj h1)
+
 end
 
 /-- A trace that runs has `steps + 1` register states. -/
 theorem Execution.regs_length {prog : LeanIsaProgram} {t : Execution prog} {r : Registers K}
-    (h : run prog t.memory t.stepCount Registers.initial = some r) : t.regs.length = t.stepCount +
-        1 := by
+    (h : run prog t.memory t.stepCount Registers.initial = some r) :
+    t.regs.length = t.stepCount + 1 := by
   rw [Execution.regs]
   refine (List.filterMap_length_eq_length.mpr ?_).trans List.length_range
   intro n hn

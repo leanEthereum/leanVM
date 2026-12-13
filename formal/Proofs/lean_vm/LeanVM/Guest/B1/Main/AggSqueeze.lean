@@ -7,14 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAbsorb
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
 import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Main.LoopsShared
+public import Spec.Verifier.Multilinear
+import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`
@@ -35,7 +40,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -45,23 +50,6 @@ variable {rd : Reader} {σ : Val} {atoms : List Atom}
 
 /-- Every atom of `as` is in the list. -/
 def allIn (atoms as : List Atom) : Bool := as.all fun a => atoms.any (atomEqb a)
-
-theorem allIn_holds {as : List Atom} (h : allIn atoms as = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
-    (C : CallRel) (kret : List E → Prop) : Stmt.HoldsList C rd σ (as.map Stmt.atom) True kret := by
-  have hall : ∀ a ∈ as, a.Holds rd σ := by
-    intro a ha
-    simp only [allIn, List.all_eq_true] at h
-    obtain ⟨a', ha', he⟩ := List.any_eq_true.mp (h a ha)
-    rw [atomEqb_sound he]
-    exact hat a' ha'
-  have hA : AllAtoms (as.map Stmt.atom) := by
-    intro s hs
-    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hs
-    exact ⟨a, rfl⟩
-  exact (holdsList_atoms hA True kret).mpr ⟨fun a ha => hall a (by
-    obtain ⟨a', ha', he⟩ := List.mem_map.mp ha
-    cases he
-    exact ha'), trivial⟩
 
 /-! ## `aggregate_claims_loop1`: the powers of `λ` and the running claim -/
 
@@ -201,13 +189,6 @@ theorem map_one_add_memRun {p1 p : E} {n : ℕ} (h : ∀ k < n, memAt rd p1 k = 
   simp only [memRun, List.map_map]
   refine List.map_congr_left fun k hk => ?_
   rw [Function.comp_apply, h k (List.mem_range.mp hk), ← add_assoc, e_add_self, zero_add]
-
-/-- `1 + ·` twice is the identity. -/
-theorem map_one_add_twice (l : List E) : (l.map (1 + ·)).map (1 + ·) = l := by
-  rw [List.map_map]
-  conv_rhs => rw [← List.map_id l]
-  refine List.map_congr_left fun x _ => ?_
-  rw [Function.comp_apply, ← add_assoc, e_add_self, zero_add, id]
 
 /-! ## `aggregate_claims_loop2`: the weights -/
 

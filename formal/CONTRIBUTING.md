@@ -2,7 +2,7 @@
 
 These rules add to the repository's, [`../CONTRIBUTING.md`](../CONTRIBUTING.md), for the Lean proofs. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
 
-A reviewer reads only the statement, `Spec/` and `Security/`, and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
+A reviewer reads only the statement, `Spec/`, `Security/` and `Bridge/`, and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
 
 - **Maintainability.** The proofs will have to change as the Rust, the guest and the dependencies move. Write them to be easy to update: elegant, easy to follow, and structured so that a change breaks one place, not many.
 - **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Spec/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
@@ -11,7 +11,16 @@ We care about both, and they often pull apart: find the right balance, and where
 
 ## Keep the trusted base small
 
-The trusted base is what a reviewer must trust: `Spec/`, `Security/` and every library definition they use (Mathlib, VCVio, CompPoly), with Lean's kernel. We want it as small as possible. A new definition, import or library in either grows it and needs a reason. A change that shrinks it is always welcome.
+The trusted base is what a reviewer must trust: `Spec/`, `Security/` and the parts of Lean core they use (with `Std`), with Lean's kernel, and for the machine-code proofs `Bridge/` with what [`Proofs/lean_sig_asm/TCB.md`](Proofs/lean_sig_asm/TCB.md) lists. `Spec/` and `Security/` require no library: their fields and their probability are their own, and the proofs bridge them to Mathlib, VCVio and CompPoly. We want them as small as possible. A new definition or import in `Spec/` or `Security/` grows them and needs a reason. A library in either is not accepted. A change that shrinks it is always welcome.
+
+## Write a statement in the statement's own terms
+
+`Spec/` and `Security/` have no library, so write them in plain Lean:
+
+- Use `Nat`, `List`, `Array` and `List.ofFn ... |>.sum`, never `∑`, `Finset` or other Mathlib idioms.
+- Write a probabilistic game in `Rpm` (`Security/Probability.lean`). Add its VCVio copy in the proofs' `Vcv` module and prove the `_iff_vcv` theorem that equates the two.
+- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `Proofs/lean_vm/axiom-pins.txt`.
+- A definition that redefines a library object (a field, a `clog`, a sum) gets a bridge lemma to the library's, listed in `formal/AGENTS.md`.
 
 ## Change the statement
 

@@ -29,15 +29,15 @@ __pycache__/
 /Proofs/lean_vm/LeanVM/Guest/Emit/All.lean
 /Proofs/lean_vm/LeanVM/Guest/VsAt.lean
 /Proofs/lean_vm/LeanVM/Guest/WalkKnownAll.lean
-/Proofs/lean_vm/LeanVM/Guest/WalkLq[0-9]*.lean
+/Proofs/lean_vm/LeanVM/Guest/WalkLqAll.lean
 /Proofs/lean_vm/LeanVM/Guest/WalkLqOk[0-9]*.lean
-/Proofs/lean_vm/LeanVM/Guest/WalkOq[0-9]*.lean
+/Proofs/lean_vm/LeanVM/Guest/WalkOqAll.lean
 /Proofs/lean_vm/LeanVM/Guest/WalkOqOk[0-9]*.lean
-/Proofs/lean_vm/LeanVM/Guest/WalkOs[0-9]*.lean
+/Proofs/lean_vm/LeanVM/Guest/WalkOsAll.lean
 /Proofs/lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
+/Proofs/lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean
-/Proofs/lean_vm/LeanVM/Guest/B1/Opening/QueriesPlacedE.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/Air.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/CountTotal.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/FormsDiff.lean
@@ -49,11 +49,8 @@ __pycache__/
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SelBlocks.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SharedT.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SortT.lean
+/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/APull.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
-/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/BTwin.lean
-/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FAir.lean
-/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FForms[0-9]*.lean
-/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/RcReads.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SGrpT.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SShT.lean
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/Stores.lean
@@ -71,12 +68,13 @@ __pycache__/
 /Proofs/lean_vm/LeanVM/Guest/Count/Deployed*.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/Fast.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/MvCount*.lean
+/Proofs/lean_vm/LeanVM/Guest/Count/OsCnt[0-9]*.lean
+/Proofs/lean_vm/LeanVM/Guest/Count/OsCntAll.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/RatioV.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/RatioVChk*.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/RatioVData.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/Static.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/VsCount*.lean
-/Proofs/lean_vm/LeanVM/Guest/Count/VsOs[0-9]*.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/VsOsAll.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/VsOsTab.lean
 /Proofs/lean_vm/LeanVM/Guest/Count/Words.lean
@@ -101,6 +99,8 @@ __pycache__/
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
 /Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
+/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
+/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
 /Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean
 /Proofs/lean_vm/LeanVM/Guest/Bridge/Align/
 /Proofs/lean_vm/LeanVM/Guest/Bridge/AlignCtx/

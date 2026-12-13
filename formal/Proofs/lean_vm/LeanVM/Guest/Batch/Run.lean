@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Batch.Bytecode
 public import LeanVM.Protocol.Compile.Prover
+public import LeanVM.Guest.Batch.Cube
+public import LeanVM.Guest.Batch.Def
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The batching, run
@@ -16,11 +19,98 @@ public import LeanVM.Protocol.Compile.Prover
 `batchCore` is `batch`'s transcript, its checks aside (`batch_eq_some_iff`), a `StateT Sponge Id`
 program. `batch_eq` unfolds it: the sponge after the label's seed absorbs the count and the
 children's words, each padded to a whole rate (`cellsBeforeChallenge`), the lambdas are the powers
-of one squeeze (`sqL`) after the proof of work on the hinted nonce (`powB`), and the sumcheck's
-rounds absorb the round's two values and squeeze its challenge (`rsRun`); the deferred claim is the
+of one squeeze (`sqL`), and the sumcheck's rounds absorb the round's two values and squeeze its challenge (`rsRun`); the deferred claim is the
 challenges and the hinted value, if the final claim is the hinted value times the batched weight at
 the challenges.
 -/
+
+/-!
+## The bytecode's batching
+
+`batch` combines the children's claims on the bytecode with the lambdas `lB`, one pair per child
+(its proof's claim, its statement's), and runs a sumcheck of `bytecodePoly`: the bytecode's
+multilinear extension times the weight `batchedBytecodeWeight`, the lambdas' combination of the claims'
+equality weights. Its cube sum is the lambdas' combination of the bytecode's true values at the
+claims' points (`bytecode_cubeSum`), and it is quadratic along each coordinate
+(`bytecode_quadraticIn`).
+-/
+
+namespace LeanVM.Guest.Batch
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
+
+@[expose] public section
+
+/-- **The polynomial the bytecode's batching sums**: the bytecode's multilinear extension times
+the batched weight. -/
+def bytecodePoly (bytecode : List K) (cs : List ChildClaims) (lB : List (E × E)) (y : List E) : E :=
+  multilinearEval (bytecode.map ofK) y * batchedBytecodeWeight cs lB y
+
+/-- The lambdas' combination of the bytecode's true values at the claims' points. -/
+def bytecodeTrue (bytecode : List K) (cs : List ChildClaims) (lB : List (E × E)) : E :=
+  sumE (List.zipWith (fun c l ↦
+    l.1 * multilinearEval (bytecode.map ofK) c.freshClaim.bytecodePoint +
+      l.2 * multilinearEval (bytecode.map ofK) c.carriedClaim.bytecodePoint) cs lB)
+
+/-- Against the equality weight of a point of `n` coordinates, the cube sum of the extension of
+a table of `2^n` entries is its value at the point. -/
+theorem sum_cube_mul_eqEval {n : ℕ} {t : List E} (ht : t.length = 2 ^ n) {p : List E}
+    (hp : p.length = n) :
+    ∑ y ∈ Finset.range (2 ^ n),
+        multilinearEval t (EndToEnd.boolPoint n y) * eqEval p (EndToEnd.boolPoint n y) =
+      multilinearEval t p := by
+  rw [Whir.Complete.multilinearEval_eq_sum n t p ht hp]
+  refine Finset.sum_congr rfl fun y hy ↦ ?_
+  rw [EndToEnd.Complete.multilinearEval_boolPoint_getD n t y ht (Finset.mem_range.mp hy),
+    Whir.Complete.eqEval_comm]
+
+/-- The bytecode's batched weight is multilinear. -/
+theorem multilinear_bytecodeWeight {n : ℕ} {cs : List ChildClaims} (hp : ∀ c ∈ cs,
+      c.freshClaim.bytecodePoint.length = n ∧ c.carriedClaim.bytecodePoint.length = n)
+    (lB : List (E × E)) : Multilinear n (batchedBytecodeWeight cs lB) := by
+  unfold batchedBytecodeWeight
+  simp only [← List.map_uncurry_zip_eq_zipWith]
+  refine multilinear_sumE _ fun a ha ↦ ?_
+  obtain ⟨c, l⟩ := a
+  have hc := hp c (List.of_mem_zip ha).1
+  exact (Multilinear.const_mul _ (multilinear_eqEval hc.1)).add
+    (Multilinear.const_mul _ (multilinear_eqEval hc.2))
+
+/-- **The cube sum is the true values' combination**, for a bytecode of `2^n` words and points
+of `n` coordinates. -/
+theorem bytecode_cubeSum {n : ℕ} {bytecode : List K} (hb : bytecode.length = 2 ^ n)
+    {cs : List ChildClaims} (hp : ∀ c ∈ cs,
+      c.freshClaim.bytecodePoint.length = n ∧ c.carriedClaim.bytecodePoint.length = n)
+    (lB : List (E × E)) :
+    cubeSum n (bytecodePoly bytecode cs lB) [] = bytecodeTrue bytecode cs lB := by
+  have hL : (bytecode.map ofK).length = 2 ^ n := by rw [List.length_map, hb]
+  simp only [cubeSum, List.length_nil, Nat.sub_zero, List.nil_append]
+  induction cs generalizing lB with
+  | nil => simp [bytecodePoly, batchedBytecodeWeight, bytecodeTrue, sumE]
+  | cons c cs ih =>
+    cases lB with
+    | nil => simp [bytecodePoly, batchedBytecodeWeight, bytecodeTrue, sumE]
+    | cons l lB =>
+      have ih' := ih (fun c' hc' ↦ hp c' (List.mem_cons_of_mem _ hc')) lB
+      have hc := hp c List.mem_cons_self
+      simp only [bytecodePoly, batchedBytecodeWeight, bytecodeTrue, List.zipWith_cons_cons,
+        Whir.Complete.sumE_eq, List.sum_cons] at ih' ⊢
+      rw [← ih', ← sum_cube_mul_eqEval hL hc.1, ← sum_cube_mul_eqEval hL hc.2, Finset.mul_sum,
+        Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun y _ ↦ ?_
+      ring
+
+/-- The bytecode's batched polynomial is quadratic along each coordinate. -/
+theorem bytecode_quadraticIn {n : ℕ} {bytecode : List K} (hb : bytecode.length = 2 ^ n)
+    {cs : List ChildClaims} (hp : ∀ c ∈ cs,
+      c.freshClaim.bytecodePoint.length = n ∧ c.carriedClaim.bytecodePoint.length = n)
+    (lB : List (E × E)) :
+    QuadraticIn n (bytecodePoly bytecode cs lB) :=
+  quadraticIn_mul (multilinear_multilinearEval (by rw [List.length_map, hb]))
+    (multilinear_bytecodeWeight hp lB)
+
+end
+end LeanVM.Guest.Batch
 
 namespace LeanVM.Guest.Batch
 
@@ -111,9 +201,6 @@ theorem length_rsRun (rounds : List (E × E)) (claim : E) (sp : Sponge) :
 
 theorem sample_run (sp : Sponge) : (sample (m := Id) keccakF1600).run sp = sq sp := rfl
 
-theorem grind_run (bits : ℕ) (n : E) (sp : Sponge) :
-    (grind (m := Id) keccakF1600 bits n).run sp = (powOk bits (powStep keccakF1600 sp n).1, (powStep keccakF1600 sp n).2) := rfl
-
 theorem batchRounds_run (rounds : List (E × E)) (claim : E) {sp : Sponge} (hg : sp.ground = none) :
     (batchRounds (m := Id) keccakF1600 claim rounds).run sp = rsRun rounds claim sp := by
   induction rounds generalizing claim sp with
@@ -159,34 +246,23 @@ theorem forIn_children_run (cs : List ChildClaims) (sp : Sponge) :
       obsAll_append]
     exact ih _
 
-/-- The proof of work on the hinted nonce at the batching's sponge: its third lane and the sponge
-after it, whose ground challenge is `λ`. -/
-def powB (cs : List ChildClaims) (h : BatchingHints) : UInt64 × Sponge :=
-  powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce
-
 /-- **`batch` on the sponge.** -/
 theorem batch_eq (cs : List ChildClaims) (h : BatchingHints) :
     batchCore cs h =
-      if powOk batchLambdaGrindBits (powB cs h).1 then
-        let L := sqL cs.length (powB cs h).2
-        let R := rsRun h.sumcheckMessages (batchedClaim cs L.1) L.2
-        if R.1.2 = h.finalBytecodeValue * batchedBytecodeWeight cs L.1 R.1.1 then
-          some ⟨R.1.1, h.finalBytecodeValue⟩
-        else none
+      let L := sqL cs.length (batchSponge cs)
+      let R := rsRun h.sumcheckMessages (batchedClaim cs L.1) L.2
+      if R.1.2 = h.finalBytecodeValue * batchedBytecodeWeight cs L.1 R.1.1 then
+        some ⟨R.1.1, h.finalBytecodeValue⟩
       else none := by
   have hs : obsAll (obsAll ⟨batchSeed, [], none⟩ (childCountCells cs.length)) (cs.flatMap childCells) =
       batchSponge cs := (obsAll_append _ _ _).symm
   show (batchWith.go (m := Id) keccakF1600 cs h).run' ⟨batchSeed, [], none⟩ = _
   rw [batchWith.go, StateT.run'_eq, StateT.run_bind, forIn_observe_run, id_bind, StateT.run_bind,
-    forIn_children_run, id_bind, StateT.run_bind, grind_run, id_bind]
-  rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs,
-    show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl, ite_run]
-  by_cases hp : powOk batchLambdaGrindBits (powB cs h).1 = true
-  · simp only [hp, ↓reduceIte, StateT.run_bind, sample_run, batchRounds_run _ _ (squeezeI_ground _ _),
-      id_bind, id_map, ite_run, StateT.run_pure, apply_ite Prod.fst]
-    rfl
-  · simp only [hp, Bool.false_eq_true, ↓reduceIte, StateT.run_pure, id_map]
-    rfl
+    forIn_children_run, id_bind]
+  rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs]
+  simp only [StateT.run_bind, sample_run, batchRounds_run _ _ (squeezeI_ground _ _),
+    id_bind, id_map, ite_run, StateT.run_pure, apply_ite Prod.fst]
+  rfl
 
 end
 end LeanVM.Guest.Batch

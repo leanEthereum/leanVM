@@ -7,17 +7,24 @@ public import XmssSecurity.Proof.Deterministic.Inputs
 public import VCVio.ProgramLogic.Relational.FromUnary
 public import XmssSecurity.Proof.ForgeryCases
 
--- XmssSecurity/Proof/CappedGlobalChainHighSetup.lean
-section
+/-!
+# Capped global chain high replay
+
+In parts:
+
+* Coupling key generation and the signer with the causal simulation
+* The causal simulation's answer to one hash query
+* Coupling the whole query stream with the monitored causal simulation
+-/
 
 @[expose] public section
 
 /-!
-# Coupling key generation and the signer with the causal simulation
+## Coupling key generation and the signer with the causal simulation
 
 `coupledGlobalChainKeygenWithBaseHighFull` draws, beside the coupled key generation, an independent
-base table and a table of high halves. Key generation with presampled trajectories couples with it
-so that its table is the base and its cached chain outputs have the drawn high halves
+base table and a table of high parts. Key generation with presampled trajectories couples with it
+so that its table is the base and its cached chain outputs have the drawn high parts
 (`relTriple_trajectoryProgrammedGlobalChainKeygen_withBaseHigh_stable`). The causal side starts from
 key generation's cache restricted to the inputs `MerkleHashInput` keeps
 (`globalFilteredCausalKeygenState`) and signs with `globalFilteredCausalSigningQuery`, which reveals
@@ -34,7 +41,7 @@ noncomputable def programmedGlobalChainTrajectoryMaterialWithBaseHigh
     (parameter : PublicParameter) :
     ProbComp ((GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) := do
+      (GlobalChainEdgeIndex → HighPart)) := do
   let materialBase ←
     programmedGlobalChainTrajectoryMaterialWithBase parameter
   let high ← independentGlobalChainHigh
@@ -43,9 +50,9 @@ noncomputable def programmedGlobalChainTrajectoryMaterialWithBaseHigh
 def programmedGlobalChainMaterialBaseHighView
     (result : (GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) :
+      (GlobalChainEdgeIndex → HighPart)) :
     (GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest) :=
+      (GlobalChainEdgeIndex → HighPart) :=
   (result.1.2, result.2)
 
 theorem evalDist_programmedGlobalChainMaterialBaseHighView_eq_independent
@@ -82,7 +89,7 @@ def ProgrammedGlobalChainMaterialBaseHighRelation
     (left : GlobalChainTrajectoryMaterial)
     (right : (GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) : Prop :=
+      (GlobalChainEdgeIndex → HighPart)) : Prop :=
   globalChainTrajectoryMaterialTable left = right.1.2 ∧
     globalChainEdgeHighTableOfCache left.2.2 parameter
       (globalChainTrajectoryMaterialTable left) = right.2
@@ -95,7 +102,7 @@ theorem relTriple_programmedGlobalChainTrajectoryMaterial_withBaseHigh
       (ProgrammedGlobalChainMaterialBaseHighRelation parameter) := by
   classical
   let : DecidableEq ((GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest)) := Classical.decEq _
+      (GlobalChainEdgeIndex → HighPart)) := Classical.decEq _
   have hprojection :
       ((fun material : GlobalChainTrajectoryMaterial =>
         (globalChainTrajectoryMaterialTable material,
@@ -151,12 +158,11 @@ noncomputable def coupledGlobalChainKeygenWithBaseHigh
     (parameter : PublicParameter) :
     ProbComp ((CoupledGlobalChainKeygenView ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) := do
+      (GlobalChainEdgeIndex → HighPart)) := do
   let materialBaseHigh ←
     programmedGlobalChainTrajectoryMaterialWithBaseHigh parameter
   let material := materialBaseHigh.1.1
-  let topBase ← Concrete.sampleTopBase
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1 topBase)).run
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run
     material.2.2
   pure ((({
     start := material.1
@@ -183,7 +189,7 @@ def CoupledGlobalChainKeygenBaseHighRelation
     (left : CoupledGlobalChainKeygenView)
     (right : (CoupledGlobalChainKeygenView ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) : Prop :=
+      (GlobalChainEdgeIndex → HighPart)) : Prop :=
   CoupledGlobalChainKeygenRunRelation parameter left right.1 ∧
     globalChainEdgeHighTableOfCache left.run.2 parameter left.table = right.2 ∧
     GlobalChainTableEdgesMatch left.run.2 parameter left.table
@@ -218,14 +224,10 @@ theorem relTriple_coupledGlobalChainKeygen_withBaseHigh
     simp only [support_pure, Set.mem_singleton_iff] at hpureMaterial
     rw [hpureMaterial]
     exact hmaterial
-  apply relTriple_bind (relTriple_refl Concrete.sampleTopBase)
-  intro leftTopBase rightTopBase htopBase
-  have htopBase' : leftTopBase = rightTopBase := htopBase
-  subst htopBase'
   apply relTriple_bind
     (relTriple_with_support
       (relTriple_programmedMaterial_honestKeygenFrom_run parameter leftMaterial
-        rightMaterialBaseHigh.1.1 hleftSupport hrightMaterialSupport leftTopBase))
+        rightMaterialBaseHigh.1.1 hleftSupport hrightMaterialSupport))
   intro leftRun rightRun hrun
   obtain ⟨⟨hrunEq, hrunRel⟩, hleftRunSupport, _⟩ := hrun
   have hmatches := programmedGlobalChainTrajectoryMaterial_edgesMatch
@@ -273,25 +275,17 @@ theorem relTriple_coupledGlobalChainKeygenWithBaseHighFull :
       leftView.start := startSecretKey_keyChainStart _ _ _
   have hrightStart : (rightView.1.1.toProgrammedView leftParameter).secretKey.keyChainStart =
       rightView.1.1.start := startSecretKey_keyChainStart _ _ _
-  refine ⟨⟨⟨htable, ?_, ?_, ?_, ?_⟩, _, _, hrunRel.2.2,
+  refine ⟨⟨⟨htable, ?_, ?_⟩, _, _, hrunRel.2.2,
       ?_, ?_⟩, hhigh, hedges⟩
-  · change PublicKey.mk leftView.run.1.1 leftParameter =
-      PublicKey.mk rightView.1.1.run.1.1 leftParameter
-    rw [hrunEq]
-  · change leftView.run.1.2 = rightView.1.1.run.1.2
+  · change PublicKey.mk leftView.run.1 leftParameter =
+      PublicKey.mk rightView.1.1.run.1 leftParameter
     rw [hrunEq]
   · intro leafIndex
     change Concrete.CacheReplay.authenticationPath leftView.run.2
-        (startSecretKey leftParameter leftView.start leftView.run.1.2) leafIndex =
+        (startSecretKey leftParameter leftView.run.1 leftView.start) leafIndex =
       Concrete.CacheReplay.authenticationPath rightView.1.1.run.2
-        (startSecretKey leftParameter rightView.1.1.start rightView.1.1.run.1.2) leafIndex
-    exact KeygenRunRelation.authenticationPath_eq hleftWarm hrightWarm hrunRel _ _ leafIndex
-  · intro key level
-    change Concrete.honestTopPath leftView.run.2
-        (startSecretKey leftParameter leftView.start leftView.run.1.2) key level =
-      Concrete.honestTopPath rightView.1.1.run.2
-        (startSecretKey leftParameter rightView.1.1.start rightView.1.1.run.1.2) key level
-    exact KeygenRunRelation.honestTopPath_eq hleftWarm hrightWarm hrunRel _ _ key level
+        (startSecretKey leftParameter rightView.1.1.run.1 rightView.1.1.start) leafIndex
+    exact KeygenRunRelation.authenticationPath_eq hleftWarm hrightWarm hrunRel leafIndex
   · rw [hleftStart]
     exact KeygenRunRelation.leftReplayEndpoints hleftWarm hrunRel
   · rw [hrightStart]
@@ -310,9 +304,7 @@ theorem coupledGlobalChainKeygenWithBaseHighFull_support_keyView
   simp only [support_pure, Set.mem_singleton_iff] at hpureView
   unfold coupledGlobalChainKeygenWithBaseHigh at hviewBaseHigh
   rw [mem_support_bind_iff] at hviewBaseHigh
-  obtain ⟨materialBaseHigh, hmaterialBaseHigh, htopBaseBind⟩ := hviewBaseHigh
-  rw [mem_support_bind_iff] at htopBaseBind
-  obtain ⟨topBase, htopBase, hrunBind⟩ := htopBaseBind
+  obtain ⟨materialBaseHigh, hmaterialBaseHigh, hrunBind⟩ := hviewBaseHigh
   rw [mem_support_bind_iff] at hrunBind
   obtain ⟨run, hrun, hpureRun⟩ := hrunBind
   simp only [support_pure, Set.mem_singleton_iff] at hpureRun
@@ -340,8 +332,6 @@ theorem coupledGlobalChainKeygenWithBaseHighFull_support_keyView
     unfold coupledGlobalChainKeygenExperiment
     rw [mem_support_bind_iff]
     refine ⟨material, hmaterial, ?_⟩
-    rw [mem_support_bind_iff]
-    refine ⟨topBase, htopBase, ?_⟩
     rw [mem_support_bind_iff]
     exact ⟨run, hrun, by simp [expectedCoupled]⟩
   have hcoupled : expectedCoupled.toProgrammedView parameter ∈
@@ -406,8 +396,6 @@ theorem relTriple_coupledGlobalChainKeygen_withBaseHigh_fullCacheStable :
       hleftSupport,
     trajectoryProgrammedGlobalChainKeygen_support_treeCacheStable right.1.1
       hrightViewSupport,
-    trajectoryProgrammedGlobalChainKeygen_support_topCacheStable left hleftSupport,
-    trajectoryProgrammedGlobalChainKeygen_support_topCacheStable right.1.1 hrightViewSupport,
     leftEndpoints, rightEndpoints, hcache, hleftReplay, ?_⟩
   rw [hparameter]
   exact hrightReplay
@@ -434,13 +422,14 @@ noncomputable def globalFilteredCausalKeygenState
 
 @[simp]
 theorem globalChainInputProbe?_encodingInput
-    (parameter : PublicParameter) (leafIndex : LeafIndex)
+    (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
     (input : Message × Randomness) :
     globalChainInputProbe? parameter
-      (Concrete.CacheView.encodingInput parameter leafIndex input) = none := by
-  apply globalChainInputProbe?_eq_none_of_tweakableHashInput
-  intro key chain step
-  cases key <;> simp [ChainKey.chainDomain]
+      (Concrete.CacheView.encodingInput parameter root leafIndex input) = none := by
+  unfold globalChainInputProbe?
+  rw [dite_eq_right]
+  rintro ⟨data, hdata⟩
+  exact Concrete.CacheView.encodingInput_ne_tweakableHashInput _ _ _ _ _ _ _ (by simp) hdata
 
 @[simp]
 theorem globalChainInputProbe?_keyLeafInput
@@ -450,7 +439,7 @@ theorem globalChainInputProbe?_keyLeafInput
       (Concrete.CacheView.keyLeafInput parameter key endpoints) = none := by
   apply globalChainInputProbe?_eq_none_of_tweakableHashInput
   intro chainKey chain step
-  cases chainKey <;> cases key <;> simp [ChainKey.chainDomain, ChainKey.leafDomain]
+  simp [ChainKey.chainDomain, ChainKey.leafDomain]
 
 def FilteredCacheExtensionRelation
     (leftBase left right : QueryCache HashSpec) : Prop :=
@@ -542,7 +531,7 @@ def GlobalFilteredCausalStateRelation
     (leftCache : QueryCache HashSpec)
     (rightState : GlobalCausalHashState) : Prop :=
   HashCachesAgreeOn
-      (GlobalSigningComparableHashInput left.secretKey.parameter)
+      (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root)
       leftCache rightState.cache ∧
     FilteredCacheExtensionRelation left.cache leftCache rightState.cache ∧
     left.cache ≤ leftCache ∧
@@ -569,7 +558,7 @@ theorem GlobalFilteredCausalStateRelation.recordedStateSetCache
     (secretKey : SecretKey) (input : HashInput)
     (newLeft newRight : QueryCache HashSpec)
     (hagrees : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput left.secretKey.parameter)
+      (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root)
       newLeft newRight)
     (hfiltered : FilteredCacheExtensionRelation left.cache newLeft newRight)
     (hle : leftCache ≤ newLeft) :
@@ -608,14 +597,14 @@ noncomputable def globalFilteredCausalRevealResultState
   }
 
 theorem hashCachesAgreeOn_globalFilteredCausalRevealResultState
-    {parameter : PublicParameter}
+    {parameter : PublicParameter} {root : Digest}
     {leftCache : QueryCache HashSpec} {rightState : GlobalCausalHashState}
     (hagrees : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput parameter) leftCache rightState.cache)
+      (GlobalSigningComparableHashInput parameter root) leftCache rightState.cache)
     (secretKey : SecretKey) (input : HashInput)
     (index : GlobalChainValueIndex) (value : Digest) (output : HashOutput)
-    (hinput : ¬ GlobalSigningComparableHashInput parameter input) :
-    HashCachesAgreeOn (GlobalSigningComparableHashInput parameter) leftCache
+    (hinput : ¬ GlobalSigningComparableHashInput parameter root input) :
+    HashCachesAgreeOn (GlobalSigningComparableHashInput parameter root) leftCache
       (globalFilteredCausalRevealResultState secretKey input rightState index value
         output).cache := by
   intro candidate hcandidate
@@ -692,7 +681,7 @@ theorem GlobalFilteredCausalStateRelation.revealResultState
     (secretKey : SecretKey) (input : HashInput)
     (index : GlobalChainValueIndex) (value : Digest) (output : HashOutput)
     (hinput : ¬ GlobalSigningComparableHashInput
-      left.secretKey.parameter input)
+      left.secretKey.parameter left.secretKey.root input)
     (hleft : leftCache input = some output)
     (hvalue : right.2 index = value) :
     GlobalFilteredCausalStateRelation left right leftCache
@@ -720,25 +709,25 @@ def GlobalFilteredHashResultRelation
 
 structure GlobalFilteredResultRelation (Output : Type)
     (parameter : PublicParameter)
-    (leftBase initialLeft initialRight : QueryCache HashSpec)
+    (root : Digest) (leftBase initialLeft initialRight : QueryCache HashSpec)
     (leftResult rightResult : Output × QueryCache HashSpec) : Prop where
   output_eq : leftResult.1 = rightResult.1
   caches_agree : HashCachesAgreeOn
-    (GlobalSigningComparableHashInput parameter) leftResult.2 rightResult.2
+    (GlobalSigningComparableHashInput parameter root) leftResult.2 rightResult.2
   left_le : initialLeft ≤ leftResult.2
   right_le : initialRight ≤ rightResult.2
   filtered : FilteredCacheExtensionRelation leftBase leftResult.2 rightResult.2
 
 theorem relTriple_globalRawHash_run_filtered
-    (parameter : PublicParameter)
+    (parameter : PublicParameter) (root : Digest)
     (leftBase left right : QueryCache HashSpec)
     (hagrees : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput parameter) left right)
+      (GlobalSigningComparableHashInput parameter root) left right)
     (hfiltered : FilteredCacheExtensionRelation leftBase left right)
     (input : HashInput)
-    (hinput : GlobalSigningComparableHashInput parameter input) :
+    (hinput : GlobalSigningComparableHashInput parameter root input) :
     RelTriple ((randomOracle input).run left) ((randomOracle input).run right)
-      (GlobalFilteredResultRelation HashOutput parameter leftBase left right) := by
+      (GlobalFilteredResultRelation HashOutput parameter root leftBase left right) := by
   cases hleft : left input with
   | none =>
       have hright : right input = none := by
@@ -751,7 +740,7 @@ theorem relTriple_globalRawHash_run_filtered
       intro leftOutput rightOutput houtput
       subst rightOutput
       exact relTriple_pure_pure ⟨rfl,
-        hagrees.cacheQuery (GlobalSigningComparableHashInput parameter)
+        hagrees.cacheQuery (GlobalSigningComparableHashInput parameter root)
           left right input leftOutput,
         QueryCache.le_cacheQuery left hleft,
         QueryCache.le_cacheQuery right hright,
@@ -765,19 +754,19 @@ theorem relTriple_globalRawHash_run_filtered
       exact relTriple_pure_pure ⟨rfl, hagrees, le_rfl, le_rfl, hfiltered⟩
 
 theorem relTriple_globalEncodingHash_run_filtered
-    (parameter : PublicParameter)
+    (parameter : PublicParameter) (root : Digest)
     (leftBase left right : QueryCache HashSpec)
     (hagrees : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput parameter) left right)
+      (GlobalSigningComparableHashInput parameter root) left right)
     (hfiltered : FilteredCacheExtensionRelation leftBase left right)
     (leafIndex : LeafIndex) (message : Message) (randomness : Randomness) :
     RelTriple
       ((simulateQ randomOracle
-        (Concrete.encodingHash parameter leafIndex message randomness)).run left)
+        (Concrete.encodingHash parameter root leafIndex message randomness)).run left)
       ((simulateQ randomOracle
-        (Concrete.encodingHash parameter leafIndex message randomness)).run right)
-      (GlobalFilteredResultRelation Digest parameter leftBase left right) := by
-  let input := Concrete.CacheView.encodingInput parameter leafIndex
+        (Concrete.encodingHash parameter root leafIndex message randomness)).run right)
+      (GlobalFilteredResultRelation Digest parameter root leftBase left right) := by
+  let input := Concrete.CacheView.encodingInput parameter root leafIndex
     (message, randomness)
   rw [Concrete.simulateQ_encodingHash_run, Concrete.simulateQ_encodingHash_run]
   change RelTriple
@@ -785,14 +774,39 @@ theorem relTriple_globalEncodingHash_run_filtered
       (truncateHash result.1, result.2)) <$> (randomOracle input).run left)
     ((fun result : HashOutput × QueryCache HashSpec =>
       (truncateHash result.1, result.2)) <$> (randomOracle input).run right)
-    (GlobalFilteredResultRelation Digest parameter leftBase left right)
+    (GlobalFilteredResultRelation Digest parameter root leftBase left right)
   apply relTriple_map
   apply relTriple_post_mono
-    (relTriple_globalRawHash_run_filtered parameter leftBase left right hagrees
+    (relTriple_globalRawHash_run_filtered parameter root leftBase left right hagrees
       hfiltered input ⟨leafIndex, message, randomness, rfl⟩)
   intro leftResult rightResult hresult
   exact ⟨congrArg truncateHash hresult.output_eq, hresult.caches_agree,
     hresult.left_le, hresult.right_le, hresult.filtered⟩
+
+/-- Related key generations, each in the support, have the same parameter. -/
+theorem programmed_secretKey_parameter_eq {left : ProgrammedGlobalChainKeygenView}
+    {right : KeygenViewWithBaseHigh}
+    (hrel : ProgrammedGlobalChainKeygenBaseHighStableRelation left right)
+    (hleftKey : left.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅))
+    (hrightKey : right.1.1.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅)) :
+    left.secretKey.parameter = right.1.1.secretKey.parameter :=
+  calc
+    left.secretKey.parameter = left.publicKey.parameter :=
+      (keygen_parameter_eq left.keyResult hleftKey).symm
+    _ = right.1.1.publicKey.parameter := congrArg PublicKey.parameter hrel.1.toStable.1.2.1
+    _ = right.1.1.secretKey.parameter := keygen_parameter_eq right.1.1.keyResult hrightKey
+
+/-- Related key generations, each in the support, have the same root. -/
+theorem programmed_secretKey_root_eq {left : ProgrammedGlobalChainKeygenView}
+    {right : KeygenViewWithBaseHigh}
+    (hrel : ProgrammedGlobalChainKeygenBaseHighStableRelation left right)
+    (hleftKey : left.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅))
+    (hrightKey : right.1.1.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅)) :
+    left.secretKey.root = right.1.1.secretKey.root :=
+  calc
+    left.secretKey.root = left.publicKey.root := (keygen_root_eq left.keyResult hleftKey).symm
+    _ = right.1.1.publicKey.root := congrArg PublicKey.root hrel.1.toStable.1.2.1
+    _ = right.1.1.secretKey.root := keygen_root_eq right.1.1.keyResult hrightKey
 
 theorem programmedGlobal_filteredKeygen_stateRelation
     (left : ProgrammedGlobalChainKeygenView)
@@ -808,15 +822,7 @@ theorem programmedGlobal_filteredKeygen_stateRelation
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   obtain ⟨leftEndpoints, rightEndpoints, htree, _hleftReplay,
     _hrightReplay⟩ := hrel.1.1.2
   refine ⟨?_, ?_, le_rfl, rfl, ?_⟩
@@ -825,13 +831,11 @@ theorem programmedGlobal_filteredKeygen_stateRelation
     have hleftNone := Concrete.keygen_cache_none_encodingInput
       left.keyResult hleftKey leafIndex (message, randomness)
     change left.cache (Concrete.CacheView.encodingInput
-      left.secretKey.parameter leafIndex (message, randomness)) = none at hleftNone
+      left.secretKey.parameter left.secretKey.root leafIndex (message, randomness)) = none at hleftNone
     have hnotMerkle : ¬ MerkleHashInput right.1.1.secretKey.parameter
-        (Concrete.CacheView.encodingInput left.secretKey.parameter leafIndex
-          (message, randomness)) := by
-      rw [← hparameter]
-      exact not_merkleHashInput_of_atHashAddress _ (.encoding leafIndex) _
-        ((atHashAddress_tweakableHashInput_iff _ _ _ _).2 rfl) id
+        (Concrete.CacheView.encodingInput left.secretKey.parameter left.secretKey.root leafIndex
+          (message, randomness)) :=
+      fun ⟨_, _, _, hlength⟩ => hlength (encodingLength_encodingInput _ _ _ _)
     simpa [globalFilteredCausalKeygenState, hnotMerkle] using hleftNone
   · intro input
     by_cases hmerkle : MerkleHashInput right.1.1.secretKey.parameter input
@@ -847,8 +851,8 @@ theorem programmedGlobal_filteredKeygen_stateRelation
     simp [globalFilteredCausalKeygenState] at hvalue
 
 noncomputable def globalChainValueHighTableOfEdges
-    (high : GlobalChainEdgeIndex → Digest) :
-    GlobalChainValueIndex → Digest := fun index =>
+    (high : GlobalChainEdgeIndex → HighPart) :
+    GlobalChainValueIndex → HighPart := fun index =>
   if hzero : index.2.2.val = 0 then
     0
   else
@@ -856,7 +860,7 @@ noncomputable def globalChainValueHighTableOfEdges
 
 @[simp]
 theorem globalChainValueHighTableOfEdges_next
-    (high : GlobalChainEdgeIndex → Digest)
+    (high : GlobalChainEdgeIndex → HighPart)
     (edge : GlobalChainEdgeIndex) :
     globalChainValueHighTableOfEdges high
         (edge.1, edge.2.1, chainStepNextDigit edge.2.2) =
@@ -869,7 +873,7 @@ theorem globalChainValueHighTableOfEdges_next
     congr 3
 
 noncomputable def globalCausalRevealHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex)
@@ -880,7 +884,7 @@ noncomputable def globalCausalRevealHashQueryFromHigh
     index value output)
 
 theorem simulate_eagerTrace_globalCausalRevealHashQueryFromHigh
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
@@ -899,7 +903,7 @@ theorem simulate_eagerTrace_globalCausalRevealHashQueryFromHigh
   simp
 
 theorem globalChainEdgeOutputFromHigh_eq_revealOutput
-    (high : GlobalChainEdgeIndex → Digest)
+    (high : GlobalChainEdgeIndex → HighPart)
     (table : GlobalChainValueIndex → Digest)
     (edge : GlobalChainEdgeIndex) :
     Rom.hashOutputEquivDigestPair.symm
@@ -916,7 +920,6 @@ theorem Concrete.keygen_signWithEncoding_eq_base
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (hstable : TreeCacheStable keyResult.1.2.parameter
       keyResult.1.2.chainStart keyResult.2)
-    (htopStable : TopCacheStable keyResult.1.2 keyResult.2)
     (largerCache : QueryCache HashSpec) (hle : keyResult.2 ≤ largerCache)
     (leafIndex : LeafIndex) (randomness : Randomness) (encoding : Encoding) :
     Concrete.CacheReplay.signWithEncoding largerCache keyResult.1.2
@@ -930,7 +933,7 @@ theorem Concrete.keygen_signWithEncoding_eq_base
       Concrete.CacheReplay.signedChainValues largerCache keyResult.1.2
           leafIndex encoding chain =
         keygenChainValueTable keyResult.2 keyResult.1.2 chain
-          (.inl leafIndex, encoding chain) :=
+          (leafIndex, encoding chain) :=
         Concrete.CacheReplay.signWithEncoding_chainValue_eq_keygenChainValueTable
           keyResult hkeyResult largerCache hle leafIndex randomness encoding chain
       _ = Concrete.CacheReplay.signedChainValues keyResult.2 keyResult.1.2
@@ -940,7 +943,6 @@ theorem Concrete.keygen_signWithEncoding_eq_base
             chain).symm
   · exact (TreeCacheStable.authenticationPath_eq keyResult.1.2 keyResult.2
       hstable largerCache hle leafIndex).symm
-  · exact (htopStable largerCache hle (topKeyOf leafIndex)).symm
 
 noncomputable def globalFilteredCausalSigningAttempt
     (keyView : ProgrammedGlobalChainKeygenView)
@@ -949,13 +951,13 @@ noncomputable def globalFilteredCausalSigningAttempt
       (Option Signature × GlobalCausalHashState) := do
   let encoded ← RevealProbeOracleSimulation.liftProbComp
     ((simulateQ randomOracle
-      (Concrete.encodingHash keyView.secretKey.parameter request.leafIndex
+      (Concrete.encodingHash keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
         request.message randomness)).run state.cache)
   let encodedState := { state with cache := encoded.2 }
   match TargetSum.decodeDigest encoded.1 with
   | none => pure (none, encodedState)
   | some encoding => do
-      let result ← (revealGlobalSignature keyView.secretKey.topSigned request encoding
+      let result ← (revealGlobalSignature request encoding
         (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
           request.leafIndex randomness encoding)).run encodedState
       pure (some result.1, result.2)
@@ -968,18 +970,12 @@ noncomputable def globalFilteredCausalSignBoundedAttempts
   | 0, _trial, state => pure (none, state)
   | attempts + 1, trial, state => do
       let result ← globalFilteredCausalSigningAttempt keyView request
-        (base + BitVec.ofNat randomnessBits trial) state
+        (Concrete.trialRandomness base trial) state
       match result.1 with
       | some signature => pure (some signature, result.2)
       | none =>
           globalFilteredCausalSignBoundedAttempts keyView request base attempts (trial + 1)
             result.2
-
-/-- The signer's answer: no signature when the request's bottom tree has no top signature. -/
-def topSignedResult (keyView : ProgrammedGlobalChainKeygenView) (request : SignRequest)
-    (result : Option Signature × GlobalCausalHashState) :
-    Option Signature × GlobalCausalHashState :=
-  (if Concrete.topSignedAt keyView.secretKey request.leafIndex then result.1 else none, result.2)
 
 noncomputable def globalFilteredCausalSigningQuery
     (keyView : ProgrammedGlobalChainKeygenView)
@@ -987,9 +983,7 @@ noncomputable def globalFilteredCausalSigningQuery
     OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex)
       (Option Signature × GlobalCausalHashState) := do
   let base ← RevealProbeOracleSimulation.liftProbComp Concrete.signingRandomness
-  let result ← globalFilteredCausalSignBoundedAttempts keyView request base signingAttemptLimit 0
-    state
-  pure (topSignedResult keyView request result)
+  globalFilteredCausalSignBoundedAttempts keyView request base signingAttemptLimit 0 state
 
 noncomputable def globalFilteredCausalSignTraceContinuation
     (attempts trial : Nat) (base : Randomness) (table : GlobalChainValueIndex → Digest)
@@ -1015,7 +1009,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ
         state)).run =
       (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningAttempt keyView request
-          (base + BitVec.ofNat randomnessBits trial) state)).run >>=
+          (Concrete.trialRandomness base trial) state)).run >>=
           globalFilteredCausalSignTraceContinuation attempts (trial + 1) base table keyView
             request := by
   rw [globalFilteredCausalSignBoundedAttempts, simulateQ_bind,
@@ -1030,6 +1024,57 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ
   | some signature =>
       simp [globalFilteredCausalSignTraceContinuation]
 
+/-- **Induction over a traced run of the bounded attempts.** A property of the initial state and the
+result holds of every run if it holds when the attempts run out, of an attempt that returns a
+signature, and if an attempt that returns `none` passes it back from the rest of the run. -/
+theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction
+    (base : Randomness) (table : GlobalChainValueIndex → Digest)
+    (keyView : ProgrammedGlobalChainKeygenView) (request : SignRequest)
+    (P : GlobalCausalHashState → (Option Signature × GlobalCausalHashState) ×
+      RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex → Prop)
+    (hstop : ∀ state, P state ((none, state), []))
+    (hsome : ∀ randomness state attemptResult signature,
+      attemptResult ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSigningAttempt keyView request randomness state)).run) →
+      attemptResult.1.1 = some signature → P state attemptResult)
+    (hnone : ∀ randomness state attemptResult attempts trial rest,
+      attemptResult ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSigningAttempt keyView request randomness state)).run) →
+      attemptResult.1.1 = none →
+      rest ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
+          attemptResult.1.2)).run) →
+      P attemptResult.1.2 rest → P state (rest.1, attemptResult.2 ++ rest.2)) :
+    ∀ attempts trial state result, result ∈ support
+      ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial state)).run) →
+      P state result := by
+  intro attempts
+  induction attempts with
+  | zero =>
+      intro trial state result hresult
+      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
+        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
+      subst result
+      exact hstop state
+  | succ attempts ih =>
+      intro trial state result hresult
+      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
+        mem_support_bind_iff] at hresult
+      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
+      cases hoption : attemptResult.1.1 with
+      | some signature =>
+          simp only [globalFilteredCausalSignTraceContinuation, hoption,
+            support_pure, Set.mem_singleton_iff] at hresult
+          subst result
+          exact hsome _ state attemptResult signature hattempt hoption
+      | none =>
+          simp only [globalFilteredCausalSignTraceContinuation, hoption,
+            support_map] at hresult
+          obtain ⟨rest, hrest, rfl⟩ := hresult
+          exact hnone _ state attemptResult attempts (trial + 1) rest hattempt hoption hrest
+            (ih (trial + 1) attemptResult.1.2 rest hrest)
+
 theorem mem_support_globalFilteredCausalSigningQuery
     {table : GlobalChainValueIndex → Digest} {keyView : ProgrammedGlobalChainKeygenView}
     {request : SignRequest} {state : GlobalCausalHashState}
@@ -1038,11 +1083,10 @@ theorem mem_support_globalFilteredCausalSigningQuery
     (hresult : result ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningQuery keyView request state)).run)) :
-    ∃ base attemptResult, attemptResult ∈ support
+    ∃ base, result ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSignBoundedAttempts keyView request base signingAttemptLimit 0
-          state)).run) ∧
-      result = (topSignedResult keyView request attemptResult.1, attemptResult.2) := by
+          state)).run) := by
   unfold globalFilteredCausalSigningQuery at hresult
   rw [simulateQ_bind, WriterT.run_bind',
     RevealProbeOracleSimulation.simulate_eagerTrace_liftProbComp,
@@ -1053,12 +1097,7 @@ theorem mem_support_globalFilteredCausalSigningQuery
   simp only [List.nil_append] at hresult
   rw [support_map] at hresult
   obtain ⟨attemptTrace, hattempt, rfl⟩ := hresult
-  rw [simulateQ_bind, WriterT.run_bind', mem_support_bind_iff] at hattempt
-  obtain ⟨attempt, hattemptMem, hpure⟩ := hattempt
-  simp only [simulateQ_pure, WriterT.run_pure, support_map, support_pure,
-    Set.image_singleton, Set.mem_singleton_iff] at hpure
-  subst hpure
-  exact ⟨base, attempt, hattemptMem, by simp⟩
+  exact ⟨base, hattempt⟩
 
 def GlobalFilteredSigningResultRelation
     (left : ProgrammedGlobalChainKeygenView)
@@ -1069,26 +1108,13 @@ def GlobalFilteredSigningResultRelation
   leftResult.1 = rightResult.1.1 ∧
     GlobalFilteredCausalStateRelation left right leftResult.2 rightResult.1.2
 
-/-- Signing attempts agree on whether they succeed, and on the signature itself when the request's
-bottom tree has a top signature: otherwise the signer discards it. -/
-def GlobalFilteredSigningLoopRelation
-    (left : ProgrammedGlobalChainKeygenView)
-    (right : KeygenViewWithBase) (request : SignRequest)
-    (leftResult : Option Signature × QueryCache HashSpec)
-    (rightResult : (Option Signature × GlobalCausalHashState) ×
-      RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex) : Prop :=
-  leftResult.1.isSome = rightResult.1.1.isSome ∧
-    (Concrete.topSignedAt left.secretKey request.leafIndex = true →
-      leftResult.1 = rightResult.1.1) ∧
-    GlobalFilteredCausalStateRelation left right leftResult.2 rightResult.1.2
-
 def GlobalFilteredSigningAttemptResultRelation
     (left : ProgrammedGlobalChainKeygenView)
-    (right : KeygenViewWithBase) (request : SignRequest)
+    (right : KeygenViewWithBase)
     (leftResult : Option Signature × QueryCache HashSpec)
     (rightResult : (Option Signature × GlobalCausalHashState) ×
       RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex) : Prop :=
-  GlobalFilteredSigningLoopRelation left right request leftResult rightResult ∧
+  GlobalFilteredSigningResultRelation left right leftResult rightResult ∧
     (leftResult.1 = none → rightResult.2 = [])
 
 theorem relTriple_programmed_globalFilteredCausalSigningAttempt
@@ -1109,20 +1135,13 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl right.1.2)
         (globalFilteredCausalSigningAttempt right.1.1 request leftRandomness
           rightState)).run)
-      (GlobalFilteredSigningAttemptResultRelation left right.1 request) := by
+      (GlobalFilteredSigningAttemptResultRelation left right.1) := by
   have hleftKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
+  have hroot := programmed_secretKey_root_eq hrel hleftKey hrightKey
   unfold globalFilteredCausalSigningAttempt
   unfold Concrete.signAttempt
   simp only [simulateQ_bind, StateT.run_bind]
@@ -1130,10 +1149,10 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
     RevealProbeOracleSimulation.simulate_eagerTrace_liftProbComp]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind,
     Function.comp_apply, List.nil_append]
-  rw [← hparameter]
+  rw [← hparameter, ← hroot]
   apply relTriple_bind
     (relTriple_globalEncodingHash_run_filtered
-      left.secretKey.parameter left.cache leftCache rightState.cache
+      left.secretKey.parameter left.secretKey.root left.cache leftCache rightState.cache
         hstate.1 hstate.2.1 request.leafIndex request.message leftRandomness)
   intro leftEncoded rightEncoded hencoded
   have hdigestEq : leftEncoded.1 = rightEncoded.1 := hencoded.output_eq
@@ -1143,9 +1162,9 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
       simp only [simulateQ_pure, StateT.run_pure, WriterT.run_pure]
       apply relTriple_pure_pure
       unfold GlobalFilteredSigningAttemptResultRelation
-        GlobalFilteredSigningLoopRelation
+        GlobalFilteredSigningResultRelation
         GlobalFilteredCausalStateRelation
-      refine ⟨⟨rfl, fun _ => rfl, hencoded.caches_agree, hencoded.filtered,
+      refine ⟨⟨rfl, hencoded.caches_agree, hencoded.filtered,
         hstate.2.2.1.trans hencoded.left_le, hstate.2.2.2.1, ?_⟩,
         fun _ => rfl⟩
       exact hstate.2.2.2.2.setCache rightEncoded.2
@@ -1169,7 +1188,7 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
         simulate_eagerTrace_revealGlobalSignature]
       simp [Prod.map]
       unfold GlobalFilteredSigningAttemptResultRelation
-        GlobalFilteredSigningLoopRelation
+        GlobalFilteredSigningResultRelation
         GlobalFilteredCausalStateRelation
       let encodedState : GlobalCausalHashState :=
         { rightState with cache := rightEncoded.2 }
@@ -1177,37 +1196,33 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
         right.1.1.cache right.1.1.secretKey request.leafIndex leftRandomness
           encoding
       have hleftStable := Concrete.keygen_signWithEncoding_eq_base
-        left.keyResult hleftKey hrel.1.toStable.2.1 hrel.1.toStable.2.2.2.1 leftEncoded.2
+        left.keyResult hleftKey hrel.1.toStable.2.1 leftEncoded.2
           (hstate.2.2.1.trans hencoded.left_le) request.leafIndex
             leftRandomness encoding
       have hcachesFinal : HashCachesAgreeOn
-          (GlobalSigningComparableHashInput left.secretKey.parameter)
+          (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root)
           leftEncoded.2
-          (globalSignatureFullRevealResult right.1.2 right.1.1.secretKey.topSigned request
+          (globalSignatureFullRevealResult right.1.2 request
             encoding rightSignature encodedState).2.cache := by
         rw [globalSignatureFullRevealResult_cache]
         exact hencoded.caches_agree
       have hfilteredFinal : FilteredCacheExtensionRelation left.cache
           leftEncoded.2
-          (globalSignatureFullRevealResult right.1.2 right.1.1.secretKey.topSigned request
+          (globalSignatureFullRevealResult right.1.2 request
             encoding rightSignature encodedState).2.cache := by
         rw [globalSignatureFullRevealResult_cache]
         exact hencoded.filtered
-      refine ⟨⟨rfl, ?_, hcachesFinal, hfilteredFinal,
+      refine ⟨⟨?_, hcachesFinal, hfilteredFinal,
         hstate.2.2.1.trans hencoded.left_le, ?_, ?_⟩, ?_⟩
-      · intro htopSigned
-        unfold Concrete.topSignedAt at htopSigned
-        obtain ⟨⟨topRandomness, topEncoding⟩, htop⟩ := Option.isSome_iff_exists.mp htopSigned
-        have hbase := keygenViews_signWithEncoding_eq_globalReveal
+      · have hbase := keygenViews_signWithEncoding_eq_globalReveal
           left right.1 hrel.1.toStable hleftSupport hrightSupport left.cache
             right.1.1.cache le_rfl le_rfl request leftRandomness encoding
-              encodedState topRandomness topEncoding htop
+              encodedState
         exact congrArg some (hleftStable.trans hbase)
       · rw [globalSignatureFullRevealResult_keygenCache]
         exact hstate.2.2.2.1
       · have hagrees := hstate.2.2.2.2.setCache rightEncoded.2
-        exact hagrees.globalSignatureFullRevealResult right.1.1.secretKey.topSigned request
-          encoding rightSignature
+        exact hagrees.globalSignatureFullRevealResult request encoding rightSignature
       · intro hnone
         simp at hnone
 
@@ -1230,14 +1245,14 @@ theorem relTriple_programmed_globalFilteredCausalSignBoundedAttempts
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl right.1.2)
         (globalFilteredCausalSignBoundedAttempts right.1.1 request base attempts trial
           rightState)).run)
-      (GlobalFilteredSigningLoopRelation left right.1 request) := by
+      (GlobalFilteredSigningResultRelation left right.1) := by
   induction attempts generalizing trial leftCache rightState with
   | zero =>
       simp only [Concrete.signBoundedAttempts,
         globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
         StateT.run_pure, WriterT.run_pure]
       apply relTriple_pure_pure
-      exact ⟨rfl, fun _ => rfl, hstate⟩
+      exact ⟨rfl, hstate⟩
   | succ attempts ih =>
       rw [Concrete.signBoundedAttempts_run_succ_eq attempts trial left.secretKey
         request.leafIndex request.message base leftCache]
@@ -1245,32 +1260,24 @@ theorem relTriple_programmed_globalFilteredCausalSignBoundedAttempts
       apply relTriple_bind
         (relTriple_programmed_globalFilteredCausalSigningAttempt left right
           hrel hleftSupport hrightSupport leftCache rightState hstate request
-          (base + BitVec.ofNat randomnessBits trial))
+          (Concrete.trialRandomness base trial))
       intro leftAttempt rightAttempt hattempt
-      rcases hattempt with ⟨⟨hsome, hequal, hstate'⟩, hnil⟩
+      rcases hattempt with ⟨⟨hequal, hstate'⟩, hnil⟩
       cases hleft : leftAttempt.1 with
       | none =>
-          have hright : rightAttempt.1.1 = none := by
-            rw [hleft] at hsome
-            exact Option.not_isSome_iff_eq_none.mp (by simpa using hsome.symm)
+          have hright : rightAttempt.1.1 = none := hequal.symm.trans hleft
           have htrace : rightAttempt.2 = [] := hnil hleft
           unfold Concrete.signBoundedAttemptsContinuation
           unfold globalFilteredCausalSignTraceContinuation
           rw [hleft, hright, htrace]
           simpa using ih (trial + 1) leftAttempt.2 rightAttempt.1.2 hstate'
       | some signature =>
-          obtain ⟨rightSignature, hright⟩ : ∃ rightSignature,
-              rightAttempt.1.1 = some rightSignature := by
-            rw [hleft] at hsome
-            exact Option.isSome_iff_exists.mp (by simpa using hsome.symm)
+          have hright : rightAttempt.1.1 = some signature := hequal.symm.trans hleft
           unfold Concrete.signBoundedAttemptsContinuation
           unfold globalFilteredCausalSignTraceContinuation
           rw [hleft, hright]
           apply relTriple_pure_pure
-          refine ⟨by simp [hright], fun htop => ?_, hstate'⟩
-          have := hequal htop
-          rw [hleft, hright] at this
-          simpa [hright] using this
+          exact ⟨hright.symm, hstate'⟩
 
 theorem relTriple_programmed_globalFilteredCausalSigningQuery
     (left : ProgrammedGlobalChainKeygenView)
@@ -1295,8 +1302,6 @@ theorem relTriple_programmed_globalFilteredCausalSigningQuery
   simp only [Concrete.scheme, globalFilteredCausalSigningQuery]
   have hleftKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     left hleftSupport
-  have htopSigned : left.secretKey.topSigned = right.1.1.secretKey.topSigned :=
-    hrel.1.toStable.1.2.2.1
   apply relTriple_of_evalDistEq_left
     (Concrete.evalDist_precomputedCappedSign_materialized_eq_cappedSign
       left.keyResult hleftKey hrel.1.2.1 leftCache hstate.2.2.1
@@ -1318,34 +1323,17 @@ theorem relTriple_programmed_globalFilteredCausalSigningQuery
   apply relTriple_bind (relTriple_refl Concrete.signingRandomness)
   intro leftBase rightBase hbase
   subst rightBase
-  rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, WriterT.run_bind', bind_assoc]
-  apply relTriple_bind (relTriple_programmed_globalFilteredCausalSignBoundedAttempts
+  change RelTriple _ (_ >>= pure) _
+  rw [bind_pure]
+  exact relTriple_programmed_globalFilteredCausalSignBoundedAttempts
     signingAttemptLimit 0 leftBase left right hrel hleftSupport hrightSupport leftCache
-      rightState hstate request)
-  rintro leftResult ⟨⟨rightSignature, rightResultState⟩, rightTrace⟩ hresult
-  obtain ⟨hsome, hequal, hstate'⟩ := hresult
-  simp only [simulateQ_pure, StateT.run_pure, WriterT.run_pure, Prod.map, map_pure, pure_bind,
-    Function.comp_apply, id_eq]
-  apply relTriple_pure_pure
-  refine ⟨?_, hstate'⟩
-  change (if Concrete.topSignedAt left.secretKey request.leafIndex = true then leftResult.1
-      else none) =
-    (if Concrete.topSignedAt right.1.1.secretKey request.leafIndex = true then rightSignature
-      else none)
-  have htopAt : Concrete.topSignedAt right.1.1.secretKey request.leafIndex =
-      Concrete.topSignedAt left.secretKey request.leafIndex := by
-    unfold Concrete.topSignedAt
-    rw [htopSigned]
-  rw [htopAt]
-  split
-  · exact hequal (by assumption)
-  · rfl
+      rightState hstate request
 
 theorem globalChainTableEdgeInput_not_signingComparable
-    (parameter : PublicParameter)
+    (parameter : PublicParameter) (root : Digest)
     (table : GlobalChainValueIndex → Digest)
     (edge : GlobalChainEdgeIndex) :
-    ¬ GlobalSigningComparableHashInput parameter
+    ¬ GlobalSigningComparableHashInput parameter root
       (globalChainTableEdgeInput parameter table edge) := by
   rintro ⟨leafIndex, message, randomness, hencoding⟩
   have hprobe : globalChainInputProbe? parameter
@@ -1362,22 +1350,17 @@ theorem globalChainTableEdgeInput_not_signingComparable
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainHighLocalCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# The causal simulation's answer to one hash query
+## The causal simulation's answer to one hash query
 
 `globalFilteredCausalAttackerHashPlan` sorts an adversary hash query
 (`GlobalFilteredCausalHashPlan`): cached; a chain step from a revealed value, answered by revealing
 the next one (`reveal`); a chain step or a leaf input over a hidden value, which probes that value
 first (`probeThenFresh`); a leaf input over revealed endpoints, redirected to key generation's
 answer (`redirect`); or fresh. `globalCausalAttackerHashQueryFromHigh` answers by that plan, the
-high halves read from a table. The `relTriple_programmed_globalFilteredHashQuery_*` theorems couple
+high parts read from a table. The `relTriple_programmed_globalFilteredHashQuery_*` theorems couple
 each case with the real random oracle, the probing ones until the monitor hits
 (`relTriple_programmed_globalFilteredChainHashQuery_until_hit` for chain inputs), and
 `programmedGlobal_leaf_cache_pair_of_reveals_match` gives the redirect's answer on both sides.
@@ -1645,7 +1628,7 @@ theorem globalFilteredCausalRedirectResultState_revealed
     globalCausalRecordedState_revealed]
 
 noncomputable def globalCausalAttackerHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput) :
     StateT GlobalCausalHashState
       (OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex))
@@ -1664,7 +1647,7 @@ noncomputable def globalCausalAttackerHashQueryFromHigh
       globalCausalRevealHashQueryFromHigh high secretKey input state index
 
 theorem globalCausalAttackerHashQueryFromHigh_run
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalCausalAttackerHashQueryFromHigh high secretKey input).run state =
@@ -1684,7 +1667,7 @@ theorem globalCausalAttackerHashQueryFromHigh_run
              index) := rfl
 
 theorem globalCausalRevealHashQueryFromHigh_isProbeQueryBoundP
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     (globalCausalRevealHashQueryFromHigh high secretKey input state index)
@@ -1697,7 +1680,7 @@ theorem globalCausalRevealHashQueryFromHigh_isProbeQueryBoundP
     (p := RevealProbeOracleSimulation.IsProbeQuery) _ 0
 
 theorem globalCausalAttackerHashQueryFromHigh_isProbeQueryBoundP
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalCausalAttackerHashQueryFromHigh high secretKey input).run state
@@ -1769,7 +1752,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_fresh
     · exact hagree
     · rw [hleft, hbaseNone, hright]
   have hcouple := relTriple_randomOracle_run_of_current_eq_filtered
-    (GlobalSigningComparableHashInput left.secretKey.parameter) left.cache
+    (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root) left.cache
       leftCache rightState.cache input hcurrent hstate.1 hstate.2.1
   let recorded :=
     globalCausalRecordedState right.1.1.secretKey input rightState
@@ -1802,7 +1785,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_redirect
       rightState)
     (input : HashInput) (output : HashOutput)
     (hbase : left.cache input = some output)
-    (hinput : ¬ GlobalSigningComparableHashInput left.secretKey.parameter input)
+    (hinput : ¬ GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root input)
     (hplan : globalFilteredCausalAttackerHashPlan right.1.1.secretKey input
       rightState = .redirect output) :
     RelTriple
@@ -1814,7 +1797,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_redirect
       (GlobalFilteredHashResultRelation left right.1) := by
   have hleft : leftCache input = some output := hstate.2.2.1 hbase
   have hagrees : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput left.secretKey.parameter) leftCache
+      (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root) leftCache
       ((globalCausalRecordedState right.1.1.secretKey input rightState).cache
         |>.cacheQuery input output) := by
     intro candidate hcandidate
@@ -1878,15 +1861,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_revealEdge
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   have htable : left.table = right.1.2 := hrel.1.toStable.1.1
   have hedgeInput :
       globalChainTableEdgeInput left.secretKey.parameter left.table edge =
@@ -1937,7 +1912,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_revealEdge
     (edge.1, edge.2.1, chainStepNextDigit edge.2.2)
     (right.1.2 (edge.1, edge.2.1, chainStepNextDigit edge.2.2)) output
   · exact globalChainTableEdgeInput_not_signingComparable
-      left.secretKey.parameter left.table edge
+      left.secretKey.parameter left.secretKey.root left.table edge
   · exact hleft
   · rfl
 
@@ -1981,7 +1956,7 @@ theorem globalRunObserved_probe_hit_hidden
   simp [AdaptiveRevealMonitor.State.addPending, hhit]
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_probeThenFresh
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (target : Digest)
@@ -2024,7 +1999,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_probeThenFresh_of_baseNone
     · exact hagree
     · rw [hleft, hbaseNone, hright]
   have hcouple := relTriple_randomOracle_run_of_current_eq_filtered
-    (GlobalSigningComparableHashInput left.secretKey.parameter) left.cache
+    (GlobalSigningComparableHashInput left.secretKey.parameter left.secretKey.root) left.cache
       leftCache rightState.cache input hcurrent hstate.1 hstate.2.1
   let recorded :=
     globalCausalRecordedState right.1.1.secretKey input rightState
@@ -2204,15 +2179,7 @@ theorem relTriple_programmed_globalFilteredChainHashQuery_until_hit
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   have hprobeRight : globalChainInputProbe?
       right.1.1.secretKey.parameter input = some (index, target) := by
     rw [← hparameter]
@@ -2284,13 +2251,13 @@ theorem relTriple_programmed_globalFilteredChainHashQuery_until_hit
             exact Or.inl hresult
 
 theorem globalLeafInput_not_signingComparable
-    (parameter : PublicParameter) (leafIndex : ChainKey)
+    (parameter : PublicParameter) (root : Digest) (leafIndex : ChainKey)
     (endpoints : ChainIndex → Digest) :
-    ¬ GlobalSigningComparableHashInput parameter
+    ¬ GlobalSigningComparableHashInput parameter root
       (Concrete.CacheView.keyLeafInput parameter leafIndex endpoints) := by
   rintro ⟨encodingLeafIndex, message, randomness, hencoding⟩
-  have hdomain := domain_eq_of_tweakableHashInput_eq parameter hencoding
-  cases leafIndex <;> simp [ChainKey.leafDomain] at hdomain
+  exact Concrete.CacheView.encodingInput_ne_tweakableHashInput _ _ _ _ _ _ _ (by simp)
+    hencoding.symm
 
 theorem programmedGlobal_left_endpoint_eq_table
     (left : ProgrammedGlobalChainKeygenView)
@@ -2361,6 +2328,18 @@ theorem programmedGlobal_secretKey_parameter_eq
     _ = left.publicKey.parameter :=
       congrArg PublicKey.parameter hrel.1.toStable.1.2.1.symm
     _ = left.secretKey.parameter := keygen_parameter_eq left.keyResult hleftKey
+
+theorem programmedGlobal_secretKey_root_eq
+    (left : ProgrammedGlobalChainKeygenView)
+    (right : KeygenViewWithBaseHigh)
+    (hrel : ProgrammedGlobalChainKeygenBaseHighStableRelation left right)
+    (hleftSupport : left ∈ support trajectoryProgrammedGlobalChainKeygen)
+    (hrightSupport : right.1.1 ∈ support
+      trajectoryProgrammedGlobalChainKeygen) :
+    right.1.1.secretKey.root = left.secretKey.root :=
+  (programmed_secretKey_root_eq hrel
+    (trajectoryProgrammedGlobalChainKeygen_support_keyResult left hleftSupport)
+    (trajectoryProgrammedGlobalChainKeygen_support_keyResult right.1.1 hrightSupport)).symm
 
 theorem leafBaseCachePair_of_treeCorrespondence
     (parameter : PublicParameter)
@@ -2468,7 +2447,7 @@ theorem programmedGlobal_leaf_base_cache_pair
     programmedGlobal_secretKey_parameter_eq left right hrel hleftSupport
       hrightSupport
   obtain ⟨leftEndpoints, rightEndpoints, htree, hleftReplay, hrightReplay⟩ :=
-    hrel.1.2.2.2.2.2
+    hrel.1.2.2.2
   apply leafBaseCachePair_of_treeCorrespondence left.secretKey.parameter
     left.secretKey.keyChainStart right.1.1.secretKey left.cache right.1.1.cache
       leftEndpoints rightEndpoints htree hleftReplay hrightReplay hparameter
@@ -2507,15 +2486,10 @@ theorem programmedGlobal_leaf_cache_pair_of_reveals_match
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainHighReplay.lean
-section
-
 @[expose] public section
 
 /-!
-# Coupling the whole query stream with the monitored causal simulation
+## Coupling the whole query stream with the monitored causal simulation
 
 Every adversary hash query couples with the causal one until the monitor hits
 (`relTriple_programmed_globalFilteredAttackerHashQuery_until_hit`, from its leaf, chain and ordinary
@@ -2534,7 +2508,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 theorem globalFilteredCausalAttackerHashPlan_eq_leafProbeThenFresh
     (secretKey : SecretKey) (state : GlobalCausalHashState)
@@ -2705,9 +2679,9 @@ theorem relTriple_programmed_globalFilteredLeafHashQuery_until_hit
             have hparameter := programmedGlobal_secretKey_parameter_eq left
               right hrel hleftSupport hrightSupport
             have hnotSigning : ¬ GlobalSigningComparableHashInput
-                left.secretKey.parameter input := by
+                left.secretKey.parameter left.secretKey.root input := by
               rw [hinput, hparameter]
-              exact globalLeafInput_not_signingComparable left.secretKey.parameter
+              exact globalLeafInput_not_signingComparable left.secretKey.parameter left.secretKey.root
                 leafIndex endpoints
             apply relTriple_post_mono
               (relTriple_programmed_globalFilteredHashQuery_redirect left right
@@ -2791,22 +2765,14 @@ theorem Concrete.keygen_cache_none_of_global_probes_none_not_merkle
     cases domain with
     | chain leafIndex chain step =>
         exact Concrete.keygen_cache_none_at_global_chainAddress_of_probe_none
-          keyResult hmem input (.inl leafIndex) chain step hdomain hchain
-    | topChain key chain step =>
-        exact Concrete.keygen_cache_none_at_global_chainAddress_of_probe_none
-          keyResult hmem input (.inr key) chain step hdomain hchain
+          keyResult hmem input leafIndex chain step hdomain hchain
     | leaf leafIndex =>
         exact Concrete.keygen_cache_none_at_global_leafAddress_of_probe_none
-          keyResult hmem input (.inl leafIndex) hdomain hleaf
-    | topLeaf key =>
-        exact Concrete.keygen_cache_none_at_global_leafAddress_of_probe_none
-          keyResult hmem input (.inr key) hdomain hleaf
-    | merkle level node => exact (hmerkle ⟨.merkle level node, trivial, hdomain⟩).elim
-    | topMerkle level node => exact (hmerkle ⟨.topMerkle level node, trivial, hdomain⟩).elim
-    | topEncoding key => exact (hmerkle ⟨.topEncoding key, trivial, hdomain⟩).elim
-    | encoding leafIndex =>
-        exact Concrete.keygen_cache_none_at_encodingAddress keyResult hmem
-          leafIndex input hdomain
+          keyResult hmem input leafIndex hdomain hleaf
+    | merkle level node =>
+        by_cases hlength : EncodingLength input
+        · exact Concrete.keygen_cache_none_encodingLength keyResult hmem input hlength
+        · exact (hmerkle ⟨.merkle level node, trivial, hdomain, hlength⟩).elim
   · exact Concrete.keygen_cache_none_unaddressed keyResult hmem input
       haddressed
 
@@ -2886,7 +2852,7 @@ theorem programmedGlobal_left_cache_none_of_retained_merkle_miss
     rw [← hparameter]
     exact hmerkle
   obtain ⟨leftEndpoints, rightEndpoints, htree, _hleftReplay,
-    _hrightReplay⟩ := hrel.1.2.2.2.2.2
+    _hrightReplay⟩ := hrel.1.2.2.2
   rw [htree.merkle input hmerkleLeft, hrightBase]
 
 theorem relTriple_programmed_globalFilteredAttackerHashQuery_until_hit
@@ -3041,7 +3007,7 @@ theorem globalFilteredCausalUncachedAttackerHashPlan_ne_cached
         · contradiction
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_merkleRetained
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hretained : GlobalMerkleKeygenCacheRetained secretKey state)
@@ -3140,17 +3106,19 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends
   simp only [List.nil_append] at hresult
   have hcacheLe : state.cache ≤ encoded.2 :=
     Concrete.CacheReplay.randomOracle_cache_le
-      (Concrete.encodingHash keyView.secretKey.parameter request.leafIndex
+      (Concrete.encodingHash keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
         request.message randomness) state.cache encoded hencoded
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ⟨hcacheLe, rfl⟩
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       simp only [Prod.map, id_eq]
       constructor
@@ -3169,31 +3137,15 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     GlobalCausalSigningStateExtends state result.1.2 := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ⟨le_rfl, rfl⟩
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
-      have hattemptExtends :=
-        simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends
-          table keyView request _ state attemptResult hattempt
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_pure, Set.mem_singleton_iff] at hresult
-          subst result
-          exact hattemptExtends
-      | none =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_map] at hresult
-          obtain ⟨rest, hrest, rfl⟩ := hresult
-          exact hattemptExtends.trans
-            (ih (trial + 1) attemptResult.1.2 rest hrest)
+  exact simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => GlobalCausalSigningStateExtends state result.1.2) (fun _ => ⟨le_rfl, rfl⟩)
+    (fun _ state attemptResult _ hattempt _ =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends table keyView request _ state
+        attemptResult hattempt)
+    (fun _ state attemptResult _ _ _ hattempt _ _ ih =>
+      (simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends table keyView request _ state
+        attemptResult hattempt).trans ih)
+    attempts trial state result hresult
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_stateExtends
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -3203,10 +3155,9 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_stateExtends
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningQuery keyView request state)).run)) :
     GlobalCausalSigningStateExtends state result.1.2 := by
-  obtain ⟨base, attemptResult, hattempt, rfl⟩ :=
-    mem_support_globalFilteredCausalSigningQuery hresult
+  obtain ⟨base, hattempt⟩ := mem_support_globalFilteredCausalSigningQuery hresult
   exact simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
-    signingAttemptLimit 0 base table keyView request state attemptResult hattempt
+    signingAttemptLimit 0 base table keyView request state result hattempt
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_merkleRetained
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -3413,7 +3364,7 @@ theorem relTriple_monitorGlobalCausalTrace_of_filtered_until_hit {α : Type _}
   simpa only [id_map] using hmapped
 
 theorem globalCausalAttackerHashQueryFromHigh_cached_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3433,7 +3384,7 @@ theorem globalCausalAttackerHashQueryFromHigh_cached_replays
     ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_redirect_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3452,7 +3403,7 @@ theorem globalCausalAttackerHashQueryFromHigh_redirect_replays
   simpa using ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3472,7 +3423,7 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_replays
   exact ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_reveal_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3497,7 +3448,7 @@ theorem globalCausalAttackerHashQueryFromHigh_reveal_replays
   · exact ReplaysCausalReveals.nil _
 
 theorem globalCausalAttackerHashQueryFromHigh_probeThenFresh_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (target : Digest)
@@ -3519,7 +3470,7 @@ theorem globalCausalAttackerHashQueryFromHigh_probeThenFresh_replays
   exact ReplaysCausalReveals.nil state.revealed
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (result : (HashOutput × GlobalCausalHashState) ×
@@ -3619,20 +3570,13 @@ theorem globalSignatureRevealResult_replays
       · exact ih _ _
 
 theorem globalSignatureFullRevealResult_replays
-    (topSigned : TopIndex → Option (Randomness × Encoding))
     (request : SignRequest) (encoding : ChainIndex → Digit) (signature : Signature)
     (state : GlobalCausalHashState) :
     ReplaysCausalReveals state.revealed
-      (globalSignatureFullRevealTrace table topSigned request encoding)
-      (globalSignatureFullRevealResult table topSigned request encoding signature
-        state).2.revealed := by
-  unfold globalSignatureFullRevealTrace globalSignatureFullRevealResult
-  cases topSigned (topKeyOf request.leafIndex) with
-  | none => exact ReplaysCausalReveals.nil state.revealed
-  | some signed =>
-      exact (globalSignatureRevealResult_replays table (.inl request.leafIndex) encoding allChains
-        signature state).append (globalSignatureRevealResult_replays table
-          (.inr (topKeyOf request.leafIndex)) signed.2 allChains _ _)
+      (globalSignatureFullRevealTrace table request encoding)
+      (globalSignatureFullRevealResult table request encoding signature
+        state).2.revealed :=
+  globalSignatureRevealResult_replays table request.leafIndex encoding allChains signature state
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays
     (request : SignRequest) (randomness : Randomness) (state : GlobalCausalHashState)
@@ -3652,16 +3596,17 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays
   simp only [List.nil_append] at hresult
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ReplaysCausalReveals.nil state.revealed
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
-      simpa using globalSignatureFullRevealResult_replays table keyView.secretKey.topSigned
-        request encoding
+      simpa using globalSignatureFullRevealResult_replays table request encoding
         (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
           request.leafIndex randomness encoding)
         ({ state with cache := encoded.2 } : GlobalCausalHashState)
@@ -3677,30 +3622,16 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_repl
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     ReplaysCausalReveals state.revealed result.2 result.1.2.revealed := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ReplaysCausalReveals.nil state.revealed
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
-      have hattemptReplay :=
-        simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays
-          table keyView request _ state attemptResult hattempt
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_pure, Set.mem_singleton_iff] at hresult
-          subst result
-          exact hattemptReplay
-      | none =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_map] at hresult
-          obtain ⟨rest, hrest, rfl⟩ := hresult
-          exact hattemptReplay.append (ih (trial + 1) attemptResult.1.2 rest hrest)
+  exact simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => ReplaysCausalReveals state.revealed result.2 result.1.2.revealed)
+    (fun state => ReplaysCausalReveals.nil state.revealed)
+    (fun _ state attemptResult _ hattempt _ =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays table keyView request _
+        state attemptResult hattempt)
+    (fun _ state attemptResult _ _ _ hattempt _ _ ih =>
+      (simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays table keyView request _
+        state attemptResult hattempt).append ih)
+    attempts trial state result hresult
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_replays
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -3710,11 +3641,10 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_replays
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningQuery keyView request state)).run)) :
     ReplaysCausalReveals state.revealed result.2 result.1.2.revealed := by
-  obtain ⟨base, attemptResult, hattempt, rfl⟩ :=
-    mem_support_globalFilteredCausalSigningQuery hresult
+  obtain ⟨base, hattempt⟩ := mem_support_globalFilteredCausalSigningQuery hresult
   exact
     simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_replays
-      signingAttemptLimit 0 base table keyView request state attemptResult hattempt
+      signingAttemptLimit 0 base table keyView request state result hattempt
 
 theorem relTriple_programmed_monitoredGlobalSigningQuery
     (left : ProgrammedGlobalChainKeygenView)
@@ -3762,6 +3692,4 @@ theorem relTriple_programmed_monitoredGlobalSigningQuery
       right.1.2 right.1.1 request rightState.causal hretained result hresult
 
 end XmssSecurity.CappedChain
-end
-
 end

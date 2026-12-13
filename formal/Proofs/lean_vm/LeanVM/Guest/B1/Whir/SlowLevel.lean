@@ -7,32 +7,148 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.SlowQuery
-public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.SlowT
-public import LeanVM.Guest.B1.Whir.LrSound
-import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.B1.Whir.ResQuery
+public import LeanVM.Guest.B1.Whir.Flat
+public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.B1.Whir.ResLoop
+import Mathlib.Tactic.Ring
+
+/-!
+## B1 for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.
+-/
+
+/-!
+# `residual_query_slow`
+
+`residual_query_slow__L{pre}_L{yr}_L{vo}(x, fold_cs, tail_cs)` walks the chain
+`chain_0 = x`, `chain_(t+1) = chain_t·(chain_t + VALS[vo + t])` over `t < n = pre + yr`, and multiplies
+the factors `1 + c_t + c_t·INVS[vo + t]·chain_t`, the challenge `c_t` read at `fold_cs·g^t` below
+`pre`, else at `tail_cs·g^(t - pre)`. Its body is `rqsBody pre yr vo`: coordinate `0` first, its
+inverse `1` folded away (`rqsHead`), then a block of eleven values a coordinate (`rqsStep`, values
+from `11 t`), the product copied and returned. `rqs_sound`: a function of that body returns
+the product of the factors (`rqsFac`).
+-/
+
+namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+theorem rqsSteps_flat (pre vo : ℕ) : ∀ t f, (rqsSteps pre vo t f).all Stmt.flat = true
+  | _, 0 => rfl
+  | t, f + 1 => by
+    rw [rqsSteps, List.all_append, rqsSteps_flat pre vo (t + 1) f, Bool.and_true]
+    rfl
+
+theorem rqsPre_flat (pre yr vo : ℕ) : (rqsPre pre yr vo).all Stmt.flat = true := by
+  rw [rqsPre, List.all_append, List.all_append, rqsSteps_flat]
+  rfl
+
+variable {C : CallRel} {rd : Reader} {σ : Val}
+
+/-- Coordinate `t`'s factor. -/
+abbrev rqsFac (vo n : ℕ) (cs : ℕ → E) (x : E) (t : ℕ) : E :=
+  1 + cs t + cs t * word (vanishInv (vo + t)) 0 * residualChain (osVals vo n) x t
+
+/-- The challenge of coordinate `t`, read where the body reads it. -/
+theorem rqs_load {pre yr t : ℕ} {fc tc : E} {cs : ℕ → E} (ht : t < pre + yr)
+    (hf : ∀ t < pre, LoadHolds rd fc t (cs t)) (hy : ∀ j < yr, LoadHolds rd tc j (cs (pre + j)))
+    {w : E} (h : LoadHolds rd (if t < pre then fc else tc) (if t < pre then t else t - pre) w) :
+    w = cs t := by
+  by_cases hp : t < pre
+  · simp only [hp, ↓reduceIte] at h
+    exact loadHolds_unique h (hf t hp)
+  · simp only [hp, ↓reduceIte] at h
+    have := hy (t - pre) (by omega)
+    rw [show pre + (t - pre) = t by omega] at this
+    exact loadHolds_unique h this
+
+/-- **The coordinates' blocks**: from coordinate `t ≥ 1` with `f` left, the product so far at
+`11 t - 4` and the chain at `11 t - 1`, the product over every coordinate is at `11 n - 4`. -/
+theorem rqsSteps_sound {pre yr vo : ℕ} {x fc tc : E} {cs : ℕ → E}
+    (h1 : σ (.n 1) = fc) (h2 : σ (.n 2) = tc)
+    (hf : ∀ t < pre, LoadHolds rd fc t (cs t)) (hy : ∀ j < yr, LoadHolds rd tc j (cs (pre + j))) :
+    ∀ (f t : ℕ), 1 ≤ t → t + f = pre + yr →
+      σ (.n (11 * t - 4)) = ∏ s ∈ Finset.range t, rqsFac vo (pre + yr) cs x s →
+      σ (.n (11 * t - 1)) = residualChain (osVals vo (pre + yr)) x t →
+      AllOk C rd σ (rqsSteps pre vo t f) →
+      σ (.n (11 * (pre + yr) - 4)) = ∏ s ∈ Finset.range (pre + yr), rqsFac vo (pre + yr) cs x s
+  | 0, t, _, htf, hp, _, _ => by
+    obtain rfl : t = pre + yr := by omega
+    exact hp
+  | f + 1, t, ht, htf, hp, hc, hok => by
+    rw [rqsSteps, allOk_append] at hok
+    obtain ⟨hs, hr⟩ := hok
+    simp only [rqsStep, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at hs
+    obtain ⟨l0, c1, a2, c3, m4, m5, a6, m7, c8, a9, m10⟩ := hs
+    have hld : LoadHolds rd (if t < pre then fc else tc) (if t < pre then t else t - pre)
+        (σ (.n (11 * t))) := by
+      by_cases hpt : t < pre
+      · simp only [hpt, ↓reduceIte] at l0 ⊢; rwa [h1] at l0
+      · simp only [hpt, ↓reduceIte] at l0 ⊢; rwa [h2] at l0
+    have hcs := rqs_load (by omega) hf hy hld
+    refine rqsSteps_sound h1 h2 hf hy f (t + 1) (by omega) (by omega) ?_ ?_ hr
+    · rw [show 11 * (t + 1) - 4 = 11 * t + 7 by omega, m7, a6, m5, m4, a2, c1, c3, hcs, hp, hc,
+        Finset.prod_range_succ, word_one]
+    · rw [show 11 * (t + 1) - 1 = 11 * t + 10 by omega, m10, a9, c8, hc, residualChain,
+        osVals_getD (by omega)]
+
+/-- **`residual_query_slow`'s body returns `slowQuery`** at the challenges it reads, its first
+coordinate's inverse `1` (`slowQuery` of `SlowSpec.lean` is this product, by `rfl`). -/
+theorem rqs_sound {pre yr vo : ℕ} {f : Fn} (hpre : 1 ≤ pre) (hinv : vanishInv vo = 1)
+    (hpar : f.params = [.n 0, .n 1, .n 2]) (hb : f.body = rqsBody pre yr vo)
+    {x fc tc : E} {rets : List E} (h : f.Sem C rd [x, fc, tc] rets) {cs : ℕ → E}
+    (hf : ∀ t < pre, LoadHolds rd fc t (cs t)) (hy : ∀ j < yr, LoadHolds rd tc j (cs (pre + j))) :
+    rets = [∏ t ∈ Finset.range (pre + yr), rqsFac vo (pre + yr) cs x t] := by
+  obtain ⟨σ, hp, hh⟩ := h
+  rw [hpar] at hp
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
+  obtain ⟨h0, h1, h2⟩ := hp
+  rw [hb, rqsBody, holdsList_flat_ret _ (rqsPre_flat pre yr vo)] at hh
+  obtain ⟨hok, hret⟩ := hh
+  rw [rqsPre, allOk_append, allOk_append] at hok
+  obtain ⟨⟨hh0, hst⟩, hcp⟩ := hok
+  simp only [rqsHead, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at hh0
+  obtain ⟨l3, c4, a5, m6, a7, c8, a9, m10⟩ := hh0
+  rw [h1] at l3
+  have hc0 : σ (.n 3) = cs 0 := loadHolds_unique l3 (hf 0 hpre)
+  simp only [allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at hcp
+  have hprod := rqsSteps_sound (vo := vo) (x := x) h1 h2 hf hy (pre + yr - 1) 1 le_rfl (by omega)
+    (by
+      rw [show 11 * 1 - 4 = 7 by rfl, a7, a5, m6, c4, hc0, h0, Finset.prod_range_one]
+      simp only [rqsFac, residualChain, Nat.add_zero, hinv, word_one, mul_one])
+    (by
+      rw [show 11 * 1 - 1 = 10 by rfl, m10, a9, c8, h0, residualChain, residualChain,
+        osVals_getD (by omega), Nat.add_zero]) hst
+  simp only [List.map_cons, List.map_nil] at hret
+  rw [← hret, hcp, hprod]
+
+end
+end LeanVM.Guest.B1.Whir
 
 /-!
 # `level_residual_slow`
 
 `level_residual_slow__L{pre}_L{yr}_L{vo}(positions, fold_cs, tail_cs, λ, z, g^b, g^r)` returns `z` at `z = 0`, else
 `level_residual_sum__L{pre}_L{yr}_L{vo}(positions, fold_cs, tail_cs, λ, g^b, g^r)`, which walks the `Q = resBatch·b + r`
-queries as `level_residual` does (`resBodyA`, `LrSound.lean`), its two-cell state `(acc, pw)` from `(0, λ²)` advanced
+queries as `level_residual` does (`resBodyA`, `ResLoop.lean`), its two-cell state `(acc, pw)` from `(0, λ²)` advanced
 by `acc ← acc + pw·w_k`, `pw ← pw·λ` (`lrsStep`), `w_k` the query weight `residual_query_slow` returns at
 `positions[k]`, and returns the sum. Their bodies are `lrsBody sum`, `lsumBody l1 l2`, `lrsLoop1Body rq l1` and
 `lrsLoop2Body rq l2` (`Whir/SlowT.lean`).
 
 * `lrsSteps_val`: the batches' loop's steps advance the state by `lrsStep`;
-* `lrsLoop1_sound`, `lrsLoop2_sound`: the loops' iterations (`ResIterF`, `RestIterF`, `LrSound.lean`);
-* `lsum_sound`: the sum returns `λ²·Σ_{k<Q} λ^k·w_k` (`lrsAcc`), by `resBody_sound`;
+* `lrsLoop1_sound`, `lrsLoop2_sound`: the loops' iterations (`ResIterF`, `RestIterF`, `ResLoop.lean`);
+* `lsum_sound`: the sum returns `λ²·Σ_{k<Q} λ^k·w_k` (`lrsAcc`), by `resBodyG_sound`;
 * `lrs_sound`: `level_residual_slow` returns `slowVal`: `0` at `z = 0`, else the sum.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -86,7 +202,7 @@ theorem lrsLoop1_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop
     ∀ j < n, ResIterF rd (lrsStep (rqsW m vo cs) lam) 0 pos st (gen ^ j) := by
   obtain ⟨fn, hf, hps, hb⟩ := hl
   rw [lrsLoop1Body, resLoop1Body_split] at hb
-  have hflat : (res1A (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4)
+  have hflat : (res1A 7 (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4)
       (7 + batchLen + 5)) ++ osLoopTailA (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3)
       (7 + batchLen + 4) (7 + batchLen + 5)).2.2.2).all Stmt.flat = true := by
     simp [res1A, osBatchPow, osPowSteps_flat, Stmt.flat, osLoopTailA, lrsSteps_flat]
@@ -97,7 +213,7 @@ theorem lrsLoop1_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp'
   obtain ⟨-, -, -, -, h4, h5, h6⟩ := hp'
-  refine res1_step σ x (gen ^ n) pos st fc tc lam hp (fun hst ↦ ?_) hA
+  refine res1_stepG (R := posRead rd) σ x (gen ^ n) pos st [fc, tc, lam] hp (fun hst ↦ ?_) hA
   rw [← h4, ← h5] at hrq
   obtain ⟨ps, hF, hv⟩ := lrsSteps_val hrq _ _ _ _ hst
   exact ⟨ps, hF, by rw [hv, h6]⟩
@@ -109,7 +225,7 @@ theorem lrsLoop2_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop
     ∀ j < n, RestIterF rd (lrsStep (rqsW m vo cs) lam) tail rest (gen ^ j) := by
   obtain ⟨fn, hf, hps, hb⟩ := hl
   rw [lrsLoop2Body, resLoop2Body_split] at hb
-  have hflat : (res2A (lrsBlk2 rq) ++ osLoopTailA 18).all Stmt.flat = true := by
+  have hflat : (res2A 7 (lrsBlk2 rq) ++ osLoopTailA 18).all Stmt.flat = true := by
     simp [res2A, lrsBlk2, osLoopTailA, Stmt.flat]
   refine loop_guarded (rest := [rest, tail, fc, tc, lam]) hn0 hn rfl (loop_sound_flat hf hflat hb ?_) hg
   intro σ x hp hA
@@ -118,14 +234,14 @@ theorem lrsLoop2_sound {rq name : FnId} (hl : FnIsP P name (osParams 7) (lrsLoop
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp'
   obtain ⟨-, -, -, -, h4, h5, h6⟩ := hp'
-  refine res2_step σ x (gen ^ n) rest tail fc tc lam hp (fun hb ↦ ?_) hA
+  refine res2_stepG (R := posRead rd) σ x (gen ^ n) rest tail [fc, tc, lam] hp (fun l10 hb ↦ ?_) hA
   simp only [lrsBlk2, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_add, holds_mul,
     osLd, osAdd, osMul] at hb
   obtain ⟨hc, l12, l13, m14, a15, s15, l16, m17, s17⟩ := hb
   rw [stmtOk_call] at hc
   simp only [List.map_cons, List.map_nil] at hc
   have hw := hrq _ _ (by rw [← h4, ← h5]; exact hc)
-  refine ⟨(σ (.n 12), σ (.n 13)), l12, l13, ?_, ?_⟩
+  refine ⟨(σ (.n 12), σ (.n 13)), σ (.n 10), l10, l12, l13, ?_, ?_⟩
   · simp only [lrsStep, rqsW]; rw [← hw, ← m14, ← a15]; exact s15
   · simp only [lrsStep]; rw [← h6, ← loadHolds_unique l16 l13, ← m17]; exact s17
 
@@ -164,21 +280,24 @@ theorem lsum_sound {name l1 l2 rq : FnId} {Q n vo : ℕ}
     intro i hi
     rw [← hp]
     simp [osParams, List.getD_eq_getElem?_getD, hi]
-  rw [hb, lsumBody, holdsList_flat_ret _ (resBodyA_flat _ rfl l1 l2)] at hh
+  rw [hb, lsumBody, holdsList_flat_ret _ (resBodyA_flat 6 _ rfl l1 l2)] at hh
   obtain ⟨hok, hret⟩ := hh
   have h12 : σ (.n 12) = σ (.n 3) * σ (.n 3) := by
     have h := hok (osMul 12 3 3) (by simp [resBodyA])
     simp only [osMul, stmtOk_atom, holds_mul] at h
     exact h
   rw [← ha 1 (by decide), ← ha 2 (by decide)] at hrq
-  obtain ⟨e6, -⟩ := resBody_sound (F := lrsStep (rqsW n vo cs) (σ (.n 3))) hQ8 hQo
-    (by rw [ha 4 (by decide)]; exact h4) (by rw [ha 5 (by decide)]; exact h5)
+  have hra : resArgs σ 6 = [σ (.n 1), σ (.n 2), σ (.n 3)] := rfl
+  obtain ⟨e6, -⟩ := resBodyG_sound (R := posRead rd) (np := 6) (F := lrsStep (rqsW n vo cs) (σ (.n 3)))
+    (by decide) hQ8 hQo
+    (show σ (.n 4) = _ by rw [ha 4 (by decide)]; exact h4) (show σ (.n 5) = _ by rw [ha 5 (by decide)]; exact h5)
     (fun i hi ↦ by rw [ha 0 (by decide)]; exact hpos i hi)
-    (fun m hm0 hm hg ↦ lrsLoop1_sound hl1 hm0 hm _ _ _ _ _ hrq hg)
-    (fun m _ _ hm0 hm hg ↦ lrsLoop2_sound hl2 hm0 hm _ _ _ _ _ hrq hg) hok
+    (fun m hm0 hm hg ↦ lrsLoop1_sound hl1 hm0 hm _ _ _ _ _ hrq (by rwa [hra] at hg))
+    (fun m _ _ hm0 hm hg ↦ lrsLoop2_sound hl2 hm0 hm _ _ _ _ _ hrq (by rwa [hra] at hg)) hok
   rw [← hret]
   simp only [List.map_cons, List.map_nil]
-  rw [e6, h12, lrs_fold, ha 3 (by decide)]
+  rw [show resEnd 6 = 6 + 12 + osPowLen resBatch + 6 from rfl, e6, show 6 + 6 = 12 from rfl, h12, lrs_fold,
+    ha 3 (by decide)]
 
 /-- **`level_residual_slow`'s body returns `slowVal`**: at a zero flag the flag, else its sum's
 value, `sum` returning `lrsAcc` at the query counts (`lsum_sound`). -/

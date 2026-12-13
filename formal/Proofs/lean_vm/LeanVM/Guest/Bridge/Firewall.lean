@@ -12,15 +12,17 @@ reaches the guest's data, as `ViewFirewall.lean` does. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`LeanVM.Guest.Bridge.Prefix, `LeanVM.Guest.Bridge.Cells, `LeanVM.Guest.Bridge.Track,
-    `LeanVM.Guest.Bridge.RefTrace,
-    `LeanVM.Guest.Bridge.RefHonest, `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode,
-    `LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
-    `LeanVM.Guest.Bytecode, `LeanVM.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Spec.LeanVm, `Security.LeanVm,
-    `Spec.LeanVmGuest, `Security.LeanVmGuest, `Spec.LeanXmss, `Security.LeanXmss, `Spec.LeanSphincs, `Security.LeanSphincs, `Spec.LeanDa, `Security.LeanDa,
-    `Security.CostMachine, `Security.Theorems, `Security.Corollaries]
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
+  let forbidden := [`LeanVM.Guest.Bridge.Prefix, `LeanVM.Guest.Bridge.Cells,
+    `LeanVM.Guest.Bridge.Track, `LeanVM.Guest.Bridge.RefTrace, `LeanVM.Guest.Bridge.RefHonest,
+    `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode, `LeanVM.Guest.B1, `LeanVM.Protocol,
+    `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanVM.Prover, `LeanXmss,
+    `Sphincs, `LeanDa, `Common, `Spec.LeanVm, `Security.LeanVm, `Spec.LeanVmGuest,
+    `Security.LeanVmGuest, `Spec.LeanXmss, `Security.LeanXmss, `Spec.LeanSphincs,
+    `Security.LeanSphincs, `Spec.LeanDa, `Security.LeanDa, `Security.CostMachine,
+    `Security.Theorems, `Security.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (·.isPrefixOf m) ||
+    (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`Spec.Prover).isPrefixOf m && m != `Spec.Prover.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \

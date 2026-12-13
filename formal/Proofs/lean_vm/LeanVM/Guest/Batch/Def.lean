@@ -8,8 +8,9 @@
 
 module
 
-public import Spec.LeanVmGuestProver
-public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Protocol.RunWithHash
+public import Security.LeanVmGuest
+import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.Batch
 
@@ -37,9 +38,6 @@ def ChildHasBytecodeShape (bytecode : List K) (child : ChildClaims) : Prop :=
   child.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length ∧
     child.carriedClaim.bytecodePoint.length = Nat.log2 bytecode.length
 
-/-- The proof of work's nonce in the batching's stream. -/
-def lambdaGrindNonceCells (hints : BatchingHints) : List E := [hints.lambdaGrindNonce]
-
 /-- A round's cells in the batching's stream: `(g(1), g(∞))`. -/
 def sumcheckRoundCells (g : E × E) : List E := [g.1, g.2]
 
@@ -64,28 +62,25 @@ theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {iv : D
   · exact absurd hw (List.ne_nil_of_mem hc)
   · exact (batch_eq_some_iff.mp hb).1.2.2 _ (List.mem_map.mpr ⟨c, hc, rfl⟩)
 
-/-- `roundCount` rounds of the batching sumcheck from `claim`: read `g(1)` and `g(∞)`, a proof of
-work of `grindingBits 2` bits, none at zero (`absorb_round`), sample the challenge, fold
-(`sumcheckRoundPolynomial`). The challenges and the final claim. -/
+/-- `roundCount` rounds of the batching sumcheck from `claim`: read `g(1)` and `g(∞)`, sample the
+challenge, fold (`sumcheckRoundPolynomial`). The challenges and the final claim. -/
 def sumcheckRoundsProgram : (claim : E) → (roundCount : ℕ) → VerifierProgram (List E × E)
   | claim, 0 => pure ([], claim)
   | claim, roundCount + 1 => do
     let g1 ← VerifierProgram.readScalar
     let gInfinity ← VerifierProgram.readScalar
-    VerifierProgram.grindProofOfWork (grindingBits 2)
     let challenge ← VerifierProgram.sampleChallenge
     let rest ← sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInfinity) challenge)
       roundCount
     return (challenge :: rest.1, rest.2)
 
 open Classical in
-/-- **The batching after its children**: a proof of work, one challenge and the lambdas of its powers, the
+/-- **The batching after its children**: one challenge and the lambdas of its powers, the
 sumcheck's `log₂ |bytecode|` rounds, the final value (`bc_star_hint`, read after the last
 challenge: no challenge follows), the final check, and `deferredClaimCheck` of the deferred
 claim. -/
 noncomputable def batchingAfterChildren (deferredClaimCheck : BytecodeClaim → Prop)
     (bytecode : List K) (children : List ChildClaims) : VerifierProgram Bool := do
-  VerifierProgram.grindProofOfWork batchLambdaGrindBits
   let challenge ← VerifierProgram.sampleChallenge
   let lambdas := lambdaPowers challenge children.length
   let rounds ← sumcheckRoundsProgram (batchedClaim children lambdas) (Nat.log2 bytecode.length)
@@ -119,14 +114,13 @@ its capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the progr
 noncomputable def runBatching {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
     (program : VerifierProgram Bool) (proof : Proof) : m Bool := do
   let seed ← π (seedInput (← keccak256With π batchingLabel) (Vector.replicate 4 0))
-  runProof π program seed proof
+  runProofBool π program seed proof
 
-/-- The stream of a node's batching: the count's and the children's cells, the proof of work's
-nonce, if it grinds (`lambdaGrindNonceCells`), the sumcheck's messages `(g(1), g(∞))`
-(`sumcheckRoundCells`), the final value. -/
+/-- The stream of a node's batching: the count's and the children's cells, the sumcheck's messages
+`(g(1), g(∞))` (`sumcheckRoundCells`), the final value. -/
 def batchingStream (children : List ChildClaims) (hints : BatchingHints) : List E :=
-  cellsBeforeChallenge children ++ lambdaGrindNonceCells hints ++
-    hints.sumcheckMessages.flatMap sumcheckRoundCells ++ [hints.finalBytecodeValue]
+  cellsBeforeChallenge children ++ hints.sumcheckMessages.flatMap sumcheckRoundCells ++
+    [hints.finalBytecodeValue]
 
 end
 end LeanVM.Guest.Batch

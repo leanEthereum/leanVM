@@ -4,21 +4,25 @@ public import Spec.LeanXmss
 public import Security.HashSignatures
 
 /-!
-# leanXMSS: strong unforgeability
+# leanXMSS's security
 
-The signing requests and forgeries of leanXMSS (`Spec/LeanXmss.lean`), the SUF-CMA game of
-`SufCma.lean` instantiated with it, and the end statement
+The SUF-CMA game of `Security/SufCma.lean` instantiated with leanXMSS (`Spec/LeanXmss.lean`): a
+uniform secret key, signing requests, forgeries, and the end statement
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable`, proved by
 `XmssSecurity.leanXmss_rpm_security` (`lean_xmss`).
 -/
 
 @[expose] public section
 
-open OracleComp OracleSpec ENNReal
-
 namespace LeanXmss
 
 open HashSig
+
+attribute [local instance] LeanVM.decEqFinFunction
+
+/-- A uniform secret key. -/
+def sampleSecretKey : Rpm.Coins SecretKey :=
+  SecretKey.mk <$> uniformBytes 32
 
 /-! ## Signing requests, forgeries and transcripts -/
 
@@ -33,11 +37,9 @@ structure Forgery where
   signature : Signature
 deriving DecidableEq
 
-abbrev SigningOracleSpec := SigningRequest →ₒ Option Signature
-
 namespace SigningTranscript
 
-abbrev NoLeafIndexReused (log : QueryLog SigningOracleSpec) : Prop :=
+abbrev NoLeafIndexReused (log : Rpm.SufCma.SigningLog SigningRequest (Option Signature)) : Prop :=
   (log.map fun entry => entry.1.leafIndex).Nodup
 
 end SigningTranscript
@@ -46,33 +48,36 @@ end SigningTranscript
 
 namespace RandomPermutationModel
 
-open Common Common.SufCma
+open Rpm Rpm.SufCma
 
-/-- leanXMSS in the generic SUF-CMA game, over `π` (`queryPermutation`): the seed, key generation,
-the signer of a request, the verifier, and the winning condition: a valid transcript without the
-forgery (`SignerReturnedForgery`). -/
-noncomputable def sufCmaScheme :
-    Scheme MasterSeed PublicKey SecretKey SigningRequest (Option Signature) Forgery where
-  sampleSeed := sampleMasterSeed
-  generateKeys := KeyGenerationAndSigning.keygenFromSeed queryPermutation
-  sign sk request := KeyGenerationAndSigning.sign queryPermutation sk request.leafIndex
-      request.message
+/-- leanXMSS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key, its
+public key, the signer of a request, the verifier, and the winning condition: a valid transcript
+without the forgery (`SignerReturnedForgery`). -/
+def sufCmaScheme :
+    Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery where
+  sampleSeed := sampleSecretKey
+  generateKeys secretKey :=
+    (·, secretKey) <$> KeyGenerationAndSigning.keygen queryPermutation secretKey
+  sign sk request :=
+    KeyGenerationAndSigning.sign queryPermutation sk request.leafIndex request.message
   verify pk forgery := Verification.verify queryPermutation pk forgery.message forgery.signature
   winningCondition log forgery :=
     decide (SigningTranscript.NoLeafIndexReused log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
-/-- The additive constant of leanXMSS's bound, in units of `2^-127`. -/
-def securitySlack : Nat := 2 ^ 10
+/-- The additive constant of leanXMSS's bound, in units of `2^-143`. -/
+def securitySlack : Nat := 288
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls
 of `π` and `π⁻¹` and at most `lifetime = 2^32` signing requests forges with probability at most
-`(q + 2^10) · 2^-127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its randomizer
+`(q + 288) / 2^143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
 grinding included, key generation and the forgery's verification are not charged to `q`. The
 adversary chooses each request's leaf index, and a run that requests one twice is a loss
-(`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. -/
+(`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. Keys, messages and
+signatures are bytes, the secret key uniform: a forgery may be any `signatureByteCount = 1894`
+bytes the signer did not return for its message. -/
 abbrev LeanXmssStronglyUnforgeable : Prop :=
-  StronglyUnforgeable sufCmaScheme lifetime securitySlack 127
+  StronglyUnforgeable sufCmaScheme lifetime securitySlack 143
 
 end RandomPermutationModel
 

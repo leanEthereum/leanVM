@@ -6,7 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonAlloc1
+public import LeanVM.Guest.B1.Whir.CHonAlloc
+
+/-!
+## The arms' buffer sizes at every rate, by kernel evaluation.
+-/
+
+namespace LeanVM.Guest.B1.Whir
+
+@[expose] public section
+
+theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Whir
 
 namespace LeanVM.Guest.B1.Whir
 

@@ -6,7 +6,13 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.Bridge.RefTrace
+public import LeanVM.Guest.Bridge.AlignSpec
+import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The step rule at the register level
@@ -34,9 +40,10 @@ structure FnAl where
   code : List OffsetInstruction
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
 
-/-- **The alignment, by function and offset**: positions meeting the interface, where the function has some. -/
+/-- **The alignment, by function and offset**: positions meeting the interface, each `KECCAK` with its atom
+ahead, where the function has some. -/
 noncomputable def alOf (A : FnId → FnAl) (f : FnId) : ℕ → Option (List Stmt) :=
-  Classical.epsilon fun al ↦ AlignSpec (A f).X (A f).body (A f).code (A f).d al
+  Classical.epsilon fun al ↦ AlignSpec (A f).X (A f).body (A f).code (A f).d al ∧ KeccakAt (A f).X (A f).code al
 
 /-- The entries, by function. -/
 def entOf (A : FnId → FnAl) (f : FnId) : ℕ := (A f).X.entry
@@ -179,16 +186,22 @@ theorem regs_ofK (a b : ℕ) :
 
 section Moves
 
-/-- **A function's alignment meets the interface**, where it has positions that do. -/
+/-- **A function's alignment meets the interface, each `KECCAK` with its atom ahead**, where it has
+positions that do. -/
 theorem alOf_spec {A : FnId → FnAl} {f : FnId}
-    (h : ∃ al, AlignSpec (A f).X (A f).body (A f).code (A f).d al) :
-    AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
+    (h : ∃ al, AlignSpec (A f).X (A f).body (A f).code (A f).d al ∧ KeccakAt (A f).X (A f).code al) :
+    AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) ∧ KeccakAt (A f).X (A f).code (alOf A f) :=
   Classical.epsilon_spec h
 
 /-- **A function of the program's alignment meets the interface.** -/
 theorem ProgAl.spec {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) : AlignSpec (A f).X (A f).body (A f).code (A f).d (alOf A f) :=
-  alOf_spec (hP.ok f fn hf).2
+  (alOf_spec (hP.ok f fn hf).2).1
+
+/-- **A function of the program's alignment has each `KECCAK`'s atom ahead.** -/
+theorem ProgAl.keccak {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
+    (hf : P.find? f = some fn) : KeccakAt (A f).X (A f).code (alOf A f) :=
+  (alOf_spec (hP.ok f fn hf).2).2
 
 /-- **An offset of a function of the program with a position is one of its code's.** -/
 theorem ProgAl.code_at {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A) {f : FnId} {fn : Fn}
@@ -207,12 +220,31 @@ end Moves
 
 /-! ## Which move a step made -/
 
-theorem walk_atoms_pre' {σ : Val} : ∀ (bs : List Atom) (ps : List Stmt),
+theorem walk_atoms_pre {σ : Val} : ∀ (bs : List Atom) (ps : List Stmt),
     walk σ (bs.map Stmt.atom ++ ps) = (walk σ ps).pre (bs.map Ev.atom)
   | [], ps => by simp only [List.map_nil, List.nil_append, out_pre_nil]
   | b :: bs, ps => by
-    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre' bs ps, out_pre_pre]
+    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre bs ps, out_pre_pre]
     rfl
+
+/-- **The `KECCAK` atom at a pc**: the top frame of the tree track against the run at pc `pc`, its
+function's code a `KECCAK` there writing its output run from `out` under the flags `f`, has a `KECCAK` atom
+with the flags `f` among its events left, its `f.written` outputs at the frame's cells from `out`. -/
+theorem keccak_atom_at {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl prog P A)
+    {T : Tree} {M : ℕ → E} {pc fp : ℕ} {done : List Pop} {e : Ent} {st : List Ent}
+    (h : RefOk P rd Is T M (entOf A) (alOf A) pc fp (done, e :: st))
+    {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}
+    (hins : (A e.I.t.name).code[pc - entOf A e.I.t.name]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) :
+    ∃ ins outs, Ev.atom (.keccak ins outs f) ∈ e.es ∧ outs.length = f.written ∧
+      ∀ (j : ℕ) (hj : j < outs.length), (A e.I.t.name).X.locAt outs[j].idx = out + j := by
+  have hE := h.track.ents e List.mem_cons_self
+  obtain ⟨off, hpc, p, hal, as0, -, hpos⟩ := h.linked.top.2
+  rw [hpc, Nat.add_sub_cancel_left] at hins
+  obtain ⟨as, ins, outs, q, hp, hlen, hloc⟩ := hP.keccak hE.find hal hins
+  obtain ⟨vs, -, hw⟩ := hE.path
+  rw [hpos, hp, ← List.append_assoc, ← List.map_append, walk_atoms_pre] at hw
+  obtain ⟨es', -, hes⟩ := pre_eq_ret hw
+  exact ⟨ins, outs, by rw [hes]; exact List.mem_append_left _ (by simp), hlen, hloc⟩
 
 theorem calls_map_atom : ∀ bs : List Atom, calls (bs.map Ev.atom) = []
   | [] => rfl
@@ -327,7 +359,7 @@ theorem stepRule_at (hP : ProgAl prog P A)
   have hnc : e'.nc = e.nc := by
     obtain ⟨vs1, -, hw1⟩ := hE.path
     obtain ⟨vs2, -, hw2⟩ := hE'.path
-    rw [hbs, walk_atoms_pre', hσ.symm, ← hp, hw2] at hw1
+    rw [hbs, walk_atoms_pre, hσ.symm, ← hp, hw2] at hw1
     exact (EntOk.nc_of_es hE hE' hI hfn (Out.ret.inj hw1).1.symm).trans (by rw [calls_map_atom]; rfl)
   have hw : StepKind P e.I e.nc st (e' :: st) := .within hI (.inl hnc)
   have hent : entOf A e'.I.t.name = (A e.I.t.name).X.entry := by rw [hI]; rfl

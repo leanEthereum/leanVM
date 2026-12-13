@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.BytecodeChannel
-public import LeanVM.Arithmetization.Soundness.Lookup
+import LeanVM.Arithmetization.Soundness.BytecodeChannel
+import LeanVM.Arithmetization.Soundness.Lookup
+public import LeanVM.Arithmetization.Soundness.Bus
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 
@@ -62,23 +65,23 @@ variable {prog : LeanIsaProgram} {κ : ℕ} {input : PublicInput} {w : EnsembleW
 /-! ## Memory messages as triples -/
 
 /-- A memory message as its triple. -/
-def memMsgOfTriple (x : K × K × Vector K 2) : Array K := memMsgOf x.1 x.2.1 x.2.2
+def memMsgOfTriple (x : K × K × Vector K 3) : Array K := memMsgOf x.1 x.2.1 x.2.2
 
 /-- The triple of a memory message, `0` for a missing coordinate. -/
-def tripleOfMemMsg (a : Array K) : K × K × Vector K 2 :=
-  (a.getD 0 0, a.getD 1 0, #v[a.getD 2 0, a.getD 3 0])
+def tripleOfMemMsg (a : Array K) : K × K × Vector K 3 :=
+  (a.getD 0 0, a.getD 1 0, #v[a.getD 2 0, a.getD 3 0, a.getD 4 0])
 
-/-- A vector of two is its entries. -/
-theorem vec2_eta (v : Vector K 2) : #v[v[0], v[1]] = v := by
+/-- A vector of three is its entries. -/
+theorem vec3_eta (v : Vector K 3) : #v[v[0], v[1], v[2]] = v := by
   refine Vector.ext fun i hi ↦ ?_
   interval_cases i <;> rfl
 
 /-- Reading a memory message back gives its triple. -/
-theorem tripleOfMemMsg_memMsgOfTriple (x : K × K × Vector K 2) :
+theorem tripleOfMemMsg_memMsgOfTriple (x : K × K × Vector K 3) :
     tripleOfMemMsg (memMsgOfTriple x) = x := by
   obtain ⟨a, c, v⟩ := x
   simp only [tripleOfMemMsg, memMsgOfTriple, memMsgOf]
-  simp [vec2_eta]
+  simp [vec3_eta]
 
 /-- Memory messages are injective in their triple. -/
 theorem memMsgOfTriple_injective : Function.Injective memMsgOfTriple := fun x y h ↦ by
@@ -90,7 +93,7 @@ theorem toElements_memMsg (m : MemMsg K) :
   memMsg_toArray m
 
 /-- Reading a memory message back gives its coordinates. -/
-theorem tripleOfMemMsg_memMsgOf (a c : K) (v : Vector K 2) :
+theorem tripleOfMemMsg_memMsgOf (a c : K) (v : Vector K 3) :
     tripleOfMemMsg (memMsgOf a c v) = (a, c, v) :=
   tripleOfMemMsg_memMsgOfTriple (a, c, v)
 
@@ -98,19 +101,19 @@ theorem tripleOfMemMsg_memMsgOf (a c : K) (v : Vector K 2) :
 
 /-- The reads the rows of the six tables make: each row's reads and gated reads at flag `1`. -/
 def opReads (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K × Array K → RowRec) :
-    List (K × K × Vector K 2) :=
+    List (K × K × Vector K 3) :=
   (opPairs w).flatMap fun p ↦ (f p).real
 
 /-- The cancelled pairs of the rows of the six tables: their gated reads at flag `0`. -/
 def opSkips (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K × Array K → RowRec) :
-    List (K × K × Vector K 2) :=
+    List (K × K × Vector K 3) :=
   (opPairs w).flatMap fun p ↦ (f p).skips
 
 /-- A read pushed back: its count multiplied by `g`. -/
-def bumpRead (x : K × K × Vector K 2) : K × K × Vector K 2 := (x.1, g * x.2.1, x.2.2)
+def bumpRead (x : K × K × Vector K 3) : K × K × Vector K 3 := (x.1, g * x.2.1, x.2.2)
 
 /-- The gated reads at a flag other than `1` are those at flag `0`, when every gate is a bit. -/
-theorem filter_not_one {l : List (K × K × K × Vector K 2)} (hb : ∀ y ∈ l, y.1 = 0 ∨ y.1 = 1) :
+theorem filter_not_one {l : List (K × K × K × Vector K 3)} (hb : ∀ y ∈ l, y.1 = 0 ∨ y.1 = 1) :
     l.filter (fun y ↦ !decide (y.1 = 1)) = l.filter fun y ↦ y.1 = 0 := by
   refine List.filter_congr fun y hy ↦ ?_
   rcases hb y hy with h | h <;> simp [h]
@@ -119,11 +122,10 @@ theorem filter_not_one {l : List (K × K × K × Vector K 2)} (hb : ∀ y ∈ l,
 cancelled pairs. -/
 theorem chanOf_rowRec_memPull_perm (x : RowRec) (hb : ∀ y ∈ x.gated, y.1 = 0 ∨ y.1 = 1) :
     (chanOf MemPull.name x.sends).Perm ((x.real ++ x.skips).map memMsgOfTriple) := by
-  rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_memPull,
-    gatedSends_memPull, RowRec.real, RowRec.skips, List.append_assoc, List.map_append]
+  rw [RowRec.chanOf_memPull, RowRec.real, RowRec.skips, List.append_assoc, List.map_append]
   refine List.Perm.append (by rfl) ?_
   have hp := (List.filter_append_perm (fun y ↦ decide (y.1 = 1)) x.gated).map
-    (fun y : K × K × K × Vector K 2 ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2)
+    (fun y : K × K × K × Vector K 3 ↦ memMsgOf y.2.1 y.2.2.1 y.2.2.2)
   rw [filter_not_one hb] at hp
   simpa [List.map_map, Function.comp_def, memMsgOfTriple] using hp.symm
 
@@ -131,14 +133,13 @@ theorem chanOf_rowRec_memPull_perm (x : RowRec) (hb : ∀ y ∈ x.gated, y.1 = 0
 `g`, and its cancelled pairs as they are. -/
 theorem chanOf_rowRec_memPush_perm (x : RowRec) (hb : ∀ y ∈ x.gated, y.1 = 0 ∨ y.1 = 1) :
     (chanOf MemPush.name x.sends).Perm ((x.real.map bumpRead ++ x.skips).map memMsgOfTriple) := by
-  rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_memPush,
-    gatedSends_memPush, RowRec.real, RowRec.skips]
+  rw [RowRec.chanOf_memPush, RowRec.real, RowRec.skips]
   simp only [List.map_append, List.append_assoc]
   refine List.Perm.append (by simp [List.map_map, Function.comp_def, memMsgOfTriple, bumpRead])
     ?_
   rw [← List.map_append]
   have hp := (List.filter_append_perm (fun y ↦ decide (y.1 = 1)) x.gated).map
-    (fun y : K × K × K × Vector K 2 ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2)
+    (fun y : K × K × K × Vector K 3 ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2)
   rw [filter_not_one hb] at hp
   have h1 : ∀ y ∈ x.gated.filter (fun y ↦ decide (y.1 = 1)),
       memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 = memMsgOfTriple (bumpRead y.2) := by
@@ -166,8 +167,9 @@ reads the rows make, bumped, and the seeds are a permutation of those reads and 
 cancelled pairs, pushed and pulled alike, drop out. -/
 theorem mem_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
-    (hall : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-      memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin)
+    (hall : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin))
     (hbits : ∀ p ∈ opPairs w, ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1) :
     ((opReads w f).map bumpRead ++ (List.finRange (2 ^ (imageOf w.data).1)).map fun i : Fin _ ↦
         (addressOfIndex i, 1, limbsOf (imageOf w.data).2 i)).Perm
@@ -201,25 +203,30 @@ theorem mem_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K �
     tripleOfMemMsg_memMsgOf, List.map_id'] at h2
   exact perm_cancel_mid h2
 
-/-- Every row's gates are bits: its bytecode coordinates are the program's entry (the bytecode
-channel), an instruction's. -/
-theorem opRecs_bits (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) : ∀ p ∈ opPairs w, ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1 := by
+/-- Every row's gates are bits, under the components' assumptions: its bytecode read is the
+program's entry. -/
+theorem opRecs_bits (h : SatisfiedByB prog input w) (ha : w.Assumptions)
+    {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
+    ∀ p ∈ opPairs w, ∀ y ∈ (f p).gated, y.1 = 0 ∨ y.1 = 1 := by
   intro p hp
+  obtain ⟨ht, hrow⟩ := mem_opPairs hp
+  have hca := p.1.circuitAssumptions_of_assumptions (ha p.1 (List.mem_of_mem_take ht)) p.2 hrow
   obtain ⟨k, -, he⟩ := opRecs_bc_sound h hf hp
-  exact (hf p hp).2.2.2.1 ⟨_, he⟩
+  exact (hf p hp).2.2.2.1 hca ⟨_, he⟩
 
 /-- Every read the rows make, and every finalize, has a seed's address and limbs. -/
-theorem mem_reads_seeded (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
+theorem mem_reads_seeded (h : SatisfiedByB prog input w) (ha : w.Assumptions)
+    {f : Air.Flat.Table K × Array K → RowRec}
     (hf : OpRecs w f) {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
-    (hall : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-      memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :
+    (hall : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin)) :
     ∀ x ∈ opReads w f ++ (List.finRange (2 ^ (imageOf w.data).1)).map fun i : Fin _ ↦
       (addressOfIndex i, mfin i, limbsOf (imageOf w.data).2 i),
       ∃ i : Fin (2 ^ (imageOf w.data).1), x.1 = addressOfIndex i ∧ x.2.2 = limbsOf (imageOf
           w.data).2 i := by
-  have hperm := mem_triples_perm h hall (opRecs_bits h hf)
-  let key : K × K × Vector K 2 → K × Vector K 2 := fun x ↦ (x.1, x.2.2)
+  have hperm := mem_triples_perm h hall (opRecs_bits h ha hf)
+  let key : K × K × Vector K 3 → K × Vector K 3 := fun x ↦ (x.1, x.2.2)
   have hseeded := lookup_sound key (·.2.1) bumpRead (opReads w f) _ _ (fun _ _ ↦ rfl)
     (fun _ _ ↦ rfl) hperm
     (fun x hx ↦ by
@@ -298,21 +305,21 @@ pull of multiplicity `1`, the one whose guarantee a soundness proof assumes, a c
 the image the data names. A gated pull of a `KECCAK` output cell its bytecode does not request has
 multiplicity `0` and its push is its own tuple: the pair cancels, and nothing is claimed of it.
 The read bound is derived from `Caps`. -/
-theorem mem_channel_sound (h : SatisfiedByB prog input w) :
+theorem mem_channel_sound (h : SatisfiedByB prog input w) (ha : w.Assumptions) :
     ∀ i ∈ w.interactions, i.channel.name = MemPull.name → i.mult = 1 →
       ∀ m : MemMsg K, i.msg = (toElements m).toArray → MemPull.Guarantees m w.data := by
   intro i hi hname hmult m hm
   obtain ⟨f, hf⟩ := exists_opRecs w
   obtain ⟨mfin, hmb⟩ := memBlock_sends_eq h
   obtain ⟨bfin, hbc⟩ := bcBlock_sends_eq h
-  have hall := allSends_eq_of h hf hmb hbc
+  have hall := fun n ↦ allSends_eq_of h hf hmb hbc n
   have hmsg := mem_pull_of_mult h hf hmb i hi hname hmult
   obtain ⟨x, hx, hxm⟩ := List.mem_map.mp hmsg
-  obtain ⟨j, h1, h2⟩ := mem_reads_seeded h hf hall x hx
+  obtain ⟨j, h1, h2⟩ := mem_reads_seeded h ha hf hall x hx
   rw [hm, toElements_memMsg] at hxm
   obtain rfl := memMsgOfTriple_injective hxm
   have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by decide)
-  show (imageOf w.data).2.read m.addr = some (E.ofLimbs m.v[0] m.v[1])
+  show (imageOf w.data).2.read m.addr = some (E.ofLimbs m.v[0] m.v[1] m.v[2])
   rw [show m.addr = addressOfIndex j from h1, show m.v = limbsOf (imageOf w.data).2 j from h2,
     MemoryImage.read_gpow hκ]
   simp only [limbsOf]

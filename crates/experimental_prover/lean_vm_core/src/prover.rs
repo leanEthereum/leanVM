@@ -2,7 +2,7 @@
 
 use crate::cpu::{self, from_scalar, to_scalar};
 use primitives::cast_slice;
-use primitives::field::{F64, F64x8, F128, F128x8, Prod8, Weights8, dot_base};
+use primitives::field::{F64, F64x8, F192, F192x8, Prod8, Weights8, dot_base};
 use verifier::E;
 
 /// The experimental prover.
@@ -22,13 +22,17 @@ impl isa::Prover for ExperimentalProver {
         parallel::set_num_threads(n)
     }
 
+    fn set_low_memory(on: bool) {
+        pcs::whir::set_low_memory(on)
+    }
+
     fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
         log_inv_rate: usize,
-    ) -> Result<(verifier::Proof, isa::Stats), String> {
-        let witness: Vec<(String, Vec<Vec<F128>>)> = witness
+    ) -> Result<(Vec<u8>, isa::Stats), String> {
+        let witness: Vec<(String, Vec<Vec<F192>>)> = witness
             .iter()
             .map(|(name, entries)| {
                 let entries = entries
@@ -51,7 +55,7 @@ impl isa::Prover for ExperimentalProver {
             "whole groups of whole lanes"
         );
         let rows: &[F64] = cast_slice(rows);
-        let weights: Vec<F128> = weights.iter().copied().map(from_scalar).collect();
+        let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let (groups, weights) = (
             rows.chunks(GROUP * width).collect::<Vec<_>>(),
             weights.as_chunks::<GROUP>().0,
@@ -60,7 +64,7 @@ impl isa::Prover for ExperimentalProver {
             groups.len(),
             || vec![Prod8::ZERO; width / 8],
             |acc: &mut Vec<Prod8>, g| {
-                let splats = weights[g].map(F128x8::splat);
+                let splats = weights[g].map(F192x8::splat);
                 for (x, acc) in acc.iter_mut().enumerate() {
                     for (splat, row) in splats.iter().zip(groups[g].chunks(width)) {
                         *acc ^= splat.mul_base_unreduced(F64x8::from_array(&row.as_chunks::<8>().0[x]));
@@ -80,7 +84,7 @@ impl isa::Prover for ExperimentalProver {
     }
 
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
-        let weights: Vec<F128> = weights.iter().copied().map(from_scalar).collect();
+        let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let packed: Vec<Weights8> = weights.as_chunks::<8>().0.iter().map(Weights8::new).collect();
         let rows: &[F64] = cast_slice(rows);
         let rows: Vec<&[F64]> = rows.chunks(weights.len()).collect();

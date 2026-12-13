@@ -2,7 +2,9 @@ module
 
 public import LeanVM.Guest.CoreMode.Frame
 public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Mode.SoundOp
+public import LeanVM.Guest.Mode.Sem
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Prover.ExecuteOp
 
 /-!
 # What the frame walk's state means
@@ -132,10 +134,6 @@ theorem FHolds.mono {κ : ℕ} {img : MemoryImage κ} {s s' : Prover.Exec.St} {A
 
 /-! ## Updates -/
 
-theorem stHolds_init {κ : ℕ} {img : MemoryImage κ} {fp : K} {env : Exec.Trie Exec.Sym}
-    (h : Exec.EnvHolds img fp env) : Exec.St.Holds img fp (Exec.St.init env) :=
-  ⟨h, fun _ _ _ hm ↦ by simp [Exec.St.init] at hm, fun _ hm ↦ by simp [Exec.St.init] at hm⟩
-
 section Updates
 
 variable {κ : ℕ} {img : MemoryImage κ} {fp : ℕ} {s : Prover.Exec.St} {A : FSt}
@@ -200,7 +198,7 @@ theorem FVal.addS (h : FVal img fp A) {q o : ℕ}
   · exact h
 
 theorem FVal.reset (h : FVal img fp A) : FVal img fp A.reset :=
-  ⟨stHolds_init h.st.1, h.nz, h.hs, h.cp, h.one⟩
+  ⟨Exec.stHolds_init h.st.1, h.nz, h.hs, h.cp, h.one⟩
 
 theorem FWr.reset (h : FWr s A) : FWr s A.reset := ⟨h.w, h.hq⟩
 
@@ -224,14 +222,14 @@ theorem envHolds_inter_right {fp : K} {a b : Exec.Trie Exec.Sym} (h : Exec.EnvHo
 
 theorem FHolds.meet_left (h : FHolds img s A) : FHolds img s (A.meet B) := by
   obtain ⟨hv, hw⟩ := h
-  refine ⟨⟨stHolds_init (envHolds_inter_left hv.st.1), fun o ho ↦ hv.nz o (Bits.has_inter ho).1,
+  refine ⟨⟨Exec.stHolds_init (envHolds_inter_left hv.st.1), fun o ho ↦ hv.nz o (Bits.has_inter ho).1,
     fun q o hl ho ↦ hv.hs q o hl (get_inter_unit ho).1, fun t c ho ↦ hv.cp t c (get_inter_nat ho).1,
     fun c x ho ↦ hv.one c x (get_inter_nat ho).1⟩,
     ⟨fun o ho ↦ hw.w o (Bits.has_inter ho).1, fun q o hl ho ↦ hw.hq q o hl (get_inter_unit ho).1⟩⟩
 
 theorem FHolds.meet_right (h : FHolds img s B) : FHolds img s (A.meet B) := by
   obtain ⟨hv, hw⟩ := h
-  refine ⟨⟨stHolds_init (envHolds_inter_right hv.st.1), fun o ho ↦ hv.nz o (Bits.has_inter ho).2,
+  refine ⟨⟨Exec.stHolds_init (envHolds_inter_right hv.st.1), fun o ho ↦ hv.nz o (Bits.has_inter ho).2,
     fun q o hl ho ↦ hv.hs q o hl (get_inter_unit ho).2, fun t c ho ↦ hv.cp t c (get_inter_nat ho).2,
     fun c x ho ↦ hv.one c x (get_inter_nat ho).2⟩,
     ⟨fun o ho ↦ hw.w o (Bits.has_inter ho).2, fun q o hl ho ↦ hw.hq q o hl (get_inter_unit ho).2⟩⟩
@@ -249,7 +247,7 @@ theorem FHolds.sub (h : FHolds img s A) (hs : B.sub A = true) : FHolds img s B.r
   obtain ⟨hv, hw⟩ := h
   simp only [FSt.sub, Bool.and_eq_true] at hs
   obtain ⟨⟨⟨⟨⟨⟨he, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hs
-  refine ⟨⟨stHolds_init (Exec.EnvHolds.sub he hv.st.1), fun o ho ↦ hv.nz o (Bits.has_of_sub h2 ho),
+  refine ⟨⟨Exec.stHolds_init (Exec.EnvHolds.sub he hv.st.1), fun o ho ↦ hv.nz o (Bits.has_of_sub h2 ho),
     fun q o hl ho ↦ hv.hs q o hl (get_of_sub_unit h4 ho), fun t c ho ↦ hv.cp t c (get_of_sub_nat h5 ho),
     fun c x ho ↦ hv.one c x (get_of_sub_nat h6 ho)⟩,
     ⟨fun o ho ↦ hw.w o (Bits.has_of_sub h1 ho), fun q o hl ho ↦ hw.hq q o hl (get_of_sub_unit h3 ho)⟩⟩

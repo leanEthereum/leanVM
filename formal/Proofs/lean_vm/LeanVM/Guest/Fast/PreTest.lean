@@ -1,25 +1,24 @@
 module
 
 public import LeanVM.Guest.Fast.PreTable
-public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Guest.Fast.LogG
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Fast.LogG
+public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
+public import LeanVM.Guest.Fast.GLanes
+public import LeanVM.Guest.Located.ReplayFast
+import LeanVM.Guest.Fast.GLanesCheck
 
 /-!
 # The precondition's test, from the table
 
 `Located.preTestWith discreteLog rd j fp` decides function `j`'s precondition at the frame `fp`
 (the replayed frame map's test, `Located/ReplayFast.lean`) from what a caller knows of `j`
-(`glob.sig j`). `preTestAt D T Pw rd j fp` decides it from a table `T` of the functions'
+(`glob.sig j`). The checks below decide it from `j`'s entry of a table of the functions'
 preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D`
 (`discreteLogWith D`) and the powers `gen^(2^j)`, `j < 34`, of the exponent tables (`Pw`:
-`genPows`, `34` squarings), all built once by the caller: one entry by its own function
-(`fnPreTest`), each list of checks through a function of one check (`envOne`, `bndOne`, `memOne`)
-by partial application, the logarithm passed as a value to `powBelowAt`, so that it
+`genPows`, `34` squarings), all built once by the caller: each list of checks through a function of one check
+(`envOne`, `bndOne`, `memOne`) by partial application, the logarithm passed as a value to `powBelowAt`, so that it
 compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
-
-**`preTestWith_eq_preTable`**: `preTestWith discreteLog = preTestAt discreteLogTables preTable
-genPows`, the table the kernel wrote out (`Fast/PreTable.lean`); with `preTest_eq_discreteLog`,
-`preTest_eq_preTable`.
 -/
 
 namespace LeanVM.Guest.Fast
@@ -93,28 +92,28 @@ def symValAt (Pw : Array E) (fp : K) : Sym → E
   | .fpg e => ofK (fp * gpowAt Pw e)
 
 /-- The word in cell `o` of the frame `fp` (`wordWith`), the power read off `Pw`. -/
-def wordAt (Pw : Array E) (rd : Reader) (fp : K) (o : ℕ) : E := (rd (fp * gpowAt Pw o)).getD 0
+def wordAt (Pw : Array E) (rd : K → Option E) (fp : K) (o : ℕ) : E := (rd (fp * gpowAt Pw o)).getD 0
 
 /-- The entry environment's check `(o, v)`: cell `o` of the frame holds `v`. -/
-def envOne (Pw : Array E) (rd : Reader) (fp : K) (p : ℕ × Sym) : Bool :=
+def envOne (Pw : Array E) (rd : K → Option E) (fp : K) (p : ℕ × Sym) : Bool :=
   readIs (rd (fp * gpowAt Pw p.1)) (symValAt Pw fp p.2)
 
 /-- The bound `(o, n)`: cell `o` of the frame holds `g^e`, `e < n`. -/
-def bndOne (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (p : ℕ × ℕ) : Bool :=
+def bndOne (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (p : ℕ × ℕ) : Bool :=
   readPowBelow D (rd (fp * gpowAt Pw p.1)) p.2
 
 /-- The memory bound at the address `p`'s cell `c`: it holds `g^e`, `e < n`. -/
-def memAt (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (n c : ℕ) (p : E) : Bool :=
+def memAt (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (n c : ℕ) (p : E) : Bool :=
   decide (IsInK p) && readPowBelow D (rd (p.limb 0 * gpowAt Pw c)) n
 
 /-- The memory bound at cell `c` of the address in the frame's cell `o`. -/
-def memCell (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (o n c : ℕ) : Bool :=
+def memCell (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (o n c : ℕ) : Bool :=
   match rd (fp * gpowAt Pw o) with
   | some p => memAt D Pw rd n c p
   | none => false
 
 /-- The memory bound `(o, c, n)`: the word at cell `c` of the address in cell `o`. -/
-def memOne (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (m : ℕ × ℕ × ℕ) : Bool :=
+def memOne (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (m : ℕ × ℕ × ℕ) : Bool :=
   memCell D Pw rd fp m.1 m.2.2 m.2.1
 
 /-! ## The powers table, built once -/
@@ -134,21 +133,6 @@ def powsFrom (y : K) : ℕ → List E
 `g^o`, `o < 128`, by `128` products (`gpowAt`). -/
 def genPows : Array E :=
   (squaresFrom Protocol.Verifier.gen B1.sizeBits ++ powsFrom 1 smallPowBound).toArray
-
-/-- **A function's precondition at the frame `fp`**, from its entry of the table. -/
-def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (t : Option FnPre) :
-    Bool :=
-  match t with
-  | none => true
-  | some t => t.env.all (envOne Pw rd fp) && t.pre.all (bndOne D Pw rd fp) &&
-      t.mem.all (memOne D Pw rd fp)
-
-/-- **Function `j`'s precondition at the frame `fp`**, from the table `T` of the functions'
-preconditions, the logarithm's baby-step tables `D` and the powers `Pw` (`genPows`) given (but
-for the jump table, `preTest`). -/
-def preTestAt (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E) (rd : Reader)
-    (j : ℕ) (fp : K) : Bool :=
-  decide (2 ≤ j) && decide (j < nFns) && fnPreTest D Pw rd fp (T.getD j none)
 
 /-! ## They are the precondition's test -/
 
@@ -185,12 +169,12 @@ theorem gpowAt_genPows (o : ℕ) : gpowAt genPows o = addressOfIndex o := by
 theorem symValAt_genPows (fp : K) (v : Sym) : symValAt genPows fp v = v.val fp := by
   cases v <;> simp [symValAt, Sym.val, gpowAt_genPows]
 
-theorem envOne_eq (rd : Reader) (fp : K) (p : ℕ × Sym) :
+theorem envOne_eq (rd : K → Option E) (fp : K) (p : ℕ × Sym) :
     envOne genPows rd fp p = decide (rd (fp * addressOfIndex p.1) = some (p.2.val fp)) := by
   rw [envOne, gpowAt_genPows, symValAt_genPows]
   exact readIs_eq _ _
 
-theorem envTest_eq (rd : Reader) (fp : K) (env : List (ℕ × Sym)) :
+theorem envTest_eq (rd : K → Option E) (fp : K) (env : List (ℕ × Sym)) :
     envTest rd fp env = (envChecks env).all (envOne genPows rd fp) := by
   unfold envTest envChecks
   rw [List.all_filterMap]
@@ -251,51 +235,6 @@ theorem powBelow_eq_isPowBelow (w : E) (n : ℕ) :
 theorem powBelow_eq : isPowBelow discreteLog = powBelow discreteLogTables := by
   funext w n
   rw [powBelow_eq_isPowBelow]
-
-theorem bndTestWith_eq_all (rd : Reader) (fp : K) (bnd : List (ℕ × ℕ)) :
-    bndTestWith discreteLog rd fp bnd = bnd.all (bndOne discreteLogTables genPows rd fp) := by
-  unfold bndTestWith bndOne readPowBelow
-  simp only [gpowAt_genPows]
-  rw [powBelow_eq]
-  rfl
-
-theorem memTestWith_eq_all (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) :
-    memTestWith discreteLog rd fp mem = mem.all (memOne discreteLogTables genPows rd fp) := by
-  unfold memTestWith memOne memCell memAt readPowBelow
-  simp only [gpowAt_genPows]
-  rw [powBelow_eq]
-  rfl
-
-/-- **The test of an entry `fnPreOf s` is the three tests of `s`.** -/
-theorem fnPreTest_fnPreOf (rd : Reader) (fp : K) (s : Sig) :
-    fnPreTest discreteLogTables genPows rd fp (fnPreOf s) =
-      (envTest rd fp s.env && bndTestWith discreteLog rd fp s.pre &&
-        memTestWith discreteLog rd fp s.mem) := by
-  rw [envTest_eq, bndTestWith_eq_all, memTestWith_eq_all]
-  unfold fnPreOf
-  cases h : (envChecks s.env).isEmpty && s.pre.isEmpty && s.mem.isEmpty
-  · rfl
-  · simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    simp [fnPreTest, h1, h2, h3]
-
-/-- **From the table, the test is `preTestWith discreteLog`.** -/
-theorem preTestWith_eq_preTable :
-    preTestWith discreteLog = preTestAt discreteLogTables preTable genPows := by
-  funext rd j fp
-  unfold preTestWith preTestAt
-  have hg : glob.good j = (decide (2 ≤ j) && decide (j < nFns)) := by
-    show (Nat.ble 2 j && Nat.blt j nFns) = _
-    exact Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq, Nat.blt_eq])
-  rw [hg]
-  by_cases hj : 2 ≤ j ∧ j < nFns
-  · rw [preTable_getD hj.2, fnPreTest_fnPreOf]
-    simp [hj.1, hj.2, Bool.and_assoc]
-  · rcases not_and_or.mp hj with h | h <;> simp [h]
-
-/-- **The precondition's test is `preTestAt discreteLogTables preTable genPows`.** -/
-theorem preTest_eq_preTable : preTest = preTestAt discreteLogTables preTable genPows :=
-  preTest_eq_discreteLog.trans preTestWith_eq_preTable
 
 end
 

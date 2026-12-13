@@ -1,5 +1,4 @@
-# The deployed Rust verifier (leanVM `crates/verifier`) on a proof's structured files or its wire
-# encoding (`crates/verifier/src/wire.rs`, `Proof::from_bytes`). The crate is this repository's.
+# The deployed Rust verifier (leanVM `crates/verifier`) on a proof's files. The crate is this repository's.
 [package]
 name = "leanvm-rust-verify"
 version = "0.0.0"

@@ -1,5 +1,5 @@
 //! `leanvm-export-rust <leanVM checkout> fixtures|traces <output dir> [--corpus]`: small guest programs proved by
-//! leanVM's Rust prover, each proof written in the formats the verifiers read (`scripts/export-rust.sh`, which
+//! leanVM's Rust prover, each proof written to the files the verifiers read (`scripts/export-rust.sh`, which
 //! documents them and runs it).
 
 // The chain program and the suite's header readers, from the tests that define them.
@@ -12,12 +12,12 @@ mod py_source;
 use fixture::chain;
 use isa::Program;
 use lean_vm_core::cpu::{execute, prove, public_input_bytes, to_scalar, verify};
-use primitives::field::F128;
+use primitives::field::F192;
 use std::path::Path;
 use zkdsl_compiler::{compile, parse};
 
 /// A program, its witness streams and its public input.
-type Case = (Program, Vec<(String, Vec<Vec<F128>>)>, [F128; 2]);
+type Case = (Program, Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
 
 // A program of crates/zkdsl_compiler/tests/programs with its `# public_input:` and `# witness`
 // annotations; `None` for a program without a declared public input.
@@ -121,12 +121,7 @@ fn main() {
             Err(e) => panic!("prove: {e:?}"),
         };
         let seconds = start.elapsed().as_secs_f64();
-        verify(&program, &public_input, &proof).expect("honest proof verifies");
-        let wire = proof.to_bytes();
-        assert!(
-            verifier::Proof::from_bytes(&wire) == Some(proof.clone()),
-            "the wire round trip"
-        );
+        let read = verify(&program, &public_input, &proof).expect("honest proof verifies").read;
         let table: Vec<u8> = program
             .stacked_bytecode()
             .iter()
@@ -135,44 +130,22 @@ fn main() {
         std::fs::write(directory.join("bytecode.bin"), &table).expect("write bytecode");
         std::fs::write(directory.join("public_input.bin"), public_input_bytes(&public_input))
             .expect("write public input");
-        // The stream as 16-byte little-endian elements, two limbs each.
-        let stream: Vec<u8> = proof
-            .stream
-            .iter()
-            .flat_map(|scalar| [scalar.c0, scalar.c1])
-            .flat_map(u64::to_le_bytes)
-            .collect();
-        let u32_bytes = |n: usize| u32::try_from(n).expect("a count fits in u32").to_le_bytes();
-        let mut phases = Vec::new();
-        phases.extend(u32_bytes(proof.merkle_openings.len()));
-        for phase in &proof.merkle_openings {
-            phases.extend(u32_bytes(phase.len()));
-            for path in phase {
-                phases.extend(path.leaf_index.to_le_bytes());
-                phases.extend(u32_bytes(path.leaf.len()));
-                phases.extend(path.leaf.iter().flat_map(|word| word.to_bytes()));
-                phases.extend(u32_bytes(path.siblings.len()));
-                phases.extend(path.siblings.iter().flatten());
-            }
-        }
-        std::fs::write(directory.join("stream.bin"), stream).expect("write scalar stream");
-        std::fs::write(directory.join("merkle_phases.bin"), phases).expect("write Merkle phases");
-        std::fs::write(directory.join("proof.wire"), &wire).expect("write the wire proof");
+        std::fs::write(directory.join("proof.bin"), &proof).expect("write the proof");
         let Some(exec) = exec else {
             println!(
-                "{name}: {} instructions, {} cycles, {} scalars, {} phases, {} openings, {} wire bytes",
+                "{name}: {} instructions, {} cycles, {} scalars, {} openings of {} paths, {} proof bytes",
                 program.prog.len(),
                 stats.cycles,
-                proof.stream.len(),
-                proof.merkle_openings.len(),
-                proof.merkle_openings.iter().map(Vec::len).sum::<usize>(),
-                wire.len(),
+                read.scalars.len(),
+                read.openings.len(),
+                read.openings.iter().map(Vec::len).sum::<usize>(),
+                proof.len(),
             );
             continue;
         };
         let memory: Vec<u8> = (0..exec.mem.len())
             .map(|i| exec.mem.word(i))
-            .flat_map(|w| [w.c0, w.c1])
+            .flat_map(|w| [w.c0, w.c1, w.c2])
             .flat_map(u64::to_le_bytes)
             .collect();
         std::fs::write(directory.join("memory.bin"), memory).expect("write memory");

@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.RouteWin
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.Bridge.AlignRun
-public import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # Reached `match`es in a branch
@@ -45,11 +46,6 @@ theorem stmtsOf_cases {w : Stmt} : ∀ {l : List Stmt}, w ∈ stmtsOf l → w �
       · exact Or.inl (List.mem_cons_of_mem _ h)
       · exact Or.inr ⟨v, List.mem_cons_of_mem _ hv, h⟩
 
-theorem noRetList_append : ∀ (a b : List Stmt),
-    Core.Stmt.noRetList (a ++ b) = (Core.Stmt.noRetList a && Core.Stmt.noRetList b)
-  | [], b => by simp [Core.Stmt.noRetList]
-  | s :: a, b => by simp only [List.cons_append, Core.Stmt.noRetList, noRetList_append a b, Bool.and_assoc]
-
 theorem noMatch_mem {l : List Stmt} (h : noMatch l = true) {x : V} {arms : List (List Stmt)}
     (hm : Stmt.match_ x arms ∈ l) : False := by
   have := List.all_eq_true.mp h _ hm
@@ -70,19 +66,6 @@ theorem mem_seenF {a : Atom} : ∀ {seen : List Atom} {l : List Stmt}, a ∈ see
       · exact Or.inl h
       · exact Or.inr (List.mem_cons_of_mem _ h)
 
-theorem seq_eq_fall {o k : Out} {es : List Ev} (h : o.seq k = .fall es) :
-    ∃ e1 e2, o = .fall e1 ∧ k = .fall e2 ∧ es = e1 ++ e2 := by
-  cases o with
-  | fall e1 =>
-    cases k with
-    | fall e2 =>
-      simp only [Out.seq, Out.pre, Out.fall.injEq] at h
-      exact ⟨e1, e2, rfl, rfl, h.symm⟩
-    | ret e2 v => simp [Out.seq, Out.pre] at h
-    | stuck => simp [Out.seq, Out.pre] at h
-  | ret e1 v => simp [Out.seq] at h
-  | stuck => simp [Out.seq] at h
-
 theorem pre_eq_fall {o : Out} {pre es : List Ev} (h : o.pre pre = .fall es) :
     ∃ es', o = .fall es' ∧ es = pre ++ es' := by
   cases o with
@@ -102,7 +85,7 @@ theorem walk_fall_atom {a : Atom} : ∀ {l : List Stmt} {es : List Ev}, walk σ 
   | [], _, _, hm => absurd hm List.not_mem_nil
   | s :: l, es, hw, hm => by
     rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := seq_eq_fall hw
+    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
     rcases List.mem_cons.mp hm with rfl | hm
     · simp only [walk1, Out.fall.injEq] at h1
       subst h1
@@ -220,7 +203,7 @@ theorem selGo_split {j : ℕ} {ps : List V} {B R : List Stmt} {c : V} {z n : Lis
       noRetTop P = true ∧ selBr j B (seenF seen P) z = true ∧ selBr j B (seenF seen P) n = true
   | seen, [], h => by
     simp only [List.nil_append, selGo, selGoK, Bool.and_eq_true] at h
-    exact ⟨rfl, h.1.1, h.1.2⟩
+    exact ⟨rfl, h.1.1, h.1.2.1⟩
   | seen, s :: P, h => by
     cases s with
     | atom b => exact selGo_split hm (seen := b :: seen) (P := P) h
@@ -260,8 +243,8 @@ theorem selGo_deep {j : ℕ} {ps : List V} {B : List Stmt} : ∀ {seen : List At
           · exact selBr_sub h.1.1 w hw _ hs x arms rfl
           · exact selBr_sub h.1.1 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
         · rcases stmtsOf_cases hw with hw | ⟨v', hv', hw⟩
-          · exact selBr_sub h.1.2 w hw _ hs x arms rfl
-          · exact selBr_sub h.1.2 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
+          · exact selBr_sub h.1.2.1 w hw _ hs x arms rfl
+          · exact selBr_sub h.1.2.1 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
       | _ => simp [stmtsSub] at hw
     · rcases selGo_cons h with ⟨seen', h'⟩ | h'
       · exact selGo_deep h' u hu w hw x arms hs
@@ -345,7 +328,7 @@ theorem seen_on_path {σ : Val} {P Q M : List Stmt} {X Y Z : List Ev} {c0 : V} {
     (hP : walk σ P = .fall X) (hY : walk σ (Q ++ M) = .fall Y) (ha : a ∈ seenF (seenF [] P) Q) :
     Ev.atom a ∈ X ++ ([Ev.inK c0] ++ Y ++ Z) := by
   rw [Bridge.walk_append σ] at hY
-  obtain ⟨YQ, YM, hQ, -, rfl⟩ := seq_eq_fall hY
+  obtain ⟨YQ, YM, hQ, -, rfl⟩ := Out.seq_eq_fall hY
   rcases mem_seenF ha with ha | ha
   · rcases mem_seenF ha with ha | ha
     · exact absurd ha List.not_mem_nil
@@ -400,7 +383,7 @@ theorem sel_nested {σ : Val} {j : ℕ} {ps : List V} {B P R z n Q S : List Stmt
     have h' : Core.Stmt.noRetList (subBlock (.ite c0 z n) c) = true := by
       rw [hbz]; split
       exacts [hnI.1, hnI.2]
-    rw [hbr, noRetList_append, Bool.and_eq_true] at h'
+    rw [hbr, Core.noRetList_append, Bool.and_eq_true] at h'
     exact h'.2
   rw [Bridge.walk_append σ] at hw1
   rcases seq_eq_ret hw1 with ⟨W, Z', hW, hR', rfl⟩ | hW
@@ -417,7 +400,7 @@ theorem sel_nested {σ : Val} {j : ℕ} {ps : List V} {B P R z n Q S : List Stmt
   -- the atom once in `B`, walked from the `match`
   have hbW : Ev.atom b ∈ W := by
     rw [walk] at hW
-    obtain ⟨W0, W1, -, hS, rfl⟩ := seq_eq_fall hW
+    obtain ⟨W0, W1, -, hS, rfl⟩ := Out.seq_eq_fall hW
     exact List.mem_append_right _ (walk_fall_atom hS hbS)
   have hbXY : Ev.atom b ∈ X ∨ Ev.atom b ∈ Y := by
     have : Ev.atom b ∈ X ++ ([Ev.inK c0] ++ Y) := hEq ▸ List.mem_append_right _ hbW

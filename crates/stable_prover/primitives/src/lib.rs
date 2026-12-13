@@ -8,9 +8,6 @@ pub mod hash;
 pub mod multilinear;
 pub mod transcript;
 
-#[cfg(any(test, feature = "test-util"))]
-pub mod test_rng;
-
 /// `log2` of a power of two (panics otherwise).
 pub fn log2_strict_usize(n: usize) -> usize {
     assert!(n.is_power_of_two(), "not a power of two: {n}");
@@ -37,8 +34,8 @@ unsafe impl Plain for u128 {}
 unsafe impl<T: Plain, const N: usize> Plain for [T; N] {}
 // SAFETY: `repr(transparent)` over `u64`.
 unsafe impl Plain for field::F64 {}
-// SAFETY: `repr(C)` over two `u64`.
-unsafe impl Plain for field::F128 {}
+// SAFETY: `repr(C)` over three `u64`.
+unsafe impl Plain for field::F192 {}
 /// The same bytes as a slice of another plain type.
 ///
 /// # Panics

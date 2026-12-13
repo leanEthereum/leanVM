@@ -67,7 +67,7 @@ absolute positions rebuild on an edit that moves later functions, which only rel
 
 **Packs.** A function's generated data sits under `Guest/Pack/`, keyed by its stable name
 (`Data/Names.lean`: its name, a loop's `{caller}_loop{k}`), never by index: in the hash pack
-`Pack/P{k}/` with `k = packOf 64 key` (this module, FNV-1a of the key, so an added or removed
+`Pack/P{k}/` with `k = packOf packCount key` (this module, FNV-1a of the key, so an added or removed
 function moves no other one), or, when it is too large for one module, in `Pack/<key>/`. Each
 function's definitions live in its namespace `LeanVM.Guest.Fn.«key»`. A pack holds the core IR
 (`Core.lean`, a long function's `Core{n}.lean`), the function's code, certificate, completeness and
@@ -104,6 +104,10 @@ def packHash (s : String) : Nat :=
 
 /-- The pack, of `K`, of the function of stable name `key`. -/
 def packOf (K : Nat) (key : String) : Nat := packHash key % K
+
+/-- **The number of packs** of the per-function families (`Pack/P{k}`, and the families that follow them): fewer
+packs share more of their modules' fixed cost of starting, more keep an edit of one function to smaller modules. -/
+def packCount : Nat := 16
 
 end
 end LeanVM.Guest

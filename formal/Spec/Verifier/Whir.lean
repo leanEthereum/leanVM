@@ -5,22 +5,24 @@ public import Spec.Verifier.Bus
 /-!
 # The WHIR opening
 
-The opening of [CWYZ26]'s affine folds (Annex B, `fig:protocol`): a level's rounds fold its
-lanes by the affine combiner `G + (α + β·X)·F`, the claim carried by four scalars a round and the
-weight folded by the same `α`, so the `α`s are the weight's point. A non-final level then commits
-the folded lane's low part, sends its high part, and glues its out-of-domain claim and its queries,
-each opened row folded as the lanes were and corrected by the high part. The final level sends the
-whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
+The WHIR opening of Annex B (`fig:protocol`), with plain multilinear folds: each of a level's fold
+rounds is a degree-two sumcheck round over the weight times the oracle, its challenge `α` folding
+the next lane variable of both, lanes `2m` and `2m + 1` becoming `(1 + α)·v_2m + α·v_(2m+1)`, so
+the `α`s are the weight's point. A non-final level then commits the whole folded polynomial, and
+glues its out-of-domain claim and its queries, each opened row folded as the lanes were. The final
+level sends the folded polynomial, checks the queries against it, and closes with a sumcheck over
+it.
 
-**Commitments.** A root is read as two scalars and opened a level later. The language's
-`commit height width` fixes the matrix shape when the root is read, so the shape is computed from
-the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
+**Commitments.** A root is read and opened a level later. The language's
+`commit height width row` fixes the matrix shape when the root is read, so the shape is computed
+from the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
-  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables;
+  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables, the proof
+  carrying each leaf's last `lanes` words, the committed lanes, the others zero;
 * the root read at level `i` (commitment `i + 1`) is opened at level `i + 1`:
-  `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `2 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
+  `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `3 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
   level `i`'s folds.
 
 Level `i` therefore opens commitment `i` (`VerifierProgram.queryOpenings i`). The rows come back as
@@ -28,12 +30,9 @@ raw words; the level-0 reversal and the regrouping of deeper rows into `E` (`ext
 program's.
 
 Every glued claim is evaluated at the terminal point from its `foldStart` on, the `α`s from there
-and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes; the deployed
-verifier checks that length, which always holds, and it is not checked here. An empty ladder, which
-`ladder` never returns, fails (`VerifierProgram.fail`). `novelBasis` has a basis element for every
-coefficient: on the final level `2^μ + ℓ` coefficients against `2^(μ+1)` elements, which holds as
-the ladder leaves the final level `μ ≥ 2` variables and folds at most `4`; the deployed verifier
-asserts it, and here a missing element would leave its coefficient out.
+and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes. An empty
+ladder, which `ladder` never returns, fails (`VerifierProgram.fail`). `novelBasis` has a basis
+element for every coefficient: on the final level `2^μ` coefficients against `2^(μ+1)` elements.
 -/
 
 @[expose] public section
@@ -44,32 +43,33 @@ open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
-/-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
-bits, low bits first, from the 128-bit integer of its two limbs. -/
-def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (List ℕ)
+/-- The loop of `sampleQueries`: each sample yields up to `192 / depth` positions of `depth`
+bits, low bits first, from the 192-bit integer of its three limbs. -/
+def sampleQueriesAux (depth : Nat) : Nat → Nat → VerifierProgram (List Nat)
   | 0, _ => return []
   | fuel + 1, remaining =>
     if remaining = 0 then return []
     else do
       let bits := eToNat (← VerifierProgram.sampleChallenge)
-      let n := min (128 / depth) remaining
+      let n := min (192 / depth) remaining
       let chunk := (List.range n).map fun c ↦ (bits >>> (c * depth)) % 2 ^ depth
       let rest ← sampleQueriesAux depth fuel (remaining - n)
       return chunk ++ rest
 
 /-- `count` query positions in a block of `2^depth` rows. `count` rounds of fuel suffice: each
-yields `min(128 / depth, remaining) ≥ 1` positions, as `depth ≤ 64`. -/
-def sampleQueries (depth count : ℕ) : VerifierProgram (List ℕ) := sampleQueriesAux depth count count
+yields `min(192 / depth, remaining) ≥ 1` positions, as `depth ≤ 64`. -/
+def sampleQueries (depth count : Nat) : VerifierProgram (List Nat) :=
+  sampleQueriesAux depth count count
 
-/-- A deeper level's leaf words regrouped into the `E` values they encode, two per lane. A
-trailing odd word, which the leaf width rules out, is dropped. -/
+/-- A deeper level's leaf words regrouped into the `E` values they encode, three per lane. Trailing
+words short of a lane, which the leaf width rules out, are dropped. -/
 def extRow : List K → List E
-  | c0 :: c1 :: rest => E.ofLimbs c0 c1 :: extRow rest
+  | c0 :: c1 :: c2 :: rest => E.ofLimbs c0 c1 c2 :: extRow rest
   | _ => []
 
 /-- The loop of `subspaceRoots`: square-and-shift the layer by the last root, then pop the next
 root. -/
-def subspaceRootsAux : ℕ → K → List K → List K
+def subspaceRootsAux : Nat → K → List K → List K
   | 0, _, _ => []
   | n + 1, last, layer =>
     match layer.map fun value ↦ value * value + last * value with
@@ -78,7 +78,7 @@ def subspaceRootsAux : ℕ → K → List K → List K
 
 /-- `1`, then the `logN` subspace polynomials' normalizers, the subspaces spanned by powers of
 `x`, so in `K`. -/
-def subspaceRoots (logN : ℕ) : List K :=
+def subspaceRoots (logN : Nat) : List K :=
   1 :: subspaceRootsAux logN 1 ((List.range logN).map fun i ↦ K.ofBits (2 ^ (i + 1)))
 
 /-- The loop of `subspaceAt`: `What_i(x)` from `W_i(x)`, then `W_(i+1) = W_i^2 + W_i(β_i)·W_i`. -/
@@ -89,40 +89,33 @@ def subspaceAtAux : List (K × K) → K → List K
 
 /-- The normalized subspace polynomials `What_i(x) = W_i(x) / W_i(β_i)` for `i ≤ mu` (`⁻¹` maps
 zero to zero). -/
-def subspaceAt (mu : ℕ) (x : K) : List K :=
+def subspaceAt (mu : Nat) (x : K) : List K :=
   subspaceAtAux ((subspaceRoots mu).map fun root ↦ (root, root⁻¹)) x
 
 /-- `X_c(x) = Π_{c_i = 1} What_i(x)` for every `c < count`, doubling the basis by each `What_i`
 until it has `count` elements (Annex D's novel basis). -/
-def novelBasis (what : List K) (count : ℕ) : List K :=
+def novelBasis (what : List K) (count : Nat) : List K :=
   (what.foldl (fun basis value ↦
     if count ≤ basis.length then basis else basis ++ basis.map (· * value)) [1]).take count
 
 def novelEval (coefficients : List E) (what : List K) : E :=
   sumE (List.zipWith (fun p b ↦ p * ofK b) coefficients (novelBasis what coefficients.length))
 
-/-- The challenges of one fold round that act on the oracle, `P = G + (α + β·X)·F`. -/
-structure FoldRound where
-  /-- `α`, the combiner's constant term. -/
-  alpha : E
-  /-- `β`, the combiner's coefficient of `X`. -/
-  beta : E
-
-def foldLanes (x : K) (round : FoldRound) : List E → List E
-  | f :: g :: rest => (g + (round.alpha + round.beta * ofK x) * f) ::
-    foldLanes x round rest
+/-- One fold round on lane values: lanes `2m` and `2m + 1` become `(1 + α)·v_2m + α·v_(2m+1)`. -/
+def foldLanes (alpha : E) : List E → List E
+  | v0 :: v1 :: rest => (v0 + alpha * (v0 + v1)) :: foldLanes alpha rest
   | _ => []
 
-/-- An opened row, its lanes in `eqKernel` order, folded at its domain point `x` round by round
-as the prover folds the lanes (the pairing of [CWYZ26], Theorem 5.2). One value is left when there
-is one round per lane variable, which the level's shape always gives; `0` otherwise. -/
-def foldRow (values : List E) (x : K) (rounds : List FoldRound) : E :=
-  (rounds.foldl (fun values round ↦ foldLanes x round values) values).headD 0
+/-- An opened row, its lanes in `eqKernel` order, folded round by round as the prover folds the
+lanes. One value is left when there is one round per lane variable, which the level's shape always
+gives; `0` otherwise. -/
+def foldRow (values : List E) (alphas : List E) : E :=
+  (alphas.foldl (fun values alpha ↦ foldLanes alpha values) values).headD 0
 
 /-- The level's batched query claims as one weight at `point`,
 `Σ_q w_q Π_k (1 + p_k (1 + What_k(x_q)))`, the novel-basis column weight of Annex D, Lemma
 `lem:colweight`. -/
-def inducedWeight (messageLog : ℕ) (queries : List ℕ) (queryWeights point : List E) : E :=
+def inducedWeight (messageLog : Nat) (queries : List Nat) (queryWeights point : List E) : E :=
   (List.zip queryWeights queries).foldl (fun total (weight, query) ↦
     let what := subspaceAt messageLog (K.ofBits query)
     total + (List.zip point what).foldl
@@ -133,7 +126,7 @@ structure GluedClaim where
   /-- The power of the level's `λ` it was glued with. -/
   scalar : E
   /-- How many fold rounds preceded the level. -/
-  foldStart : ℕ
+  foldStart : Nat
   /-- Its weight at the terminal point, restricted to the level's message coordinates. -/
   weightAt : List E → E
 
@@ -147,48 +140,28 @@ structure WhirState where
   alphas : List E
   glued : List GluedClaim
 
-/-- One fold round: the four scalars `u0, w, c0, c1`
-(`⟨W₀, G⟩, ⟨W₀ + W₁, F⟩, ⟨W₀, XF⟩, ⟨W₁, XF⟩`); a grind and `α, β`; the claim folded at `α`,
-`u0 + α (u0 + claim) + α² w + β c0 + α β (c0 + c1)`. -/
-def foldRound (s : WhirState) : VerifierProgram (WhirState × FoldRound) := do
-  let u0 ← VerifierProgram.readScalar
-  let w ← VerifierProgram.readScalar
-  let c0 ← VerifierProgram.readScalar
-  let c1 ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork Whir.foldGrindingBits
-  let alpha ← VerifierProgram.sampleChallenge
-  let beta ← VerifierProgram.sampleChallenge
-  let claim := u0 + alpha * (u0 + s.claim) + alpha * alpha * w + beta * c0 +
-    alpha * beta * (c0 + c1)
-  return ({ s with claim := claim, alphas := s.alphas ++ [alpha] }, ⟨alpha, beta⟩)
-
-def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRound)
-  | 0, s => return (s, [])
-  | n + 1, s => do
-    let (s, round) ← foldRound s
-    let (s, rounds) ← foldRounds n s
-    return (s, round :: rounds)
-
-/-- The shape `(height, width)` of the commitment a level opens: `2^height = 2^(μ + rate)` leaves
-of `width` words, `μ` the variables left after the level's folds. -/
-def levelShape (messageLogBefore : ℕ) (level : Whir.Level) (width : ℕ) : ℕ × ℕ :=
-  (messageLogBefore - level.fold + level.logInvRate, width)
+/-- The height of the commitment a level opens: `2^(μ + rate)` leaves, `μ` the variables left
+after the level's folds. -/
+def levelHeight (messageLogBefore : Nat) (level : Whir.Level) : Nat :=
+  messageLogBefore - level.fold + level.logInvRate
 
 /-- Glue a non-final level's claims into the running claim: the out-of-domain claim with `λ`,
 its weight `eq(point, ·)`, then the query batch with `λ²`, its weight the induced one. -/
-def glueLevel (s : WhirState) (lam : E) (mu : ℕ) (oodPoint : List E) (oodValue : E)
-    (queries : List ℕ) (queryWeights : List E) (batched : E) : WhirState :=
+def glueLevel (s : WhirState) (lam : E) (mu : Nat) (oodPoint : List E) (oodValue : E)
+    (queries : List Nat) (queryWeights : List E) (batched : E) : WhirState :=
   { s with claim := s.claim + lam * oodValue + lam * lam * batched,
            glued := s.glued ++ [⟨lam, s.alphas.length, fun x ↦ eqEval oodPoint x⟩,
              ⟨lam * lam, s.alphas.length, inducedWeight mu queries queryWeights⟩] }
 
 /-- One level of `verifyWhir` and every level after it. `index` is the level's index, which is
-also the index of the commitment it opens; `laneFolds` is level 0's fold. -/
-def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
-    ℕ → List Whir.Level → WhirState → VerifierProgram Unit
+also the index of the commitment it opens; `laneFolds` is level 0's fold. A level's fold rounds are
+a plain-mode sumcheck of degree two, one round per folded variable, their challenges the `α`s. -/
+def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
+    Nat → List Whir.Level → WhirState → VerifierProgram Unit
   | _, [], _ => VerifierProgram.fail
   | index, level :: rest, s => do
-    let (s, rounds) ← foldRounds level.fold s
+    let (alphas, claim) ← sumcheck s.claim 3 (List.replicate level.fold none)
+    let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
     -- The opened rows' lanes in `eqKernel` order: level 0's leaf image reversed, a deeper
@@ -198,26 +171,22 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     match rest with
     | [] => do
       -- The final level.
-      let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
+      let folded ← VerifierProgram.readScalars (2 ^ mu)
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-        foldRow (lanesOf row) (K.ofBits query) rounds =
-          novelEval folded (subspaceAt mu (K.ofBits query)))
+        foldRow (lanesOf row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
       let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
       let point := s.alphas ++ tail
       let weight := s.glued.foldl
         (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart))
         (evaluateBasis (point.drop laneFolds ++ point.take laneFolds))
-      VerifierProgram.require (weight * multilinearEval (folded.take (2 ^ mu)) tail = claim)
+      VerifierProgram.require (weight * multilinearEval folded tail = claim)
     | next :: _ => do
-      -- A non-final level.
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      VerifierProgram.readCommitment height width
-      let high ← VerifierProgram.readScalars level.fold
-      -- Its out-of-domain point, read as `readOod` reads the stack's.
-      VerifierProgram.grindProofOfWork Whir.oodGrindingBits
+      -- A non-final level: the next commitment, its out-of-domain sample, then the queries and
+      -- `λ`, one message under one grind.
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -225,47 +194,32 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
-      -- Each row folds to the folded lane at its point; less the high part,
-      -- `What_μ(x) Σ_j p_(2^μ + j) X_j(x)`, it is the low part's value there.
-      let batched := sumE (List.zipWith (fun (query, row) queryWeight ↦
-        let what := subspaceAt mu (K.ofBits query)
-        queryWeight * (foldRow (lanesOf row) (K.ofBits query) rounds +
-          novelEval high what * ofK (what.getD mu 0))) (List.zip queries words) queryWeights)
+      -- Each row folds to the folded polynomial's value at its point.
+      let batched := sumE (List.zipWith (fun row queryWeight ↦
+        queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevels logN laneFolds evaluateBasis (index + 1) rest s
 
 /-- The WHIR opening of a `logN`-variable stack at rate exponent `logInvRate` against `target`,
 the root being commitment `0`; `evaluateBasis` is the claims' weight, read at the terminal point
 rotated left by level 0's fold. -/
-def verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → E) : VerifierProgram
+def verifyWhir (logN logInvRate : Nat) (target : E) (evaluateBasis : List E → E) : VerifierProgram
     Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
-opens it at. -/
-def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
+opens it at, of which the proof carries `lanes` words a leaf. -/
+def commitStack (logN logInvRate lanes : Nat) : VerifierProgram Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
-    let (height, width) := levelShape logN level (2 ^ level.fold)
-    VerifierProgram.readCommitment height width
-
-/-- The stack commitment's out-of-domain sample, read right after its root, outside the PCS: a
-grind, a point `z` of the stack's variables, then the stack's multilinear at `z`; its claim
-`eq(z, ·)` is the last of the stacked opening's. A later level reads its point the same way, inline
-in `whirLevels`. -/
-def readOod (stackLog : ℕ) : VerifierProgram StackClaim := do
-  VerifierProgram.grindProofOfWork Whir.oodGrindingBits
-  let z ← VerifierProgram.sampleChallenges stackLog
-  let value ← VerifierProgram.readScalar
-  return (fun x ↦ eqEval z x, value)
+    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold) lanes
 
 /-- The stacked opening: at most `maxStackedClaims` claims, batched with the powers of one
-challenge into one WHIR opening. The challenge takes no grind of its own: it is drawn right after
-the ring switch's map, one verifier message under that grind. -/
-def verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim) : VerifierProgram
+challenge into one WHIR opening. -/
+def verifyStackedOpening (stackLog logInvRate : Nat) (claims : List StackClaim) : VerifierProgram
     Unit := do
   VerifierProgram.require (claims.length ≤ maxStackedClaims)
   let scales := powers (← VerifierProgram.sampleChallenge) claims.length

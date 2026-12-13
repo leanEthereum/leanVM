@@ -10,13 +10,7 @@ module
 
 public import Security.LeanVm
 public import LeanVM.Protocol.Errors
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Extraction.Defs
-import Spec.Fast.Keccak
-import Spec.Fast.QuadExt
-import Spec.Fast.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation
 public import LeanVM.Protocol.WithHash
 
@@ -24,7 +18,8 @@ public import LeanVM.Protocol.WithHash
 # The two-oracle random-oracle model, a step of the proofs
 
 The statements are in the random-permutation model (`Security/LeanVm.lean`: `KnowledgeSoundness`,
-`Completeness`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
+`Completeness`; proved in their VCVio forms, `LeanVM/Protocol/ExperimentVcv.lean`). Their proofs
+(`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
 in which Keccak-256 is a lazily sampled random function from byte strings to digests and
 Keccak-f[1600] an independent lazily sampled random function from states to states (the calls
 `HashSpec` of `Security/LeanVm.lean`, answered by `HashSpec.randomOracle`): `common`'s
@@ -118,7 +113,7 @@ def CompletenessRom : Prop :=
     ValidExecution prog input t →
     t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
     Pr{let z ← experiment
-        ((fun proof ↦ ((prog, input), proof.getD ⟨[], []⟩)) <$> prover prog input t ρ fuel)}[
+        ((fun proof ↦ ((prog, input), proof.getD [])) <$> prover prog input t ρ fuel)}[
       z.rejected] ≤ completenessError fuel
 
 end

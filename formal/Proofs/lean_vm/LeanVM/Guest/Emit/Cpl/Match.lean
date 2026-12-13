@@ -9,6 +9,11 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Ite
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Table jumps
@@ -242,7 +247,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
         omega
       · have hr' := (at_reg pqA).mp hr'
         subst hr'
-        have hJ := jumpsTo_go (pc := X.entry + sA.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hjn hfpc
+        have hJ := jumpsTo_go (pc := X.entry + sA.pc) (by rw [ofK_one]; exact one_ne_zero) (Value.ofK_isInK 1) hone hjn hfpc
         have rJ := run_jump S.code (Sfx.of_grows hWJ.gr S.sfx) hJ
         refine ⟨_, _, hr.trans rJ, fun op ↦ ?_, Or.inr ⟨he, rfl⟩⟩
         have := hb1 op; have := hJE op; have := mR.cnt op
@@ -392,7 +397,7 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
         rw [hyc, hye] at hy
         obtain ⟨e2, ef⟩ := inF_spec hen2
         have hen' : L.read (addressOfIndex fp * addressOfIndex en2) = some (ofK (addressOfIndex pc)) := by
-          rw [rd_add', hen e2 (by rw [← S.fs]; exact ef), hwe]
+          rw [rd_add, hen e2 (by rw [← S.fs]; exact ef), hwe]
         have hslot : L.read ((ofK (addressOfIndex e)).limb 0 * addressOfIndex (X.tblBase + nf)) =
             some (ofK (addressOfIndex pc)) := by
           rw [limb_ofK0, gmul, show e + (X.tblBase + nf) = ch.2.2.2.2 + e by rw [hbase]; omega]
@@ -400,9 +405,9 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
         have gJ : Grows sJ fin := hWJ.gr
         have gS : Grows sS fin := (grows_put _ _).trans gJ
         have sAS : Seg X L fp sA sS 0 := seg_put S.code (Sfx.of_grows gS S.sfx) (by intro _ _ _ h; cases h)
-          fun _ ↦ ⟨_, _, hy, inK_ofK _, hen', hslot⟩
+          fun _ ↦ ⟨_, _, hy, Value.ofK_isInK _, hen', hslot⟩
         obtain ⟨rS, -⟩ := sAS hscA
-        have hJ := jumpsTo_go (pc := X.entry + sS.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hen' hfpc
+        have hJ := jumpsTo_go (pc := X.entry + sS.pc) (by rw [ofK_one]; exact one_ne_zero) (Value.ofK_isInK 1) hone hen' hfpc
         have rJ := run_jump S.code (Sfx.of_grows gJ S.sfx) hJ
         refine ⟨_, _, (hr.trans rS).trans rJ, fun op ↦ ?_, Or.inr ⟨he, ?_⟩⟩
         · have := hb1 op; have := hJE op; have := heP op
@@ -545,17 +550,17 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
       simp only [Bool.and_eq_true] at h40
       have hfp := fpOk_sound hsc1 (S.hm M) h40.1.1
       have hone := holds_sound hsc1 h40.1.2
-      rw [imm_one, ← rd_add', ← ofK_one] at hone
-      rw [← rd_add'] at hfp
+      rw [imm_one, ← rd_add, ← ofK_one] at hone
+      rw [← rd_add] at hfp
       have hjn' := statImm_sound S.code.pows hS hjn
-      rw [← rd_add'] at hjn'
+      rw [← rd_add] at hjn'
       refine ⟨hsc1, hone, hjn', hfp, fun k t hxk hjt ↦ ?_⟩
       obtain ⟨hfind, hlt⟩ := tbl_slot M.jt M.tab hjt
       have harmw : armWord σ x.idx (X.tblBase + s.tbl) = ofK (addressOfIndex (X.entry + t)) :=
         tbl_armWord (by rw [← hxv]; exact hxk) hfind hlt
       obtain ⟨e2, ef⟩ := inF_spec hen
       have hen' : L.read (addressOfIndex fp' * addressOfIndex en) = some (ofK (addressOfIndex (X.entry + t))) := by
-        rw [rd_add', ← harmw]
+        rw [rd_add, ← harmw]
         exact M.frame.arm _ (by rw [← S.arms]; exact armOk_spec harm) e2 (by rw [← S.fs]; exact ef)
       rw [hxk] at hx
       have hslot : L.read ((ofK (addressOfIndex k)).limb 0 * addressOfIndex (X.tblBase + s.tbl)) =
@@ -568,9 +573,9 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
         seg_trans0 (adv_put _ _).gr (adv_put _ _).gr
           (seg_put S.code (Sfx.of_grows g3 S.sfx) noJump_set fun _ ↦ hjn') <|
           seg_put S.code (Sfx.of_grows g4 S.sfx) (by intro _ _ _ h; cases h) fun _ ↦
-            ⟨_, _, hx, inK_ofK _, hen', hslot⟩
+            ⟨_, _, hx, Value.ofK_isInK _, hen', hslot⟩
       obtain ⟨r14, -⟩ := s14 hsc1
-      have hJ := jumpsTo_go (pc := X.entry + S4.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hen' hfp
+      have hJ := jumpsTo_go (pc := X.entry + S4.pc) (by rw [ofK_one]; exact one_ne_zero) (Value.ofK_isInK 1) hone hen' hfp
       have rJ := run_jump S.code (Sfx.of_grows gE S.sfx) hJ
       refine ⟨_, (r1.trans r14).trans rJ, fun op ↦ ?_⟩
       have g14 : Grows st1 S4 := (((adv_need _ _ _).trans (adv_need _ _ _)).trans

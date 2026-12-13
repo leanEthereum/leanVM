@@ -8,15 +8,12 @@
 
 module
 
-public import Spec.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Spec.Fast.Keccak
-import Spec.Fast.QuadExt
-import Spec.Fast.FieldWords
 public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Parameters.Field
-import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
+import LeanVM.Semantics.Lemmas
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 /-!
 # Encodings and uniformity for the random-oracle theorem
@@ -175,9 +172,10 @@ theorem duplexInput_eq (sp : Sponge) : duplexInput sp = duplexOf (capOf sp.state
 theorem capOf_duplexInput (sp : Sponge) : capOf (duplexInput sp) = capOf sp.state := by
   rw [duplexInput_eq, capOf_duplexOf]
 
-/-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1`. -/
+/-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1, 4i+2`. -/
 def slotE (t : KeccakState) (i : ℕ) : E :=
   E.ofLimbs (K.ofLane (Keccak.lane t (4 * i))) (K.ofLane (Keccak.lane t (4 * i + 1)))
+    (K.ofLane (Keccak.lane t (4 * i + 2)))
 
 /-- The tag in slot `i` of a permutation input: lane `4i + 3`. -/
 def slotTag (t : KeccakState) (i : ℕ) : UInt64 := Keccak.lane t (4 * i + 3)
@@ -189,9 +187,9 @@ def parsePending (t : KeccakState) : List (E × ℕ) :=
 /-- Waiting scalars as the verifier keeps them: at most four, each tagged `1` or `4`. -/
 def ValidPending (ps : List (E × ℕ)) : Prop := ps.length ≤ 4 ∧ ∀ e ∈ ps, e.2 = 1 ∨ e.2 = 4
 
-/-- The four lanes of a waiting scalar: its two limbs, a zero lane, its tag. -/
+/-- The four lanes of a waiting scalar: its three limbs, its tag. -/
 def scalarLanes : E × ℕ → List UInt64 :=
-  fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
+  fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, (x.limb 2).lane, tag.toUInt64]
 
 theorem pendingLanes_eq (ps : List (E × ℕ)) : pendingLanes ps = ps.flatMap scalarLanes := rfl
 
@@ -223,8 +221,9 @@ theorem slotE_duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (
     (h4 : i < 4) : slotE (duplexOf c ps) i = ps[i].1 := by
   have h0 := lane_duplexOf_slot c ps h4 (r := 0) (by norm_num)
   have h1 := lane_duplexOf_slot c ps h4 (r := 1) (by norm_num)
-  simp only [Nat.add_zero, hi, ↓reduceDIte] at h0 h1
-  rw [slotE, h0, h1]
+  have h2 := lane_duplexOf_slot c ps h4 (r := 2) (by norm_num)
+  simp only [Nat.add_zero, hi, ↓reduceDIte] at h0 h1 h2
+  rw [slotE, h0, h1, h2]
   simp [scalarLanes, ofLimbs_limb]
 
 theorem slotTag_duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (h4 : i < 4) :
@@ -368,21 +367,33 @@ theorem splitEquiv_snd (m : ℕ) (hm : m ≤ 25) (u : KeccakState) (i : Fin (25 
   simp [splitEquiv, vecEquiv, Equiv.sumArrowEquivProdArrow, Keccak.lane, Array.getD,
     show m + i.val < 25 by omega]
 
-/-- `E` as two lanes. -/
-def lanesEquiv : (Fin 2 → UInt64) ≃ E where
-  toFun f := E.ofLimbs (K.ofLane (f 0)) (K.ofLane (f 1))
-  invFun x i := (x.limb i).lane
-  left_inv f := by funext i; fin_cases i <;> simp
-  right_inv x := by simpa using ofLimbs_limb x
+/-- Four lanes as a challenge (`challengeOf`) and a proof of work (lane `3`): given lane `3`,
+the challenge's limbs are lanes `0, 1, 2` each shifted by a function of it. -/
+def powLanesEquiv : (Fin 4 → UInt64) ≃ E × UInt64 where
+  toFun f := (E.ofLimbs (K.ofLane (f 0 ^^^ f 3)) (K.ofLane (f 1 ^^^ f 3)) (K.ofLane (f 2)), f 3)
+  invFun p := ![(p.1.limb 0).lane ^^^ p.2, (p.1.limb 1).lane ^^^ p.2, (p.1.limb 2).lane, p.2]
+  left_inv f := by funext i; fin_cases i <;> simp [UInt64.xor_assoc]
+  right_inv p := by
+    obtain ⟨x, w⟩ := p
+    simpa [UInt64.xor_assoc] using ofLimbs_limb x
 
-/-- A state is its challenge and its other `23` lanes. -/
-def challengeEquiv : KeccakState ≃ E × (Fin 23 → UInt64) :=
-  (splitEquiv 2 (by norm_num)).trans (Equiv.prodCongr lanesEquiv (Equiv.refl _))
+/-- A state is its challenge, its proof-of-work lane and its other `21` lanes: the permutation
+that absorbs a nonce draws the next challenge and the proof of work as independent values. -/
+def powEquiv : KeccakState ≃ (E × UInt64) × (Fin 21 → UInt64) :=
+  (splitEquiv 4 (by norm_num)).trans (Equiv.prodCongr powLanesEquiv (Equiv.refl _))
 
-theorem challengeEquiv_fst (u : KeccakState) : (challengeEquiv u).1 = challengeOf u := by
-  show lanesEquiv ((splitEquiv 2 (by norm_num)) u).1 = _
-  simp only [lanesEquiv, Equiv.coe_fn_mk, splitEquiv_fst]
+theorem powEquiv_fst (u : KeccakState) :
+    (powEquiv u).1 = (challengeOf u, Keccak.lane u 3) := by
+  show powLanesEquiv ((splitEquiv 4 (by norm_num)) u).1 = _
+  simp only [powLanesEquiv, Equiv.coe_fn_mk, splitEquiv_fst]
   rfl
+
+/-- A state is its challenge and its other `22` lanes. -/
+def challengeEquiv : KeccakState ≃ E × (UInt64 × (Fin 21 → UInt64)) :=
+  powEquiv.trans (Equiv.prodAssoc _ _ _)
+
+theorem challengeEquiv_fst (u : KeccakState) : (challengeEquiv u).1 = challengeOf u :=
+  congrArg Prod.fst (powEquiv_fst u)
 
 /-- **The challenge of a uniform state is uniform.** -/
 theorem sum_challengeOf_div (f : E → ℝ≥0∞) :
@@ -390,46 +401,6 @@ theorem sum_challengeOf_div (f : E → ℝ≥0∞) :
   have := sum_fst_div challengeEquiv f
   simp only [challengeEquiv_fst] at this
   exact this
-
-/-- **A uniform challenge lies in `K`, its second limb zero, with probability `2^-64`.** -/
-theorem sum_limb_one_eq_zero_div :
-    (∑ c : E, ind (c.limb 1 = 0)) / Fintype.card E = 2⁻¹ ^ 64 := by
-  let e : E ≃ UInt64 × UInt64 := lanesEquiv.symm.trans (piFinTwoEquiv fun _ ↦ UInt64)
-  have h := sum_snd_div e fun w ↦ ind (w = 0)
-  have h0 : (0 : K).lane = 0 := by decide
-  have he : ∀ c : E, ind ((e c).2 = 0) = ind (c.limb 1 = 0) := fun c ↦ by
-    have hiff : (c.limb 1).lane = 0 ↔ c.limb 1 = 0 :=
-      ⟨fun h ↦ K.lane_injective (h.trans h0.symm), fun h ↦ h ▸ h0⟩
-    show ind ((c.limb 1).lane = 0) = _
-    unfold ind
-    by_cases hc : c.limb 1 = 0
-    · simp only [hc, h0, ↓reduceIte]
-    · simp only [mt hiff.mp hc, hc, ↓reduceIte]
-  simp only [he] at h
-  have h1 : ∑ w : UInt64, ind (w = 0) = 1 := by
-    rw [Fintype.sum_eq_single 0 fun w hw ↦ by simp [ind, hw]]
-    simp [ind]
-  rw [h, h1, card_uint64, Nat.cast_pow, Nat.cast_ofNat, one_div, ENNReal.inv_pow]
-
-/-- Three lanes as a challenge (lanes `0, 1`) and a proof of work (lane `2`). -/
-def powLanesEquiv : (Fin 3 → UInt64) ≃ E × UInt64 where
-  toFun f := (E.ofLimbs (K.ofLane (f 0)) (K.ofLane (f 1)), f 2)
-  invFun p := ![(p.1.limb 0).lane, (p.1.limb 1).lane, p.2]
-  left_inv f := by funext i; fin_cases i <;> simp
-  right_inv p := by
-    obtain ⟨x, w⟩ := p
-    simpa using ofLimbs_limb x
-
-/-- A state is its challenge, its proof-of-work lane and its other `22` lanes: the permutation
-that absorbs a nonce draws the next challenge and the proof of work from disjoint lanes. -/
-def powEquiv : KeccakState ≃ (E × UInt64) × (Fin 22 → UInt64) :=
-  (splitEquiv 3 (by norm_num)).trans (Equiv.prodCongr powLanesEquiv (Equiv.refl _))
-
-theorem powEquiv_fst (u : KeccakState) :
-    (powEquiv u).1 = (challengeOf u, Keccak.lane u 2) := by
-  show powLanesEquiv ((splitEquiv 3 (by norm_num)) u).1 = _
-  simp only [powLanesEquiv, Equiv.coe_fn_mk, splitEquiv_fst]
-  rfl
 
 /-- A state is its rate (`16` lanes) and its capacity. -/
 def capEquiv : KeccakState ≃ (Fin 16 → UInt64) × (Fin 9 → UInt64) := splitEquiv 16 (by norm_num)
@@ -540,10 +511,10 @@ theorem sum_powOk_lane_div_eq {b : ℕ} (hb : b ≤ 64) :
     ENNReal.inv_mul_cancel (by simp) (by simp), mul_one, ENNReal.inv_pow]
 
 /-- **The proof of work and the challenge of a uniform state are independent**: the average of
-the proof of work's success on lane `2` times a function of the challenge (lanes `0, 1`) is the
+the proof of work's success on lane `3` times a function of the challenge (`challengeOf`) is the
 product of the averages. -/
 theorem sum_powOk_mul_challengeOf_div (b : ℕ) (f : E → ℝ≥0∞) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true) * f (challengeOf u)) /
+    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true) * f (challengeOf u)) /
         Fintype.card KeccakState =
       ((∑ w : UInt64, ind (powOk b w = true)) / Fintype.card UInt64) *
         ((∑ c : E, f c) / Fintype.card E) := by
@@ -556,10 +527,10 @@ theorem sum_powOk_mul_challengeOf_div (b : ℕ) (f : E → ℝ≥0∞) :
       (Or.inl (ENNReal.natCast_ne_top _))]
   ring
 
-/-- The proof of work on a uniform state's lane `2`, times a function of its challenge, averages
+/-- The proof of work on a uniform state's lane `3`, times a function of its challenge, averages
 to at most `2^-min(b, 64)` times the function's average. -/
 theorem sum_powOk_mul_challengeOf_div_le (b : ℕ) (f : E → ℝ≥0∞) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true) * f (challengeOf u)) /
+    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true) * f (challengeOf u)) /
         Fintype.card KeccakState ≤ 2⁻¹ ^ min b 64 * ((∑ c : E, f c) / Fintype.card E) := by
   rw [sum_powOk_mul_challengeOf_div]
   gcongr
@@ -568,7 +539,7 @@ theorem sum_powOk_mul_challengeOf_div_le (b : ℕ) (f : E → ℝ≥0∞) :
 /-- **The proof of work on a uniform state succeeds with probability at most
 `2^-min(b, 64)`.** -/
 theorem sum_powOk_div_le (b : ℕ) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true)) / Fintype.card KeccakState ≤
+    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState ≤
       2⁻¹ ^ min b 64 := by
   have h := sum_powOk_mul_challengeOf_div_le b fun _ ↦ 1
   simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h
@@ -578,7 +549,7 @@ theorem sum_powOk_div_le (b : ℕ) :
 /-- **The proof of work on a uniform state succeeds with probability exactly `2^-b`**, for
 `b ≤ 64`. -/
 theorem sum_powOk_div_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true)) / Fintype.card KeccakState =
+    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState =
       2⁻¹ ^ b := by
   have h := sum_powOk_mul_challengeOf_div b fun _ ↦ 1
   simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h

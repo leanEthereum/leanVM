@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Protocol.Extraction.Extractor
-import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.RunWithHash
 
 /-!
@@ -20,14 +19,13 @@ compare them with these definitions, which are not computable or not efficient, 
 not part of the statement:
 
 * `committedWord`: leaf `v` of the word a Merkle root commits to under `answers` is the leaf of an
-  opening at position `v` that `openOne` accepts, if there is one (a classical choice), and zeros
-  otherwise; `committedWordC` is the extractor's computed word as a function
+  opening at position `v` that `openOneWithHash` accepts, if there is one (a classical choice), and
+  zeros otherwise; `committedWordC` is the extractor's computed word as a function
   (`leafAt (committedLeaves …)`), equal to it without collisions (`MerkleProofs.committedWordC_eq`);
 * `haltingRun`: the run of a memory image for the least number of steps after which it is in the
   final state (`Nat.find`); `haltingRunC` is the extractor's capped search with fresh indices,
   equal to it when the cap is large enough (`Halting.haltingRunC_eq_haltingRun`);
-* `stepC`, `runC`, `candidateExecution`: the step, run and a stack's execution with indices
-  built per call (`step`, `run` for `κ < 64`).
+* `candidateExecution`: a stack's execution with indices built per call.
 -/
 
 namespace LeanVM.Extraction
@@ -47,43 +45,12 @@ def normSubspacePoly (i : ℕ) (a : K) : K :=
 def novelBasis (j : ℕ) (a : K) : K :=
   ∏ i ∈ Finset.range 64, if j.testBit i then normSubspacePoly i a else 1
 
-/-- **The encoding of a stack** of `2^μ` words, at lane `u` and column `v`: with `κ = μ − 6`,
-lane `u` is the message of the `2^κ` cells `j + 2^κ·u`, `j < 2^κ`, as coefficients of the novel
-basis, evaluated at the domain point `x_v`: `Σ_j q[j + 2^κ·u] · X_j(x_v)`. -/
-def encode {μ : ℕ} (q : Vector K (2 ^ μ)) (u v : ℕ) : K :=
-  ∑ j ∈ Finset.range (2 ^ (μ - initialFold)),
-    q.getD (j + 2 ^ (μ - initialFold) * u) 0 * novelBasis j (K.ofBits v)
-
-/-- The columns, among the `2^(μ − 6 + R)` of the code at rate `2^-R`, at which the word `W`
-agrees with the encoding of `q` on every lane, a leaf holding lane `u` at word `63 − u`. -/
-def agreement {μ : ℕ} (R : ℕ) (W : ℕ → List K) (q : Vector K (2 ^ μ)) : Finset ℕ :=
-  (Finset.range (2 ^ (μ - initialFold + R))).filter fun v ↦
-    ∀ u : Fin (2 ^ initialFold), (W v).reverse.getD u 0 = encode q u v
-
-/-- The columns at which the word `W` agrees, on every lane `u`, with the level-0 polynomial of
-low part lane `u` of `q` and high part `W_κ·H_u`: `encode q u v + W_κ(x_v)·H_u(x_v)`. -/
-def agreementWith {μ : ℕ} (R : ℕ) (W : ℕ → List K) (q : Vector K (2 ^ μ))
-    (H : Fin (2 ^ initialFold) → Polynomial K) : Finset ℕ :=
-  (Finset.range (2 ^ (μ - initialFold + R))).filter fun v ↦
-    ∀ u : Fin (2 ^ initialFold), (W v).reverse.getD u 0 =
-      encode q u v + subspacePoly (μ - initialFold) (K.ofBits v) * (H u).eval (K.ofBits v)
-
-/-- **The candidates** of a committed word: the stacks of `2^μ` words such that, for some high
-parts `H_u` of degree below `6`, the lanes `encode q u + W_κ·H_u` (`κ = μ − 6`; polynomials of
-degree at most `2^κ + 5` whose low part, their novel coefficients below `2^κ`, is lane `u` of
-`q`) agree with the word on at least `A` columns: the low parts of level 0's list at its
-degree `2^κ − 1 + 6`, which WHIR's soundness quantifies over. With `H = 0` a stack whose
-encoding agrees with the word is one (`agreement`). -/
-def Candidates (μ R A : ℕ) (W : ℕ → List K) : Set (Vector K (2 ^ μ)) :=
-  {q | ∃ H : Fin (2 ^ initialFold) → Polynomial K, (∀ u, (H u).degree < initialFold) ∧
-    A ≤ (agreementWith R W q H).card}
-
 /-! ## The committed word -/
 
 open Classical in
 /-- The word a Merkle root of `2^height` leaves of `width` words commits to under `answers`:
-leaf `v` is the leaf of an opening at position `v` that `openOne` accepts against the root, the
-hash being `answers` (its climb reaches the root through answered queries), if there is one (a
+leaf `v` is the leaf of an opening at position `v` that `openOneWithHash` accepts against the root,
+the hash being `answers` (its climb reaches the root through answered queries), if there is one (a
 classical choice), and `width` zeros otherwise. -/
 noncomputable def committedWord (answers : Bytes → Option Digest256) (root : Digest256)
     (height width : ℕ) : ℕ → List K := fun v ↦
@@ -113,18 +80,6 @@ noncomputable def haltingRun (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryI
   if h : ∃ n, Semantics.run prog image n Registers.initial = some (Registers.final prog) then
     some ⟨κ, image, Nat.find h⟩
   else none
-
-/-- One step, computably: `stepIn` with fresh indices. It is `step` when `κ < 64`. -/
-def stepC (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) : Option
-    (Registers K) :=
-  stepIn (powIndex κ) (powIndex prog.logSize) prog L r
-
-/-- `n` steps from `r`, halting in the final state, computably: `run` with `stepC`. It is `run`
-when `κ < 64`. -/
-def runC {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) : ℕ → Registers K → Option
-    (Registers K)
-  | 0, r => some r
-  | n + 1, r => if r = Registers.final prog then none else stepC prog L r >>= runC prog L n
 
 /-- **The capped halting run**, with the indices built per search. -/
 def haltingRunC (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) (cap : ℕ) : Option (Execution prog) :=

@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Steps
-public import LeanVM.Ram.Repr
+import LeanVM.Ram.Repr
 public import LeanVM.Ram.Code.Basic
 
 /-!
@@ -112,8 +112,6 @@ theorem frameSize_lt_poolSize (f : ℕ) : (layoutOf P).frameSize f < (layoutOf P
   have := frameSize_le_maxFrame (P := P) f
   have := maxFrame_lt_poolSize (P := P)
   omega
-
-theorem poolBase_eq : (layoutOf P).poolBase = regEnd := rfl
 
 end Layout
 

@@ -3,36 +3,47 @@ module
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Rpm.ExtractF
 import LeanVM.Protocol.Rpm.Paths
-import LeanVM.Wire.ReadWrite
+import LeanVM.Facts.Lanes
 public import LeanVM.Protocol.Extraction.Fast.Replay
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
-import LeanVM.Protocol.Extraction.Fast.RunVec
-import LeanVM.Protocol.Extraction.Fast.AfterRoot
-public import LeanVM.Protocol.LeanVMRpmASC
-public import LeanVM.Protocol.Whir.Sound.StackA
 public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
 import LeanVM.ToMathlib.Array
 public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-
--- LeanVM/Protocol/Extraction/AS/Forward.lean
-section
+import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.Protocol.EndToEnd.Complete.Public
+import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+import LeanVM.Protocol.EndToEnd.Complete.BusTables
 
 /-!
-# The first forward answers, indexed
+# The committed words, computed
 
-`fwdIndex qs`: a sorted map from each forward query's input to the answer of the first forward
-query at it, so `fwdF (fwdIndex qs) = Rpm.firstForward qs` (`fwdF_fwdIndex`).
+The agreement-set extractor reads every root's committed word off the adversary's answers. This
+module brings that reading to the form the compiled extractor runs, in steps:
+
+* the first forward answers as a sorted map (`fwdIndex`, `fwdF_fwdIndex`);
+* Keccak-256 over the first forward answers is the transcript's evaluations wherever those answer
+  (`keccak256_of_lookupEvaluation`);
+* the committed words through the transcript's preimage index (`wordM`, `leavesOf_eq`);
+* the same words over arrays, each root's leaves inverted once (`wordsA`, `laneO_wordsA`);
+* the levels' shapes as numbers (`wordsC`, `wordsC_eq`).
 -/
 
 namespace LeanVM.Extraction.AS
 
+@[expose] public section
+
+/-!
+## The first forward answers, indexed
+
+`fwdIndex qs`: a sorted map from each forward query's input to the answer of the first forward
+query at it, so `fwdF (fwdIndex qs) = RpmVcv.firstForward qs` (`fwdF_fwdIndex`).
+-/
+
+section
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Extraction.Fast Common
-
-@[expose] public section
 
 attribute [local instance] lexOrd
 
@@ -53,18 +64,18 @@ def fwdF (M : SortedMap (List UInt64) KeccakState) (x : KeccakState) : Option Ke
 
 theorem foldl_fwdStep (qs : List (PermutationQuery KeccakState × KeccakState))
     (m : SortedMap (List UInt64) KeccakState) (x : KeccakState) :
-    (qs.foldl fwdStep m).get? x.toList = (m.get? x.toList).or (Rpm.firstForward qs x) := by
+    (qs.foldl fwdStep m).get? x.toList = (m.get? x.toList).or (RpmVcv.firstForward qs x) := by
   induction qs generalizing m with
-  | nil => simp [Rpm.firstForward]
+  | nil => simp [RpmVcv.firstForward]
   | cons q qs ih =>
     rw [List.foldl_cons, ih]
     obtain ⟨q, y⟩ := q
     cases q with
     | inverse z =>
-      simp only [fwdStep, Rpm.firstForward, List.find?_cons]
+      simp only [fwdStep, RpmVcv.firstForward, List.find?_cons]
       simp
     | forward z =>
-      simp only [fwdStep, insertIfNew, Rpm.firstForward, List.find?_cons]
+      simp only [fwdStep, insertIfNew, RpmVcv.firstForward, List.find?_cons]
       by_cases hm : m.contains z.toList = true
       · simp only [hm, ↓reduceIte]
         by_cases hx : z = x
@@ -82,20 +93,14 @@ theorem foldl_fwdStep (qs : List (PermutationQuery KeccakState × KeccakState))
 
 /-- **The index answers as the transcript's first forward queries.** -/
 theorem fwdF_fwdIndex (qs : List (PermutationQuery KeccakState × KeccakState)) :
-    fwdF (fwdIndex qs) = Rpm.firstForward qs := by
+    fwdF (fwdIndex qs) = RpmVcv.firstForward qs := by
   funext x
   rw [fwdF, fwdIndex, foldl_fwdStep, SortedMap.get?_empty, Option.none_or]
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/Hash.lean
-section
 
 /-!
-# Keccak-256 over the first forward answers
+## Keccak-256 over the first forward answers
 
 A path the transcript's replay holds is a chain of forward queries from the zero state, each the
 query that first fixed its edge, so the first forward query at each of its inputs: the sponge over
@@ -104,12 +109,10 @@ the transcript's first forward answers absorbs the path's bytes to the path's st
 first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash Common
-
-@[expose] public section
 
 /-- Absorb `k` whole blocks of `bs` with `F`. -/
 def absorbBlocksF (F : KeccakState → Option KeccakState) :
@@ -148,7 +151,7 @@ theorem absorbBlocksF_append (F : KeccakState → Option KeccakState) :
 /-- The lanes of a block's bytes are the rates' XOR. -/
 theorem littleEndianLane_blockBytes (s x : KeccakState) {i : ℕ} (hi : i < 17) :
     littleEndianLane (Fast.blockBytes s x) i = Keccak.lane s i ^^^ Keccak.lane x i := by
-  rw [Wire.littleEndianLane_eq_drop]
+  rw [littleEndianLane_eq_drop]
   have hd : (Fast.blockBytes s x).drop (8 * i) =
       wordBytes (Keccak.lane s i ^^^ Keccak.lane x i) ++
         (List.range' (i + 1) (16 - i)).flatMap fun j ↦
@@ -161,7 +164,7 @@ theorem littleEndianLane_blockBytes (s x : KeccakState) {i : ℕ} (hi : i < 17) 
         wordBytes (Keccak.lane s j ^^^ Keccak.lane x j)).length = 8 * i := by
       simp [List.length_flatMap, wordBytes, List.sum_replicate, Nat.mul_comm]
     rw [Fast.blockBytes, hr, List.flatMap_append, List.drop_left' hlen, List.flatMap_cons]
-  rw [hd, Wire.littleEndianLane_wordBytes_append]
+  rw [hd, littleEndianLane_wordBytes_append]
 
 theorem length_blockBytes (s x : KeccakState) : (Fast.blockBytes s x).length = rate := by
   rw [Fast.blockBytes, List.length_flatMap]
@@ -198,12 +201,13 @@ def ReplayInv (L : List (PermutationQuery KeccakState × KeccakState)) (σ : Tra
     Prop :=
   (∀ x y, (.forward x, y) ∈ L → (forwardLookup σ.edges x).isSome) ∧
     ∀ p ∈ σ.spongePaths, p.2.length = rate * (p.2.length / rate) ∧
-      absorbBlocksF (Rpm.firstForward L) (p.2.length / rate) (Vector.replicate 25 0) p.2 = some p.1
+      absorbBlocksF (RpmVcv.firstForward L) (p.2.length / rate) (Vector.replicate 25 0) p.2 =
+        some p.1
 
 theorem firstForward_append_of_some {L : List (PermutationQuery KeccakState × KeccakState)}
-    {x y : KeccakState} (h : Rpm.firstForward L x = some y) (L' : List _) :
-    Rpm.firstForward (L ++ L') x = some y := by
-  unfold Rpm.firstForward at h ⊢
+    {x y : KeccakState} (h : RpmVcv.firstForward L x = some y) (L' : List _) :
+    RpmVcv.firstForward (L ++ L') x = some y := by
+  unfold RpmVcv.firstForward at h ⊢
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   rw [List.find?_append, he]
   rfl
@@ -212,7 +216,7 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
     {σ : TranscriptReplay} (h : ReplayInv L σ) (e : PermutationQuery KeccakState × KeccakState) :
     ReplayInv (L ++ [e]) (σ.step e) := by
   obtain ⟨hE, hP⟩ := h
-  have hmono : ∀ p ∈ σ.spongePaths, absorbBlocksF (Rpm.firstForward (L ++ [e]))
+  have hmono : ∀ p ∈ σ.spongePaths, absorbBlocksF (RpmVcv.firstForward (L ++ [e]))
       (p.2.length / rate) (Vector.replicate 25 0) p.2 = some p.1 := fun p hp ↦
     absorbBlocksF_mono (fun x y hx ↦ firstForward_append_of_some hx _) _ _ _ (hP p hp).2
   obtain ⟨q, a⟩ := e
@@ -254,13 +258,13 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
             rw [hlen, List.length_append, hblk]
             simp only [rate] at hl ⊢
             omega
-          · show absorbBlocksF (Rpm.firstForward (L ++ [(.forward x, a)]))
+          · show absorbBlocksF (RpmVcv.firstForward (L ++ [(.forward x, a)]))
               ((bs ++ Fast.blockBytes s x).length / rate) (Vector.replicate 25 0)
               (bs ++ Fast.blockBytes s x) = some a
             rw [hlen, absorbBlocksF_append _ _ _ _ _ hl, hmono _ hmem, Option.bind_some,
               absorbBlockWith, absorb_blockBytes hcap]
-            have hnf : Rpm.firstForward L x = none := by
-              unfold Rpm.firstForward
+            have hnf : RpmVcv.firstForward L x = none := by
+              unfold RpmVcv.firstForward
               rw [Option.map_eq_none_iff, List.find?_eq_none]
               intro e he
               simp only [decide_eq_true_eq]
@@ -271,7 +275,7 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
               have := hE x y he
               rw [hnone] at this
               exact absurd this (by simp)
-            unfold Rpm.firstForward at hnf ⊢
+            unfold RpmVcv.firstForward at hnf ⊢
             rw [List.find?_append, Option.map_eq_none_iff.mp hnf]
             simp
         · exact ⟨(hP p hp).1, hmono p hp⟩
@@ -309,7 +313,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
     have hp : keccakPadded data = padBlock data := by
       simp [keccakPadded, rate, show data.length / 136 = 0 by omega]
     have hpl : (padBlock data).length = rate := by
-      rw [Rpm.length_padBlock _ hl]; rfl
+      rw [RpmVcv.length_padBlock _ hl]; rfl
     rw [hp, absorbWith, absorbBlocksF, List.take_of_length_le hpl.le]
     rcases absorbBlockWith F s (padBlock data) <;> rfl
   | q + 1, s, data, h => by
@@ -332,7 +336,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
 answers gives the same digest.** -/
 theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState × KeccakState)}
     {m : Bytes} {dg : Digest256} (h : lookupEvaluation (keccakEvaluationsOfTranscript T) m = some dg) :
-    KeccakHash.keccak256With (Rpm.firstForward T) m = some dg := by
+    KeccakHash.keccak256With (RpmVcv.firstForward T) m = some dg := by
   unfold lookupEvaluation at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   have hm : e.1 = m := by simpa using List.find?_some he
@@ -343,9 +347,9 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   subst hpe
   simp only at hm
   subst hm
-  have hpad := (Rpm.unpad_eq_some_iff _ _).mp hm'
+  have hpad := (RpmVcv.unpad_eq_some_iff _ _).mp hm'
   obtain ⟨-, hs⟩ := (replay_inv T).2 p hp
-  rw [← hpad, Rpm.length_padded] at hs
+  rw [← hpad, RpmVcv.length_padded] at hs
   rw [show 136 * (m'.length / 136 + 1) / rate = m'.length / rate + 1 by
     simp only [rate]; omega] at hs
   unfold KeccakHash.keccak256With
@@ -358,57 +362,23 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   interval_cases i <;> simp
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/Top.lean
-section
 
 /-!
-# The extractor on the transcript's indices
+## The committed words on the transcript's indices
 
-`extractM prog input qs π`: `extractASF` on the transcript's permutation queries `qs`, the
-permutation answered by the index of first forward answers (`fwdIndex`), the bytecode's digest
-computed through it (`keccak256_of_lookupEvaluation`), and every root's committed word read
-through the transcript's preimage index (`leavesOf`, `leavesOf_eq`).
-Wherever the skeleton's extractor returns an execution, it returns it (`extractM_of_ASF`).
+Every root's committed word read through the transcript's preimage index (`wordM`): its leaves
+are the statement's (`leavesOf`, `leavesOf_eq`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
-@[expose] public section
-
 attribute [local instance] lexOrd
-
-variable {D : NearDecoder} (W : ValsDecoder D)
-
-/-- The extractor's finish with the committed words given by `word root height width`. -/
-def finishW (prog : LeanIsaProgram) (input : PublicInput) (word : Digest256 → ℕ → ℕ → ℕ → List K)
-    (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    Option (Execution prog) :=
-  if hμ : laneBits ≤ r.1.2.1.1.stackLog then
-    if hn : 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n then
-      (descendTraceV W (codesOf r.1.2.1.1.stackLog r.1.2.1.2)
-        (r.2.roots.map fun x ↦ (x.2.1, x.2.2, word x.1 x.2.1 x.2.2))
-        r.1.2.2 0).bind fun T ↦
-      if hm : T.1 = laneBits then
-        Extraction.candidateExecution prog input r.1.2.1.1 (stackV hμ hn (hm ▸ T.2)).values
-      else none
-    else none
-  else none
-
-theorem finishAS_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
-    (keys : List Bytes) (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    finishAS W prog input H keys r =
-      finishW W prog input (fun root h w ↦ Extraction.committedWordC H keys root h w) r :=
-  rfl
 
 /-- **The committed leaves through the preimage index** are the statement's. -/
 theorem leavesOf_eq (qs : List (PermutationQuery KeccakState × KeccakState)) (w h : ℕ)
@@ -436,110 +406,50 @@ def wordM (qs : List (PermutationQuery KeccakState × KeccakState)) (root : Dige
     ℕ → List K :=
   leafAt (Fast.leavesOf qs w h root) h w
 
-/-- **The agreement-set extractor on the transcript's indices.** -/
-def extractM (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
-  let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
-    (publicInputDigest input)).bind fun seed ↦
-  (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
-  (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
-  (skelReplay F (skBody a.1 a.2) r₁.2).bind fun r₂ ↦
-  (decBody a.1 a.2 r₂.1).bind fun tr ↦
-  finishW W prog input (wordM qs) ((true, (a, tr)), r₂.2)
-
-/-- **Wherever the skeleton's extractor returns an execution, the indexed one returns it.** -/
-theorem extractM_of_ASF {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
-    {π : Proof} {t : Execution prog} (h : transcriptExtractorASF W prog input T π = some t) :
-    extractM W prog input (permutationQueries T) π = some t := by
-  unfold transcriptExtractorASF extractASF at h
-  simp only at h
-  obtain ⟨seed, hseed, h⟩ := Option.bind_eq_some_iff.mp h
-  rw [seedRun_leanVmSeed] at hseed
-  unfold seedWithHash fiatShamirIvWithHash at hseed
-  obtain ⟨iv, hiv, hseed⟩ := Option.bind_eq_some_iff.mp hseed
-  unfold extractM
-  rw [fwdF_fwdIndex]
-  have hiv' := keccak256_of_lookupEvaluation hiv
-  simp only [seedWithHash, fiatShamirIvWithHash, bind, Option.bind, hiv'] at hseed ⊢
-  simp only [hseed]
-  have hfin : ∀ r, finishAS W prog input (lookupEvaluation (keccakEvaluationsOfTranscript
-      (permutationQueries T))) ((keccakEvaluationsOfTranscript (permutationQueries T)).map (·.1)) r =
-        finishW W prog input (wordM (permutationQueries T)) r := fun r ↦ by
-    rw [finishAS_eq]
-    unfold wordM Extraction.committedWordC
-    simp only [leavesOf_eq]
-  simp only [hfin] at h
-  exact h
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/TopA.lean
-section
 
 /-!
-# The extractor over arrays
+## The committed words over arrays
 
-`extractA prog input qs π`: `extractM` over one-error decoding, its finish over arrays
-(`finishA`): every root's leaves inverted once (`Fast.leavesOf`), its word held column by column
-(`wordsA`), the descent over arrays (`descendTraceA`), level 0's stack from its array (`stackA`).
-It is `extractM newtonValsDecoder` (`extractA_eq`).
+Every root's leaves inverted once (`Fast.leavesOf`), its word held column by column (`wordsA`),
+lane by lane the word `wordM` gives (`laneO_wordsA`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
-@[expose] public section
-
 /-- Every root's word, column by column: its leaves inverted once. -/
 def wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
-    let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
-    Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt lv x.2.1 x.2.2 v)).toArray
-
-/-- **The extractor's finish over arrays.** -/
-def finishA (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
-    (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    Option (Execution prog) :=
-  if laneBits ≤ r.1.2.1.1.stackLog ∧
-      2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n then
-    (descendTraceA (codesOf r.1.2.1.1.stackLog r.1.2.1.2)
-      (wordsA r.1.2.1.1.stackLog r.1.2.1.2 qs r.2.roots) r.1.2.2 0).bind fun T ↦
-    if T.1 = laneBits then
-      Extraction.candidateExecution prog input r.1.2.1.1 (stackA r.1.2.1.1.stackLog T.2)
-    else none
-  else none
+    let lv := Fast.leavesOf qs x.2.2.1 x.2.1 x.1
+    Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt lv x.2.1 x.2.2.1 v)).toArray
 
 theorem lanesOf_nil (i : ℕ) : lanesOf i [] = [] := by
   unfold lanesOf; split <;> rfl
 
 theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
-    laneO i (roots.map fun x ↦ (x.2.1, x.2.2, wordM qs x.1 x.2.1 x.2.2)) (codesOf μ R i).n j v =
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
+    laneO i (roots.map fun x ↦ (x.2.1, x.2.2.1, wordM qs x.1 x.2.1 x.2.2.1)) (codesOf μ R i).n j v =
       (((wordsA μ R qs roots).getD i #[]).getD v #[]).getD j 0 := by
-  unfold laneO wordOf wordsA
+  unfold laneO Whir.Sound.wordOf wordsA
   by_cases hi : i < roots.length
   · have h1 : (roots.mapIdx fun i x ↦ Array.ofFn fun v : Fin (codesOf μ R i).n ↦
-        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2 x.2.1 x.1) x.2.1 x.2.2 v)).toArray).getD i #[] =
+        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2.1 x.2.1 x.1) x.2.1 x.2.2.1 v)).toArray).getD i #[] =
         Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt (Fast.leavesOf qs
-          roots[i].2.2 roots[i].2.1 roots[i].1) roots[i].2.1 roots[i].2.2 v)).toArray := by
+          roots[i].2.2.1 roots[i].2.1 roots[i].1) roots[i].2.1 roots[i].2.2.1 v)).toArray := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_mapIdx, List.getElem?_eq_getElem hi]
       rfl
     simp only at h1 ⊢
     rw [h1, Array.getD_ofFn _ v.isLt, List.getElem?_map, List.getElem?_eq_getElem hi]
     simp [wordM, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   · have h1 : (roots.mapIdx fun i x ↦ Array.ofFn fun v : Fin (codesOf μ R i).n ↦
-        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2 x.2.1 x.1) x.2.1 x.2.2 v)).toArray).getD i #[] =
+        (lanesOf i (leafAt (Fast.leavesOf qs x.2.2.1 x.2.1 x.1) x.2.1 x.2.2.1 v)).toArray).getD i #[] =
         #[] := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_mapIdx, List.getElem?_eq_none (by omega)]
       rfl
@@ -547,148 +457,37 @@ theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × Ke
     rw [h1, List.getElem?_map, List.getElem?_eq_none (by omega)]
     simp [lanesOf_nil, Array.getD_eq_getD_getElem?]
 
-/-- **The finish over arrays is the finish over values**, with one-error decoding. -/
-theorem finishA_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
-    (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    finishA prog input qs r = finishW newtonValsDecoder prog input (wordM qs) r := by
-  unfold finishA finishW
-  by_cases hμ : laneBits ≤ r.1.2.1.1.stackLog
-  · rw [dite_eq_left hμ]
-    by_cases hn : 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n
-    · rw [ite_eq_left ⟨hμ, hn⟩, dite_eq_left hn, descendTraceA_eq _ _
-        (laneO_wordsA r.1.2.1.1.stackLog r.1.2.1.2 qs r.2.roots), Option.bind_map]
-      refine congrArg _ (funext fun T ↦ ?_)
-      obtain ⟨k, V⟩ := T
-      simp only [Function.comp, toAVS]
-      by_cases hm : k = laneBits
-      · subst hm
-        rw [dite_eq_left rfl, stackA_eq hμ hn]
-        exact ite_eq_left rfl
-      · rw [dite_eq_right hm]
-        exact ite_eq_right hm
-    · rw [ite_eq_right fun h ↦ hn h.2, dite_eq_right hn]
-  · rw [ite_eq_right fun h ↦ hμ h.1, dite_eq_right hμ]
-
-/-- **The agreement-set extractor on the transcript's indices, over arrays.** -/
-def extractA (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
-  let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
-    (publicInputDigest input)).bind fun seed ↦
-  (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
-  (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
-  (skelReplay F (skBody a.1 a.2) r₁.2).bind fun r₂ ↦
-  (decBody a.1 a.2 r₂.1).bind fun tr ↦
-  finishA prog input qs ((true, (a, tr)), r₂.2)
-
-theorem extractA_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    extractA prog input qs π = extractM newtonValsDecoder prog input qs π := by
-  unfold extractA extractM
-  simp only [finishA_eq]
-
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/TopC.lean
-section
 
 /-!
-# The extractor, compiled form
+## The committed words, compiled form
 
-`extractC`: `extractA` with the descent in its compiled form (`descendTraceC`) and the levels'
-shapes as numbers (`lvC`). It is `extractA` (`extractC_eq`).
+`wordsA` with the levels' shapes as numbers (`lvC`): `wordsC`, `wordsC_eq`.
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
-@[expose] public section
-
 /-- Every root's word, column by column, the levels' shapes as numbers. -/
 def wordsC (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
-    let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
+    let lv := Fast.leavesOf qs x.2.2.1 x.2.1 x.1
     Array.ofFn fun v : Fin (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) ↦
-      (lanesOf i (leafAt lv x.2.1 x.2.2 v)).toArray
+      (lanesOf i (leafAt lv x.2.1 x.2.2.1 v)).toArray
 
 theorem wordsC_eq (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
   unfold wordsC wordsA
-  refine List.mapIdx_eq_mapIdx_iff.mpr fun i _ ↦ ?_
-  rw [lvC_eq]
-
-/-- **The extractor's finish, compiled form.** -/
-def finishC (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
-    (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    Option (Execution prog) :=
-  if laneBits ≤ r.1.2.1.1.stackLog ∧ 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤
-      2 ^ ((lvC r.1.2.1.1.stackLog r.1.2.1.2 0).1 + (lvC r.1.2.1.1.stackLog r.1.2.1.2 0).2.1) then
-    (descendTraceC r.1.2.1.1.stackLog r.1.2.1.2
-      (wordsC r.1.2.1.1.stackLog r.1.2.1.2 qs r.2.roots) r.1.2.2 0).bind fun T ↦
-    if T.1 = laneBits then
-      Extraction.candidateExecution prog input r.1.2.1.1 (stackA r.1.2.1.1.stackLog T.2)
-    else none
-  else none
-
-theorem finishC_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
-    (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
-    finishC prog input qs r = finishA prog input qs r := by
-  unfold finishC finishA
-  rw [descendTraceC_eq, wordsC_eq, lvC_eq]
-
-/-- **The agreement-set extractor, compiled form.** -/
-def extractC (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
-  let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
-    (publicInputDigest input)).bind fun seed ↦
-  (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
-  (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
-  (skelReplay F (skBody a.1 a.2) r₁.2).bind fun r₂ ↦
-  (decBody a.1 a.2 r₂.1).bind fun tr ↦
-  finishC prog input qs ((true, (a, tr)), r₂.2)
-
-theorem extractC_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    extractC prog input qs π = extractA prog input qs π := by
-  unfold extractC extractA
-  simp only [finishC_eq]
-
-/-- **The agreement-set extractor, compiled form**: the replay records each event's values
-only (`skelReplayP`), the decoders read them (`decSizesP`, `decBodyP`). -/
-def extractP (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
-  let F := fwdF (fwdIndex qs)
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
-    (publicInputDigest input)).bind fun seed ↦
-  (skelReplayP F skSizes (startState π seed)).bind fun r₁ ↦
-  (decSizesP (bytecodeWords prog) r₁.1).bind fun a ↦
-  (skelReplayP F (skBody a.1 a.2) r₁.2).bind fun r₂ ↦
-  (decBodyP a.1 a.2 r₂.1).bind fun tr ↦
-  finishC prog input qs ((true, (a, tr)), r₂.2)
-
-theorem extractP_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    extractP prog input qs π = extractC prog input qs π := by
-  unfold extractP extractC
-  simp only [skelReplayP_eq, Option.bind_map, Function.comp_def, ← decSizes_eq, ← decBody_eq]
+  exact List.mapIdx_eq_mapIdx_iff.mpr fun _ _ ↦ rfl
 
 end
+
+end
+
 end LeanVM.Extraction.AS
-
-end

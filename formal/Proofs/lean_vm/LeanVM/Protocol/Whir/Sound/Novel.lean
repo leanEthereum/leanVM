@@ -5,27 +5,38 @@ import LeanVM.Protocol.ToArkLib.Whir.Ood
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
+import LeanVM.Protocol.Whir.NovelCode
 import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Parameters.Field
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Nat
 
--- LeanVM/Protocol/Whir/Sound/Escape.lean
-section
+/-!
+# The level interface and the novel basis
+
+In order:
+
+* escapes at the level interface: the out-of-domain point, the queries and the batching challenge
+  (`card_oodSep_bad_le`);
+* the verifier's evaluation in the novel basis (`novelBasis`, `novelEval`).
+-/
+
+namespace LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
 
 /-!
-# Escapes at the level interface
+## Escapes at the level interface
 
 Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
 level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
-messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'` and the
-folded lane's high part, a grind, the out-of-domain point `z` and answer `y`, a grind, the queries
-and `λ`, the openings. The level's claims are glued with powers of `λ`: the running claim with
+messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'`, the out-of-domain
+point `z` and answer `y`, a grind, the queries and `λ`, the openings. The level's claims are glued with powers of `λ`: the running claim with
 `λ⁰`, the out-of-domain claim with `λ`, the `t` consistency claims with `λ^(2+q)`.
 
 The next level's members are tuples `U` of `ℓ'` lanes of degree at most the next level's
-`d' = 2^κ' − 1 + ℓ'`; `msgT κ' U` is their messages (the low parts, all the claims weigh) and
+`d' = 2^κ' − 1`; `msgT κ' U` is their messages (all the claims weigh) and
 `joinMsg` the message on the current level's `κ = ℓ' + κ'` variables. Members with the same
 messages make the same claims.
 
@@ -34,29 +45,27 @@ messages make the same claims.
   bound on its distinct messages).
 * `QDoom`: after the positions `qs`, every member violates the running claim, the out-of-domain
   claim, or the consistency claim at a queried column, `c' q` being the value the verifier
-  derives from the opened row (`P(x_q)` corrected by the high part).
+  derives from the opened row (the folded row, `P(x_q)`).
 * `exists_agreeSet`: positions breaking `QDoom` all lie in a set of at most `A − 1` columns: the
-  agreement set of the one message `g*` consistent with the answer, through the polynomial
-  `P* = P_(g*) + Ŵ_κ H` of degree at most `2^κ − 1 + ℓ` (`H` the high part).
+  agreement set of the one message `g*` consistent with the answer, through its polynomial
+  `P* = P_(g*)` of degree at most `2^κ − 1`.
 * `card_lambda_bad_le`: from `QDoom`, at most `(t + 1)·|list|` values `λ` let a member satisfy
   the glued claim.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial CompPoly
   CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Messages of tuples -/
+/-! ### Messages of tuples -/
 
 /-- The messages of a tuple's lanes. -/
 noncomputable def msgT {m : ℕ} (κ : ℕ) (U : (Fin m → Bool) → E[X]) :
     (Fin m → Bool) → (Fin κ → Bool) → E :=
   fun u ↦ lowMsg κ (U u)
 
-/-! ## Out-of-domain separation -/
+/-! ### Out-of-domain separation -/
 
 /-- The out-of-domain value of a message: its claim against `eq_eval(z, ·)`. -/
 def oodVal {m κ : ℕ} (z : List E) (g : (Fin m → Bool) → (Fin κ → Bool) → E) : E :=
@@ -64,7 +73,7 @@ def oodVal {m κ : ℕ} (z : List E) (g : (Fin m → Bool) → (Fin κ → Bool)
 
 /-- Members of the list of `Q'` with distinct messages differ at `z`. -/
 def OodSep (P' : LevelCode) {m : ℕ} (Q : (Fin m → Bool) → Fin P'.n → E) (z : List E) : Prop :=
-  ∀ U ∈ tlist P'.dom Q (P'.thr 0) P'.deg, ∀ U' ∈ tlist P'.dom Q (P'.thr 0) P'.deg,
+  ∀ U ∈ tlist P'.dom Q P'.A P'.deg, ∀ U' ∈ tlist P'.dom Q P'.A P'.deg,
     msgT P'.κ U ≠ msgT P'.κ U' → oodVal z (msgT P'.κ U) ≠ oodVal z (msgT P'.κ U')
 
 /-- The out-of-domain claim against a vector point reads the extension of the table. -/
@@ -105,8 +114,8 @@ there. -/
 theorem card_oodSep_bad_le (P' : LevelCode) {m κ : ℕ} (hκ : κ = m + P'.κ)
     (Q : (Fin m → Bool) → Fin P'.n → E) :
     (univ.filter fun f : Fin κ → E ↦ ¬ OodSep P' Q (List.ofFn f)).card ≤
-      (tlist P'.dom Q (P'.thr 0) P'.deg).card.choose 2 * (κ * Fintype.card E ^ (κ - 1)) := by
-  set L := tlist P'.dom Q (P'.thr 0) P'.deg
+      (tlist P'.dom Q P'.A P'.deg).card.choose 2 * (κ * Fintype.card E ^ (κ - 1)) := by
+  set L := tlist P'.dom Q P'.A P'.deg
   set M := L.image (msgT P'.κ)
   let dec : ((Fin m → Bool) → (Fin P'.κ → Bool) → E) → CMlPolynomialEval E κ :=
     fun g ↦ tableOf (joinMsg hκ g)
@@ -127,7 +136,7 @@ theorem card_oodSep_bad_le (P' : LevelCode) {m κ : ℕ} (hκ : κ = m + P'.κ)
     have := congrArg (fun v : Vector E κ ↦ v[k]) h
     simpa using this
 
-/-! ## Batching sums -/
+/-! ### Batching sums -/
 
 /-- The batched sum with `powers λ`: `Σ_q λ^q f(q)`. -/
 theorem sum_zip_powersFrom (lam acc : E) (qs : List ℕ) (f : ℕ → E) :
@@ -157,7 +166,7 @@ theorem length_powers (lam : E) (t : ℕ) : (powers lam t).length = t := by
   | zero => intro; rfl
   | succ t ih => intro acc; simp [powersFrom, ih]
 
-/-! ## The query step -/
+/-! ### The query step -/
 
 /-- The normalized subspace polynomial `Ŵ_κ` over `E`. -/
 noncomputable def hatE (κ : ℕ) : E[X] := (normVanishing κ).map (algebraMap K E)
@@ -167,14 +176,9 @@ theorem hatE_eq (κ : ℕ) :
   rw [hatE, normVanishing, Polynomial.map_mul, Polynomial.map_C, vanE, mul_comm]
   rfl
 
-theorem eval_hatE (κ : ℕ) (x : K) : (hatE κ).eval (ofK x) = ofK (normVanishingAt κ x) := by
-  rw [hatE, eval_map, show ofK x = algebraMap K E x from rfl, eval₂_hom, eval_normVanishing]
-  rfl
-
-theorem natDegree_hatE_mul_le {κ : ℕ} (hκ : κ < 64) (H : E[X]) :
-    (hatE κ * H).natDegree ≤ 2 ^ κ + H.natDegree := by
-  refine natDegree_mul_le.trans (Nat.add_le_add_right ?_ _)
-  rw [hatE, natDegree_map, natDegree_normVanishing hκ]
+/-- The message of `P_g` is `g`. -/
+theorem lowMsg_msgPoly {κ : ℕ} (hκ : κ ≤ 64) (g : (Fin κ → Bool) → E) : lowMsg κ (msgPoly κ g) = g := by
+  simpa using lowMsg_msgPoly_add hκ g 0
 
 /-- The low part of `P_g + Ŵ_κ H` is `g`. -/
 theorem lowMsg_msgPoly_add_hat {κ : ℕ} (hκ : κ ≤ 64) (g : (Fin κ → Bool) → E) (H : E[X]) :
@@ -189,55 +193,53 @@ next oracle `Q'` satisfying `Bn` violates the running claim `(Φ, σ)`, the out-
 def QDoom (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E)
     (Φ : List E → E) (σ : E) (z : List E) (y : E) (c' : ℕ → E)
     (Bn : ((Fin P'.ℓ → Bool) → E[X]) → Prop) (qs : List ℕ) : Prop :=
-  ∀ U ∈ tlist P'.dom Q' (P'.thr 0) P'.deg, Bn U →
+  ∀ U ∈ tlist P'.dom Q' P'.A P'.deg, Bn U →
     ∑ x, Φ (bitsL x) * joinMsg hκ (msgT P'.κ U) x ≠ σ ∨ oodVal z (msgT P'.κ U) ≠ y ∨
       ∃ q ∈ qs, encAt P.κ P.R (joinMsg hκ (msgT P'.κ U)) q ≠ c' q
 
 /-- **The query step** (Annex B, proof of `thm:rbr`, "Query message"). Let every tuple of degree
-at most `2^κ − 1 + ℓ` close to the folded word `C` violate the running claim, the out-of-domain
-point separate the next list, and `c' q` be `C` at `x_q` corrected by the high part `Ŵ_κ H`
-(`deg H < ℓ`). The positions that break `QDoom` all lie in a set of at most `A − 1` columns. -/
+at most `2^κ − 1` close to the folded word `C` violate the running claim, the out-of-domain point
+separate the next list, and `c' q` be `C` at `x_q`. The positions that break `QDoom` all lie in a
+set of at most `A − 1` columns. -/
 theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1 ≤ P.A)
     (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E) (C : Fin P.n → E) (Φ : List E → E) (σ : E)
-    (z : List E) (y : E) (H : E[X]) (hH : H.natDegree + 1 ≤ P.ℓ) (c' : ℕ → E)
-    (hc' : ∀ q (h : q < P.n), c' q = C ⟨q, h⟩ + (hatE P.κ * H).eval (P.dom ⟨q, h⟩))
+    (z : List E) (y : E) (c' : ℕ → E) (hc' : ∀ q (h : q < P.n), c' q = C ⟨q, h⟩)
     {Bfin : ((Fin 0 → Bool) → E[X]) → Prop} {Bn : ((Fin P'.ℓ → Bool) → E[X]) → Prop}
-    (hBn : ∀ U, Bn U → Bfin fun _ ↦ msgPoly P.κ (joinMsg hκ (msgT P'.κ U)) + hatE P.κ * H)
-    (hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) Φ σ (P.thr P.ℓ) P.deg Bfin)
+    (hBn : ∀ U, Bn U → Bfin fun _ ↦ msgPoly P.κ (joinMsg hκ (msgT P'.κ U)))
+    (hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) Φ σ P.A P.deg Bfin)
     (hsep : OodSep P' Q' z) :
     ∃ S : Finset (Fin P.n), S.card + 1 ≤ P.A ∧ ∀ qs : List ℕ,
       ¬ QDoom P P' hκ Q' Φ σ z y c' Bn qs → ∀ q ∈ qs, ∀ h : q < P.n,
         (⟨q, h⟩ : Fin P.n) ∈ S := by
   classical
   have h64 := P.κ_lt
-  set L := tlist P'.dom Q' (P'.thr 0) P'.deg
+  set L := tlist P'.dom Q' P'.A P'.deg
   by_cases hex : ∃ U ∈ L, oodVal z (msgT P'.κ U) = y
   · obtain ⟨U₀, hU₀, ho⟩ := hex
     set g := joinMsg hκ (msgT P'.κ U₀)
-    set Pst := msgPoly P.κ g + hatE P.κ * H
+    set Pst := msgPoly P.κ g
     -- The one message consistent with the answer, as a single polynomial.
     have huniq : ∀ U ∈ L, oodVal z (msgT P'.κ U) = y → msgT P'.κ U = msgT P'.κ U₀ := by
       intro U hU h₁
       by_contra hne
       exact hsep U hU U₀ hU₀ hne (h₁.trans ho.symm)
     have hdeg : DegLE P.deg (fun _ : Fin 0 → Bool ↦ Pst) := fun _ ↦ by
-      refine (natDegree_add_le _ _).trans (max_le ?_ ?_)
-      · have := natDegree_msgPoly_lt (show P.κ ≤ 64 by omega) g
-        have h1 := Nat.one_le_two_pow (n := P.κ)
-        have : (msgPoly P.κ g).natDegree < 2 ^ P.κ := by
-          by_cases h0 : msgPoly P.κ g = 0
-          · rw [h0, natDegree_zero]; omega
-          · exact (natDegree_lt_iff_degree_lt h0).mpr (by exact_mod_cast this)
-        simp only [LevelCode.deg]; omega
-      · have := natDegree_hatE_mul_le h64 H
-        have h1 := Nat.one_le_two_pow (n := P.κ)
-        simp only [LevelCode.deg]; omega
+      have := natDegree_msgPoly_lt (show P.κ ≤ 64 by omega) g
+      have h1 := Nat.one_le_two_pow (n := P.κ)
+      have : (msgPoly P.κ g).natDegree < 2 ^ P.κ := by
+        by_cases h0 : msgPoly P.κ g = 0
+        · rw [h0, natDegree_zero]; omega
+        · exact (natDegree_lt_iff_degree_lt h0).mpr (by exact_mod_cast this)
+      show (msgPoly P.κ g).natDegree ≤ 2 ^ P.κ - 1
+      omega
     have hclaim : tclaim P.κ Φ (fun _ : Fin 0 → Bool ↦ Pst) = ∑ x, Φ (bitsL x) * g x := by
-      rw [tclaim, claimSum_zero, lowMsg_msgPoly_add_hat (by omega)]
+      rw [tclaim, claimSum_zero]
+      show ∑ x, Φ (bitsL x) * lowMsg P.κ (msgPoly P.κ g) x = _
+      rw [lowMsg_msgPoly (by omega)]
     set S := agreeT P.dom (fun _ : Fin 0 → Bool ↦ Pst) (fun _ ↦ C)
     -- A member answering `y` has `P*` as its polynomial.
     have hPst : ∀ U ∈ L, oodVal z (msgT P'.κ U) = y →
-        (fun _ : Fin 0 → Bool ↦ msgPoly P.κ (joinMsg hκ (msgT P'.κ U)) + hatE P.κ * H) =
+        (fun _ : Fin 0 → Bool ↦ msgPoly P.κ (joinMsg hκ (msgT P'.κ U))) =
           fun _ ↦ Pst := fun U hU h₁ ↦ by rw [huniq U hU h₁]
     by_cases hB : Bfin fun _ ↦ Pst
     swap
@@ -251,7 +253,7 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
       · exact Or.inr (Or.inl h₁)
     by_cases hS : P.A ≤ S.card
     · -- `P*` is close, so it violates the running claim, and so does every member: no escape.
-      have hv := hviol _ hdeg (by simpa [LevelCode.thr] using hS) hB
+      have hv := hviol _ hdeg hS hB
       rw [hclaim] at hv
       refine ⟨∅, by simpa using hA, fun qs hqs ↦ absurd ?_ hqs⟩
       intro U hU _
@@ -267,18 +269,14 @@ theorem exists_agreeSet (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1
         enc_eq_evalOnPoints (show P.κ + P.R ≤ 64 from P.h64)] at he
       rw [mem_agreeT]
       intro _
-      change (msgPoly P.κ g).eval (P.dom ⟨q, hlt⟩) = _ at he
-      simp only [Pst, Polynomial.eval_add]
-      rw [he]
-      linear_combination (CharTwo.two_eq_zero (R := E)) *
-        (eval (P.dom ⟨q, hlt⟩) (hatE P.κ * H))
+      exact he
   · refine ⟨∅, by simpa using hA, fun qs hqs ↦ absurd ?_ hqs⟩
     intro U hU _
     by_contra h
     simp only [not_or, not_not] at h
     exact hex ⟨U, hU, h.2.1⟩
 
-/-! ## The batching challenge -/
+/-! ### The batching challenge -/
 
 /-- The glued claim's weight against a member: the running weight, `λ` times the out-of-domain
 weight and `λ²` times the consistency weight. -/
@@ -296,11 +294,11 @@ theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
     (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E) (Φ : List E → E) (σ : E) (z : List E)
     (y : E) (c' : ℕ → E) (Bn : ((Fin P'.ℓ → Bool) → E[X]) → Prop) (qs : List ℕ)
     (hq : ∀ q ∈ qs, q < P.n) (hQ : QDoom P P' hκ Q' Φ σ z y c' Bn qs) :
-    (univ.filter fun lam : E ↦ ∃ U ∈ tlist P'.dom Q' (P'.thr 0) P'.deg, Bn U ∧
+    (univ.filter fun lam : E ↦ ∃ U ∈ tlist P'.dom Q' P'.A P'.deg, Bn U ∧
         ∑ x, gluedW Φ z P.κ qs lam (bitsL x) * joinMsg hκ (msgT P'.κ U) x =
           gluedV σ y qs c' lam).card ≤
-      (tlist P'.dom Q' (P'.thr 0) P'.deg).card * (qs.length + 1) := by
-  set L := tlist P'.dom Q' (P'.thr 0) P'.deg
+      (tlist P'.dom Q' P'.A P'.deg).card * (qs.length + 1) := by
+  set L := tlist P'.dom Q' P'.A P'.deg
   refine card_filter_exists_le L _ fun U hU ↦ ?_
   by_cases hBU : Bn U
   swap
@@ -343,15 +341,9 @@ theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
   linear_combination hlam
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/Novel.lean
-section
 
 /-!
-# The novel basis in the verifier
+## The novel basis in the verifier
 
 `novel_basis` and `novel_eval` (`crates/verifier/src/whir.rs`,
 `LeanVM.Protocol.Verifier.novelBasis`, `novelEval`) evaluate a polynomial given by its
@@ -365,13 +357,11 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
   `P_low + Ŵ_μ · polyOf(high)`, `P_low` the message polynomial of the first `2^μ`.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Polynomial
 
-@[expose] public section
-
-/-! ## Doubling the basis -/
+/-! ### Doubling the basis -/
 
 /-- `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`, `k < 64`. -/
 theorem novelAt_add_two_pow {c k : ℕ} (hc : c < 2 ^ k) (hk : k < 64) (a : K) :
@@ -441,7 +431,7 @@ theorem novelBasis_subspaceAt {mu count : ℕ} (hmu : mu < 64) (hc : count ≤ 2
     · exact h
   rw [hL', ← List.map_take, List.take_range, min_eq_left hcount]
 
-/-! ## Polynomials of coefficient lists -/
+/-! ### Polynomials of coefficient lists -/
 
 /-- The polynomial `Σ_c cs_c X_c` of a coefficient list. -/
 noncomputable def polyOf (cs : List E) : E[X] :=
@@ -508,6 +498,7 @@ theorem natDegree_polyOf_le (cs : List E) (hcs : cs.length ≤ 2 ^ 64) :
   omega
 
 end
-end LeanVM.Protocol.Whir.Sound
 
 end
+
+end LeanVM.Protocol.Whir.Sound

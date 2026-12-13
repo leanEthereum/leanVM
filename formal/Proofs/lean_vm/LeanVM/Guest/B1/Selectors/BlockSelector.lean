@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Selectors.IndexMle
 public import LeanVM.Guest.B1.Selectors.Interface
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.block_selector__L
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `block_selector`
@@ -27,7 +29,7 @@ two last products (`bsFound`, by kernel evaluation for all `n < 34`).
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -71,25 +73,21 @@ def bsPre (n : ℕ) : List Stmt :=
 /-- The values `block_selector__L{n}` returns. -/
 def bsRet (n : ℕ) : List V := if n = 0 then [.n 3, .n 4] else [.n (10 * n + 1), .n (10 * n + 2)]
 
+/-- The parameters `bsCheck` and `bsFound` name. -/
+abbrev bsParams : List V := [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"),
+    .n (valf% «block_selector» "idxc_hi")]
+
 /-- The function found by index is the template. -/
 noncomputable def bsCheck (n : ℕ) : Bool :=
-  match coreProgram.find? (lName blockSelectorS n) with
-  | some fn => decide (fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")]) &&
-      stmtsEqb fn.body (bsPre n ⧺ [.ret (bsRet n)])
-  | none => false
+  fnIs coreProgram (lName blockSelectorS n) bsParams
+    (bsPre n ⧺ [.ret (bsRet n)])
 
 theorem bsCheck_all : (List.range 34).all bsCheck = true := by decide +kernel
 
 theorem bsFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
-    coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")] ∧
+    coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = bsParams ∧
       fn.body = bsPre n ⧺ [.ret (bsRet n)] := by
-  have h := List.all_eq_true.mp bsCheck_all n (List.mem_range.mpr hn)
-  unfold bsCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp bsCheck_all n (List.mem_range.mpr hn))
 
 theorem bsBlk_noRet (k : ℕ) : Stmt.noRetList (bsBlk k) = true := by
   unfold bsBlk; split <;> rfl
@@ -97,13 +95,13 @@ theorem bsBlk_noRet (k : ℕ) : Stmt.noRetList (bsBlk k) = true := by
 theorem bsBlks_noRet : ∀ l : List ℕ, Stmt.noRetList (l.map bsBlk).flatten = true
   | [] => rfl
   | t :: l => by
-    rw [List.map_cons, List.flatten_cons, tb_noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
 
 theorem bsPre_noRet (n : ℕ) : Stmt.noRetList (bsPre n) = true := by
   unfold bsPre
   split
   · rfl
-  · rw [tb_noRetList_append, bsBlks_noRet]; rfl
+  · rw [Core.noRetList_append, bsBlks_noRet]; rfl
 
 /-! ## The semantics -/
 
@@ -228,8 +226,6 @@ theorem block_selector_sound {n : ℕ} (hn : n < 34) {rd : Reader} {args rets : 
       have hk' : k < n := List.mem_range.mp hk
       simp only [Function.comp_apply]
       rw [← (hb k hk').2.1]
-
-theorem block_selector_holds : block_selector_Spec := fun _ hn _ _ _ h => block_selector_sound hn h
 
 end
 end LeanVM.Guest.B1.Tables

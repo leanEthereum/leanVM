@@ -10,9 +10,11 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.EndToEnd.Claims
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # Multilinear facts for the table sumcheck
@@ -182,7 +184,7 @@ theorem multilinearEval_boolPoint_getD : ∀ (m : ℕ) (t : List E) (y : ℕ), t
       | [a], _ => exact ⟨a, rfl⟩
     rfl
   | m + 1, t, y, ht, hy => by
-    rw [boolPoint_succ, multilinearEval_cons,
+    rw [Whir.Complete.boolPoint_succ, multilinearEval_cons,
       multilinearEval_boolPoint_getD m _ (y / 2) (by rw [length_foldPairs, ht, pow_succ]; omega)
         (by rw [pow_succ] at hy; omega),
       getD_foldPairs _ _ _ (by rw [ht, pow_succ] at *; omega)]

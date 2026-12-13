@@ -18,6 +18,7 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
+import packed as packedlit
 import data
 from data import parse, as_list, head, defs
 
@@ -47,6 +48,11 @@ def body_of(text):
 
 @functools.cache
 def functions():
+    """`_functions`, computed once while its inputs are unchanged (`scripts/core-mode/memo.py`)."""
+    return data._core_mode('memo').cached('align.functions', _functions)
+
+
+def _functions():
     """Each compiled function's name, entry, code with operands and plumbing, by stable name."""
     out = {}
     for key, (_, blk) in data.bundle_blocks().items():
@@ -59,8 +65,10 @@ def functions():
             pt = pl.group(1)
             st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
             if st:
-                for m in re.finditer(r'\((\d+), \(\.(k|fpg) (\d+)(?: (\d+))?\)\)', st.group(1)):
-                    stat[int(m.group(1))] = (m.group(2), int(m.group(3)), int(m.group(4) or 0))
+                # a constant `(.k k0 k1 k2)` as `('k', k0, k1 + 2^64·k2)` (`compiled.set_imm`)
+                for m in re.finditer(r'\((\d+), \(\.(k|fpg) (\d+)(?: (\d+) (\d+))?\)\)', st.group(1)):
+                    stat[int(m.group(1))] = (m.group(2), int(m.group(3)),
+                                             int(m.group(4) or 0) | int(m.group(5) or 0) << 64)
             si = re.search(r'^  sites := (.*)$', pt, re.M)
             if si:
                 for m in re.finditer(r'⟨\[([^\]]*)\], \[([^\]]*)\], (\d+), (\d+), (\d+)⟩', si.group(1)):
@@ -106,8 +114,8 @@ def jump_table(pows):
         for x in as_list(env(c), env):
             h, a = head(x)
             if h == 'LeanIsaInstruction.setConstant':
-                (_, o), (_, (k0, k1)) = head(a[0]), head(a[1])
-                if k1 == 0 and k0 in pows:
+                (_, o), (_, (k0, k1, k2)) = head(a[0]), head(a[1])
+                if k1 == 0 and k2 == 0 and k0 in pows:
                     jt[o[0]] = pows[k0]
     assert jt, 'no jump table in the bytecode (f0c*)'
     return jt
@@ -404,14 +412,75 @@ def ctx_line(f):
                    f'code.instructionCount\n')
 
 
+def trie_lit(entries, val):
+    """The literal `Exec.Trie` of `entries` (key to value): key `0` at the root, `2m + 1` at key `m`
+    of the left child, `2m + 2` at the right one's, a node on each key's path and nowhere else
+    (`Check.trieGo`'s, and `Bridge.buildT`'s of a list)."""
+    def build(es):
+        if not es:
+            return '.nil'
+        here, left, right = None, [], []
+        for k, v in es:
+            if k == 0:
+                here = v
+            elif k % 2 == 1:
+                left.append((k // 2, v))
+            else:
+                right.append((k // 2 - 1, v))
+        v = 'none' if here is None else f'(some {val(here)})'
+        return f'(.node {v} {build(left)} {build(right)})'
+    return build(sorted(entries.items()))
+
+
+def wrap(text, width=100, ind='    '):
+    """`text` broken at spaces into lines of at most `width`: writing a module's `.ilean` costs
+    each reference its line's length."""
+    out, line = [], ''
+    for w in text.split(' '):
+        if line and len(line) + 1 + len(w) > width:
+            out.append(line)
+            line = ind + w
+        else:
+            line = f'{line} {w}' if line else w
+    return '\n'.join(out + [line])
+
+
+def lit_defs(f):
+    """`alignCtx` with its tables written out (`alignLit`): the cells packed (`Bridge.packGo`) as
+    `Bridge.buildT`'s trie, the fixed cells, call sites, table jumps and callees' entries as
+    `Bridge.trieOf`'s, the rest as in `alignCtx`; one definition, built as a term (`data%`)."""
+    k, F = f['key'], f['F']
+    pk, _, last = pack_st(f['locs'])
+    hexs = lambda n: packedlit.nat_hex(n) if n >= 1 << 64 else str(n)
+    pc = lambda v: f'(.k {v[1]} {v[2] & (2 ** 64 - 1)} {v[2] >> 64})' if v[0] == 'k' else f'(.fpg {v[1]})'
+    site = lambda s: f'⟨{nums(s[0])}, {nums(s[1])}, {s[2]}, {s[3]}, {s[4]}⟩'
+    arm = lambda a: f'({a[0]}, {a[1]})'
+    ents = {e: data.fn_id(n) for n, e in f['ents']}
+    cells = '[' + ', '.join(f'({v}, {c})' for v, c in f['extra']) + ']'
+    main = 'true' if f['main'] else 'false'
+    fields = [trie_lit(dict(enumerate(pk + [last])), hexs), 'true', cells, '(code.entryPc)', main,
+              trie_lit(F['stat'], pc), trie_lit(F['sites'], site), trie_lit(F['arms'], arm),
+              '(Data.powTree)', '(Data.jtTrie)', trie_lit(ents, str), '(CoreMode.haltPc)',
+              '(code.instructionCount)', '1048576', '(plumb.nxt)']
+    return wrap(f'noncomputable def Fn.«{k}».alignLit : Bridge.AlignCtx := data% '
+                f'⟨{", ".join(fields)}⟩') + '\n'
+
+
 def render(pack, fns):
     ctxs = [ctx_line(f) for f in fns]
-    return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»',
-                        what=f"The alignment contexts of the compiled functions of pack {pack[1:]}; their alignment "
-                             "follows from their pairings (`CoreMode/AlignOk/`).")
-            + imports([m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns])
+    what = (f"The alignment contexts of the compiled functions of pack {pack[1:]}, with their "
+            "tables written out (`alignLit`); their alignment follows from their pairings "
+            "(`CoreMode/AlignOk/`).")
+    metas = ['LeanVM.Guest.DataLit', 'LeanVM.Guest.KernelLit', 'LeanVM.Guest.Packed.NatLit']
+    mods = [m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns]
+    # each table built once, here, where each check reading it would build it again
+    eqs = ''.join(f'kernel_rfl Fn.«{f["key"]}».alignLit_eq :\n'
+                  f'  Fn.«{f["key"]}».alignCtx = Fn.«{f["key"]}».alignLit\n' for f in fns)
+    return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»', what=what)
+            + imports(mods).rstrip('\n') + ''.join(f'\nmeta import {m}' for m in metas) + '\n'
             + '\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
-            + ''.join(c for _, c in ctxs) + '\nend\n\nend LeanVM.Guest\n')
+            + ''.join(c for _, c in ctxs) + ''.join(lit_defs(f) for f in fns)
+            + '\nend\n\npublic section\n\n' + eqs + '\nend\n\nend LeanVM.Guest\n')
 
 
 def cur_lit(c):
@@ -437,6 +506,7 @@ def render_win(pack, f):
 
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtx Fn.«{k}».advice = true := by
+  rw [← Bridge.alignPreK_eq]
   decide +kernel
 
 end
@@ -494,15 +564,17 @@ def render_sliced(pack, f, n):
         out, j, acc = pack_st([c for _, cs in pc for c in cs], *st)
         packs.append((pc, out, st, (j, acc)))
         st = (j, acc)
-    packed = ''.join(f"/-- `{k}`: the chunks its cells' piece {m} completes. -/\ndef alignPack{m} : List ℕ :=\n  {nums(out)}\n\n"
-                     for m, (_, out, _, _) in enumerate(packs))
+    lit = lambda out: '[' + ',\n    '.join(', '.join(packedlit.nat_hex(x) for x in out[i:i + 4]) for i in range(0, len(out), 4)) + ']'
+    packed = ''.join(f"/-- `{k}`: the chunks its cells' piece {m} completes. -/\nnoncomputable def alignPack{m} : List ℕ :=\n"
+                     f"  data% {lit(out)}\n\n" for m, (_, out, _, _) in enumerate(packs))
     chain = ' ++ '.join([f'alignPack{m}' for m in range(len(packs))] + [f'[{st[1]}]'])
     files[os.path.join(OUTW, k, 'Packed.lean')] = (
         HEAD(mod=f'{base}.Packed', what=f"`{k}`'s cells packed (`Bridge.packGo`), piece by piece.")
-        + imports(['LeanVM.Guest.Bridge.ProgAlSlice']) + ns(k, f'''@[expose] public section
+        + imports(['LeanVM.Guest.Bridge.ProgAlSlice']).rstrip('\n') + '\nmeta import LeanVM.Guest.DataLit\n'
+        + 'meta import LeanVM.Guest.Packed.NatLit\n\n' + ns(k, f'''@[expose] public section
 
 {packed}/-- `{k}`: its cells packed. -/
-def alignPacked : List ℕ :=
+noncomputable def alignPacked : List ℕ :=
   {chain}
 
 end
@@ -519,6 +591,7 @@ end
 theorem alignLoc{m} :
     Bridge.packSt {piece(pc)} {a[0]} {a[1]} = (alignPack{m}, {b[0]}, {b[1]}) ∧
       {piece(pc)}.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
+  rw [← Core.flatR_eq, ← Bridge.packStK_eq, ← Bridge.locOkK_eq]
   decide +kernel
 
 end
@@ -545,10 +618,12 @@ end
 
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtxP Fn.«{k}».advice = true := by
+  rw [← Bridge.alignPreK_eq]
   decide +kernel
 
 /-- `{k}`: its cells, piece by piece. -/
 theorem alignLocs : Fn.«{k}».cert.locs = {grp} := by
+  rw [Check.Cert.locs_eq]
   show List.flatten [{wl}] = _
   simp only [List.flatten_cons, List.flatten_nil, List.append_assoc, List.append_nil]
 
@@ -595,6 +670,7 @@ def run(check):
             fails.append((key, str(e)))
             continue
         f = dict(key=key, j=A['j'], extra=extra, main=F['name'] == 'main', ents=sorted(ents.items()),
+                 F=F, locs=B['locs'],
                  entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents, key=data.fn_id)],
                  core_pack=core_pack.get(key))
         if cuts:

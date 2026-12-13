@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s honest run fits
@@ -28,7 +28,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.Hints (claimCells cellsOfBytes daPick)
+open LeanVM.Guest.Prover (daPick)
 open LeanVM.Guest.Coverage (coveragePlan planSlots)
 open LeanVM.Guest.Value.Keccak (cellsBytes)
 
@@ -49,9 +49,6 @@ theorem forall₂_of_map_length : ∀ (l : List (List E)) (ss : List ℕ), l.map
 
 theorem length_daCells (c : DaClaim) : (daCells c).length = 3 := by
   simp [daCells, digestCells]
-
-theorem length_claimCells (r p : BitVec 128) (m : BitVec 256) : (claimCells r p m).length = 4 := by
-  simp [claimCells, cellsOfBytes, claimBytesOf, HashSig.littleEndianBytes]
 
 theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : ℕ)
     (h : ∀ a ∈ l, (f a).length = k) : (l.flatMap f).length = k * l.length := by
@@ -74,15 +71,14 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   have hsd := hr.hasBytecodeShape
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rw [length_flatMap_const _ (fun c : LeanXmssClaim => claimCells c.1.root c.1.parameter c.2) 4
-      fun c _ => length_claimCells _ _ _]
-    simp [hData, MainData.X]
-  · rw [length_flatMap_const _ (fun c : LeanSphincsClaim => claimCells c.1.publicSeed c.1.root c.2) 4
-      fun c _ => length_claimCells _ _ _]
-    simp [hData, MainData.Y]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · rw [length_flatMap_const _ (fun c : LeanXmssClaim ↦ c.toClaim.toList) 5
+      fun c _ => claimCells_length c.toClaim]
+    simp [hData, MainData.X, Digest.claimCells]
+  · rw [length_flatMap_const _ (fun c : LeanSphincsClaim ↦ c.toClaim.toList) 5
+      fun c _ => claimCells_length c.toClaim]
+    simp [hData, MainData.Y, Digest.claimCells]
   · exact length_hCover
-  · simp
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
@@ -120,19 +116,17 @@ theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length +
     · simp
     · simp; ring
 
-theorem length_raw {α W : Type} (l : List (α × W)) : (l.map (·.1)).length = l.length := by simp
-
 /-- **After the last child, the running count is the coverage table's size.** -/
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
   rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld, length_made, length_made]
-  simp only [hRawX, hRawS, length_raw, List.map_map]
+  simp only [hRawX, hRawS, List.length_map, List.map_map]
   simp only [Function.comp_def]
   omega
 
-theorem raw_le_table {α W : Type} [BEq α] [LawfulBEq α] (D : List α) (R : List (α × W))
-    (Cs : List (List α)) (hc : ∀ x, D.count x ≤ (made (R.map (·.1)) Cs).count x) :
-    R.length ≤ (D ++ (coveragePlan D (R.map (·.1)) Cs).duplicates).length := by
-  rw [plan_table_length _ _ _ hc, length_made, length_raw]; omega
+theorem raw_le_table {α : Type} [BEq α] [LawfulBEq α] (D R : List α) (Cs : List (List α))
+    (hc : ∀ x, D.count x ≤ (made R Cs).count x) :
+    R.length ≤ (D ++ (coveragePlan D R Cs).duplicates).length := by
+  rw [plan_table_length _ _ _ hc, length_made]; omega
 
 /-! ## The published DA digest -/
 
@@ -186,22 +180,21 @@ theorem daPick_digest (hr : NodeRelation bytecode iv s w) :
           List.getElem_append_left (by simp; omega), List.getElem_map]
         exact beq_iff_eq.mp hp
 
-theorem daCells_bytes (c : DaClaim) :
-    cellsBytes (daCells c ++ [0]) = digestBytes c.daRoot ++ E.toBytes c.membershipChallenge ++
-      List.replicate 16 0 := by
-  have e0 : Keccak.cellBytes (0 : E) = List.replicate 16 0 := by decide +kernel
+/-- The direct DA check's hashed cells are the bytes `daClaimDigest` hashes. -/
+theorem daPre_bytes (c : DaClaim) :
+    cellsBytes (daPre (daCells c)) = digestBytes c.daRoot ++ E.toBytes c.membershipChallenge ++
+      List.replicate 8 0 := by
   rw [digestBytes_eq_cells]
-  simp only [daCells, digestCells, cellsBytes, List.cons_append, List.nil_append,
-    List.flatMap_cons, List.flatMap_nil, List.append_nil, e0, List.append_assoc]
-  rfl
+  simp [daPre, daCells, digestCells, cellsBytes, Keccak.cellBytes, E.toBytes, List.append_assoc]
+  decide +kernel
 
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
 theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
     (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
     ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k 0)) := by
   have hL : L = L.take k ++ L[k] :: L.drop (k + 1) := by simp
-  rw [hL, List.flatMap_append, List.flatMap_cons, B1.Digest.readsAt_append,
-    B1.Digest.readsAt_append] at h
+  rw [hL, List.flatMap_append, List.flatMap_cons, readsAt_append,
+    readsAt_append] at h
   have hlen : ((L.take k).flatMap digestCells).length = 2 * k := by
     rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp; omega
@@ -213,13 +206,13 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
     MainBounds (2 ^ 23) ((hData iv s w).toIn fs fp) := by
   have hc := hl.planSlotsBelow2Pow23
   rw [coverage_eq] at hc
-  have hx : w.xmssSignatures.length ≤ (s.claims.xmss ++ (xPlan s w).duplicates).length :=
-    raw_le_table s.claims.xmss w.xmssSignatures _ (xPlan_held hl.signatureClaimsHeld)
+  have hx : w.xmssSignatures.length ≤ (s.claims.xmss ++ (xPlan s w).duplicates).length := by
+    simpa [xPlan] using raw_le_table s.claims.xmss _ _ (xPlan_held hl.signatureClaimsHeld)
   have hs : w.sphincsSignatures.length ≤
-      (s.claims.sphincs ++ (sPlan s w).duplicates).length :=
-    raw_le_table s.claims.sphincs w.sphincsSignatures _ (sPlan_held hl.signatureClaimsHeld)
+      (s.claims.sphincs ++ (sPlan s w).duplicates).length := by
+    simpa [sPlan] using raw_le_table s.claims.sphincs _ _ (sPlan_held hl.signatureClaimsHeld)
   simp only [List.length_append] at hc hx hs
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hl.children_le_sixteen, ?_, ?_, daPick_le, fun h => ?_, fun h => ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hl.children_le_sixteen, ?_, ?_, daPick_le, fun h => ?_, fun h => ?_, ?_⟩
   · show s.claims.xmss.length < 2 ^ 23; omega
   · show (xPlan s w).duplicates.length < 2 ^ 23; omega
   · show w.xmssSignatures.length < 2 ^ 23; omega
@@ -241,6 +234,9 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
     cases hw : w.daMatrix with
     | none => simp [hw] at h'
     | some p => exact length_daCells _
+  · show (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]).getD 0 0).limb 2 = 0 ∧
+      (((w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]).getD 1 0).limb 2 = 0
+    cases w.daMatrix <;> exact ⟨rfl, rfl⟩
 
 /-! ## `main`'s words on an honest memory -/
 
@@ -263,22 +259,22 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     MainMem rd ((hData iv s w).toIn fs fp) := by
   have hlen : (hOwn iv s w).length = (mSizes (hData iv s w)).length := by
     rw [← hOwn_lengths hlog hr hf, List.length_map]
-  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0))
+  have hR : ∀ i < 9, ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0))
       ((hOwn iv s w).getD i []) := fun i hi =>
     by rw [gen_pow_eq_ofK]; exact hM (_, _) (mem_bufL_getD hlen (by simp [mSizes]; omega))
-  have hD : ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 4 0))
+  have hD : ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 3 0))
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) :=
-    hR 4 (by omega)
+    hR 3 (by omega)
   have hdig := daPick_digest hr
   obtain ⟨-, hda, -, hz⟩ := hr
-  refine ⟨hR 3 (by omega), ?_, ?_, ?_, ?_, ?_, h0, h1⟩
-  · have := hR 8 (by omega) 0 (by simp [hOwn])
+  refine ⟨?_, ?_, ?_, ?_, ?_, h0, h1⟩
+  · have := hR 7 (by omega) 0 (by simp [hOwn])
     simpa [hOwn, MainData.toIn, hData, hW] using this
-  · have := hR 8 (by omega) w.children.length (by simp [hOwn])
+  · have := hR 7 (by omega) w.children.length (by simp [hOwn])
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map,
       List.getElem_range] at this
     rw [hW_total hl, coverage_eq] at this
-    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 8 0) * gen ^ w.children.length) 0
+    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 7 0) * gen ^ w.children.length) 0
       (gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
         (sPlan s w).duplicates.length)))
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
@@ -294,9 +290,9 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
       have e2 : MainIn.ownDa ((hData iv s w).toIn fs fp) =
-          digestCells (keccak256 (cellsBytes (daCells p.1 ++ [0]))) := by
+          digestCells (keccak256 (cellsBytes (daPre (daCells p.1)))) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
-      rw [e1, daClaimDigest, ← daCells_bytes] at this
+      rw [e1, daClaimDigest, ← daPre_bytes] at this
       rw [e2]; exact this
     | none =>
       have e1 : hOwnDa w = zeroDigest := by simp [hOwnDa, hw]
@@ -312,7 +308,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     simp only [DeferredClaimBatched, hc, ↓reduceIte] at hz
     have hz' : s.deferredClaim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0 := hz
     rw [hlog] at hz'
-    have := hR 9 (by omega)
+    have := hR 8 (by omega)
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, BytecodeClaim.toWords, hz'] at this
     exact this
 end

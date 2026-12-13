@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Whir.CHonStatic
-public import LeanVM.Guest.B1.Whir.LastRun
+public import LeanVM.Guest.B1.Whir.CHonLv
 
 /-!
 # The fields' small facts
@@ -27,7 +26,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 theorem LvAt.qs_eq_sq (L : LvAt) (logN : ℕ) :
     L.qs logN = sqPositions (L.dp logN) (L.word logN) L.level.queries := by
   unfold LvAt.qs LvAt.word LvAt.qS
-  rcases L.d with ⟨rw, W⟩ | ⟨rw, W⟩ <;> rfl
+  rcases L.d with ⟨_, W⟩ | ⟨_, W⟩ <;> rfl
 
 theorem LvAt.qs_length (L : LvAt) (logN : ℕ) : (L.qs logN).length = L.level.queries := by
   rw [L.qs_eq_sq]; simp [sqPositions]
@@ -42,7 +41,7 @@ theorem LvAt.qs_getD_eq (L : LvAt) (logN : ℕ) {lv : OsLv} (hdep : lv.depth = L
   simp [sqPer, hdep]
 
 /-- A non-final level's record's positions are its positions. -/
-theorem LvAt.osRec_qs (L : LvAt) (logN : ℕ) {rw : List E} {W : NextW} (hd : L.d = .next rw W) :
+theorem LvAt.osRec_qs (L : LvAt) (logN : ℕ) {pairs : List (E × E)} {W : NextW} (hd : L.d = .next pairs W) :
     (L.osRec logN).qs = L.qs logN := by
   unfold LvAt.osRec LvAt.qs
   rw [hd]

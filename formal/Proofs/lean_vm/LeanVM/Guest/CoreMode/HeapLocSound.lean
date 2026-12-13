@@ -6,10 +6,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocReads
+import LeanVM.Guest.CoreMode.HeapLocReads
 public import LeanVM.Guest.CoreMode.HeapLocBody
-public import LeanVM.Guest.CoreMode.HeapCSplit
-public import LeanVM.Guest.CoreMode.HeapCRet
+import LeanVM.Guest.CoreMode.HeapCSplit
+import LeanVM.Guest.CoreMode.HeapCRet
+public import LeanVM.Guest.CoreMode.HeapCSpec
+import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Guest.Memory.StaticSound
 
 /-!
 # `okBody` meets `HeapCSpec`
@@ -172,6 +177,7 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
   | atom a =>
     subst hev
     intro x hx
+    refine .inl ?_
     unfold Reads at hx
     split at hx
     · rename_i d ptr off
@@ -192,8 +198,8 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
     subst hev
     simp only [fin, Bool.and_eq_true] at hfin
     obtain ⟨hd, h1⟩ := hfin
-    exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _)
-      (slotOk_garg σ args _) call_pre_view hst hI hd) h1
+    exact CallReq.fac (callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _)
+      (slotOk_garg σ args _) call_pre_view hst hI hd) h1)
   | callIf cv f' args =>
     rcases hev with rfl | rfl
     · trivial
@@ -202,8 +208,8 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
       split
       · trivial
       · rename_i hcv
-        exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_guardOf hcv)
-          (slotOk_garg σ args _) callIf_pre_view hst hI hd) h1
+        exact CallReq.fac (callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_guardOf hcv)
+          (slotOk_garg σ args _) callIf_pre_view hst hI hd) h1)
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
   | ret vs' => exact hev.elim
@@ -323,12 +329,6 @@ theorem walk_dispL (σ : Val) : ∀ ss : List Stmt, Memory.walk σ (dispL ss) = 
   | s :: ss => by
     show Memory.walk σ (dispS s :: dispL ss) = _
     rw [Memory.walk, Memory.walk, walk1_dispS, walk_dispL σ ss]
-
-/-- **`HeapCSpec` from `okDisp`**: the function with its dispatches as matches meets it (`okBody_spec`), and walks as
-the function (`walk_dispL`), of the same name and parameters. -/
-theorem okDisp_spec (h : okDisp T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
-  have h' := okBody_spec (f := dispF f) h
-  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
 
 /-! ## Bodies checked arm by arm at a dispatch's selector -/
 

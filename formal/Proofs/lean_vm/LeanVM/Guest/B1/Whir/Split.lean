@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Guest.B1.Common.Spec
+public import Spec.Verifier.Whir
 
 /-!
 # `verifyWhir`, split at its terminal
@@ -22,7 +22,8 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
   `require`, returning what the terminal reads (the final level's query checks stay);
 * `WhirEnd.Accepts`: the terminal's check, `(inner + evaluateBasis point) · residual = claim`;
 * `verifyWhir_split`: `verifyWhir` is `whirOpen`, then `require Accepts`;
-* `stackShape μ r`, `commitStack_eq`: the shape `commitStack` gives the stack's root;
+* `stackShape μ r`, `stackRow μ r lanes`, `commitStack_eq`: the shape `commitStack` gives the
+  stack's root, and the root's entry in a run;
 * `openArms`, `openNames`, `minOpenLog`, `openName`: `open_stacked`'s specializations, one per
   stack log from `minOpenLog`, as `verify_sub` dispatches them;
 * `rateSel`: the rate's selector, `open_stacked`'s argument;
@@ -40,13 +41,13 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 /-! ## The opening up to its terminal (`whirLevels`, `verifyWhir`) -/
 
 /-- What the stacked opening leaves for its terminal: the point in witness order, the glued
-claims' weight there, the final lane's low part at the tail challenges, and the running claim. -/
+claims' weight there, the final polynomial at the tail challenges, and the running claim. -/
 structure WhirEnd where
   /-- The terminal point, rotated into witness order (`point.drop laneFolds ++ point.take …`). -/
   point : List E
   /-- `Σ scalar · weightAt` over the glued claims. -/
   inner : E
-  /-- `multilinearEval (folded.take (2^μ)) tail`. -/
+  /-- `multilinearEval folded tail`. -/
   residual : E
   /-- The final running claim. -/
   target : E
@@ -56,31 +57,27 @@ level's query checks stay, as `open_stacked` makes them. -/
 def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirState → VerifierProgram WhirEnd
   | _, [], _ => VerifierProgram.fail
   | index, level :: rest, s => do
-    let (s, rounds) ← foldRounds level.fold s
+    let (alphas, claim) ← sumcheck s.claim 3 (List.replicate level.fold none)
+    let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
     let lanesOf : List K → List E := fun row ↦
       if index = 0 then row.reverse.map ofK else extRow row
     match rest with
     | [] => do
-      let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
+      let folded ← VerifierProgram.readScalars (2 ^ mu)
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
-        foldRow (lanesOf row) (K.ofBits query) rounds =
-          novelEval folded (subspaceAt mu (K.ofBits query)))
+        foldRow (lanesOf row) alphas = novelEval folded (subspaceAt mu (K.ofBits query)))
       let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
       let point := s.alphas ++ tail
       let inner := s.glued.foldl
         (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart)) 0
-      return ⟨point.drop laneFolds ++ point.take laneFolds, inner,
-        multilinearEval (folded.take (2 ^ mu)) tail, claim⟩
+      return ⟨point.drop laneFolds ++ point.take laneFolds, inner, multilinearEval folded tail, claim⟩
     | next :: _ => do
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      VerifierProgram.readCommitment height width
-      let high ← VerifierProgram.readScalars level.fold
-      VerifierProgram.grindProofOfWork Whir.oodGrindingBits
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
@@ -88,10 +85,8 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
-      let batched := sumE (List.zipWith (fun (query, row) queryWeight ↦
-        let what := subspaceAt mu (K.ofBits query)
-        queryWeight * (foldRow (lanesOf row) (K.ofBits query) rounds +
-          novelEval high what * ofK (what.getD mu 0))) (List.zip queries words) queryWeights)
+      let batched := sumE (List.zipWith (fun row queryWeight ↦
+        queryWeight * foldRow (lanesOf row) alphas) words queryWeights)
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevelsOpen logN laneFolds (index + 1) rest s
 
@@ -101,7 +96,7 @@ def whirOpen (logN logInvRate : ℕ) (target : E) : VerifierProgram WhirEnd := d
   whirLevelsOpen logN ((config.head?.map (·.fold)).getD 0) 0 config ⟨target, [], []⟩
 
 /-- The terminal's check (`check_opening_terminal`): the weight at the point times the final
-lane's low part at the tail challenges is the claim. -/
+polynomial at the tail challenges is the claim. -/
 def WhirEnd.Accepts (w : WhirEnd) (evaluateBasis : List E → E) : Prop :=
   (w.inner + evaluateBasis w.point) * w.residual = w.target
 
@@ -146,15 +141,20 @@ theorem verifyWhir_split (logN logInvRate : ℕ) (target : E) (eb : List E → E
 /-- The shape `commitStack` gives the stack's root: `(height, width)`. -/
 def stackShape (logN logInvRate : ℕ) : ℕ × ℕ :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => levelShape logN level (2 ^ level.fold)
+  | some (level :: _) => (levelHeight logN level, 2 ^ level.fold)
   | _ => (0, 0)
 
+/-- The stack's root as a run keeps it: its shape, and the `lanes` words a leaf the proof
+carries. -/
+def stackRow (logN logInvRate lanes : ℕ) : ℕ × ℕ × ℕ :=
+  ((stackShape logN logInvRate).1, (stackShape logN logInvRate).2, lanes)
+
 /-- **`commitStack` commits the stack's shape**, when the configuration has a level. -/
-theorem commitStack_eq {logN logInvRate : ℕ} {level : Whir.Level} {rest : List Whir.Level}
-    (h : Whir.ladder logN logInvRate = some (level :: rest)) :
-    commitStack logN logInvRate =
-      VerifierProgram.readCommitment (stackShape logN logInvRate).1 (stackShape logN
-          logInvRate).2 := by
+theorem commitStack_eq {logN logInvRate : ℕ} (lanes : ℕ) {level : Whir.Level}
+    {rest : List Whir.Level} (h : Whir.ladder logN logInvRate = some (level :: rest)) :
+    commitStack logN logInvRate lanes =
+      VerifierProgram.readCommitment (stackShape logN logInvRate).1 (stackShape logN logInvRate).2
+        lanes := by
   simp only [commitStack, stackShape, h, VerifierProgram.bind_eq]
   rfl
 

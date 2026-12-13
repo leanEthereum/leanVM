@@ -9,9 +9,9 @@
 module
 
 public import LeanVM.Guest.Batch.Sound
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Guest.Batch.Node
+public import LeanVM.Facts.Verifier
+import LeanVM.Protocol.Verifier.Deferred
 
 /-!
 # A node's children

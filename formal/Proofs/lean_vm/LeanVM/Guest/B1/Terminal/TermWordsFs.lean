@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Eq.RsWords
 public import LeanVM.Guest.Memory.GuestWords
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.RsPlaced
+public import LeanVM.Guest.B1.Selectors.InterfaceP
 
 /-!
 # The terminal's words at `B2C.fs`
@@ -35,7 +35,7 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.B1.Main (MemL RegionL)
 

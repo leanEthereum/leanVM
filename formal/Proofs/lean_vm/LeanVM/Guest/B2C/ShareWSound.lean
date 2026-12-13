@@ -7,9 +7,10 @@
 module
 
 public import LeanVM.Guest.B2C.ShareW
-public import LeanVM.Guest.B2C.ShareFacts
-public import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.TrieExact
+import LeanVM.Guest.B2C.ShareFacts
+import LeanVM.Guest.B2C.Static
+public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Tactic.NormNum
 
 /-!
 # Facts of the sharing check's pieces
@@ -147,12 +148,12 @@ variable {F : Fx} {rd : Reader} {σ : Val}
 /-- The fixed cells' words. -/
 noncomputable def psi0 (P : Plumb) (c : ℕ) : E :=
   match getF (statCst P) c with
-  | some (a, b) => OffsetInstruction.immediateWord a b
+  | some (a, b, d) => OffsetInstruction.immediateWord a b d
   | none => 0
 
 /-- `listsOk` keeps each fixed cell's constant in `statCst`. -/
-theorem statCst_of {P : Plumb} {n : ℕ} (hl : listsOk P n = true) {o a b : ℕ} (hm : (o, PC.k a b) ∈ P.stat) :
-    getF (statCst P) o = some (a, b) := by
+theorem statCst_of {P : Plumb} {n : ℕ} (hl : listsOk P n = true) {o a b d : ℕ}
+    (hm : (o, PC.k a b d) ∈ P.stat) : getF (statCst P) o = some (a, b, d) := by
   simp only [listsOk, Exec.Trie.seq_eq, natSeq_eq, Bool.and_eq_true, List.all_eq_true] at hl
   have := (hl.1.1.1.1.1 _ hm).2
   simpa using this

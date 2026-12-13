@@ -10,7 +10,8 @@ module
 
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Generator
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Linarith
 
 /-!
 # Bits, counts and logs
@@ -28,7 +29,7 @@ booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruct
   (for `hint_decompose_bits_exponent`); together, `g_power_of_word_spec`, for bits pinned in the
   exponent and weighed over the coordinate basis;
 * `log2Ceil_certified` and `verify_log2_ceil_sound`: `verify_log2_ceil`'s two bounds
-  pin its hinted log to `max floor (log2Ceil W)` (`Spec/Verifier/Multilinear.lean`, `log2Ceil`).
+  pin its hinted log to `max floor (log2Ceil W)` (`Spec/LeanIsa.lean`, `log2Ceil`).
 -/
 
 namespace LeanVM.Guest.Value
@@ -102,30 +103,30 @@ theorem bitE_mul_self (c : Bool) : bitE c * bitE c = bitE c := by cases c <;> si
 
 /-- A bit times the coordinate basis vector `i` is the bit pattern `2^i` or zero. -/
 theorem bitE_mul_coordBasis (c : Bool) (i : ℕ) :
-    bitE c * coordBasis i = eOfNat128 (2 ^ i * c.toNat) := by
+    bitE c * coordBasis i = eOfNat192 (2 ^ i * c.toNat) := by
   cases c
-  · simp [bitE, eOfNat128_zero]
+  · simp [bitE, eOfNat192_zero]
   · simp [bitE, coordBasis]
 
 /-- **A bit run reconstructed** over the coordinate basis from position `s`: the bit pattern of
 `2^s` times the bits' integer. -/
 theorem sum_bitE_coordBasis (f : ℕ → Bool) (s n : ℕ) :
-    ∑ i ∈ Finset.range n, bitE (f i) * coordBasis (s + i) = eOfNat128 (2 ^ s * bitsVal f n) := by
+    ∑ i ∈ Finset.range n, bitE (f i) * coordBasis (s + i) = eOfNat192 (2 ^ s * bitsVal f n) := by
   induction n with
-  | zero => simp [bitsVal, eOfNat128_zero]
+  | zero => simp [bitsVal, eOfNat192_zero]
   | succ n ih =>
-    rw [Finset.sum_range_succ, ih, bitE_mul_coordBasis, ← eOfNat128_xor, bitsVal, Nat.mul_add,
+    rw [Finset.sum_range_succ, ih, bitE_mul_coordBasis, ← eOfNat192_xor, bitsVal, Nat.mul_add,
       ← Nat.mul_assoc, ← Nat.pow_add, Nat.xor_comm, two_pow_mul_xor, Nat.add_comm]
     rw [Nat.pow_add]
     exact Nat.mul_lt_mul_of_pos_left (bitsVal_lt f n) (Nat.two_pow_pos s)
 
 /-- **Booleanity and reconstruction give the bits of a word** (`hint_decompose_bits(bits, x, n,
 s)` and the checks after it): if every `b_i` satisfies `b_i · b_i = b_i` and
-`Σ_{i < n} b_i · COORD_BASIS[s + i] = x` with `s + n ≤ 128`, then `x` is `2^s` times an integer
+`Σ_{i < n} b_i · COORD_BASIS[s + i] = x` with `s + n ≤ 192`, then `x` is `2^s` times an integer
 `N < 2^n` and `b_i` is bit `i` of `N`. -/
 theorem bits_of_reconstruct {s n : ℕ} {b : ℕ → E} (hb : ∀ i < n, b i * b i = b i) {x : E}
     (hx : ∑ i ∈ Finset.range n, b i * coordBasis (s + i) = x) :
-    ∃ N < 2 ^ n, x = eOfNat128 (2 ^ s * N) ∧ ∀ i < n, b i = bitE (N.testBit i) := by
+    ∃ N < 2 ^ n, x = eOfNat192 (2 ^ s * N) ∧ ∀ i < n, b i = bitE (N.testBit i) := by
   let f : ℕ → Bool := fun i ↦ decide (b i = 1)
   have hbf : ∀ i < n, b i = bitE (f i) := fun i hi ↦ bitE_of_mul_self (hb i hi)
   have hsum : ∑ i ∈ Finset.range n, b i * coordBasis (s + i) =
@@ -138,7 +139,7 @@ theorem bits_of_reconstruct {s n : ℕ} {b : ℕ → E} (hb : ∀ i < n, b i * b
 
 /-- **Completeness**: the bits of an integer below `2^n` are Boolean and reconstruct it. -/
 theorem reconstruct_bits (s : ℕ) {N n : ℕ} (hN : N < 2 ^ n) :
-    ∑ i ∈ Finset.range n, bitE (N.testBit i) * coordBasis (s + i) = eOfNat128 (2 ^ s * N) := by
+    ∑ i ∈ Finset.range n, bitE (N.testBit i) * coordBasis (s + i) = eOfNat192 (2 ^ s * N) := by
   rw [sum_bitE_coordBasis, bitsVal_testBit hN]
 
 /-! ## Products of g-powers -/
@@ -206,7 +207,7 @@ theorem g_power_of_word_spec {n : ℕ} (hn : n ≤ 63) {b : ℕ → E} (hb : ∀
       rw [Nat.zero_add, coordBasis_of_lt (by have := Finset.mem_range.mp hj; omega)]
   obtain ⟨N, hN, hv, hbits⟩ := bits_of_reconstruct hb hsum
   have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by decide) (by omega))
-  rw [Nat.pow_zero, Nat.one_mul, eOfNat128_of_lt hN64] at hv
+  rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hN64] at hv
   subst hv
   have hk : kToNat ((eOfNat N).limb 0) = N := by
     rw [eOfNat_eq_ofLimbs, ofLimbs_limb0, kToNat_ofBits, Nat.mod_eq_of_lt hN64]

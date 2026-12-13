@@ -8,18 +8,23 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B1.Whir.IsZeroDef
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `is_zero`
 
-Its body splits the word `w = lo + y·hi` as `split_limbs` does (`split_iff`: the hinted low limb is
-the word's) and tests its norm `lo² + x·lo·hi + hi²`, in `K`, against zero: the norm is `0` only at
-`w = 0` (`norm_eq_zero_iff`: it is the first limb of `w·w̄`, `w̄ = (lo + x·hi) + y·hi`, and `E` is a
-field). `vc` computes its condition; the hint is forced, so the relation is its meaning,
-`is_zero_iff`: both its soundness and its completeness.
+Its body hints the word's two low limbs `l₀`, `l₁`, derives its top limb `((w + l₀)·y⁻¹ + l₁)·y⁻¹`
+and checks all three in `K`: the representation `c₀ + c₁·y + c₂·y²` is unique, so they are `w`'s
+limbs (`limbs_iff`), and it tests them against zero in turn. `vc` computes its condition; the hints
+are forced, so the relation is its meaning, `is_zero_iff`: both its soundness and its
+completeness.
 -/
 
 namespace LeanVM.Guest.B1
@@ -28,53 +33,58 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 @[expose] public section
 
-private theorem ofK_eq_zero_iff (a : K) : ofK a = 0 ↔ a = 0 := by
-  rw [ofK_eq_ofLimbs, zero_eq_ofLimbs, ofLimbs_inj]
-  exact and_iff_left rfl
+/-- The derived top limb `((w + c)·y⁻¹ + d)·y⁻¹`, in limbs. -/
+private theorem top_ofK (w : E) (c d : K) :
+    ((w + ofK c) * y⁻¹ + ofK d) * y⁻¹ =
+      E.ofLimbs (w.limb 0 + c + w.limb 1 + d + w.limb 2) (w.limb 0 + c) (w.limb 0 + c + w.limb 1 + d) := by
+  rw [add_ofK_mul_y_inv w c, ofK_eq_ofLimbs d, add_limbs, ofLimbs_mul_y_inv, ofLimbs_inj]
+  exact ⟨by ring, by ring, by ring⟩
 
-private theorem e_eq_zero_iff (w : E) : w = 0 ↔ w.limb 0 = 0 ∧ w.limb 1 = 0 := by
-  conv_lhs => rw [eq_ofLimbs w, zero_eq_ofLimbs, ofLimbs_inj]
-
-/-- **The norm of `a + b·y`**, `a² + x·a·b + b²`, is zero only at `a = b = 0`. -/
-theorem norm_eq_zero_iff (a b : K) : a * a + g * a * b + b * b = 0 ↔ a = 0 ∧ b = 0 := by
+/-- **`is_zero`'s limbs**: hinted `l₀`, `l₁` and the derived top limb all lie in `K` exactly when
+they are the word's limbs. -/
+theorem limbs_iff (w l0 l1 : E) :
+    IsInK l0 ∧ IsInK l1 ∧ IsInK (((w + l0) * y⁻¹ + l1) * y⁻¹) ↔
+      l0 = ofK (w.limb 0) ∧ l1 = ofK (w.limb 1) := by
   constructor
-  · intro h
-    have key : E.ofLimbs a b * E.ofLimbs (a + g * b) b = E.ofLimbs (a * a + g * a * b + b * b) 0 := by
-      rw [mul_limbs, ofLimbs_inj]
-      exact ⟨by ring, by linear_combination (a * b + g * (b * b)) * k_two⟩
-    rw [h, ← zero_eq_ofLimbs] at key
-    rcases mul_eq_zero.mp key with h1 | h1
-    · rwa [zero_eq_ofLimbs, ofLimbs_inj] at h1
-    · rw [zero_eq_ofLimbs, ofLimbs_inj] at h1
-      obtain ⟨h1, rfl⟩ := h1
-      exact ⟨by simpa using h1, rfl⟩
+  · rintro ⟨h0, h1, ht⟩
+    obtain ⟨c, rfl⟩ := (isInK_iff l0).mp h0
+    obtain ⟨d, rfl⟩ := (isInK_iff l1).mp h1
+    rw [top_ofK, isInK_ofLimbs_iff] at ht
+    have hc : c = w.limb 0 := (k_add_eq_zero_iff.mp ht.1).symm
+    subst hc
+    rw [k_add_self, zero_add] at ht
+    exact ⟨rfl, by rw [k_add_eq_zero_iff.mp ht.2]⟩
   · rintro ⟨rfl, rfl⟩
-    ring
+    refine ⟨ofK_isInK _, ofK_isInK _, ?_⟩
+    rw [top_ofK, isInK_ofLimbs_iff, k_add_self, zero_add, k_add_self]
+    exact ⟨rfl, rfl⟩
 
-/-- The norm, as the body computes it in `E`. -/
-private theorem norm_ofK (a b : K) :
-    ofK a * ofK a + ofK a * gen * ofK b + ofK b * ofK b = ofK (a * a + g * a * b + b * b) := by
-  rw [gen_eq_ofK, ofK_add, ofK_add, ofK_mul, ofK_mul, ofK_mul, ofK_mul]
-  ring
+/-- With its two low limbs, the derived top limb is the word's. -/
+private theorem top_eq (w : E) :
+    ((w + ofK (w.limb 0)) * y⁻¹ + ofK (w.limb 1)) * y⁻¹ = ofK (w.limb 2) := by
+  rw [top_ofK, k_add_self, zero_add, k_add_self, zero_add, ofK_eq_ofLimbs]
+
+private theorem e_eq_zero_iff (w : E) : w = 0 ↔ w.limb 0 = 0 ∧ w.limb 1 = 0 ∧ w.limb 2 = 0 := by
+  conv_lhs => rw [eq_ofLimbs w, zero_eq_ofLimbs, ofLimbs_inj]
 
 /-- **`is_zero`'s core IR is its meaning.** -/
 theorem is_zero_iff (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd fn_idx% «is_zero» args rets ↔ MeaningIsZero args rets := by
   rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «is_zero») rfl)]
-  rcases args with _ | ⟨w, _ | ⟨_, _⟩⟩ <;> vc [word_y_inv, word_gen] <;> simp only [MeaningIsZero]
-  refine ⟨fun ⟨x1, h1, h2, _, h⟩ => ?_, fun h => ⟨ofK (w.limb 0), ?_⟩⟩
-  · obtain rfl := (split_iff w x1).mp ⟨h1, h2⟩
-    simp only [split_hi, norm_ofK, ofK_eq_zero_iff, norm_eq_zero_iff, ne_eq, word_one, word_zero] at h
-    simp only [e_eq_zero_iff]
-    by_cases hw : w.limb 0 = 0 ∧ w.limb 1 = 0
-    · rw [ite_eq_left hw, ← h.1 hw]
-    · rw [ite_eq_right hw, ← h.2 hw]
-  · have hs := (split_iff w (ofK (w.limb 0))).mpr rfl
-    simp only [split_hi, norm_ofK, ofK_eq_zero_iff, norm_eq_zero_iff, ne_eq, word_one, word_zero] at hs ⊢
-    simp only [e_eq_zero_iff] at h
-    refine ⟨hs.1, hs.2, ofK_isInK _, fun hz ↦ ?_, fun hz ↦ ?_⟩
-    · rw [h, ite_eq_left hz]
-    · rw [h, ite_eq_right hz]
+  rcases args with _ | ⟨w, _ | ⟨_, _⟩⟩ <;> vc [word_y_inv, word_one, word_zero] <;> simp only [MeaningIsZero]
+  have hz : IsInK (0 : E) := by simpa using ofK_isInK 0
+  constructor
+  · rintro ⟨x1, x2, k1, k2, kt, -, -, h⟩
+    obtain ⟨rfl, rfl⟩ := (limbs_iff w x1 x2).mp ⟨k1, k2, kt⟩
+    rw [top_eq] at h
+    by_cases h0 : w.limb 0 = 0 <;> by_cases h1 : w.limb 1 = 0 <;> by_cases h2 : w.limb 2 = 0 <;>
+      simp_all [e_eq_zero_iff]
+  · rintro rfl
+    refine ⟨ofK (w.limb 0), ofK (w.limb 1), ofK_isInK _, ofK_isInK _, ?_⟩
+    rw [top_eq]
+    refine ⟨ofK_isInK _, ofK_isInK _, ofK_isInK _, ?_⟩
+    by_cases h0 : w.limb 0 = 0 <;> by_cases h1 : w.limb 1 = 0 <;> by_cases h2 : w.limb 2 = 0 <;>
+      simp_all [e_eq_zero_iff, ofK_isInK]
 
 end
 end LeanVM.Guest.B1

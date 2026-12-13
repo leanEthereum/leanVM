@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Guest.CoreMode.Fam.SelDefs
+import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Facts carried down a valid tree

@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Exec
+public import LeanVM.Guest.Logic
+public import LeanVM.Guest.ExecCore
+import LeanVM.Semantics.Lemmas
+public import Mathlib.Algebra.Group.Pi.Basic
 
 /-!
 # Counted runs
@@ -17,8 +20,7 @@ public import LeanVM.Guest.Exec
 instruction at a time as `Reach` is (`runC_step`, `runC_fallThrough`, `runC_jump`), and a counted
 run from the initial to the final registers counts the trace that halts there
 (`count_eq_of_runC`), since a run reaches the final registers after one number of steps only
-(`run_final_unique`). `ReachC`: a counted run within the instructions of a path's items
-(`itemOps`).
+(`run_final_unique`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -86,7 +88,7 @@ theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K
   refine ⟨1, ?_, fun op ↦ ?_⟩
   · rw [run_succ_of_ne (gpow_ne_pcFinal hpc), hs]
     rfl
-  · simp only [opcodeCountInRun, hf', hs, add_zero]
+  · simp only [opcodeCountInRun, hf', hs]
     by_cases ho : op = ins.toLeanIsaInstruction.opcode
     · simp [ho]
     · simp [ho, Ne.symm ho]
@@ -137,23 +139,6 @@ theorem count_eq_of_runC {n : ℕ} {c : Opcode → ℕ}
 end
 
 /-! ## The instructions of a path -/
-
-/-- The instructions of opcode `op` an item executes: an instruction's, a `JUMP` or a branch
-one `JUMP`, a fact none. -/
-def itemOp : Item → Opcode → ℕ
-  | .ins (.instr _ ins), op => if op = ins.toLeanIsaInstruction.opcode then 1 else 0
-  | .ins (.jump ..), op => if op = .jump then 1 else 0
-  | .ins _, _ => 0
-  | .fact _, _ => 0
-  | .branch .., op => if op = .jump then 1 else 0
-
-/-- The instructions of opcode `op` a path of items executes, at most. -/
-def itemOps (its : List Item) (op : Opcode) : ℕ := (its.map (itemOp · op)).sum
-
-/-- A counted run from `s` to `t` within the instructions of `its`. -/
-def ReachC {κ : ℕ} (L : MemoryImage κ) (prog : LeanIsaProgram) (s t : Registers K) (its : List Item) :
-    Prop :=
-  ∃ c, RunC prog L s t c ∧ ∀ op, c op ≤ itemOps its op
 
 end
 end LeanVM.Guest.B2C

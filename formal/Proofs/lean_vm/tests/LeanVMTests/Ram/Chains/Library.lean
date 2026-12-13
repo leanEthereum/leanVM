@@ -1,4 +1,7 @@
 import LeanVM.Ram.Library
+import LeanVM.Ram.Compiler.Lemmas
+import LeanVM.Ram.Compiler.Price
+import LeanVM.Ram.Compiler
 
 /-!
 # Tests: `ram_compile` on the library's functions and the project's kind of types
@@ -95,7 +98,7 @@ info: kPowC.price_eq : ∀ (a : K) (n : ℕ),
 #guard_msgs (whitespace := lax) in
 #check @kPowC.price_eq
 /--
-info: liftC.price_eq : ∀ (a : K), liftC.price a = LeanVM.Ram.Price.ctor 2 + LeanVM.Ram.Price.body
+info: liftC.price_eq : ∀ (a : K), liftC.price a = LeanVM.Ram.Price.ctor 3 + LeanVM.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
 #check @liftC.price_eq

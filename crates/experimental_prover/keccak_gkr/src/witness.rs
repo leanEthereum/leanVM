@@ -89,6 +89,13 @@ impl Shape {
     pub const fn stack_log(&self) -> usize {
         self.n_log + self.slot_log()
     }
+    /// The words a batch proved alone commits: its states, rounded up to a whole lane of the stack, as
+    /// `verifier::verify_keccak_batch` reads them.
+    pub fn committed_len(&self) -> usize {
+        let states = (self.slots() * self.n()) as u64;
+        verifier::layout::committed_lanes(states, self.stack_log())
+            << (self.stack_log() - verifier::INITIAL_FOLDING_FACTOR)
+    }
     /// The round whose output segment `segment` claims after `step` layers.
     pub fn round(&self, segment: usize, step: usize) -> usize {
         self.depth * (segment + 1) - step
@@ -392,10 +399,8 @@ impl Witness {
         unsafe { Self::from_extents(shape, vec![extent], written, padding.map(|(extent, _)| extent)) }
     }
 
-    /// Write the committed lanes of every block into `committed`, laid out as `generate` does.
-    ///
-    /// - Block `g`'s lanes are `lanes[g]`.
-    /// - The blocks past them are the padding block.
+    /// Write the committed lanes of every block into `committed`, laid out as `generate` does: block `g`'s lanes are
+    /// `lanes[g]`, the blocks past them the padding block's.
     pub fn write_committed(shape: Shape, lanes: &[Vec<u64>], committed: &mut [MaybeUninit<F64>]) {
         let column = Column::new(shape, committed);
         let padding = (lanes.len() < shape.n_blocks()).then(|| block_lanes(shape.depth, &[]));
@@ -678,12 +683,12 @@ impl Witness {
 mod tests {
     use super::*;
     use primitives::hash::positions::iota_bit;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn transpose_matches_the_portable_one() {
-        let mut rng = Rng::new(8);
-        let a: [u64; 64] = std::array::from_fn(|_| rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(8);
+        let a: [u64; 64] = rng.random();
         let (mut fast, mut slow) = (a, a);
         transpose64(&mut fast);
         transpose64_portable(&mut slow);
@@ -697,8 +702,8 @@ mod tests {
 
     #[test]
     fn committed_states_follow_the_permutation() {
-        let mut rng = Rng::new(9);
-        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+        let mut rng = StdRng::seed_from_u64(9);
+        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
         let shape = Shape::new(inputs.len(), 8);
         let mut committed = vec![F64(1); 1 << shape.stack_log()];
         Witness::generate_over(shape, &inputs, &mut committed);

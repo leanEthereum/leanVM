@@ -4,14 +4,16 @@
   Expectations over the challenges of a group (`VerifierProgram.retExp`): their algebra (sequencing,
   monotonicity, sums, constants, independence of the commitments), the uniform tuple drawn by
   `sampleN`, and the query positions drawn by `sampleQueries`: disjoint bit chunks of uniform
-  128-bit samples, i.i.d. uniform on the domain.
+  192-bit samples, i.i.d. uniform on the domain.
 -/
 
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.ToArkLib.Whir.Ood
+import Mathlib.Tactic.Bound
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Data.Fintype.BigOperators
 
 /-!
 # Expectations over a group of challenges
@@ -26,10 +28,10 @@ verifier (`LeanVM.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
   `retExp_const_mul`, `retExp_le_one`, and `retExp_commits` (a function of the commitments of the
   history is constant along a group: samples and openings commit nothing);
 * `retExp_sampleN`: `sampleN n` draws a uniform vector of `E^n`;
-* `retExp_sampleQueries_le`: the positions of `sampleQueries depth t` all land in a set `S` with
-  probability at most `(|S ∩ [0, 2^depth)| / 2^depth)^t`. Each sample is a uniform `E`, read as a
-  uniform 128-bit integer (`eToNat`, a bijection `E ≃ [0, 2^128)`), whose `⌊128/depth⌋` chunks of
-  `depth` bits are independent and uniform (`card_chunks`).
+* `retExp_sampleQueries_le` (`Whir.Sound.Queries`): the positions of `sampleQueries depth t` all
+  land in a set `S` with probability at most `(|S ∩ [0, 2^depth)| / 2^depth)^t`. Each sample is a
+  uniform `E`, read as a uniform 192-bit integer (`eToNat`, a bijection `E ≃ [0, 2^192)`), whose
+  `⌊192/depth⌋` chunks of `depth` bits are independent and uniform (`card_chunks`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
@@ -49,7 +51,7 @@ theorem retExp_shift (g : α → List Ev → ENNReal) :
   | .fail, h₀, l, m => by simp [retExp]
   | .read k, h₀, l, m => by simp [retExp]
   | .grind b k, h₀, l, m => by simp [retExp]
-  | .commit ht w k, h₀, l, m => by simp [retExp]
+  | .commit ht w _ k, h₀, l, m => by simp [retExp]
   | .sample k, h₀, l, m => by
     simp only [retExp, List.append_assoc]
     congr 1
@@ -70,7 +72,7 @@ theorem retExp_bind (g : β → List Ev → ENNReal) (f : α → VerifierProgram
   | .fail, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .read k, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .grind b k, h₀, l => by simp [VerifierProgram.bind, retExp]
-  | .commit ht w k, h₀, l => by simp [VerifierProgram.bind, retExp]
+  | .commit ht w _ k, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .sample k, h₀, l => by
     simp only [VerifierProgram.bind, retExp]
     congr 1
@@ -88,7 +90,7 @@ theorem retExp_mono {g g' : α → List Ev → ENNReal} (hg : ∀ a h, g a h ≤
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w k, h₀, l => by simp [retExp]
+  | .commit ht w _ k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     gcongr with c
@@ -107,7 +109,7 @@ theorem retExp_const_mul (c : ENNReal) (g : α → List Ev → ENNReal) :
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w k, h₀, l => by simp [retExp]
+  | .commit ht w _ k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     simp_rw [retExp_const_mul c g (k _) h₀, ← Finset.mul_sum]
@@ -139,7 +141,7 @@ theorem retExp_commits (G : α → List (ℕ × ℕ × Word) → ENNReal) :
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w k, h₀, l => by simp [retExp]
+  | .commit ht w _ k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     congr 1
@@ -150,15 +152,6 @@ theorem retExp_commits (G : α → List (ℕ × ℕ × Word) → ENNReal) :
     split
     · rw [retExp_commits G _ h₀, ← List.append_assoc, commits_append_query]
     · rfl
-
-/-- A function of the answers to an opening is evaluated at the answer of the base history. -/
-theorem retExp_queryP (g : List (List K) → List Ev → ENNReal) (h₀ l : List Ev) (i : ℕ)
-    (ps : List ℕ) :
-    retExp g h₀ l (queryOpenings i ps) = match answer (h₀ ++ l) i ps with
-      | some rows => g rows (h₀ ++ l ++ [Ev.query rows])
-      | none => 0 := by
-  simp only [queryOpenings, retExp]
-  split <;> rename_i h <;> simp [h, List.append_assoc]
 
 /-- One challenge: the average over `E`. -/
 theorem retExp_sampleE (g : E → List Ev → ENNReal) (h₀ l : List Ev) :

@@ -9,7 +9,6 @@ module
 public import Spec.Prover.Execute
 public import Spec.Data.AdviceHints
 public import LeanVM.Guest.Hints
-public import LeanVM.Facts.Guest
 
 /-!
 # The guest's execution

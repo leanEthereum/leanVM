@@ -7,10 +7,17 @@
 
 module
 
-public import LeanVM.Guest.EndExecAGaps
-public import LeanVM.Guest.EndExecYWit
-public import LeanVM.Guest.EndExecAExtra
-public import LeanVM.Guest.EndExecYShape
+import LeanVM.Guest.EndExecYWit
+import LeanVM.Guest.EndExecAExtra
+import LeanVM.Guest.EndExecYShape
+public import LeanVM.Guest.EndExecAKeep
+import LeanVM.Guest.EndExecYAl
+import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.JumpCells
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Prover.ExecuteSound
 
 /-!
 # The cells the hints use

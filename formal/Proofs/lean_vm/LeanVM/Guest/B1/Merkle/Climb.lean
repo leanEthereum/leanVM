@@ -6,16 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Opening.Meaning
 public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Common.HashPair
 
 /-!
 # Climbing at the deployed hash
 
-* `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `hashesPair_digests`:
-  `HashesPair` is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`) of the digests the cells encode.
+* `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `digestHalves_limb2`: their
+  top limbs are zero; `hashesPair_digests`: on cells with zero top limbs, `HashesPair` is
+  `hashPair` (`LeanVM/Protocol/KeccakHash.lean`) of the digests the cells encode.
 * `climbD_cons`, `climbD_append`: `climb` at the deployed hash, one level and a path in
   two parts.
 * `capAnc D p j`: the ancestor `j` levels above the cap's leaf `p`, its node index in the cap.
@@ -41,22 +41,30 @@ theorem cellsBytes_digestScalars (d : Digest256) :
   | [a, b, c, e], _ =>
     simp [cellsBytes, cellBytes, digestHalves, digestBytes, limb_ofLimbs, kBytes_ofLane]
 
-/-- Two cells encode a digest. -/
-theorem exists_digest (a b : E) : ∃ d, (a, b) = digestHalves d :=
-  ⟨_, (digestScalars_digestOfScalars (a, b)).symm⟩
+/-- A digest's two cells have zero top limbs. -/
+theorem digestHalves_limb2 (d : Digest256) :
+    (digestHalves d).1.limb 2 = 0 ∧ (digestHalves d).2.limb 2 = 0 := by
+  simp [digestHalves, limb_ofLimbs]
+
+/-- Two cells with zero top limbs encode a digest. -/
+theorem exists_digest {a b : E} (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
+    ∃ d, (a, b) = digestHalves d :=
+  ⟨_, (digestScalars_digestOfScalars (a, b) ha hb).symm⟩
 
 theorem capDigestScalars_injective : Function.Injective digestHalves := fun a b h => by
   have ha := digestOfScalars_digestScalars a
   rw [h, digestOfScalars_digestScalars] at ha
   exact ha.symm
 
-/-- **A hashed node is `hashPair` of its children's digests.** -/
-theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (h : HashesPair l0 l1 r0 r1 p0 p1) :
+/-- **A hashed node is `hashPair` of its children's digests**, its children's cells' top limbs
+zero. -/
+theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (hl0 : l0.limb 2 = 0) (hl1 : l1.limb 2 = 0)
+    (hr0 : r0.limb 2 = 0) (hr1 : r1.limb 2 = 0) (h : HashesPair l0 l1 r0 r1 p0 p1) :
     ∃ dl dr, (l0, l1) = digestHalves dl ∧ (r0, r1) = digestHalves dr ∧
       (p0, p1) = digestHalves (hashPair dl dr) := by
   have hd := h
-  obtain ⟨dl, hl⟩ := exists_digest l0 l1
-  obtain ⟨dr, hr⟩ := exists_digest r0 r1
+  obtain ⟨dl, hl⟩ := exists_digest hl0 hl1
+  obtain ⟨dr, hr⟩ := exists_digest hr0 hr1
   refine ⟨dl, dr, hl, hr, ?_⟩
   rw [hd, hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
   simp only [Prod.ext_iff] at hl hr

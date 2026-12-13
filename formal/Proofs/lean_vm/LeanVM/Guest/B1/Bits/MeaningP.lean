@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # Bits, logs and the exponent: meanings
@@ -22,7 +25,7 @@ only; `Meaning.lean` states `…_Spec` at `coreProgram`.
 
 | function | meaning |
 | --- | --- |
-| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows |
+| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows; `ExpSplitTab`: the split tables |
 | `g_power_of_word` | 748-761 | `v = E(n)`, `n < 64`, returns `g^n` |
 | `assert_small_g_power` | 764-779 | `x = g^e`, `e < 2^36` |
 | `log2_ceil_in_the_exponent` | 782-797 | the hinted `L` within its two bounds; `max floor (log2Ceil N)` on `g^N` |
@@ -35,17 +38,18 @@ present (`ExpTables`, `WinTabs`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-! ## `exponent_tables` (lean_ethereum.py) -/
 
-/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`) and its
-bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^236`, `winTabs_of_expWinTab`). -/
+/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`), its
+bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^241`, `winTabs_of_expWinTab`) and its split
+tables (`ExpSplitTab`, read as `SplitTabs` there, `splitTabs_of_expSplitTab`). -/
 def MeaningExponentTables (rd : Reader) : List E → List E → Prop
-  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q
+  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q
   | _, _ => False
 
 /-- `P`'s relation at `exponent_tables` is its meaning. -/
@@ -78,8 +82,9 @@ def MeaningAssertSmallGPower : List E → List E → Prop
 `6 ≤ κ ≤ 32`, holding the exponent table. -/
 def assert_small_g_power_SpecP (P : Program) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (x q : E), ExpTables L.read q →
-    ∀ rets : List E, P.Rel L.read fn_idx% «assert_small_g_power» [x, q] rets ↔
-      MeaningAssertSmallGPower [x, q] rets
+    ∀ (rd : Reader), rd = L.read →
+      ∀ rets : List E, P.Rel rd fn_idx% «assert_small_g_power» [x, q] rets ↔
+        MeaningAssertSmallGPower [x, q] rets
 
 /-! ## `log2_ceil_in_the_exponent` (lean_ethereum.py) -/
 
@@ -97,7 +102,8 @@ def MeaningLog2CeilExp (fl : ℕ) : List E → List E → Prop
 `2^κ` words, `6 ≤ κ ≤ 32`, holding the exponent table. -/
 def log2_ceil_in_the_exponent_SpecP (P : Program) (name : FnId) (fl : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (gN q : E), ExpTables L.read q →
-    ∀ rets : List E, P.Rel L.read name [gN, q] rets ↔ MeaningLog2CeilExp fl [gN, q] rets
+    ∀ (rd : Reader), rd = L.read →
+      ∀ rets : List E, P.Rel rd name [gN, q] rets ↔ MeaningLog2CeilExp fl [gN, q] rets
 
 /-- The deployed specializations: floors `0` and `16`, 34 bits. -/
 def log2_SpecP (P : Program) : Prop :=
@@ -106,9 +112,8 @@ def log2_SpecP (P : Program) : Prop :=
 
 /-! ## `grind_check` -/
 
-/-- The grinds the guest checks (`grind_check` is inlined at each). -/
-def grindBitsDeployed : List ℕ :=
-  [2, 3, 7, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+/-- The grinds the guest checks (`grind_check` is inlined at each): the WHIR query grind. -/
+def grindBitsDeployed : List ℕ := [guest_const% QUERY_GRIND_BITS]
 
 end
 end LeanVM.Guest.B1

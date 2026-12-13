@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 public import Security.LeanDa
+import Mathlib.Tactic.Ring
 
 /-!
 # The claims' blocks
@@ -52,8 +53,9 @@ def slotProd (s1 s0 : ℕ → E) (s : ℕ) : E :=
 /-- Claim `j`'s low length over the exponents `e` of `kappa_base`. -/
 def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAdj j
 
-/-- Claim `j`'s term of the sum at the power `L`: the chain's value at `20` or `22` at its low
-length, the public input's chain value (`34`), or the slot factor over the slot points (`24`, `25`)
+/-- Claim `j`'s term of the sum at the power `L`: the chain's value at `zeta_eq_chain` or
+`chi_eq_chain` at its low length, the public input's chain value (`pi_eq`), or the slot factor over
+the slot points (`slot_point`, `slot_point1`)
 and the table chain's value, and the column's selector. -/
 noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (j : ℕ) : E :=
   match termKind j with
@@ -61,7 +63,7 @@ noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (
   | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 2 => L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n (selV (termCol j)))
   | 3 => L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) (termSlot j) *
-      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV 4))
+      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV qkCol))
   | _ => 0
 
 /-- **A low length**: `kb[src]·g^adj`. -/
@@ -100,7 +102,7 @@ theorem qT_sound {s kr lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^ n)
     (hl : σ (.n lr) = L) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (qT s kr lr r acc) next kret) :
     σ (.n (r + 16)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) s *
-      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV 4)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
+      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV qkCol)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
   simp only [qT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l0, l1, e2, l3, e4, l5, e6, l7, e8, l9, e10, e11, l12, e13, e14, e15, e16, e17, hn⟩ := h
   rw [e11, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l12
@@ -118,8 +120,8 @@ theorem pT_sound {sel lr r acc : ℕ} {L : E} (hl : σ (.n lr) = L) {next : Prop
   exact ⟨by rw [e2, e1, e0, hl], by rw [e3, hl], hn⟩
 
 /-- An array's entry below a bound every entry is below. -/
-theorem getD_fst_lt {l : List (ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
-    (j : ℕ) : (l.getD j (0, 0)).1 < n := by
+theorem getD_fst_lt {l : List (ℕ × ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
+    (j : ℕ) : (l.getD j (0, 0, 0)).1 < n := by
   rw [List.getD_eq_getElem?_getD]
   cases hj : l[j]? with
   | none => exact hn
@@ -127,7 +129,7 @@ theorem getD_fst_lt {l : List (ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all f
     have := List.all_eq_true.mp h p (List.mem_of_getElem? hj)
     simpa using this
 
-theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < 8 := by
+theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < kbLen := by
   rw [claimKappaSrc, Bridge.getR_eq]
   exact getD_fst_lt (by decide) (by decide +kernel) j
 
@@ -136,7 +138,7 @@ theorem claimKappaAdj_lt (j : ℕ) : claimKappaAdj j < 64 := by
   exact getD_fst_lt (by decide) (by decide +kernel) j
 
 /-- A claim's low length's `g`-power. -/
-theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}
+theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}
     {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimKap j r).1 ++ rest) next kret) :
     σ (.n (claimKap j r).2.1) = gen ^ cLow e j ∧ Stmt.HoldsList C rd σ rest next kret := by
@@ -144,8 +146,8 @@ theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen 
   exact ⟨by rw [claimKap, e1, he _ (claimKappaSrc_lt j), ← pow_add]; rfl, h⟩
 
 /-- **One claim's block**: the sum gains the claim's term, and the power is multiplied by
-`lam_cl` unless the claim is an output lane's. -/
-theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {j r acc lr : ℕ}
+`lam_cl` unless the claim is a `KECCAK` virtual column's. -/
+theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r acc lr : ℕ}
     {L : E} (hl : σ (.n lr) = L) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimT j r acc lr).1 ++ rest) next kret) :
     σ (.n (claimT j r acc lr).2.2.1) = σ (.n acc) + claimTerm rd σ e L j ∧
@@ -177,7 +179,7 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ 
 /-- **The claims' blocks**: over the claims `s, …, s + n - 1`, the power `λ^(1 + rk s)` at `lr`
 and `rk` counting the kept claims, the sum's value is the start plus every claim's term at its
 power, and the final power is `λ^(1 + rk (s + n))`. -/
-theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
+theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
     {lam : E} (h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam) :
     ∀ (n s r acc lr : ℕ) {next : Prop} {kret : List E → Prop},
       (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 4 then 1 else 0) →

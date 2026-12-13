@@ -19,8 +19,8 @@ public import LeanVM.Guest.Memory.Family
 A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each search's `_mono`);
 a check of the payloads under a callee's index in a table its list's `tabOk` pins is the check of the list's entries of
 that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates
-(`blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
-body (`allB`) gives the call sites' check (`allB_sites`) and the atoms' (`allB_block`).
+(`RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
+body (`allB`) gives the call sites' check (`allB_sites`).
 -/
 
 namespace LeanVM.Guest.Res
@@ -141,6 +141,21 @@ theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} : ∀ {l : List (ℕ × α)
       rw [natSeq_eq] at ih
       split_ifs <;> simp [ih]
 
+theorem NTab.insK_eq {α : Type} (k : ℕ) (a : α) : ∀ t : NTab α, NTab.insK k a t = NTab.ins k a t
+  | .leaf => rfl
+  | .node k' v l r => by
+    show @Bool.rec (fun _ ↦ NTab α)
+      (@Bool.rec (fun _ ↦ NTab α) (.node k' v l (NTab.insK k a r)) (.node k' v (NTab.insK k a l) r) (Nat.blt k k'))
+      (.node k' (a :: v) l r) (Nat.beq k k') = _
+    rw [NTab.insK_eq k a l, NTab.insK_eq k a r, NTab.ins.eq_2]
+    cases Nat.beq k k' <;> cases Nat.blt k k' <;> rfl
+
+theorem NTab.ofNamedK_eq {α β : Type} (φ : β → α) : ∀ L : List (FnId × β), NTab.ofNamedK φ L = NTab.ofNamed φ L
+  | [] => rfl
+  | c :: L => by
+    show NTab.insK c.1 (φ c.2) (NTab.ofNamedK φ L) = NTab.ins c.1 (φ c.2) (NTab.ofNamed φ L)
+    rw [NTab.ofNamedK_eq φ L, NTab.insK_eq]
+
 /-- **A keyed list's own table holds each entry.** -/
 theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L : List (FnId × β)) :
     tabIn L (NTab.ofNamed φ L) φ = true := by
@@ -203,55 +218,9 @@ variable {p q : FnId → List V → List V → Bool}
 
 end
 
-theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
-    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
-  show (_ && _) = ((_ && true) && _)
-  rw [Bool.and_true]
-  rfl
-
 section
 
 variable {p q : Atom → Bool}
-
-mutual
-theorem blockAll1_imp (h : ∀ a, q a = true → p a = true) :
-    ∀ (s : Stmt), blockAll q [s] = true → blockAll p [s] = true
-  | .atom a, hs => by
-    replace hs : (q a && true) = true := hs
-    show (p a && true) = true
-    simp only [Bool.and_true] at hs ⊢
-    exact h a hs
-  | .ite _ z n, hs => by
-    replace hs : ((blockAll q z && blockAll q n) && true) = true := hs
-    show ((blockAll p z && blockAll p n) && true) = true
-    simp only [Bool.and_true, Bool.and_eq_true] at hs ⊢
-    exact ⟨blockAll_imp h z hs.1, blockAll_imp h n hs.2⟩
-  | .match_ _ arms, hs => by
-    replace hs : (armsAll q arms && true) = true := hs
-    show (armsAll p arms && true) = true
-    simp only [Bool.and_true] at hs ⊢
-    exact armsAll_imp h arms hs
-  | .call .., _ => rfl
-  | .callIf .., _ => rfl
-  | .dispatch .., _ => rfl
-  | .ret _, _ => rfl
-
-theorem blockAll_imp (h : ∀ a, q a = true → p a = true) :
-    ∀ (ss : List Stmt), blockAll q ss = true → blockAll p ss = true
-  | [], _ => rfl
-  | s :: ss, hs => by
-    rw [blockAll_cons, Bool.and_eq_true] at hs ⊢
-    exact ⟨blockAll1_imp h s hs.1, blockAll_imp h ss hs.2⟩
-
-theorem armsAll_imp (h : ∀ a, q a = true → p a = true) :
-    ∀ (as : List (List Stmt)), armsAll q as = true → armsAll p as = true
-  | [], _ => rfl
-  | b :: as, hs => by
-    replace hs : (blockAll q b && armsAll q as) = true := hs
-    show (blockAll p b && armsAll p as) = true
-    simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨blockAll_imp h b hs.1, armsAll_imp h as hs.2⟩
-end
 
 end
 
@@ -361,48 +330,6 @@ end
 section
 
 variable {q : Stmt → Bool} {p : Atom → Bool}
-
-mutual
-theorem allS_block (h : ∀ a, q (.atom a) = true → p a = true) :
-    ∀ (s : Stmt) (ctx : List Ev), allS (fun _ s ↦ q s) s ctx = true → blockAll p [s] = true
-  | .atom a, _, hs => by
-    show (p a && true) = true
-    rw [Bool.and_true]
-    exact h a hs
-  | .ite c z n, ctx, hs => by
-    replace hs : (q (.ite c z n) && allB (fun _ s ↦ q s) z (ctx ++ spineE z) &&
-      allB (fun _ s ↦ q s) n (ctx ++ spineE n)) = true := hs
-    show ((blockAll p z && blockAll p n) && true) = true
-    simp only [Bool.and_true, Bool.and_eq_true] at hs ⊢
-    exact ⟨allB_block h z _ hs.1.2, allB_block h n _ hs.2⟩
-  | .match_ x arms, ctx, hs => by
-    replace hs : (q (.match_ x arms) && allA (fun _ s ↦ q s) arms ctx) = true := hs
-    show (armsAll p arms && true) = true
-    simp only [Bool.and_true, Bool.and_eq_true] at hs ⊢
-    exact allA_block h arms ctx hs.2
-  | .call .., _, _ => rfl
-  | .callIf .., _, _ => rfl
-  | .dispatch .., _, _ => rfl
-  | .ret _, _, _ => rfl
-
-theorem allB_block (h : ∀ a, q (.atom a) = true → p a = true) :
-    ∀ (ss : List Stmt) (ctx : List Ev), allB (fun _ s ↦ q s) ss ctx = true → blockAll p ss = true
-  | [], _, _ => rfl
-  | s :: ss, ctx, hs => by
-    replace hs : (allS (fun _ s ↦ q s) s ctx && allB (fun _ s ↦ q s) ss ctx) = true := hs
-    rw [blockAll_cons, Bool.and_eq_true]
-    simp only [Bool.and_eq_true] at hs
-    exact ⟨allS_block h s ctx hs.1, allB_block h ss ctx hs.2⟩
-
-theorem allA_block (h : ∀ a, q (.atom a) = true → p a = true) :
-    ∀ (as : List (List Stmt)) (ctx : List Ev), allA (fun _ s ↦ q s) as ctx = true → armsAll p as = true
-  | [], _, _ => rfl
-  | b :: as, ctx, hs => by
-    replace hs : (allB (fun _ s ↦ q s) b (ctx ++ spineE b) && allA (fun _ s ↦ q s) as ctx) = true := hs
-    show (blockAll p b && armsAll p as) = true
-    simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨allB_block h b _ hs.1, allA_block h as ctx hs.2⟩
-end
 
 end
 

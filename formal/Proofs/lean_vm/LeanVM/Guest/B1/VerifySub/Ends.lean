@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.AcceptRun
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Guest.B1.VerifySub.AcceptRun
+public import LeanVM.Guest.B1.VerifySub.Split
+public import LeanVM.Guest.B1.Whir.Split
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # Runs ending with no ground challenge
@@ -148,7 +150,7 @@ theorem endsClear_queryOpenings (i : ℕ) (ps : List ℕ) :
     rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inl hR)] at h
     exact absurd h (by rintro ⟨⟩)
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil =>
       rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inr rfl)] at h
@@ -206,15 +208,15 @@ theorem endsClear_readSizes (bytecode : List K) : EndsClear (readAnnouncedSizes 
 theorem endsAny_readOod (μ : ℕ) : EndsAny (readOod μ) := by
   unfold readOod
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  refine endsAny_bind_right fun _ ↦ ?_
   exact endsAny_readE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_busChallenges (d : ℕ) : EndsAny (busChallenges d) := by
+theorem endsAny_busChallenges : EndsAny busChallenges := by
   unfold busChallenges
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  refine endsAny_bind_right fun _ ↦ ?_
   exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_gkrStep (n : ℕ) (last : Bool) (s : GkrState) : EndsAny (gkrStep (n + 1) last s) := by
+theorem endsAny_gkrStep (n : ℕ) (s : GkrState) : EndsAny (gkrStep (n + 1) s) := by
   unfold gkrStep
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat (first
@@ -226,14 +228,14 @@ theorem endsClear_gkrLayers : ∀ (n : ℕ) (s : GkrState), EndsClear (gkrLayers
   | 1, s => by
     unfold gkrLayers
     simp only [VerifierProgram.bind_eq]
-    exact ((endsAny_gkrStep 0 _ _).bind fun _ ↦ endsClear_gkrLayers 0 _).clear
+    exact ((endsAny_gkrStep 0 _).bind fun _ ↦ endsClear_gkrLayers 0 _).clear
   | n + 2, s => by
     unfold gkrLayers
     split
     · simp only [VerifierProgram.bind_eq]
-      exact ((endsAny_gkrStep 0 _ _).bind fun _ ↦ endsClear_gkrLayers (n + 1) _).clear
+      exact ((endsAny_gkrStep 0 _).bind fun _ ↦ endsClear_gkrLayers (n + 1) _).clear
     · simp only [VerifierProgram.bind_eq]
-      exact ((endsAny_gkrStep 1 _ _).bind fun _ ↦ endsClear_gkrLayers n _).clear
+      exact ((endsAny_gkrStep 1 _).bind fun _ ↦ endsClear_gkrLayers n _).clear
 
 theorem endsClear_gkrPhase (depth : ℕ) : EndsClear (Tables.gkrPhase depth) := by
   unfold Tables.gkrPhase verifyGkrGrandProducts
@@ -254,28 +256,31 @@ theorem endsAny_tablesSeg (ev : List K → List E → E → VerifierProgram Unit
     VerifierProgram.ret_bind]
   exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    EndsAny (verifyKeccak logSteps inst output) := by
+theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : List E × E) :
+    EndsAny (verifyKeccak logSteps inst output inputs) := by
   unfold verifyKeccak
   generalize List.range keccakDepth = steps
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat' (first
     | with_reducible (refine (endsAny_readN (show 0 < kBits by decide)).bind fun _ ↦ ?_)
-    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_)
-    | split)
-  all_goals ends
+    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
+  ends
+
+theorem endsAny_keccakClaims (out input : List E) : EndsAny (keccakClaims out input) := by
+  unfold keccakClaims
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
 
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ ?_
-  exact (endsAny_verifyKeccak _ _ _).bind fun _ ↦ by ends
+  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  exact (endsAny_verifyKeccak _ _ _ _).bind fun _ ↦ by ends
 
 theorem endsAny_ringSwitch (point s : List E) : EndsAny (ringSwitch point s) := by
   unfold ringSwitch
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ ?_
   exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
 
 /-! ## The stacked opening -/

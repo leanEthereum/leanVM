@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Candidates
-import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Whir.SubspaceAt
+public import LeanVM.Protocol.Compile.Prog
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The honest words
@@ -28,7 +28,7 @@ that the two words are equal (`LeanVM.Prover.Enc.stackWordFast_eq`).
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
   lanes are the stack's `64` blocks (`blockOf`, `LeanVM.Protocol.EndToEnd.Candidates`), the
   leaf stores their `K`-valued codeword entries in reverse lane order.
-* `levelWord κ k R g`: a deeper level's word, each `E` entry written as its two limbs, the layout
+* `levelWord κ k R g`: a deeper level's word, each `E` entry written as its three limbs, the layout
   `ext_row` regroups (`crates/verifier/src/whir.rs`).
 * `stackTable μ q`: the stack as a table in the WHIR variable order: the six lane variables
   first, then the block offset (`f(u, x) = q(x, u)`), i.e. the stack's index rotated by six
@@ -94,10 +94,10 @@ def laneCodes (κ k : ℕ) (t : List E) (p : ℕ) : List E :=
 
 /-! ## The level words -/
 
-/-- The two limbs of an entry, the order `ext_row` reads them. -/
-def limbsOf (e : E) : List K := [e.limb 0, e.limb 1]
+/-- The three limbs of an entry, the order `ext_row` reads them. -/
+def limbsOf (e : E) : List K := [e.limb 0, e.limb 1, e.limb 2]
 
-/-- **A deeper level's word**: leaf `p` holds the `2^k` lanes' entries at `x_p`, two limbs
+/-- **A deeper level's word**: leaf `p` holds the `2^k` lanes' entries at `x_p`, three limbs
 each, on the domain `p < 2^(κ+R)`; zero entries off it, as the executable prover's arrays read
 past their end (the run reads the leaves below the committed height only). -/
 def levelWord (κ k R : ℕ) (g : List E) : Word :=
@@ -111,16 +111,16 @@ theorem extRow_flatMap_limbsOf : ∀ l : List E, extRow (l.flatMap limbsOf) = l
     simp only [List.flatMap_cons, limbsOf, List.cons_append, List.nil_append, extRow,
       ofLimbs_limb, extRow_flatMap_limbsOf l]
 
-/-- Two limbs per entry. -/
-theorem length_flatMap_limbsOf : ∀ l : List E, (l.flatMap limbsOf).length = 2 * l.length
+/-- Three limbs per entry. -/
+theorem length_flatMap_limbsOf : ∀ l : List E, (l.flatMap limbsOf).length = 3 * l.length
   | [] => rfl
   | e :: l => by
     rw [List.flatMap_cons, List.length_append, length_flatMap_limbsOf l]
     simp [limbsOf]; ring
 
-/-- A level word has `2·2^k` words per leaf, the width the verifier announces. -/
+/-- A level word has `3·2^k` words per leaf, the width the verifier announces. -/
 theorem wellShaped_levelWord (κ k R : ℕ) (g : List E) :
-    WellShaped (2 * 2 ^ k) (levelWord κ k R g) := by
+    WellShaped (3 * 2 ^ k) (levelWord κ k R g) := by
   intro p
   rw [levelWord, length_flatMap_limbsOf]
   simp
@@ -148,6 +148,23 @@ theorem wellShaped_stackWord (μ R : ℕ) (q : Column μ) :
     WellShaped (2 ^ laneBits) (stackWord μ R q) := by
   intro p
   simp [stackWord]
+
+/-- **A stack word's leaf starts with the zero lanes**: where the stack's cells from lane `lanes`
+on are zero, the first `2^6 - lanes` words of every leaf are zero. -/
+theorem take_stackWord {μ R lanes : ℕ} (q : Column μ)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (p : ℕ) :
+    (stackWord μ R q p).take (2 ^ laneBits - lanes) =
+      List.replicate (2 ^ laneBits - lanes) 0 := by
+  refine List.ext_getElem (by simp [stackWord]) fun i h₁ _ ↦ ?_
+  have hi : i < 2 ^ laneBits - lanes := by simpa [stackWord] using h₁
+  simp only [stackWord, List.getElem_take, List.getElem_reverse, List.getElem_map,
+    List.getElem_range, List.length_map, List.length_range, List.getElem_replicate]
+  split
+  · refine sum_eq_zero fun x _ ↦ ?_
+    rw [blockK, hq _ (by
+      rw [Nat.mul_comm]
+      exact (Nat.mul_le_mul_left _ (by omega)).trans (Nat.le_add_left _ _)), zero_mul]
+  · rfl
 
 /-- The stack in the WHIR variable order: entry `i` is the cell at the index rotated by the six
 lane bits, `⌊i / 64⌋ + 2^(μ−6)·(i mod 64)`. -/
@@ -242,7 +259,7 @@ theorem affProd_boolPoint (φ : ℕ → E) : ∀ (κ i : ℕ),
     affProd (fun _ ↦ 1) φ (boolPoint κ i) = ∏ k : Fin κ, if i.testBit k then 1 + φ k else 1
   | 0, i => by simp [affProd]
   | κ + 1, i => by
-    rw [boolPoint_succ, affProd, affProd_boolPoint (fun c ↦ φ (c + 1)) κ (i / 2),
+    rw [Whir.Complete.boolPoint_succ, affProd, affProd_boolPoint (fun c ↦ φ (c + 1)) κ (i / 2),
       Fin.prod_univ_succ]
     congr 1
     · by_cases h : i.testBit 0 <;> simp [h]

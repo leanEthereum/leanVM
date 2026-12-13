@@ -13,8 +13,9 @@ and the draws random oracles, the adversary's permutation calls simulated) is bo
 straight-line verdict (`tailH`, `LeanDa.Straight`): a true verdict is a bad cache of the world
 with a random oracle of the draws per root and label (`not_good_of_tail`), whose probability is
 bounded phase by phase (`prob_world_not_good_le`): the adversary's at most `2 Q + 1` queries, `Q`
-of them of draws, by the bad-event budget; the verifier's reading of its root's draws, one fresh
-try; the verdict's hashes, by the budget again (`prT_idealT_tailH_le`).
+of them of draws, by the bad-event budget; the verifier's reading of its root's draws, of which the
+squeeze's alone can spoil the cache; the verdict's hashes, by the budget again
+(`prT_idealT_tailH_le`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA; the
@@ -78,7 +79,7 @@ theorem isWeightBound_walkM {ι : Type} {spec : OracleSpec.{0, 0} ι}
     (path : List Common.DigestBytes) : ∀ (idx : ℕ) (node : Common.DigestBytes),
       QueryCostAtMost (walkMWithHash H idx node path) w path.length := by
   induction path with
-  | nil => intro idx node; exact isWeightBound_pure _ _ _
+  | nil => intro _ node; exact isWeightBound_pure _ _ _
   | cons s rest ih =>
     intro idx node
     exact ((hH _).bind fun _ ↦ ih _ _).mono (by simp only [List.length_cons]; omega)
@@ -162,30 +163,30 @@ theorem isWeightBound_advSim (A : CodeBindingAdvB r Crs Proof) (Q : ℕ)
   exact this.mono (by omega)
 
 /-- **A bad cache after the adversary, the reading of its root's draws and the verdict**: the
-adversary's queries (at most `Q₁` of `H` or the draws, `Q₂` of the draws), then one fresh try
-for the reading, then the verdict's queries of `H`. -/
+adversary's queries (at most `Q₁` of `H` or the draws, `Q₂` of the draws), then the reading's
+squeeze's draw, then the verdict's queries of `H`. -/
 theorem prob_world_not_good_le (hr : r ≤ maxRows) (A : CodeBindingAdvB r Crs Proof) (crs : Crs)
     (L : List (Fin nLabels))
     (hread : ∀ d c, Good r c → Pr{let z ← (simulateQ GW.romImpl (readL L d)).run c}[¬ Good r z.2] ≤
-      (2 ^ 13 - 1) / 2 ^ 128)
+      (2 ^ 13 - 1) / 2 ^ 192)
     (N Q₁ Q₂ Q₃ : ℕ) (ha : QueryCostAtMost (advSim r A crs) hgCalls Q₁)
     (hg : QueryCostAtMost (advSim r A crs) gwCalls Q₂)
     (ht : ∀ out l, QueryCostAtMost (simulateQ (embG (Root := Common.DigestBytes) (Z := Draw)
       (n := nLabels)) (tailH r ps ext crs out l)) hgCalls Q₃) (hN : Q₁ + 1 + Q₃ ≤ N) :
     Pr{let z ← (simulateQ GW.romImpl (advSim r A crs >>= tailL r ps ext L crs)).run ∅}[
         ¬ Good r z.2] ≤
-      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 138) +
-        ((2 ^ 13 - 1) / 2 ^ 128 + Q₃ * (65 * N / 2 ^ 256)) := by
+      Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 192) +
+        ((2 ^ 13 - 1) / 2 ^ 192 + Q₃ * (65 * N / 2 ^ 256)) := by
   have hf0 : GFin ∅ := ⟨by simp [domH], by simp [domG]⟩
   have hs0 : gSize ∅ = 0 := by simp [gSize, domH, domG]
   rw [simulateQ_bind, StateT.run_bind]
   have hadv := prob_run_not_good_le r hr _ ∅ (good_empty r) hf0 N Q₁ Q₂ ha hg (by omega)
-  refine (prEvent_bind_le_of_good _ _ (fun p ↦ ¬ Good r p.2) _ _ fun p hp hgp ↦ ?_).trans
+  refine (prEvent_bind_le_of_good _ _ (fun p ↦ ¬ Good r (Prod.snd p)) _ _ fun p hp hgp ↦ ?_).trans
     (add_le_add hadv le_rfl)
   simp only [not_not] at hgp
   obtain ⟨hfp, hsp⟩ := run_gFin_gSize _ Q₁ ha ∅ hf0 p hp
   rw [tailL, simulateQ_bind, StateT.run_bind]
-  refine (prEvent_bind_le_of_good _ _ (fun q ↦ ¬ Good r q.2) _ _ fun q hq hgq ↦ ?_).trans
+  refine (prEvent_bind_le_of_good _ _ (fun q ↦ ¬ Good r (Prod.snd q)) _ _ fun q hq hgq ↦ ?_).trans
     (add_le_add (hread _ _ hgp) le_rfl)
   simp only [not_not] at hgq
   obtain ⟨hfq, hsq⟩ := readL_gFin_gSize L _ p.2 hfp hq
@@ -198,20 +199,20 @@ theorem finRange_getElem_val (n : ℕ) : ∀ i (hi : i < (List.finRange n).lengt
     ((List.finRange n)[i]).val = i := fun i hi ↦ by simp
 
 /-- **The straight-line verdict's probability**, for an adversary of `Q` permutation calls and
-`r ≤ maxRows` rows: at most `N · 65 N / 2^256 + Q · 2^-10 · (2^13 - 1) / 2^128 + (2^13 - 1) / 2^128`
-for `N = 2 Q + 2^20`: the hash's bad events, a fresh draw the adversary's call makes selected and
-accepting, and the one fresh try of the verifier's nonce search. -/
+`r ≤ maxRows` rows: at most `N · 65 N / 2^256 + Q · (2^13 - 1) / 2^192 + (2^13 - 1) / 2^192` for
+`N = 2 Q + 2^20`: the hash's bad events, an accepting squeeze's draw the adversary's call makes,
+and the verifier's squeeze's draw. -/
 theorem prT_idealT_tailH_le (A : CodeBindingAdvB r Crs Proof) (Q : ℕ) (hr : r ≤ maxRows)
     (crs : Crs) (ha : QueryCostAtMost (advSim r A crs) hgCalls (2 * Q + 1))
     (hg : QueryCostAtMost (advSim r A crs) gwCalls Q) :
     prT (idealT r A crs (tailH r ps ext crs)) ≤
       ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) * (65 * ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-        (Q * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128) := by
+        (Q * ((2 ^ 13 - 1) / 2 ^ 192) + (2 ^ 13 - 1) / 2 ^ 192) := by
   have hL : logMaxRows = 5 := rfl
   have hN : maxRows = 32 := rfl
   have hread : ∀ d c, Good r c →
       Pr{let z ← (simulateQ GW.romImpl (readL (List.finRange nLabels) d)).run c}[¬ Good r z.2] ≤
-        (2 ^ 13 - 1) / 2 ^ 128 := fun d c hc ↦ by
+        (2 ^ 13 - 1) / 2 ^ 192 := fun d c hc ↦ by
     rw [← readVec_eq_readL]; exact prob_readVec_not_good_le r hr d c hc
   have hT : idealT r A crs (tailH r ps ext crs) =
       (simulateQ GW.romImpl (advSim r A crs >>=
@@ -230,10 +231,10 @@ theorem prT_idealT_tailH_le (A : CodeBindingAdvB r Crs Proof) (Q : ℕ) (hr : r 
   have hQ : ((2 * Q + 1 : ℕ) : ℝ≥0∞) + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞) ≤
       ((2 * Q + 2 ^ 20 : ℕ) : ℝ≥0∞) := by
     rw [← Nat.cast_add]; exact_mod_cast (by unfold commitCalls; omega)
-  calc ((2 * Q + 1 : ℕ) : ℝ≥0∞) * x + (Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) +
-        ((2 ^ 13 - 1) / 2 ^ 128 + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞) * x)
+  calc ((2 * Q + 1 : ℕ) : ℝ≥0∞) * x + (Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 192) +
+        ((2 ^ 13 - 1) / 2 ^ 192 + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞) * x)
       = (((2 * Q + 1 : ℕ) : ℝ≥0∞) + ((commitCalls r + (9 + logMaxRows) : ℕ) : ℝ≥0∞)) * x +
-          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 138) + (2 ^ 13 - 1) / 2 ^ 128) := by ring
+          ((Q : ℝ≥0∞) * ((2 ^ 13 - 1) / 2 ^ 192) + (2 ^ 13 - 1) / 2 ^ 192) := by ring
     _ ≤ _ := by gcongr
 
 end Ideal

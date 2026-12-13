@@ -7,8 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Bridge.Prefix
+import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.CoreMode.WalkS
 import LeanVM.Guest.StmtsAppend
 
@@ -16,8 +15,8 @@ import LeanVM.Guest.StmtsAppend
 # A loop helper's body with calls
 
 `loopBC fn`: the body of atoms and calls, the tail call `callIf c fn.id args` with one word per
-parameter, and `ret []`; its statements (`stmts_loopC`). `loopBB fn`: the same with branches and `match`es
-before the tail, its path (`walk_loopB`) and statements (`stmts_loopB`).
+parameter, and `ret []`; its statements (`stmts_loopC`). `loopBB fn`: the same with branches, `match`es, dispatches
+and conditional calls of other functions before the tail, its path (`walk_loopB`) and statements (`stmts_loopB`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -97,15 +96,15 @@ theorem loopBC_noMatch {fn : Fn} (h : loopBC fn = true) {x : V} {arms : List (Li
 /-! ## A loop helper's body with branches -/
 
 /-- A statement of a loop helper's body before its tail call, nested ones included: an atom, a call, a
-branch, a `match`, or a conditional call of a function other than `nm` (the loop's own name). -/
+branch, a `match`, a dispatch, or a conditional call of a function other than `nm` (the loop's own name). -/
 def isBS (nm : FnId) : Stmt → Bool
-  | .atom _ | .call .. | .ite .. | .match_ .. => true
+  | .atom _ | .call .. | .ite .. | .match_ .. | .dispatch .. => true
   | .callIf _ g _ => !(g == nm)
   | _ => false
 
 /-- **A loop helper's body with branches**: its statements before the tail call `callIf c fn.id args`
-(one word per parameter) atoms, calls, branches, `match`es and conditional calls of other functions, nested ones
-included; then `ret []`. -/
+(one word per parameter) atoms, calls, branches, `match`es, dispatches and conditional calls of other functions,
+nested ones included; then `ret []`. -/
 def loopBB (fn : Fn) : Bool :=
   match fn.body.reverse with
   | .ret [] :: .callIf _ g args :: pre => (g == fn.id) && Nat.beq args.length fn.params.length &&
@@ -167,12 +166,11 @@ theorem loopB_callIf {pre : List Stmt} {f : FnId} (hpre : ∀ s ∈ stmtsOf pre,
   · cases h
 
 /-- **A call event of a loop helper's body with branches**: a `call` statement's, a conditional call's of another
-function, or the tail call's. -/
-theorem loopB_callEv {fn : Fn} (h : loopBB fn = true) {σ : Val} {es : List Ev} {vs : List V}
+function, a dispatch's of one of its callees, or the tail call's. -/
+theorem loopB_callEv {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) {f : FnId} {a r : List V} (he : Ev.call f a r ∈ es) :
     Stmt.call f a r ∈ stmtsOf fn.body ∨ (r = [] ∧ (∃ c, Stmt.callIf c f a ∈ stmtsOf fn.body) ∧ f ≠ fn.id) ∨
-      (f = fn.id ∧ r = []) := by
-  obtain ⟨pre, c, args, hb, -, hpre⟩ := loopBB_spec h
+      (∃ x fs, Stmt.dispatch x fs a r ∈ stmtsOf fn.body ∧ f ∈ fs) ∨ (f = fn.id ∧ r = []) := by
   obtain ⟨t, ht, hc⟩ := Bridge.walk_callS fn.body (by rw [hw]; exact he)
   cases t with
   | call g a' r' =>
@@ -183,26 +181,13 @@ theorem loopB_callEv {fn : Fn} (h : loopBB fn = true) {σ : Val} {es : List Ev} 
     simp only [Bridge.CallS] at hc
     obtain ⟨rfl, rfl, rfl⟩ := hc
     by_cases hg : g = fn.id
-    · exact Or.inr (Or.inr ⟨hg, rfl⟩)
+    · exact Or.inr (Or.inr (Or.inr ⟨hg, rfl⟩))
     · exact Or.inr (Or.inl ⟨rfl, ⟨c', ht⟩, hg⟩)
   | dispatch x fs a' r' =>
-    rw [hb] at ht
-    rcases stmts_loopB ht with h | h | h
-    · simpa [isBS] using hpre _ h
-    · cases h
-    · cases h
+    simp only [Bridge.CallS] at hc
+    obtain ⟨hf, rfl, rfl⟩ := hc
+    exact Or.inr (Or.inr (Or.inl ⟨x, fs, ht, hf⟩))
   | _ => simp [Bridge.CallS] at hc
-
-/-- A loop helper's body with branches has no dispatch. -/
-theorem loopBB_noDsp {fn : Fn} (h : loopBB fn = true) {x : V} {fs : List FnId} {args rets : List V} :
-    Stmt.dispatch x fs args rets ∉ stmtsOf fn.body := by
-  obtain ⟨pre, c, args', hb, -, hpre⟩ := loopBB_spec h
-  intro hm
-  rw [hb] at hm
-  rcases stmts_loopB hm with hm | hm | hm
-  · simpa [isBS] using hpre _ hm
-  · cases hm
-  · cases hm
 
 end
 

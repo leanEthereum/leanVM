@@ -10,7 +10,7 @@ use super::trace::{RowSet, Table};
 use super::*;
 use crate::keccak::Steps;
 use isa::{pretty_f64, pretty_integer};
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 
 /// A map keyed by cells or g-powers, probed per access in a segment ([`super::segments`]) and per link, where SipHash's
 /// resistance to chosen keys buys nothing.
@@ -64,13 +64,6 @@ pub struct Execution {
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }
 
-impl Execution {
-    /// Rows per table: the instructions of each opcode the run executed.
-    pub fn rows(&self) -> [usize; crate::tables::N_TABLES] {
-        self.trace.row_counts()
-    }
-}
-
 /// `log2` of the cells a [`Memory`] page holds.
 pub(super) const PAGE_LOG: usize = 16;
 pub(super) const PAGE: usize = 1 << PAGE_LOG;
@@ -91,14 +84,14 @@ pub(super) enum State {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(C)]
 pub(crate) struct Cell {
-    pub(crate) word: F128,
+    pub(crate) word: F192,
     pub(crate) count: u32,
     pub(super) state: State,
 }
 
 impl Cell {
     pub(crate) const UNWRITTEN: Self = Self {
-        word: F128::ZERO,
+        word: F192::ZERO,
         count: 0,
         state: State::Unwritten,
     };
@@ -123,7 +116,7 @@ impl Memory {
     }
 
     /// The word in cell `i`.
-    pub fn word(&self, i: usize) -> F128 {
+    pub fn word(&self, i: usize) -> F192 {
         self.cell(i).word
     }
 
@@ -157,19 +150,19 @@ pub struct ExecError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// A second value for a written cell: a failed `assert`, two writes that disagree,
-    /// or a write to a cell an instruction already read, unwritten, as ZERO. `hint`
+    /// or a write to a cell an instruction already read, unwritten, as zero. `hint`
     /// names the hint that wrote it, if one did.
     Conflict {
         cell: u32,
-        had: F128,
-        new: F128,
+        had: F192,
+        new: F192,
         hint: Option<&'static str>,
     },
     /// A `DEREF` whose address, the pointer times `g^o2`, is no g-power below `MAX_CELLS`: a wild
     /// pointer, a failed range check, or an address past any memory a stack can hold.
-    WildPointer { value: F128 },
+    WildPointer { value: F192 },
     /// A word that has to be in `K` is not: a `JUMP` operand, or one a hint reads.
-    NotInK { what: &'static str, value: F128 },
+    NotInK { what: &'static str, value: F192 },
     /// A word that has to be an address or a count is not a g-power in its range.
     NotAGPower { what: &'static str, value: F64 },
     /// A `MUL` asked to solve `a·x = c` for `x` with `a = 0`.
@@ -183,13 +176,17 @@ pub enum Fault {
     HaltOutsideMain { fp: u32 },
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
+    /// A `KECCAK` cell holds bits its read form pins otherwise.
+    KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-pub(super) const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-// A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
-const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+pub(super) const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 
 impl ExecError {
     #[cold]
@@ -211,8 +208,18 @@ impl std::fmt::Display for ExecError {
 impl std::error::Error for ExecError {}
 
 /// A word as its limbs, most significant first.
-fn word(w: F128) -> String {
-    format!("{:x}:{:x}", w.c1, w.c0)
+fn word(w: F192) -> String {
+    format!("{:x}:{:x}:{:x}", w.c2, w.c1, w.c0)
+}
+
+/// A `KECCAK` cell's word from its two lanes: its top limb is zero.
+fn cell_word([c0, c1]: [u64; 2]) -> F192 {
+    F192::new(c0, c1, 0)
+}
+
+/// Bit `j` of a word read as a 192-bit integer, `c0` its low limb.
+fn word_bit(w: F192, j: u32) -> u64 {
+    w.to_limbs()[j as usize / 64] >> (j % 64) & 1
 }
 
 impl std::fmt::Display for Fault {
@@ -247,12 +254,13 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
         }
     }
 }
 
 /// A memory word that has to lie in K, or why it does not.
-fn in_k(what: &'static str, v: F128) -> Result<F64, Fault> {
+fn in_k(what: &'static str, v: F192) -> Result<F64, Fault> {
     v.as_base().ok_or(Fault::NotInK { what, value: v })
 }
 
@@ -261,13 +269,13 @@ fn in_k(what: &'static str, v: F128) -> Result<F64, Fault> {
 #[derive(Clone)]
 pub(super) struct Stream<'a> {
     name: &'a str,
-    entries: Option<&'a [Vec<F128>]>,
+    entries: Option<&'a [Vec<F192>]>,
     pub(super) next: usize,
 }
 
 impl<'a> Stream<'a> {
     /// The next entry, of `len` values.
-    fn pop(&mut self, len: u32) -> Result<&'a [F128], Fault> {
+    fn pop(&mut self, len: u32) -> Result<&'a [F192], Fault> {
         let name = self.name;
         let entries = self
             .entries
@@ -315,7 +323,7 @@ const NO_MARK: u32 = u32::MAX;
 
 impl<'a> Plan<'a> {
     /// The plan, and the witness streams it indexes, resolved by name once so a pop indexes one.
-    fn new(program: &'a Program, witness: &'a [(String, Vec<Vec<F128>>)]) -> (Self, Vec<Stream<'a>>) {
+    fn new(program: &'a Program, witness: &'a [(String, Vec<Vec<F192>>)]) -> (Self, Vec<Stream<'a>>) {
         let mut at = vec![0u32; program.prog.len()];
         let mut lists = Vec::with_capacity(program.hints.len());
         let mut hints = 0;
@@ -464,11 +472,11 @@ pub(super) trait Machine {
     fn written(&mut self, cell: u32) -> bool;
     /// A hint's read, which writes nothing: what a hint computes is advice the
     /// instructions go on to check.
-    fn get(&mut self, cell: u32) -> F128;
+    fn get(&mut self, cell: u32) -> F192;
     /// An instruction's read: the word and the access count before it, which it advances.
-    fn read(&mut self, cell: u32) -> (F128, u32);
+    fn read(&mut self, cell: u32) -> (F192, u32);
     /// Write-once store, carried to every cell linked to this one.
-    fn put(&mut self, cell: u32, v: F128) -> Result<(), ExecError>;
+    fn put(&mut self, cell: u32, v: F192) -> Result<(), ExecError>;
     /// Read the running access count and advance it.
     fn bump(&mut self, cell: u32) -> u32;
     /// `DEREF` in cell mode: the equality `m[a2] == m[a3]`.
@@ -499,7 +507,7 @@ pub(super) trait Machine {
     }
     /// An instruction's write: `put`, then the access count before it, which it advances.
     #[inline(always)]
-    fn put_counted(&mut self, cell: u32, v: F128) -> Result<u32, ExecError> {
+    fn put_counted(&mut self, cell: u32, v: F192) -> Result<u32, ExecError> {
         self.put(cell, v)?;
         Ok(self.bump(cell))
     }
@@ -574,12 +582,12 @@ impl Mem<'_> {
         self.covered(cell).is_some_and(|c| c.state == State::Written)
     }
     #[inline(always)]
-    fn word(&self, cell: u32) -> F128 {
-        self.covered(cell).map_or(F128::ZERO, |c| c.word)
+    fn word(&self, cell: u32) -> F192 {
+        self.covered(cell).map_or(F192::ZERO, |c| c.word)
     }
     // `put` on one cell; whether it was linked.
     #[inline(always)]
-    fn store(&mut self, cell: u32, v: F128) -> Result<bool, ExecError> {
+    fn store(&mut self, cell: u32, v: F192) -> Result<bool, ExecError> {
         let c = self.at(cell);
         let s = c.state;
         if s == State::Written && c.word != v {
@@ -590,7 +598,7 @@ impl Mem<'_> {
         Ok(s == State::Linked)
     }
     #[cold]
-    fn spread(&mut self, cell: u32, v: F128) -> Result<(), ExecError> {
+    fn spread(&mut self, cell: u32, v: F192) -> Result<(), ExecError> {
         let mut todo = vec![cell];
         while let Some(c) = todo.pop() {
             for p in self.links.remove(&c).unwrap_or_default() {
@@ -611,7 +619,7 @@ impl Mem<'_> {
         }
     }
     #[cold]
-    fn conflict(&self, cell: u32, v: F128) -> ExecError {
+    fn conflict(&self, cell: u32, v: F192) -> ExecError {
         let fault = Fault::Conflict {
             cell,
             had: self.word(cell),
@@ -636,13 +644,13 @@ impl Machine for Mem<'_> {
         self.is_written(cell)
     }
     #[inline(always)]
-    fn get(&mut self, cell: u32) -> F128 {
+    fn get(&mut self, cell: u32) -> F192 {
         self.word(cell)
     }
     // An unwritten cell reads as ZERO, which is then written there: the row is filled from
     // the final image, which has to agree.
     #[inline(always)]
-    fn read(&mut self, cell: u32) -> (F128, u32) {
+    fn read(&mut self, cell: u32) -> (F192, u32) {
         let c = self.at(cell);
         let (word, count, fresh) = (c.word, c.count, c.state != State::Written);
         c.state = State::Written;
@@ -654,7 +662,7 @@ impl Machine for Mem<'_> {
         (word, count)
     }
     #[inline(always)]
-    fn put(&mut self, cell: u32, v: F128) -> Result<(), ExecError> {
+    fn put(&mut self, cell: u32, v: F192) -> Result<(), ExecError> {
         if self.store(cell, v)? {
             self.spread(cell, v)?;
         }
@@ -749,8 +757,8 @@ fn bits_base<M: Machine>(m: &mut M, fp: u32, dest: BitsDest, len: u32, what: &'s
 /// pool, so a pool task never calls it.
 pub fn execute(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
 ) -> Result<Execution, ExecError> {
     execute_with(program, witness, public_input, &mut |_: &Lanes| {})
 }
@@ -759,8 +767,8 @@ pub fn execute(
 /// segments ([`super::segments`]); the result is the serial run's either way.
 pub(crate) fn execute_with(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
     keccak_step: &mut dyn Steps,
 ) -> Result<Execution, ExecError> {
     execute_as(program, witness, public_input, keccak_step, true)
@@ -769,8 +777,8 @@ pub(crate) fn execute_with(
 /// [`execute_with`], with segments or without: what a test compares.
 pub(super) fn execute_as(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
     keccak_step: &mut dyn Steps,
     segments: bool,
 ) -> Result<Execution, ExecError> {
@@ -798,8 +806,8 @@ pub(super) fn execute_as(
 /// One run, or the `KECCAK` steps it handed on before a segment's check failed.
 fn execute_once(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
     keccak_step: &mut dyn Steps,
     segments: bool,
 ) -> Result<Result<Execution, usize>, ExecError> {
@@ -815,6 +823,7 @@ fn execute_once(
     // and g^j, covering the pcs and return targets and the main frame, then grown by each
     // reservation and each lookup past it, with its reverse index g^j ↦ j.
     let n0 = program.main_frame.max(2) as usize;
+    let (plan, streams) = Plan::new(program, witness);
     let mut m = Mem {
         pages: Vec::new(),
         used: 0,
@@ -831,7 +840,6 @@ fn execute_once(
     m.put(0, public_input[0])?;
     m.put(1, public_input[1])?;
 
-    let (plan, streams) = Plan::new(program, witness);
     let mut run = Run::new(0, 0, program.main_frame, streams, program.prog.len());
     // `DBG_PROF=1`: per-pc step counts, printed as a per-function cycle
     // profile after the run (needs `fn_ranges`, i.e. a compiled program).
@@ -1000,7 +1008,7 @@ pub(super) fn walk<M: Machine>(
                         let cell = at(fp, *cell)? as usize;
                         m.g_grow(cell);
                         let address = m.g_pow(cell);
-                        m.put(at(fp, *ptr)?, F128::from(address))?;
+                        m.put(at(fp, *ptr)?, F192::from(address))?;
                     }
                     // A fresh region: write its base `g^{next_free}` into the
                     // pointer cell (once) and reserve `size` cells, the last below
@@ -1071,7 +1079,7 @@ pub(super) fn walk<M: Machine>(
                             m.ensure(next_free as usize - 1);
                         }
                         let p = m.g_pow(base as usize);
-                        m.put(cell, F128::from(p))?;
+                        m.put(cell, F192::from(p))?;
                     }
                     RHint::Print { label, cell } => {
                         let c = at(fp, *cell)?;
@@ -1094,7 +1102,7 @@ pub(super) fn walk<M: Machine>(
                                     eprintln!("[print] {label} = {}", pretty_integer(v.c0))
                                 }
                                 (None, false) => {
-                                    eprintln!("[print] {label} = {:#x}:{:#x}", v.c1, v.c0)
+                                    eprintln!("[print] {label} = {:#x}:{:#x}:{:#x}", v.c2, v.c1, v.c0)
                                 }
                             }
                         } else {
@@ -1135,14 +1143,14 @@ pub(super) fn walk<M: Machine>(
                             u128::BITS - (word - 1).leading_zeros()
                         };
                         let mu = cl.max(*floor);
-                        m.put(at(fp, *dst)?, F128::from(primitives::field::g_pow(mu as usize)))?;
+                        m.put(at(fp, *dst)?, F192::from(primitives::field::g_pow(mu as usize)))?;
                     }
                     RHint::BitDecompose { value, bits, nbits } => {
-                        assert!(*nbits <= 128, "a machine word has 128 bits");
-                        let v = u128::from(m.get(at(fp, *value)?));
+                        assert!(*nbits <= 192, "a machine word has 192 bits");
+                        let v = m.get(at(fp, *value)?);
                         let bb = bits_base(m, fp, *bits, *nbits, "decompose pointer").map_err(fail)?;
                         for j in 0..*nbits {
-                            m.put(bb + j, F128::from((v >> j) & 1))?;
+                            m.put(bb + j, F192::from(F64(word_bit(v, j))))?;
                         }
                     }
                     RHint::BitDecomposeExp { value, bits, nbits } => {
@@ -1154,7 +1162,7 @@ pub(super) fn walk<M: Machine>(
                             bits_base(m, fp, *bits, *nbits, "hint_decompose_bits_exponent pointer").map_err(fail)?;
                         for j in 0..*nbits {
                             let bit = ((n >> j) & 1) as u64;
-                            m.put(bb + j, F128::new(bit, 0))?;
+                            m.put(bb + j, F192::from(F64(bit)))?;
                         }
                     }
                     RHint::WindowsExp {
@@ -1167,16 +1175,16 @@ pub(super) fn walk<M: Machine>(
                     } => {
                         // In `u64`, where the sum cannot wrap back below the word's bits.
                         let end = u64::from(*start) + u64::from(*width) * u64::from(*count);
-                        assert!(end <= 128, "a machine word has 128 bits");
-                        let v = u128::from(m.get(at(fp, *value)?));
+                        assert!(end <= 192, "a machine word has 192 bits");
+                        let v = m.get(at(fp, *value)?);
                         let bb =
                             bits_base(m, fp, *dest, offset.saturating_add(*count), "windows pointer").map_err(fail)?;
                         for i in 0..*count {
                             let mut n = 0usize;
                             for j in 0..*width {
-                                n |= (((v >> (start + i * width + j)) & 1) as usize) << j;
+                                n |= (word_bit(v, start + i * width + j) as usize) << j;
                             }
-                            m.put(bb + offset + i, F128::from(primitives::field::g_pow(n)))?;
+                            m.put(bb + offset + i, F192::from(primitives::field::g_pow(n)))?;
                         }
                     }
                     RHint::DigitDecomposeExp {
@@ -1207,21 +1215,21 @@ pub(super) fn walk<M: Machine>(
                         for j in 0..*ndigits {
                             let from = u64::from(s) + u64::from(*digit_bits) * u64::from(j);
                             let d = if from >= 128 { 0 } else { (n >> from) & mask };
-                            m.put(bb + j, F128::from(primitives::field::g_pow(d as usize)))?;
+                            m.put(bb + j, F192::from(primitives::field::g_pow(d as usize)))?;
                         }
                     }
                     RHint::FieldLimbs { value, base, len } => {
-                        assert!((1..=2).contains(len), "an F128 value has two K limbs");
+                        assert!((1..=3).contains(len), "an F192 value has three K limbs");
                         let v = m.get(at(fp, *value)?);
                         let limbs = v.to_limbs();
                         let base = run(fp, *base, *len)?;
                         for j in 0..*len {
-                            m.put(base + j, F128::new(limbs[j as usize], 0))?;
+                            m.put(base + j, F192::from(F64(limbs[j as usize])))?;
                         }
                     }
                     RHint::Inverse { value, dst } => {
                         let v = m.get(at(fp, *value)?);
-                        m.put(at(fp, *dst)?, if v.is_zero() { F128::ZERO } else { v.inv() })?;
+                        m.put(at(fp, *dst)?, if v.is_zero() { F192::ZERO } else { v.inv() })?;
                     }
                 }
                 m.hint(None);
@@ -1321,12 +1329,12 @@ pub(super) fn walk<M: Machine>(
                         // The return target and the frame base are stored as
                         // addresses, and JUMP reads them back.
                         m.g_note(pc as usize + 2);
-                        let v = F128::from(m.g_pow(pc as usize + 2));
+                        let v = F192::from(m.g_pow(pc as usize + 2));
                         m.put(a2, v)?;
                     }
                     DerefMode::Fp => {
                         m.g_note(fp as usize);
-                        let v = F128::from(m.g_pow(fp as usize));
+                        let v = F192::from(m.g_pow(fp as usize));
                         m.put(a2, v)?;
                     }
                 }
@@ -1351,12 +1359,13 @@ pub(super) fn walk<M: Machine>(
                 // otherwise not balance. A guest branches on g-powers; the one
                 // idiom that once branched on a word, `assert a != b`, takes an
                 // inverse hint instead (§sec:prog-div-ne).
-                let (c, rc) = m.read(ac);
-                let c = in_k("JUMP condition", c).map_err(fail)?;
-                let (d, rd) = m.read(ad);
-                let d = in_k("JUMP target", d).map_err(fail)?;
-                let (f, rf) = m.read(af);
-                let f = in_k("JUMP fp", f).map_err(fail)?;
+                let mut read = |what, cell| {
+                    let (v, count) = m.read(cell);
+                    Ok::<_, Fault>((in_k(what, v)?, count))
+                };
+                let (c, rc) = read("JUMP condition", ac).map_err(fail)?;
+                let (d, rd) = read("JUMP target", ad).map_err(fail)?;
+                let (f, rf) = read("JUMP fp", af).map_err(fail)?;
                 // The is-nonzero witness `w = c⁻¹` is never used for control
                 // flow, only recorded as a witness column, so it is not
                 // computed here at all: `JumpTable::fill` batch-inverts every
@@ -1389,31 +1398,49 @@ pub(super) fn walk<M: Machine>(
                 }
             }
             Op::Keccak { .. } => {
-                use crate::keccak::{ROW_CELLS, STATE_CELLS};
-                let k = crate::tables::KeccakOp::of(&op);
-                // Only the cells accessed need an address: the input and those `out` holds.
-                let written = STATE_CELLS + k.out_cells.cells();
-                let mut cells = [0; ROW_CELLS];
-                for (c, cell) in cells[..written].iter_mut().enumerate() {
+                use crate::keccak::ROW_CELLS;
+                use verifier::layout::KECCAK_READ_CELLS;
+                let k = isa::KeccakOp::of(&op);
+                let fl = k.flags;
+                // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
+                // A cell not written keeps count 0.
+                let mut r = [0; ROW_CELLS];
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
+                let mut cells = [0u32; KECCAK_READ_CELLS];
+                for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
-                // The counts in flush order, so a cell two operands alias still pairs each
-                // access with its own count. A cell not written keeps count 0.
-                let mut r = [0; ROW_CELLS];
-                let mut input = [F128::ZERO; STATE_CELLS];
-                for c in 0..STATE_CELLS {
-                    (input[c], r[c]) = m.read(cells[c]);
+                for (c, read) in reads.iter_mut().enumerate() {
+                    let (word, count) = m.read(cells[c]);
+                    // A cell's read carries a zero top limb, so a word with one set has no row.
+                    if word.c2 != 0 {
+                        return Err(fail(Fault::KeccakInput { cell: cells[c] }));
+                    }
+                    (*read, r[c]) = ([word.c0, word.c1], count);
                 }
-                // No table constraint covers the output (the relation is proven
-                // by the Keccak reduction, §keccak); the interpreter still computes it so
-                // the output cells are consistent for any later read.
-                let mut lanes = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
+                let (mut lanes, fill) =
+                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
-                let output = crate::keccak::cells_of_state(&lanes, k.out_odd);
-                for c in STATE_CELLS..written {
-                    r[c] = m.put_counted(cells[c], output[c - STATE_CELLS])?;
+                // The written cells' counts follow the reads'.
+                let writes = KECCAK_READ_CELLS;
+                let base = at(fp, k.out())?;
+                let mut placed = [0u64; 2];
+                if let Some(o) = fl.place {
+                    let (a, b) = (base, at(base, 1)?);
+                    // A prior top limb that is set conflicts with the write's zero one.
+                    let low = |w: F192| [w.c0, w.c1];
+                    let (words, fills) = isa::place_value([low(m.get(a)), low(m.get(b))], &lanes, o.into());
+                    placed = fills;
+                    r[writes] = m.put_counted(a, cell_word(words[0]))?;
+                    r[writes + 1] = m.put_counted(b, cell_word(words[1]))?;
+                } else {
+                    let state = isa::cells_of_state(fl.out_odd, &lanes);
+                    for (j, word) in state.into_iter().take(fl.written()).enumerate() {
+                        r[writes + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
+                    }
                 }
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {
@@ -1421,6 +1448,7 @@ pub(super) fn walk<M: Machine>(
                     fp,
                     r,
                     bytecode_read,
+                    fill: [fill, placed[0], placed[1]],
                 });
                 pc += 1;
             }

@@ -1,15 +1,15 @@
 /-
   LeanVM.Guest.EndExecHonest
 
-  The executor's completeness on the guest for children the verifier accepts, unless a child's
-  proof exhibits a Keccak-256 collision, given `ExecGaps`.
+  The executor's completeness on the guest for children the verifier accepts, given `ExecGaps`.
 -/
 
 module
 
 public import LeanVM.Guest.EndExec
-public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.Child.Collision
+import LeanVM.Guest.Child.Agree
+import LeanVM.Guest.Budget.Fits
+import LeanVM.Guest.Start
 
 @[expose] public section
 
@@ -20,8 +20,7 @@ public import LeanVM.Guest.Child.Collision
 children the guest program accepts (`ChildrenOk`) is within the budget (`budget_of_limits`), so the
 executor runs the guest to completion on its advice (`execute_guest_complete`).
 `honestExecution_complete_on_accepted_children : AdviceComplete honestAdvice`: a node `NodeRelation`
-admits under the deployed IV has acceptable children, or a child's proof exhibits a Keccak-256
-collision (`Child.acceptableChildren_or_collide`).
+admits under the deployed IV has acceptable children (`Child.acceptableChildren`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -48,12 +47,11 @@ theorem honestExecution_complete_of_childrenOk (G : ExecGaps Ks Km E0 X Pro) (st
     (budget_of_limits (hlim.toB hrel) hrel.1 hok)
 
 /-- **The executor runs the guest program to completion on the guest's advice** on every node within
-the deployed limits, unless a child's proof exhibits a Keccak-256 collision
-(`AdviceComplete honestAdvice`). -/
+the deployed limits (`AdviceComplete honestAdvice`). -/
 theorem honestExecution_complete_on_accepted_children (G : ExecGaps Ks Km E0 X Pro) :
     AdviceComplete honestAdvice := fun statement witness hrel hlim ↦
-  (Child.acceptableChildren_or_collide End.bytecode_length hrel).imp_left
-    (honestExecution_complete_of_childrenOk G statement witness hrel hlim)
+  honestExecution_complete_of_childrenOk G statement witness hrel hlim
+    (Child.acceptableChildren End.bytecode_length hrel)
 
 end LeanVM.Guest.EndExec
 

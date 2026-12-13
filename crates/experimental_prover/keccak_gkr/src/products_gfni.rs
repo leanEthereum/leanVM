@@ -19,18 +19,19 @@
 //! 1. per *row byte* with a nonzero weight (the same byte of the five lanes of a row, which `chi`
 //!    mixes): the five lane bytes' values, the products of each active lane byte, and their byte
 //!    and bit transposes into column bytes, staged register by register in a per-thread buffer;
-//! 2. per staged register, every active lane byte's 16 matrices applied into accumulators held in
-//!    registers (eight at a time on AVX2, all 16 with AVX-512), then one byte transpose back to
+//! 2. per staged register, every active lane byte's 24 matrices applied into accumulators held in
+//!    registers (eight at a time on AVX2, all 24 with AVX-512), then one byte transpose back to
 //!    field elements.
 //!
 //! The two-phase outer-product scheme follows hashmancer-keccak's GFNI kernels; the code here is
-//! written for this crate's layout (16-instance packs, 128-bit weights).
+//! written for this crate's layout (16-instance packs, 192-bit weights).
 
 use core::arch::x86_64::*;
 
-use primitives::field::F128;
+use primitives::field::F192;
 use verifier::keccak::{BITS, EMBED_BITS, PRODUCT_BITS};
 
+use crate::gf2p8::{byte_map, powers};
 use crate::kernels::PACKS;
 use crate::prover::PAYLOAD_BITS;
 use crate::rmfe::RMFE;
@@ -43,7 +44,7 @@ const _: () = assert!(PRODUCT_BITS <= 8 * POINTS && PAYLOAD_BITS == 8 * POINTS *
 /// Staged registers per active lane byte: 32 column bytes each, one per pack and bit of a value.
 const STAGED: usize = PAYLOAD_BITS / 32;
 /// Bytes of a weight.
-const WEIGHT_BYTES: usize = 16;
+const WEIGHT_BYTES: usize = 24;
 
 type V = __m256i;
 
@@ -53,45 +54,8 @@ const BIT_TRANSPOSE: i64 = 0x8040_2010_0804_0201_u64 as i64;
 /// The position that bit `i` of a column byte stands for, after the byte and bit transposes.
 const COLUMN_BIT_POSITION: [usize; 8] = [7, 6, 5, 4, 3, 2, 1, 0];
 
-/// The byte product: binary polynomials modulo `x^8 + x^4 + x^3 + x + 1`.
-const fn gf_mul(a: u8, b: u8) -> u8 {
-    let (mut a, mut product) = (a, 0);
-    let mut i = 0;
-    while i < 8 {
-        if b >> i & 1 == 1 {
-            product ^= a;
-        }
-        a = a << 1 ^ if a >> 7 == 1 { 0x1b } else { 0 };
-        i += 1;
-    }
-    product
-}
-
-/// `POWERS[i][n]` is point `i` to the power `n`. A point is the least of its eight conjugates, the
-/// roots of its irreducible, so no two share one; an element of a proper subfield has fewer.
-const POWERS: [[u8; 8 * POINTS]; POINTS] = {
-    let mut powers = [[1u8; 8 * POINTS]; POINTS];
-    let (mut i, mut t) = (0, 0u8);
-    while i < POINTS {
-        t += 1;
-        let (mut conjugate, mut least) = (t, true);
-        let mut k = 1;
-        while k < 8 {
-            conjugate = gf_mul(conjugate, conjugate);
-            least &= conjugate > t;
-            k += 1;
-        }
-        if least {
-            let mut n = 1;
-            while n < 8 * POINTS {
-                powers[i][n] = gf_mul(powers[i][n - 1], t);
-                n += 1;
-            }
-            i += 1;
-        }
-    }
-    powers
-};
+/// `POWERS[i][n]` is point `i` to the power `n`, for the points [`powers`] picks.
+const POWERS: [[u8; 8 * POINTS]; POINTS] = powers();
 
 /// The value at point `i` of the polynomial with coefficient bits `p`.
 const fn value(p: u32, i: usize) -> u8 {
@@ -103,22 +67,6 @@ const fn value(p: u32, i: usize) -> u8 {
         n += 1;
     }
     v
-}
-
-/// The matrix of the affine byte map sending bit `i` of a byte to `images[i]`: the map reads
-/// output bit `t` off matrix byte `7 - t`.
-const fn byte_map(images: [u8; 8]) -> u64 {
-    let mut matrix = 0u64;
-    let mut t = 0;
-    while t < 8 {
-        let mut i = 0;
-        while i < 8 {
-            matrix |= ((images[i] >> t & 1) as u64) << (8 * (7 - t) + i);
-            i += 1;
-        }
-        t += 1;
-    }
-    matrix
 }
 
 /// `EVAL[h][i]` sends byte `h` of a pack to its share of the value of the pack's embedding at
@@ -265,14 +213,14 @@ fn evaluate(words: &[u64; BLOCK_WORDS]) -> [V; POINTS] {
 
 /// Per pack, the coefficients of the weighted sums of its products, from the weighted sums of
 /// their value bits (entry [`SLOT`]`[q][8 i + t]` of `sums`).
-pub fn coefficients(sums: &[F128]) -> Vec<[F128; PRODUCT_BITS]> {
+pub fn coefficients(sums: &[F192]) -> Vec<[F192; PRODUCT_BITS]> {
     assert_eq!(sums.len(), PAYLOAD_BITS);
     SLOT.iter()
         .map(|slot| {
-            let bits: [F128; 8 * POINTS] = std::array::from_fn(|r| sums[slot[r] as usize]);
+            let bits: [F192; 8 * POINTS] = std::array::from_fn(|r| sums[slot[r] as usize]);
             std::array::from_fn(|n| {
                 let mut mask = CRT[n];
-                let mut c = F128::ZERO;
+                let mut c = F192::ZERO;
                 while mask != 0 {
                     c += bits[mask.trailing_zeros() as usize];
                     mask &= mask - 1;
@@ -297,15 +245,15 @@ const fn staged_index(r: usize, a: usize, n_active: usize) -> usize {
 
 /// Bit `n` of a weight.
 #[inline(always)]
-fn bit(w: F128, n: usize) -> u8 {
+fn bit(w: F192, n: usize) -> u8 {
     (w.to_limbs()[n / 64] >> (n % 64)) as u8 & 1
 }
 
-/// The 16 matrices of a lane byte's weights: `M_b` maps a column byte (bit `i` = position
+/// The 24 matrices of a lane byte's weights: `M_b` maps a column byte (bit `i` = position
 /// `COLUMN_BIT_POSITION[i]`) to byte `b` of the sum of the weights it selects. An affine byte map
 /// reads output bit `i` off matrix byte `7 - i`, whose bit `k` is then bit `8 b + i` of
 /// `w[COLUMN_BIT_POSITION[k]]`.
-fn lane_byte_matrices(w: &[F128]) -> [u64; WEIGHT_BYTES] {
+fn lane_byte_matrices(w: &[F192]) -> [u64; WEIGHT_BYTES] {
     std::array::from_fn(|b| {
         (0..8).fold(0u64, |m, i| {
             let row = (0..8).fold(0u8, |row, k| row | bit(w[COLUMN_BIT_POSITION[k]], 8 * b + i) << k);
@@ -328,17 +276,17 @@ pub struct Scratch {
     /// The staged registers of a block, laid out by [`staged_index`].
     staged: Vec<V>,
     acc: Box<[[V; WEIGHT_BYTES]; STAGED]>,
-    /// Per payload bit, its weighted sum's two words.
-    pub out: Box<[[u64; 2]; PAYLOAD_BITS]>,
+    /// Per payload bit, its weighted sum's three words.
+    pub out: Box<[[u64; 3]; PAYLOAD_BITS]>,
 }
 
 impl ProductSums {
-    pub fn new(weights: &[F128]) -> Self {
+    pub fn new(weights: &[F192]) -> Self {
         assert!(weights.len() >= BITS);
         let lane_bytes: Vec<Option<[u64; WEIGHT_BYTES]>> = (0..BITS / 8)
             .map(|o| {
                 let w = &weights[8 * o..8 * o + 8];
-                w.iter().any(|&x| x != F128::ZERO).then(|| lane_byte_matrices(w))
+                w.iter().any(|&x| x != F192::ZERO).then(|| lane_byte_matrices(w))
             })
             .collect();
         let mut row_bytes = Vec::new();
@@ -362,7 +310,7 @@ impl ProductSums {
         Scratch {
             staged: vec![zero; STAGED * self.matrices.len()],
             acc: Box::new([[zero; WEIGHT_BYTES]; STAGED]),
-            out: Box::new([[0; 2]; PAYLOAD_BITS]),
+            out: Box::new([[0; 3]; PAYLOAD_BITS]),
         }
     }
 
@@ -447,7 +395,7 @@ impl ProductSums {
         }
     }
 
-    /// Phase 2: per staged register, every active lane byte through its 16 matrices, eight
+    /// Phase 2: per staged register, every active lane byte through its 24 matrices, eight
     /// accumulators at a time in registers.
     #[cfg(not(all(target_feature = "avx512f", target_feature = "avx512bw")))]
     fn accumulate(&self, staged: &[V], n_active: usize, acc: &mut [[V; WEIGHT_BYTES]; STAGED]) {
@@ -472,7 +420,7 @@ impl ProductSums {
     }
 
     /// Phase 2 with AVX-512: per pair of staged registers (one 512-bit load), every active lane byte
-    /// through its 16 matrices, all 16 accumulators in registers, two lane bytes per three-way XOR.
+    /// through its 24 matrices, all 24 accumulators in registers, two lane bytes per three-way XOR.
     #[cfg(all(target_feature = "avx512f", target_feature = "avx512bw"))]
     fn accumulate(&self, staged: &[V], n_active: usize, acc: &mut [[V; WEIGHT_BYTES]; STAGED]) {
         assert!(staged.len() >= STAGED * n_active);
@@ -512,17 +460,22 @@ impl ProductSums {
 
     /// The accumulators as field elements: register `r`'s accumulator `b` byte `n` is byte `b` of
     /// payload bit `32 r + n`'s sum.
-    fn to_field_elements(acc: &[[V; WEIGHT_BYTES]; STAGED], out: &mut [[u64; 2]; PAYLOAD_BITS]) {
+    fn to_field_elements(acc: &[[V; WEIGHT_BYTES]; STAGED], out: &mut [[u64; 3]; PAYLOAD_BITS]) {
         for (r, acc) in acc.iter().enumerate() {
-            // SAFETY: AVX2 is enabled at compile time; each store writes one 16-byte `[u64; 2]` entry.
+            // SAFETY: AVX2 is enabled at compile time; each store writes the first 16 bytes of a `[u64; 3]` entry.
             unsafe {
-                let mut sums = *acc;
-                primitives::bits::transpose_bytes16x16_per_lane256(&mut sums);
-                // sums[k] lane l: the 16 bytes of payload bit 32 r + 16 l + k.
-                for (k, &sum) in sums.iter().enumerate() {
-                    let halves = [_mm256_castsi256_si128(sum), _mm256_extracti128_si256::<1>(sum)];
-                    for (l, v) in halves.into_iter().enumerate() {
-                        _mm_storeu_si128(out[32 * r + 16 * l + k].as_mut_ptr().cast(), v);
+                let mut lo: [V; 16] = std::array::from_fn(|b| acc[b]);
+                let z = _mm256_setzero_si256();
+                let mut hi: [V; 16] = std::array::from_fn(|b| if b < 8 { acc[16 + b] } else { z });
+                primitives::bits::transpose_bytes16x16_per_lane256(&mut lo);
+                primitives::bits::transpose_bytes16x16_per_lane256(&mut hi);
+                // lo[k] lane l: bytes 0..16 of payload bit 32 r + 16 l + k; hi[k]: bytes 16..24.
+                for k in 0..16 {
+                    let halves = |v: V| [_mm256_castsi256_si128(v), _mm256_extracti128_si256::<1>(v)];
+                    for (l, (v, w)) in halves(lo[k]).into_iter().zip(halves(hi[k])).enumerate() {
+                        let o = &mut out[32 * r + 16 * l + k];
+                        _mm_storeu_si128(o.as_mut_ptr().cast(), v);
+                        o[2] = _mm_cvtsi128_si64(w) as u64;
                     }
                 }
             }

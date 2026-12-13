@@ -9,14 +9,6 @@ module
 
 public import Security.LeanVmGuest
 public import LeanVM.Facts.Guest
-public import LeanXmss.Scheme
-public import Security.LeanSphincs
-public import LeanDa.Scheme
-public import Spec.Fast.Keccak
-public import Spec.Fast.QuadExt
-public import Spec.Fast.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier
 
 namespace LeanVM.Guest
 
@@ -25,7 +17,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Node
 @[expose] public section
 
 theorem childShape_of {bytecode : List K} {c : Child} {layout : Layout} {r : ℕ}
-    (h : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) :
+    (h : announcedLayoutAndRate bytecode c.proof = some (layout, r)) :
     childShape bytecode c = (layout.stackLog, r) := by
   unfold childShape; rw [h]
 

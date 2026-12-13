@@ -7,19 +7,16 @@
 
 module
 
-public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.Check
 
 /-!
 # The sharing check's definitions
 
-Bit sets (`bitN`, `setBit`, `bitsOf`); a key's input cells (`keyCells`, `packCells`, `keccakOp`);
-the certificate's lists (`listsOk`: the fixed cells, temporaries and frame runs in the frame, one
-value per cell; `listed`, `listedT`); the cells kept apart (`apart`, `bitsNodup`, `siteCells`).
+Bit sets (`bitN`, `setBit`, `bitsOf`); the certificate's lists (`listsOk`: the fixed cells,
+temporaries and frame runs in the frame, one value per cell; `listed`, `listedT`); the cells kept
+apart (`apart`, `bitsNodup`, `siteCells`).
 Their facts are in `ShareFacts`, so that an edit of a proof rebuilds none of the kernel's checks.
 -/
 
@@ -41,24 +38,6 @@ def setBit (s n : ℕ) : ℕ := Nat.lor s (Nat.shiftLeft 1 n)
 /-- The bit set of a list. -/
 def bitsOf (l : List ℕ) : ℕ := l.foldl setBit 0
 
-/-- The cells of a list packed, cell `m` in the `m`-th base-`2^16` digit. -/
-def packCells : List ℕ → ℕ
-  | [] => 0
-  | c :: cs => Nat.add c (Nat.mul (packCells cs) 65536)
-
-/-! ## Atoms -/
-
-/-- The key of written cell `k` of a `KECCAK` in the layouts `inOdd`, `outOdd`: `4` to `55` for
-`k < 13`. -/
-def keccakOp (k : ℕ) (inOdd outOdd : Bool) : ℕ := 4 + 4 * k + 2 * inOdd.toNat + outOdd.toNat
-
-/-- A key's input cells, a sum's and a product's two in order. -/
-def keyCells (op : ℕ) (cs : List ℕ) : List ℕ :=
-  match op, cs with
-  | 0, [a, b] => bif Nat.ble a b then [a, b] else [b, a]
-  | 1, [a, b] => bif Nat.ble a b then [a, b] else [b, a]
-  | _, cs => cs
-
 /-! ## What the certificate lists -/
 
 /-- The certificate lists a value with its cell. -/
@@ -70,9 +49,9 @@ noncomputable def listedT (tt : Trie ℕ) (v : V) (c : ℕ) : Bool :=
   v == V.n v.idx && getF tt c == some v.idx
 
 /-- The fixed cells' constants, by cell. -/
-noncomputable def statCst (P : Plumb) : Trie (ℕ × ℕ) :=
+noncomputable def statCst (P : Plumb) : Trie (ℕ × ℕ × ℕ) :=
   P.stat.foldl (fun t q ↦ match q.2 with
-    | .k a b => setF (a, b) envDepth t q.1
+    | .k a b d => setF (a, b, d) envDepth t q.1
     | .fpg _ => t) .nil
 
 /-- The temporaries' cells. -/
@@ -97,7 +76,7 @@ the frame; no table selector a temporary. -/
 noncomputable def listsOk (P : Plumb) (n : ℕ) : Bool :=
   (statCst P).seq fun cst ↦ natSeq (tmpCells P) fun tc ↦
   P.stat.all (fun q ↦ Nat.ble 2 q.1 && Nat.blt q.1 n && match q.2 with
-    | .k a b => getF cst q.1 == some (a, b)
+    | .k a b d => getF cst q.1 == some (a, b, d)
     | .fpg _ => true) &&
   pairsOk P.tmps n && pairsOk P.runs n && P.runs.all (fun p ↦ !bitN tc p.2) &&
   P.sites.all (fun s ↦ Nat.ble 2 s.q && Nat.blt s.q n) &&

@@ -8,8 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Kids.Direct
-public import LeanVM.Guest.B1.Eq.Meaning
+public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.MeaningP
+public import LeanVM.Guest.B1.Selectors.InterfaceP
+import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Leaf callees, loading from a region
@@ -23,8 +27,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 * `eq_prefix_run__L{n}` (`n ≤ 40`), `[chain, seed, a, b1]`: the chain's `n + 1`, `a`'s and
   `b1`'s `n`;
 * `sel_partial_nibble__L{w}` (`w < 4`), `[eq_out, g_out, z, z1, gs]`: the padded tables' `8w` and
-  `4w`, and `w` each;
-* `opening_tail_round`, `[f0, f1, f2, f3, f4, cur, claim, tabs]`: the cursor's `2` words.
+  `4w`, and `w` each.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -52,9 +55,6 @@ theorem epr_dload : ∀ n < 41, dloadCheck (eqPrefixRunNames.getD n 0) [n + 1, 0
 def spnB (w : ℕ) : List ℕ := [8 * w, 4 * w, w, w, w]
 
 theorem spn_dload : ∀ w < 4, dloadCheck (lName selPartialNibbleS w) (spnB w) = true := by
-  decide +kernel
-
-theorem otr_dload : dloadCheck fn_idx% «opening_tail_round» [0, 0, 0, 0, 0, 2, 0, 0] = true := by
   decide +kernel
 
 section
@@ -125,17 +125,6 @@ theorem sel_partial_nibble_relIn {w : ℕ} (hw : w < 4) {eqo go z z1 gs : E} {re
     · exact fun _ ↦ hz
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hgs) h
-
-theorem opening_tail_round_relIn {f0 f1 f2 f3 f4 cur claim tabs : E} {rets : List E}
-    (hc : PtrIn R cur 2)
-    (h : coreProgram.Rel rd fn_idx% «opening_tail_round» [f0, f1, f2, f3, f4, cur, claim, tabs] rets) :
-    coreProgram.RelIn rd R fn_idx% «opening_tail_round» [f0, f1, f2, f3, f4, cur, claim, tabs] rets :=
-  relIn_of_dload otr_dload (fun p hp ↦ by
-    simp only [List.length_cons, List.length_nil] at hp
-    interval_cases p
-    all_goals first
-      | exact fun _ ↦ hc
-      | exact fun h ↦ absurd h (by simp)) h
 
 end
 

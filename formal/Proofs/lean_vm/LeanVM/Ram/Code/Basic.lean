@@ -2,7 +2,11 @@ module
 
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Steps
-public import LeanVM.Ram.Repr
+import LeanVM.Ram.Repr
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
+public import Mathlib.Algebra.NeZero
 
 /-!
 # Running compiled code
@@ -25,19 +29,6 @@ open LeanVM.CostMachine (Instruction Program State Op limbs)
 def destCell (fp : ℕ) : Dest → ℕ
   | .slot o => fp + o
   | .res => rRes
-
-/-- A leaf's slot operand is one of the environment's. -/
-theorem leafOp_mem {L : Layout} {ops : List Operand} {t : Term} {off : ℕ}
-    (h : leafOp L ops t = .slot off) : Operand.slot off ∈ ops := by
-  cases t with
-  | position i =>
-    simp only [leafOp, List.getD_eq_getElem?_getD] at h
-    cases hi : ops[i]? with
-    | none => rw [hi] at h; cases h
-    | some o => rw [hi] at h; cases h; exact List.mem_of_getElem? hi
-  | literal v => cases v <;> simp_all [leafOp]
-  | constructor k ts => cases ts <;> simp_all [leafOp]
-  | _ => simp [leafOp] at h
 
 /-! ## Runs -/
 
@@ -158,14 +149,15 @@ end Prices
 macro "reg_omega" : tactic => `(tactic| ((try simp only [rZero, rOne, rHP, rFP, rRes, rT, rA, rB,
   rC, rP, rV, rS, rD, rE, rM, rG, regEnd] at *) <;> omega))
 
-/-- A stepped state's fields, memory reads and operations, with the given facts. -/
+/-- A stepped state's fields, memory reads and operations, with the given facts; a side condition
+by `decide` (two registers) or `reg_omega`. -/
 syntax "step_simp" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 
 macro_rules
-  | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := reg_omega) only [Instruction.step,
-      State.assign, Function.update_self, Function.update_of_ne, Op.eval, Nat.add_le_add_iff_left,
-      ne_eq, one_ne_zero, not_false_eq_true, not_true_eq_false, ite_true, ite_false,
-      Nat.add_zero, $ls,*])
+  | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := first | decide | reg_omega) only
+      [Instruction.step, State.assign, LeanVM.CostMachine.update_eq_update, Function.update_self,
+        Function.update_of_ne, Op.eval, Nat.add_le_add_iff_left, ne_eq, one_ne_zero,
+        not_false_eq_true, not_true_eq_false, ite_true, ite_false, Nat.add_zero, $ls,*])
 
 /-- `step_simp`, then `omega` on what is left. -/
 syntax "step_close" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
@@ -472,7 +464,9 @@ theorem fetchAll_spec {os : List Operand} {vs : List MachineValue} {fp : ℕ}
     refine ⟨s₃, (st₁.trans st₂).trans st₃, by rw [pc₃, pc₂, pc₁]; simp [fetchAllI]; omega,
       fun x hx ↦ ((k₃ x (hkeep x hx).1 (hkeep x hx).2.2.2).trans
         (k₂ x (hkeep x hx).1 (hkeep x hx).2.2.1)).trans
-        (k₁ x (hkeep x hx).1 (hkeep x hx).2.1), ?_, by simp; nlinarith, (i₃.trans i₂).trans i₁,
+        (k₁ x (hkeep x hx).1 (hkeep x hx).2.1), ?_,
+      by simp only [List.length_cons, Nat.mul_succ]; omega,
+      (i₃.trans i₂).trans i₁,
       (u₃.trans u₂).trans u₁⟩
     have h₁ : ∀ x, regEnd ≤ x → s₁.m x = s.m x := fun x hx ↦ k₁ x (hreg x hx).1 (hreg x hx).2.1
     have h₂ : ∀ x, regEnd ≤ x → s₂.m x = s.m x := fun x hx ↦

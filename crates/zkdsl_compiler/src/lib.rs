@@ -29,9 +29,9 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use field::{Base, Consts, F64, F128, as_base, g_pow};
+use field::{Base, F64, F192, as_base, g_pow, hex};
 use isa::pretty_integer;
-use isa::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, RHint};
+use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, RHint};
 
 mod ast;
 mod field;
@@ -43,7 +43,7 @@ pub use ast::*;
 pub(crate) use ir::*;
 use lower::lower_func;
 pub(crate) use parser::subst_stmts;
-pub use parser::{f128_literal, parse, parse_const, parse_with_constants, parse_with_replacements};
+pub use parser::{parse, parse_const, parse_with_constants, parse_with_replacements, word_literal};
 
 /// Compile an [`Ast`] to a provable [`CompiledProgram`]. Panics on a malformed program
 /// (unbound variable, missing `main`, address overflow).
@@ -73,7 +73,7 @@ fn lower_all(ast: &Ast) -> (Vec<Lowered>, JumpTables) {
     // Definitions by name, for Const-parameter specialization at call sites.
     let defs: HashMap<&str, &Func> = ast.funcs.iter().map(|f| (f.name.as_str(), f)).collect();
     // Constant arrays by name, resolved at lowering (`NAME[i]`, `len(NAME)`).
-    let const_arrays: HashMap<&str, &[F128]> = ast
+    let const_arrays: HashMap<&str, &[F192]> = ast
         .const_arrays
         .iter()
         .map(|(name, values)| (name.as_str(), values.as_slice()))
@@ -185,7 +185,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
                             match count {
                                 LoopCount::Constant(n) => RHint::Alloc {
                                     ptr,
-                                    size: u32::try_from(n - 1)
+                                    size: u32::try_from(n)
                                         .ok()
                                         .and_then(|n| size.checked_mul(n))
                                         .and_then(|frames| frames.checked_add(tail))
@@ -222,7 +222,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
     }
 
     // Pad the bytecode to `B` (the sentinel slot g^{B-1} must exist for execution).
-    prog.resize(bytecode_size, Op::Set { o: 0, k: F128::ZERO });
+    prog.resize(bytecode_size, Op::Set { o: 0, k: F192::ZERO });
     CompiledProgram {
         prog,
         hints,
@@ -246,14 +246,14 @@ pub fn disassemble(prog: &[Op]) -> String {
         gmap.entry(acc).or_insert(j);
         acc = acc * F64::G;
     }
-    // A machine word is 128-bit; K-valued immediates (high limb zero) may be small
+    // A machine word is 192-bit; K-valued immediates (both high limbs zero) may be small
     // g-powers (code addresses, indices), shown as `gʲ`.
-    let kfmt = |k: F128| match as_base(k) {
+    let kfmt = |k: F192| match as_base(k) {
         Some(lo) => match gmap.get(&lo) {
             Some(j) => format!("g^{j}"),
             None => format!("0x{:016x}", lo.0),
         },
-        None => format!("0x{:016x}{:016x}", k.c1, k.c0),
+        None => format!("0x{:016x}{:016x}{:016x}", k.c2, k.c1, k.c0),
     };
 
     let mut out = String::new();
@@ -279,22 +279,18 @@ pub fn disassemble(prog: &[Op]) -> String {
                 b8,
                 cap,
                 out,
-                in_odd,
-                out_odd,
-                out_cells,
-            } => {
-                let layout = |odd: bool| if odd { "odd" } else { "even" };
-                format!(
-                    "KECCAK fp[{out}..+{}] {} = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
-                    out_cells.cells(),
-                    layout(*out_odd),
-                    m[0],
-                    m[1],
-                    m[2],
-                    m[3],
-                    layout(*in_odd)
-                )
-            }
+                x,
+                flags,
+            } => format!(
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{}..+2],fp[{}..+2]) {flags:?}",
+                flags.written(),
+                m[0],
+                m[1],
+                m[2],
+                m[3],
+                x[0],
+                x[1],
+            ),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }
@@ -302,7 +298,7 @@ pub fn disassemble(prog: &[Op]) -> String {
 }
 
 fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, frame_size: u32, tables: u32) -> Op {
-    let resolve_kval = |kv: &KVal| -> F128 {
+    let resolve_kval = |kv: &KVal| -> F192 {
         match kv {
             KVal::FrameSize => g_pow(frame_size as usize).into(),
             KVal::Const(c) => *c,
@@ -346,18 +342,16 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             b8,
             cap,
             c,
-            in_odd,
-            out_odd,
-            out_cells,
+            x,
+            flags,
         } => Op::Keccak {
             m: *m,
             tail: *tail,
             b8: *b8,
             cap: *cap,
             out: *c,
-            in_odd: *in_odd,
-            out_odd: *out_odd,
-            out_cells: *out_cells,
+            x: *x,
+            flags: *flags,
         },
     }
 }

@@ -19,9 +19,9 @@ length is kept, so its cut is a length test.
   the same newest path per capacity), kept by a step (`Sim.step`) under the invariant `WF`
   (`WF.step`): every path but the root extends an earlier one by one block, and distinct paths
   absorbed distinct bytes.
-* **`replayD_sim`**: from `replayInitD` on a dictionary whose tables `replayTags` are empty
-  (`Sim.init`, `WF.init`), the replay of a transcript simulates `ReplayFast`'s; it keeps the other
-  tables (`keeps_replayD`).
+* `Sim.init`, `WF.init`: `replayInitD` on a dictionary whose tables `replayTags` are empty starts
+  the simulation; a step keeps the other tables (`keeps_replayStepD`). The replay over a
+  transcript is `replayF0D` (`ExtractL.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -62,7 +62,7 @@ theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes
   by_cases hi : i < 17
   · have h' := wordBytes_injective (hl i hi)
     simp only [UInt64.xor_right_inj] at h'
-    rw [Rpm.lane_eq_getElem _ _ (by omega), Rpm.lane_eq_getElem _ _ (by omega)] at h'
+    rw [RpmVcv.lane_eq_getElem _ _ (by omega), RpmVcv.lane_eq_getElem _ _ (by omega)] at h'
     simp [h', show i < 25 by omega]
   · have h' := congrArg (·[i - 17]?) hc
     simp only [List.getElem?_drop] at h'
@@ -295,13 +295,6 @@ def replayStepD (d : Dict) (n : ℕ) :
 def replayInitD (d : Dict) : Dict × ℕ :=
   (d.set (tagKey tagCap (capKey Node.root.out)) 1, 1)
 
-/-- **The replay of a transcript**, oldest query first. -/
-def replayD : List (PermutationQuery KeccakState × KeccakState) → Dict → ℕ → Dict × ℕ
-  | [], d, n => (d, n)
-  | q :: qs, d, n =>
-    match replayStepD d n q with
-    | (d, n) => replayD qs d n
-
 /-! ## The simulation -/
 
 /-- Path `i` as `ReplayFast` keeps it: its state, its bytes cut at `B`. -/
@@ -326,7 +319,8 @@ structure Sim (B : ℕ) (τ : ReplayFast) (d : Dict) (n : ℕ) : Prop where
 
 /-- The replay's invariant over `n` paths: every path but the root extends an earlier path by the
 block to a marked input of its capacity, a path's length is its bytes', the capacity table names
-paths of that capacity, and distinct paths absorbed distinct bytes. -/
+paths of that capacity, distinct paths absorbed distinct bytes and end at distinct inputs, and a
+path's input is held packed. -/
 structure WF (d : Dict) (n : ℕ) : Prop where
   node : ∀ i, 0 < i → i < n → (nodeD d i).parent < i ∧
     capKey (nodeD d i).inp = capKey (nodeD d (nodeD d i).parent).out ∧
@@ -335,16 +329,24 @@ structure WF (d : Dict) (n : ℕ) : Prop where
   cap : ∀ k, d.get (tagKey tagCap k) ≠ 0 → d.get (tagKey tagCap k) - 1 < n ∧
     capKey (nodeD d (d.get (tagKey tagCap k) - 1)).out = k
   inj : ∀ i < n, ∀ j < n, pathBytesD d i [] = pathBytesD d j [] → i = j
+  inp : ∀ i, 0 < i → i < n → ∀ j, 0 < j → j < n → (nodeD d i).inp = (nodeD d j).inp → i = j
+  packed : ∀ i, 0 < i → i < n → d.get (nodeKey i 1) = packState (nodeD d i).inp
 
 theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : KeccakState) :
     WF (markEdge d x y) n := by
   have hp := pathBytesD_of_nodeD (nodeD_markEdge d x y)
-  refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_⟩ <;> simp only [nodeD_markEdge, hp, get_markEdge_cap]
+  have hk : ∀ i, (markEdge d x y).get (nodeKey i 1) = d.get (nodeKey i 1) := fun i ↦ by
+    rw [nodeKey, get_markEdge _ _ _ (by decide)]
+    simp
+  refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp only [nodeD_markEdge, hp, get_markEdge_cap, hk]
   · obtain ⟨h1, h2, h3⟩ := hw.node i h0 hi
     exact ⟨h1, h2, markEdge_ne_zero x y h3⟩
   · exact hw.len
   · exact hw.cap
   · exact hw.inj
+  · exact hw.inp
+  · exact hw.packed
 
 /-- A new path's bytes are no earlier path's: an earlier path with the same bytes would extend the
 same path by the same block, so its input would be `x`, which is not marked. -/
@@ -387,7 +389,25 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
       (markEdge d x z).get (tagKey tagIn k) :=
     get_extendD_of_ne _ _ _ _ _ (by decide) (by decide) (by decide)
   have hpn : p ≠ n := by omega
-  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_⟩
+  have hraw : ∀ i, (extendD (markEdge d x z) n x z p).get (nodeKey i 1) =
+      if i = n then packState x else d.get (nodeKey i 1) := fun i ↦ by
+    have hk : (markEdge d x z).get (nodeKey i 1) = d.get (nodeKey i 1) := by
+      rw [nodeKey, get_markEdge _ _ _ (by decide)]
+      simp
+    unfold extendD writeNode
+    have hc : ∀ (D : Dict) (k v : ℕ), (D.set (tagKey tagCap k) v).get (nodeKey i 1) =
+        D.get (nodeKey i 1) := fun D k v ↦
+      get_set_ne_tag D (t := tagCap) (t' := tagNode) (by decide) (by decide) (by decide) _ _ _
+    rw [hc, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, get_nodeKey_set, hk]
+    by_cases hi : i = n
+    · subst hi
+      simp
+    · have e : ∀ f < 4, ¬4 * i + 1 = 4 * n + f := fun f hf ↦ by omega
+      simp only [hi, ↓reduceIte, e 3 (by omega), e 2 (by omega), e 1 (by omega), e 0 (by omega)]
+  have hold : ∀ i, 0 < i → i < n → (nodeD d i).inp ≠ x := fun i h0 hi he ↦
+    (hw.node i h0 hi).2.2 (he ▸ hx)
+  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_,
+    fun i h0 hi j h0' hj he ↦ ?_, fun i h0 hi ↦ ?_⟩
   · rw [hin]
     rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
     · obtain ⟨h1, h2, h3⟩ := hw.node i h0 hi
@@ -417,6 +437,21 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
     · exact absurd he (hf i hi')
     · exact absurd he.symm (hf j hj')
     · omega
+  · simp only [hnd] at he
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl <;>
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+    · simp only [Nat.ne_of_lt hi, Nat.ne_of_lt hj, ↓reduceIte] at he
+      exact hw.inp i h0 hi j h0' hj he
+    · simp only [Nat.ne_of_lt hi, ↓reduceIte] at he
+      exact absurd he (hold i h0 hi)
+    · simp only [Nat.ne_of_lt hj, ↓reduceIte] at he
+      exact absurd he.symm (hold j h0' hj)
+    · rfl
+  · rw [hraw, hnd]
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+    · simp only [Nat.ne_of_lt hi, ↓reduceIte]
+      exact hw.packed i h0 hi
+    · simp
 
 theorem WF.step {d : Dict} {n : ℕ} (hw : WF d n)
     (q : PermutationQuery KeccakState × KeccakState) :
@@ -559,7 +594,8 @@ theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     WF (replayInitD d).1 (replayInitD d).2 := by
   have hn := nodeD_replayInitD (hf tagNode (by simp))
   have h1 : (replayInitD d).2 = 1 := rfl
-  refine ⟨fun i h0 hi ↦ by omega, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj _ ↦ by omega⟩
+  refine ⟨fun i h0 hi ↦ by omega, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj _ ↦ by omega,
+    fun i h0 hi ↦ by omega, fun i h0 hi ↦ by omega⟩
   · obtain rfl : i = 0 := by omega
     rw [hn, pathBytesD_zero]
     rfl
@@ -567,21 +603,6 @@ theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     by_cases h : k = capKey Node.root.out
     · simp [h, hn, h1]
     · simp [h] at hk
-
-theorem replayD_cons (q : PermutationQuery KeccakState × KeccakState)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) (n : ℕ) :
-    replayD (q :: qs) d n = replayD qs (replayStepD d n q).1 (replayStepD d n q).2 := rfl
-
-/-- **The replay simulates `ReplayFast`'s**, keeping the invariant. -/
-theorem replayD_sim {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakState))
-    {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ d n) (hw : WF d n) :
-    Sim B (T.foldl (ReplayFast.step B) τ) (replayD T d n).1 (replayD T d n).2 ∧
-      WF (replayD T d n).1 (replayD T d n).2 := by
-  induction T generalizing τ d n with
-  | nil => exact ⟨hs, hw⟩
-  | cons q T ih =>
-    rw [List.foldl_cons, replayD_cons]
-    exact ih (hs.step hw q) (hw.step q)
 
 theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState × KeccakState) :
     Keeps replayTags d (replayStepD d n q).1 := by
@@ -599,14 +620,6 @@ theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState
       · exact keeps_markEdge d x z
       · exact (keeps_markEdge d x z).trans (keeps_extendD _ _ _ _ _)
     · exact Keeps.refl _ _
-
-theorem keeps_replayD (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
-    (n : ℕ) : Keeps replayTags d (replayD T d n).1 := by
-  induction T generalizing d n with
-  | nil => exact Keeps.refl _ _
-  | cons q T ih =>
-    rw [replayD_cons]
-    exact (keeps_replayStepD d n q).trans (ih _ _)
 
 end
 

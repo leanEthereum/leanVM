@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.B2C.ShareFacts
+import LeanVM.ToMathlib.List
 
 /-!
 # The pairing at a pc
@@ -24,23 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 public section
 
-theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
-    ∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ R l₁ l₂ → ∀ b ∈ l₂, ∃ a ∈ l₁, R a b
-  | _, _, .nil, _, hb => (List.not_mem_nil hb).elim
-  | a :: _, b' :: _, .cons hab h, b, hb => by
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact ⟨a, List.mem_cons_self, hab⟩
-    · obtain ⟨a', ha', hr⟩ := forall₂_mem_right h b hb
-      exact ⟨a', List.mem_cons_of_mem _ ha', hr⟩
-
 variable {σ : Val}
-
-theorem walk_atoms_pre : ∀ (bs : List Atom) (ps : List Stmt),
-    walk σ (bs.map Stmt.atom ++ ps) = (walk σ ps).pre (bs.map Ev.atom)
-  | [], ps => by simp only [List.map_nil, List.nil_append, out_pre_nil]
-  | b :: bs, ps => by
-    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre bs ps, out_pre_pre]
-    rfl
 
 /-- **Atoms heading a position are on its path.** -/
 theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : List V}
@@ -61,19 +46,13 @@ theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl}
   obtain ⟨ins, as, q, hins, hp, hF2, -⟩ := (hP.spec hE.find).step hal
   refine ⟨off, hpc, (List.getElem?_eq_some_iff.mp hins).1, fun h hh hfl ↦ ?_⟩
   rw [hpc] at hh
-  obtain ⟨a, ha, hc, rfl, hcomp⟩ := forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
+  obtain ⟨a, ha, hc, rfl, hcomp⟩ := List.forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
   obtain ⟨vs, -, hw⟩ := hE.path
   rw [hpos, hp, ← List.append_assoc, ← List.map_append] at hw
   exact ⟨hc, List.mem_append_right _ (atoms_on_path hw _ (List.mem_append_right _ (List.mem_filter.mp ha).1)),
     hcomp⟩
 
 /-! ## The data check on a path -/
-
-theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
-    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
-  show (_ && _) = ((_ && true) && _)
-  rw [Bool.and_true]
-  rfl
 
 mutual
 theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = true → ∀ a ∈ sAtoms s, p a = true
@@ -101,7 +80,7 @@ theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = tru
 theorem blockAll_sound (p : Atom → Bool) : ∀ (ss : List Stmt), blockAll p ss = true → ∀ a ∈ lAtoms ss, p a = true
   | [], _, b, hb => by simp [lAtoms] at hb
   | s :: ss, h, b, hb => by
-    rw [blockAll_cons, Bool.and_eq_true] at h
+    rw [Bridge.blockAll_cons, Bool.and_eq_true] at h
     simp only [lAtoms, List.mem_append] at hb
     rcases hb with hb | hb
     · exact stmtAll_sound p s h.1 b hb
@@ -223,6 +202,112 @@ theorem spine_on_path : ∀ (ss : List Stmt) {es : List Ev} {vs : List V}, walk 
           simp [hn]) es vs)
     · simp at ha
   | .ret _ :: _, _, _, _, a, ha => by simp [spine] at ha
+
+/-- **The spine of a block that falls through is on its path.** -/
+theorem spine_on_fall : ∀ (ss : List Stmt) {es : List Ev}, walk σ ss = .fall es → ∀ a ∈ spine ss, Ev.atom a ∈ es
+  | [], _, _, a, ha => by simp [spine] at ha
+  | s :: ss, es, h, a, ha => by
+    rw [walk] at h
+    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
+    have ih := spine_on_fall ss h2 a
+    cases s with
+    | atom b =>
+      simp only [walk1, Out.fall.injEq] at h1
+      subst h1
+      simp only [spine, List.mem_cons] at ha
+      rcases ha with rfl | ha
+      · exact List.mem_cons_self
+      · exact List.mem_append_right _ (ih ha)
+    | ret _ => simp [walk1] at h1
+    | ite c z n =>
+      simp only [spine, Bool.cond_eq_ite] at ha
+      split at ha
+      · exact List.mem_append_right _ (ih ha)
+      · simp at ha
+    | match_ x arms =>
+      simp only [spine, Bool.cond_eq_ite] at ha
+      split at ha
+      · exact List.mem_append_right _ (ih ha)
+      · simp at ha
+    | call => exact List.mem_append_right _ (ih (by simpa [spine] using ha))
+    | callIf => exact List.mem_append_right _ (ih (by simpa [spine] using ha))
+    | dispatch => exact List.mem_append_right _ (ih (by simpa [spine] using ha))
+
+/-- A `match` that falls through ran one of its arms. -/
+theorem walkArms_fall {x : V} : ∀ (arms : List (List Stmt)) (j : ℕ) {es : List Ev},
+    walkArms σ x j arms = .fall es → ∃ a ∈ arms, walk σ a = .fall es
+  | [], _, _, h => by simp [walkArms] at h
+  | a :: as, j, es, h => by
+    rw [walkArms] at h
+    split at h
+    · exact ⟨a, List.mem_cons_self, h⟩
+    · obtain ⟨b, hb, h'⟩ := walkArms_fall as (j + 1) h
+      exact ⟨b, List.mem_cons_of_mem _ hb, h'⟩
+
+/-- **Every returning path runs, of each top-level branch `armSpines` lists, one arm whose spine is on it.** -/
+theorem armSpines_on_path : ∀ (ss : List Stmt) {es : List Ev} {vs : List V}, walk σ ss = .ret es vs →
+    ∀ g ∈ armSpines ss, ∃ sp ∈ g, ∀ a ∈ sp, Ev.atom a ∈ es
+  | [], _, _, _, g, hg => by simp [armSpines] at hg
+  | s :: ss, es, vs, h, g, hg => by
+    rw [walk] at h
+    rcases seq_eq_ret h with ⟨es1, es2, h1, h2, rfl⟩ | h1
+    · have ih : g ∈ armSpines ss → ∃ sp ∈ g, ∀ a ∈ sp, Ev.atom a ∈ es1 ++ es2 := fun hg ↦ by
+        obtain ⟨sp, hsp, hin⟩ := armSpines_on_path ss h2 g hg
+        exact ⟨sp, hsp, fun a ha ↦ List.mem_append_right _ (hin a ha)⟩
+      cases s with
+      | ite c z n =>
+        simp only [armSpines, Bool.cond_eq_ite] at hg
+        split at hg
+        · rcases List.mem_cons.mp hg with rfl | hg
+          · rw [walk1] at h1
+            by_cases hc : σ c = 0
+            · simp only [hc, ↓reduceIte] at h1
+              cases hz : walk σ z <;> rw [hz] at h1 <;> simp only [Out.pre, Out.fall.injEq, reduceCtorEq] at h1
+              subst h1
+              exact ⟨spine z, List.mem_cons_self, fun a ha ↦
+                List.mem_append_left _ (List.mem_append_right _ (spine_on_fall z hz a ha))⟩
+            · simp only [hc, ↓reduceIte] at h1
+              cases hn : walk σ n <;> rw [hn] at h1 <;> simp only [Out.pre, Out.fall.injEq, reduceCtorEq] at h1
+              subst h1
+              exact ⟨spine n, List.mem_cons_of_mem _ List.mem_cons_self, fun a ha ↦
+                List.mem_append_left _ (List.mem_append_right _ (spine_on_fall n hn a ha))⟩
+          · exact ih hg
+        · simp at hg
+      | match_ x arms =>
+        simp only [armSpines, Bool.cond_eq_ite] at hg
+        split at hg
+        · rcases List.mem_cons.mp hg with rfl | hg
+          · rw [walk1] at h1
+            obtain ⟨b, hb, hw⟩ := walkArms_fall arms 0 h1
+            exact ⟨spine b, List.mem_map_of_mem hb, fun a ha ↦
+              List.mem_append_left _ (spine_on_fall b hw a ha)⟩
+          · exact ih hg
+        · simp at hg
+      | ret _ => simp [armSpines] at hg
+      | atom => exact ih (by simpa [armSpines] using hg)
+      | call => exact ih (by simpa [armSpines] using hg)
+      | callIf => exact ih (by simpa [armSpines] using hg)
+      | dispatch => exact ih (by simpa [armSpines] using hg)
+    · cases s with
+      | ite c z n =>
+        simp only [armSpines, Bool.cond_eq_ite, Bool.and_eq_true] at hg
+        split at hg
+        · rename_i hn
+          exact absurd h1 (walk1_noRet (.ite c z n) (show ((noRet z && noRet n) && true) = true by
+            simp [hn.1, hn.2]) es vs)
+        · simp at hg
+      | match_ x arms =>
+        simp only [armSpines, Bool.cond_eq_ite] at hg
+        split at hg
+        · rename_i hn
+          exact absurd h1 (walk1_noRet (.match_ x arms) (show (noRetArms arms && true) = true by
+            simp [hn]) es vs)
+        · simp at hg
+      | ret _ => simp [armSpines] at hg
+      | atom => simp [walk1] at h1
+      | call => simp [walk1] at h1
+      | callIf => simp [walk1] at h1
+      | dispatch x fs args rets => rw [walk1] at h1; exact absurd h1 (pick_ne_ret fs 0)
 
 /-- An allocation atom on a path allocates its pointer. -/
 theorem allocDsts_of_mem {es : List Ev} {a : Atom} {p : V} (ha : Ev.atom a ∈ es) (hp : allocOf a = some p) :

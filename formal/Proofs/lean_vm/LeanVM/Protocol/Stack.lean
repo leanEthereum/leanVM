@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Spine.Instance
 public import LeanVM.Protocol.ToCompPoly.AmbientStacking
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The stack of columns

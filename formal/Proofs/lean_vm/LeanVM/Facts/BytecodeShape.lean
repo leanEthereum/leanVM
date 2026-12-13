@@ -6,7 +6,6 @@
 
 module
 
-public import Security.LeanVmGuest
 public import Spec.Verifier.Lib
 
 @[expose] public section

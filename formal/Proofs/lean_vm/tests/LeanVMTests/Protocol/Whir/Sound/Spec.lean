@@ -4,22 +4,21 @@ import LeanVM.Protocol.Whir.Complete.OpeningProof
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Whir.Params.Iface
 
--- tests/LeanVMTests/Protocol/Whir/Sound/Spec.lean
-section
+/-!
+# Tests: WHIR soundness, completeness and parameters
 
-/-
-  LeanVMTests.Protocol.Whir.Sound.Spec
+The parts, in order:
 
-  Controls for the WHIR round-by-round specification: a concrete level code, the lane fold's
-  bit order, the round polynomial's derived coefficient, the level-0 lane reversal, the query
-  chunks, distinct powers in the glued claim, and the shape of the final statements.
+* WHIR soundness controls
+* Completeness of the WHIR opening: tests
+* Deployed WHIR parameter controls
 -/
 
 /-!
-# WHIR soundness controls
+## WHIR soundness controls
 
-* **Inhabitant.** `smallCode` is a `LevelCode` (`κ = 1`, `R = 1`, one fold, last threshold `4`),
-  whose first round's list is defined (`n·d₀ < A₀²`).
+* **Inhabitant.** `smallCode` is a `LevelCode` (`κ = 1`, `R = 1`, one fold, threshold `3`), whose
+  rounds' list is defined (`n·d < A²`).
 * **Lane order.** `dot(row, eq_kernel([a, b]))` is the fold with `a` on the low lane bit
   (`dot_eqKernel`); folding with the challenges swapped gives a different value, so the order of
   `foldsN` is load-bearing.
@@ -40,22 +39,23 @@ namespace LeanVMTests.Protocol.Whir.Sound
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound ReedSolomon.HiddenDerivative
 
-/-! ## A concrete level code -/
+/-! ### A concrete level code -/
 
-/-- A level code: `κ = 1`, `R = 1`, one fold, last threshold `4`. -/
-def smallCode : LevelCode := ⟨1, 1, 1, 4, by norm_num, le_rfl⟩
+/-- A level code: `κ = 1`, `R = 1`, one fold, threshold `3`. -/
+def smallCode : LevelCode := ⟨1, 1, 1, 3, by norm_num, le_rfl⟩
 
 example : smallCode.n = 4 := rfl
-example : smallCode.thr 0 = 3 := rfl
-example : smallCode.n * smallCode.deg < smallCode.thr 0 * smallCode.thr 0 := by decide
+example : smallCode.A = 3 := rfl
+example : smallCode.n * smallCode.deg < smallCode.A * smallCode.A := by decide
 
-/-! ## Lane order -/
+/-! ### Lane order -/
 
-private def a₀ : E := E.ofLimbs (K.ofBits 3) (K.ofBits 5)
-private def b₀ : E := E.ofLimbs (K.ofBits 7) (K.ofBits 2)
+private def a₀ : E := E.ofLimbs (K.ofBits 3) (K.ofBits 5) (K.ofBits 1)
+private def b₀ : E := E.ofLimbs (K.ofBits 7) (K.ofBits 2) (K.ofBits 2)
 private def row₀ : List E :=
-  [E.ofLimbs (K.ofBits 1) 0, E.ofLimbs (K.ofBits 9) (K.ofBits 4),
-    E.ofLimbs (K.ofBits 6) (K.ofBits 1), E.ofLimbs (K.ofBits 12) (K.ofBits 8)]
+  [E.ofLimbs (K.ofBits 1) 0 (K.ofBits 3), E.ofLimbs (K.ofBits 9) (K.ofBits 4) (K.ofBits 4),
+    E.ofLimbs (K.ofBits 6) (K.ofBits 1) (K.ofBits 5),
+    E.ofLimbs (K.ofBits 12) (K.ofBits 8) (K.ofBits 6)]
 
 /-- The row folded low bit first, written out: `(1+a)(1+b) r₀ + a(1+b) r₁ + (1+a) b r₂ +
 a b r₃` (characteristic two). -/
@@ -70,41 +70,42 @@ example : dot row₀ (eqKernel [a₀, b₀]) =
     foldsN [a₀, b₀] (fun j (_ : Unit) ↦ row₀.getD j 0) 0 () :=
   dot_eqKernel row₀ [a₀, b₀] rfl
 
-/-! ## The round polynomial -/
+/-! ### The round polynomial -/
 
-private def σ₀ : E := E.ofLimbs (K.ofBits 11) (K.ofBits 13)
-private def c₀ : E := E.ofLimbs (K.ofBits 19) (K.ofBits 23)
-private def c₂ : E := E.ofLimbs (K.ofBits 29) (K.ofBits 31)
+private def σ₀ : E := E.ofLimbs (K.ofBits 11) (K.ofBits 13) (K.ofBits 7)
+private def c₀ : E := E.ofLimbs (K.ofBits 19) (K.ofBits 23) (K.ofBits 8)
+private def c₂ : E := E.ofLimbs (K.ofBits 29) (K.ofBits 31) (K.ofBits 9)
 
 #guard polyEval [c₀, σ₀ + sumE [c₂], c₂] 0 + polyEval [c₀, σ₀ + sumE [c₂], c₂] 1 == σ₀
 #guard polyEval [c₀, σ₀ + c₀, c₂] 0 + polyEval [c₀, σ₀ + c₀, c₂] 1 != σ₀
 
 example : QuadOK [c₀, σ₀ + sumE [c₂], c₂] σ₀ := quadOK_roundPoly σ₀ c₀ c₂
 
-/-! ## Level-0 lanes -/
+/-! ### Level-0 lanes -/
 
 private def leaf : List K := [K.ofBits 2, K.ofBits 3, K.ofBits 5, K.ofBits 7]
 
 #guard dot (leaf.reverse.map ofK) (eqKernel [a₀, b₀]) != dot (leaf.map ofK) (eqKernel [a₀, b₀])
 #guard lanesOf 0 leaf == leaf.reverse.map ofK
 
-/-! ## Query chunks -/
+/-! ### Query chunks -/
 
 #guard chunk 3 1 0b101110 == 5
 #guard (0b101110 >>> (1 * 3)) % 2 ^ 3 == chunk 3 1 0b101110
 #guard (List.range 4).all fun k ↦ (0xdeadbeef >>> (k * 8)) % 2 ^ 8 == chunk 8 k 0xdeadbeef
 
-/-! ## Distinct powers -/
+/-! ### Distinct powers -/
 
-private def lams : List E := [E.ofLimbs (K.ofBits 2) 0, E.ofLimbs (K.ofBits 3) (K.ofBits 1),
-  E.ofLimbs 0 (K.ofBits 5), E.ofLimbs (K.ofBits 9) (K.ofBits 9)]
+private def lams : List E :=
+  [E.ofLimbs (K.ofBits 2) 0 (K.ofBits 10), E.ofLimbs (K.ofBits 3) (K.ofBits 1) (K.ofBits 11),
+    E.ofLimbs 0 (K.ofBits 5) (K.ofBits 12), E.ofLimbs (K.ofBits 9) (K.ofBits 9) (K.ofBits 13)]
 
 -- Repeated power: the discrepancy `(0, 1, −1)` batched with `(1, λ, λ)` vanishes everywhere.
 #guard lams.all fun lam ↦ 0 + lam * 1 + lam * (0 - 1) == (0 : E)
 -- Distinct powers `(1, λ, λ²)`: the same discrepancy batches to `λ − λ²`, nonzero at these `λ`.
 #guard lams.all fun lam ↦ 0 + lam * 1 + lam * lam * (0 - 1) != (0 : E)
 
-/-! ## Statement shapes -/
+/-! ### Statement shapes -/
 
 noncomputable example {μ R : ℕ} {codes : ℕ → LevelCode} {εmax : ENNReal} {t : E} {w : List E → E}
     {level : Whir.Level} {rest : List Whir.Level}
@@ -112,7 +113,7 @@ noncomputable example {μ R : ℕ} {codes : ℕ → LevelCode} {εmax : ENNReal}
     (hℓ : level.fold = LeanVM.Protocol.EndToEnd.laneBits)
     (hμ : LeanVM.Protocol.EndToEnd.laneBits ≤ μ)
     (hκ₀ : (codes 0).κ = μ - LeanVM.Protocol.EndToEnd.laneBits) (hR₀ : (codes 0).R = R)
-    (hthr : (codes 0).deg < (codes 0).thr 0) (hw : IsMultiaffine μ w)
+    (hthr : (codes 0).deg < (codes 0).A) (hw : IsMultiaffine μ w)
     (B : ∀ j, RoundBounds (codes j) εmax) (hA : LadderOK codes εmax 0 (level :: rest))
     (Bad : LeanVM.Protocol.Column μ → Prop) :
     Spec (verifyWhirG μ R t w) (fun h ↦ WhirPre μ R (codes 0) w t Bad (commits h))
@@ -121,13 +122,8 @@ noncomputable example {μ R : ℕ} {codes : ℕ → LevelCode} {εmax : ENNReal}
 
 end LeanVMTests.Protocol.Whir.Sound
 
-end
-
--- tests/LeanVMTests/Protocol/Whir/Complete/Opening.lean
-section
-
 /-!
-# Completeness of the WHIR opening: tests
+## Completeness of the WHIR opening: tests
 
 * **Statement locks** of `runFrom_verifyStackedOpening` and `openingComplete`: a change of a
   hypothesis or of the conclusion fails here.
@@ -140,11 +136,10 @@ section
 namespace LeanVMTests.Protocol.Whir.Complete.Opening
 
 open LeanVM.Prover (Script)
-
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
   LeanVM.Protocol.Compile LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example : OpeningComplete → ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ)
     (claims : List StackClaim), claims.length ≤ maxStackedClaims →
@@ -166,10 +161,10 @@ example : OpeningComplete := openingComplete
 example : stackCommit 15 1 ⟨Vector.replicate _ 0⟩ = (10, 64, stackWord 15 1 ⟨Vector.replicate _ 0⟩) :=
   rfl
 
-/-! ## The honest round polynomials -/
+/-! ### The honest round polynomials -/
 
-/-- A field element from three words (the last two summed into the upper limb). -/
-def eK (a b c : ℕ) : E := E.ofLimbs (K.ofBits a) (K.ofBits (b + c))
+/-- A field element from three words, one a limb. -/
+def eK (a b c : ℕ) : E := E.ofLimbs (K.ofBits a) (K.ofBits b) (K.ofBits c)
 
 /-- A pseudo-random table of `n` entries. -/
 def tbl (seed n : ℕ) : List E :=
@@ -223,23 +218,11 @@ def tbl (seed n : ℕ) : List E :=
 
 end LeanVMTests.Protocol.Whir.Complete.Opening
 
-end
-
--- tests/LeanVMTests/Protocol/Whir/Params/Deployed.lean
-section
-
-/-
-  LeanVMTests.Protocol.Whir.Params.Deployed
-
-  Controls for the deployed WHIR parameters' check: level 0's list bound and threshold, the
-  query rows are tight, and the interface is filled.
--/
-
 /-!
-# Deployed WHIR parameter controls
+## Deployed WHIR parameter controls
 
-* **Level 0.** The largest list bound is `127`, first at `(18, 4)` and at most shapes from there
-  on; the threshold at `(16, 1)` is `A₀ = 1478 − 6 = 1472`.
+* **Level 0.** The largest list bound is `130`, at `(21, 1)`; the threshold at `(16, 1)` is
+  `A₀ = 1451`.
 * **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(30, 4)`,
   its query row fails: the Rust's query counts are the smallest that pass.
 * **Use.** `openingIface` fills the soundness assembly's interface.
@@ -249,25 +232,23 @@ namespace LeanVMTests.Protocol.Whir.Params
 
 open LeanVM.Parameters LeanVM.Protocol.Whir.Params
 
-#guard listMax₀ 18 4 = 127
-#guard (List.range 15).all fun i ↦ (List.range 4).all fun r ↦ listMax₀ (16 + i) (r + 1) ≤ 127
-#guard thr0Of 16 1 = 1472
+#guard listMax₀ 21 1 = 130
+#guard (List.range 15).all fun i ↦ (List.range 4).all fun r ↦ listMax₀ (16 + i) (r + 1) ≤ 130
+#guard thr0Of 16 1 = 1451
 
 /-- Level 0's checks with one query fewer. -/
 def dropOne (μ R : ℕ) : Bool :=
-  match Whir.ladder μ R, levelsOf μ R with
-  | some (c :: _), lv :: _ => levelChecks μ lv { c with queries := c.queries - 1 }
+  match Whir.ladder μ R, certsOf μ R with
+  | some (cfg :: _), c :: _ => levelChecks μ c { cfg with queries := cfg.queries - 1 }
   | _, _ => true
 
 #guard !dropOne 16 1
 #guard !dropOne 30 4
 
-#guard match Whir.ladder 16 1, levelsOf 16 1 with
-  | some (c :: _), lv :: _ => levelChecks 16 lv c
+#guard match Whir.ladder 16 1, certsOf 16 1 with
+  | some (cfg :: _), c :: _ => levelChecks 16 c cfg
   | _, _ => false
 
 noncomputable example : LeanVM.Protocol.EndToEnd.Sound.OpeningIface := openingIface
 
 end LeanVMTests.Protocol.Whir.Params
-
-end

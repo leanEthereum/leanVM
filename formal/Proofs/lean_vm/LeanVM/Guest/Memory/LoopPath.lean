@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.Memory.StaticSound
 public import LeanVM.Guest.Memory.StaticRun
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # A loop helper's path

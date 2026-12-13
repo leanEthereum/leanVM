@@ -8,35 +8,29 @@
 module
 
 public import LeanVM.Guest.Value.KeccakSponge
-import Security.LeanVmGuest
-import LeanXmss.Scheme
-public import Security.LeanSphincs
-public import Security.LeanXmss
-import LeanDa.Scheme
-public import Spec.Fast.Keccak
-public import Spec.Fast.QuadExt
-public import Spec.Fast.FieldWords
-import LeanVM.Facts.Verifier
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.KeccakBytes
 import LeanVM.Guest.Value.KeccakEval
+import LeanVM.Parameters.Field
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 
 /-!
 # Baked Keccak constants
 
-The host bakes into the guest (`placeholder_map`,
-`crates/rec_aggregation/src/aggregation/placeholders.rs` at leanVM main `40f877dc`)
+The host bakes into the guest (`placeholder_map`, `crates/aggregation/src/placeholders.rs`)
 constants that are permutations or hashes of fixed inputs. Each is an equation between closed
 terms, checked here by `decide +kernel` through the evaluator of `KeccakEval` (`keccakF_eq_iff`,
 `keccak256_eq_iff`): no compiled code is trusted.
 
 * `keccakF_zero`: Keccak-f[1600] of the zero state, the `KECCAK` table's padding row
   (`Table.padding`, the guest's `COORD_PADDING`);
-* `batchSeed_eq`, `aggSeed_cells`: the batching transcript's initial state, whose five capacity
-  cells are `AGG_SEED_0 .. AGG_SEED_4` (`FiatShamirState::from_label(RECURSION_AGG_LABEL)
-  .capacity_cells()`, `crates/aggregation/src/placeholders.rs`);
+* `keccak256_batchLabel`: the batching transcript's label digest, whose two cells
+  are `AGG_LABEL_0/1` (`crates/aggregation/src/placeholders.rs`);
 * `paddingCell_eq`, `paddingBlobRoot_eq`, `daPadBlob_cells`: LeanDA's padding blob root, the root
   of the tree over `128` copies of the zero cell's digest (`root_of_padding_blob`, `blob_merkle_nodes`,
   `crates/lean_da/src/commit.rs`), whose two cells are `DA_PAD_BLOB_0/1` (`hash_to_scalars`,
@@ -105,27 +99,6 @@ def batchSeedValue : KeccakState :=
     15194020773630548750, 6704907289165917069, 10885225211858021658, 10587785389206534793,
     159208925504336485]
 
-/-- **The batching seed's value.** -/
-theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
-  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
-
-/-- `AGG_SEED_0 .. AGG_SEED_4` as the host bakes them (`dsl_u128` of the capacity cells). -/
-def aggSeed : List ℕ :=
-  [1562680967124014521, 219987477440241922375488438384259330662,
-    280280212661789141853795656654516100829, 200796963667835759483519841953162816397,
-    2936886303028784551432414362146044553]
-
-/-- **`AGG_SEED_c` is cell `8 + c` of the batching seed** (even layout): the guest's
-`seed = [AGG_SEED_0, …, AGG_SEED_4]` (`aggregate_claims`, `lean_ethereum.py`) is the
-capacity a `cap=seed` duplex step reads. -/
-theorem aggSeed_cells (c : Fin 5) :
-    LeanVM.Guest.litField (aggSeed.getD c 0) =
-      cellsOfState Batch.batchSeed false ⟨8 + c, by omega⟩ := by
-  rw [batchSeed_eq]
-  apply E.ext
-  intro i
-  fin_cases c <;> fin_cases i <;> rfl
-
 /-! ## LeanDA's padding blob root (`DA_PAD_BLOB_*`) -/
 
 /-- The digest of the zero cell. -/
@@ -168,7 +141,7 @@ private theorem flatMap_replicate {α β : Type} (f : α → List β) (a : α) (
 theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
   refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
-  have hcell : ((List.replicate LeanDa.cellSymbols (0 : E)).flatMap E.toBytes).map UInt8.toNat =
+  have hcell : ((List.replicate LeanDa.cellSymbols (0 : LeanDa.Symbol)).flatMap LeanDa.Symbol.toBytes).map UInt8.toNat =
       List.replicate (rate * 15 + 8) 0 := by
     rw [flatMap_replicate _ _ 0 16 (by decide +kernel), List.map_replicate]
     rfl

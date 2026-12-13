@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Call
 public import LeanVM.Guest.Emit.Cpl.Hook
-public import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.Emit.Cpl.Frame
+public import LeanVM.Guest.Emit.Cpl.Env
+import LeanVM.Guest.B2C.CplPath
 
 /-!
 # The induction's statement
@@ -103,7 +105,7 @@ theorem SEnv.loop_vs (S : SEnv j X cl q fin σ es vs) (hl : (coreOf j).loop = tr
   rw [hb, show A ++ [Stmt.callIf c (coreOf j).id args, .ret []] =
     (A ++ [.callIf c (coreOf j).id args]) ++ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
-  rw [noRetList_append] at hA'
+  rw [Core.noRetList_append] at hA'
   have hw := S.walk
   rw [hb, walk_appendC] at hw
   have hw2 : Memory.walk σ [Stmt.callIf c (coreOf j).id args, .ret []] =

@@ -6,7 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Bridge.AlignTrack
+public import LeanVM.Guest.Bridge.RefTrace
+public import LeanVM.Guest.Bridge.AlignSpec
 
 /-!
 # The alignment's jumps and the tree track

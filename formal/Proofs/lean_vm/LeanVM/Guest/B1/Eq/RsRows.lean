@@ -7,14 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L»
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L0»
+import LeanVM.Guest.Data.ValNames.rs_eq_rows__L
+import LeanVM.Guest.Data.ValNames.rs_eq_rows__L0
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # `rs_eq_rows` (lean_ethereum.py)
@@ -32,24 +34,12 @@ list of honest values `rrVals`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-! ## Lists -/
-
-theorem noRetList_append' (a b : List Stmt) :
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b) := by
-  induction a with
-  | nil => simp [Stmt.noRetList]
-  | cons s a ih => simp [Stmt.noRetList, ih, Bool.and_assoc]
-
-theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
-    Stmt.noRetList ((List.range n).map f).flatten = true := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, noRetList_append', ih]; simp [h]
 
 /-- A word of a run of lists, all of one length before the `k`-th. -/
 theorem getD_flatMap_range {α : Type} (len : ℕ) (d : α) :
@@ -149,7 +139,7 @@ def RrRowOk (rd : Reader) (σ : Val) (n k : ℕ) : Prop :=
     LoadHolds rd (σ (.n (valf% «rs_eq_rows» "row"))) (64 + k) (σ (.n (rrAcc n k n)))
 
 theorem rrRow_noRet (n k : ℕ) : Stmt.noRetList (rrRow n k) = true := by
-  rw [rrRow, noRetList_append', noRetList_append', noRetList_flatten_range _ _ (rrCoord_noRet n k)]
+  rw [rrRow, Core.noRetList_append, Core.noRetList_append, Core.noRetList_flatten_range _ _ (rrCoord_noRet n k)]
   rfl
 
 theorem holds_rrRow {C : CallRel} {rd : Reader} {σ : Val} (n k : ℕ) (kret : List E → Prop) :
@@ -464,7 +454,7 @@ private theorem rs_eq_rows_found :
     coreRunB (idxs% «rs_eq_rows__L» 1 9) (fun i ↦ rsEqRowsNames.getD (i + 1) 0)
       (shapeB [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"),
         .n (valf% «rs_eq_rows» "ps")] fun i ↦ rrBody (i + 1)) = true :=
-  coreRunB_iff.mpr fun i (_ : i < 8) ↦ by interval_cases i <;> decide +kernel
+  coreRunB_iff.mpr (by decide +kernel)
 
 /-- **`rs_eq_rows__L{n}`'s core IR is its meaning**, `n ≤ 8`. -/
 theorem rs_eq_rows_holds : rs_eq_rows_Spec := by

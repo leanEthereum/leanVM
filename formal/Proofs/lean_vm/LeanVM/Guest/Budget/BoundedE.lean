@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.B1.Main.CompleteE
+public import LeanVM.Guest.Budget.Bounded
+import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # Tree-predicate forms with `Every`
@@ -17,8 +19,7 @@ The tree-predicate forms carry any predicate through their composition (`kidsFro
 `kidsFromInT_of_kidsDTBR`), and `RelAtInT.every_of_walk` puts a node satisfying `Every Q` on
 its callees' trees satisfying `T ∧ Every Q`. At a callee all of whose valid trees satisfy it, `andEvery` adds it:
 on every memory (`EveryAll`) for the forms whose predicate does not read the memory, on the memory served (`EveryOn`)
-for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory. `completeAt_leafBE`: a leaf
-with its pops and its valuation's `Q`, the form a leaf supplies exactness in.
+for the others. `everyAll_exact`: a function passing `exactFree` is exact on every memory.
 -/
 
 namespace LeanVM.Guest.B1
@@ -54,9 +55,9 @@ theorem CompleteAtDTBR.andEvery {T : Reader → Tree → Prop} {B : ℕ}
 
 /-! ## Leaves -/
 
-/-- **A leaf with its pops and `Every (Q rd)`**: a leaf within its budget, its path popping `ps rd` and its valuation
-satisfying `Q rd f`. -/
-theorem completeAt_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false)
+/-- **A leaf's tree on a memory** holding its buffers and the caller's words: of its frame and buffers, its path
+popping `ps rd`, its valuation satisfying `Q rd f`. -/
+theorem relAtInT_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false)
     (k : ℕ) (Lin : Layout) (args rets : List E) (sizes : List ℕ) (ps : Reader → List Pop)
     (own : ℕ → List (List E)) (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
     (hσ : ∀ fp rd, LowDef k rd → MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
@@ -66,15 +67,11 @@ theorem completeAt_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : c
         (allocDsts es).map σ = (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)) ∧
         (∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
           (RegionL (bufL (fp + fs f) sizes (own fp)) i ∨ RegionL Lin i)) ∧
-        splice rd σ es [] = ps rd ∧ Q rd f σ) :
-    CompleteAtDTBR fs cert k f Lin args (Returns rets)
-      (fun rd t => t.pops coreProgram rd = ps rd ∧ t.Every (Q rd)) (fs f + sizes.sum) := by
-  intro fp
-  refine ⟨fs f + sizes.sum, bufL (fp + fs f) sizes (own fp), rets, [], le_rfl, ⟨rfl, rfl⟩,
-    by simpa using (bufL_within _ _ _ (hown fp)).mono (by omega) (by omega),
-    by simpa using bufL_disj _ _ _ (hown fp), fun rd hlow hL => ?_⟩
-  simp only [List.nil_append] at hL
-  obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
+        splice rd σ es [] = ps rd ∧ Q rd f σ)
+    (fp : ℕ) (rd : Reader) (hlow : LowDef k rd)
+    (hL1 : MemL rd (bufL (fp + fs f) sizes (own fp))) (hL2 : MemL rd Lin) :
+    RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp (fs f + sizes.sum) f args rets
+      (fun t => t.pops coreProgram rd = ps rd ∧ t.Every (Q rd)) := by
   obtain ⟨σ, es, vs, hp, hw, hr, hes, hc, ha, hal, hbuf, hload, hps, hq⟩ := hσ fp rd hlow hL1 hL2
   have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (Q := Q rd) (R := RegionL Lin)
     (D := RegionL []) (Dk := fun _ => False) (N := 0) (fp := fp) (pss := []) coreProgram_wf hf (Or.inl hl) hp hw

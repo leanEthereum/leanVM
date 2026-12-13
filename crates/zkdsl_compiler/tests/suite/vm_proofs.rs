@@ -1,9 +1,9 @@
-//! Proof-level properties of the VM: that its channels carry everything, and that a malformed input is an error rather than a panic.
+//! Proof-level properties of the VM: that any number of steps and a tiny memory prove, and that a malformed input is an error rather than a panic.
 
 use crate::common::compile;
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use lean_vm_core::cpu::{Proof, ProveError, prove, verify};
-use primitives::field::F128;
+use lean_vm_core::cpu::{ProveError, prove, verify};
+use primitives::field::F192;
 use zkdsl_compiler::parse;
 
 /// A program that hashes one block and publishes the digest, so its proof carries
@@ -22,31 +22,13 @@ def main():
 ";
 
 /// The cells `[5, 7]` after `n` steps of `keccak(h, h, h)`: the public input of `n` chained hashes, `HASHING`'s for one.
-fn chained_digest(n: usize) -> [F128; 2] {
+fn chained_digest(n: usize) -> [F192; 2] {
     let mut h = [0; 32];
     (h[0], h[16]) = (5, 7);
     for _ in 0..n {
         h = keccak256::hash_pair(&h, &h);
     }
     hash_to_scalars(&h)
-}
-
-fn hashing_proof() -> (isa::Program, [F128; 2], Proof) {
-    let program = compile(&parse(HASHING).expect("parse"));
-    let pi = chained_digest(1);
-    let (proof, _) = prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &pi, &proof).expect("honest proof verifies");
-    (program, pi, proof)
-}
-
-/// Out-of-process verification: everything travels in the two channels, so a proof
-/// serializes, crosses a process boundary and verifies.
-#[test]
-fn a_proof_roundtrips_through_bytes() {
-    let (program, pi, proof) = hashing_proof();
-    let decoded = Proof::from_bytes(&proof.to_bytes()).expect("proof deserializes");
-    assert_eq!(decoded, proof);
-    verify(&program, &pi, &decoded).expect("a deserialized proof verifies");
 }
 
 /// An unsupported rate is an error, not a panic.
@@ -84,7 +66,7 @@ fn any_number_of_steps_proves() {
 #[test]
 fn a_tiny_memory_proves() {
     let program = compile(&parse("def main():\n    return\n").expect("parse"));
-    let pi = [F128::ZERO; 2];
+    let pi = [F192::ZERO; 2];
     let (proof, stats) = prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     assert!(stats.memory_used <= 4, "{} cells used", stats.memory_used);
     verify(&program, &pi, &proof).expect("honest proof verifies");

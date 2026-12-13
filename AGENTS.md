@@ -4,8 +4,8 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
-- Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^2 + x*y + 1)` (`primitives::field::F128`). A VM word is one `E` element.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation over thirteen memory cells, proven by `keccak_gkr` (Annex C).
+- Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^3 + y + 1)` (`primitives::field::F192`). A VM word is one `E` element, three `K` limbs.
+- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells and four capacity cells, under `val` its input bytes 40 to 75 read from two 2-cell value slots instead, proven by `keccak_gkr` (Annex C). A multi-block hash continues from the 13-cell state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
 
 ## Layout
 
@@ -21,7 +21,7 @@ Everything else exists once, leaves first:
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, `Proof` and its byte encoding; its test `whir_table` derives the WHIR query table |
+| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
@@ -38,13 +38,13 @@ Everything else exists once, leaves first:
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
-- `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes and `formal/Security/` what is proved of it, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
+- `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs. `doc/lean_vrf/`: the VRF tree's.
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
 
 - Shared crates prove only through `isa::Prover` (`lean_vm_core::StableProver`, `experimental_dispatch::ExperimentalProver`).
-- `aggregation` derives the guest's constants and a child's witness from the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
+- `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
 - `formal/`'s Rust helpers build against stable.
@@ -54,15 +54,14 @@ Rules:
 
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
-- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/Proofs/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
-- **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
+- **The layout** (`crates/verifier`'s `layout.rs`, which both provers and `aggregation` read): both provers' tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
 - **A new `cfg(target_feature)` gate in the experimental tree, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
-- **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies.
-- **EthLib's test vectors** (`tests/<crate>/ethlib/` in `lean_xmss` and `lean_sphincs`): both crates' `ethlib/sync.sh <ethlib-commit>`, same commit.
+- **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies. `bindings-ci.yml` runs on a pull request only when it changes the bindings, what they link, a crate's manifest or `Cargo.lock`. A change to the sources of `crates/` alone reaches them in its nightly run, and `nightly-status.yml` keeps main red until a nightly or a manual run of it on main passes.
 
 ## Building and testing
 
@@ -96,18 +95,21 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 cargo leanvm-bench --prover experimental aggregate --xmss <n> --sphincs <n> --blobs <b>
 cargo leanvm-bench --prover experimental recursion --n <children> --xmss-per-leaf <n>
 cargo leanvm-bench --prover stable fibonacci --n <steps>
+cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
 ```
 
 - `--prover stable|experimental` is required.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
+- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. A leanXMSS key is pruned (`bench/src/signing.rs`): the specification's key is too slow to generate. `--json` prints its times as Bencher Metric Format.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
 - Compare schemes and changes by the reported VM cycle counts.
-- CI (`bench.yml`) compares every PR with its base on an x86-64 and an arm64 testbed. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
+- CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed, for `keccak_gkr`'s `hash_batch` and `sign`. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
+- `.github/scripts/ci_report.py --since <time>` reports how long pull requests wait for CI, the job that finishes last, the cache restores and evictions (`--logs`), each step of a job (`--job`), and the cache entries.
 
 ## Allocator and thread pool
 
-- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so do `bindings/native`, `node` and `python`, with its `library` feature.
+- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation (`bindings/rust/src/aggregate.rs`).
 - Experimental skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`. Stable never reads uninitialized memory: it writes a large buffer's first pass with the pool (`parallel::filled`, `parallel::map_collect`).
 - Drop a large buffer where its last use ends.
 - No rayon. One pool per tree, one tree per process: never add a second pool. The CPU tiers share experimental's.
@@ -123,25 +125,25 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 
 Security and Fiat-Shamir:
 
-- Every verifier message has at most `2^-125` round-by-round error after its grind (`SECURITY_BITS`). Outside the PCS's fixed grinds, an error of `N/|E|` grinds `ceil(log2 N) - 3` bits, none for `N <= 8` (`grinding_bits`).
-- The PCS folds with the affine combiner of [CWYZ26] (ePrint 2026/2863), Annex B.
+- Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the PCS an error is `N/|E|`, `N < 2^64` and `|E| = 2^192`, so only the WHIR queries grind (`QUERY_GRINDING_BITS`).
+- The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
-- `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data that rode the stream.
-- Grinding takes the smallest valid nonce, in parallel too. Exception: the Keccak GKR's `s` in `K` takes the next valid nonce (`ProverState::grind_sample`).
+- `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.
+- Grinding takes the smallest valid nonce, in parallel too.
 
 The Rust verifier:
 
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
-- Reading the proof is not a check: a Merkle path's position and sizes, and the stream's length, are pinned in both modes.
+- Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
 - `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 
-- Hints are untrusted: every hinted value must be pinned by a constraint.
+- Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
-- It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores what it does not read of the proof (the stream's tail, an unread Merkle phase), which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
+- It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
 - A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
 - Guests are single-file. The compiler skips `from snark_lib import *`.
@@ -150,19 +152,20 @@ The guest:
 
 - **Memory bandwidth can bind**: cut memory traffic first. `primitives::stream::Stream` pays only where nothing reads the destination again before eviction. On Apple silicon it is a plain copy.
 - **NEON is the width ceiling on Apple silicon**: a pure-width AVX-512 win does not port. NEON wants a butterfly at a time over whole rows, not register-resident tiles.
-- **A `[F128; N]` in a NEON kernel spills**: keep quads as tuples or named values, arrays only inside `primitives::field::mul4`.
+- **A `[F192; N]` in a NEON kernel spills**: keep quads as tuples or named values, arrays only inside `primitives::field::mul4`.
 - **Rebuild or store an intermediate**: take the choice from `primitives::REBUILD_OVER_STORE`.
 - **A hot NEON helper that is `#[inline(always)]` stays so**: a `#[target_feature]` function cannot be forced inline. Split a product's halves by hand, not with `array::map`. A helper that needs `unsafe` is an `unsafe fn` its callers wrap.
 - **Zen 4**: 512-bit cross-lane moves are half-rate. Keep products within 128-bit lanes.
 - **Zen 5**: the carry-less multiplier is scarce. Reduce with shifts and XORs (`gf2_64::reduce`) and count CLMULs, except in the scalar `F64` product (`gf2_64::x86_64::mul`).
 - **`crates/verifier` is auto-vectorized**: on AVX-512, LLVM turns table lookups into gathers that lose to scalar loads, so check the x86 disassembly after touching a lookup. On `znver4` the SLP vectorizer slows the Keccak permutation, and `-C llvm-args=-slp-max-vf=2` measures the verifier without it.
+- **A guest loop runs as segments only if its iterations are alike**: the experimental executor (`crates/experimental_prover/lean_vm_core/src/cpu/segments.rs`) runs a loop's iterations in parallel only if each iteration pops every witness stream as many times as the others and grows the heap by as much as the others. It predicts each start from iterations 1 and 2 and checks iterations 3 to `FIRST` before it dispatches: a merge that fails runs the whole program again serially, and the first segment starts from the prediction.
 
 ## Writing conventions
 
 - Prose follows [`CONTRIBUTING.md`](CONTRIBUTING.md), "Writing": the specification's symbols and labels (`M1` to `M3`, `D3`), comments (`D1` to `D5`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C7`), punctuation and wrapping (`P1` to `P3`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
-- `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
+- `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Skills
 
@@ -175,6 +178,7 @@ Procedures for agents, in `.agents/skills/`:
 | write or change a Lean definition or statement | `formal-statements` |
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
+| repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
 
 ## Env knobs
 

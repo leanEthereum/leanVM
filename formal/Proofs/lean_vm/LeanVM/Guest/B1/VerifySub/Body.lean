@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.Template
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1.VerifySub
 

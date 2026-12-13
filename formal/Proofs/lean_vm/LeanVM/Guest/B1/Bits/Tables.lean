@@ -7,38 +7,47 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Pow
+import LeanVM.Parameters.MulN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.ValNames.«exponent_tables»
+import LeanVM.Guest.Data.ValNames.exponent_tables
 meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.Bridge.AlignRun
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `exponent_tables`
 
-`exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf(236 + 2^11)` with constants the
-compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank keys and
-the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
-`236 + n` (`etOff`). The first `236` words (`etWordsN`, by offset) are the honest values in `K`,
-decided by the kernel over `etListK`, which computes them as the source does, one product a word:
-`squares`, `nibRuns` (`powRun` sixteen at a time), `powRun (g^247)`; window `n`'s word is `n`.
+`exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf` of `expTabN` words with constants
+the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
+keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
+`236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
+first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
+`etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
+(`powRun` sixteen at a time), `powRun (g^264)`; window `n`'s word is `n`; a split table's word is
+`0`, a power of two or `g^64` (`splitN`).
 
-* `exponent_tables_holds`: its core IR is its meaning (`ExpTables` and `ExpWinTab`,
+* `exponent_tables_holds`: its core IR is its meaning (`ExpTables`, `ExpWinTab` and `ExpSplitTab`,
   `Guest/ExpTables.lean`).
 * `expTables_iff_words`: `ExpTables` is the `236` words `expTableWords` at the pointer;
-  `expTabAll_iff`: with `ExpWinTab`, the `expTabN` words `expTabAllWords`.
+  `expTabAll_iff`: with `ExpWinTab` and `ExpSplitTab`, the `expTabN` words `expTabAllWords`.
+* `splitTabs_of_expSplitTab`: the split section through `tabs = q·g^236`; `splitTab_tie`: what
+  `walk_link`'s two reads into one value say of the two windows.
 -/
 
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -118,6 +127,8 @@ theorem getElem_nibRuns {R : Type} [Monoid R] (b : R) (J j u : ℕ) (hj : j < J)
 
 /-! ## The table's words -/
 
+private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by decide +kernel
+
 /-- A bus block group's side (`SIDE_GROUP_START`, `[0, 9, 18, 24]`). -/
 def groupSide (gi : ℕ) : ℕ := if gi < 9 then 0 else if gi < 18 then 1 else 2
 
@@ -126,56 +137,103 @@ def etListK : List K :=
   squares 34 g ++ nibRuns g 9 ++ powRun (g ^ rankStride) 34 1 ++
     (List.range 24).map fun gi ↦ K.ofBits (groupSide gi)
 
+/-! The same runs on words in `ℕ`, products by `mulN`, which the kernel evaluates natively. -/
+
+/-- `squares` on words. -/
+private def squaresN : ℕ → ℕ → List ℕ
+  | 0, _ => []
+  | n + 1, x => x :: squaresN n (mulN x x)
+
+private theorem squaresN_map (n x : ℕ) : (squaresN n x).map K.ofBits = squares n (K.ofBits x) := by
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih => simp [squaresN, squares, ih, ofBits_mulN]
+
+/-- `powRun` on words. -/
+private def powRunN (b : ℕ) : ℕ → ℕ → List ℕ
+  | 0, _ => []
+  | n + 1, s => s :: powRunN b n (mulN s b)
+
+private theorem powRunN_map (b n s : ℕ) :
+    (powRunN b n s).map K.ofBits = powRun (K.ofBits b) n (K.ofBits s) := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih => simp [powRunN, powRun, ih, ofBits_mulN]
+
+/-- The square of a word. -/
+private def sqN (x : ℕ) : ℕ := mulN x x
+
+/-- `b ^ 16` on words, by four squarings. -/
+private def pow16N (b : ℕ) : ℕ := sqN (sqN (sqN (sqN b)))
+
+private theorem ofBits_pow16N (b : ℕ) : K.ofBits (pow16N b) = K.ofBits b ^ 16 := by
+  simp only [pow16N, sqN, ofBits_mulN]
+  ring
+
+/-- `nibRuns` on words. -/
+private def nibRunsN : ℕ → ℕ → List ℕ
+  | _, 0 => []
+  | b, j + 1 => powRunN b 16 1 ++ nibRunsN (pow16N b) j
+
+private theorem nibRunsN_map (b j : ℕ) : (nibRunsN b j).map K.ofBits = nibRuns (K.ofBits b) j := by
+  induction j generalizing b with
+  | zero => rfl
+  | succ j ih =>
+    simp only [nibRunsN, nibRuns, List.map_append, powRunN_map, ih, ofBits_pow16N, K.ofBits_one]
+
+/-- The table's honest words on words in `ℕ`. -/
+private def etListN : List ℕ :=
+  squaresN 34 2 ++ nibRunsN 2 9 ++ powRunN (Pow.gpowM rankStride) 34 1 ++ (List.range 24).map groupSide
+
+private theorem etListK_eq : etListK = etListN.map K.ofBits := by
+  have hp : K.ofBits (Pow.gpowM rankStride) = g ^ rankStride := Pow.ofBits_gpowM (by decide)
+  rw [etListN, List.map_append, List.map_append, List.map_append, squaresN_map, nibRunsN_map,
+    powRunN_map, hp, K.ofBits_one, List.map_map]
+  rfl
+
 /-- The table's words, by offset, as the compiler folds them. -/
 def etWordsN : List ℕ := [
-  2, 4, 0x10, 0x100, 0x10000, 0x100000000, 0x1b, 0x145, 0x11011, 0x101000101, 0x100000001001a,
-  0x1a00000144, 0x10dbc, 0x100514550, 0x11011011111b, 0x10001011a1a015e, 0x15f0144001a114f,
-  0x1aad43011ba1e5, 0x11cefef6be466, 0x5455145e48670f13, 0xbaf1bebe1ae4ad02, 0xb0ef530df44bb042,
-  0xe2170b43ee771735, 0x48380fd207a3b527, 0xb6d535c542116f62, 0xa6df6baa62f965f5,
-  0xb9df3947cea0ffe7, 0xe1882807248fe588, 0x180d86953ed141c6, 0x1894566cd1db8abf,
-  0x4cc78bf4ea999e25, 0xe333308087e402ba, 0x5c62236777028505, 0xb964dc682c67ddcd, 1, 2, 4, 8,
-  0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000, 1, 0x10000,
-  0x100000000, 0x1000000000000, 0x1b, 0x1b0000, 0x1b00000000, 0x1b000000000000, 0x145, 0x1450000,
-  0x14500000000, 0x145000000000000, 0x1db7, 0x1db70000, 0x1db700000000, 0x1db7000000000000, 1,
-  0x11011, 0x101000101, 0x1110110110111, 0x100000001001a, 0x10110001100aa1a1, 0x100011a1b1a011a,
-  0x100baa100bb1aa0a, 0x1a00000144, 0x1ba1ba01505504, 0x1a001b5f4401441a, 0xa0eb1eea544fee41,
-  0x15e0144001a1ce8, 0xf5ee551fbc9d4f5d, 0x1b4543b0eee81b44, 0xb89a98b89a98b894, 1, 0x10dbc,
-  0x100514550, 0x10deeff7bf8c0, 0x11011011111b, 0x11d7617607b1dce4, 0x5555155e522c4b1c,
-  0x1631292a1c9f84e3, 0x10001011a1a015e, 0xbd0cab0bf4085307, 0x1b092fc78d4a92cc,
-  0xaa644ef5214e1933, 0xbbaeaefb0aefad57, 0xe43e44f979305954, 0x1b8c364e2acb3ea9,
-  0x561ccc67eda76752, 1, 0x15f0144001a114f, 0x1aad43011ba1e5, 0xe34916e80106e21d, 0x11cefef6be466,
-  0xab943b855d3d776b, 0x1c77b6cf4edf1bd0, 0x46923ddea5ce4e34, 0x5455145e48670f13,
-  0xfb7d34d8e2b804bb, 0xbbe0dfe164a4d5b4, 0x431d528b1f73a8a2, 0xc259794b79e2607,
-  0x5945c54c76a8d132, 0xf5cb8b3860386917, 0xb345180ffd7a5551, 1, 0xbaf1bebe1ae4ad02,
-  0xb0ef530df44bb042, 0xe1398cba3a3345d1, 0xe2170b43ee771735, 0xef974077ab2e410a,
-  0x195f74d8d767e0ec, 0xe7a9ce1b1009ddf5, 0x48380fd207a3b527, 0x1c041e035dbcddcb,
-  0x5f44de92a000c6c2, 0x46349d7a0998e7db, 0x4ccfb81392b73990, 0xb8cfaede33ecc098,
-  0x1cc1aa9d264d48e7, 0xb8c0690563b0c7a0, 1, 0xb6d535c542116f62, 0xa6df6baa62f965f5,
-  0x43cd877666280ea1, 0xb9df3947cea0ffe7, 0x4914ca4044188719, 0xa464732dc19282c6,
-  0xec96d1ac82c47367, 0xe1882807248fe588, 0xfc1a74c733a2f5ce, 0xa6cb1bf736b8b15a,
-  0x14653a240571ca31, 0xfdb09cb587733b25, 0x46c5665415338185, 0x5b728acb7e18bf24,
-  0x1257c0c0b80081b1, 1, 0x180d86953ed141c6, 0x1894566cd1db8abf, 0xe140c4c3e9685529,
-  0x4cc78bf4ea999e25, 0xa4a5d5d6667950d6, 0x485ba44760a67477, 0x130c212db28e3452,
-  0xe333308087e402ba, 0x47a0b59555acba5e, 0xb9a2b8ed7bac3b92, 0x17cd2ccc4fbbeca4,
-  0xa2c1e9a5b8a1a4c9, 0xb4812ccc0001799e, 0x5e734724690b7a6f, 0x4b4f8209fddb26fb, 1,
-  0x5c62236777028505, 0xb964dc682c67ddcd, 0xb8f3ae623e1592a, 0xb58ac9a23d208acb,
-  0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c, 0xb3fcc2ab3699fc73,
-  0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c,
-  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0xdb80000000000082,
-  0x6db1c00000004045, 0xe3b556e00022202a, 0xdb6db71c6000100a, 0xedb06d388088, 0x1c71b2aeaedb1805,
-  0x6e39776e39757769, 0x79b6db6db7c71c75, 0x88aa000086d30000, 0x145105475b6df740,
-  0xeaa2293ff4e2c3aa, 0x58259658b62aab0d, 0x388aa0e74dea9d0f, 0xde5d64cbd3d3cf46,
-  0x63c486234c0eabc1, 0x84c8e6ce6ce6ce61, 0xdd0720000000000, 0x86d2fba90000005a,
-  0x689ff7689c802951, 0xbf4bf4a54bfa1c7, 0x72000dd0da24f1f, 0x4fbaf8683ade3402,
-  0x15f1fde3cc203cb2, 0xe8d469e99e98ad8a, 0xa572f800a82454, 0x619792eeed561d92,
-  0x8b49975fc1a23c89, 0x3d18fd6f8de266e2, 0x824f172f5589a535, 0xcc2071e285993c6d,
-  0x8ebc6de10539d53c, 0xd5e722d34d8f6347, 0x38edb5bb58000002, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
-  1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
+  2, 4, 0x10, 0x100, 0x10000, 0x100000000, 0x1b, 0x145, 0x11011, 0x101000101, 0x100000001001a, 0x1a00000144, 0x10dbc,
+  0x100514550, 0x11011011111b, 0x10001011a1a015e, 0x15f0144001a114f, 0x1aad43011ba1e5, 0x11cefef6be466,
+  0x5455145e48670f13, 0xbaf1bebe1ae4ad02, 0xb0ef530df44bb042, 0xe2170b43ee771735, 0x48380fd207a3b527,
+  0xb6d535c542116f62, 0xa6df6baa62f965f5, 0xb9df3947cea0ffe7, 0xe1882807248fe588, 0x180d86953ed141c6,
+  0x1894566cd1db8abf, 0x4cc78bf4ea999e25, 0xe333308087e402ba, 0x5c62236777028505, 0xb964dc682c67ddcd, 1, 2, 4, 8, 0x10,
+  0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000, 1, 0x10000, 0x100000000,
+  0x1000000000000, 0x1b, 0x1b0000, 0x1b00000000, 0x1b000000000000, 0x145, 0x1450000, 0x14500000000, 0x145000000000000,
+  0x1db7, 0x1db70000, 0x1db700000000, 0x1db7000000000000, 1, 0x11011, 0x101000101, 0x1110110110111, 0x100000001001a,
+  0x10110001100aa1a1, 0x100011a1b1a011a, 0x100baa100bb1aa0a, 0x1a00000144, 0x1ba1ba01505504, 0x1a001b5f4401441a,
+  0xa0eb1eea544fee41, 0x15e0144001a1ce8, 0xf5ee551fbc9d4f5d, 0x1b4543b0eee81b44, 0xb89a98b89a98b894, 1, 0x10dbc,
+  0x100514550, 0x10deeff7bf8c0, 0x11011011111b, 0x11d7617607b1dce4, 0x5555155e522c4b1c, 0x1631292a1c9f84e3,
+  0x10001011a1a015e, 0xbd0cab0bf4085307, 0x1b092fc78d4a92cc, 0xaa644ef5214e1933, 0xbbaeaefb0aefad57,
+  0xe43e44f979305954, 0x1b8c364e2acb3ea9, 0x561ccc67eda76752, 1, 0x15f0144001a114f, 0x1aad43011ba1e5,
+  0xe34916e80106e21d, 0x11cefef6be466, 0xab943b855d3d776b, 0x1c77b6cf4edf1bd0, 0x46923ddea5ce4e34, 0x5455145e48670f13,
+  0xfb7d34d8e2b804bb, 0xbbe0dfe164a4d5b4, 0x431d528b1f73a8a2, 0xc259794b79e2607, 0x5945c54c76a8d132,
+  0xf5cb8b3860386917, 0xb345180ffd7a5551, 1, 0xbaf1bebe1ae4ad02, 0xb0ef530df44bb042, 0xe1398cba3a3345d1,
+  0xe2170b43ee771735, 0xef974077ab2e410a, 0x195f74d8d767e0ec, 0xe7a9ce1b1009ddf5, 0x48380fd207a3b527,
+  0x1c041e035dbcddcb, 0x5f44de92a000c6c2, 0x46349d7a0998e7db, 0x4ccfb81392b73990, 0xb8cfaede33ecc098,
+  0x1cc1aa9d264d48e7, 0xb8c0690563b0c7a0, 1, 0xb6d535c542116f62, 0xa6df6baa62f965f5, 0x43cd877666280ea1,
+  0xb9df3947cea0ffe7, 0x4914ca4044188719, 0xa464732dc19282c6, 0xec96d1ac82c47367, 0xe1882807248fe588,
+  0xfc1a74c733a2f5ce, 0xa6cb1bf736b8b15a, 0x14653a240571ca31, 0xfdb09cb587733b25, 0x46c5665415338185,
+  0x5b728acb7e18bf24, 0x1257c0c0b80081b1, 1, 0x180d86953ed141c6, 0x1894566cd1db8abf, 0xe140c4c3e9685529,
+  0x4cc78bf4ea999e25, 0xa4a5d5d6667950d6, 0x485ba44760a67477, 0x130c212db28e3452, 0xe333308087e402ba,
+  0x47a0b59555acba5e, 0xb9a2b8ed7bac3b92, 0x17cd2ccc4fbbeca4, 0xa2c1e9a5b8a1a4c9, 0xb4812ccc0001799e,
+  0x5e734724690b7a6f, 0x4b4f8209fddb26fb, 1, 0x5c62236777028505, 0xb964dc682c67ddcd, 0xb8f3ae623e1592a,
+  0xb58ac9a23d208acb, 0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c, 0xb3fcc2ab3699fc73,
+  0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c, 0xf4cfd90774d917b7,
+  0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0x88088000, 0x4040004040000000, 0x2022200355635636, 0xa001b0000001b01b,
+  0x5800d58707af7a2f, 0x7d1178697d140563, 0x8a1df4b2cb2cb2fc, 0xac00001cf200011f, 0x9e79e98028a20a82,
+  0xadd544527fe9c589, 0x2cb16c5556155635, 0xd53a1a0ac1d0cec5, 0xebb58f7fafadbee8, 0x96e9183c43b2e266,
+  0x8e38da680000000d, 0xfe74000000011d7f, 0x8658de8658de, 0xd85d85d81a99805e, 0x21b4d5a8741c8000, 0xbe393eebe1a0eb77,
+  0xc7f78f3080f2cf31, 0x7a62b60bca65afba, 0x503a4cbd2038ec2b, 0x3aaa20ac4df856fc, 0x51a7a0f675084431,
+  0x5ee4f2fc82529406, 0x4ba18d1d18ffd5e4, 0xcade5fdf49c4643e, 0x8fb9fbfa6caeaf34, 0xc71c71c76daddacb,
+  0x3b63580e3b600000, 0x1dc6b101511514, 0xde72880282a8a22f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2,
+  2, 2, 2, 2]
 
 theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel
 
 /-- **The folded words are the honest values**, decided by the kernel. -/
-theorem etWordsN_eq : etWordsN.map K.ofBits = etListK := by decide +kernel
+theorem etWordsN_eq : etWordsN.map K.ofBits = etListK := by
+  rw [etListK_eq, show etWordsN = etListN by decide +kernel]
 
 theorem length_etListK : etListK.length = 236 := by rw [← etWordsN_eq, List.length_map]; rfl
 
@@ -276,14 +334,69 @@ theorem expTables_iff_words (rd : Reader) (q : E) :
       unfold groupSide
       interval_cases s <;> simp [sideGroupStart] at h1 h2 <;> split_ifs <;> omega
 
-/-! ## The bit windows -/
+/-! ## The split tables -/
 
-/-- The table's honest word at offset `o`: `expTableWords` below `236`, then window `o - 236`. -/
-def expTabWord (o : ℕ) : E := if o < 236 then expTableWords.getD o 0 else eOfNat (o - 236)
+/-- The small powers of `g` as words: `g^k` is the bit `k` below `64`, and `g^64` is `27`. -/
+private theorem gpowM_small : ∀ k < 65, Pow.gpowM k = if k < 64 then 2 ^ k else 27 := by
+  decide +kernel
 
-/-- **The table's size**: its `236` words and the bit windows (`WIN_TAB_AT + WIN_TAB_LEN`), what `main`'s proofs
-restate as `lit% B1.expTabN`. -/
-def expTabN : ℕ := guest_const% WIN_TAB_AT + guest_const% WIN_TAB_LEN
+theorem eOfNat_two_pow {k : ℕ} (hk : k < 64) : eOfNat (2 ^ k) = gen ^ k := by
+  have h : Pow.gpowM k = 2 ^ k := (gpowM_small k (by omega)).trans (ite_pos' hk)
+  rw [← h, eOfNat, Pow.ofBits_gpowM (lt_trans hk (by decide)), ← gen_pow_eq_ofK]
+
+theorem eOfNat_gen_pow_64 : eOfNat 27 = gen ^ 64 := by
+  have h : Pow.gpowM 64 = 27 := (gpowM_small 64 (by decide)).trans (ite_neg' (Nat.lt_irrefl 64))
+  rw [← h, eOfNat, Pow.ofBits_gpowM (by decide), ← gen_pow_eq_ofK]
+
+/-- The split section's word `m` past its start, folded: bit `m / 64 % 6` of the window `m % 64`,
+in the first table below `384`, in the second from there. -/
+def splitN (m : ℕ) : ℕ :=
+  if m % 64 / 2 ^ (m / 64 % 6) % 2 = 0 then
+    (if m < 384 then 2 ^ (m % 64 / 2 ^ (m / 64 % 6 + 1)) else 27)
+  else (if m < 384 then 0 else 2 ^ (m % 64 / 2 ^ (m / 64 % 6 + 1)))
+
+theorem eOfNat_splitN_lo {b n : ℕ} (hb : b < 6) (hn : n < 64) :
+    eOfNat (splitN (64 * b + n)) = splitLo b n := by
+  have e1 : (64 * b + n) / 64 % 6 = b := by omega
+  have e2 : (64 * b + n) % 64 = n := by omega
+  have hk : n / 2 ^ (b + 1) < 64 := lt_of_le_of_lt (Nat.div_le_self _ _) hn
+  have hm : 64 * b + n < 384 := by omega
+  rw [splitN, splitLo, e1, e2, ite_pos' hm, ite_pos' hm]
+  by_cases h : n / 2 ^ b % 2 = 0
+  · rw [ite_pos' h, ite_pos' h, eOfNat_two_pow hk]
+  · rw [ite_neg' h, ite_neg' h, eOfNat_zero]
+
+theorem eOfNat_splitN_hi {b n : ℕ} (hb : b < 6) (hn : n < 64) :
+    eOfNat (splitN (384 + (64 * b + n))) = splitHi b n := by
+  have e1 : (384 + (64 * b + n)) / 64 % 6 = b := by omega
+  have e2 : (384 + (64 * b + n)) % 64 = n := by omega
+  have hk : n / 2 ^ (b + 1) < 64 := lt_of_le_of_lt (Nat.div_le_self _ _) hn
+  have hm : ¬384 + (64 * b + n) < 384 := by omega
+  rw [splitN, splitHi, e1, e2, ite_neg' hm, ite_neg' hm]
+  by_cases h : n / 2 ^ b % 2 = 0
+  · rw [ite_pos' h, ite_pos' h, eOfNat_gen_pow_64]
+  · rw [ite_neg' h, ite_neg' h, eOfNat_two_pow hk]
+
+/-- The table's split section, read through `tabs = q·g^236`, is `SplitTabs`. -/
+theorem splitTabs_of_expSplitTab {rd : Reader} {q : E} (h : ExpSplitTab rd q) :
+    SplitTabs rd (q * gen ^ winTabAt) := fun b hb n hn ↦
+  ⟨(loadHolds_mul_gen_pow rd q winTabAt _ _).mpr
+      (by simpa only [Nat.add_assoc] using (h b hb n hn).1),
+    (loadHolds_mul_gen_pow rd q winTabAt _ _).mpr
+      (by simpa only [Nat.add_assoc] using (h b hb n hn).2)⟩
+
+/-! ## The whole table -/
+
+/-- The table's honest word at offset `o`: `expTableWords` below `236`, then window `o - 236`,
+then the split tables' words. -/
+def expTabWord (o : ℕ) : E :=
+  if o < 236 then expTableWords.getD o 0
+  else if o < 2284 then eOfNat (o - 236) else eOfNat (splitN (o - 2284))
+
+/-- **The table's size**: its `236` words, the bit windows and the two split tables
+(`WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN`), what `main`'s proofs restate as
+`lit% B1.expTabN`. -/
+def expTabN : ℕ := guest_const% WIN_TAB_AT + guest_const% SPLIT_TAB + 2 * guest_const% SPLIT_TAB_LEN
 
 /-- The whole table's `expTabN` honest words. -/
 def expTabAllWords : List E := (List.range lit% expTabN).map expTabWord
@@ -294,33 +407,61 @@ theorem expTabAllWords_getD (o : ℕ) :
     expTabAllWords.getD o 0 = if o < lit% expTabN then expTabWord o else 0 := by
   by_cases h : o < lit% expTabN <;> simp [expTabAllWords, h]
 
-/-- **The exponent table and its bit windows are its `expTabN` words.** -/
+/-- **The exponent table, its bit windows and its split tables are its `expTabN` words.** -/
 theorem expTabAll_iff (rd : Reader) (q : E) :
-    ExpTables rd q ∧ ExpWinTab rd q ↔ ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o) := by
+    ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q ↔
+      ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o) := by
   rw [expTables_iff_words]
+  have eLo : ∀ b n, winTabAt + splitTab + 64 * b + n = 2284 + (64 * b + n) := fun b n ↦ by
+    simp only [winTabAt, splitTab]; omega
+  have eHi : ∀ b n, winTabAt + splitTab + splitTabLen + 64 * b + n = 2284 + (384 + (64 * b + n)) :=
+    fun b n ↦ by simp only [winTabAt, splitTab, splitTabLen]; omega
   constructor
-  · rintro ⟨h1, h2⟩ o ho
+  · rintro ⟨h1, h2, h3⟩ o ho
     by_cases a : o < 236
     · rw [expTabWord, ite_pos' a]; exact h1 o a
-    · rw [expTabWord, ite_neg' a]
+    by_cases c : o < 2284
+    · rw [expTabWord, ite_neg' a, ite_pos' c]
       have := h2 (o - 236) (by simp only [winTabBits]; omega)
       rwa [winTabAt, Nat.add_sub_cancel' (by omega)] at this
+    rw [expTabWord, ite_neg' a, ite_neg' c]
+    by_cases d : o < 2668
+    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 2284 + (64 * b + n) :=
+        ⟨(o - 2284) / 64, (o - 2284) % 64, by omega, by omega, by omega⟩
+      rw [Nat.add_sub_cancel_left, eOfNat_splitN_lo hb hn, ← eLo]
+      exact (h3 b hb n hn).1
+    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 2284 + (384 + (64 * b + n)) :=
+        ⟨(o - 2668) / 64, (o - 2668) % 64, by omega, by omega, by omega⟩
+      rw [Nat.add_sub_cancel_left, eOfNat_splitN_hi hb hn, ← eHi]
+      exact (h3 b hb n hn).2
   · intro h
-    refine ⟨fun o ho ↦ ?_, fun n hn ↦ ?_⟩
+    refine ⟨fun o ho ↦ ?_, fun n hn ↦ ?_, fun b hb n hn ↦ ⟨?_, ?_⟩⟩
     · have := h o (by omega); rwa [expTabWord, ite_pos' ho] at this
     · simp only [winTabBits] at hn
       have := h (236 + n) (by omega)
-      rwa [expTabWord, ite_neg' (show ¬236 + n < 236 by omega), Nat.add_sub_cancel_left] at this
+      rwa [expTabWord, ite_neg' (show ¬236 + n < 236 by omega),
+        ite_pos' (show 236 + n < 2284 by omega), Nat.add_sub_cancel_left] at this
+    · have := h (2284 + (64 * b + n)) (by omega)
+      rwa [expTabWord, ite_neg' (show ¬2284 + (64 * b + n) < 236 by omega),
+        ite_neg' (show ¬2284 + (64 * b + n) < 2284 by omega), Nat.add_sub_cancel_left,
+        eOfNat_splitN_lo hb hn, ← eLo] at this
+    · have := h (2284 + (384 + (64 * b + n))) (by omega)
+      rwa [expTabWord, ite_neg' (show ¬2284 + (384 + (64 * b + n)) < 236 by omega),
+        ite_neg' (show ¬2284 + (384 + (64 * b + n)) < 2284 by omega), Nat.add_sub_cancel_left,
+        eOfNat_splitN_hi hb hn, ← eHi] at this
 
 /-! ## The function -/
 
 /-- Body position `t`'s offset: the squares, then the rank keys and sides, then the shares, then
-the windows. -/
+the windows, then the split tables, a word of the first then a word of the second. -/
 def etOff (t : ℕ) : ℕ :=
-  if t < 34 then t else if t < 92 then t + 144 else if t < 236 then t - 58 else t
+  if t < 34 then t else if t < 92 then t + 144 else if t < 236 then t - 58
+  else if t < 2284 then t else 2284 + ((t - 2284) / 2 + (t - 2284) % 2 * 384)
 
 /-- The word body position `t` writes, folded. -/
-def etWord (t : ℕ) : ℕ := if t < 236 then Bridge.getR etWordsN (etOff t) 0 else t - 236
+def etWord (t : ℕ) : ℕ :=
+  if t < 236 then Bridge.getR etWordsN (etOff t) 0
+  else if t < 2284 then t - 236 else splitN ((t - 2284) / 2 + (t - 2284) % 2 * 384)
 
 /-- `g_squares[g^o] = w`, folded: the word at offset `etOff t`. -/
 def etBlk (t : ℕ) : List Stmt :=
@@ -329,7 +470,7 @@ def etBlk (t : ℕ) : List Stmt :=
 /-- The expansion of `exponent_tables`. -/
 def etBody : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «exponent_tables» "g_squares")) lit% expTabN))] ⧺ ((List.range lit% expTabN).map etBlk).flatten ⧺
-  [.atom (.copy (.n (val% «exponent_tables» "s8#0")) (.n (val% «exponent_tables» "g_squares"))), .ret [.n (val% «exponent_tables» "s8#0")]]
+  [.atom (.copy (.n (val% «exponent_tables» "s9#0")) (.n (val% «exponent_tables» "g_squares"))), .ret [.n (val% «exponent_tables» "s9#0")]]
 
 theorem exponent_tables_body : Fn.body fn% «exponent_tables» = etBody := by
   kernel_rfl
@@ -348,8 +489,14 @@ theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord (etOff t) := by
     rw [ite_pos' a, ite_pos' e, expTableWords, List.getD_eq_getElem?_getD,
       List.getD_eq_getElem?_getD, List.getElem?_map]
     cases etWordsN[etOff t]? <;> simp [eOfNat_zero]
-  · have e : etOff t = t := by simp only [etOff]; split_ifs <;> omega
-    rw [ite_neg' a, e, ite_neg' a]
+  · by_cases c : t < 2284
+    · have e : etOff t = t := by simp only [etOff]; split_ifs <;> omega
+      rw [ite_neg' a, ite_pos' c, e, ite_neg' a, ite_pos' c]
+    · have e : etOff t = 2284 + ((t - 2284) / 2 + (t - 2284) % 2 * 384) := by
+        simp only [etOff]; split_ifs <;> omega
+      have h1 : ¬etOff t < 236 := by rw [e]; omega
+      have h2 : ¬etOff t < 2284 := by rw [e]; omega
+      rw [ite_neg' a, ite_neg' c, ite_neg' h1, ite_neg' h2, e, Nat.add_sub_cancel_left]
 
 /-- The offsets the body writes are every offset below `expTabN`, once. -/
 theorem etOff_iff (rd : Reader) (q : E) :
@@ -364,7 +511,11 @@ theorem etOff_iff (rd : Reader) (q : E) :
       · exact ⟨o + 58, by omega, by simp only [etOff]; split_ifs <;> omega⟩
       by_cases c : o < 236
       · exact ⟨o - 144, by omega, by simp only [etOff]; split_ifs <;> omega⟩
+      by_cases d : o < 2284
       · exact ⟨o, ho, by simp only [etOff]; split_ifs <;> omega⟩
+      by_cases e : o < 2668
+      · exact ⟨2284 + 2 * (o - 2284), by omega, by simp only [etOff]; split_ifs <;> omega⟩
+      · exact ⟨2284 + 2 * (o - 2668) + 1, by omega, by simp only [etOff]; split_ifs <;> omega⟩
     exact h t ht
   · intro h t ht
     exact h _ (etOff_lt ht)
@@ -380,20 +531,20 @@ theorem exponent_tables_holds : exponent_tables_Spec := by
     and_true]
   simp only [word_etWord]
   constructor
-  · rintro ⟨σ, hp, ht, h2285, hret⟩
+  · rintro ⟨σ, hp, ht, hcopy, hret⟩
     subst hp hret
-    rw [h2285]
+    rw [hcopy]
     exact (expTabAll_iff rd _).2 ((etOff_iff rd _).1 fun t h ↦ by
       obtain ⟨c, l⟩ := ht t h
       rwa [c] at l)
   · intro hm
     obtain ⟨rfl, q, rfl, ht⟩ :
-        args = [] ∧ ∃ q, rets = [q] ∧ ExpTables rd q ∧ ExpWinTab rd q := by
+        args = [] ∧ ∃ q, rets = [q] ∧ ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q := by
       match args, rets, hm with
       | [], [q], h => exact ⟨rfl, q, rfl, h⟩
     have hl := (etOff_iff rd q).2 ((expTabAll_iff rd q).1 ht)
     refine ⟨setl (setv (setl (Val.ofArgs []) 0 [q]) 1 lit% expTabN fun t ↦ expTabWord (etOff t))
-      2285 [q], rfl, fun t ht ↦ ?_, ?_, ?_⟩
+      (val% «exponent_tables» "s9#0") [q], rfl, fun t ht ↦ ?_, ?_, ?_⟩
     all_goals b1_look
     · exact ⟨by rw [Nat.add_sub_cancel], hl t ht⟩
 

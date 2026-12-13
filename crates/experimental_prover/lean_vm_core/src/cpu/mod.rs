@@ -2,8 +2,8 @@
 //! sharing the state / memory / bytecode buses, bound to one field-valued
 //! commitment and verified oracle-free. Addresses, the program counter, and read
 //! counts are g-powers, so every increment is a free ×g. Machine-word arithmetic
-//! is over `E = F128 = K[y]/(y²+x·y+1)` (XOR degree 1, MUL_NATIVE degree 2),
-//! with each word carried by two committed `K = F64` limbs. `KECCAK` adds the
+//! is over `E = F192 = K[y]/(y³+y+1)` (XOR degree 1, MUL_NATIVE degree 2),
+//! with each word carried by three committed `K = F64` limbs. `KECCAK` adds the
 //! memory/state/bytecode plumbing for one Keccak-f sponge step whose relation
 //! is discharged by the Keccak reduction (see [`crate::keccak`]). All
 //! challenges and transcript scalars live in the same tower E.
@@ -11,39 +11,41 @@
 use crate::constraints;
 use crate::leaf::{self, Block, ColumnClaim, Coord};
 use crate::pcs;
-use crate::tables::{self, FillCtx, FlushBuilder, SEP_BYTECODE, SEP_MEM, SEP_STATE};
+use crate::tables::{self, FillCtx, SEP_BYTECODE, SEP_MEM, SEP_STATE};
 use crate::transcript::ProverState;
 use crate::witness;
-use primitives::field::{F64, F128, g_pow};
-use verifier::layout::{BYTECODE_FINAL_COUNTERS, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, NUM_GLOBAL_COLUMNS};
+use primitives::field::{F64, F192, g_pow};
+use verifier::layout::{
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
+    N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
+};
+use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
 mod execute;
 pub mod hints;
-pub mod layout;
+mod layout;
 mod segments;
 mod trace;
 pub(crate) use execute::Cell;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 use isa::Program;
-pub use isa::{DerefMode, Op, OutCells, Stats};
+pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
 /// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) by
 /// writing them onto the scalar stream, which binds them into the state and lets the
-/// verifier reconstruct the layout, every table's height following from its rows
-/// ([`layout::table_logs`]). The public statement (program + input) is not announced
-/// here; it seeds the transcript at construction (the program's Fiat-Shamir IV). The boundary
-/// states are derived from the program, so they need no binding.
+/// verifier reconstruct the layout, every table's height following from its rows. The
+/// public statement (program + input) is not announced here; it seeds the transcript at
+/// construction (the program's Fiat-Shamir IV). The boundary states are derived from the
+/// program, so they need no binding.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
-    ps.add_scalar(F128::new(log_mem as u64, 0));
+    ps.add_scalar(F192::new(log_mem as u64, 0, 0));
     for n in rows {
-        ps.add_scalar(F128::new(n as u64, 0));
+        ps.add_scalar(F192::new(n as u64, 0, 0));
     }
-    ps.add_scalar(F128::new(log_inv_rate as u64, 0));
+    ps.add_scalar(F192::new(log_inv_rate as u64, 0, 0));
 }
-
-pub use verifier::Proof;
 
 /// Why [`prove`] produced no proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,11 +95,10 @@ type TableSpans = Vec<(usize, usize)>;
 /// Blocks sourced from a table's height belong to it; the boundary, memory and
 /// bytecode blocks belong to none and keep their own column claims at ζ.
 fn block_owners(log_bytecode: usize, sides: [usize; 3]) -> BlockOwners {
-    let sch = schema();
     let src = block_kappa_sources(log_bytecode);
     let mut it = src
         .into_iter()
-        .map(|(source, _)| source.checked_sub(2).map(|t| (t, sch.base[t])));
+        .map(|(source, _)| source.checked_sub(2).map(|t| (t, GLOBAL_COLUMN_BASES[t])));
     sides.map(|n| it.by_ref().take(n).collect())
 }
 
@@ -115,34 +116,30 @@ fn bus_wiring(program: &Program, l: &Layout) -> (BlockOwners, TableSpans) {
 /// The table sumcheck carries every committed column of a table, because its bus
 /// forms reference the flushed ones and its constraint the rest.
 fn table_spans() -> TableSpans {
-    let sch = schema();
-    tables::tables()
-        .iter()
-        .enumerate()
-        .map(|(t, tb)| (sch.base[t], tb.n_committed_columns()))
-        .collect()
+    GLOBAL_COLUMN_BASES.into_iter().zip(TABLE_WIDTHS).collect()
 }
 
 /// The per-table inputs to the table sumcheck (§constraints), in schema order: each
 /// table's committed columns and its summand as one form over them (its identities
 /// weighted by its own `ξ`-range, its bus forms, one per tree, by the shared powers at
-/// [`xi_form_base`]).
+/// [`xi_form_base`]), as the verifier's `tables` lay the powers out.
 fn airs<'a>(
     taus: &[usize; tables::N_TABLES],
     bus: &leaf::BusProof,
     cols: &'a [&'a [F64]],
     spans: &[(usize, usize)],
-    xi: F128,
+    verifier_tables: &[verifier::layout::Table],
+    xi: F192,
 ) -> Vec<constraints::Air<'a>> {
-    let base = xi_form_base();
-    let pows = primitives::field::powers(xi, n_xi_powers());
-    let offsets = constraints::xi_offsets(tables::tables().iter().map(|t| t.n_constraints()));
+    let base = xi_form_base(verifier_tables);
+    let pows = primitives::field::powers(xi, n_xi_powers(verifier_tables));
+    let offsets = xi_offsets(verifier_tables);
     tables::tables()
         .iter()
         .zip(taus.iter().zip(spans))
         .enumerate()
         .map(|(t, (&table, (&tau, &(start, n))))| {
-            let identities = table.constraint(&pows[offsets[t]..][..table.n_constraints()]);
+            let identities = table.constraint(&pows[offsets[t]..][..verifier_tables[t].n_constraints()]);
             let bus_forms = (0..verifier::N_BUS_TREES).map(|s| bus.forms[s][t].scaled(pows[base + s]));
             constraints::Air {
                 tau,
@@ -153,47 +150,43 @@ fn airs<'a>(
         .collect()
 }
 
-/// Where the bus forms sit in the batch's `ξ`-powers: the last [`verifier::N_BUS_TREES`], one
-/// per tree, AFTER every table's identity range, and shared by all tables rather than
-/// one set per table. That sharing is what keeps the batch tied to the bus: with a common
-/// `ξ^{base+s}` per tree, the batch's target is `Σ_s ξ^{base+s}·R_s` for
-/// the trees' table shares `R_s`, which the verifier DERIVES from the leaf claims
-/// (a mismatch fails its table sumcheck's terminal check). Were the
-/// powers per table, the target
-/// would not factor through the `R_s` and nothing would pin the tables' share of
-/// the bus.
-pub fn xi_form_base() -> usize {
-    tables::tables().iter().map(|t| t.n_constraints()).sum()
-}
-
-/// The batch's `ξ`-powers: one per identity, then one per bus tree. Its error is their count less one over `|E|`.
-pub fn n_xi_powers() -> usize {
-    xi_form_base() + verifier::N_BUS_TREES
-}
-
-/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on
-/// the permutation's output: the batch claims every column of the table at one point.
-fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
+/// The KECCAK table's claims on its output and input words at its point, as the Keccak reduction's claims on the
+/// permutation's output and on the committed block (`verifier`'s `keccak_claims`): an `eq` table over
+/// [`verifier::KECCAK_WORD_BITS`] challenges weighs the words.
+fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
+    use verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
     let claims = &table_claims[verifier::layout::OP_KECCAK];
+    let weights = primitives::multilinear::eq_table(&ps.sample_vec(verifier::KECCAK_WORD_BITS));
+    let (out, input) = (
+        &weights[..OUTPUT_WORDS],
+        &weights[verifier::KECCAK_INPUT_BASE..][..INPUT_WORDS],
+    );
+    let out_evals = &claims.evals[tables::keccakt::V_OUT..][..OUTPUT_WORDS];
+    // A verifier helper's weights of the word weights `words`, in the prover's field.
+    let scalars = |words: &[F192], weights: fn(&[verifier::E]) -> Vec<verifier::E>| -> Vec<F192> {
+        let words: Vec<_> = words.iter().map(to_scalar).collect();
+        weights(&words).into_iter().map(from_scalar).collect()
+    };
     keccak_gkr::OutputClaim {
         instance: claims.chi.clone(),
-        lanes: std::array::from_fn(|l| claims.evals[tables::keccakt::V_OUT + l]),
+        weights: scalars(out, verifier::keccak::output_weights),
+        value: out.iter().zip(out_evals).map(|(&w, &v)| w * v).sum(),
+        block_weights: scalars(input, verifier::keccak::input_weights),
     }
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),
-/// then emit everything the verifier needs through the returned [`Proof`]
-/// (scalar stream + PCS commitment / opening hints). Returns the proof and the
+/// then write the proof's bytes, everything the verifier reads. Returns the proof and the
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
 #[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
 pub fn prove(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
     log_inv_rate: usize,
-) -> Result<(Proof, Stats), ProveError> {
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -232,7 +225,7 @@ pub fn prove(
         verifier::Digest(public_input_bytes(&public_input)).words(),
     );
 
-    // Announce the prover's sizes, then commit and take the commitment's OOD sample, before sampling any other challenge.
+    // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
     announce_public(&mut ps, w.log_mem, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)
@@ -242,9 +235,9 @@ pub fn prove(
     // KECCAK table is filled to the reduction's floor, so the proof shape is uniform
     // and there is no has/hasn't-KECCAK fork). The Keccak reduction's claims and
     // EVERY leanVM point claim are discharged together by ONE
-    // WHIR over this commitment (below). Input and output lanes bind through the
-    // memory bus: their virtual value columns route to q_keccak (inputs) and to the
-    // reduction's output claim (outputs), so no separate pin claims are needed.
+    // WHIR over this commitment (below). Input lanes and output words bind through the
+    // memory bus: their value columns route to q_keccak (inputs) and to the reduction's
+    // output claim (outputs), so no separate pin claims are needed.
     let (owners, spans) = bus_wiring(program, &w.layout);
     // The columns are windows into `w.q`, so both stages read them in place: the
     // table sumcheck builds a table's few `E` state columns from them on the round
@@ -265,42 +258,44 @@ pub fn prove(
             )
         });
         let table_claims = crate::stage!("Prove constraints", || {
-            // One sumcheck for all six tables (§constraints).
+            // One sumcheck for every table (§constraints).
             // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
             // batch settle the bus forms alongside the constraints.
-            ps.grind(fiat_shamir::grinding_bits(n_xi_powers() as u128 - 1));
+            let verifier_tables = verifier::layout::tables();
             let xi = ps.sample();
-            constraints::prove(&airs(&l.taus, &bus, &cols, &spans, xi), &bus.point, &mut ps)
+            constraints::prove(
+                &airs(&l.taus, &bus, &cols, &spans, &verifier_tables, xi),
+                &bus.point,
+                &mut ps,
+            )
         });
         (bus, table_claims)
     };
-    // The bus and the constraints were the output lanes' last readers.
+    // The table sumcheck was the virtual columns' last reader.
     drop(std::mem::take(&mut w.virt));
-    let l = &w.layout;
 
     // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
     // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
     // is still a challenge, squeezed after the commitment so the memory cannot
-    // be chosen to fit it. Its claims are lines in it, numerator one: no grind.
+    // be chosen to fit it.
     let r_pi = ps.sample();
-    // Memory binds every step's input and output words. Their value columns are
-    // virtual: the inputs route to q_keccak through `slot_claims`, the outputs are
-    // the reduction's claim on the permutation's output.
-    let mut slots = finish_claims(l, bus.claims, &table_claims, r_pi);
-    let output = keccak_output_claim(&table_claims);
+    let output = keccak_output_claim(&mut ps, &table_claims);
+    let l = &w.layout;
+    // Memory binds every step's input and output words. Their value columns have no
+    // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
+    // columns' claims are the Keccak reduction's.
+    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
-    // states; it returns two claims on the committed `q_keccak`, discharged by the
-    // PCS below in the SAME WHIR as every leanVM point claim: one ring-switched,
-    // one appended to the point claims.
+    // states; it ends on a ring-switched claim on the committed `q_keccak`,
+    // discharged by the PCS below in the SAME WHIR as every leanVM point claim.
     let keccak_reduction = w.keccak_reduction;
-    let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
+    let (offset, n_vars) = w.layout.window(QKECCAK);
     let q_keccak = &w.q[offset..][..1 << n_vars];
-    let openings = crate::stage!("Keccak reduction", || {
+    let opening = crate::stage!("Keccak reduction", || {
         keccak_reduction.prove(&mut ps, q_keccak, &output)
     });
-    let (ring, outputs) = openings.into_pcs_claims(offset);
-    slots.extend(outputs);
+    let ring = opening.into_pcs_claims(offset);
     crate::stage!("PCS open", || { pcs::open(&mut ps, committed, w.q, &slots, &ring) });
     Ok((
         ps.into_proof(),
@@ -315,23 +310,22 @@ pub fn prove(
 
 /// Everything the PCS has to open, in the ORDER that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
+/// virtual `KECCAK` columns', which go to the Keccak reduction), then the three public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order.
 fn finish_claims(
     l: &Layout,
     bus_claims: Vec<ColumnClaim>,
     table_claims: &[constraints::Claims],
-    r_pi: F128,
+    r_pi: F192,
 ) -> Vec<pcs::StackClaim> {
     let mut claims = bus_claims;
-    let sch = schema();
-    claims.reserve(sch.n - NUM_GLOBAL_COLUMNS);
+    claims.reserve(N_COLUMNS - NUM_GLOBAL_COLUMNS);
     for (t, table) in tables::tables().iter().enumerate() {
         for c in 0..table.n_committed_columns() {
-            let col = sch.base[t] + c;
-            if let Some(KeccakLane::Output(_)) = keccak_value(col) {
-                continue; // the Keccak reduction's claim on the output (`keccak_output_claim`)
+            let col = GLOBAL_COLUMN_BASES[t] + c;
+            if keccak_column(col).is_some_and(KeccakColumn::is_virtual) {
+                continue; // the Keccak reduction's (`keccak_output_claim`)
             }
             claims.push(ColumnClaim {
                 col,
@@ -349,12 +343,12 @@ fn finish_claims(
 /// The public input is the statement, so both sides evaluate the lines
 /// themselves and build byte-identical claims from their layouts; the prover
 /// sends nothing.
-fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
+fn bind_pi_claim(r: F192, l: &Layout) -> [ColumnClaim; 3] {
     let [a, b] = l.pi;
-    let limbs = [(a.c0, b.c0), (a.c1, b.c1)];
-    let mut point = vec![F128::ZERO; l.placements[MEMORY_0].n_vars];
+    let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
+    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
     point[0] = r;
-    [MEMORY_0, MEMORY_1].map(|col| {
+    [MEMORY_0, MEMORY_1, MEMORY_2].map(|col| {
         let (x, y) = limbs[col - MEMORY_0];
         ColumnClaim {
             col,
@@ -365,17 +359,26 @@ fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
 }
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.
-pub fn to_scalar(value: &F128) -> verifier::E {
-    verifier::E::new(value.c0, value.c1)
+pub fn to_scalar(value: &F192) -> verifier::E {
+    verifier::E::new(value.c0, value.c1, value.c2)
 }
 
-pub fn from_scalar(value: verifier::E) -> F128 {
-    F128::new(value.c0, value.c1)
+pub fn from_scalar(value: verifier::E) -> F192 {
+    F192::new(value.c0, value.c1, value.c2)
 }
 
-/// The statement as the 32 bytes the `verifier` crate takes: the two limbs of each half.
-pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
-    verifier::Digest::from_halves(to_scalar(&public_input[0]), to_scalar(&public_input[1])).0
+/// The statement as the 32 bytes the `verifier` crate takes: the two low limbs of each half, whose top limb is zero.
+pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
+    assert!(
+        public_input.iter().all(|half| half.c2 == 0),
+        "a public input half is 128 bits"
+    );
+    let words = public_input.map(|half| [half.c0, half.c1]);
+    let mut bytes = [0; 32];
+    for (chunk, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words.as_flattened()) {
+        *chunk = word.to_le_bytes();
+    }
+    bytes
 }
 
 /// Verify a proof against the public statement (program + public input). The `verifier` crate does it: this only
@@ -383,14 +386,14 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 #[tracing::instrument(name = "Verify", skip_all)]
 pub fn verify(
     program: &Program,
-    public_input: &[F128; 2],
-    proof: &Proof,
+    public_input: &[F192; 2],
+    proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }
 
 /// Lift `ColumnClaim`s to located PCS claims: a claim on column `c` lives in
-/// the slot at `placements[c].offset`, with the claim's point as the low point.
+/// the slot at the column's offset, with the claim's point as the low point.
 ///
 /// The columns `q_keccak` carries are virtual: they have no committed placement. A claim
 /// `col(r) = v` on one (at the `n_log`-dim instance point `r`) is re-routed to the equal
@@ -403,15 +406,15 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
         .map(|c| {
             // A KECCAK value column (always virtual): its bus claim at instance point
             // `c.point` is a claim on the slot's `2^n_log` words of QKECCAK.
-            if let Some(KeccakLane::Slot(slot)) = keccak_value(c.col) {
+            if let Some(KeccakColumn::Slot(slot)) = keccak_column(c.col) {
                 return pcs::StackClaim::Point {
-                    offset: l.placements[QKECCAK].offset + (slot << c.point.len()),
+                    offset: l.window(QKECCAK).0 + (slot << c.point.len()),
                     low_point: c.point,
                     value: c.value,
                 };
             }
             pcs::StackClaim::Point {
-                offset: l.placements[c.col].offset,
+                offset: l.window(c.col).0,
                 low_point: c.point,
                 value: c.value,
             }
@@ -424,13 +427,13 @@ mod tests {
     use super::*;
 
     /// `SET` of a prover word.
-    fn set(o: u32, k: F128) -> Op {
+    fn set(o: u32, k: F192) -> Op {
         Op::Set { o, k: to_scalar(&k) }
     }
 
-    /// A K-embedded immediate (extension limb zero).
-    fn w(x: u64) -> F128 {
-        F128::new(x, 0)
+    /// A K-embedded immediate (extension limbs zero).
+    fn w(x: u64) -> F192 {
+        F192::from(F64(x))
     }
 
     /// A hand-assembled program: no hints, no debug information, started at `(pc, fp) = (0, 0)`. Straight-line
@@ -447,130 +450,6 @@ mod tests {
         })
     }
 
-    /// A hand-built straight-line program with two KECCAK rows. The first reads, in the even
-    /// layout, two message cells (2, 3) twice as `m`, a four-cell `tail` (4..8), `b8` (8) and a
-    /// zero `cap` (9..13), and writes 13..26 in the odd layout; the second reads that output in
-    /// the odd layout and writes 26..39 in the even one. Two filler SETs step the pc to 15, whose
-    /// slot is the never-executed sentinel.
-    fn keccak_program(a: F128, b: F128, tail: [F128; 4], b8: F128) -> Program {
-        let mut prog = vec![set(2, a), set(3, b)];
-        for (i, &t) in tail.iter().enumerate() {
-            prog.push(set(4 + i as u32, t));
-        }
-        prog.push(set(8, b8));
-        for c in 0..4u32 {
-            prog.push(set(9 + c, F128::ZERO));
-        }
-        prog.push(Op::Keccak {
-            m: [2, 3, 2, 3],
-            tail: 4,
-            b8: 8,
-            cap: 9,
-            out: 13,
-            in_odd: false,
-            out_odd: true,
-            out_cells: OutCells::All,
-        });
-        prog.push(Op::Keccak {
-            m: [13, 14, 15, 16],
-            tail: 17,
-            b8: 21,
-            cap: 22,
-            out: 26,
-            in_odd: true,
-            out_odd: false,
-            out_cells: OutCells::All,
-        });
-        for k in 0..2u32 {
-            prog.push(set(39 + k, F128::ONE));
-        }
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
-    }
-
-    /// Two KECCAK rows over one input that write only part of their output: the first its cell 0 at 13, the
-    /// second its cells 0 and 1 at 26. An XOR reads cells 13 and 27 into 40.
-    fn partial_keccak_program() -> Program {
-        let mut prog = vec![set(2, w(3)), set(3, w(4))];
-        for c in 4..13u32 {
-            prog.push(set(c, w(u64::from(c))));
-        }
-        for (out, out_cells) in [(13, OutCells::One), (26, OutCells::Two)] {
-            prog.push(Op::Keccak {
-                m: [2, 3, 2, 3],
-                tail: 4,
-                b8: 8,
-                cap: 9,
-                out,
-                in_odd: false,
-                out_odd: false,
-                out_cells,
-            });
-        }
-        prog.push(Op::Xor { a: 13, b: 27, c: 40 });
-        prog.push(set(41, F128::ONE));
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
-    }
-
-    /// A KECCAK writes the output cells its bytecode requests and no other, and the proof verifies.
-    #[test]
-    fn keccak_writes_only_requested_cells() {
-        use crate::keccak::permute_cells;
-        let program = partial_keccak_program();
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-        let input = std::array::from_fn(|c| exec.mem.word(if c < 4 { 2 + c % 2 } else { c }));
-        let out = permute_cells(&input, false, false);
-        assert_eq!(exec.mem.word(13), out[0]);
-        assert_eq!([exec.mem.word(26), exec.mem.word(27)], [out[0], out[1]]);
-        assert!(
-            (14..26).chain(28..39).all(|c| exec.mem.word(c) == F128::ZERO),
-            "a cell not requested is not written"
-        );
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("partial outputs verify");
-    }
-
-    /// The opcode's execution semantics: the output cells hold the permutation of the lanes the
-    /// input cells hold, each side in its layout, the two `m` pairs aliasing one another and
-    /// `b8`'s free high limb ignored. With a zero `cap` and the padding in `tail` and `b8`, the
-    /// first permutation's first four lanes are the hash of the 64 message bytes. Hand-assembled,
-    /// the program is provable all the same: its tables are not powers of two.
-    #[test]
-    fn keccak_permutes_in_both_layouts() {
-        use crate::keccak::{STATE_CELLS, permute_cells, state_of_cells};
-        let a = F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
-        let b = F128::new(0xdead_beef_cafe_babe, 0x0bad_f00d_0bad_f00d);
-        let pad = F128::new(primitives::hash::PAD_FIRST as u64, 0);
-        let end = F128::new(primitives::hash::END_BIT, 0x5555);
-        let program = keccak_program(a, b, [pad, F128::ZERO, F128::ZERO, F128::ZERO], end);
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-
-        let mut input = [F128::ZERO; STATE_CELLS];
-        input[..9].copy_from_slice(&[a, b, a, b, pad, F128::ZERO, F128::ZERO, F128::ZERO, end]);
-        let out = permute_cells(&input, false, true);
-        let words = |at: usize| -> Vec<F128> { (at..at + STATE_CELLS).map(|i| exec.mem.word(i)).collect() };
-        assert_eq!(words(13), out);
-        assert_eq!(words(26), permute_cells(&out, true, false));
-
-        let bytes: Vec<u8> = [a, b, a, b]
-            .iter()
-            .flat_map(|c| [c.c0, c.c1])
-            .flat_map(u64::to_le_bytes)
-            .collect();
-        assert_eq!(
-            primitives::hash::digest_of(&state_of_cells(true, |c| out[c])),
-            primitives::hash::hash(&bytes)
-        );
-
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("a hand-assembled program verifies");
-    }
-
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the
     /// final STATE, so this program reaches the last slot at `fp = g`, executes the JUMP there,
     /// and halts on landing back in main's frame. Its five rows are exactly the walk the state
@@ -578,12 +457,12 @@ mod tests {
     #[test]
     fn halts_in_the_final_state() {
         let pi = [w(7), w(11)];
-        let (last_pc, other_fp) = (F128::from(g_pow(7)), F128::from(g_pow(1)));
+        let (last_pc, other_fp) = (F192::from(g_pow(7)), F192::from(g_pow(1)));
         let fill = Op::Xor { a: 0, b: 0, c: 0 };
         // The last slot is reached at `fp = g`, which is not main's, so it runs like any other.
         let program = |last| {
             let code = vec![
-                set(2, F128::ONE),                // the jump condition, and main's fp
+                set(2, F192::ONE),                // the jump condition, and main's fp
                 set(3, last_pc),                  // the last slot's pc
                 set(4, other_fp),                 // a frame pointer other than main's
                 Op::Jump { oc: 2, od: 3, of: 4 }, // -> (g^7, g)
@@ -598,32 +477,19 @@ mod tests {
         let jumping = program(Op::Jump { oc: 1, od: 2, of: 1 });
         let exec = execute(&jumping, &[], pi).expect("the run halts in the final state");
         assert_eq!(exec.cycles, 5, "three SETs and both JUMPs, the last slot's included");
-        assert_eq!(exec.rows(), [0, 0, 3, 0, 2, 0], "XOR, MUL, SET, DEREF, JUMP, KECCAK");
+        assert_eq!(
+            exec.trace.row_counts(),
+            [0, 0, 3, 0, 2, 0],
+            "XOR, MUL, SET, DEREF, JUMP, KECCAK"
+        );
         let (proof, _) = prove(&jumping, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&jumping, &pi, &proof).expect("the verifier accepts the run");
 
         // With the compiler's SET in the last slot the run has nowhere to go from there, its
         // successor g^8 being no bytecode address.
-        let err = execute(&program(set(5, F128::ONE)), &[], pi)
+        let err = execute(&program(set(5, F192::ONE)), &[], pi)
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");
-    }
-
-    /// A 128-bit-word MUL: the E-product of two full machine words.
-    #[test]
-    fn mul_128bit_word() {
-        let x = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
-        let y = F128::new(0x9999_aaaa_bbbb_cccc, 0x1357_9bdf_2468_ace0);
-        let prog = vec![
-            set(2, x),
-            set(3, y),
-            Op::Mul { a: 2, b: 3, c: 4 },
-            Op::Xor { a: 0, b: 0, c: 0 }, // sentinel (never executed)
-        ];
-        let program = from_bytecode(prog, 5);
-        let pi = [w(1), w(2)];
-        let exec = execute(&program, &[], pi).unwrap();
-        assert_eq!(exec.mem.word(4), x * y, "MUL computes the E product");
     }
 }

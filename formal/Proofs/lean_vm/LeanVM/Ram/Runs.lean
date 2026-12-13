@@ -3,6 +3,11 @@ module
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Dict
 public import LeanVM.Ram.Price
+public import LeanVM.Ram.Steps
+import Mathlib.Order.Basic
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Init
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Runs on the RAM
@@ -97,7 +102,7 @@ def scalarResult : PrimitiveOperation → ℕ → ℕ → Option MachineValue
   | .multiply, a, b => some (.nat (a * b))
   | .divide, a, b => some (.nat (a / b))
   | .modulo, a, b => some (.nat (a % b))
-  | .carrylessMultiply, a, b => some (.nat (Protocol.Verifier.carryless a b))
+  | .carrylessMultiply, a, b => some (.nat (CostMachine.carryless a b))
   | _, _, _ => none
 
 

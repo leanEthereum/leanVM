@@ -195,6 +195,20 @@ noncomputable def frFits (X : AlignCtx) (n : ℕ) (ps : List V) (sp : List Atom)
     | none => false
   | _, _ => false
 
+/-- `l.contains x` by the recursor and raw comparisons (`hasV_eq`). -/
+noncomputable def hasV (x : V) (l : List V) : Bool := ListK.anyK l (vBeq x)
+
+/-- `frFits` with the values' memberships by `hasV` (`frFitsK_eq`), for the kernel. -/
+noncomputable def frFitsK (X : AlignCtx) (n : ℕ) (ps : List V) (sp : List Atom) (nm : List V)
+    (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) (h : Prover.Exec.Hint) (st : Stmt) : Bool :=
+  match h, st with
+  | .allocArm _ sel sizes, .dispatch x fs _ _ =>
+      X.locAt x.idx == sel && allocCellOk X n x &&
+        ((hasV x ps && (X.extra.lookup x.idx).isNone) ||
+          ListK.anyK sp (fun a ↦ hasV x (atomUses a)) || hasV x nm) &&
+        Nat.blt sizes.length (2 ^ 28) && armsFit tbl sizes fs 0
+  | h, st => frFits X n ps sp nm tbl h st
+
 /-- **The frame hints' sizes check** of a function: its context, frame size, listed callees,
 parameters, body and advice. -/
 noncomputable def frChk (X : AlignCtx) (n : ℕ) (cs : List ℕ) (ps : List V) (body : List Stmt)
@@ -216,19 +230,36 @@ noncomputable def frChkT (X : AlignCtx) (n : ℕ) (cs : List ℕ) (tbl : List (F
   frs.isEmpty || (cs.all (fun c ↦ Nat.ble 1 c && Nat.blt c nFns) &&
     Exec.listSeq (frSites X frs) fun fr ↦ Exec.listSeq tbl fun tbl ↦
     callsSpL (fun sp nm st ↦ fr.all fun q ↦
-      !(q.1.args == (stArgs st).map (·.idx) && q.1.rets == (stRets st).map (·.idx)) || frFits X n ps sp nm tbl q.2 st)
+      !(B2C.natsBeqOn V.idx q.1.args (stArgs st) && B2C.natsBeqOn V.idx q.1.rets (stRets st)) ||
+        frFitsK X n ps sp nm tbl q.2 st)
       body (spine body) (spineNamed body))
 
 end
 
 public section
 
+theorem hasV_eq (x : V) (l : List V) : hasV x l = l.contains x := by
+  rw [hasV, ListK.anyK_eq]
+  induction l with
+  | nil => rfl
+  | cons y l ih =>
+    rw [List.any_cons, ih, List.contains_cons]
+    congr 1
+    exact Bool.eq_iff_iff.mpr (by rw [vBeq_iff, beq_iff_eq])
+
+theorem frFitsK_eq (X : AlignCtx) (n : ℕ) (ps : List V) (sp : List Atom) (nm : List V)
+    (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) : frFitsK X n ps sp nm tbl = frFits X n ps sp nm tbl := by
+  funext h st
+  cases h <;> cases st <;> try rfl
+  simp only [frFitsK, frFits, hasV_eq, ListK.anyK_eq]
+
 /-- **`frChk` from its fast form** over the listed callees' table. -/
 theorem frChk_of_tbl {X : AlignCtx} {n : ℕ} {cs : List ℕ} {ps : List V} {body : List Stmt}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : frChkT X n cs (calTbl cs) ps body d = true) :
     frChk X n cs ps body d = true := by
   rw [← h]
-  simp only [frChk, frChkT, Exec.listSeq_eq, frSites, List.all_filterMap, allocHintsK_eq, frames]
+  simp only [frChk, frChkT, Exec.listSeq_eq, frSites, List.all_filterMap, allocHintsK_eq, frames,
+    frFitsK_eq, B2C.natsBeqOn_eq]
   congr; funext sp nm st; congr; funext q
   rcases allocPtr q.2 with _ | p
   · rfl

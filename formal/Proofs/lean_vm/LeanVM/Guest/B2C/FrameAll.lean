@@ -9,11 +9,13 @@ module
 
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.Frame
-public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.Sound
 import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.CoreIds
+import Clean.Circuit.Explicit
 
 /-!
 # The frames of the honest memory
@@ -31,14 +33,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
-
-theorem idxOf_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : ∃ j, idxOf f = some j := by
-  have h' : List.find? (fun g ↦ g.id == f) coreProgram = some fn := h
-  have hid : fn.id = f := by simpa using List.find?_some h'
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some h')
-  rw [coreProgram_getElem_id hi] at hid
-  have := coreProgram_length_succ
-  exact ⟨f, idxOf_of_lt (by omega) (by omega)⟩
 
 theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by decide +kernel
 

@@ -8,8 +8,10 @@ module
 
 public import LeanVM.Guest.Emit.Emit
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # A selector's bound
@@ -32,7 +34,8 @@ the three kinds most of the guest's selectors take (`selOk`, `Emit.lean`):
 `selOk_sound`: the test passing, the precondition's bounds, the bounds on memory known at its offset
 and the scope's filed instructions holding, the selector is `g^e`, `e < n`. The fourth kind, a bound
 the scope gives (`bndOf`: a selector bounded by booleanity, products of such), is proved on the
-scope (`ScopeHolds.sel`).
+scope (`ScopeHolds.sel`). A `match` a chain enters tests the first three kinds, the memory's
+bound known at the last instruction before it (`selChain`).
 -/
 
 namespace LeanVM.Guest.Emit
@@ -64,7 +67,7 @@ theorem range_bound (hκ : κ ≤ 32) {x y t1 t2 : E} {K : ℕ} (hK : K < 2 ^ 32
 
 /-- `gpOk`: the bits are `g^e`. -/
 theorem gpOk_imm {X : Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true) :
-    OffsetInstruction.immediateWord k0 0 = ofK (addressOfIndex e) := by
+    OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex e) := by
   unfold gpOk at h
   cases hb : Nat.beq k0 1
   · rw [hb] at h
@@ -84,7 +87,7 @@ theorem gpOk_imm {X : Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true
 def SetsHold (L : MemoryImage κ) (fp : K) (sc : Scope) : Prop :=
   ∀ c o k, getF sc.avail c = some (.set o k) →
     (∀ e, k = .gp e → wd L fp o = ofK (addressOfIndex e)) ∧
-    (∀ k0 k1, k = .lit k0 k1 → wd L fp o = OffsetInstruction.immediateWord k0 k1)
+    (∀ k0 k1 k2, k = .lit k0 k1 k2 → wd L fp o = OffsetInstruction.immediateWord k0 k1 k2)
 
 /-- **`holdsGp`**: the cell holds `g^e`. -/
 theorem holdsGp_wd {X : Ctx} (hp : X.pows.Ok) {sc : Scope} (hs : SetsHold L fp sc) {c e : ℕ}
@@ -95,10 +98,10 @@ theorem holdsGp_wd {X : Ctx} (hp : X.pows.Ok) {sc : Scope} (hs : SetsHold L fp s
     simp only [Bool.and_eq_true, Nat.beq_eq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact (hs _ _ _ hg).1 _ rfl
-  · rename_i o k0 k1 hg
+  · rename_i o k0 k1 k2 hg
     simp only [Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨⟨rfl, rfl⟩, hk⟩ := h
-    rw [(hs _ _ _ hg).2 _ _ rfl]
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hk⟩ := h
+    rw [(hs _ _ _ hg).2 _ _ _ rfl]
     exact gpOk_imm hp hk
   · cases h
 

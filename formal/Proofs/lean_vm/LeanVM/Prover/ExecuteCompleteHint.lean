@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Prover.ExecuteCompleteMem
+public import LeanVM.Prover.ExecuteCompleteLog
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's hints are complete
@@ -82,7 +86,7 @@ theorem RunOk.end_le {M : ℕ → E} {b : ℕ} {vs : List E} (h : RunOk M b vs) 
 
 theorem inK_ofK (what : String) (a : K) : inK what (ofK a) = .ok a := by
   unfold inK
-  rw [ite_eq_left (by simp [limb_ofK])]
+  rw [ite_eq_left ((isInK_iff _).mpr ⟨a, rfl⟩)]
   simp [limb_ofK]
 
 theorem St.withMem_eq {s : St} {f : Mem → Except Fault Mem} {m : Mem} (h : f s.mem = .ok m) :
@@ -237,7 +241,8 @@ def HintOk (C : Ctx) (M : ℕ → E) (s : St) : Hint → Prop
         dst
   | .fieldLimbs value base len => s.fp + value < maxCells ∧ 0 < len ∧
     RunOk M (s.fp + base) ((List.range len).map fun j ↦
-    ofK (if j = 0 then (s.mem.peek (s.fp + value)).limb 0 else (s.mem.peek (s.fp + value)).limb 1))
+    ofK ([(s.mem.peek (s.fp + value)).limb 0, (s.mem.peek (s.fp + value)).limb 1,
+      (s.mem.peek (s.fp + value)).limb 2].getD j 0))
   | .inverse value dst => s.fp + value < maxCells ∧ s.fp + dst < maxCells ∧
     M (s.fp + dst) = if s.mem.peek (s.fp + value) = 0 then 0 else (s.mem.peek (s.fp + value))⁻¹
 

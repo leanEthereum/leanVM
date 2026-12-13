@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.LocT
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Emit.EmitK
+import Mathlib.Util.CompileInductive
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pack's check, for the kernel
@@ -17,7 +21,7 @@ the walk and the entry's run of the parameters read their cells through one trie
 tested at the state of the body's walk where its statements end (`walkCuts`), and the returns' and
 arities' checks walk the body on `Core.Stmt.rec` (`retsK`, `aritiesK`) rather than the structural
 recursions' `brecOn`. Each part is proved equal to its check, or to give it (`retOkK_eq`,
-`arityOkK_eq`, `entryOkT_eq`, `walkCuts_cutsOk`); `emitOkK2_spec` gives the first four, `emitOkK2_cuts`
+`arityOk_of_K`, `entryOkT_eq`, `walkCuts_cutsOk`); `emitOkK2_spec` gives the first four, `emitOkK2_cuts`
 the cuts'.
 -/
 
@@ -103,93 +107,137 @@ noncomputable def retOkK (cf : Core.Fn) (C : Cert) : Bool :=
 theorem retOkK_eq (cf : Core.Fn) (C : Cert) : retOkK cf C = retOk cf C := by
   simp only [retOkK, retOk, lastRetK_eq, retsK_eq]
 
-/-! ## Arities -/
+/-! ## Arities
 
-/-- `sigIs` on the recursor. -/
-def sigIsK (ss : List Sig) (f : FnId) (na nr : ℕ) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) false
-    (fun s _ r ↦ (Nat.beq s.id f && Nat.beq s.nargs na && Nat.beq s.nret nr) || r) ss
+A call's arity is read from the callees' signatures by index (`sigT`, a trie built once per check), not by a pass
+over them at each call: the walks below take the test `p` a call runs, and `aritiesK_of` gives `aritiesL` from any
+test that implies `sigIs`. -/
 
-theorem sigIsK_eq (ss : List Sig) (f : FnId) (na nr : ℕ) : sigIsK ss f na nr = sigIs ss f na nr := by
-  simp only [sigIsK, sigIs]
-  induction ss with
-  | nil => rfl
-  | cons s ss ih =>
-    simp only [List.any_cons, beq_eq_nat_beq] at ih ⊢
-    rw [← ih]
+/-- The callees' arities by index. -/
+noncomputable def sigT (ss : List Sig) : Trie (ℕ × ℕ) :=
+  List.rec (motive := fun _ ↦ Trie (ℕ × ℕ)) .nil (fun s _ t ↦ setF (s.nargs, s.nret) indexDepth t s.id) ss
 
-/-- Every callee of a dispatch: `List.all` on the recursor. -/
-def allSigK (ss : List Sig) (na nr : ℕ) (fs : List FnId) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) true (fun f _ r ↦ sigIsK ss f na nr && r) fs
+/-- Callee `f` takes `na` arguments and returns `nr` words, by its arities' trie `t`. -/
+noncomputable def sigIsT (t : Trie (ℕ × ℕ)) (f : FnId) (na nr : ℕ) : Bool :=
+  Option.casesOn (motive := fun _ ↦ Bool) (getF t f) false fun q ↦ Nat.beq q.1 na && Nat.beq q.2 nr
 
-theorem allSigK_eq (ss : List Sig) (na nr : ℕ) :
-    ∀ fs, allSigK ss na nr fs = fs.all fun f ↦ sigIs ss f na nr
-  | [] => rfl
-  | f :: fs => by
-      show (sigIsK ss f na nr && allSigK ss na nr fs) = _
-      rw [sigIsK_eq, allSigK_eq ss na nr fs, List.all_cons]
+theorem sigT_get : ∀ {ss : List Sig} {f : FnId} {q : ℕ × ℕ}, getF (sigT ss) f = some q →
+    ∃ s ∈ ss, s.id = f ∧ s.nargs = q.1 ∧ s.nret = q.2
+  | [], _, _, h => by simp [sigT, getF] at h
+  | s :: ss, f, q, h => by
+    change getF (setF (s.nargs, s.nret) indexDepth (sigT ss) s.id) f = some q at h
+    rcases getF_setF h with ⟨rfl, rfl⟩ | h
+    · exact ⟨s, List.mem_cons_self, rfl, rfl, rfl⟩
+    · obtain ⟨s', hm, he⟩ := sigT_get h
+      exact ⟨s', List.mem_cons_of_mem _ hm, he⟩
 
-/-- `aritiesL ss` on the recursor. -/
-noncomputable def aritiesK (ss : List Sig) : List Core.Stmt → Bool :=
+theorem sigIs_of_T {ss : List Sig} {f : FnId} {na nr : ℕ} (h : sigIsT (sigT ss) f na nr = true) :
+    sigIs ss f na nr = true := by
+  unfold sigIsT at h
+  cases hq : getF (sigT ss) f with
+  | none => rw [hq] at h; cases h
+  | some q =>
+    rw [hq] at h
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h
+    obtain ⟨s, hm, hi, ha, hr⟩ := sigT_get hq
+    exact List.any_eq_true.mpr ⟨s, hm, by simp [hi, ha, hr, h.1, h.2]⟩
+
+section Arities
+
+variable (p : FnId → ℕ → ℕ → Bool)
+
+/-- Every callee of a dispatch passes `p`: `List.all` on the recursor. -/
+def allSigK (na nr : ℕ) (fs : List FnId) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun f _ r ↦ p f na nr && r) fs
+
+/-- `aritiesL`, each call tested by `p`, on the recursor. -/
+noncomputable def aritiesK : List Core.Stmt → Bool :=
   Core.Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
-    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
-    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ true) true
+    (fun f args rets ↦ p f args.length rets.length) (fun _ f args ↦ p f args.length 0)
+    (fun _ fs args rets ↦ allSigK p args.length rets.length fs) (fun _ ↦ true) true
     (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
 
-/-- `aritiesS ss` on the recursor. -/
-noncomputable def aritiesSK (ss : List Sig) : Core.Stmt → Bool :=
+/-- `aritiesS`, each call tested by `p`, on the recursor. -/
+noncomputable def aritiesSK : Core.Stmt → Bool :=
   Core.Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
-    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
-    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ true) true
+    (fun f args rets ↦ p f args.length rets.length) (fun _ f args ↦ p f args.length 0)
+    (fun _ fs args rets ↦ allSigK p args.length rets.length fs) (fun _ ↦ true) true
     (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
 
-/-- `aritiesA ss` on the recursor. -/
-noncomputable def aritiesAK (ss : List Sig) : List (List Core.Stmt) → Bool :=
+/-- `aritiesA`, each call tested by `p`, on the recursor. -/
+noncomputable def aritiesAK : List (List Core.Stmt) → Bool :=
   Core.Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
-    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
-    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ true) true
+    (fun f args rets ↦ p f args.length rets.length) (fun _ f args ↦ p f args.length 0)
+    (fun _ fs args rets ↦ allSigK p args.length rets.length fs) (fun _ ↦ true) true
     (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
 
+end Arities
+
+section ArityOf
+
+variable {p : FnId → ℕ → ℕ → Bool} {ss : List Sig}
+
+theorem allSigK_of (hp : ∀ f na nr, p f na nr = true → sigIs ss f na nr = true) (na nr : ℕ) :
+    ∀ fs, allSigK p na nr fs = true → (fs.all fun f ↦ sigIs ss f na nr) = true
+  | [], _ => rfl
+  | f :: fs, h => by
+      change (p f na nr && allSigK p na nr fs) = true at h
+      rw [Bool.and_eq_true] at h
+      rw [List.all_cons, hp _ _ _ h.1, allSigK_of hp na nr fs h.2]
+      rfl
+
 mutual
-theorem aritiesK_eq (ss : List Sig) : ∀ b, aritiesK ss b = aritiesL ss b
-  | [] => by simp only [aritiesL]; rfl
-  | s :: b => by
-      show (aritiesSK ss s && aritiesK ss b) = _
-      rw [aritiesSK_eq ss s, aritiesK_eq ss b, aritiesL]
+theorem aritiesK_of (hp : ∀ f na nr, p f na nr = true → sigIs ss f na nr = true) :
+    ∀ b, aritiesK p b = true → aritiesL ss b = true
+  | [], _ => by simp only [aritiesL]
+  | s :: b, h => by
+      change (aritiesSK p s && aritiesK p b) = true at h
+      rw [Bool.and_eq_true] at h
+      rw [aritiesL, aritiesSK_of hp s h.1, aritiesK_of hp b h.2]
+      rfl
 
-theorem aritiesSK_eq (ss : List Sig) : ∀ s, aritiesSK ss s = aritiesS ss s
-  | .atom _ => by simp only [aritiesS]; rfl
-  | .ite _ z m => by
-      show (aritiesK ss z && aritiesK ss m) = _
-      rw [aritiesK_eq ss z, aritiesK_eq ss m, aritiesS]
-  | .match_ _ arms => by
-      show aritiesAK ss arms = _
-      rw [aritiesAK_eq ss arms, aritiesS]
-  | .call f args rets => by
-      show sigIsK ss f args.length rets.length = _
-      rw [sigIsK_eq, aritiesS]
-  | .callIf _ f args => by
-      show sigIsK ss f args.length 0 = _
-      rw [sigIsK_eq, aritiesS]
-  | .dispatch _ fs args rets => by
-      show allSigK ss args.length rets.length fs = _
-      rw [allSigK_eq, aritiesS]
-  | .ret _ => by simp only [aritiesS]; rfl
+theorem aritiesSK_of (hp : ∀ f na nr, p f na nr = true → sigIs ss f na nr = true) :
+    ∀ s, aritiesSK p s = true → aritiesS ss s = true
+  | .atom _, _ => by simp only [aritiesS]
+  | .ite _ z m, h => by
+      change (aritiesK p z && aritiesK p m) = true at h
+      rw [Bool.and_eq_true] at h
+      rw [aritiesS, aritiesK_of hp z h.1, aritiesK_of hp m h.2]
+      rfl
+  | .match_ _ arms, h => by
+      rw [aritiesS]
+      exact aritiesAK_of hp arms h
+  | .call _ _ _, h => by
+      rw [aritiesS]
+      exact hp _ _ _ h
+  | .callIf _ _ _, h => by
+      rw [aritiesS]
+      exact hp _ _ _ h
+  | .dispatch _ fs _ _, h => by
+      rw [aritiesS]
+      exact allSigK_of hp _ _ fs h
+  | .ret _, _ => by simp only [aritiesS]
 
-theorem aritiesAK_eq (ss : List Sig) : ∀ as, aritiesAK ss as = aritiesA ss as
-  | [] => by simp only [aritiesA]; rfl
-  | a :: as => by
-      show (aritiesK ss a && aritiesAK ss as) = _
-      rw [aritiesK_eq ss a, aritiesAK_eq ss as, aritiesA]
+theorem aritiesAK_of (hp : ∀ f na nr, p f na nr = true → sigIs ss f na nr = true) :
+    ∀ as, aritiesAK p as = true → aritiesA ss as = true
+  | [], _ => by simp only [aritiesA]
+  | a :: as, h => by
+      change (aritiesK p a && aritiesAK p as) = true at h
+      rw [Bool.and_eq_true] at h
+      rw [aritiesA, aritiesK_of hp a h.1, aritiesAK_of hp as h.2]
+      rfl
 end
 
-/-- `arityOk` on the recursors. -/
-noncomputable def arityOkK (cf : Core.Fn) (ss : List Sig) : Bool := aritiesK ss cf.body
+end ArityOf
 
-theorem arityOkK_eq (cf : Core.Fn) (ss : List Sig) : arityOkK cf ss = arityOk cf ss := aritiesK_eq ss cf.body
+/-- `arityOk`, each call's arity read from the callees' trie. -/
+noncomputable def arityOkK (cf : Core.Fn) (ss : List Sig) : Bool := aritiesK (sigIsT (sigT ss)) cf.body
+
+theorem arityOk_of_K {cf : Core.Fn} {ss : List Sig} (h : arityOkK cf ss = true) : arityOk cf ss = true :=
+  aritiesK_of (fun _ _ _ ↦ sigIs_of_T) cf.body h
 
 /-! ## The entry -/
 
@@ -221,7 +269,7 @@ noncomputable def entryOkT (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V 
       | some (.fpg 0) => true
       | _ => false))
 
-/-- `entryOkT` but the cells' bounds, which `locOk` gives. -/
+/-- `entryOkT` but the cells' bounds, which `CellsOk` gives. -/
 noncomputable def entryOkR (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V → ℕ) : Bool :=
   runAtK cl 2 cf.params &&
     (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with
@@ -377,7 +425,7 @@ theorem emitOkK2_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {co
     have := Nat.blt_eq.mp hn
     unfold indexDepth
     omega
-  refine ⟨?_, by rwa [retOkK_eq] at h2, by rwa [arityOkK_eq] at h3, ?_⟩
+  refine ⟨?_, by rwa [retOkK_eq] at h2, arityOk_of_K h3, ?_⟩
   · simp only [emitOkK, Bool.and_eq_true]
     exact ⟨hn, hw⟩
   · rw [hl] at h4 hl'

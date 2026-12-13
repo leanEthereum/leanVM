@@ -13,6 +13,8 @@ public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Guest.Emit.Cells
+import Mathlib.Util.CompileInductive
 
 /-!
 # Completeness's checks on the kernel's walk
@@ -29,8 +31,8 @@ callees' self cells (a small list by callee), the next frame's cells of a loop's
 
 `emitOkK2C` is a pack's `emitOkK2` (the emitter, the cuts, returns, arities, entry) and the companion's
 verdict, from one run (`walkCutsH`, `walkLH` with the cuts' tests): `emitOkK2C_spec`. `emitOkK2CL` reads the
-cells through the trie the generator writes, checked once against the choices' cells (`locOk`,
-`Emit/LocT.lean`), and gives `emitOkK2C` (`emitOkK2C_of_L`): the trie is not built in the check.
+cells through the lanes the generator writes, checked once against the choices' cells (`CellsOk`, `Emit/Cells.lean`),
+and gives `emitOkK2C` (`emitOkK2C_of_L`): the cells' trie is not built in the check.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -143,14 +145,14 @@ def vsOk (vs : List Core.V) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun v _ r ↦ vOk cl q v && r) vs
 noncomputable def statImm (c : ℕ) (k : Imm) : Bool :=
   inF q c && (match getF q.stat c with
-    | some (.k k0 k1) => immOk X k0 k1 k
+    | some (.k k0 k1 k2) => immOk X k0 k1 k2 k
     | _ => false)
 noncomputable def statFpg (c e : ℕ) : Bool :=
   inF q c && (match getF q.stat c with
     | some (.fpg e') => Nat.beq e e'
     | _ => false)
 noncomputable def plumbOk1 : Plumb → Bool
-  | .const c k0 k1 => statImm X q c (.lit k0 k1)
+  | .const c k0 k1 k2 => statImm X q c (.lit k0 k1 k2)
   | .gp c e => statImm X q c (.gp e)
   | .selfFp a o => statFpg q a o && statFpg q o 0
   | .fa _ _ _ => true
@@ -166,7 +168,7 @@ def atomOk (s : Site) : Core.Atom → Bool
   | .assertNe x i p => vsOk cl q [x, i, p]
   | .rangeCheck x y t1 t2 k => vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2)
   | .assertInK a b => vsOk cl q [a, b]
-  | .keccak ins outs _ _ => vsOk cl q ins && vsOk cl q outs
+  | .keccak ins outs _ => vsOk cl q ins && vsOk cl q outs
   | .frameAddr p _ => vOk cl q p
   | .hint _ => true
   | .touch t p => vOk cl q p && inF q (cl t)
@@ -204,14 +206,6 @@ end Checks
 
 /-! ## The hooks -/
 
-/-- The companion with the fields every statement updates by a computation evaluated: the counts, the selectors
-named and the verdict. A statement sets `pend` to a literal, so it is left as it is. -/
-def forceC (c : CS) : CS :=
-  CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ac pend ↦
-  C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
-  nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
-
 section Hooks
 
 variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
@@ -228,7 +222,7 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
     (fun x i y ↦ (vsOk cl q [x, i, y], addN q nm [x, i, y]))
     (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN q nm [x, y, k]))
     (fun x y ↦ (vsOk cl q [x, y], addN q nm [x, y]))
-    (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
+    (fun ins outs _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
     (fun x run ↦ (vOk cl q x, addN q nm (x :: run)))
     (fun h ↦ (true, addN q nm (hintUses h)))
     (fun t x ↦ (vOk cl q x && inF q (cl t), addN q nm [x]))
@@ -337,7 +331,6 @@ noncomputable def hooks : Hooks CS where
     | b :: bs => ⟨r.cnt, sJ, c0.nm, a.ok && pendOk r.pend && C6.le (spanAdd sA sJ a.cnt) b, bs, Nat.pred r.pend⟩
   matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok, c.ac, r.pend⟩
   nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok, c.ac, 0⟩
-  force := forceC
 
 end Hooks
 
@@ -380,7 +373,8 @@ noncomputable def walkCutsH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → 
   List.rec (motive := fun _ ↦ ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool)
     (fun i cs ok p ↦ ((lNil p.1, H.nil p.1 p.2), ok && (cutsHere i p.1 cs).1 && (cutsHere i p.1 cs).2.isEmpty))
     (fun s _ r i cs ok p ↦ bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦
-      r (Nat.succ i) (cutsHere i p.1 cs).2 ok' (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)))
+      r (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+        (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2)))
 
 /-- `walkCutsH`'s pair is `walkLH`'s. -/
 theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
@@ -389,8 +383,8 @@ theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (
   | [], _, _, _, _ => rfl
   | s :: ss, i, cs, ok, p => by
     show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
-      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
-        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).1 =
+        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))
     simp only [bseqK_eq]
     exact walkCutsH_fst H X cl fs np ss _ _ _ _
 
@@ -401,7 +395,7 @@ theorem walkCutsH_snd {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (
   | [], _, _, _, _ => rfl
   | s :: ss, i, cs, ok, p => by
     show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
-      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).2 =
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).2 =
         (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCuts X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
           (walkS X cl fs np s (chainOk s (forceS p.1)))).2
     simp only [bseqK_eq]
@@ -423,28 +417,28 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
         retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
 
 open CplK in
-/-- `emitOkK2C` on the generator's cell trie `T`. -/
+/-- `emitOkK2C` reading the cells through `cl`, which the test `ck` checks (`CellsOk`): the generator's cells, as a
+trie or as lanes, not built in the check. -/
 noncomputable def emitOkK2CL (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
-    (selfs : List (FnId × List ℕ)) (T : Trie ℕ) : Bool :=
+    (selfs : List (FnId × List ℕ)) (cl : Core.V → ℕ) (ck : Bool) : Bool :=
   B2C.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
-    locOk T A.locs &&
-    (fun cl : Core.V → ℕ ↦
-      (fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
+    ck &&
+    ((fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
           (walkCutsH (hooks X cl cf.params.length (qOf cf A P selfs acs)) X cl A.fs cf.params.length cf.body 0 X.cuts
             true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))) &&
-        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl) (cellOf T)
+        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl)
 
 open CplK in
 theorem emitOkK2C_of_L {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
-    {selfs : List (FnId × List ℕ)} {T : Trie ℕ} (hl : A.locs = C.locs)
-    (h : emitOkK2CL X jt cf A code fresh C ss P acs selfs T = true) :
+    {selfs : List (FnId × List ℕ)} {cl : Core.V → ℕ} {ck : Bool} (hl : A.locs = C.locs)
+    (h : emitOkK2CL X jt cf A code fresh C ss P acs selfs cl ck = true) (hck : ck = true → CellsOk cl A.locs) :
     emitOkK2C X jt cf A code fresh C ss P acs selfs = true := by
   simp only [emitOkK2CL, Bool.and_eq_true] at h
   obtain ⟨⟨⟨hl0, hf⟩, hT⟩, ⟨⟨hw, h3⟩, h4⟩, h5⟩ := h
-  obtain ⟨hn, hc, hcl⟩ := locOk_spec hT
+  obtain ⟨hn, hc, hcl⟩ := hck hT
   rw [hcl] at hw h5
   have hb : Nat.blt A.locs.length 1048576 = true := Nat.blt_eq.mpr (lt_of_lt_of_eq hn rfl)
   rw [hl] at hn hc

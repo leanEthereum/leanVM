@@ -1,6 +1,7 @@
 module
 
-public import LeanVM.Guest.Mode.SoundHint
+public import LeanVM.Guest.Mode.Sem
+public import LeanVM.Guest.Mode.Frame
 
 /-!
 # Residuals

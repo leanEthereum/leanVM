@@ -7,19 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
+import LeanVM.Guest.B1.Place.ArmOkA
+import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmFree0
+import LeanVM.Guest.B1.Place.ArmFree1
+import LeanVM.Guest.B1.Place.ArmFree2
+import LeanVM.Guest.B1.Place.ArmFree3
+import LeanVM.Guest.B1.Place.ArmFree4
+import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Whir.WinEx
 public import LeanVM.Guest.B2C.Table
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Place.ArmExactDef
+public import LeanVM.Guest.B1.Whir.Flat
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The arms, exact at every node
@@ -153,6 +156,7 @@ theorem winHint_exact_of_winEx {σ : Val} {pre : List Stmt} {body : List Stmt} {
   refine winA_of_blockAtoms hfl hW a hpre ?_ rd
   unfold isWinHint at hwin
   split at hwin
+  · rfl
   · rfl
   · exact absurd hwin Bool.false_ne_true
 

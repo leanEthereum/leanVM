@@ -7,16 +7,15 @@
 
 module
 
-public import Security.LeanVmGuest
 public import LeanVM.Guest.Batch.Def
-public import LeanVM.Facts.BytecodeShape
+public import Common.RandomPermutation
 
 /-!
 # The batching on a stream
 
 The random-oracle proof (`Rom.lean`) runs the batching on a proof alone: the count and the
 children read off the stream (`boundedBatchingProgram`), then `batchingAfterChildren`.
-`BatchingStreamSound` is its bound; `Rpm.lean` derives `BatchingSound` from it.
+`BatchingStreamSound` is its bound; `Rpm.lean` derives `BatchingSoundVcv` from it.
 -/
 
 @[expose] public section
@@ -88,21 +87,21 @@ def SomeChildClaimFalseAt (bytecode : List K) (childCountBound : ℕ) (children 
     ¬ ∀ child ∈ children,
       child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
-/-- The stream begins with children `SomeChildClaimFalseAt` holds of. -/
+/-- The proof begins with the cells of children `SomeChildClaimFalseAt` holds of. -/
 def StreamChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : Proof) : Prop :=
   ∃ children : List ChildClaims, children.length < childCountBound ∧
     (∀ child ∈ children, ChildHasBytecodeShape bytecode child) ∧
-    cellsBeforeChallenge children <+: proof.stream ∧
+    (cellsBeforeChallenge children).flatMap E.toBytes <+: proof ∧
     ¬ ∀ child ∈ children,
       child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
 /-- **The batching's query bound** on child counts below `childCountBound`: the seed's two
-queries, then a quarter of the program's cost (the count, the children's cells, the proof of work
-and the challenge, the sumcheck's rounds and the final value). -/
+queries, then a quarter of the program's cost (the count, the children's cells, the challenge,
+the sumcheck's rounds and the final value). -/
 def batchingQueryBound (bytecode : List K) (childCountBound : ℕ) : ℕ :=
   2 + (rateScalars + (childCountBound * (childWordCount (Nat.log2 bytecode.length) +
-    ratePadding (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2
-      bytecode.length + 1)) / 4
+    ratePadding (childWordCount (Nat.log2 bytecode.length))) + 4 + 6 * Nat.log2 bytecode.length +
+      1)) / 4
 
 open OracleComp OracleSpec in
 /-- **The batching on a stream, in the random-permutation model**, for any bytecode and count
@@ -119,9 +118,9 @@ def BatchingStreamSound : Prop :=
            runBatching Common.queryPermutation (boundedBatchingProgram M bytecode) output.2
          return (output, accepted))}[
       outcome.2 = true ∧ StreamChildClaimFalse bytecode M outcome.1.2] ≤
-      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 8 : ℕ) *
-          (2 : ℝ≥0∞)⁻¹ ^ 130 +
-        5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 192 +
+        (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255
 
 end LeanVM.Guest.Batch
 

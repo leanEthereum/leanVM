@@ -10,11 +10,6 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # Frame rules for the end-to-end assembly
@@ -150,19 +145,19 @@ theorem eq_of_after_ret {p : VerifierProgram α} {l l' : List Ev} {a : α}
 /-- **The stack's root with any postcondition**: from no doom, the doom after the root is
 `Post ()`, created by the commitment (the same specification as `commitStackSpec`, with the
 postcondition a parameter). The boundary after the root carries the follower's lead `T`. -/
-noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate : ℕ)
-    (hT : T ≤ εmax) : Spec (commitStack logN logInvRate) (fun _ ↦ False) Post εmax 0 T :=
+noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate lanes : ℕ)
+    (hT : T ≤ εmax) : Spec (commitStack logN logInvRate lanes) (fun _ ↦ False) Post εmax 0 T :=
   Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
     cases config with
     | nil => exact Spec.fail
     | cons level _ =>
-      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
+      exact Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT
 
 /-- The doom of the stack's root, right after it: the postcondition. -/
-theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
+theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate lanes : ℕ} (hT : T ≤ εmax)
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder logN logInvRate = some (level :: rest)) (h₀ : List Ev) (e : Ev) :
-    (commitSpec Post logN logInvRate hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+    (commitSpec Post logN logInvRate lanes hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
   have hs : (liftOption (Whir.ladder logN logInvRate)).retSplit [e] =
       some (level :: rest, [], [e]) := by
     rw [hc]

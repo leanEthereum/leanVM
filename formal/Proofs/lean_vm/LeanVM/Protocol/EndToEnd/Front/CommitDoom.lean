@@ -31,9 +31,10 @@ public input `input`.
   second ends in `CommitDoom`. They compose with `Spec.bind` as the program does:
   `readSizesSpec.bind fun a ↦ (commitStackSpec a).bind fun _ ↦ …`.
 
-Right after the root comes the commitment's OOD sample (`readOod`, `commitOodSpec`): the
-grind, the point `z₀`, the answer `y₀`. Its doom keeps `CommitDoom` and adds that the root's candidates are separated at `z₀` (`OodBind`), so that
-the phases after it face the one candidate `oodCands` leaves.
+Right after the root comes the commitment's OOD sample (`readOod`, `commitOodSpec`): the point
+`z₀`, the answer `y₀`. Its doom keeps the doom before it and adds that the root's candidates, at
+most `L₀` (`firstCands_bound`), are separated at `z₀` (`OodBind`), so that the phases after it
+face the one candidate `oodCands` leaves.
 
 The doom quantifies over the candidates; it says nothing about which candidate the prover had
 in mind. Its negation, at the end of a run, is the knowledge statement: some candidate satisfies
@@ -50,17 +51,11 @@ open LeanVM.Protocol.LeanIsa
 /-- The word of the first commitment of a history. -/
 def firstWord (h : List Ev) : Option Word := (commits h).head?.map (·.2.2)
 
-/-- The commitments of a concatenation. -/
-theorem commits_append_hist (h l : List Ev) : commits (h ++ l) = commits h ++ commits l := by
-  induction h with
-  | nil => rfl
-  | cons e h ih => cases e <;> simp [commits, ih]
-
 /-- The first commitment of a history extended past it is unchanged. -/
 theorem firstWord_append {h : List Ev} {W : Word} (hW : firstWord h = some W) (l : List Ev) :
     firstWord (h ++ l) = some W := by
   unfold firstWord at hW ⊢
-  rw [commits_append_hist]
+  rw [Compile.commits_append]
   rcases hc : commits h with _ | ⟨c, cs⟩
   · simp [hc] at hW
   · simpa [hc] using hW
@@ -108,15 +103,15 @@ theorem firstCands_bound {μ R A L : ℕ}
 
 /-- **The commitment's OOD sample**, from any doom `J` on the commitments: `readOod` at the
 stack's variable count `μ`, with the root's candidates at the threshold `A μ R`, of which there
-are at most `L` (`hL`, the level-0 list bound of the shape). Its group is charged
-`C(L, 2)·μ/|E|`, discounted by the `15`-bit grind (`hε`). -/
+are at most `L` (`hL`, the level-0 list bound of the shape). Its group, `C(L, 2)·μ/|E|`, is the
+lead. -/
 noncomputable def commitOodSpec {εmax T : ENNReal} {μ R L : ℕ} (A : ℕ → ℕ → ℕ) (hμ : μ ≠ 0)
     (hL : ∀ W, (Candidates μ R (A μ R) W).Finite ∧ (Candidates μ R (A μ R) W).ncard ≤ L)
-    (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1)
-    (hε : (2 : ENNReal)⁻¹ ^ Whir.oodGrindingBits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
-    Spec (readOod μ) (fun h ↦ J (commits h)) (OodPost (firstCands μ R (A μ R)) J) εmax 0 T :=
+    (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1) (hT : T ≤ εmax) :
+    Spec (readOod μ) (fun h ↦ J (commits h)) (OodPost (firstCands μ R (A μ R)) J) εmax
+      (oodError L μ) T :=
   oodSpec (firstCands μ R (A μ R)) J hμ (fun cs _ ↦ (firstCands_bound hL cs).1)
-    (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
+    (fun cs _ ↦ (firstCands_bound hL cs).2) he hT
 
 variable {εmax T : ENNReal}
 
@@ -128,14 +123,14 @@ def readSizesSpec (bytecode : List K) (Post : Verifier.Layout × ℕ → List Ev
 /-- **The stack's root**: from no doom to the commitment's doom. The boundary after the root
 carries the follower's lead `T`, so `T ≤ εmax`. -/
 noncomputable def commitStackSpec (prog : LeanIsaProgram) (input : PublicInput)
-    (A : ℕ → ℕ → ℕ) (a : Verifier.Layout × ℕ) (logN logInvRate : ℕ) (hT : T ≤ εmax) :
-    Spec (commitStack logN logInvRate) (fun _ ↦ False)
+    (A : ℕ → ℕ → ℕ) (a : Verifier.Layout × ℕ) (logN logInvRate lanes : ℕ) (hT : T ≤ εmax) :
+    Spec (commitStack logN logInvRate lanes) (fun _ ↦ False)
       (fun _ h ↦ CommitDoom prog input A a h) εmax 0 T :=
   Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
     cases config with
     | nil => exact Spec.fail
     | cons level _ =>
-      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
+      exact Spec.commitP _ _ _ (fun _ _ h _ ↦ h.elim) hT
 
 end
 end LeanVM.Protocol.EndToEnd.Front

@@ -11,6 +11,11 @@ public import LeanVM.Guest.Exec
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.CoreLoc
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Positivity
+import Mathlib.Algebra.GroupWithZero.Idempotent
 
 /-!
 # Soundness of the checker
@@ -107,10 +112,11 @@ theorem limb_ofK0 (a : K) : (ofK a).limb 0 = a := by simp
 theorem char2 (a b : E) : a + (a + b) = b := by
   rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]
 
-theorem eq_imm_of_limbs {x : E} {k0 k1 : ℕ} (h0 : limbNat x 0 = k0) (h1 : limbNat x 1 = k1) :
-    x = OffsetInstruction.immediateWord k0 k1 := by
-  subst h0 h1
-  rw [OffsetInstruction.immediateWord, limbNat, limbNat, K.ofBits_toNat, K.ofBits_toNat, ofLimbs_limb]
+theorem eq_imm_of_limbs {x : E} {k0 k1 k2 : ℕ} (h0 : limbNat x 0 = k0) (h1 : limbNat x 1 = k1)
+    (h2 : limbNat x 2 = k2) : x = OffsetInstruction.immediateWord k0 k1 k2 := by
+  subst h0 h1 h2
+  rw [OffsetInstruction.immediateWord, limbNat, limbNat, limbNat, K.ofBits_toNat, K.ofBits_toNat,
+    K.ofBits_toNat, ofLimbs_limb]
 
 end Basic
 
@@ -120,20 +126,20 @@ section Atoms
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {B : Book}
 
-theorem setImm_sound (hB : BookHolds L fp B) {c l0 l1 : ℕ} (h : setImm B c l0 l1 = true) :
-    L.read (fp * addressOfIndex c) = some (OffsetInstruction.immediateWord l0 l1) := by
+theorem setImm_sound (hB : BookHolds L fp B) {c l0 l1 l2 : ℕ} (h : setImm B c l0 l1 l2 = true) :
+    L.read (fp * addressOfIndex c) = some (OffsetInstruction.immediateWord l0 l1 l2) := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   have hh := hB c a ha
   split at hp
-  · rename_i pc o k0 k1
+  · rename_i pc o k0 k1 k2
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hp
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hp
     exact hh
   · simp at hp
 
 theorem setIs_sound (hB : BookHolds L fp B) {c : ℕ} {x : E} (h : setIs B c x = true) :
     L.read (fp * addressOfIndex c) = some x := by
-  rw [eq_imm_of_limbs rfl rfl (x := x)]
+  rw [eq_imm_of_limbs rfl rfl rfl (x := x)]
   exact setImm_sound hB h
 
 theorem perm3_sound {x y z p q r : ℕ} (h : perm3 x y z p q r = true) {vX vY : E}
@@ -233,11 +239,56 @@ theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true)
     exact ⟨hd, hf⟩
   · simp at hp
 
-theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outOdd : Bool}
-    (h : keccakOk B ins outs inOdd outOdd = true) :
-    ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) inOdd (Core.cells13 (outs.map (wd L fp)))
-        outOdd oc := by
+/-- A placed write's output run is at least two cells long: a placed write is a mode of the
+two-cell write (`KeccakFlagBits.valid`). -/
+theorem keccakOutCount_of_place {f : LeanVM.Semantics.KeccakFlags} {c : Fin 8} (hp : f.place = some c) :
+    2 ≤ Core.keccakOutCount f := by
+  have hv := f.valid
+  simp only [LeanVM.Semantics.KeccakFlagBits.valid, hp, Option.isNone_some, Bool.false_or] at hv
+  simp only [Core.keccakOutCount, LeanVM.Semantics.KeccakFlagBits.written]
+  split_ifs <;> simp_all
+
+/-- **A `KECCAK`'s relation** on the words of its cells, from the instruction's (`Guest.Holds`): its
+seventeen read cells' (`keccakIns` of its offsets) and its output run's (`keccakOuts`, as long as
+its flags say). -/
+theorem keccak_holds {pc m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : LeanVM.Semantics.KeccakFlags}
+    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) :
+    Core.KeccakHolds f ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp))
+      ((keccakOuts out (Core.keccakOutCount f)).map (wd L fp)) := by
+  obtain ⟨cells, hr, input, hin, hw⟩ := h
+  have hc : Core.cellsOf ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp)) = cells := by
+    funext c
+    rw [Core.cellsOf, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
+      List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
+    exact wd_of (hr c)
+  refine ⟨input, hc ▸ hin, ?_⟩
+  have hget : ∀ k < Core.keccakOutCount f,
+      ((keccakOuts out (Core.keccakOutCount f)).map (wd L fp)).getD k 0 = wd L fp (out + k) := by
+    intro k hk
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_eq_getElem (by simp [keccakOuts]; exact hk), Option.map_some, Option.getD_some,
+      List.getElem_eq_getD 0, keccakOuts_getD _ _ hk]
+  unfold KeccakWritesAt at hw
+  unfold Core.KeccakWrites
+  cases hp : f.place with
+  | some c =>
+    rw [hp] at hw
+    obtain ⟨a, ha, b, hb, hab⟩ := hw
+    have h2 := keccakOutCount_of_place hp
+    simp only
+    rw [hget 0 (by omega), hget 1 (by omega), Nat.add_zero, wd_of ha, wd_of hb]
+    exact hab
+  | none =>
+    rw [hp] at hw
+    intro c hc
+    rw [hget c.val (by simpa [Core.keccakOutCount] using hc)]
+    exact wd_of (hw c hc)
+
+theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {f : LeanVM.Semantics.KeccakFlags}
+    (h : keccakOk B ins outs f = true) :
+    ins.length = 17 ∧ outs.length = Core.keccakOutCount f ∧
+      Core.KeccakHolds f (ins.map (wd L fp)) (outs.map (wd L fp)) := by
   unfold keccakOk at h
   split at h
   · exact absurd h Bool.false_ne_true
@@ -245,34 +296,19 @@ theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outO
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
   have hh := hB o x hx
   split at hp
-  · rename_i pc m0 m1 m2 m3 tail b8 cap out iO oO oC
+  · rename_i pc m0 m1 m2 m3 tail b8 cap out x0 x1 fl
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨⟨⟨⟨-, rfl⟩, rfl⟩, hins⟩, hout⟩ := hp
-    obtain ⟨input, output, hin, hout', hk⟩ := hh
-    have hlen : (o :: rest).length = oC.cellCount := by rw [hout, keccakOuts_length]
-    have ei : Core.cells13 (ins.map (wd L fp)) = input := by
-      funext c
-      rw [Core.cells13, hins, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
-        List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
-      exact wd_of (hin c)
-    have eo : ∀ c : Fin 13, c.val < oC.cellCount →
-        Core.cells13 ((o :: rest).map (wd L fp)) c = output c := by
-      intro c hc
-      rw [Core.cells13, hout, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some,
-        Option.getD_some, List.getElem_eq_getD 0, keccakOuts_getD _ _ hc]
-      exact wd_of (hout' c hc)
-    refine ⟨by rw [hins, keccakIns_eq]; rfl, oC, hlen, ?_⟩
-    rw [ei]
-    exact fun c hc ↦ (eo c hc).trans (hk c hc)
-  · exact absurd hp Bool.false_ne_true
+    obtain ⟨⟨⟨-, rfl⟩, hins⟩, hout⟩ := hp
+    refine ⟨by rw [hins, keccakIns_eq]; rfl, by rw [hout, keccakOuts_length], ?_⟩
+    rw [hins, hout]
+    exact keccak_holds (pc := pc) hh
+  · simp at hp
 
 theorem neOk_sound (hB : BookHolds L fp B) {x i p : ℕ} (h : neOk B x i p = true) :
     wd L fp p = wd L fp x * wd L fp i ∧ wd L fp p = 1 := by
   simp only [neOk, Bool.and_eq_true] at h
   refine ⟨mulOk_wd hB h.1, wd_of ?_⟩
-  rw [show (1 : E) = OffsetInstruction.immediateWord 1 0 from (imm_of_ofBits rfl).trans ofK_one
+  rw [show (1 : E) = OffsetInstruction.immediateWord 1 0 0 from (imm_of_ofBits rfl).trans ofK_one
       |>.symm]
   exact setImm_sound hB h.2
 
@@ -431,9 +467,9 @@ theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
   | assertNe x i p => exact neOk_sound hB h
   | rangeCheck x y t1 t2 k => exact rangeOk_sound hB h
   | assertInK a b => exact inKOk_sound hB h
-  | keccak ins outs inOdd outOdd =>
-    obtain ⟨h1, oc, h2, h3⟩ := keccakOk_sound hB h
-    refine ⟨by simpa [cellsOf] using h1, oc, by simpa [cellsOf] using h2, ?_⟩
+  | keccak ins outs flags =>
+    obtain ⟨h1, h2, h3⟩ := keccakOk_sound hB h
+    refine ⟨by simpa [cellsOf] using h1, by simpa [cellsOf] using h2, ?_⟩
     simp only [cellsOf, List.map_map] at h3
     exact h3
   | frameAddr p run => exact addrOk_sound hF hB hψ h
@@ -481,7 +517,7 @@ dispatch's arm (`selTag`, `2^31` and above), `SemRel0` of its tag on the words b
 last is `g^e` of its arm `e`. -/
 def SemRel (t : ℕ) (rd : Core.Reader) (ws : List E) : Prop :=
   if 2 ^ 32 ≤ t then
-    ws.getD (impPos t) 0 = OffsetInstruction.immediateWord (impImm t) 0 → SemRel0 G (impBase t) rd ws
+    ws.getD (impPos t) 0 = OffsetInstruction.immediateWord (impImm t) 0 0 → SemRel0 G (impBase t) rd ws
   else if 2 ^ 31 ≤ t then
     ws.getLast? = some (ofK (addressOfIndex (selArm t))) → SemRel0 G (selBase t) rd ws.dropLast
   else SemRel0 G t rd ws
@@ -947,7 +983,9 @@ theorem envStoresOk_sound (hB : BookHolds L fp B) {q : ℕ} {env : List (ℕ × 
 
 /-- The bits of `1 + g^k`, `1 ≤ k ≤ 63`: `x^k + 1`, `g` being the polynomial `x`. -/
 theorem ofBits_onePlusPow : ∀ k < 63, K.ofBits (2 ^ (k + 1) + 1) = 1 + addressOfIndex (k + 1) := by
-  decide +kernel
+  intro k hk
+  rw [addressOfIndex, Value.g_pow_eq_ofBits (by omega), K.ofBits_two_pow_add (by simp), K.ofBits_one,
+    add_comm]
 
 theorem onePlusPow_spec {k0 k : ℕ} (h : onePlusPow k0 = some k) :
     K.ofBits k0 = 1 + addressOfIndex k := by
@@ -975,10 +1013,10 @@ theorem selConst_sound (hB : BookHolds L fp B) {q k : ℕ} (h : selConst B q = s
   obtain ⟨a, ha, hp⟩ := List.exists_of_findSome?_eq_some h
   have hh := hB q a ha
   split at hp
-  · rename_i pc o k0 k1
+  · rename_i pc o k0 k1 k2
     obtain ⟨ho, hq⟩ := optIf_eq_some hp
     simp only [Bool.and_eq_true, beq_iff_eq] at ho
-    obtain ⟨rfl, rfl⟩ := ho
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ho
     rw [hh, imm_of_ofBits (onePlusPow_spec hq)]
   · simp at hp
 
@@ -1027,9 +1065,9 @@ theorem boolSel_sound (hB : BookHolds L fp B) {c n : ℕ} (h : boolSel B c = som
     obtain ⟨hz, hq⟩ := optIf_eq_some hp
     obtain rfl : z = c := beq_iff_eq.mp hz
     obtain ⟨vX, vY, hx, hy, hc⟩ := hh
-    have hone : OffsetInstruction.immediateWord 1 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
+    have hone : OffsetInstruction.immediateWord 1 0 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
     have key : ∀ {p q : ℕ} {vp vq : E} {k : ℕ}, L.read (fp * addressOfIndex p) = some vp →
-        L.read (fp * addressOfIndex q) = some vq → setImm B p 1 0 = true → boolScaled B q =
+        L.read (fp * addressOfIndex q) = some vq → setImm B p 1 0 0 = true → boolScaled B q =
             some k →
         ∃ e < k + 1, vp + vq = ofK (addressOfIndex e) := by
       intro p q vp vq k hp' hq' h1 hs
@@ -1433,7 +1471,7 @@ theorem semOk_sound {G : Glob} {fp' : K} {sems : List (ℕ × List ℕ)} (hs : S
     · have hq := hs q hq
       have hkq : impPos q.1 < q.2.length := by rw [hq2, List.length_map]; exact hk
       have himm : (q.2.map (wd L fp)).getD (impPos q.1) 0 =
-          OffsetInstruction.immediateWord (impImm q.1) 0 := by
+          OffsetInstruction.immediateWord (impImm q.1) 0 0 := by
         rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hkq), List.getElem_map,
           ← nth_eq hkq]
         exact wd_of (setImm_sound hB hset)
@@ -1521,18 +1559,6 @@ theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → FnId → Sig → Bo
       obtain ⟨pc, j, h3, h4, h5⟩ := tableCallsOk_get h2 e (by simpa using he)
       rw [show i + (e + 1) = i + 1 + e by omega]
       exact ⟨pc, j, h3, h4, h5⟩
-
-theorem armsOk_get {G : Glob} {entry base : ℕ} :
-    ∀ {i : ℕ} {ts : List ℕ}, armsOk G entry base i ts = true →
-      ∀ e (he : e < ts.length), G.jt.get (base + (i + e)) = some (entry + ts[e])
-  | _, [], _, _, he => absurd he (Nat.not_lt_zero _)
-  | i, t :: ts, h, e, he => by
-    simp only [armsOk, Bool.and_eq_true, beq_iff_eq] at h
-    cases e with
-    | zero => simpa using h.1
-    | succ e =>
-      rw [show i + (e + 1) = i + 1 + e by omega]
-      simpa using armsOk_get h.2 e (by simpa using he)
 
 theorem tableBase_sound (hB : BookHolds L fp B) {t c base : ℕ} (h : tableBase B t c = some base) :
     ∃ pv, L.read (fp * addressOfIndex c) = some pv ∧ IsInK pv ∧
@@ -1968,7 +1994,7 @@ theorem cont_locs {n : ℕ} (h : Cont C n) {j : ℕ} (hj : j ≤ n) {m : ℕ}
     rw [nth_of_le (by omega)] at hm
     exact absurd hm (Nat.not_lt_zero _)
   have hc : listElementOrDefault C.cells j [] = C.cells[j] := nth_eq hl
-  rw [cont_lo h j hj]
+  rw [cont_lo h j hj, Cert.locs_eq]
   simp only [hc] at hm ⊢
   exact flatten_getD C.cells j hl m hm
 
@@ -2001,7 +2027,7 @@ theorem atom_congr {a : Core.Atom} (h : ∀ v ∈ atomVals a, σ v = σ' v) :
     refine and_congr_right fun _ ↦ forall_congr' fun k ↦ forall_congr' fun hk ↦ ?_
     rw [h.2 _ (List.getElem_mem hk)]
   | hint => simp [Core.Atom.Holds]
-  | keccak ins outs inOdd outOdd =>
+  | keccak ins outs flags =>
     simp only [atomVals, List.mem_append] at h
     have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
     have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)

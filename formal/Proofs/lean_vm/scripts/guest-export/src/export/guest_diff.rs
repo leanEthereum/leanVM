@@ -7,7 +7,7 @@
 //! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
 //! `<dir>/<case>.txt` ([`run`]).
 //!
-//! The tokens: a field element is its two limbs in hex, a `K` word one hex token, a byte string one hex token, a
+//! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
 
 use super::*;
@@ -16,7 +16,7 @@ use lean_da::BLOB_SYMBOLS;
 use isa::Prover;
 use lean_vm_core::StableProver;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
-use primitives::field::F128;
+use primitives::field::F192;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::rngs::StdRng;
@@ -25,7 +25,7 @@ use std::fmt::Write as _;
 
 thread_local! {
     /// The streams of the last node this thread aggregated, as the `FORGE` hook saw them.
-    static INSTALLED: std::cell::RefCell<Vec<(String, Vec<Vec<F128>>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static INSTALLED: std::cell::RefCell<Vec<(String, Vec<Vec<F192>>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Have the next node this thread aggregates record its streams in `INSTALLED`, unchanged.
@@ -48,11 +48,11 @@ impl Out {
         write!(self.0, "{n} ").unwrap();
     }
 
-    fn e(&mut self, x: F128) {
-        write!(self.0, "{:x} {:x} ", x.c0, x.c1).unwrap();
+    fn e(&mut self, x: F192) {
+        write!(self.0, "{:x} {:x} {:x} ", x.c0, x.c1, x.c2).unwrap();
     }
 
-    fn es(&mut self, xs: &[F128]) {
+    fn es(&mut self, xs: &[F192]) {
         self.n(xs.len());
         for &x in xs {
             self.e(x);
@@ -98,21 +98,19 @@ impl Out {
         self.deferred(defer);
     }
 
-    /// The leaf index, then each layer, bottom first, its randomizer, chain values and path: read off the
-    /// signature's bytes (`to_bytes`, in that order), the crate keeping its fields private.
+    /// The leaf index, the randomizer, the chain values and the path: read off the signature's bytes
+    /// (`to_bytes`, in that order), the crate keeping its fields private.
     fn xmss_signature(&mut self, sig: &LeanXmssSignature) {
-        use lean_xmss::LeafIndex;
-        use lean_xmss::internals::{LAYER_HEIGHT, N, RANDOMIZER_LEN, V};
+        use lean_xmss::internals::{N, RANDOMIZER_LEN, V};
+        use lean_xmss::{LOG_LIFETIME, LeafIndex};
         const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
         let bytes = sig.to_bytes();
         let mut at = Cursor(&bytes[..]);
         self.n(sig.leaf_index() as usize);
         at.take(LEAF_INDEX_SIZE);
-        for _ in 0..2 {
-            self.bytes(at.take(RANDOMIZER_LEN));
-            self.digests(at.take(V * N).as_chunks::<N>().0);
-            self.digests(at.take(LAYER_HEIGHT * N).as_chunks::<N>().0);
-        }
+        self.bytes(at.take(RANDOMIZER_LEN));
+        self.digests(at.take(V * N).as_chunks::<N>().0);
+        self.digests(at.take(LOG_LIFETIME * N).as_chunks::<N>().0);
         assert!(at.0.is_empty(), "a leanXMSS signature is read whole");
     }
 
@@ -178,46 +176,30 @@ fn export(
     let iv = fiat_shamir_iv_scalars();
     out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
-    out.n(node.proof.stream[0].c0 as usize);
+    out.n(u64::from_le_bytes(node.proof[..8].try_into().unwrap()) as usize);
     out.tag("public_input");
-    let defer = DeferredBytecodeClaim::recompute(node.bytecode_point.clone());
-    out.es(&statement_digest(&claims, &defer));
+    out.es(&statement_digest(&claims, &node.defer));
     out.tag("statement");
-    out.statement(&claims, &defer);
+    out.statement(&claims, &node.defer);
 
     out.tag("children");
     out.n(children.len());
     let bytecode = unified_guest().bytecode();
     for (child_claims, child) in &children {
         out.tag("child");
-        let defer = DeferredBytecodeClaim::recompute(child.bytecode_point.clone());
-        out.statement(child_claims, &defer);
-        let pi = statement_digest(child_claims, &defer);
-        let scalar = child.proof.clone();
+        out.statement(child_claims, &child.defer);
+        let pi = statement_digest(child_claims, &child.defer);
         let summary =
-            verifier::replay_unchecked(bytecode, &public_input_bytes(&pi), &scalar).expect("the child replays");
+            verifier::replay_unchecked(bytecode, &public_input_bytes(&pi), &child.proof).expect("the child replays");
         // The fresh claim's value, which the caller evaluates (`aggregate` off its batch's sums).
         let fresh_value = from_scalar(unified_guest().bytecode().evaluate(&summary.bytecode_point).unwrap());
-        gen_verify(kbc(), &child.proof, &summary).expect("the child fits");
+        gen_verify(kbc(), &summary).expect("the child fits");
         out.tag("fresh");
-        let point: Vec<F128> = summary.bytecode_point.iter().copied().map(from_scalar).collect();
+        let point: Vec<F192> = summary.bytecode_point.iter().copied().map(from_scalar).collect();
         out.es(&point);
         out.e(fresh_value);
         out.tag("proof");
-        out.es(&child.proof.stream.iter().copied().map(from_scalar).collect::<Vec<_>>());
-        // Every phase's paths (`Proof::merkle_openings`), each its leaf index, leaf and siblings.
-        out.n(scalar.merkle_openings.len());
-        for phase in &scalar.merkle_openings {
-            out.n(phase.len());
-            for path in phase {
-                out.n(path.leaf_index as usize);
-                out.n(path.leaf.len());
-                for w in &path.leaf {
-                    write!(out.0, "{:x} ", w.0).unwrap();
-                }
-                out.digests(&path.siblings);
-            }
-        }
+        out.bytes(&child.proof);
     }
 
     // The raw signatures with their claims, as `aggregate` uses them: sorted on the claim,
@@ -254,7 +236,7 @@ fn export(
             for row in (0..matrix.n_blobs()).filter_map(|i| matrix.row(i)) {
                 out.n(row.len());
                 for &w in row {
-                    out.e(F128::from(w));
+                    out.e(F192::new(w as u64, (w >> 64) as u64, 0));
                 }
             }
         }
@@ -263,7 +245,7 @@ fn export(
     out.tag("batch");
     let rounds = |name: &str| stream(name).map_or(vec![], |e| e[0].clone());
     out.es(&rounds("bc_sumcheck_msgs"));
-    out.es(&stream("bc_star_hint").map_or(vec![F128::ZERO], |e| e[0].clone()));
+    out.es(&stream("bc_star_hint").map_or(vec![F192::ZERO], |e| e[0].clone()));
 
     out.tag("streams");
     out.n(streams.len());
@@ -281,7 +263,7 @@ fn export(
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
-        let public_input = statement_digest(&claims, &defer);
+        let public_input = statement_digest(&claims, &node.defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
     }
     (claims, node)
@@ -290,7 +272,7 @@ fn export(
 /// The node's run as `scripts/export-prover-traces-rust.sh` writes a case, for `lake exe leanvm-execute`:
 /// the guest's bytecode, the public input, the advice (the installed streams) and the Rust interpreter's
 /// execution.
-fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)], public_input: [F128; 2]) {
+fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F192>>)], public_input: [F192; 2]) {
     let program = unified_guest();
     let exec = lean_vm_core::cpu::execute(program, streams, public_input).expect("the node executes");
     std::fs::create_dir_all(dir).unwrap();
@@ -303,7 +285,7 @@ fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)],
     std::fs::write(dir.join("advice.txt"), program.export_hints(&scalar_streams)).unwrap();
     let memory: Vec<u8> = (0..exec.mem.len())
         .map(|i| exec.mem.word(i))
-        .flat_map(|w| [w.c0, w.c1])
+        .flat_map(|w| [w.c0, w.c1, w.c2])
         .flat_map(u64::to_le_bytes)
         .collect();
     std::fs::write(dir.join("memory.bin"), memory).unwrap();

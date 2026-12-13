@@ -2,6 +2,9 @@ module
 
 public import LeanVM.Ram.Decoder.CompiledEntry
 public import LeanVM.Ram.Size
+import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreCall
+import LeanVM.Ram.End.ExtractorProgram
 
 /-!
 # The decoder's program
@@ -46,23 +49,8 @@ theorem decoderBodies_incr : incrFromB 0 decoderBodies = true := by
 
 theorem decoderBodies_ne : decoderBodies ≠ [] := List.cons_ne_nil _ _
 
-/-- Indices increasing from `k` are at least `k` and distinct. -/
-private theorem incrFrom_nodup : ∀ {k : ℕ} {l : List (ℕ × Term)}, IncrFrom k l →
-    (∀ p ∈ l, k ≤ p.1) ∧ (l.map (·.1)).Nodup
-  | _, [], _ => by simp
-  | _, (i, _) :: _, ⟨hk, hl⟩ => by
-    obtain ⟨h1, h2⟩ := incrFrom_nodup hl
-    refine ⟨fun p hp ↦ ?_, List.nodup_cons.2 ⟨fun h ↦ ?_, h2⟩⟩
-    · rcases List.mem_cons.1 hp with rfl | hp
-      · exact hk
-      · exact Nat.le_of_succ_le (Nat.le_trans (Nat.succ_le_succ hk) (h1 p hp))
-    · simp only [List.mem_map] at h
-      obtain ⟨p, hp, e⟩ := h
-      have := h1 p hp
-      omega
-
 theorem decoderProgram_includes_all : Includes decoderProgram decoderBodies :=
-  includes_ofList _ (incrFrom_nodup (IncrFrom.of_incrFromB decoderBodies_incr)).2
+  includes_ofList _ (IncrFrom.nodup (IncrFrom.of_incrFromB decoderBodies_incr)).2
 
 /-- The program holds the entry's dependencies. -/
 theorem decoderProgram_includes : Includes decoderProgram decoderFlatDC.costDeps :=

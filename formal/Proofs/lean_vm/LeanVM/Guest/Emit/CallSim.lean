@@ -7,9 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Local.Base
-public import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Local.Base
+import LeanVM.Guest.Emit.SelOk
+public import LeanVM.Guest.Emit.RunSim
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.GroupWithZero.Idempotent
+import Mathlib.Algebra.CharP.Two
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Calls, loop tails and returns
@@ -615,10 +620,6 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
 theorem addr_shift (fp : K) (a b : ℕ) : fp * addressOfIndex (a + b) = fp * addressOfIndex a * addressOfIndex b := by
   rw [mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
-theorem isInK_ofK (a : K) : IsInK (ofK a) := by
-  show (ofK a).limb 1 = 0
-  simp
-
 /-- **A tail call's jump**: the frame `fp[nfp] = w` holding this frame's return registers, the
 `JUMP` on `oc` to the entry `en` of a callee at `e`: on a zero condition the run is at the state
 after; otherwise the callee, entered at `w`'s frame with its precondition, returns to this
@@ -826,7 +827,7 @@ theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : FnId} {mid : List Plumb}
   have hregs := retRegs_copied (copy_cell hW (h0 : Guest.Holds E.L _ E.fp (.deref nfp 0 0 .cell)))
     (copy_cell hW (h1 : Guest.Holds E.L _ E.fp (.deref nfp 1 1 .cell)))
   have hframe : CallFrame E nfp args true (E.fp * addressOfIndex fs) := by
-    refine ⟨⟨_, hW, isInK_ofK _, limb_ofK0 _, fun _ ↦ ?_⟩, fun i hi ↦ ?_⟩
+    refine ⟨⟨_, hW, Value.ofK_isInK _, limb_ofK0 _, fun _ ↦ ?_⟩, fun i hi ↦ ?_⟩
     · rcases hself with h | ⟨pc, hh⟩
       · rw [← addr_shift, ← h]; exact hW
       · obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell hh
@@ -1015,10 +1016,10 @@ theorem ScopeHolds.onePowOf {sc : Scope} (h : ScopeHolds E sc) {q k : ℕ} (hq :
     wd E.L E.fp q = ofK (1 + addressOfIndex k) := by
   unfold Emit.onePowOf at hq
   split at hq
-  · rename_i o k0 k1 ho
+  · rename_i o k0 k1 k2 ho
     simp only [Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq] at hq
     split_ifs at hq with hb
-    obtain ⟨rfl, rfl⟩ := hb
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hb
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ ho
     rw [wd_of hr, show w = _ from hw, imm_of_ofBits (onePlusPow_spec hq)]
   · cases hq
@@ -1242,7 +1243,7 @@ theorem ScopeHolds.sel (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) (hpre :
   · obtain ⟨pc, hh⟩ := h.avail c _ hc
     exact wd_mul (pc := pc) hh
   · obtain ⟨pc, w, hw, hi⟩ := h.avail c _ hc
-    refine ⟨fun e he ↦ ?_, fun k0 k1 hk ↦ ?_⟩
+    refine ⟨fun e he ↦ ?_, fun k0 k1 k2 hk ↦ ?_⟩
     · subst he; rw [wd_of hw]; exact hi
     · subst hk; rw [wd_of hw]; exact hi
 
@@ -1355,7 +1356,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
   obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc hxj0 (f'.limb 0) k1 (by have := hS6.le; omega) hframe hs
   rw [hret] at hr
   obtain rfl := Option.some.inj hr
-  have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', isInK_ofK _, hdK, hfK⟩
+  have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', Value.ofK_isInK _, hdK, hfK⟩
   have h7 := need_true hA (hd8 ▸ g8)
   have hd7pc : d7.pc = tJ := Nat.eq_of_beq_eq_true h7
   have hS7 : Sim E d7 k2' := hd7 ▸ hS6.put_at hc6 hj' (by have := hS6.le; omega) (by

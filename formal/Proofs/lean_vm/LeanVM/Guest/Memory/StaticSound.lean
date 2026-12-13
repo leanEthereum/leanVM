@@ -10,9 +10,15 @@ module
 
 public import LeanVM.Guest.Memory.Static
 public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.Restrict
+import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 
 /-!
 # Soundness of the static checker
@@ -60,7 +66,7 @@ theorem Aff.eval_le_of_leB {a b : Aff} (h : a.leB b = true) (args : List E) : a.
 theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addressOfIndex e) ∧ e < 2 ^
     20 := by
   simp only [constOk, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨he, h1⟩, h0⟩ := h
+  obtain ⟨⟨⟨he, h1⟩, h2⟩, h0⟩ := h
   have h0' : w.limb 0 = addressOfIndex e := by
     split at h0
     · rename_i h64
@@ -73,6 +79,7 @@ theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addre
   fin_cases i
   · simpa using h0'
   · simpa using h1
+  · simpa using h2
 
 /-- Known constants hold: `σ v = g^e` below the order of `g`. -/
 def EnvOk (σ : Val) (ρ : Env) : Prop := ∀ q ∈ ρ, σ q.1 = ofK (addressOfIndex q.2) ∧ q.2 < 2 ^ 64 - 1
@@ -1467,9 +1474,6 @@ section Main
 
 variable {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {rd : Reader}
 
-theorem fn_name_of_find {f : FnId} {fn : Fn} (h : P.find? f = some fn) : fn.id = f := by
-  simpa using List.find?_some h
-
 theorem countKids_le : ∀ {ks : List Tree} {k : Tree}, k ∈ ks → k.count ≤ Tree.countKids ks
   | [], _, h => (List.not_mem_nil h).elim
   | k' :: ks, k, h => by
@@ -1499,7 +1503,7 @@ theorem chk_sound {X : FnId → Prop} (hchk : CheckedExcept P α cert ω X)
       have hcost : (Tree.node f σ bufs kids).cost P α ω = ω f + aw α σ es + Tree.costKids P α ω kids := by
         rw [Tree.cost]
         simp only [Tree.events, Tree.name, Tree.val, hf, hw, aw]
-      have hname := fn_name_of_find hf
+      have hname := Program.id_of_find? hf
       obtain ⟨look, wl, hlook, hwl, hc'⟩ := hchk fn (List.mem_of_find?_eq_some hf) (by rw [hname]; exact hXf)
       have hIH : ∀ k ∈ kids, ∀ args' rets', k.Valid P rd args' rets' → k.BufsOk P →
           Bound P α cert ω k args' :=

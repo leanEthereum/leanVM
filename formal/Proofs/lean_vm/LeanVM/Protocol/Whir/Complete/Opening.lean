@@ -8,7 +8,6 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Spec.Prover.Whir
@@ -21,19 +20,18 @@ The verifier is `LeanVM.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
 (`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
 The honest prover is the statement's (`LeanVM.Prover.levelsA`, `Spec/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
-(`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next
+(`stackTable`, `basisTable`): the fold rounds on novel-basis coefficient tables, the next
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
 
 * `honestOpening μ R q claims`: the batching challenge, then those levels.
-* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads.
+* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads, its
+  leaves carried from the first lane that holds a nonzero cell on.
 * `OpeningComplete`: **perfect completeness of the stacked opening as a simulation**: for an
   admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
   multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
   `[stackCommit μ R q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. Its proof is the affine fold's honest identities (the
-  table's `u₁ = ⟨W₁, G⟩` in characteristic two, the folded claim by linearity, the fold of an
-  opened row being the folded lane at its point by Annex D's `lem:mulx`) and the tail sumcheck's.
-  The consequences below take it as a hypothesis.
+  final level, and the terminal check. Its proof is `openingComplete` (`OpeningProof.lean`); the
+  consequences below take it as a hypothesis.
 * `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
   interactive run it gives against every challenge function.
 -/
@@ -49,11 +47,6 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 
 /-! ## The ladder -/
 
-private theorem admissible_bounded {μ R : ℕ} (h : Whir.Admissible μ R) :
-    μ < Whir.maxLogStack + 1 ∧ R < 5 := by
-  obtain ⟨_, h2, _, h4⟩ := h
-  exact ⟨Nat.lt_succ_of_le h2, Nat.lt_succ_of_le h4⟩
-
 /-- Every admissible ladder starts with the lane fold at the announced rate, and its folds fit
 in the stack. -/
 theorem ladder_head_sum {μ R : ℕ} (h : Whir.Admissible μ R) :
@@ -64,7 +57,7 @@ theorem ladder_head_sum {μ R : ℕ} (h : Whir.Admissible μ R) :
       ∀ levels, Whir.ladder μ r = some levels →
         levels.head?.map (fun l ↦ (l.fold, l.logInvRate)) = some (laneBits, r) ∧
           (levels.map (·.fold)).sum ≤ μ := by decide +kernel
-  obtain ⟨h1, h2⟩ := admissible_bounded h
+  obtain ⟨h1, h2⟩ := Parameters.Whir.admissible_bounded h
   exact key μ h1 R h2 h
 
 /-- The ladder of an admissible pair, with its first level made explicit. -/
@@ -155,29 +148,31 @@ theorem multilinearEval_basisTable {μ : ℕ} (hμ : laneBits ≤ μ) (scales : 
 /-! ## The opening -/
 
 /-- **The honest prover of the stacked opening** (`verify_stacked_opening`, then `verify_whir`):
-receive the batching challenge, then run the statement's levels from the stack table and the
-basis table. -/
+receive the batching challenge, then run the statement's levels from the basis table and the
+stack table. -/
 def honestOpening (μ R : ℕ) (q : Column μ) (claims : List StackClaim) : Script Unit := do
   let c ← Script.sampleE
   let scales := powers c claims.length
   match Whir.ladder μ R with
   | none => return ()
-  | some config => levelsA μ config (stackTable μ q).toArray (basisTable μ scales claims).toArray
+  | some config => levelsA μ config (basisTable μ scales claims).toArray (stackTable μ q).toArray
 
 /-- The commitment the opening opens at level `0`: the stack's word, `2^(μ−6+R)` leaves of `64`
 words. -/
 def stackCommit (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
   (μ - laneBits + R, 2 ^ laneBits, stackWord μ R q)
 
-/-- **The honest commitment follows `commitStack`.** -/
-theorem follows_commitStack {μ R : ℕ} (hadm : Whir.Admissible μ R) (q : Column μ)
-    (cs : Commits) :
+/-- **The honest commitment follows `commitStack`**, where the stack's cells from lane `lanes`
+on are zero. -/
+theorem follows_commitStack {μ R lanes : ℕ} (hadm : Whir.Admissible μ R) (q : Column μ)
+    (hlanes : lanes ≤ 2 ^ laneBits)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (cs : Commits) :
     Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit μ R q]) (Script.commitS (stackWord μ R q))
-      (commitStack μ R) cs := by
+      (commitStack μ R lanes) cs := by
   obtain ⟨q₀, rest, hc, _⟩ := exists_ladder hadm
   simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
-      VerifierProgram.ret_bind, levelShape]
-  exact Follows.commitS_commitP (wellShaped_stackWord μ R q) cs
+      VerifierProgram.ret_bind, levelHeight]
+  exact Follows.commitS_commitP ⟨hlanes, wellShaped_stackWord μ R q, take_stackWord q hq⟩ cs
 
 /-- **Perfect completeness of the stacked opening, as a simulation**: see the module docstring. -/
 def OpeningComplete : Prop :=
@@ -198,7 +193,7 @@ theorem follows_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ} (hadm :
 /-- **Perfect completeness of the stacked opening**, from `OpeningComplete`: from any history
 whose only commitment is the stack's honest word, every strategy that sends what the honest
 prover sends after that history makes the interactive run of `verifyStackedOpening` return `()`
-against every challenge function, and commits well-shaped words. -/
+against every challenge function, its run shaped. -/
 theorem runFrom_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ}
     (hadm : Whir.Admissible μ R) (q : Column μ) (claims : List StackClaim)
     (hlen : claims.length ≤ maxStackedClaims) (hholds : ∀ c ∈ claims, StackClaim.Holds μ c q)

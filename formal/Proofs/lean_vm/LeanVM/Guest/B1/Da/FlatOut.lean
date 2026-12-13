@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Terminal.KidsDepBT
 
 /-!
 # Dependent callees, returned buffers
@@ -19,7 +21,7 @@ import LeanVM.Guest.StmtsAppend
 `zs` and the buffers of three of its callees (the top leaves in `da_expand`'s frame, the cell
 factors, the column offsets), which `da_verify`'s column loop reads.
 
-* `kidsFromInT_of_depBPo`: the callees of `KidsDepBP` placed (as `kidsFromInT_of_depBPR`), their layout a permutation of the
+* `kidsFromInT_of_depBPo`: the callees of `KidsDepBP` placed (`kidsFromInT_of_depBPR`), their layout a permutation of the
   buffers they return (`outsL`) and the rest.
 * `completeAt_flatDepOut`: a flat function whose dependent callees are within their bounds by
   trees of their predicates (`KidsDepBP`) is complete within `fs f + sizes.sum + Bs.sum`, by a
@@ -30,7 +32,7 @@ the same returning words only (`Returns R`), the buffers its own layout.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -60,11 +62,11 @@ theorem outRegion_of_outsL : ∀ {ks : List Kid} {outs : List (List E × Layout)
   | _ :: _, [], _, ⟨q, hq, _⟩ => by simp [outsL] at hq
 
 /-- **`KidsDepBP`'s callees placed, their layout a permutation of their returned buffers and
-the rest.** -/
-theorem kidsFromInT_of_depBPo (κ : ℕ) : ∀ (ks : List KidD) (names : List FnId) (Bs : List ℕ)
-    (Ps : List (Tree → Prop))
-    (prev : List (List E × Layout)), List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) ks names →
-    KidsDepBP fs cert κ ks Bs Ps → ∀ b : ℕ,
+the rest** (`kidsFromInT_of_depBPR` with predicates constant in the memory). -/
+theorem kidsFromInT_of_depBPo (κ : ℕ) (ks : List KidD) (names : List FnId) (Bs : List ℕ)
+    (Ps : List (Tree → Prop)) (prev : List (List E × Layout))
+    (hn : List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) ks names) (hok : KidsDepBP fs cert κ ks Bs Ps)
+    (b : ℕ) :
     ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), N ≤ Bs.sum ∧
       outs.length = ks.length ∧
       OutsOk (kidsAt ks prev outs) outs ∧ Within L b N ∧ DisjL L ∧
@@ -74,81 +76,12 @@ theorem kidsFromInT_of_depBPo (κ : ℕ) : ∀ (ks : List KidD) (names : List Fn
         CallsMatch σ cs (kidsAt ks prev outs) outs → LowDef κ rd → MemL rd L →
         MemL rd (Kid.lins (kidsAt ks prev outs)) → RegionsOk R Dacc (kidsAt ks prev outs) outs →
         KidsFromInT coreProgram fs cert rd σ R Dacc cs (namedP fs names Bs Ps)
-          b N (fun i => Dacc i ∨ outRegion (kidsAt ks prev outs) outs i)
-  | [], [], [], [], _, _, _, b => ⟨0, [], [], le_rfl, rfl, trivial, fun _ h => by simp at h, disj_nil,
-      trivial, ⟨[], by simp [kidsAt, outsL]⟩, fun rd σ cs R Dacc hc _ _ _ _ => by
-      match cs, hc with
-      | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
-  | [], [], _ :: _, _, _, _, h, _ => by simp [KidsDepBP] at h
-  | [], [], [], _ :: _, _, _, h, _ => by simp [KidsDepBP] at h
-  | _ :: _, _ :: _, [], _, _, _, h, _ => by simp [KidsDepBP] at h
-  | _ :: _, _ :: _, _ :: _, [], _, _, h, _ => by simp [KidsDepBP] at h
-  | [], _ :: _, _, _, _, hn, _, _ => by simp at hn
-  | _ :: _, [], _, _, _, hn, _, _ => by simp at hn
-  | kf :: ks, nm :: names, bk :: Bs, P :: Ps, prev, hn, ⟨hok, hoks⟩, b => by
-    obtain ⟨hnm, hns⟩ := List.forall₂_cons.mp hn
-    by_cases ht : (kf prev).taken = true
-    · obtain ⟨n, Lown, rets, Lout, hnb, hout, hw, hd, hrel⟩ := (hok prev).1 ht b
-      obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, ⟨Lw, hP⟩, hK⟩ :=
-        kidsFromInT_of_depBPo κ ks names Bs Ps (prev ++ [(rets, Lout)]) hns hoks (b + n)
-      refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, by simp only [List.sum_cons]; omega,
-        by simp [hlen], ⟨fun _ => hout, ho⟩, ?_, disj_append hd hD hw hW le_rfl,
-        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ⟨Lw ++ Lown, ?_⟩, ?_⟩
-      · rw [within_append]
-        exact ⟨hw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
-      · simp only [kidsAt, outsL, ht, ↓reduceIte, List.append_assoc]
-        refine List.Perm.append_left Lout ?_
-        refine ((hP.append_left Lown).trans List.perm_append_comm).trans ?_
-        simp only [List.append_assoc]
-        exact List.Perm.refl _
-      · intro rd σ cs R Dacc hc hlow hL hLin hRg
-        match cs, hc with
-        | c :: cs, ⟨hf, hct, hcar, hc⟩ =>
-          obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
-          simp only [kidsAt, Kid.lins, List.flatMap_cons] at hLin
-          obtain ⟨hLk, hLs⟩ := Main.memL_append.mp hLin
-          obtain ⟨hR1, hR2⟩ := hRg
-          obtain ⟨ha, hr⟩ := hcar ht
-          refine ⟨n, N, RegionL (kf prev).Lin, RegionL Lout, rfl, hR1 ht, ?_, ?_⟩
-          · rw [hct]
-            simp only [ht, ↓reduceIte]
-            rw [hf, ha, hr]
-            have h := relAtInT_named (B := bk) (hrel rd hlow (Main.memL_append.mpr ⟨hL1, hLk⟩)) hnb
-            rw [hnm prev] at h ⊢
-            exact h
-          · refine kidsFromInT_dend cs _ _ _ _ ?_ (hK rd σ cs R _ hc hlow hL2 hLs ?_)
-            · intro i hi
-              rcases hi with hi | ⟨_, hi⟩ | hi
-              · exact Or.inl (Or.inl hi)
-              · exact Or.inl (Or.inr ⟨by rw [hct]; exact ht, hi⟩)
-              · exact Or.inr hi
-            · simpa [hct] using hR2
-    · have ht' : (kf prev).taken = false := by simpa using ht
-      have hfb := (hok prev).2 ht'
-      obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, ⟨Lw, hP⟩, hK⟩ :=
-        kidsFromInT_of_depBPo κ ks names Bs Ps (prev ++ [([], [])]) hns hoks (b + fs (tailKey (kf prev).f))
-      refine ⟨fs (tailKey (kf prev).f) + N, L, ([], []) :: outs, by simp only [List.sum_cons]; omega,
-        by simp [hlen], ⟨fun h => absurd h ht, ho⟩,
-        hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩, ⟨Lw, ?_⟩, ?_⟩
-      · simpa [kidsAt, outsL, ht'] using hP
-      intro rd σ cs R Dacc hc hlow hL hLin hRg
-      match cs, hc with
-      | c :: cs, ⟨hf, hct, _, hc⟩ =>
-        simp only [kidsAt, Kid.lins, List.flatMap_cons] at hLin
-        refine ⟨fs (tailKey (kf prev).f), N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
-        · rw [hct, ht']
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          rw [hf]
-        · refine kidsFromInT_dend cs _ _ _ _ ?_
-            (hK rd σ cs R _ hc hlow hL (Main.memL_append.mp hLin).2 ?_)
-          · intro i hi
-            rcases hi with hi | ⟨h, _⟩ | hi
-            · exact Or.inl (Or.inl hi)
-            · exact absurd h ht
-            · exact Or.inr hi
-          · have := hRg.2
-            simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
-            exact this
+          b N (fun i => Dacc i ∨ outRegion (kidsAt ks prev outs) outs i) := by
+  obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hP, hK⟩ :=
+    kidsFromInT_of_depBPR κ ks names Bs _ prev hn hok.toR b
+  refine ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, hP, fun rd σ cs R Dacc hc hlow hL hLin hRg ↦ ?_⟩
+  have h := hK rd σ cs R Dacc hc hlow hL hLin hRg
+  rwa [List.map_map, Function.comp_def, List.map_id'] at h
 
 /-- **A flat function with dependent callees, returning its own and its callees' buffers, is
 complete within `fs f + sizes.sum + Bs.sum`** by a node of honest shape: its walk's calls, its

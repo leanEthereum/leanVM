@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.Whir.Run
-public import Security.LeanVmGuestCompleteness
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # Runs, backwards
@@ -18,17 +18,18 @@ public import Security.LeanVmGuestCompleteness
 equation lemmas read backwards here; it is `runT` (`runTc_runT`), and it splits at a `bind`
 (`runTc_bind`).
 
-The primitives read backwards (`runTc_read`, `runTc_sample_none`, `runTc_sample_some`,
+The primitives read backwards (`runTc_read`, `runTc_sample_none`,
 `runTc_grind`, `runTc_commit`, `runTc_query`, `runTc_require`), and the loops of reads and samples
 (`runTc_readScalars`, `runTc_sampleChallenges`). `runT_of_runsWith`: a forward run (`RunsWith`) is
-the carried run on any rest, so a forward lemma fixes what an accepting run returns.
+the carried run on any rest, to a sponge `Sim` to the forward run's, so a forward lemma fixes what
+an accepting run returns (`runTc_det`); `RunsWith.sim`: a forward run from any `Sim` sponge.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
 
@@ -44,23 +45,25 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | none => runTc (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (Keccak.lane (s.sponge.nonceState n) 3) then
         runTc k { s with
-          sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
+          sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
           stream := xs }
       else none
     | _, _ => none
-  | .commit height width k, s => match s.stream, s.ground with
+  | .commit height width rr k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
-      runTc k { s with
-        sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
-        stream := xs
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)] }
+      if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then
+        runTc k { s with
+          sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
+          stream := xs
+          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      else none
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width), phase :: rest =>
-      match Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+    | some (root, height, width, row), phase :: rest =>
+      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
       | some rows => runTc (k rows) { s with openings := rest }
       | none => none
     | _, _ => none
@@ -93,29 +96,33 @@ theorem runTc_eq_runT (p : VerifierProgram α) : ∀ st, runTc p st = runT p st 
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       simp only [runTc, runT]
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 3) = true
       · simp only [hp, ↓reduceIte]; exact ih _
       · simp only [hp, Bool.false_eq_true, ↓reduceIte]
-  | commit hh ww k ih =>
+  | commit hh ww rr k ih =>
     intro st
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
     | _ :: _ :: _, some _ => rfl
-    | x0 :: x1 :: xs, none => exact ih _
+    | x0 :: x1 :: xs, none =>
+      simp only [runTc, runT]
+      split_ifs
+      · exact ih _
+      · rfl
   | query i ps k ih =>
     intro st
     obtain ⟨s, g, stream, os, R⟩ := st
     cases hR : R[i]? with
     | none => simp [runTc, runT, hR]
     | some v =>
-      obtain ⟨root, height, width⟩ := v
+      obtain ⟨root, height, width, row⟩ := v
       cases os with
       | nil => simp [runTc, runT, hR]
       | cons phase rest =>
         simp only [runTc, runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
             phase) with
         | none => simp only
         | some rows => simp only; exact ih rows _
@@ -147,31 +154,35 @@ theorem runTc_runT (p : VerifierProgram α) : ∀ st r, runTc p st = some r → 
     | n :: xs, none, h =>
       simp only [runTc] at h
       simp only [runT]
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 3) = true
       · simp only [hp, ↓reduceIte] at h ⊢
         exact ih _ r h
       · simp [hp] at h
-  | commit hh ww k ih =>
+  | commit hh ww rr k ih =>
     intro st r h
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g, h with
     | [], _, h => simp [runTc] at h
     | [_], _, h => simp [runTc] at h
     | _ :: _ :: _, some _, h => simp [runTc] at h
-    | x0 :: x1 :: xs, none, h => exact ih _ r h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runTc] at h
+      split_ifs at h with ht
+      simp only [runT, ht, and_self, ↓reduceIte]
+      exact ih _ r h
   | query i ps k ih =>
     intro st r h
     obtain ⟨s, g, stream, os, R⟩ := st
     cases hR : R[i]? with
     | none => simp [runTc, hR] at h
     | some v =>
-      obtain ⟨root, height, width⟩ := v
+      obtain ⟨root, height, width, row⟩ := v
       cases os with
       | nil => simp [runTc, hR] at h
       | cons phase rest =>
         simp only [runTc, hR] at h
         simp only [runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -202,27 +213,31 @@ theorem runTc_bind (p : VerifierProgram α) (f : α → VerifierProgram β) (st 
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       show (if _ then _ else none) = (if _ then _ else none).bind _
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 3) = true
       · simp only [hp, ↓reduceIte]; exact ih _
       · simp only [hp]; rfl
-  | commit hh ww k ih =>
+  | commit hh ww rr k ih =>
     obtain ⟨s, g, stream, os, R⟩ := st
     match stream, g with
     | [], _ => rfl
     | [_], _ => rfl
     | _ :: _ :: _, some _ => rfl
-    | x0 :: x1 :: xs, none => exact ih _
+    | x0 :: x1 :: xs, none =>
+      show (if _ then _ else none) = (if _ then _ else none).bind _
+      split_ifs
+      · exact ih _
+      · rfl
   | query i ps k ih =>
     obtain ⟨s, g, stream, os, R⟩ := st
     cases hR : R[i]? with
     | none => simp [VerifierProgram.bind, runTc, hR]
     | some v =>
-      obtain ⟨root, height, width⟩ := v
+      obtain ⟨root, height, width, row⟩ := v
       cases os with
       | nil => simp [VerifierProgram.bind, runTc, hR]
       | cons phase rest =>
         simp only [VerifierProgram.bind, runTc, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
             phase) with
         | none => simp only; rfl
         | some rows => simp only; exact ih rows _
@@ -254,56 +269,49 @@ theorem runTc_sample_none {k : E → VerifierProgram α} {st : TSt} {r : α × T
   subst hg
   exact h
 
-theorem runTc_sample_some {k : E → VerifierProgram α} {st : TSt} {r : α × TSt} {c : E}
-    (h : runTc (.sample k) st = some r) (hg : st.ground = some c) :
-    runTc (k c) ⟨st.sponge, none, st.stream, st.openings, st.roots⟩ = some r := by
-  obtain ⟨s, g, stream, os, R⟩ := st
-  simp only at hg
-  subst hg
-  exact h
-
 theorem runTc_grind {b : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
     (h : runTc (.grind b k) st = some r) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
-      powOk b (Keccak.lane (st.sponge.nonceState n) 2) = true ∧
-      runTc k ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)), xs,
+      powOk b (Keccak.lane (st.sponge.nonceState n) 3) = true ∧
+      runTc k ⟨⟨st.sponge.nonceState n, []⟩, some (challengeOf (st.sponge.nonceState n)), xs,
         st.openings, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   rcases stream with _ | ⟨n, xs⟩ <;> rcases g with _ | c <;> simp only [runTc, reduceCtorEq] at h
   split_ifs at h with hp
   exact ⟨n, xs, rfl, rfl, hp, h⟩
 
-theorem runTc_commit {hh ww : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
-    (h : runTc (.commit hh ww k) st = some r) :
-    ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧
+theorem runTc_commit {hh ww rr : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
+    (h : runTc (.commit hh ww rr k) st = some r) :
+    ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runTc k ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
-        st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r := by
+        st.roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   rcases stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;> rcases g with _ | c <;>
     simp only [runTc, reduceCtorEq] at h
-  exact ⟨x0, x1, xs, rfl, rfl, h⟩
+  split_ifs at h with ht
+  exact ⟨x0, x1, xs, rfl, rfl, ht, h⟩
 
 theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc (.query i ps k) st = some r) :
-    ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
+    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width, row) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) = some rows ∧
       runTc (k rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   cases hR : R[i]? with
   | none => simp [runTc, hR] at h
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil => simp [runTc, hR] at h
     | cons phase rest =>
       simp only [runTc, hR] at h
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
           phase) with
       | none => simp [hop] at h
       | some rows =>
         simp only [hop] at h
-        exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hop, h⟩
+        exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hop, h⟩
 
 theorem runTc_require {c : Prop} [Decidable c] {f : Unit → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.require c).bind f) st = some r) :
@@ -367,29 +375,43 @@ theorem runTc_sampleChallenges {f : List E → VerifierProgram α} :
 
 /-! ## Forward runs fix accepting ones -/
 
-/-- **A forward run is the carried run** on any rest, from a sponge some state carries. -/
+/-- **A forward run is the carried run** on any rest, from a sponge some state carries, to a
+sponge `Sim` to the forward run's. -/
 theorem runT_of_runsWith {p : VerifierProgram α} {F F' : Fs} {xs : List E}
-    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α}
     (h : RunsWith p F xs os R a F' R') (hc : ∃ sp, F.Carries sp) (rest : List E)
     (orest : List (List Opening)) :
-    runT p ⟨F, none, xs ++ rest, os ++ orest, R⟩ = some (a, ⟨F', none, rest, orest, R'⟩) := by
+    ∃ F'', F''.Sim F' ∧
+      runT p ⟨F, none, xs ++ rest, os ++ orest, R⟩ = some (a, ⟨F'', none, rest, orest, R'⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', e⟩ := h sp hsp rest orest
-  have := runT_of_runId p ⟨F, none, xs ++ rest, os ++ orest, R⟩ sp hsp a _ e
-  obtain ⟨e1, e2⟩ := eq_fsOfT (tcar_none.mpr hc')
-  rw [this, ← e1, ← e2]
+  obtain ⟨F'', e1, e2⟩ := runT_of_runId p ⟨F, none, xs ++ rest, os ++ orest, R⟩ sp hsp a _ e
+  have hg : sp'.ground = none := hc'.2.2
+  simp only [hg] at e1
+  exact ⟨F'', ⟨e2.1.symm.trans hc'.1, e2.2.1.symm.trans hc'.2.1⟩, e1⟩
 
-/-- **An accepting `runTc` returns what a forward run of the same program does.** -/
+/-- A forward run from a sponge is one from any `Sim` sponge, to any sponge `Sim` to its end. -/
+theorem RunsWith.sim {p : VerifierProgram α} {F G F' G' : Fs} {xs : List E}
+    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α}
+    (h : RunsWith p G xs os R a G' R') (hs : F.Sim G) (ht : G'.Sim F') : RunsWith p F xs os R a F' R' :=
+  fun sp hsp rest orest ↦ by
+    obtain ⟨sp', h1, h2⟩ := h sp ⟨hsp.1.trans hs.1, hsp.2.1.trans hs.2, hsp.2.2⟩ rest orest
+    exact ⟨sp', ⟨h1.1.trans ht.1, h1.2.1.trans ht.2, h1.2.2⟩, h2⟩
+
+/-- **An accepting `runTc` returns what a forward run of the same program does**, its sponge
+`Sim` to the forward run's. -/
 theorem runTc_det {p : VerifierProgram α} {F F' : Fs} {xs : List E}
-    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ)} {a b : α} {rest : List E}
+    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ × ℕ)} {a b : α} {rest : List E}
     {orest : List (List Opening)} {st1 : TSt}
     (h : runTc p ⟨F, none, xs ++ rest, os ++ orest, R⟩ = some (b, st1))
     (hf : RunsWith p F xs os R a F' R') (hc : ∃ sp, F.Carries sp) :
-    b = a ∧ st1 = ⟨F', none, rest, orest, R'⟩ := by
+    b = a ∧ st1.sponge.Sim F' ∧ st1 = ⟨st1.sponge, none, rest, orest, R'⟩ := by
   have e1 := runTc_runT p _ _ h
-  rw [runT_of_runsWith hf hc rest orest] at e1
+  obtain ⟨F'', hs, e⟩ := runT_of_runsWith hf hc rest orest
+  rw [e] at e1
   simp only [Option.some.injEq, Prod.mk.injEq] at e1
-  exact ⟨e1.1.symm, e1.2.symm⟩
+  obtain ⟨rfl, rfl⟩ := e1
+  exact ⟨rfl, hs, rfl⟩
 
 /-- A run from a carried sponge leaves a carried one. -/
 theorem runTc_carries {p : VerifierProgram α} {st st' : TSt} {a : α}

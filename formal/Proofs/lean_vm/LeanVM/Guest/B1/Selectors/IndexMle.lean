@@ -9,8 +9,10 @@ module
 public import LeanVM.Guest.B1.Selectors.InterfaceP
 public import LeanVM.Guest.B1.Tables.Squares
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«index_mle__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.index_mle__L
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `index_mle`
@@ -25,7 +27,7 @@ the last product (`imFound`, by kernel evaluation for all `n < 34`). The product
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -117,13 +119,13 @@ theorem imBlk_noRet (t : ℕ) : Stmt.noRetList (imBlk t) = true := by
 theorem imBlks_noRet : ∀ l : List ℕ, Stmt.noRetList (l.map imBlk).flatten = true
   | [] => rfl
   | t :: l => by
-    rw [List.map_cons, List.flatten_cons, tb_noRetList_append, imBlk_noRet, imBlks_noRet l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, imBlk_noRet, imBlks_noRet l]; rfl
 
 theorem imPre_noRet (n : ℕ) : Stmt.noRetList (imPre n) = true := by
   unfold imPre
   split
   · rfl
-  · rw [tb_noRetList_append, imBlks_noRet]; rfl
+  · rw [Core.noRetList_append, imBlks_noRet]; rfl
 
 theorem tb_prod_map_range_succ {M : Type} [CommMonoid M] (f : ℕ → M) (m : ℕ) :
     ((List.range (m + 1)).map f).prod = ((List.range m).map f).prod * f m := by

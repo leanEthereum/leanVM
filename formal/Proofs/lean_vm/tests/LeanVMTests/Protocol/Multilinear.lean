@@ -5,9 +5,9 @@ public import LeanVM.Parameters.Field
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field
 meta import CompPoly.Multilinear.Basic
-public import LeanVM.Protocol.Field
+public import LeanVM.Protocol.FieldOracle
 public import LeanVM.Protocol.ToCompPoly.Multilinear
-meta import LeanVM.Protocol.Field
+meta import LeanVM.Protocol.FieldOracle
 public import LeanVM.Protocol.ToCompPoly.Fingerprint
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Tactic.NormNum
@@ -16,21 +16,31 @@ meta import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.ToArkLib.GrandProductPoly
 meta import LeanVM.Protocol.ToCompPoly.Multilinear
 
--- tests/LeanVMTests/Protocol/BitProductTable.lean
-section
+/-!
+# Tests: multilinear tables, fields and fingerprints
+
+The parts, in order:
+
+* Bit-product table controls
+* Protocol field tests: samplers and the inner-product oracle
+* Fingerprint controls
+* Fixed-column controls
+* Grand-product controls
+* Hypercube table tests
+-/
+
+namespace LeanVMTests.Protocol
 
 /-!
-# Bit-product table controls
+## Bit-product table controls
 
 A table with a different factor at each coordinate detects a swap of two coordinates. The
 geometric table is checked over `ℚ`, where no characteristic hides a sign, and over `K`.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
-
-@[expose] public section
 
 /-- Coordinate 0 contributes `2` or `3`, coordinate 1 contributes `5` or `7`. -/
 def factors : Fin 2 → Bool → K := fun k b ↦
@@ -49,7 +59,7 @@ def factors : Fin 2 → Bool → K := fun k b ↦
 #guard evalMle (bitProductTable factors) #v[K.ofBits 11, K.ofBits 13] ≠
   ((1 - (K.ofBits 13)) * (K.ofBits 2) + (K.ofBits 13) * (K.ofBits 3)) * ((1 - (K.ofBits 11)) * (K.ofBits 5) + (K.ofBits 11) * (K.ofBits 7))
 
-/-! ## The geometric table -/
+/-! ### The geometric table -/
 
 example (a : ℚ) : evalMle (powersTable a 0) #v[] = 1 := by
   rw [evalMle_powersTable]
@@ -69,7 +79,7 @@ example : evalMle (powersTable (2 : ℚ) 2) #v[3, 5] ≠
 example (a : ℚ) : a ^ 5 = ∏ k : Fin 3, if (5 : ℕ).testBit k then a ^ 2 ^ k.val else 1 :=
   pow_eq_prod_testBit a (by decide)
 
-/-! ## The Lagrange basis -/
+/-! ### The Lagrange basis -/
 
 -- The Lagrange basis at `w`, evaluated at `x`, is the equality kernel, symmetric in `w`, `x`.
 #guard evalMle (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9] : Vector K 2)) #v[K.ofBits 11, K.ofBits 13] =
@@ -78,15 +88,9 @@ example (a : ℚ) : a ^ 5 = ∏ k : Fin 3, if (5 : ℕ).testBit k then a ^ 2 ^ k
   evalMle (lagrangeBasis (#v[K.ofBits 11, K.ofBits 13] : Vector K 2)) #v[K.ofBits 5, K.ofBits 9]
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/Field.lean
-section
 
 /-!
-# Protocol field tests: samplers and the inner-product oracle
+## Protocol field tests: samplers and the inner-product oracle
 
 Compiled checks (`#guard`) that the inner-product oracle on a two-variable column answers
 `⟨W, q⟩` for the equality kernel, on cube points and off them, and for a weight that is no
@@ -95,13 +99,11 @@ compiler IR (a sampler built from `Fintype` would be noncomputable, or would enu
 field); that scalar messages have an oracle interface; and the cardinality of `E`.
 -/
 
-namespace LeanVMTests.Protocol
+public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly OracleComp
 
-public section
-
-/-! ## The inner-product oracle -/
+/-! ### The inner-product oracle -/
 
 /-- The column `[1, x, x + 1, x²]` on two variables, written by its `K.ofBits` words:
 `q(0,0) = 1`, `q(1,0) = x`, `q(0,1) = x + 1`, `q(1,1) = x²`. -/
@@ -143,7 +145,7 @@ example (p : Vector E 2) :
       CMlPolynomialEval.eval₂Mle col.values (algebraMap K E) p :=
   answer_eqWeight col p
 
-/-! ## Samplers have compiler IR -/
+/-! ### Samplers have compiler IR -/
 
 /-- Compiles only if the `K` sampler is computable: a sampler through `Fintype` would not be. -/
 def sampleK : ProbComp K := $ᵗ K
@@ -151,31 +153,23 @@ def sampleK : ProbComp K := $ᵗ K
 /-- Compiles only if the `E` sampler is computable. -/
 def sampleE : ProbComp E := $ᵗ E
 
-/-! ## Cardinality -/
+/-! ### Cardinality -/
 
-example : Fintype.card E = 2 ^ 128 := card_E
-
-end
-end LeanVMTests.Protocol
+example : Fintype.card E = 2 ^ 192 := card_E
 
 end
-
--- tests/LeanVMTests/Protocol/Fingerprint.lean
-section
 
 /-!
-# Fingerprint controls
+## Fingerprint controls
 
 The sixteen-slot fingerprint has degree one, its product factor too. A change in the
 domain-separator slot produces a different symbolic polynomial, without a characteristic
 assumption. Evaluation weighs slot `i` by coordinate `i`.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol
-
-@[expose] public section
 
 example {R : Type*} [CommRing R] (t : Vector R 16) : (fingerprintPoly t).totalDegree ≤ 1 :=
   totalDegree_fingerprintPoly t
@@ -215,15 +209,9 @@ example : fingerprintPoly (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprintPoly #v[
     simpa using (show (0 : ZMod 2) = 2 by decide)
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/FixedColumns.lean
-section
 
 /-!
-# Fixed-column controls
+## Fixed-column controls
 
 The index column is evaluated in the specification's form and against the form with the two
 coordinates swapped. The bytecode column uses two distinct instructions, a spare zero slot, the
@@ -233,17 +221,15 @@ lays it out, slot by slot, and not instruction by instruction. No private witnes
 construct any of these columns.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open CompPoly CMlPolynomialEval
 
-@[expose] public section
-
 private def fixedColumnAnswer {n : ℕ} (q : Column n) (z : Vector E n) : E :=
   eval₂Mle q.values (algebraMap K E) z
 
-/-! ## The index column -/
+/-! ### The index column -/
 
 -- Cell `i` holds `g ^ i`, and the point `(0, 1)` of the cube is index 2.
 #guard (idxColumn 2).values = #v[1, g, g ^ 2, g ^ 3]
@@ -262,7 +248,7 @@ example (z : Vector E 2) : eval₂Mle (idxColumn 2).values (algebraMap K E) z =
     ∏ k : Fin 2, (1 + z[k] * (1 + algebraMap K E (g ^ (2 ^ k.val)))) :=
   (idxColumn_eval z).trans (idxColumnEval_eq z)
 
-/-! ## The bytecode column -/
+/-! ### The bytecode column -/
 
 /-- A public fixture with two different opcodes. -/
 def fixedColumnProgram : LeanIsaProgram where
@@ -321,34 +307,41 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
     (algebraMap K E) ((#v[] : Vector E 0) ++ w) = bytecodeColumnEval singletonColumnProgram #v[] w :=
   bytecodeColumn_eval singletonColumnProgram _ _
 
-/-! ## Sixteen instructions against the Rust encoder -/
+/-! ### Sixteen instructions against the Rust encoder -/
 
-/-- Sixteen instructions of the six kinds, with the distinct operands `K.ofBits 1` to
-`K.ofBits 58` in order of appearance (the two `KECCAK`s' output operands `K.ofBits 59` and
-`K.ofBits 60`), the three `DEREF` modes, both `KECCAK` layout-flag pairs, and the output cells
-`.two` and `.all`. -/
+/-- The flags of the first `KECCAK`: a block in the odd layout writing its state whole in the odd
+layout, flag word `1 + 2 + 8 = 11`. -/
+def flagsA : KeccakFlags := { odd := true, outOdd := true, outAll := true }
+
+/-- The flags of the second: a block reading the value slots and writing its value at byte `6` of
+two cells, flag word `4 + 16 + 2^(5 + 3) = 276`. -/
+def flagsB : KeccakFlags := { outTwo := true, val := true, place := some 3 }
+
+/-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
+`K.ofBits 67` in order of appearance (`K.ofBits 27` and `K.ofBits 57` unused), the three `DEREF`
+modes and two `KECCAK` flag words. -/
 def sixteen : LeanIsaProgram where
   logSize := 4
   logSize_le := by decide
   instructions := ![
     .xor (K.ofBits 1) (K.ofBits 2) (K.ofBits 3),
     .mulNative (K.ofBits 4) (K.ofBits 5) (K.ofBits 6),
-    .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9)),
+    .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
     .deref (K.ofBits 11) (K.ofBits 12) (K.ofBits 13) .cell,
     .jump (K.ofBits 14) (K.ofBits 15) (K.ofBits 16),
-    .keccak ![K.ofBits 17, K.ofBits 18, K.ofBits 19, K.ofBits 20] (K.ofBits 21) (K.ofBits 22)
-      (K.ofBits 23) (K.ofBits 59) false true .two,
-    .deref (K.ofBits 24) (K.ofBits 25) (K.ofBits 26) .pc,
-    .deref (K.ofBits 27) (K.ofBits 28) (K.ofBits 29) .fp,
-    .xor (K.ofBits 30) (K.ofBits 31) (K.ofBits 32),
-    .mulNative (K.ofBits 33) (K.ofBits 34) (K.ofBits 35),
-    .setConstant (K.ofBits 36) (E.ofLimbs (K.ofBits 37) (K.ofBits 38)),
-    .jump (K.ofBits 40) (K.ofBits 41) (K.ofBits 42),
-    .keccak ![K.ofBits 43, K.ofBits 44, K.ofBits 45, K.ofBits 46] (K.ofBits 47) (K.ofBits 48)
-      (K.ofBits 49) (K.ofBits 60) true false .all,
-    .xor (K.ofBits 50) (K.ofBits 51) (K.ofBits 52),
-    .mulNative (K.ofBits 53) (K.ofBits 54) (K.ofBits 55),
-    .jump (K.ofBits 56) (K.ofBits 57) (K.ofBits 58)]
+    .keccak (quad (K.ofBits 17) (K.ofBits 18) (K.ofBits 19) (K.ofBits 20)) (K.ofBits 21)
+      (K.ofBits 22) (K.ofBits 23) (K.ofBits 24) (pair (K.ofBits 25) (K.ofBits 26)) flagsA,
+    .deref (K.ofBits 28) (K.ofBits 29) (K.ofBits 30) .pc,
+    .deref (K.ofBits 31) (K.ofBits 32) (K.ofBits 33) .fp,
+    .mulNative (K.ofBits 34) (K.ofBits 35) (K.ofBits 36),
+    .mulNative (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
+    .setConstant (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
+    .jump (K.ofBits 44) (K.ofBits 45) (K.ofBits 46),
+    .keccak (quad (K.ofBits 47) (K.ofBits 48) (K.ofBits 49) (K.ofBits 50)) (K.ofBits 51)
+      (K.ofBits 52) (K.ofBits 53) (K.ofBits 54) (pair (K.ofBits 55) (K.ofBits 56)) flagsB,
+    .xor (K.ofBits 58) (K.ofBits 59) (K.ofBits 60),
+    .xor (K.ofBits 61) (K.ofBits 62) (K.ofBits 63),
+    .jump (K.ofBits 65) (K.ofBits 66) (K.ofBits 67)]
 
 /-- Sixteen zero cells: a slot no public column fills. -/
 def zeroSlot : List K := List.replicate 16 0
@@ -357,66 +350,60 @@ def zeroSlot : List K := List.replicate 16 0
 def opcodeSlot : List K :=
   [Opcode.xor.busCode, Opcode.mulNative.busCode, Opcode.setConstant.busCode, Opcode.deref.busCode,
     Opcode.jump.busCode, Opcode.keccak.busCode, Opcode.deref.busCode, Opcode.deref.busCode,
-        Opcode.xor.busCode,
-    Opcode.mulNative.busCode, Opcode.setConstant.busCode, Opcode.jump.busCode,
-        Opcode.keccak.busCode,
-    Opcode.xor.busCode, Opcode.mulNative.busCode, Opcode.jump.busCode]
+    Opcode.mulNative.busCode, Opcode.mulNative.busCode, Opcode.setConstant.busCode,
+    Opcode.jump.busCode, Opcode.keccak.busCode, Opcode.xor.busCode, Opcode.xor.busCode,
+    Opcode.jump.busCode]
 
 /-- Slot 4, the first operand of every instruction. -/
 def slot4 : List K :=
-  [K.ofBits 1, K.ofBits 4, K.ofBits 7, K.ofBits 11, K.ofBits 14, K.ofBits 17, K.ofBits 24,
-    K.ofBits 27, K.ofBits 30, K.ofBits 33, K.ofBits 36, K.ofBits 40, K.ofBits 43, K.ofBits 50,
-    K.ofBits 53, K.ofBits 56]
+  [K.ofBits 1, K.ofBits 4, K.ofBits 7, K.ofBits 11, K.ofBits 14, K.ofBits 17, K.ofBits 28,
+    K.ofBits 31, K.ofBits 34, K.ofBits 38, K.ofBits 41, K.ofBits 44, K.ofBits 47, K.ofBits 58,
+    K.ofBits 61, K.ofBits 65]
 
-/-- Slot 5, the second operand: `SET_CONSTANT`'s first limb, `KECCAK`'s second message
-cell. -/
+/-- Slot 5, the second operand: `SET_CONSTANT`'s first limb. -/
 def slot5 : List K :=
-  [K.ofBits 2, K.ofBits 5, K.ofBits 8, K.ofBits 12, K.ofBits 15, K.ofBits 18, K.ofBits 25,
-    K.ofBits 28, K.ofBits 31, K.ofBits 34, K.ofBits 37, K.ofBits 41, K.ofBits 44, K.ofBits 51,
-    K.ofBits 54, K.ofBits 57]
+  [K.ofBits 2, K.ofBits 5, K.ofBits 8, K.ofBits 12, K.ofBits 15, K.ofBits 18, K.ofBits 29,
+    K.ofBits 32, K.ofBits 35, K.ofBits 39, K.ofBits 42, K.ofBits 45, K.ofBits 48, K.ofBits 59,
+    K.ofBits 62, K.ofBits 66]
 
 /-- Slot 6, the third operand: `SET_CONSTANT`'s second limb. -/
 def slot6 : List K :=
-  [K.ofBits 3, K.ofBits 6, K.ofBits 9, K.ofBits 13, K.ofBits 16, K.ofBits 19, K.ofBits 26,
-    K.ofBits 29, K.ofBits 32, K.ofBits 35, K.ofBits 38, K.ofBits 42, K.ofBits 45, K.ofBits 52,
-    K.ofBits 55, K.ofBits 58]
+  [K.ofBits 3, K.ofBits 6, K.ofBits 9, K.ofBits 13, K.ofBits 16, K.ofBits 19, K.ofBits 30,
+    K.ofBits 33, K.ofBits 36, K.ofBits 40, K.ofBits 43, K.ofBits 46, K.ofBits 49, K.ofBits 60,
+    K.ofBits 63, K.ofBits 67]
 
 /-- Slot 7: `KECCAK`'s fourth message cell, the first `DEREF` flag (`1` for the `pc` mode), zero
-for the rest (`SET_CONSTANT`'s two limbs are slots 5 and 6). -/
+for the rest (`SET_CONSTANT`'s third limb, zero here). -/
 def slot7 : List K :=
-  [0, 0, 0, 0, 0, K.ofBits 20, 1, 0, 0, 0, 0, 0, K.ofBits 46, 0, 0, 0]
+  [0, 0, 0, 0, 0, K.ofBits 20, 1, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
 
-/-- Slot 8: `KECCAK`'s tail operand and the second `DEREF` flag (`1` for the `fp` mode). -/
-def slot8 : List K := [0, 0, 0, 0, 0, K.ofBits 21, 0, 1, 0, 0, 0, 0, K.ofBits 47, 0, 0, 0]
+/-- Slot 8: `KECCAK`'s `tail` operand and the second `DEREF` flag (`1` for the `fp` mode). -/
+def slot8 : List K := [0, 0, 0, 0, 0, K.ofBits 21, 0, 1, 0, 0, 0, 0, K.ofBits 51, 0, 0, 0]
 
 /-- Slot 9: `KECCAK`'s `b8` operand. -/
-def slot9 : List K := [0, 0, 0, 0, 0, K.ofBits 22, 0, 0, 0, 0, 0, 0, K.ofBits 48, 0, 0, 0]
+def slot9 : List K := [0, 0, 0, 0, 0, K.ofBits 22, 0, 0, 0, 0, 0, 0, K.ofBits 52, 0, 0, 0]
 
 /-- Slot 10: `KECCAK`'s capacity operand. -/
-def slot10 : List K := [0, 0, 0, 0, 0, K.ofBits 23, 0, 0, 0, 0, 0, 0, K.ofBits 49, 0, 0, 0]
+def slot10 : List K := [0, 0, 0, 0, 0, K.ofBits 23, 0, 0, 0, 0, 0, 0, K.ofBits 53, 0, 0, 0]
 
 /-- Slot 11: `KECCAK`'s output operand. -/
-def slot11 : List K := [0, 0, 0, 0, 0, K.ofBits 59, 0, 0, 0, 0, 0, 0, K.ofBits 60, 0, 0, 0]
+def slot11 : List K := [0, 0, 0, 0, 0, K.ofBits 24, 0, 0, 0, 0, 0, 0, K.ofBits 54, 0, 0, 0]
 
-/-- Slot 12: `KECCAK`'s input layout flag (`1` for the odd layout). -/
-def slot12 : List K := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+/-- Slot 12: `KECCAK`'s first value slot. -/
+def slot12 : List K := [0, 0, 0, 0, 0, K.ofBits 25, 0, 0, 0, 0, 0, 0, K.ofBits 55, 0, 0, 0]
 
-/-- Slot 13: `KECCAK`'s output layout flag. -/
-def slot13 : List K := [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+/-- Slot 13: `KECCAK`'s second value slot. -/
+def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 56, 0, 0, 0]
 
-/-- Slot 14: `KECCAK`'s `out_two` flag (`1` for `.two` and `.all`). -/
-def slot14 : List K := [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+/-- Slot 14: `KECCAK`'s flag word. -/
+def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 11, 0, 0, 0, 0, 0, 0, K.ofBits 276, 0, 0, 0]
 
-/-- Slot 15: `KECCAK`'s `out_all` flag (`1` for `.all`). -/
-def slot15 : List K := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
-
-/-- The table `stacked_bytecode_table` builds (`crates/leanvm_core/src/leaf.rs` at leanVM
-main `40f877dc2c858f013c5974ab71ca594b31a7aec9`): sixteen slots of `2 ^ κ_bc` cells, the
-cell `(slot << κ_bc) + i` holding column `slot` at instruction `i`; the thirteen public columns at
-slots 3 to 15 (`BYTECODE_PUBLIC_SLOT = 3`), and zero at slots 0 to 2. -/
+/-- The table `Program::new` builds (`crates/isa/src/program.rs`, its `encode`): sixteen slots of
+`2 ^ κ_bc` cells, the cell `(slot << κ_bc) + i` holding column `slot` at instruction `i`; the
+thirteen public columns at slots 3 to 15 (`OPCODE_SLOT = 3`), and zero at slots 0 to 2. -/
 def rustTable : List K :=
   zeroSlot ++ zeroSlot ++ zeroSlot ++ opcodeSlot ++ slot4 ++ slot5 ++ slot6 ++ slot7 ++ slot8 ++
-    slot9 ++ slot10 ++ slot11 ++ slot12 ++ slot13 ++ slot14 ++ slot15
+    slot9 ++ slot10 ++ slot11 ++ slot12 ++ slot13 ++ slot14 ++ zeroSlot
 
 -- The column is the Rust's table, cell for cell.
 #guard (bytecodeColumn sixteen).values.toList = rustTable
@@ -426,15 +413,9 @@ def rustTable : List K :=
   (List.finRange 16).flatMap fun i ↦ (instructionSlots (sixteen.instructions i)).toList
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/GrandProductPoly.lean
-section
 
 /-!
-# Grand-product controls
+## Grand-product controls
 
 Natural multiplicities remain visible in characteristic two. In dimension zero the collision
 count is attained: a singleton and the empty multiset agree at exactly one of the two points. A
@@ -443,11 +424,9 @@ count needs the point's coordinates independent. A padding leaf is never zero, t
 included, so a padded product still determines its tuples.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol
-
-@[expose] public section
 
 example (t : Vector (ZMod 2) 16) :
     grandProductPoly ({t, t} : Multiset _) ≠ grandProductPoly (0 : Multiset _) := by
@@ -491,15 +470,9 @@ example : (Finset.univ.filter fun x : Option (Fin 0) → ZMod 2 ↦
   simp [grandProductPoly, fingerprintFactorPoly, fingerprintPoly]
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/Multilinear.lean
-section
 
 /-!
-# Hypercube table tests
+## Hypercube table tests
 
 Compiled checks (`#guard`) over `K` of the generic identities on a two-variable table: cube
 points read entries, the Lagrange basis sums to one, evaluation is the weighted sum, a Boolean
@@ -508,11 +481,9 @@ Lagrange weight of its slot. The last section derives two special cases a consum
 from the generic lemmas, to show they need no lemma of their own.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
-
-@[expose] public section
 
 /-- The table `[1, 2, 3, 4]` on two variables. -/
 def tbl : CMlPolynomialEval K 2 := #v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4]
@@ -535,7 +506,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard evalMle tbl (#v[(K.ofBits 7 : K)] ++ (boolVec (⟨0, by decide⟩ : Fin (2 ^ 1)) : Vector K 1)) ≠
   evalMle (#v[K.ofBits 3, K.ofBits 4] : CMlPolynomialEval K 1) #v[K.ofBits 7]
 
-/-! ## Placing a table on a slice -/
+/-! ### Placing a table on a slice -/
 
 -- The table at slot 2 of four: entries 4 and 5 of eight, zero elsewhere.
 #guard (placeSlice (R := K) (k := 1) (m := 2) #v[K.ofBits 3, K.ofBits 4] ⟨2, by decide⟩).toList =
@@ -557,7 +528,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard evalMle (placeSlice tbl (⟨0, by decide⟩ : Fin (2 ^ 1))) (pt ++ #v[(K.ofBits 11 : K)]) ≠
   evalMle (placeSlice tbl (⟨1, by decide⟩ : Fin (2 ^ 1))) (pt ++ #v[(K.ofBits 11 : K)])
 
-/-! ## The two corners -/
+/-! ### The two corners -/
 
 #guard (boolVec (⟨0, by decide⟩ : Fin (2 ^ 3)) : Vector K 3) = #v[0, 0, 0]
 #guard (boolVec (onesIndex 3) : Vector K 3) = #v[1, 1, 1]
@@ -565,7 +536,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9, K.ofBits 11] : Vector K 3))[(onesIndex 3).val] = (K.ofBits 5) * (K.ofBits 9) * (K.ofBits 11)
 #guard (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9, K.ofBits 11] : Vector K 3))[0] = (1 - (K.ofBits 5)) * (1 - (K.ofBits 9)) * (1 - (K.ofBits 11))
 
-/-! ## Special cases are corollaries
+/-! ### Special cases are corollaries
 
 Evaluating at a point whose coordinates past the first `k` are all zero reads the first slice:
 no lemma about such points is needed, the selection identity at index zero is that statement. -/
@@ -583,6 +554,5 @@ example {R : Type} [CommRing R] {k m : ℕ} (t : CMlPolynomialEval R (k + m)) (z
   (1 - (K.ofBits 7)) * (K.ofBits 3) + (K.ofBits 7) * (K.ofBits 4)
 
 end
-end LeanVMTests.Protocol
 
-end
+end LeanVMTests.Protocol

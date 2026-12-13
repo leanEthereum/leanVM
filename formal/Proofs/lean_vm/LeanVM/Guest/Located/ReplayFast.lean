@@ -9,9 +9,15 @@
 module
 
 public import LeanVM.Guest.Located.Replay
-public import LeanVM.Guest.B1.Main.Facts
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Address
+public import LeanVM.Guest.Fast.LogReaders
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The replayed frame map, indexed
@@ -35,8 +41,8 @@ B1's `gLog` searches the `2^34` powers. Here:
 * **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`,
   `n < 2^64 − 1` (the order of `g`). Given one, `∃ e < n, g^e = x` is `dl x < n`
   (`exists_lt_gpow_iff`), so `preTestWith dl` (`preTestWith_eq`) and `gLogWith dl`
-  (`gLogWith_eq`) are `preTest` and `B1.Main.gLog`. The proved `discreteLog` plugs in by these
-  equations (`Guest/Fast/DiscreteLog.lean`).
+  (`Fast/LogReaders.lean`, `gLogWith_eq`) are `preTest` and `B1.Main.gLog`. The proved
+  `discreteLog` plugs in by these equations (`Guest/Fast/DiscreteLog.lean`).
 -/
 
 namespace LeanVM.Guest.Located
@@ -73,7 +79,8 @@ def statesTable (memT codeT : Array (ℕ × ℕ)) (prog : Semantics.LeanIsaProgr
       | none => []
 
 /-- Through the tables, on at most `2^63` words, the replay is `statesIn`'s. -/
-theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
+theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    :
     ∀ fuel r, statesTable (powTable κ) (powTable prog.logSize) prog L fuel r =
       statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r
   | 0, r => rfl
@@ -150,13 +157,13 @@ theorem any_range_pow_iff (hdl : DiscreteLogSpec dl) (o : Option E) (n : ℕ) :
     simp only [List.mem_range, decide_eq_true_eq, Option.some.injEq]
 
 /-- The bounds hold (`bndTest`), by the logarithm. -/
-def bndTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
+def bndTestWith (dl : K → Option ℕ) (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
   bnd.all fun p ↦ match rd (fp * addressOfIndex p.1) with
     | some w => isPowBelow dl w p.2
     | none => false
 
 /-- The memory bounds hold (`memTest`), by the logarithm. -/
-def memTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
+def memTestWith (dl : K → Option ℕ) (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
   mem.all fun m ↦ match rd (fp * addressOfIndex m.1) with
     | some p => decide (IsInK p) && match rd (p.limb 0 * addressOfIndex m.2.1) with
       | some w => isPowBelow dl w m.2.2
@@ -164,7 +171,7 @@ def memTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (mem : List (ℕ 
     | none => false
 
 /-- **Function `j`'s precondition, decided by the logarithm** (`preTest`). -/
-noncomputable def preTestWith (dl : K → Option ℕ) (rd : Reader) (j : ℕ) (fp : K) : Bool :=
+noncomputable def preTestWith (dl : K → Option ℕ) (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
   glob.good j && envTest rd fp (glob.sig j).env && bndTestWith dl rd fp (glob.sig j).pre &&
     memTestWith dl rd fp (glob.sig j).mem
 
@@ -190,12 +197,6 @@ theorem memTestWith_eq (hdl : DiscreteLogSpec dl) : memTestWith dl = memTest := 
 theorem preTestWith_eq (hdl : DiscreteLogSpec dl) : preTestWith dl = preTest := by
   funext rd j fp
   rw [preTestWith, preTest, bndTestWith_eq hdl, memTestWith_eq hdl]
-
-/-- B1's exponent of a power of `g` below `2^34` (`B1.Main.gLog`), by the logarithm. -/
-def gLogWith (dl : K → Option ℕ) (x : E) : ℕ :=
-  match dl (x.limb 0) with
-  | some n => if n < 2 ^ 34 then n else 0
-  | none => 0
 
 /-- **By the logarithm, the exponent is `B1.Main.gLog`.** -/
 theorem gLogWith_eq (hdl : DiscreteLogSpec dl) : gLogWith dl = B1.Main.gLog := by
@@ -240,16 +241,17 @@ theorem laneCode_injective : Function.Injective laneCode :=
   fun _ _ h ↦ K.lane_injective (UInt64.toNat_inj.mp h)
 
 /-- The code of a word: its limbs' lanes. -/
-def wordCode (x : E) : ℕ × ℕ := (laneCode (x.limb 0), laneCode (x.limb 1))
+def wordCode (x : E) : ℕ × ℕ × ℕ := (laneCode (x.limb 0), laneCode (x.limb 1), laneCode (x.limb 2))
 
 theorem wordCode_injective : Function.Injective wordCode := by
   intro x y h
   simp only [wordCode, Prod.mk.injEq] at h
-  obtain ⟨h0, h1⟩ := h
-  rw [← ofLimbs_limb x, ← ofLimbs_limb y, laneCode_injective h0, laneCode_injective h1]
+  obtain ⟨h0, h1, h2⟩ := h
+  rw [← ofLimbs_limb x, ← ofLimbs_limb y, laneCode_injective h0, laneCode_injective h1,
+    laneCode_injective h2]
 
 /-- The key of a call: the callee's index and the codes of its words. -/
-abbrev CallKey : Type := ℕ × List (ℕ × ℕ) × List (ℕ × ℕ)
+abbrev CallKey : Type := ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ)
 
 /-- The key of a call of function `j` on `args`, `rets`. -/
 def callKey (j : ℕ) (args rets : List E) : CallKey := (j, args.map wordCode, rets.map wordCode)

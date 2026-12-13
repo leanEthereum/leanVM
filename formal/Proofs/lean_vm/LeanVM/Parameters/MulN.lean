@@ -6,130 +6,107 @@
 
 module
 
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
+public import LeanVM.Parameters.MulNBits
+import LeanVM.Parameters.MulNPoly
+public import Spec.Field
+public import Common.FieldLaws
+import Common.FieldBridgeK
 
 /-!
 # Products of `K` on words in `ℕ`
 
 The kernel evaluates a product of `K` bit by bit, through `BitVec` and a well-founded fold.
-`mulN` is the product on the words of `K` as `ℕ`, by the loop of `BF64.mulShift`
-(`Spec.Fast.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`): `mulShiftN`,
-and for the kernel `mulShiftK`, the same loop by the recursor on the native operations themselves
-(`mulShiftK_eq`). -/
+`mulN` is the product on the words of `K` as `ℕ`, in a few dozen operations the kernel evaluates
+natively (`ofBits_mulN`): the carry-less product `clmulN` is one product of integers, each factor's
+bit `i` moved to bit `8 i` (`spreadN`) so that no column of the product carries into the next, whose
+column parities are then gathered back (`packN`); `reduceN` reduces it as `K.reduce` does.
+Moving the bits takes a ladder of shifts and masks, each step halving the blocks (`SpreadInv`,
+`PackInv`). The proof reads the integers as polynomials over `ℕ` evaluated at `256`
+(`testBit_eval`), whose coefficients map to the carry-less product's over `ZMod 2`. -/
 
 namespace LeanVM.Parameters
 
+open Polynomial CompPoly.RabinCert.Binary
+
 @[expose] public section
 
-/-- `2^64`. -/
-def w64 : ℕ := 18446744073709551616
+/-! ## The product -/
 
-/-- `BF64.tailLow` on a word in `ℕ`. -/
-def tailLowN (h : ℕ) : ℕ := h ^^^ (h <<< 1) % w64 ^^^ (h <<< 3) % w64 ^^^ (h <<< 4) % w64
+/-- **`clmulN` is the carry-less product.** -/
+private theorem toPoly_clmulN (a b : ℕ) :
+    toPoly (clmulN a b) = toPoly (a % w64) * toPoly (b % w64) := by
+  have hmap : ∀ x < 2 ^ 64, (bitsPoly x).map (Nat.castRingHom (ZMod 2)) = toPoly x := by
+    intro x hx
+    ext q
+    rw [coeff_map, coeff_bitsPoly, coeff_toPoly]
+    by_cases hq : q < 64
+    · by_cases hbit : x.testBit q <;> simp [hq, hbit]
+    · simp [hq, Nat.testBit_lt_two_pow (i := q)
+        (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by omega) (by omega)))]
+  rw [← hmap _ (mod_w64_lt a), ← hmap _ (mod_w64_lt b), ← Polynomial.map_mul]
+  ext k
+  rw [coeff_toPoly, testBit_clmulN, coeff_map]
+  generalize (bitsPoly (a % w64) * bitsPoly (b % w64)).coeff k = c
+  rw [eq_natCast, ← ZMod.natCast_mod c 2]
+  rcases Nat.mod_two_eq_zero_or_one c with h | h <;> simp [h]
 
-/-- `BF64.tailHigh` on a word in `ℕ`. -/
-def tailHighN (h : ℕ) : ℕ := (h >>> 63) ^^^ (h >>> 61) ^^^ (h >>> 60)
+theorem clmulN_lt (a b : ℕ) : clmulN a b < 2 ^ 128 :=
+  Nat.lt_pow_two_of_testBit _ fun i hi ↦ by
+    simp [testBit_clmulN, coeff_bitsPoly_mul_of_le _ _ (show 127 ≤ i by omega)]
 
-/-- `BF64.reduceWords` on words in `ℕ`. -/
-def reduceN (hi lo : ℕ) : ℕ := lo ^^^ tailLowN hi ^^^ tailLowN (tailHighN hi)
+/-- A vector of bits as a polynomial is the bit mask's. -/
+private theorem toPoly_ofNat (w n : ℕ) :
+    BinaryField.toPoly (BitVec.ofNat w n) = toPoly (n % 2 ^ w) := by
+  ext k
+  rw [BinaryField.toPoly_coeff, coeff_toPoly, Nat.testBit_mod_two_pow]
+  by_cases hk : k < w
+  · rw [dite_eq_left hk,
+      show (BitVec.ofNat w n).getLsb ⟨k, hk⟩ = (BitVec.ofNat w n).getLsbD k from rfl,
+      BitVec.getLsbD_ofNat]
+  · rw [dite_eq_right hk]
+    simp [hk]
 
-/-- `BF64.mulShift` on words in `ℕ`, at most `n` steps. -/
-def mulShiftN : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
-  | 0, _, _, _, hi, lo => reduceN hi lo
-  | n + 1, a, bhi, blo, hi, lo =>
-    bif Nat.beq a 0 then reduceN hi lo
-    else mulShiftN n (a >>> 1) ((bhi <<< 1) % w64 ||| blo >>> 63) ((blo <<< 1) % w64)
-      (bif Nat.beq (a % 2) 1 then hi ^^^ bhi else hi) (bif Nat.beq (a % 2) 1 then lo ^^^ blo else lo)
-
-/-- A step of `mulShiftK`, the rest `r`: `mulShiftN`'s, on the kernel's native operations, branched by
-`Bool.rec`. -/
-noncomputable def mulStepK (a bhi blo hi lo : ℕ) (r : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) : ℕ :=
-  Bool.rec (motive := fun _ ↦ ℕ)
-    (r (Nat.shiftRight a 1) (Nat.lor (Nat.mod (Nat.shiftLeft bhi 1) w64) (Nat.shiftRight blo 63))
-      (Nat.mod (Nat.shiftLeft blo 1) w64)
-      (Bool.rec (motive := fun _ ↦ ℕ) hi (Nat.xor hi bhi) (Nat.beq (Nat.mod a 2) 1))
-      (Bool.rec (motive := fun _ ↦ ℕ) lo (Nat.xor lo blo) (Nat.beq (Nat.mod a 2) 1)))
-    (reduceN hi lo) (Nat.beq a 0)
-
-/-- `mulShiftN` for the kernel, by the recursor (`mulShiftK_eq`); compiled code runs `mulShiftN`. -/
-noncomputable def mulShiftK (n : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ :=
-  Nat.rec (motive := fun _ ↦ ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) (fun _ _ _ hi lo ↦ reduceN hi lo)
-    (fun _ r a bhi blo hi lo ↦ mulStepK a bhi blo hi lo r) n
-
-theorem mulStepK_eq (a bhi blo hi lo : ℕ) (r : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) : mulStepK a bhi blo hi lo r =
-    bif Nat.beq a 0 then reduceN hi lo
-    else r (a >>> 1) ((bhi <<< 1) % w64 ||| blo >>> 63) ((blo <<< 1) % w64)
-      (bif Nat.beq (a % 2) 1 then hi ^^^ bhi else hi) (bif Nat.beq (a % 2) 1 then lo ^^^ blo else lo) := by
-  unfold mulStepK
-  cases Nat.beq a 0
-  · show r _ _ _ _ _ = r _ _ _ _ _
-    congr 1 <;> cases Nat.beq (a % 2) 1 <;> rfl
-  · rfl
-
-theorem mulShiftK_eq : ∀ (n a bhi blo hi lo : ℕ), mulShiftK n a bhi blo hi lo = mulShiftN n a bhi blo hi lo
-  | 0, _, _, _, _, _ => rfl
-  | n + 1, a, bhi, blo, hi, lo => by
-    rw [show mulShiftK (n + 1) a bhi blo hi lo = mulStepK a bhi blo hi lo (mulShiftK n) from rfl, mulStepK_eq,
-      mulShiftN]
-    cases Nat.beq a 0
-    · exact mulShiftK_eq n _ _ _ _ _
-    · rfl
-
-@[csimp] theorem mulShiftK_csimp : @mulShiftK = @mulShiftN := by
-  funext n a bhi blo hi lo
-  exact mulShiftK_eq n a bhi blo hi lo
-
-/-- The product of `K.ofBits a` and `K.ofBits b`, on words in `ℕ`. -/
-def mulN (a b : ℕ) : ℕ := mulShiftK 64 (a % w64) 0 (b % w64) 0 0
-
-theorem reduceWords_toNat (hi lo : UInt64) :
-    (BF64.reduceWords hi lo).toNat = reduceN hi.toNat lo.toNat := by
-  simp [BF64.reduceWords, BF64.tailLow, BF64.tailHigh, reduceN, tailLowN, tailHighN, w64]
-
-theorem mulShift_toNat : ∀ (n : ℕ) (a bhi blo hi lo : UInt64), a.toNat < 2 ^ n →
-    (BF64.mulShift a bhi blo hi lo).toNat = mulShiftN n a.toNat bhi.toNat blo.toNat hi.toNat lo.toNat
-  | n, a, bhi, blo, hi, lo, ha => by
-    rw [BF64.mulShift]
-    by_cases h0 : a = 0
-    · subst h0
-      cases n <;> simp [mulShiftN, reduceWords_toNat]
-    · rw [ite_eq_right h0]
-      have ha0 : a.toNat ≠ 0 := fun h ↦ h0 (UInt64.toNat_inj.mp (by simpa using h))
-      obtain _ | n := n
-      · simp at ha; omega
-      have hbit : a.toBitVec.getLsbD 0 = decide (a.toNat % 2 = 1) := by
-        simp [BitVec.getLsbD, Nat.testBit_zero]
-      rw [mulShiftN, show Nat.beq a.toNat 0 = false from
-          Bool.eq_false_iff.mpr fun h ↦ ha0 (Nat.eq_of_beq_eq_true h),
-        Bool.cond_false]
-      dsimp only
-      rw [BF64.and_mask, BF64.and_mask, hbit,
-        mulShift_toNat n _ _ _ _ _ (by simp [Nat.shiftRight_eq_div_pow]; rw [pow_succ] at ha; omega)]
-      by_cases hb : a.toNat % 2 = 1
-      · simp [hb, w64]
-      · simp [hb, w64, show Nat.beq (a.toNat % 2) 1 = false from
-          Bool.eq_false_iff.mpr fun h ↦ hb (Nat.eq_of_beq_eq_true h)]
+private theorem reduce_toNat (hi lo : UInt64) :
+    (K.reduce hi lo).toNat = reduceN hi.toNat lo.toNat := by
+  simp [K.reduce, K.tailLow, K.tailHigh, reduceN, tailLowN, tailHighN, w64]
 
 /-- **`mulN` is the product of `K`.** -/
 theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b := by
-  have h := mulShift_toNat 64 (UInt64.ofBitVec (BitVec.ofNat 64 a)) 0
-    (UInt64.ofBitVec (BitVec.ofNat 64 b)) 0 0 (UInt64.toNat_lt _)
-  have ha : (UInt64.ofBitVec (BitVec.ofNat 64 a)).toNat = a % w64 := by
-    show (BitVec.ofNat 64 a).toNat = _
-    rw [BitVec.toNat_ofNat]
-    rfl
-  have hb : (UInt64.ofBitVec (BitVec.ofNat 64 b)).toNat = b % w64 := by
-    show (BitVec.ofNat 64 b).toNat = _
-    rw [BitVec.toNat_ofNat]
-    rfl
-  rw [ha, hb, UInt64.toNat_zero] at h
-  rw [BF64.mul_def, BF64.mul_eq_mulShift]
-  unfold K.ofBits mulN
-  rw [mulShiftK_eq]
+  have hr := clmulN_lt a b
+  generalize hr' : clmulN a b = r at hr
+  have hcl : BinaryField.carryLessMul (w := 128) (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) =
+      BitVec.ofNat 128 r := by
+    apply BF64.bitVec_toPoly_injective
+    rw [BinaryField.toPoly_carryLessMul _ _ (by norm_num), toPoly_ofNat, toPoly_ofNat, toPoly_ofNat,
+      Nat.mod_eq_of_lt hr, ← hr', toPoly_clmulN, w64_eq]
+  have hw : LeanVM.Fast.Field.wide (UInt64.ofNat (r >>> 64)) (UInt64.ofNat r) =
+      BitVec.ofNat 128 r := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [LeanVM.Fast.Field.wide]
+    rw [BitVec.getLsbD_append, UInt64.toBitVec_ofNat', UInt64.toBitVec_ofNat', BitVec.getLsbD_ofNat,
+      BitVec.getLsbD_ofNat, BitVec.getLsbD_ofNat, Nat.testBit_shiftRight]
+    split_ifs with h
+    · simp [h, hi]
+    · rw [show 64 + (i - 64) = i by omega]
+      simp [hi, show i - 64 < 64 by omega]
+  have hhi : (UInt64.ofNat (r >>> 64)).toNat = r >>> 64 := by
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt]
+    rw [Nat.shiftRight_eq_div_pow]
+    exact Nat.div_lt_of_lt_mul (by rw [← pow_add]; exact hr)
+  have hlo : (UInt64.ofNat r).toNat = r % w64 := by rw [UInt64.toNat_ofNat', w64_eq]
+  apply K.toBF_injective
+  rw [K.toBF_mul, K.toBF_ofBits, K.toBF_ofBits, K.toBF_ofBits]
+  show BF64.ofBitVec (BitVec.ofNat 64 (reduceN (clmulN a b >>> 64) (clmulN a b % w64))) =
+    BF64.mul (BF64.ofBitVec (BitVec.ofNat 64 a)) (BF64.ofBitVec (BitVec.ofNat 64 b))
+  rw [hr', BF64.mul]
   congr 1
+  show _ = BF64.reduce (BinaryField.carryLessMul (w := 128) (BitVec.ofNat 64 a) (BitVec.ofNat 64 b))
+  rw [hcl, ← hw, ← BF64.reduce_wide]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt (UInt64.toNat_lt _)]
-  rfl
+  rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
+  exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)
 
 /-- **A product of `K` on its words**: the form a kernel decision multiplies by native operations on
 `ℕ`, rather than bit by bit through `BitVec`. -/

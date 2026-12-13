@@ -1,10 +1,13 @@
 module
 
-public import LeanVM.Ram.Rules.Data
-public import LeanVM.Ram.Rules.Nat
-public import LeanVM.Ram.Rules.Words
-public import LeanVM.Ram.Rules.Arrays
-public import LeanVM.Ram.Rules.CoreDict
+-- The rules the proofs `ram_compile` builds name: its users import them through here.
+public import LeanVM.Ram.Rules.Data  -- shake: keep
+public import LeanVM.Ram.Rules.Nat  -- shake: keep
+public import LeanVM.Ram.Rules.Words  -- shake: keep
+public import LeanVM.Ram.Rules.Arrays  -- shake: keep
+public import LeanVM.Ram.Rules.CoreDict  -- shake: keep
+public import LeanVM.Ram.Rules.CoreData  -- shake: keep
+public import LeanVM.Ram.Rules.CoreCall  -- shake: keep
 
 /-!
 # The compiler's lemmas

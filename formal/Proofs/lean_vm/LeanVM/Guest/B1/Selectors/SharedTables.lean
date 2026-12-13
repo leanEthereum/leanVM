@@ -7,15 +7,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelPartial
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.B1.Selectors.SelPartial
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
+import LeanVM.Guest.Data.ValNames.shared_selector_tables_loop0
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Selectors.SelectorTables
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+public import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # `sel_eq_nibble`, `sel_g_nibble`
@@ -36,7 +44,7 @@ Both are `@inline`: their atoms sit in their callers (`sel_partial_nibble`,
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -86,18 +94,18 @@ def nbG (c : ℕ) (pgs pgo : V) (w : ℕ) : List Stmt :=
     (List.range (2 ^ w)).map (fun u ↦ .atom (.load (.n (nbGV c u)) pgo u))
 
 theorem nbLevel_noRet (B : ℕ) (pz pz1 : V) (t : ℕ) : Stmt.noRetList (nbLevel B pz pz1 t) = true := by
-  rw [nbLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
+  rw [nbLevel, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
 
 theorem nbGStep_noRet (c : ℕ) (pgs : V) (t : ℕ) : Stmt.noRetList (nbGStep c pgs t) = true := by
   rw [nbGStep, Stmt.noRetList, tb_noRetList_mapAtoms]; rfl
 
 theorem nbEq_noRet (B : ℕ) (pz pz1 peq : V) (w : ℕ) : Stmt.noRetList (nbEq B pz pz1 peq w) = true := by
-  simp only [nbEq, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => nbLevel_noRet _ _ _ _),
+  simp only [nbEq, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => nbLevel_noRet _ _ _ _),
     tb_noRetList_mapAtoms]
   rfl
 
 theorem nbG_noRet (c : ℕ) (pgs pgo : V) (w : ℕ) : Stmt.noRetList (nbG c pgs pgo w) = true := by
-  simp only [nbG, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => nbGStep_noRet _ _ _),
+  simp only [nbG, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => nbGStep_noRet _ _ _),
     tb_noRetList_mapAtoms]
   rfl
 
@@ -167,9 +175,6 @@ theorem nbLevels {B : ℕ} {pz pz1 : V} {w : ℕ}
       exact congrArg (· * _) (Finset.prod_congr rfl fun s hs => by
         simp only [bitPick, testBit_two_pow_add hv' (Finset.mem_range.mp hs)])
 
-theorem nb_log2_two_pow_add {t v : ℕ} (hv : v < 2 ^ t) : Nat.log2 (2 ^ t + v) = t :=
-  (Nat.log2_eq_iff (by positivity)).mpr ⟨by omega, by rw [pow_succ]; omega⟩
-
 /-- The value loaded as share `t`. -/
 def nbGL (c t : ℕ) : ℕ := if t = 0 then c + 1 else c + 2 ^ t + t - 1
 
@@ -199,7 +204,7 @@ theorem nbGs {c : ℕ} {pgs : V} {w : ℕ} (h1 : σ (.n c) = word 1 0)
           _ ≤ 2 ^ (t + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
       have hv : nbGV c (2 ^ (t + 1) + v) = c + 2 ^ (t + 1) + (t + 1) + v := by
         simp only [nbGV, show 2 ^ (t + 1) + v ≠ 0 by omega, show 2 ^ (t + 1) + v ≠ 1 by omega,
-          ↓reduceIte, nb_log2_two_pow_add hv']
+          ↓reduceIte, log2_two_pow_add hv']
         omega
       rw [hv, hm v hv', ih (by omega) v hv', bitPick, testBit_two_pow_add_self hv']
       simp only [↓reduceIte, nbGL, Nat.succ_ne_zero]
@@ -212,10 +217,10 @@ theorem holds_nbEq {B : ℕ} {pz pz1 peq : V} {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w
     (h : Stmt.HoldsList C rd σ (nbEq B pz pz1 peq w) True kret) :
     ∃ zs zs1 : List E, zs.length = w ∧ zs1.length = w ∧ ReadsAt rd (σ pz) zs ∧
       ReadsAt rd (σ pz1) zs1 ∧ ReadsAt rd (σ peq) (eqLevels zs zs1) := by
-  have nL := tb_noRetList_flatten_range (w - 1) _ (fun t => nbLevel_noRet B pz pz1 (t + 1))
+  have nL := Core.noRetList_flatten_range (w - 1) _ (fun t => nbLevel_noRet B pz pz1 (t + 1))
   have n0 : Stmt.noRetList [Stmt.atom (.load (.n B) pz1 0), Stmt.atom (.load (.n (B + 1)) pz 0)] =
     true := rfl
-  rw [nbEq, tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, n0, Bool.and_self]),
+  rw [nbEq, tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, n0, Bool.and_self]),
     tb_holdsList_append_noRet n0, tb_holdsList_mapAtoms,
     tb_holdsList_flatten_range _ _ (fun t => nbLevel_noRet B pz pz1 (t + 1))] at h
   obtain ⟨⟨h0, hL⟩, hEq⟩ := h
@@ -283,10 +288,10 @@ theorem holds_nbEq {B : ℕ} {pz pz1 peq : V} {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w
 theorem holds_nbG {c : ℕ} {pgs pgo : V} {w : ℕ} (hw1 : 1 ≤ w)
     (h : Stmt.HoldsList C rd σ (nbG c pgs pgo w) True kret) :
     ∃ gl : List E, gl.length = w ∧ ReadsAt rd (σ pgs) gl ∧ ReadsAt rd (σ pgo) (gTable gl) := by
-  have nG := tb_noRetList_flatten_range (w - 1) _ (fun t => nbGStep_noRet c pgs (t + 1))
+  have nG := Core.noRetList_flatten_range (w - 1) _ (fun t => nbGStep_noRet c pgs (t + 1))
   have n0 : Stmt.noRetList [Stmt.atom (.const (.n c) (word 1 0)),
     Stmt.atom (.load (.n (c + 1)) pgs 0)] = true := rfl
-  rw [nbG, tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nG, n0, Bool.and_self]),
+  rw [nbG, tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nG, n0, Bool.and_self]),
     tb_holdsList_append_noRet n0, tb_holdsList_mapAtoms,
     tb_holdsList_flatten_range _ _ (fun t => nbGStep_noRet c pgs (t + 1))] at h
   obtain ⟨⟨h0, hG⟩, hGs⟩ := h
@@ -330,7 +335,7 @@ width `r` to `sel_partial_nibble__L{r}`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -356,11 +361,15 @@ def lpBody : List Stmt :=
   lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) fn_idx% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"),
       .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")], .ret []]
 
+/-- The parameters `lpCheck` and `lpFound` name. -/
+abbrev lpParams : List V := [.n (val% «shared_selector_tables_loop0» "xq"),
+    .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"),
+    .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"),
+    .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]
+
 noncomputable def lpCheck : Bool :=
-  match coreProgram.find? fn_idx% «shared_selector_tables_loop0» with
-  | some fn => decide (fn.params = [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]) &&
-      stmtsEqb fn.body lpBody
-  | none => false
+  fnIs coreProgram (fn_idx% «shared_selector_tables_loop0») lpParams
+    lpBody
 
 theorem lpCheck_eq : lpCheck = true := by decide +kernel
 
@@ -403,35 +412,21 @@ def ssPre : List Stmt :=
       [.n (val% «shared_selector_tables» "done")]]
 
 noncomputable def ssCheck : Bool :=
-  match coreProgram.find? fn_idx% «shared_selector_tables» with
-  | some fn => decide (fn.params = [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")]) &&
-      stmtsEqb fn.body (ssPre ⧺ [.ret []])
-  | none => false
+  fnIs coreProgram (fn_idx% «shared_selector_tables») [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")]
+    (ssPre ⧺ [.ret []])
 
 theorem ssCheck_eq : ssCheck = true := by decide +kernel
 
 theorem lpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «shared_selector_tables_loop0» = some fn ∧
-    fn.params = [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")] ∧ fn.body = lpBody := by
-  have h := lpCheck_eq
-  unfold lpCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    fn.params = lpParams ∧ fn.body = lpBody := by
+  exact fnIs_sound lpCheck_eq
 
 theorem ssFound : ∃ fn : Fn, coreProgram.find? fn_idx% «shared_selector_tables» = some fn ∧
     fn.params = [.n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "gsq_hi"), .n (val% «shared_selector_tables» "len_g")] ∧ fn.body = ssPre ⧺ [.ret []] := by
-  have h := ssCheck_eq
-  unfold ssCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound ssCheck_eq
 
 theorem lpPre_noRet : Stmt.noRetList lpPre = true := by
-  simp only [lpPre, tb_noRetList_append, nbEq_noRet, nbG_noRet]; rfl
+  simp only [lpPre, Core.noRetList_append, nbEq_noRet, nbG_noRet]; rfl
 
 theorem ssPre_noRet : Stmt.noRetList ssPre = true := rfl
 
@@ -469,10 +464,10 @@ theorem lp_step {rd : Reader} {N eqt z z1 gt gsq : E} (d : ℕ) (x : E)
       simp only [Stmt.noRetList, Stmt.noRet, Bool.true_and]
       exact ih fun s hs => hl s (by simp [hs])
   rw [lpPre, tb_holdsList_append_noRet (by
-      simp only [tb_noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
+      simp only [Core.noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
     tb_holdsList_append_noRet (n0 _ (by simp))] at hpre
   obtain ⟨⟨⟨⟨⟨hh, hEq⟩, -⟩, hm⟩, hG⟩, ht⟩ := hpre
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hh hm ht

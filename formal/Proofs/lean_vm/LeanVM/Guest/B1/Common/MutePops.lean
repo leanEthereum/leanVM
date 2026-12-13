@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.PopsKit
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Mute functions
@@ -247,7 +248,7 @@ theorem Tree.pops_of_prefix {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -261,7 +262,7 @@ theorem Tree.pops_of_prefix {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List
     rwa [hw1] at this
   have hl := kidsValid_len hkv
   rw [← length_popsKids (P := P) (rd := rd), hk, calls_append', List.length_append, List.length_append, hc0] at hl
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', hk, splice_append es0 es1 ks ks' hc0,
     splice_mute es1 ks' (fun e he => (hm e he).1) (by omega)]
 
@@ -282,7 +283,7 @@ theorem Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -295,7 +296,7 @@ theorem Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
     have := walk_mute (rd := rd) (σ := σ) ys hy
     rwa [hw1] at this
   rw [calls_append', hc0, List.nil_append] at hkv
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', splice_append_of_calls_nil es1 _ hc0,
     splice_mute es1 _ (fun e he => (hm e he).1) (by rw [length_popsKids, kidsValid_len hkv]),
     popsKids_flatten_mute hS hkv (calls_mem_of_mute hm), List.append_nil]
@@ -310,7 +311,7 @@ theorem Tree.pops_of_prefix_leaf {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -326,7 +327,7 @@ theorem Tree.pops_of_prefix_leaf {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
   have hl := kidsValid_len hkv
   rw [calls_append', hc0, hc1, List.length_append, List.length_nil] at hl
   rw [List.eq_nil_of_length_eq_zero hl.symm] at hkv ⊢
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', splice_append_of_calls_nil es1 _ hc0,
     splice_mute es1 _ (fun e he => (hm e he).1) (by rw [hc1]; rfl)]
   simp [Tree.popsKids]

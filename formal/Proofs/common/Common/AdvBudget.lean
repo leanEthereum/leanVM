@@ -1,17 +1,24 @@
 module
 
 public import Common.WithHash
+public import Common.SchemeNaturality
 public import Common.PiOnly
 public import Common.Linear
 public import Common.StaticSwap
 
--- Common/WithHashBridge.lean
-section
+/-!
+# Adv budget
+
+In parts:
+
+* The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+* SUF-CMA security at the adversary's own count
+-/
 
 @[expose] public section
 
 /-!
-# The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+## The SUF-CMA game in VCVio and leanXMSS are the hash-query forms, the hash over `π`
 
 The statement's signature schemes hash with Keccak-256 over the permutation they are given
 (`HashSig.OverPermutation.keccakHash`); the proofs' forms query a hash (`Common.WithHash`). With the
@@ -19,11 +26,11 @@ model's permutation `π`, the statement's algorithms are the hash-query ones wit
 answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`):
 
 * `SufCma.SchemeWithHash.overPermutation`: a hash-query scheme with its queries so answered, a
-  scheme of the statement's game, whose game is the hash-query one
+  scheme of VCVio's game (`Common.SufCma`), whose game is the hash-query one
   (`SufCma.forgeryGame_overPermutation`);
-* `LeanXmss.RandomPermutationModel.scheme_eq`: the statement's leanXMSS is `schemeWithHashFromSeed`
-  (`schemeWithHash` with the seed as the key) so answered, each
-  algorithm by its simulation lemma (`simulateQ_verifyWithHash`, …).
+* `LeanXmss.RandomPermutationModel.overPermutation_generateKeys`, `overPermutation_sign`,
+  `overPermutation_verify`: `schemeWithHashFromSeed` (`schemeWithHash` with the seed as the key) so
+  answered generates, signs and verifies on the fields as the statement does.
 -/
 
 open OracleComp OracleSpec
@@ -42,7 +49,7 @@ def SchemeWithHash.overPermutation (S : SchemeWithHash Seed PK SK Req Resp F) :
   verify pk f := simulateQ schemeHashOverPermutation (S.verify pk f)
   winningCondition := S.win
 
-/-- The statement's game of a hash-query scheme over `π` is its hash-query game. -/
+/-- VCVio's game of a hash-query scheme over `π` is its hash-query game. -/
 theorem forgeryGame_overPermutation (S : SchemeWithHash Seed PK SK Req Resp F)
     (main : PK → OracleComp (RandomPermutationOracles + (Req →ₒ Resp)) F) :
     forgeryGame S.overPermutation main = forgeryGameWithHash S main := rfl
@@ -64,112 +71,96 @@ variable {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'}
 
 open Verification HashSig.OverPermutation
 
-theorem simulateQ_sequenceFin {α : Type} :
-    ∀ {n : ℕ} (c : Fin n → OracleComp spec α),
-      simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i)
-  | 0, c => by simp [sequenceFin]
-  | n + 1, c => by
-    simp only [sequenceFin, simulateQ_bind, simulateQ_pure]
-    congr 1; funext head; rw [simulateQ_sequenceFin]
+theorem simulateQ_sequenceFin {α : Type} {n : ℕ} (c : Fin n → OracleComp spec α) :
+    simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i) :=
+  sequenceFin_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) c
 
-theorem simulateQ_walkChain {top : ℕ} (step : Fin top → Digest → OracleComp spec Digest) :
-    ∀ (start steps : ℕ) (value : Digest),
-      simulateQ impl (walkChain step start steps value) =
-        walkChain (fun t v ↦ simulateQ impl (step t v)) start steps value
-  | _, 0, _ => by simp [walkChain]
-  | start, steps + 1, value => by
-    simp only [walkChain, simulateQ_bind, simulateQ_walkChain]
-    congr 1; funext previous; split <;> simp
+theorem simulateQ_walkChain {top : ℕ} (step : Fin top → Digest → OracleComp spec Digest)
+    (start steps : ℕ) (value : Digest) :
+    simulateQ impl (walkChain step start steps value) =
+      walkChain (fun t v ↦ simulateQ impl (step t v)) start steps value :=
+  walkChain_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) step start steps value
 
 theorem simulateQ_foldPath (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (idx : ℕ)
-    (path : ℕ → Digest) :
-    ∀ (levels : ℕ) (value : Digest),
-      simulateQ impl (foldPath node idx path levels value) =
-        foldPath (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value
-  | 0, _ => by simp [foldPath]
-  | l + 1, value => by
-    simp only [foldPath, simulateQ_bind, simulateQ_foldPath]
+    (path : ℕ → Digest) (levels : ℕ) (value : Digest) :
+    simulateQ impl (foldPath node idx path levels value) =
+      foldPath (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value :=
+  foldPath_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) node idx path levels value
 
 theorem simulateQ_buildTree (leaf : ℕ → OracleComp spec Digest)
-    (node : ℕ → ℕ → HashInput → OracleComp spec Digest) :
-    ∀ (level index : ℕ),
-      simulateQ impl (buildTree leaf node level index) =
-        buildTree (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
-          level index
-  | 0, _ => by simp [buildTree]
-  | l + 1, index => by
-    simp only [buildTree, simulateQ_bind, simulateQ_buildTree]
+    (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (level index : ℕ) :
+    simulateQ impl (buildTree leaf node level index) =
+      buildTree (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
+        level index :=
+  buildTree_natural (fun x ↦ simulateQ impl x) (fun _ _ ↦ simulateQ_bind ..) leaf node level
+    index
 
 end Combinators
 
 /-! ## leanXMSS's algorithms -/
 
-local notation "σ" => schemeHashOverPermutation
+local notation "σ" => Common.TwoHash.twoHashOverPermutation digestBytesEquivBitVec
+  ShakeRead.bytes shakeOutputOf
+
+-- The elaborator would otherwise evaluate the digit sum of `Codeword.Valid` when it reduces a
+-- `match` on a decoded digest.
+attribute [local irreducible] Codeword.decode
 
 namespace Verification
 
 open HashSig.OverPermutation
 
 theorem simulateQ_oracleHashWithHash (input : HashInput) :
-    simulateQ σ (oracleHashWithHash (m := OracleComp HashSpec) input) =
+    simulateQ σ (oracleHashWithHash (m := OracleComp TwoHash) input) =
       keccakHash queryPermutation input := by
-  simp only [oracleHashWithHash, simulateQ_HasQuery_query, schemeHashOverPermutation,
-    keccak256OverPermutation, keccakHash, Functor.map_map]
+  rw [oracleHashWithHash, KeyGenerationAndSigning.simulateQ_hashQuery, keccakHash]
   refine congrArg (· <$> _) (funext fun digest ↦ ?_)
   simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes,
     Vector.toList]
 
-theorem simulateQ_thWithHash (parameter : PublicParameter) (fields : TweakFields)
-    (payload : HashInput) :
-    simulateQ σ (thWithHash (m := OracleComp HashSpec) parameter fields payload) =
-      th queryPermutation parameter fields payload := by
+theorem simulateQ_thWithHash (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      th queryPermutation parameter address payload := by
   simp only [thWithHash, th, simulateQ_bind, simulateQ_pure, simulateQ_oracleHashWithHash]
-
-theorem simulateQ_thPairWithHash (parameter : PublicParameter) (fields : TweakFields)
-    (payload : HashInput) :
-    simulateQ σ (thPairWithHash (m := OracleComp HashSpec) parameter fields payload) =
-      thPair queryPermutation parameter fields payload := by
-  simp only [thPairWithHash, thPair, simulateQ_oracleHashWithHash]
-
-theorem simulateQ_taggedSeedWithHash (seed : MasterSeed) :
-    simulateQ σ (taggedSeedWithHash (m := OracleComp HashSpec) seedTag seed) =
-      schemeSeedOf queryPermutation seed := by
-  simp only [taggedSeedWithHash, schemeSeedOf, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
-    simulateQ σ (tweakableHashWithHash (m := OracleComp HashSpec) parameter domain payload) =
+    simulateQ σ (tweakableHashWithHash (m := OracleComp TwoHash) parameter domain payload) =
       tweakableHash queryPermutation parameter domain payload :=
   simulateQ_thWithHash _ _ _
 
-theorem simulateQ_chainWalkWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
+theorem simulateQ_chainWalkWithHash (parameter : PublicParameter) (key : LeafIndex)
     (chainIdx : ChainIndex) (start steps : ℕ) (value : Digest) :
-    simulateQ σ (chainWalkWithHash (m := OracleComp HashSpec) parameter lay key chainIdx start steps
-      value) = chainWalk queryPermutation parameter lay key chainIdx start steps value := by
+    simulateQ σ (chainWalkWithHash (m := OracleComp TwoHash) parameter key chainIdx start steps
+      value) = chainWalk queryPermutation parameter key chainIdx start steps value := by
   simp only [chainWalkWithHash, chainWalk, simulateQ_walkChain, simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_recoverChainWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
+theorem simulateQ_recoverChainWithHash (parameter : PublicParameter) (key : LeafIndex)
     (chainIdx : ChainIndex) (digit : WinternitzDigit) (value : Digest) :
-    simulateQ σ (recoverChainWithHash (m := OracleComp HashSpec) parameter lay key chainIdx digit
-      value) = recoverChain queryPermutation parameter lay key chainIdx digit value :=
-  simulateQ_chainWalkWithHash _ _ _ _ _ _ _
+    simulateQ σ (recoverChainWithHash (m := OracleComp TwoHash) parameter key chainIdx digit
+      value) = recoverChain queryPermutation parameter key chainIdx digit value :=
+  simulateQ_chainWalkWithHash _ _ _ _ _ _
 
-theorem simulateQ_leafHashWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
+theorem simulateQ_leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
     (endpoints : ChainIndex → Digest) :
-    simulateQ σ (leafHashWithHash (m := OracleComp HashSpec) parameter lay key endpoints) =
-      leafHash queryPermutation parameter lay key endpoints :=
+    simulateQ σ (leafHashWithHash (m := OracleComp TwoHash) parameter key endpoints) =
+      leafHash queryPermutation parameter key endpoints :=
   simulateQ_tweakableHashWithHash _ _ _
 
-theorem simulateQ_messageDigestWithHash (parameter : PublicParameter) (lay : Layer)
-    (key : KeyIndex) (message : HashInput) (randomness : Randomizer) :
-    simulateQ σ (messageDigestWithHash (m := OracleComp HashSpec) parameter lay key message
-      randomness) = messageDigest queryPermutation parameter lay key message randomness :=
-  simulateQ_tweakableHashWithHash _ _ _
+theorem simulateQ_messageDigestWithHash (parameter : PublicParameter) (root : Digest)
+    (key : LeafIndex) (message : Message) (randomness : Randomizer) :
+    simulateQ σ (messageDigestWithHash (m := OracleComp TwoHash) parameter root key message
+      randomness) = messageDigest queryPermutation parameter root key message randomness := by
+  simp only [messageDigestWithHash, messageDigest, simulateQ_bind, simulateQ_pure,
+    simulateQ_oracleHashWithHash]
 
-theorem simulateQ_otsLeafWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (message : HashInput) (randomness : Randomizer) (values : ChainIndex → Digest) :
-    simulateQ σ (otsLeafWithHash (m := OracleComp HashSpec) parameter lay key message randomness
-      values) = otsLeaf queryPermutation parameter lay key message randomness values := by
+theorem simulateQ_otsLeafWithHash (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
+    (message : Message) (randomness : Randomizer) (values : ChainIndex → Digest) :
+    simulateQ σ (otsLeafWithHash (m := OracleComp TwoHash) parameter root key message randomness
+      values) = otsLeaf queryPermutation parameter root key message randomness values := by
   simp only [otsLeafWithHash, otsLeaf, simulateQ_bind, simulateQ_messageDigestWithHash]
   congr 1; funext digest
   rcases Codeword.decode digest with _ | encoding
@@ -177,33 +168,21 @@ theorem simulateQ_otsLeafWithHash (parameter : PublicParameter) (lay : Layer) (k
   · simp only [simulateQ_bind, simulateQ_sequenceFin, simulateQ_recoverChainWithHash,
       simulateQ_leafHashWithHash, simulateQ_pure]
 
-theorem simulateQ_treeFoldWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (path : Fin layerHeight → Digest) (levels : ℕ) (value : Digest) :
-    simulateQ σ (treeFoldWithHash (m := OracleComp HashSpec) parameter lay key path levels value) =
-      treeFold queryPermutation parameter lay key path levels value := by
+theorem simulateQ_treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
+    (path : Fin logLifetime → Digest) (levels : ℕ) (value : Digest) :
+    simulateQ σ (treeFoldWithHash (m := OracleComp TwoHash) parameter key path levels value) =
+      treeFold queryPermutation parameter key path levels value := by
   simp only [treeFoldWithHash, treeFold, simulateQ_foldPath, simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_layerRootWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (message : HashInput) (part : LayerSignature) :
-    simulateQ σ (layerRootWithHash (m := OracleComp HashSpec) parameter lay key message part) =
-      layerRoot queryPermutation parameter lay key message part := by
-  simp only [layerRootWithHash, layerRoot, simulateQ_bind, simulateQ_otsLeafWithHash]
+theorem simulateQ_verifyWithHash (publicKey : PublicKeyFields) (message : Message)
+    (signature : SignatureFields) :
+    simulateQ σ (verifyWithHash (m := OracleComp TwoHash) publicKey message signature) =
+      verifyFields queryPermutation publicKey message signature := by
+  simp only [verifyWithHash, verifyFields, simulateQ_bind, simulateQ_otsLeafWithHash]
   congr 1; funext leaf
   rcases leaf with _ | leaf
   · simp
   · simp only [simulateQ_bind, simulateQ_treeFoldWithHash, simulateQ_pure]
-
-theorem simulateQ_verifyWithHash (publicKey : PublicKey) (message : Message)
-    (signature : Signature) :
-    simulateQ σ (verifyWithHash (m := OracleComp HashSpec) publicKey message signature) =
-      verify queryPermutation publicKey message signature := by
-  simp only [verifyWithHash, verify, simulateQ_bind, simulateQ_layerRootWithHash]
-  congr 1; funext bottomRoot
-  rcases bottomRoot with _ | bottomRoot
-  · simp
-  · simp only [simulateQ_bind, simulateQ_layerRootWithHash]
-    congr 1; funext root
-    rcases root with _ | root <;> simp
 
 end Verification
 
@@ -211,135 +190,155 @@ namespace KeyGenerationAndSigning
 
 open Verification HashSig.OverPermutation
 
-theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) :
-    simulateQ σ (otsSecretsWithHash (m := OracleComp HashSpec) parameter lay key seed) =
-      otsSecrets queryPermutation parameter lay key seed := by
-  simp only [otsSecretsWithHash, otsSecrets, simulateQ_bind, simulateQ_pure, simulateQ_sequenceFin,
-    simulateQ_thPairWithHash]
 
-theorem simulateQ_oneTimePublicKeyWithHash (parameter : PublicParameter) (lay : Layer)
-    (key : KeyIndex) (seed : MasterSeed) :
-    simulateQ σ (oneTimePublicKeyWithHash (m := OracleComp HashSpec) parameter lay key seed) =
-      oneTimePublicKey queryPermutation parameter lay key seed := by
+theorem simulateQ_shakeWithHash (input : HashInput) (read : ShakeRead) :
+    simulateQ σ (shakeWithHash (m := OracleComp TwoHash) input read) =
+      shakeOutputOf read <$> shake256 queryPermutation input read.bytes := by
+  rw [shakeWithHash, simulateQ_shakeQuery]
+  rfl
+
+theorem simulateQ_deriveKeysWithHash (secretKey : SecretKey) :
+    simulateQ σ (deriveKeysWithHash (m := OracleComp TwoHash) secretKey) =
+      deriveKeys queryPermutation secretKey := by
+  simp only [deriveKeysWithHash, deriveKeys, simulateQ_map, simulateQ_shakeWithHash,
+    Functor.map_map, bind_pure_comp]
+  refine shake256_map_congr _ _ _ _ _ fun bytes hbytes ↦ ?_
+  have h := take_toList_shakeOutputOf ShakeRead.keys bytes (by
+    rw [hbytes]; simp [ShakeRead.bytes, chainCount])
+  simp only [keysOfOutput, ← hbytes, h]
+
+theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex)
+    (secretKey : SecretKey) :
+    simulateQ σ (otsSecretsWithHash (m := OracleComp TwoHash) parameter key secretKey) =
+      otsSecrets queryPermutation parameter key secretKey := by
+  simp only [otsSecretsWithHash, otsSecrets, simulateQ_map, simulateQ_shakeWithHash,
+    Functor.map_map, bind_pure_comp]
+  refine shake256_map_congr _ _ _ _ _ fun bytes hbytes ↦ ?_
+  show digestsOfPayload chainCount (shakeOutputOf _ bytes).toList = digestsOfPayload chainCount bytes
+  rw [toList_shakeOutputOf_of_length _ _ hbytes]
+
+theorem simulateQ_oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex)
+    (secretKey : SecretKey) :
+    simulateQ σ (oneTimePublicKeyWithHash (m := OracleComp TwoHash) parameter key secretKey) =
+      oneTimePublicKey queryPermutation parameter key secretKey := by
   simp only [oneTimePublicKeyWithHash, oneTimePublicKey, simulateQ_bind, simulateQ_sequenceFin,
     simulateQ_otsSecretsWithHash, simulateQ_chainWalkWithHash]
 
-theorem simulateQ_otsSignFromWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) (base : Randomizer) :
+theorem simulateQ_otsSignFromWithHash (parameter : PublicParameter) (root : Digest)
+    (key : LeafIndex) (secretKey : SecretKey) (message : Message) (base : Randomizer) :
     ∀ attempts trial : ℕ,
-      simulateQ σ (otsSignFromWithHash (m := OracleComp HashSpec) parameter lay key seed message
-        base attempts trial) =
-        otsSignFrom queryPermutation parameter lay key seed message base attempts trial
-  | 0, _ => by simp [otsSignFromWithHash, otsSignFrom]
+      simulateQ σ (otsSignFromWithHash (m := OracleComp TwoHash) parameter root key secretKey
+        message base attempts trial) =
+        otsSignFrom queryPermutation parameter root key secretKey message base attempts trial
+  | 0, _ => by simp [otsSignFromWithHash_zero, otsSignFrom_zero]
   | attempts + 1, trial => by
-    simp only [otsSignFromWithHash, otsSignFrom, simulateQ_bind, simulateQ_messageDigestWithHash]
+    simp only [otsSignFromWithHash_succ, otsSignFrom_succ, simulateQ_bind,
+      simulateQ_messageDigestWithHash]
     congr 1; funext digest
     rcases Codeword.decode digest with _ | encoding
-    · exact simulateQ_otsSignFromWithHash parameter lay key seed message base attempts _
+    · exact simulateQ_otsSignFromWithHash parameter root key secretKey message base attempts _
     · simp only [simulateQ_bind, simulateQ_pure, simulateQ_otsSecretsWithHash,
         simulateQ_sequenceFin, simulateQ_chainWalkWithHash]
 
-theorem simulateQ_otsSignWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) :
-    simulateQ σ (otsSignWithHash (m := OracleComp HashSpec) parameter lay key seed message) =
-      otsSign queryPermutation parameter lay key seed message := by
-  simp only [otsSignWithHash, otsSign, simulateQ_bind, simulateQ_thWithHash,
+theorem simulateQ_randomizerBaseWithHash (prfKey : List UInt8) (parameter : PublicParameter)
+    (message : Message) (key : LeafIndex) :
+    simulateQ σ (randomizerBaseWithHash (m := OracleComp TwoHash) prfKey parameter message key) =
+      randomizerBaseOf queryPermutation prfKey parameter message key := by
+  simp only [randomizerBaseWithHash, randomizerBaseOf, randomizerInput, simulateQ_bind,
+    simulateQ_pure, simulateQ_oracleHashWithHash]
+
+theorem simulateQ_otsSignWithHash (parameter : PublicParameter) (prfKey : List UInt8)
+    (root : Digest) (key : LeafIndex) (secretKey : SecretKey) (message : Message) :
+    simulateQ σ (otsSignWithHash (m := OracleComp TwoHash) parameter prfKey root key secretKey
+      message) = otsSign queryPermutation parameter prfKey root key secretKey message := by
+  simp only [otsSignWithHash, otsSign, simulateQ_bind, simulateQ_randomizerBaseWithHash,
     simulateQ_otsSignFromWithHash]
 
-theorem simulateQ_treeNodeWithHash (parameter : PublicParameter) (lay : Layer) (seed : MasterSeed)
+theorem simulateQ_treeNodeWithHash (parameter : PublicParameter) (secretKey : SecretKey)
     (level index : ℕ) :
-    simulateQ σ (treeNodeWithHash (m := OracleComp HashSpec) parameter lay seed level index) =
-      treeNode queryPermutation parameter lay seed level index := by
+    simulateQ σ (treeNodeWithHash (m := OracleComp TwoHash) parameter secretKey level index) =
+      treeNode queryPermutation parameter secretKey level index := by
   simp only [treeNodeWithHash, treeNode, simulateQ_buildTree, simulateQ_bind,
     simulateQ_oneTimePublicKeyWithHash, simulateQ_leafHashWithHash,
     simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_treePathWithHash (parameter : PublicParameter) (lay : Layer) (seed : MasterSeed)
-    (key : KeyIndex) :
-    simulateQ σ (treePathWithHash (m := OracleComp HashSpec) parameter lay seed key) =
-      treePath queryPermutation parameter lay seed key := by
+theorem simulateQ_treePathWithHash (parameter : PublicParameter) (secretKey : SecretKey)
+    (key : LeafIndex) :
+    simulateQ σ (treePathWithHash (m := OracleComp TwoHash) parameter secretKey key) =
+      treePath queryPermutation parameter secretKey key := by
   simp only [treePathWithHash, treePath, simulateQ_sequenceFin, simulateQ_treeNodeWithHash]
 
-theorem simulateQ_deriveSchemeSeedKey (keySeed : MasterSeed) :
-    simulateQ σ (deriveSchemeSeedKey keySeed) = (do
-      let seed ← schemeSeedOf queryPermutation keySeed
-      let parameter ← publicParameterOf queryPermutation seed
-      return (⟨seed, parameter⟩ : SchemeSeedKey)) := by
-  simp only [deriveSchemeSeedKey, publicParameterOf, simulateQ_bind, simulateQ_pure,
-    simulateQ_taggedSeedWithHash, simulateQ_thWithHash]
-  rfl
+theorem simulateQ_deriveSignerKey (secretKey : SecretKey) :
+    simulateQ σ (deriveSignerKey (m := OracleComp TwoHash) secretKey) = (do
+      let (parameter, prfKey) ← deriveKeys queryPermutation secretKey
+      let root ← treeNode queryPermutation parameter secretKey logLifetime 0
+      return (⟨secretKey, parameter, prfKey, root⟩ : SignerKey)) := by
+  simp only [deriveSignerKey, simulateQ_bind, simulateQ_pure, simulateQ_deriveKeysWithHash,
+    simulateQ_treeNodeWithHash]
 
-theorem simulateQ_signLayerWithHash (secretKey : SchemeSeedKey) (lay : Layer) (key : KeyIndex)
-    (message : HashInput) :
-    simulateQ σ (signLayerWithHash (m := OracleComp HashSpec) secretKey lay key message) =
-      signLayer queryPermutation secretKey.schemeSeed secretKey.parameter lay key message := by
-  simp only [signLayerWithHash, signLayer, simulateQ_bind, simulateQ_otsSignWithHash]
+theorem simulateQ_signWithHash (key : SignerKey) (index : LeafIndex) (message : Message) :
+    simulateQ σ (signWithHash (m := OracleComp TwoHash) key index message) =
+      signWithKeys queryPermutation key.secretKey key.parameter key.prfKey key.root index
+        message := by
+  simp only [signWithHash, signWithKeys, simulateQ_bind, simulateQ_otsSignWithHash]
   congr 1; funext signed
   rcases signed with _ | ⟨randomness, values⟩
   · simp
   · simp only [simulateQ_bind, simulateQ_pure, simulateQ_treePathWithHash]
 
-theorem simulateQ_signWithHash (secretKey : SchemeSeedKey) (index : LeafIndex)
-    (message : Message) :
-    simulateQ σ (signWithHash (m := OracleComp HashSpec) secretKey index message) =
-      signWithSchemeSeed queryPermutation secretKey.schemeSeed secretKey.parameter index message := by
-  simp only [signWithHash, signWithSchemeSeed, simulateQ_bind, simulateQ_signLayerWithHash]
-  congr 1; funext bottom
-  rcases bottom with _ | bottom
-  · simp
-  · simp only [simulateQ_bind, simulateQ_treeNodeWithHash, simulateQ_signLayerWithHash]
-    congr 1; funext bottomRoot; congr 1; funext top
-    rcases top with _ | top <;> simp
-
 end KeyGenerationAndSigning
 
 namespace RandomPermutationModel
 
-/-- **The statement's leanXMSS is the hash-query scheme with the crate's key, over `π`.** -/
-theorem scheme_eq : sufCmaScheme = schemeWithHashFromSeed.overPermutation := by
-  simp only [sufCmaScheme, schemeWithHashFromSeed, KeptKey.scheme, keptKey,
-    SchemeWithHash.overPermutation]
-  congr 1
-  · funext keySeed
-    rw [simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSchemeSeedKey]
-    simp only [KeyGenerationAndSigning.keygenFromSeed, keygenRest, bind_assoc, pure_bind,
-      map_bind, simulateQ_bind, simulateQ_pure, KeyGenerationAndSigning.simulateQ_treeNodeWithHash,
-      map_pure]
-  · funext secretKey request
-    simp only [simulateQ_bind, KeyGenerationAndSigning.rederiveSchemeSeedKey,
-      KeyGenerationAndSigning.sign, bind_assoc, pure_bind, schemeWithHash,
-      Verification.simulateQ_taggedSeedWithHash, KeyGenerationAndSigning.simulateQ_signWithHash]
-  · funext publicKey forgery
-    simp only [schemeWithHash, Verification.simulateQ_verifyWithHash]
+open Common.TwoHash
 
-/-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`.** -/
-theorem leanXmssStronglyUnforgeable_of_overPermutation
-    (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 127) :
-    LeanXmssStronglyUnforgeable := by
-  rw [LeanXmssStronglyUnforgeable, scheme_eq]
-  exact h
+/-- The two-hash scheme with the statement's secret key, both hashes over `π`. -/
+noncomputable abbrev schemeOverPermutation :=
+  schemeWithHashFromSeed.overPermutation digestBytesEquivBitVec ShakeRead.bytes shakeOutputOf
+
+/-- The two-hash scheme's key generation over `π` is the statement's of the fields, beside the
+secret key. -/
+theorem overPermutation_generateKeys (secretKey : SecretKey) :
+    schemeOverPermutation.generateKeys secretKey =
+      (·, secretKey) <$> KeyGenerationAndSigning.keygenFields queryPermutation secretKey := by
+  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme, keptKey,
+    SchemeWithTwoHashes.overPermutation]
+  rw [simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSignerKey]
+  simp only [KeyGenerationAndSigning.keygenFields, keygenRest, bind_assoc, pure_bind,
+    map_bind, simulateQ_pure, map_pure]
+
+/-- The two-hash scheme's signer over `π` is the statement's signer of the fields. -/
+theorem overPermutation_sign (secretKey : SecretKey) (request : SigningRequest) :
+    schemeOverPermutation.sign secretKey request =
+      KeyGenerationAndSigning.signFields queryPermutation secretKey request.leafIndex
+        request.message := by
+  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme, keptKey,
+    SchemeWithTwoHashes.overPermutation, simulateQ_bind,
+    KeyGenerationAndSigning.simulateQ_deriveSignerKey, KeyGenerationAndSigning.signFields,
+    bind_assoc, pure_bind, schemeWithHash, KeyGenerationAndSigning.simulateQ_signWithHash]
+
+/-- The two-hash scheme's verifier over `π` is the statement's verifier of the fields. -/
+theorem overPermutation_verify (publicKey : PublicKeyFields) (forgery : ForgeryFields) :
+    schemeOverPermutation.verify publicKey forgery =
+      Verification.verifyFields queryPermutation publicKey forgery.message forgery.signature := by
+  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme,
+    SchemeWithTwoHashes.overPermutation, schemeWithHash, Verification.simulateQ_verifyWithHash]
 
 end RandomPermutationModel
 
 end LeanXmss
 end
 
-end
-
--- Common/AdvBudget.lean
-section
-
 @[expose] public section
 
 /-!
-# SUF-CMA security at the adversary's own count
+## SUF-CMA security at the adversary's own count
 
-The statement's `StronglyUnforgeable` charges an adversary for its own calls of `π` and `π⁻¹`
-only: key generation, the signer's answers and the forgery's verification are the game's. This
-file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of the
-adversary itself and at most `maxRequests` signing requests, success at most
-`(q + slack) / 2^bits`) to the statement's model:
+`StronglyUnforgeable` (the statement's, in VCVio) charges an adversary for its own calls of `π`
+and `π⁻¹` only: key generation, the signer's answers and the forgery's verification are the game's.
+This file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of
+the adversary itself and at most `maxRequests` signing requests, success at most
+`(q + slack) / 2^bits`) to the random-permutation model:
 
 * the kept-key and static-swap forms of a scheme win as often as the scheme against
   every adversary (`KeptKey.prob_romExperiment_eq`, `StaticSwap.success_eq`), so the bound passes
@@ -349,12 +348,12 @@ adversary itself and at most `maxRequests` signing requests, success at most
   indifferentiability simulator (`romAdv`), is a ROM adversary with the same own calls and the
   same requests (`romAdvOf_advHashCalls`, `romAdvOf_requestCalls`); the sponge's indifferentiability
   costs `Q² / 2^509` for the game's total `Q` of permutation calls, which worst-case bounds on key
-  generation, the signer and the verifier (`forgeryGame_cost`) keep below `2^129`, so that term is
-  less than one unit `2^-bits`.
+  generation, the signer and the verifier (`forgeryGame_cost`) keep below `2^161` once the
+  adversary's own calls are at most `2^bits`, so that term is less than one unit `2^-bits`.
 -/
 
 open OracleComp OracleSpec MeasureTheory
-open LeanVM.Rpm
+open LeanVM.RpmVcv
 open scoped ENNReal
 
 namespace Common
@@ -362,17 +361,6 @@ namespace Common
 section Weight
 
 variable {ι ι' : Type} {spec : OracleSpec.{0, 0} ι} {spec' : OracleSpec.{0, 0} ι'} {α : Type}
-
-/-- **A weight's bound scales.** -/
-theorem QueryCostAtMost.mul_weight {oa : OracleComp spec α} {w : ι → ℕ} {a : ℕ} (k : ℕ)
-    (h : QueryCostAtMost oa w a) : QueryCostAtMost oa (fun t ↦ k * w t) (k * a) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => trivial
-  | query_bind t k' ih =>
-    rw [isWeightBound_query_bind_iff] at h ⊢
-    refine ⟨Nat.mul_le_mul_left k h.1, fun u ↦ ?_⟩
-    rw [← Nat.mul_sub]
-    exact ih u (h.2 u)
 
 /-- **Weight bounds through a writer simulation.** -/
 theorem isWeightBound_run_simulateQ_writer {L : Type} [EmptyCollection L] [Append L]
@@ -605,21 +593,21 @@ theorem forgeryGame_cost (scheme : Scheme Seed PK SK Req Resp F)
 
 /-! ## The end theorem -/
 
-/-- `(q + slack) / 2^bits + Q² / 2^509 ≤ (q + slack + 1) · 2^-bits` for `Q ≤ 2^129`,
-`bits ≤ 128`. -/
-theorem add_sq_le_succ {q slack Q bits : ℕ} (hQ : Q ≤ 2 ^ 129) (hb : bits ≤ 128) :
+/-- `(q + slack) / 2^bits + Q² / 2^509 ≤ (q + slack + 1) · 2^-bits` for `Q ≤ 2^161`,
+`bits ≤ 160`. -/
+theorem add_sq_le_succ {q slack Q bits : ℕ} (hQ : Q ≤ 2 ^ 161) (hb : bits ≤ 160) :
     ((q : ℝ≥0∞) + slack) / ((2 ^ bits : ℕ) : ℝ≥0∞) + (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤
       ((q : ℝ≥0∞) + ((slack + 1 : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
   have h1 : ((q : ℝ≥0∞) + slack) / ((2 ^ bits : ℕ) : ℝ≥0∞) =
       ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
     rw [Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
   have h2 : (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (2 : ℝ≥0∞)⁻¹ ^ bits :=
-    calc (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 380 :=
-          sq_div_le_mul_inv_pow (k := 129) 380 hQ
-      _ ≤ (2 : ℝ≥0∞) ^ 129 * (2 : ℝ≥0∞)⁻¹ ^ 380 := by
+    calc (Q : ℝ≥0∞) ^ 2 / 2 ^ 509 ≤ (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 348 :=
+          sq_div_le_mul_inv_pow (k := 161) 348 hQ
+      _ ≤ (2 : ℝ≥0∞) ^ 161 * (2 : ℝ≥0∞)⁻¹ ^ 348 := by
           gcongr
           exact_mod_cast hQ
-      _ = (2 : ℝ≥0∞)⁻¹ ^ 251 := two_pow_mul_inv_pow 129 251
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 187 := two_pow_mul_inv_pow 161 187
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ bits := inv_two_pow_le_of_le (by omega)
   rw [h1]
   calc ((q : ℝ≥0∞) + slack) * (2 : ℝ≥0∞)⁻¹ ^ bits + (Q : ℝ≥0∞) ^ 2 / 2 ^ 509
@@ -633,10 +621,10 @@ the hash a query whose ROM experiment is won with probability at most `(q + slac
 every adversary making `q` hash calls itself and `maxRequests` signing requests, and whose key
 generation, signer and verifier over `π` make at most `K`, `s` per request and `V` permutation
 calls on every path, with `K + maxRequests · s + V ≤ 2^128`, is strongly unforgeable over `π` at
-`bits ≤ 128` bits with the constant `slack + 1`: the adversary itself makes `q` calls of `π` and
+`bits ≤ 160` bits with the constant `slack + 1`: the adversary itself makes `q` calls of `π` and
 `π⁻¹`. -/
 theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Resp F)
-    {bits slack maxRequests K s V : ℕ} (hbits : bits ≤ 128)
+    {bits slack maxRequests K s V : ℕ} (hbits : bits ≤ 160)
     (hrom : RomBoundAdv S bits slack maxRequests)
     (hK : ∀ seed, QueryCostAtMost (S.overPermutation.generateKeys seed) permutationCallCost K)
     (hs : ∀ sk r, QueryCostAtMost (S.overPermutation.sign sk r) permutationCallCost s)
@@ -644,12 +632,13 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     (hsmall : K + maxRequests * s + V ≤ 2 ^ 128) :
     StronglyUnforgeable S.overPermutation maxRequests (slack + 1) bits := by
   intro q main hq hn
-  rcases le_or_gt q (2 ^ 128) with hcap | hcap
-  · set Q := K + (q + s * maxRequests) + V with hQdef
+  rcases le_or_gt q (2 ^ bits) with hcap | hcap
+  · set Q := K + (q + s * maxRequests) + V
     have hQ : QueryCostAtMost (forgeryGame S.overPermutation main) permutationCallCost Q :=
       forgeryGame_cost _ main hK hs hV hq hn
-    have hQle : Q ≤ 2 ^ 129 := by
+    have hQle : Q ≤ 2 ^ 161 := by
       have : s * maxRequests = maxRequests * s := Nat.mul_comm _ _
+      have : 2 ^ bits ≤ 2 ^ 160 := Nat.pow_le_pow_right (by norm_num) hbits
       omega
     -- the game with the hash oracle, then on bytes
     let mainH : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F := fun pk ↦ simulateQ embedS (main pk)
@@ -676,7 +665,7 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     exact add_sq_le_succ hQle hbits
   · have := Common.le_succ_mul_inv_two_pow_of_lt (p :=
       Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true])
-      (prEvent_le_one _) hbits (Q := q + slack) (by omega)
+      (prEvent_le_one _) (Q := q + slack) (bits := bits) (by omega)
     refine this.trans (le_of_eq ?_)
     push_cast
     ring
@@ -684,6 +673,4 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
 end SufCma
 
 end Common
-end
-
 end

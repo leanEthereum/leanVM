@@ -1,14 +1,15 @@
 //! The surface AST produced by the parser: expressions, statements, functions.
 
-use crate::field::F128;
+use crate::field::F192;
 use std::sync::Arc;
 
 /// An expression. Arithmetic is the field's own: `+` is `XOR`, `*` is `MUL`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
-    /// Integer / field literal: a raw 128-bit value, the tower element whose
-    /// two limbs its bits spell.
+    /// Integer / field literal below `2^128`: the word whose limbs its bits spell, `c2` zero.
     Lit(u128),
+    /// An integer literal of `2^128` to `2^192 - 1`: the word whose three limbs its bits spell, with no integer reading.
+    WideLit(F192),
     /// The generator `g`, written `GEN`. A logical index `i` rides the exponent
     /// as `gⁱ`, so `GEN` is the unit step.
     Gen,
@@ -59,7 +60,7 @@ pub enum Expr {
     /// `StackBuf(n)`: allocate `n` *consecutive* frame (stack) cells, bound as a
     /// stack value. Its cells `sa[0..n]` are written/read directly (no heap deref),
     /// and a size-2 `StackBuf` is a valid `keccak` operand (the four 64-bit hash
-    /// words live as two lanes in each of two consecutive 128-bit cells).
+    /// words live as two lanes in the low limbs of each of two consecutive cells).
     StackBuf(u32),
     /// `arr[idx]`: read a cell. For a heap `arr` (a pointer), `m[arr·idx]` (idx a
     /// g-power). For a [`Expr::StackBuf`]: the frame cell `base + idx` (idx a
@@ -295,7 +296,7 @@ pub struct Ast {
     /// Indexed `NAME[i]` and measured `len(NAME)` at compile time only, `i` being
     /// a literal, a constant or an `unroll` variable. Unlike a scalar constant
     /// these are not textually substituted, but resolved at lowering.
-    pub const_arrays: Vec<(String, Vec<F128>)>,
+    pub const_arrays: Vec<(String, Vec<F192>)>,
 }
 
 // Free-variable analysis: pure AST, no lowering state. Its one consumer is the
@@ -333,7 +334,7 @@ pub(crate) fn free_vars_expr<'a>(e: &'a Expr, refs: &mut Vec<&'a str>) {
             free_vars_expr(hi, refs);
         }
         Expr::HeapBufDyn(sz) | Expr::GenPow(sz) => free_vars_expr(sz, refs),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => {}
+        Expr::Lit(_) | Expr::WideLit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => {}
     }
 }
 

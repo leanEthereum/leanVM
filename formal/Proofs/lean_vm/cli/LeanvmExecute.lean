@@ -10,19 +10,21 @@ import LeanVM.Prover.Advice
 `lake exe leanvm-execute <case dir>...` reads, from each case directory
 (`scripts/export-prover-traces-rust.sh` writes them), `bytecode.bin`, `public_input.bin` and
 `advice.txt` (`CompiledProgram::export_hints`, `crates/isa/src/export_hints.rs`), runs
-`LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin` and `trace.txt`: the memory's size, every cell
-and the step count. It prints each case's time and exits with `1` if a case differs or fails. A
-case whose `bytecode.bin` is the previous case's, byte for byte (the guest's cases), reuses its
-decoded program and the executor's decoding of its instructions (`executeWith`, `execute_eq`).
+`LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin`
+and `trace.txt`: the memory's size, every cell and the step count. It prints each case's time and
+exits with `1` if a case differs or fails. A case whose `bytecode.bin` is the previous case's, byte
+for byte (the guest's cases), reuses its decoded program and the executor's decoding of its
+instructions (`executeWith`, `execute_eq`).
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
 
 namespace LeanvmExecute
 
-/-- A word as `limb 1:limb 0` in hex. -/
+/-- A word as `limb 2:limb 1:limb 0` in hex. -/
 def hexWord (v : E) : String :=
-  s!"{String.ofList (Nat.toDigits 16 (v.limb 1).lane.toNat)}:{String.ofList (Nat.toDigits 16 (v.limb 0).lane.toNat)}"
+  let hex (i : Fin 3) := String.ofList (Nat.toDigits 16 (v.limb i).lane.toNat)
+  s!"{hex 2}:{hex 1}:{hex 0}"
 
 def describe : Fault → String
   | .conflict c had new => s!"write-once conflict at cell {c}: had {hexWord had}, new {hexWord new}"
@@ -36,6 +38,7 @@ def describe : Fault → String
   | .haltOutsideMain fp => s!"halt outside main (fp {fp})"
   | .stepLimit => "step limit"
   | .badInstruction => "instruction does not decode"
+  | .keccakInput => "KECCAK: a cell holds bits its form pins otherwise"
 
 /-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
 def programOf (bytes : ByteArray) : IO LeanIsaProgram := do

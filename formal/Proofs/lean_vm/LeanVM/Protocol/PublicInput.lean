@@ -93,7 +93,8 @@ theorem eval₂Mle_linePoint {n : ℕ} (hn : 0 < n) (q : CMlPolynomialEval K n) 
     CMlPolynomialEval.evalMleLayer_get]
   simp only [Vector.head, Nat.reduceAdd, Vector.getElem_mk, List.getElem_toArray,
     List.getElem_cons_zero, Nat.reducePow, slice, CMlPolynomialEval.map,
-    Extension.Ext.algebraMap_eq_ofBase, cubeIndex, pow_one, mul_zero, add_zero, Fin.getElem_fin,
+    LeanVM.Parameters.algebraMap_apply_eq_ofK, cubeIndex, pow_one, mul_zero, add_zero,
+    Fin.getElem_fin,
     Vector.getElem_map, Vector.getElem_cast, Fin.zero_eta, Fin.isValue, Vector.get_eq_getElem,
     Fin.coe_ofNat_eq_mod, Nat.zero_mod, Vector.getElem_ofFn, zero_add, Fin.mk_one, Nat.mod_succ,
     Fin.mk_zero']

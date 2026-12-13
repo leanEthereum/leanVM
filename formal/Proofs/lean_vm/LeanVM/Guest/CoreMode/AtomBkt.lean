@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Defs
+public import LeanVM.Guest.Check
 
 namespace LeanVM.Guest.CoreMode
 

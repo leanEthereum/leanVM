@@ -6,17 +6,8 @@
 
 module
 
-import LeanVM.Protocol.Extraction.Halting
-import LeanVM.Protocol.Extraction.Extract
 public import LeanVM.Protocol.Extraction.Merkle
 public import LeanVM.Protocol.Compile.Rom.Extract
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
 import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
@@ -30,7 +21,6 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec

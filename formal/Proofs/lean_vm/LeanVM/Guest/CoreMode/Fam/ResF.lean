@@ -7,13 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.Checked.PowTree
+import Clean.Circuit.Basic
+import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # The families' shared checks, sound
@@ -84,8 +83,7 @@ theorem powOf_sound {w : E} {e : ℕ} (h : powOf w = some e) : w = ofK (addressO
   unfold powOf at h
   split_ifs at h with h1
   have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
-  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
-    simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
+  rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 from K.ofBits_toNat _] at hk
   rw [eq_ofK_limb h1, hk]
 
 theorem constOf_sound {as : List Atom} {k : V} {w : E} (h : constOf as k = some w) : Atom.const k w ∈ as := by

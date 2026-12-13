@@ -7,15 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.Verifier.WhirTarget
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Protocol.Verifier.Deferred
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # The opening
 
 `always_whirOpen`: every end `whirOpen μ r target` returns has a point of `μ` coordinates: each
-fold round draws one `α` (`always_foldRounds`), the levels glue without drawing any
+level's fold rounds draw one `α` a round (`alwaysR_sumcheck`), the levels glue without drawing any
 (`glueLevel_alphas`), the final sumcheck draws the rest, and the ladder's folds leave the final
 level a variable (`ladder_sum_lt`). `ChildSegs.w_point_length`: the honest opening's.
 -/
@@ -63,25 +64,6 @@ theorem alwaysR_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E)
     obtain ⟨pt, fin⟩ := r
     exact alwaysR_ret (by simp only [List.length_cons] at hr ⊢; omega)
 
-theorem always_foldRound (s : WhirState) :
-    AlwaysR (foldRound s) fun r ↦ r.1.alphas.length = s.alphas.length + 1 := by
-  unfold foldRound
-  simp only [VerifierProgram.bind_eq]
-  repeat refine always_bind_all fun _ ↦ ?_
-  exact alwaysR_ret (by simp)
-
-theorem always_foldRounds : ∀ (n : ℕ) (s : WhirState),
-    AlwaysR (foldRounds n s) fun r ↦ r.1.alphas.length = s.alphas.length + n
-  | 0, s => alwaysR_ret rfl
-  | n + 1, s => by
-    unfold foldRounds
-    simp only [VerifierProgram.bind_eq]
-    refine AlwaysR.bind (fun r hr ↦ ?_) (always_foldRound s)
-    obtain ⟨s1, round⟩ := r
-    refine AlwaysR.bind (fun r' hr' ↦ ?_) (always_foldRounds n s1)
-    obtain ⟨s2, rounds⟩ := r'
-    exact alwaysR_ret (by simp only at hr hr' ⊢; omega)
-
 theorem glueLevel_alphas (s : WhirState) (lam : E) (mu : ℕ) (p : List E) (v : E)
     (qs : List ℕ) (ws : List E) (b : E) : (glueLevel s lam mu p v qs ws b).alphas = s.alphas := rfl
 
@@ -97,30 +79,32 @@ theorem alwaysR_whirLevelsOpen (logN lf : ℕ) : ∀ (levels : List Whir.Level) 
   | level :: rest, index, s, hle => by
     unfold B1.Whir.whirLevelsOpen
     simp only [VerifierProgram.bind_eq]
-    refine AlwaysR.bind (fun r hr ↦ ?_) (always_foldRounds level.fold s)
-    obtain ⟨s1, rounds⟩ := r
-    simp only at hr
+    refine AlwaysR.bind (fun r hr ↦ ?_) (alwaysR_sumcheck 3 _ s.claim)
+    obtain ⟨alphas, claim⟩ := r
+    simp only [List.length_replicate] at hr
     simp only [List.map_cons, List.sum_cons] at hle
     cases rest with
     | nil =>
       dsimp only
       refine always_bind_all fun _ ↦ always_bind_all fun _ ↦ always_bind_all fun _ ↦
         always_bind_all fun _ ↦ always_bind_all fun _ ↦ ?_
-      refine AlwaysR.bind (fun t ht ↦ ?_) (alwaysR_sumcheck 3 _ s1.claim)
-      obtain ⟨tail, claim⟩ := t
+      refine AlwaysR.bind (fun t ht ↦ ?_) (alwaysR_sumcheck 3 _ claim)
+      obtain ⟨tail, claim'⟩ := t
       simp only [List.length_replicate] at ht
       refine alwaysR_ret ?_
       show List.length (List.drop _ _ ++ List.take _ _) = logN
-      rw [length_rot, List.length_append, ht]
+      rw [length_rot, List.length_append, List.length_append, ht, hr]
       simp only [List.map_nil, List.sum_nil] at hle
+      simp only [List.length_append, hr]
       omega
     | cons next rest' =>
       dsimp only
       refine always_bind_all fun _ ↦ always_bind_all fun _ ↦ always_bind_all fun _ ↦
         always_bind_all fun _ ↦ always_bind_all fun _ ↦ always_bind_all fun _ ↦
-        always_bind_all fun _ ↦ always_bind_all fun _ ↦ always_bind_all fun _ ↦ ?_
+        always_bind_all fun _ ↦ ?_
       refine alwaysR_whirLevelsOpen logN lf (next :: rest') _ _ ?_
-      rw [glueLevel_alphas, hr]
+      rw [glueLevel_alphas]
+      simp only [List.length_append, hr]
       omega
 
 /-- **Every end of `whirOpen μ r target` has a point of `μ` coordinates.** -/
@@ -138,11 +122,11 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
-  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF1600 e)
+  exact hp a (returns_of_runId e)
 
 namespace ChildSegs
 

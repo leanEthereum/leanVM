@@ -9,12 +9,11 @@
 
 module
 
+public import Common.FieldLaws
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.ToCompPoly.AmbientStacking
-public import Spec.Verifier.Lib
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-public import ArkLib.OracleReduction.OracleInterface
-public import VCVio.OracleComp.Constructions.SampleableType
+public import Spec.Verifier.Layout
 
 /-!
 # Stacking a list of blocks

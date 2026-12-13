@@ -8,15 +8,7 @@
 
 module
 
-import LeanVM.Protocol.LeanVMSound
 public import LeanVM.Protocol.EndToEnd.Complete.Statement
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import Mathlib.Tactic
 
 /-!
 # leanVM, end to end
@@ -32,17 +24,15 @@ this page proves completeness, `completenessRom_holds`, with an explicit honest 
 (`Execution.committedSize`: the memory, the bytecode and a table per opcode, each at its height) is at
 most `2^30`, the most the verifier admits, the honest prover
 (`honestProver`), run in the same random-oracle experiment, makes the verifier reject with probability at most
-`completenessError fuel`, which is below `2^-257` at a fuel of `2^35` nonces per proof of work
+`completenessError fuel`, which is below `2^-257` at a fuel of `2^25` nonces per proof of work
 (`completenessError_le`). The honest prover is a specification, not an implementation.
 
 **Scope and trust.**
 
 * Keccak-256 and Keccak-f[1600] are independent random oracles here, the step of the proof before
   the random-permutation model of the statements.
-* A proof is the Rust verifier's `Proof`: the scalar stream and one full Merkle path per query,
-  with its position, grouped in phases (`Spec/Verifier/Transcript.lean`). Its wire encoding, which
-  prunes the paths, is the statement's `Proof.fromBytes` / `Proof.toBytes`, proved to invert each
-  other in `LeanVM/Wire/`.
+* A proof is bytes, read at both ends as `Spec/Verifier/Transcript.lean` gives: what the
+  sponge absorbs from the front, the pruned Merkle openings from the back.
 * That `verifier` is the Rust verifier is test evidence: it accepts the Rust prover's proofs,
   and on mutated proofs it gives the Rust verifier's verdict every time
   (`scripts/fuzz-verifier.py`).
@@ -73,12 +63,6 @@ noncomputable def honestProver (prog : LeanIsaProgram) (input : PublicInput) (t 
     (ρ fuel : ℕ) : Adversary :=
   Complete.honestProverRom prog input t ρ fuel
 
-/-- The statement's completeness error is the random-oracle theorem's,
-`(13710 + 54825 · (2^27 + 2·fuel + 2)) · (1 - 2^-25)^fuel`. -/
-theorem completenessError_eq (fuel : ℕ) :
-    completenessError fuel = Complete.completenessError fuel :=
-  Complete.completenessError_eq fuel
-
 /-- **Completeness in the two-oracle random-oracle model.** For a valid execution whose committed size is at most `2^30`, at an inverse
 rate `2^ρ` with `1 ≤ ρ ≤ 4`: the verifier rejects the honest prover's proof, in the random-oracle
 experiment, with probability at most `completenessError fuel`. -/
@@ -89,10 +73,10 @@ theorem completenessRom {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
       completenessError fuel :=
   Complete.completeness_le hv hbudget hρ hfuel
 
-/-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
+/-- **The numbers**: at a fuel of `2^25` nonces per proof of work, the completeness error is
 below `2^-257`. -/
-theorem completenessError_le : completenessError (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
-  LeanVM.Protocol.EndToEnd.Complete.completenessError_two_pow_35_le
+theorem completenessError_le : completenessError (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
+  LeanVM.Protocol.EndToEnd.Complete.completenessError_two_pow_25_le
 
 /-! ## The statement of `LeanVM/Protocol/Rom/Statement.lean` -/
 

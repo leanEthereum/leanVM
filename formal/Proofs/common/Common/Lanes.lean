@@ -56,7 +56,7 @@ def permQueryToRpm : Common.PermutationQuery KeccakState → Common.PermutationQ
 
 end LeanVM
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
@@ -814,11 +814,11 @@ theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
 theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 namespace Common
 
-open LeanVM LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Rpm
+open LeanVM LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
 
 /-- **A game of the model with its permutation queries read on bytes**: coins and Keccak-256 as
 they are, a query `π x` or `π⁻¹ y` on lanes the query on the bytes of `x` or `y`, its answer read

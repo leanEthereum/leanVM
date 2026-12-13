@@ -2,13 +2,18 @@
   LeanVM.Guest.EndExecYPtr
 
   The heap witness pointers as powers below `maxCells`: those a spine pins (`ptr_pow`), and what is left
-  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecYWitCells`).
+  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecFinal`).
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.Bridge.WitSound
+public import LeanVM.Guest.Bridge.WitDefs
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The heap witness pointers
@@ -19,8 +24,9 @@ reference), and a word of the memory by a load through it at offset `0` or a hea
 (`Ref.Ok.hintWords`).
 
 Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a power below
-`maxCells`. The deployed guest has three: `dup_claims` in `main_loop0` and `main_loop1`, and
-`child_defer` in `main_loop4`, each a pointer into `main`'s buffers computed from parameters.
+`maxCells`. In the deployed guest: `dup_claims` in `main_loop0` and `main_loop1`, `child_defer` in
+`main_loop4` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
+computed from or passed as parameters.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -36,7 +42,8 @@ def WitPtrRes : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
-        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
+        Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = false →
+          ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
 
 end
 
@@ -82,7 +89,7 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       rw [h1] at h2
       obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
       rw [← hb]
-      exact B2C.isInK_ofK _
+      exact Value.ofK_isInK _
     · exact (hholds _ hl).1
   -- a word of the memory
   obtain ⟨v, hrd⟩ : ∃ v, r.img.read ((σ p).limb 0) = some v := by

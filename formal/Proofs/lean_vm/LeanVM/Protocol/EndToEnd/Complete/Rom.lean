@@ -3,7 +3,7 @@
 
   Completeness of the leanVM verifier in the random-oracle model: the honest prover of a valid
   execution within the budget, run against the random oracles, makes the verifier reject with
-  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^35` nonces per
+  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^25` nonces per
   proof of work.
 -/
 
@@ -27,18 +27,15 @@ hash a query to the random oracle for Keccak-256 and every permutation one to th
 for Keccak-f[1600]. In the experiment of the knowledge-soundness theorem with this prover as the
 adversary, the verifier rejects with probability at most (`Rom.romComplete`)
 
-  `completenessError fuel = Q · (1 - 2^-27 (1 - 2^-64))^fuel`,
+  `completenessError fuel = Q · (1 - 2^-17)^fuel`,
 
-`Q = (1 + 1) + 54825 · (2^29 + 2·fuel + 2) + 13708` the queries of the prover and the verifier
-together (`completenessQueries`): the seed's hash and permutation, `leanVmCost = 54825`
-moves of the program each costing the prover at most `proverFactor costHeight fuel =
-2^29 + 2·fuel + 2` queries, and the verifier's `leanVmQueryBound = 13708`
-(`romComplete_leanVm`). Every proof of work the honest prover meets has at most `27` bits, the
-bus's at the widest (`busGrindLE_twentySeven`), WHIR's at most `17`, and the Keccak GKR's before
-`s` also asks its challenge to lie outside `K` (`grindSample`), which a nonce's does with probability
-`1 - 2^-64`. At `fuel = 2^35`, the error is below `2^-257` (`completenessError_two_pow_35_le`):
-`Q ≤ 2^52`, and such a proof of work fails with probability
-`(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ (1 - 2^-28)^(2^36) < 2^-320`.
+`Q` the queries of the prover and the verifier together (`completenessQueries`): the seed's hash
+and permutation, `leanVmCost` moves of the program each costing the prover at most
+`proverFactor costHeight fuel = 2^29 + 2·fuel + 2` queries, and the verifier's
+`leanVmQueryBound` (`romComplete_leanVm`). The only proofs of work are WHIR's query grinds, of
+`17` bits (`Sound.moves_leanVmProgram_le`). At `fuel = 2^25`, the error is below `2^-257`
+(`completenessError_two_pow_25_le`): `Q ≤ 2^52`, and such a proof of work fails with probability
+`(1 - 2^-17)^(2^25) < 2^-320`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -62,7 +59,7 @@ noncomputable def honestComp (prog : LeanIsaProgram) (input : PublicInput) (t : 
     Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmProver prog h.choose_spec.choose ρ (stackOf prog h.choose_spec.choose h.choose)) fuel
-  else pure ⟨[], []⟩
+  else pure []
 
 /-- The queries of the honest prover and the verifier together, at a fuel of `fuel`: the seed's
 hash and permutation, the program's moves at the prover's factor, and the verifier's bound. -/
@@ -70,46 +67,9 @@ def completenessQueries (fuel : ℕ) : ℕ :=
   1 + 1 + leanVmCost * proverFactor costHeight fuel + leanVmQueryBound
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work: every query may
-complete a proof of work of at most `27` bits whose nonces all failed. -/
+complete a proof of work of at most `17` bits whose nonces all failed. -/
 noncomputable def completenessError (fuel : ℕ) : ℝ≥0∞ :=
-  (completenessQueries fuel : ℝ≥0∞) * missK 27 ^ fuel
-
-/-- **Every layout the verifier builds for the program's bytecode within the stack's cap has its
-bus grind at most `27` bits**: the push tree is no deeper than the stack (`busDepth_le_leanIsaμ`),
-which has at most `30` variables. -/
-theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows : List ℕ}
-    {layout : Verifier.Layout} (h : buildLayout (bytecodeWords prog) logMemory rows = some layout)
-    (hmax : layout.stackLog ≤ Whir.maxLogStack) : Sound.BusGrindLE 27 layout := by
-  intro _
-  have hc : rows.length = 6 ∧ 1 ≤ logMemory := by
-    unfold buildLayout minLogMem maxLogMem at h
-    split at h
-    · cases h
-    · split_ifs at h with hc
-      exact ⟨hc.2.2.2.2.2.trans rfl, hc.2.1⟩
-  obtain ⟨s, hs1, hs2⟩ : ∃ s : Sizes, s.logMem = logMemory ∧ tableRows s = rows := by
-    refine ⟨⟨logMemory, by omega, fun j ↦ rows.getD j 0⟩, rfl, ?_⟩
-    apply List.ext_getElem (by simp [tableRows, hc.1])
-    intro i h1 h2
-    simp only [tableRows, List.getElem_ofFn]
-    exact List.getD_eq_getElem _ _ h2
-  have hb := buildLayout_eq prog s
-  rw [hs1, hs2, h] at hb
-  split_ifs at hb
-  · simp only [Option.some.injEq] at hb
-    subst hb
-    rw [busLayout_depth_verifier]
-    rw [stackLog_verifierLayout] at hmax
-    have hD := (busDepth_le_leanIsaμ prog s).trans hmax
-    simp only [Whir.maxLogStack] at hD
-    exact Sound.grindingBits_le_of (Nat.pow_le_pow_right (by norm_num) (by omega))
-
-/-- **Every proof of work of the leanVM verifier, on the program's bytecode, has at most `27`
-bits.** -/
-theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest256) :
-    Sound.Moves (· ≤ 27) True (fun _ ↦ True) (fun _ ↦ False)
-      (leanVmVerifierProgram (bytecodeWords prog) publicInput) :=
-  Sound.moves_leanVmProgram_le (by decide) _ _ fun _ _ _ ↦ busGrindLE_twentySeven
+  (completenessQueries fuel : ℝ≥0∞) * missProb Whir.queryGrindingBits ^ fuel
 
 /-- **The specification's honest prover, `none` where it makes no proof**: `Rom.honestComp`
 before it stands the empty proof in for `none` (`honestComp_eq_getD`). -/
@@ -121,7 +81,7 @@ def _root_.LeanVM.Protocol.Compile.Rom.honestComp? (σ : Seed) (P : VerifierProg
 
 /-- `Rom.honestComp` is `Rom.honestComp?` with the empty proof for `none`. -/
 theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
-    Rom.honestComp σ P S fuel = (·.getD ⟨[], []⟩) <$> Rom.honestComp? σ P S fuel := by
+    Rom.honestComp σ P S fuel = (·.getD []) <$> Rom.honestComp? σ P S fuel := by
   unfold Rom.honestComp Rom.honestComp?
   rw [map_bind]
   simp only [map_eq_bind_pure_comp, Function.comp_def]
@@ -142,13 +102,13 @@ theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execut
       completenessError fuel := by
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
   have hq := m3Honest_stackOf hw' hs'
-  have hrun := runI_leanVmProgram hadm' hρ hq
+  have hrun := runI_leanVmProgram hadm' hρ hq (zeroPastBlocks_stackOf w)
   -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun ⊢
   have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _
-    (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := 27)
-    (by norm_num) hfuel (Sound.grindThenSample_leanVmProgram _ _)
-    (fun _ _ _ hg _ ↦ ((moves_leanVm_twentySeven prog _).after hg).1)
+    (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := Whir.queryGrindingBits)
+    (by decide) hfuel (Sound.grindThenSample_leanVmProgram _ _)
+    (fun _ _ _ hg _ ↦ ((Sound.moves_leanVmProgram_le le_rfl _ _).after hg).1)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input))
   refine h.trans (le_of_eq ?_)
@@ -171,27 +131,22 @@ theorem romComplete_leanVm {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
   simp only [hex, ↓reduceDIte]
   exact romComplete_at hex.choose_spec.choose_spec hfuel
 
-/-- `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ 2^-320`: `missK 27 ≤ (1 - 2^-28)^2` and
-`(1 - 2^-28)^(2^36) ≤ 2^-320`. -/
-theorem missK_pow_le : missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
-  have h := missProb_pow_four_le 28 64
-  rw [show 2 ^ 28 * 4 * 64 = 2 * 2 ^ 35 by norm_num, pow_mul (missProb 28) 2 (2 ^ 35)] at h
-  exact (pow_le_pow_left₀ bot_le missK_le_sq _).trans h
+/-- `(1 - 2^-17)^(2^25) ≤ 2^-320` (`missProb_pow_four_le` at `k = 64`). -/
+theorem missProb_pow_le : missProb Whir.queryGrindingBits ^ (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
+  have h := missProb_pow_four_le Whir.queryGrindingBits 64
+  rwa [show 2 ^ Whir.queryGrindingBits * 4 * 64 = 2 ^ 25 by decide] at h
 
-/-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
-below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `27` bits with
-probability `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ (1 - 2^-28)^(2^36) ≤ 2^-320` (`missK_le_sq`,
-`missProb_pow_four_le`). -/
-theorem completenessError_two_pow_35_le :
-    LeanVM.completenessError (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 := by
-  have hQ : LeanVM.completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by
-    norm_num [LeanVM.completenessQueries]
-  have hmiss : (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ (2 ^ 35) ≤
-      (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) :=
-    missK_pow_le
+/-- **The numbers**: at a fuel of `2^25` nonces per proof of work, the completeness error is
+below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `17` bits with
+probability `(1 - 2^-17)^(2^25) ≤ 2^-320` (`missProb_pow_four_le`). -/
+theorem completenessError_two_pow_25_le :
+    LeanVM.completenessError (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+  have hQ : LeanVM.completenessQueries (2 ^ 25) ≤ 2 ^ 52 := by
+    norm_num [LeanVM.completenessQueries, LeanVM.verifierQueries]
+  have hmiss : (1 - (2 : ℝ≥0∞)⁻¹ ^ 17) ^ (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) :=
+    missProb_pow_le
   unfold LeanVM.completenessError
-  calc (LeanVM.completenessQueries (2 ^ 35) : ℝ≥0∞) *
-        (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ 2 ^ 35
+  calc (LeanVM.completenessQueries (2 ^ 25) : ℝ≥0∞) * (1 - (2 : ℝ≥0∞)⁻¹ ^ 17) ^ 2 ^ 25
       ≤ (2 : ℝ≥0∞) ^ 52 * (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) := by
         gcongr
         exact_mod_cast hQ

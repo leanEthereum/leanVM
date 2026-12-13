@@ -6,10 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Padding
 public import LeanVM.Guest.B1.Da.VectorMath
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
+import LeanVM.Guest.Data.ValNames.da_factors__L
+public import LeanVM.Guest.B1.Digest.Lists
 
 /-!
 # `da_factors`

@@ -10,8 +10,12 @@ module
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.Tables.Padding
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«padding_weight__L»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L0»
+import LeanVM.Guest.Data.ValNames.padding_weight__L
+import LeanVM.Guest.Data.ValNames.padding_weight__L0
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `padding_weight`, exact

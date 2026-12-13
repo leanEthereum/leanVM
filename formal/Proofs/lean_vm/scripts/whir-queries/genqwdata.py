@@ -23,6 +23,7 @@ module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 %smeta import LeanVM.Guest.KernelLit
+import LeanVM.Guest.B1.Bits.QueryWindowsK
 
 namespace LeanVM.Guest.B1
 
@@ -31,7 +32,7 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 @[expose] public section
 ''' % (k, CHUNKS, k, gen.pack_imports(n for _, n, _ in part))]
     for (d, cd), n, i in part:
-        out.append('''kernel_rfl qwBody_L%d_L%d : (Fn.«%s».core).body = qwBody %d %d
+        out.append('''kernel_rfl qwBody_L%d_L%d : (Fn.«%s».core).body = qwBody %d %d on_copies
 ''' % (d, cd, gen.key_of(n), d, cd))
     out.append('end\nend LeanVM.Guest.B1\n')
     genfiles.write(B + 'QueryWindowsBody%d.lean' % k, gen.wrap('\n'.join(out)))

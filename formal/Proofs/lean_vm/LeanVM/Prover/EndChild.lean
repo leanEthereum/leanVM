@@ -1,21 +1,28 @@
 module
 
-public import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Prover.Assemble
-public import LeanVM.Protocol.ExperimentBridge
-public import LeanVM.Guest.Child.Deployed
-public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.ExperimentBridge
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Prover.Assemble
+public import LeanVM.Guest.Child.Honest
+public import LeanVM.Prover.Witness
+import LeanVM.Prover.Refine
+import VCVio.EvalDist.Monad.Basic
 
--- LeanVM/Prover/Complete.lean
-section
+/-!
+# The executable prover at the end statements
+
+In order:
+
+* no proof is a rejection (`noProof_evalDistEq`, `honestComp_eq_getD`);
+* the executable prover is the specification's honest prover (`prove_eq_honestComp`);
+* the honest prover's children (`childSpec_prove`).
+-/
+
+namespace LeanVM.Prover
 
 @[expose] public section
 
 /-!
-# No proof is a rejection
+## No proof is a rejection
 
 The prover may make no proof (`none`); the experiments count that a rejection. The verifier
 rejects the empty proof too, once it has its seed (`verifierWithHash_empty`), so in distribution an experiment is the one with the empty
@@ -24,7 +31,7 @@ proof in place of `none` (`noProof_evalDistEq`), and with it `Rom.honestComp?` i
 apply.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -32,7 +39,7 @@ open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## No proof is a rejection -/
+/-! ### No proof is a rejection -/
 
 section Empty
 
@@ -41,8 +48,10 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest25
 
 /-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
 theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : KeccakState) :
-    runProofWithHash H F (VerifierProgram.read k) sd ⟨[], []⟩ = pure false := by
-  simp only [runProofWithHash, runWithHash, pure_bind]
+    runProofWithHash H F (VerifierProgram.read k) sd [] = pure false := by
+  simp only [runProofWithHash, runWithHash, takeScalar, takeWord, takeBytes, List.take_nil,
+    List.length_nil, OfNat.zero_ne_ofNat, ↓reduceIte, Option.map_none, Option.bind_none, bind,
+    pure_bind]
 
 /-- The verifier's program reads first. -/
 theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
@@ -51,7 +60,7 @@ theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
 
 /-- **The verifier rejects the empty proof**, once it has its seed. -/
 theorem verifierWithHash_empty (prog : LeanIsaProgram) (input : PublicInput) :
-    verifierWithHash H F prog input ⟨[], []⟩ =
+    verifierWithHash H F prog input [] =
       seedWithHash H F (bytecodeWords prog) (publicInputDigest input) >>= fun _ ↦ pure false := by
   obtain ⟨k, hk⟩ := leanVmProgram_read (bytecodeWords prog) (publicInputDigest input)
   simp only [verifierWithHash, verifyWithHash, hk, runProof_read_empty]
@@ -63,12 +72,12 @@ end Empty
 that runs `V` on the empty proof instead, against any stateful implementation of the calls. -/
 theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT σ ProbComp))
     (X : OracleComp KeccakCalls (Option Proof)) (V : Proof → OracleComp KeccakCalls Bool)
-    (Y : OracleComp KeccakCalls α) (hV : V ⟨[], []⟩ = Y >>= fun _ ↦ pure false) (s : σ) :
+    (Y : OracleComp KeccakCalls α) (hV : V [] = Y >>= fun _ ↦ pure false) (s : σ) :
     (simulateQ impl (do
       match ← X with
       | none => pure false
       | some proof => V proof)).run' s =ᵈ
-      (simulateQ impl ((·.getD ⟨[], []⟩) <$> X >>= V)).run' s := by
+      (simulateQ impl ((·.getD []) <$> X >>= V)).run' s := by
   rw [bind_map_left]
   simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
   refine EvalDistEq.bind_right _ fun ⟨r, s'⟩ ↦ ?_
@@ -80,28 +89,18 @@ theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT 
     rw [OracleComp.evalDist_bind_const]
   | some p => exact EvalDistEq.rfl
 
-end LeanVM.Prover
-
 end
-
-end
-
--- LeanVM/Prover/End.lean
-section
-
-@[expose] public section
 
 /-!
-# The executable prover is the specification
+## The executable prover is the specification
 
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from
 `corr_honestScript`, `LeanVM/Prover/Assemble.lean`), which the completeness theorem uses
-(`LeanVM.completeness_holds`, `Protocol/EndToEnd/Complete/Rpm.lean`). The guest's,
-`GuestChildComplete`, is in `EndChild.lean`.
+(`LeanVM.completeness_holds_vcv`, `Protocol/EndToEnd/Complete/Rpm.lean`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -138,30 +137,19 @@ abbrev oracleProver : HonestProverWithHash := LeanVM.proverWithHash
 
 end Prove
 
-end LeanVM.Prover
-
 end
-
-end
-
--- LeanVM/Prover/EndChild.lean
-section
-
-@[expose] public section
 
 /-!
-# The honest prover's children
+## The honest prover's children
 
 The statement's honest prover is the specification at a child's witness on every valid execution
-within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`), so
-`Child.childOk_of_spec` (`LeanVM/Guest/Child/Deployed.lean`) proves
-`LeanVM.Guest.Budget.guest_child_complete : GuestChildComplete`. Where the verifier accepts the
-honest proof, the deferring verifier accepts it with exactly one claim, a true one
+within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`). Where the
+verifier accepts the honest proof, the deferring verifier accepts it with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), so a child carrying it that `NodeRelation` admits has
 a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/HonestChildren.lean`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -187,22 +175,8 @@ theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execu
 
 end Prove
 
+end
+
+end
+
 end LeanVM.Prover
-
-namespace LeanVM
-
-open LeanVM.Prover
-
-/-- **The honest prover's proofs of guest executions are children the guest accepts**:
-`GuestChildComplete` for `LeanVM.Prover.prove`. -/
-theorem Guest.Budget.guest_child_complete : Guest.Completeness.GuestChildComplete := by
-  intro child hHonest hShape hVerifies
-  obtain ⟨hHolds, execution, ρ, hSome⟩ := hHonest
-  rw [Guest.Budget.honestProofWithDeployedKeccak_eq_withHash] at hSome
-  exact Guest.Child.childOk_of_spec (childSpec_prove _ _ execution ρ _) hShape hHolds hSome hVerifies
-
-end LeanVM
-
-end
-
-end

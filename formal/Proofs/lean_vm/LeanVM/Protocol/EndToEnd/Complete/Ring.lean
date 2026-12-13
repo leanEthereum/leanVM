@@ -68,10 +68,9 @@ theorem ringClaim_holds_of_slicesTrue {layout : Verifier.Layout} {h₅ off μ : 
     rfl
   rw [hsvf, Ring.ringTarget_eq]
 
-/-- **The honest prover of ring switching**: it sends nothing; it passes the grind, receives the
-sixteen challenges and returns what the program returns. -/
+/-- **The honest prover of ring switching**: it sends nothing; it receives the sixteen challenges
+and returns what the program returns. -/
 def hRing (point slices : List E) : Script (E × (List E → E)) :=
-  (Script.grindBits Whir.batchGrindingBits).bind fun _ ↦
   (Script.sampleN 16).bind fun ch ↦
   .ret (Ring.ringTarget slices (ch.take 8) (ch.drop 8),
     fun rPrime ↦ ringWeight point rPrime (Ring.ringCoefficients (ch.take 8) (ch.drop 8)))
@@ -90,9 +89,7 @@ theorem follows_ringSwitch {layout : Verifier.Layout} {h₅ off μ : ℕ}
         IsMultilinearFn μ (ringSwitchClaim layout b.1 b.2).1)
       (hRing r.1 r.2) (ringSwitch r.1 r.2) cs := by
   rw [Ring.ringSwitch_eq, hRing]
-  refine Follows.bind (fun cs₀ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs)
-  subst h
-  refine Follows.bind (fun cs' a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ 16)
+  refine Follows.bind (fun cs' a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs 16)
   obtain ⟨rfl, rfl, hl⟩ := h
   exact Follows.ret_ret ⟨rfl, rfl, ringClaim_holds_of_slicesTrue hpl hal hfit q hr hl,
     Front.isMultilinearFn_ringWeight _ _ _ _⟩

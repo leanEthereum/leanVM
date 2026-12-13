@@ -8,9 +8,12 @@
 module
 
 public import LeanVM.Guest.Bridge.AllocCells
-public import Clean.Utils.Field
-public import LeanVM.Guest.Mode.SoundOp
-public import LeanVM.Guest.EndExecXOp
+import Clean.Utils.Field
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.EndExecXOp
+public import LeanVM.Prover.ExecuteComplete
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The cells a hint writes
@@ -142,7 +145,8 @@ theorem ptrAt_of {s : St} {c : ℕ} {p : K} {b : ℕ} {what : String} (h1 : inK 
   refine ⟨E.ext fun i ↦ ?_, h3⟩
   fin_cases i
   · simp [h2]
-  · simpa using hl
+  · simpa using hl.1
+  · simpa using hl.2
 
 theorem heapBase_sm {s s' : St} {c b : ℕ} {what : String} (hs : s.Good) (h : heapBase s c what = .ok (b, s')) :
     Sm s s' ∧ PtrAt s c b := by
@@ -264,7 +268,7 @@ theorem usedOk_run {B : ℕ} {C : Ctx} {s s' : St} {h : Hint} (hs : s.Good) (e :
       obtain ⟨hl, rfl⟩ := inK_ok hsp
       rw [← hsm.1] at h0
       have hpk : s.mem.peek (s.fp + stop) = ofK ((s.mem.peek (s.fp + stop)).limb 0) :=
-        E.ext fun i ↦ by fin_cases i <;> simp [hl]
+        E.ext fun i ↦ by fin_cases i <;> simp [hl.1, hl.2]
       exact allocate_used e h0 (by rw [hsm.2.1]; exact hu.1) (by rw [hsm.2.2]; exact hu.2 _ n h3 hpk h2.symm)
   | witnessStack S base len =>
     simp only [runHint, bind_ok] at e

@@ -1,7 +1,7 @@
 module
 
 public import Common.Sponge
-public import Security.RandomPermutation
+public import Common.RandomPermutation
 
 @[expose] public section
 

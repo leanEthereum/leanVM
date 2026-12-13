@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Exact.Defs
 public import LeanVM.Prover.ExecuteCompleteHint
+import LeanVM.Parameters.Field
 
 /-!
 # The hint bridge's cells

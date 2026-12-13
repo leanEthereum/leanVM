@@ -7,11 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTables
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
+import LeanVM.Guest.Data.ValNames.sel_partial_nibble__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Positivity
 
 /-!
 # `sel_partial_nibble`
@@ -28,7 +33,7 @@ nibble), the `g` values from `spC w`, entry `u` at `spG w u`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -95,37 +100,34 @@ def spBody (w : ℕ) : List Stmt :=
   if w = 0 then [.atom (.const (.n 5) (word 0 0)), .ret [.n 5]]
   else spPre w ⧺ [.ret [.n (spR w)]]
 
+/-- The parameters `spCheck` and `spFound` name. -/
+abbrev spParams : List V := [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"),
+    .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]
+
 /-- The function found by index is the template. -/
 noncomputable def spCheck (w : ℕ) : Bool :=
-  match coreProgram.find? (lName selPartialNibbleS w) with
-  | some fn => decide (fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]) && stmtsEqb fn.body (spBody w)
-  | none => false
+  fnIs coreProgram (lName selPartialNibbleS w) spParams
+    (spBody w)
 
 theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
     coreProgram.find? (lName selPartialNibbleS w) = some fn ∧
-      fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")] ∧ fn.body = spBody w := by
-  have h := List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw)
-  unfold spCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+      fn.params = spParams ∧ fn.body = spBody w := by
+  exact fnIs_sound (List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw))
 
 theorem spLevel_noRet (t : ℕ) : Stmt.noRetList (spLevel t) = true := by
-  rw [spLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
+  rw [spLevel, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
 
 theorem spGStep_noRet (w t : ℕ) : Stmt.noRetList (spGStep w t) = true := by
   rw [spGStep, Stmt.noRetList, tb_noRetList_mapAtoms]; rfl
 
 theorem spPad_noRet (v0 : ℕ) (p : V) (e0 n : ℕ) : Stmt.noRetList (spPad v0 p e0 n) = true :=
-  tb_noRetList_flatten_range _ _ (fun _ => rfl)
+  Core.noRetList_flatten_range _ _ (fun _ => rfl)
 
 theorem spPre_noRet (w : ℕ) : Stmt.noRetList (spPre w) = true := by
-  simp only [spPre, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => spLevel_noRet _),
-    tb_noRetList_flatten_range _ _ (fun _ => spGStep_noRet _ _), tb_noRetList_mapAtoms, spPad_noRet]
+  simp only [spPre, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => spLevel_noRet _),
+    Core.noRetList_flatten_range _ _ (fun _ => spGStep_noRet _ _), tb_noRetList_mapAtoms, spPad_noRet]
   rfl
 
 section Sem
@@ -141,8 +143,8 @@ theorem holds_spPre {w : ℕ} (h : Stmt.HoldsList C rd σ (spPre w) True kret) :
     (∀ t < w - 1, Stmt.HoldsList C rd σ (spGStep w (t + 1)) True kret) ∧
     (∀ u < 2 ^ w, LoadHolds rd (σ (.n (valf% «sel_partial_nibble» "g_out"))) u (σ (.n (spG w u)))) ∧
     σ (.n (spR w)) = word 0 0 := by
-  have nL := tb_noRetList_flatten_range (w - 1) _ (fun t => spLevel_noRet (t + 1))
-  have nG := tb_noRetList_flatten_range (w - 1) _ (fun t => spGStep_noRet w (t + 1))
+  have nL := Core.noRetList_flatten_range (w - 1) _ (fun t => spLevel_noRet (t + 1))
+  have nG := Core.noRetList_flatten_range (w - 1) _ (fun t => spGStep_noRet w (t + 1))
   have nA := tb_noRetList_mapAtoms (2 ^ (w + 1) - 2) (fun e ↦ .load (.n (spEq e)) (.n (valf% «sel_partial_nibble» "eq_out")) e)
   have nB := tb_noRetList_mapAtoms (2 ^ w) (fun u ↦ .load (.n (spG w u)) (.n (valf% «sel_partial_nibble» "g_out")) u)
   have n0 : Stmt.noRetList [Stmt.atom (.load (.n 5) (.n (valf% «sel_partial_nibble» "z1")) 0), Stmt.atom (.load (.n 6) (.n (valf% «sel_partial_nibble» "z")) 0)] =
@@ -152,17 +154,17 @@ theorem holds_spPre {w : ℕ} (h : Stmt.HoldsList C rd σ (spPre w) True kret) :
   have nP := spPad_noRet (spP w) (.n (valf% «sel_partial_nibble» "eq_out")) (2 ^ (w + 1) - 2) (8 * w - (2 ^ (w + 1) - 2))
   have nQ := spPad_noRet (spC w + 2 ^ w + w - 1) (.n (valf% «sel_partial_nibble» "g_out")) (2 ^ w) (4 * w - 2 ^ w)
   rw [spPre] at h
-  rw [tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nB, nP, nQ, n0, n1,
+  rw [tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nB, nP, nQ, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nB, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nB, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, nP, n0, Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, n0, Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, nP, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, n0, Bool.and_self]),
     tb_holdsList_append_noRet n0, tb_holdsList_mapAtoms, tb_holdsList_mapAtoms,
     tb_holdsList_flatten_range _ _ (fun t => spLevel_noRet (t + 1)),
     tb_holdsList_flatten_range _ _ (fun t => spGStep_noRet w (t + 1))] at h

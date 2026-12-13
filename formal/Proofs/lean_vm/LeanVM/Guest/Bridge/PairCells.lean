@@ -6,7 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.Cells
+import LeanVM.Guest.Bridge.Cells
+public import LeanVM.Prover.ExecuteCompleteHint
+public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Guest.Bridge.Defs
 
 /-!
 # The computed hints' cells, exposed

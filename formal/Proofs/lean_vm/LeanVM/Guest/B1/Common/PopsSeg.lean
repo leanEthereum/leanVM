@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.B1.Common.MutePops
+public import LeanVM.Guest.CoreLemmas
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Pops along a body

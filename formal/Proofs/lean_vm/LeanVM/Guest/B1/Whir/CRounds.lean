@@ -1,25 +1,29 @@
 /-
   LeanVM.Guest.B1.Whir.CRounds
 
-  The template's fold rounds, honestly: the materialized pointers, the rounds' honest returns and
-  what the memory holds for them.
+  The running state honestly: its values below its next free value, the sponge, the materialized
+  pointers.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.CVal
-public import LeanVM.Guest.B1.Whir.Folds
+public import LeanVM.Guest.B1.Whir.Commit
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# The fold rounds, honestly
+# The running state, honestly
 
-* `OsSt.Below`: the state's carried values and materializations lie below its next free value.
+* `OsSt.Below`: the state's carried values (its sponge, cursor, claim, padding run) and
+  materializations lie below its next free value.
+* `SpHeld rd σ run sp S`: the sponge holds the state `S`: under `run` the output run at `sp` holds
+  its cells (`RunOf`), else the memory holds its cells `8 .. 12` at the pointer `σ sp` (`PtrAt`).
+* `RunHeld rd p S`: the memory holds the state `S`'s thirteen cells at `p` (where a materialized
+  output run lies): a run of `S` there (`RunHeld.stateAt`), the pointer naming it
+  (`RunHeld.ptrAt`).
 * `osCurS_blk`, `osMatS_blk`: a materialized pointer (the cursor; a fixed buffer's, as the plan
   says) at its values (`matVal`, `matPVal`), the base times `g^off`, the materializations kept.
-* `roundRets`: what a fold round returns on the carried capacity, the cursor, the claim and its
-  five words (`opening_round`'s meaning's formula).
-* `roundsTr`: the capacity and claim after `n` rounds; `RoundsMem`: what the memory holds for them;
-  `RoundsOut`: what they leave (`Whir/CRoundsA` proves the inline rounds).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -35,22 +39,70 @@ variable {C : CallRel} {rd : Reader}
 
 /-- The state's carried values and materializations lie below its next free value. -/
 structure OsSt.Below (st : OsSt) : Prop where
-  fs : ∀ f ∈ st.fs, f < st.k
+  sp : st.sp < st.k
+  run : st.run = true → st.sp + 13 ≤ st.k
   cb : st.cb < st.k
   claim : st.claim < st.k
+  pad : ∀ p, st.pad = some p → p + 5 ≤ st.k
   mats : MatsBelow st.k st.mats
 
-/-- The carried capacity's values. -/
-def OsSt.fsv (σ : Val) (st : OsSt) : List E := st.fs.map fun i ↦ σ (.n i)
-
+/-- The carried pointer, claim and cursor on a valuation agreeing below the next free value. -/
 theorem OsSt.agree {st : OsSt} (hb : st.Below) {σ σ' : Val} (ha : AgreeBelow st.k σ σ') :
-    st.fsv σ' = st.fsv σ ∧ st.F σ' = st.F σ ∧ σ' (.n st.claim) = σ (.n st.claim) ∧
-      st.cur σ' = st.cur σ := by
-  have hfsv : st.fsv σ' = st.fsv σ :=
-    List.map_congr_left fun f hf ↦ ha f (hb.fs f hf)
-  refine ⟨hfsv, ?_, ha _ hb.claim, ?_⟩
-  · simp only [OsSt.F]; exact congrArg (fun l ↦ (⟨l, []⟩ : Fs)) hfsv
-  · simp only [OsSt.cur, ha _ hb.cb]
+    σ' (.n st.sp) = σ (.n st.sp) ∧ σ' (.n st.claim) = σ (.n st.claim) ∧ st.cur σ' = st.cur σ :=
+  ⟨ha _ hb.sp, ha _ hb.claim, by simp only [OsSt.cur, ha _ hb.cb]⟩
+
+/-- The padding run, once set, on a valuation agreeing below the next free value. -/
+theorem OsSt.padOk_agree {st : OsSt} (hb : st.Below) {σ σ' : Val} (ha : AgreeBelow st.k σ σ')
+    (hp : PadOk σ st.pad) : PadOk σ' st.pad := fun p e ↦ by
+  have h := hb.pad p e
+  obtain ⟨a0, a1, a2, a3, a4⟩ := hp p e
+  exact ⟨by rw [ha _ (by omega)]; exact a0, by rw [ha _ (by omega)]; exact a1,
+    by rw [ha _ (by omega)]; exact a2, by rw [ha _ (by omega)]; exact a3,
+    by rw [ha _ (by omega)]; exact a4⟩
+
+/-! ## The sponge -/
+
+/-- **The sponge holds the state `S`**: under `run` the output run at `sp` holds its cells, else
+the memory holds its cells `8 .. 12` at the pointer `σ sp`. -/
+def SpHeld (rd : Reader) (σ : Val) (run : Bool) (sp : ℕ) (S : KeccakState) : Prop :=
+  if run then RunOf σ (osRun sp 13) S else PtrAt rd (σ (.n sp)) S
+
+theorem osRun_getD {sp k : ℕ} (hk : k < 13) : (osRun sp 13).getD k default = .n (sp + k) := by
+  simp [osRun, List.getD_eq_getElem?_getD, hk]
+
+/-- The sponge on a valuation agreeing below the next free value. -/
+theorem OsSt.spHeld_agree {st : OsSt} (hb : st.Below) {rd : Reader} {σ σ' : Val} {S : KeccakState}
+    (ha : AgreeBelow st.k σ σ') (h : SpHeld rd σ st.run st.sp S) : SpHeld rd σ' st.run st.sp S := by
+  unfold SpHeld at h ⊢
+  cases hr : st.run with
+  | true =>
+    simp only [hr, ↓reduceIte] at h ⊢
+    have := hb.run hr
+    intro k hk
+    rw [osRun_getD hk, ha _ (by omega)]
+    have e := h k hk
+    rwa [osRun_getD hk] at e
+  | false =>
+    simp only [hr, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    rwa [ha _ hb.sp]
+
+/-! ## A permutation's output run in memory -/
+
+/-- **The memory holds the state `S`'s run at `p`**: its thirteen cells in the even layout at
+`p·g^k`, `k < 13`. -/
+def RunHeld (rd : Reader) (p : E) (S : KeccakState) : Prop :=
+  ∀ k (hk : k < 13), LoadHolds rd p k (cellsOfState S false ⟨k, hk⟩)
+
+/-- A run held at `p` is a run of `S` there. -/
+theorem RunHeld.stateAt {rd : Reader} {p : E} {S : KeccakState} (h : RunHeld rd p S) :
+    StateAt rd p S :=
+  ⟨(h 0 (by omega)).1, fun k hk _ hw ↦ loadHolds_unique hw (h k hk)⟩
+
+/-- A run held at `p` lies at its pointer: the five words a permutation from `p` loads. -/
+theorem RunHeld.ptrAt {rd : Reader} {p : E} {S : KeccakState} (h : RunHeld rd p S) :
+    PtrAt rd p S := fun j hj ↦ by
+  have := h (8 + j) (by omega)
+  interval_cases j <;> exact this
 
 /-! ## Materialized pointers -/
 
@@ -119,68 +171,12 @@ theorem osMatS_blk {P : List (ℕ × ℕ × ℕ)} {base off : ℕ} {s : OsSt} (�
 theorem osMatS_k (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt) :
     s.k ≤ (osMatS P base off s).2.2.k := osMatP_next _ _ _ _ _
 
-/-! ## One round -/
-
-/-- A fold round's returns (`opening_round`, inline) on the capacity `fs`, the cursor, the claim and its five words. -/
-def roundRets (fs : List E) (cur claim : E) (xs : List E) : List E :=
-  let m := [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]
-  let n2 := xs.getD 4 0
-  let ga := rdG2 fs m n2
-  let gb := ga.2.squeeze
-  gb.2.cap ++ [cur * gen ^ 5, roundClaim claim ga.1 gb.1
-    (xs.getD 0 0) (xs.getD 1 0) (xs.getD 2 0) (xs.getD 3 0)]
-
-/-- The round's point coordinate `α`, then its `α`, `β`. -/
-def roundChs (fs xs : List E) : E × E × E :=
-  let m := [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]
-  let n2 := xs.getD 4 0
-  ((rdG2 fs m n2).1, (rdG2 fs m n2).1, (rdG2 fs m n2).2.squeeze.1)
-
-/-- The round's grind passes. -/
-def RoundGrinds (fs xs : List E) : Prop :=
-  (rdS2 fs [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]).GrindOk
-    _root_.LeanVM.Parameters.Whir.foldGrindingBits (xs.getD 4 0)
-
 theorem osMat_ptr_lt (base off k : ℕ) (hb : base < k) : (osMat base off k).2.1 < (osMat base off k).2.2 := by
   unfold osMat; split_ifs <;> dsimp only <;> omega
 
 theorem osMatS_ptr_lt (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt) (hb : base < s.k) :
     (osMatS P base off s).2.1 < (osMatS P base off s).2.2.k := by
   simp only [osMatS, osMatP]; split_ifs <;> dsimp only <;> omega
-
-/-! ## The rounds -/
-
-/-- **The honest rounds**: from the capacity `fs` and the claim `cl`, on the words `xs`, `n`
-rounds' capacity and claim. -/
-def roundsTr : ℕ → List E → E → List E → List E × E
-  | 0, fs, cl, _ => (fs, cl)
-  | n + 1, fs, cl, xs =>
-    roundsTr n ((roundRets fs 0 cl (xs.take 5)).take 5) ((roundRets fs 0 cl (xs.take 5)).getD 6 0)
-      (xs.drop 5)
-
-/-- What the memory holds for `n` rounds from `i`: each round's grind passes, its `α` at
-`fch·g^i`, its `α, β` at `coefs·g^(2i)`. -/
-def RoundsMem (rd : Reader) (fch coefs : E) : ℕ → ℕ → List E → E → List E → Prop
-  | 0, _, _, _, _ => True
-  | n + 1, i, fs, cl, xs =>
-    RoundGrinds fs (xs.take 5) ∧
-      LoadHolds rd (fch * gen ^ i) 0 (roundChs fs (xs.take 5)).1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 0 (roundChs fs (xs.take 5)).2.1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 1 (roundChs fs (xs.take 5)).2.2 ∧
-      RoundsMem rd fch coefs n (i + 1) ((roundRets fs 0 cl (xs.take 5)).take 5)
-        ((roundRets fs 0 cl (xs.take 5)).getD 6 0) (xs.drop 5)
-
-/-- What the rounds leave. -/
-structure RoundsOut (σ σ' : Val) (st st' : OsSt) (r : List E × E) (n : ℕ) : Prop where
-  F : st'.F σ' = ⟨r.1, []⟩
-  cur : st'.cur σ' = st.cur σ * gen ^ (5 * n)
-  claim : σ' (.n st'.claim) = r.2
-  fs : st'.fs.length = 5
-  co : st'.co = st.co + 5 * n
-  below : st'.Below
-  mats : MatsOk σ' st'.mats
-  pad : st'.pad = st.pad
-  k : st.k ≤ st'.k
 
 end
 end LeanVM.Guest.B1.Whir

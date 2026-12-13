@@ -6,7 +6,14 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Run
+import LeanVM.Guest.Emit.Cpl.Run
+public import LeanVM.Guest.Emit.CplK
+public import LeanVM.Guest.Emit.Spec
+public import LeanVM.Guest.B2C.CplOk
+import LeanVM.Guest.Emit.Cpl.Plumbs
+import LeanVM.Guest.SoundBase
+import LeanVM.Guest.TrieExact
+import Mathlib.Tactic.Set
 
 /-!
 # Completeness from the emitter's check
@@ -30,7 +37,7 @@ theorem cellOf_mkT_eq {l : List ℕ} (h : l.length < 2 ^ indexDepth) (v : V) :
     cellOf (mkT indexDepth l) v = l.getD v.idx 0 := by
   rw [cellOf_mkT h]
   unfold cellOf
-  rw [locTrieFrom_getK l 0 .nil v.idx (by omega)]
+  rw [locTrieFrom_getF l 0 .nil v.idx (by omega)]
   by_cases hv : v.idx < l.length
   · simp [hv, List.getD_eq_getElem?_getD]
   · simp [hv, getF_eq, Trie.get, List.getD_eq_getElem?_getD]

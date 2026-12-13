@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # An atom's instructions
@@ -64,16 +66,14 @@ theorem wd_mul {a b c : ℕ} (h : Guest.Holds L pc fp (.mul a b c)) : wd L fp c 
   obtain ⟨vA, vB, hA, hB, hC⟩ := h
   rw [wd_of hA, wd_of hB, wd_of hC]
 
-theorem wd_set {o k0 k1 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1)) :
-    wd L fp o = OffsetInstruction.immediateWord k0 k1 :=
+theorem wd_set {o k0 k1 k2 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1 k2)) :
+    wd L fp o = OffsetInstruction.immediateWord k0 k1 k2 :=
   wd_of h
 
 /-- A `SET` of a word's limbs. -/
-theorem wd_set_limbs {o : ℕ} {x : E} (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1))) :
-    wd L fp o = x := by
-  rw [wd_set h, ← eq_imm_of_limbs rfl rfl]
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = (1 : E) := (imm_of_ofBits rfl).trans ofK_one
+theorem wd_set_limbs {o : ℕ} {x : E}
+    (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1) (limbNat x 2))) : wd L fp o = x := by
+  rw [wd_set h, ← eq_imm_of_limbs rfl rfl rfl]
 
 theorem load_deref {p off d : ℕ} (h : Guest.Holds L pc fp (.deref p off d .cell)) :
     Core.LoadHolds L.read (wd L fp p) off (wd L fp d) := by
@@ -86,28 +86,6 @@ theorem inK_jump {oc od of : ℕ} (h : (Exec.Atom.jump oc od of).Holds L fp) :
   obtain ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK⟩ := h
   rw [wd_of hc, wd_of hd, wd_of hf]
   exact ⟨hcK, hdK, hfK⟩
-
-/-- A `KECCAK`'s relation on the words of the cells it reads and writes. -/
-theorem keccak_cells {m0 m1 m2 m3 tail b8 cap out : ℕ} {iO oO : Bool} {oC : KeccakOutputCells}
-    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)) :
-    KeccakCellsRelation (Core.cells13 ((keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp))) iO
-      (Core.cells13 ((keccakOuts out oC.cellCount).map (wd L fp))) oO oC := by
-  obtain ⟨input, output, hin, hout, hk⟩ := h
-  have ei : Core.cells13 ((keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp)) = input := by
-    funext c
-    rw [Core.cells13, List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
-      List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
-    exact wd_of (hin c)
-  have eo : ∀ c : Fin 13, c.val < oC.cellCount →
-      Core.cells13 ((keccakOuts out oC.cellCount).map (wd L fp)) c = output c := by
-    intro c hc
-    rw [Core.cells13, List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some, Option.getD_some,
-      List.getElem_eq_getD 0, keccakOuts_getD _ _ hc]
-    exact wd_of (hout c hc)
-  rw [ei]
-  exact fun c hc ↦ (eo c hc).trans (hk c hc)
 
 /-- A known cell's word. -/
 theorem wd_cellIs {o : ℕ} {s : Sym} (h : CellIs L fp o s) : wd L fp o = s.val fp := wd_of h
@@ -135,7 +113,7 @@ inductive Same (kn : ℕ → Option Sym) : ℕ → ℕ → List OffsetInstructio
 /-- **The instructions an atom may be emitted as**, on its values' cells `cell`, the known cells
 `kn`. -/
 inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom → List OffsetInstruction → Prop
-  | const (d : Core.V) (c : E) : Lowers cell kn (.const d c) [.set (cell d) (limbNat c 0) (limbNat c 1)]
+  | const (d : Core.V) (c : E) : Lowers cell kn (.const d c) [.set (cell d) (limbNat c 0) (limbNat c 1) (limbNat c 2)]
   | add (d a b : Core.V) (x y z : ℕ) (h : perm3 x y z (cell a) (cell b) (cell d) = true) :
       Lowers cell kn (.add d a b) [.xor x y z]
   | mul (d a b : Core.V) (x y : ℕ) (h : (x = cell a ∧ y = cell b) ∨ (x = cell b ∧ y = cell a)) :
@@ -146,25 +124,25 @@ inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom �
   | assertEq (a b : Core.V) {is : List OffsetInstruction} (h : Same kn (cell a) (cell b) is) :
       Lowers cell kn (.assertEq a b) is
   | assertNe (x i p : Core.V) (u v : ℕ) (h : (u = cell x ∧ v = cell i) ∨ (u = cell i ∧ v = cell x)) :
-      Lowers cell kn (.assertNe x i p) [.mul u v (cell p), .set (cell p) 1 0]
+      Lowers cell kn (.assertNe x i p) [.mul u v (cell p), .set (cell p) 1 0 0]
   | assertNeSet (x i p : Core.V) (u v : ℕ) (h : (u = cell x ∧ v = cell i) ∨ (u = cell i ∧ v = cell x)) :
-      Lowers cell kn (.assertNe x i p) [.set (cell p) 1 0, .mul u v (cell p)]
+      Lowers cell kn (.assertNe x i p) [.set (cell p) 1 0 0, .mul u v (cell p)]
   | rangeCheck (x y t1 t2 k : Core.V) (u v : ℕ)
       (h : (u = cell x ∧ v = cell y) ∨ (u = cell y ∧ v = cell x)) :
       Lowers cell kn (.rangeCheck x y t1 t2 k)
         [.deref (cell x) 0 (cell t1) .cell, .mul u v (cell k), .deref (cell y) 0 (cell t2) .cell]
   | assertInK (a b : Core.V) (oc : ℕ) (hz : kn oc = some .zero) :
       Lowers cell kn (.assertInK a b) [.jump oc (cell a) (cell b)]
-  | keccak (ins outs : List Core.V) (inOdd outOdd : Bool) (m0 m1 m2 m3 tail b8 cap out : ℕ)
-      (oC : KeccakOutputCells) (hi : ins.map cell = keccakIns m0 m1 m2 m3 tail b8 cap)
-      (ho : outs.map cell = keccakOuts out oC.cellCount) :
-      Lowers cell kn (.keccak ins outs inOdd outOdd) [.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC]
+  | keccak (ins outs : List Core.V) (f : KeccakFlags) (m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ)
+      (hi : ins.map cell = keccakIns m0 m1 m2 m3 tail b8 cap x0 x1)
+      (ho : outs.map cell = keccakOuts out (Core.keccakOutCount f)) :
+      Lowers cell kn (.keccak ins outs f) [.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f]
   | frameAddr (p : Core.V) (run : List Core.V) (x y e1 e2 : ℕ) (hx : kn x = some (.fpg e1))
       (hy : kn y = some (.gp e2)) (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
       Lowers cell kn (.frameAddr p run) [.mul x y (cell p)]
   | frameAddrSet (p : Core.V) (run : List Core.V) (x y e1 e2 k0 : ℕ) (hx : kn x = some (.fpg e1))
       (hk : K.ofBits k0 = addressOfIndex e2) (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
-      Lowers cell kn (.frameAddr p run) [.set y k0 0, .mul x y (cell p)]
+      Lowers cell kn (.frameAddr p run) [.set y k0 0 0, .mul x y (cell p)]
   | touch (t p : Core.V) : Lowers cell kn (.touch t p) [.deref (cell p) 0 (cell t) .cell]
   | hint (h : Core.Hint) : Lowers cell kn (.hint h) []
 
@@ -292,14 +270,14 @@ theorem Lowers.holds {a : Core.Atom} {is : List OffsetInstruction} (hl : Lowers 
   | assertInK a b oc hz =>
     obtain ⟨pc, hh⟩ := hi.head
     exact (inK_jump (L := L) hh).2
-  | keccak ins outs inOdd outOdd m0 m1 m2 m3 tail b8 cap out oC hI hO =>
+  | keccak ins outs f m0 m1 m2 m3 tail b8 cap out x0 x1 hI hO =>
     obtain ⟨pc, hh⟩ := hi.head
-    have hk := keccak_cells (pc := pc) hh
-    have eI : ins.map (valOf L fp cell) = (keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp) := by
+    have hk := keccak_holds (pc := pc) hh
+    have eI : ins.map (valOf L fp cell) = (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp) := by
       rw [← hI, List.map_map]; rfl
-    have eO : outs.map (valOf L fp cell) = (keccakOuts out oC.cellCount).map (wd L fp) := by
+    have eO : outs.map (valOf L fp cell) = (keccakOuts out (Core.keccakOutCount f)).map (wd L fp) := by
       rw [← hO, List.map_map]; rfl
-    refine ⟨?_, oC, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_⟩
     · have := congrArg List.length hI
       rwa [List.length_map, keccakIns_eq] at this
     · have := congrArg List.length hO

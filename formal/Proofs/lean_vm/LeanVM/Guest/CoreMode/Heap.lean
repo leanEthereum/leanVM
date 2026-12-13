@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Defs
 /-!
 # The heap check
 
-`heapOk pows sigOf f H`: the core route's heap check (`Guest/CoreMode/Assemble.lean`) for a function with no call and no loop. One pass over the body in statement order (`chkL`), its state (`HSt`) three things:
+`heapOk pows sigOf f H`: the core route's heap check (`CoreMode/Assemble.lean`) for a function with no call and no loop. One pass over the body in statement order (`chkL`), its state (`HSt`) three things:
 
 * the **environment**, a value number's monomial (`CCell`): the first of its defining atoms on the way, a constant power of `g` (`powOf`, by the powers' table `pows`), a product (`CCell.mul`, bases merged), a copy or an `assert ==` either way; a value without one is its own base (`baseC`);
 * the **scope**, the cells of the write events on the way by serial: every `load` (a store writes its cell, a read finds it written) and each cell of a heap hint's destination;
@@ -93,7 +93,7 @@ end Seq
 
 /-- The exponent of a constant power of `g`: `g^0 = 1`, the others by the table. -/
 noncomputable def powOf (pows : PowTree) (c : E) : Option ℕ :=
-  bif Nat.beq (limbNat c 1) 0 then
+  bif Nat.beq (limbNat c 1) 0 && Nat.beq (limbNat c 2) 0 then
     (bif Nat.beq (limbNat c 0) 1 then some 0 else pows.find (limbNat c 0))
   else none
 

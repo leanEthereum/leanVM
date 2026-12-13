@@ -8,6 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Selectors.BlockSelector
+import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # `block_selector` is complete
@@ -22,7 +27,7 @@ the running eq product (`bsEqV`), the one, the weight, the product, the sum and 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -139,7 +144,7 @@ theorem block_selector_complete_holds : block_selector_complete_Spec := by
             have := hbr k (by simp; omega)
             rwa [List.getElem_map, ← List.getD_eq_getElem _ false] at this
           have lb2 : LoadHolds rd sb k (bsB bs k * bsB bs k) := by
-            rw [bsB, bitE_mul_self]; exact lb
+            rw [bsB, Value.bitE_mul_self]; exact lb
           have lz : LoadHolds rd z1 k (zs1.getD k 0) := by
             have := hzr k (by omega)
             rwa [← List.getD_eq_getElem _ 0] at this

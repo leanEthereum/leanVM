@@ -9,11 +9,17 @@ module
 
 public import LeanVM.Guest.B1.Ring.Target
 public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target_loop0»
+import LeanVM.Guest.Data.ValNames.ring_switch_target_loop0
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `ring_switch_target_loop0`, completely
@@ -74,10 +80,6 @@ theorem rtHz_succ (s gs : List E) (p j : ℕ) :
 
 /-! ## Helpers -/
 
-theorem rt_rdAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
-    rdAt rd p k = v := by
-  rw [rdAt, h.2]; rfl
-
 theorem rt_side_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
     IsInK p ∧ (rd (p.limb 0 * Parameters.addressOfIndex k)).isSome := ⟨h.1, by rw [h.2]; rfl⟩
 
@@ -110,11 +112,6 @@ theorem rt_addr_mul (b c k : ℕ) : (ofK (Parameters.addressOfIndex b) * gen ^ c
     rw [gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
       Parameters.addressOfIndex, pow_add]
   rw [e, Main.addr_ofK]
-
-/-- Two lists read at one pointer, of one length, are one. -/
-theorem rt_readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (hl : xs.length = ys.length)
-    (h1 : ReadsAt rd p xs) (h2 : ReadsAt rd p ys) : xs = ys :=
-  List.ext_getElem hl fun k hk hk' => loadHolds_unique (h1 k hk) (h2 k hk')
 
 /-! ## The body's parts -/
 
@@ -191,6 +188,16 @@ def l13LoadOk : Atom → Bool
   | .load _ (.n 15) off => decide (off < 8)
   | .load _ (.n 203) off => decide (off < 8)
   | _ => false
+
+theorem l13LoadOk_cases {a : Atom} (h : l13LoadOk a = true) : ∃ d off,
+    (a = .load d (.n 1) off ∧ 8 ≤ off ∧ off < 16) ∨ (a = .load d (.n 15) off ∧ off < 8) ∨
+      (a = .load d (.n 203) off ∧ off < 8) := by
+  unfold l13LoadOk at h
+  split at h
+  · exact ⟨_, _, Or.inl ⟨rfl, by simpa using h⟩⟩
+  · exact ⟨_, _, Or.inr (Or.inl ⟨rfl, by simpa using h⟩)⟩
+  · exact ⟨_, _, Or.inr (Or.inr ⟨rfl, by simpa using h⟩)⟩
+  · simp at h
 
 theorem l13_needs : (rtAtoms l13A).all (fun a => decide (a ∈ l13S) || !needsSide a ||
     l13LoadOk a) = true := by decide +kernel
@@ -284,21 +291,15 @@ theorem l13_block {rd : Reader} {x mc sl cb : E} {gs vs : List E} {acc : ℕ →
     simp only [hns, Bool.not_true, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq] at hok
     rcases hok with h | h
     · exact absurd h haS
-    · match a, h with
-      | .load d (.n 1) off, h =>
-        simp only [l13LoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, e1]
+    · obtain ⟨d, off, ⟨rfl, h8, h16⟩ | ⟨rfl, hl8⟩ | ⟨rfl, hl8⟩⟩ := l13LoadOk_cases h
+      · simp only [Side, ite_neg' haS, e1]
         have := hg (off - 8) (by omega)
         rw [show 8 + (off - 8) = off by omega] at this
         exact rt_side_of_load this
-      | .load d (.n 15) off, h =>
-        simp only [l13LoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, hσ15]
+      · simp only [Side, ite_neg' haS, hσ15]
         exact rt_side_of_load (hvs off (by omega))
-      | .load d (.n 203) off, h =>
-        simp only [l13LoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, hσ203]
-        exact rt_side_of_load (hr0 off h)
+      · simp only [Side, ite_neg' haS, hσ203]
+        exact rt_side_of_load (hr0 off hl8)
   -- the non-store atoms
   have hnon : ∀ a ∈ rtAtoms l13A, a ∉ l13S → a.Holds rd σ := by
     have := atoms_holds (S := l13S) (w := fun _ => 0) (atoms := (rtAtoms l13A).filter

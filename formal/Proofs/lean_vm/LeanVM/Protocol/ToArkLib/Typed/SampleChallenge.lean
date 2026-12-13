@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Typed.Component
-public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The sample-challenge component

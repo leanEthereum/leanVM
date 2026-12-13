@@ -8,8 +8,9 @@ module
 
 public import LeanVM.Guest.Bridge.AllocFrDefs
 public import LeanVM.Guest.Bridge.Idx
-public import LeanVM.Guest.Bridge.JumpCellsPack
-public import LeanVM.Guest.CoreMode.Fam.LoopIdx
+import LeanVM.Guest.CoreMode.Fam.LoopIdx
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
+public import LeanVM.Guest.Memory.GuestLoops.Data
 
 /-!
 # The listed callees' rows

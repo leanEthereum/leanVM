@@ -1,4 +1,4 @@
-//! Benchmark CLI for signature and blob proofs, recursion, and the Fibonacci demo.
+//! Benchmark CLI for signature and blob proofs, recursion, signing, and the Fibonacci demo.
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -10,10 +10,12 @@ use stable_lean_vm_core::StableProver;
 mod benchmark;
 mod fibonacci;
 mod report;
+mod signing;
 
 /// Run the CLI's command on prover `P`.
 fn run<P: isa::Prover>(cli: Cli) {
     P::set_num_threads(cli.threads);
+    P::set_low_memory(cli.low_memory);
     P::init();
     let plan = bench_harness::Plan::new(cli.repeat, cli.cooldown);
     if cli.tracing && !matches!(&cli.command, Command::Recursion { .. }) {
@@ -42,6 +44,7 @@ fn run<P: isa::Prover>(cli: Cli) {
             );
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
+        Command::Sign { xmss, sphincs, json } => signing::run_signing::<P>(xmss, sphincs, cli.threads, json, plan),
     }
 }
 
@@ -82,6 +85,10 @@ struct Cli {
     /// Thread count (0: one per physical core).
     #[arg(long, global = true, default_value_t = 0)]
     threads: usize,
+
+    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`), experimental prover only.
+    #[arg(long, global = true)]
+    low_memory: bool,
 
     /// Idle seconds before each measured pass.
     #[arg(long, global = true, default_value_t = 2)]
@@ -144,6 +151,18 @@ enum Command {
         /// Number of recurrence steps.
         #[arg(long, default_value = "2000000")]
         n: usize,
+    },
+    /// Generate keys and sign with each on the prover's thread pool, then verify. At least one count must be nonzero.
+    Sign {
+        /// leanXMSS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        xmss: usize,
+        /// leanSPHINCS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        sphincs: usize,
+        /// Print, in place of the report, the times as Bencher Metric Format, which CI compares.
+        #[arg(long)]
+        json: bool,
     },
 }
 

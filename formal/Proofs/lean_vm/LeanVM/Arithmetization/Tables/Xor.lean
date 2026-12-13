@@ -11,6 +11,9 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -25,9 +28,9 @@ are `crates/lean_vm_core/src/tables.rs` (`mod arith`, in that order), the flushe
 the assertion `[o_C] = [o_A] + [o_B]` (§5, "M3").
 
 **The row** `XorRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read
-words `v_A, v_B` as two limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
+words `v_A, v_B` as three limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
 `r_bc`. The result word is never a column: its limbs ride the third memory read as the sums
-`v_{A,i} + v_{B,i}`. A two-limb column `v` is the word `E.ofLimbs v[0] v[1]`, as
+`v_{A,i} + v_{B,i}`. A three-limb column `v` is the word `E.ofLimbs v[0] v[1] v[2]`, as
 `MemPull.Guarantees` spells it.
 
 **The relation.** `XorBindings mem r` binds the row to an image, as named facts: `readA_eq`,
@@ -126,9 +129,9 @@ structure XorRow (F : Type) where
   /-- The operand `o_C`. -/
   oC : F
   /-- The word read at `fp · o_A`, as limbs. -/
-  vA : Vector F 2
+  vA : Vector F 3
   /-- The word read at `fp · o_B`, as limbs. -/
-  vB : Vector F 2
+  vB : Vector F 3
   /-- The read count of the cell `fp · o_A`. -/
   rA : F
   /-- The read count of the cell `fp · o_B`. -/
@@ -144,9 +147,9 @@ structure XorRow (F : Type) where
 /-- The row's bindings to an image: the operand cells hold the row's words. -/
 structure XorBindings {κ : ℕ} (mem : MemoryImage κ) (r : XorRow K) : Prop where
   /-- The cell `fp · o_A` holds the row's word `v_A`. -/
-  readA_eq : mem.read (r.fp * r.oA) = some (E.ofLimbs r.vA[0] r.vA[1])
+  readA_eq : mem.read (r.fp * r.oA) = some (E.ofLimbs r.vA[0] r.vA[1] r.vA[2])
   /-- The cell `fp · o_B` holds the row's word `v_B`. -/
-  readB_eq : mem.read (r.fp * r.oB) = some (E.ofLimbs r.vB[0] r.vB[1])
+  readB_eq : mem.read (r.fp * r.oB) = some (E.ofLimbs r.vB[0] r.vB[1] r.vB[2])
 
 /-- The relation an `XOR` row refines: it is bound to the image, and from its registers the
 machine executes the instruction it names, `XOR o_A o_B o_C`, to `next` (`execute`).
@@ -163,23 +166,13 @@ theorem xor_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : XorRow K) (next :
     XorRefines mem r next ↔
       XorBindings mem r ∧
         mem.read (r.fp * r.oC) =
-          some (E.ofLimbs r.vA[0] r.vA[1] + E.ofLimbs r.vB[0] r.vB[1]) ∧
+          some (E.ofLimbs r.vA[0] r.vA[1] r.vA[2] + E.ofLimbs r.vB[0] r.vB[1] r.vB[2]) ∧
         next = Registers.next ⟨r.pc, r.fp⟩ := by
   constructor
   · rintro ⟨⟨hA, hB⟩, hexec⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, Option.bind_eq_bind, Option.bind_some] at hexec
-    cases hc : mem.read (r.fp * r.oC) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· + ·) hA hB next).mp hexec⟩
   · rintro ⟨⟨hA, hB⟩, hC, rfl⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, hC, Option.bind_eq_bind, Option.bind_some,
-      guard_bind_eq_some_iff, Option.pure_def, true_and]
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· + ·) hA hB _).mpr ⟨hC, rfl⟩⟩
 
 /-! ## The adapter to the prover data -/
 
@@ -191,7 +184,8 @@ def XorSpec (r : XorRow K) (next : Registers K) (data : ProverData K) : Prop :=
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem xor_entry (a b c : K) :
-    #v[Opcode.xor.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.xor a b c) := rfl
+    #v[Opcode.xor.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.xor a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 
@@ -210,7 +204,8 @@ def xorTable : GeneralFormalCircuit K XorRow Registers where
       0, 0]
     memRead (r.fp * r.oA) r.rA r.vA
     memRead (r.fp * r.oB) r.rB r.vB
-    memRead (r.fp * r.oC) r.rC #v[r.vA[0] + r.vB[0], r.vA[1] + r.vB[1]]
+    memRead (r.fp * r.oC) r.rC #v[r.vA[0] + r.vB[0], r.vA[1] + r.vB[1],
+      r.vA[2] + r.vB[2]]
     pure next
   -- The push channels: their requirements are vacuous, the obligation is `Spec`.
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
@@ -271,10 +266,10 @@ theorem xorRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} 
   obtain ⟨a, ha, b, hb, -⟩ := h
   refine ⟨⟨?_, ?_⟩, hexec⟩
   · show mem.read (fp * oA) = some (E.ofLimbs (mem.limbsAt (fp * oA))[0]
-      (mem.limbsAt (fp * oA))[1])
+      (mem.limbsAt (fp * oA))[1] (mem.limbsAt (fp * oA))[2])
     rw [MemoryImage.ofLimbs_limbsAt ha]; exact ha
   · show mem.read (fp * oB) = some (E.ofLimbs (mem.limbsAt (fp * oB))[0]
-      (mem.limbsAt (fp * oB))[1])
+      (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
     rw [MemoryImage.ofLimbs_limbsAt hb]; exact hb
 
 /-- Every valid `XOR` execution has a satisfying row, from the execution alone: the constraints

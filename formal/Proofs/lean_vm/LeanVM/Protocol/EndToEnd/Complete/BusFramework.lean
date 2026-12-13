@@ -8,13 +8,13 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.LeanIsa.Bus
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.EndToEnd.Complete.BusStack
 
 /-!
 # The framework blocks
@@ -188,11 +188,12 @@ theorem multilinearEval_colList (c : Col) (z : Vector E (kappa prog s c)) :
 def stateTab (β : E) (w : List E) (pc : E) : List E := [β + dot (w.take 3) [sepState, pc, gpow 0]]
 
 /-- The memory block's leaves: `β` plus the fingerprint of `(SEP_MEM, gⁱ, count_i, m_i)`, the
-word `m_i` its two limbs. -/
+word `m_i` its three limbs. -/
 def memTab (β : E) (w : List E) (cnt : List E) : List E :=
-  (List.range (2 ^ s.logMem)).map fun y ↦ β + dot (w.take 5)
+  (List.range (2 ^ s.logMem)).map fun y ↦ β + dot (w.take 6)
     ([sepMem, Verifier.gpow y, cnt.getD y 0] ++
-      [(colList prog s q (memCol 0)).getD y 0, (colList prog s q (memCol 1)).getD y 0])
+      [(colList prog s q (memCol 0)).getD y 0, (colList prog s q (memCol 1)).getD y 0,
+        (colList prog s q (memCol 2)).getD y 0])
 
 /-- The bytecode block's leaves: `β` plus the fingerprint of `(SEP_BYTECODE, gⁱ, count_i)` and
 of the instruction's sixteen slots. -/
@@ -210,22 +211,24 @@ theorem length_bcTab (β : E) (w cnt : List E) :
 
 /-- **The memory block's extension** is `β` plus the verifier's memory fingerprint at the honest
 claims. -/
-theorem multilinearEval_memTab (β : E) (w : List E) (hw : 5 ≤ w.length) (cnt : List E)
+theorem multilinearEval_memTab (β : E) (w : List E) (hw : 6 ≤ w.length) (cnt : List E)
     (hcnt : cnt.length = 2 ^ s.logMem) (z : List E) (hz : z.length = s.logMem) :
     multilinearEval (memTab prog s q β w cnt) z =
-      β + dot (w.take 5) ([sepMem, indexMle z, multilinearEval cnt z] ++
+      β + dot (w.take 6) ([sepMem, indexMle z, multilinearEval cnt z] ++
         [multilinearEval (colList prog s q (memCol 0)) z,
-          multilinearEval (colList prog s q (memCol 1)) z]) := by
+          multilinearEval (colList prog s q (memCol 1)) z,
+          multilinearEval (colList prog s q (memCol 2)) z]) := by
   have h := multilinearEval_fingerprint s.logMem β w
     [fun _ ↦ sepMem, Verifier.gpow, fun y ↦ cnt.getD y 0,
       fun y ↦ (colList prog s q (memCol 0)).getD y 0,
-      fun y ↦ (colList prog s q (memCol 1)).getD y 0] (by simpa using hw) (fun _ ↦ 0) z hz
-  have hm : ∀ i : Fin 3, (colList prog s q (memCol i)).length = 2 ^ s.logMem := fun i ↦
+      fun y ↦ (colList prog s q (memCol 1)).getD y 0,
+      fun y ↦ (colList prog s q (memCol 2)).getD y 0] (by simpa using hw) (fun _ ↦ 0) z hz
+  have hm : ∀ i : Fin 4, (colList prog s q (memCol i)).length = 2 ^ s.logMem := fun i ↦
     length_colList prog s q (memCol i)
   simp only [List.length_cons, List.length_nil, List.map_cons, List.map_nil, zero_mul,
     sum_const_zero, add_zero, sum_const_eqEval s.logMem _ z hz,
     sum_getD_eqEval s.logMem _ hcnt z hz, sum_getD_eqEval s.logMem _ (hm 0) z hz,
-    sum_getD_eqEval s.logMem _ (hm 1) z hz] at h
+    sum_getD_eqEval s.logMem _ (hm 1) z hz, sum_getD_eqEval s.logMem _ (hm 2) z hz] at h
   rw [show ∑ y ∈ range (2 ^ s.logMem), Verifier.gpow y * eqEval (boolPoint s.logMem y) z =
     indexMle z by rw [indexMle_eq, hz]] at h
   exact h
@@ -337,7 +340,7 @@ theorem ofK_gpow (n : ℕ) : ofK (Parameters.addressOfIndex n) = Verifier.gpow n
   rfl
 
 /-- A memory column's entry is the instance's cell. -/
-theorem getD_colList_mem (i : Fin 3) (x : Fin (2 ^ s.logMem)) :
+theorem getD_colList_mem (i : Fin 4) (x : Fin (2 ^ s.logMem)) :
     (colList prog s q (memCol i)).getD x 0 =
       ofK (cell prog s q (memCol i) x) :=
   getD_colList prog s q (memCol i) x x.isLt
@@ -351,11 +354,12 @@ theorem memTab_getD (β : E) (w : List E) (hw : w.length = 16) (cnt : List E)
         (#[Parameters.addressOfIndex x, c] ++ (memLimbs s q x).toArray)) := by
   rw [fpV_tupleOf β w hw _ _ (by simp), List.getD_eq_getElem _ _ (by simp [memTab])]
   simp only [memTab, List.getElem_map, List.getElem_range]
-  rw [dot_take_eq w _ 5 rfl (by omega)]
+  rw [dot_take_eq w _ 6 rfl (by omega)]
   simp only [List.length_cons, List.length_nil, Array.size_append, List.size_toArray, memLimbs]
   simp only [sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
     List.getD_cons_succ, List.cons_append, List.nil_append]
-  rw [hc, getD_colList_mem prog s q 0 x, getD_colList_mem prog s q 1 x]
+  rw [hc, getD_colList_mem prog s q 0 x, getD_colList_mem prog s q 1 x,
+    getD_colList_mem prog s q 2 x]
   simp only [ofK_gpow, sepMem, Fin.isValue, Array.getElem?_append, List.getElem?_toArray]
   simp [gen, Verifier.gpow]
   simp only [ofK_gpow, Verifier.gpow, gen]
@@ -439,21 +443,23 @@ theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
       fun x ↦ memTab_getD β w hw _ x 1 (getD_onesList _ _ x.isLt),
     eq_map_finRange (bcTab prog β w (onesList prog.logSize)) _ (length_bcTab ..) _
       fun i ↦ bcTab_getD β w hw _ i 1 (getD_onesList _ _ i.isLt)]
+  simp only [mul_assoc]
   rfl
 
 /-- **The pull side's framework product** is the pull boundary tuples' fingerprint product. -/
 theorem prod_framework_pull (β : E) (w : List E) (hw : w.length = 16) :
     (stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))).prod *
-        (memTab prog s q β w (colList prog s q (memCol 2))).prod *
+        (memTab prog s q β w (colList prog s q (memCol 3))).prod *
         (bcTab prog β w (colList prog s q bfcntCol)).prod =
       (((inst prog s).boundaryTuples q .pull).map (fpV β w)).prod := by
   rw [boundaryTuples_pull s q, stateTab_pull prog β w hw]
   simp only [List.map_append, List.prod_append, List.map_cons, List.map_nil, List.prod_cons,
     List.prod_nil, List.map_map]
-  rw [eq_map_finRange (memTab prog s q β w (colList prog s q (memCol 2))) _ (length_memTab ..) _
-      fun x ↦ memTab_getD β w hw _ x _ (getD_colList_mem prog s q 2 x),
+  rw [eq_map_finRange (memTab prog s q β w (colList prog s q (memCol 3))) _ (length_memTab ..) _
+      fun x ↦ memTab_getD β w hw _ x _ (getD_colList_mem prog s q 3 x),
     eq_map_finRange (bcTab prog β w (colList prog s q bfcntCol)) _ (length_bcTab ..) _
       fun i ↦ bcTab_getD β w hw _ i _ (getD_colList prog s q bfcntCol i i.isLt)]
+  simp only [mul_assoc]
   rfl
 
 end Stack

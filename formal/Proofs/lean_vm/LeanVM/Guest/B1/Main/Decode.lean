@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Main.Basic
 
 /-!
 # The decoders, read off the coverage table

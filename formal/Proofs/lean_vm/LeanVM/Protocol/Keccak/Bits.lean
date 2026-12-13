@@ -8,11 +8,10 @@
 
 module
 
-public import Spec.Verifier.Lib
-import LeanVM.Facts.Verifier
 import Spec.Fast.Keccak
-import Spec.Fast.QuadExt
-import Spec.Fast.FieldWords
+public import Spec.Verifier.Keccak
+import Mathlib.Data.Nat.Notation
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Keccak-f on bits

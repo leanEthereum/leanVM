@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.Transforms
-public import LeanVM.Protocol.Whir.Fast.LocatorWht
+import Mathlib.Tactic.Ring
 
 /-!
 # Price models: the locator's values by the Walsh-Hadamard transforms

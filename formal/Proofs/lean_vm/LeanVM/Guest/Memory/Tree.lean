@@ -10,6 +10,10 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+public import Mathlib.Data.Nat.Find
 
 /-!
 # From `Program.Rel` to a call tree
@@ -434,6 +438,9 @@ theorem _root_.LeanVM.Guest.Core.Program.Rel.tree (hP : P.Wf) {f : FnId} {args r
   relN_tree hP n f args rets hn
 
 end Tree
+
+/-- An `inK` event allocates nothing. -/
+theorem allocs_inK (σ : Val) (c : V) (xs : List Ev) : allocs σ (.inK c :: xs) = allocs σ xs := rfl
 
 end
 end LeanVM.Guest.Memory

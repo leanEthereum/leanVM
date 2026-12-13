@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Guest.DecoderTables.Entries
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Explicit
 
 /-!
 # The fast decoder's tables, in the dictionary
@@ -115,10 +118,10 @@ end Index
 
 /-! ## The entry map -/
 
-/-- The digits of word codes: each code's two lanes. -/
-def codeDigits : List (ℕ × ℕ) → List ℕ
+/-- The digits of word codes: each code's three lanes. -/
+def codeDigits : List (ℕ × ℕ × ℕ) → List ℕ
   | [] => []
-  | p :: ps => p.1 :: p.2 :: codeDigits ps
+  | p :: ps => p.1 :: p.2.1 :: p.2.2 :: codeDigits ps
 
 /-- The separator of a key's argument and return digits, above every lane. -/
 def keySep : ℕ := 2 ^ 64
@@ -167,7 +170,8 @@ def keyBase : ℕ := 2 ^ 64 + 1
 def callAddr (k : CallKey) : ℕ := tagKey tagEntries (packF keyBase 1 (keyDigits k))
 
 /-- A key the entry map tells apart from the others: its callee's index and codes below `2^64`. -/
-def KeyOk (k : CallKey) : Prop := k.1 < 2 ^ 64 ∧ ∀ p ∈ k.2.1 ++ k.2.2, p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64
+def KeyOk (k : CallKey) : Prop :=
+  k.1 < 2 ^ 64 ∧ ∀ p ∈ k.2.1 ++ k.2.2, p.1 < 2 ^ 64 ∧ p.2.1 < 2 ^ 64 ∧ p.2.2 < 2 ^ 64
 
 theorem packDigits_pos {B : ℕ} (hB : 0 < B) : ∀ xs, 0 < packDigits B xs
   | [] => Nat.one_pos
@@ -200,22 +204,23 @@ theorem packDigits_inj {B : ℕ} (hB : 1 < B) : ∀ {xs ys : List ℕ}, (∀ x �
     rw [hm, packDigits_inj hB (fun z hz ↦ hx z (List.mem_cons_of_mem _ hz))
       (fun z hz ↦ hy z (List.mem_cons_of_mem _ hz)) hd]
 
-theorem lt_of_mem_codeDigits {M : ℕ} : ∀ {ps : List (ℕ × ℕ)}, (∀ p ∈ ps, p.1 < M ∧ p.2 < M) →
-    ∀ x ∈ codeDigits ps, x < M
+theorem lt_of_mem_codeDigits {M : ℕ} : ∀ {ps : List (ℕ × ℕ × ℕ)},
+    (∀ p ∈ ps, p.1 < M ∧ p.2.1 < M ∧ p.2.2 < M) → ∀ x ∈ codeDigits ps, x < M
   | [], _, _, h => nomatch h
   | p :: ps, hps, x, hx => by
     have hp := hps p List.mem_cons_self
-    rw [codeDigits, List.mem_cons, List.mem_cons] at hx
-    rcases hx with rfl | rfl | hx
-    exacts [hp.1, hp.2, lt_of_mem_codeDigits (fun q hq ↦ hps q (List.mem_cons_of_mem _ hq)) x hx]
+    rw [codeDigits, List.mem_cons, List.mem_cons, List.mem_cons] at hx
+    rcases hx with rfl | rfl | rfl | hx
+    exacts [hp.1, hp.2.1, hp.2.2,
+      lt_of_mem_codeDigits (fun q hq ↦ hps q (List.mem_cons_of_mem _ hq)) x hx]
 
-theorem codeDigits_inj : ∀ {ps qs : List (ℕ × ℕ)}, codeDigits ps = codeDigits qs → ps = qs
+theorem codeDigits_inj : ∀ {ps qs : List (ℕ × ℕ × ℕ)}, codeDigits ps = codeDigits qs → ps = qs
   | [], [], _ => rfl
   | [], _ :: _, h => nomatch h
   | _ :: _, [], h => nomatch h
   | p :: ps, q :: qs, h => by
     simp only [codeDigits, List.cons.injEq] at h
-    rw [Prod.ext h.1 h.2.1, codeDigits_inj h.2.2]
+    rw [Prod.ext h.1 (Prod.ext h.2.1 h.2.2.1), codeDigits_inj h.2.2.2]
 
 /-- Lists split at a separator neither holds are split alike. -/
 theorem append_sep_inj {s : ℕ} : ∀ {xs xs' ys ys' : List ℕ}, s ∉ xs → s ∉ xs' →
@@ -247,7 +252,7 @@ theorem callAddr_inj {k k' : CallKey} (hk : KeyOk k) (hk' : KeyOk k') :
     · exact (hl x hx).trans (by omega)
     · exact Nat.lt_succ_self _
     · exact (hr x hx).trans (by omega)
-  have hsep : ∀ {ps : List (ℕ × ℕ)}, (∀ p ∈ ps, p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64) →
+  have hsep : ∀ {ps : List (ℕ × ℕ × ℕ)}, (∀ p ∈ ps, p.1 < 2 ^ 64 ∧ p.2.1 < 2 ^ 64 ∧ p.2.2 < 2 ^ 64) →
       keySep ∉ codeDigits ps := fun hps hs ↦ by
     have := lt_of_mem_codeDigits hps _ hs
     rw [keySep] at this
@@ -328,7 +333,7 @@ theorem keyOk_callKey {j : ℕ} (hj : j < 2 ^ 64) (args rets : List E) :
   refine ⟨hj, fun p hp ↦ ?_⟩
   simp only [callKey, List.mem_append, List.mem_map] at hp
   obtain ⟨w, -, rfl⟩ | ⟨w, -, rfl⟩ := hp <;>
-    exact ⟨UInt64.toNat_lt_size _, UInt64.toNat_lt_size _⟩
+    exact ⟨UInt64.toNat_lt_size _, UInt64.toNat_lt_size _, UInt64.toNat_lt_size _⟩
 
 /-! ## The pc table -/
 

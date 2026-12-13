@@ -1,8 +1,10 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkErasure
 public import LeanVM.Ram.Price.Extractor.Descent
+public import LeanVM.Ram.Extractor.CompiledLift
 import LeanVM.ToMathlib.Array
+public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkTransforms
 
 /-!
 # Compiled prices within the models: the descent's parts
@@ -10,8 +12,8 @@ import LeanVM.ToMathlib.Array
 `f.price ≤ fooM` (`Price/Extractor/Descent.lean`) for the descent's parts within a level
 (`Ram/Extractor/Compiled{Transforms,Descent}.lean`), on domains of at most `2^60` points: the
 library's `all`, `foldr`, `getD`, `reverseAux`; `Ŵ` on the domain (`hatDom`, `novelDom`,
-`polyDomC`, the final polynomial or high part of at most `64` coefficients); the step up
-(`novelInvE`, `msgA`, `upAtFC`); the prefix folds (`foldCA`, `foldStep`, `foldsRev`, rows of at most
+`polyDomC`, the final polynomial of at most `64` coefficients); the step up (`novelInvE`, `msgA`,
+`upAtFC`); the prefix folds (`foldCA`, `foldStep`, `foldsRev`, rows of at most
 `w / 2^k + 1` entries after `k` folds: `size_foldsRev`); the agreement set (`agreeF`); a level's
 rounds for any decoder within `pd` at its thresholds (`descRevF_le`).
 -/
@@ -101,11 +103,11 @@ theorem polyBitsC_le {L : ℕ} (hL : L < 128) :
   bound_ops
   split <;> link_norm <;> link_omega
 
-theorem sumE_le (l : List E) : List.sum.c0.price l ≤ closure 0 + ctor 2 + loop l.length eAdd +
+theorem sumE_le (l : List E) : List.sum.c1.price l ≤ closure 0 + ctor 3 + loop l.length eAdd +
     call 3 + body := by
-  rw [List.sum.c0.price_eq]
+  rw [List.sum.c1.price_eq]
   grw [foldr_le (c := eAdd) _ _ _ _ (fun x _ y ↦ by
-    rw [List.sum.c0.lam0.price_eq]; link_norm; link_omega)]
+    rw [List.sum.c1.lam0.price_eq]; link_norm; link_omega)]
 
 theorem polyDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) (cs : List E)
     (hL : cs.length ≤ 64) : LeanVM.Ram.Extractor.polyDomC.price ht N cs ≤
@@ -117,7 +119,7 @@ theorem polyDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) (cs : List E)
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ N) (c := polyE cs.length) (by omega) _ _ (fun x ↦ by
     rw [LeanVM.Ram.Extractor.polyDomC.lam0.price_eq]
     grw [Sharp.rangeLoop_le (n := cs.length) (by omega), Sharp.map_le (c := loop cs.length 0 +
-      2 * word + 2 * arrGet + ctor 2 + eMul + 2 * letIn) _ _ _ (fun c hc ↦ by
+      2 * word + 2 * arrGet + 2 * ctor 3 + arrOfList 0 + eMul + 2 * letIn) _ _ _ (fun c hc ↦ by
         have hc := List.mem_range.mp hc
         have := Sharp.getD_le cs (i := c) (by omega) 0
         have : c < 2 ^ 64 := by omega
@@ -162,10 +164,13 @@ theorem novelInvE_le {κ : ℕ} (hκ : κ < 61) (y : Array E) (hy : y.size = 2 ^
       rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam0.price_eq]; link_norm; link_omega),
     Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
       rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam1.price_eq]; link_norm; link_omega),
-    Sharp.ofFnFrom_le_const (n := 2 ^ κ) (c := 2 * arrGet + ctor 2) (by omega) _ _ (fun j ↦ by
-      rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega)]
+    Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+      rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega),
+    Sharp.ofFnFrom_le_const (n := 2 ^ κ) (c := 3 * arrGet + ctor 3) (by omega) _ _ (fun j ↦ by
+      rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam3.price_eq]; link_norm; link_omega)]
   have h0 := invStages_le (m := κ) (by omega) (LeanVM.Protocol.Whir.Sound.limbArr 0 y)
   have h1 := invStages_le (m := κ) (by omega) (LeanVM.Protocol.Whir.Sound.limbArr 1 y)
+  have h2 := invStages_le (m := κ) (by omega) (LeanVM.Protocol.Whir.Sound.limbArr 2 y)
   simp only [Array.length_toList, hy]
   bound_ops
   unfold loopF mapArr
@@ -205,10 +210,10 @@ theorem size_msgA (κ κ' m : ℕ) (VA' : AV) :
     (LeanVM.Protocol.Whir.Sound.msgA κ κ' m VA').size = 2 ^ κ := by
   simp [LeanVM.Protocol.Whir.Sound.msgA]
 
-/-- **The step up** a level, the high part of `L ≤ 64` coefficients. -/
+/-- **The step up** a level. -/
 theorem upAtF_le (ht : Array (Array K)) {κ κ' m R : ℕ} (hκ : κ + R < 61) (hκ' : κ' < 61)
-    (hm : m < 61) (VA' : AV) (high : List E) (hL : high.length ≤ 64) :
-    LeanVM.Ram.Extractor.upAtFC.price ht κ κ' m R VA' high ≤ upAtFM κ κ' m R high.length := by
+    (hm : m < 61) (VA' : AV) :
+    LeanVM.Ram.Extractor.upAtFC.price ht κ κ' m R VA' ≤ upAtFM κ κ' m R := by
   have : 2 ^ (κ + R) ≤ 2 ^ 61 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [LeanVM.Ram.Extractor.upAtFC.price_eq, upAtFM, length_ofFnFrom]
   simp only [List.length_map, Array.length_toList, size_msgA]
@@ -216,14 +221,14 @@ theorem upAtF_le (ht : Array (Array K)) {κ κ' m R : ℕ} (hκ : κ + R < 61) (
       rw [LeanVM.Ram.Extractor.upAtFC.lam0.price_eq]; link_norm; link_omega),
     Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
       rw [LeanVM.Ram.Extractor.upAtFC.lam1.price_eq]; link_norm; link_omega),
+    Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
+      rw [LeanVM.Ram.Extractor.upAtFC.lam2.price_eq]; link_norm; link_omega),
     Sharp.ofFnFrom_le_const (n := 2 ^ (κ + R)) (c := upE) (by omega) _ _ (fun x ↦ by
-      rw [LeanVM.Ram.Extractor.upAtFC.lam2.price_eq]
-      bound_ops
+      rw [LeanVM.Ram.Extractor.upAtFC.lam3.price_eq]
       unfold upE
       link_norm
       link_omega),
-    msgA_le (by omega) hκ' hm, nttTwiddlesF_le ht (N := κ + R) (κ := κ) (by omega) (by omega),
-    hatDom_le ht (N := κ + R) (by omega), polyDom_le ht (N := κ + R) (by omega) high hL]
+    msgA_le (by omega) hκ' hm, nttTwiddlesF_le ht (N := κ + R) (κ := κ) (by omega) (by omega)]
   bound_by [ntt_le (κ := κ) (R := R) (hN := by omega)]
   simp only [Array.length_toList, size_msgA]
   bound_ops
@@ -233,16 +238,15 @@ theorem upAtF_le (ht : Array (Array K)) {κ κ' m R : ℕ} (hκ : κ + R < 61) (
 
 /-! ## Folds and agreement -/
 
-open LeanVM.Protocol.Whir.Sound (foldCA) in
-theorem foldCA_le (y : E) (r : LeanVM.Protocol.Verifier.FoldRound) (o : Array E)
-    (ho : o.size < 2 ^ 62) :
-    LeanVM.Protocol.Whir.Sound.foldCA.c0.price y r o ≤ foldCAM ((o.size + 1) / 2) := by
+set_option maxRecDepth 2000 in
+theorem foldCA_le (α : E) (o : Array E) (ho : o.size < 2 ^ 62) :
+    LeanVM.Protocol.Whir.Sound.foldCA.c0.price α o ≤ foldCAM ((o.size + 1) / 2) := by
   rw [LeanVM.Protocol.Whir.Sound.foldCA.c0.price_eq, foldCAM, length_ofFnFrom]
-  grw [Sharp.ofFnFrom_le_const (n := (o.size + 1) / 2) (c := 2 * arrGet + 3 * word + eMul + eAdd +
-    3 * letIn) (by omega) _ _ (fun k ↦ by
+  grw [Sharp.ofFnFrom_le_const (n := (o.size + 1) / 2) (c := foldE) (by omega) _ _ (fun k ↦ by
       have := k.isLt
       rw [LeanVM.Protocol.Whir.Sound.foldCA.c0.lam0.price_eq]
       bound_ops
+      unfold foldE
       link_norm
       link_omega)]
   bound_ops
@@ -251,10 +255,10 @@ theorem foldCA_le (y : E) (r : LeanVM.Protocol.Verifier.FoldRound) (o : Array E)
 
 theorem foldCAM_mono {h h' : ℕ} (hh : h ≤ h') : foldCAM h ≤ foldCAM h' := by
   unfold foldCAM
-  have := ofFn_mono (c := 2 * arrGet + 3 * word + eMul + eAdd + 3 * letIn) hh le_rfl
+  have := ofFn_mono (c := foldE) hh le_rfl
   omega
 
-theorem foldStep_le {n w : ℕ} (hn : n < 2 ^ 62) (r : LeanVM.Protocol.Verifier.FoldRound) (QA : AV)
+theorem foldStep_le {n w : ℕ} (hn : n < 2 ^ 62) (r : E) (QA : AV)
     (hw : ∀ x, (QA.getD x #[]).size ≤ w) (hw' : w < 2 ^ 62) :
     foldStep.c0.price n r QA ≤ foldStepM n ((w + 1) / 2) := by
   rw [foldStep.c0.price_eq, foldStepM, length_ofFnFrom]
@@ -263,11 +267,10 @@ theorem foldStep_le {n w : ℕ} (hn : n < 2 ^ 62) (r : LeanVM.Protocol.Verifier.
     (by omega) _ _ (fun x ↦ by
       have := x.isLt
       have h1 := hw x
-      have := (foldCA_le (LeanVM.Protocol.Whir.Sound.ptE x) r (QA.getD x #[]) (by omega)).trans
+      have := (foldCA_le r (QA.getD x #[]) (by omega)).trans
         (foldCAM_mono (Nat.div_le_div_right (c := 2)
           (show (QA.getD x #[]).size + 1 ≤ w + 1 by omega)))
       rw [foldStep.c0.lam0.price_eq]
-      bound_ops
       link_norm
       link_omega)]
   link_norm
@@ -282,7 +285,7 @@ theorem foldStepM_mono {n h h' : ℕ} (hh : h ≤ h') : foldStepM n h ≤ foldSt
 
 /-- The prefix folds' rows: after `k` folds at most `w / 2^k + 1` entries. -/
 theorem size_foldsRev {n w : ℕ} (OA : AV) (hOA : ∀ x, (OA.getD x #[]).size ≤ w) :
-    ∀ (rs : List LeanVM.Protocol.Verifier.FoldRound) (x : ℕ),
+    ∀ (rs : List E) (x : ℕ),
       (((foldsRev n OA rs).headD #[]).getD x #[]).size ≤ w / 2 ^ rs.length + 1
   | [], x => by
     simp only [foldsRev, List.headD_cons, List.length_nil, pow_zero, Nat.div_one]
@@ -303,7 +306,7 @@ theorem size_foldsRev {n w : ℕ} (OA : AV) (hOA : ∀ x, (OA.getD x #[]).size �
     · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by simpa using hx)]; simp
 
 theorem foldsRev_le {n w : ℕ} (hn : n < 2 ^ 62) (OA : AV) (hOA : ∀ x, (OA.getD x #[]).size ≤ w)
-    (hw : w < 2 ^ 61) : ∀ rs : List LeanVM.Protocol.Verifier.FoldRound,
+    (hw : w < 2 ^ 61) : ∀ rs : List E,
       foldsRev.c0.price n OA rs ≤ foldsRevM n w rs.length
   | [] => by
     rw [foldsRev.c0.price_nil, List.length_nil, foldsRevM, length_ofFnFrom]
@@ -327,14 +330,14 @@ theorem agreeF_le {n m : ℕ} (hn : n < 2 ^ 62) (hm : m < 62) (VA P : AV) :
   have : 2 ^ m ≤ 2 ^ 62 := Nat.pow_le_pow_right (by omega) (by omega)
   rw [agreeF.c0.price_eq, agreeFM]
   grw [finRangeFrom_le (n := n) (by omega) _ 0 (Nat.sub_zero _),
-    filter_le (c := 2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word +
-      2 * call 2 + closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) _ _ _
+    filter_le (c := 2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word + 2 * call 2 + closure 3 +
+      loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + 2 * ctor 3 + eEq + 2 * letIn)) _ _ _
       (fun x _ ↦ by
     rw [agreeF.c0.lam0.price_eq]
     grw [finRangeFrom_le (n := 2 ^ m) (by omega) _ 0 (Nat.sub_zero _),
-      all_le (c := 2 * arrGet + eEq + 2 * letIn) _ _ _ (fun k _ ↦ by
+      all_le (c := 2 * arrGet + 2 * ctor 3 + eEq + 2 * letIn) _ _ _ (fun k _ ↦ by
         rw [agreeF.c0.lam0.lam0.price_eq]
-        split <;> link_norm <;> link_omega)]
+        split_ifs <;> link_norm <;> link_omega)]
     rw [List.length_finRange]
     bound_ops
     link_norm
@@ -346,19 +349,19 @@ theorem agreeF_le {n m : ℕ} (hn : n < 2 ^ 62) (hm : m < 62) (VA P : AV) :
 theorem length_agreeF (n m : ℕ) (VA P : AV) : (agreeF n m VA P).length ≤ n :=
   (List.length_filter_le _ _).trans_eq (List.length_finRange)
 
-/-- **A level's rounds**, the decoder at most `pd` lanes' index wherever its threshold holds. -/
+/-- **A level's rounds**, the decoder within `pd` lanes' index wherever the threshold holds. -/
 theorem descRevF_le (dec : Decoder) (pdec : (n : ℕ) → ℕ → ℕ → AV → List (Fin n) → ℕ)
-    (pd : ℕ → ℕ) {n d A ℓ : ℕ} (hn : n < 2 ^ 62) (hA : A < 2 ^ 62) (hℓ : ℓ < 2 ^ 62)
-    (hp : ∀ j QA (cols : List (Fin n)), j < 61 → 1 ≤ ℓ → A - (ℓ - 1) ≤ cols.length →
-      cols.length ≤ n → pdec n d j QA cols ≤ pd j) :
-    ∀ k (Ps : List AV) m VA, Ps.length = k + 1 → k ≤ ℓ → m + k < 61 →
-      descRevF.c0.price dec pdec n d A ℓ Ps m VA ≤ descRevFM pd n k m
-  | 0, [P], m, VA, _, _, _ => by
+    (pd : ℕ → ℕ) {n d A : ℕ} (hn : n < 2 ^ 62) (hA : A < 2 ^ 62)
+    (hp : ∀ j QA (cols : List (Fin n)), j < 61 → A ≤ cols.length → cols.length ≤ n →
+      pdec n d j QA cols ≤ pd j) :
+    ∀ k (Ps : List AV) m VA, Ps.length = k + 1 → m + k < 61 →
+      descRevF.c0.price dec pdec n d A Ps m VA ≤ descRevFM pd n k m
+  | 0, [P], m, VA, _, _ => by
     rw [descRevF.c0.price_cons, descRevFM]
     dsimp only
     link_norm
     link_omega
-  | k + 1, P :: QA :: tl, m, VA, hl, hkl, hmk => by
+  | k + 1, P :: QA :: tl, m, VA, hl, hmk => by
     simp only [List.length_cons] at hl
     have hl' := length_agreeF n m VA P
     have := length_le tl (by omega)
@@ -368,13 +371,13 @@ theorem descRevF_le (dec : Decoder) (pdec : (n : ℕ) → ℕ → ℕ → AV →
     dsimp only
     bound_ops
     split
-    · have := hp m QA (agreeF n m VA P) (by omega) (by omega) (by omega) hl'
+    · have := hp m QA (agreeF n m VA P) (by omega) (by omega) hl'
       generalize dec n d m QA (agreeF n m VA P) = o
       cases o with
       | none => dsimp only; link_norm; link_omega
       | some V =>
-        have := descRevF_le dec pdec pd hn hA hℓ hp k (QA :: tl) (m + 1) V
-          (by simp only [List.length_cons]; omega) (by omega) (by omega)
+        have := descRevF_le dec pdec pd hn hA hp k (QA :: tl) (m + 1) V
+          (by simp only [List.length_cons]; omega) (by omega)
         simp only [List.length_cons, show tl.length + 1 < tl.length + 1 + 1 by omega, ↓reduceIte]
         link_norm
         link_omega

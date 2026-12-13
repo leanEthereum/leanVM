@@ -8,7 +8,6 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.B1.Selectors.InterfaceP
 
 namespace LeanVM.Guest.CoreMode.Own.column_selector

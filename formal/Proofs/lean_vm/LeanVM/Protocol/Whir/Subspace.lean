@@ -8,11 +8,12 @@
 
 module
 
+public import Common.FieldLaws
 import LeanVM.Parameters.Field
 public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.MvPolynomial.Basic
+import Mathlib.Algebra.CharP.Two
 public import Spec.Field
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Subspace vanishing polynomials
@@ -35,8 +36,7 @@ lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sen
   `W_i(e_i) ≠ 0` for `i < 64` (`vanishingAt_basisVec_ne_zero`); (ii) `W_i(X + a) = W_i(X) + W_i(a)`
   in `K[X]` (`vanishing_comp_add`), so `W_i` is additive on `K` (`vanishingAt_add`).
 * `normVanishing i` is `Ŵ_i = W_i / W_i(e_i)`, with `Ŵ_i(e_i) = 1` (`normVanishingAt_basisVec`),
-  degree `2^i` for `i < 64` (`natDegree_normVanishing`), additive, and `Ŵ_0 = X`
-  (`normVanishingAt_zero`, `Complete/Rounds.lean`).
+  degree `2^i` for `i < 64` (`natDegree_normVanishing`), and additive (`normVanishingAt_add`).
 
 ## Wrong readings excluded
 

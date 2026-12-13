@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Guest.Bridge.StepRule
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.Set
+import Mathlib.Tactic.ClearExcept
 
 /-!
 # What a step did at its offset
@@ -164,7 +170,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
   have hnc : e'.nc = e.nc := by
     obtain ⟨vs1, -, hw1⟩ := hE.path
     obtain ⟨vs2, -, hw2⟩ := hE'.path
-    rw [hbs, walk_atoms_pre', hσ.symm, ← hp, hw2] at hw1
+    rw [hbs, walk_atoms_pre, hσ.symm, ← hp, hw2] at hw1
     exact (EntOk.nc_of_es hE hE' hI hfn (Out.ret.inj hw1).1.symm).trans (by rw [calls_map_atom]; rfl)
   have hent : entOf A e'.I.t.name = (A e.I.t.name).X.entry := by rw [hI]; rfl
   have hl' : ∀ {o : ℕ} {q : List Stmt}, Lands flowAtom (alOf A e.I.t.name) o q →
@@ -306,6 +312,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     have hlen1 : calls es' = [] → (calls (e.pre ++ e.es)).length = e.nc + 1 := fun hnil ↦ by
       rw [← hfull, ← hnc, calls_append', hes', Ent.nc, List.length_append]
       simp only [calls, List.filterMap_cons, Ev.call?, List.filterMap_append] at hnil ⊢
+      clear * - hnil
       split_ifs <;> simp_all
     by_cases h0 : e.σ c = 0
     · have h0' : e'.σ c = 0 := hσ ▸ h0

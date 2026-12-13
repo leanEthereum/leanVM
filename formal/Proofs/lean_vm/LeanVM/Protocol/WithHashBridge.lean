@@ -15,8 +15,8 @@ public import LeanVM.Protocol.WithHash
 The statement's compiled verifier hashes with Keccak-256 over the permutation it is given
 (`keccak256With F`); the proofs' forms take the hash `H` beside the permutation. With
 `H = keccak256With F` they are the statement's, by induction on the program for the runs
-(`run_eq_withHash`, `runFrom_eq_withHash`) and on the path or the list for the openings
-(`climb_eq_withHash`, `openAll_eq_withHash`). With Keccak-f[1600] in `Id` the hash is the deployed
+(`run_eq_withHash`, `runFrom_eq_withHash`) and on the height for the openings
+(`climbLevels_eq_withHash`, `openWith_eq_withHash`). With Keccak-f[1600] in `Id` the hash is the deployed
 Keccak-256 (`keccak256With_keccakF1600`), so the deployed definitions are the forms with Keccak-256
 and Keccak-f[1600] (`verifyDeferred_eq_withHash`, …).
 -/
@@ -61,27 +61,19 @@ theorem climb_eq_withHash (path : List Digest256) : ∀ (node : Digest256) (q : 
   | nil => intro node q; rfl
   | cons s ss ih => intro node q; simp only [climb, climbWithHash, ih]
 
-theorem openOne_eq_withHash (root : Digest256) (height width q : ℕ) (o : Opening) :
-    openOne F root height width q o = openOneWithHash (keccak256With F) root height width q o := by
-  simp only [openOne, openOneWithHash, climb_eq_withHash]
+theorem climbLevels_eq_withHash : ∀ (height : ℕ) (nodes : List (ℕ × Digest256)) (bytes : Bytes),
+    climbLevels F height nodes bytes = climbLevelsWithHash (keccak256With F) height nodes bytes
+  | 0, _, _ => rfl
+  | height + 1, nodes, bytes => by
+    simp only [climbLevels, climbLevelsWithHash, climbLevels_eq_withHash height]
+    rfl
 
-theorem openAll_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ) :
-    ∀ os : List Opening,
-      openAll F root height width ps os = openAllWithHash
-        (keccak256With F) root height width ps os := by
-  induction ps with
-  | nil => intro os; rfl
-  | cons q qs ih =>
-    intro os
-    cases os with
-    | nil => rfl
-    | cons o os => simp only [openAll, openAllWithHash, openOne_eq_withHash, ih]
-
-theorem openPhase_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ)
-    (phase : List Opening) :
-    openPhase F root height width ps phase =
-      openPhaseWithHash (keccak256With F) root height width ps phase := by
-  simp only [openPhase, openPhaseWithHash, openAll_eq_withHash]; rfl
+theorem openWith_eq_withHash (root : Digest256) (height width row : ℕ) (ps : List ℕ)
+    (bytes : Bytes) :
+    openWith F root height width row ps bytes =
+      openWithHash (keccak256With F) root height width row ps bytes := by
+  simp only [openWith, openWithHash, climbLevels_eq_withHash]
+  rfl
 
 theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierProgramState,
     run F P s = runWithHash (keccak256With F) F P s := by
@@ -91,12 +83,17 @@ theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierP
   | read k ih => intro s; simp only [run, runWithHash, ih]; rfl
   | sample k ih => intro s; simp only [run, runWithHash, ih]
   | grind bits k ih => intro s; simp only [run, runWithHash, ih]; rfl
-  | commit height width k ih => intro s; simp only [run, runWithHash, ih]; rfl
-  | query i ps k ih => intro s; simp only [run, runWithHash, ih, openPhase_eq_withHash]; rfl
+  | commit height width row k ih => intro s; simp only [run, runWithHash, ih]; rfl
+  | query i ps k ih => intro s; simp only [run, runWithHash, ih, openWith_eq_withHash]; rfl
 
-theorem runProof_eq_withHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) :
-    runProof F P seed π = runProofWithHash (keccak256With F) F P seed π := by
-  simp only [runProof, runProofWithHash, run_eq_withHash]; rfl
+theorem runProofBool_eq_withHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) :
+    runProofBool F P seed π = runProofWithHash (keccak256With F) F P seed π := by
+  simp only [runProofBool, runProofWithHash, run_eq_withHash]
+
+theorem runProof_eq_withHash [LawfulMonad m] (P : VerifierProgram Unit) (seed : KeccakState)
+    (π : Proof) : runProof F P seed π =
+      runProofWithHash (keccak256With F) F (P.bind fun _ ↦ .ret true) seed π := by
+  rw [runProof_eq_runProofBool, runProofBool_eq_withHash]
 
 end Run
 
@@ -117,8 +114,9 @@ open Compile
 
 section Hash
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
 
+omit [LawfulMonad m] in
 theorem seedWith_eq_withHash (bytecode : List K) (publicInput : Digest256) :
     spongeSeedWith F bytecode publicInput = seedWithHash (keccak256With F) F bytecode
         publicInput := rfl
@@ -126,14 +124,14 @@ theorem seedWith_eq_withHash (bytecode : List K) (publicInput : Digest256) :
 theorem verifyWith_eq_withHash (bytecode : List K) (publicInput : Digest256) (π : Proof) :
     verifyWith F bytecode publicInput π =
       verifyWithHash (keccak256With F) F bytecode publicInput π := by
-  simp only [verifyWith, verifyWithHash, seedWith_eq_withHash, runProof_eq_withHash]
+  simp only [verifyWith, verifyWithHash, seedWith_eq_withHash, runProof_eq_withHash]; rfl
 
 theorem verifyDeferredWith_eq_withHash (bytecode : List K) (iv publicInput : Digest256)
     (c : BytecodeClaim)
     (π : Proof) :
     verifyDeferredWith F bytecode iv publicInput c π =
       verifyDeferredWithHash (keccak256With F) F bytecode iv publicInput c π := by
-  simp only [verifyDeferredWith, verifyDeferredWithHash, runProof_eq_withHash]
+  simp only [verifyDeferredWith, verifyDeferredWithHash, runProof_eq_withHash]; rfl
 
 end Hash
 
@@ -154,7 +152,8 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-theorem verifier_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+theorem verifier_eq_withHash {m : Type → Type} [Monad m] [LawfulMonad m]
+    (F : KeccakState → m KeccakState)
     (prog : LeanIsaProgram)
     (input : PublicInput) (proof : Proof) :
     leanVmVerifier F prog input proof = verifierWithHash (keccak256With F) F prog input proof := by
@@ -183,7 +182,7 @@ theorem buildTreeM_eq_withHash (height : ℕ) (word : Word) :
   simp only [buildTreeM, buildTreeWithHash, leafDigestsM_eq_withHash, levelsM_eq_withHash]
 
 theorem runFrom_eq_withHash (fuel : ℕ) {α β : Type} (P : VerifierProgram α) :
-    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List Tree),
+    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
       runFrom F fuel P S sp cs = runFromWithHash (keccak256With F) F fuel P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
@@ -191,17 +190,33 @@ theorem runFrom_eq_withHash (fuel : ℕ) {α β : Type} (P : VerifierProgram α)
   | read k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]
   | sample k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]
   | grind bits k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]; rfl
-  | commit ht w k ih =>
+  | commit ht w row k ih =>
     intro S sp cs; simp only [runFrom, runFromWithHash, ih, buildTreeM_eq_withHash]
   | query i ps k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]; rfl
 
+/-- A program followed by a result moves as the program: the run ends where either ends. -/
+private theorem runFrom_bind_ret (fuel : ℕ) {α γ β : Type} (P : VerifierProgram α) (f : α → γ) :
+    ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
+      runFrom F fuel (P.bind fun a ↦ .ret (f a)) S sp cs = runFrom F fuel P S sp cs := by
+  induction P with
+  | ret a => intro S sp cs; rfl
+  | fail => intro S sp cs; rfl
+  | read k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+  | sample k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+  | grind bits k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+  | commit ht w row k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+  | query i ps k ih => intro S sp cs; simp only [VerifierProgram.bind, runFrom, ih]
+
 end Monadic
 
+/-- The statement's run of a script against a program returning nothing is the proofs' run
+against the program returning `true` after it. -/
 theorem runScript_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    (P : VerifierProgram Bool)
+    (P : VerifierProgram Unit)
     {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
-    runScript F P S seed fuel = runScriptWithHash (keccak256With F) F P S seed fuel := by
-  simp only [runScript, runScriptWithHash, runFrom_eq_withHash]
+    runScript F P S seed fuel =
+      runScriptWithHash (keccak256With F) F (P.bind fun _ ↦ .ret true) S seed fuel := by
+  simp only [runScript, runScriptWithHash, ← runFrom_eq_withHash, runFrom_bind_ret]
 
 theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     (prog : LeanIsaProgram)

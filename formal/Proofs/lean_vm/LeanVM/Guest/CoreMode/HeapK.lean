@@ -1,14 +1,78 @@
 /-
   LeanVM.Guest.CoreMode.HeapK
 
-  The heap check of a function with no call and no loop (`heapOk`) and its guarantees' check (`postOk`) as the kernel
-  evaluates them: their passes by the recursors, equal to them.
+  The heap check of a function with no call and no loop (`heapOk`) from its guarantees' check (`postOk`), and both as
+  the kernel evaluates them: their passes by the recursors, equal to them.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapPost
 public import LeanVM.Guest.CoreMode.ListTrie
+public import LeanVM.Guest.CoreMode.Post
+
+/-!
+# The heap check from the guarantees' pass
+
+`postOk` runs `heapOk`'s pass (`chkL`) to the body's `ret` and checks the promised cells there; a pass that reaches
+the `ret` is one that `chkL` completes (`chkL_of_postGo`). A function with a promised cell thus has its heap check
+from `postOk` and the signature's shape (`heapOk_of_postOk`), one pass where the two checks would run it twice.
+-/
+
+namespace LeanVM.Guest.CoreMode
+
+open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest.Exec (Trie PowTree)
+
+@[expose] public section
+
+theorem chkL_of_postGo {X : HX} {post : List (CCell × Wit)} :
+    ∀ (ss : List Stmt) (st : HSt), postGo X post ss st = true → (chkL X ss st).isSome = true
+  | [], _, h => by simp [postGo] at h
+  | .atom a :: ss, st, h => by
+    simp only [postGo] at h
+    cases ha : atomH X st a with
+    | none => simp [ha] at h
+    | some st' =>
+      simp only [ha, HSt.seq_eq] at h
+      simp only [chkL, ha, HSt.seq_eq]
+      exact chkL_of_postGo ss st' h
+  | .ite _ z n :: ss, st, h => by
+    simp only [postGo, Bool.and_eq_true] at h
+    obtain ⟨-, h⟩ := h
+    cases h1 : chkL X z st with
+    | none => simp [h1] at h
+    | some s1 =>
+      cases h2 : chkL X n (st.withN s1.n) with
+      | none => simp [h1, h2] at h
+      | some s2 =>
+        simp only [h1, h2, HSt.seq_eq] at h
+        simp only [chkL, h1, h2, HSt.seq_eq]
+        exact chkL_of_postGo ss _ h
+  | .match_ _ arms :: ss, st, h => by
+    simp only [postGo, Bool.and_eq_true] at h
+    obtain ⟨-, h⟩ := h
+    cases h1 : chkArms X arms st with
+    | none => simp [h1] at h
+    | some n =>
+      simp only [h1, HSt.seq_eq] at h
+      simp only [chkL, h1, HSt.seq_eq]
+      exact chkL_of_postGo ss _ h
+  | .ret _ :: _, _, _ => by simp [chkL]
+  | .call .. :: _, _, h => by simp [postGo] at h
+  | .callIf .. :: _, _, h => by simp [postGo] at h
+  | .dispatch .. :: _, _, h => by simp [postGo] at h
+
+/-- **The heap check from the guarantees' check**, for a function with a promised cell: the same pass, to its `ret`. -/
+theorem heapOk_of_postOk {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {post : List (CCell × Wit)}
+    (h1 : (paramsN f.params 0 && preOver f.params.length H.sig.pre && H.sig.pointsOnly) = true)
+    (hp : post.isEmpty = false) (h : postOk pows H post f.body = true) : heapOk pows sigOf f H = true := by
+  rw [postOk, hp, Bool.false_or, Trie.seq_eq, Trie.seq_eq] at h
+  rw [heapOk, h1, Bool.true_and, Trie.seq_eq, Trie.seq_eq]
+  exact chkL_of_postGo _ _ h
+
+end
+
+end LeanVM.Guest.CoreMode
 
 /-!
 # The kernel's form of `heapOk` and `postOk`
@@ -16,7 +80,7 @@ public import LeanVM.Guest.CoreMode.ListTrie
 `chkL`, `chkArms` and `postGo` are written by structural recursion over the body, which the kernel walks through
 their `brecOn` encoding and their matchers at every statement. Here the same passes by the recursors (`Stmt.rec`,
 `Stmt.rec_1`, `Stmt.rec_2`, `List.rec`, `Option.rec`), each case a definition of its own: a statement's pass takes the
-rest of its block as a continuation (`chkSK`), so that a block's pass is its first statement's on the pass of the
+rest of its block as a continuation, so that a block's pass is its first statement's on the pass of the
 rest; an atom's step is dispatched once by `Atom.rec` (`atomHK`); the state is taken apart between statements, not
 forced (`hTake`). `chkLK_eq`, `chkArmsK_eq` and `postGoK_eq` state them equal to the originals, and the generated
 checks decide the `K` forms (`heapOk_of_K`, `postOk_of_K`), which build the preconditions' trie breadth first
@@ -66,7 +130,8 @@ def haHint (st : HSt) (h : Hint) : Option HSt :=
 def atomHK (X : HX) (st : HSt) (a : Atom) : Option HSt :=
   Atom.rec (motive := fun _ => Option HSt) (haConst X st) (fun _ _ _ => some st) (haMul st)
     (fun d s => some (copyH st d s)) (haLoad X st) (fun a b => some (copyH st a b)) (fun _ _ _ => some st)
-    (fun _ _ _ _ _ => some st) (fun _ _ => some st) (fun _ _ _ _ => some st) (fun _ _ => some st) (haHint st)
+    (fun _ _ _ _ _ => some st) (fun _ _ => some st) (fun _ _ _ => some st)
+    (fun _ _ => some st) (haHint st)
     (fun _ _ => some st) a
 
 theorem atomHK_eq (X : HX) (st : HSt) (a : Atom) : atomHK X st a = atomH X st a := by
@@ -106,14 +171,6 @@ def hkMatch (ra : HSt → Option ℕ) (k : HSt → Option HSt) (st : HSt) : Opti
 /-- An arm's pass `rb`, then the next arms' `rbs`. -/
 def hkArm (rb : HSt → Option HSt) (rbs : HSt → Option ℕ) (st : HSt) : Option ℕ :=
   Option.rec (motive := fun _ => Option ℕ) none (fun s1 => rbs (st.withN s1.n)) (rb st)
-
-/-- **A statement's pass** (`chkL` at a block's head), `k` the pass of the rest of its block. -/
-def chkSK (X : HX) (s : Stmt) : (HSt → Option HSt) → HSt → Option HSt :=
-  Stmt.rec (motive_1 := fun _ => (HSt → Option HSt) → HSt → Option HSt) (motive_2 := fun _ => HSt → Option HSt)
-    (motive_3 := fun _ => HSt → Option ℕ)
-    (hkAtom X) (fun _ _ _ rz rn => hkIte rz rn) (fun _ _ ra => hkMatch ra)
-    (fun _ _ _ _ _ => none) (fun _ _ _ _ _ => none) (fun _ _ _ _ _ _ => none) (fun _ _ st => some st)
-    some (fun _ _ rs rss => rs rss) (fun st => some st.n) (fun _ _ rb rbs => hkArm rb rbs) s
 
 /-- **A block's pass** (`chkL`). -/
 def chkLK (X : HX) (ss : List Stmt) : HSt → Option HSt :=

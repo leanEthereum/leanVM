@@ -11,6 +11,9 @@ public import LeanVM.Guest.CoreMode.CertAssemble
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.ListLit
 public import LeanVM.Guest.CoreMode.SigTrie
+public import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.EndExecEntry
+import Clean.Circuit.Basic
 
 /-!
 # The core route's certificates closed
@@ -42,12 +45,28 @@ Modedness is split by what each half needs to see.
   written frame offsets updated by the executor's own rules (`XOR`, `MUL` forward or back-solved by
   a divisor it knows nonzero, `KECCAK`, a `JUMP`'s cells, a `DEREF`'s pointer; a `DEREF` of mode
   `cell` stores when its frame side is written, loads when its heap side is known written or its
-  offset is in the oracle `O`). It has no certificate of its own: its data is the function's
-  interface (`FFun`), the oracle and stores from the pairing, and its residual divisors from its own
-  walk. The kernel decides it as `FK.frameOkK` and a window as `FK.frameWinK`
+  offset is in the oracle `O`; through a cell holding the frame's own address it loads from a
+  written cell of the frame, at a store's offset too). It has no certificate of its own: its data is
+  the function's interface (`FFun`), the oracle and stores from the pairing, and its residual
+  divisors from its own walk. The kernel decides it as `FK.frameOkK` and a window as `FK.frameWinK`
   (`CoreMode/FrameK.lean`): the same walk, one dispatch per instruction to a small function per
   kind, its state forced at each offset, the code's chunks walked one by one; `FrameKEq.lean` proves
-  it is `frameRun` and gives `frameOk` and `frameWinS`.
+  it is `frameRun` and gives `frameOk` and `frameWinS`; the generated checks decide their kernel
+  copies (`CoreMode/FrameFast.lean`). A function with frame runs (`frameAddr`) walked whole is
+  decided by the core route itself, the walk also checking at each offset its residual divisors and
+  its frame run cells at the returns and the tail call (`frameCoreK`, `FaRetK.lean`), which
+  `nzrOkK`, `faRetK` and `faTailK` would each check by a walk of their own. A heap certificate may
+  also name frame run cells at a call (`HCert.fac`, `(ks, kp, k)`: at a call, `callIf`, dispatch or
+  loop tail call on the values numbered `ks`, cell `k` of the `frameAddr (V.n kp) run`), which the
+  call's needs may cite (`FaC`, `ReqOk`); the walk discharges them (`faCallOk`, its kernel form
+  `callQ` in `frameCoreK` or `faCallK`): each `frameAddr` comes before the calls naming it in their
+  block or an enclosing one (`facDomL`), so it is on their path and its pointer is its run's first
+  cell's address (`HonB.fa`), and the walk's state at the call's `JUMP` (a call site's, by its
+  callee frame cell, or a loop's tail call) has the cell written. Likewise at a read (`HCert.far`,
+  `(d, kp, k)`: a `load` into `V.n d` may read cell `k` of the `frameAddr (V.n kp) run`, which the
+  read's witness may cite, `FaR`): the walk's state at every `DEREF` of mode `cell` into the read's
+  frame cell has it written, and the pairing never passes such a read before its own `DEREF`
+  (`isFarRead`, `stopS`).
 * **Heap cells**, the only part that needs reasoning, are proved at the core: one pass over the body
   over cells named by monomials of core values (`CCell`), each read's witnesses (`Wit`: an earlier
   event of its path, a precondition, a run, a residual) in a generated certificate (`HCert`). A call
@@ -64,14 +83,16 @@ Modedness is split by what each half needs to see.
   (`CoreMode/Heap.lean`), whose guarantees are cells its own loads witness (`postOk`).
 * **The pairing** ties the two: `CoreMode/PairDefs.lean`'s `pairOk`, an in-order pass over code and
   body pairing the code's flow hints and jumps with body positions, the heap events consumed in
-  order, each `DEREF` of a `load` at its certificate cells; it checks the oracle `O` (the offsets
-  whose `DEREF` reads a cell the heap certificate proves written) and the stores `S` that the frame
-  walk reads. The route reads it only through its interface, `CoreMode/PairSpec.lean`'s `PairSpec`:
-  the body position at each offset (`CFun.posAt`) and what each offset's hints and instruction do to
-  it, by positions, which the pass meets (`pairOk_spec`). The hint bridge reads the same positions
-  through its own interface, `Bridge/AlignSpec.lean`'s `AlignSpec` (the hints' flow atoms and the
-  jumps' successors, past atoms that are no flow hints), which `PairSpec` refines (`PairSpec.align`,
-  `aligned_of_pairOk`): a check proving `PairSpec` serves both.
+  order, each `DEREF` of a `load` at its certificate cells, each `KECCAK` of its atom at its output
+  cells, reads before it passed (so the bridge sees each `KECCAK`'s atom ahead, `Bridge.KeccakAt`);
+  it checks the oracle `O` (the offsets whose `DEREF` reads a cell the heap certificate proves
+  written) and the stores `S` that the frame walk reads. The route reads it only through its
+  interface, `CoreMode/PairSpec.lean`'s `PairSpec`: the body position at each offset (`CFun.posAt`)
+  and what each offset's hints and instruction do to it, by positions, which the pass meets
+  (`pairOk_spec`). The hint bridge reads the same positions through its own interface,
+  `Bridge/AlignSpec.lean`'s `AlignSpec` (the hints' flow atoms and the jumps' successors, past atoms
+  that are no flow hints), which `PairSpec` refines (`PairSpec.align`, `aligned_of_pairOk`): a check
+  proving `PairSpec` serves both.
 * **Residuals**: the statements on core names a heap certificate's witnesses use (`CRes`: `lt`,
   `sub`, `nz`), each of a family (below), a decidable check on the function's own code whose
   soundness at its honest instances is proved once per family from B1.
@@ -94,8 +115,14 @@ Modedness is split by what each half needs to see.
   `shapeOk`, `jumpCallOk`, `jtdOk`) meets `FrameSpec` at the core route's frame predicate `CoreAt`
   (the frame's honest valuation, its cells written as the passes say), wherever its frames have
   honest valuations. `CoreMode/CoreLoopC.lean`, `frameSpec_loopC`: the same for a loop helper
-  (`LoopOkC`). Both share their step and call lemmas (`CoreFacts.lean`, `CoreJump.lean`:
-  `heapRd_pair`, `fall_wrk`, `call_split`, `entry_fitB`, `post_wrk`, `resume_wrk`).
+  (`LoopOkC`), whose body may hold calls, branches, `match`es and dispatches, take a frame run's
+  address and, beside a pointer run, guarantee its cells within the run (`fas`, `faIn`: written at
+  its return, `faRetOk`, and at its tail call, `faTailOk`, from where the next iteration's
+  guarantees reach this one's), and read memory beside its `load`s (a range check, a `touch`, a
+  `frameAddr`) when it guarantees no pointer run; a bound of its entry runs may be a parameter's
+  exponent plus a constant, where the tail call passes the parameter on and a residual leaves room
+  for the constant (`offRes`). Both share their step and call lemmas (`CoreFacts.lean`,
+  `CoreJump.lean`: `heapRd_pair`, `fall_wrk`, `call_split`, `entry_fitB`, `post_wrk`, `resume_wrk`).
 * `CoreMode/HeapCSound.lean`, `heapOkC_spec` (its parts `HeapCRun`, `HeapCInv`, `HeapCStmt`):
   `heapOkC` meets `HeapCSpec` (`CoreMode/HeapCSpec.lean`): every read of a path is written by the
   events before it, the guarantees written at return (`HeapCSpec.sound_all`, `soundW`).
@@ -117,6 +144,66 @@ Modedness is split by what each half needs to see.
 * `EndExecCore.lean`, `coreHonAll_X`: on the tracks' invariant each frame of a function is an honest
   instance, its valuation the core route's; `EndExecCoreRes.lean`, `resFam_inst`: each family's
   residuals hold there. `EndExecFinal.lean` wires them into `ExecGaps` (`execGaps`).
+
+## Semantic contracts
+
+The heap pass proves "written before read" from static facts: cells, runs and pointer facts over the
+parameters, and residuals that are value facts of one frame. A cell whose being written rests on a
+fact of the run (which queries a level's loop opened, that every query's fold is written once the
+repeats are done) has no such statement. For those, and only those, a function has a semantic
+contract, `CoreMode.SemC` (`CoreMode/Core.lean`): a set of addresses it needs written at its entry
+(`pre`) and one it guarantees written at its return (`post`), each a predicate of the final memory
+and the words of its frame's slots. The table is `FnReg.semOf` (the registry kind `sems`, each entry
+in its function's `CoreMode/Fn/<f>/Data.lean`); every function's core data holds it (`CFun.sm`), and
+all but a few functions have none.
+
+* **In the contracts.** A function with a semantic contract has the contract `semCt`: its mode or
+  heap contract, and its entry set written at entry (`SemPre`), its return set at return
+  (`SemPost`), at the words of its frame's slots in the reference image. `CtOk` names them at a
+  function's own entry and at its callees'; the program's contracts are `ctOfS`
+  (`CoreMode/Contracts.lean`), which `CoreFacts.of` ties to each function's core data (`CtLink`).
+  `Mode.Ctr`, the pass, `HSig`, `Mode.Sig` and `HeapCSpec` know nothing of it.
+* **In the frame predicate.** `CoreIn` has one clause for it: at every honest valuation, the
+  addresses the contracts give after the events so far (`SemW`: the own entry set, and the return
+  set of each call entered among them) are written. A call entered is told from the other events by
+  `Quiet` (`HeapCSig.lean`), which the pairing's lemmas conclude of the events between two offsets.
+* **The obligations**, `SemF`, a field of the honest valuation (`HonF.sem`), proved by hand for the
+  functions on the registry's list `semFns` (`EndExec.SemFnOk`, proved in
+  `CoreMode/Fn/<f>/Sem*.lean` and listed in its `Sound.lean`; an entry names the function and, as
+  two Bool tests, the runs it may have exempt at entry and at return, which `semB` checks its core
+  data against, with the frame run cells guaranteed at return (`faNeed`) where its contract may name
+  them, but in a loop; the kernel decides `semB` as `semBK`, which reads the registries' keys as
+  bits, `semsBits` and `semFnsBits`, and checks a function off the list without a search of the
+  lists) and trivial for the others (`semF_none`, from the Bool `semB` of `CfOk`: neither the
+  function nor a callee has a contract, and no run is exempt): a contract's slot counts are its
+  function's; a callee's entry set is written before its call, and the own return set at the return,
+  each by the events before (`WrittenS`, the part of `WrittenC` no reader enters) or by a contract
+  (`SemW`). A loop's tail call is a call of itself: its entry set is asked there (`SemF.tail`),
+  where it may also be cells of the frame's own runs (`FaS`: the next iteration reads this one's
+  frame run), which the frame walk's state at the tail call has written (`faTailOk`, a field of
+  `LoopOkC`); the return set of an iteration follows from the next one's (`Back`).
+* **Two exemptions** tie the static signatures to it, data of `CFun` read by `sigOk` and `sigOkLP`:
+  `xpost`, runs the mode signature guarantees that the heap signature does not give (written at
+  return by `SemF.xpost`), so that callers see an ordinary guarantee; and `xpre`, runs of the heap
+  signature's preconditions that the mode signature does not have (written at entry by `SemF.xpre`,
+  from the own entry set), which may name a ghost word. A ghost word that is a value of the
+  function's own body is listed in the registry kind `vgLoops` (`CoreMode.vgK`), its residual of the
+  family `vgSub`.
+
+The contracts in use are the fold cells of a WHIR level's query records
+(`CoreMode/Fam/FoldDefs.lean`: `Opened`, the folds of the queries marked `1`; `Repeated`, those of
+the repeats from one on; `CoreMode/Fam/OpenSemDefs.lean`): `level0_row` and `level0_rows` guarantee
+their queries' folds; `opening_first` the fold of the marked query lowest in position and its run's
+windows; the loop of `opening_queries` at `x = g^i` of `N` the folds of the marked queries with at
+most `c·(N - i)` marked at or above their position (`oqTop`, `c` paths an iteration: a set of the
+final memory, as no memory cell ties an iteration to its slot but positions), its entry set the
+windows of the run before, its `xpre` runs; `opening_queries` the folds of all opened queries, which
+`level_repeats` and its loop need (the loop reads the opener's fold at a hinted slot, an `xpre` run
+over the ghost that is the hinted slot) and complete to every query's (the `xpost` run of
+`level_repeats`), by the marks' counting argument (`B1/Opening/Marks.lean`). The counts the opening
+functions' obligations rest on are carried to their instances (`EndExec.OqM`,
+`Fn/opening_queries/OqM.lean`), the paths of a loop's remaining iterations read from its own subtree
+(`B1.oq_sub`).
 
 ## Module names
 
@@ -143,33 +230,33 @@ reads, `YPtr` and `YWitCells` the heap witness pointers and the witness atoms' d
 `YShape` the honest pushes' shape, `YDeployed` on the deployed alignment), `EndExecC*` the computed
 hints' (`hintComputed`, `CAlign` on the deployed alignment; `CDeref` the `DEREF` pointers, `CUsed`
 the cells a hint writes), `EndExecX*` the tracks' invariant `X` (`XOp` an instruction along the
-reference, `XTrace` the tree track along a node's run) (`EndExecHonest` the theorems for children
-the verifier accepts, their openings agreeing in the caps or a collision exhibited, and for children
-carrying honest proofs, given `ExecGaps`), and `EndExecCore*` the core route at the honest instances
-(`Core` each frame an honest instance, `CoreRes` and `CoreResAll` the residual families, then a
-family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreFn` the predicates of a function's own entries;
-a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreVk` `verify_keccak`, `EndExecCoreDa`
-`da_pad`, `EndExecCoreMono` `child_claim_list_mono`, are in its `CoreMode/Fn/<f>/`). The rest are
-named for what they prove: `EndExec` the final chain, `EndExecParts` the prologue's and the
-reference's fields discharged, `EndExecPro` the prologue, `EndExecEntry` the entries distinct,
-`EndExecJumpCells` the jumps' cells, `EndExecChain` the chained `match`es' arms, `EndExecLoop` a
-loop helper's tail call, `EndExecW` the facts carried down at listed parameters. In `Guest/B1/`, a
-piece's module with `C` after its prefix proves its completeness (on the honest values every
-statement holds: `Gkr/GlC*`, `KeccakGkr/VkC*`) and the plain one its soundness (`Gkr/GlLayer`,
-`Gkr/GlTail`). `verify_tables`' completeness, `B1/Tables/VtC/`, follows its body's windows: `A*` the
-whole function (its honest data `AHon`, memory and buffers `ADefs`, oracle `AOracle`, the
-`Rel`-level statement `AMain`, placed and bounded `ABound`, weighed `AWeight`), `S*` the statements
-before the bus sides (`SAll`; `SSortAll` and `SSort` the block certification, `SGrpT` its generated
-groups, `SP2` the heights, `SPads` and `SShared` the paddings and shared selector tables, `SLoads`
-where they read, `SBase` helpers), `B*` the bus sides (`BMain`, the selectors `BSel`, `BSels`, the
-bytecode share `BBc`, the soundness's algebra replayed `BTwin`), `Z*` the table sumcheck and the
-tail (`ZSetup` its rounds, `ZTail` the binding and the return, `ZBase` their values and the loop
-`verify_tables_loop0`, `ZInBuf` their reads), `F*` the table evaluations, forms, air terms and final
-check (`FComplete`, the honest window `FWin`, the twins of `Vt/` `FAir`, `FEvals`, `FForms*`,
-`FFinal`). The unprefixed ones serve every window: the honest valuation `Hon` and its relation
-statement by statement `Glue`, the body as the evaluator walks it `Flat`, where loads read `InBuf`,
-the stores `Stores` (generated) and the loads that are none (in `Hon`), the range checks' reads
-`RcReads` (generated) and `Agree`, the callees `Kids` and `Calls`, and the placed form `Lift`.
+reference, `XTrace` the tree track along a node's run) (`EndExecHonest` the theorems, given
+`ExecGaps`, for a node within the deployed limits whose children the guest program accepts, and for
+every node within them `NodeRelation` admits), and `EndExecCore*` the core route at the honest
+instances (`Core` each frame an honest instance, `CoreRes` and `CoreResAll` the residual families,
+then a family each: `CoreSplit`, `CoreSt`, `CoreLink`, `CoreFn` the predicates of a function's own
+entries; a function's own, `EndExecCoreVt` `verify_tables`, `EndExecCoreDa` `da_pad`,
+`EndExecCoreMono` `child_claim_list_mono`, are in its `CoreMode/Fn/<f>/`). The rest are named for
+what they prove: `EndExec` the final chain, `EndExecParts` the prologue's and the reference's fields
+discharged, `EndExecPro` the prologue, `EndExecEntry` the entries distinct, `EndExecJumpCells` the
+jumps' cells, `EndExecChain` the chained `match`es' arms, `EndExecW` the facts carried down at
+listed parameters. In `Guest/B1/`, a piece's module with `C` after its prefix proves its
+completeness (on the honest values every statement holds: `Gkr/GlC*`, `KeccakGkr/VkC*`) and the
+plain one its soundness (`Gkr/GlLayer`, `Gkr/GlTail`). `verify_tables`' completeness,
+`B1/Tables/VtC/`, follows its body's windows: `A*` the whole function (its honest data `AHon`,
+memory and buffers `ADefs`, oracle `AOracle`, the `Rel`-level statement `AMain`, placed, bounded and
+weighed `AWeight`), `S*` the statements before the bus sides (`SAll`; `SSortAll` and `SSort` the
+block certification, `SGrpT` its generated groups, `SP2` the heights and the paddings, `SShared` the
+shared selector tables, `SLoads` where they read, `SBase` helpers), `B*` the bus sides (`BMain`, the
+selectors `BSel`, `BSels`, the bytecode share `BBc`; the totals they read are `Vt/`'s, on `VtP`),
+`Z*` the table sumcheck and the tail (`ZSetup` its rounds, `ZTail` the binding and the return,
+`ZBase` their values and the loop `verify_tables_loop0`, `ZInBuf` their reads), `F*` the table
+evaluations, forms, air terms and final check (`FComplete`, with the honest window `FData`; the
+evaluations, forms and air terms are `Vt/`'s, on `VtF`). The unprefixed ones serve every window: the
+honest valuation `Hon` and its relation statement by statement `Glue`, the body as the evaluator
+walks it `Flat`, where loads read `InBuf`, the stores `Stores` (generated) and the loads that are
+none (in `Hon`), the range checks' reads `Agree`, the callees `Kids` and `Calls`, and the placed
+form `Lift`.
 
 ## Each function's own files
 
@@ -182,34 +269,37 @@ listed after the files.
   `scripts/core-mode/fnrules.py`: its inference features (`FEATURES`), its exponent and dimension
   facts (`EXP_FACTS`, `DIM_FACTS`, `EXP_VALS`, by parameter name where a parameter is meant), its
   stream-cursor loops (`ST_LOOPS`), its contracts given by hand (`CONTRACTS`, which `sigc.py` takes
-  before a kept one), its own window sizes where the shared ones of `scripts/windows.py` would make
-  a module too large (`FRAME_WIN`, `CORE_WIN`, `PAIR_WIN`), and hooks for its own families (`fam`,
-  `ghost`, `sub`, `exp_bound`); `OWN` lists its own hand files beside its B1 modules, its
-  `CoreMode/Fn/<f>/` implied: what a change to that function alone may change by hand, the checklist
-  of an edit to it and the reference of a locality review. `fnreg.py` checks every list
-  (`own_files`): each entry matches a file, no file is on two lists, and each `CoreMode/Fn/<f>/` has
-  its rule file. A file about a callee as its caller sees it (a budget module counting a callee by
-  its tree's shape, a family carried down from a caller, a dispatch's B1 module) is on the list of
-  the function whose proof it is, so an edit to the other function can still reach it.
+  before a kept one), its semantic contract's exemptions (`SEM_XPOST`, `SEM_XPRE`, which `sem.py`
+  reads into `CFun.xpost` and `xpre`), whether its loads through its own frame runs' addresses are
+  stores (`FA_STORES`: a cell its frame has written, read back through the run's address), its own
+  window sizes where the shared ones of `scripts/windows.py` would make a module too large
+  (`FRAME_WIN`, `CORE_WIN`, `PAIR_WIN`), and hooks for its own families (`fam`, `ghost`, `sub`,
+  `exp_bound`); `OWN` lists its own hand files beside its B1 modules, its `CoreMode/Fn/<f>/`
+  implied: what a change to that function alone may change by hand, the checklist of an edit to it
+  and the reference of a locality review. `fnreg.py` checks every list (`own_files`): each entry
+  matches a file, no file is on two lists, and each `CoreMode/Fn/<f>/` has its rule file. A file
+  about a callee as its caller sees it (a budget module counting a callee by its tree's shape, a
+  family carried down from a caller, a dispatch's B1 module) is on the list of the function whose
+  proof it is, so an edit to the other function can still reach it.
 * `LeanVM/Guest/CoreMode/Fn/<f>/Data.lean`, `Fam.lean`, `Sound.lean` (namespace `CoreMode.Own.<f>`),
   for a function with data of its own (a subset of those with rule files): lists by kind
   (`expFacts`, `dimFacts`, `expVals`, `stLoops`, `nzs`, `stCallers`, `mlLoops`, `cmLoops`,
-  `glCallers`, `fams`, `gwFams`) and each entry's soundness (`<kind>_ok`, of the kind's predicate in
-  `EndExecCoreFn.lean`: `ExpOk`, `StLoopOk`, `MlLoopOk`, `CmLoopOk`, `OwnOk`, …). Beside them, the
-  proofs `Sound.lean` uses (`Res*.lean`, the facts carried down from its callers `*Q.lean`,
-  `EndExecCore*.lean`), imported by its own `Sound.lean` and its callers' files, never by a shared
-  file. `scripts/core-mode/fnreg.py` concatenates them into the registries (`Gen/FnData.lean`,
-  `Gen/FnFams.lean`, read through `CoreMode/FnReg.lean`) and their soundness (`Gen/FnSound.lean`);
-  the shared checks (`CoreRes.lean`, `CoreResG.lean`'s `resFamG`, `Nzs.lean`, `Fam/SelDefs.lean`,
-  `Fam/TermDefs.lean`) and theorems (`EndExecCoreResAll.lean`, `EndExecCore.lean`, `NzsOk.lean`)
-  read only the registries.
+  `glCallers`, `expCarry`, `sems`, `semFns`, `vgLoops`, `fams`, `gwFams`) and each entry's soundness
+  (`<kind>_ok`, of the kind's predicate in `EndExecCoreFn.lean`: `ExpOk`, `StLoopOk`, `MlLoopOk`,
+  `CmLoopOk`, `SemFnOk`, `OwnOk`, …). Beside them, the proofs `Sound.lean` uses (`Res*.lean`, the
+  facts carried down from its callers `*Q.lean`, `EndExecCore*.lean`), imported by its own
+  `Sound.lean` and its callers' files, never by a shared file. `scripts/core-mode/fnreg.py`
+  concatenates them into the registries (`Gen/FnData.lean`, `Gen/FnFams.lean`, read through
+  `CoreMode/FnReg.lean`) and their soundness (`Gen/FnSound.lean`); the shared checks
+  (`CoreRes.lean`, `CoreResG.lean`'s `resFamG`, `Nzs.lean`, `Fam/SelDefs.lean`, `Fam/TermDefs.lean`)
+  and theorems (`EndExecCore.lean`, `NzsOk.lean`) read only the registries.
 * The function's meaning, its B1 module (`Guest/B1/…`): a template equation `Fn.body (fn% «f») = …`,
   or a proof by the `vc` tactic (`Guest/VcTactic.lean`), or one from its reference function
   (`Guest/Ref`).
 * For a callee whose loops enter its callers' completeness budget, its words interface:
   `B1/Tables/VtWords.lean` (`verify_tables`) and `B1/Gkr/VbgWords.lean` (`verify_bus_gkr`), proved
-  by `VtWordsC.lean`, `VbgWordsC.lean`, instantiated at the deployed sizes in `Count/Fn/<f>.lean`.
-  Its callers name only the interface.
+  by `VtWordsC.lean`, `VerifySub/H/KidsB.lean`, instantiated at the deployed sizes in
+  `Count/Fn/<f>.lean`. Its callers name only the interface.
 
 The exceptions, each a place an edit to the function it names can reach outside that function's own
 files:
@@ -232,9 +322,10 @@ files:
   `certify_placement`, `verify_tables`), by parameter position.
 * The ranges the facts carried to callees split the functions into (`resgen.py`'s `DOWN_RANGES`,
   which `down.py` checks, every family in one walk of each body, and `carry.py`, `termcall.py`,
-  `monocall.py` and `anylink.py` chain): sized by function index to the heavy functions where they
-  sit in the order, so an edit that moves a heavy function can push a range's module over the memory
-  cap (a failed build, never soundness) until they are retuned.
+  `monocall.py` and `anylink.py` chain): each from a function named by stable name to the next, the
+  heavy functions alone or in small ranges, so a renumbering keeps them; an edit that grows a range
+  can push its module over the memory cap (a failed build, never soundness) until they are retuned,
+  and one that removes a range's first function fails the generator.
 * An inlined helper (`fs_perm`, `squeeze`, `fs_load`, …) has no core function: an edit to it is an
   edit to every function that inlines it (the last section).
 
@@ -256,15 +347,16 @@ its own files (`FnReg.fams`, `FnReg.gwFams`). `resFam` (`CoreMode/CoreRes.lean`)
 function's own code: `rc` (a value range checked against a constant on every returning path), `sel`
 (a top-level selector's arms), `exp` (an exponent an entry run bounds), `addr` (addresses
 dereferenced and bits' powers), `rcv` and `rcn` (range checked against another value), `under`
-(beneath branch conditions), `neg`. Beside it: `resQ` (the instance's exponent and dimension facts),
-`split` (`g`-powers split from hinted bits, `splitRes`, `EndExecCoreSplit.lean`), `rcPts` (a cell at
-a range-checked index among the points it can be), `rcTab` (a range-checked table read's order).
-Each function's own, in `CoreMode/Fn/<f>/Fam.lean`: `column_selector`'s strided table (`csSub`),
-`vtStC` and `vtPerm` (`verify_tables`, `Fn/verify_tables/EndExecCoreVt.lean`), `cpPerm`
+(beneath branch conditions), `neg`, `path` (a range check on the path down nested branches the
+conditions name, `pathRc`). Beside it: `resQ` (the instance's exponent and dimension facts), `split`
+(`g`-powers split from hinted bits, `splitRes`, `EndExecCoreSplit.lean`), `rcPts` (a cell at a
+range-checked index among the points it can be), `rcTab` (a range-checked table read's order). Each
+function's own, in `CoreMode/Fn/<f>/Fam.lean`: `column_selector`'s strided table (`csSub`), `vtStC`
+and `vtPerm` (`verify_tables`, `Fn/verify_tables/EndExecCoreVt.lean`), `cpPerm`
 (`certify_placement`), `vsExp` (`verify_sub`), `layQC` (`keccak_layer`), `daPadGap` and
 `daVerifyGap` (`da_pad`, `da_verify`, `Fn/da_pad/EndExecCoreDa.lean`), `vkQC` (`verify_keccak`,
-`Fn/verify_keccak/EndExecCoreVk.lean`), `glQC` (`gkr_layer`'s reads past its cursors, carried down
-from `verify_bus_gkr` through its several callers, `callersM`). The ghost families, each entry's
+`Fn/verify_keccak/Sound.lean`), `glQC` (`gkr_layer`'s reads past its cursors, carried down from
+`verify_bus_gkr` through its several callers, `callersM`). The ghost families, each entry's
 soundness its function's (`MlLoopOk`, `CmLoopOk`, `StLoopOk`): `ml` (`child_claim_list_mono_last`'s
 reads in its caller's table, `Fn/child_claim_list_mono/EndExecCoreMono.lean`), `cm` (a frame loop's
 reads in its caller's table), `st` (a loop's reads past its cursor in its caller's proof stream,
@@ -296,17 +388,23 @@ data and route checks (`core.py`: `Gen/<pack>/Core`, the route data after the ch
 many checks of long functions has its core data in `Defs` and its independent checks in windows
 `CoreW<i>`, `RouteW<i>`, which build side by side), and its certificate with its facts (`certs.py`:
 `GenCert/`, `Gen/Certs*`). The `bridge` step (`scripts/bridge-cert/`) writes the hint bridge's
-checks per function (`Bridge/Align`, `AllocChk` with `alloc_chk%`, `PairChk`, `WitChk`, `JumpCells`,
-`ProgAl`; a hash pack's and a link module's checks of the four in one module, `Bridge/Chk`, by
-`checks.py`); the `res` step the callers' facts carried down: `down.py` checks every family in one
-walk of each body at the generator's hints (`Res.downH`, `Fam/DownDefs.lean`, its soundness
-`Fam/ResDown.lean`; each search over the sub-spine `carrywit.py` names, each list of names read
-through its table, `Gen/CarryTab`, `ExpCarryTab`, `DownTab`, pinned by `tabOk`), by ranges
-(`Gen/Down{k}`, which import only definitions; a long function's walk in windows,
-`resgen.DOWN_WINDOWS`, `Res.downWins`), and states each family's range theorems (`Gen/DownOk`),
-which `carry.py`, `termcall.py`, `monocall.py` and `anylink.py` chain into their aggregates. A
-function no check takes fails `frame_gen.py`. `scripts/check-fresh` runs these generators on a copy
-of the tree without the files they write, which they must write again.
+checks per function (`Bridge/Align`, `AllocChk` with `bridge_chk%`, which states a function's
+allocation, witness, computed hints' and jump cells' checks in one declaration, a window's witness,
+computed hints' and jump cells' in its `WitChk` module, `JumpCells` and `PairChk` their links,
+`ProgAl`; a link module's checks of the four in one module, `Bridge/Chk`, by `checks.py`); the `res`
+step the callers' facts carried down: `down.py` checks every family in one walk of each body at the
+generator's hints (`Res.downH`, `Fam/DownDefs.lean`, its soundness `Fam/ResDown.lean`; each search
+over the sub-spine `carrywit.py` names, each list of names read through its table, `Gen/CarryTab`,
+`ExpCarryTab`, `DownTab`, pinned by `tabOk`), by ranges, each from a function named by stable name
+to the next (`resgen.DOWN_RANGES`, `Gen/Down{k}`, which import only definitions; a long function's
+walk in windows, `resgen.DOWN_WINDOWS`, `Res.downWins`), and states each family's range theorems
+(`Gen/DownOk`), which `carry.py`, `termcall.py`, `monocall.py` and `anylink.py` chain into their
+aggregates. A function no check takes fails `frame_gen.py`. The generators over the whole program
+run in order: `fnreg.py` and `anylink.py` first in the `core-mode` step (the registries and the
+claim list's links, which the others read), then `monocall.py`, `carry.py`, `termcall.py` and
+`down.py` in the `res` step, and `loopcheck.py` (the loop helpers' entries, `Gen/LoopCheck*`) in the
+`count` step, after `count/gen.py` has written the callees it reads. `scripts/check-fresh` runs
+these generators on a copy of the tree without the files they write, which they must write again.
 
 ## What a guest edit touches
 
@@ -454,7 +552,7 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
     (Km : Mode.Cert) : Prop where
   table : ∀ Cf ∈ T, CoreMode.CfOk Cf
   st : ∀ K ∈ Kc, CertSt K
-  spec : ∀ K ∈ Kc, FnSpec tab T K
+  spec : ∀ K ∈ Kc, FnSpec tab guestE0 T K
   fn : ∀ K ∈ Kc, FnLink K
   sigs : ∀ K ∈ Kc, SigsIn Kc K
   term : ∀ K ∈ Kc, TermOk K
@@ -466,26 +564,30 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
   mainR : Km.code.all (fun i ↦ !isRet i) = true
   mainT : Km.F.sig.term = []
   mainC : CoreMode.hcNone tab Km.F.entry = true
+  mainS : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
 
 /-- **The certificates closed**, with their residuals and termination facts and no entry `__jump_tables`'s. -/
 theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List CoreMode.CFun} {nzs : List (FnId × V)}
     {Km : Mode.Cert} {A : FnId → FnAl} (hc : CoreFacts tab Kc T nzs Km) :
     ModeCerts Kc Km guestE0 ∧ (∀ K ∈ Kc, K.F.entry ≠ 0) ∧ ResTop Kc A ∧ TermNode Kc :=
-  ⟨modeCerts_of hc.table hc.st hc.spec hc.fn hc.sigs hc.nodup hc.main hc.mainF hc.mainR hc.mainT hc.mainC,
+  ⟨modeCerts_of hc.table hc.st hc.spec hc.fn hc.sigs hc.nodup hc.main hc.mainF hc.mainR hc.mainT hc.mainC hc.mainS,
     entry_ne_zero hc.st, resTop_nzOnly hc.res hc.nzs, termNode_of hc.term⟩
 
 
 /-! ## The core route's certificates with their facts -/
 
 /-- **A routed function's certificate `K` with its core data `cf`** and the facts `CoreFacts` takes of
-each: its core data the deployed guest's, its static facts, its frame interface the core route's at
-`cf` (agreeing with the table `tab`), its code, its termination facts and its residuals. -/
+each: its core data the deployed guest's, its static facts, its entry, mode signature and `main` flag the core data's,
+its frame interface the core route's at `cf` (agreeing with the table `tab`), its code, its termination facts and its
+residuals. -/
 structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) where
   K : Mode.Cert
   cf : CoreMode.CFun
   ok : CoreMode.CfOk cf
   st : CertSt K
   entry : cf.frame.entry = K.F.entry
+  fsig : cf.frame.sig = K.F.sig
+  fmain : K.F.main = cf.X.main
   spec : FnSpecC K cf
   ct : CoreMode.ctB tab K cf = true
   fn : FnLink K
@@ -518,13 +620,48 @@ theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {Km : 
     intro K hK
     obtain ⟨e, -, rfl⟩ := List.mem_map.1 hK
     exact h e
-  refine ⟨?_, fa (·.st), ?_, fa (·.fn), sigs, fa (·.term), fa (·.nz), nzs_ok, nodup, main, mainF, mainR, mainT, mainC⟩
+  have hK : ∀ e ∈ ls.flatten, e.K ∈ ls.flatten.map (·.K) := fun e he ↦ List.mem_map_of_mem he
+  have huniq := uniq_of_nodupB nodup
+  -- no two core data at one entry
+  have hnd : ((ls.flatten.map (·.cf)).map (·.frame.entry)).Nodup := by
+    have : (ls.flatten.map (·.cf)).map (·.frame.entry) = (ls.flatten.map (·.K)).map (·.F.entry) := by
+      rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun e _ ↦ e.entry
+    rw [this]
+    exact (nodupB_sound nodup).1
+  -- the certificate with a given entry
+  have hat : ∀ e ∈ ls.flatten, ∀ e' ∈ ls.flatten, e'.K.F.entry = e.K.F.entry → e'.K = e.K := fun e he e' he' h ↦
+    huniq _ (hK e' he') _ (hK e he) h
+  refine ⟨?_, fa (·.st), ?_, fa (·.fn), sigs, fa (·.term), fa (·.nz), nzs_ok, nodup, main, mainF, mainR, mainT, mainC,
+    ?_⟩
   · intro Cf hCf
     obtain ⟨e, -, rfl⟩ := List.mem_map.1 hCf
     exact e.ok
-  · intro K hK
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK
-    exact fnSpec_core (List.mem_map_of_mem he) e.entry e.spec e.ct
+  · intro K hK'
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK'
+    refine fnSpec_core (List.mem_map_of_mem he) e.entry e.spec e.ct ⟨?_, e.fsig, ?_, fun t G f hG hf ↦ ?_⟩
+    · rw [← e.entry]
+      exact CoreMode.find_entry hnd (List.mem_map_of_mem he)
+    · obtain ⟨-, -, -, h1, h2, -⟩ := staticB_spec e.st.b
+      exact ⟨h1, h2⟩
+    · -- the callee: the certificate at `t`, its core data, its function
+      obtain ⟨K', hK'', ht, hG', -⟩ := sigs e.K hK' (t, G) (Exec.Trie.mem_entries hG)
+      obtain ⟨e', he', rfl⟩ := List.mem_map.1 hK''
+      simp only at ht hG'
+      obtain ⟨j, -, -, -, -, hx, -, hsm, -⟩ := e.ok
+      obtain ⟨j', hj', hent', hfn', -, -, -, hsm', -⟩ := e'.ok
+      rw [← hx] at hf
+      obtain ⟨-, c, hc, hct, hcg⟩ := CoreMode.ctxOf_callee hf
+      have hjc : j' = c := fnOf_entry_inj hj' hc (by rw [hent', e'.entry, ht, hct])
+      refine ⟨e'.cf, ?_, e'.fsig.trans hG', by rw [← hfn', hjc, hcg], by rw [hsm, hsm']⟩
+      rw [← ht, ← e'.entry]
+      exact CoreMode.find_entry hnd (List.mem_map_of_mem he')
+  · -- `main` has no semantic contract
+    intro Cf hCf hent
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hCf
+    obtain ⟨eM, heM, rfl⟩ := List.mem_map.1 main
+    have := hat eM heM e he (e.entry.symm.trans hent)
+    exact e.ok.semMain (by rw [← e.fmain, this]; exact mainF)
 
 end
 

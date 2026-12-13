@@ -6,7 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignRun
+import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pass's parts, sound
@@ -18,7 +21,7 @@ public import LeanVM.Guest.Bridge.AlignRun
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF)
 

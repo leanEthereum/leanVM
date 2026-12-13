@@ -9,6 +9,12 @@
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
+#[cfg(feature = "test-util")]
+use rand::{
+    Rng,
+    distr::{Distribution, StandardUniform},
+};
+
 /// Reduction constant of the base field: `x^64 = x^4 + x^3 + x + 1 = 0x1B`.
 pub const R64: u64 = 0x1B;
 
@@ -217,6 +223,14 @@ impl<'a> Product<&'a F64> for F64 {
     #[inline]
     fn product<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.copied().product()
+    }
+}
+
+/// A uniform element.
+#[cfg(feature = "test-util")]
+impl Distribution<F64> for StandardUniform {
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> F64 {
+        F64(rng.random())
     }
 }
 
@@ -490,25 +504,15 @@ pub mod x86_64 {
 }
 
 pub mod software {
-    /// Portable 64x64 carry-less product, used by fallback paths and as the reference.
-    pub const fn clmul(a: u64, b: u64) -> u128 {
-        let mut acc = 0u128;
-        let mut i = 0;
-        // Schoolbook: XOR in `b * x^i` for every set bit `i` of `a`.
-        while i < 64 {
-            if (a >> i) & 1 != 0 {
-                acc ^= (b as u128) << i;
-            }
-            i += 1;
-        }
-        acc
-    }
+    /// Portable 64x64 carry-less product, used by fallback paths and as the reference: the verifier's, by integer
+    /// multiplication.
+    pub use verifier::clmul;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Independent Python reference vectors: (a, b, a * b).
     const VECTORS: [(u64, u64, u64); 3] = [
@@ -522,7 +526,9 @@ mod tests {
 
     /// Reference product: schoolbook multiply, then bit-by-bit long division by the modulus.
     fn reference_mul(a: u64, b: u64) -> u64 {
-        let mut p = software::clmul(a, b);
+        let mut p = (0..64)
+            .filter(|i| (a >> i) & 1 != 0)
+            .fold(0u128, |p, i| p ^ (b as u128) << i);
         // Clear bits 127..64 from the top, each with one shifted copy of x^64 + 0x1B.
         for bit in (64..128).rev() {
             if (p >> bit) & 1 != 0 {
@@ -542,9 +548,9 @@ mod tests {
 
     #[test]
     fn mul_and_square_match_the_reference() {
-        let mut rng = Rng::new(1);
+        let mut rng = StdRng::seed_from_u64(1);
         // Random operands, then every pair of corners.
-        let random = (0..10_000).map(|_| (rng.next_u64(), rng.next_u64()));
+        let random = (0..10_000).map(|_| rng.random());
         let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
         for (a, b) in random.chain(corners) {
             let want = reference_mul(a, b);
@@ -565,9 +571,9 @@ mod tests {
     fn neon_variants_match_software() {
         use core::arch::aarch64::vgetq_lane_u64;
 
-        let mut rng = Rng::new(5);
+        let mut rng = StdRng::seed_from_u64(5);
         // Random pairs, then every pair of corners.
-        let random = (0..10_000).map(|_| (rng.next_u64(), rng.next_u64()));
+        let random = (0..10_000).map(|_| rng.random());
         let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
         for (a, b) in random.chain(corners) {
             // SAFETY: aes target feature is enabled at compile time.
@@ -586,9 +592,9 @@ mod tests {
 
     #[test]
     fn inverses() {
-        let mut rng = Rng::new(2);
+        let mut rng = StdRng::seed_from_u64(2);
         // Random elements, then the nonzero corners.
-        let elements = (0..200).map(|_| rng.next_u64()).chain(CORNERS.into_iter().skip(1));
+        let elements = (0..200).map(|_| rng.random()).chain(CORNERS.into_iter().skip(1));
         for a in elements.map(F64) {
             assert_eq!(a * a.inv(), F64::ONE);
         }
@@ -598,8 +604,8 @@ mod tests {
 
     #[test]
     fn pow_matches_repeated_products() {
-        let mut rng = Rng::new(3);
-        let a = F64(rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(3);
+        let a: F64 = rng.random();
         // Small exponents against a running product: 0 gives one, 1 gives `a`.
         let mut want = F64::ONE;
         for e in 0..70u128 {

@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.CoreMode.ResTab
 public import LeanVM.Guest.CoreMode.CoreLoopC
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.CoreMode.HeapCSound
 
 /-!
 # The calls' checks, by tries
@@ -374,6 +377,8 @@ noncomputable def callsBLK (Cf : CFun) : Bool :=
   (constT Cf.fn.body).seq fun C ↦ (resBT Cf.H.res).seq fun R ↦ stmtsAll (fun s ↦ match s with
     | .call g args _ => callChkK Cf C R g args
     | .callIf _ g args => g == Cf.fn.id || callChkK Cf C R g args
+    | .dispatch _ fs args rets => fs.all (callChkK Cf C R · args) &&
+        Cf.dsp.all fun p ↦ (Cf.X.siteAt p.1 args rets).isNone || p.2 == fs
     | _ => true) Cf.fn.body
 
 theorem callsB_of_K {Cf : CFun} (h : callsBK Cf = true) : callsB Cf = true := by
@@ -397,6 +402,9 @@ theorem callsBL_of_K {Cf : CFun} (h : callsBLK Cf = true) : callsBL Cf = true :=
   | callIf c g args =>
     simp only [Bool.or_eq_true] at hs ⊢
     exact hs.imp_right callChk_of_K
+  | dispatch x fs args rets =>
+    simp only [Bool.and_eq_true] at hs ⊢
+    exact ⟨all_imp (fun _ ↦ callChk_of_K) hs.1, hs.2⟩
   | _ => rfl
 
 end

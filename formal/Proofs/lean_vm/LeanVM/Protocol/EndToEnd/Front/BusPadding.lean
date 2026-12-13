@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Bus
-public import Spec.Verifier.Lib
+public import Spec.Verifier.Multilinear
 
 /-!
 # The padding weight

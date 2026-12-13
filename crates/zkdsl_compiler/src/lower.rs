@@ -94,6 +94,9 @@ impl Abi {
 /// that folds an exponent into `β` measures it against this.
 const FOLD_MAX: u128 = 1 << 16;
 
+/// Cap on an `unroll`'s copies, far above the guest's.
+const MAX_UNROLL_COPIES: u32 = 1 << 20;
+
 /// The two pure operations worth interning. Both are commutative, so operands
 /// are stored sorted.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -109,7 +112,7 @@ enum Binding {
     Scalar(Off),
     Stack(Off, u32),
     Gaddr(GAddr),
-    FConst(F128),
+    FConst(F192),
 }
 
 /// What one name means: its value binding, plus an OPTIONAL compile-time integer
@@ -153,14 +156,14 @@ struct Scope {
     /// use in scope. A `SET` first emitted inside a branch must not be named from
     /// outside it, where the other path leaves the cell unwritten and therefore
     /// prover-chosen, which is why this reverts at a join with the bindings.
-    const_cells: HashMap<F128, Off>,
+    const_cells: HashMap<F192, Off>,
     /// Materialized shifted pointers: base cell → `(exp, cell holding base·g^exp)`.
     /// A later `base·g^k` multiplies the nearest one up by a constant already set,
     /// so an unrolled walk `p·g, p·g^2, …` pays one `SET` of `g` rather than one per step.
     mat_cells: HashMap<Off, Vec<(u128, Off)>>,
     /// Five consecutive frame cells holding `[pad, 0, 0, 0, 0]`, `pad` the padding's
-    /// first byte at the start of a cell: every constant `tail` and `cap` a fresh
-    /// `keccak` block needs is a window of it. Emitted lazily at the first dominating
+    /// first byte at the start of a cell: every constant `tail`, zero `cap` and constant
+    /// value slot a `keccak` block needs is a window of it. Emitted lazily at the first dominating
     /// fresh hash in this control-flow scope.
     keccak_pad: Option<Off>,
 }
@@ -260,7 +263,7 @@ struct FnLower<'a> {
     defs: &'a HashMap<&'a str, &'a Func>,
     /// Top-level constant arrays, resolved at compile time: `NAME[i]` yields the
     /// element (a field value or an index), `len(NAME)` its length.
-    const_arrays: &'a HashMap<&'a str, &'a [F128]>,
+    const_arrays: &'a HashMap<&'a str, &'a [F192]>,
     /// Every `match` dispatches through a slot of these.
     tables: &'a mut JumpTables,
 }
@@ -321,7 +324,7 @@ impl FnLower<'_> {
         self.emit(LOp::Set { o, k });
     }
 
-    fn set_const(&mut self, o: Off, v: F128) {
+    fn set_const(&mut self, o: Off, v: F192) {
         self.set(o, KVal::Const(v));
     }
 
@@ -337,7 +340,7 @@ impl FnLower<'_> {
     /// branch join, or on a path this hint does not belong to).
     fn anchor(&mut self) {
         let o = self.fresh();
-        self.set_const(o, F128::ZERO);
+        self.set_const(o, F192::ZERO);
     }
 
     /// A top-level constant name is reserved (`zkDSL.md` §Global constants). A
@@ -389,7 +392,7 @@ impl FnLower<'_> {
     fn pure(&mut self, op: PureOp, a: Off, b: Off) -> Off {
         // `x·1` is `x`.
         if op == PureOp::Mul
-            && let Some(&one) = self.scope.const_cells.get(&F128::ONE)
+            && let Some(&one) = self.scope.const_cells.get(&F192::ONE)
             && (a == one || b == one)
         {
             return if a == one { b } else { a };
@@ -424,7 +427,7 @@ impl FnLower<'_> {
 
     /// A frame cell holding `1` (always-taken `JUMP` condition).
     fn one(&mut self) -> Off {
-        self.const_cell(F128::ONE)
+        self.const_cell(F192::ONE)
     }
 
     /// A frame cell holding `v`, shared by every dominated use in the current
@@ -438,7 +441,7 @@ impl FnLower<'_> {
     /// the cell unwritten and so prover-chosen. Several call sites hoist
     /// [`Self::one`] above a branch on purpose; the revert is what makes that an
     /// optimization rather than the thing holding the invariant up.
-    fn const_cell(&mut self, v: F128) -> Off {
+    fn const_cell(&mut self, v: F192) -> Off {
         if let Some(&o) = self.scope.const_cells.get(&v) {
             return o;
         }
@@ -451,7 +454,7 @@ impl FnLower<'_> {
     /// A frame cell holding `0`, set lazily once (or a zero of the `keccak` padding
     /// run, when that came first): the condition of `assert_in_k`'s untaken jump.
     fn zero(&mut self) -> Off {
-        self.const_cell(F128::ZERO)
+        self.const_cell(F192::ZERO)
     }
 
     /// Terminate `main`: jump to the halt sentinel `g^{B-1}` with `fp = g^0`, the
@@ -816,10 +819,10 @@ impl FnLower<'_> {
                     if let Some((n, f)) = known.diverging_readings() {
                         self.fail(format!(
                             "`{e:?}` reads as the integer {n} where a condition folds, and as the field \
-                             element {:#x}:{:#x} where a value is wanted, so this branch would be decided \
+                             element {} where a value is wanted, so this branch would be decided \
                              by one reading and its body run under the other. Write `if const(...)` to \
                              decide it with integer arithmetic, or spell the operand so the two agree.",
-                            f.c1, f.c0
+                            hex(f)
                         ))
                     }
                 }
@@ -909,7 +912,7 @@ impl FnLower<'_> {
         self.pending.push(Hint::Resolved(RHint::Inverse { value: x, dst: inv }));
         let p = self.fresh();
         self.emit(LOp::Mul { a: x, b: inv, c: p });
-        self.set_const(p, F128::ONE);
+        self.set_const(p, F192::ONE);
     }
 
     /// The frame cell holding `g^{k-1}`, the range-check product target, shared
@@ -982,7 +985,7 @@ impl FnLower<'_> {
                     return self.range_check(e, kcell);
                 }
                 let bcell = self.expr(b);
-                let inv = self.const_cell(F128::from(F64::G.inv()));
+                let inv = self.const_cell(F192::from(F64::G.inv()));
                 // Interned: the MUL that first writes `Y·g^{-1}` pins it, so every later
                 // check of the same bound in its scope multiplies into that cell.
                 self.pure(PureOp::Mul, bcell, inv)
@@ -1028,7 +1031,7 @@ impl FnLower<'_> {
             return self.const_cell(v);
         }
         match e {
-            Expr::Lit(_) | Expr::Gen | Expr::GPow(_) => unreachable!("a literal folds above"),
+            Expr::Lit(_) | Expr::WideLit(_) | Expr::Gen | Expr::GPow(_) => unreachable!("a literal folds above"),
             // Not folded above, so its exponent is not a compile-time integer,
             // which `gpow_exp` reports.
             Expr::GenPow(e) => {
@@ -1175,7 +1178,7 @@ impl FnLower<'_> {
         if k == 0 {
             // The base still runs: a call in it may assert or pop a witness.
             self.expr(b);
-            return self.const_cell(F128::ONE);
+            return self.const_cell(F192::ONE);
         }
         // Runtime base: square-and-multiply over the compile-time exponent bits.
         let base = self.expr(b);
@@ -1255,7 +1258,7 @@ impl FnLower<'_> {
             Binding::FConst(c)
         } else if let Some(k) = known.int {
             // Integer-only fold (`//`, `-`, `%` of constants): a compile-time value
-            // too, and as a scalar it is the field element with those 128 bits.
+            // too, and as a scalar it is the word its bits spell.
             Binding::FConst(crate::field::word(k))
         } else if let Expr::Call(f, args) = e
             && self.defs.contains_key(f.as_str())
@@ -1445,6 +1448,12 @@ impl FnLower<'_> {
                 if lo > hi {
                     self.fail(format!("unroll(a, b) needs a <= b, got ({lo}, {hi})"))
                 };
+                if hi - lo > MAX_UNROLL_COPIES {
+                    self.fail(format!(
+                        "unroll expands to at most {MAX_UNROLL_COPIES} copies, got {}",
+                        hi - lo
+                    ))
+                }
                 let stmts: Vec<Stmt> = (lo..hi)
                     .flat_map(|j| subst_stmts(body, var, &Expr::Lit(j as u128)))
                     .collect();
@@ -1727,7 +1736,7 @@ fn calls_or_allocates(e: &Expr) -> bool {
         | Expr::Pow(a, b) => calls_or_allocates(a) || calls_or_allocates(b),
         Expr::Slice(a, lo, hi) => calls_or_allocates(a) || calls_or_allocates(lo) || calls_or_allocates(hi),
         Expr::GenPow(x) => calls_or_allocates(x),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
+        Expr::Lit(_) | Expr::WideLit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
     }
 }
 
@@ -1770,7 +1779,7 @@ pub(crate) fn lower_func(
     f: &Func,
     queue: &mut Vec<Func>,
     defs: &HashMap<&str, &Func>,
-    const_arrays: &HashMap<&str, &[F128]>,
+    const_arrays: &HashMap<&str, &[F192]>,
     loop_bounds: &mut HashMap<String, (u64, Option<u64>)>,
     tables: &mut JumpTables,
 ) -> Lowered {

@@ -8,8 +8,11 @@
 module
 
 public import LeanVM.Guest.Emit.RunSim
-public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.Emit.SelOk
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
+import LeanVM.Guest.TrieExact
 
 /-!
 # Straight-line code
@@ -53,40 +56,37 @@ theorem gpOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e 
     subst h h1
     exact ofBits_one
 
-theorem immOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 k1 : ℕ} {k : Imm} (h : immOk X k0 k1 k = true) :
-    ImmIs X (OffsetInstruction.immediateWord k0 k1) k := by
+theorem immOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm}
+    (h : immOk X k0 k1 k2 k = true) : ImmIs X (OffsetInstruction.immediateWord k0 k1 k2) k := by
   cases k with
-  | lit a b =>
+  | lit a b c =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
     rfl
   | gp e =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
   | pc t =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
   | entry f =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     split at h
     · rename_i e he
       exact ⟨e, he, imm_of_ofBits (gpOk_spec hp h)⟩
     · exact absurd h Bool.false_ne_true
   | halt =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
 
 /-! ## An emitted instruction's meaning -/
 
 theorem modeEq_eq {m m' : DerefMode} (h : modeEq m m' = true) : m = m' := by
   cases m <;> cases m' <;> first | rfl | exact absurd h (by decide)
-
-theorem outEq_eq {o o' : KeccakOutputCells} (h : outEq o o' = true) : o = o' := by
-  cases o <;> cases o' <;> first | rfl | exact absurd h (by decide)
 
 /-- **An emitted instruction says its relation** where the run passed the code's instruction that
 agrees with it. -/
@@ -143,13 +143,13 @@ theorem instrOk_esem {E : Env} (hp : E.X.pows.Ok) {pc : ℕ} {ins : OffsetInstru
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       exact hh
     | _ => simp [instrOk] at h
-  | keccak m0 m1 m2 m3 t b8 cap out iO oO oc =>
+  | keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
     cases e with
-    | keccak n0 n1 n2 n3 t' b8' cap' out' iO' oO' oc' =>
-      simp only [instrOk, Bool.and_eq_true, Nat.beq_eq, beq_iff_eq] at h
+    | keccak n0 n1 n2 n3 t' b8' cap' out' y0 y1 f' =>
+      simp only [instrOk, Bool.and_eq_true, Nat.beq_eq] at h
       obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
       subst h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
-      obtain rfl := outEq_eq h10
+      obtain rfl := flagsEq_eq h10
       exact hh
     | _ => simp [instrOk] at h
 
@@ -333,9 +333,9 @@ theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
+  · rename_i o k0 k1 k2 he
     simp only [Bool.and_eq_true, Nat.beq_eq] at hc
-    obtain ⟨⟨rfl, rfl⟩, hg⟩ := hc
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hg⟩ := hc
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
@@ -353,10 +353,11 @@ theorem ScopeHolds.gpOf {E : Env} (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHold
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
-    cases ho : (Nat.beq o c && Nat.beq k1 0) <;> simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
+  · rename_i o k0 k1 k2 he
+    cases ho : (Nat.beq o c && Nat.beq k1 0 && Nat.beq k2 0) <;>
+      simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
     simp only [Bool.and_eq_true, Nat.beq_eq] at ho
-    obtain ⟨rfl, rfl⟩ := ho
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ho
     have hg : gpOk E.X k0 e = true := by
       unfold gpOk
       cases h1 : Nat.beq k0 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false, Option.some.injEq] at hc ⊢
@@ -458,7 +459,7 @@ theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : 
     (hc : st.chain = []) (hag : Agrees E fin) (hg : Grows (plumb1 E.X p st) fin) :
     ∃ k' ≤ k, Sim E (plumb1 E.X p st) k' ∧ (plumb1 E.X p st).chain = [] := by
   cases p with
-  | const c k0 k1 =>
+  | const c k0 k1 k2 =>
     have hg' := (keeps_setAvail c _ _).grows.trans hg
     obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
     exact ⟨k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), by
@@ -575,6 +576,21 @@ theorem holds_copy {d s : Core.V} {one : ℕ} (h1 : CellIs E.L E.fp one (.gp 0))
     (h : ESem E pc (.mul (cellOf E.loc s) one (cellOf E.loc d))) : (Core.Atom.copy d s).Holds E.L.read E.σ :=
   wd_copy h1 h
 
+/-- A copy read through the frame's own address: `DEREF fpc s d` with `fpc` holding the frame
+pointer reads frame cell `s` into `d`. -/
+theorem holds_copy_fp {d s : Core.V} {fpc : ℕ} (h1 : CellIs E.L E.fp fpc (.fpg 0))
+    (h : ESem E pc (.deref fpc (cellOf E.loc s) (cellOf E.loc d) .cell)) :
+    (Core.Atom.copy d s).Holds E.L.read E.σ := by
+  obtain ⟨pv, v3, hpr, -, h3, hrd⟩ := h
+  obtain rfl := Option.some.inj (hpr.symm.trans h1)
+  have e2 : (Sym.val E.fp (.fpg 0)).limb 0 * addressOfIndex (cellOf E.loc s) =
+      E.fp * addressOfIndex (cellOf E.loc s) := by
+    rw [Sym.val, limb_ofK0, gpow_zero', mul_one]
+  rw [e2] at hrd
+  show wd E.L E.fp _ = wd E.L E.fp _
+  rw [wd_of h3, wd_of hrd]
+  rfl
+
 theorem holds_copy_same {d s : Core.V} (h : cellOf E.loc d = cellOf E.loc s) :
     (Core.Atom.copy d s).Holds E.L.read E.σ := by
   show wd E.L E.fp _ = wd E.L E.fp _
@@ -600,7 +616,7 @@ theorem holds_touch {t p : Core.V} (h : ESem E pc (.deref (cellOf E.loc p) 0 (ce
 
 theorem holds_assertNe {x i p : Core.V} {pc' : ℕ} {u v : ℕ}
     (hp : (u = cellOf E.loc x ∧ v = cellOf E.loc i) ∨ (u = cellOf E.loc i ∧ v = cellOf E.loc x))
-    (hm : ESem E pc (.mul u v (cellOf E.loc p))) (hs : ESem E pc' (.set (cellOf E.loc p) (.lit 1 0))) :
+    (hm : ESem E pc (.mul u v (cellOf E.loc p))) (hs : ESem E pc' (.set (cellOf E.loc p) (.lit 1 0 0))) :
     (Core.Atom.assertNe x i p).Holds E.L.read E.σ := by
   obtain ⟨w, hr, hw⟩ := hs
   have hw' : w = 1 := hw.trans imm_one
@@ -619,16 +635,18 @@ theorem holds_assertInK {a b : Core.V} {oc : ℕ} (h : ESem E pc (.jump oc (cell
     (Core.Atom.assertInK a b).Holds E.L.read E.σ :=
   (inK_jump (L := E.L) h).2
 
-theorem holds_keccak {ins outs : List Core.V} {iO oO : Bool} {m0 m1 m2 m3 t b8 cap out : ℕ} {oc : KeccakOutputCells}
-    (hi : cellsOf E.loc ins = keccakIns m0 m1 m2 m3 t b8 cap) (ho : cellsOf E.loc outs = keccakOuts out oc.cellCount)
-    (h : ESem E pc (.keccak m0 m1 m2 m3 t b8 cap out iO oO oc)) :
-    (Core.Atom.keccak ins outs iO oO).Holds E.L.read E.σ := by
-  have hk := keccak_cells (pc := pc) h
-  have eI : ins.map E.σ = (keccakIns m0 m1 m2 m3 t b8 cap).map (wd E.L E.fp) := by
+/-- A `KECCAK` on the cells of `ins` and `outs`: their values in its relation. -/
+theorem holds_keccak {ins outs : List Core.V} {f : KeccakFlags} {m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ}
+    (hi : cellsOf E.loc ins = keccakIns m0 m1 m2 m3 t b8 cap x0 x1)
+    (ho : cellsOf E.loc outs = keccakOuts out (Core.keccakOutCount f))
+    (h : ESem E pc (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)) :
+    (Core.Atom.keccak ins outs f).Holds E.L.read E.σ := by
+  have hk := keccak_holds (pc := pc) h
+  have eI : ins.map E.σ = (keccakIns m0 m1 m2 m3 t b8 cap x0 x1).map (wd E.L E.fp) := by
     rw [← hi, cellsOf, List.map_map]; rfl
-  have eO : outs.map E.σ = (keccakOuts out oc.cellCount).map (wd E.L E.fp) := by
+  have eO : outs.map E.σ = (keccakOuts out (Core.keccakOutCount f)).map (wd E.L E.fp) := by
     rw [← ho, cellsOf, List.map_map]; rfl
-  refine ⟨?_, oc, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · have := congrArg List.length hi
     rwa [cellsOf, List.length_map, keccakIns_eq] at this
   · have := congrArg List.length ho
@@ -640,29 +658,11 @@ end Atoms
 
 /-! ## The valuation is the certificate's -/
 
-/-- The cells from value `k` on, read exactly. -/
-theorem locTrie_getF : ∀ (cs : List ℕ) (k : ℕ) (t : Trie ℕ) (x : ℕ), k + cs.length < 2 ^ indexDepth →
-    getF (locTrieFrom cs k t) x = if k ≤ x ∧ x < k + cs.length then cs[x - k]? else getF t x
-  | [], k, t, x, _ => by simp [locTrieFrom]
-  | c :: cs, k, t, x, h => by
-    simp only [locTrieFrom, natSeq_eq, Trie.seq_eq]
-    rw [locTrie_getF cs (k + 1) _ x (by simp at h; omega), getF_eq, setF_eq,
-      get_set_eq c indexDepth t k x (by simp at h; omega), ← getF_eq]
-    simp only [List.length_cons]
-    by_cases hx : x = k
-    · subst hx; simp
-    · by_cases hr : k + 1 ≤ x ∧ x < k + 1 + cs.length
-      · have h2 : k ≤ x ∧ x < k + (cs.length + 1) := ⟨by omega, by omega⟩
-        simp only [hr, h2, and_self, ↓reduceIte]
-        rw [show x - k = (x - (k + 1)) + 1 by omega, List.getElem?_cons_succ]
-      · have h2 : ¬ (k ≤ x ∧ x < k + (cs.length + 1)) := by omega
-        simp only [hr, h2, hx, ↓reduceIte]
-
 /-- **A value's cell in the emitter's trie is the choices'.** -/
 theorem cellOf_locTrie {locs : List ℕ} (h : locs.length < 2 ^ indexDepth) (v : Core.V) :
     cellOf (locTrieFrom locs 0 .nil) v = locs.getD v.idx 0 := by
   unfold cellOf
-  rw [locTrie_getF locs 0 .nil v.idx (by simpa using h)]
+  rw [Check.locTrieFrom_getF locs 0 .nil v.idx (by simpa using h)]
   by_cases hv : v.idx < locs.length
   · simp [hv, List.getD_eq_getElem?_getD]
   · simp only [Nat.zero_le, true_and, Nat.zero_add, hv, ↓reduceIte]
@@ -811,16 +811,6 @@ theorem AtomStep.copyBnd {E : Env} {a : Core.Atom} {st : Emit.St} {k : ℕ} (h :
 
 theorem perm3_refl (a b c : ℕ) : perm3 a b c a b c = true := by simp [perm3]
 
-theorem outCellsOf_count {n : ℕ} {oc : KeccakOutputCells} (h : outCellsOf n = some oc) : oc.cellCount = n := by
-  unfold outCellsOf at h
-  cases h1 : Nat.beq n 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false] at h
-  · cases h2 : Nat.beq n 2 <;> simp only [h2, Bool.cond_true, Bool.cond_false] at h
-    · cases h3 : Nat.beq n 13 <;> simp only [h3, Bool.cond_true, Bool.cond_false] at h
-      · cases h
-      · cases h; exact (Nat.eq_of_beq_eq_true h3).symm
-    · cases h; exact (Nat.eq_of_beq_eq_true h2).symm
-  · cases h; exact (Nat.eq_of_beq_eq_true h1).symm
-
 /-- **An atom's instructions**, its plumbing done, no chain pending: the atom holds and the run
 passes them, its relation guarded as `atomQ E.Q`. A folded load reads its frame address's word from
 the scope (`ScopeHolds.fa` under `E.Q`); a frame address's own word is `hPa`, which the deferral
@@ -840,7 +830,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       obtain ⟨w, hr, hw⟩ := he'
       have hx : wd E.L E.fp (cellOf E.loc d) = x := by
         rw [wd_of hr, show w = _ from hw]
-        exact (eq_imm_of_limbs rfl rfl).symm
+        exact (eq_imm_of_limbs rfl rfl rfl).symm
       unfold setConst fileUnless
       cases Nat.beq s.form 4
       · exact ⟨hx, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), (put_chain _ st).trans hc⟩
@@ -851,7 +841,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       refine ⟨?_, k, le_rfl, hs, hc⟩
       show wd E.L E.fp (cellOf E.loc d) = x
       rw [wd_of hr, show w = _ from hw]
-      exact (eq_imm_of_limbs rfl rfl).symm
+      exact (eq_imm_of_limbs rfl rfl rfl).symm
   | add d a b =>
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
@@ -907,12 +897,19 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
   | copy d s' =>
     simp only [emitAtom] at hg ⊢
     cases hq : Nat.beq (cellOf E.loc d) (cellOf E.loc s') <;> simp only [hq, Bool.cond_true, Bool.cond_false] at hg ⊢
-    · have hg0 := (keeps_copyBnd _ _ _).grows.trans hg
-      have hb := need_true hag ((grows_put _ _).trans hg0)
-      rw [hb] at hg0 ⊢
-      obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg0 hs hc
-      have hcp := holds_copy (hs.scope.one hb) he
-      exact (AtomStep.of_put rfl hcp hs' hc).copyBnd hcp
+    · cases hf2 : Nat.beq s.form 2 <;> simp only [hf2, Bool.cond_true, Bool.cond_false] at hg ⊢
+      · have hg0 := (keeps_copyBnd _ _ _).grows.trans hg
+        have hb := need_true hag ((grows_put _ _).trans hg0)
+        rw [hb] at hg0 ⊢
+        obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg0 hs hc
+        have hcp := holds_copy (hs.scope.one hb) he
+        exact (AtomStep.of_put rfl hcp hs' hc).copyBnd hcp
+      · have hg0 := (keeps_copyBnd _ _ _).grows.trans hg
+        have hb := need_true hag ((grows_put _ _).trans hg0)
+        rw [hb] at hg0 ⊢
+        obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg0 hs hc
+        have hcp := holds_copy_fp (hs.scope.fpOk hE hb) he
+        exact (AtomStep.of_put rfl hcp hs' hc).copyBnd hcp
     · exact ⟨holds_copy_same (Nat.eq_of_beq_eq_true hq), k, le_rfl, hs, hc⟩
   | load d p off =>
     simp only [emitAtom] at hg ⊢
@@ -1001,23 +998,23 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     rw [hb] at hg ⊢
     obtain ⟨k', rfl, he, hs'⟩ := sim_put_jump0 hE hag hg hs hc (hs.scope.zero hb)
     exact AtomStep.of_put rfl (holds_assertInK he) hs' hc
-  | keccak ins outs iO oO =>
+  | keccak ins outs f =>
     simp only [emitAtom] at hg ⊢
     unfold emitKeccak at hg ⊢
     generalize hI : cellsOf E.loc ins = I at hg ⊢
     generalize hO : cellsOf E.loc outs = O at hg ⊢
     split at hg
-    · rename_i m0 m1 m2 m3 t x5 x6 x7 b8 c x10 x11 x12 o os
+    · rename_i m0 m1 m2 m3 t x5 x6 x7 b8 c x10 x11 x12 x0 x14 x1 x16 o os
       have hb := cond_of_agrees hag hg
       rw [hb] at hg ⊢
       simp only [Bool.cond_true] at hg ⊢
       simp only [Bool.and_eq_true, beqN_eq, beq_iff_eq, kIns_eq, kOuts_eq] at hb
-      split at hg
-      · rename_i oc hoc
-        obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
-        refine AtomStep.of_put rfl (holds_keccak (hI.trans hb.1) ?_ he) hs' hc
-        rw [hO, hb.2, outCellsOf_count hoc]
-      · exact absurd (by obtain ⟨new, ho, -⟩ := hg; rw [ho]; simp [push]) (hag.no_fail 21)
+      obtain ⟨⟨hi, ho⟩, hn⟩ := hb
+      have hn' : Nat.succ os.length = Core.keccakOutCount f := by
+        rw [← keccakCount_eq]; exact Nat.eq_of_beq_eq_true hn
+      obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
+      refine AtomStep.of_put rfl (holds_keccak (hI.trans hi) ?_ he) hs' hc
+      rw [hO, ho, hn']
     · exact absurd (by obtain ⟨new, ho, -⟩ := hg; rw [ho]; simp [push]) (hag.no_fail 20)
   | frameAddr p run =>
     simp only [emitAtom] at hg ⊢

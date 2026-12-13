@@ -1,8 +1,9 @@
 module
 
 public import LeanVM.Prover.ExecuteHint
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Order.SuccPred.Nat
 
 /-!
 # The executor's instructions are steps
@@ -125,13 +126,12 @@ theorem Mem.get_of_not_written {m : Mem} {c : ℕ} (h : ¬ m.written c = true) :
   Option.not_isSome_iff_eq_none.mp h
 
 theorem deref_exec {rd : K → Option E} {pc fp a b c a2 : ℕ} {mode : DerefMode} {p v2 v3 : E}
-    (hp : rd (g ^ (fp + a)) = some p) (hpK : p.limb 1 = 0) (hgb : g ^ a2 = p.limb 0 * g ^ b)
+    (hp : rd (g ^ (fp + a)) = some p) (hpK : IsInK p) (hgb : g ^ a2 = p.limb 0 * g ^ b)
     (h3 : rd (g ^ (fp + c)) = some v3) (h2 : rd (g ^ a2) = some v2)
     (hv : v2 = derefSource mode ⟨g ^ pc, g ^ fp⟩ v3) :
     executeWith rd ⟨g ^ pc, g ^ fp⟩ (.deref (g ^ a) (g ^ b) (g ^ c) mode) =
       some ⟨g ^ (pc + 1), g ^ fp⟩ := by
-  have hpK' : IsInK p := hpK
-  simp only [executeWith, ← pow_add, hp, ← hgb, h3, h2, hv, hpK', guard, Option.pure_def,
+  simp only [executeWith, ← pow_add, hp, ← hgb, h3, h2, hv, hpK, guard, Option.pure_def,
     Option.failure_eq_none, next_gpow, Option.bind_eq_bind, Option.bind_some, ↓reduceIte]
 
 theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : s.Good)
@@ -139,16 +139,16 @@ theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : 
     OpSpec (.deref (g ^ a) (g ^ b) (g ^ c) mode) C.ops.size s s' := by
   simp only [runOp, bind_ok] at e
   obtain ⟨a1, ha1, p, hp, e⟩ := e
-  split_ifs at e with hpk
-  · simp [bind_ok] at e
-  simp only [bind_ok] at e
+  by_cases hpK : IsInK p
+  swap
+  · simp [hpK, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at e
+  simp only [hpK, not_true_eq_false, ↓reduceIte, bind_ok] at e
   obtain ⟨⟨a2, s2⟩, hlog, a3, ha3, s3, hs3, e⟩ := e
   simp only [pure_ok] at e; subst e
   obtain ⟨f2, hgb, -⟩ := St.derefCell_ok hs hlog
   obtain ⟨m', hm', rfl⟩ := St.withMem_ok hs3
   obtain ⟨rfl, -⟩ := cellAt_ok ha1
   obtain ⟨rfl, -⟩ := cellAt_ok ha3
-  have hpK : p.limb 1 = 0 := not_not.mp hpk
   have hp' := Mem.read_ok hp
   have hpc2 := f2.pc
   have hfp2 := f2.fp
@@ -210,8 +210,8 @@ theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : 
   exact deref_exec (hF.get (Mem.le_trans f2.le (Mem.le_trans hle0 (Mem.le_trans hle1 hM))) hp')
     hpK hgb h3 h2 hv
 
-theorem eq_zero_of_limbs {x : E} (h0 : x.limb 0 = 0) (h1 : x.limb 1 = 0) : x = 0 :=
-  E.ext fun i ↦ by fin_cases i <;> simp [h0, h1, limb_zero]
+theorem eq_zero_of_limbs {x : E} (h0 : x.limb 0 = 0) (hx : IsInK x) : x = 0 :=
+  E.ext fun i ↦ by fin_cases i <;> simp [h0, hx.1, hx.2, limb_zero]
 
 theorem jump_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp < maxCells)
     (hpc : s.pc < C.ops.size) (e : runOp C s (.jump a b c) = .ok s') :
@@ -233,9 +233,9 @@ theorem jump_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp 
   have hreads : ∀ M rd, s.mem ≤ M → Final M rd → rd (g ^ (s.fp + a)) = some wc ∧
       rd (g ^ (s.fp + b)) = some wd ∧ rd (g ^ (s.fp + c)) = some wf := fun M rd hM hF ↦
     ⟨hF.get hM (Mem.read_ok hwc), hF.get hM (Mem.read_ok hwd), hF.get hM (Mem.read_ok hwf)⟩
-  have hcK : IsInK wc := hc1
-  have hdK : IsInK wd := hd1
-  have hfK : IsInK wf := hf1
+  have hcK := hc1
+  have hdK := hd1
+  have hfK := hf1
   split_ifs at e with h0
   · simp only [pure_ok] at e; subst e
     refine ⟨⟨hwf1, hs.dl⟩, hle1, rfl, hpc, hfp, fun M rd hM hF ↦ ?_⟩

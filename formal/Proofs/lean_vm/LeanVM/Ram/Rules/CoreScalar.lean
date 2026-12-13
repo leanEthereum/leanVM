@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Rules.Prim
+import LeanVM.Ram.Code.Data
 
 /-!
 # Core rules: the scalar primitives

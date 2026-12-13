@@ -8,9 +8,10 @@
 module
 
 public import LeanVM.Guest.Exact.Every
-public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Exact.Pins
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # Exact for free
@@ -22,7 +23,8 @@ exact on every reader (`exact_of_pinned`), a hint other than a computed one bein
 `exact_of_pinned_except` leaves out the hints satisfying `p2`, which the caller supplies, `exact_of_sites` the atoms of a
 list (a leaf's hints pinned only through memory, exact under its honest valuation).
 
-`exactJ d j`: function `j`'s body passes that check, each of its callees has an index, and each callee index is `j`
+`exactJ d j`: function `j`'s body passes the check with context, `Stmt.blockPinOk isComputed pinsAll`
+(`Exact/Pins.lean`: also the `limbs` hints of `fs_pack` and `challenge_lanes`, pinned by the atoms around them), each of its callees has an index, and each callee index is `j`
 itself (a loop's tail call) or passes `exactJ (d - 1)`. `exactFree g j` adds that function `j` is named `g`, decided
 per function by `decide +kernel` (as `noWitJ`); `exactCallee j g` the same of function `j`'s callee `g`. The functions passing it are call-closed (`coreProgram_exactIn`),
 so every valid tree of one is exact on every reader (`every_exact_of_free`).
@@ -33,13 +35,6 @@ namespace LeanVM.Guest.Memory
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
-
-theorem exact_of_not_computed {rd : Reader} {σ : Val} : ∀ {a : Atom}, isComputed a = false → a.Exact rd σ
-  | .hint (.witness ..), _ | .hint (.alloc ..), _ | .hint (.allocDyn ..), _ => trivial
-  | .hint (.bits ..), h | .hint (.bitsExp ..), h | .hint (.digitsExp ..), h | .hint (.windowsExp ..), h
-  | .hint (.limbs ..), h | .hint (.log2Ceil ..), h | .hint (.inverse ..), h => by simp [isComputed] at h
-  | .const .., _ | .add .., _ | .mul .., _ | .copy .., _ | .load .., _ | .assertEq .., _ | .assertNe .., _
-  | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .touch .., _ | .frameAddr .., _ => trivial
 
 /-- **A path of a body whose computed hints are pinned locally is exact**, on every reader. -/
 theorem exact_of_pinned {rd : Reader} {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V}
@@ -120,7 +115,7 @@ noncomputable def exactJ : ℕ → ℕ → Bool
   | 0, _ => false
   | d + 1, j => match coreProgram[j]? with
     | none => false
-    | some fn => Stmt.blockNextOk isComputed pinsInverse fn.body &&
+    | some fn => Stmt.blockPinOk isComputed pinsAll [] fn.body &&
         (Stmt.blockCallees fn.body).all (fun g => (calleeIdx j g).isSome) &&
         (Data.calleesJ j).all fun k => k == j || exactJ d k
 
@@ -158,7 +153,7 @@ theorem coreProgram_exactIn (rd : Reader) :
     · have hev : (Tree.node fn.id σ [] []).events coreProgram = es := by
         simp only [Tree.events, Tree.name, Tree.val, hf, hw]
       rw [hev] at he
-      exact exact_of_pinned hb hw hes rd' e he
+      exact exact_of_pins hb hw hes rd' e he
 
 /-- **A function with no computed hint calling only itself passes the check**, its body's facts given (by pieces,
 for a body too large for one kernel evaluation). -/
@@ -169,7 +164,7 @@ theorem exactFreeG_of_atoms {g : FnId} {j : ℕ} {fn : Fn} (hget : coreProgram[j
   refine ⟨1, j, by rw [hget, Option.map_some, hn], ?_⟩
   rw [exactJ, hget]
   simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true]
-  exact ⟨⟨blockNextOk_of_atomsAll _ hb, hc⟩, fun k hk => Or.inl (List.all_eq_true.mp hks k hk)⟩
+  exact ⟨⟨blockPinOk_of_atomsAll _ _ hb, hc⟩, fun k hk => Or.inl (List.all_eq_true.mp hks k hk)⟩
 
 /-- Function `j`'s callee `g` has its subtree's computed hints pinned locally. -/
 noncomputable def exactCallee (j : ℕ) (g : FnId) : Bool :=

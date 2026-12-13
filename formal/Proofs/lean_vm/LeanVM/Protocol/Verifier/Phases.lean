@@ -9,9 +9,6 @@ module
 
 import LeanVM.Protocol.Compile.Prog
 public import Spec.Verifier.Lib
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The phases, in normal form
@@ -27,10 +24,10 @@ message, or a check between two messages where the phase had no pure steps, chan
 statement.
 
 * step 1, `readAnnouncedSizes`: `readScalars`, then `sizesOf` (`readAnnouncedSizes_eq`, `SizesSpec`);
-* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`); `readOod`: the grind, the
-  point, the value, then `oodOf` (`readOod_eq`);
+* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`); `readOod`: the point,
+  the value, then `oodOf` (`readOod_eq`);
 * step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
-* step 7, `ringSwitch`: the grind, the challenges, then `ringOf` (`ringSwitch_eq`);
+* step 7, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
   `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
   (`verifyStackedOpening_nf`).
 
@@ -77,7 +74,7 @@ macro "phase_nf" : tactic => `(tactic| (
 /-- **What `readAnnouncedSizes` makes of the scalars it read**: its checks, in its order, and the
 layout and rate it returns. -/
 def sizesOf (bytecode : List K) (announced : List E) : Option (Layout × ℕ) :=
-  if (announced.all fun value ↦ value.limb 1 = 0) then
+  if (announced.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0) then
     let logMemory := kToNat ((announced.headD 0).limb 0)
     let tableRows := ((announced.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
     let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
@@ -98,7 +95,7 @@ theorem readAnnouncedSizes_eq (bytecode : List K) :
 
 /-- What a value `readAnnouncedSizes` returns satisfies, of the scalars it read. -/
 structure SizesSpec (bytecode : List K) (announced : List E) (x : Layout × ℕ) : Prop where
-  limbs : announced.all fun value ↦ value.limb 1 = 0
+  limbs : announced.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0
   rate_ge : 1 ≤ x.2
   rate_le : x.2 ≤ 4
   rate : x.2 = kToNat ((announced.getLastD 0).limb 0)
@@ -113,27 +110,27 @@ theorem sizesOf_spec {bytecode : List K} {announced : List E} {x : Layout × ℕ
   obtain ⟨h1, h2, layout, hb, h3, rfl⟩ := h
   exact ⟨h1, h2.1, h2.2, rfl, hb, h3.1, h3.2⟩
 
-/-! ## Step 2: the stack's root and its out-of-domain sample -/
+/-! ## Step 2: the stack's root -/
 
 /-- The shape of the stack's root, from the ladder's first level. -/
 def commitShapeOf (logN logInvRate : ℕ) : Option (ℕ × ℕ) :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => some (levelShape logN level (2 ^ level.fold))
+  | some (level :: _) => some ((levelHeight logN level, 2 ^ level.fold))
   | _ => none
 
 theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
     (h : commitShapeOf logN logInvRate = some shape) :
     ∃ level rest, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      shape = levelShape logN level (2 ^ level.fold) := by
+      shape = (levelHeight logN level, 2 ^ level.fold) := by
   unfold commitShapeOf at h
   split at h
   · next level rest hl => exact ⟨level, rest, hl, (Option.some.inj h).symm⟩
   · cases h
 
 /-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
-theorem commitStack_eq (logN logInvRate : ℕ) :
-    commitStack logN logInvRate = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
-      VerifierProgram.readCommitment shape.1 shape.2 := by
+theorem commitStack_eq (logN logInvRate lanes : ℕ) :
+    commitStack logN logInvRate lanes = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
+      VerifierProgram.readCommitment shape.1 shape.2 lanes := by
   unfold commitStack commitShapeOf
   simp only [VerifierProgram.bind_eq]
   cases Whir.ladder logN logInvRate with
@@ -146,11 +143,10 @@ def oodStackClaim (z : List E) (value : E) : StackClaim := (fun x ↦ eqEval z x
 /-- What `readOod` makes of its point and value. -/
 def oodOf (z : List E) (value : E) : Option StackClaim := some (oodStackClaim z value)
 
-/-- **`readOod`, normal form**: the grind, the point, the value, then `oodOf`. -/
+/-- **`readOod`, normal form**: the point, the value, then `oodOf`. -/
 theorem readOod_eq (stackLog : ℕ) :
-    readOod stackLog = VerifierProgram.grindProofOfWork Whir.oodGrindingBits >>= fun _ ↦
-      VerifierProgram.sampleChallenges stackLog >>= fun z ↦ VerifierProgram.readScalar >>= fun value ↦
-        liftOption (oodOf z value) := by
+    readOod stackLog = VerifierProgram.sampleChallenges stackLog >>= fun z ↦
+      VerifierProgram.readScalar >>= fun value ↦ liftOption (oodOf z value) := by
   unfold readOod
   phase_nf
 
@@ -159,11 +155,12 @@ theorem readOod_eq (stackLog : ℕ) :
 /-- The public input's claims at the challenge. -/
 def publicClaims (layout : Layout) (publicInput : Digest256) (publicChallenge : E) : List ColumnClaim :=
   let halves := digestHalves publicInput
-  let publicLimbs := ([0, 1] : List (Fin 2)).map fun limb ↦
+  let publicLimbs := ([0, 1, 2] : List (Fin 3)).map fun limb ↦
     multilinearEval [ofK (halves.1.limb limb), ofK (halves.2.limb limb)] [publicChallenge]
   let publicPoint := publicChallenge ::
     List.replicate ((layout.placement memory0).variableCount - 1) 0
-  List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩) [memory0, memory1] publicLimbs
+  List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩) [memory0, memory1, memory2]
+    publicLimbs
 
 /-- What `publicInputPhase` makes of its challenge. -/
 def publicClaimsOf (layout : Layout) (publicInput : Digest256) (publicChallenge : E) :
@@ -184,21 +181,20 @@ theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest256) :
 
 /-! ## Step 7: ring switching and the stacked opening -/
 
-/-- The ring switch's target and weight at its challenges. -/
+/-- The ring switch's target and weight for the claim `(point, s)` at its challenges. -/
 def ringResult (point s challenges : List E) : E × (List E → E) :=
   let f := challenges.take ringMapWidth
   let g := challenges.drop ringMapWidth
   let coefficients := ringCoefficients f g
   (ringTarget s f g, fun rPrime ↦ ringWeight point rPrime coefficients)
 
-/-- What `ringSwitch` makes of its challenges. -/
+/-- What `ringSwitch` makes of its challenges: the claim's `ringResult`. -/
 def ringOf (point s challenges : List E) : Option (E × (List E → E)) :=
   some (ringResult point s challenges)
 
-/-- **`ringSwitch`, normal form**: the grind, the challenges, then `ringOf`. -/
+/-- **`ringSwitch`, normal form**: the challenges, then `ringOf`. -/
 theorem ringSwitch_eq (point s : List E) :
-    ringSwitch point s = VerifierProgram.grindProofOfWork Whir.batchGrindingBits >>= fun _ ↦
-      VerifierProgram.sampleChallenges (2 * ringMapWidth) >>= fun challenges ↦
+    ringSwitch point s = VerifierProgram.sampleChallenges (2 * ringMapWidth) >>= fun challenges ↦
         liftOption (ringOf point s challenges) := by
   unfold ringSwitch
   phase_nf

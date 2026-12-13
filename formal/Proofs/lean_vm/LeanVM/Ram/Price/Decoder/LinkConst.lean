@@ -1,13 +1,15 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLog
-public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+import LeanVM.Ram.Price.Decoder.LinkLog
+import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+public import LeanVM.Ram.Decoder.CompiledEntry
+import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: the tables built once
 
 The decoder's constant tables, each built once: the powers table (`genPows_c0_le`, `34`
-squarings and `128` products), the sites' cells (`cellTabs_c0_le`, `4525` cells), and the
+squarings and `128` products), the sites' cells (`cellTabs_c0_le`, `14245` cells), and the
 baby-step tables of the fallback logarithm (`discreteLogTablesC_le`: `2^16` steps for `6700417`,
 sorted by a merge sort).
 -/
@@ -22,7 +24,7 @@ open LeanVM.Parameters LeanVM.Extraction.Fast LeanVM.Guest.Fast
 /-! ## The powers table -/
 
 theorem squaresFrom_c0_le : ∀ (x : E) (n : ℕ), n < 2 ^ 64 →
-    squaresFrom.c0.price x n ≤ 1483 * n + 76
+    squaresFrom.c0.price x n ≤ 2500 * n + 76
   | x, 0, _ => by rw [squaresFrom.c0.price_eq]; simp only [Nat.rec_zero]; dl_ops; dl_omega
   | x, n + 1, hn => by
     have := squaresFrom_c0_le (x * x) n (by omega)
@@ -30,7 +32,7 @@ theorem squaresFrom_c0_le : ∀ (x : E) (n : ℕ), n < 2 ^ 64 →
     simp only [Nat.lt_add_one, ↓reduceIte]
     dl_ops; dl_omega
 
-theorem powsFrom_c0_le : ∀ (y : K) (n : ℕ), n < 2 ^ 64 → powsFrom.c0.price y n ≤ 465 * n + 76
+theorem powsFrom_c0_le : ∀ (y : K) (n : ℕ), n < 2 ^ 64 → powsFrom.c0.price y n ≤ 480 * n + 76
   | y, 0, _ => by rw [powsFrom.c0.price_eq]; simp only [Nat.rec_zero]; dl_ops; dl_omega
   | y, n + 1, hn => by
     have := powsFrom_c0_le (y * g) n (by omega)
@@ -47,8 +49,8 @@ theorem append_c0_le {α : Type} : ∀ (xs ys : List α),
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     dl_omega
 
-/-- **The powers table**: `119891`. -/
-theorem genPows_c0_le : genPows.c0.price ≤ 119891 := by
+/-- **The powers table**: `156401`. -/
+theorem genPows_c0_le : genPows.c0.price ≤ 156401 := by
   have h1 := squaresFrom_c0_le LeanVM.Protocol.Verifier.gen 34 (by omega)
   have h2 := powsFrom_c0_le 1 128 (by omega)
   have h3 := append_c0_le (squaresFrom LeanVM.Protocol.Verifier.gen 34) (powsFrom 1 128)
@@ -61,8 +63,8 @@ theorem genPows_c0_le : genPows.c0.price ≤ 119891 := by
 
 /-! ## The sites' cells -/
 
-/-- **The sites' cells**: `4525` cells. -/
-theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 114543 := by
+/-- **The sites' cells**: `14245` cells. -/
+theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 357700 := by
   rw [LeanVM.Guest.DecodeR.cellTabs.c0.price_eq]
   simp only [arrOfList, ctor, body, leaf, fetch, put, A]
   decide +kernel

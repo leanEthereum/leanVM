@@ -12,7 +12,6 @@ public import LeanVM.Guest.Memory.StaticVec
 public import LeanVM.Guest.Memory.Walk
 public import LeanVM.Guest.Memory.GuestCallees
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreIds
 
 /-!
 # Certificate families

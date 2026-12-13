@@ -7,18 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.KidCChk
-public import LeanVM.Guest.B1.Da.LevelsComplete
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.Eval
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.B1.Digest.Steps
+public import LeanVM.Guest.B1.Sig.Decide
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # A child's block, completely
@@ -31,6 +34,107 @@ atom of the block holds on `l5σ`, with
 its words (`L5Vals`).
 -/
 
+/-!
+# A child's block, evaluated
+
+`l5Pre`: `main_loop4`'s statements before its tail call (`l5_body`). `l5COk`: the evaluator's
+pattern (`chk`), the stores (`l5S`: the statement's digest's two cells into `child_pi_table`, the
+next running count), every side condition a load of `written[x]` or of the
+child's DA digest's two hinted cells, a store, or a load through one of the child's two counts
+(`assert_gpow`).
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+/-- `main_loop4`'s statements before its tail call. -/
+def l5Pre : List Stmt := [
+    .atom (.mul (.n (val% «main_loop4» "base~0")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc"))),
+    .atom (.load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0),
+    .atom (.hint (.witness "child_meta" (.stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]))),
+    .atom (.touch (.n (val% «main_loop4» "s5#0")) (.n (val% «main_loop4» "child_meta[0]"))),
+    .atom (.touch (.n (val% «main_loop4» "s6#0")) (.n (val% «main_loop4» "child_meta[1]"))),
+    .atom (.mul (.n (val% «main_loop4» "nsub_g")) (.n (val% «main_loop4» "child_meta[0]")) (.n (val% «main_loop4» "child_meta[1]"))),
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "base"), .n (val% «main_loop4» "lx_slots_g"), .n (val% «main_loop4» "child_meta[0]")] [.n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1")],
+    .atom (.mul (.n (val% «main_loop4» "cs_0~2")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "child_meta[0]"))),
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "cs_0~2"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_meta[1]")] [.n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1")],
+    .atom (.mul (.n (val% «main_loop4» "carried~0")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "carried~1")) (.n (val% «main_loop4» "carried~0")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "carried~2")) (.n (val% «main_loop4» "carried~1")) (.n (val% «main_loop4» "carried~1"))),
+    .atom (.mul (.n (val% «main_loop4» "carried~3")) (.n (val% «main_loop4» "carried~2")) (.n (val% «main_loop4» "carried~2"))),
+    .atom (.mul (.n (val% «main_loop4» "carried~4")) (.n (val% «main_loop4» "carried~3")) (.n (val% «main_loop4» "carried~3"))),
+    .atom (.mul (.n (val% «main_loop4» "carried")) (.n (val% «main_loop4» "child_carried")) (.n (val% «main_loop4» "carried~4"))),
+    .atom (.hint (.witness "child_defer" (.heap (.n (val% «main_loop4» "carried")) 0 24))),
+    .atom (.mul (.n (val% «main_loop4» "child_da~0")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "child_da")) (.n (val% «main_loop4» "da_digests")) (.n (val% «main_loop4» "child_da~0"))),
+    .atom (.hint (.witness "child_da" (.heap (.n (val% «main_loop4» "child_da")) 0 2))),
+    .atom (.load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0),
+    .atom (.load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1),
+    .call fn_idx% «statement_digest» [.n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1"), .n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1"), .n (val% «main_loop4» "pi_0~2"), .n (val% «main_loop4» "pi_0~3"), .n (val% «main_loop4» "carried")]
+      [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1")],
+    .atom (.mul (.n (val% «main_loop4» "pi")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "s16#0")) (.n (val% «main_loop4» "child_pi")) (.n (val% «main_loop4» "pi"))),
+    .atom (.load (.n (val% «main_loop4» "pi_0")) (.n (val% «main_loop4» "s16#0")) 0),
+    .atom (.mul (.n (val% «main_loop4» "s17#0")) (.n (val% «main_loop4» "child_pi")) (.n (val% «main_loop4» "pi"))),
+    .atom (.load (.n (val% «main_loop4» "pi_1")) (.n (val% «main_loop4» "s17#0")) 1),
+    .atom (.mul (.n (val% «main_loop4» "s18#0")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "s18#1")) (.n (val% «main_loop4» "s18#0")) (.n (val% «main_loop4» "xc"))),
+    .atom (.mul (.n (val% «main_loop4» "s18#2")) (.n (val% «main_loop4» "s18#1")) (.n (val% «main_loop4» "s18#1"))),
+    .atom (.mul (.n (val% «main_loop4» "s18#3")) (.n (val% «main_loop4» "s18#2")) (.n (val% «main_loop4» "s18#2"))),
+    .atom (.mul (.n (val% «main_loop4» "s18#4")) (.n (val% «main_loop4» "s18#3")) (.n (val% «main_loop4» "s18#3"))),
+    .atom (.mul (.n (val% «main_loop4» "s18#5")) (.n (val% «main_loop4» "child_fresh")) (.n (val% «main_loop4» "s18#4"))),
+    .call fn_idx% «verify_sub» [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1"), .n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "s18#5")] [],
+    .atom (.mul (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "nsub_g"))),
+    .atom (.mul (.n (val% «main_loop4» "s19#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc"))),
+    .atom (.load (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1),
+    .atom (.const (.n (val% «main_loop4» "s21#0")) (word 2 0)),
+    .atom (.mul (.n (val% «main_loop4» "s21#1")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "s21#0"))),
+    .atom (.add (.n (val% «main_loop4» "s21#2")) (.n (val% «main_loop4» "s21#1")) (.n (val% «main_loop4» "bound"))),
+    .atom (.const (.n (val% «main_loop4» "s21#3")) (word 2 0)),
+    .atom (.mul (.n (val% «main_loop4» "s21#4")) (.n (val% «main_loop4» "xc")) (.n (val% «main_loop4» "s21#3")))]
+
+/-- `main_loop4`'s tail call. -/
+def l5Tail : Stmt :=
+  .callIf (.n (val% «main_loop4» "s21#2")) fn_idx% «main_loop4» [.n (val% «main_loop4» "s21#4"), .n (val% «main_loop4» "bound"), .n (val% «main_loop4» "written"), .n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "lx_slots_g"), .n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_carried"),
+      .n (val% «main_loop4» "da_digests"), .n
+    (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "child_pi"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "child_fresh")]
+
+kernel_rfl l5_body :
+    Fn.body (coreProgram.getD idx% «main_loop4» default) = l5Pre ++ [l5Tail, .ret []]
+
+theorem l5_params : (coreProgram.getD idx% «main_loop4» default).params = (List.range 16).map V.n
+    := by
+  decide +kernel
+
+/-- `main_loop4`'s stores. -/
+def l5S : List Atom :=
+  [.load (.n (val% «main_loop4» "pi_0")) (.n (val% «main_loop4» "s16#0")) 0, .load (.n (val% «main_loop4» "pi_1")) (.n (val% «main_loop4» "s17#0")) 1, .load (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1]
+
+/-- The calls of the block. -/
+def l5Calls : List Stmt :=
+  [.call fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "base"), .n (val% «main_loop4» "lx_slots_g"), .n (val% «main_loop4» "child_meta[0]")] [.n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "cs_0~2"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_meta[1]")] [.n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1")],
+    .call fn_idx% «statement_digest» [.n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "cx_0"), .n (val% «main_loop4» "cx_1"), .n (val% «main_loop4» "cs_0"), .n (val% «main_loop4» "cs_1"), .n (val% «main_loop4» "pi_0~2"), .n (val% «main_loop4» "pi_0~3"), .n (val% «main_loop4» "carried")]
+      [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1")]]
+
+/-- **`main_loop4`'s block, evaluated.** -/
+def l5COk : Bool :=
+  (chk 16 (l5Pre ++ [l5Tail, .ret []])).isSome &&
+  decide (storesOf 16 (l5Pre ++ [l5Tail, .ret []]) = l5S) &&
+  (atomsIn l5Pre).all (fun a => !needsSide a || decide (a ∈ l5S) ||
+    decide (a = .load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0) || decide (a = .load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0) ||
+    decide (a = .load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1) || decide (a = .touch (.n (val% «main_loop4» "s5#0")) (.n (val% «main_loop4» "child_meta[0]"))) ||
+    decide (a = .touch (.n (val% «main_loop4» "s6#0")) (.n (val% «main_loop4» "child_meta[1]")))) &&
+  l5Calls.all (fun c => l5Pre.any (stmtEqb · c))
+
+theorem l5c_ok : l5COk = true := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Main
+
 namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
@@ -41,6 +145,20 @@ open LeanVM.Guest.B1.Da (good_mul good_load)
 open LeanVM.Guest.B1 (LowDef)
 
 @[expose] public section
+
+private theorem load_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p : V} {o : ℕ}
+    {v : E} (hS : Atom.load d p o ∉ S) (hg : Good rd S w σ (.load d p o)) (hv : LoadHolds rd (σ p) o v) :
+    (Atom.load d p o).Holds rd σ := by
+  rcases hg with h | h
+  · exact absurd h hS
+  · show LoadHolds rd (σ p) o (σ d)
+    rw [h, Digest.rdAt_of_load hv]; exact hv
+
+private theorem touch_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {t p : V} {v : E}
+    (hg : Good rd S w σ (.touch t p)) (hv : LoadHolds rd (σ p) 0 v) : (Atom.touch t p).Holds rd σ := by
+  have h : σ t = rdAt rd (σ p) 0 := hg
+  show LoadHolds rd (σ p) 0 (σ t)
+  rw [h, Digest.rdAt_of_load hv]; exact hv
 
 /-- The oracle of `main_loop4`'s block. -/
 def l5W (ex es : ℕ) (cx0 cx1 cs0 cs1 p0 p1 : E) (j : ℕ) : E :=
@@ -119,7 +237,7 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   obtain ⟨-, -, hgs⟩ := ev_spec rd w l5Body args hchk
   rw [show args.length = 16 from rfl, show l5Body = l5Pre ++ [l5Tail, .ret []] from rfl, hst] at hgs
   have hg : ∀ a ∈ atomsIn l5Pre, Good rd l5S w σ a := fun a ha =>
-    hgs (.atom a) (List.mem_append_left _ (Da.atom_mem_of_atomsIn ha))
+    hgs (.atom a) (List.mem_append_left _ (Digest.atom_mem_of_atomsIn ha))
   have par : ∀ i < (val% «main_loop4» "base~0"), σ (.n i) = args.getD i 0 := fun i hi =>
     ev_params rd w (l := args) hchk (by simpa [hargs] using hi)
   have hmem : ∀ a : Atom, decide (a ∈ atomsIn l5Pre) = true → Good rd l5S w σ a :=
@@ -137,7 +255,7 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     rw [mul' (d := 16) (x := 2) (y := 0) (by omega) (by omega) (by decide +kernel), p2, e0]
   have hS17 : Atom.load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 ∉ l5S := by decide
   have v17 : σ (.n (val% «main_loop4» "base")) = base := by
-    rw [good_load hS17 (hmem _ (by decide +kernel)), v16, rdAt_of_load hbase]
+    rw [good_load hS17 (hmem _ (by decide +kernel)), v16, Digest.rdAt_of_load hbase]
   have hmeta := hmem (.hint (.witness "child_meta" (.stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]))) (by decide +kernel)
   have v18 : σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ ex := hmeta (.n (val% «main_loop4» "child_meta[0]")) (by simp)
   have v19 : σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es := hmeta (.n (val% «main_loop4» "child_meta[1]")) (by simp)
@@ -191,9 +309,9 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have hS42 : Atom.load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0 ∉ l5S := by decide
   have hS43 : Atom.load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1 ∉ l5S := by decide
   have v42 : σ (.n (val% «main_loop4» "pi_0~2")) = d0 := by
-    rw [good_load hS42 (hmem _ (by decide +kernel)), v41, rdAt_of_load hda0]
+    rw [good_load hS42 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda0]
   have v43 : σ (.n (val% «main_loop4» "pi_0~3")) = d1 := by
-    rw [good_load hS43 (hmem _ (by decide +kernel)), v41, rdAt_of_load hda1]
+    rw [good_load hS43 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda1]
   -- the atoms but the stores, then the stores
   have hat : ∀ a ∈ atomsIn l5Pre, a.Holds rd σ := by
     refine atoms_holds_stores (S := l5S) (w := w) hg

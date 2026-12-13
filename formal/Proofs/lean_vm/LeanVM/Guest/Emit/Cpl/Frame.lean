@@ -7,7 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Env
+import LeanVM.Guest.Emit.Cpl.Env
+public import LeanVM.Guest.Emit.Cpl.Seg
+public import LeanVM.Guest.Emit.Spec
+public import LeanVM.Guest.B2C.CplSpec
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.Emit.Cpl.Atom
 
 /-!
 # One instance's frame
@@ -75,9 +80,6 @@ section
 variable {j : ℕ} {X : Ctx} {cl : V → ℕ} {q : Q} {fin : St} {σ : Val} {es : List Ev} {vs : List V}
   {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {kfps : List ℕ} {hdr : E × E} {ck : List (Opcode → ℕ)}
 
-theorem rd_add' (fp o : ℕ) : L.read (addressOfIndex fp * addressOfIndex o) = L.read (addressOfIndex (fp + o)) := by
-  rw [gmul]
-
 theorem SEnv.hm (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck) : X.main = true → fp = 0 :=
   fun h ↦ M.main (by have := S.ctx.2.1; rw [h] at this; exact (beq_iff_eq.mp this.symm))
 
@@ -86,7 +88,7 @@ frame's argument cell of a loop's tail call. -/
 theorem vread (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck) {v : V}
     (hv : v ∈ namedOf (coreOf j).params es vs) (hok : vOk cl q v = true) :
     L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) := by
-  rw [rd_add', S.cl]
+  rw [rd_add, S.cl]
   simp only [vOk, Bool.or_eq_true] at hok
   rcases hok with h | h
   · obtain ⟨h2, hf⟩ := inF_spec h

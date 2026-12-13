@@ -8,7 +8,7 @@ public import Spec.LeanVm
 A node folds its children's claims on the bytecode into the one claim it defers (`batch`): a
 Fiat-Shamir transcript draws `λ`, whose powers weigh the claims, then a sumcheck reduces their
 combination to one point. It is written once over any permutation (`batchWith`): `batch` runs it
-over Keccak-f[1600], `BatchingSound` (`Security/LeanVmGuest.lean`) over the model's `π`.
+over Keccak-f[1600], `BatchingSound` (`LeanVmGuest.lean`) over the model's `π`.
 
 The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 -/
@@ -44,8 +44,6 @@ def ChildClaims.toWords (child : ChildClaims) : List E :=
 
 /-- The prover's part of a batching (`bc_sumcheck_msgs`, `bc_star_hint`). -/
 structure BatchingHints where
-  /-- The nonce of the proof of work before `λ`. -/
-  lambdaGrindNonce : E
   /-- Each round's message `(g(1), g(∞))`. -/
   sumcheckMessages : List (E × E)
   /-- The bytecode's value at the sumcheck's final point. -/
@@ -61,20 +59,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The most children a node has. -/
-def maxRecursions : ℕ := 16
-
-/-- The bits of the proof of work before `λ`, which weighs at most `2 · maxRecursions` claims:
-`grindingBits (2 · maxRecursions - 1)`, `2`. Nonzero, so the hints always carry a nonce (the
-guest skips it at zero bits). -/
-def batchLambdaGrindBits : ℕ := grindingBits (2 * maxRecursions - 1)
+def maxRecursions : Nat := 16
 
 /-- The number of zeros that pad `wordCount` words to a whole rate. -/
-def ratePadding (wordCount : ℕ) : ℕ := (rateScalars - wordCount % rateScalars) % rateScalars
+def ratePadding (wordCount : Nat) : Nat := (rateScalars - wordCount % rateScalars) % rateScalars
 
 def padToRate (words : List E) : List E :=
   words ++ List.replicate (ratePadding words.length) 0
 
-def lambdaPowers (challenge : E) (childCount : ℕ) : List (E × E) :=
+def lambdaPowers (challenge : E) (childCount : Nat) : List (E × E) :=
   (List.range childCount).map fun i ↦ (challenge ^ (2 * i), challenge ^ (2 * i + 1))
 
 def batchedClaim (children : List ChildClaims) (lambdas : List (E × E)) : E :=
@@ -106,13 +99,8 @@ def observe (x : E) : StateT Sponge m Unit :=
 
 def sample : StateT Sponge m E := Compile.squeeze π
 
-/-- A proof of work of `bits ≥ 1` bits on `nonce` (`absorbNonce`): whether the permutation's third
-lane has `bits` low zero bits. -/
-def grind (bits : ℕ) (nonce : E) : StateT Sponge m Bool :=
-  fun sp ↦ (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce π sp nonce
-
 /-- The sumcheck's rounds from `claim`: each absorbs `g(1)` and `g(∞)`, squeezes `r`, and moves to
-`g(r)` (a round grinds `grindingBits 2 = 0` bits). The challenges and the final claim. -/
+`g(r)`. The challenges and the final claim. -/
 def batchRounds : E → List (E × E) → StateT Sponge m (List E × E)
   | claim, [] => return ([], claim)
   | claim, (g1, gInf) :: rest => do
@@ -124,9 +112,9 @@ def batchRounds : E → List (E × E) → StateT Sponge m (List E × E)
 
 /-- **The batching over `π`**, for points of `vars` coordinates: at most `maxRecursions` children
 with claims of `vars` coordinates and hints of `vars` rounds, else nothing. From `π` of the label's
-hash, absorb the count and the padded children, check the proof of work, squeeze `λ`, run the
-sumcheck; the claim deferred at its challenges if the final check passes. -/
-def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
+hash, absorb the count and the padded children, squeeze `λ`, run the sumcheck; the claim deferred
+at its challenges if the final check passes. -/
+def batchWith (vars : Nat) (children : List ChildClaims) (h : BatchingHints) :
     m (Option BytecodeClaim) :=
   if children.length ≤ maxRecursions ∧ h.sumcheckMessages.length = vars ∧
       ∀ c ∈ children, c.freshClaim.bytecodePoint.length = vars ∧
@@ -139,17 +127,15 @@ where
     for x in padToRate [gpow children.length] do observe (m := m) π x
     for c in children do
       for x in padToRate c.toWords do observe (m := m) π x
-    if ← grind (m := m) π batchLambdaGrindBits h.lambdaGrindNonce then
-      let lambdas := lambdaPowers (← sample (m := m) π) children.length
-      let (r, final) ← batchRounds (m := m) π (batchedClaim children lambdas) h.sumcheckMessages
-      if final = h.finalBytecodeValue * batchedBytecodeWeight children lambdas r then
-        return some ⟨r, h.finalBytecodeValue⟩
-      else return none
+    let lambdas := lambdaPowers (← sample (m := m) π) children.length
+    let (r, final) ← batchRounds (m := m) π (batchedClaim children lambdas) h.sumcheckMessages
+    if final = h.finalBytecodeValue * batchedBytecodeWeight children lambdas r then
+      return some ⟨r, h.finalBytecodeValue⟩
     else return none
 
 end Transcript
 
-def batch (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
+def batch (vars : Nat) (children : List ChildClaims) (h : BatchingHints) :
     Option BytecodeClaim :=
   Id.run (batchWith keccakF1600 vars children h)
 

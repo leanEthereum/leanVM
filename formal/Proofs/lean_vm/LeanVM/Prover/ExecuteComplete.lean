@@ -1,13 +1,60 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteKeccak
-public import LeanVM.Prover.ExecuteCount
-public import LeanVM.Prover.ExecuteSound
+import LeanVM.Prover.ExecuteCompleteKeccak
+import LeanVM.Prover.ExecuteSound
+public import LeanVM.Prover.ExecuteCompleteOp
+public import LeanVM.Prover.ExecuteOp
+import LeanVM.Prover.ExecuteKeccak
+import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum
+import Common.FieldLaws
+public import Spec.LeanIsa
+
+/-!
+# Two runs that step alike
+
+`SameSteps prog M rd n r`: along `n` steps of the run on `M` from `r`, each step reads the same
+on `rd` as on `M`. Two memories whose runs step alike count the same instructions
+(`opcodeCountInRun_congr`).
+-/
+
+namespace LeanVM.Prover.Exec
+
+open LeanVM.Parameters LeanVM.Semantics
+
+@[expose] public section
+
+/-- Along `n` steps of the run on `M` from `r`, each step reads the same on `rd` as on `M`. -/
+def SameSteps {κ : ℕ} (prog : LeanIsaProgram) (M : MemoryImage κ) (rd : K → Option E) :
+    ℕ → Registers K → Prop
+  | 0, _ => True
+  | n + 1, r => (prog.fetch r.pc >>= executeWith rd r) = LeanVM.Semantics.step prog M r ∧
+      ∀ r', LeanVM.Semantics.step prog M r = some r' → SameSteps prog M rd n r'
+
+/-- Runs that step alike count the same instructions. -/
+theorem opcodeCountInRun_congr {κ κ' : ℕ} {prog : LeanIsaProgram} {M : MemoryImage κ}
+    {M' : MemoryImage κ'} (op : Opcode) :
+    ∀ (n : ℕ) (r : Registers K), SameSteps prog M M'.read n r →
+      opcodeCountInRun prog M' op n r = opcodeCountInRun prog M op n r
+  | 0, _, _ => rfl
+  | n + 1, r, ⟨h1, h2⟩ => by
+    have hs : LeanVM.Semantics.step prog M' r = LeanVM.Semantics.step prog M r := h1
+    rw [opcodeCountInRun, opcodeCountInRun, hs]
+    cases prog.fetch r.pc with
+    | none => rfl
+    | some ins =>
+      cases hst : LeanVM.Semantics.step prog M r with
+      | none => rfl
+      | some r' => exact congrArg _ (opcodeCountInRun_congr op n r' (h2 r' hst))
+
+end
+
+end LeanVM.Prover.Exec
 
 /-!
 # The executor is complete
 
-`execute_complete`: given a valid execution of `n ≤ maxSteps` steps on `2^κ ≤ 2^28` words, operands
+`execute_complete_inv`: given a valid execution of `n ≤ maxSteps` steps on `2^κ ≤ 2^28` words, operands
 that are powers below `2^28`, and an invariant `Inv` of the executor's states that holds initially
 and satisfies `InvRule` (along each step, every hint's needs `HintOk` and the instruction's
 modedness `OpModed` hold, and `Inv` holds after it), the executor returns an execution of `n` steps
@@ -34,7 +81,7 @@ theorem runOp_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   · obtain ⟨rfl, rfl⟩ := hop; exact set_complete hs hrd hsm hpc hsz hnext hex
   · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_complete hs hrd hsm hpc hsz hnext hex hmo
-  · obtain ⟨rfl, rfl, rfl, rfl, l, rfl, hl⟩ := hop
+  · obtain ⟨rfl, rfl, l, rfl, hl⟩ := hop
     exact keccak_complete hs hrd hl hsm hpc hsz hnext hex hmo
 
 /-! ## The invariant rule -/
@@ -302,19 +349,6 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
       opcodeCountInRun prog img op n Registers.initial
     rw [hsf, show (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ by rw [pow_zero]; rfl]
     exact opcodeCountInRun_congr op n _ (hsame _ hF)
-
-/-- **The executor is complete** against a valid execution, given an invariant satisfying the
-invariant rule. -/
-theorem execute_complete {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}
-    {img : MemoryImage κ} {Inv : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps)
-    (hval : ValidExecution prog input ⟨κ, img, n⟩) (hdec : ∀ i, Decodable (prog.instructions i))
-    (hmain : adv.mainFrame < maxCells)
-    (hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m → Inv (initSt C adv m))
-    (hrule : ∀ C, Ctx.of prog adv = .ok C → InvRule prog img n C (refMem img) Inv) :
-    ∃ t, execute prog input adv = .ok t ∧ t.stepCount = n ∧
-      ∀ i, t.memory i = 0 ∨ t.memory i = refMem img i.val :=
-  let ⟨t, he, hn, hm, _⟩ := execute_complete_inv hκ hn hval hdec hmain hinit hrule
-  ⟨t, he, hn, hm⟩
 
 end
 

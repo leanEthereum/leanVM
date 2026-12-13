@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.Memory.Discharge
+public import LeanVM.Guest.B2C.Defs
 
 /-!
 # Re-choosing the temporaries

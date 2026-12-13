@@ -83,11 +83,12 @@ pub(super) fn is_int_arith(e: &Expr) -> bool {
 /// `GEN ** k`, and `+`/`*` combinations of those) to its field element.
 /// Used for the `# public_input: <elt>, <elt>` annotation of `.py` test
 /// programs (see `tests/suite/py_source.rs`).
-pub fn parse_const(s: &str) -> Result<F128, String> {
-    fn eval(e: &Expr) -> Result<F128, String> {
+pub fn parse_const(s: &str) -> Result<F192, String> {
+    fn eval(e: &Expr) -> Result<F192, String> {
         match e {
-            // An integer literal is the raw 128-bit bit pattern of a machine word.
+            // An integer literal is the bit pattern of a machine word.
             Expr::Lit(n) => Ok(crate::field::word(*n)),
+            Expr::WideLit(w) => Ok(*w),
             Expr::Gen => Ok(F64::G.into()),
             Expr::GPow(k) => Ok(F64::G.pow(*k).into()),
             Expr::Add(a, b) => Ok(eval(a)? + eval(b)?),
@@ -99,8 +100,8 @@ pub fn parse_const(s: &str) -> Result<F128, String> {
 }
 
 /// `v` as the zkDSL integer literal whose bits spell its limbs, which a global constant or an expression reads back as `v`.
-pub fn f128_literal(v: F128) -> String {
-    crate::field::int(v).to_string()
+pub fn word_literal(v: F192) -> String {
+    crate::field::decimal(v)
 }
 
 /// A range bound (`mul_range` bounds and `assert log _ < log _` bounds): a

@@ -1,4 +1,23 @@
-"""`aggregate_claims`' rules: its count, affine in its children (`scripts/count`)."""
+"""`aggregate_claims`' rules: its contract (`CONTRACTS`), its loop's sponge pointers (`sigc.PTRS`), its count, affine in
+its children (`scripts/count`)."""
+from sigseed import sig, cell, num, ex, run, prun
+import fnrules as _F
+
+# `aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt)`: each child's two public input cells
+# and its fresh and carried claims' `24` words read, the batched claim's `24` words written at `defer_stmt`
+_KIDS = ([run(cell(0, [(3, 1)]), num(0), ex(2), 2, d) for d in range(2)] +
+         [run(cell(0, [(o, 1)]), num(0), ex(2), 24, d) for o in (4, 5) for d in range(24)])
+CONTRACTS = {'aggregate_claims': sig(range(7), None, [], preR=_KIDS,
+                                     postR=_KIDS + [run(cell(0, [(6, 1)]), num(0), num(24), 1, 0)])}
+
+# a pending record's words (`PEND_SLOTS`: a pointer to the sponge, then the waiting rate), the sponge's cells past its
+# pointer (`sigc.SPONGE_CELLS`)
+_PS, _SP = _F.guest_const('PEND_SLOTS'), range(8, _F.guest_const('KECCAK_STATE'))
+# its absorbing loop (`xc, n_children_g, absorb, ...`): the record `absorb·xc^PEND_SLOTS` read, the next one written, each
+# one's sponge pointer with the sponge's cells past it
+PTRS = {'aggregate_claims_loop0': (
+    [prun(run(cell(0, [(2, _PS), (4, 1)]), num(0), num(1), 1, 0), _SP)], [],
+    [prun(run(cell(0, [(4, 1)]), ex(2), ex(3), _PS, _PS), _SP)])}
 
 # its bound in `Count/Static.lean`, a constant and a slope in `n` (`count_static`): order, kind, Lean name
 STATIC = {'aggregate_claims': (6, 'agg', 'Agg')}
@@ -46,12 +65,13 @@ def _lps():
 
 
 def deployed_value(W, name):
-    """`agA0`: its frame, `109` words and its callees' words, without a child; `agA1`: its loops' phantoms per child
-    (`SKt + fs`), as the base is charged without a child."""
+    """`agA0`: its frame, `109` words and its callees' words, without a child; `agA1`: per child its absorbing loop's
+    frame, its other loops' iterations (`SKt`) and each loop's phantom, as the base is charged without a child."""
     if name == 'agA0':
         return W.fs(W.L('aggregate_claims')) + 109 + W.SB('batch_sumcheck__L23')
     if name == 'agA1':
-        return 18 + sum(W.SK(n) for n in _lps())
+        l0, l1, l2 = _lps()
+        return 18 + 2 * W.fs(l0) + W.SK(l1) + W.SK(l2)
     return None
 
 

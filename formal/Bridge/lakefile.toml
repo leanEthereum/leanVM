@@ -1,0 +1,100 @@
+name = "bridge"
+version = "0.1.0"
+defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "NativeRustcArmCode",
+  "NativeRustcX64Code"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+# The specification (`Spec/`): the scheme the machine code computes.
+[[require]]
+name = "spec"
+path = "../Spec"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/kevaundray/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+# What the end theorems on rustc's machine code state, and only what stating them needs: the statements
+# (`SphincsAsm/Statement/`), the ELF host and layout they read (`Elf/`), the ingested assembly (`NativeRustc*/Code`,
+# `Wrapper/Code`, `Rodata/Names`, from the pinned `rustc/asm/*.s` through `RustcIngest`) and the signature's
+# layout (`Native/Sphincs/Layout.lean`). The proofs are `Proofs/elf` and `Proofs/lean_sig_asm`. The modules are
+# under `Bridge` (`Bridge.Elf.X64.Basic` is `Bridge/Elf/X64/Basic.lean`): the package directory is `Bridge/`, so the
+# sources are found from its parent.
+[[input_file]]
+name = "rustcArmInputs"
+path = "rustc/asm/signatures-aarch64.s"
+
+[[input_file]]
+name = "rustcX64Inputs"
+path = "rustc/asm/signatures-x86_64.s"
+
+[[input_file]]
+name = "rustcArmWrapperInputs"
+path = "rustc/asm/wrapper-aarch64.s"
+
+[[input_file]]
+name = "rustcArmAligns"
+path = "rustc/asm/signatures-aarch64.aligns"
+
+[[input_file]]
+name = "rustcArmWrapperAligns"
+path = "rustc/asm/wrapper-aarch64.aligns"
+
+[[input_file]]
+name = "rustcX64WrapperInputs"
+path = "rustc/asm/wrapper-x86_64.s"
+
+[[input_file]]
+name = "rustcX64Aligns"
+path = "rustc/asm/signatures-x86_64.aligns"
+
+[[input_file]]
+name = "rustcX64WrapperAligns"
+path = "rustc/asm/wrapper-x86_64.aligns"
+
+[[lean_lib]]
+name = "BridgeElf"
+srcDir = ".."
+roots = []
+globs = ["Bridge.Elf.+"]
+
+# The trusted assembly ingestion, the meta code that elaborates the `Code` modules.
+[[lean_lib]]
+name = "BridgeRustcIngest"
+srcDir = ".."
+roots = []
+globs = ["Bridge.RustcIngest.+"]
+
+[[lean_lib]]
+name = "BridgeNative"
+srcDir = ".."
+roots = []
+globs = ["Bridge.Native.+", "Bridge.NativeRustcArm.Rodata.Names", "Bridge.NativeRustcX64.Rodata.Names"]
+
+# Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "SphincsAsmStatement"
+srcDir = ".."
+roots = []
+globs = ["Bridge.SphincsAsm.Statement.+"]
+
+# The ingested assembly: `needs` makes the assembly an input of each `Code` module's trace.
+[[lean_lib]]
+name = "NativeRustcArmCode"
+srcDir = ".."
+roots = ["Bridge.NativeRustcArm.Code"]
+globs = ["Bridge.NativeRustcArm.Code.*", "Bridge.NativeRustcArm.Wrapper.Code.+"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
+
+[[lean_lib]]
+name = "NativeRustcX64Code"
+srcDir = ".."
+roots = ["Bridge.NativeRustcX64.Code"]
+globs = ["Bridge.NativeRustcX64.Code.*", "Bridge.NativeRustcX64.Wrapper.Code.+"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]

@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.Memory.HintsIn
-public import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 /-!
 # Heap hints resting on the path
@@ -101,6 +103,46 @@ theorem quickA_sound {p : FnId → Bool} : ∀ (as : List (List Stmt)), quickA p
       · simp only [Stmt.armsCallees, List.mem_append] at hc; exact hc.elim (ha.2 c) (has.2 c)
 end
 
+theorem atomNoRead_of_noHeap {a : Atom} (h : atomNoHeap a = true) : atomNoRead a = true := by
+  cases a with
+  | hint x =>
+    cases x with
+    | log2Ceil b _ _ _ => exact h
+    | _ => rfl
+  | _ => rfl
+
+mutual
+/-- A statement passing the quick check passes `calleesS`. -/
+theorem quickS_calleesS {p : FnId → Bool} : ∀ (s : Stmt), quickS p s = true → calleesS p s = true
+  | .atom a, h => atomNoRead_of_noHeap (a := a) h
+  | .ite _ z n, h => by
+      have h' : (quickR p z && quickR p n) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesR p z && calleesR p n) = true
+      rw [quickR_calleesR z h'.1, quickR_calleesR n h'.2]; rfl
+  | .match_ _ arms, h => quickA_calleesA arms h
+  | .call .., h => h
+  | .callIf .., h => h
+  | .dispatch .., h => h
+  | .ret _, h => h
+
+theorem quickR_calleesR {p : FnId → Bool} : ∀ (ss : List Stmt), quickR p ss = true → calleesR p ss = true
+  | [], h => h
+  | s :: ss, h => by
+      have h' : (quickS p s && quickR p ss) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesS p s && calleesR p ss) = true
+      rw [quickS_calleesS s h'.1, quickR_calleesR ss h'.2]; rfl
+
+theorem quickA_calleesA {p : FnId → Bool} : ∀ (as : List (List Stmt)), quickA p as = true → calleesA p as = true
+  | [], h => h
+  | a :: as, h => by
+      have h' : (quickR p a && quickA p as) = true := h
+      simp only [Bool.and_eq_true] at h'
+      show (calleesR p a && calleesA p as) = true
+      rw [quickR_calleesR a h'.1, quickA_calleesA as h'.2]; rfl
+end
+
 mutual
 theorem calleesS_sound {p : FnId → Bool} : ∀ (s : Stmt), calleesS p s = true →
     ∀ c ∈ Stmt.callees s, p c = true
@@ -160,7 +202,7 @@ theorem out_pre_evs (es : List Ev) : ∀ {o : Out}, o ≠ .stuck → (o.pre es).
 theorem out_seq_fall {es : List Ev} {k : Out} : (Out.fall es).seq k = k.pre es := rfl
 
 /-- **The run after a statement is on the path** when the block's path goes on. -/
-theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
+private theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
   | [], _ => fun _ h => (List.not_mem_nil h).elim
   | .atom a :: ss, hs => by
       have hs' : walk σ ss ≠ .stuck := fun h => hs (by rw [walk, walk1, out_seq_fall, h]; rfl)
@@ -355,7 +397,7 @@ variable {rd : Reader} {σ : Val}
 theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
     w = ofK (addressOfIndex e) ∧ e < 2 ^ 20 := by
   simp only [powWord, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨he, h1⟩, h0⟩ := h
+  obtain ⟨⟨⟨he, h1⟩, h2⟩, h0⟩ := h
   have h0' : w.limb 0 = addressOfIndex e := by
     split at h0
     · rename_i h64
@@ -368,6 +410,7 @@ theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
   fin_cases i
   · simpa using h0'
   · simpa using h1
+  · simpa using h2
 
 /-- A `HeapBuf` event of a path: its pointer and size are at one index of the path's lists. -/
 theorem alloc_index {e : Ev} {d : V} {m : ℕ} (hd : e.allocDst? = some d) (hm : e.alloc? σ = some m) :

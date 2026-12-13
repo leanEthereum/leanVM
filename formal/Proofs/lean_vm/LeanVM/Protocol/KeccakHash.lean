@@ -1,21 +1,20 @@
 /-
   LeanVM.Protocol.KeccakHash
 
-  Lemmas about the byte encodings and the digest encoding of `Security.RandomPermutation`.
+  Lemmas about the byte encodings and the digest encoding of `Spec.Keccak`.
 -/
 
 module
 
-public import LeanVM.Semantics.Lemmas
-import LeanVM.Protocol.KeccakAbsorb
+import LeanVM.Semantics.Lemmas
 public import Spec.Field
-import Spec.Fast.QuadExt
-import Spec.Fast.FieldWords
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Security.RandomPermutation` and
+The hash and the digest encoding are defined in `Spec.Keccak` and
 `Spec.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
 proofs use: a digest and its two field elements
 (`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
@@ -88,12 +87,14 @@ theorem digestOfScalars_digestScalars (d : Digest256) : digestFromHalves (digest
   match l, hl with
   | [_, _, _, _], _ => simp [digestFromHalves, digestHalves, limb_ofLimbs]
 
-/-- Encoding a decoded pair gives the pair back: the encoding is a bijection between digests and
-pairs of field elements. -/
-theorem digestScalars_digestOfScalars (s : E × E) : digestHalves (digestFromHalves s) = s := by
-  obtain ⟨a, b⟩ := s
-  simp only [digestHalves, digestFromHalves, Vector.getElem_mk, List.getElem_toArray,
-    List.getElem_cons_zero, List.getElem_cons_succ, K.ofLane_lane, ofLimbs_limb]
+/-- Encoding a decoded pair with zero top limbs gives the pair back: the encoding is a bijection
+between digests and pairs of field elements with zero top limbs. -/
+theorem digestScalars_digestOfScalars (s : E × E) (h1 : s.1.limb 2 = 0) (h2 : s.2.limb 2 = 0) :
+    digestHalves (digestFromHalves s) = s := by
+  obtain ⟨⟨a0, a1, a2⟩, ⟨b0, b1, b2⟩⟩ := s
+  obtain rfl : a2 = 0 := h1
+  obtain rfl : b2 = 0 := h2
+  rfl
 
 end KeccakHash
 

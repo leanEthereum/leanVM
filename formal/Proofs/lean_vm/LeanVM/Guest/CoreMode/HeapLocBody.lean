@@ -6,8 +6,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocDefC
-public import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocDefC
+import LeanVM.Guest.CoreMode.HeapLocFact
+public import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.CoreMode.HeapLocSpec
 
 /-!
 # The rows of an accepted body

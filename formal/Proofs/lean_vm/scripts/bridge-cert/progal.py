@@ -123,6 +123,7 @@ def run(check):
                     what="Each compiled function's hint-only cells, callees and advice, as its alignment check reads them.")
         + '''public import Spec.Data.AdviceHints
 public import LeanVM.Guest.ExecCore
+meta import LeanVM.Guest.DataLit
 
 namespace LeanVM.Guest.Bridge
 
@@ -131,8 +132,8 @@ open LeanVM.Guest.Exec (Trie)
 @[expose] public section
 
 /-- Each compiled function's hint-only cells, by index. -/
-def alignExtras : Trie (List (Nat × Nat)) :=
-  ''' + trie({j: extras[j] for j in range(n) if extras[j] != '[]'}) + '''
+noncomputable def alignExtras : Trie (List (Nat × Nat)) :=
+  data% ''' + trie({j: extras[j] for j in range(n) if extras[j] != '[]'}) + '''
 
 /-- Each compiled function's callees its alignment check names, by index, in order (no code: a dispatch's lists are
 long). -/

@@ -8,13 +8,17 @@
 module
 
 public import LeanVM.Guest.B1.Da.FacCChk
-public import LeanVM.Guest.B1.Da.FactorsChk
+import LeanVM.Guest.B1.Da.FactorsChk
 public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.Interface
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_factors__L»
+import LeanVM.Guest.Data.ValNames.da_factors__L
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_factors`, placed

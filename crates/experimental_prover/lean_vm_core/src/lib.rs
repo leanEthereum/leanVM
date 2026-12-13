@@ -1,21 +1,20 @@
 //! leanVM: arithmetization of a minimal zkVM (see `doc/leanvm/main.tex`).
 //!
-//! Machine words are `c0 + c1*y ∈ E = K[y]/(y² + x*y + 1)`.
+//! Machine words are `c0 + c1*y + c2*y² ∈ E = K[y]/(y³ + y + 1)`.
 //! Addresses, pc/fp, read counters, and logical indices live in
 //! `K = GF(2^64)`; indices are powers of a fixed generator `g`, so incrementing
 //! one is a multiplication by `g`, a free virtual operation. Every physical
-//! witness column is K-valued (an E-valued word is two K-lane columns) and is
+//! witness column is K-valued (an E-valued word is three K-lane columns) and is
 //! committed directly by a dense multilinear PCS. Challenges and transcript
-//! scalars live in `E = GF(2^128)`.
+//! scalars live in `E = GF(2^192)`.
 //!
-//! - [`transcript`]: the shared Fiat-Shamir transcript (re-exported from `fiat_shamir`).
+//! - [`transcript`]: the shared Fiat-Shamir transcript (re-exported from `primitives::transcript`).
 //! - [`pcs`]: `K`-committed witness, `E`-opened, via the stacked WHIR (§sec:stacking, §annex:pcs).
-//! - [`witness`]: `K`-valued columns stacked into one committed witness.
 //! - [`gkr`]: the grand product via GKR (§sec:gkr), balancing the bus.
 //! - [`leaf`]: the shared bus: grand-product balance, decomposed to per-column claims (§sec:gp through §sec:leafstack, §sec:omc).
-//! - [`constraints`]: one table sumcheck over all six tables'
+//! - [`constraints`]: one table sumcheck over every table's
 //!   degree-2 identities plus their bus forms, one per bus tree (§sec:air).
-//! - [`tables`]: the six instruction tables (columns, flushes, constraints).
+//! - [`tables`]: the instruction tables (columns, flushes, constraints).
 //! - [`cpu`]: whole-program assembly, control flow, and the prove/verify entry points.
 //! - [`keccak`]: the `KECCAK` glue: the Keccak GKR reduction over the same commitment.
 
@@ -28,12 +27,8 @@ pub mod pcs;
 mod prover;
 pub mod tables;
 pub mod transcript;
-pub mod witness;
+mod witness;
 
-/// Target soundness in bits: every verifier message's round-by-round error, after its grind, is at
-/// most `2^-SECURITY_BITS`. Challenges are sampled in F128, so a message whose error is `N/|E|`
-/// grinds `fiat_shamir::grinding_bits(N)` bits.
-pub use fiat_shamir::SECURITY_BITS;
 pub use prover::ExperimentalProver;
 
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/experimental_tiers`).

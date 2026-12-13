@@ -1,21 +1,21 @@
 /-
   LeanVM.Guest.B2C.Static
 
-  The certificate's lists of temporaries and frame runs, and a body's atoms.
+  The certificate's lists of temporaries and frame runs.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.B2C.ShareFacts
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.B2C.Cells
 
 /-!
 # The certificate's lists
 
-What `listed`, `listedT` and `pairsOk` say (`listed_spec`, `listedT_spec`, `pairsOk_spec`); an
-atom's values are its statement's (`uses_of_lAtoms`); a temporary of a function is one of its
-body's (`temps_of`); a frame run's entries (`mem_runsE`).
+What `listed`, `listedT` and `pairsOk` say (`listed_spec`, `listedT_spec`, `pairsOk_spec`); a
+temporary of a function is one of its body's (`temps_of`); a frame run's entries (`mem_runsE`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -66,53 +66,6 @@ theorem pairsOk_spec {l : List (ℕ × ℕ)} {n : ℕ} (h : pairsOk l n = true) 
   exact (Option.some.inj h1).symm
 
 end Lists
-
-/-! ## Atoms -/
-
-section Atoms
-
-mutual
-/-- An atom's values are its statement's. -/
-theorem uses_of_sAtoms : ∀ (s : Stmt) {a : Core.Atom}, a ∈ sAtoms s → ∀ v ∈ atomUses a, v ∈ Stmt.uses s
-  | .atom a', a, h, v, hv => by
-      simp only [sAtoms, List.mem_singleton] at h; subst h; exact hv
-  | .ite c z n, a, h, v, hv => by
-      simp only [sAtoms, List.mem_append] at h
-      simp only [Stmt.uses, List.mem_cons, List.mem_append]
-      rcases h with h | h
-      · exact Or.inr (Or.inl (uses_of_lAtoms z h v hv))
-      · exact Or.inr (Or.inr (uses_of_lAtoms n h v hv))
-  | .match_ x arms, a, h, v, hv => by
-      simp only [sAtoms] at h
-      simp only [Stmt.uses, List.mem_cons]
-      exact Or.inr (uses_of_aAtoms arms h v hv)
-  | .call .., _, h, _, _ => by simp [sAtoms] at h
-  | .callIf .., _, h, _, _ => by simp [sAtoms] at h
-  | .dispatch .., _, h, _, _ => by simp [sAtoms] at h
-  | .ret _, _, h, _, _ => by simp [sAtoms] at h
-
-theorem uses_of_lAtoms : ∀ (ss : List Stmt) {a : Core.Atom}, a ∈ lAtoms ss → ∀ v ∈ atomUses a,
-    v ∈ Stmt.usesList ss
-  | [], _, h, _, _ => by simp [lAtoms] at h
-  | s :: ss, a, h, v, hv => by
-      simp only [lAtoms, List.mem_append] at h
-      simp only [Stmt.usesList, List.mem_append]
-      rcases h with h | h
-      · exact Or.inl (uses_of_sAtoms s h v hv)
-      · exact Or.inr (uses_of_lAtoms ss h v hv)
-
-theorem uses_of_aAtoms : ∀ (arms : List (List Stmt)) {a : Core.Atom}, a ∈ aAtoms arms → ∀ v ∈ atomUses a,
-    v ∈ Stmt.usesArms arms
-  | [], _, h, _, _ => by simp [aAtoms] at h
-  | b :: as, a, h, v, hv => by
-      simp only [aAtoms, List.mem_append] at h
-      simp only [Stmt.usesArms, List.mem_append]
-      rcases h with h | h
-      · exact Or.inl (uses_of_lAtoms b h v hv)
-      · exact Or.inr (uses_of_aAtoms as h v hv)
-end
-
-end Atoms
 
 section Static
 

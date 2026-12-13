@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+import Mathlib.Data.List.Basic
 
 /-!
 # Pops, generically
@@ -16,8 +17,7 @@ import LeanVM.Guest.StmtsAppend
 * `walk_congr_pops`, `FallPops.congr`, `SplicePops.congr`: a block's path and pops depend only on the values it names;
 * `walk_rename`, `FallPops.rename`: a renamed block pops what the original pops under the renamed valuation;
 * `SplicePops`: a block falling through, its calls' entries `ks` spliced in; `SplicePops.append`, `SplicePops.call`;
-* `retPops_of_fallPops`: a block returning after a block popping `ps` pops `ps`;
-* `SameStreams.refl`, `.symm`, `.trans`, `sameStreams_flatMap_split`: stream-by-stream equality.
+* `retPops_of_fallPops`: a block returning after a block popping `ps` pops `ps`.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -244,10 +244,11 @@ theorem evPops_rename (es : List Ev) : evPops rd σ (es.map (Ev.rename r)) = evP
       cases e <;> simp [Ev.rename, Ev.pops, Atom.pops_rename]
 
 theorem calls_rename_nil {es : List Ev} (h : calls es = []) : calls (es.map (Ev.rename r)) = [] := by
-  induction es with
-  | nil => rfl
-  | cons e es ih =>
-      cases e <;> simp_all [calls, Ev.call?, Ev.rename]
+  have key : ∀ e : Ev, e.call? = none → (e.rename r).call? = none := by
+    intro e; cases e <;> simp [Ev.call?, Ev.rename]
+  simp only [calls, List.filterMap_eq_nil_iff, List.mem_map] at h ⊢
+  rintro _ ⟨e, he, rfl⟩
+  exact key e (h e he)
 
 /-- **A renamed block pops what the block pops under the renamed valuation.** -/
 theorem FallPops.rename {ss : List Stmt} {ps : List Pop} (h : FallPops rd (σ ∘ r) ss ps) :
@@ -259,37 +260,12 @@ end Rename
 
 /-! ## Returning -/
 
-theorem walk_append_fall' {σ : Val} : ∀ {xs : List Stmt} {es : List Ev} (ys : List Stmt),
-    walk σ xs = .fall es → walk σ (xs ++ ys) = (walk σ ys).pre es
-  | [], es, ys, h => by
-      rw [walk] at h
-      cases h
-      rw [List.nil_append]
-      cases walk σ ys <;> simp [Out.pre]
-  | s :: xs, es, ys, h => by
-      rw [walk] at h
-      rw [List.cons_append, walk]
-      cases hs : walk1 σ s with
-      | fall es1 =>
-          rw [hs, Out.seq] at h
-          cases hx : walk σ xs with
-          | fall es2 =>
-              rw [hx] at h
-              simp only [Out.pre, Out.fall.injEq] at h
-              subst h
-              rw [Out.seq, walk_append_fall' ys hx]
-              cases walk σ ys <;> simp [Out.pre]
-          | ret _ _ => rw [hx] at h; simp [Out.pre] at h
-          | stuck => rw [hx] at h; simp [Out.pre] at h
-      | ret _ _ => rw [hs, Out.seq] at h; cases h
-      | stuck => rw [hs, Out.seq] at h; cases h
-
 /-- **A block returning after a block popping `ps`** pops `ps` and sets up no call. -/
 theorem retPops_of_fallPops {σ : Val} {xs : List Stmt} {vs : List V} {ps : List Pop}
     (h : FallPops rd σ xs ps) :
     ∃ es, walk σ (xs ⧺ [.ret vs]) = .ret es vs ∧ calls es = [] ∧ evPops rd σ es = ps := by
   obtain ⟨es, hw, hc, rfl⟩ := h
-  exact ⟨es, by rw [walk_append_fall' _ hw]; simp [walk, walk1, Out.seq, Out.pre], hc, rfl⟩
+  exact ⟨es, by rw [walk_append_fall _ hw]; simp [walk, walk1, Out.seq, Out.pre], hc, rfl⟩
 
 /-! ## Calls -/
 
@@ -339,7 +315,7 @@ theorem SplicePops.append {xs ys : List Stmt} {ks ks' : List (List Pop)} {p q : 
     SplicePops rd σ (xs ++ ys) (ks ++ ks') (p ++ q) := by
   obtain ⟨es, hw, hc, rfl⟩ := hx
   obtain ⟨es', hw', hc', rfl⟩ := hy
-  exact ⟨es ++ es', by rw [walk_append_fall' ys hw, hw', Out.pre],
+  exact ⟨es ++ es', by rw [walk_append_fall ys hw, hw', Out.pre],
     by rw [calls_append', List.length_append, List.length_append, hc, hc'], splice_append es es' ks ks' hc⟩
 
 /-- **A call pops its callee's entries.** -/
@@ -379,33 +355,20 @@ end Splice
 
 section Streams
 
-variable {a b c : List Pop}
-
-theorem SameStreams.refl (a : List Pop) : SameStreams a a := fun _ => rfl
-
-theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStreams a c :=
-  fun s => (h s).trans (h' s)
-
-theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
-
 /-- **Interleaved blocks of distinct streams** pop, stream by stream, all of the first, then all of the second. -/
-theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
-    (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1) :
-    ∀ l : List α, SameStreams (l.flatMap fun x => A x ++ B x) (l.flatMap A ++ l.flatMap B)
-  | [] => SameStreams.refl _
+theorem flatMap_split_filter {α : Type} (A B : α → List Pop) (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1)
+    (s : String) : ∀ l : List α,
+    (l.flatMap fun x => A x ++ B x).filter (·.1 == s) = (l.flatMap A ++ l.flatMap B).filter (·.1 == s)
+  | [] => rfl
   | x :: l => by
-      simp only [List.flatMap_cons]
-      have ih := sameStreams_flatMap_split A B hd l
-      have hc : SameStreams (B x ++ l.flatMap A) (l.flatMap A ++ B x) :=
-        sameStreams_append_comm fun p hp q hq => by
+      have ih := flatMap_split_filter A B hd s l
+      simp only [List.flatMap_cons, List.filter_append] at ih ⊢
+      rw [ih]
+      simp only [List.append_assoc]
+      rw [← List.append_assoc ((B x).filter (·.1 == s)),
+        filter_comm_of_disjoint (fun p hp q hq => by
           obtain ⟨y, -, hy⟩ := List.mem_flatMap.mp hq
-          exact (hd y x q hy p hp).symm
-      rw [List.append_assoc, List.append_assoc]
-      refine (SameStreams.refl (A x)).append ?_
-      rw [← List.append_assoc]
-      refine ((SameStreams.refl (B x)).append ih).trans ?_
-      simp only [← List.append_assoc]
-      exact hc.append (SameStreams.refl _)
+          exact (hd y x q hy p hp).symm) s, List.append_assoc]
 
 end Streams
 

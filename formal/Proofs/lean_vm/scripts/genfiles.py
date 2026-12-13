@@ -10,7 +10,10 @@ to `root`, and exits 1 under `check` when there is one. `header(script)` gives t
 `scripts/<script>` writes, `header(script)(mod, what)`. `merge(files, groups, head)` makes several of `files`' modules
 one, each module's own import and fixed cost paid once. `pack_module(fam, pack)` names the module holding a pack's
 part of a family written by groups of packs, and `group_packs` writes them. `write(path, text)` writes one file, a Lean module marked. `unmarked()` lists
-the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs).
+the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs). `orphans()` lists the marked
+modules git neither tracks nor ignores (`--orphans`, which `regen-guest.sh` removes, or reports under `--check`).
+`keep_going(msg)` stops a generator with `msg`, or under `regen-guest.sh --keep-going` reports it and goes on.
+`nat_array(name, doc, xs)` writes an array of numbers as Lean.
 """
 import os
 import re
@@ -22,6 +25,45 @@ import packs  # noqa: E402
 # A per-pack family of small modules is written by groups of packs: a module costs Lake and `lean` a fixed price, its
 # imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
 # every family, so where a pack's module of one family imported its own of another, its group's imports its group's.
+def keeping():
+    """Whether the run is `regen-guest.sh --keep-going`'s."""
+    return bool(os.environ.get('REGEN_KEEP_GOING'))
+
+
+def keep_going(msg):
+    """Stops with `msg`; under `regen-guest.sh --keep-going` (`REGEN_KEEP_GOING`, the run's list), reports it and
+    returns, the caller leaving out what failed, and the run fails at its end."""
+    path = os.environ.get('REGEN_KEEP_GOING')
+    if not path:
+        raise SystemExit(msg)
+    print('keep-going: ' + msg, file=sys.stderr)
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(msg + '\n')
+
+
+PART = 512  # entries per part of a long list literal: a longer one exceeds the elaborator's recursion depth
+
+
+def chunks(xs, n):
+    return [xs[i:i + n] for i in range(0, len(xs), n)]
+
+
+def nat_array(name, doc, xs, nat='ℕ'):
+    """`abbrev name : Array nat` holding `xs`, from its list `{name}List`, which past `PART` entries is the parts
+    `{name}List0`, `{name}List1`, ... joined."""
+    def lit(ys):
+        return '[\n    ' + ',\n    '.join(', '.join(str(x) for x in c) for c in chunks(ys, 16)) + ']'
+    parts = chunks(xs, PART)
+    if len(parts) <= 1:
+        head = f'/-- {doc} -/\ndef {name}List : List {nat} := {lit(xs)}\n\n'
+    else:
+        head = ''.join(f'/-- Entries {i * PART} to {i * PART + len(p) - 1} of `{name}List`. -/\n'
+                       f'def {name}List{i} : List {nat} := {lit(p)}\n\n' for i, p in enumerate(parts))
+        head += f'/-- {doc} -/\ndef {name}List : List {nat} :=\n    ' + \
+            ' ++\n    '.join(f'{name}List{i}' for i in range(len(parts))) + '\n\n'
+    return head + f'/-- {doc} -/\nabbrev {name} : Array {nat} := {name}List.toArray\n'
+
+
 GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
 # A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
 # side: a pack's group there is within its group of the other families, whose imports stay the same.
@@ -189,11 +231,30 @@ def unmarked(root='.'):
     return sorted(bad)
 
 
+def orphans(root='.'):
+    """The marked Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`) that git neither tracks nor ignores. Every
+    generator's output is ignored, so such a module is no generator's, and the `LeanVM.*` glob would build it."""
+    import subprocess
+    out = subprocess.run(['git', 'ls-files', '-z', '-o', '--exclude-standard', '--', 'LeanVM', 'tests'],
+                         cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
+    return sorted(rel for rel in out
+                  if rel.endswith('.lean') and 'generated_module' in (read(os.path.join(root, rel)) or '').split('\n'))
+
+
 if __name__ == '__main__':
-    # `python3 -I scripts/genfiles.py --unmarked`, from lean_vm: fail naming each generated module not marked
-    if sys.argv[1:] != ['--unmarked']:
-        sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
-    bad = unmarked()
-    for rel in bad:
-        print('not marked generated (scripts/genfiles.py, `mark`):', rel, file=sys.stderr)
-    sys.exit(1 if bad else 0)
+    # from lean_vm: `--unmarked` fails naming each generated module not marked; `--orphans` removes each orphan,
+    # `--orphans --check` fails naming them
+    args = sys.argv[1:]
+    if args == ['--unmarked']:
+        bad = unmarked()
+        for rel in bad:
+            print('not marked generated (scripts/genfiles.py, `mark`):', rel, file=sys.stderr)
+        sys.exit(1 if bad else 0)
+    if args in (['--orphans'], ['--orphans', '--check']):
+        check = '--check' in args
+        gone = sync({}, orphans(), check)
+        fail_if_stale(gone, check)
+        for rel in gone:
+            print('removed, no generator writes it:', rel, file=sys.stderr)
+        sys.exit(0)
+    sys.exit('usage: python3 -I scripts/genfiles.py --unmarked | --orphans [--check]')

@@ -7,11 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Emit.CplK
-public import LeanVM.Guest.Emit.Cpl.Out
+public import LeanVM.Guest.Emit.Cpl.Span
 public import LeanVM.Guest.B2C.Count
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.Exec
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # Emitted instructions
@@ -40,7 +43,7 @@ open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 
 /-- The word of a symbolic immediate in context `X`. -/
 noncomputable def immVal (X : Ctx) : Imm → E
-  | .lit a b => OffsetInstruction.immediateWord a b
+  | .lit a b c => OffsetInstruction.immediateWord a b c
   | .gp e => ofK (addressOfIndex e)
   | .pc t => ofK (addressOfIndex (X.entry + t))
   | .entry f => match entryOf X f with
@@ -48,12 +51,8 @@ noncomputable def immVal (X : Ctx) : Imm → E
     | none => 0
   | .halt => ofK (addressOfIndex X.halt)
 
-theorem imm_ofBits {k : ℕ} {a : K} (h : K.ofBits k = a) : OffsetInstruction.immediateWord k 0 = ofK a := by
-  rw [OffsetInstruction.immediateWord, h, ofK_eq_ofLimbs]
-  rfl
-
 theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true) :
-    OffsetInstruction.immediateWord k0 0 = ofK (addressOfIndex e) := by
+    OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex e) := by
   unfold gpOk at h
   cases hk : Nat.beq k0 1
   · rw [hk, Bool.cond_false] at h
@@ -61,86 +60,36 @@ theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = tr
     · rename_i e' he
       have := Nat.eq_of_beq_eq_true h
       subst this
-      exact imm_ofBits (PowTree.find_ok hP he)
+      exact imm_of_ofBits (PowTree.find_ok hP he)
     · exact absurd h Bool.false_ne_true
   · rw [hk, Bool.cond_true] at h
     rw [Nat.eq_of_beq_eq_true hk, Nat.eq_of_beq_eq_true h]
-    exact imm_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
+    exact imm_of_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
 
 /-- **An accepted immediate is its symbolic form's word.** -/
-theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 : ℕ} {k : Imm} (h : immOk X k0 k1 k = true) :
-    OffsetInstruction.immediateWord k0 k1 = immVal X k := by
+theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm} (h : immOk X k0 k1 k2 k = true) :
+    OffsetInstruction.immediateWord k0 k1 k2 = immVal X k := by
   cases k with
-  | lit a b =>
+  | lit a b c =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2]; rfl
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2, Nat.eq_of_beq_eq_true h.2]; rfl
   | gp e =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
   | pc t =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
   | entry f =>
       simp only [immOk, Bool.and_eq_true] at h
-      obtain ⟨h1, h2⟩ := h
-      rw [Nat.eq_of_beq_eq_true h1]
+      obtain ⟨⟨h1, h1'⟩, h2⟩ := h
+      rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h1']
       simp only [immVal]
       split at h2
       · rename_i e he; rw [he]; exact gpOk_sound hP h2
       · exact absurd h2 Bool.false_ne_true
   | halt =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
-
-namespace CplK
-
-/-! ## Counts by opcode -/
-
-/-- One instruction's count. -/
-def C6.one : EInstr → C6
-  | .xor .. => { xor := 1 }
-  | .mul .. => { mul := 1 }
-  | .set .. => { set := 1 }
-  | .deref .. => { deref := 1 }
-  | .slot .. => { deref := 1 }
-  | .jump .. => { jump := 1 }
-  | .keccak .. => { keccak := 1 }
-  | .fail _ => {}
-
-/-- Counts by opcode. -/
-def C6.f (c : C6) : Opcode → ℕ
-  | .xor => c.xor
-  | .mulNative => c.mul
-  | .setConstant => c.set
-  | .deref => c.deref
-  | .jump => c.jump
-  | .keccak => c.keccak
-
-theorem C6.zero_f (op : Opcode) : ({} : C6).f op = 0 := by
-  cases op <;> rfl
-
-theorem C6.inc_f (i : EInstr) (c : C6) (op : Opcode) : (C6.inc i c).f op = (C6.one i).f op + c.f op := by
-  obtain ⟨a, b, d, e, f, g⟩ := c
-  cases i <;> cases op <;> simp [C6.inc, C6.one, C6.f] <;> omega
-
-theorem C6.le_max_left (a b : C6) (op : Opcode) : a.f op ≤ (C6.max a b).f op := by
-  cases op <;> exact Nat.le_max_left _ _
-
-theorem C6.le_max_right (a b : C6) (op : Opcode) : b.f op ≤ (C6.max a b).f op := by
-  cases op <;> exact Nat.le_max_right _ _
-
-theorem C6.le_sound {a : C6} {l : List ℕ} (h : C6.le a l = true) (op : Opcode) : a.f op ≤ l.getD (opIdx op) 0 := by
-  simp only [C6.le, Bool.and_eq_true, Nat.ble_eq] at h
-  obtain ⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  cases op
-  · exact h0
-  · exact h1
-  · exact h2
-  · exact h3
-  · exact h4
-  · exact h5
-
-end CplK
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
 
 /-! ## What an emitted instruction checks -/
 
@@ -158,7 +107,8 @@ def EHolds (p : ℕ) (fp : K) : EInstr → Prop
   | .deref o1 o2 o3 m => Holds L (X.entry + p) fp (.deref o1 o2 o3 m)
   | .slot x first d => Holds L (X.entry + p) fp (.deref x (X.tblBase + first) d .cell)
   | .jump .. => False
-  | .keccak m0 m1 m2 m3 t b8 cap out iO oO oc => Holds L (X.entry + p) fp (.keccak m0 m1 m2 m3 t b8 cap out iO oO oc)
+  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
+      Holds L (X.entry + p) fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)
   | .fail _ => False
 
 variable {X L}
@@ -181,13 +131,10 @@ theorem xor_perm {a b c x y z : ℕ} (h : perm3 a b c x y z = true) {fp : K} {vA
 theorem modeEq_eq {m m' : DerefMode} (h : modeEq m m' = true) : m = m' := by
   cases m <;> cases m' <;> first | rfl | exact absurd h Bool.false_ne_true
 
-theorem outEq_eq {m m' : KeccakOutputCells} (h : outEq m m' = true) : m = m' := by
-  cases m <;> cases m' <;> first | rfl | exact absurd h Bool.false_ne_true
-
 /-- **The compiled instruction an emitted one matches holds when the emitted one does.** -/
 theorem holds_of_instrOk (hP : X.pows.Ok) {ins : OffsetInstruction} {e : EInstr} (h : instrOk X ins e = true)
     {p : ℕ} {fp : K} (he : EHolds X L p fp e) : Holds L (X.entry + p) fp ins := by
-  cases ins <;> cases e <;> simp only [instrOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h <;>
+  cases ins <;> cases e <;> simp only [instrOk, Bool.and_eq_true, Bool.or_eq_true] at h <;>
     try exact absurd h Bool.false_ne_true
   · obtain ⟨vA, vB, hx, hy, hz⟩ := he
     exact xor_perm h hx hy hz
@@ -211,7 +158,7 @@ theorem holds_of_instrOk (hP : X.pows.Ok) {ins : OffsetInstruction} {e : EInstr}
   · obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
     rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h2, Nat.eq_of_beq_eq_true h3, Nat.eq_of_beq_eq_true h4,
       Nat.eq_of_beq_eq_true h5, Nat.eq_of_beq_eq_true h6, Nat.eq_of_beq_eq_true h7, Nat.eq_of_beq_eq_true h8,
-      h9, h10, outEq_eq h11]
+      Nat.eq_of_beq_eq_true h9, Nat.eq_of_beq_eq_true h10, flagsEq_eq h11]
     exact he
 
 /-- A matching pair's opcode. -/

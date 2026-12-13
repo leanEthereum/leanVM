@@ -1,10 +1,17 @@
 module
 
-public import LeanVM.Ram.Library
-public import LeanVM.Ram.Extractor.Rewrites
-public import LeanVM.Protocol.Extraction.AS.Fast.Extract
+-- What `ram_compile` reads, compiles or rewrites with, for the compiled extractors.
+public import LeanVM.Ram.Library  -- shake: keep
+public import LeanVM.Ram.Extractor.Rewrites  -- shake: keep
+public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
+public import LeanVM.Protocol.Extraction.AS.Fast.Words  -- shake: keep
+public import LeanVM.Protocol.Extraction.AS.Fast.Runner
+public import LeanVM.Protocol.Whir.Fast.Erasure  -- shake: keep
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Spec.LeanVmVerifier
+public import LeanVM.Protocol.Extraction.AS.Fast.Replay
+public import LeanVM.Ram.Lang.Encoding
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast extractor's library, for `ram_compile`
@@ -21,39 +28,57 @@ open LeanVM.Extraction.Fast LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 @[expose] public section
 
 ram_enc LeanVM.Protocol.Compile.Sponge
-ram_enc LeanVM.Protocol.Compile.VerifierProgramState
+ram_enc LeanVM.Extraction.AS.Direct.ReplayState
 ram_enc LeanVM.Protocol.Verifier.Placement
 ram_enc LeanVM.Protocol.Verifier.Form
 ram_enc LeanVM.Protocol.Verifier.BusBlock
 ram_enc LeanVM.Protocol.Verifier.Layout
 ram_enc LeanVM.Parameters.Whir.Level
 ram_enc LeanVM.Semantics.Registers
+ram_enc LeanVM.Semantics.KeccakFlagBits
+ram_enc LeanVM.Semantics.KeccakFlags
 ram_enc LeanVM.Parameters.Opcode
 ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite
-ram_enc LeanVM.Protocol.Verifier.FoldRound
 ram_enc LeanVM.Extraction.AS.Direct.Node
 ram_enc LeanVM.Extraction.AS.Direct.KConsts
+ram_enc LeanVM.Protocol.Whir.Params.Cert
 
 /-- A trace's encoding, constructor by constructor. -/
 def encTrace : WhirTrace → MachineValue
   | .final rounds folded => .constructor 0 [encodeValue rounds, encodeValue folded]
-  | .mid rounds high rest => .constructor 1 [encodeValue rounds, encodeValue high, encTrace rest]
+  | .mid rounds rest => .constructor 1 [encodeValue rounds, encTrace rest]
 
 @[instance_reducible] instance : MachineEncoding WhirTrace := ⟨encTrace⟩
 
 ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
-ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
-ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
+ram_rewrite LeanVM.Ram.Extractor.decideEqSome
+ram_rewrite LeanVM.Ram.Extractor.keccakFlagWordBits
+ram_rewrite LeanVM.Ram.Extractor.keccakFlagsWritten
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
+ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
 ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
-ram_rewrite LeanVM.Ram.Extractor.keccakOutputColumnsLit
+ram_rewrite LeanVM.Ram.Extractor.keccakVirtualColumnsLit
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
 ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
+ram_rewrite LeanVM.Ram.Extractor.keccakInLit
 ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
+
+/-- A level's shape `(κ, R, ℓ, A)` from its certificate and folds, as `mkCode` builds its code. -/
+def lvCC (μ R i : ℕ) : ℕ × ℕ × ℕ × ℕ :=
+  let c := Whir.Params.certOf μ R i
+  let ℓ := Whir.Params.foldOf μ R i
+  if c.κ + c.R ≤ 64 then if 1 ≤ c.R then (c.κ, c.R, ℓ, c.thrHi) else (0, 1, ℓ, 1) else (0, 1, ℓ, 1)
+
+theorem lvC_eq_lvCC (μ R i : ℕ) : lvC μ R i = lvCC μ R i := by
+  unfold lvC lvCC Whir.Params.codesOf Whir.Params.mkCode
+  by_cases h1 : (Whir.Params.certOf μ R i).κ + (Whir.Params.certOf μ R i).R ≤ 64 <;>
+    by_cases h2 : 1 ≤ (Whir.Params.certOf μ R i).R <;> simp [h1, h2]
+
+ram_rewrite lvC_eq_lvCC
 
 /-- A column's stack index, the default placement's `0` where none is placed. -/
 def placementIndexLite (layout : LayoutLite) (column : ℕ) : ℕ :=
@@ -68,12 +93,6 @@ theorem placement_index_eq (layout : LayoutLite) (column : ℕ) :
 
 ram_rewrite placement_index_eq
 
-/-- `K`'s embedding in `E`: the limbs `(a, 0)`. -/
-theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
-  ofK_eq_ofLimbs a
-
-ram_rewrite ofBase_eq
-
 /-- The zero vector (`Vector.zero`, not exposed). -/
 theorem vecZero {α : Type} [Zero α] {n : ℕ} :
     (Vector.zero : Vector α n) = Vector.mk (Array.replicate n 0) Array.size_replicate := by
@@ -81,6 +100,15 @@ theorem vecZero {α : Type} [Zero α] {n : ℕ} :
   exact (Vector.getElem_zero i hi).trans (by simp)
 
 ram_rewrite vecZero
+
+/-- A lane of bytes in one pass over them (`leWordGo`), not a walk to each byte. -/
+theorem littleEndianLane_eq_walk (bytes : List UInt8) (i : ℕ) :
+    KeccakHash.littleEndianLane bytes i =
+      LeanVM.Extraction.AS.Direct.leWordGo 8 (bytes.drop (8 * i)) 0 0 := by
+  rw [LeanVM.Extraction.AS.Direct.leWordGo_eq, KeccakHash.littleEndianLane]
+  simp only [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_drop]
+
+ram_rewrite littleEndianLane_eq_walk
 
 /-- The version tag's bytes, `"leanvm-v1"`. -/
 theorem versionTag_eq : versionTag = [108, 101, 97, 110, 118, 109, 45, 118, 49] := by

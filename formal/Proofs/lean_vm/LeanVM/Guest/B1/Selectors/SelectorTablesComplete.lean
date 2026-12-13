@@ -12,8 +12,11 @@ public import LeanVM.Guest.B1.Selectors.SelectorTables
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
+import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fwd.Canon
+import Mathlib.Tactic.NormNum
+import LeanVM.Guest.Memory.LowDef
 
 /-!
 # `selector_tables`, completely
@@ -115,8 +118,8 @@ theorem st_rdAt {rd : Reader} {L : TLay} (hm : MemLay rd L) {q : ℕ × List E} 
     rdAt (layRd L) (ofK (addressOfIndex q.1)) o = q.2.getD o 0 ∧
       LoadHolds rd (ofK (addressOfIndex q.1)) o (q.2.getD o 0) := by
   have hr := memLay_read hm hq ho
-  refine ⟨?_, tb_isInK_ofK _, by rw [tb_addr_ofK]; exact hr⟩
-  rw [rdAt, tb_addr_ofK, layRd_agree hm ⟨q, hq, o, ho, rfl⟩, hr]
+  refine ⟨?_, Value.ofK_isInK _, by rw [Main.addr_ofK]; exact hr⟩
+  rw [rdAt, Main.addr_ofK, layRd_agree hm ⟨q, hq, o, ho, rfl⟩, hr]
   rfl
 
 theorem stVal_param (ept ept1 ese : ℕ) (p p1 : List E) :

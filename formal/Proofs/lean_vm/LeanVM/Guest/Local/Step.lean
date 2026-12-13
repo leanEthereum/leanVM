@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Exec
+import LeanVM.Parameters.Field
 
 /-!
 # Stepping at a code offset
@@ -22,9 +23,8 @@ at `(g^(entry + w), fp)`:
   the registers it reads otherwise (`step_jump`); so a `JUMP` whose condition is known to be `0`
   falls through (`step_zero`), and one whose condition is known nonzero goes where its target
   registers say (`step_taken`), which the walk reads off the facts of the cells (`CellIs`): a
-  branch inside the function (`regs_next`), a return (`regs_ret`), a call (`regs_call`, with the
-  callee's return registers stored by the `DEREF`s before the jump, `call_extra`), or, in the
-  executor's vocabulary, any `Kind` (`step_kind`).
+  branch inside the function (`regs_next`), a return, a call (with the
+  callee's return registers stored by the `DEREF`s before the jump, `call_extra`).
 
 `OffHolds w` is what the run passing `w` establishes about the final memory: since memory is
 write-once, it holds forever after.
@@ -46,10 +46,10 @@ def InsHolds (pc : ℕ) : OffsetInstruction → Prop
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds L fp
   | .xor a b c => Guest.Holds L pc fp (.xor a b c)
   | .mul a b c => Guest.Holds L pc fp (.mul a b c)
-  | .set o k0 k1 => Guest.Holds L pc fp (.set o k0 k1)
+  | .set o k0 k1 k2 => Guest.Holds L pc fp (.set o k0 k1 k2)
   | .deref o1 o2 o3 m => Guest.Holds L pc fp (.deref o1 o2 o3 m)
-  | .keccak m0 m1 m2 m3 tail b8 cap out iO oO oC =>
-    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags)
 
 /-- What offset `w` of a function at `entry` with code `code` checks when the run passes it. -/
 def OffHolds (entry : ℕ) (code : List OffsetInstruction) (w : ℕ) : Prop :=
@@ -141,18 +141,6 @@ theorem step_taken (hf : Fetches prog entry code) {w k oc od of : ℕ}
   obtain rfl := Option.some.inj (hc'.symm.trans hc)
   exact ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, by simpa [hc0] using hs⟩
 
-/-- **A taken `JUMP` leaves by any exit kind its target registers satisfy** (`jumpKind_holds`'
-argument, the kind read off the facts of the cells instead of the executor's environment). -/
-theorem step_kind (hf : Fetches prog entry code) {w k oc od of : ℕ}
-    (hw : code[w]? = some (.jump oc od of)) {c : E} (hc : L.read (fp * addressOfIndex oc) = some c)
-    (hc0 : c ≠ 0) (x : Kind)
-    (hx : ∀ d f, L.read (fp * addressOfIndex od) = some d → L.read (fp * addressOfIndex of) = some f →
-      IsInK d → IsInK f → x.Regs L fp entry ⟨d.limb 0, f.limb 0⟩)
-    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' r, k = k' + 1 ∧ OffHolds L fp entry code w ∧ x.Regs L fp entry r ∧ SafeReached prog L k' r := by
-  obtain ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, hs⟩ := step_taken hf hw hc hc0 h
-  exact ⟨k', _, rfl, hh, hx d f hd hf' hdK hfK, hs⟩
-
 /-! ### Target registers from the cells' facts -/
 
 /-- A branch inside the function: `fp[od] = g^(entry + t)`, `fp[of] = fp`. -/
@@ -163,19 +151,6 @@ theorem regs_next {od of t : ℕ} (hd : CellIs L fp od (.gp (entry + t))) (hf : 
   obtain rfl := Option.some.inj (hd'.symm.trans hd)
   obtain rfl := Option.some.inj (hf'.symm.trans hf)
   simp [Kind.Regs, Sym.val]
-
-/-- A return: `JUMP _ 0 1` reads the frame's return registers. -/
-theorem regs_ret {d f : E} (hd' : L.read (fp * addressOfIndex 0) = some d)
-    (hf' : L.read (fp * addressOfIndex 1) = some f) : Kind.ret.Regs L fp entry ⟨d.limb 0, f.limb 0⟩ :=
-  retRegs_eq_some_iff.mpr ⟨d, f, hd', hf', rfl⟩
-
-/-- A call: `fp[od]` the callee's entry `g^e`, `fp[q]` the callee's frame. -/
-theorem regs_call {od q e r : ℕ} (hd : CellIs L fp od (.gp e)) {d f : E}
-    (hd' : L.read (fp * addressOfIndex od) = some d) (hf' : L.read (fp * addressOfIndex q) = some f)
-    (hfK : IsInK f) : (Kind.call (.gp e) q r).Regs L fp entry ⟨d.limb 0, f.limb 0⟩ := by
-  unfold CellIs at hd
-  obtain rfl := Option.some.inj (hd'.symm.trans hd)
-  exact ⟨f, addressOfIndex e, hf', hfK, rfl, by simp [Sym.val]⟩
 
 /-- **A call's return registers**: `DEREF fp[q]·g^0 ← pc` at pc `pc` and `DEREF fp[q]·g^1 ← fp`
 store `(g^(pc + 2), fp)` in the callee's frame, which returns there. -/

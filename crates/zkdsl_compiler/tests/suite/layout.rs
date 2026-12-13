@@ -1,7 +1,7 @@
-use crate::common::compile;
+use crate::common::{compile, compile_error};
 use isa::RHint;
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use zkdsl_compiler::parse;
 
 /// A `HeapBuf` allocated after a call is reserved before the callee's frame, right after the
@@ -21,7 +21,7 @@ def main():
     return
 "#;
     let program = compile(&parse(source).unwrap());
-    let x = F128::from(F64(3));
+    let x = F192::from(F64(3));
     let execution = execute(&program, &[], [x, x * x]).unwrap();
     assert_eq!(execution.mem.word(program.main_frame as usize), x * x);
 }
@@ -43,7 +43,7 @@ fn heap_buf_around_a_call_in_a_branch() {
     ] {
         let program = compile(&parse(&format!("{head}{body}\n{main}")).unwrap());
         for (a, s) in [(1, 1), (3, 2)] {
-            execute(&program, &[], [F128::from(F64(a)), F128::from(F64(s))]).unwrap();
+            execute(&program, &[], [F192::from(F64(a)), F192::from(F64(s))]).unwrap();
         }
     }
 }
@@ -72,7 +72,7 @@ fn heap_bufs_keep_their_order_before_the_callee_frame() {
             "{sizes:?} in\n{body}"
         );
         for a in [1, 3] {
-            execute(&program, &[], [F128::from(F64(a)), F128::ONE]).unwrap();
+            execute(&program, &[], [F192::from(F64(a)), F192::ONE]).unwrap();
         }
     }
 }
@@ -89,9 +89,7 @@ fn heap_buf_passing_one_that_stays_fails() {
         "def f(a):\n    if a == 1:\n        b = sq(a)\n    else:\n        early = HeapBuf(2)\n        early[1] = a\n",
         "def f(a):\n    if a == 1:\n        b = sq(a)\n        return\n    early = HeapBuf(2)\n    early[1] = a\n    c = sq(a)\n",
     ] {
-        let ast = parse(&format!("{head}{body}{late}\n{main}")).unwrap();
-        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
-        let error = error.downcast_ref::<String>().unwrap();
+        let error = compile_error(&format!("{head}{body}{late}\n{main}"));
         assert!(
             error.contains("`late`") && error.contains("ahead of `HeapBuf` `early`"),
             "{error}"
@@ -109,9 +107,7 @@ fn heap_buf_not_sized_before_the_first_call_fails() {
         "def square(x):\n    return x * x\n\ndef main():\n    public = 1\n    n = public[1]\n    if n != 1:\n        late = HeapBuf(square(n))\n        late[1] = 1\n    return\n",
         "def square(x):\n    return x * x\n\ndef main():\n    public = 1\n    n = public[1]\n    if n != 1:\n        m = square(n)\n    if n != 3:\n        late = HeapBuf(2)\n        late[1] = 1\n    return\n",
     ] {
-        let ast = parse(source).unwrap();
-        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
-        let error = error.downcast_ref::<String>().unwrap();
+        let error = compile_error(source);
         assert!(error.contains("`late`") && error.contains("computed before"), "{error}");
     }
 }

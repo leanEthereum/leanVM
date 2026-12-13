@@ -6,7 +6,7 @@
 # exporters read the guest's private pieces (`placeholder_map`, `statement_digest`, the batching,
 # the hint streams) exactly as the in-tree tests did.
 #
-# leanVM is this repository (`../../../..`), as for the workspace's other crates. The data is generated from
+# leanVM is this repository (`../../../../..`), as for the workspace's other crates. The data is generated from
 # this tree.
 [package]
 name = "leanvm-guest-export"

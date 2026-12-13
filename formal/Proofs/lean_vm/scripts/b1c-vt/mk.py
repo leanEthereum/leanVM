@@ -3,7 +3,7 @@ import os, sys
 # First run: python3 -I dump.py ../../LeanVM/Guest/Data vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
-IMP='LeanVM.Guest.B1.Tables.Vt.FormsDiff\npublic import LeanVM.Guest.B1.Tables.Vt.PullSels\npublic import LeanVM.Guest.B1.Tables.Vt.Pi'
+IMP='LeanVM.Guest.B1.Tables.Vt.FormsDiff\npublic import LeanVM.Guest.B1.Tables.Vt.Pi'
 def write(mod,doc,imp,body):
     open(os.path.join(VT_LEAN, f'{mod}.lean'),'w').write(HDR%dict(mod=mod,doc=doc,imp=imp)+body+'\n'+FTR)
 if __name__=='__main__':

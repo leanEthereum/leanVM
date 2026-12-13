@@ -37,6 +37,15 @@ sec = src[i:j]
 chunks = {}
 for m in re.finditer(r'noncomputable def (c\d+) : List Core.Stmt := \(\n(.*?)\n  \[\]\)', sec, re.S):
     chunks[m.group(1)] = m.group(2)
+# a chunk written as a list literal, its statements separated by commas (the body's last chunk)
+for m in re.finditer(r'noncomputable def (c\d+) : List Core.Stmt := \[\n(.*?)\]\n\n', sec, re.S):
+    body = m.group(2)
+    depth = 0; out = ''
+    for k, ch in enumerate(body):
+        if ch in '([': depth += 1
+        elif ch in ')]': depth -= 1
+        out += ' ::' if depth == 0 and ch == ',' and body.startswith(',\n', k) else ch
+    chunks[m.group(1)] = out
 stmts = []
 for c in sorted(chunks, key=lambda c: int(c[1:])):
     body = chunks[c]

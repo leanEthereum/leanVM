@@ -5,7 +5,7 @@ public import LeanVM.Ram.End.ExtractorSize
 import LeanVM.Ram.Price.Extractor.LinkAsmTotal
 import LeanVM.Ram.Price.Extractor.LinkPartsInst
 import LeanVM.Facts.LayoutBound
-import LeanVM.Protocol.Extraction.AS.Announced
+import all LeanVM.Protocol.Extraction.AS.Announced
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 
 /-!
@@ -21,11 +21,11 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 
 * the announced stack is at most `2^30`: `readAnnouncedSizes` admits no more
   (`announcedStackLog_le`), on any proof;
-* where the verifier accepts, it read the announced sizes off the stream's head, so the proof
+* where the verifier accepts, it read the announced sizes off the proof's first scalars, so the proof
   announces a layout `buildLayout` gives, of a stack of at least `2^16` (`built_of_accepts`), whose
   bytecode, of `2^logSize` rows, is below the stack (`logBytecode_lt_stackLog`);
 * where the extraction succeeds, its execution's memory is below the announced stack
-  (`extractFD_logMemory_lt`, through `extractF_eq`).
+  (`extractFDL_logMemory_lt`, through `extractFL_eq`).
 -/
 
 namespace LeanVM.Ram.End
@@ -38,9 +38,9 @@ open Common OracleComp
 
 /-! ## The announced stack -/
 
-/-- A stack a stream announces is at most `2^30`. -/
-theorem stackLog_le_of_announced {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ}
-    (h : announcedLayoutAndRate bc stream = some x) : x.1.stackLog ≤ 30 := by
+/-- A stack a proof announces is at most `2^30`. -/
+theorem stackLog_le_of_announced {bc : List K} {proof : Proof} {x : Verifier.Layout × ℕ}
+    (h : announcedLayoutAndRate bc proof = some x) : x.1.stackLog ≤ 30 := by
   unfold announcedLayoutAndRate at h
   rw [runPure_readSizes] at h
   unfold readSizesPure at h
@@ -54,21 +54,22 @@ theorem stackLog_le_of_announced {bc : List K} {stream : List E} {x : Verifier.L
 public theorem announcedStackLog_le (prog : LeanIsaProgram) (π : Proof) :
     CostMachine.announcedStackLog prog π ≤ 30 := by
   unfold CostMachine.announcedStackLog
-  cases h : announcedLayoutAndRate (bytecodeWords prog) π.stream with
+  cases h : announcedLayoutAndRate (bytecodeWords prog) π with
   | none => exact Nat.zero_le _
   | some x => exact stackLog_le_of_announced h
 
-/-- The stream announces the layout its first sizes give. -/
-theorem announced_eq {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ}
-    (hn : 2 + tables.length ≤ stream.length)
-    (hx : sizesOf bc (stream.take (2 + tables.length)) = some x) :
-    announcedLayoutAndRate bc stream = some x := by
-  obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1
-    (Extraction.AS.readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, stream, [], []⟩ rfl hn)
+/-- A proof announces the layout its first scalars give. -/
+theorem announced_eq {bc : List K} {proof : Proof} {xs : List E} {x : Verifier.Layout × ℕ}
+    (hs : Extraction.AS.takeScalars (2 + tables.length) proof = some xs)
+    (hx : sizesOf bc xs = some x) : announcedLayoutAndRate bc proof = some x := by
+  have h := Extraction.AS.readPure_of_ground (2 + tables.length)
+    ⟨⟨default, [], none⟩, proof, [], {}⟩ rfl
+  rw [hs] at h
+  obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1 h
   unfold announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
-  rw [hr, Option.bind_some, show r.1 = stream.take (2 + tables.length) from e, hx]
+  rw [hr, Option.bind_some, show r.1 = xs from e, hx]
   rfl
 
 section Run
@@ -76,13 +77,13 @@ section Run
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- A run of `n` reads then `f` reads the stream's first `n` scalars. -/
+/-- A run of `n` reads then `f` reads the proof's first `n` scalars. -/
 theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramState)
     (f : List E → VerifierProgram β) {b : β} {s' : VerifierProgramState},
     some (b, s') ∈ support (Compile.run π ((VerifierProgram.readScalars n).bind f) s) →
-    n ≤ s.stream.length ∧
-      ∃ s₁, some (b, s') ∈ support (Compile.run π (f (s.stream.take n)) s₁)
-  | 0, s, _, _, _, h => ⟨Nat.zero_le _, s, h⟩
+    ∃ xs, Extraction.AS.takeScalars n s.proof = some xs ∧
+      ∃ s₁, some (b, s') ∈ support (Compile.run π (f xs) s₁)
+  | 0, s, _, _, _, h => ⟨[], rfl, s, h⟩
   | n + 1, s, f, _, _, h => by
     have e : (VerifierProgram.readScalars (n + 1)).bind f = .read fun x ↦
         (VerifierProgram.readScalars n).bind fun xs ↦ f (x :: xs) := by
@@ -91,30 +92,31 @@ theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramSta
       rfl
     rw [e, Compile.run] at h
     split at h
-    · next x xs hst _ =>
+    · next x rest hst _ =>
       rw [mem_support_bind_iff] at h
       obtain ⟨_, -, h⟩ := h
-      obtain ⟨hn, s₁, h⟩ := run_readScalars_bind n _ _ h
-      rw [hst]
-      exact ⟨by simp only [List.length_cons] at hn ⊢; omega, s₁, h⟩
+      obtain ⟨xs, hxs, s₁, h⟩ := run_readScalars_bind n _ _ h
+      refine ⟨x :: xs, ?_, s₁, h⟩
+      rw [Extraction.AS.takeScalars, hst, Option.bind_some]
+      exact congrArg (Option.map (x :: ·)) hxs
     · rw [mem_support_pure_iff] at h
       cases h
 
-/-- A run past `readAnnouncedSizes` read sizes `sizesOf` admits off the stream's head. -/
+/-- A run past `readAnnouncedSizes` read sizes `sizesOf` admits off the proof's first scalars. -/
 theorem sizes_of_run {bc : List K} {β : Type} {k : Verifier.Layout × ℕ → VerifierProgram β}
     {s : VerifierProgramState} {b : β} {s' : VerifierProgramState}
     (h : some (b, s') ∈ support (Compile.run π ((readAnnouncedSizes bc).bind k) s)) :
-    2 + tables.length ≤ s.stream.length ∧
-      ∃ x, sizesOf bc (s.stream.take (2 + tables.length)) = some x := by
+    ∃ xs x, Extraction.AS.takeScalars (2 + tables.length) s.proof = some xs ∧
+      sizesOf bc xs = some x := by
   rw [readAnnouncedSizes_eq, VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at h
-  obtain ⟨hn, s₁, h⟩ := run_readScalars_bind π _ _ _ h
-  refine ⟨hn, ?_⟩
-  cases hx : sizesOf bc (s.stream.take (2 + tables.length)) with
-  | some x => exact ⟨x, rfl⟩
+  obtain ⟨xs, hxs, s₁, h⟩ := run_readScalars_bind π _ _ _ h
+  refine ⟨xs, ?_⟩
+  cases hx : sizesOf bc xs with
+  | some x => exact ⟨x, hxs, rfl⟩
   | none =>
     simp only [hx] at h
-    rw [show (liftOption (none : Option (Verifier.Layout × ℕ))).bind k = .fail from rfl,
-      Compile.run, mem_support_pure_iff] at h
+    rw [show (Verifier.liftOption (none : Option (Verifier.Layout × ℕ))).bind k =
+        VerifierProgram.fail from rfl, Compile.run, mem_support_pure_iff] at h
     cases h
 
 end Run
@@ -130,19 +132,21 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
       CostMachine.announcedStackLog prog π = L.stackLog ∧ Whir.minLogStack ≤ L.stackLog := by
-  unfold Accepts leanVmVerifier verifyWith runProof at h
+  unfold Accepts leanVmVerifier verifyWith at h
+  simp only [runProof_eq_runProofBool] at h
+  unfold runProofBool at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
   rw [mem_support_bind_iff] at h
   obtain ⟨r, hr, h⟩ := h
   split at h
-  · unfold leanVmVerifierProgram verifyExecution at hr
+  · unfold verifyExecution at hr
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hr
-    obtain ⟨hn, x, hx⟩ := sizes_of_run queryPermutation hr
+    obtain ⟨xs, x, hxs, hx⟩ := sizes_of_run queryPermutation hr
     refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_,
       (sizesOf_spec hx).stack_ge⟩
     unfold CostMachine.announcedStackLog
-    rw [announced_eq hn hx]
+    rw [announced_eq hxs hx]
     rfl
   · rw [mem_support_pure_iff] at h
     cases h
@@ -151,7 +155,7 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
 theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ} {L : LayoutLite}
     (h : buildLayoutLite (bytecodeWords prog) lm rows = some L) :
     L.logBytecode = prog.logSize := by
-  unfold buildLayoutLite at h
+  unfold buildLayoutLite layoutOfLength at h
   rw [EndToEnd.Front.log2Strict_length_bytecodeWords] at h
   dsimp only at h
   split_ifs at h
@@ -162,9 +166,9 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π := by
-  change extractL prog input (permutationQueries T) π = some t at ht
-  rw [← Direct.extractF_eq] at ht
-  exact (Ram.Price.Ext.extractFD_logMemory_lt ht).1
+  change extractML prog input (permutationQueriesVcv T) π = some t at ht
+  rw [← Direct.extractFL_eq] at ht
+  exact (Ram.Price.Ext.extractFDL_logMemory_lt ht).1
 
 /-- **The stack's facts.** -/
 public theorem stackFacts : StackFacts where
@@ -186,31 +190,34 @@ public theorem stackFacts : StackFacts where
 theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     RunsBodyS extractorProgram 0 Dict.empty
-      [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
+      [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray]
       (encodeValue (extractorOutput (transcriptExtractor prog input T π)))
       (extractorFlatD Dict.empty
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).1
-      (extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray) := by
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).1
+      (extractorPrice
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray) := by
   have e : (extractorFlatD Dict.empty
-      (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
+      (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).2 =
         extractorOutput (transcriptExtractor prog input T π) := by
     rw [extractorFlatD_encode]
-    cases transcriptExtractor prog input T π <;> rfl
+    change _ = extractorOutput (extractML prog input (permutationQueriesVcv T) π)
+    cases extractML prog input (permutationQueriesVcv T) π <;> rfl
   rw [← e]
   exact extractorProgram_runs _
 
 /-- **The compiled extractor's price**, where the verifier accepts with at most `2^128`
 queries: within `extractorPriceBound`, the parts' bounds (`linkParts`) assembled. -/
 theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
-    (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128) :
-    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueries T).length := by
+    (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueriesVcv T).length ≤ 2 ^ 128) :
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
+      extractorPriceBound (CostMachine.announcedStackLog prog π)
+        (permutationQueriesVcv T).length := by
   have h := Ram.Price.Ext.extractorFlatD_price_le Ram.Price.Ext.linkParts prog input T π hacc hN
     (stackFacts.logSize_le prog input π hacc)
   have hm : mainPrice ≤ 2 ^ 12 := by decide
   unfold extractorPrice extractorPriceBound
   generalize CostMachine.announcedStackLog prog π = μ at *
-  generalize (permutationQueries T).length = n at *
+  generalize (permutationQueriesVcv T).length = n at *
   have : (1740000 + 2500) * μ * 2 ^ μ = 1742500 * (μ * 2 ^ μ) := by ring
   omega
 
@@ -224,7 +231,7 @@ noncomputable def extractorFacts : ExtractorFacts extractorProgram where
     rw [extractorProgram_layout]
     decide
   price prog input T π :=
-    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray
   spec prog input T π := ⟨_, extractorProgram_spec prog input T π⟩
   price_le := extractor_price_le
 
@@ -240,7 +247,7 @@ statement's machine. -/
 
 /-- **Knowledge soundness of the extractor's program.** -/
 public theorem knowledgeExtractorProgram_sound :
-    KnowledgeSoundness (extractorComputedBy knowledgeExtractorProgram) :=
+    KnowledgeSoundnessVcv (extractorComputedByVcv knowledgeExtractorProgram) :=
   Ram.End.knowledgeSoundness_of_facts Ram.End.extractorFacts Ram.End.stackFacts
 
 end LeanVM.CostMachine

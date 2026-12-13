@@ -4,20 +4,19 @@ public import Spec.HashSignatures
 public import Security.SufCma
 
 /-!
-# Hash-based signatures: the random seed
+# Hash-based signatures: the uniform bytes of a secret key
 
-The master seed both schemes' key generation starts from, sampled uniformly (`sampleMasterSeed`),
-the seed of the SUF-CMA games of `LeanXmss.lean` and `LeanSphincs.lean`.
+The coins that leanXMSS's and leanSPHINCS's secret keys are drawn with (`uniformBytes`), in the
+random-permutation model's computations (`Rpm.Coins`). The rest of what the schemes share is
+`Spec/HashSignatures.lean`'s.
 -/
 
 @[expose] public section
 
 namespace HashSig
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
+/-- **`n` uniform bytes**: one coin over the `256` values of each byte, in index order. -/
+def uniformBytes (n : Nat) : Rpm.Coins (Vector UInt8 n) :=
+  Vector.ofFnM fun _ ↦ (UInt8.ofNat ∘ Fin.val) <$> Rpm.coin 255
 
 end HashSig
-
-end

@@ -1,23 +1,32 @@
 module
 
-public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
 public import Security.LeanDa
-public import Mathlib.LinearAlgebra.Lagrange
+public import Common.FieldLaws
 public import LeanDa.WithHash
 
--- LeanDa/Field.lean
+/-!
+# Scheme
+
+In parts:
+
+* The fields `K = GF(2^64)` and `E = GF(2^192)`
+* LeanDA
+-/
+
 section
 
 /-!
-# The fields `K = GF(2^64)` and `E = GF(2^128)`
+## The fields `K = GF(2^64)` and `E = GF(2^192)`
 
-CompPoly's carriers, as `formal/Spec/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
-whose bit `i` is the coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
-(`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^2 + x·y + 1)` (`F128`, limbs
-`c0 + c1·y`), its modulus proved irreducible in `Spec/Field.lean`.
+The statement's fields (`formal/Spec/Field.lean`): `K`, a 64-bit word whose bit `i` is the
+coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
+(`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^3 + y + 1)` (`F192`, limbs
+`c0 + c1·y + c2·y^2`). `Common.FieldLaws` makes them Mathlib fields, `K` through CompPoly's `BF64`
+and `E` on its limbs, the modulus of `E` irreducible over `K` (`BF64.ext3Poly_irreducible`,
+`Common.FieldModulus`).
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
 (`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the
@@ -36,27 +45,48 @@ instance : Fact (Nat.Prime (ringChar (ZMod 2))) := ⟨by rw [ZMod.ringChar_zmod_
 
 instance : Fact (Fintype.card (ZMod 2) = 2) := ⟨ZMod.card 2⟩
 
+/-- `K` is a `GF(2)`-algebra, being of characteristic two. -/
+instance : Algebra (ZMod 2) K := ZMod.algebra K 2
+
+/-- The embedding `K ↪ E` as the `y^0` limb, a ring map (`ofK`). -/
+abbrev ι : K →+* E := algebraMap K E
+
+/-- A symbol as its two limbs. -/
+def Symbol.equivProd : Symbol ≃ K × K where
+  toFun a := (a.lo, a.hi)
+  invFun p := ⟨p.1, p.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+instance : Finite Symbol := Finite.of_equiv (K × K) Symbol.equivProd.symm
+
+/-- A proof-only enumeration of the symbols. -/
+noncomputable instance : Fintype Symbol := Fintype.ofFinite Symbol
+
+/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex D. -/
+def basis (c : Fin 16) : K := K.ofBits (2 ^ (c : ℕ))
+
 end
 
 end LeanDa
 
 end
 
--- LeanDa/Scheme.lean
 section
 
 /-!
-# LeanDA
+## LeanDA
 
 The erasure code commitment of `crates/lean_da`,
 specified in `doc/leanvm/body/10-ethereum.tex`
 §sec:leanda, for a matrix of `r` rows.
 
-* **The code** (`encode.rs`). A row's payload is `2^13` symbols of `E`, the evaluations on the
-  domain points `0 … 2^13 - 1` (in `K`) of the polynomial of `E[X]` of degree below `2^13` they
-  determine. Its codeword is that polynomial's evaluations on all `2^14` points (`encodeRow`): the
-  inverse additive NTT interpolates, the forward one evaluates, each on both limbs, so the payload
-  is the codeword's first half. The transforms compute these maps (Annex D, Proposition
+* **The code** (`encode.rs`). A symbol is a 128-bit word, two limbs of `K` (`Symbol`), the memory
+  word `lo + hi·y` (`Symbol.toE`). A row's payload is `2^13` symbols, the evaluations on the
+  domain points `0 … 2^13 - 1` (in `K`) of the polynomial of degree below `2^13` they determine,
+  limb by limb. Its codeword is that polynomial's evaluations on all `2^14` points (`encodeRow`):
+  the inverse additive NTT interpolates, the forward one evaluates, each on both limbs, so the
+  payload is the codeword's first half. The transforms compute these maps (Annex D, Proposition
   prop:ntt); they are not transcribed here.
 * **Cells** (`lib.rs`). A codeword is `128` cells of `128` symbols, cell `j` its symbols
   `128 j … 128 j + 127`. A matrix of `r` codewords has `128 r` cells, cell `j` of row `i` at
@@ -75,8 +105,8 @@ specified in `doc/leanvm/body/10-ethereum.tex`
 * **Membership** (`verifier/src/da.rs`, the guest program's `da_vector`). One challenge `z ∈ E` gives
   the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex D, eq. dual-product,
   at the challenges `z^(2^j)`), with `Ŵ_j` the normalized subspace polynomial of the span of
-  `e_0 … e_(j-1)`. A matrix passes when every row is orthogonal to `L` (the guest program's
-  `da_verify`). The challenge is drawn
+  `e_0 … e_(j-1)`. A matrix passes when every row, its symbols as words of `E`, is orthogonal to
+  `L` (the guest program's `da_verify`). The challenge is drawn
   from the root by leanVM's transcript (`membership_challenge`, `verifier/src/da.rs`), its
   sponge over Keccak-f[1600] seeded with the label's hash and the root, squeezed once; the
   security game models it as one random oracle on the root.
@@ -84,9 +114,9 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
   transcribed computably on lists, for `lean_vm` to state the aggregation node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
-  (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge (`Sponge`,
-  `LeanDa.WithHash`); the table of the subspace polynomials at the basis (`subspaceRow`, the
-  NTT's `twiddle`), which `LeanDa.Subspace` proves is `W_i`.
+  (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge
+  (`membershipChallengeMWithHash`, `LeanDa.WithHash`); the table of the subspace polynomials at
+  the basis (`subspaceRow`, the NTT's `twiddle`), which `LeanDa.Subspace` proves is `W_i`.
 
 The row count `r` is a parameter. The crate takes `1 ≤ r ≤ maxRows` (`BlobMatrix::build` rejects any other
 count with a `BlobCountError`, `commit.rs`, `lib.rs`);

@@ -1,8 +1,6 @@
 """The hint bridge's per-function checks: the jump cells' (`jumpcells.py`), the computed hints' (`pair.py`), the witness
-hints' (`wit.py`) and the allocation hints' (`alloc.py`), each with its link modules and assembly. A hash pack's checks
-of the four are one module with those of the other packs of its group (`LeanVM/Guest/Bridge/Chk/<group>.lean`,
-`genfiles.pack_group`), and so are a link module's
-(`Chk/Link*.lean`), so that each pays its imports once; a long function's and a named pack's stay apart. Run after
+hints' (`wit.py`) and the allocation hints' (`alloc.py`), each with its link modules and assembly. A link module's
+checks of the four are one module (`LeanVM/Guest/Bridge/Chk/Link*.lean`), so that it pays its imports once. Run after
 `progal.py`; `--check` writes nothing and fails when a file is stale.
 
     python3 -I scripts/bridge-cert/checks.py [--check]
@@ -16,29 +14,23 @@ import jumpcells, pair, wit, alloc
 
 BR = os.path.join(data.ROOT, 'Bridge')
 OUT = os.path.join(BR, 'Chk')
-# each check's module of a hash pack `P<n>`, or of a link module `Link<n>`, by its name
-KINDS = ((jumpcells, 'JumpCells', 'P_'), (pair, 'PairChk', ''), (wit, 'WitChk', ''), (alloc, 'AllocChk', ''))
+# each check's directory, the allocation checks' first: their link theorems are the others' (`bok`)
+KINDS = ((alloc, 'AllocChk'), (jumpcells, 'JumpCells'), (pair, 'PairChk'), (wit, 'WitChk'))
 
 
 def run(check):
     files, existing = {}, set(glob.glob(os.path.join(OUT, '*.lean')))
-    for m, _, _ in KINDS:
+    for m, _ in KINDS:
         fs, ex = m.gen()
         files.update(fs)
         existing |= ex
     groups = {}
-    for _, d, pre in KINDS:
+    for _, d in KINDS:
         for p in sorted(files):
             name = os.path.basename(p)[:-len('.lean')]
-            if os.path.dirname(p) != os.path.join(BR, d):
+            if os.path.dirname(p) != os.path.join(BR, d) or not re.fullmatch(r'Link\d+', name):
                 continue
-            if name.startswith(pre) and re.fullmatch(r'P\d+', name[len(pre):]):
-                name = genfiles.pack_group(name[len(pre):])
-                mod, what = f'LeanVM.Guest.Bridge.Chk.«{name}»', f"The bridge's checks of the functions of group `{name}`'s packs."
-            elif re.fullmatch(r'Link\d+', name):
-                mod, what = f'LeanVM.Guest.Bridge.Chk.{name}', f"The bridge's checks of the functions of `Checked.{name}`."
-            else:
-                continue
+            mod, what = f'LeanVM.Guest.Bridge.Chk.{name}', f"The bridge's checks of the functions of `Checked.{name}`."
             groups.setdefault(os.path.join(OUT, name + '.lean'), (mod, what, []))[2].append(p)
     files = data.sequential(genfiles.merge(files, groups, genfiles.header('bridge-cert/checks.py')))
     stale = genfiles.sync(files, existing, check)

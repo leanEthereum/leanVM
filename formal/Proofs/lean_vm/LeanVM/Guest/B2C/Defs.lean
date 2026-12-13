@@ -8,15 +8,16 @@
 
 module
 
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
 public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.Memory.Alloc
+public import Mathlib.Data.Nat.Find
+public import Mathlib.Algebra.Group.Pi.Basic
 
 /-!
 # The honest memory's frames
@@ -46,6 +47,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 /-- The compiled index of a core function: its own, if it is one. -/
 def idxOf (f : FnId) : Option ℕ := if 1 ≤ f ∧ f < nFns then some f else none
+
+theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by rw [coreProgram_length]; rfl
+
+theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 ≤ f ∧ f < nFns := by
+  unfold idxOf at h
+  split at h
+  · exact ⟨(Option.some.inj h).symm, ‹_›⟩
+  · cases h
+
+theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
+  unfold idxOf at h
+  split at h
+  · cases h
+  · omega
+
+theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
+  simp only [idxOf, h1, h2, and_self, ↓reduceIte]
 
 /-- The completeness data of compiled function `j`. -/
 noncomputable def plumbOf (j : ℕ) : Plumb := listElementOrDefault Data.plumbs j {}
@@ -87,7 +105,7 @@ noncomputable def fs (f : FnId) : ℕ :=
 
 /-- A fixed cell's word in the frame at `fp`. -/
 def PC.word (fp : ℕ) : PC → E
-  | .k k0 k1 => OffsetInstruction.immediateWord k0 k1
+  | .k k0 k1 k2 => OffsetInstruction.immediateWord k0 k1 k2
   | .fpg e => ofK (addressOfIndex (fp + e))
 
 /-- The cells of values. -/
@@ -188,15 +206,6 @@ noncomputable def H (I : Inst) (i : ℕ) : E × E :=
 
 /-! ## Instruction counts -/
 
-/-- An opcode's position in `Opcode`'s order. -/
-def opIdx : Opcode → ℕ
-  | .xor => 0
-  | .mulNative => 1
-  | .setConstant => 2
-  | .deref => 3
-  | .jump => 4
-  | .keccak => 5
-
 /-- The most instructions of opcode `op` one path through function `f`'s code runs (the
 certificate's, which the completeness check confirms). -/
 noncomputable def pathMax (f : FnId) (op : Opcode) : ℕ :=
@@ -263,8 +272,14 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
 
-/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
-noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
+/-- A function the core program finds has an index. -/
+theorem idxOf_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : ∃ j, idxOf f = some j := by
+  have h' : List.find? (fun g ↦ g.id == f) coreProgram = some fn := h
+  have hid : fn.id = f := by simpa using List.find?_some h'
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some h')
+  rw [coreProgram_getElem_id hi] at hid
+  have := coreProgram_length_succ
+  exact ⟨f, idxOf_of_lt (by omega) (by omega)⟩
 
 end
 end LeanVM.Guest.B2C

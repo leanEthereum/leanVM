@@ -5,42 +5,52 @@ public import LeanVM.Protocol.Whir.NovelBasis
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Claims
+public import Spec.Verifier.Whir
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
-public import Mathlib.Tactic
+import Mathlib.Tactic
 import LeanVM.ToMathlib.List
 
--- LeanVM/Protocol/Whir/Sound/Code.lean
-section
-
 /-!
-# The code of a level
+# The code of a level and the verifier's weights
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
-`sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
-encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
-folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). All its rounds, and
-the list it starts on, are analysed at the level's final degree `d = 2^κ − 1 + ℓ`, at the
-thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of the last round (the Rust's
-`agreement`, `crates/verifier/tests/whir_table/search.rs`).
+In order:
 
-* `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `thr j`.
-* Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
-  lane bits by `rowsOf m O`: lane `⟨u⟩`, bit `0` of `u` lowest, which a fold binds first.
+* the code of a level: its lanes, domain, degree and threshold;
+* the verifier's weights at the terminal point and what the round-by-round analysis needs of each
+  (`sum_inducedWeight_mul`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Whir Finset
-
 @[expose] public section
 
+/-!
+## The code of a level
+
+Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
+`sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
+encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
+folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
+it starts on, are analysed at the degree `d = 2^κ − 1` and the one threshold `A`: a plain fold
+keeps a tuple's agreement set exactly outside few challenges (`exists_pair_of_lineExact`), so no
+round loses a column.
+
+* `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `listMax`.
+* Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
+  lane bits by `rowsOf m O`: lane `⟨u⟩`, bit `0` of `u` lowest, which a fold binds first.
+-/
+
+section
+
+open LeanVM.Parameters LeanVM.Protocol.Whir Finset
+
 /-- **The code of a level**: message variables `κ` after its folds, log inverse rate `R`, folds
-`ℓ`, threshold `A` of its last round. -/
+`ℓ`, threshold `A` of its rounds. -/
 structure LevelCode where
   /-- The message variables after the level's folds. -/
   κ : ℕ
@@ -48,7 +58,7 @@ structure LevelCode where
   R : ℕ
   /-- The level's folds. -/
   ℓ : ℕ
-  /-- The agreement threshold of the level's last round. -/
+  /-- The agreement threshold of the level's rounds. -/
   A : ℕ
   /-- The domain fits in `K`. -/
   h64 : κ + R ≤ 64
@@ -65,21 +75,18 @@ abbrev n : ℕ := 2 ^ (P.κ + P.R)
 /-- The domain `D_{κ,R}`. -/
 abbrev dom : Fin P.n ↪ E := domain P.κ P.R P.h64
 
-/-- The degree bound of every round of the level, `2^κ − 1 + ℓ`. -/
-abbrev deg : ℕ := 2 ^ P.κ - 1 + P.ℓ
+/-- The degree bound of every round of the level, `2^κ − 1`. -/
+abbrev deg : ℕ := 2 ^ P.κ - 1
 
-/-- The threshold of round `j`, `A − (ℓ − j)`. -/
-abbrev thr (j : ℕ) : ℕ := P.A - (P.ℓ - j)
-
-/-- The list bound the level starts on, `jl(n, A_0, d)`. -/
-abbrev listMax : ℕ := jl P.n (P.thr 0) P.deg
+/-- The list bound of the level's rounds, `jl(n, A, d)`. -/
+abbrev listMax : ℕ := jl P.n P.A P.deg
 
 /-- The message variables are fewer than `64`. -/
 theorem κ_lt : P.κ < 64 := by have := P.h64; have := P.hR; omega
 
 end LevelCode
 
-/-! ## Lane oracles -/
+/-! ### Lane oracles -/
 
 /-- An integer-indexed lane oracle on `m` lane bits: lane `⟨u⟩` (bit `0` low). -/
 def rowsOf (m : ℕ) {ι : Type*} (O : ℕ → ι → E) : (Fin m → Bool) → ι → E :=
@@ -93,28 +100,22 @@ theorem bitsToNat_cons {m : ℕ} (b : Bool) (u : Fin m → Bool) :
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/Weights.lean
-section
 
 /-!
-# The verifier's weights
+## The verifier's weights
 
 The deployed verifier (`LeanVM.Protocol.Verifier`, transcribing `verify_whir` at leanVM
 `40f877dc`, `crates/verifier/src/whir.rs`) evaluates
 three kinds of weights at the terminal point and computes one kind of value from opened rows.
-This module proves what the round-by-round analysis needs of each:
+What the round-by-round analysis needs of each:
 
 * **products of affine factors** are multiaffine (`isMultiaffine_prod`);
 * `eqEval z` (the out-of-domain claim's weight) is multiaffine (`isMultiaffine_eqEval`), and its
   inner product with a message is the message's multilinear extension at `z`
   (`sum_eqEval_vec`, `Sound/Novel.lean`);
 * the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex D
-  `lem:colweight` (`inducedWeight_eq_sum`, through `LeanVM.Protocol.Whir.inducedWeight_eq`; the
-  verifier's own `subspaceRoots` is the Annex's roots, `subspaceRoots_eq`), hence
+  `lem:colweight` (`inducedWeight_eq_sum`; the verifier's `subspaceRoots` is the Annex's roots,
+  `verifier_subspaceRoots_eq`), hence
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
 * the opening weight read at the rotated point, `w(p[ℓ₀:] ++ p[:ℓ₀])`, is multiaffine when `w` is
@@ -127,14 +128,12 @@ cube, `sum_joinMsg` relating the two inner products: the level interface, where 
 oracle's lanes are the first variables of the current level's message.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Products of affine factors -/
+/-! ### Products of affine factors -/
 
 /-- A function of one variable is affine. -/
 def IsAffine1 (f : E → E) : Prop := ∀ X, f X = (1 - X) * f 0 + X * f 1
@@ -166,7 +165,7 @@ theorem isMultiaffine_prod (n : ℕ) (f : ℕ → E → E) (hf : ∀ i, IsAffine
   rw [hf k X]
   ring
 
-/-! ## The out-of-domain weight -/
+/-! ### The out-of-domain weight -/
 
 /-- `eq_eval(z, x)` is the product of its coordinate factors. -/
 theorem eqEval_eq_prod (z x : List E) (h : x.length = z.length) :
@@ -210,7 +209,7 @@ def tableOf {n : ℕ} (G : (Fin n → Bool) → E) : CMlPolynomialEval E n :=
 /-- A point as a vector. -/
 def vecOf (z : List E) : Vector E z.length := ⟨z.toArray, by simp⟩
 
-/-! ## The rotated opening weight -/
+/-! ### The rotated opening weight -/
 
 /-- `p[j:] ++ p[:j]`, the verifier's rotation of the terminal point. -/
 def rotL (j : ℕ) (l : List E) : List E := l.drop j ++ l.take j
@@ -236,7 +235,7 @@ theorem isMultiaffine_rotL {n j : ℕ} {w : List E → E} (hw : IsMultiaffine n 
   simp only [rotL_set j l (hl ▸ hj) (hl ▸ hk)]
   exact hw _ (by rw [length_rotL, hl]) _ (by split_ifs <;> omega) X
 
-/-! ## The induced weight -/
+/-! ### The induced weight -/
 
 /-- The per-query factor of the induced weight at coordinate `i`: `(1 + r) + r·Ŵ_i(x_q)`. -/
 def colFactor (q i : ℕ) (r : E) : E := (1 + r) + r * ofK (normVanishingAt i (K.ofBits q))
@@ -344,6 +343,7 @@ theorem sum_inducedWeight_mul {n : ℕ} (R : ℕ) (hn : n ≤ 64) (qs : List ℕ
   simp only [encAt, hlt, ↓reduceDIte, enc_eq_sum_colWeight R hn G ⟨wq.2, hlt⟩]
 
 end
-end LeanVM.Protocol.Whir.Sound
 
 end
+
+end LeanVM.Protocol.Whir.Sound

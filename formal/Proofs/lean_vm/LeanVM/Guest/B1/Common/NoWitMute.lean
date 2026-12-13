@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Memory.NoWitness
 public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.Memory.CalleeIdx
 
 namespace LeanVM.Guest.Memory
 

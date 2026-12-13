@@ -10,6 +10,7 @@ module
 
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
+public import Lean.Expr
 
 /-!
 # Values computed once by the kernel
@@ -31,10 +32,10 @@ trusted: a wrong `v` fails the kernel's check of `x_eq`.
 /-!
 # Kernel-checked certificates: how they are built, and what they cost
 
-The guest's proofs rest on per-function facts that the kernel checks by evaluation. This is the
-maintainer's guide to how such a check is built (any family: the verified emitter's checks, heap,
-pairing, frame walk, bridge, counts, memory), what makes the kernel fast or slow on it, and how to
-measure a change. The families' own module docs say what each checks; `Guest/Emit/Emit.lean`
+The guest's proofs rest on per-function facts that the kernel checks by evaluation. This section is
+the maintainer's guide to how such a check is built (any family: the verified emitter's checks,
+heap, pairing, frame walk, bridge, counts, memory), what makes the kernel fast or slow on it, and
+how to measure a change. The families' own module docs say what each checks; `Guest/Emit/Emit.lean`
 describes the emitter and `Guest/CoreMode/Assemble.lean` says how the core route assembles the rest.
 
 ## The pattern
@@ -44,8 +45,8 @@ Every family has the same five parts.
 1. **A checker**: a `Bool` function of plain data (`HLoc.okBody`, `Emit.emitOkK2C`,
    `Emit.emitOkK2CLS`, `CoreMode.pairOk`, `CoreMode.frameOk`, `Bridge.allocChk`, …), in a data-free
    module that no program's data reaches (`GenericFirewall.lean`, `ViewFirewall.lean`,
-   `B2C/CertFirewall.lean` fail the build otherwise). It is written for the kernel, not for `#eval`
-   (below).
+   `B2C/CertFirewall.lean` fail the build otherwise). It is written for the kernel, not for the
+   interpreter (below).
 2. **Its soundness, proved once**: `check data = true → P data` for any data (`okBody_spec`,
    `cplOk_of_emitOkK2C`, `shareOk_of_emitOkK2CLS`, `heapOkC_spec`, `aligned_of_pairOk`,
    `CheckSound`'s `atomOk_sound`). Nothing about a particular function is proved by hand.
@@ -142,6 +143,11 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   position, a counter) at bit 0: the heap items keep their cell in the low bits (`HeapLoc.lean`'s
   item layout). Do not case a number of more than 63 bits (`natSeq` on a record): bind it with `let`
   to the term that names it and read its fields in place.
+* **Bound a lemma by `2 ^ κ` for a variable `κ`.** A lemma whose binder `k < 2 ^ e` was elaborated
+  with Mathlib's `Monoid.npow`, applied where the goal has core's `instPowNat`, makes the kernel
+  unify the two through `Nat.pow` literal reduction, which reduces `e` to normal form: if `e` is
+  computed from data (an image's size), that builds the data. Bound the lemma by a variable (`k < 2
+  ^ κ`) and let the caller rewrite.
 * **Read a big number in place, or chunk it.** A shift or remainder of a big number copies it, and
   the kernel keeps every intermediate number of a declaration in its caches, so reading a long
   vector lane by lane is quadratic in time and memory. Keep leaves of a few kilobits (`HLoc.chunk`),
@@ -149,11 +155,16 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 
 ### Walks and state
 
-* **A fold must not carry an unevaluated accumulator.** `List.rec … (fun x _ ih a => ih (f a x))`
-  passes `f a x` unevaluated: after `n` elements the accumulator is a term nested `n` deep, whose
-  evaluation recurses `n` deep, and the kernel fails with `deep recursion detected` past a few
-  thousand elements under the default `maxRecDepth`. Likewise a `Bool` fold whose recursive result
-  comes first (`ih && test x`). Keep the recursive call in tail position (`test x && ih`, `cond
+* **An unevaluated accumulator is evaluated where it is read, as deep as it is nested.** `List.rec …
+  (fun x _ ih a => ih (f a x))` passes `f a x` unevaluated: after `n` elements the accumulator is a
+  term nested `n` deep. Compared once with a literal at the walk's end, the kernel evaluates it
+  once, recursing `n` deep (compared with another term, it unfolds both): the completeness
+  companion's `ok`, `cnt` and `nm` stay unevaluated over a function's or a window's walk and are
+  compared with the generator's literals (`Emit/WinC.lean`). The depth is bounded by `maxRecDepth`:
+  at its default the kernel fails with `deep recursion detected` past about two thousand nested
+  `Nat.add`s or `&&`s; the emitter's modules (`packs.py`, `win.py`) set it to `100000`, which a fold
+  over a hundred thousand elements passes. Likewise a `Bool` fold whose recursive result comes first
+  (`ih && test x`). Past the bound, keep the recursive call in tail position (`test x && ih`, `cond
   (test x) ih false`, as `HLoc.items`), force the accumulator at each step (`seqN (f a x) ih`), or
   cut the walk into slices of at most `2048` elements, each its own theorem (`Compiled.chunkSize`,
   the generators' windows).
@@ -208,12 +219,12 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   is a chain of closed cases applied to the fields after it (`HLoc.defSel`): a chain of cases
   applied in place substitutes every field into every case at each use. A set of kinds tested at
   every item is one bit of a constant (`Nat.land (Nat.shiftRight m k) 1`, `HLoc.guardOkK`).
-* **Recursors in hot loops.** Write a checker's per-element functions with the recursor (`allR`,
-  `anyR`, `mapR`, `foldlR`, `B2C/KernelList.lean`; `bindO` for `Option`), and state their structural
-  form by an equation lemma for the proofs. A search tree is read by its recursor too: a structural
-  `find` with `if` on `Nat.beq` or `Nat.blt` goes through `brecOn`, the matcher and the `Decidable`
-  instances at every node, where `NTree.rec` with `Bool.rec` on the raw tests does not
-  (`NTree.find`).
+* **Recursors in hot loops.** Write a checker's per-element functions with the recursor (`allK`,
+  `anyK`, `foldlK`, `ListK.lean`; `mapR`, `B2C/KernelList.lean`; `bindO` for `Option`), and state
+  their structural form by an equation lemma for the proofs. A search tree is read by its recursor
+  too: a structural `find` with `if` on `Nat.beq` or `Nat.blt` goes through `brecOn`, the matcher
+  and the `Decidable` instances at every node, where `NTree.rec` with `Bool.rec` on the raw tests
+  does not (`NTree.find`).
 
 ### Lookups and lists
 
@@ -242,8 +253,18 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   kernel's forms equal the checks). Building the index costs a pass over the body per declaration:
   where several checks read one body, write it as a literal (`atom_idx%`) stated equal to `atomIdx`
   once by `kernel_rfl`.
+* **Write a context several checks read out once.** A context each check builds from the certificate
+  (an alignment context's tries of cells) costs its construction per check. The generator writes it
+  as one literal (`Fn.«k».alignLit`, `data%`), stated equal to the built one once (`alignLit_eq`,
+  `kernel_rfl`), and each check reads the literal (`Bridge/Align/`, `Bridge.fnChkJcL`); with a
+  single reader the equation costs what the literal saves.
 * **Join pieces with `List.flatten`.** `c0 ++ c1 ++ …` nests to the left, so reaching an entry of
   `ck` walks every earlier chunk's `++`; `List.flatten [c0, c1, …]` reaches it past whole chunks.
+* **Walk a join by the recursor.** `List.flatten` and `++` reduce through their structural
+  encodings, several times the steps of the same join by `List.rec` (`Core.flatR`, `Core.appR`), and
+  a walk of a list by structural recursion (`Exec.listSeq`) costs several times one by `List.rec`: a
+  list a check walks whole, such as a certificate's cells (`Check.Cert.locs`) or a function's code
+  (`CompiledFunction.code`), is cheaper joined by `flatR`.
 
 ### Checks over the statement's definitions
 
@@ -262,9 +283,24 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   closes it by `rfl` checked by the kernel alone: `decide` does not apply, the elaborator's `rfl`
   unfolds the fields' instances until it runs out of heartbeats, and `simp` evaluates the term
   position by position.
+* **Decide a walk on its kernel copy.** `kernel_copy` (`KernelCopy.lean`) copies a check's
+  definitions with what the kernel would unfold on the way to a recursor already unfolded (matchers,
+  `casesOn`s, `cond`, `&&`, `||`, projection functions, `ℕ` numerals) and every beta-redex reduced,
+  each copy equal to its original by its own equation: a check rewrites to the copy and decides that
+  (`emitOkK2CLS.kc_eq`, `FK.frameWinK.kc_eq`). A redex left in a definition is reduced again at each
+  evaluation, its body instantiated; and an `rfl` between a copy and its original unfolds every copy
+  below it, where each copy's equation from those it uses is checked locally. `kernel_copy verbatim`
+  copies the values with the `replace` replacements alone (`++`, `List.map`, `List.range`, `if` and
+  `g ^ e` by their forms on the recursors and on words, `ListK`, `B2C.mapR`, `FormsK`), so that each
+  equation compares two terms that differ only there: B1's templates, one copy module a family
+  (`Sig/XmssSegK`, `Whir/TemplatesK`, `Bits/QueryWindowsK`, `Opening/TemplatesK`), so that a
+  template's edit reruns only its family's checks. Two copy modules that may be imported together
+  never copy the same definition (both would declare `d.kc`): one copies it and the other `keep`s it
+  (`Opening/TemplatesK` keeps `qFold`, `qMark` and `qWins`). `kernel_rfl x : body = T … on_copies`
+  checks a body against its template's copy, the statement naming the template.
 * **Rewrite to the fast form first.** A definition with a proved `@[csimp]` form is decided faster
   on that form: `rw [keccakF_eq_keccakFScalar]` before deciding Keccak-f[1600] of a test state.
-  `K`'s product is a 64-step carry-less loop (`BF64.mul`), costly next to a list step; a power `g ^
+  `K`'s product is a 64-step carry-less loop (`K.clmul`), costly next to a list step; a power `g ^
   i` is `i` of them. A decision that multiplies in `K` multiplies the words as numbers instead:
   `mulN` (`Parameters/MulN.lean`), the same loop on the kernel's native operations, with
   `ofBits_mulN` and `K.mul_eq_ofBits_mulN` to rewrite a product to it.
@@ -291,6 +327,16 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **A recursive price is opaque.** `ram_compile` defines a recursive function's price by
   well-founded recursion, which the kernel does not unfold: a bound on it goes through `f.price_eq`
   and the branch equations, never `decide` or `rfl`, which would evaluate it.
+* **A recursion names its argument.** Without `termination_by`, Lean tries each argument of each
+  function of a `mutual` block for structural recursion before falling back to well-founded
+  recursion: a large block (the expander's lowering, `Guest/Local/Pos.lean`'s proofs over positions)
+  says `termination_by structural x => x`, or the measure when the recursion is not structural
+  (`Guest/Check.lean`'s walk).
+* **A project elaborator that walks goals or the environment runs compiled.** Code of this package
+  that is not precompiled runs in Lean's interpreter: a tactic or command that walks every goal,
+  hypothesis or constant imports only Lean, names the constants it applies by `Name` (`mkIdent` in a
+  quotation), and is a root of the `precompileModules` library `Elaborators` (`lakefile.toml`: the
+  price links' tactics, `Ram/Price/Tactic.lean`; the fast prover's copier, `Prover/Fast/Copy.lean`).
 * **Generated modules run no linter.** Each linter runs on every declaration, and `set_option
   linter.all false` still runs them all, each to read the option. A generated module says
   `generated_module` after its imports (`Proofs/lean_vm/LeanVM/Generated.lean`), which clears the
@@ -300,7 +346,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **A hand module turns a linter off per declaration.** `linter.constructorNameAsVariable` puts each
   named binder's type in weak head normal form, which can unfold a large statement. Where a
   declaration pays for it, turn it off with `set_option … in` on that declaration, under a one-line
-  comment saying what it unfolds (`B1/KeccakGkr/LayerCPlaced.lean`'s `layer_obl`), never file-wide.
+  comment saying what it unfolds (`B1/KeccakGkr/LayerPlaced.lean`'s `layer_obl`), never file-wide.
 * **An `rfl` about a field of generated data is stated of the fields.** The elaborator checks `rfl :
   d.f = c` by lazy unfolding, and a structure's projection of a constant is not a candidate for it:
   it unfolds the other side instead, down to its value (a trie built key by key, say) before it
@@ -315,6 +361,11 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   Lake's trace then includes them: an edit to a private proof there rebuilds the importer. Import
   privately what only a proof needs, and `import all` only the data a check evaluates
   (`Spec.Data.Bytecode`, `AdviceHints`); `tools/deps.py cone FILE` shows the effect.
+* **Decide a function's checks in one declaration.** Each declaration pays its elaboration, its
+  kernel check and its export, and the kernel shares nothing between declarations: checks of one
+  function that read the same data (its context, body and code) are one decision of their kernel
+  forms' conjunction, concluding a structure of the readable checks that the consumers read whole
+  (`Bridge.FnChk`, `bridge_chk%`), not a theorem per check or per conjunct.
 * **Keep checks away from proofs.** A module of kernel checks imports only the functions it
   evaluates and their facts, never the proofs that use the checks, so an edit to a proof does not
   re-run them (`formal/AGENTS.md`, the firewalls). Keep a slow check in a module of its own for the
@@ -330,6 +381,12 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   two versions.
 * `python3 -I tools/profile.py FILE` names the costly declarations and steps; the kernel's share is
   `typechecking declarations`.
+* Which definitions a check spends its steps in: `set_option diagnostics true in` and `set_option
+  diagnostics.threshold N in` before the theorem make the kernel list each definition and recursor
+  it unfolded at least `N` times (`[kernel] unfolded declarations`). A count that grows with a
+  list's length times the number of call sites is a search to replace by a trie (`EmitK2.lean`'s
+  `sigT`, a call's arity by callee); a count of projection functions, matchers, `casesOn`s, `cond`
+  or `and` in a hot walk is a step its kernel copy removes (`KernelCopy.lean`).
 * For a kernel rule, a test in plain Lean (no imports, run with the toolchain's `lean`) isolates it:
   a check over a list built by `Nat.rec` at two sizes gives the cost per element, the difference of
   the two counts divided by the difference of the sizes.
@@ -338,9 +395,9 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 ## A failing check
 
 A failed `decide +kernel` says only that the check is false. `python3 -I
-../../tools/explain-check.py MODULE [THEOREM…]`, from `Proofs/lean_vm` with the module's imports
-built, says where. It copies the module outside the build (`.lake/explain/`, outside the module
-system, so that every declaration is visible), drops its theorems and turns each chosen check into
+../../tools/explain-check.py MODULE [THEOREM…]`, from `lean_vm` with the module's imports built,
+says where. It copies the module outside the build (`.lake/explain/`, outside the module system, so
+that every declaration is visible), drops its theorems and turns each chosen check into
 `#explain_check NAME : STMT` (`tools/ExplainCheck.lean`). That command asks the kernel for the
 check's value and, when it is `false`, steps the checker's head reduction itself, the kernel
 evaluating each test, recursor major premise and `match` discriminant on the way: at `a && b` it
@@ -449,8 +506,11 @@ checked by the kernel alone: the elaborator's unifier walks a long list one recu
 element (`coreOf j`, `certOf j` far into the guest's functions), where the kernel does not.
 `kernel_rfl x : a = b using h` proves it as `h rfl` instead, `h` a lemma whose conclusion is the
 statement and whose last hypothesis an equation the kernel checks by `rfl`: `h` reads `a` in a
-faster form (an entry of a list by index, from a trie, `Bridge.fnOf_of_idx`). -/
-syntax (name := kernelRfl) (docComment)? ("private ")? "kernel_rfl " ident " : " term (" using " ident)? : command
+faster form (an entry of a list by index, from a trie, `Bridge.fnOf_of_idx`).
+`kernel_rfl x : a = b on_copies` checks `a` against `b` with each definition that has a
+`kernel_copy` copy read as the copy (`onCopies`); each template `b` is made of must have one. -/
+syntax (name := kernelRfl) (docComment)? ("private ")? "kernel_rfl " ident " : " term
+  ((" using " ident) <|> " on_copies")? : command
 
 /-- `h rfl : ty`, `h`'s arguments but the last found by matching its conclusion with `ty`
 (reducibly: a mismatch fails, never evaluates), the last `Eq.refl` of its equation's left side. -/
@@ -467,6 +527,37 @@ def usingRfl (h : Syntax) (ty : Expr) : Term.TermElabM Expr := do
   if v.hasMVar then throwError "kernel_rfl: the arguments of {hc} are not all known"
   return v
 
+/-- The templates of `b`: its head constant, or those of the operands of `++`. -/
+partial def templates (b : Expr) : List Name :=
+  if b.isAppOfArity ``HAppend.hAppend 6 then templates b.appFn!.appArg! ++ templates b.appArg!
+  else b.getAppFn.constName?.toList
+
+/-- A proof of `a = b` whose check by the kernel compares `a` with `b'`, `b` with each definition
+`c` that has a `kernel_copy` copy (`c.kc`, `c.kc_eq : @c.kc = @c`) read as `c.kc`: the congruence
+of `fun x₁ … xₖ ↦ b[cᵢ := xᵢ]` with the copies' equations, of type `b' = b` up to β, which the
+kernel checks against `a = b`. Fails when a template of `b` (`templates`) has no copy. -/
+def onCopies (ty : Expr) : MetaM Expr := do
+  let some (_, _, b) := ty.eq? | throwError "kernel_rfl: not an equality"
+  let env ← getEnv
+  let hasCopy c := env.contains (c.str "kc") && env.contains (c.str "kc_eq")
+  let qs := b.getUsedConstants.filter hasCopy
+  let missing := (templates b).filter (!hasCopy ·)
+  if qs.isEmpty then throwError "kernel_rfl: no definition in{indentExpr b}\nhas a copy"
+  unless missing.isEmpty do
+    throwError "kernel_rfl: the templates {missing} of{indentExpr b}\nhave no copy"
+  let decls ← qs.mapM fun q ↦ do
+    let some qi := env.find? q | unreachable!
+    let ls := ((b.find? (·.isConstOf q)).map Expr.constLevels!).getD []
+    return (q, qi.instantiateTypeLevelParams ls, ls)
+  Meta.withLocalDeclsDND (decls.map fun (q, t, _) ↦ (q.eraseMacroScopes, t)) fun xs ↦ do
+    let body := b.replace fun t ↦ match t with
+      | .const m _ => (qs.findIdx? (· == m)).map (xs[·]!)
+      | _ => none
+    let mut pf ← Meta.mkEqRefl (← Meta.mkLambdaFVars xs body)
+    for (q, _, ls) in decls do
+      pf ← Meta.mkCongr pf (.const (q.str "kc_eq") ls)
+    instantiateMVars pf
+
 @[command_elab kernelRfl] def elabKernelRfl : CommandElab := fun stx => do
   let name := (← getCurrNamespace) ++ stx[3].getId
   let env ← getEnv
@@ -478,9 +569,11 @@ def usingRfl (h : Syntax) (ty : Expr) : Term.TermElabM Expr := do
     if ty.hasMVar then throwError "kernel_rfl: the statement is not known"
     if ty.hasSorry then throwAbortCommand
     let some (α, a, _) := ty.eq? | throwError "kernel_rfl: not an equality"
-    match stx[6].getArgs with
-    | #[_, h] => pure (ty, ← usingRfl h ty)
-    | _ => pure (ty, mkApp2 (mkConst ``Eq.refl [← Meta.getLevel α]) α a)
+    match stx[6].getOptional? with
+    | some m => match m.getArgs with
+      | #[_, h] => pure (ty, ← usingRfl h ty)
+      | _ => pure (ty, ← onCopies ty)
+    | none => pure (ty, mkApp2 (mkConst ``Eq.refl [← Meta.getLevel α]) α a)
   liftCoreM <| addDecl (.thmDecl ⟨⟨name, [], ty⟩, v, []⟩)
   if let some doc := stx[0].getOptional? then
     liftTermElabM <| addDocString name (mkNullNode #[]) ⟨doc⟩

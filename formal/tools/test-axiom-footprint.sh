@@ -37,7 +37,21 @@ prelude
 axiom propext : Prop
 LEAN
 
-for module in AxiomControlSource AxiomControlTargets AxiomControlChanged; do
+# An axiom that a string hides from a lexer, used by no named theorem.
+cat > AxiomControlHidden.lean <<'LEAN'
+def s := s!"{"/-"}"
+axiom hidden : False
+def d := "-/"
+theorem t : False := hidden
+theorem clean : True := trivial
+LEAN
+
+cat > AxiomControlClean.lean <<'LEAN'
+theorem clean : True := trivial
+theorem cleanPropext : (True ∧ True) = True := propext ⟨fun _ => True.intro, fun h => ⟨h, h⟩⟩
+LEAN
+
+for module in AxiomControlSource AxiomControlTargets AxiomControlChanged AxiomControlHidden AxiomControlClean; do
   lean -o "$module.olean" "$module.lean"
 done
 
@@ -66,6 +80,15 @@ grep -F "unknown declaration 'missingDeclaration'" check.out
 
 expect_status 1 AxiomControlChanged propext
 grep -F "uses a changed standard axiom 'propext'" check.out
+
+# `ROOT.*`: every declaration of the modules under `ROOT`, named or not.
+expect_status 0 AxiomControlClean 'AxiomControlClean.*'
+grep -F "'AxiomControlClean.*': " check.out
+expect_status 1 AxiomControlHidden clean 'AxiomControlHidden.*'
+grep -Fx "'clean' does not depend on any axioms" check.out
+grep -E "hidden depends on more axioms: .*hidden" check.out
+expect_status 1 AxiomControlClean 'Missing.*'
+grep -F "no loaded module under 'Missing'" check.out
 
 expect_status 2 AxiomControlTargets
 grep -F 'usage: axiom-footprint.sh' check.out

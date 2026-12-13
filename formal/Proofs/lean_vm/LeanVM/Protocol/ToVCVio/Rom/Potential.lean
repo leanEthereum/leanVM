@@ -9,7 +9,6 @@ module
 
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.EvalDist.ProbabilityNotation
 import ToCslib.Probability.UniformOn
 
@@ -47,10 +46,10 @@ indexes the potential by the number of queries still allowed, `Φ n s`, and asks
 query take `Φ (n + 1)` down to `Φ n` in expectation and that more budget never lowers the
 potential. The final bound is then `Φ Q s₀` (`lintegral_run_le_of_budgeted`). Two instances
 are provided: the constant form `Φ n s = Φ s + n · δ` (`IsLazyBudgetedPotential.ofFreshStep`),
-and the size-capped form (`IsLazyBudgetedPotential.ofFreshStepBelow`), where the step bound is
-needed only at states of size below a cap `N`, for a size that a fresh query raises by at most
-one, such as the length of a log. The capped form serves an increment `δ` that holds only while
-the state is small, such as a failure probability proportional to the log length.
+and the size-indexed form (`IsLazyBudgetedPotential.ofFreshStepAt`), for a size that a fresh query
+raises by one, such as the length of a log, and an increment `δ k` at states of size `k`, such as a
+failure probability proportional to the log length: `Φ n s = Φ s + δ (size s) + ⋯ +
+δ (size s + n - 1)`.
 
 Potentials need not be indicator functions. A potential may be a conditional probability: the
 probability, given the current state, that the remaining fresh queries complete a bad pattern.
@@ -67,7 +66,7 @@ preserves lookups and recordings produce the same outcome distribution up to `f`
 to VCVio's `randomOracle`.
 
 For VCVio's `randomOracle` the module specialises the bounds to caches (`FreshStepBound`,
-`IsBudgetedPotential`, `prEvent_run_randomOracle_le_of_freshStepBound`) and states the
+`prEvent_run_randomOracle_le_of_freshStepBound`) and states the
 adversary-then-verifier experiment `romExperiment`: an adversary and then a verifier on the
 adversary's output run against one shared oracle from the empty cache, and
 `prEvent_romExperiment_le` bounds the probability that the verifier accepts while a bad
@@ -151,40 +150,27 @@ theorem IsLazyBudgetedPotential.ofFreshStep {Φ : σ → ℝ≥0∞} {δ : ℝ�
         rw [add_assoc, Nat.cast_succ, add_one_mul, add_comm δ]
   mono n s := by gcongr; exact_mod_cast Nat.le_succ n
 
-/-- **The size-capped potential.** For a state size that a fresh query raises by at most one,
-a step bound needed only at states of size below `N` gives a budgeted potential: `Φ s + n · δ`
-while `size s + n ≤ N`, and `⊤` beyond. -/
-theorem IsLazyBudgetedPotential.ofFreshStepBelow {Φ : σ → ℝ≥0∞} {δ : ℝ≥0∞}
-    (size : σ → ℕ) (N : ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) ≤ size s + 1)
-    (h : ∀ (s : σ) (t : spec.Domain), size s < N → lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ) :
+/-- **The size-indexed potential.** For a state size that a fresh query raises by one, a step
+bound `δ k` at states of size `k` gives a budgeted potential: `Φ s` plus the increments of the
+next `n` sizes, `δ (size s) + ⋯ + δ (size s + n - 1)`. -/
+theorem IsLazyBudgetedPotential.ofFreshStepAt {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
+    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
+    (h : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
+      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s)) :
     IsLazyBudgetedPotential lookup record
-      (fun n s ↦ if size s + n ≤ N then Φ s + n * δ else ⊤) where
+      (fun n s ↦ Φ s + ∑ i ∈ Finset.range n, δ (size s + i)) where
   fresh n s t hs := by
-    by_cases hN : size s + (n + 1) ≤ N
-    · rw [ite_eq_left hN]
-      calc (∑ u, (if size (record s t u) + n ≤ N then Φ (record s t u) + n * δ else ⊤))
-            / Fintype.card (spec.Range t)
-          = (∑ u, (Φ (record s t u) + n * δ)) / Fintype.card (spec.Range t) := by
-            congr 1
-            refine Finset.sum_congr rfl fun u _ ↦ ite_eq_left ?_
-            have := hsize s t u hs
-            omega
-        _ = (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) + n * δ :=
-            sum_add_const_div_card t _ _
-        _ ≤ Φ s + δ + n * δ := by gcongr; exact h s t (by omega) hs
-        _ = Φ s + ((n + 1 : ℕ) : ℝ≥0∞) * δ := by
-            rw [add_assoc, Nat.cast_succ, add_one_mul, add_comm δ]
-    · rw [ite_eq_right hN]
-      exact le_top
+    have e : ∀ u, ∑ i ∈ Finset.range n, δ (size (record s t u) + i) =
+        ∑ i ∈ Finset.range n, δ (size s + (i + 1)) := fun u ↦
+      Finset.sum_congr rfl fun i _ ↦ by rw [hsize s t u hs, Nat.add_right_comm, Nat.add_assoc]
+    simp only [e]
+    rw [sum_add_const_div_card, Finset.sum_range_succ', Nat.add_zero, add_comm _ (δ (size s)),
+      ← add_assoc]
+    gcongr
+    exact h s t hs
   mono n s := by
-    by_cases hN : size s + (n + 1) ≤ N
-    · rw [ite_eq_left hN, ite_eq_left (by omega)]
-      gcongr
-      exact_mod_cast Nat.le_succ n
-    · rw [ite_eq_right hN]
-      exact le_top
+    rw [Finset.sum_range_succ, ← add_assoc]
+    exact le_self_add
 
 omit [∀ t, SampleableType (spec.Range t)] in
 /-- A budgeted potential is monotone in the budget. -/
@@ -285,26 +271,22 @@ theorem prEvent_run_le_of_freshStepBound {impl : QueryImpl spec (StateT σ ProbC
   prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStep hΦ) oa Q hQ s₀ ev
     fun z hz h ↦ by simpa using hev z hz h
 
-/-- **Markov at one, size-capped form.** For a state size that a fresh query raises by at most
-one, a step bound needed only at states of size below `N` bounds an event that forces `1 ≤ Φ`
-by `Φ s₀ + Q · δ`, when `size s₀ + Q ≤ N`. -/
-theorem prEvent_run_le_of_freshStepBelow {impl : QueryImpl spec (StateT σ ProbComp)}
+/-- **Markov at one, size-indexed form.** For a state size that a fresh query raises by one, if
+a fresh query at a state of size `k` raises `Φ` by at most `δ k` in expectation, an event that
+forces `1 ≤ Φ` has probability at most `Φ s₀ + δ (size s₀) + ⋯ + δ (size s₀ + Q - 1)`. -/
+theorem prEvent_run_le_of_freshStepAt {impl : QueryImpl spec (StateT σ ProbComp)}
     (himpl : IsLazySampler lookup record impl) {α : Type}
-    {Φ : σ → ℝ≥0∞} {δ : ℝ≥0∞} (size : σ → ℕ) (N : ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) ≤ size s + 1)
-    (hΦ : ∀ (s : σ) (t : spec.Domain), size s < N → lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ)
+    {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
+    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
+    (hΦ : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
+      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s))
     (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (s₀ : σ) (hs₀ : size s₀ + Q ≤ N) (ev : α → σ → Prop)
+    (s₀ : σ) (ev : α → σ → Prop)
     (hev : ∀ z ∈ support ((simulateQ impl oa).run s₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤ Φ s₀ + Q * δ := by
-  have h := prEvent_run_le_of_budgeted himpl
-    (IsLazyBudgetedPotential.ofFreshStepBelow size N hsize hΦ) oa Q hQ s₀ ev
-    fun z hz h ↦ by
-      split_ifs
-      · simpa using hev z hz h
-      · exact le_top
-  simpa only [ite_eq_left hs₀] using h
+    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤
+      Φ s₀ + ∑ i ∈ Finset.range Q, δ (size s₀ + i) :=
+  prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStepAt size hsize hΦ) oa Q hQ
+    s₀ ev fun z hz h ↦ by simpa using hev z hz h
 
 /-! ## Sequencing and transport -/
 
@@ -380,11 +362,6 @@ uniform answer at `t` is at most `Φ c + δ`. -/
 abbrev FreshStepBound (Φ : spec.QueryCache → ℝ≥0∞) (δ : ℝ≥0∞) : Prop :=
   LazyFreshStepBound (fun (c : spec.QueryCache) t ↦ c t) (fun c t u ↦ c.cacheQuery t u) Φ δ
 
-/-- A budgeted potential on random-oracle caches (`IsLazyBudgetedPotential` for
-`randomOracle`). -/
-abbrev IsBudgetedPotential (Φ : ℕ → spec.QueryCache → ℝ≥0∞) : Prop :=
-  IsLazyBudgetedPotential (fun (c : spec.QueryCache) t ↦ c t) (fun c t u ↦ c.cacheQuery t u) Φ
-
 /-- **The potential bound for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, a
 computation with at most `Q` queries, run against the lazy random oracle from `c₀`, has
 expected payoff at most `Φ c₀ + Q · δ` for every payoff bounded on reachable outcomes by `Φ` of
@@ -407,16 +384,6 @@ theorem lintegral_potential_run_randomOracle_le {α : Type}
     ∫⁻ z, Φ z.2 ∂𝒟[(simulateQ spec.randomOracle oa).run c₀] ≤ Φ c₀ + Q * δ :=
   lintegral_run_randomOracle_le_of_freshStepBound hΦ oa Q hQ c₀ (fun z ↦ Φ z.2)
     fun _ _ ↦ le_rfl
-
-/-- **Markov at one for `randomOracle`, budgeted form.** An event on reachable outcomes that
-forces `1 ≤ Φ 0` of the final cache has probability at most `Φ Q c₀`. -/
-theorem prEvent_run_randomOracle_le_of_budgeted {α : Type}
-    {Φ : ℕ → spec.QueryCache → ℝ≥0∞} (hΦ : IsBudgetedPotential Φ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (c₀ : spec.QueryCache) (ev : α → spec.QueryCache → Prop)
-    (hev : ∀ z ∈ support ((simulateQ spec.randomOracle oa).run c₀), ev z.1 z.2 → 1 ≤ Φ 0 z.2) :
-    Pr{let z ← (simulateQ spec.randomOracle oa).run c₀}[ev z.1 z.2] ≤ Φ Q c₀ :=
-  prEvent_run_le_of_budgeted randomOracle_isLazySampler hΦ oa Q hQ c₀ ev hev
 
 /-- **Markov at one for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, an event
 on reachable outcomes that forces `1 ≤ Φ` of the final cache has probability at most

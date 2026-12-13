@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CoreIds
+import Mathlib.Tactic.NormNum
 
 /-!
 # The frames' cells
@@ -108,23 +110,6 @@ end Dedup
 /-! ## Functions by index -/
 
 section Lookup
-
-theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by rw [coreProgram_length]; rfl
-
-theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 ≤ f ∧ f < nFns := by
-  unfold idxOf at h
-  split at h
-  · exact ⟨(Option.some.inj h).symm, ‹_›⟩
-  · cases h
-
-theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
-  unfold idxOf at h
-  split at h
-  · cases h
-  · omega
-
-theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
-  simp only [idxOf, h1, h2, and_self, ↓reduceIte]
 
 theorem find?_none {f : FnId} (h : idxOf f = none) : coreProgram.find? f = none := by
   unfold Program.find?

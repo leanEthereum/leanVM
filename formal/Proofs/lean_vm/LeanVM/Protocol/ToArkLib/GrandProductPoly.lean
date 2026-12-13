@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Protocol.ToCompPoly.Fingerprint
-public import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
+import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.Polynomial.Roots
-import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+import Mathlib.Algebra.MvPolynomial.CommRing
 
 /-!
 # Grand products of linear fingerprints

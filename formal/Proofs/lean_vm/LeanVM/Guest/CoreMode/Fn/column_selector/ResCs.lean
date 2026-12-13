@@ -7,13 +7,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
+import LeanVM.Guest.Data.ValNames.column_selector__L
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.CoreMode.Fam.FamDefs
+import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # `column_selector`'s lowest digit
@@ -29,7 +31,7 @@ multiple of `2^(4 - w)` (`B1.Tables.cs_dvd`), `w` its width (`csW_sub`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
@@ -57,8 +59,9 @@ public section
 
 /-- **The lowest digit**: `g^u`, `u < 16`, a multiple of `2^(3 - (w - 1))`, once the offset is
 aligned. -/
-theorem cs_digit {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel}
-    {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C Lm.read σ (csPre κ) True kret)
+theorem cs_digit {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
+    (hrd : rd = Lm.read) {C : CallRel}
+    {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ (csPre κ) True kret)
     (hG : GTabsAt Lm.read (σ (.n (valf% «column_selector» "sel_g")))) {o : ℕ} (ho : o < 2 ^ 32) (hal : 2 ^ κ ∣ o)
     (h0 : σ (.n (valf% «column_selector» "offset")) = gen ^ o) : ∃ u < 16, σ (.n (valf% «column_selector» "digits[0]")) = gen ^ u ∧ 2 ^ (3 - (csW κ 0 - 1)) ∣ u := by
   have h32 : κ ≠ 32 := by omega
@@ -72,7 +75,7 @@ theorem cs_digit {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : M
   set b := κ / 4 with hbdef
   have hN1 : 1 ≤ N := by simp only [hNdef, csN]; omega
   have hNb : b + N = 8 := by simp only [hNdef, hbdef, csN]; omega
-  have hNib : ∀ k < N, _ := fun k hk => holds_csNib hμ Lm (C := C) (σ := σ) (kret := kret) (κ := κ) (k := k)
+  have hNib : ∀ k < N, _ := fun k hk => holds_csNib hμ Lm hrd (C := C) (σ := σ) (kret := kret) (κ := κ) (k := k)
     (hnibs _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))
   choose u hu hd xe xg hxe hxg hsel hrb using hNib
   let u' : ℕ → ℕ := fun k ↦ if hk : k < N then u k hk else 0

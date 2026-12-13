@@ -6,16 +6,18 @@
 
 module
 
-import LeanVM.Parameters.Whir
-public import Spec.Verifier.Lib
+public import Spec.LeanVmVerifier
+public import Mathlib.Algebra.GroupWithZero.Nat
+public import Mathlib.Tactic.ToDual
+import Mathlib.Order.RelClasses
+import Mathlib.Tactic.Attr.Core
 
 /-!
 # The WHIR opening's program
 
 `Spec/Verifier/Whir.lean` transcribes `verify_whir` (`crates/verifier/src/whir.rs`)
 with its running claim threaded through every fold round (`WhirState.claim`), the form the proofs
-reason on directly; the threaded copy of the opening this module held for the protocol before
-`f128` is gone. What is left:
+reason on directly. This module holds:
 
 * `ladder_sum_lt`: every ladder leaves its final level at least one variable, so the tail sumcheck
   has a round and `subspaceAt` a factor for the final level (checked on the 56 admissible pairs).

@@ -10,9 +10,11 @@
 module
 
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.EndToEnd.Claims
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Stacked leaves

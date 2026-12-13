@@ -1,9 +1,7 @@
 /-
   The inputs of `scripts/decoder-tables` and `scripts/decoder-table-chunks`, from the built modules:
-  one line each, `entries: …` (`--entries`), `rows: …` (`--row-lengths`), `sites: …`
-  (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells)
-  and `splits: …` (`--site-splits`, each split site's index, width, reads' groups and members, and
-  members' tables and offsets).
+  one line each, `entries: …` (`--entries`), `rows: …` (`--row-lengths`) and `sites: …`
+  (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells).
   Run from lean_vm after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
@@ -13,7 +11,7 @@ import LeanVM.Guest.Sites.Inventory
 
 open LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
 
-#eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
+#eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"
 open Lean Meta in
 /-- The list literal `e`, its elements by `f`, through the constants and `have`s naming its parts
 (`guestLocsWins*` names each function's windows, a window's chunks name the next one): the frame
@@ -58,10 +56,3 @@ where
   match all.zipIdx.mapM fun (s, i) ↦ siteCells locs i s with
   | .ok cs => IO.println s!"sites: {cs}"
   | .error e => throwError e
-
--- each split site's reads' groups and members, `(grp q, K · mem q + k)` for read `k` of row `q`,
--- and its members' tables and offsets
-#eval IO.println s!"splits: {splits.map fun (i, s) ↦ (i, s.width,
-  (List.range s.rows).flatMap (fun q ↦ (List.range s.K).map fun k ↦ (s.grp q, s.K * s.mem q + k)),
-  (List.range s.members).map fun m ↦
-    (s.mtab m, (List.range s.K).map fun k ↦ (s.moffs m).getD k 0))}"

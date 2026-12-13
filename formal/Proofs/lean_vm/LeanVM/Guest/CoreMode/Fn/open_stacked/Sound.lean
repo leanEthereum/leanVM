@@ -2,15 +2,27 @@
   LeanVM.Guest.CoreMode.Fn.open_stacked.Sound
 
   `open_stacked`'s own residual families, sound (`CoreMode/FnReg.lean`): its rate values pinned on its returning
-  paths (`valExpB_sound`), its table read at its rate selector (`topSels_sound`).
+  paths (`valExpB_sound`), its table read at its rate selector (`topSels_sound`); its divisors, nonzero where the
+  lane count's statements hold (`osLanes_ne_zero`).
 -/
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.Fam
+public import LeanVM.Guest.CoreMode.Fn.open_stacked.Data
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.FactsSound
+import LeanVM.Guest.B1.Whir.LanePin
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Whir.Flatness
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
@@ -71,6 +83,41 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   rcases hx with hx | hx
   · exact expFam_holds hw hh hx
   · exact selPts_holds hw hx
+
+/-- `g_total` and the last `spread` are nonzero at an honest instance of the arm `m`: its body
+holds there, the lane count's statements with it. -/
+theorem nzVal_arm {m : ℕ} (hm : m < B1.Whir.ligNSizes) :
+    NzVal (B1.openStackedName m) (.n B1.Whir.osGTotal) ∧
+      NzVal (B1.openStackedName m) (.n (B1.Whir.osSpread (B1.Whir.osCfg m))) := by
+  have key : ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+      I.t = .node (B1.openStackedName m) σ bufs kids →
+      σ (.n B1.Whir.osGTotal) ≠ 0 ∧ σ (.n (B1.Whir.osSpread (B1.Whir.osCfg m))) ≠ 0 := by
+    intro r hr I hI σ bufs kids ht
+    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+    obtain ⟨fn, hfn, -, hbody⟩ := B1.Whir.osData_all m hm
+    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
+    rw [hbody, B1.Whir.osBody_eq, B1.Whir.holdsList_flat_ret _ (B1.Whir.osBodyA_flat _)] at hb
+    obtain ⟨hA, -⟩ := hb
+    simp only [B1.Whir.osBodyA, B1.Whir.allOk_append] at hA
+    obtain ⟨hH, -⟩ := hA
+    obtain ⟨h1, h2⟩ := B1.Whir.osHead_lanes hH
+    exact B1.Whir.osLanes_ne_zero h1 h2
+  exact ⟨fun r hr I hI σ bufs kids ht ↦ (key r hr I hI σ bufs kids ht).1,
+    fun r hr I hI σ bufs kids ht ↦ (key r hr I hI σ bufs kids ht).2⟩
+
+/-- **Its divisors, nonzero.** -/
+theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
+  have hn : nzs = (List.range B1.Whir.ligNSizes).flatMap fun m ↦
+      [(B1.openStackedName m, V.n B1.Whir.osGTotal),
+        (B1.openStackedName m, V.n (B1.Whir.osSpread (B1.Whir.osCfg m)))] := by
+    decide +kernel
+  intro c hc
+  rw [hn] at hc
+  obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · exact (nzVal_arm (List.mem_range.mp hm)).1
+  · exact (nzVal_arm (List.mem_range.mp hm)).2
 
 end
 

@@ -3,7 +3,7 @@
 
 use isa::Program;
 use lean_vm_core::cpu::{prove, public_input_bytes, verify};
-use primitives::field::{F128, g_pow};
+use primitives::field::{F192, g_pow};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use zkdsl_compiler::{compile, parse_with_replacements};
@@ -39,27 +39,28 @@ const LOOP_STEPS: usize = 16_384;
 
 /// The program above at `loop_steps` loop steps, and the public input it computes. Also the chain cases of
 /// `formal/Proofs/lean_vm/scripts/export-rust.sh`, which includes this file.
-pub(crate) fn chain(loop_steps: usize) -> (Program, [F128; 2]) {
+pub(crate) fn chain(loop_steps: usize) -> (Program, [F192; 2]) {
     let replacements = BTreeMap::from([("LOOP_STEPS_PLACEHOLDER".to_string(), loop_steps.to_string())]);
     let ast = parse_with_replacements(SOURCE, &replacements).expect("parse zkDSL program");
     (Program::from(compile(&ast)), public_input(loop_steps))
 }
 
-fn public_input(loop_steps: usize) -> [F128; 2] {
+fn public_input(loop_steps: usize) -> [F192; 2] {
     let message: Vec<u8> = [5u64, 7]
         .repeat(5)
         .into_iter()
         .flat_map(|v| [v, 0])
         .flat_map(u64::to_le_bytes)
         .collect();
-    let digest: [F128; 2] = fiat_shamir::merkle::hash_to_scalars(&primitives::hash::hash(&message));
+    let (low, high) = verifier::Digest(primitives::hash::hash(&message)).halves();
+    let digest = [F192::from(low), F192::from(high)];
     let mut value = digest[0];
-    let mut index = F128::ONE;
-    let generator = F128::from(g_pow(1));
+    let mut index = F192::ONE;
+    let generator = F192::from(g_pow(1));
     for _ in 0..loop_steps {
         let candidate = value + index;
         let product = candidate * generator;
-        value = (if product == F128::ZERO {
+        value = (if product == F192::ZERO {
             candidate
         } else {
             product + candidate
@@ -72,8 +73,8 @@ fn public_input(loop_steps: usize) -> [F128; 2] {
 /// One honest proof of the program above.
 pub(crate) struct Fixture {
     pub program: Program,
-    pub public_input: [F128; 2],
-    pub proof: lean_vm_core::cpu::Proof,
+    pub public_input: [F192; 2],
+    pub proof: Vec<u8>,
     /// What verifying it leaves.
     pub summary: verifier::Summary,
     /// The public input as the verifiers take it, its 256 bits.

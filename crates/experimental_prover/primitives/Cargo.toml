@@ -11,11 +11,12 @@ workspace = true
 keccak256.workspace = true
 parallel = { package = "experimental_parallel", path = "../parallel" }
 fiat_shamir_prover.workspace = true
+verifier.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]
-# Test-only helpers (`test_rng`) used by this and other crates' tests.
-# Kept off the default build so `rand` stays out of the production graph.
+# The uniform draws of `F64` and `F192` (`rand`'s `StandardUniform`), for the tests of this and other crates.
+# Off by default, so `rand` stays out of the build.
 test-util = ["dep:rand"]
 
 [dev-dependencies]

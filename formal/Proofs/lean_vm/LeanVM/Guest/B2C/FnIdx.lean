@@ -6,10 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreIds
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.CoreData
+import LeanVM.Guest.CoreIds
 import all LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.CheckSound
 
 namespace LeanVM.Guest.B2C
 

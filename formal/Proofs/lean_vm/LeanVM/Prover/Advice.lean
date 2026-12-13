@@ -6,6 +6,7 @@
 
 module
 
+import Common.FieldLaws
 public import Spec.Prover.Execute
 
 /-!
@@ -13,7 +14,7 @@ public import Spec.Prover.Execute
 
 `parseAdvice` reads the advice the Rust writes (`CompiledProgram::export_hints`,
 `crates/isa/src/export_hints.rs`): whitespace-separated tokens, `leanvm-advice 1`, `main_frame n`, `hints` and per pc its hints (a tag and
-its fields, a field element as two hexadecimal limbs), `streams` and per stream its entries. The guest's
+its fields, a field element as three hexadecimal limbs), `streams` and per stream its entries. The guest's
 own (`LeanVM/Guest/Data/Advice.lean`) has no stream. Nothing is proved about it: the executor trusts no
 advice.
 -/
@@ -57,7 +58,8 @@ def hex : P ℕ := do
 def word : P E := do
   let c0 ← hex
   let c1 ← hex
-  pure (E.ofLimbs (K.ofBits c0) (K.ofBits c1))
+  let c2 ← hex
+  pure (E.ofLimbs (K.ofBits c0) (K.ofBits c1) (K.ofBits c2))
 
 def dest : P BitsDest := do
   match ← tok with

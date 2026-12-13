@@ -9,15 +9,13 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 
 /-!
 # The bus phase and the table sumcheck
 
 `busTableSpec` composes `busThenSpec` with `tablePhaseSpec` for the program's
-`do let bus ← verifyBusBalance computedBytecodeValue layout; tablePhase layout bus`, from the commitment's doom
+`do let bus ← verifyBusBalanceEv computedBytecodeValue layout; tablePhase layout bus`, from the commitment's doom
 (`Seam.commit` on the candidates) to the table seam on the wire (`TablePost`). It needs the table phase's
 identities (`TableFid`) for every read of the right shape.
 -/
@@ -35,24 +33,17 @@ variable (I : M3Instance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, 
 
 /-- What a read of the bus phase of the right shape is, its share the bytecode's. -/
 def BusWit.Shaped (w : BusWit) : Prop :=
-  w.point.length = I.μBus ∧ w.values.length = 3 ∧ w.memory.length = 2 ∧
+  w.point.length = I.μBus ∧ w.values.length = 3 ∧ w.memory.length = 3 ∧
     w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues layout.bytecode (w.point.take layout.logBytecode))
 
 open Classical in
 noncomputable instance (w : BusWit) : Decidable (w.Shaped I layout) := Classical.dec _
 
-/-- A lead whose discount by a grind of `b` bits is within `εmax` is within it at `b = 0`. -/
-theorem grindLead_le_of_discount {b : ℕ} {X : ℝ≥0∞} (h : (2 : ℝ≥0∞)⁻¹ ^ b * X ≤ εmax) :
-    (if b = 0 then X else 0) ≤ εmax := by
-  split_ifs with hb
-  · simpa [hb] using h
-  · exact zero_le
-
 /-- **The bus phase, then the table sumcheck**: from the commitment's doom to the table seam on
-the wire. The side conditions are the bus phase's (`busThenSpec`: the fingerprint challenges'
-discounted error `hab`, the GKR's, the bytecode share's `hs`) and the table phase's
-(`tablePhaseSpec`: `ξ`'s discounted error `hxi`, the rounds' `he3`). -/
+the wire. Its lead is the fingerprint challenges' error. The side conditions are the bus phase's
+(`busThenSpec`: the GKR's, the bytecode share's `hs`) and the table phase's (`tablePhaseSpec`: `ξ`'s
+error with the follower's `hxi`, the rounds' `he3`). -/
 noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (fid : ∀ w : BusWit, w.Shaped I layout → w.alphas.length = 2 ^ busBits →
       TableFid I hI input layout colOf w) (hd : I.d ≤ 2)
@@ -62,21 +53,20 @@ noncomputable def busTableSpec (colOf : I.ColumnId → ℕ)
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus) (o₀ : ∀ i, TheOracle I i)
     (hlt : abError I L₀ < 1)
-    (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits I.μBus * (abError I L₀ + 0) ≤ εmax)
     (he4 : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax)
     (hs : roundError 1 2 + 0 ≤ εmax)
     {T : ℝ≥0∞} (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
-    (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError I L₀ +
-      sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue layout).bind (tablePhaseClaims layout))
+    (hxi : xiError I L₀ +
+      sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T ≤ εmax) :
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind (tablePhaseClaims layout))
       (HDoom cands (Seam.commit I) input) (TablePost I cands input colOf) εmax
-      (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
-  busThenSpec I hI cands input layout (grindLead_le_of_discount hxi)
+      (abError I L₀ + 0) T :=
+  busThenSpec I hI cands input layout hxi
     (fun w h16 ↦ if hw : w.Shaped I layout then
-      tablePhaseSpec I hI cands input layout colOf w (fid w hw h16) hd hfin hcard he3 hTf hxi
+      tablePhaseSpec I hI cands input layout colOf w (fid w hw h16) hd hfin hcard he3 hTf
     else specOfFalse fun _ hp ↦ hw ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩)
-    hfin hcard hμ hdepth hbc hlb o₀ hlt hab he4 hT hlam hs
+    hfin hcard hμ hdepth hbc hlb o₀ hlt he4 hT hlam hs
 
 /-! ## The commitment's doom at the leanISA instance -/
 

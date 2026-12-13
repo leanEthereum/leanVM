@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.Code
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The symbolic executor
@@ -67,8 +68,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 -- The statement derives no `Repr`; the guest's derived ones need these.
-deriving instance Repr for LeanVM.Semantics.DerefMode, LeanVM.Semantics.KeccakOutputCells,
-  LeanVM.Guest.OffsetInstruction
+deriving instance Repr for LeanVM.Semantics.DerefMode
+
+instance : Repr LeanVM.Semantics.KeccakFlags := ⟨fun f _ ↦ .text (keccakFlagsTerm f)⟩
+
+deriving instance Repr for LeanVM.Guest.OffsetInstruction
 
 /-! ## Evaluation order
 
@@ -385,8 +389,8 @@ structure Facts where
   scaled : List ℕ := []
 
 /-- What a `SET` immediate is known as. -/
-def Facts.symOf (F : Facts) (k0 k1 : ℕ) : Option Sym :=
-  bif k1 == 0 then
+def Facts.symOf (F : Facts) (k0 k1 k2 : ℕ) : Option Sym :=
+  bif k1 == 0 && k2 == 0 then
     (bif k0 == 0 then some .zero else bif k0 == 1 then some (.gp 0) else (F.pows.find k0).map .gp)
   else none
 
@@ -417,7 +421,7 @@ def isZero : Option Sym → Bool
 inductive Atom where
   /-- A non-`JUMP` instruction at pc `g^pc` holds (`Holds`): `fp[c] = fp[a] + fp[b]`,
   `fp[c] = fp[a]·fp[b]`, `fp[o] = k`, `L[fp[o1]·g^o2] = fp[o3]` (or `g²·pc`, or `fp`),
-  `KeccakCellsRelation` over the operand cells. -/
+  a `KECCAK`'s relation over its cells. -/
   | instr (pc : ℕ) (ins : OffsetInstruction)
   /-- The cells a `JUMP` reads are words of `K`. -/
   | jump (oc od of : ℕ)
@@ -593,9 +597,9 @@ def nonJump (F : Facts) (pc : ℕ) (st : St) :
     OffsetInstruction → List Atom × Trie Sym × List (ℕ × ℕ × Sym)
   | .xor a b c => (if isZero (st.env.get c) then [.eq a b] else [], st.env, st.mem)
   | .mul a b c => (mulFacts a b c (st.env.get a) (st.env.get b), mulEnv F st.env a b c, st.mem)
-  | .set o k0 k1 =>
-    (if k0 = 1 ∧ k1 = 0 then neFacts o st.prev else [],
-      (match F.symOf k0 k1 with
+  | .set o k0 k1 k2 =>
+    (if k0 = 1 ∧ k1 = 0 ∧ k2 = 0 then neFacts o st.prev else [],
+      (match F.symOf k0 k1 k2 with
         | some v => st.env.set v envDepth o
         | none => st.env), st.mem)
   | .deref o1 o2 o3 mode =>

@@ -12,7 +12,7 @@ module
 public import LeanVM.Guest.Memory.Alloc
 public import LeanVM.Guest.Memory.Tree
 public import LeanVM.Guest.Memory.Placed
-public import LeanVM.Guest.Code
+import LeanVM.Parameters.Generator
 
 /-!
 # The honest memory

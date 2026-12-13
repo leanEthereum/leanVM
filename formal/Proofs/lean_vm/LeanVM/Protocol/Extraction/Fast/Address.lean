@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Protocol.Extraction.Run
+import LeanVM.Protocol.Extraction.Run
+public import LeanVM.Protocol.Extraction.Extractor
+import LeanVM.Semantics.Lemmas
 
 /-!
 # Address lookups by binary search

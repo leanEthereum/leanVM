@@ -6,295 +6,55 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Bits.GrindFwd
 public import LeanVM.Guest.B1.Common.Atoms
-
-/-!
-# `grind_check` inlined, its tables folded into the reads
-
-Where the tables are a constant `t·g^off` (`verify_sub`'s `g_squares·g^WIN_TAB_AT`), the compiler multiplies each window into `t` and reads at offset `off`: `gcInlineOT b o off w t` is `gcInlineT b o w t` with its table reads at `off`. Its blocks (`holds_gcInlineOT`) are the plain ones on the valuation with `t` and the table reads' pointers times `g^off` (`gcShift`), so soundness (`gcInlineO_sound`) and completeness (`gcInlineO_complete_of`) follow from `Bits/Grind`'s with the tables at `t·g^off`. The expansion is `Bits/GrindFwd`'s, where a caller's evaluated valuation holds `gcVals` at `t` on its own values (`gcInlineO_vals_of_good`); so it holds there (`gcInlineO_holds_of_good`).
--/
-
-namespace LeanVM.Guest.B1
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
-
-@[expose] public section
-
-/-! ## Its blocks -/
-
-/-- `GcIterOk`, the table read at `off`. -/
-def GcIterOkO (rd : Reader) (off : ℕ) (σ : Val) (W i : ℕ) : Prop :=
-  σ (.n (W + 9 * i)) = wBound 11 ∧
-    (LoadHolds rd (σ (.n (W + 2 - i))) 0 (σ (.n (W + 9 * i + 2))) ∧
-      σ (.n (W + 9 * i)) = σ (.n (W + 2 - i)) * σ (.n (W + 9 * i + 1)) ∧
-      LoadHolds rd (σ (.n (W + 9 * i + 1))) 0 (σ (.n (W + 9 * i + 3)))) ∧
-    σ (.n (W + 9 * i + 4)) = word 2048 0 ∧
-    σ (.n (W + 9 * i + 5)) = σ (.n (W + 9 * i - 1)) * σ (.n (W + 9 * i + 4)) ∧
-    σ (.n (W + 9 * i + 6)) = σ (.n 1) * σ (.n (W + 2 - i)) ∧
-    LoadHolds rd (σ (.n (W + 9 * i + 6))) off (σ (.n (W + 9 * i + 7))) ∧
-    σ (.n (W + 9 * i + 8)) = σ (.n (W + 9 * i + 5)) + σ (.n (W + 9 * i + 7))
-
-/-- `GcHeadOk`, the table read at `off`. -/
-def GcHeadOkO (rd : Reader) (off : ℕ) (σ : Val) (W T : ℕ) : Prop :=
-  σ (.n (W + 3)) = wBound T ∧
-    (LoadHolds rd (σ (.n (W + 2))) 0 (σ (.n (W + 5))) ∧
-      σ (.n (W + 3)) = σ (.n (W + 2)) * σ (.n (W + 4)) ∧
-      LoadHolds rd (σ (.n (W + 4))) 0 (σ (.n (W + 6)))) ∧
-    σ (.n (W + 7)) = σ (.n 1) * σ (.n (W + 2)) ∧
-    LoadHolds rd (σ (.n (W + 7))) off (σ (.n (W + 8)))
-
-theorem holds_gcIterAtO {C : CallRel} {rd : Reader} {σ : Val} (W i off : ℕ) (next : Prop)
-    (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (gcIterAtO W i off) next kret ↔ GcIterOkO rd off σ W i ∧ next := by
-  simp only [gcIterAtO, GcIterOkO, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_assoc]
-
-theorem holds_gcPreO {C : CallRel} {rd : Reader} {σ : Val} (b off : ℕ) (next : Prop)
-    (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (gcPreO b off) next kret ↔
-      GcHeadOkO rd off σ (gcW b) (gcTop b) ∧
-        (∀ i < gcW b, GcIterOkO rd off σ (gcW b) (i + 1)) ∧ GcTailOk σ (gcW b) b ∧ next := by
-  rw [gcPreO, holdsList_append, holdsList_append,
-    holdsList_range_flatten _ _ (fun i => rfl)]
-  simp only [gcHeadO, gcTailPre, GcHeadOkO, GcTailOk, holds_gcIterAtO, Stmt.HoldsList, Stmt.Holds,
-    Atom.Holds, true_and, and_true, and_assoc]
-
-/-! ## The shift to the plain blocks -/
-
-/-- The tables' value and the table reads' pointers, which the shift multiplies by `g^off`. -/
-def GcPtrIdx (W k : ℕ) : Prop := k = 1 ∨ k = W + 7 ∨ ∃ i, 1 ≤ i ∧ i ≤ W ∧ k = W + 9 * i + 6
-
-open Classical in
-/-- The valuation with the tables and the table reads' pointers times `g^off`. -/
-noncomputable def gcShift (W off : ℕ) (τ : Val) : Val := fun v =>
-  if GcPtrIdx W v.idx then τ v * gen ^ off else τ v
-
-variable {W off : ℕ} {τ : Val}
-
-/-- Discharges `¬ GcPtrIdx W k` for a `k` that is none of the pointers. -/
-local macro "gc_np" : tactic => `(tactic| (rintro (h | h | ⟨_, _, _, h⟩) <;> omega))
-
-theorem gcShift_of {k : ℕ} (h : GcPtrIdx W k) : gcShift W off τ (.n k) = τ (.n k) * gen ^ off := by
-  unfold gcShift; rw [ite_eq_left h]
-
-theorem gcShift_not {k : ℕ} (h : ¬ GcPtrIdx W k) : gcShift W off τ (.n k) = τ (.n k) := by
-  unfold gcShift; rw [ite_eq_right h]
-
-theorem gcMulShift_iff {a b c : E} : a * gen ^ off = b * gen ^ off * c ↔ a = b * c := by
-  rw [mul_right_comm b, mul_left_inj' (pow_ne_zero _ gen_ne_zero)]
-
-theorem gcLoadShift_iff {rd : Reader} {p v : E} : LoadHolds rd (p * gen ^ off) 0 v ↔ LoadHolds rd p off v := by
-  rw [loadHolds_mul_gen_pow, Nat.add_zero]
-
-theorem gcHeadOkO_iff {rd : Reader} {T : ℕ} : GcHeadOkO rd off τ W T ↔ GcHeadOk rd (gcShift W off τ) W T := by
-  unfold GcHeadOkO GcHeadOk
-  rw [gcShift_not (k := W + 3) (by gc_np),
-    gcShift_not (k := W + 2) (by gc_np),
-    gcShift_not (k := W + 4) (by gc_np),
-    gcShift_not (k := W + 5) (by gc_np),
-    gcShift_not (k := W + 6) (by gc_np),
-    gcShift_not (k := W + 8) (by gc_np),
-    gcShift_of (k := W + 7) (Or.inr (Or.inl rfl)), gcShift_of (k := 1) (Or.inl rfl),
-    gcMulShift_iff, gcLoadShift_iff]
-
-theorem gcIterOkO_iff {rd : Reader} {i : ℕ} (h1 : 1 ≤ i) (h2 : i ≤ W) :
-    GcIterOkO rd off τ W i ↔ GcIterOk rd (gcShift W off τ) W i := by
-  unfold GcIterOkO GcIterOk
-  rw [gcShift_not (k := W + 9 * i) (by gc_np),
-    gcShift_not (k := W + 2 - i) (by gc_np),
-    gcShift_not (k := W + 9 * i + 1) (by gc_np),
-    gcShift_not (k := W + 9 * i + 2) (by gc_np),
-    gcShift_not (k := W + 9 * i + 3) (by gc_np),
-    gcShift_not (k := W + 9 * i + 4) (by gc_np),
-    gcShift_not (k := W + 9 * i + 5) (by gc_np),
-    gcShift_not (k := W + 9 * i - 1) (by gc_np),
-    gcShift_not (k := W + 9 * i + 7) (by gc_np),
-    gcShift_not (k := W + 9 * i + 8) (by gc_np),
-    gcShift_of (k := W + 9 * i + 6) (Or.inr (Or.inr ⟨i, h1, h2, rfl⟩)), gcShift_of (k := 1) (Or.inl rfl),
-    gcMulShift_iff, gcLoadShift_iff]
-
-theorem gcTailOk_shift {b : ℕ} (hW : W = gcW b) : GcTailOk τ W b ↔ GcTailOk (gcShift W off τ) W b := by
-  unfold GcTailOk
-  rw [gcShift_not (k := 0) (by gc_np),
-    gcShift_not (k := 10 * W + 8) (by gc_np),
-    gcShift_not (k := 10 * W + 9) (by gc_np),
-    gcShift_not (k := 10 * W + 10) (by gc_np),
-    gcShift_not (k := 10 * W + 11) (by gc_np),
-    gcShift_not (k := 10 * W + 12) (by gc_np),
-    gcShift_not (k := 10 * W + 13) (by gc_np),
-    gcShift_not (k := 10 * W + 14) (by gc_np),
-    gcShift_not (k := 10 * W + 15) (by gc_np)]
-
-/-- **Inlined, its reads at `off`**: the plain blocks on the shifted valuation. -/
-theorem holds_gcInlineOT {C : CallRel} {rd : Reader} {σ : Val} (b o off : ℕ) (w tabs : V) (next : Prop)
-    (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (gcInlineOT b o off w tabs) next kret ↔
-      GcHeadOk rd (gcShift (gcW b) off (σ ∘ gcRen o w tabs)) (gcW b) (gcTop b) ∧
-        (∀ i < gcW b, GcIterOk rd (gcShift (gcW b) off (σ ∘ gcRen o w tabs)) (gcW b) (i + 1)) ∧
-          GcTailOk (gcShift (gcW b) off (σ ∘ gcRen o w tabs)) (gcW b) b ∧ next := by
-  rw [gcInlineOT, Stmt.holdsList_rename, holds_gcPreO, gcHeadOkO_iff, gcTailOk_shift rfl]
-  refine and_congr Iff.rfl (and_congr ?_ Iff.rfl)
-  exact forall_congr' fun i ↦ imp_congr_right fun hi ↦ gcIterOkO_iff (by omega) (by omega)
-
-/-- **Inlined, its reads at `off`, sound**: on a memory image of `2^κ ≥ 2^11` words holding the
-windows at `t·g^off`, the word passes the proof of work. -/
-theorem gcInlineO_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
-    {σ : Val} {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (ht : WinTabs L.read (σ tabs * gen ^ off)) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C L.read σ (gcInlineOT b o off w tabs) next kret) :
-    ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next := by
-  obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineOT b o off w tabs next kret).mp h
-  have h0 : gcShift (gcW b) off (σ ∘ gcRen o w tabs) (.n 0) = σ w :=
-    gcShift_not (by gc_np)
-  have h1 : gcShift (gcW b) off (σ ∘ gcRen o w tabs) (.n 1) = σ tabs * gen ^ off :=
-    gcShift_of (Or.inl rfl)
-  have := gc_sound hκ hκ11 L (gc_shape b hb) (by rw [h1]; exact ht) hh hi htl
-  rw [h0] at this
-  exact ⟨this, hn⟩
-
-/-! ## Completeness -/
-
-theorem gcIterVal_tabs {rd : Reader} {b : ℕ} {w t t' : E} {i r : ℕ} (h9 : r < 9) (hr : r ≠ 6) :
-    gcIterVal rd b w t i r = gcIterVal rd b w t' i r := by
-  interval_cases r
-  all_goals first | exact absurd rfl hr | simp only [gcIterVal]
-
-/-- The honest values read the tables only at `1` and the table reads' pointers. -/
-theorem gcVals_tabs {rd : Reader} {b : ℕ} {w t t' : E} {k : ℕ} (h : ¬ GcPtrIdx (gcW b) k) :
-    gcVals rd b w t k = gcVals rd b w t' k := by
-  unfold gcVals
-  refine ite_congr rfl (fun _ ↦ rfl) fun _ ↦ ?_
-  refine ite_congr rfl (fun c ↦ absurd (Or.inl c) h) fun _ ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n2 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n3 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n4 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n5 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n6 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n7 ↦ ?_
-  refine ite_congr rfl (fun c ↦ absurd (Or.inr (Or.inl c)) h) fun n8 ↦ ?_
-  refine ite_congr rfl (fun _ ↦ rfl) fun n9 ↦ ?_
-  refine ite_congr rfl (fun c ↦ gcIterVal_tabs (Nat.mod_lt _ (by norm_num)) fun h6 ↦ h (Or.inr (Or.inr
-    ⟨(k - gcW b) / 9, by omega, by omega, by omega⟩))) fun _ ↦ rfl
-
-theorem gcVals_shift {rd : Reader} {b off : ℕ} {w t : E} (k : ℕ) (hk : k < gcLen b) :
-    gcShift (gcW b) off (fun v ↦ gcVals rd b w t v.idx) (.n k) = gcVals rd b w (t * gen ^ off) k := by
-  by_cases h : GcPtrIdx (gcW b) k
-  · rw [gcShift_of h]
-    show gcVals rd b w t k * gen ^ off = _
-    rcases h with rfl | rfl | ⟨i, h1, h2, rfl⟩
-    · unfold gcVals; simp
-    · rw [gv_top_ptr, gv_top_ptr]
-      ring
-    · rw [gv_iter h1 h2 (by omega), gv_iter h1 h2 (by omega)]
-      show t * gen ^ _ * gen ^ off = t * gen ^ off * gen ^ _
-      ring
-  · rw [gcShift_not h]; exact gcVals_tabs h
-
-/-- **Inlined, its reads at `off`, complete** wherever the windows' range checks pass: on a
-valuation holding the honest values (`gcVals` at the tables `t`) on its own values, the windows at
-`t·g^off`. -/
-theorem gcInlineO_complete_of {C : CallRel} {rd : Reader}
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} {σ : Val}
-    (ht : WinTabs rd (σ tabs * gen ^ off))
-    (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0)
-    (hσ : ∀ k, 2 ≤ k → k < gcLen b → σ (.n (o + k - 2)) = gcVals rd b (σ w) (σ tabs) k)
-    {next : Prop} (hn : next) {kret : List E → Prop} :
-    Stmt.HoldsList C rd σ (gcInlineOT b o off w tabs) next kret := by
-  have hτ : ∀ k < gcLen b, (σ ∘ gcRen o w tabs) (.n k) = gcVals rd b (σ w) (σ tabs) k := gcRen_vals hσ
-  -- the shifted valuation is the honest one at `t·g^off` on the expansion's values
-  have hv : ∀ v ∈ Stmt.valsList (gcPre b), gcShift (gcW b) off (σ ∘ gcRen o w tabs) v =
-      gcVals rd b (σ w) (σ tabs * gen ^ off) v.idx := by
-    intro v hv
-    obtain ⟨hve, hlt⟩ := of_decide_eq_true (List.all_eq_true.mp (gcPre_vals b hb) v hv)
-    rw [hve]
-    by_cases h : GcPtrIdx (gcW b) v.idx
-    · rw [gcShift_of h, hτ _ hlt, ← gcVals_shift (off := off) _ hlt, gcShift_of h]
-    · rw [gcShift_not h, hτ _ hlt, gcVals_tabs h]
-  have H : Stmt.HoldsList C rd (fun v ↦ gcVals rd b (σ w) (σ tabs * gen ^ off) v.idx) (gcPre b) next kret := by
-    rw [holds_gcPre]
-    obtain ⟨hh, hi, htl⟩ := gc_complete_of hrc (gc_shape b hb) (gcW_pos b hb) ht hlow
-    exact ⟨hh, hi, htl, hn⟩
-  rw [← Sig.holdsList_congr (gcPre b) hv next kret, holds_gcPre] at H
-  rw [holds_gcInlineOT]
-  exact H
-
-/-! ## Its statements -/
-
-/-- **The expansion is atoms.** -/
-theorem gcInlineOT_atoms (b o off : ℕ) (w tabs : V) : AllAtoms (gcInlineOT b o off w tabs) := by
-  intro s hs
-  obtain ⟨s0, hs0, rfl⟩ := renameList_mem_inv hs
-  simp only [gcPreO, gcHeadO, gcIterAtO, gcTailPre, List.mem_append, List.mem_flatten, List.mem_map,
-    List.mem_range] at hs0
-  rcases hs0 with (hs0 | ⟨l, ⟨i, hi, rfl⟩, hs0⟩) | hs0
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
-    rcases hs0 with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
-    rcases hs0 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
-    rcases hs0 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-
-/-! ## On a caller's evaluated valuation -/
-
-variable {rd : Reader} {S : List Atom} {wo : ℕ → E} {σ : Val}
-
-/-- **Inlined, its reads at `off`, evaluated, holds**: on the caller's evaluated valuation, the word
-passing the proof of work. -/
-theorem gcInlineO_holds_of_good {C : CallRel} {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineOT b o off w tabs, GoodS rd S wo σ s)
-    (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd (σ tabs * gen ^ off))
-    (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j)
-    (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0) {next : Prop} (hn : next)
-    {kret : List E → Prop} : Stmt.HoldsList C rd σ (gcInlineOT b o off w tabs) next kret :=
-  gcInlineO_complete_of hrc hb ht hlow
-    (gcInlineO_vals_of_good hb hwo hto hg hS hrc ht hwin) hn
-
-end
-end LeanVM.Guest.B1
+public import Mathlib.Tactic.Continuity
+public import LeanVM.Guest.B1.VerifySub.Sizes
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.B1.Sig.Frame
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_sub` as a template
 
-The sections, in order (G = `lean_ethereum.py`):
+The sections, in order (G = `lean_ethereum.py`), on raw value numbers (the parameters `0 .. 5`:
+`pi_0`, `pi_1`, `iv_0`, `iv_1`, `g_squares`, `defer_out`):
 
-* `vsHeadT`: the pool, the seed's permutation (`keccak_cells`), the stream;
-* `vsReadsT`: the eight announced words read (`fs_next`), the table rows stored, the first four
-  absorbed;
-* `vsSizesT`: the rate and the memory's log-size as `g`-powers, their range checks, `dims_g`, `kb`
-  in the frame and `kappa_base`;
-* `vsPushT`: the push blocks' total `g_squares[kb[src]·g^adj]`, the bus depth `g^μ`, `zeta`
- ;
-* `vsRootsT`: the last four announced words absorbed, the root's two words read;
-* `vsPlaceT`: `certify_placement`, the stack's log `g^m` and `g^(m - 20)` range-checked
- ;
-* `vsOodT`: the out-of-domain grind (inlined, `gcInlineOT`) and point (`squeeze_point_from`), its value and the bus
-  grind's nonce (`opening_message`);
-* `vsBusGrindT`: the bus grind, dispatched on `μ - 20`;
-* `vsFpwT`: the sixteen slot weights, then `β`;
-* `vsCallsT`: `verify_bus_gkr`, `verify_tables`, `verify_keccak`;
-* `vsMapsT`: the ring map's sixteen challenges after a grind (inlined);
-* `vsCtabT`: their Frobenius coefficients `c_table`, and `ring_switch_target`;
-* `vsLamT`: the batching challenge and the target, the pooled values read from `claim_pool` and
-  `col_eval_words` (the output lanes' left out), the Keccak reduction's and the out-of-domain
-  claims last;
-* `vsTailT`: the dispatch to `open_stacked` on the stack's size, the terminal, the deferred claim
- .
+* `vsHeadT`: the pool (`6`), the padding run (`7 .. 11`), the seed's permutation (`keccak_cells`
+  over the zero state, its run `12 .. 24`), the stream (`25`), `table_rows` (`26`);
+* `vsReadsT`: the eight announced words (`fs_next`, word `k` at `vsRB k`), the row counts stored in
+  `table_rows`, a permutation after the first four;
+* `vsSizesT`: the rate and the memory's log-size as `g`-powers, their range checks, `dims_g`
+  (`119`), `kb` in the frame (`132 .. 139`) and `kappa_base` (`131`);
+* `vsPushT`: the push blocks' total `g_squares[kb[src]·g^adj]`, the bus depth `g^μ` (`313`),
+  `zeta` (`314`);
+* `vsRootsT`: the last announced words' permutation, the root's two halves read (`fs_next_cell`,
+  `328`, `331`);
+* `vsPlaceT`: `certify_placement` (`334`, `335`), the stack's log `g^m` (`336`) and
+  `size_sel = g^(m - 20)` (`338`) range-checked;
+* `vsOodT`: the out-of-domain sample: the root's halves absorbed by the permutation drawing the
+  point's first coordinate (`358`), the point (`squeeze_point_from`, at `ood_z = 359`), the value
+  (`362`), whose permutation draws the first slot weight (`391`);
+* `vsDepthT`: the bus depth's range check, `g^(μ - 20)` below `g^SIZE_BITS`;
+* `vsFpwT`: the sixteen slot weights (`fp_w = 398`), then `β` (`654`) and its run's address (`655`);
+* `vsCallsT`: `verify_bus_gkr`, `idx_tab` (`662`), `verify_tables`, the table's point copied into
+  `rho` (`verify_sub_loop0`), `keccak_claims`, `verify_keccak`, which returns the ring map's first
+  challenge (`719`);
+* `vsMapsT`: the ring map's other fifteen challenges, stored with the first in `map_challenges`
+  (`981`);
+* `vsCtabT`: their Frobenius coefficients `c_table` (`982`), and `ring_switch_target` (`1495`);
+* `vsLamT`: the batching challenge (`1511`) and the target: the claims but the `KECCAK` virtual
+  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`2101`);
+* `vsTailT`: the address of the batching challenge's run, the dispatch to `open_stacked` on the
+  stack's size, the terminal, the deferred claim.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -339,80 +99,76 @@ def vsWinWord : E := word 133823759239872512 0
 /-- `tabs` into `d`: the constant at `c`, then `g_squares · c`. -/
 def vsTabsT (c d : ℕ) : List Stmt := [vsConst c vsWinWord, vsMul d 4 c]
 
-/-- A permutation with nothing waiting (the zero cell `8`, the cells `9 .. 11`), on the capacity
-from `capb`, outputs from `o`: its first output is the challenge. -/
-def vsPermT (capb o : ℕ) : Stmt :=
-  keccakA ([V.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13)
-
-/-- A squeeze with nothing waiting (the zero cell `8`, the cells `9 .. 11`), on the capacity
-from `capb`, outputs from `o`, the challenge at `o + 13`. -/
-def vsSqzT (capb o : ℕ) : List Stmt :=
-  keccakA ([V.n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] ++ vsRun capb 5) (vsRun o 13) ::
-    challengeT (.n o) (o + 13)
+/-- The rate values of a permutation with nothing waiting: the padding run's zeros. -/
+def vsZeroRate : List V := rateIns 0 [] 8
 
 /-! ## The sections -/
 
-/-- The pool, the seed, the stream. -/
+/-- The pool, the padding run, the seed (the IV and the public input over the zero state), the
+stream, `table_rows`. -/
 def vsHeadT : List Stmt :=
-  [vsAlloc 6 159, vsConst 7 (word 1 0), vsConst 8 (word 0 0), vsConst 9 (word 0 0),
-    vsConst 10 (word 0 0), vsConst 11 (word 0 0),
-    keccakA [.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")]
-      (vsRun 12 13),
-    vsAlloc 25 8192, .atom (.hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))), vsAlloc 26 6]
+  [vsAlloc 6 Tables.nClaims] ⧺ padRunT 7 ⧺
+  [permA [.n 2, .n 3, .n 0, .n 1, .n 8, .n 9, .n 10, .n 11, .n 8, .n 8, .n 9, .n 10, .n 11] (vRun 12 13) 8,
+    vsAlloc 25 8192, .atom (.hint (.witness "stream" (.heap (.n 25) 0 8192))), vsAlloc 26 Tables.nTables]
 
-/-- The eight announced words: `x_i` at `27 + 3 i` (`i < 4`) and `52 + 3 (i - 4)`, rows `1 .. 6`
-stored in `table_rows`, the first four absorbed after the fourth. -/
+/-- Announced word `k`'s value. -/
+def vsRB (k : ℕ) : ℕ := 27 + 9 * k + 13 * (k / 4)
+
+/-- Announced word `k` read; a row count (`1 ≤ k ≤ N_TABLES`) stored in `table_rows`. -/
+def vsRead (k : ℕ) : List Stmt :=
+  fsNextT (.n 25) k (vsRB k) ⧺ if 1 ≤ k ∧ k ≤ Tables.nTables then [vsLd (vsRB k) 26 (k - 1)] else []
+
+/-- The rate cells of announced words `4 i .. 4 i + 3` (`fs_pack`'s, `fsNextT`'s `b + 6`, `b + 8`). -/
+def vsRateOf (i : ℕ) : List V :=
+  (List.range 4).flatMap fun j ↦ [.n (vsRB (4 * i + j) + 6), .n (vsRB (4 * i + j) + 8)]
+
+/-- The eight announced words, a permutation after the first four (the next four wait for the
+root's). -/
 def vsReadsT : List Stmt :=
-  fsNextT (.n (val% «verify_sub» "stream")) 0 (val% «verify_sub» "x@1") ⧺ fsNextT (.n (val% «verify_sub» "stream")) 1 (val% «verify_sub» "x@2") ⧺ [vsLd 30 26 0] ⧺ fsNextT (.n (val% «verify_sub» "stream")) 2 (val% «verify_sub» "x@3") ⧺
-    [vsLd 33 26 1] ⧺ fsNextT (.n (val% «verify_sub» "stream")) 3 (val% «verify_sub» "x@4") ⧺ [vsLd 36 26 2] ⧺
-    [keccakA [.n (val% «verify_sub» "rate[0]@1"), .n (val% «verify_sub» "rate[1]@1"), .n (val% «verify_sub» "rate[2]@1"), .n (val% «verify_sub» "rate[3]@1"), .n (val% «verify_sub» "rate[4]@1"), .n (val% «verify_sub» "rate[5]@1"), .n (val% «verify_sub» "rate[6]@1"), .n (val% «verify_sub» "rate[7]@1"), .n (val% «verify_sub» "sp[8]"), .n (val% «verify_sub» "sp[9]"), .n (val% «verify_sub» "sp[10]"), .n (val% «verify_sub» "sp[11]"),
-      .n (val% «verify_sub» "sp[12]")] (vsRun 39 13)] ⧺
-    fsNextT (.n (val% «verify_sub» "stream")) 4 (val% «verify_sub» "x@5") ⧺ [vsLd 52 26 3] ⧺ fsNextT (.n (val% «verify_sub» "stream")) 5 (val% «verify_sub» "x@6") ⧺ [vsLd 55 26 4] ⧺
-    fsNextT (.n (val% «verify_sub» "stream")) 6 (val% «verify_sub» "x@7") ⧺ [vsLd 58 26 5] ⧺ fsNextT (.n (val% «verify_sub» "stream")) 7 (val% «verify_sub» "x@8")
+  (List.range 4).flatMap vsRead ⧺ [permA (vsRateOf 0 ++ vRun 20 5) (vRun 63 13) 8] ⧺
+    (List.range 4).flatMap (fun k ↦ vsRead (4 + k))
 
-/-- The rate and the memory's log as `g`-powers, `dims_g`, `kb` in the frame and `kappa_base`
-. -/
+/-- The rate and the memory's log as `g`-powers, `dims_g`, `kb` in the frame and
+`kappa_base`. -/
 def vsSizesT : List Stmt :=
-  [vsCall fn_idx% «g_power_of_word» [61] [64], vsConst 65 (word 2 0), vsMul 64 66 65,
-    vsConst 67 (word 8 0), vsRange 66 68 69 70 67, vsAlloc 71 7,
-    vsCall fn_idx% «g_power_of_word» [27] [72], vsConst 73 (word 1073741824 0),
-    vsRange 72 74 75 76 73, vsConst 77 (word 4294967296 0), vsConst 78 (word 2 0),
-    vsMul 72 79 78, vsRange 79 80 81 82 77, vsLd 72 71 0,
-    .atom (.hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 6))), vsAlloc 83 8,
-    vsConst 84 (word 1 0), vsCopy 85 72] ⧺
-  (List.range 6).map (fun t ↦ vsLd (86 + t) 71 (1 + t)) ⧺
-  (List.range 8).map (fun i ↦ vsLd (84 + i) 83 i)
+  [vsCall fn_idx% «g_power_of_word» [vsRB 7] [112], vsConst 113 (word 2 0), vsMul 112 114 113,
+    vsConst 115 (word 8 0), vsRange 114 116 117 118 115, vsAlloc 119 (Tables.nTables + 1),
+    vsCall fn_idx% «g_power_of_word» [vsRB 0] [120], vsConst 121 (word 1073741824 0),
+    vsRange 120 122 123 124 121, vsConst 125 (word 4294967296 0), vsConst 126 (word 2 0),
+    vsMul 120 127 126, vsRange 127 128 129 130 125, vsLd 120 119 0,
+    .atom (.hint (.witness "table_logs" (.heap (.n 119) 1 Tables.nTables))), vsAlloc 131 (Tables.nTables + 2),
+    vsConst 132 (word 1 0), vsCopy 133 120] ⧺
+  (List.range Tables.nTables).map (fun t ↦ vsLd (134 + t) 119 (1 + t)) ⧺
+  (List.range (Tables.nTables + 2)).map (fun i ↦ vsLd (132 + i) 131 i)
 
 /-- The running product after push block `b`. -/
-def vsPV (b : ℕ) : ℕ := 93 + 3 * b
+def vsPV (b : ℕ) : ℕ := 141 + 3 * b
 
 /-- Push block `b`: `g_squares[kb[src] · g^adj]`, multiplied in. -/
 def vsPushStep (b : ℕ) : List Stmt :=
-  if b = 0 then [vsMul 92 4 (84 + Tables.blockKappaSrc.getD 0 0), vsLd 93 92 (Tables.blockKappaAdj 0)]
-  else [vsMul (91 + 3 * b) 4 (84 + Tables.blockKappaSrc.getD b 0),
-    vsLd (92 + 3 * b) (91 + 3 * b) (Tables.blockKappaAdj b),
-    vsMul (vsPV b) (vsPV (b - 1)) (92 + 3 * b)]
+  if b = 0 then [vsMul 140 4 (132 + Tables.blockKappaSrc.getD 0 0), vsLd 141 140 (Tables.blockKappaAdj 0)]
+  else [vsMul (139 + 3 * b) 4 (132 + Tables.blockKappaSrc.getD b 0),
+    vsLd (140 + 3 * b) (139 + 3 * b) (Tables.blockKappaAdj b),
+    vsMul (vsPV b) (vsPV (b - 1)) (140 + 3 * b)]
 
 /-- The push blocks' total, the bus depth, `zeta`. -/
 def vsPushT : List Stmt :=
-  (List.range 54).flatMap vsPushStep ⧺
-    [vsCall fn_idx% «log2_ceil_in_the_exponent__L0_L34» [252, 4] [253],
-      vsAlloc (val% «verify_sub» "zeta") 34]
+  (List.range nPush).flatMap vsPushStep ⧺
+    [vsCall fn_idx% «log2_ceil_in_the_exponent__L0_L34» [vsPV (nPush - 1), 4] [vsPV (nPush - 1) + 1],
+      vsAlloc (vsPV (nPush - 1) + 2) 34]
 
-/-- The last four words absorbed, the root's two words read. -/
+/-- The last four announced words' permutation, then the root's two halves read. -/
 def vsRootsT : List Stmt :=
-  [keccakA [.n (val% «verify_sub» "rate[0]@2"), .n (val% «verify_sub» "rate[1]@2"), .n (val% «verify_sub» "rate[2]@2"), .n (val% «verify_sub» "rate[3]@2"), .n (val% «verify_sub» "rate[4]@2"), .n (val% «verify_sub» "rate[5]@2"), .n (val% «verify_sub» "rate[6]@2"), .n (val% «verify_sub» "rate[7]@2"), .n (val% «verify_sub» "nxt[8]@1"), .n (val% «verify_sub» "nxt[9]@1"), .n (val% «verify_sub» "nxt[10]@1"),
-    .n (val% «verify_sub» "nxt[11]@1"), .n (val% «verify_sub» "nxt[12]@1")] (vsRun 255 13)] ⧺
-  fsNextT (.n (val% «verify_sub» "stream")) 8 (val% «verify_sub» "x@9") ⧺ fsNextT (.n (val% «verify_sub» "stream")) 9 (val% «verify_sub» "x@10")
+  permA (vsRateOf 1 ++ vRun 71 5) (vRun 315 13) 8 :: fsNextCellT (.n 25) 8 328 ⧺ fsNextCellT (.n 25) 9 331
 
 /-- `LIG_MIN_SHIFT_INV = g^-20`. -/
 def vsGinv20 : E := word 14347465658197868555 0
 
 /-- The placement, the stack's log `g^m`, `size_sel = g^(m - 20)` below `g^10`. -/
 def vsPlaceT : List Stmt :=
-  [vsCall fn_idx% «certify_placement» [83, 4] [274, 275],
-    vsCall fn_idx% «log2_ceil_in_the_exponent__L16_L34» [274, 4] [276], vsConst 277 vsGinv20,
-    vsMul 278 276 277, vsConst 279 (word 1024 0), vsRange 278 280 281 282 279]
+  [vsCall fn_idx% «certify_placement» [131, 4] [334, 335],
+    vsCall fn_idx% «log2_ceil_in_the_exponent__L16_L34» [334, 4] [336], vsConst 337 vsGinv20,
+    vsMul 338 336 337, vsConst 339 (word 1024 0), vsRange 338 340 341 342 339]
 
 /-- `squeeze_point_from`'s specializations for the stack logs `20 .. 30`. -/
 def vsSqpNames : List FnId :=
@@ -421,74 +177,82 @@ def vsSqpNames : List FnId :=
     fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28»,
     fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
 
-/-- The out-of-domain sample: the root's two words and the grind's nonce in one permutation, the
-grind, the point at `ood_z` from its challenge, the value and the bus grind's nonce
-(`opening_message`). -/
+/-- The out-of-domain sample: the root's halves absorbed by the permutation that draws the point's
+first coordinate, its run's address, the point at `ood_z` (`squeeze_point_from`, dispatched on the
+stack's size), the value read, and its permutation over the state the point's last permutation
+wrote, which draws the first slot weight. -/
 def vsOodT : List Stmt :=
-  fsNonceT (.n (val% «verify_sub» "stream")) 10 (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0") ⧺ zero2T 286 ⧺
-  [keccakA [.n (val% «verify_sub» "rate[0]@3"), .n (val% «verify_sub» "rate[1]@3"), .n (val% «verify_sub» "rate[2]@3"), .n (val% «verify_sub» "rate[3]@3"), .n (val% «verify_sub» "rate[4]@3"), .n (val% «verify_sub» "rate[5]@3"), .n (val% «verify_sub» "rate[6]@3"), .n (val% «verify_sub» "rate[7]@3"), .n (val% «verify_sub» "nxt[8]@2"), .n (val% «verify_sub» "nxt[9]@2"),
-    .n (val% «verify_sub» "nxt[10]@2"), .n (val% «verify_sub» "nxt[11]@2"), .n (val% «verify_sub» "nxt[12]@2")] (vsRun 288 13)] ⧺
-  gcInlineOT 15 301 winTabAt (.n (val% «verify_sub» "nxt[1]@3")) (.n (val% «verify_sub» "g_squares")) ⧺
-  [vsAlloc 355 30,
-    .dispatch (.n (val% «verify_sub» "size_sel")) vsSqpNames [.n (val% «verify_sub» "nxt[8]@3"), .n (val% «verify_sub» "nxt[9]@3"), .n (val% «verify_sub» "nxt[10]@3"), .n (val% «verify_sub» "nxt[11]@3"), .n (val% «verify_sub» "nxt[12]@3"), .n (val% «verify_sub» "nxt[0]@3"), .n (val% «verify_sub» "ood_z")]
-      (vsRun 356 5),
-    vsAlloc 361 1, vsConst 362 (word 2048 0), vsMul 363 25 362,
-    vsCall fn_idx% «opening_message__L1_L1» [356, 357, 358, 359, 360, 363, 361]
-      ((List.range 8).map (364 + ·))]
+  [permA (rateIns 2 [.n 329, .n 330, .n 332, .n 333] 8 ++ vRun 323 5) (vRun 343 13) 8] ⧺
+    challengeT (.n 343) (.n 344) 356 ⧺
+  [vsAlloc 359 30, addrT 360 (vRun 343 13), .dispatch (.n 338) vsSqpNames [.n 360, .n 358, .n 359] [.n 361]] ⧺
+    fsNextT (.n 25) 10 362 ⧺ stLoadT (.n 361) 371 ⧺
+  [permA (rateIns 1 [.n 368, .n 370] 8 ++ vRun 371 5) (vRun 376 13) 8] ⧺ challengeT (.n 376) (.n 377) 389
 
 /-- `INV_GEN^BUS_MIN_MU = g^-20`. -/
 def vsGinvBus : E := word 14347465658197868555 0
 
-/-- `bus_grind_check`'s specializations for `μ - 20 < 14`. -/
-def vsBgNames : List FnId :=
-  [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3»,
-    fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7»,
-    fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11»,
-    fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»]
+/-- The bus depth: `g^(μ - 20)` below `g^SIZE_BITS`. -/
+def vsDepthT : List Stmt :=
+  [vsConst 392 (word 8589934592 0), vsConst 393 vsGinvBus, vsMul 394 (vsPV (nPush - 1) + 1) 393,
+    vsRange 394 395 396 397 392]
 
-/-- The bus grind: `g^(μ - 20)` below `g^13`, its check dispatched on it. -/
-def vsBusGrindT : List Stmt :=
-  [vsConst 372 vsGinvBus, vsMul 373 253 372, vsConst 374 (word 8192 0),
-    vsRange 373 375 376 377 374] ⧺ vsTabsT 378 379 ⧺
-  [.dispatch (.n (val% «verify_sub» "bus_grind")) vsBgNames [.n (val% «verify_sub» "pow_word"), .n (val% «verify_sub» "done~2")] [.n (val% «verify_sub» "done")]]
+/-- The output run a slot weight's squeeze continues: the out-of-domain value's, then the previous
+squeeze's. -/
+def vsFpPrev (i : ℕ) : ℕ := if i = 0 then 376 else 383 + 16 * i
 
-/-- The capacity's first value before slot weight `i + 1`'s permutation. -/
-def vsFpwCap (i : ℕ) : ℕ := if i = 0 then 381 else 382 + 13 * i
-
-/-- The sixteen slot weights, the first `opening_message`'s, then `β`. -/
+/-- The sixteen slot weights: the first drawn by the out-of-domain value's permutation, the others
+squeezed, each stored in `fp_w`; then `β`, and the address of `β`'s run. -/
 def vsFpwT : List Stmt :=
-  (List.range 5).map (fun i ↦ vsCopy (381 + i) (366 + i)) ⧺ [vsAlloc 386 16, vsLd 364 386 0] ⧺
-  (List.range 15).flatMap (fun i ↦ [vsPermT (vsFpwCap i) (387 + 13 * i),
-    vsLd (387 + 13 * i) 386 (i + 1)]) ⧺ [vsPermT 577 582]
+  [vsAlloc 398 16, vsLd 391 398 0] ⧺
+  (List.range 15).flatMap (fun i ↦ [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 5) (vRun (399 + 16 * i) 13) 8] ⧺
+    challengeT (.n (399 + 16 * i)) (.n (400 + 16 * i)) (412 + 16 * i) ⧺ [vsLd (414 + 16 * i) 398 (i + 1)]) ⧺
+  [permA (vsZeroRate ++ vRun 631 5) (vRun 639 13) 8] ⧺ challengeT (.n 639) (.n 640) 652 ⧺
+    [addrT 655 (vRun 639 13)]
 
-/-- The bus's GKR, the tables, the Keccak reduction. -/
+/-- `INDEX_MLE_FACTORS`: `1 + g^(2^t)`, `t < 34`, as low limbs. -/
+def vsIdxWords : List ℕ :=
+  [3, 5, 17, 257, 65537, 4294967297, 26, 324, 69648, 4311744768, 281474976776219, 111669150021,
+    69053, 4300293457, 18696262193434, 72058698282434911, 98799108396552526, 7508852687479268,
+    313291816297575, 6076785667380547346, 13470757684146121987, 12749500389507444803,
+    16291502563427555124, 5203926764172326182, 13174495406275522403, 12024447909651637748,
+    13393486797395263462, 16251283266509727113, 1733189407169659335, 1771135578840730302,
+    5532544551272160804, 16371482399015699131, 6656922126492271876, 13359044734667447756]
+
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^108`. -/
+def vsOutWord : E := word 474989023199232 0
+
+/-- The bus's GKR at the cursor past the eleven words read, `idx_tab`, the tables, the table's point
+copied into `rho` (`verify_sub_loop0`), the Keccak reduction's claims (`keccak_claims`) and the
+Keccak reduction, which returns the ring map's first challenge. -/
 def vsCallsT : List Stmt :=
-  vsTabsT 595 596 ⧺
-  [vsCall fn_idx% «verify_bus_gkr» [590, 591, 592, 593, 594, 371, 253, 254, 596, 25] ((List.range 7).map (597 + ·)),
-    vsAlloc 604 34, vsAlloc 605 4] ⧺ vsTabsT 606 607 ⧺
-  [vsCall fn_idx% «verify_tables» [597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6,
-      604, 603, 607, 605, 25] ((List.range 10).map (608 + ·)),
-    vsLd 618 71 6, vsAlloc 619 78, vsAlloc 620 64, vsConst 621 (word 3710851743744 0),
-    vsMul 622 617 621] ⧺ vsTabsT 623 624 ⧺
-  [vsCall fn_idx% «verify_keccak» [608, 609, 610, 611, 612, 613, 618, 604, 622, 619, 620, 624, 25]
-      ((List.range 7).map (625 + ·))]
+  [vsConst 656 (word 2048 0), vsMul 657 25 656,
+    vsCall fn_idx% «verify_bus_gkr» [655, 657, vsPV (nPush - 1) + 1, vsPV (nPush - 1) + 2, 25] [658, 659, 660],
+    vsAlloc 661 34, vsAlloc 662 34] ⧺
+  (List.range 34).flatMap (fun t ↦ [vsConst (663 + t) (word (vsIdxWords.getD t 0) 0), vsLd (663 + t) 662 t]) ⧺
+  [vsAlloc 697 4,
+    vsCall fn_idx% «verify_tables» [658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660,
+      697, 25] [698, 699, 700, 701, 702, 703],
+    vsLd 704 119 6, vsAlloc 705 39, vsAlloc 706 64, vsAlloc 707 35, vsConst 708 (word 1 0),
+    vsAdd 709 708 704, vsConst 710 (word 1 0),
+    .callIf (.n 709) fn_idx% «verify_sub_loop0» [.n 710, .n 704, .n 707, .n 661],
+    vsAlloc 711 (guest_const% KECCAK_OUT_WORDS + guest_const% KECCAK_IN_WORDS), vsConst 712 vsOutWord, vsMul 713 703 712,
+    vsCall fn_idx% «keccak_claims» [698, 713, 711] [714, 715, 716],
+    vsCall fn_idx% «verify_keccak» [714, 699, 704, 707, 711, 715, 716, 705, 706, 25] [717, 718, 719]]
 
 /-- The value of the ring map's challenge `i`. -/
-def vsCh (i : ℕ) : ℕ := 707 + 14 * i
+def vsCh (i : ℕ) : ℕ := if i = 0 then 720 else 725 + 17 * i
 
-/-- The capacity's first value before the ring map's squeeze `i` (`i < 15`). -/
-def vsChCap (i : ℕ) : ℕ := if i = 0 then 648 else 702 + 14 * i
+/-- The output run the ring map's squeeze `i` continues: the five words loaded through the Keccak
+reduction's pointer, then the previous squeeze's. -/
+def vsMapPrev (i : ℕ) : ℕ := if i = 0 then 721 else 717 + 17 * i
 
-/-- The ring map's sixteen challenges: a grind's nonce absorbed, the first drawn by its
-permutation, fifteen squeezed, then stored in `map_challenges`. -/
+/-- The ring map's sixteen challenges: the first the Keccak reduction's, copied; the state its
+pointer names loaded, fifteen squeezed, each copied; then stored in `map_challenges`. -/
 def vsMapsT : List Stmt :=
-  (List.range 5).map (fun i ↦ vsCopy (632 + i) (625 + i)) ⧺ fsNonceT (.n (val% «verify_sub» "cursor@4")) 0 (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0") ⧺
-  [keccakA [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "sp[0]@3"), .n (val% «verify_sub» "sp[1]@3"), .n (val% «verify_sub» "sp[2]@3"), .n (val% «verify_sub» "sp[3]@3"),
-    .n (val% «verify_sub» "sp[4]@3")] (vsRun 640 13)] ⧺
-  gcInlineOT 13 653 winTabAt (.n (val% «verify_sub» "nxt[1]@20")) (.n (val% «verify_sub» "g_squares")) ⧺
-  [vsCopy 707 640] ⧺
-  (List.range 15).flatMap (fun i ↦ vsSqzT (vsChCap i) (708 + 14 * i)) ⧺
-  vsAlloc 918 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 918 i)
+  vsCopy 720 719 :: stLoadT (.n 717) 721 ⧺
+  (List.range 15).flatMap (fun i ↦ [permA (vsZeroRate ++ vRun (vsMapPrev i) 5) (vRun (726 + 17 * i) 13) 8] ⧺
+    challengeT (.n (726 + 17 * i)) (.n (727 + 17 * i)) (739 + 17 * i) ⧺ [vsCopy (742 + 17 * i) (741 + 17 * i)]) ⧺
+  vsAlloc 981 16 :: (List.range 16).map (fun i ↦ vsLd (vsCh i) 981 i)
 
 /-- The squarings of `c_table`'s term `q + 1` in block `b` (from `s`), from the previous power. -/
 def vsSqT (b s q : ℕ) : List Stmt :=
@@ -497,44 +261,54 @@ def vsSqT (b s q : ℕ) : List Stmt :=
     let x := if k = 0 then (if q = 0 then vsCh (8 + b) else t - 2) else t + k - 1
     vsMul (t + k) x x
 
-/-- Block `b` of `c_table` (from `s = 920 + 64 b`): `c[8p + b] = f_p · g_b^(2^(8p))`. -/
+/-- Block `b` of `c_table` (from `s = 983 + 64 b`): `c[8p + b] = f_p · g_b^(2^(8p))`. -/
 def vsCtabBlock (b : ℕ) : List Stmt :=
-  let s := 920 + 64 * b
-  [vsMul s (vsCh 0) (vsCh (8 + b)), vsLd s 919 b] ⧺
+  let s := 983 + 64 * b
+  [vsMul s (vsCh 0) (vsCh (8 + b)), vsLd s 982 b] ⧺
   (List.range 7).flatMap fun q ↦
     let t := s + 1 + 9 * q
-    vsSqT b s q ⧺ [vsMul (t + 8) (vsCh (q + 1)) (t + 7), vsLd (t + 8) 919 (8 * (q + 1) + b)]
+    vsSqT b s q ⧺ [vsMul (t + 8) (vsCh (q + 1)) (t + 7), vsLd (t + 8) 982 (8 * (q + 1) + b)]
 
 /-- `c_table`, then `ring_switch_target`. -/
 def vsCtabT : List Stmt :=
-  vsAlloc 919 64 :: (List.range 8).flatMap vsCtabBlock ⧺
-    [vsCall fn_idx% «ring_switch_target» [620, 918] [1432]]
+  vsAlloc 982 64 :: (List.range 8).flatMap vsCtabBlock ⧺
+    [vsCall fn_idx% «ring_switch_target» [706, 981] [1495]]
 
-/-- The pooled claim of the `i`-th batched one: the output lanes' `105 .. 129` are left out. -/
-def vsKept (i : ℕ) : ℕ := if i < 105 then i else i + 25
+/-- The virtual claims' first slot, `KECCAK_OUT_POOL`. -/
+abbrev vsVirtAt : ℕ := guest_const% KECCAK_OUT_POOL
 
-/-- Where pooled claim `j`'s value is: the bus's `4` and the public input's `2` in `claim_pool`
-(`6`), the tables' `153` column evaluations at `col_eval_words` (`617`), from `j - 4`. -/
-def vsClaimAt (j : ℕ) : ℕ × ℕ := if 4 ≤ j ∧ j < 157 then (617, j - 4) else (6, j)
+/-- The virtual claims (the `KECCAK` virtual columns'). -/
+abbrev vsVirtN : ℕ := keccakVirtualColumns.length
 
-/-- The power of `λ` before batched claim `i`: `λ` itself (`1433`) before the first. -/
-def vsPw (i : ℕ) : ℕ := if i = 0 then 1433 else 1445 + 4 * i
+/-- The claim of the `i`-th batched one: the `KECCAK` virtual columns' (`vsVirtN` from `vsVirtAt`)
+are left out. -/
+def vsKept (i : ℕ) : ℕ := if i < vsVirtAt then i else i + vsVirtN
 
-/-- The target before batched claim `i`. -/
-def vsTg (i : ℕ) : ℕ := if i = 0 then 1432 else 1444 + 4 * i
+/-- Where claim `j`'s value is: the bus's and the public input's in `claim_pool` (`6`), the
+tables' column evaluations at `col_eval_words` (`703`), from `j - N_BUS_CLAIMS`. -/
+def vsClaimAt (j : ℕ) : ℕ × ℕ :=
+  if Tables.nBusClaims ≤ j ∧ j < Tables.nPooled then (703, j - Tables.nBusClaims) else (6, j)
+
+/-- The power of `λ` before batched claim `i`: `λ` itself (`1511`) before the first. -/
+def vsPw (i : ℕ) : ℕ := if i = 0 then 1511 else 1511 + 4 * i
+
+/-- The target before batched claim `i`: the ring switch's (`1495`) before the first. -/
+def vsTg (i : ℕ) : ℕ := if i = 0 then 1495 else 1510 + 4 * i
 
 /-- Batched claim `i`: its value read, the target and the power updated. -/
 def vsLamStep (i : ℕ) : List Stmt :=
-  [vsLd (1446 + 4 * i) (vsClaimAt (vsKept i)).1 (vsClaimAt (vsKept i)).2,
-    vsMul (1447 + 4 * i) (vsPw i) (1446 + 4 * i), vsAdd (1448 + 4 * i) (vsTg i) (1447 + 4 * i),
-    vsMul (1449 + 4 * i) (vsPw i) 1433]
+  [vsLd (1512 + 4 * i) (vsClaimAt (vsKept i)).1 (vsClaimAt (vsKept i)).2,
+    vsMul (1513 + 4 * i) (vsPw i) (1512 + 4 * i), vsAdd (1514 + 4 * i) (vsTg i) (1513 + 4 * i),
+    vsMul (1515 + 4 * i) (vsPw i) 1511]
 
-/-- The batching challenge, the target: the `134` pooled claims, the Keccak reduction's, the
-out-of-domain value. -/
+/-- The batched claims: all but the virtual columns'. -/
+abbrev vsBatched : ℕ := Tables.nClaims - vsVirtN
+
+/-- The batching challenge, squeezed from the state the ring map's last permutation wrote, and the
+target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
-  vsPermT 912 1433 :: (List.range 134).flatMap vsLamStep ⧺
-    [vsMul 1982 1981 631, vsAdd 1983 1980 1982, vsMul 1984 1981 1433, vsLd 1985 361 0,
-      vsMul 1986 1984 1985, vsAdd 1987 1983 1986]
+  permA (vsZeroRate ++ vRun 972 5) (vRun 1496 13) 8 :: challengeT (.n 1496) (.n 1497) 1509 ⧺
+    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 2100 2099 362, vsAdd 2101 2098 2100]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def vsOpenNames : List FnId :=
@@ -542,24 +316,35 @@ def vsOpenNames : List FnId :=
     fn_idx% «open_stacked__L4», fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7»,
     fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10»]
 
-/-- The dispatch to `open_stacked` on the stack's size `size_sel`, the rate `rate_sel` its first
-argument, the terminal, the deferred claim. -/
+/-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
+rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
-  [vsConst 1988 (word 2 0), vsMul 1989 630 1988] ⧺ vsTabsT 1990 1991 ⧺
-  [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@136"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "sumcheck_target~2"),
-        .n (val% «verify_sub» "sumcheck_target~4")]
-      (vsRun 1992 5),
-    vsCall fn_idx% «check_opening_terminal» [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275, 619, 919,
-      1993, 1994, 1995, 1996, 1992, 355, 276] []] ⧺
-  (List.range 19).flatMap (fun k ↦ [vsLd (1997 + k) 254 k, vsLd (1997 + k) 5 k]) ⧺
-  (List.range 4).flatMap (fun k ↦ [vsLd (2016 + k) 605 k, vsLd (2016 + k) 5 (19 + k)]) ⧺
-  [vsLd 615 5 23, .ret []]
+  [addrT 2102 (vRun 1496 13)] ⧺ vsTabsT 2103 2104 ⧺
+  [.dispatch (.n 338) vsOpenNames
+      [.n 114, .n 2102, .n 2101, .n 328, .n 331, .n 334, .n 718, .n 2104, .n 4] (vsRun 2105 5),
+    vsCall fn_idx% «check_opening_terminal» [4, 314, 661, 702, 313, 700, 120, 704, 131, 1511, 335,
+      705, 982, 2106, 2107, 2108, 2109, 2105, 359, 336] []] ⧺
+  (List.range 19).flatMap (fun k ↦ [vsLd (2110 + k) 314 k, vsLd (2110 + k) 5 k]) ⧺
+  (List.range 4).flatMap (fun k ↦ [vsLd (2129 + k) 697 k, vsLd (2129 + k) 5 (19 + k)]) ⧺
+  [vsLd 701 5 23, .ret []]
 
 /-- **`verify_sub`'s body as a template.** -/
 def vsT : List Stmt :=
-  vsHeadT ⧺ vsReadsT ⧺ vsSizesT ⧺ vsPushT ⧺ vsRootsT ⧺ vsPlaceT ⧺ vsOodT ⧺ vsBusGrindT ⧺
-    vsFpwT ⧺ vsCallsT ⧺ vsMapsT ⧺ vsCtabT ⧺ vsLamT ⧺ vsTailT
+  vsHeadT ⧺ vsReadsT ⧺ vsSizesT ⧺ vsPushT ⧺ vsRootsT ⧺ vsPlaceT ⧺ vsOodT ⧺ vsDepthT ⧺ vsFpwT ⧺
+    vsCallsT ⧺ vsMapsT ⧺ vsCtabT ⧺ vsLamT ⧺ vsTailT
+
+set_option maxRecDepth 100000 in
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
+theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
+  rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
+  congr 1
+
+/-- `LIG_MIN_SHIFT_INV = INV_GEN^BUS_MIN_MU = g^-20`. -/
+theorem vsGinv20_mul : vsGinv20 * gen ^ 20 = 1 := by
+  rw [show vsGinv20 = ofK (K.ofBits 14347465658197868555) by rw [vsGinv20, word_eOfNat]; rfl,
+    gen_pow_eq_ofK, ← ofK_mul,
+    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
+  exact map_one (algebraMap K E)
 
 end
 end LeanVM.Guest.B1.VerifySub

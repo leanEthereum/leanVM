@@ -8,9 +8,10 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Bits.GPowerP
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Bits.GPowerP
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreFind
 
 namespace LeanVM.Guest.B1
 

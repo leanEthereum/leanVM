@@ -41,7 +41,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 /-- A `SET` immediate, symbolic where the compiler's is (`KVal`). -/
 inductive Imm where
   /-- A constant's limbs (`KVal::Const`). -/
-  | lit (k0 k1 : ℕ)
+  | lit (k0 k1 k2 : ℕ)
   /-- `g^e` (a frame stride `KVal::FrameSize`, an `addr()` offset, a range check's bound). -/
   | gp (e : ℕ)
   /-- `g^(entry + t)`: offset `t` of this function (`KVal::Local`, `KVal::At`). -/
@@ -62,15 +62,15 @@ inductive EInstr where
   (`LOp::Slot`). -/
   | slot (x first dst : ℕ)
   | jump (oc od of : ℕ)
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
+  | keccak (m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   /-- Matches no instruction: an inconsistent choice, the test numbered `why` (`Emit.lean`). -/
   | fail (why : ℕ)
 
 /-- Plumbing a statement materializes before its own instructions, each dominating the rest of
 its scope (`Scope`; the compiler's lazily set cells, `FnLower::const_cell`, `self_fp`). -/
 inductive Plumb where
-  /-- `SET c (k0, k1)`, a pooled constant; `1` and `0` become the scope's `one` and `zero`. -/
-  | const (c k0 k1 : ℕ)
+  /-- `SET c (k0, k1, k2)`, a pooled constant; `1` and `0` become the scope's `one` and `zero`. -/
+  | const (c k0 k1 k2 : ℕ)
   /-- `SET c g^e`. -/
   | gp (c e : ℕ)
   /-- The self frame pointer: `q` hinted the address of `o` (`CellAddress`), `DEREF q 0 0 .fp`,

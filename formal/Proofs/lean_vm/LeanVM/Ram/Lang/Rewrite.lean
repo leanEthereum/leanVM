@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang.Encoding
-public import LeanVM.Ram.Lang.FieldMul
+import LeanVM.Parameters.Field
 
 /-!
 # The compiler's rewrites and encoding lemmas
@@ -15,7 +15,7 @@ public import LeanVM.Ram.Lang.FieldMul
 namespace LeanVM.Ram.Lang
 
 open LeanVM.Parameters
-open LeanVM.Protocol.Verifier (carryless)
+open LeanVM.CostMachine (carryless)
 
 @[expose] public section
 
@@ -102,32 +102,37 @@ theorem uint8Default : (default : UInt8) = 0 := rfl
 theorem kOfBits (n : ℕ) : K.ofBits n = K.ofLane n.toUInt64 := rfl
 
 /-- Addition in `E`, limb by limb. -/
-theorem eAdd (x y : E) : x + y = E.ofLimbs (x.limb 0 + y.limb 0) (x.limb 1 + y.limb 1) := by
+theorem eAdd (x y : E) :
+    x + y = E.ofLimbs (x.limb 0 + y.limb 0) (x.limb 1 + y.limb 1) (x.limb 2 + y.limb 2) := by
   rw [← ofLimbs_limb x, ← ofLimbs_limb y, add_limbs]; simp
 
-/-- Multiplication in `E`: four products of limbs and one by `g`, `y^2 = x·y + 1`. -/
+/-- Multiplication in `E`: nine products of limbs, folded by `y^3 = y + 1`, `y^4 = y^2 + y`. -/
 theorem eMul (x y : E) : x * y =
-    let x0 := x.limb 0; let x1 := x.limb 1
-    let y0 := y.limb 0; let y1 := y.limb 1
-    let c2 := x1 * y1
-    E.ofLimbs (x0 * y0 + c2) (x0 * y1 + x1 * y0 + g * c2) := by
+    let x0 := x.limb 0; let x1 := x.limb 1; let x2 := x.limb 2
+    let y0 := y.limb 0; let y1 := y.limb 1; let y2 := y.limb 2
+    let c3 := x1 * y2 + x2 * y1
+    let c4 := x2 * y2
+    E.ofLimbs (x0 * y0 + c3) (x0 * y1 + x1 * y0 + c3 + c4) (x0 * y2 + x1 * y1 + x2 * y0 + c4) := by
   conv_lhs => rw [← ofLimbs_limb x, ← ofLimbs_limb y, mul_limbs]
+  dsimp only
+  congr 1 <;> ring
 
-theorem eZero : (0 : E) = E.ofLimbs 0 0 := by
+theorem eZero : (0 : E) = E.ofLimbs 0 0 0 := by
   apply E.ext; intro i; fin_cases i <;> simp [limb_zero]
 
-/-- `1` of `E`: the limbs `1, 0` (as `E`'s encoding reads it; the generic constructor path does
+/-- `1` of `E`: the limbs `1, 0, 0` (as `E`'s encoding reads it; the generic constructor path does
 not). -/
-theorem eOne : (1 : E) = E.ofLimbs 1 0 := by
+theorem eOne : (1 : E) = E.ofLimbs 1 0 0 := by
   rw [← ofK_eq_ofLimbs]; exact (map_one (algebraMap K E)).symm
 
 /-- Equality in `E`: of the limbs. -/
 theorem decideEqE (x y : E) {inst : Decidable (x = y)} :
-    @decide (x = y) inst = decide (x.limb 0 = y.limb 0 ∧ x.limb 1 = y.limb 1) := by
-  have : x = y ↔ (x.limb 0 = y.limb 0 ∧ x.limb 1 = y.limb 1) := by
+    @decide (x = y) inst =
+      decide (x.limb 0 = y.limb 0 ∧ x.limb 1 = y.limb 1 ∧ x.limb 2 = y.limb 2) := by
+  have : x = y ↔ (x.limb 0 = y.limb 0 ∧ x.limb 1 = y.limb 1 ∧ x.limb 2 = y.limb 2) := by
     constructor
     · rintro rfl; simp
-    · rintro ⟨h0, h1⟩; apply E.ext; intro i; fin_cases i <;> assumption
+    · rintro ⟨h0, h1, h2⟩; apply E.ext; intro i; fin_cases i <;> assumption
   simp only [this]
 
 /-- The values `f i, …, f (n - 1)`. -/
@@ -266,8 +271,8 @@ theorem pow_eq_powSq {M : Type} [Monoid M] (a : M) (n : ℕ) : a ^ n = powSq a n
 
 theorem natSucc (n : ℕ) : Nat.succ n = n + 1 := rfl
 
-/-- A limb of `E` at a variable index: from the list of the two. -/
-theorem eLimbVar (x : E) (i : Fin 2) : x.limb i = [x.limb 0, x.limb 1].getD i.val 0 := by
+/-- A limb of `E` at a variable index: from the list of the three. -/
+theorem eLimbVar (x : E) (i : Fin 3) : x.limb i = [x.limb 0, x.limb 1, x.limb 2].getD i.val 0 := by
   fin_cases i <;> rfl
 
 /-- An `if` of functions, applied: each branch applied. -/
@@ -295,6 +300,12 @@ theorem decideForallFin {n : ℕ} (p : Fin n → Prop) [DecidablePred p] {inst :
 theorem decideEqFin {n : ℕ} (a b : Fin n) {inst : Decidable (a = b)} :
     @decide (a = b) inst = decide (a.val = b.val) :=
   decide_eq_decide.2 Fin.val_inj.symm
+
+/-- Equality of an optional number with `some a`: of the number, if any. -/
+theorem decideEqSomeNat (o : Option ℕ) (a : ℕ) {inst : Decidable (o = some a)} :
+    @decide (o = some a) inst =
+      Option.casesOn (motive := fun _ ↦ Bool) o false fun b ↦ decide (b = a) := by
+  cases o <;> simp
 
 /-- A statement for every member of a list, decided by `List.all`. -/
 theorem decideBAll {α : Type} (l : List α) (p : α → Prop) [DecidablePred p]

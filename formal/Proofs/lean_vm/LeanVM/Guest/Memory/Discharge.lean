@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.Retemp
+import LeanVM.Parameters.Generator
 
 /-!
 # Discharging `HonestAt`
@@ -25,12 +26,12 @@ address with
 temporaries' cells, `0` on a cycle (`resolveF_spec`). Choosing each temporary as `F` at its cell
 (`Tree.retemp`), every frame write and every equation of the re-chosen tree agrees with `F`.
 
-**Result** (`honestAt_retemp`): a placed tree valid on a memory image, its loads in its data or in
+**Result** (`honestAt_retempW`): a placed tree valid on a memory image, its loads in its data or in
 a region `R` outside every frame but `main`'s header cells `0`, `1` (`Tree.LoadsIn`, at the root),
 which the image holds, with the certificate's facts about the cells (temporaries' cells hold only
 them, the other cells do not depend on them, `frameAddr` runs at their cells), has a re-chosen
 tree that is `HonestAt` on its honest memory. More words `Y`, consistent with the fixed ones and
-at no temporary's cell, join them (`honestAt_retempW`), and every write of the honest memory
+at no temporary's cell, join them, and every write of the honest memory
 agrees with them: the words the hints write to the heap (`DischargeX.lean`).
 -/
 
@@ -596,7 +597,7 @@ theorem DischargeHyps.classify {q : Write}
   | assertEq _ _ => exact (List.not_mem_nil hq).elim
   | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
   | assertInK _ _ => exact (List.not_mem_nil hq).elim
-  | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
+  | keccak _ _ _ => exact (List.not_mem_nil hq).elim
   | hint _ => exact (List.not_mem_nil hq).elim
 
 omit h in
@@ -883,12 +884,6 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
     fun a ha b hb => hcons a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)⟩,
     bufsOk_retemp hF T _ h.valid h.bufsOk, by rw [block_retemp]; exact placed_retemp hF T _ h.valid h.placed⟩,
     fun a ha w hw => (hall a ha).symm.trans (hF1 a.1 w (Or.inr hw))⟩
-
-/-- **The honest memory of a placed tree**: its temporaries re-chosen, it is `HonestAt`. -/
-theorem honestAt_retemp : ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
-    (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read args rets :=
-  (honestAt_retempW h (fun _ _ => False) (fun _ _ _ h => h.elim) (fun _ _ _ _ h => h.elim)
-    (fun _ _ _ h => h)).imp fun _ hν => hν.1
 
 end Proof
 

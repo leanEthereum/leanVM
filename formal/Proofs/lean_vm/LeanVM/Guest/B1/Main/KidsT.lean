@@ -77,6 +77,19 @@ theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Fn
   let ⟨t, ht⟩ := h
   ⟨t, ht, trivial⟩
 
+/-- **`KidsFromInT` without its trees' predicates.** -/
+theorem KidsFromInT.kidsFromIn {rd : Reader} {σ : Val} {R : ℕ → Prop} :
+    ∀ {Dacc : ℕ → Prop} {cs : List Call} {Ts : List (Tree → Prop)} {b n : ℕ} {Dend : ℕ → Prop},
+      KidsFromInT P fs cert rd σ R Dacc cs Ts b n Dend → KidsFromIn P fs cert rd σ R Dacc cs b n Dend
+  | _, [], _, _, _, _, h => h
+  | _, c :: _, _, _, _, _, ⟨m, n', Rk, Dk, hn, hR, hc, hk⟩ => by
+    refine ⟨m, n', Rk, Dk, hn, hR, ?_, hk.kidsFromIn⟩
+    by_cases ht : c.taken = true
+    · simp only [ht, ↓reduceIte] at hc ⊢
+      exact hc.relAtIn
+    · simp only [ht, Bool.false_eq_true, ↓reduceIte] at hc ⊢
+      exact hc
+
 /-- **A loop entered fresh**, by a tree satisfying `T`. -/
 theorem RelAtInCT.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId}
     {args rets : List E} {T : Tree → Prop}

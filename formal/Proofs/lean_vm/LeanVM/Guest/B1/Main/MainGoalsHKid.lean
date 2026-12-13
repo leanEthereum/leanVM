@@ -7,19 +7,22 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.B1.Main.KidBlockC
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Main.KidCoverAt
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Protocol.Verifier.DeferredShape
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Main.Loop4
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Main.KidsT
 
 /-!
 # `main`'s honest words, by buffer
@@ -49,14 +52,14 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
 variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
-theorem mem_hLmain {i : ℕ} (hi : i < 10) :
+theorem mem_hLmain {i : ℕ} (hi : i < 9) :
     ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
       hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
 theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
-    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+    (hi : i < 9) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn iv s w).getD i []) :=
   B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 
@@ -94,7 +97,7 @@ open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ fn_name_of_find)
+open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtL completeAtL_tail Returns Kid OutsOk CallsMatch
   RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of within_append
   LowDef)
@@ -149,6 +152,8 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (lxt cover lxs lst spc lss s0 
     [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2])
   hV : CompleteAtD fs cert 20 fn_idx% «verify_sub» Lin
     [(k.pi s0 s1).1, (k.pi s0 s1).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns [])
+  /-- The statement header's cells are `KECCAK` cells (digest halves). -/
+  tops : ∀ x ∈ [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2], x.limb 2 = 0
 
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
 
@@ -165,12 +170,8 @@ theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by
 theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
   simp [l5Body]
 
-theorem find_l5 : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4»
-    default) :=
-  l5_idx
-
 theorem l5_loop : coreProgram.loop fn_idx% «main_loop4» = true := by
-  rw [Program.loop_of_find? find_l5, Fn.loop, l5_body, fn_name_of_find find_l5]
+  rw [Program.loop_of_find? l5_idx, Fn.loop, l5_body, Program.id_of_find? l5_idx]
   simp [l5Tail]
 
 end
@@ -179,8 +180,6 @@ end LeanVM.Guest.B1.Main
 /-!
 # The honest children
 
-`cellsBytes_claimCells`: a claim's four cells are its 64 bytes; so the claim lists' digests are
-their cells' (`xmssList_cells`, `sphincsList_cells`).
 `kid_segOf_sum`: the children's claim `base + j` is child `c`'s claim `j`. `hKid c`: child `c`'s
 `KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
 -/
@@ -191,69 +190,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.Hints (claimCells cellOfBytes cellsOfBytes)
 open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
-
-/-! ## Cells of bytes -/
-
-theorem cellBytes_cellOfBytes {b : List UInt8} (h : 16 ≤ b.length) :
-    cellBytes (cellOfBytes b) = b.take 16 := by
-  rw [cellBytes, cellOfBytes, ofLimbs_limb0, ofLimbs_limb1, kBytes_kOfBytes (by omega),
-    kBytes_kOfBytes (by rw [List.length_drop]; omega)]
-  exact (List.take_add (l := b) (i := 8) (j := 8)).symm
-
-theorem length_claimBytes (r p : BitVec 128) (m : BitVec 256) : (claimBytesOf r p m).length = 64 := by
-  simp [claimBytesOf, HashSig.littleEndianBytes]
-
-theorem kid_claimCells_eq (r p : BitVec 128) (m : BitVec 256) :
-    claimCells r p m = [cellOfBytes (claimBytesOf r p m), cellOfBytes ((claimBytesOf r p m).drop 16),
-      cellOfBytes ((claimBytesOf r p m).drop 32), cellOfBytes ((claimBytesOf r p m).drop 48)] := by
-  rw [claimCells, cellsOfBytes, length_claimBytes]
-  rfl
-
-theorem kid_length_claimCells (r p : BitVec 128) (m : BitVec 256) : (claimCells r p m).length = 4 := by
-  rw [kid_claimCells_eq]; rfl
-
-theorem take16_chain {b : List UInt8} (h : b.length = 64) :
-    b.take 16 ++ ((b.drop 16).take 16 ++ ((b.drop 32).take 16 ++ (b.drop 48).take 16)) = b := by
-  rw [List.take_of_length_le (l := b.drop 48) (by rw [List.length_drop]; omega),
-    show b.drop 48 = (b.drop 32).drop 16 by rw [List.drop_drop], List.take_append_drop,
-    show b.drop 32 = (b.drop 16).drop 16 by rw [List.drop_drop], List.take_append_drop,
-    List.take_append_drop]
-
-/-- **A claim's four cells are its 64 bytes.** -/
-theorem cellsBytes_claimCells (r p : BitVec 128) (m : BitVec 256) :
-    cellsBytes (claimCells r p m) = claimBytesOf r p m := by
-  have hl := length_claimBytes r p m
-  rw [kid_claimCells_eq]
-  simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  rw [cellBytes_cellOfBytes (by omega), cellBytes_cellOfBytes (by rw [List.length_drop]; omega),
-    cellBytes_cellOfBytes (by rw [List.length_drop]; omega),
-    cellBytes_cellOfBytes (by rw [List.length_drop]; omega)]
-  exact take16_chain hl
-
-/-! ## The lists' digests are their cells' -/
-
-theorem xmssList_cells (l : List LeanXmssClaim) :
-    claimListDigest HashSig.PublicKey.toBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.root c.1.parameter c.2)) := by
-  unfold claimListDigest claimListPreimage
-  congr 1
-  simp only [cellsBytes, List.flatMap_assoc]
-  congr 1
-  funext c
-  exact (cellsBytes_claimCells _ _ _).symm
-
-theorem sphincsList_cells (l : List LeanSphincsClaim) :
-    claimListDigest Sphincs.PublicKey.toBytes l =
-      keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.publicSeed c.1.root c.2)) := by
-  unfold claimListDigest claimListPreimage
-  congr 1
-  simp only [cellsBytes, List.flatMap_assoc]
-  congr 1
-  funext c
-  exact (cellsBytes_claimCells _ _ _).symm
 
 /-! ## Lists -/
 
@@ -303,8 +242,10 @@ def hKid (c : ℕ) : KidH where
   ex := hEx w c
   es := hEs w c
   base := gen ^ hW s w c
-  cx := (w.children.map fun ch => digestHalves (claimListDigest HashSig.PublicKey.toBytes ch.statement.claims.xmss)).getD c (0, 0)
-  cs := (w.children.map fun ch => digestHalves (claimListDigest Sphincs.PublicKey.toBytes ch.statement.claims.sphincs)).getD c
+  cx := (w.children.map fun ch =>
+    digestHalves (claimListDigest LeanXmssClaim.bytes ch.statement.claims.xmss)).getD c (0, 0)
+  cs := (w.children.map fun ch =>
+    digestHalves (claimListDigest LeanSphincsClaim.bytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
@@ -322,11 +263,13 @@ theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).es = w.children[c].statement.claims.sphincs.length := getD_map_lt _ _ _ hc
 
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).cx = digestHalves (claimListDigest HashSig.PublicKey.toBytes w.children[c].statement.claims.xmss) :=
+    (hKid s w c).cx =
+      digestHalves (claimListDigest LeanXmssClaim.bytes w.children[c].statement.claims.xmss) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).cs = digestHalves (claimListDigest Sphincs.PublicKey.toBytes w.children[c].statement.claims.sphincs) :=
+    (hKid s w c).cs = digestHalves
+      (claimListDigest LeanSphincsClaim.bytes w.children[c].statement.claims.sphincs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :

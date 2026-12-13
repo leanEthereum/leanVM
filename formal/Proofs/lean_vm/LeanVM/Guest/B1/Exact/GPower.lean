@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Bits.GPower
+import LeanVM.Guest.B1.Bits.GPower
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«g_power_of_word»
+import LeanVM.Guest.Data.ValNames.g_power_of_word
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `g_power_of_word`, exact
@@ -54,10 +55,10 @@ theorem gpw_pathExact : PathExactFn fn% «g_power_of_word» := by
     rw [← (e_add_eq_zero_iff.mp ha)]
     simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
     rw [e45, e44, e43, e37, e36, e35, e29, e28, e27, e21, e20, e19, e13, e12, e11]
-    simp [word_eOfNat, eOfNat_one, coordBasis, eOfNat128_of_lt]
+    simp [word_eOfNat, eOfNat_one, coordBasis, eOfNat192_of_lt]
   obtain ⟨N, hN, hv, hbits⟩ := bits_of_reconstruct hb hword
   have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (by norm_num)
-  rw [Nat.pow_zero, Nat.one_mul, eOfNat128_of_lt hN64] at hv
+  rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hN64] at hv
   refine bits_exact_of_eq hN64 hv ?_
   simp only [List.map_cons, List.map_nil, List.range_succ, List.range_zero, List.nil_append, List.cons_append]
   rw [← hbits 0 (by omega), ← hbits 1 (by omega), ← hbits 2 (by omega), ← hbits 3 (by omega), ← hbits 4 (by omega),

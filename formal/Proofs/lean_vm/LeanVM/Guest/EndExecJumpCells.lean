@@ -6,7 +6,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecChain
+import LeanVM.Guest.EndExecChain
+public import LeanVM.Guest.EndExecXTrace
+import LeanVM.Guest.Bridge.JumpCellsDeployed
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.B2
+import LeanVM.Guest.SoundBase
+import LeanVM.Guest.Bytecode
 
 /-!
 # The jumps' cells on every node's reference run

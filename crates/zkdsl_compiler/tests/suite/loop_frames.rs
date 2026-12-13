@@ -1,6 +1,7 @@
-use crate::common::compile;
-use lean_vm_core::cpu::{execute, prove, verify};
-use primitives::field::{F64, F128, g_pow};
+use crate::common::{compile, prove_and_verify};
+use lean_vm_core::cpu::execute;
+use primitives::field::{F64, F192, g_pow};
+use verifier::layout::{OP_DEREF, OP_MUL};
 use zkdsl_compiler::parse;
 
 #[test]
@@ -49,11 +50,10 @@ def main():
     let program = compile(&parse(source).unwrap());
     for end in [2, 3, 9] {
         let sum = (2..end).map(g_pow).sum::<F64>();
-        let public = [F128::from(sum), F128::from(g_pow(end))];
+        let public = [F192::from(sum), F192::from(g_pow(end))];
         assert!(execute(&program, &[], public).unwrap().unconstrained_reads.is_empty());
         if end == 9 {
-            let (proof, _) = prove(&program, &[], public, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-            verify(&program, &public, &proof).unwrap();
+            prove_and_verify(source, &[], public);
         }
     }
 }
@@ -72,7 +72,7 @@ def main():
     return
 "#;
     let program = compile(&parse(source).unwrap());
-    let execution = execute(&program, &[], [F128::from(F64(7)), F128::ZERO]).unwrap();
+    let execution = execute(&program, &[], [F192::from(F64(7)), F192::ZERO]).unwrap();
     assert!(execution.unconstrained_reads.is_empty());
 }
 
@@ -120,11 +120,49 @@ def main():
     assert seen[GEN] == GEN
     return
 "#;
-    let public = [F128::ZERO, g_pow(2).into()];
+    let public = [F192::ZERO, g_pow(2).into()];
     for bound in ["GEN ** 2", "public[GEN]"] {
-        let program = compile(&parse(&source.replace("STOP", bound)).unwrap());
+        let source = source.replace("STOP", bound);
+        let program = compile(&parse(&source).unwrap());
         assert!(execute(&program, &[], public).unwrap().unconstrained_reads.is_empty());
-        let (proof, _) = prove(&program, &[], public, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &public, &proof).unwrap();
+        prove_and_verify(&source, &[], public);
     }
+}
+
+/// A loop body whose frame an `addr()` fixes still stores its tail call's copies through the next frame's pointer: one
+/// more value the body captures costs a `DEREF` an iteration, and no `MUL`.
+#[test]
+fn a_fixed_frame_loop_stores_its_copies() {
+    let per_iteration = |captured: &str| {
+        let rows = |iterations: usize| {
+            let source = format!(
+                r#"
+def run(a, b):
+    out = HeapBuf(GEN ** 4)
+    for x in mul_range(1, GEN ** {iterations}):
+        pair = StackBuf(2)
+        pair[0] = x
+        pair[1] = {captured}
+        p = addr(pair)
+        out[x] = p[GEN]
+    return out[1]
+
+def main():
+    public = 1
+    public[1] = run(public[1], public[GEN])
+    return
+"#
+            );
+            execute(&compile(&parse(&source).unwrap()), &[], [F192::ONE, F192::ZERO])
+                .unwrap()
+                .rows()
+        };
+        let (long, short) = (rows(3), rows(2));
+        long.iter()
+            .zip(short)
+            .map(|(long, short)| long - short)
+            .collect::<Vec<_>>()
+    };
+    let (one, two) = (per_iteration("a * x"), per_iteration("(a + b) * x"));
+    assert_eq!((two[OP_MUL], two[OP_DEREF]), (one[OP_MUL], one[OP_DEREF] + 1));
 }

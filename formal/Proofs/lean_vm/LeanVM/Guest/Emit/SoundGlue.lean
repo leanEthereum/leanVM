@@ -8,6 +8,12 @@ module
 
 public import LeanVM.Guest.Emit.Sound
 public import LeanVM.Guest.Emit.Spec
+import LeanVM.Guest.Emit.CtlSim
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.SoundBase
+import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # `RunSound` from the emitter's checks
@@ -126,14 +132,14 @@ end Facts
 
 /-- A cell the scope checks to hold the word of limbs `(k0, 0)`. -/
 theorem ScopeHolds.imm {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c k0 : ℕ} (hc : holds sc c k0 = true) :
-    wd E.L E.fp c = OffsetInstruction.immediateWord k0 0 := by
+    wd E.L E.fp c = OffsetInstruction.immediateWord k0 0 0 := by
   have hc' := hc
   simp only [holds, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hc'
   rcases hc'.2 with ha | ⟨rfl, -⟩
   · obtain ⟨w, hr, hw⟩ := h.availSet ha
     rw [wd_of hr]
     exact hw
-  · rw [wd_one (h.one hc), EmitFacts.imm_one]
+  · rw [wd_one (h.one hc), imm_one]
 
 /-- A call's test of its callee's precondition tests its bounds. -/
 theorem preCallOk_of {X : Ctx} {sc : Scope} {pc : ℕ} {oc : Option ℕ} {sel : Option (ℕ × ℕ)} {f : FnId}
@@ -270,7 +276,7 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
     · have hq := hsems q hq
       have hkq : impPos q.1 < q.2.length := by rw [hq2]; exact hkp
       have himm : (q.2.map (wd E.L E.fp)).getD (impPos q.1) 0 =
-          OffsetInstruction.immediateWord (impImm q.1) 0 := by
+          OffsetInstruction.immediateWord (impImm q.1) 0 0 := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hkq, Option.map_some,
           Option.getD_some, ← nth_eq hkq, hq2]
         exact ScopeHolds.imm hS hset

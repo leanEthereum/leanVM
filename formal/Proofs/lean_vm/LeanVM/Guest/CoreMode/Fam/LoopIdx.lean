@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestLoops.All
+import LeanVM.Guest.Memory.GuestLoops.All
 import LeanVM.KernelRfl
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
+public import LeanVM.Guest.Memory.StaticCut
+public import LeanVM.Guest.Memory.GuestLoops.Data
 
 /-!
 # The loop facts by index
@@ -35,6 +38,12 @@ theorem loopsJ_of {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) : Data.lo
 theorem loop_of_at {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) : fn.loop = (Data.loopsJ j).1 := by
   rw [loopsJ_of hj]; rfl
 
+/-- **Function `j`'s loop end is `Data.loopsJ j`'s**, the function read at `j` by the recursors (`elemR`), as a kernel
+check states it. -/
+theorem endOfFn_at {j : ℕ} {fn : Fn} (hj : j < coreProgram.length) (h : elemR coreProgram j default = fn) :
+    endOfFn fn = (Data.loopsJ j).2 := by
+  rw [loopsJ_of (fn := fn) (by rw [← h, elemR_eq]; exact nth_eq_getElem? default hj)]; rfl
+
 theorem bodyOf_at {j : ℕ} {fn : Fn} (hj : coreProgram[j]? = some fn) :
     bodyOf fn = bif (Data.loopsJ j).1 then dropLast2 fn.body else fn.body := by
   rw [← loop_of_at hj, bodyOf, loopBody_eq, Bool.cond_eq_ite]
@@ -57,11 +66,11 @@ noncomputable def runBK {σ A : Type} (add : A → A → A) (zero : A) (step : S
 
 `stmtR`, `blockR` and their vector forms wrap each statement's bound with `Option.map`, which the kernel unfolds
 through its `match` at every statement. The twins below write the same steps with `Option.rec`; each is its readable
-form by the kernel's `rfl` (`stmtRK_eq`, `blockRK_eq`, `stmtRVK_eq`, `blockRVK_eq`: the elaborator's stops at
+form by the kernel's `rfl` (the elaborator's stops at
 `Option.map`'s match on a variable), and the checks the kernel evaluates
 (`chkFnK`, `chkFnVK`, `stepSK`, `stepVK`) read them. -/
 
-/-- `stmtR` on `Option.rec` (`stmtRK_eq`). -/
+/-- `stmtR` on `Option.rec`. -/
 noncomputable def stmtRK (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
     (ps : List V) (self : FnId) :
     Stmt → Env × BEnv → Option (Acc × Option (Env × BEnv)) :=
@@ -80,7 +89,7 @@ noncomputable def stmtRK (cert : FnId → Cert) (wl : FnId → Option ℕ) (α :
     (fun _ => some Acc.zero)
     (fun _ _ ha has ρ => Option.maxAccK (ha ρ) (has ρ))
 
-/-- `blockR` on `Option.rec` (`blockRK_eq`). -/
+/-- `blockR` on `Option.rec`. -/
 noncomputable def blockRK (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
     (ps : List V) (self : FnId) :
     List Stmt → Env × BEnv → Option Acc :=
@@ -99,7 +108,7 @@ noncomputable def blockRK (cert : FnId → Cert) (wl : FnId → Option ℕ) (α 
     (fun _ => some Acc.zero)
     (fun _ _ ha has ρ => Option.maxAccK (ha ρ) (has ρ))
 
-/-- `stmtRV` on `Option.rec` (`stmtRVK_eq`). -/
+/-- `stmtRV` on `Option.rec`. -/
 noncomputable def stmtRVK (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     Stmt → Env × BEnv → Option (AccV × Option (Env × BEnv)) :=
   @Stmt.rec (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
@@ -117,7 +126,7 @@ noncomputable def stmtRVK (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : L
     (fun _ => some AccV.zero)
     (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
-/-- `blockRV` on `Option.rec` (`blockRVK_eq`). -/
+/-- `blockRV` on `Option.rec`. -/
 noncomputable def blockRVK (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     List Stmt → Env × BEnv → Option AccV :=
   @Stmt.rec_1 (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
@@ -216,22 +225,6 @@ def _root_.LeanVM.Guest.Memory.Cert.tailT (en : Option (Option ℕ)) : Cert → 
 end
 
 public section
-
-theorem stmtRK_eq (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
-    (self : FnId) : stmtRK cert wl α ks ps self = stmtR cert wl α ks ps self := by
-  kernel_rfl
-
-theorem blockRK_eq (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
-    (self : FnId) : blockRK cert wl α ks ps self = blockR cert wl α ks ps self := by
-  kernel_rfl
-
-theorem stmtRVK_eq (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
-    stmtRVK cert ks ps self = stmtRV cert ks ps self := by
-  kernel_rfl
-
-theorem blockRVK_eq (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
-    blockRVK cert ks ps self = blockRV cert ks ps self := by
-  kernel_rfl
 
 theorem chkFnK_eq (look : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (own : Cert) (w : ℕ) (fn : Fn) :
     chkFnK look wl α own w fn = chkFn look wl α own w fn := by

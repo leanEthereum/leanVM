@@ -11,6 +11,9 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -26,16 +29,18 @@ flushes `tables.rs` (`Arith::flushes` with `is_xor = false`), the result coordin
 balance is the assertion `[o_C] = [o_A] · [o_B]` (§5, "M3").
 
 **The row** `MulRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read
-words `v_A, v_B` as two limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
-`r_bc`. The product is never a column: its limbs ride the third memory read as the four
-products over the four limb pairs, `a₁b₁·y²` folded by `y^2 = x·y + 1` into both lanes,
+words `v_A, v_B` as three limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
+`r_bc`. The product is never a column: its limbs ride the third memory read as the nine
+products over the limb pairs, the `y³` and `y⁴` partial sums folded by `y^3 = y + 1` and
+`y^4 = y^2 + y`,
 
 ```text
-c0 = a0·b0 + a1·b1
-c1 = a0·b1 + a1·b0 + g·(a1·b1)
+c0 = a0·b0 + a1·b2 + a2·b1
+c1 = a0·b1 + a1·b0 + a1·b2 + a2·b1 + a2·b2
+c2 = a0·b2 + a1·b1 + a2·b0 + a2·b2
 ```
 
-(`TOWER_LANES`, each term `g^e·a_j·b_k` for `(j, k, e)`; §7.2's `p_0 + p_2, p_1 + g·p_2`). `mul_limbs` is the
+(`TOWER_LANES`, each term `a_j·b_k` for `(j, k)`). `mul_limbs` is the
 statement that these are the limbs of the product in `E`, and licenses the proofs to read the
 result coordinates as `v_A · v_B`.
 
@@ -49,7 +54,7 @@ the circuit's expanded polynomial is `main`'s coordinates alone, tied to it by `
 `MulSpec r next data` adapts the relation to Clean's prover data and is the table's `Spec`;
 `ProverAssumptions r data _ := ∃ next, MulSpec r next data` is the honest prover's row, proved
 of the row of any valid execution by `mulRowOf_refines` (`mul_exec_complete`); completeness
-discharges the pulls from it through `mul_refines_iff` and `mul_limbs`, the four products
+discharges the pulls from it through `mul_refines_iff` and `mul_limbs`, the nine products
 `main` emits being the product's limbs. The table is program-free, as leanVM's is
 (`Arithmetization.Channels`).
 
@@ -63,9 +68,8 @@ statements for this table.
 
 ## Wrong readings excluded
 
-* A three-lane or unfolded product is not the tower product: `y · y = x·y + 1`, so the
-  `y^2` partial sum folds back into lane `0` and, times `g`, lane `1` (`mul_limbs`, whose proof
-  is exactly the fold by `y_sq`); a product without the `g` is that of `y^2 + y + 1`.
+* An unfolded product is not the field's: `y^3 = y + 1`, so the `y^3` partial sum folds back
+  into lanes `0` and `1`, and the `y^4` one into lanes `1` and `2` (`mul_limbs`).
 * `MulRefines` names the operands and the operand words: a wrong input limb fails the bindings
   even where the result cell happens to hold the product of the image's words.
 * The successor is `(g·pc, fp)`; the spare bytecode slots are literal zeros (`decode` rejects
@@ -91,9 +95,9 @@ structure MulRow (F : Type) where
   /-- The operand `o_C`. -/
   oC : F
   /-- The word read at `fp · o_A`, as limbs. -/
-  vA : Vector F 2
+  vA : Vector F 3
   /-- The word read at `fp · o_B`, as limbs. -/
-  vB : Vector F 2
+  vB : Vector F 3
   /-- The read count of the cell `fp · o_A`. -/
   rA : F
   /-- The read count of the cell `fp · o_B`. -/
@@ -109,9 +113,9 @@ structure MulRow (F : Type) where
 /-- The row's bindings to an image: the operand cells hold the row's words. -/
 structure MulBindings {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) : Prop where
   /-- The cell `fp · o_A` holds the row's word `v_A`. -/
-  readA_eq : mem.read (r.fp * r.oA) = some (E.ofLimbs r.vA[0] r.vA[1])
+  readA_eq : mem.read (r.fp * r.oA) = some (E.ofLimbs r.vA[0] r.vA[1] r.vA[2])
   /-- The cell `fp · o_B` holds the row's word `v_B`. -/
-  readB_eq : mem.read (r.fp * r.oB) = some (E.ofLimbs r.vB[0] r.vB[1])
+  readB_eq : mem.read (r.fp * r.oB) = some (E.ofLimbs r.vB[0] r.vB[1] r.vB[2])
 
 /-- The relation a `MUL_NATIVE` row refines: it is bound to the image, and from its registers
 the machine executes the instruction it names, `MUL_NATIVE o_A o_B o_C`, to `next`. -/
@@ -127,23 +131,13 @@ theorem mul_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : MulRow K) (next :
     MulRefines mem r next ↔
       MulBindings mem r ∧
         mem.read (r.fp * r.oC) =
-          some (E.ofLimbs r.vA[0] r.vA[1] * E.ofLimbs r.vB[0] r.vB[1]) ∧
+          some (E.ofLimbs r.vA[0] r.vA[1] r.vA[2] * E.ofLimbs r.vB[0] r.vB[1] r.vB[2]) ∧
         next = Registers.next ⟨r.pc, r.fp⟩ := by
   constructor
   · rintro ⟨⟨hA, hB⟩, hexec⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, Option.bind_eq_bind, Option.bind_some] at hexec
-    cases hc : mem.read (r.fp * r.oC) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· * ·) hA hB next).mp hexec⟩
   · rintro ⟨⟨hA, hB⟩, hC, rfl⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, hC, Option.bind_eq_bind, Option.bind_some,
-      guard_bind_eq_some_iff, Option.pure_def, true_and]
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· * ·) hA hB _).mpr ⟨hC, rfl⟩⟩
 
 /-! ## The adapter to the prover data -/
 
@@ -155,8 +149,9 @@ def MulSpec (r : MulRow K) (next : Registers K) (data : ProverData K) : Prop :=
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem mulNative_entry (a b c : K) :
-    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.mulNative a b
-        c) := rfl
+    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+      busEntry (.mulNative a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 
@@ -175,11 +170,12 @@ def mulTable : GeneralFormalCircuit K MulRow Registers where
       #v[r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     memRead (r.fp * r.oA) r.rA r.vA
     memRead (r.fp * r.oB) r.rB r.vB
-    -- `TOWER_LANES` (`tables.rs`), lane by lane, term by term, `(j, k, e)` as
-    -- `g^e · v_{A,j} · v_{B,k}`.
+    -- `TOWER_LANES` (`layout.rs`), lane by lane, term by term, `(j, k)` as `v_{A,j} · v_{B,k}`.
     memRead (r.fp * r.oC) r.rC
-      #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[1],
-         r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + Expression.const g * (r.vA[1] * r.vB[1])]
+      #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1],
+         r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1] +
+           r.vA[2] * r.vB[2],
+         r.vA[0] * r.vB[2] + r.vA[1] * r.vB[1] + r.vA[2] * r.vB[0] + r.vA[2] * r.vB[2]]
     pure next
   -- The push channels: their requirements are vacuous, the obligation is `Spec`.
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
@@ -237,10 +233,10 @@ theorem mulRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} 
   obtain ⟨a, ha, b, hb, -⟩ := h
   refine ⟨⟨?_, ?_⟩, hexec⟩
   · show mem.read (fp * oA) = some (E.ofLimbs (mem.limbsAt (fp * oA))[0]
-      (mem.limbsAt (fp * oA))[1])
+      (mem.limbsAt (fp * oA))[1] (mem.limbsAt (fp * oA))[2])
     rw [MemoryImage.ofLimbs_limbsAt ha]; exact ha
   · show mem.read (fp * oB) = some (E.ofLimbs (mem.limbsAt (fp * oB))[0]
-      (mem.limbsAt (fp * oB))[1])
+      (mem.limbsAt (fp * oB))[1] (mem.limbsAt (fp * oB))[2])
     rw [MemoryImage.ofLimbs_limbsAt hb]; exact hb
 
 /-- Every valid `MUL_NATIVE` execution has a satisfying row, from the execution alone: the

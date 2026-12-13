@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B2C.KernelList
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Check
 
 /-!
 # Searches by key
@@ -18,8 +19,8 @@ The checkers search a body's atoms for the one defining a value (`atoms.any (isL
 `mulOf atoms x`, …), a pass over the body each. `atomIdx atoms` holds the atoms by their key
 `searchKey` (the value an atom defines, a `KECCAK`'s first output, a range check's value), each
 bucket in the body's order (`cands_eq`), so a search reads one bucket (`any_cands`,
-`findSome_cands`). The kernel's forms (`ChainSpec.checkK`, `stLoadsOkK`, `monoIsK`, …) search the
-buckets; `ChainSpec.checkK_eq`, `stLoadsOkK_eq`, … equal them to the checks, which proofs read.
+`findSome_cands`). The kernel's form `retOkK` searches the
+buckets; `retOkK_eq` equals it to its check, which proofs read.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -35,7 +36,7 @@ open scoped VDec
 /-- The value an atom is searched by. -/
 def searchKey : Atom → Option ℕ
   | .const d _ | .add d _ _ | .mul d _ _ | .copy d _ | .load d _ _ => some d.idx
-  | .keccak _ outs _ _ => outs.head?.map V.idx
+  | .keccak _ outs _ => outs.head?.map V.idx
   | .rangeCheck x _ _ _ _ => some x.idx
   | _ => none
 
@@ -131,11 +132,6 @@ variable {atoms : List Atom}
     (bucket (atomIdx atoms) x).any (isLoadAt x p o) = atoms.any (isLoadAt x p o) :=
   any_cands fun a h => by cases a <;> simp_all [isLoadAt, searchKey]
 
-theorem any_isKeccakAt (ins : List V) (v : V) (vs : List V) (i o : Bool) :
-    (bucket (atomIdx atoms) v).any (isKeccakAt ins (v :: vs) i o) =
-      atoms.any (isKeccakAt ins (v :: vs) i o) :=
-  any_cands fun a h => by cases a <;> simp_all [isKeccakAt, searchKey]
-
 @[simp] theorem addWith_cands (x : V) (f : V → V → Bool) :
     addWith (bucket (atomIdx atoms) x) x f = addWith atoms x f :=
   any_cands fun a h => by cases a <;> simp_all [searchKey]
@@ -186,78 +182,7 @@ noncomputable def evalPK (T : Exec.Trie (List Atom)) (x : V) (src : Option V) (l
         (decide (q = v) && (bucket T p).any (isConstAt p lo hi))
   | none => (bucket T x).any (isConstAt x lo hi)
 
-theorem evalPK_eq (x : V) (src : Option V) (lo hi : ℕ) :
-    evalPK (atomIdx atoms) x src lo hi = evalP atoms x src lo hi := by
-  cases src <;> simp only [evalPK, evalP, any_isConstAt, addWith_cands]
-
-/-- `rateOk`, searching the index. -/
-noncomputable def rateOkK (T : Exec.Trie (List Atom)) (x : V) (y src : Option V) (lo hi : ℕ) : Bool :=
-  match y with
-  | none => evalPK T x src lo hi
-  | some y =>
-    (src.isNone && lo == 0 && hi == 0 && (decide (x = y) || (bucket T x).any (isCopyAt x y))) ||
-    addWith (bucket T x) x fun p q => (decide (p = y) && evalPK T q src lo hi) ||
-      (decide (q = y) && evalPK T p src lo hi)
-
-theorem rateOkK_eq (x : V) (y src : Option V) (lo hi : ℕ) :
-    rateOkK (atomIdx atoms) x y src lo hi = rateOk atoms x y src lo hi := by
-  cases y <;> simp only [rateOkK, rateOk, evalPK_eq, any_isCopyAt, addWith_cands]
-
-namespace ChainSpec
-
-variable (s : ChainSpec)
-
-/-- `blockOk`, searching the index. -/
-noncomputable def blockOkK (T : Exec.Trie (List Atom)) (k : ℕ) : Bool :=
-  (s.blk k).1.length == 13 &&
-    ((s.blk k).2.length == 13 || (s.final && k + 1 == s.nb && (s.blk k).2.length == 2)) &&
-    (bucket T ((s.blk k).2.headD default)).any
-      (isKeccakAt (s.blk k).1 (s.blk k).2 (inLayout k) (outLayout s.nb k))
-
-theorem blockOkK_eq (k : ℕ) : s.blockOkK (atomIdx atoms) k = s.blockOk atoms k := by
-  unfold blockOkK blockOk
-  cases h : (s.blk k).2 with
-  | nil => simp
-  | cons v vs => rw [List.headD_cons, any_isKeccakAt]
-
-/-- `rateAt`, searching the index. -/
-noncomputable def rateAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  rateOkK T (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
-    (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
-
-/-- `capAt`, searching the index. -/
-noncomputable def capAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  match s.prevV k c with
-  | none => (bucket T (s.inV k c)).any (isConstAt (s.inV k c) 0 0)
-  | some y => decide (s.inV k c = y)
-
-/-- **`check`, searching the index.** -/
-noncomputable def checkK (T : Exec.Trie (List Atom)) : Bool :=
-  s.shapeOk && (List.range s.nb).all fun k =>
-    s.blockOkK T k && (List.range 9).all (s.rateAtK T k) &&
-      (List.range 4).all fun j => s.capAtK T k (9 + j)
-
-theorem rateAtK_eq (k : ℕ) : s.rateAtK (atomIdx atoms) k = s.rateAt atoms k :=
-  funext fun _ => rateOkK_eq ..
-
-theorem capAtK_eq (k c : ℕ) : s.capAtK (atomIdx atoms) k c = s.capAt atoms k c := by
-  rcases h : s.prevV k c with _ | y <;> simp only [capAtK, capAt, h, any_isConstAt]
-
-theorem checkK_eq : s.checkK (atomIdx atoms) = s.check atoms := by
-  simp only [checkK, check, blockOkK_eq, rateAtK_eq, capAtK_eq]
-
-end ChainSpec
-
 /-! ## Loads and products on the index -/
-
-/-- `stLoadsOk`, searching the index. -/
-noncomputable def stLoadsOkK (T : Exec.Trie (List Atom)) (p : V) (vs : List V) (off : ℕ) : Bool :=
-  vs.length == 13 && (List.range 13).all fun c =>
-    (bucket T (vs.getD c default)).any (isLoadAt (vs.getD c default) p (off + c))
-
-theorem stLoadsOkK_eq (p : V) (vs : List V) (off : ℕ) :
-    stLoadsOkK (atomIdx atoms) p vs off = stLoadsOk atoms p vs off := by
-  simp only [stLoadsOkK, stLoadsOk, any_isLoadAt]
 
 /-- Message cell `i`, read by `dropR`: cells read in order share their suffixes. -/
 noncomputable def msgAt (msg : List (Option V)) (i : ℕ) : Option V := (B2C.dropR msg i).headD none
@@ -265,23 +190,10 @@ noncomputable def msgAt (msg : List (Option V)) (i : ℕ) : Option V := (B2C.dro
 theorem msgAt_eq (msg : List (Option V)) (i : ℕ) : msgAt msg i = msg.getD i none := by
   rw [msgAt, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
 
-/-- `loadsOk`, searching the index. -/
-noncomputable def loadsOkK (T : Exec.Trie (List Atom)) (p : V) (msg : List (Option V)) : Bool :=
-  (List.range msg.length).all fun i => match msgAt msg i with
-    | some v => (bucket T v).any (isLoadAt v p i)
-    | none => false
-
-theorem loadsOkK_eq (p : V) (msg : List (Option V)) :
-    loadsOkK (atomIdx atoms) p msg = loadsOk atoms p msg := by
-  unfold loadsOkK loadsOk
-  congr 1; funext i
-  rw [msgAt_eq]
-  rcases h : msg.getD i none with _ | v <;> simp only [any_isLoadAt]
-
 /-- `retOk`, searching the index. -/
 noncomputable def retOkK (T : Exec.Trie (List Atom)) (s : ChainSpec) (r0 r1 : V) : Bool :=
-  (bucket T r0).any (isCopyAt r0 (s.outV (s.nb - 1) 0)) &&
-    (bucket T r1).any (isCopyAt r1 (s.outV (s.nb - 1) 1))
+  (bucket T r0).any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
+    (bucket T r1).any (isCopyAt r1 (s.lastOuts.getD 1 default))
 
 theorem retOkK_eq (s : ChainSpec) (r0 r1 : V) : retOkK (atomIdx atoms) s r0 r1 = retOk atoms s r0 r1 := by
   simp only [retOkK, retOk, any_isCopyAt]
@@ -293,54 +205,27 @@ noncomputable def monoOfK (T : Exec.Trie (List Atom)) : ℕ → V → List V
     | some (p, q) => monoOfK T fuel p ++ monoOfK T fuel q
     | none => [v]
 
-theorem monoOfK_eq : ∀ (fuel : ℕ) (v : V), monoOfK (atomIdx atoms) fuel v = monoOf atoms fuel v
-  | 0, _ => rfl
-  | fuel + 1, v => by
-    unfold monoOfK monoOf
-    rw [mulOf_cands]
-    rcases mulOf atoms v with _ | ⟨p, q⟩ <;> first | rfl | simp only [monoOfK_eq fuel]
+/-! ## Range checks and loads by value -/
 
-/-- `monoIs`, searching the index. -/
-noncomputable def monoIsK (T : Exec.Trie (List Atom)) (x base y : V) (e : ℕ) : Bool :=
-  (monoOfK T 40 x).isPerm (base :: List.replicate e y)
+/-- The bound of the first range check of `x`. -/
+def rcOf (atoms : List Atom) (x : V) : Option V :=
+  atoms.findSome? fun a => match a with
+    | .rangeCheck x' _ _ _ k => if x' = x then some k else none
+    | _ => none
 
-theorem monoIsK_eq (x base y : V) (e : ℕ) : monoIsK (atomIdx atoms) x base y e = monoIs atoms x base y e := by
-  simp only [monoIsK, monoIs, monoOfK_eq]
-
-/-- `genMulOk`, searching the index. -/
-noncomputable def genMulOkK (T : Exec.Trie (List Atom)) (x p : V) : Bool :=
-  match mulOf (bucket T x) x with
-  | some (a, b) => decide (a = p) && (bucket T b).any (isConstAt b 2 0)
-  | none => false
-
-theorem genMulOkK_eq (x p : V) : genMulOkK (atomIdx atoms) x p = genMulOk atoms x p := by
-  unfold genMulOkK genMulOk
-  rw [mulOf_cands]
-  rcases mulOf atoms x with _ | ⟨a, b⟩ <;> first | rfl | simp only [any_isConstAt]
-
-/-- `loopShape`, searching the index `T` of the loop's atoms. -/
-noncomputable def loopShapeK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) : Bool :=
-  decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
-  match splitLoop fn.body with
-  | some (_, c, g, args) =>
-    g == f && decide (args.length = fn.params.length) && decide (args.tail = fn.params.tail) &&
-      genMulOkK T (args.headD default) (V.n 0) &&
-      (match addOf (bucket T c) c with
-       | some (p, q) => genMulOkK T p (V.n 0) && decide (q = V.n 1)
-       | none => false)
-  | none => false
-
-theorem loopShapeK_eq (fn : Fn) (f : FnId) :
-    loopShapeK (atomIdx (loopAtoms fn)) fn f = loopShape fn f := by
-  unfold loopShapeK loopShape
-  cases h : splitLoop fn.body with
-  | none => rfl
-  | some r =>
-    obtain ⟨as, c, g, args⟩ := r
-    have hl : loopAtoms fn = as := by simp [loopAtoms, h]
-    rw [hl]
-    simp only [genMulOkK_eq, addOf_cands]
-    rcases addOf as c with _ | ⟨p, q⟩ <;> rfl
+theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
+    (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    ∃ y t1 t2 : E, LoadHolds rd (σ x) 0 t1 ∧ σ k = σ x * y ∧ LoadHolds rd y 0 t2 := by
+  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
+  have := hat a ha
+  cases a <;> simp only [reduceCtorEq] at hs
+  rename_i x' y t1 t2 k'
+  split at hs
+  · rename_i hd
+    obtain rfl := Option.some.inj hs
+    subst hd
+    exact ⟨σ y, σ t1, σ t2, this⟩
+  · exact absurd hs (by simp)
 
 end
 end LeanVM.Guest.B1.Digest

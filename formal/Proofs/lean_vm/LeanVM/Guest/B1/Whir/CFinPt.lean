@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
+import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Point
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Bound
+import Mathlib.Tactic.Ring
 
 /-!
 # The point, honestly
@@ -81,7 +85,7 @@ theorem ptMem_agree {rd : Reader} {σ σ' : Val} {pt pt1 i k : ℕ} {src : Optio
   · simp only [PtSrcOk] at h1 ⊢; rwa [ha _ (hsrc b o rfl)]
 
 theorem osPtSrc_base {c : OsCfg} {tch i b o : ℕ} (h : osPtSrc c tch i = some (b, o)) :
-    b = osFch ∨ b = tch := by
+    b = (osFch c) ∨ b = tch := by
   unfold osPtSrc at h
   dsimp only at h
   split_ifs at h <;> simp only [Option.some.injEq, Prod.mk.injEq] at h <;> omega
@@ -94,7 +98,7 @@ theorem osPtBlks_next (c : OsCfg) (pt pt1 tch : ℕ) :
 
 /-- **The point's entries `i .. i + n - 1`, honestly.** -/
 theorem osPtBlks_complete {c : OsCfg} {pt pt1 tch : ℕ} (V : ℕ → E) :
-    ∀ (n i k : ℕ) (σ : Val), pt < k → pt1 < k → osFch < k → tch < k →
+    ∀ (n i k : ℕ) (σ : Val), pt < k → pt1 < k → (osFch c) < k → tch < k →
       (∀ j < n, ∀ C rd, HM M H C rd → PtMem rd σ pt pt1 (i + j) (osPtSrc c tch (i + j)) (V (i + j))) →
       BlkA M H σ k (osPtBlks c pt pt1 tch i n k).2 (osPtBlks c pt pt1 tch i n k).1 (fun _ ↦ True)
   | 0, _, _, _, _, _, _, _, _ => BlkA.nil fun _ _ ↦ trivial

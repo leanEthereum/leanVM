@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Config
-public import LeanVM.Parameters.Whir
 import LeanVM.Parameters.MulN
+public import Spec.Field
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The subspace roots, certified

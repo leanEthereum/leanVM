@@ -8,7 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocSig
-public import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.CoreMode.HeapLocDef
+public import LeanVM.Guest.CoreMode.HeapLocStep
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Along a statement's items

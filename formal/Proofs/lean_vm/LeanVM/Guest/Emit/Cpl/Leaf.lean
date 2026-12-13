@@ -8,6 +8,11 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Step
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Statements without blocks
@@ -115,7 +120,7 @@ theorem leaf_atom (S : SEnv j X cl q fin σ es vs) (a : Core.Atom) {st : St} {c 
       ⟨fun v hv hk ↦ vread S M (namedOf_mem hev (by simpa [Ev.uses] using hv)) hk,
        fun t ht hk ↦ by
          obtain ⟨h2, hf⟩ := inF_spec hk
-         rw [S.cl] at h2 hf ⊢; rw [S.fs] at hf; rw [rd_add']
+         rw [S.cl] at h2 hf ⊢; rw [S.fs] at hf; rw [rd_add]
          exact M.frame.tmp _ hev t (by simpa [Ev.tmps] using ht) h2 hf,
        M.ev _ hev,
        fun p r rs he ↦ by
@@ -188,24 +193,24 @@ theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImag
   rw [hhdr] at hkd0 hkd1
   obtain ⟨n2, nf⟩ := inF_spec hnfp
   have hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfps[i])) := by
-    rw [rd_add', ← hq]
+    rw [rd_add, ← hq]
     exact (M.frame.site i cc kfps[i] s' hci hk hs').1 (hq ▸ n2) (by rw [hq, ← S.fs]; exact nf)
-  refine seg_emitCall S.code S.sfx S.nofail hg h2 hn hent (statImm_sound S.code.pows hS hen ▸ (rd_add' fp en).symm ▸ rfl)
-    (fun k hk' ↦ ?_) (fun h1 ↦ ?_) (by rw [rd_add']; exact hkd1) ?_ ⟨_, by rw [rd_add']; exact M.frame.hdr0⟩ hoc hK
+  refine seg_emitCall S.code S.sfx S.nofail hg h2 hn hent (statImm_sound S.code.pows hS hen ▸ (rd_add fp en).symm ▸ rfl)
+    (fun k hk' ↦ ?_) (fun h1 ↦ ?_) (by rw [rd_add]; exact hkd1) ?_ ⟨_, by rw [rd_add]; exact M.frame.hdr0⟩ hoc hK
     (fun h0 ↦ ?_) (fun h0 k hk' ↦ ?_) (fun h0 ↦ by rw [hR0 h0]; rfl)
   · have hk2 : k < cc.args.length := by simpa [cellsOfK] using hk'
-    refine ⟨σ cc.args[k], ?_, by rw [rd_add']; exact hkargs k hk2⟩
+    refine ⟨σ cc.args[k], ?_, by rw [rd_add]; exact hkargs k hk2⟩
     rw [cellsOfK_get]
     exact vread S M (hnamed _ (List.mem_append_left _ (List.getElem_mem hk2))) (vsOk_cells hA k hk2)
   · have hm := S.selfs _ _ (memN_spec (hself h1))
-    rw [rd_add']
+    rw [rd_add]
     simpa [cellsOfK] using hkself _ hm
-  · rw [rd_add', hkd0, hr]
+  · rw [rd_add, hkd0, hr]
     simp [cellsOfK]
   · obtain ⟨⟨r, hrr, hrun⟩, -⟩ := M.kids.2 i cc kfps[i] hci hk (htk h0)
     rw [S.entry hee] at hrun
     unfold retRegs at hrr
-    rw [rd_add', hkd0, rd_add', hkd1] at hrr
+    rw [rd_add, hkd0, rd_add, hkd1] at hrr
     simp only [Option.bind_some, Option.map_some, Option.some.injEq, limb_ofK0] at hrr
     subst hrr
     rw [hr] at hrun
@@ -215,7 +220,7 @@ theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImag
     · rw [cellsOfK_get]
       exact vread S M (hnamed _ (List.mem_append_right _ (List.getElem_mem hk2))) (vsOk_cells hR k hk2)
     · obtain ⟨-, hrets⟩ := M.kids.2 i cc kfps[i] hci hk (htk h0)
-      rw [rd_add']
+      rw [rd_add]
       simpa [cellsOfK, Nat.add_assoc] using hrets k hk2
 
 
@@ -316,11 +321,11 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
     have s12 := seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr s1 s2
     have sa := seg_trans0 ((adv_pop' hp).trans (adv_plumbsS _ _ _)).gr (adv_need _ _ _).gr s12 s3
     have hone := holds_sound (s12 hsc).2 ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp (need_true gN S.nofail)).1).1
-    rw [imm_one, ← rd_add'] at hone
+    rw [imm_one, ← rd_add] at hone
     have sb := seg_callSite (cc := ⟨f, args, rets, true⟩) S M hci
       (fun v hv ↦ namedOf_mem hev (by simpa [Ev.uses] using hv)) hW0.gr (land_land2 _) hen hnfp hA hR
       (notLast_of S hci hnl) (fun h1 ↦ by
-        rw [land_land1] at h1; rw [h1] at hself; exact hself) hsite hone (by rw [← ofK_one]; exact inK_ofK 1)
+        rw [land_land1] at h1; rw [h1] at hself; exact hself) hsite hone (by rw [← ofK_one]; exact Value.ofK_isInK 1)
       (fun _ ↦ rfl) (fun h0 ↦ absurd h0 one_ne_zero)
     simp only [one_ne_zero, ↓reduceIte] at sb
     obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr
@@ -345,7 +350,7 @@ theorem jumpsTo_fall' {κ : ℕ} {L : MemoryImage κ} {pc oc od of : ℕ} {fp' :
     (h0 : L.read (fp' * addressOfIndex oc) = some 0) (hd : L.read (fp' * addressOfIndex od) = some (ofK d))
     (hf : L.read (fp' * addressOfIndex of) = some (ofK f)) :
     JumpsTo L pc fp' oc od of ⟨addressOfIndex (pc + 1), fp'⟩ :=
-  jumpsTo_fall h0 hd hf (inK_ofK _) (inK_ofK _)
+  jumpsTo_fall h0 hd hf (Value.ofK_isInK _) (Value.ofK_isInK _)
 
 /-- **A conditional call or a loop helper's tail call.** -/
 theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args : List V) {st : St} {c : CplK.CS}
@@ -424,28 +429,28 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
     have hm := S.selfs _ _ (memN_spec hself)
     have hselfr : L.read (addressOfIndex (fp + q.fs) * addressOfIndex (Nat.add 2 (cellsOfK cl args).length)) =
         some (ofK (addressOfIndex (fp + q.fs))) := by
-      rw [rd_add']; simpa [cellsOfK] using hkself _ hm
+      rw [rd_add]; simpa [cellsOfK] using hkself _ hm
     have hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex (fp + q.fs))) := by
-      rw [rd_add']
+      rw [rd_add]
       rcases Bool.or_eq_true _ _ |>.mp hnfp with h | h
       · exact statFpg_sound (hS L fp M) h
       · rw [Nat.eq_of_beq_eq_true h]
         show L.read (addressOfIndex (fp + (q.fs + (2 + args.length)))) = _
-        rw [← Nat.add_assoc, ← rd_add']
+        rw [← Nat.add_assoc, ← rd_add]
         simpa [cellsOfK] using hselfr
     obtain ⟨e, hee, hent⟩ := statImm_entry hen
     have he := statImm_sound S.code.pows (hS L fp M) hen
-    rw [← rd_add'] at he
+    rw [← rd_add] at he
     have hg' : Grows (emitTail X q.fs f s.mid scale nfp en fpc (cl cv) (cellsOfK cl args)
         (need (!X.main && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 62 (plumbsS X s.pre st0))) fin := by rw [hres] at hW; exact Grows.of_src hW.gr rfl rfl
     obtain ⟨T, hTe, sT, aT, -⟩ := seg_emitTail S.code S.sfx S.nofail (S.hm M) (hS L fp M) ⟨_, M.frame.hdr0⟩ hg' hmid
-      (by rw [rd_add']; exact statImm_sound S.code.pows (hS L fp M) hscl) hn he
+      (by rw [rd_add]; exact statImm_sound S.code.pows (hS L fp M) hscl) hn he
       (fun k hk' ↦ by
         have hk2 : k < args.length := by simpa [cellsOfK] using hk'
-        refine ⟨σ args[k], ?_, by rw [rd_add']; exact hkargs k hk2⟩
+        refine ⟨σ args[k], ?_, by rw [rd_add]; exact hkargs k hk2⟩
         rw [cellsOfK_get]; exact vread S M (hnamed _ (List.getElem_mem hk2)) (vsOk_cells hA k hk2))
-      hselfr ⟨_, by rw [rd_add']; exact M.frame.hdr1, by rw [rd_add']; exact hkd1⟩
-      ⟨_, by rw [rd_add']; exact M.frame.hdr0, by rw [rd_add']; exact hkd0⟩
+      hselfr ⟨_, by rw [rd_add]; exact M.frame.hdr1, by rw [rd_add]; exact hkd1⟩
+      ⟨_, by rw [rd_add]; exact M.frame.hdr0, by rw [rd_add]; exact hkd0⟩
     -- up to the jump
     have g62 : Grows (need (!X.main && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 62 (plumbsS X s.pre st0)) fin := (adv_emitTail _ _ _ _ _ _ _ _ _ _ _).gr.trans hg'
     have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
@@ -490,8 +495,8 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
         omega
       · simp only [hj1, ↓reduceIte]
         unfold retRegs at hrr ⊢
-        rw [rd_add', hkd0, rd_add', hkd1] at hrr
-        rw [rd_add', M.frame.hdr0, rd_add', M.frame.hdr1]
+        rw [rd_add, hkd0, rd_add, hkd1] at hrr
+        rw [rd_add, M.frame.hdr0, rd_add, M.frame.hdr1]
         exact hrr
       · rw [S.loop_vs hloop] at hk; simp at hk
   · -- a conditional call
@@ -674,15 +679,11 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     obtain ⟨e2, ef⟩ := inF_spec hen
     have hsi := M.frame.site _ _ _ s' hci hk hs''
     have hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfps[(calls pre).length])) := by
-      rw [rd_add', ← hq]; exact hsi.1 (hq ▸ n2) (by rw [hq, ← S.fs]; exact nf)
+      rw [rd_add, ← hq]; exact hsi.1 (hq ▸ n2) (by rw [hq, ← S.fs]; exact nf)
     have hen' : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex (B2C.entryOf fk))) := by
-      rw [rd_add', ← ht]; exact hsi.2 (ht ▸ hen0) (ht ▸ e2) (by rw [ht, ← S.fs]; exact ef)
+      rw [rd_add, ← ht]; exact hsi.2 (ht ▸ hen0) (ht ▸ e2) (by rw [ht, ← S.fs]; exact ef)
     obtain ⟨hxv, hxm⟩ := selN_mem hnm hsel
-    have hxn : x ∈ namedOf (coreOf j).params es vs := by
-      unfold namedOf
-      rw [hes]
-      simp only [List.mem_append, List.flatMap_append] at hxm ⊢
-      tauto
+    have hxn : x ∈ namedOf (coreOf j).params es vs := named_of_pre hxm (by rw [hes, List.append_assoc])
     have hx := vread S M hxn hxok
     rw [hxk] at hx
     obtain ⟨pc, hpc1, hpc2⟩ := S.tbl _ (hW.tbl.mem (tbl_dispatch (first := s.tbl) hfk))
@@ -694,24 +695,24 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     obtain ⟨⟨r, hrr, hrun⟩, hrets⟩ := M.kids.2 _ _ _ hci hk rfl
     have hr' : r = reg X fp tJ := by
       unfold retRegs at hrr
-      rw [rd_add', hkd0, rd_add', hkd1] at hrr
+      rw [rd_add, hkd0, rd_add, hkd1] at hrr
       simp only [Option.bind_some, Option.map_some, Option.some.injEq, limb_ofK0] at hrr
       rw [← hrr, hr]; rfl
     subst hr'
     have sb := seg_emitDispatch S.code S.sfx S.nofail hW.gr hn
       (fun k hk' ↦ by
         have hk2 : k < args.length := by simpa [cellsOfK] using hk'
-        refine ⟨σ args[k], ?_, by rw [rd_add']; exact hkargs k hk2⟩
+        refine ⟨σ args[k], ?_, by rw [rd_add]; exact hkargs k hk2⟩
         rw [cellsOfK_get]
         exact vread S M (namedOf_mem hev (by simp [Ev.uses, List.getElem_mem hk2])) (vsOk_cells hA k hk2))
-      (by rw [rd_add']; exact hkd1) (by rw [rd_add']; exact statImm_sound S.code.pows hS hjn)
-      (by rw [rd_add', hkd0, hr]; rfl) ⟨_, by rw [rd_add']; exact M.frame.hdr0⟩ hx hen' hslot hrun
+      (by rw [rd_add]; exact hkd1) (by rw [rd_add]; exact statImm_sound S.code.pows hS hjn)
+      (by rw [rd_add, hkd0, hr]; rfl) ⟨_, by rw [rd_add]; exact M.frame.hdr0⟩ hx hen' hslot hrun
       (fun k hk' ↦ by
         have hk2 : k < rets.length := by simpa [cellsOfK] using hk'
         refine ⟨σ rets[k], ?_, ?_⟩
         · rw [cellsOfK_get]
           exact vread S M (namedOf_mem hev (by simp [Ev.uses, List.getElem_mem hk2])) (vsOk_cells hR k hk2)
-        · rw [rd_add']; simpa [cellsOfK, Nat.add_assoc] using hrets k hk2)
+        · rw [rd_add]; simpa [cellsOfK, Nat.add_assoc] using hrets k hk2)
     obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr (adv_emitDispatch _ _ _ _ _ _ _ _ _ _ _).gr sa sb) hsc
     refine ⟨r, c', h1, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
     rw [h2, show (Out.fall [Ev.call fk args rets]).evs = [Ev.call fk args rets] from rfl, calls_append, calls_one rfl,
@@ -797,24 +798,24 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
       ((grows_need _ _ _).trans g82))) s2
     obtain ⟨r1, hsc2⟩ := s12 hsc
     have hone := holds_sound hsc2 (need_true g82 S.nofail)
-    rw [imm_one, ← rd_add'] at hone
+    rw [imm_one, ← rd_add] at hone
     rw [need_eq g82 S.nofail] at hW hbound ⊢
     obtain ⟨hK0, hK1⟩ := M.frame.hdrK hj1
     have hJ : JumpsTo L (X.entry + (plumbs X s.mid N1).pc) (addressOfIndex fp) (cell0 s) 0 1
         ⟨hdr.1.limb 0, hdr.2.limb 0⟩ :=
-      ⟨1, hdr.1, hdr.2, hone, by rw [rd_add']; exact M.frame.hdr0, by rw [rd_add']; exact M.frame.hdr1,
-        by rw [← ofK_one]; exact inK_ofK 1, hK0, hK1, by simp⟩
+      ⟨1, hdr.1, hdr.2, hone, by rw [rd_add]; exact M.frame.hdr0, by rw [rd_add]; exact M.frame.hdr1,
+        by rw [← ofK_one]; exact Value.ofK_isInK 1, hK0, hK1, by simp⟩
     refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ), hbound _ fun op ↦ ?_, Or.inl ⟨?_, ?_⟩⟩
     · simp only [Pi.add_apply, Pi.zero_apply, Nat.add_zero]
       rw [← spanC_trans (a1.trans (adv_plumbs _ _ _)).gr (grows_put _ _)]
     · simp only [hj1, ↓reduceIte, retRegs]
-      rw [rd_add', M.frame.hdr0, rd_add', M.frame.hdr1]
+      rw [rd_add, M.frame.hdr0, rd_add, M.frame.hdr1]
       rfl
     · intro k hk
       have hk' : k < (vs.map cl).length := by simpa using hk
       have := runCells_get _ _ hrun k hk'
       simp only [List.getElem_map] at this
-      rw [show 2 + (coreOf j).params.length + k = Nat.add 2 (coreOf j).params.length + k by rfl, ← this, ← rd_add']
+      rw [show 2 + (coreOf j).params.length + k = Nat.add 2 (coreOf j).params.length + k by rfl, ← this, ← rd_add]
       exact vread S M (by simp [namedOf, List.getElem_mem hk])
         (by simp only [vOk, Bool.or_eq_true]; exact Or.inl (List.all_eq_true.mp hin _ (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩)))
   · -- `main` halts
@@ -836,14 +837,14 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
     have sa := seg_trans0 a1.gr ((adv_need _ _ _).trans (adv_put _ _)).gr (sN1 ((grows_need _ _ _).trans g80)) <|
       seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need g80 S.nofail)
         (seg_put S.code (Sfx.of_grows ((grows_put _ _).trans hW.gr) S.sfx) noJump_set fun _ ↦ by
-          show L.read _ = _; rw [rd_add']; exact statImm_sound S.code.pows hS hd)
+          show L.read _ = _; rw [rd_add]; exact statImm_sound S.code.pows hS hd)
     obtain ⟨r1, hsc2⟩ := sa hsc
     have hone := holds_sound (sN1 ((grows_need _ _ _).trans g80) hsc).2 (need_true g80 S.nofail)
-    rw [imm_one, ← rd_add', ← ofK_one] at hone
+    rw [imm_one, ← rd_add, ← ofK_one] at hone
     have hd' : L.read (addressOfIndex fp * addressOfIndex d) = some (ofK (addressOfIndex X.halt)) := by
-      rw [rd_add']; exact statImm_sound S.code.pows hS hd
+      rw [rd_add]; exact statImm_sound S.code.pows hS hd
     have hJ := jumpsTo_go (pc := X.entry + (put (.set d .halt) (need (holds N1.sc one 1) 80 N1)).pc)
-      (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hd' (show _ = some (ofK 1) from hone)
+      (by rw [ofK_one]; exact one_ne_zero) (Value.ofK_isInK 1) hone hd' (show _ = some (ofK 1) from hone)
     refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ), hbound _ fun op ↦ ?_, Or.inl ⟨?_, ?_⟩⟩
     · simp only [Pi.add_apply, Pi.zero_apply, Nat.add_zero]
       rw [← spanC_trans (a1.trans ((adv_need _ _ _).trans (adv_put _ _))).gr (grows_put _ _)]

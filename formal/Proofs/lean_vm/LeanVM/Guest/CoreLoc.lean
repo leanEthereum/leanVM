@@ -94,20 +94,20 @@ theorem holds_finiteL (P : Program) :
   | .call f args rets, F, _, hF, h => by
       obtain ⟨n1, h1⟩ := h.1
       obtain ⟨n2, h2⟩ := hF.finite h.2
-      exact ⟨max n1 n2, locN_mono P (le_max_left _ _) _ _ _ h1,
-        hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+      exact ⟨max n1 n2, locN_mono P (Nat.le_max_left _ _) _ _ _ h1,
+        hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
   | .callIf c f args, F, _, hF, h => by
       obtain ⟨n2, h2⟩ := hF.finite h.2.2
       by_cases hc : σ c ≠ 0
       · obtain ⟨n1, h1⟩ := h.2.1 hc
-        exact ⟨max n1 n2, h.1, fun _ => locN_mono P (le_max_left _ _) _ _ _ h1,
-          hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+        exact ⟨max n1 n2, h.1, fun _ => locN_mono P (Nat.le_max_left _ _) _ _ _ h1,
+          hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
       · exact ⟨n2, h.1, fun hc' => absurd hc' hc, h2⟩
   | .dispatch x fs args rets, F, _, hF, h => by
       obtain ⟨j, hj, hx, n1, h1⟩ := h.1
       obtain ⟨n2, h2⟩ := hF.finite h.2
-      exact ⟨max n1 n2, ⟨j, hj, hx, locN_mono P (le_max_left _ _) _ _ _ h1⟩,
-        hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+      exact ⟨max n1 n2, ⟨j, hj, hx, locN_mono P (Nat.le_max_left _ _) _ _ _ h1⟩,
+        hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
   | .ret _, _, _, _, h => ⟨0, h⟩
 
 theorem holdsList_finiteL (P : Program) :

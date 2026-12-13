@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
+import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Protocol.Keccak.Linear
+import Mathlib.Data.List.GetD
 
 /-!
 # `keccak_form` as math
@@ -175,6 +179,25 @@ theorem later_dot_gen (a6 lanes : List E) (ha : a6.length = 6) (fL fZ : ℕ → 
   simp only [mul_add, Finset.sum_add_distrib, add_assoc]
   exact congrArg₂ (· + ·) rfl (congrArg₂ (· + ·) (sum25_mod fL (fun x ↦ colS L S ((x + 1) % 5)))
     (sum25_mod fL (fun x ↦ colN L S ((x + 4) % 5))))
+
+/-- `formVal` reads only the 25 lanes and the shifts `kRho` names. -/
+theorem formVal_congr {F F' L S S' : ℕ → E} (hF : ∀ l < 25, F l = F' l)
+    (hS : ∀ l < 25, S (kRho l) = S' (kRho l) ∧ S ((kRho l + 1) % 64) = S' ((kRho l + 1) % 64)) :
+    formVal F L S = formVal F' L S' := by
+  unfold formVal colS colN
+  refine congrArg₂ (· + ·) (Finset.sum_congr rfl fun l hl ↦ ?_)
+    (Finset.sum_congr rfl fun x hx ↦ ?_)
+  · have := Finset.mem_range.1 hl
+    rw [hF l this, (hS l this).1]
+  · have := Finset.mem_range.1 hx
+    refine congrArg₂ (· * ·) (Finset.sum_congr rfl fun y hy ↦ ?_)
+      (congrArg₂ (· + ·) (Finset.sum_congr rfl fun y hy ↦ ?_) (Finset.sum_congr rfl fun y hy ↦ ?_))
+    · have := Finset.mem_range.1 hy
+      rw [hF _ (by omega)]
+    · have := Finset.mem_range.1 hy
+      rw [(hS _ (by omega)).1]
+    · have := Finset.mem_range.1 hy
+      rw [(hS _ (by omega)).2]
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignSound
+import LeanVM.Guest.Bridge.AlignSound
+public import LeanVM.Guest.Bridge.JumpCellsDefs
+public import LeanVM.Guest.Memory.Placed
+import Mathlib.Tactic.Set
 
 /-!
 # The bump pointer's static part by offset

@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Replay
-public import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkKit
+public import LeanVM.Ram.Price.Decoder.Lanes
+public import LeanVM.Ram.Decoder.CompiledTables
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the lane table's reads
@@ -9,7 +11,7 @@ public import LeanVM.Ram.Price.Decoder.LinkKit
 The compiled reads of the lane table (`Guest/DecodeR/Tables.lean`), on a dictionary whose lane
 values are words (`LanesSmall`, from a lane table of at most `2^64 − 1` powers): a lane's key
 `85` (`tagKey_c0_le`), the index `465` (`indexRC_le`), the memory's word `902` as an option
-(`rdR_c0_le`) and `1074` with its default (`wordRC_le`), the fetch `909` (`fetchRC_le`), the
+(`rdR_c0_le`) and `1086` with its default (`wordRC_le`), the fetch `909` (`fetchRC_le`), the
 logarithm `306` and the fallback's price `Dl` (`dlRC_le`).
 -/
 
@@ -70,9 +72,9 @@ theorem rdR_c0_le {d : Dict} (hd : LanesSmall d) {κ : ℕ} (hκ : κ < 64) (L :
   · dl_omega
   · simp only [LeanVM.Guest.DecodeR.rdR.c0.lam0.price_eq]; dl_omega
 
-/-- **The memory's word**: `1074`. -/
+/-- **The memory's word**: `1086`. -/
 theorem wordRC_le {d : Dict} (hd : LanesSmall d) {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
-    (a : K) : wordRC.price d L a ≤ 1074 := by
+    (a : K) : wordRC.price d L a ≤ 1086 := by
   have := rdR_c0_le hd hκ L a
   rw [wordRC.price_eq]
   generalize LeanVM.Guest.DecodeR.rdR.c0.price d L a = u at *

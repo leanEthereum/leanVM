@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Hints
 public import LeanVM.Cli.Common
+public import Common.KnownAnswers
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ namespace LeanVM.Cli.GuestCase
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
-open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Cli
+open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
 /-! ## Reading a case -/
 
@@ -50,29 +51,34 @@ def many {α : Type} (item : R α) : R (List α) := do
   let n ← nat
   (List.range n).mapM fun _ => item
 
-def eR : R E := do return word (← hex) (← hex)
+def eR : R E := do return word (← hex) (← hex) (← hex)
 
-def kR : R K := do return K.ofBits (← hex)
+/-- The bytes of hex digits read in pairs onto `acc`, or `none` on a non-digit or an odd count. -/
+def hexBytes? (acc : Array UInt8) : List Char → Option (Array UInt8)
+  | [] => some acc
+  | a :: b :: rest => do hexBytes? (acc.push (16 * (← hexDigit? a) + (← hexDigit? b)).toUInt8) rest
+  | [_] => none
 
 def bytesR : R (List UInt8) := do
   let t ← tok
-  let cs := t.toList
-  if cs.length % 2 != 0 then throw s!"`{t}` is not bytes"
-  (List.range (cs.length / 2)).mapM fun i => do
-    let some hi := hexDigit? cs[2 * i]! | throw s!"`{t}` is not bytes"
-    let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
-    return (16 * hi + lo).toUInt8
+  let some bytes := hexBytes? (Array.mkEmpty (t.length / 2)) t.toList | throw s!"`{t}` is not bytes"
+  return bytes.toList
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
+/-- A scheme's `18`-byte value, little endian. -/
+def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
 
-/-- A key as its 32 bytes, split in halves, and a message: a leanXMSS key is its root then its
-parameter, a leanSPHINCS key `PK.seed` then `PK.root` (`to_bytes`). -/
-def claimR : R ((BitVec 128 × BitVec 128) × BitVec 256) := do
-  let pk := (← bytesR).map (·.toNat)
-  let m := (← bytesR).map (·.toNat)
-  return ((bitsLE 128 (pk.take 16), bitsLE 128 (pk.drop 16)), bitsLE 256 m)
+/-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
+def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
+  let bytes ← bytesR
+  let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
+  return a
+
+/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
+    R (PublicKey × HashSig.Message) := do
+  return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
 
 def deferR : R BytecodeClaim := do
   expect "defer"
@@ -80,9 +86,9 @@ def deferR : R BytecodeClaim := do
 
 def statementR : R NodeStatement := do
   expect "xmss"
-  let xmss ← many do let ((r, p), m) ← claimR; return ((⟨r, p⟩ : HashSig.PublicKey), m)
+  let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
-  let sphincs ← many do let ((p, r), m) ← claimR; return ((⟨p, r⟩ : Sphincs.PublicKey), m)
+  let sphincs ← many (claimR sphincsPublicKey?)
   expect "da"
   let da ← digestR
   return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
@@ -93,42 +99,52 @@ def childR : R Child := do
   expect "fresh"
   let fresh : BytecodeClaim := ⟨← many eR, ← eR⟩
   expect "proof"
-  let stream ← many eR
-  let openings ← many do many do return (⟨← nat, ← many kR, ← many digestR⟩ : Opening)
-  return ⟨statement, fresh, ⟨stream, openings⟩⟩
+  return ⟨statement, fresh, ← bytesR⟩
 
-def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => xs.getD i 0
+def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
 
-def xmssSigR : R LeanXmss.Signature := do
+/-- A leanXMSS signature's fields. -/
+def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  let layer : R LeanXmss.LayerSignature := do
-    return ⟨← d128, fn128 (← many d128), fn128 (← many d128)⟩
-  let bottom ← layer
-  let top ← layer
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, fun l => if l.val = 0 then bottom else top⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
+    fnDig (← many digR)⟩
 
-def sphincsSigR : R Sphincs.Signature := do
-  let randomizer ← d128
+/-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
+secret and path, then each layer's counter (big-endian), chain values and path. -/
+def sphincsSigR : R (List UInt8) := do
+  let randomizer ← bytesR
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← d128, fn128 (← many d128)⟩ : Sphincs.ForsTreeOpening)
-  let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many d128), (← many d128))
-  let layer := fun (l : Sphincs.Layer) =>
-    let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fn128 values, fn128 path⟩ : Sphincs.LayerSignature l)
-  return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
+    return (← bytesR) ++ (← many bytesR).flatten
+  let layers ← Sphincs.layerHeights.mapM fun _ => do
+    return HashSig.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
+  return randomizer ++ fors.flatten ++ layers.flatten
+
+/-- `fields.toSignature`, its bytes computed once. -/
+def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
+    (ofBytes? : List UInt8 → Option Signature) (fields : Fields) : R Signature := do
+  let bytes := toBytes fields
+  let some s := ofBytes? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
+  return s
 
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  let ((r, p), m) ← claimR
-  return (((⟨r, p⟩ : HashSig.PublicKey), m), ← xmssSigR)
+  return (← claimR LeanXmss.PublicKey.ofBytes?,
+    ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? (← xmssSigR))
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  let ((p, r), m) ← claimR
-  return (((⟨p, r⟩ : Sphincs.PublicKey), m), ← sphincsSigR)
+  let claim ← claimR sphincsPublicKey?
+  let bytes ← sphincsSigR
+  let some s := sphincsSignature? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
+  return (claim, s)
 
-def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
+/-- A symbol, written as a word whose top limb is zero. -/
+def symR : R LeanDa.Symbol := do
+  let x ← eR
+  unless x.limb 2 = 0 do throw "a symbol's top limb is not zero"
+  return ⟨x.limb 0, x.limb 1⟩
+
+def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many symR)⟩
 
 /-- The blob matrix checked directly, with the DA claim it opens (`NodeWitness.daMatrix`): `direct`, the
 root, the membership challenge, the rows; or `none`. -/
@@ -150,6 +166,11 @@ structure Case where
   witness : NodeWitness
   streams : Streams
 
+/-- The list's elements in pairs, an odd last one dropped. -/
+def pairs : List E → List (E × E)
+  | a :: b :: rest => (a, b) :: pairs rest
+  | _ => []
+
 def caseR : R Case := do
   expect "leanvm-guest-diff"; expect "5"
   expect "case"; let name ← tok
@@ -162,16 +183,10 @@ def caseR : R Case := do
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "da_witness"; let da ← daR
   expect "batch"
-  let pairs := fun (xs : List E) => (List.range (xs.length / 2)).map fun i => (xs[2 * i]!, xs[2 * i + 1]!)
   let bc ← many eR
   let stars ← many eR
-  -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' pairs (a
-  -- round grinds no nonce, `Batch.sumcheckRoundCells`); a leaf batches nothing.
-  let hints : BatchingHints :=
-    if Batch.batchLambdaGrindBits = 0 then ⟨0, pairs bc, stars.getD 0 0⟩ else
-    match bc with
-    | nonce :: rounds => ⟨nonce, pairs rounds, stars.getD 0 0⟩
-    | [] => ⟨0, [], stars.getD 0 0⟩
+  -- `bc_sumcheck_msgs` is the rounds' pairs (`Batch.sumcheckRoundCells`); a leaf batches nothing.
+  let hints : BatchingHints := ⟨pairs bc, stars.getD 0 0⟩
   expect "streams"
   let streams ← many do
     expect "stream"

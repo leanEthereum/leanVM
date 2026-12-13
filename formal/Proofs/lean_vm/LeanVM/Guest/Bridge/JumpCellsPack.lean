@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
 
 /-!
 # The alignment context's tables
@@ -23,26 +25,6 @@ public section
 
 /-! ## Tables from lists -/
 
-theorem getF_trieGo {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) {k : ℕ} {v : α},
-    getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
-  | [], _, _, _, h => Or.inr h
-  | p :: l, t, k, v, h => by
-    simp only [trieGo, Trie.seq_eq] at h
-    rcases getF_trieGo l _ h with h1 | h1
-    · exact Or.inl (List.mem_cons_of_mem _ h1)
-    · rw [getF_eq, setF_eq] at h1
-      rcases Exec.Trie.get_set h1 with ⟨rfl, rfl⟩ | h2
-      · exact Or.inl List.mem_cons_self
-      · exact Or.inr (by rw [getF_eq]; exact h2)
-
-/-- **An entry of a table built from a list is one of the list's.** -/
-theorem getF_trieOf {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (h : getF (trieOf l) k = some v) :
-    (k, v) ∈ l := by
-  rcases getF_trieGo l .nil h with h | h
-  · exact h
-  · rw [getF_eq] at h
-    simp [Trie.get] at h
-
 /-! ## Packed cells -/
 
 theorem digit_eq (ch t : ℕ) : digit ch t = ch / 2 ^ (20 * t) % 2 ^ 20 := by
@@ -51,8 +33,8 @@ theorem digit_eq (ch t : ℕ) : digit ch t = ch / 2 ^ (20 * t) % 2 ^ 20 := by
   rw [Nat.shiftRight_eq_div_pow]
 
 theorem digit_high {acc j t : ℕ} (h : acc < 2 ^ (20 * j)) (ht : j ≤ t) : digit acc t = 0 := by
-  rw [digit_eq, Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by norm_num) (by omega)))]
-  rfl
+  rw [digit_eq, Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by norm_num) (by omega))),
+    Nat.zero_mod]
 
 theorem digit_low (acc c : ℕ) {j t : ℕ} (ht : t < j) : digit (acc + c * 2 ^ (20 * j)) t = digit acc t := by
   rw [digit_eq, digit_eq]

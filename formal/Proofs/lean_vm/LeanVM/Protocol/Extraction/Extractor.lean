@@ -1,13 +1,7 @@
 module
 
-import Security.LeanVm
-public import CompPoly.Univariate.Basic
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Algebra.CharP.Lemmas
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.FieldTheory.Finite.Basic
-public import Security.RandomPermutation
+public import Common.RandomPermutation
+public import Common.FieldLaws
 public import Spec.Prover.Witness
 
 /-!
@@ -43,7 +37,8 @@ size bound and a budget (`LeanVM.extractorComputedBy`, `Security/CostMachine.lea
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Spec/Prover/Witness.lean`) are the statement's, for the honest prover.
 
-**Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
+**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`Common.FieldLaws`;
+github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
 novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in
 Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers* (2024),
@@ -57,23 +52,21 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-open CompPoly
-
 /-! ### 1. The announced sizes and the stack's root -/
 
 /-- `verify_execution`'s steps 1 and 2 (`lib.rs`): read the announced sizes, then
 the stack's root; the layout and the WHIR rate exponent. -/
 def announceSizesAndRoot (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   return (layout, logInverseRate)
 
 /-- The verifier's state after its steps 1 and 2 on the proof `π`: the announced layout and rate
 exponent, and the state, whose first root is the stack's; `none` if the steps reject. The layout
-and the rate are the ones the stream announces (`announced`, which the statement's budget reads):
+and the rate are the ones the proof announces (`announced`, which the statement's budget reads):
 `LeanVM.Extraction.Fast.announced_of_afterRoot`. -/
 def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
-  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π.stream, π.openings, []⟩
+  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π, [], {}⟩
 
 /-! ### 2. The committed word -/
 
@@ -172,8 +165,6 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-open CompPoly
-
 /-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane
 `⌊i / 2^κ⌋`, `κ = μ − 6` (of a decoded lane's `2^(κ+1)` coefficients, its low part). -/
 def stackOf (μ : ℕ) (cs : List (Array K)) : Vector K (2 ^ μ) :=
@@ -182,13 +173,13 @@ def stackOf (μ : ℕ) (cs : List (Array K)) : Vector K (2 ^ μ) :=
 
 /-! ### 5. The execution -/
 
-/-- **The memory image of a stack**: `2^logMemory` words, word `i` the two limbs at cell `i` of
-the memory columns `MEMORY_0`, `MEMORY_1` (`layout.rs`), each at its placement's offset on the
-stack. -/
+/-- **The memory image of a stack**: `2^logMemory` words, word `i` the three limbs at cell `i` of
+the memory columns `MEMORY_0`, `MEMORY_1`, `MEMORY_2` (`layout.rs`), each at its placement's offset
+on the stack. -/
 def memoryImage (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) : MemoryImage layout.logMemory :=
   fun i ↦
     let limb (column : ℕ) : K := q.getD ((layout.placement column).index + i) 0
-    E.ofLimbs (limb memory0) (limb memory1)
+    E.ofLimbs (limb memory0) (limb memory1) (limb memory2)
 
 /-- One step (`step`, computed) with the memory index `memIdx` and the bytecode index `codeIdx`:
 fetch the instruction at `pc`, then execute it (`executeWith`), reading the memory through

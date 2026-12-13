@@ -6,8 +6,18 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocSound
+import LeanVM.Guest.CoreMode.HeapLocSound
+public import LeanVM.Guest.CoreMode.HeapLocPre
 public import LeanVM.Guest.Memory.LoopPath
+public import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapCSpec
+import LeanVM.Guest.CoreMode.HeapLocReads
+import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.CoreMode.HeapCRet
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import LeanVM.Guest.CoreMode.HeapCSound
 
 /-!
 # `okLoop` meets `HeapCSpec`
@@ -269,16 +279,6 @@ theorem loop_post {σ : Val} {rd : Reader} {W₀ W : K → Prop} (hW : ∀ x, W�
 
 /-! ## The spec -/
 
-/-- The end is not over the counter. -/
-theorem noSlot0_end {ei : CIdx} {endc : Option ℕ} (h : endOf ei = some endc) : noSlot0I ei = true := by
-  cases ei with
-  | num => rfl
-  | val v =>
-    rcases v with _ | v
-    · simp [endOf] at h
-    · rfl
-  | mono => simp [endOf] at h
-
 /-- The end's word at the parameters' words: a constant, or parameter `1`. -/
 theorem endVal_eq {σ : Val} {p0 : V} {prest : List V} (hps : f.params = p0 :: prest) {ei : CIdx}
     {endc : Option ℕ} (hend : endOf ei = some endc) :
@@ -371,7 +371,7 @@ theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok
       rw [hws0]
       cases b
       exacts [absurd rfl hb, rfl]) rfl (by rw [hws0]; exact hi')
-    (noSlot0_end hend) (c := σ c)
+    (endOf_noSlot0 hend) (c := σ c)
     (fun h0 ↦ (endVal_eq hps hend).symm ▸ hi'.trans (Res.char2_eq (by rw [← hc, h0]))) hcall
   have hq : ∀ {ws : List E} x, ¬QSet rd H.sig.postQ ws x := fun x hx ↦ by
     rw [hpq] at hx
@@ -396,6 +396,12 @@ theorem okLoop_spec (h : okLoop T pows sigOf f H n ends I = true) : HeapCSpec po
     ⟨reads_of (R := []) W he hw hres nofun fun _ hr hm ↦
       good_of (R := []) W hW0 he (okLoop_params h) hpw (loop_term h hE) (semOf_ok hw hh) hres nofun nofun hgw hr hm,
       fun hM ↦ loop_ret_ok h hpw hself hw hh hE hres hgw hM⟩⟩
+
+/-- **`HeapCSpec` from `okLoopD`**: the loop with its dispatches as matches meets it (`okLoop_spec`), and walks as
+the function (`walk_dispL`). -/
+theorem okLoopD_spec (h : okLoopD T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
+  have h' := okLoop_spec (f := dispF f) h
+  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
 
 end
 

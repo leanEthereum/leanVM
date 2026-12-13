@@ -6,11 +6,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
 public import LeanVM.Guest.CoreMode.Fn.gkr_layers.Data
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+public import LeanVM.Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layers
 
@@ -30,7 +32,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   dsimp only at hJt hf hv ⊢
   obtain ⟨fn', hf', hp', -⟩ := B1.Tables.glcFnCheck_sound (B1.Tables.glc_layers_check o ho).1
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  rw [hp', glcPar9_eq] at hv
+  rw [hp', glcPar7_eq] at hv
   obtain ⟨n, rr, q, h3, hn4, h4, hrr, -⟩ := glsQ_all hr J hJ o ho σ bufs kids hJt
   rcases hi with rfl | rfl
   · obtain rfl : V.n (valf% «gkr_layers» "n_four") = v := Option.some.inj hv

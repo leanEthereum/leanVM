@@ -7,12 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.selector_tables
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Selectors.Interface
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Bound
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # `selector_tables`
@@ -30,7 +36,7 @@ The body is `stPre ++ [ret]` (`stFound`, by kernel evaluation): nibble `j`'s val
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -68,36 +74,32 @@ def stPre : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «selector_tables» "sel_eq")) 256))] ⧺ ((List.range 8).map stNib).flatten ⧺
     [.atom (.copy (.n (val% «selector_tables» "s2#0")) (.n (val% «selector_tables» "sel_eq")))]
 
+/-- The parameters `stCheck` and `stFound` name. -/
+abbrev stParams : List V := [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]
+
 /-- The function found by index is the template. -/
 noncomputable def stCheck : Bool :=
-  match coreProgram.find? fn_idx% «selector_tables» with
-  | some fn => decide (fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]) && stmtsEqb fn.body (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
-  | none => false
+  fnIs coreProgram (fn_idx% «selector_tables») stParams
+    (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
 
 theorem stCheck_eq : stCheck = true := by decide +kernel
 
 theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
-    fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")] ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
-  have h := stCheck_eq
-  unfold stCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    fn.params = stParams ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
+  exact fnIs_sound stCheck_eq
 
 theorem stLevel_noRet (j w : ℕ) : Stmt.noRetList (stLevel j w) = true := by
-  rw [stLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
+  rw [stLevel, Core.noRetList_append, Core.noRetList_flatten_range _ _ (fun _ => rfl)]; rfl
 
 theorem stStores_noRet (j w : ℕ) : Stmt.noRetList (stStores j w) = true :=
   tb_noRetList_mapAtoms _ _
 
 theorem stNib_noRet (j : ℕ) : Stmt.noRetList (stNib j) = true := by
-  simp only [stNib, tb_noRetList_append, stLevel_noRet,
-    tb_noRetList_flatten_range _ _ (stStores_noRet j)]; rfl
+  simp only [stNib, Core.noRetList_append, stLevel_noRet,
+    Core.noRetList_flatten_range _ _ (stStores_noRet j)]; rfl
 
 theorem stPre_noRet : Stmt.noRetList stPre = true := by
-  rw [stPre, tb_noRetList_append, tb_noRetList_append, tb_noRetList_flatten_range _ _ stNib_noRet]
+  rw [stPre, Core.noRetList_append, Core.noRetList_append, Core.noRetList_flatten_range _ _ stNib_noRet]
   rfl
 
 /-! ## The entries -/
@@ -151,11 +153,11 @@ theorem holds_stNib {j : ℕ} (h : Stmt.HoldsList C rd σ (stNib j) True kret) :
       LoadHolds rd (σ (.n (val% «selector_tables» "sel_eq"))) (32 * j + selEqOff w + i * 2 ^ (3 - w)) (σ (.n (stV j w i)))) := by
   have n0 : Stmt.noRetList [Stmt.atom (.load (.n (stB j)) (.n (val% «selector_tables» "point1")) (4 * j + 3)),
       Stmt.atom (.load (.n (stB j + 1)) (.n (val% «selector_tables» "point")) (4 * j + 3))] = true := rfl
-  rw [stNib, tb_holdsList_append_noRet (by simp only [tb_noRetList_append, stLevel_noRet, n0,
+  rw [stNib, tb_holdsList_append_noRet (by simp only [Core.noRetList_append, stLevel_noRet, n0,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, stLevel_noRet, n0,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, stLevel_noRet, n0,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, stLevel_noRet, n0,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, stLevel_noRet, n0,
       Bool.and_self]),
     tb_holdsList_append_noRet n0, tb_holdsList_flatten_range _ _ (stStores_noRet j)] at h
   obtain ⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩ := h
@@ -228,7 +230,7 @@ theorem selector_tables_sound {rd : Reader} {args rets : List E}
   simp only [List.map_cons, List.map_nil] at hpar hret
   subst hpar hret
   rw [stPre, tb_holdsList_append_noRet (by
-      rw [tb_noRetList_append, tb_noRetList_flatten_range _ _ stNib_noRet]; rfl),
+      rw [Core.noRetList_append, Core.noRetList_flatten_range _ _ stNib_noRet]; rfl),
     tb_holdsList_append_noRet rfl, tb_holdsList_flatten_range _ _ stNib_noRet] at hpre
   obtain ⟨⟨-, hnibs⟩, hcopy⟩ := hpre
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hcopy

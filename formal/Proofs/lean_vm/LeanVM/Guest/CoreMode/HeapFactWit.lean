@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapFact
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Witnesses on facts
@@ -18,13 +20,12 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
 
 * a cell of a run: `HFact.w_of_runIdx` (the exponents of the bounds bracket the index), so `w_of_runConst` (constant
   bounds), `w_of_runFact` (a constant lower bound, an order fact `(k, hi)` above the index), `w_of_idx` (any index
-  `J`, `c = base · J^S`: `ptIdx`), `w_of_sub` (a residual `sub c R`);
-* a run inside a run: `HFact.run_of_cov`, its bounds compared by `LoLe` and `HiLe`, each from one of the checker's
+  `J`, `c = base · J^S`: `ptIdx`);
+* a run inside a run: its bounds compared by `LoLe` and `HiLe`, each from one of the checker's
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
-* a value's monomial: `cellAt_env` (a load's cell), `env_base`, `env_const`, `env_copy`, `env_mul`, `env_congr`;
-* order and residual facts: `lt_of_term`, `lt_of_res`, `lt_of_arm`, `sub_of_res`, `subR_of_res`;
-* a callee's signature at a site: `MsOk` from the words' monomials (`msOk_of`), a post cell or run instantiated
+* a value's monomial: `env_base`, `env_const`;
+* a callee's signature at a site: a post cell or run instantiated
   (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
   `inst_of_run`).
 -/
@@ -116,21 +117,7 @@ theorem HFact.w_of_idx {R : PRun} (hR : (HFact.run R).Holds rd W σ) {c J : CCel
   refine HFact.w_of_runIdx hR hylo hyhi hle hab ?_
   rw [hc, valW_mul, valW_pow, (rep_spec hyj).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm yj]
 
-/-- **A cell a residual places in a written run** (`HLoc` kind `sub`). -/
-theorem HFact.w_of_sub {c : CCell} {R : PRun} (hs : (HFact.sub c R).Holds rd W σ) (hR : (HFact.run R).Holds rd W σ) :
-    (HFact.w c).Holds rd W σ :=
-  hR _ hs
-
 /-! ## Runs inside runs -/
-
-/-- **A run inside a written run** (`HLoc` kind `cov`, `runRun`): the same base and stride, its bounds within. -/
-theorem HFact.run_of_cov {Q R : PRun} (hR : (HFact.run R).Holds rd W σ) (hb : Q.base.valW (vw σ) = R.base.valW (vw σ))
-    (hS : Q.stride = R.stride) (hlo : LoLe (vw σ) Q R) (hhi : HiLe (vw σ) Q R) : (HFact.run Q).Holds rd W σ := by
-  rintro x ⟨ql, qh, j, hql, hqh, h1, h2, hx⟩
-  obtain ⟨rl, hrl, hl⟩ := hlo ql hql
-  obtain ⟨rh, hrh, hh⟩ := hhi qh hqh
-  rw [hb, hS] at hx
-  exact hR x ⟨rl, rh, j, hrl, hrh, by omega, by omega, hx⟩
 
 /-- **A run a residual places in a written run** (`subR`). -/
 theorem HFact.run_of_subR {Q R : PRun} (hs : (HFact.subR Q R).Holds rd W σ) (hR : (HFact.run R).Holds rd W σ) :
@@ -200,12 +187,6 @@ variable {rd : Reader} {W : K → Prop} {σ : Val}
 
 /-! ## Values' monomials -/
 
-/-- **A load's cell**: `p·g^off`, `p`'s monomial `m`, is the cell `m·g^off` (`HLoc` kind `load`). -/
-theorem cellAt_env {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) (off : ℕ) :
-    cellAt σ (V.n k) off = (m.shift off).addr σ := by
-  have h' : σ (V.n k) = m.val σ := h
-  rw [addr_eq, CCell.addrW, valW_shift, ← val_eq, ← h', cellAt, limb0_mul_ofK]
-
 /-- The word of an environment row's monomial. -/
 theorem HFact.env_valW {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) : vw σ k = m.valW (vw σ) := by
   rw [← val_eq]; exact h
@@ -221,77 +202,7 @@ theorem HFact.env_base (k : ℕ) : (HFact.env k (baseC k)).Holds rd W σ := HFac
 theorem HFact.env_const {k n : ℕ} (h : σ (V.n k) = ofK (addressOfIndex n)) : (HFact.env k ⟨[], n⟩).Holds rd W σ :=
   HFact.env_of_valW (by rw [valW_const]; exact h)
 
-/-- **A copy** (`HLoc` kind `copy`). -/
-theorem HFact.env_copy {d s : ℕ} {m : CCell} (h : σ (V.n d) = σ (V.n s)) (hs : (HFact.env s m).Holds rd W σ) :
-    (HFact.env d m).Holds rd W σ :=
-  h.trans hs
-
-/-- **A product** (`HLoc` kind `mul`): the monomial `m` of the product's word, by the product row. -/
-theorem HFact.env_mul {d a b : ℕ} {ma mb m : CCell} (h : σ (V.n d) = σ (V.n a) * σ (V.n b))
-    (ha : (HFact.env a ma).Holds rd W σ) (hb : (HFact.env b mb).Holds rd W σ)
-    (hm : m.valW (vw σ) = (ma.mul mb).valW (vw σ)) : (HFact.env d m).Holds rd W σ :=
-  HFact.env_of_valW (by rw [hm, valW_mul, ← (HFact.env_valW ha), ← (HFact.env_valW hb)]; exact h)
-
-/-- An environment row by another monomial of the same word. -/
-theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W σ)
-    (he : m.valW (vw σ) = m'.valW (vw σ)) :
-    (HFact.env k m').Holds rd W σ :=
-  HFact.env_of_valW ((HFact.env_valW h).trans he)
-
-/-! ## Order and residual facts -/
-
-/-- **A termination fact** of the function (`HLoc` kind `fact`): its sides' words given. -/
-theorem HFact.lt_of_term {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
-    {p : CIdx × CIdx} (hp : p ∈ H.sig.term) {a b : CCell} (ha : (idxC p.1).valW (vw σ) = a.valW (vw σ))
-    (hb : (idxC p.2).valW (vw σ) = b.valW (vw σ)) : (HFact.lt a b).Holds rd W σ :=
-  (ltF_congr ha hb).mp (hX.term p hp)
-
-/-- **A residual order fact** at the site (`HLoc` kind `fact`). -/
-theorem HFact.lt_of_res {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
-    {x y : CIdx} (hr : resAt X i = some (.lt x y)) {a b : CCell} (ha : (idxC x).valW (vw σ) = a.valW (vw σ))
-    (hb : (idxC y).valW (vw σ) = b.valW (vw σ)) : (HFact.lt a b).Holds rd W σ :=
-  (ltF_congr ha hb).mp (resAt_ok (r := .lt x y) hX hr)
-
-/-- **The facts of a selector's arm** (`HLoc` kind `fact`): under `x = g^j`, `x`'s monomial `m` has exponent `j`
-(`expFacts`), and `m`'s base `j - t` (`baseFacts`). -/
-theorem HFact.lt_of_arm {x j : ℕ} {m : CCell} (hc : (HFact.cond (.arm x j)).Holds rd W σ)
-    (he : (HFact.env x m).Holds rd W σ) : ∀ p ∈ expFacts m j ++ baseFacts m j, (HFact.lt p.1 p.2).Holds rd W σ := by
-  have hm : m.valW (vw σ) = ofK (addressOfIndex j) := (HFact.env_valW he).symm.trans hc
-  intro p hp
-  rcases List.mem_append.mp hp with hp | hp
-  exacts [expFacts_ok hm p hp, baseFacts_ok hm p hp]
-
-/-- **A residual `sub`** as a fact on the pass's monomials. -/
-theorem HFact.sub_of_res {c : CCell} {r : CRun} (h : CRes.Holds σ (.sub c r)) {c' : CCell} {R : PRun}
-    (hc : c'.valW (vw σ) = c.valW (vw σ)) (hb : R.base = r.base) (hS : R.stride = r.stride)
-    (hl : R.lo.valW (vw σ) = (idxC r.lo).valW (vw σ)) (hh : R.hi.valW (vw σ) = (idxC r.hi).valW (vw σ)) :
-    (HFact.sub c' R).Holds rd W σ := by
-  show RunSet _ _ _ _ _ (c'.addr σ)
-  rw [addr_eq, CCell.addrW, hc, ← CCell.addrW, hS, runSet_congr (by rw [hb]) hl hh]
-  exact h
-
-/-- **A residual `subR`** as a fact on the pass's runs. -/
-theorem HFact.subR_of_res {q r : CRun} (h : CRes.Holds σ (.subR q r)) {Q R : PRun}
-    (hQ : Q.base = q.base ∧ Q.stride = q.stride ∧ Q.lo.valW (vw σ) = (idxC q.lo).valW (vw σ) ∧
-      Q.hi.valW (vw σ) = (idxC q.hi).valW (vw σ))
-    (hR : R.base = r.base ∧ R.stride = r.stride ∧ R.lo.valW (vw σ) = (idxC r.lo).valW (vw σ) ∧
-      R.hi.valW (vw σ) = (idxC r.hi).valW (vw σ)) : (HFact.subR Q R).Holds rd W σ := fun x hx ↦ by
-  obtain ⟨b1, s1, l1, h1⟩ := hQ
-  obtain ⟨b2, s2, l2, h2⟩ := hR
-  rw [s2, runSet_congr (by rw [b2]) l2 h2]
-  rw [s1, runSet_congr (by rw [b1]) l1 h1] at hx
-  exact h x hx
-
 /-! ## A callee's signature at a site -/
-
-/-- **The slot monomials of words**: `ms[i]` the monomial of the `i`-th word. -/
-theorem msOk_of : ∀ {ms : List CCell} {ws : List E}, List.Forall₂ (fun m x ↦ m.valW (vw σ) = x) ms ws →
-    MsOk (vw σ) ms (slotW ws)
-  | [], [], _, b, m, hm => by cases hm
-  | m :: ms, x :: ws, .cons h1 h2, b, m', hm => by
-    cases b with
-    | zero => cases hm; exact h1
-    | succ b => exact msOk_of h2 b m' hm
 
 /-- **A signature cell written at the slots' words gives its instance written** (a callee's `post`). -/
 theorem HFact.w_of_inst {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell}

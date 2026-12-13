@@ -48,14 +48,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 def entryOf (X : Ctx) (f : FnId) : Option ℕ := (X.entries.find? fun p ↦ p.1 == f).map (·.2)
 
 /-- A `SET` immediate's limbs against its symbolic form. -/
-noncomputable def immOk (X : Ctx) (k0 k1 : ℕ) : Imm → Bool
-  | .lit a b => Nat.beq k0 a && Nat.beq k1 b
-  | .gp e => Nat.beq k1 0 && gpOk X k0 e
-  | .pc t => Nat.beq k1 0 && gpOk X k0 (Nat.add X.entry t)
-  | .entry f => Nat.beq k1 0 && (match entryOf X f with
+noncomputable def immOk (X : Ctx) (k0 k1 k2 : ℕ) : Imm → Bool
+  | .lit a b c => Nat.beq k0 a && Nat.beq k1 b && Nat.beq k2 c
+  | .gp e => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 e
+  | .pc t => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 (Nat.add X.entry t)
+  | .entry f => Nat.beq k1 0 && Nat.beq k2 0 && (match entryOf X f with
       | some e => gpOk X k0 e
       | none => false)
-  | .halt => Nat.beq k1 0 && gpOk X k0 X.halt
+  | .halt => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 X.halt
 
 /-- Equality of `DEREF` modes. -/
 def modeEq : DerefMode → DerefMode → Bool
@@ -64,27 +64,25 @@ def modeEq : DerefMode → DerefMode → Bool
   | .fp, .fp => true
   | _, _ => false
 
-/-- Equality of `KECCAK` output widths. -/
-def outEq : KeccakOutputCells → KeccakOutputCells → Bool
-  | .one, .one => true
-  | .two, .two => true
-  | .all, .all => true
-  | _, _ => false
+/-- Equality of `KECCAK` flags. -/
+def flagsEq (f g : LeanVM.Semantics.KeccakFlags) : Bool := f == g
+
+theorem flagsEq_eq {f g : LeanVM.Semantics.KeccakFlags} (h : flagsEq f g = true) : f = g := beq_iff_eq.mp h
 
 /-- **A compiled instruction against an emitted one.** -/
 noncomputable def instrOk (X : Ctx) : OffsetInstruction → EInstr → Bool
   | .xor a b c, .xor x y z => perm3 a b c x y z
   | .mul a b c, .mul x y z =>
       Nat.beq c z && ((Nat.beq a x && Nat.beq b y) || (Nat.beq a y && Nat.beq b x))
-  | .set o k0 k1, .set o' k => Nat.beq o o' && immOk X k0 k1 k
+  | .set o k0 k1 k2, .set o' k => Nat.beq o o' && immOk X k0 k1 k2 k
   | .deref o1 o2 o3 m, .deref p1 p2 p3 m' =>
       Nat.beq o1 p1 && Nat.beq o2 p2 && Nat.beq o3 p3 && modeEq m m'
   | .deref o1 o2 o3 m, .slot x first d =>
       Nat.beq o1 x && Nat.beq o2 (Nat.add X.tblBase first) && Nat.beq o3 d && modeEq m .cell
   | .jump a b c, .jump x y z => Nat.beq a x && Nat.beq b y && Nat.beq c z
-  | .keccak m0 m1 m2 m3 t b8 cap out iO oO oc, .keccak n0 n1 n2 n3 t' b8' cap' out' iO' oO' oc' =>
+  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f, .keccak n0 n1 n2 n3 t' b8' cap' out' y0 y1 f' =>
       Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq t t' &&
-        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && iO == iO' && oO == oO' && outEq oc oc'
+        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && Nat.beq x0 y0 && Nat.beq x1 y1 && flagsEq f f'
   | _, _ => false
 
 /-- The code against the emitted list, in lockstep, of one length. -/

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Whir.WinEx
 
-  A block's window hints exact at a valuation, on every memory: what the inlined grind checks' blocks carry to the body's
-  honest valuation.
+  A block's window and digit hints exact at a valuation, on every memory: what the inlined grind checks' blocks and the
+  lane count's carry to the body's honest valuation.
 -/
 
 module
@@ -24,9 +24,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- No `windowsExp` hint. -/
+/-- No `windowsExp` or `digitsExp` hint. -/
 def _root_.LeanVM.Guest.Core.Atom.noWin : Atom → Bool
   | .hint (.windowsExp ..) => false
+  | .hint (.digitsExp ..) => false
   | _ => true
 
 /-- A window hint is exact at `σ` on every memory. -/
@@ -78,12 +79,6 @@ theorem winEx_append {σ : Val} {ss ts : List Stmt} : WinEx (ss ++ ts) σ ↔ Wi
 theorem noWin_cons {s : Stmt} {ss : List Stmt} (h1 : s.noWin = true) (h2 : ss.all Stmt.noWin = true) :
     (s :: ss).all Stmt.noWin = true := by
   rw [List.all_cons, h1, h2]; rfl
-
-theorem noWin_map {α : Type} {l : List α} {f : α → Stmt} (h : ∀ x, (f x).noWin = true) :
-    (l.map f).all Stmt.noWin = true :=
-  List.all_eq_true.mpr fun s hs => by
-    obtain ⟨x, -, rfl⟩ := List.mem_map.mp hs
-    exact h x
 
 theorem noWin_flatten {L : List (List Stmt)} (h : ∀ l ∈ L, l.all Stmt.noWin = true) :
     L.flatten.all Stmt.noWin = true :=

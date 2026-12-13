@@ -7,12 +7,12 @@
 //! decomposed into evaluation claims on the committed columns. Tuple coordinates
 //! `σ_i` are `K`-valued (column entries, g-powers, separators); the fingerprint
 //! challenges `α, β` are `E`-valued, so a leaf accumulates via the mixed `mul_base`
-//! product (2 PMULL per coordinate).
+//! product (3 PMULL per coordinate).
 
 use crate::gkr;
 use crate::transcript::ProverState;
 use primitives::cast_slice;
-use primitives::field::{F64, F128, F128Unreduced, g_pow, mul_by_g};
+use primitives::field::{F64, F192, F192Unreduced, g_pow, mul_by_g};
 use primitives::multilinear::{eq_eval, interp, mle_eval_par};
 use std::mem::MaybeUninit;
 use std::ops::Range;
@@ -26,19 +26,18 @@ pub enum Coord {
     Const(F64),
     /// A committed column, value `col[z]`.
     Col(usize),
-    /// `g^k · col[z]`, a virtual column (§sec:vm): a count's increment or the fall-through pc, `k = 1`.
-    GCol(usize, u32),
-    /// The product `g^k · col_a[z] · col_b[z]` of two committed columns. An address
+    /// `c · col[z]` for a constant `c`: a virtual column (§sec:vm), such as a count's increment `g·count`.
+    Scaled(usize, F64),
+    /// The product `c · col_a[z] · col_b[z]` of two committed columns. An address
     /// is `fp·g^o`, so this carries one on the bus without committing it: the
-    /// coordinate IS the product, so no column can disagree with it and the binding
-    /// constraint that used to say so is unnecessary (§sec:m3).
-    Prod(usize, usize, u32),
+    /// coordinate IS the product, so no column can disagree with it (§sec:m3).
+    Prod(usize, usize, F64),
     /// The index column `g^z` (§sec:idxcol), free via the factored MLE.
     Index,
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
     /// both parties form its MLE.
     Public(usize),
-    /// A sum of `Const`/`Col`/`GCol`/`Prod` terms: any degree-2 form over the
+    /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
     /// `DEREF` store, a `JUMP` successor) without committing a column for it, and
@@ -76,18 +75,18 @@ pub struct Layout {
 }
 
 /// An evaluation claim on a committed column, settled against the witness.
-/// Reconstructed identically by both sides (its value rides the stream).
+/// Reconstructed identically by both sides (its value is in the proof).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ColumnClaim {
     pub col: usize,
-    pub point: Vec<F128>,
-    pub value: F128,
+    pub point: Vec<F192>,
+    pub value: F192,
 }
 
 /// The count tree's weights: the count alone, in slot `0` (`α⃗ = (1, 0, …, 0)`, `β = 0`).
-fn count_weights() -> Vec<F128> {
-    let mut w = vec![F128::ZERO; 1 << BUS_BITS];
-    w[0] = F128::ONE;
+fn count_weights() -> Vec<F192> {
+    let mut w = vec![F192::ZERO; 1 << BUS_BITS];
+    w[0] = F192::ONE;
     w
 }
 
@@ -129,15 +128,15 @@ enum Source {
 
 /// A non-constant coordinate as `(source, coefficient)`: its leaf contribution is
 /// the mixed product `coeff · source(z)` with `coeff ∈ E`.
-/// `GCol` folds the `g^k` factor into the coefficient.
-type Term = (Source, F128);
+/// `Scaled` and `Prod` fold their constant into the coefficient.
+type Term = (Source, F192);
 
 /// Add a term to a formula's, summed into the one of the same source, which a zero sum drops.
 fn add_term(terms: &mut Vec<Term>, (source, coeff): Term) {
     match terms.iter().position(|t| t.0 == source) {
         Some(i) => {
             terms[i].1 += coeff;
-            if terms[i].1 == F128::ZERO {
+            if terms[i].1 == F192::ZERO {
                 terms.swap_remove(i);
             }
         }
@@ -148,13 +147,12 @@ fn add_term(terms: &mut Vec<Term>, (source, coeff): Term) {
 /// Flatten one coordinate into leaf terms at coefficient `w`, the stacked bytecode's
 /// columns numbered from `public`. A [`Coord::Sum`] spreads its children over the
 /// SAME `w`: they are one coordinate, so they share its `α`-power.
-fn push_terms(c: &Coord, w: F128, public: usize, terms: &mut Vec<Term>, constant: &mut F128) {
-    let g = |k: u32| w.mul_base(g_pow(k as usize));
+fn push_terms(c: &Coord, w: F192, public: usize, terms: &mut Vec<Term>, constant: &mut F192) {
     match *c {
         Coord::Const(v) => *constant += w.mul_base(v),
         Coord::Col(i) => add_term(terms, (Source::Col(i), w)),
-        Coord::GCol(i, k) => add_term(terms, (Source::Col(i), g(k))),
-        Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), g(k))),
+        Coord::Scaled(i, k) => add_term(terms, (Source::Col(i), w.mul_base(k))),
+        Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), w.mul_base(k))),
         Coord::Index => add_term(terms, (Source::Index, w)),
         Coord::Public(s) => add_term(terms, (Source::Col(public + s), w)),
         Coord::Sum(ref cs) => {
@@ -173,7 +171,7 @@ struct LeafBlock {
     offset: usize,
     kappa: usize,
     rows: usize,
-    const_part: F128,
+    const_part: F192,
     terms: Vec<Term>,
     /// Whether [`fill`](Self::fill) adds the leaves onto the previous block's, this formula being their
     /// [`delta`](Self::delta).
@@ -197,12 +195,12 @@ impl LeafBlock {
 
     /// The leaf of real row `z`, whose index column value `g^z` is `index`.
     #[inline]
-    fn leaf(&self, z: usize, cols: &[&[F64]], index: F64) -> F128 {
+    fn leaf(&self, z: usize, cols: &[&[F64]], index: F64) -> F192 {
         // The α-weighted coordinate sum defers its reductions: each mixed
-        // product contributes its two raw limb products (2 PMULL, no
+        // product contributes its three raw limb products (3 PMULL, no
         // reduction tail), one combined reduction per row at the end,
         // bit-identical to summing reduced `mul_base` terms.
-        let mut acc = F128Unreduced::ZERO;
+        let mut acc = F192Unreduced::ZERO;
         for &(source, c) in &self.terms {
             acc ^= c.mul_base_unreduced(match source {
                 Source::Col(i) => cols[i][z],
@@ -219,11 +217,11 @@ impl LeafBlock {
     /// # Safety
     ///
     /// With [`onto`](Self::onto), `out` holds the previous block's leaves.
-    unsafe fn fill<'o>(&self, z0: usize, out: &'o mut [MaybeUninit<F128>], cols: &[&[F64]]) -> &'o mut [F128] {
+    unsafe fn fill<'o>(&self, z0: usize, out: &'o mut [MaybeUninit<F192>], cols: &[&[F64]]) -> &'o mut [F192] {
         let real = self.rows.saturating_sub(z0).min(out.len());
         let (real_out, padding) = out.split_at_mut(real);
         // A padding row's leaf is the identity, so it leaves the product alone.
-        padding.fill(MaybeUninit::new(F128::ONE));
+        padding.fill(MaybeUninit::new(F192::ONE));
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
         // SAFETY: forwarded to the caller.
         let done = unsafe { self.fill_lanes(z0, real_out, cols) };
@@ -251,7 +249,7 @@ impl LeafBlock {
     ///
     /// As [`fill`](Self::fill).
     #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
-    unsafe fn fill_lanes(&self, z0: usize, out: &mut [MaybeUninit<F128>], cols: &[&[F64]]) -> usize {
+    unsafe fn fill_lanes(&self, z0: usize, out: &mut [MaybeUninit<F192>], cols: &[&[F64]]) -> usize {
         use lanes::{E, K, Mixed, N};
         let load = |source: &[F64], z: usize| K::load(source[z..z + N].try_into().unwrap());
         // `g^z` for the `N` rows, stepped by `g^N`.
@@ -284,7 +282,7 @@ impl LeafBlock {
 /// ([`primitives::field::x8`]), four without ([`primitives::field::x4`]).
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
 mod lanes {
-    pub(super) use primitives::field::x8::{F64x8 as K, F128x8 as E, Mixed8 as Mixed};
+    pub(super) use primitives::field::x8::{F64x8 as K, F192x8 as E, Mixed8 as Mixed};
     pub(super) const N: usize = 8;
 }
 #[cfg(all(
@@ -294,12 +292,12 @@ mod lanes {
     not(target_feature = "avx512f")
 ))]
 mod lanes {
-    pub(super) use primitives::field::x4::{F64x4 as K, F128x4 as E, Mixed4 as Mixed};
+    pub(super) use primitives::field::x4::{F64x4 as K, F192x4 as E, Mixed4 as Mixed};
     pub(super) const N: usize = 4;
 }
 
 /// `dst[i] = ∏ src[4i..4i+4]`, an incomplete last four-tuple padded with the identity. Returns `dst`, written.
-fn padded_products<'d>(src: &[F128], dst: &'d mut [MaybeUninit<F128>]) -> &'d mut [F128] {
+fn padded_products<'d>(src: &[F192], dst: &'d mut [MaybeUninit<F192>]) -> &'d mut [F192] {
     let full = src.len() / 4;
     assert!(
         (full..=full + 1).contains(&dst.len()),
@@ -324,7 +322,7 @@ fn padded_products<'d>(src: &[F128], dst: &'d mut [MaybeUninit<F128>]) -> &'d mu
 /// column is read from memory once however many blocks flush it. Each chunk's four- and sixteen-tuple products, the GKR's levels two and four,
 /// are formed while it is in cache.
 pub(crate) fn build_leaves(
-    sides: [(&[Block], &Layout, &[F128], F128); N_BUS_TREES],
+    sides: [(&[Block], &Layout, &[F192], F192); N_BUS_TREES],
     cols: &[&[F64]],
     public: &[&[F64]],
 ) -> [gkr::Leaves; N_BUS_TREES] {
@@ -373,11 +371,11 @@ pub(crate) fn build_leaves(
 
     // The blocks write every leaf of `0..n` (one identity leaf for a side without
     // blocks, below).
-    let mut values: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(gkr::level);
+    let mut values: [Vec<MaybeUninit<F192>>; N_BUS_TREES] = lens.map(gkr::level);
     // The chunks write the products of the tuples inside blocks of height `CHUNKED`
     // or more, and the serial pass below the rest.
-    let mut fours: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(4)));
-    let mut sixteens: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(16)));
+    let mut fours: [Vec<MaybeUninit<F192>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(4)));
+    let mut sixteens: [Vec<MaybeUninit<F192>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(16)));
 
     let mut shapes: Vec<(usize, usize)> = blocks
         .iter()
@@ -440,8 +438,8 @@ pub(crate) fn build_leaves(
                 };
                 let live_fours = gkr::products_into(&leaves[..live], &mut fours[..live / 4]);
                 gkr::products_into(live_fours, &mut sixteens[..live / 16]);
-                fours[live / 4..].fill(MaybeUninit::new(F128::ONE));
-                sixteens[live / 16..].fill(MaybeUninit::new(F128::ONE));
+                fours[live / 4..].fill(MaybeUninit::new(F192::ONE));
+                sixteens[live / 16..].fill(MaybeUninit::new(F192::ONE));
                 let at = blk.offset + z0;
                 // SAFETY: a block's chunks are disjoint ranges of its side's leaves, blocks
                 // are disjoint, and a chunk owns the tuples it starts, `at` being a multiple
@@ -463,7 +461,7 @@ pub(crate) fn build_leaves(
             tail = tail.min(blk.offset);
         }
         if sides[side].0.is_empty() {
-            v[0].write(F128::ONE);
+            v[0].write(F192::ONE);
         }
         // SAFETY: every leaf of the side is written: the chunks', the smallest blocks' above, or the one identity leaf.
         let v = unsafe { v.assume_init_ref() };
@@ -502,7 +500,7 @@ pub(crate) fn build_leaves(
 /// One table's bus contribution on one side, as a form over that table's committed
 /// columns: `Σ_c coeffs[c]·col_c(z) + Σ (a,b,c) c·col_a(z)·col_b(z) + constant`.
 /// Every coefficient is a public function of `α`, `β` and the block selectors at
-/// `ζ`, because a table's bus blocks carry only `Const`/`Col`/`GCol`/`Prod`
+/// `ζ`, because a table's bus blocks carry only `Const`/`Col`/`Scaled`/`Prod`
 /// coordinates. The table sumcheck sums this against `eq(ζ[..τ], ·)` instead of
 /// opening each column at `ζ`, which is why those per-column claims no longer reach
 /// the PCS.
@@ -512,26 +510,26 @@ pub(crate) fn build_leaves(
 /// the batch pays for.
 #[derive(Clone, Debug)]
 pub struct BusForm {
-    pub coeffs: Vec<F128>,
+    pub coeffs: Vec<F192>,
     /// `(col_a, col_b, coeff)` in LOCAL column indices.
-    pub(crate) prods: Vec<(usize, usize, F128)>,
-    pub constant: F128,
+    pub(crate) prods: Vec<(usize, usize, F192)>,
+    pub constant: F192,
 }
 
 impl BusForm {
     /// The zero form over `n_cols` columns.
     pub(crate) fn new(n_cols: usize) -> Self {
         Self {
-            coeffs: vec![F128::ZERO; n_cols],
+            coeffs: vec![F192::ZERO; n_cols],
             prods: Vec::new(),
-            constant: F128::ZERO,
+            constant: F192::ZERO,
         }
     }
 
     /// The same form scaled by `w`. Every coefficient is `E`-valued already, so
     /// folding the side's `ξ`-power in here costs three multiplies once per table
     /// instead of one per row and round of the zerocheck.
-    pub fn scaled(&self, w: F128) -> Self {
+    pub fn scaled(&self, w: F192) -> Self {
         Self {
             coeffs: self.coeffs.iter().map(|&c| c * w).collect(),
             prods: self.prods.iter().map(|&(a, b, c)| (a, b, c * w)).collect(),
@@ -557,8 +555,8 @@ impl BusForm {
 
     /// The form at one point, `evals` the columns' values there; only its degree-two terms when `quadratic`.
     #[cfg(test)]
-    pub(crate) fn eval(&self, evals: &[F128], quadratic: bool) -> F128 {
-        let linear = if quadratic { F128::ZERO } else { self.linear(evals) };
+    pub(crate) fn eval(&self, evals: &[F192], quadratic: bool) -> F192 {
+        let linear = if quadratic { F192::ZERO } else { self.linear(evals) };
         self.prods
             .iter()
             .fold(linear, |acc, &(a, b, c)| acc + evals[a] * evals[b] * c)
@@ -566,7 +564,7 @@ impl BusForm {
 
     /// `constant + Σ coeffs[i]·evals[i]`.
     #[cfg(test)]
-    fn linear(&self, evals: &[F128]) -> F128 {
+    fn linear(&self, evals: &[F192]) -> F192 {
         self.coeffs
             .iter()
             .zip(evals)
@@ -577,12 +575,12 @@ impl BusForm {
 /// Accumulate one coordinate of a table's block into that table's form, at
 /// coefficient `w`. A [`Coord::Sum`]'s children share `w`, so a derived value
 /// lands as the several coefficients and products it is made of.
-fn accumulate_form(c: &Coord, w: F128, base: usize, form: &mut BusForm) {
+fn accumulate_form(c: &Coord, w: F192, base: usize, form: &mut BusForm) {
     match c {
         Coord::Const(v) => form.constant += w.mul_base(*v),
         Coord::Col(i) => form.coeffs[*i - base] += w,
-        Coord::GCol(i, k) => form.coeffs[*i - base] += w.mul_base(g_pow(*k as usize)),
-        Coord::Prod(i, j, k) => form.prods.push((*i - base, *j - base, w.mul_base(g_pow(*k as usize)))),
+        Coord::Scaled(i, k) => form.coeffs[*i - base] += w.mul_base(*k),
+        Coord::Prod(i, j, k) => form.prods.push((*i - base, *j - base, w.mul_base(*k))),
         Coord::Sum(cs) => {
             for c in cs {
                 accumulate_form(c, w, base, form);
@@ -597,7 +595,7 @@ fn accumulate_form(c: &Coord, w: F128, base: usize, form: &mut BusForm) {
 /// Look up an already-recorded claim on `(col, point)`. Push and pull share
 /// their GKR point, so a column read by both sides (or by two same-κ blocks of
 /// one side) is streamed and opened ONCE.
-fn known_claim(claims: &[ColumnClaim], col: usize, point: &[F128]) -> bool {
+fn known_claim(claims: &[ColumnClaim], col: usize, point: &[F192]) -> bool {
     claims.iter().any(|c| c.col == col && c.point == point)
 }
 
@@ -609,9 +607,9 @@ fn decompose_prove(
     blocks: &[Block],
     lay: &Layout,
     cols: &[&[F64]],
-    zeta: &[F128],
-    w: &[F128],
-    beta: F128,
+    zeta: &[F192],
+    w: &[F192],
+    beta: F192,
     owners: &[Option<(usize, usize)>],
     forms: &mut [BusForm],
     claims: &mut Vec<ColumnClaim>,
@@ -623,8 +621,8 @@ fn decompose_prove(
         let kappa = blk.kappa;
         if let Some((t, base)) = owners[b] {
             let sel = lay.offsets[b] >> kappa;
-            let sel_bits: Vec<F128> = (0..(lay.mu - kappa))
-                .map(|k| F128::new(((sel >> k) & 1) as u64, 0))
+            let sel_bits: Vec<F192> = (0..(lay.mu - kappa))
+                .map(|k| F192::from(F64(((sel >> k) & 1) as u64)))
                 .collect();
             let eq_hi = eq_eval(&sel_bits, &zeta[kappa..]);
             let form = &mut forms[t];
@@ -635,7 +633,7 @@ fn decompose_prove(
             continue;
         }
         for c in &blk.coords {
-            if let Coord::Col(i) | Coord::GCol(i, _) = c
+            if let Coord::Col(i) | Coord::Scaled(i, _) = c
                 && !known_claim(claims, *i, &zeta[..kappa])
                 && !jobs.contains(&(*i, kappa))
             {
@@ -663,43 +661,43 @@ fn decompose_prove(
 fn sides<'a>(
     blocks: [&'a [Block]; N_BUS_TREES],
     lays: [&'a Layout; N_BUS_TREES],
-    w: &'a [F128],
-    count_w: &'a [F128],
-    beta: F128,
-) -> [(&'a [Block], &'a Layout, &'a [F128], F128); N_BUS_TREES] {
+    w: &'a [F192],
+    count_w: &'a [F192],
+    beta: F192,
+) -> [(&'a [Block], &'a Layout, &'a [F192], F192); N_BUS_TREES] {
     [
         (blocks[0], lays[0], w, beta),
         (blocks[1], lays[1], w, beta),
-        (blocks[2], lays[2], count_w, F128::ZERO),
+        (blocks[2], lays[2], count_w, F192::ZERO),
     ]
 }
 
 /// The program's share of a bytecode leaf, `S = Σ_x α_x·P(ζ_lo, x)` over the slots `x` of the
-/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The stream: `S`, a
+/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a
 /// sumcheck of [`BUS_BITS`] degree-two rounds over `x`, the low bit bound first, ending at
 /// `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier checks against the last round.
-fn prove_bytecode_share(push: &[Block], zeta: &[F128], w: &[F128], public: &[&[F64]], ps: &mut ProverState) {
+fn prove_bytecode_share(push: &[Block], zeta: &[F192], w: &[F192], public: &[&[F64]], ps: &mut ProverState) {
     let block = push
         .iter()
         .find(|blk| blk.coords.iter().any(|c| matches!(c, Coord::Public(_))))
         .expect("the push side seeds the bytecode");
     let zeta_lo = &zeta[..block.kappa];
-    let mut slots: Vec<F128> = (0..1 << BUS_BITS)
+    let mut slots: Vec<F192> = (0..1 << BUS_BITS)
         .map(|x| match block.coords.get(x) {
             Some(Coord::Public(s)) => mle_eval_par(public[*s], zeta_lo),
-            _ => F128::ZERO,
+            _ => F192::ZERO,
         })
         .collect();
     let mut weights = w.to_vec();
     ps.add_scalar(weights.iter().zip(&slots).map(|(&a, &p)| a * p).sum());
     for _ in 0..BUS_BITS {
         let pairs = || weights.as_chunks::<2>().0.iter().zip(slots.as_chunks::<2>().0);
-        let c0: F128 = pairs().map(|(a, p)| a[0] * p[0]).sum();
-        let c2: F128 = pairs().map(|(a, p)| (a[0] + a[1]) * (p[0] + p[1])).sum();
-        let c1: F128 = pairs().map(|(a, p)| a[0] * (p[0] + p[1]) + (a[0] + a[1]) * p[0]).sum();
+        let c0: F192 = pairs().map(|(a, p)| a[0] * p[0]).sum();
+        let c2: F192 = pairs().map(|(a, p)| (a[0] + a[1]) * (p[0] + p[1])).sum();
+        let c1: F192 = pairs().map(|(a, p)| a[0] * (p[0] + p[1]) + (a[0] + a[1]) * p[0]).sum();
         ps.add_round_poly(&[c0, c1, c2], false);
         let r = ps.sample();
-        let fold = |v: &[F128]| -> Vec<F128> { v.as_chunks::<2>().0.iter().map(|h| interp(h[0], h[1], r)).collect() };
+        let fold = |v: &[F192]| -> Vec<F192> { v.as_chunks::<2>().0.iter().map(|h| interp(h[0], h[1], r)).collect() };
         (weights, slots) = (fold(&weights), fold(&slots));
     }
     ps.add_scalar(slots[0]);
@@ -711,7 +709,7 @@ fn prove_bytecode_share(push: &[Block], zeta: &[F128], w: &[F128], public: &[&[F
 pub(crate) struct BusProof {
     pub claims: Vec<ColumnClaim>,
     /// The GKR point ζ: the zerocheck reuses it, so no fresh point is sampled.
-    pub point: Vec<F128>,
+    pub point: Vec<F192>,
     /// `forms[tree][table]`, in GKR order ([`N_BUS_TREES`]).
     pub forms: [Vec<BusForm>; N_BUS_TREES],
 }
@@ -720,7 +718,7 @@ pub(crate) struct BusProof {
 /// fingerprint follows the witness commitment (the only ordering the grand product
 /// needs), and the block structure is public, so no shape is observed.
 ///
-/// The stream, in order: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the
+/// The proof carries, in order: the fingerprint `(α⃗, β)`; the
 /// batched GKR ([`gkr::prove_products`]); the framework blocks' fresh column values; the
 /// bytecode's share ([`prove_bytecode_share`]).
 pub(crate) fn prove_balance(
@@ -741,8 +739,6 @@ pub(crate) fn prove_balance(
     let pull_lay = layout(pull);
     let mut count_lay = layout(count);
     check_bus_shape(push, pull, &push_lay, &pull_lay, &count_lay);
-    let bits = verifier::bus_grinding_bits(push_lay.mu);
-    tracing::info_span!("Bus grind", mu = push_lay.mu, bits).in_scope(|| ps.grind(bits));
     let w = ps.sample_vec(1 << BUS_BITS);
     let beta = ps.sample();
     let count_w = count_weights();
@@ -792,17 +788,18 @@ pub(crate) fn prove_balance(
 mod tests {
     use super::*;
     use crate::gkr::{Leaves, prove_products};
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// A level's four-tuple products cover every tuple, an incomplete last one padded with the identity, and a side
     /// with no leaves past its one identity leaf has the empty product, the identity, as its one tuple.
     #[test]
     fn padded_products_pad_with_the_identity() {
         for len in [0usize, 1, 4, 7, 64, 66] {
-            let src: Vec<F128> = (0..len as u64).map(|i| F128::new(3 * i + 2, i ^ 0x5A)).collect();
+            let src: Vec<F192> = (0..len as u64).map(|i| F192::new(3 * i + 2, i ^ 0x5A, i * 7)).collect();
             let mut dst = primitives::uninit_vec(len.div_ceil(4).max(1));
             let got = padded_products(&src, &mut dst).to_vec();
-            let want: Vec<F128> = if len == 0 {
-                vec![F128::ONE]
+            let want: Vec<F192> = if len == 0 {
+                vec![F192::ONE]
             } else {
                 src.chunks(4).map(|t| t.iter().product()).collect()
             };
@@ -815,8 +812,8 @@ mod tests {
         match c {
             Coord::Const(v) => *v,
             Coord::Col(i) => cols[*i][z],
-            Coord::GCol(i, k) => g_pow(*k as usize) * cols[*i][z],
-            Coord::Prod(i, j, k) => g_pow(*k as usize) * cols[*i][z] * cols[*j][z],
+            Coord::Scaled(i, k) => *k * cols[*i][z],
+            Coord::Prod(i, j, k) => *k * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
             Coord::Public(s) => public[*s][z],
             Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
@@ -829,11 +826,11 @@ mod tests {
         lay: &Layout,
         cols: &[&[F64]],
         public: &[&[F64]],
-        w: &[F128],
-        beta: F128,
-    ) -> Vec<F128> {
+        w: &[F192],
+        beta: F192,
+    ) -> Vec<F192> {
         let len = blocks.iter().map(|b| 1 << b.kappa).sum::<usize>().max(1);
-        let mut leaves = vec![F128::ONE; len];
+        let mut leaves = vec![F192::ONE; len];
         for (b, blk) in blocks.iter().enumerate() {
             for z in 0..blk.rows {
                 leaves[lay.offsets[b] + z] = blk
@@ -850,16 +847,10 @@ mod tests {
     /// leave the proof as it is.
     #[test]
     fn built_leaves_match_the_definition() {
-        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
-        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| F64(next())).collect()).collect();
+        let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15);
+        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
         let cols: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
-        let bytecode: Vec<F64> = (0..1 << 11).map(|_| F64(next())).collect();
+        let bytecode: Vec<F64> = (0..1 << 11).map(|_| rng.random()).collect();
         let public = [bytecode.as_slice()];
         let block = |kappa: usize, rows: usize, coords: Vec<Coord>| Block { kappa, rows, coords };
         use Coord::*;
@@ -868,27 +859,27 @@ mod tests {
                 Const(F64(5)),
                 Index,
                 count,
-                Prod(0, 2, 1),
-                Sum(vec![Col(4), GCol(5, 3)]),
+                Prod(0, 2, g_pow(1)),
+                Sum(vec![Col(4), Scaled(5, g_pow(3))]),
             ]
         };
         let narrow = |count: Coord| vec![Const(F64(7)), Col(3), count, Public(0)];
         let push = vec![
-            block(12, 3001, wide(GCol(1, 1))),
+            block(12, 3001, wide(Scaled(1, F64::G))),
             block(11, 1 << 11, narrow(Col(2))),
             block(2, 3, vec![Const(F64(1)), Col(4)]),
             block(0, 1, vec![Const(F64(2))]),
         ];
         let pull = vec![
             block(12, 3001, wide(Col(1))),
-            block(11, 1 << 11, narrow(GCol(2, 1))),
+            block(11, 1 << 11, narrow(Scaled(2, F64::G))),
             block(1, 2, vec![Const(F64(3)), Col(0)]),
         ];
         let count = vec![block(12, 3001, vec![Col(1)]), block(11, 1 << 11, vec![Col(2)])];
         let lays = [&push, &pull, &count].map(|b| layout(b));
-        let w: Vec<F128> = (0..1 << BUS_BITS).map(|_| F128::new(next(), next())).collect();
+        let w: Vec<F192> = (0..1 << BUS_BITS).map(|_| rng.random()).collect();
         let count_w = count_weights();
-        let beta = F128::new(27, 18);
+        let beta = F192::new(27, 18, 9);
         let sides = sides(
             [&push, &pull, &count],
             [&lays[0], &lays[1], &lays[2]],
@@ -909,7 +900,7 @@ mod tests {
                 got.ones
                     .iter()
                     .flat_map(Clone::clone)
-                    .all(|i| got.values[i] == F128::ONE)
+                    .all(|i| got.values[i] == F192::ONE)
             );
         }
         assert!(built.iter().all(|leaves| !leaves.ones.is_empty()));
@@ -922,7 +913,7 @@ mod tests {
             let planned = prove_products(pick(&built), ps0);
             let reference = prove_products(pick(&reference), ps1);
             assert_eq!((planned.point, planned.values), (reference.point, reference.values));
-            let [a, b] = proofs.map(|ps| ps.into_proof().stream);
+            let [a, b] = proofs.map(|ps| ps.into_proof());
             assert_eq!(a, b);
         }
     }

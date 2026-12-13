@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Ram.Size
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Positivity
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Tactic.Ring
 
 /-!
 # A program's size, length and layout in one walk
@@ -137,83 +141,107 @@ def limbsK (n : ℕ) : ℕ := limbsF n n
 
 theorem limbsK_eq (n : ℕ) : limbsK n = limbs n := limbsF_eq n n le_rfl
 
-/-- A value's statistics: whether it holds a closure, its records' cells and limbs, and its word's
-limbs (a list's: the same, its words' limbs among its limbs, and its length). -/
-structure VStat where
+/-- A walk's running statistics: whether a closure was met, the records' cells and limbs. -/
+structure VAcc where
   bad : ℕ
   cells : ℕ
   limbs : ℕ
-  word : ℕ
 
-/-- A list of values' statistics, from its head's and its tail's; each field evaluated. -/
-def VStat.cons (a b : VStat) : VStat :=
-  VStat.casesOn a fun a₁ a₂ a₃ a₄ ↦ VStat.casesOn b fun b₁ b₂ b₃ b₄ ↦
-    seqN (kmax a₁ b₁) fun c₁ ↦ seqN (Nat.add a₂ b₂) fun c₂ ↦
-    seqN (Nat.add (Nat.add a₄ a₃) b₃) fun c₃ ↦ seqN (Nat.succ b₄) fun c₄ ↦ ⟨c₁, c₂, c₃, c₄⟩
+/-- The limbs of a value's word. -/
+def wordK (v : MachineValue) : ℕ :=
+  @MachineValue.casesOn (fun _ ↦ ℕ) v limbsK (fun _ _ ↦ 1) (fun _ ↦ 1) (fun _ _ ↦ 1)
 
-/-- A record's statistics: its header's limbs `h`, its fields' statistics `f`. -/
-def VStat.record (h : ℕ) (f : VStat) : VStat :=
-  VStat.casesOn f fun f₁ f₂ f₃ f₄ ↦
-    seqN (Nat.add (Nat.add 1 f₄) f₂) fun c₂ ↦ seqN (Nat.add h f₃) fun c₃ ↦ ⟨f₁, c₂, c₃, 1⟩
+theorem wordK_eq (v : MachineValue) : wordK v = wordLimbs v := by
+  cases v <;> simp [wordK, wordLimbs, limbsK_eq]
 
-/-- The statistics of a value, of a list of values, of an array, by the recursor. -/
-noncomputable def valK : MachineValue → VStat :=
-  @MachineValue.rec (fun _ ↦ VStat) (fun _ ↦ VStat) (fun _ ↦ VStat)
-    (fun n ↦ ⟨0, 0, 0, limbsK n⟩)
-    (fun k _ ih ↦ VStat.record (limbsK k) ih)
+/-- A record's cells (its header's and its `n` fields') and its header's limbs `h` counted, then
+its fields walked by `ih`; each number evaluated. -/
+def VAcc.record (h n : ℕ) (ih : VAcc → VAcc) (a : VAcc) : VAcc :=
+  VAcc.casesOn a fun b c l ↦
+    seqN (Nat.add (Nat.add 1 n) c) fun c' ↦ seqN (Nat.add h l) fun l' ↦ ih ⟨b, c', l'⟩
+
+/-- A field's word `w` counted and the field walked by `ih`, then the fields after it, `vs`, by
+`ihs`. The last field's walk is the result: with `VAcc.record` a constant, the kernel walks a list
+written as nested pairs in its outer loop, not by a call per element. -/
+def VAcc.field (vs : List MachineValue) (w : ℕ) (ih ihs : VAcc → VAcc) (a : VAcc) : VAcc :=
+  VAcc.casesOn a fun b c l ↦ seqN (Nat.add w l) fun l' ↦
+    @List.casesOn MachineValue (fun _ ↦ VAcc) vs (ih ⟨b, c, l'⟩)
+      fun _ _ ↦ VAcc.casesOn (ih ⟨b, c, l'⟩) fun b₁ c₁ l₁ ↦ ihs ⟨b₁, c₁, l₁⟩
+
+/-- A closure met. -/
+def VAcc.closure (a : VAcc) : VAcc :=
+  VAcc.casesOn a fun b c l ↦ seqN (kmax b 1) fun b' ↦ ⟨b', c, l⟩
+
+/-- A value's statistics added to the running ones, by the recursor. -/
+noncomputable def walkK : MachineValue → VAcc → VAcc :=
+  @MachineValue.rec (fun _ ↦ VAcc → VAcc) (fun _ ↦ VAcc → VAcc) (fun _ ↦ VAcc → VAcc)
+    (fun _ a ↦ a)
+    (fun k fs ih ↦ VAcc.record (limbsK k) (klen fs) ih)
     (fun _ ih ↦ ih)
-    (fun _ _ _ ↦ ⟨1, 0, 0, 1⟩)
-    ⟨0, 0, 0, 0⟩
-    (fun _ _ ih ihs ↦ ih.cons ihs)
-    (fun xs ih ↦ VStat.record (limbsK (klen xs)) ih)
+    (fun _ _ _ ↦ VAcc.closure)
+    (fun a ↦ a)
+    (fun v vs ih ihs ↦ VAcc.field vs (wordK v) ih ihs)
+    (fun xs ih ↦ VAcc.record (limbsK (klen xs)) (klen xs) ih)
 
-/-- The statistics of a list of values. -/
-noncomputable def valKs : List MachineValue → VStat :=
-  @MachineValue.rec_1 (fun _ ↦ VStat) (fun _ ↦ VStat) (fun _ ↦ VStat)
-    (fun n ↦ ⟨0, 0, 0, limbsK n⟩)
-    (fun k _ ih ↦ VStat.record (limbsK k) ih)
+/-- A list of values' statistics, with their words' limbs, added to the running ones. -/
+noncomputable def walkKs : List MachineValue → VAcc → VAcc :=
+  @MachineValue.rec_1 (fun _ ↦ VAcc → VAcc) (fun _ ↦ VAcc → VAcc) (fun _ ↦ VAcc → VAcc)
+    (fun _ a ↦ a)
+    (fun k fs ih ↦ VAcc.record (limbsK k) (klen fs) ih)
     (fun _ ih ↦ ih)
-    (fun _ _ _ ↦ ⟨1, 0, 0, 1⟩)
-    ⟨0, 0, 0, 0⟩
-    (fun _ _ ih ihs ↦ ih.cons ihs)
-    (fun xs ih ↦ VStat.record (limbsK (klen xs)) ih)
+    (fun _ _ _ ↦ VAcc.closure)
+    (fun a ↦ a)
+    (fun v vs ih ihs ↦ VAcc.field vs (wordK v) ih ihs)
+    (fun xs ih ↦ VAcc.record (limbsK (klen xs)) (klen xs) ih)
 
-theorem VStat.cons_eq (a b : VStat) :
-    a.cons b = ⟨max a.bad b.bad, a.cells + b.cells, a.word + a.limbs + b.limbs, b.word + 1⟩ := by
-  cases a; cases b; simp only [VStat.cons, seqN_eq, kmax_eq]; rfl
+theorem VAcc.record_eq (h n : ℕ) (ih : VAcc → VAcc) (b c l : ℕ) :
+    VAcc.record h n ih ⟨b, c, l⟩ = ih ⟨b, 1 + n + c, h + l⟩ := by
+  simp only [VAcc.record, seqN_eq]; rfl
 
-theorem VStat.record_eq (h : ℕ) (f : VStat) :
-    VStat.record h f = ⟨f.bad, 1 + f.word + f.cells, h + f.limbs, 1⟩ := by
-  cases f; simp only [VStat.record, seqN_eq]; rfl
+theorem VAcc.field_eq (vs : List MachineValue) (w : ℕ) (ih ihs : VAcc → VAcc) (b c l : ℕ)
+    (hnil : vs = [] → ∀ a, ihs a = a) :
+    VAcc.field vs w ih ihs ⟨b, c, l⟩ = ihs (ih ⟨b, c, w + l⟩) := by
+  simp only [VAcc.field, seqN_eq]
+  cases vs with
+  | nil => exact (hnil rfl _).symm
+  | cons _ _ => rfl
 
 mutual
-theorem valK_eq : ∀ v, valK v = ⟨if closureFree v then 0 else 1, litCells v, litLimbs v,
-    wordLimbs v⟩
-  | .nat n => by simp [valK, closureFree, litCells, litLimbs, wordLimbs, limbsK_eq]
-  | .constructor k fs => by
-    show VStat.record (limbsK k) (valKs fs) = _
-    rw [valKs_eq fs, VStat.record_eq]
-    congr 1; simp [litLimbs, limbsK_eq]
-  | .array ⟨xs⟩ => by
-    show VStat.record (limbsK (klen xs)) (valKs xs) = _
-    rw [valKs_eq xs, VStat.record_eq]
-    congr 1; simp [litLimbs, limbsK_eq, klen_eq]
-  | .closure _ _ => by simp [valK, closureFree, litCells, litLimbs, wordLimbs]
+theorem walkK_eq : ∀ v b c l, walkK v ⟨b, c, l⟩ =
+    ⟨max b (if closureFree v then 0 else 1), c + litCells v, l + litLimbs v⟩
+  | .nat n, b, c, l => by
+    show (⟨b, c, l⟩ : VAcc) = _
+    simp [closureFree, litCells, litLimbs]
+  | .constructor k fs, b, c, l => by
+    show VAcc.record (limbsK k) (klen fs) (walkKs fs) ⟨b, c, l⟩ = _
+    rw [VAcc.record_eq, walkKs_eq fs, limbsK_eq, klen_eq]
+    simp only [closureFree, litCells, litLimbs]
+    congr 1 <;> omega
+  | .array ⟨xs⟩, b, c, l => by
+    show VAcc.record (limbsK (klen xs)) (klen xs) (walkKs xs) ⟨b, c, l⟩ = _
+    rw [VAcc.record_eq, walkKs_eq xs, limbsK_eq, klen_eq]
+    simp only [closureFree, litCells, litLimbs]
+    congr 1 <;> omega
+  | .closure _ _, b, c, l => by
+    show VAcc.closure ⟨b, c, l⟩ = _
+    simp [VAcc.closure, seqN_eq, kmax_eq, closureFree, litCells, litLimbs]
 
-theorem valKs_eq : ∀ vs, valKs vs = ⟨if closureFreeList vs then 0 else 1, litCellsList vs,
-    litLimbsList vs, vs.length⟩
-  | [] => by simp [valKs, closureFreeList, litCellsList, litLimbsList]
-  | v :: vs => by
-    show (valK v).cons (valKs vs) = _
-    rw [valK_eq v, valKs_eq vs, VStat.cons_eq]
+theorem walkKs_eq : ∀ vs b c l, walkKs vs ⟨b, c, l⟩ =
+    ⟨max b (if closureFreeList vs then 0 else 1), c + litCellsList vs, l + litLimbsList vs⟩
+  | [], b, c, l => by
+    show (⟨b, c, l⟩ : VAcc) = _
+    simp [closureFreeList, litCellsList, litLimbsList]
+  | v :: vs, b, c, l => by
+    show VAcc.field vs (wordK v) (walkK v) (walkKs vs) ⟨b, c, l⟩ = _
+    rw [VAcc.field_eq _ _ _ _ _ _ _ (by rintro rfl a; rfl), walkK_eq v, walkKs_eq vs, wordK_eq]
     cases h₁ : closureFree v <;> cases h₂ : closureFreeList vs <;>
-      simp [closureFreeList, litCellsList, litLimbsList, h₁, h₂]
+      simp [closureFreeList, litCellsList, litLimbsList, h₁, h₂] <;> omega
 end
 
 /-- A literal's statistics: an empty constructor's tag, whether it holds a closure, its records'
 cells and limbs (none for a number or an empty constructor, which have no records). -/
 noncomputable def litStatsK (v : MachineValue) : Stats :=
-  VStat.casesOn (valK v) fun b c l _ ↦
+  VAcc.casesOn (walkK v ⟨0, 0, 0⟩) fun b c l ↦
     @MachineValue.casesOn (fun _ ↦ Stats) v
       (fun _ ↦ ⟨0, 0, 0, 0, 0, 0, 0, 0⟩)
       (fun k fs ↦ @List.casesOn MachineValue (fun _ ↦ Stats) fs ⟨0, 0, 0, 0, k, 0, 0, 0⟩
@@ -228,7 +256,7 @@ def litStats (v : MachineValue) : Stats :=
 
 theorem litStatsK_eq (v : MachineValue) : litStatsK v = litStats v := by
   unfold litStatsK
-  rw [valK_eq]
+  rw [walkK_eq]
   rcases v with n | ⟨k, _ | ⟨f, fs⟩⟩ | ⟨xs⟩ | ⟨g, us⟩ <;>
     simp [litStats, emptyTag, badLiteral, termLits, isDataLit, closureFree, closureFreeList,
       litCells, litLimbs]

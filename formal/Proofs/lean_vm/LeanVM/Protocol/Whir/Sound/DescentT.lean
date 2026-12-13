@@ -8,23 +8,34 @@ public import Spec.Prover.Ntt
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.Array
 
--- LeanVM/Protocol/Whir/Sound/NewtonDecoder.lean
-section
-
 /-!
-# The near-tuple decoder of one error
+# The descent over arrays
 
-`newtonNearDecoder`: on a set `S` of at least `d + 3` columns, each lane is decoded with one error
-(`Newton.decode1`) on the first `d + 3` columns of `S`; if every lane decodes and the tuple is near
-on all of `S` (`NearT`), it is the output. A near tuple disagrees with each lane on at most one
-column of the window, so one-error decoding returns it (`Newton.decode1_eq`).
+The descent of a good trace in the form the extractor runs: columns as arrays, a round's tuple
+interpolated on its agreement set. In order:
+
+* the decoder by interpolation (`interpDecoder`);
+* the same over values (`interpDecV`, `interpDecV_eq`);
+* the descent over arrays (`foldsCA_getD`, `agreeA_eq`, `interpDecA_eq`);
+* the step up a level over arrays (`upAtA_eq`, `polyOfAtH_eq`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
 
-open LeanVM.Parameters Polynomial Newton
-
 @[expose] public section
+
+/-!
+## The decoder by interpolation
+
+`interpDecoder`: on a set `S` of more than `d` columns, each lane is interpolated (`Newton.nForm`)
+on the first `d + 1` columns of `S`; if the tuple agrees with the word on all of `S`, it is the
+output. A tuple of degree at most `d` agreeing on `S` agrees on the window, so it is the
+interpolant (`interpT_eq`).
+-/
+
+section
+
+open LeanVM.Parameters Polynomial Newton
 
 variable {n m : ℕ}
 
@@ -43,199 +54,151 @@ theorem length_colsOf (S : Finset (Fin n)) : (colsOf S).length = S.card := by
   ext x
   simp [mem_colsOf]
 
-/-- The window: the first `d + 3` columns of `S`, in increasing order. -/
-def window (d : ℕ) (S : Finset (Fin n)) : List (Fin n) := (colsOf S).take (d + 3)
+/-- The window: the first `d + 1` columns of `S`, in increasing order. -/
+def window (d : ℕ) (S : Finset (Fin n)) : List (Fin n) := (colsOf S).take (d + 1)
 
 /-- Lane `v`'s points on the window. -/
 def winPts (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E) (S : Finset (Fin n))
     (v : Fin (m + 1) → Bool) : List (E × E) :=
   (window d S).map fun x ↦ (dom x, Q v x)
 
-open Classical in
-/-- **One-error near-tuple decoding**: every lane decoded on the window, the tuple kept if
-near. -/
-noncomputable def newtonDec (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
-    (S : Finset (Fin n)) : Option ((Fin (m + 1) → Bool) → E[X]) :=
-  if d + 3 ≤ S.card then
-    if h : ∀ v, (decode1 d (winPts dom d Q S v)).isSome then
-      if NearT dom Q d S (fun v ↦ nP ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2) then
-        some fun v ↦ nP ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2
-      else none
-    else none
-  else none
+/-- The tuple interpolated on the window. -/
+noncomputable def interpT (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    (S : Finset (Fin n)) : (Fin (m + 1) → Bool) → E[X] :=
+  fun v ↦ nP (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2
 
-theorem length_window {d : ℕ} {S : Finset (Fin n)} (hS : d + 3 ≤ S.card) :
-    (window d S).length = d + 3 := by
+open Classical in
+/-- **Decoding by interpolation**: every lane interpolated on the window, the tuple kept if it
+agrees with the word on all of `S`. -/
+noncomputable def interpDec (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    (S : Finset (Fin n)) : Option ((Fin (m + 1) → Bool) → E[X]) :=
+  if d + 1 ≤ S.card ∧ S ⊆ agreeT dom (interpT dom d Q S) Q then some (interpT dom d Q S) else none
+
+theorem length_window {d : ℕ} {S : Finset (Fin n)} (hS : d + 1 ≤ S.card) :
+    (window d S).length = d + 1 := by
   rw [window, List.length_take, length_colsOf]; omega
+
+theorem nodup_window (d : ℕ) (S : Finset (Fin n)) : (window d S).Nodup :=
+  (nodup_colsOf S).sublist (List.take_sublist _ _)
 
 theorem nodup_winPts (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
     (S : Finset (Fin n)) (v : Fin (m + 1) → Bool) : ((winPts dom d Q S v).map (·.1)).Nodup := by
   rw [winPts, List.map_map]
-  exact ((nodup_colsOf S).sublist (List.take_sublist _ _)).map dom.injective
+  exact (nodup_window d S).map dom.injective
 
-/-- A near tuple's lane disagrees with the window's points at one index at most. -/
-theorem exists_err {dom : Fin n ↪ E} {d : ℕ} {Q : (Fin (m + 1) → Bool) → Fin n → E}
-    {S : Finset (Fin n)} (hS : d + 3 ≤ S.card) {T : (Fin (m + 1) → Bool) → E[X]}
-    (hT : NearT dom Q d S T) (v : Fin (m + 1) → Bool) :
-    ∃ e < d + 3, ∀ i (hi : i < (winPts dom d Q S v).length), i ≠ e →
-      (T v).eval (winPts dom d Q S v)[i].1 = (winPts dom d Q S v)[i].2 := by
-  classical
-  have hlen : (winPts dom d Q S v).length = d + 3 := by rw [winPts, List.length_map, length_window hS]
-  by_cases hex : ∃ e, ∃ he : e < (window d S).length, (T v).eval (dom (window d S)[e]) ≠
-      Q v (window d S)[e]
-  · obtain ⟨e, he, hbad⟩ := hex
-    refine ⟨e, by rw [length_window hS] at he; exact he, fun i hi hie ↦ ?_⟩
-    have hi' : i < (window d S).length := by simpa [winPts] using hi
-    simp only [winPts, List.getElem_map]
-    by_contra hbad'
-    have hnd : (window d S).Nodup := (nodup_colsOf S).sublist (List.take_sublist _ _)
-    have hmem : ∀ j (hj : j < (window d S).length), (window d S)[j] ∈ S := fun j hj ↦
-      mem_colsOf.mp (List.mem_of_mem_take (List.getElem_mem hj))
-    have hsub : ({(window d S)[e], (window d S)[i]} : Finset (Fin n)) ⊆
-        S.filter fun x ↦ ∃ v, (T v).eval (dom x) ≠ Q v x := by
-      intro x hx
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-      rcases hx with rfl | rfl
-      · exact Finset.mem_filter.mpr ⟨hmem e he, v, hbad⟩
-      · exact Finset.mem_filter.mpr ⟨hmem i hi', v, hbad'⟩
-    have hne : (window d S)[e] ≠ (window d S)[i] := fun h ↦
-      hie ((List.Nodup.getElem_inj_iff hnd).mp h).symm
-    have := (Finset.card_le_card hsub).trans hT.2
-    rw [Finset.card_pair hne] at this
-    omega
-  · refine ⟨0, by omega, fun i hi _ ↦ ?_⟩
-    have hi' : i < (window d S).length := by simpa [winPts] using hi
-    simp only [winPts, List.getElem_map]
-    by_contra hbad
-    exact hex ⟨i, hi', hbad⟩
+/-- The interpolant has degree at most `d`. -/
+theorem degLE_interpT (dom : Fin n ↪ E) {d : ℕ} (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    {S : Finset (Fin n)} (hS : d + 1 ≤ S.card) : DegLE d (interpT dom d Q S) := fun v ↦ by
+  have hl : (nForm (winPts dom d Q S v)).2.length = d + 1 := by
+    rw [(nForm_fst _).2, winPts, List.length_map, length_window hS]
+  have := natDegree_nP (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2
+  rw [hl] at this
+  show (nP (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2).natDegree ≤ d
+  omega
 
-/-- **The one-error near-tuple decoder.** -/
-noncomputable def newtonNearDecoder : NearDecoder where
-  dec dom d Q S := newtonDec dom d Q S
+/-- The interpolant agrees with the word on the window. -/
+theorem window_sub_agreeT (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    (S : Finset (Fin n)) : (window d S).toFinset ⊆ agreeT dom (interpT dom d Q S) Q := by
+  intro x hx
+  rw [mem_agreeT]
+  intro v
+  exact nForm_eval (winPts dom d Q S v) (nodup_winPts dom d Q S v) (dom x, Q v x)
+    (List.mem_map.mpr ⟨x, List.mem_toFinset.mp hx, rfl⟩)
+
+/-- **A tuple agreeing on `S` is the interpolant.** -/
+theorem interpT_eq (dom : Fin n ↪ E) {d : ℕ} {Q : (Fin (m + 1) → Bool) → Fin n → E}
+    {S : Finset (Fin n)} (hS : d + 1 ≤ S.card) {T : (Fin (m + 1) → Bool) → E[X]}
+    (hT : DegLE d T) (hsub : S ⊆ agreeT dom T Q) : interpT dom d Q S = T := by
+  have hw : (window d S).toFinset.card = d + 1 := by
+    rw [List.toFinset_card_of_nodup (nodup_window d S), length_window hS]
+  refine exact_unique (S := (window d S).toFinset) hw.ge (degLE_interpT dom Q hS) hT
+    (window_sub_agreeT dom d Q S) fun x hx ↦ hsub ?_
+  exact mem_colsOf.mp (List.mem_of_mem_take (List.mem_toFinset.mp hx))
+
+/-- **The decoder by interpolation.** -/
+noncomputable def interpDecoder : ExactDecoder where
+  dec dom d Q S := interpDec dom d Q S
   sound dom d Q S T h := by
-    unfold newtonDec at h
-    split_ifs at h with h0 h1 h2
-    · rw [Option.some.injEq] at h
-      exact h ▸ h2
-  complete dom d Q S T hS hT := by
-    have hlane : ∀ v, ∃ f, decode1 d (winPts dom d Q S v) = some f ∧ nP f.1 f.2 = T v := fun v ↦ by
-      obtain ⟨e, he, hag⟩ := exists_err hS hT v
-      exact decode1_eq (by rw [winPts, List.length_map, length_window hS])
-        (nodup_winPts dom d Q S v) (hT.1 v) he hag
-    have hall : ∀ v, (decode1 d (winPts dom d Q S v)).isSome := fun v ↦ by
-      obtain ⟨f, hf, -⟩ := hlane v; rw [hf]; rfl
-    have hTeq : (fun v ↦ nP ((decode1 d (winPts dom d Q S v)).get (hall v)).1
-        ((decode1 d (winPts dom d Q S v)).get (hall v)).2) = T := by
-      funext v
-      obtain ⟨f, hf, hfT⟩ := hlane v
-      simp only [hf, Option.get_some, hfT]
-    unfold newtonDec
-    rw [ite_eq_left hS, dite_eq_left hall, hTeq, ite_eq_left hT]
+    unfold interpDec at h
+    split_ifs at h with h0
+    rw [Option.some.injEq] at h
+    exact h ▸ ⟨degLE_interpT dom Q h0.1, h0.2⟩
+  complete dom d Q S T hS hT hsub := by
+    have heq := interpT_eq dom hS hT hsub
+    unfold interpDec
+    rw [ite_eq_left ⟨hS, heq ▸ hsub⟩]
     rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/NewtonV.lean
-section
 
 /-!
-# One-error decoding over values
+## Decoding by interpolation over values
 
-`newtonDecV`: `newtonDec`, each decoded lane evaluated on the domain from its Newton form
-(`Newton.nEval`), the tuple kept if it disagrees with the word on at most one column of `S`; its
-degree needs no check, one-error decoding returns degree at most `d` (`natDegree_decode1`). It is
-`newtonDec`, evaluated (`newtonDecV_eq`), so a decoder over values (`newtonValsDecoder`).
+`interpDecV`: `interpDec`, each interpolated lane evaluated on the domain from its Newton form
+(`Newton.nEval`), the tuple kept if it agrees with the word on all of `S`. It is `interpDec`,
+evaluated (`interpDecV_eq`), so a decoder over values (`interpValsDecoder`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters Polynomial Newton
 
-@[expose] public section
-
 variable {n m : ℕ}
 
-theorem decode1_len {d : ℕ} {pts : List (E × E)} {f : List E × List E}
-    (h : decode1 d pts = some f) : f.1.length = f.2.length := by
-  unfold decode1 at h
-  simp only at h
-  split_ifs at h <;> rw [Option.some.injEq] at h <;> subst h <;>
-    · obtain ⟨h1, h2⟩ := nForm_fst (F := E) _
-      rw [h1, h2, List.length_map]
-
-/-- **One-error decoding over values.** -/
-def newtonDecV (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+/-- **Decoding by interpolation over values.** -/
+def interpDecV (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
     (S : Finset (Fin n)) : Option ((Fin (m + 1) → Bool) → Fin n → E) :=
-  if d + 3 ≤ S.card then
-    if h : ∀ v, (decode1 d (winPts dom d Q S v)).isSome then
-      if (S.filter fun x ↦ ∃ v, nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x) ≠ Q v x).card ≤ 1 then
-        some fun v x ↦ nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x)
-      else none
+  if d + 1 ≤ S.card then
+    if ∀ x ∈ S, ∀ v, nEval (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2 (dom x) =
+        Q v x then
+      some fun v x ↦ nEval (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2 (dom x)
     else none
   else none
 
-theorem newtonDecV_eq (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
-    (S : Finset (Fin n)) : newtonDecV dom d Q S = (newtonDec dom d Q S).map (valsT dom) := by
-  unfold newtonDecV newtonDec
-  by_cases hS : d + 3 ≤ S.card
-  · rw [ite_eq_left hS, ite_eq_left hS]
-    by_cases h : ∀ v, (decode1 d (winPts dom d Q S v)).isSome
-    · rw [dite_eq_left h, dite_eq_left h]
-      have hev : ∀ v x, nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x) =
-          (nP ((decode1 d (winPts dom d Q S v)).get (h v)).1
-            ((decode1 d (winPts dom d Q S v)).get (h v)).2).eval (dom x) := fun v x ↦
-        (nEval_eq _ _ _ (by rw [decode1_len (Option.some_get (h v)).symm]; omega)).symm
-      simp only [hev]
-      have hdeg : DegLE d fun v ↦ nP ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2 := fun v ↦
-        natDegree_decode1 (by rw [winPts, List.length_map, length_window hS])
-          (Option.some_get (h v)).symm
-      by_cases hc : (S.filter fun x ↦ ∃ v, (nP ((decode1 d (winPts dom d Q S v)).get (h v)).1
-          ((decode1 d (winPts dom d Q S v)).get (h v)).2).eval (dom x) ≠ Q v x).card ≤ 1
-      · rw [ite_eq_left hc, ite_eq_left ⟨hdeg, hc⟩]
-        rfl
-      · rw [ite_eq_right hc, ite_eq_right fun hn ↦ hc hn.2]
-        rfl
-    · rw [dite_eq_right h, dite_eq_right h]
+theorem nEval_interp (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    (S : Finset (Fin n)) (v : Fin (m + 1) → Bool) (z : E) :
+    nEval (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2 z =
+      (interpT dom d Q S v).eval z := by
+  rw [interpT, nEval_eq]
+  rw [(nForm_fst _).1, (nForm_fst _).2, List.length_map]
+  omega
+
+theorem interpDecV_eq (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
+    (S : Finset (Fin n)) : interpDecV dom d Q S = (interpDec dom d Q S).map (valsT dom) := by
+  unfold interpDecV interpDec
+  simp only [nEval_interp]
+  by_cases hS : d + 1 ≤ S.card
+  · have hiff : (∀ x ∈ S, ∀ v, (interpT dom d Q S v).eval (dom x) = Q v x) ↔
+        S ⊆ agreeT dom (interpT dom d Q S) Q :=
+      ⟨fun h x hx ↦ (mem_agreeT _ _ _ _).mpr (h x hx), fun h x hx ↦ (mem_agreeT _ _ _ _).mp (h hx)⟩
+    rw [ite_eq_left hS]
+    by_cases hc : ∀ x ∈ S, ∀ v, (interpT dom d Q S v).eval (dom x) = Q v x
+    · rw [ite_eq_left hc, ite_eq_left ⟨hS, hiff.mp hc⟩]
       rfl
-  · rw [ite_eq_right hS, ite_eq_right hS]
+    · rw [ite_eq_right hc, ite_eq_right fun h ↦ hc (hiff.mpr h.2)]
+      rfl
+  · rw [ite_eq_right hS, ite_eq_right fun h ↦ hS h.1]
     rfl
 
-/-- **One-error decoding over values**, a decoder over values. -/
-def newtonValsDecoder : ValsDecoder newtonNearDecoder := ⟨newtonDecV, newtonDecV_eq⟩
+/-- **Decoding by interpolation over values**, a decoder over values. -/
+def interpValsDecoder : ValsDecoder interpDecoder := ⟨interpDecV, interpDecV_eq⟩
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/DescentA.lean
-section
 
 /-!
-# The descent over arrays
+## The descent over arrays
 
 A tuple of `2^m` lanes on `n` columns is held as an array of columns, each the array of its lanes'
 values (`toAV`); the level's word and its folds are read through `getD` (`Rep`). On these:
-the fold of a column (`foldCA`), the agreement set's columns (`agreeA`), one-error decoding of a
-tuple (`newtonDecA`), each equal to the function's (`foldsCA_getD`, `agreeA_eq`,
-`newtonDecA_eq`).
+the fold of a column (`foldCA`), the agreement set's columns (`agreeA`), decoding of a tuple by
+interpolation (`interpDecA`), each equal to the function's (`foldsCA_getD`, `agreeA_eq`,
+`interpDecA_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Polynomial
 open Newton
-
-@[expose] public section
 
 /-- Values held column by column. -/
 abbrev AV := Array (Array E)
@@ -259,24 +222,22 @@ theorem rep_toAV {n m : ℕ} (f : (Fin m → Bool) → Fin n → E) : Rep (toAV 
     Option.getD_some, bitsToNat_lt u]
   rw [bitsEquiv_symm_bitsToNat]
 
-/-! ## Folds -/
+/-! ### Folds -/
 
-/-- One fold of a column's lanes at the domain point `y`. -/
-def foldCA (y : E) (r : FoldRound) (o : Array E) : Array E :=
-  let b := r.beta * y
-  let c := r.alpha + b
+/-- One fold of a column's lanes at `α`: lane `k` is `F + α (F + G)`, `F` and `G` the lanes `2k`
+and `2k + 1`. -/
+def foldCA (α : E) (o : Array E) : Array E :=
   Array.ofFn fun k : Fin ((o.size + 1) / 2) ↦
-    let g := o.getD (2 * k) 0
-    let h := o.getD (2 * k + 1) 0
-    let t := c * g
-    h + t
+    let f := o.getD (2 * k) 0
+    let g := o.getD (2 * k + 1) 0
+    f + α * (f + g)
 
 /-- The folds of a column. -/
-def foldsCA (y : E) (rounds : List FoldRound) (o : Array E) : Array E :=
-  rounds.foldl (fun o r ↦ foldCA y r o) o
+def foldsCA (rounds : List E) (o : Array E) : Array E :=
+  rounds.foldl (fun o α ↦ foldCA α o) o
 
-theorem foldCA_getD (y : E) (r : FoldRound) (o : Array E) (k : ℕ) :
-    (foldCA y r o).getD k 0 = foldC y r (o.getD · 0) k := by
+theorem foldCA_getD (α : E) (o : Array E) (k : ℕ) :
+    (foldCA α o).getD k 0 = foldC α (o.getD · 0) k := by
   unfold foldCA foldC
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   split_ifs with hk
@@ -286,27 +247,27 @@ theorem foldCA_getD (y : E) (r : FoldRound) (o : Array E) (k : ℕ) :
       Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
     simp
 
-theorem foldsCA_getD (y : E) : ∀ (rounds : List FoldRound) (o : Array E) (k : ℕ),
-    (foldsCA y rounds o).getD k 0 = foldsC y rounds (o.getD · 0) k
+theorem foldsCA_getD : ∀ (rounds : List E) (o : Array E) (k : ℕ),
+    (foldsCA rounds o).getD k 0 = foldsC rounds (o.getD · 0) k
   | [], o, k => rfl
-  | r :: rounds, o, k => by
+  | α :: rounds, o, k => by
     unfold foldsCA foldsC
     rw [List.foldl_cons, List.foldl_cons]
-    have := foldsCA_getD y rounds (foldCA y r o) k
+    have := foldsCA_getD rounds (foldCA α o) k
     unfold foldsCA foldsC at this
-    rw [this, show (fun x ↦ (foldCA y r o).getD x 0) = foldC y r (fun x ↦ o.getD x 0) from
-      funext (foldCA_getD y r o)]
+    rw [this, show (fun x ↦ (foldCA α o).getD x 0) = foldC α (fun x ↦ o.getD x 0) from
+      funext (foldCA_getD α o)]
 
 /-- The folds of every column. -/
-def foldsAA {n : ℕ} (dom : Fin n ↪ E) (rounds : List FoldRound) (O : AV) : AV :=
-  Array.ofFn fun x : Fin n ↦ foldsCA (dom x) rounds (O.getD x #[])
+def foldsAA (n : ℕ) (rounds : List E) (O : AV) : AV :=
+  Array.ofFn fun x : Fin n ↦ foldsCA rounds (O.getD x #[])
 
-theorem rep_foldsAA {n m : ℕ} (dom : Fin n ↪ E) (rounds : List FoldRound) {O : AV}
+theorem rep_foldsAA {n m : ℕ} (rounds : List E) {O : AV}
     {Ofun : ℕ → Fin n → E} (hO : ∀ j x, Ofun j x = (O.getD x #[]).getD j 0) :
-    Rep (m := m) (foldsAA dom rounds O) (rowsOf m (foldsA dom rounds Ofun)) := by
+    Rep (m := m) (foldsAA n rounds O) (rowsOf m (foldsA rounds Ofun)) := by
   intro u x
   simp only [rowsOf, foldsA, foldsAA, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, Fin.is_lt,
-    ↓reduceDIte, Option.getD_some, Fin.eta]
+    ↓reduceDIte, Option.getD_some]
   rw [← Array.getD_eq_getD_getElem?, foldsCA_getD]
   congr 1
   funext j
@@ -316,23 +277,24 @@ theorem rep_foldsAA {n m : ℕ} (dom : Fin n ↪ E) (rounds : List FoldRound) {O
 theorem bitsToNat_symm {m : ℕ} (k : Fin (2 ^ m)) : bitsToNat ((bitsEquiv m).symm k) = k := by
   rw [← bitsEquiv_val, Equiv.apply_symm_apply]
 
-/-! ## The agreement set -/
+/-! ### The agreement set -/
 
 /-- The columns where the tuple `VA` of `2^m` lanes agrees with the fold of the word `QA`. -/
-def agreeA {n : ℕ} (dom : Fin n ↪ E) (m : ℕ) (r : FoldRound) (VA QA : AV) : List (Fin n) :=
+def agreeA (n m : ℕ) (α : E) (VA QA : AV) : List (Fin n) :=
   (List.finRange n).filter fun (x : Fin n) ↦ (List.finRange (2 ^ m)).all fun k ↦
-    (VA.getD x #[]).getD k 0 == (foldCA (dom x) r (QA.getD x #[])).getD k 0
+    (VA.getD x #[]).getD k 0 == (foldCA α (QA.getD x #[])).getD k 0
 
-theorem foldQ_rep {n m : ℕ} (dom : Fin n ↪ E) (r : FoldRound) {QA : AV}
+theorem foldQ_rep {n m : ℕ} (α : E) {QA : AV}
     {Q : (Fin (m + 1) → Bool) → Fin n → E} (hQ : Rep QA Q) (u : Fin m → Bool) (x : Fin n) :
-    foldQ dom r.alpha r.beta Q u x = (foldCA (dom x) r (QA.getD x #[])).getD (bitsToNat u) 0 := by
+    foldQ α Q u x = (foldCA α (QA.getD x #[])).getD (bitsToNat u) 0 := by
   rw [foldCA_getD, foldQ, foldC, hQ, hQ, bitsToNat_cons, bitsToNat_cons]
   simp only [Bool.toNat_true, Bool.toNat_false]
-  congr 2 <;> ring_nf
+  rw [CharTwo.sub_eq_add]
+  ring_nf
 
-theorem agreeA_eq {n m : ℕ} (dom : Fin n ↪ E) (r : FoldRound) {VA QA : AV}
+theorem agreeA_eq {n m : ℕ} (α : E) {VA QA : AV}
     {V : (Fin m → Bool) → Fin n → E} {Q : (Fin (m + 1) → Bool) → Fin n → E} (hV : Rep VA V)
-    (hQ : Rep QA Q) : agreeA dom m r VA QA = colsOf (agreeV V (foldQ dom r.alpha r.beta Q)) := by
+    (hQ : Rep QA Q) : agreeA n m α VA QA = colsOf (agreeV V (foldQ α Q)) := by
   unfold agreeA colsOf
   refine List.filter_congr fun x _ ↦ ?_
   simp only [agreeV, Finset.mem_filter, Finset.mem_univ, true_and]
@@ -341,37 +303,30 @@ theorem agreeA_eq {n m : ℕ} (dom : Fin n ↪ E) (r : FoldRound) {VA QA : AV}
   · intro h u
     have := h ⟨bitsToNat u, bitsToNat_lt u⟩ (List.mem_finRange _)
     rw [beq_iff_eq] at this
-    rw [hV, foldQ_rep dom r hQ]
+    rw [hV, foldQ_rep α hQ]
     exact this
   · intro h k _
     have := h ((bitsEquiv m).symm k)
-    rw [hV, foldQ_rep dom r hQ, bitsToNat_symm] at this
+    rw [hV, foldQ_rep α hQ, bitsToNat_symm] at this
     exact beq_iff_eq.mpr this
 
-/-! ## One-error decoding over arrays -/
-
-theorem getD_eq_get' {α : Type} (o : Option α) (h : o.isSome) (d : α) : o.getD d = o.get h := by
-  cases o with
-  | none => simp at h
-  | some a => rfl
+/-! ### Decoding by interpolation over arrays -/
 
 /-- Lane `k`'s points on the window, from the array. -/
 def winPtsA {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (QA : AV) (cols : List (Fin n)) (k : ℕ) :
     List (E × E) :=
-  (cols.take (d + 3)).map fun x ↦ (dom x, (QA.getD x #[]).getD k 0)
+  (cols.take (d + 1)).map fun x ↦ (dom x, (QA.getD x #[]).getD k 0)
 
-/-- **One-error decoding over arrays**, of a word `QA` of `2^(m+1)` lanes on the columns `cols`
-of the agreement set. -/
-def newtonDecA {n : ℕ} (dom : Fin n ↪ E) (d m : ℕ) (QA : AV) (cols : List (Fin n)) :
+/-- **Decoding by interpolation over arrays**, of a word `QA` of `2^(m+1)` lanes on the columns
+`cols` of the agreement set. -/
+def interpDecA {n : ℕ} (dom : Fin n ↪ E) (d m : ℕ) (QA : AV) (cols : List (Fin n)) :
     Option AV :=
-  if d + 3 ≤ cols.length then
-    let fs := Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦ decode1 d (winPtsA dom d QA cols k)
-    if fs.all (·.isSome) then
-      let V := Array.ofFn fun x : Fin n ↦ Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-        nEval ((fs.getD k none).getD ([], [])).1 ((fs.getD k none).getD ([], [])).2 (dom x)
-      if (cols.filter fun (x : Fin n) ↦ (List.finRange (2 ^ (m + 1))).any fun k ↦
-          (V.getD x #[]).getD k 0 != (QA.getD x #[]).getD k 0).length ≤ 1 then some V else none
-    else none
+  if d + 1 ≤ cols.length then
+    let fs := Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦ nForm (winPtsA dom d QA cols k)
+    let V := Array.ofFn fun x : Fin n ↦ Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
+      nEval (fs.getD k ([], [])).1 (fs.getD k ([], [])).2 (dom x)
+    if cols.all fun (x : Fin n) ↦ (List.finRange (2 ^ (m + 1))).all fun k ↦
+        (V.getD x #[]).getD k 0 == (QA.getD x #[]).getD k 0 then some V else none
   else none
 
 theorem winPtsA_eq {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) {QA : AV}
@@ -381,112 +336,77 @@ theorem winPtsA_eq {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) {QA : AV}
   refine List.map_congr_left fun x _ ↦ ?_
   rw [hQ]
 
-theorem length_filter_colsOf {n : ℕ} (S : Finset (Fin n)) (p : Fin n → Prop) [DecidablePred p] :
-    ((colsOf S).filter fun x ↦ decide (p x)).length = (S.filter p).card := by
-  rw [← length_colsOf]
-  unfold colsOf
-  rw [List.filter_filter]
-  congr 1
-  refine List.filter_congr fun x _ ↦ ?_
-  simp [and_comm]
-
-theorem newtonDecA_eq {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) {QA : AV}
+theorem interpDecA_eq {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) {QA : AV}
     {Q : (Fin (m + 1) → Bool) → Fin n → E} (hQ : Rep QA Q) (S : Finset (Fin n)) :
-    newtonDecA dom d m QA (colsOf S) = (newtonDecV dom d Q S).map (toAV n (m + 1)) := by
-  have hfs : ∀ k : Fin (2 ^ (m + 1)), decode1 d (winPtsA dom d QA (colsOf S) k) =
-      decode1 d (winPts dom d Q S ((bitsEquiv (m + 1)).symm k)) := fun k ↦ by
+    interpDecA dom d m QA (colsOf S) = (interpDecV dom d Q S).map (toAV n (m + 1)) := by
+  have hfs : ∀ k : Fin (2 ^ (m + 1)), nForm (winPtsA dom d QA (colsOf S) k) =
+      nForm (winPts dom d Q S ((bitsEquiv (m + 1)).symm k)) := fun k ↦ by
     rw [← winPtsA_eq dom d hQ S, bitsToNat_symm]
-  unfold newtonDecA newtonDecV
+  unfold interpDecA interpDecV
   rw [length_colsOf]
-  by_cases hS : d + 3 ≤ S.card
+  by_cases hS : d + 1 ≤ S.card
   · rw [ite_eq_left hS, ite_eq_left hS]
-    have hall : (Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-        decode1 d (winPtsA dom d QA (colsOf S) k)).all (·.isSome) = true ↔
-        ∀ v, (decode1 d (winPts dom d Q S v)).isSome := by
-      rw [Array.all_eq_true]
-      simp only [Array.size_ofFn, Array.getElem_ofFn]
-      constructor
-      · intro h v
-        have := h (bitsToNat v) (bitsToNat_lt v)
-        rwa [show bitsToNat v = ((⟨bitsToNat v, bitsToNat_lt v⟩ : Fin (2 ^ (m + 1))) : ℕ) from rfl,
-          hfs, bitsEquiv_symm_bitsToNat] at this
-      · intro h k hk
-        rw [show k = ((⟨k, hk⟩ : Fin (2 ^ (m + 1))) : ℕ) from rfl, hfs]
-        exact h _
-    by_cases h : ∀ v, (decode1 d (winPts dom d Q S v)).isSome
-    · rw [dite_eq_left h]
-      simp only [hall.mpr h, ↓reduceIte]
-      have hV : (Array.ofFn fun x : Fin n ↦ Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-          nEval (((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-            decode1 d (winPtsA dom d QA (colsOf S) k)).getD k none).getD ([], [])).1
-          (((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-            decode1 d (winPtsA dom d QA (colsOf S) k)).getD k none).getD ([], [])).2 (dom x)) =
-          toAV n (m + 1) fun v x ↦ nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-            ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x) := by
-        unfold toAV
-        congr 1
-        funext x
-        congr 1
-        funext k
-        have hk : ((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-            decode1 d (winPtsA dom d QA (colsOf S) k)).getD k none) =
-            decode1 d (winPts dom d Q S ((bitsEquiv (m + 1)).symm k)) := by
-          rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left k.isLt, Option.getD_some,
-            hfs]
-        rw [hk, getD_eq_get' _ (h ((bitsEquiv (m + 1)).symm k))]
-      rw [hV]
-      have hrepV := rep_toAV (fun v x ↦ nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-        ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x))
-      have hcnt : ((colsOf S).filter fun (x : Fin n) ↦ (List.finRange (2 ^ (m + 1))).any fun k ↦
-          ((toAV n (m + 1) fun v x ↦ nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-            ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x)).getD x #[]).getD k 0 !=
-            (QA.getD x #[]).getD k 0).length =
-          (S.filter fun x ↦ ∃ v, nEval ((decode1 d (winPts dom d Q S v)).get (h v)).1
-            ((decode1 d (winPts dom d Q S v)).get (h v)).2 (dom x) ≠ Q v x).card := by
-        refine (congrArg List.length (List.filter_congr fun x _ ↦ ?_)).trans
-          (length_filter_colsOf S _)
-        rw [Bool.eq_iff_iff, List.any_eq_true, decide_eq_true_iff]
-        constructor
-        · rintro ⟨k, -, hk⟩
-          refine ⟨(bitsEquiv (m + 1)).symm k, fun he ↦ ?_⟩
-          rw [bne_iff_ne, ne_eq] at hk
-          apply hk
-          have h1 := hrepV ((bitsEquiv (m + 1)).symm k) x
-          have h2 := hQ ((bitsEquiv (m + 1)).symm k) x
-          beta_reduce at h1
-          rw [bitsToNat_symm] at h1 h2
-          rw [← h1, ← h2]
-          exact he
-        · rintro ⟨v, hv⟩
-          refine ⟨⟨bitsToNat v, bitsToNat_lt v⟩, List.mem_finRange _, ?_⟩
-          rw [bne_iff_ne]
-          intro he
-          apply hv
-          have h1 := hrepV v x
-          beta_reduce at h1
-          rw [h1, hQ v x]
-          exact he
-      rw [hcnt]
-      split_ifs <;> rfl
-    · rw [dite_eq_right h]
-      simp only [show ¬ ((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
-        decode1 d (winPtsA dom d QA (colsOf S) k)).all (·.isSome) = true) from fun h' ↦
-          h (hall.mp h'), Bool.false_eq_true, ↓reduceIte, Option.map_none]
+    have hV : (Array.ofFn fun x : Fin n ↦ Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
+        nEval ((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
+          nForm (winPtsA dom d QA (colsOf S) k)).getD k ([], [])).1
+        ((Array.ofFn fun k : Fin (2 ^ (m + 1)) ↦
+          nForm (winPtsA dom d QA (colsOf S) k)).getD k ([], [])).2 (dom x)) =
+        toAV n (m + 1) fun v x ↦ nEval (nForm (winPts dom d Q S v)).1
+          (nForm (winPts dom d Q S v)).2 (dom x) := by
+      unfold toAV
+      congr 1
+      funext x
+      congr 1
+      funext k
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left k.isLt, Option.getD_some,
+        hfs]
+    dsimp only
+    rw [hV]
+    have hrepV := rep_toAV (fun v x ↦ nEval (nForm (winPts dom d Q S v)).1
+      (nForm (winPts dom d Q S v)).2 (dom x))
+    have hall : ((colsOf S).all fun (x : Fin n) ↦ (List.finRange (2 ^ (m + 1))).all fun k ↦
+        ((toAV n (m + 1) fun v x ↦ nEval (nForm (winPts dom d Q S v)).1
+          (nForm (winPts dom d Q S v)).2 (dom x)).getD x #[]).getD k 0 ==
+          (QA.getD x #[]).getD k 0) = true ↔
+        ∀ x ∈ S, ∀ v, nEval (nForm (winPts dom d Q S v)).1 (nForm (winPts dom d Q S v)).2 (dom x) =
+          Q v x := by
+      rw [List.all_eq_true]
+      refine ⟨fun h x hx v ↦ ?_, fun h x hx ↦ ?_⟩
+      · have h1 := List.all_eq_true.mp (h x (mem_colsOf.mpr hx)) ⟨bitsToNat v, bitsToNat_lt v⟩
+          (List.mem_finRange _)
+        rw [beq_iff_eq] at h1
+        have h2 := hrepV v x
+        beta_reduce at h2
+        rw [h2, hQ v x]
+        exact h1
+      · refine List.all_eq_true.mpr fun k _ ↦ beq_iff_eq.mpr ?_
+        have h1 := hrepV ((bitsEquiv (m + 1)).symm k) x
+        have h2 := hQ ((bitsEquiv (m + 1)).symm k) x
+        beta_reduce at h1
+        rw [bitsToNat_symm] at h1 h2
+        rw [← h1, ← h2]
+        exact h (x) (mem_colsOf.mp hx) _
+    by_cases hc : ∀ x ∈ S, ∀ v, nEval (nForm (winPts dom d Q S v)).1
+        (nForm (winPts dom d Q S v)).2 (dom x) = Q v x
+    · simp only [hall.mpr hc, ite_eq_left hc, ↓reduceIte]
+      rfl
+    · simp only [show ¬ (_ = true) from fun h ↦ hc (hall.mp h), ite_eq_right hc, Bool.false_eq_true,
+        ↓reduceIte, Option.map_none]
   · rw [ite_eq_right hS, ite_eq_right hS]
     rfl
 
-/-! ## Within a level -/
+/-! ### Within a level -/
 
 /-- **The descent within a level, over arrays.** -/
-def descendRoundsA {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (OA : AV)
-    (rs : List FoldRound) (m : ℕ) (VA : AV) : Option (ℕ × AV) :=
+def descendRoundsA {n : ℕ} (dom : Fin n ↪ E) (d A : ℕ) (OA : AV)
+    (rs : List E) (m : ℕ) (VA : AV) : Option (ℕ × AV) :=
   match _h : rs.getLast? with
   | none => some (m, VA)
-  | some r =>
-    let QA := foldsAA dom rs.dropLast OA
-    let cols := agreeA dom m r VA QA
-    if thr (rs.dropLast.length + 1) ≤ cols.length then
-      (newtonDecA dom d m QA cols).bind fun TA ↦ descendRoundsA dom d thr OA rs.dropLast (m + 1) TA
+  | some α =>
+    let QA := foldsAA n rs.dropLast OA
+    let cols := agreeA n m α VA QA
+    if A ≤ cols.length then
+      (interpDecA dom d m QA cols).bind fun TA ↦ descendRoundsA dom d A OA rs.dropLast (m + 1) TA
     else none
 termination_by rs.length
 decreasing_by
@@ -495,21 +415,21 @@ decreasing_by
   have := List.length_pos_of_ne_nil this
   omega
 
-theorem descendRoundsA_nil {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (OA : AV) (m : ℕ)
-    (VA : AV) : descendRoundsA dom d thr OA [] m VA = some (m, VA) := by
+theorem descendRoundsA_nil {n : ℕ} (dom : Fin n ↪ E) (d A : ℕ) (OA : AV) (m : ℕ)
+    (VA : AV) : descendRoundsA dom d A OA [] m VA = some (m, VA) := by
   rw [descendRoundsA]; rfl
 
-theorem descendRoundsA_concat {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (OA : AV)
-    (rs : List FoldRound) (r : FoldRound) (m : ℕ) (VA : AV) :
-    descendRoundsA dom d thr OA (rs ++ [r]) m VA =
-      if thr (rs.length + 1) ≤ (agreeA dom m r VA (foldsAA dom rs OA)).length then
-        (newtonDecA dom d m (foldsAA dom rs OA) (agreeA dom m r VA (foldsAA dom rs OA))).bind
-          fun TA ↦ descendRoundsA dom d thr OA rs (m + 1) TA
+theorem descendRoundsA_concat {n : ℕ} (dom : Fin n ↪ E) (d A : ℕ) (OA : AV)
+    (rs : List E) (α : E) (m : ℕ) (VA : AV) :
+    descendRoundsA dom d A OA (rs ++ [α]) m VA =
+      if A ≤ (agreeA n m α VA (foldsAA n rs OA)).length then
+        (interpDecA dom d m (foldsAA n rs OA) (agreeA n m α VA (foldsAA n rs OA))).bind
+          fun TA ↦ descendRoundsA dom d A OA rs (m + 1) TA
       else none := by
   rw [descendRoundsA]
   split
   · rename_i h; simp at h
-  · rename_i r' h
+  · rename_i α' h
     simp only [List.getLast?_concat, Option.some.injEq] at h
     subst h
     simp only [List.dropLast_concat]
@@ -517,59 +437,50 @@ theorem descendRoundsA_concat {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ
 /-- A tuple's values as arrays, with its lane count. -/
 def toAVS {n : ℕ} (T : Σ k, (Fin k → Bool) → Fin n → E) : ℕ × AV := (T.1, toAV n T.1 T.2)
 
-/-- **The descent within a level over arrays is the descent over values**, with one-error
-decoding. -/
-theorem descendRoundsA_eq {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) {OA : AV}
+/-- **The descent within a level over arrays is the descent over values**, decoding by
+interpolation. -/
+theorem descendRoundsA_eq {n : ℕ} (dom : Fin n ↪ E) (d A : ℕ) {OA : AV}
     {O : ℕ → Fin n → E} (hO : ∀ j x, O j x = (OA.getD x #[]).getD j 0) :
-    ∀ (rs : List FoldRound) (m : ℕ) (V : (Fin m → Bool) → Fin n → E),
-      descendRoundsA dom d thr OA rs m (toAV n m V) =
-        (descendRoundsV newtonValsDecoder dom d thr O rs m V).map toAVS := by
+    ∀ (rs : List E) (m : ℕ) (V : (Fin m → Bool) → Fin n → E),
+      descendRoundsA dom d A OA rs m (toAV n m V) =
+        (descendRoundsV interpValsDecoder dom d A O rs m V).map toAVS := by
   intro rs
   induction rs using List.reverseRecOn with
   | nil =>
     intro m V
     rw [descendRoundsA_nil, descendRoundsV_nil]
     rfl
-  | append_singleton rs r ih =>
+  | append_singleton rs α ih =>
     intro m V
-    have hQ := rep_foldsAA (m := m + 1) dom rs hO
-    rw [descendRoundsA_concat, descendRoundsV_concat, agreeA_eq dom r (rep_toAV V) hQ,
+    have hQ := rep_foldsAA (m := m + 1) rs hO
+    rw [descendRoundsA_concat, descendRoundsV_concat, agreeA_eq α (rep_toAV V) hQ,
       length_colsOf]
     split_ifs
-    · rw [newtonDecA_eq dom d hQ]
-      show (Option.map _ (newtonDecV dom d _ _)).bind _ = Option.map toAVS ((newtonDecV dom d _ _).bind _)
-      rcases newtonDecV dom d (rowsOf (m + 1) (foldsA dom rs O))
-        (agreeV V (foldQ dom r.alpha r.beta (rowsOf (m + 1) (foldsA dom rs O)))) with _ | T
+    · rw [interpDecA_eq dom d hQ]
+      show (Option.map _ (interpDecV dom d _ _)).bind _ =
+        Option.map toAVS ((interpDecV dom d _ _).bind _)
+      rcases interpDecV dom d (rowsOf (m + 1) (foldsA rs O))
+        (agreeV V (foldQ α (rowsOf (m + 1) (foldsA rs O)))) with _ | T
       · rfl
       · exact ih (m + 1) T
     · rfl
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/DescentT.lean
-section
 
 /-!
-# The descent across levels over arrays
+## The step up a level over arrays
 
 The step up a level (`upAt`) evaluates, on the level's domain, the message whose block `u` is
-the next level's lane `u`'s low part, plus `Ŵ_κ` times the high part. Over arrays (`upAtA`): the
-low parts by the inverse transform (`novelInvE`), the message (`msgA`) evaluated by the additive
-NTT limb by limb (`Prover.ntt`, `Prover.Enc.ntt_getD`), `Ŵ_κ(x)` and the novel basis at `x` from
-the table of `Ŵ_c` on the basis (`Prover.hatAt`). The final polynomial is evaluated from the same
-table (`polyOfAtH`). So the descent across levels over arrays (`descendTraceA`) is the descent over
-values with one-error decoding (`descendTraceA_eq`).
+the next level's lane `u`'s message. Over arrays (`upAtA`): the messages by the inverse transform
+(`novelInvE`), the message (`msgA`) evaluated by the additive NTT limb by limb (`Prover.ntt`,
+`Prover.Enc.ntt_getD`). The final polynomial is evaluated from the table of `Ŵ_c` on the basis
+(`Prover.hatAt`, `polyOfAtH`). Each is its form over values (`upAtA_eq`, `polyOfAtH_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
 open LeanVM.Prover Polynomial Finset
-
-@[expose] public section
 
 /-- `X_c(x_x)` from the table of `Ŵ_i` on the basis. -/
 def novelAtH (c x : ℕ) : K := ∏ i ∈ range 64, if c.testBit i then hatAt i x else 1
@@ -591,7 +502,7 @@ theorem polyOfAtH_eq (cs : List E) (x : ℕ) : polyOfAtH cs x = polyOfAt cs (K.o
   rw [Finset.sum_range_eq_sum_map_range]
   simp only [novelAtH_eq]
 
-/-- The message of the step up: entry `u + 2^m w` is entry `w` of the low part of lane `u` of the
+/-- The message of the step up: entry `u + 2^m w` is entry `w` of the message of lane `u` of the
 next level's tuple `VA'`, read off its first `2^κ'` columns. -/
 def msgA (κ κ' m : ℕ) (VA' : AV) : Array E :=
   let inv := Array.ofFn fun u : Fin (2 ^ m) ↦
@@ -599,17 +510,13 @@ def msgA (κ κ' m : ℕ) (VA' : AV) : Array E :=
   Array.ofFn fun j : Fin (2 ^ κ) ↦ (inv.getD (j % 2 ^ m) #[]).getD (j / 2 ^ m) 0
 
 /-- **The step up a level over arrays**: one lane on the `2^(κ+R)` columns. -/
-def upAtA (κ κ' m R : ℕ) (VA' : AV) (high : List E) : AV :=
+def upAtA (κ κ' m R : ℕ) (VA' : AV) : AV :=
   let g := msgA κ κ' m VA'
   let tw := nttTwiddles (κ + R) κ
   let l0 := ntt tw κ R (g.map fun e ↦ e.limb 0)
   let l1 := ntt tw κ R (g.map fun e ↦ e.limb 1)
-  Array.ofFn fun x : Fin (2 ^ (κ + R)) ↦
-    let lo := E.ofLimbs (l0.getD x 0) (l1.getD x 0)
-    let hv := ofK (hatAt κ x)
-    let p := polyOfAtH high x
-    let t := hv * p
-    #[lo + t]
+  let l2 := ntt tw κ R (g.map fun e ↦ e.limb 2)
+  Array.ofFn fun x : Fin (2 ^ (κ + R)) ↦ #[E.ofLimbs (l0.getD x 0) (l1.getD x 0) (l2.getD x 0)]
 
 theorem toAV_zero {n : ℕ} (f : (Fin 0 → Bool) → Fin n → E) :
     toAV n 0 f = Array.ofFn fun x : Fin n ↦ #[f (fun i ↦ i.elim0) x] := by
@@ -623,7 +530,7 @@ theorem toAV_zero {n : ℕ} (f : (Fin 0 → Bool) → Fin n → E) :
   · intro i h1 h2
     simp
 
-theorem limbArr_getD (i : Fin 2) (y : Array E) (j : ℕ) :
+theorem limbArr_getD (i : Fin 3) (y : Array E) (j : ℕ) :
     (limbArr i y).getD j 0 = (y.getD j 0).limb i := by
   unfold limbArr
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -659,78 +566,31 @@ theorem msgA_getD {κ' m : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (V' : (Fin m �
 
 /-- **The step up a level over arrays is `upAt`.** -/
 theorem upAtA_eq {κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (h64 : m + κ' + R ≤ 64) (hR : 1 ≤ R)
-    (V' : (Fin m → Bool) → Fin n' → E) (high : List E) :
-    upAtA (m + κ') κ' m R (toAV n' m V') high =
-      toAV (2 ^ (m + κ' + R)) 0 fun _ x ↦ upAt κ' m hn' rfl V' high (K.ofBits x) := by
+    (V' : (Fin m → Bool) → Fin n' → E) :
+    upAtA (m + κ') κ' m R (toAV n' m V') =
+      toAV (2 ^ (m + κ' + R)) 0 fun _ x ↦ upAt κ' m hn' rfl V' (K.ofBits x) := by
   rw [toAV_zero]
   dsimp only [upAtA]
-  congr 1
-  funext x
-  congr 1
-  refine congrArg (fun z : E ↦ [z]) ?_
-  rw [upAt, Enc.hatAt_eq (by omega), polyOfAtH_eq]
-  refine congrArg (fun z : E ↦ z + ofK (normVanishingAt (m + κ') (K.ofBits x)) *
-    polyOfAt high (K.ofBits x)) ?_
-  rw [Enc.ntt_getD (by omega) _ x.isLt, Enc.ntt_getD (by omega) _ x.isLt]
+  refine congrArg Array.ofFn (funext fun x ↦ ?_)
+  refine congrArg (fun z : E ↦ #[z]) ?_
+  rw [Enc.ntt_getD (by omega) _ x.isLt, Enc.ntt_getD (by omega) _ x.isLt,
+    Enc.ntt_getD (by omega) _ x.isLt]
   symm
   refine (ofLimbs_limb _).symm.trans ?_
-  refine congrArg₂ E.ofLimbs ?_ ?_ <;>
-  · rw [limb_sum, Complete.encKAt]
+  congr 1 <;>
+  · rw [upAt, limb_sum, Complete.encKAt]
     refine sum_congr rfl fun p _ ↦ ?_
     rw [limb_mul_ofK, ← limbArr, limbArr_getD, msgA_getD hn' V' p]
 
 theorem upAtA_eq' {κ κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (hκ : κ = m + κ')
-    (h64 : κ + R ≤ 64) (hR : 1 ≤ R) (V' : (Fin m → Bool) → Fin n' → E) (high : List E) :
-    upAtA κ κ' m R (toAV n' m V') high =
-      toAV (2 ^ (κ + R)) 0 fun _ x ↦ upAt κ' m hn' hκ V' high (K.ofBits x) := by
+    (h64 : κ + R ≤ 64) (hR : 1 ≤ R) (V' : (Fin m → Bool) → Fin n' → E) :
+    upAtA κ κ' m R (toAV n' m V') =
+      toAV (2 ^ (κ + R)) 0 fun _ x ↦ upAt κ' m hn' hκ V' (K.ofBits x) := by
   subst hκ
-  exact upAtA_eq hn' h64 hR V' high
-
-/-! ## Across levels -/
-
-/-- **The descent across levels, over arrays.** -/
-def descendTraceA (codes : ℕ → LevelCode) (OAs : List AV) :
-    WhirTrace → ℕ → Option (ℕ × AV)
-  | .final rounds folded, i => descendRoundsA (codes i).dom (codes i).deg (codes i).thr
-      (OAs.getD i #[]) rounds 0
-      (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x])
-  | .mid rounds high rest, i => (descendTraceA codes OAs rest (i + 1)).bind fun T' ↦
-      if T'.1 = (codes (i + 1)).ℓ ∧ (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ then
-        descendRoundsA (codes i).dom (codes i).deg (codes i).thr (OAs.getD i #[])
-          rounds 0 (upAtA (codes i).κ (codes (i + 1)).κ (codes (i + 1)).ℓ (codes i).R T'.2 high)
-      else none
-
-/-- **The descent across levels over arrays is the descent over values**, with one-error
-decoding. -/
-theorem descendTraceA_eq (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word)) {OAs : List AV}
-    (hO : ∀ i j (v : Fin (codes i).n), laneO i cs (codes i).n j v =
-      ((OAs.getD i #[]).getD v #[]).getD j 0) :
-    ∀ (tr : WhirTrace) (i : ℕ), descendTraceA codes OAs tr i =
-      (descendTraceV newtonValsDecoder codes cs tr i).map toAVS
-  | .final rounds folded, i => by
-    have hV : (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x]) =
-        toAV (codes i).n 0 fun _ x ↦ polyOfAt folded (K.ofBits x) := by
-      rw [toAV_zero]
-      simp only [polyOfAtH_eq]
-    rw [descendTraceA, descendTraceV, hV,
-      descendRoundsA_eq _ _ _ (hO i)]
-  | .mid rounds high rest, i => by
-    rw [descendTraceA, descendTraceV, descendTraceA_eq codes cs hO rest (i + 1)]
-    rcases descendTraceV newtonValsDecoder codes cs rest (i + 1) with _ | ⟨k, V'⟩
-    · rfl
-    · simp only [Option.map_some, Option.bind_some, toAVS]
-      by_cases h1 : k = (codes (i + 1)).ℓ
-      · subst h1
-        by_cases h2 : (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ
-        · rw [ite_eq_left ⟨rfl, h2⟩, dite_eq_left ⟨rfl, h2⟩,
-            upAtA_eq' (two_pow_le_n (codes (i + 1))) h2 (codes i).h64 (codes i).hR V' high]
-          exact descendRoundsA_eq _ _ _ (hO i) rounds 0 _
-        · rw [ite_eq_right fun h ↦ h2 h.2, dite_eq_right fun h ↦ h2 h.2]
-          rfl
-      · rw [ite_eq_right fun h ↦ h1 h.1, dite_eq_right fun h ↦ h1 h.1]
-        rfl
+  exact upAtA_eq hn' h64 hR V'
 
 end
+
+end
+
 end LeanVM.Protocol.Whir.Sound
-
-end

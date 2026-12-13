@@ -7,6 +7,7 @@ public import LeanVM.Guest.Pow
 import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
+import Mathlib.Data.Nat.Bitwise
 
 /-!
 # The kernel's frame walk is the frame walk
@@ -45,9 +46,6 @@ theorem orK_eq (a b : Bool) : orK a b = (a || b) := by cases a <;> rfl
 theorem beq_dec (a b : ℕ) : Nat.beq a b = decide (a = b) :=
   Bool.eq_iff_iff.mpr (by simp)
 
-theorem blt_dec (a b : ℕ) : Nat.blt a b = decide (a < b) :=
-  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
-
 theorem hqLim_eq : hqLim = 16384 := rfl
 
 theorem lim_eq : Bits.lim = 16383 := rfl
@@ -61,7 +59,7 @@ theorem bhas_eq (s o : ℕ) : bhas s o = Bits.has s o := by
 theorem hasW_eq (A : FSt) (o : ℕ) : bhas A.w o = A.hasW o := bhas_eq _ _
 
 theorem badd_eq (s o : ℕ) : badd s o = Bits.add s o := by
-  simp only [badd, Bits.add, lim_eq, Trie.rec_eq_cond, blt_dec]
+  simp only [badd, Bits.add, lim_eq, Trie.rec_eq_cond, Mode.blt_eq_decide]
   show (bif decide (o < 16383) then s ||| 1 <<< o else s) = _
   rw [Nat.shiftLeft_eq, Nat.one_mul]
   by_cases h : o < 16383 <;> simp [h]
@@ -130,31 +128,34 @@ theorem oneOfK_eq (A : FSt) (a b c : ℕ) : oneOfK A a b c = oneOf A a b c := by
   cases isOne (A.st.env.get a) <;> cases isOne (A.st.env.get b) <;> rfl
 
 theorem addQ_eq (A : FSt) (q o : ℕ) : A.addQ q o = { A with hq := addQK A.hq q o } := by
-  simp only [FSt.addQ, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [FSt.addQ, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem addS_eq (A : FSt) (q o : ℕ) : A.addS q o = { A with hs := addQK A.hs q o } := by
-  simp only [FSt.addS, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [FSt.addS, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem hasQK_eq (A : FSt) (q o : ℕ) : hasQK A.hq q o = A.hasQ q o := by
-  simp only [hasQK, FSt.hasQ, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [hasQK, FSt.hasQ, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem nextK_eq (run : FRun) (i : ℕ) (c : HC) (cur : Option FSt) (pend : FPend) :
     nextK run i c cur pend = run (i + 1) c cur pend := by
   simp only [nextK, optF_eq, headSeq_eq]
 
-theorem immNzK_eq (k0 k1 : ℕ) : immNzK k0 k1 = Mode.immNz k0 k1 := by
-  simp only [immNzK, Mode.immNz, Trie.rec_eq_cond, beq_dec, blt_dec]
+theorem immNzK_eq (k0 k1 k2 : ℕ) : immNzK k0 k1 k2 = Mode.immNz k0 k1 k2 := by
+  simp only [immNzK, Mode.immNz, Trie.rec_eq_cond, beq_dec, Mode.blt_eq_decide]
   have e0 : (k0 != 0) = !decide (k0 = 0) := by cases h : decide (k0 = 0) <;> simp_all
   have e1 : (k1 != 0) = !decide (k1 = 0) := by cases h : decide (k1 = 0) <;> simp_all
-  rw [e0, e1]
-  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> simp [h0, h1]
+  have e2 : (k2 != 0) = !decide (k2 = 0) := by cases h : decide (k2 = 0) <;> simp_all
+  rw [e0, e1, e2]
+  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k2 = 0 <;>
+    simp [h0, h1, h2, Bool.or_assoc]
 
-theorem symOfK_eq (F : Facts) (k0 k1 : ℕ) : symOfK F k0 k1 = F.symOf k0 k1 := by
+theorem symOfK_eq (F : Facts) (k0 k1 k2 : ℕ) : symOfK F k0 k1 k2 = F.symOf k0 k1 k2 := by
   simp only [symOfK, Facts.symOf, Trie.rec_eq_cond, findK_eq, beq_dec]
-  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k0 = 1 <;> simp [h0, h1, h2]
+  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h3 : k2 = 0 <;> by_cases h2 : k0 = 1 <;>
+    simp [h0, h1, h2, h3]
   cases F.pows.find k0 <;> rfl
 
 /-! ## Jumps -/
@@ -198,7 +199,7 @@ theorem calleeOkK_eq (A : FSt) (q : ℕ) (G : Mode.Sig) : calleeOkK A q G = call
   rcases hG : G.self with _ | o
   · cases G.entry.all (A.hasQ q ·) <;> rfl
   · have h2 : hasQK A.hs q o = A.hasS q o := by
-      simp only [hasQK, FSt.hasS, Trie.rec_eq_cond, and_eq, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+      simp only [hasQK, FSt.hasS, Trie.rec_eq_cond, and_eq, hasU_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
       rfl
     simp only [h2]
 
@@ -219,7 +220,7 @@ theorem sigsAtK_eq (sigs : Trie Mode.Sig) : ∀ pcs : List ℕ, sigsAtK sigs pcs
 
 theorem callPcsK_eq (Fn : FFun) (i : ℕ) (pt : Tgt) : callPcsK Fn i pt = callPcs Fn i pt := by
   rcases pt with e | e | o
-  · simp only [callPcsK, callPcs, Trie.rec_eq_cond, blt_dec]
+  · simp only [callPcsK, callPcs, Trie.rec_eq_cond, Mode.blt_eq_decide]
     by_cases h : e < pcLim <;> simp [h]
   · rfl
   · simp only [callPcsK, callPcs, getF_eq]
@@ -261,7 +262,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
         rw [jumpExF_eq]
         simp only [hs, Bool.false_eq_true, ite_false]
       · rcases pt with e' | e' | o
-        · simp only [otherJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, jumpF, exitF]
+        · simp only [otherJ, Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, jumpF, exitF]
           rw [jumpExF_eq]
           simp only [hs, Bool.false_eq_true, ite_false]
           cases hc : (decide (e' = Fn.entry) && decide (e < pcLim) && tailOk Fn.sig A e) <;>
@@ -283,7 +284,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
             simp only [Trie.rec_eq_cond, beq_dec, jumpF, exitF, Nat.add_one_ne_zero, decide_false]
             rw [jumpExF_eq]
             simp only [hs, Bool.false_eq_true, ite_false]
-          simp only [Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, Nat.add_eq, Nat.sub_eq, decide_true]
+          simp only [Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, Nat.add_eq, Nat.sub_eq, decide_true]
           by_cases hr : Fn.entry + i < r ∧ r < Fn.entry + Fn.len
           · have : (decide (Fn.entry + i < r) && decide (r < Fn.entry + Fn.len)) = true := by simpa using hr
             simp only [hr, and_self, ite_true]
@@ -294,7 +295,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
               rcases sigsAt Fn.sigs pcs with _ | (_ | ⟨G, Gs⟩)
               · rfl
               · rfl
-              · simp only [Trie.rec_eq_cond, and_eq, allK_eq, blt_dec]
+              · simp only [Trie.rec_eq_cond, and_eq, allK_eq, Mode.blt_eq_decide]
                 have hc : calleeOkK A q = calleeOk A q := funext fun G ↦ calleeOkK_eq A q G
                 rw [hc]
                 cases (G :: Gs).all (calleeOk A q) <;>
@@ -305,7 +306,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
             simp
     · simp only [Bool.cond_true, ite_true]
       rcases pt with e | e | o
-      · simp only [selfJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, Nat.add_eq, Nat.sub_eq]
+      · simp only [selfJ, Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, Nat.add_eq, Nat.sub_eq]
         by_cases hr : Fn.entry + i < e ∧ e < Fn.entry + Fn.len
         · have : (decide (Fn.entry + i < e) && decide (e < Fn.entry + Fn.len)) = true := by simpa using hr
           simp only [hr, jumpF, exitF, tagF]
@@ -330,7 +331,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
           rcases Fn.arms.get k with _ | (_ | ⟨t, ts⟩)
           · rfl
           · rfl
-          · simp only [Option.map_some, Trie.rec_eq_cond, blt_dec]
+          · simp only [Option.map_some, Trie.rec_eq_cond, Mode.blt_eq_decide]
             by_cases hi : i < t <;> simp [hi, hgrp]
 
 /-! ## One instruction -/
@@ -349,11 +350,14 @@ noncomputable def offB (Fn : FFun) (i : ℕ) (A : FSt) (ins : OffsetInstruction)
   | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
 
 theorem offF_eq (Fn : FFun) (i : ℕ) (hs : List Hint) (A : FSt) (ins : OffsetInstruction) (pend : FPend) :
-    offF Fn i hs A ins pend = (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend := by
+    offF Fn i hs A ins pend = bif freshF Fn A ins then
+      (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend else none := by
   unfold offF
-  rcases stepHintsF A hs with _ | A
+  cases freshF Fn A ins
   · rfl
-  · cases ins <;> rfl
+  · rcases stepHintsF A hs with _ | A
+    · rfl
+    · cases ins <;> rfl
 
 /-- On with what an offset's step gives. -/
 def contF (run : FRun) (i : ℕ) (c : HC) (r : FRes) : FRes := r.bind fun p ↦ run (i + 1) c p.1 p.2
@@ -390,17 +394,18 @@ theorem execF_xor (F : Facts) (pc : ℕ) (A : FSt) (a b c : ℕ) :
   simp only [execF, nonJump]
   split <;> rfl
 
-theorem execF_set (F : Facts) (pc : ℕ) (A : FSt) (o k0 k1 : ℕ) :
-    execF F pc A (.set o k0 k1) =
-      { A with st := (A.st.push ((F.symOf k0 k1).elim A.st.env fun v ↦ A.st.env.set v envDepth o) A.st.mem pc
-        (.set o k0 k1)) } := by
+theorem execF_set (F : Facts) (pc : ℕ) (A : FSt) (o k0 k1 k2 : ℕ) :
+    execF F pc A (.set o k0 k1 k2) =
+      { A with st := (A.st.push ((F.symOf k0 k1 k2).elim A.st.env fun v ↦ A.st.env.set v envDepth o) A.st.mem
+        pc (.set o k0 k1 k2)) } := by
   simp only [execF, nonJump]
-  have h1 : ∀ X : FSt, addCopies X (if k0 = 1 ∧ k1 = 0 then neFacts o A.st.prev else []) = X := fun X ↦ by
+  have h1 : ∀ X : FSt,
+      addCopies X (if k0 = 1 ∧ k1 = 0 ∧ k2 = 0 then neFacts o A.st.prev else []) = X := fun X ↦ by
     split
     · exact addCopies_neFacts _ _ _
     · rfl
   rw [h1]
-  cases F.symOf k0 k1 <;> rfl
+  cases F.symOf k0 k1 k2 <;> rfl
 
 theorem execF_mul (F : Facts) (pc : ℕ) (A : FSt) (a b c : ℕ) :
     execF F pc A (.mul a b c) =
@@ -445,11 +450,11 @@ theorem iMul_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : 
     cases h2 : A.divOk b o <;> cases h3 : A.nzOf a <;> cases h4 : A.nzOf b <;>
     simp [execF_mul, FSt.addW, FSt.addNz, mulCp]
 
-theorem iSet_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 : ℕ) :
-    iSet Fn run i c pend A o k0 k1 = contF run i c (offB Fn i A (.set o k0 k1) pend) := by
+theorem iSet_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 k2 : ℕ) :
+    iSet Fn run i c pend A o k0 k1 k2 = contF run i c (offB Fn i A (.set o k0 k1 k2) pend) := by
   simp only [iSet, offB, stepF, contF, Trie.rec_eq_cond, goK_eq, badd_eq, immNzK_eq, symOfK_eq, setF_eq,
     Option.map_some, Option.bind_some, execF_set, Nat.add_eq]
-  cases Mode.immNz k0 k1 <;> cases Fn.F.symOf k0 k1 <;> simp [FSt.addW, FSt.addNz]
+  cases Mode.immNz k0 k1 k2 <;> cases Fn.F.symOf k0 k1 k2 <;> simp [FSt.addW, FSt.addNz]
 
 theorem cellMem_eq {β : Type} (pc : ℕ) (A : FSt) (a o d : ℕ) (k : Trie Sym → List (ℕ × ℕ × Sym) → β) :
     cellMem A a o d k = k (derefMem pc A.st a o d .cell).1 (derefMem pc A.st a o d .cell).2 := by
@@ -465,10 +470,12 @@ theorem cellMem_eq {β : Type} (pc : ℕ) (A : FSt) (a o d : ℕ) (k : Trie Sym 
 theorem nextF_st (A B : FSt) (a o c : ℕ) : (nextF A B a o c).st = B.st := by
   unfold nextF
   split
-  · split
-    · split <;> rfl
-    · rfl
+  · split_ifs <;> rfl
   · rfl
+
+theorem ownWK_eq (A : FSt) (a o : ℕ) : ownWK A a o = ownW A a o := by
+  simp only [ownWK, ownW, getF_eq, Trie.rec_eq_cond, and_eq, Mode.blt_eq_decide, hasW_eq, Nat.add_eq]
+  rcases A.st.env.get a with _ | (_ | e | e) <;> rfl
 
 theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ) (B : FSt)
     (hst : B.st = A.st) (hhs : B.hs = A.hs) (hcp : B.cp = A.cp) (hone : B.one = A.one) :
@@ -480,7 +487,7 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
   subst hst hhs hcp hone
   rw [execF_deref, nextF_st]
   simp only [cellNext, cellMem_eq (Fn.entry + i), Trie.seq_eq, derefGo, goK_eq, Trie.rec_eq_cond, beq_dec, getF_eq,
-    setF_eq, badd_eq, blt_dec, Nat.add_eq]
+    setF_eq, badd_eq, Mode.blt_eq_decide, Nat.add_eq]
   by_cases hda : d = a
   · subst hda
     simp only [decide_true, Bool.cond_true, beq_self_eq_true, ite_true, addS_eq]
@@ -490,7 +497,8 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> simp [hl, hw, bhas_eq, FSt.hasW, FSt.addW]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
   · have : (d == a) = false := by simpa using hda
     simp only [hda, decide_false, Bool.cond_false, this, Bool.false_eq_true, ite_false]
@@ -500,7 +508,8 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> simp [hl, hw, bhas_eq, FSt.hasW, FSt.addW]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
 
 theorem cellF_parts (O i : ℕ) (A : FSt) (a o c : ℕ) :
@@ -524,8 +533,8 @@ theorem iDerefCell_eq (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pe
 theorem iDeref_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
     (m : DerefMode) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
     iDeref Fn sb ob run i c pend A a o d m = contF run i c (offB Fn i A (.deref a o d m) pend) := by
-  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hS]
-  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hd : A.hasW d <;>
+  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hS, ownWK_eq]
+  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hd : A.hasW d <;> cases ho : ownW A a o <;>
     simp only [Bool.false_and, Bool.true_and, Bool.not_false, Bool.not_true, Bool.true_or, Bool.false_or,
       Bool.cond_false, Bool.cond_true, Bool.false_eq_true, ite_false, ite_true, Option.map_none, Option.bind_none,
       Option.map_some, Option.bind_some] <;>
@@ -586,14 +595,31 @@ theorem contF_bind (run : FRun) (i : ℕ) (c : HC) (x : Option FSt) (f : FSt →
     contF run i c (x.bind f) = Option.casesOn (motive := fun _ ↦ FRes) x none fun A ↦ contF run i c (f A) := by
   cases x <;> rfl
 
+theorem freshK_eq (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : freshK Fn A ins = freshF Fn A ins := by
+  cases ins with
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+    simp only [freshK, freshF]
+    cases f.place
+    · rfl
+    · simp only [bhas_eq, FSt.hasW]
+      cases Bits.has A.w out <;> cases Bits.has Fn.fresh out <;> cases Bits.has A.w (out + 1) <;>
+        cases Bits.has Fn.fresh (out + 1) <;> rfl
+  | _ => rfl
+
 theorem offK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
     (hs : List Hint) (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
     offK Fn sb ob run i c ins pend hs A = contF run i c (offF Fn i hs A ins pend) := by
-  rw [offF_eq, contF_bind]
+  rw [offF_eq]
+  unfold offK
+  rw [freshK_eq]
+  cases freshF Fn A ins
+  · rfl
+  dsimp only [Bool.cond_true]
+  rw [contF_bind]
   cases hs with
   | nil => exact nzrK_eq Fn sb ob run i c ins pend A hS hO
   | cons h t =>
-    simp only [offK]
+    dsimp only
     rcases stepHintsF A (h :: t) with _ | B
     · rfl
     · simp only [forceK_eq]
@@ -604,7 +630,7 @@ theorem advK_eq (c : HC) (pc : ℕ) : advK c pc = advC c pc := by
   | nil => rfl
   | cons p rest ih =>
     show advStep pc p rest (advK rest pc) = (p :: rest).dropWhile _
-    rw [ih, List.dropWhile_cons, advStep, Trie.rec_eq_cond, blt_dec]
+    rw [ih, List.dropWhile_cons, advStep, Trie.rec_eq_cond, Mode.blt_eq_decide]
     by_cases h : p.1 < pc <;> simp [h, advC]
 
 theorem hintsK_eq (c : HC) (pc : ℕ) : hintsK c pc = hintsC c pc := by
@@ -729,10 +755,10 @@ theorem has_ofNats_of_mem {l : List ℕ} {j : ℕ} (h : j ∈ l) : Bits.has (Bit
     · exact ih h _
 
 theorem trieGo_unit {k : ℕ} : ∀ (l : List (ℕ × Unit)) (t : Trie Unit),
-    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Bridge.trieGo l t) k = some ()
+    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Check.trieGo l t) k = some ()
   | [], _, _, h => h.resolve_right (by simp)
   | p :: l, t, hb, h => by
-    simp only [Bridge.trieGo, Trie.seq_eq]
+    rw [Check.trieGo_cons]
     refine trieGo_unit l _ (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) ?_
     rw [Check.getF_setF_eq _ _ _ (hb p List.mem_cons_self)]
     by_cases hk : k = p.1
@@ -747,7 +773,7 @@ theorem trieGo_unit {k : ℕ} : ∀ (l : List (ℕ × Unit)) (t : Trie Unit),
 theorem keysOk_spec : ∀ {l : List ℕ}, keysOk l = true → ∀ x ∈ l, x + 1 < 2 ^ indexDepth
   | [], _, _, h => by cases h
   | y :: l, h, x, hx => by
-    simp only [keysOk, andK_eq, Bool.and_eq_true, blt_dec, decide_eq_true_eq] at h
+    simp only [keysOk, andK_eq, Bool.and_eq_true, Mode.blt_eq_decide, decide_eq_true_eq] at h
     rcases List.mem_cons.mp hx with rfl | hx
     · simp only [indexDepth]; omega
     · exact keysOk_spec h.2 x hx
@@ -798,19 +824,6 @@ theorem frameOk_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstruct
   rw [frameRunC_eq Fn _ _ (storesOk hS hks) (oracleBits Fn)] at hr
   simp only [frameOk, Bool.and_eq_true]
   exact ⟨⟨⟨oracleChk_of_offsT' hO hko, he⟩, ha⟩, hr⟩
-
-theorem pcsIncrGo_eq : ∀ (l : List (ℕ × List Hint)) (a : ℕ × List Hint), pcsIncrGo l a.1 = Mode.pcsIncr (a :: l)
-  | [], _ => rfl
-  | b :: l, a => by
-    show andK (Nat.blt a.1 b.1) (pcsIncrGo l b.1) = Mode.pcsIncr (a :: b :: l)
-    rw [pcsIncrGo_eq l b, andK_eq, blt_dec]
-    rfl
-
-/-- **The hints' pcs increase**, from the kernel's check. -/
-theorem pcsIncr_of_K {l : List (ℕ × List Hint)} (h : pcsIncrK l = true) : Mode.pcsIncr l = true := by
-  rcases l with _ | ⟨a, l⟩
-  · rfl
-  · rw [← pcsIncrGo_eq]; exact h
 
 theorem lenC_go {α : Type} : ∀ (C : List (List α)) (n : ℕ),
     List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun ch _ ih n ↦ ih (Bridge.lenTR ch n)) C n = C.flatten.length + n
@@ -868,7 +881,7 @@ theorem find_okW {g : PowTree} (hg : g.OkW) {k e : ℕ} (h : g.find k = some e) 
 theorem okW_of_powSub {g : PowTree} (hg : g.OkW) : ∀ {t : PowTree}, powSubB g t = true → t.OkW
   | .leaf, _ => trivial
   | .node k e l r, h => by
-    simp only [powSubB, andK_eq, Bool.and_eq_true, blt_dec, decide_eq_true_eq] at h
+    simp only [powSubB, andK_eq, Bool.and_eq_true, Mode.blt_eq_decide, decide_eq_true_eq] at h
     obtain ⟨he, hf, hl, hr⟩ := h
     have hf' : g.find k = some e := by
       rw [← findK_eq]
@@ -888,10 +901,10 @@ section Gen
 
 variable {F : Facts} {entry len : ℕ} {sig : Mode.Sig} {sigs : Trie Mode.Sig} {halt : ℕ}
   {hints : List (ℕ × List Hint)} {nzr : Trie (List ℕ)} {tgt : Trie ℕ} {arms calls : Trie (List ℕ)}
-  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)}
+  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)} {fresh : ℕ}
 
 /-- A function's data, of its fields. -/
-local notation "FnL" => (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts)
+local notation "FnL" => (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts fresh)
 
 /-- **`frameOk` from the kernel's walk.** -/
 theorem frameOk_of_K {Sl : List ℕ} {C : List (List OffsetInstruction)} (hS : S = offsT Sl) (hO : O = offsT Ol)

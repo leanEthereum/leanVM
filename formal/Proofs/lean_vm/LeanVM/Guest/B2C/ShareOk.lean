@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B2C.ShareFacts
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckWinC
 
 /-!
 # What the sharing check gives
@@ -68,7 +67,7 @@ structure ShareOk (j : ℕ) : Prop where
   path : ∀ {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}, walk σ (coreOf j).body = .ret es vs →
     (∀ e ∈ es, e.Holds rd σ) → ∃ Ψ : ℕ → E,
       (∀ v ∈ (coreOf j).params ++ es.flatMap Ev.uses ++ vs, 2 ≤ cellJ j v → σ v = Ψ (cellJ j v)) ∧
-      ∀ o a b, (o, PC.k a b) ∈ (plumbOf j).stat → Ψ o = OffsetInstruction.immediateWord a b
+      ∀ o a b d, (o, PC.k a b d) ∈ (plumbOf j).stat → Ψ o = OffsetInstruction.immediateWord a b d
   /-- Each value's cell. -/
   vals : ∀ v ∈ (coreOf j).params ++ Stmt.usesList (coreOf j).body ++ Stmt.tmpsList (coreOf j).body,
     v = V.n v.idx ∧ (cellJ j v < fsN j ∨ cellJ j v ∈ nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))) ∧
@@ -88,7 +87,7 @@ theorem shareOk_path (hS : ShareOk j)
     {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs)
     (he : ∀ e ∈ es, e.Holds rd σ) : ∃ Ψ : ℕ → E, (∀ v ∈ (coreOf j).params ++ es.flatMap Ev.uses ++ vs,
       2 ≤ cellJ j v → σ v = Ψ (cellJ j v)) ∧
-      ∀ o a b, (o, PC.k a b) ∈ (plumbOf j).stat → Ψ o = OffsetInstruction.immediateWord a b :=
+      ∀ o a b d, (o, PC.k a b d) ∈ (plumbOf j).stat → Ψ o = OffsetInstruction.immediateWord a b d :=
   hS.path hw he
 
 theorem fnStatic (hS : ShareOk j) : FnStatic j :=

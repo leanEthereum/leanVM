@@ -7,10 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Da.CellLink
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
+import LeanVM.Guest.Data.ValNames.da_verify_cell
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Pack.P7.Core
+public import Security.LeanDa
+import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.B1.Da.Interface
 
 /-!
 # `da_verify_cell`, completely
@@ -23,13 +27,13 @@ the symbols (`da_verify_cell_complete_vals`).
 namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
 /-- The cell's returns: its symbols' digest's cells, then their dot product with the weights. -/
 def cellRets (syms ws : List E) : List E :=
-  digestCells (keccak256 (syms.flatMap E.toBytes)) ++
+  digestCells (keccak256 (Value.Keccak.cellsBytes syms)) ++
     [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum]
 
 /-- A checked map's backward direction, as `Map.pieces_bwd_at` in one piece. -/
@@ -38,23 +42,18 @@ private theorem check_bwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
     {C : CallRel} {rd : Reader} {ρ : X → E} {kret : List E → Prop}
     (hsat : Cmd.SatList rd ρ r.body) (hret : kret (r.rets.map (Tm.eval ρ))) :
     f.params.map (m.sig ρ) = r.params.map ρ ∧ (∀ p ∈ pos, m.sig ρ (.n p.1) = ρ p.2) ∧
-      Stmt.HoldsList C rd (m.sig ρ) f.body False kret := by
-  unfold Map.check at h
-  rw [Bool.and_eq_true] at h
-  split at h
-  · rw [Bool.and_eq_true] at h
-    exact Map.pieces_bwd_at (Kc := 0) (P := [f.body]) (Q := [r.body]) (Tm.eqbs_sound h.2.1)
-      (by simp) (by simp) h.2.2 hpos hsat hret
-  · exact absurd h.2 (by simp)
+      Stmt.HoldsList C rd (m.sig ρ) f.body False kret :=
+  Map.check_bwd_at h hpos hsat hret
 
 /-- **`da_verify_cell` is complete, its hinted symbols exposed**: a valuation of its parameter `lv`
 holding the symbols at `.n 1 ..= .n 128`, on which its body holds under every call relation,
 returning `cellRets syms ws`. -/
 theorem da_verify_cell_complete_vals (rd : Reader) (lv : E) (syms : List E) (ws : List E)
-    (hsl : syms.length = LeanDa.cellSymbols) (hwl : ws.length = LeanDa.cellSymbols) (hreads : ReadsAt rd lv ws) :
+    (hsl : syms.length = LeanDa.cellSymbols) (hst : ∀ c ∈ syms, c.limb 2 = 0)
+    (hwl : ws.length = LeanDa.cellSymbols) (hreads : ReadsAt rd lv ws) :
     ∃ σ : Val, σ (.n (val% «da_verify_cell» "lvals")) = lv ∧ (∀ j < 128, σ (.n (j + (val% «da_verify_cell» "sym[0]"))) = syms.getD j 0) ∧ ∀ C : CallRel,
       Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = cellRets syms ws) := by
-  obtain ⟨ρ, hp, hs, hr, hsym⟩ := cellRef_honest hsl hreads hwl
+  obtain ⟨ρ, hp, hs, hr, hsym⟩ := cellRef_honest hsl hst hreads hwl
   have h := fun C => check_bwd_at (C := C) cell_linked cell_owners hs (kret := (· = cellRets syms ws)) hr
   refine ⟨cellMap.sig ρ, ?_, fun j hj => ?_, fun C => (h C).2.2⟩
   · have e : [cellMap.sig ρ (.n 0)] = [lv] := ((h fun _ _ _ => True).1).trans hp

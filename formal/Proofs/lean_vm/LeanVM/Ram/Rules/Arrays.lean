@@ -1,8 +1,10 @@
 module
 
-public import LeanVM.Ram.Rules.CoreArrays
-public import LeanVM.Ram.Rules.Words
+import LeanVM.Ram.Rules.CoreArrays
+import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Lang.Rewrite
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Rules.CoreData
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors
@@ -227,19 +229,28 @@ theorem vecToList {t : Term} {n : ℕ} {v : Vector α n} {c : ℕ}
 /-- Limb `0` of a word of `E`: field `0`. -/
 theorem eLimb0 {t : Term} {x : E} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
     Runs P env (.field 0 t) (encodeValue (x.limb 0)) (c + Price.field) :=
-  Runs.field (k := 0) (fs := [encodeValue (x.limb 0), encodeValue (x.limb 1)]) h rfl
+  Runs.field (k := 0) (fs := [encodeValue (x.limb 0), encodeValue (x.limb 1), encodeValue (x.limb 2)])
+    h rfl
 
 /-- Limb `1` of a word of `E`: field `1`. -/
 theorem eLimb1 {t : Term} {x : E} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
     Runs P env (.field 1 t) (encodeValue (x.limb 1)) (c + Price.field) :=
-  Runs.field (k := 0) (fs := [encodeValue (x.limb 0), encodeValue (x.limb 1)]) h rfl
+  Runs.field (k := 0) (fs := [encodeValue (x.limb 0), encodeValue (x.limb 1), encodeValue (x.limb 2)])
+    h rfl
+
+/-- Limb `2` of a word of `E`: field `2`. -/
+theorem eLimb2 {t : Term} {x : E} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
+    Runs P env (.field 2 t) (encodeValue (x.limb 2)) (c + Price.field) :=
+  Runs.field (k := 0) (fs := [encodeValue (x.limb 0), encodeValue (x.limb 1), encodeValue (x.limb 2)])
+    h rfl
 
 /-- A word of `E` from its limbs. -/
-theorem eOfLimbs {ta tb : Term} {a b : K} {ca cb : ℕ} (ha : Runs P env ta (encodeValue a) ca)
-    (hb : Runs P env tb (encodeValue b) cb) :
-    Runs P env (.constructor 0 [ta, tb]) (encodeValue (E.ofLimbs a b)) (ca + cb + Price.ctor 2) :=
+theorem eOfLimbs {ta tb tc : Term} {a b c : K} {ca cb cc : ℕ} (ha : Runs P env ta (encodeValue a) ca)
+    (hb : Runs P env tb (encodeValue b) cb) (hc : Runs P env tc (encodeValue c) cc) :
+    Runs P env (.constructor 0 [ta, tb, tc]) (encodeValue (E.ofLimbs a b c))
+      (ca + cb + cc + Price.ctor 3) :=
   (Runs.ctor (k := 0) (List.cons_ne_nil _ _)
-    (RunsList.cons ha (RunsList.cons hb RunsList.nil))).of_eq
+    (RunsList.cons ha (RunsList.cons hb (RunsList.cons hc RunsList.nil)))).of_eq
     (by simp only [List.length_cons, List.length_nil, Nat.reduceAdd]; omega)
 
 /-! ## `Fin`, bit vectors

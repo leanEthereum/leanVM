@@ -1,4 +1,5 @@
 import LeanVM.Arithmetization.Completeness.Skeletons
+import LeanVM.Parameters.Field
 
 /-!
 # Test fixture: a jump to the sentinel on a sum-free image
@@ -57,8 +58,8 @@ theorem run_one {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r r' : 
   rfl
 
 /-- Runs compose. -/
-theorem run_trans {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {m n : ℕ} {r r₁ r₂ :
-    Registers K}
+theorem run_trans {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {m n : ℕ}
+    {r r₁ r₂ : Registers K}
     (h1 : run prog L m r = some r₁) (h2 : run prog L n r₁ = some r₂) :
     run prog L (m + n) r = some r₂ := by
   rw [run_add, h1]
@@ -89,13 +90,13 @@ theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by 
 /-! ## The image -/
 
 /-- `y`, the first public word. -/
-def wA : E := E.ofLimbs 0 1
+def wA : E := E.ofLimbs 0 1 0
 
 /-- `x·y`, the second public word (`K.ofBits 2` is `x`). -/
-def wB : E := E.ofLimbs 0 (K.ofBits 2)
+def wB : E := E.ofLimbs 0 (K.ofBits 2) 0
 
 /-- `x²·y`, the word of every other cell. -/
-def vS : E := E.ofLimbs 0 (K.ofBits 4)
+def vS : E := E.ofLimbs 0 (K.ofBits 4) 0
 
 /-- The five words the image holds, for the sentinel counter `d`. -/
 def S (d : K) : List E := [wA, wB, ofK d, ofK 1, vS]
@@ -148,8 +149,8 @@ def badInput : PublicInput := ⟨![0, 1, 0, K.ofBits 2]⟩
 /-- On an image where no word is the sum of two words, no `XOR` executes, whatever the operands and
 registers. -/
 theorem no_xor_execute {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
-    (hL : ∀ i j k, L k ≠ L i + L j) (r : Registers K) (oA oB oC : K) :
-    execute L r (.xor oA oB oC) = none := by
+    (hL : ∀ i j k, L k ≠ L i + L j) (r : Registers K)
+    (oA oB oC : K) : execute L r (.xor oA oB oC) = none := by
   unfold execute executeWith
   rcases hA : L.read (r.fp * oA) with _ | vA
   · simp [hA]

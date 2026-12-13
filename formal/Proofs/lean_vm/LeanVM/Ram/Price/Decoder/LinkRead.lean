@@ -1,9 +1,12 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkKit
 public import LeanVM.Ram.Price.Decoder.LinkLanes
 public import LeanVM.Ram.Price.Decoder.Key
-public import LeanVM.Ram.Price.Extractor.LinkTransforms
+import LeanVM.Ram.Price.Extractor.LinkTransforms
+public import LeanVM.Ram.Price.Decoder.CellTabs
+public import LeanVM.Ram.Decoder.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the readers' reads
@@ -38,10 +41,10 @@ structure ReadOK {κ : ℕ} (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
   ent : ∀ k, d.get (Guest.DecodeR.callAddr k) ≤ 2 ^ 64
   lanes : LanesSmall d
 
-/-- **The reads at the core's numbers**, at every memory: a word `1074`, a logarithm `306` and
+/-- **The reads at the core's numbers**, at every memory: a word `1086`, a logarithm `306` and
 the fallback's `Dl`. -/
 abbrev Reads (d : Dict) (κ : ℕ) (dl₀ : K → Option ℕ) (pdl₀ : K → ℕ) (Dl : ℕ) : Prop :=
-  ∀ L : MemoryImage κ, ReadOK d L dl₀ pdl₀ 1074 (306 + Dl)
+  ∀ L : MemoryImage κ, ReadOK d L dl₀ pdl₀ 1086 (306 + Dl)
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
@@ -147,33 +150,33 @@ theorem gLogList_le (h : ReadOK d L dl₀ pdl₀ cW cL) (xs : List E) :
 
 /-- **The cursor's length**: a limb's inverse, the logarithm, its check. -/
 theorem cursorLenR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p q : E) :
-    cursorLenRC.price d dl₀ pdl₀ p q ≤ cL + 52000 := by
+    cursorLenRC.price d dl₀ pdl₀ p q ≤ cL + 54000 := by
   have h1 := h.dl (Guest.Fast.limbQuot p q)
   have h2 : Auto.LeanVM.Guest.Fast.limbQuot.c0.price p q ≤ 48000 := by
     rw [Auto.LeanVM.Guest.Fast.limbQuot.c0.price_eq]
     have := invItohTsujii_le (p.limb 0)
     have := invItohTsujii_le (p.limb 1)
-    split <;> link_norm <;> link_omega
-  have h3 : ∀ n, cursorLenRC.lam0.price p q (Guest.Fast.limbQuot p q) n ≤ 1400 := fun n ↦ by
+    have := invItohTsujii_le (p.limb 2)
+    split <;> (try split) <;> link_norm <;> link_omega
+  have h3 : ∀ n, cursorLenRC.lam0.price p q (Guest.Fast.limbQuot p q) n ≤ 2600 := fun n ↦ by
     rw [cursorLenRC.lam0.price_eq]
     have := op_lt_le_word_left (a := 2 ^ 32) (b := n) (by decide)
     have := op_shl_one_le_word (k := 32) (by omega)
-    split
-    · split <;> link_norm <;> link_omega
-    · link_norm; link_omega
+    split_ifs <;> link_norm <;> link_omega
   rw [cursorLenRC.price_eq]
   generalize hf : Option.filter _ (dlR d dl₀ (Guest.Fast.limbQuot p q)) = fo
   have h4 : Auto.Option.filter.c0.price (fun n ↦ decide (n ≤ 2 ^ 32 ∧
-      q = E.ofLimbs (p.limb 0 * Guest.Fast.limbQuot p q) (p.limb 1 * Guest.Fast.limbQuot p q)))
+      q = E.ofLimbs (p.limb 0 * Guest.Fast.limbQuot p q) (p.limb 1 * Guest.Fast.limbQuot p q)
+        (p.limb 2 * Guest.Fast.limbQuot p q)))
       (fun n ↦ cursorLenRC.lam0.price p q (Guest.Fast.limbQuot p q) n + capture 3)
-      (dlR d dl₀ (Guest.Fast.limbQuot p q)) ≤ 1800 := by
+      (dlR d dl₀ (Guest.Fast.limbQuot p q)) ≤ 3000 := by
     rw [Auto.Option.filter.c0.price_eq]
     cases dlR d dl₀ (Guest.Fast.limbQuot p q) with
     | none => simp only; link_norm; link_omega
     | some n =>
       have := h3 n
       simp only
-      split <;> link_norm <;> link_omega
+      split_ifs <;> link_norm <;> link_omega
   cases fo <;> simp only <;> link_norm <;> link_omega
 
 /-- **`main`'s word `k`**: its cell, the word. -/
@@ -227,47 +230,34 @@ theorem decIvR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
   link_norm
   link_omega
 
-/-- **A run of a site's cells read off a frame** (`fwSitesFrom`), `n` of them. -/
-theorem fwSitesFrom_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
-    (ha : Small a) : ∀ n k, k + n < 2 ^ 62 →
-      Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price d L fo a k n ≤ n * (cW + 1600) + 100
-  | 0, k, _ => by
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    omega
-  | n + 1, k, hk => by
-    have := fwSitesFrom_le h fo ha n (k + 1) (by omega)
-    have := siteAt_le ha (k := k) (by omega)
-    have := fwR_le h fo (siteAt_lt14 ha k)
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.succ_mul]
-    omega
+/-! ## Primitives on numbers below `2^192` -/
+
+theorem limbs_le_three' {x : ℕ} (h : x < 2 ^ 192) : limbs x ≤ 3 :=
+  (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
 
 /-! ## Logarithms off the lane table, cells -/
 
 /-- **A logarithm off the lane table** (`logGTR`), below `b < 2^64`: one lookup. -/
 theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b < 2 ^ 64) :
-    Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x b ≤ 420 := by
+    Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x b ≤ 500 := by
   have h1 := tagKey_c0_le (t := tagLanes) (by decide) (x.limb 0)
   have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (x.limb 0))).1
   have hv := h.lanes (x.limb 0)
   rw [Auto.LeanVM.Guest.DecodeR.logGTR.c0.price_eq]
   generalize d.get (tagKey tagLanes (Guest.Located.laneCode (x.limb 0))) = v at *
   generalize LeanVM.Ram.tagKey.c0.price tagLanes (Guest.Located.laneCode (x.limb 0)) = u at *
-  split
-  · cases v with
+  by_cases hx : IsInK x
+  · have e1 : x.limb 1 = 0 := hx.1
+    simp only [hx, e1, ↓reduceIte]
+    cases v with
     | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
     | succ k => simp only []; bound_ops; dl_omega
-  · dl_omega
+  · simp only [hx, ↓reduceIte]
+    split_ifs <;> dl_omega
 
 /-- `logGTR` of each word of a list. -/
 theorem logGTList_le (h : ReadOK d L dl₀ pdl₀ cW cL) {b : ℕ} (hb : b < 2 ^ 64) :
-    ∀ l : List E, Auto.LeanVM.Guest.DecodeR.logGTList.c0.price d b l ≤ l.length * 700 + 60
+    ∀ l : List E, Auto.LeanVM.Guest.DecodeR.logGTList.c0.price d b l ≤ l.length * 800 + 60
   | [] => by
     rw [Auto.LeanVM.Guest.DecodeR.logGTList.c0.price_eq]
     link_norm
@@ -293,13 +283,15 @@ theorem deferOfCells_le (cs : List E) :
 /-! ## A frame's lookup -/
 
 theorem isFunctionIndex_le (j : ℕ) : Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price j ≤ 200 := by
-  have := op_lt_le_word (a := j) (b := 1) (by decide)
-  have := op_lt_le_word_left (a := 983) (b := j) (by decide)
+  have h1 := op_lt_le_word (a := j) (b := 1) (by decide)
+  have h2 : ∀ a : ℕ, a < 2 ^ 64 → op .lessThan a j ≤ word := fun a ha ↦
+    op_lt_le_word_left (a := a) (b := j) ha
   rw [Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price_eq]
+  bound_by [h2]
   split <;> link_norm <;> link_omega
 
 /-- The compiled codes' digits are the model's. -/
-theorem codeDigits_eq : ∀ ps : List (ℕ × ℕ),
+theorem codeDigits_eq : ∀ ps : List (ℕ × ℕ × ℕ),
     Auto.LeanVM.Guest.DecodeR.codeDigits.c0.price ps = codeDigits.priceModel ps
   | [] => by
     rw [Auto.LeanVM.Guest.DecodeR.codeDigits.c0.price_eq, codeDigits.priceModel]
@@ -322,10 +314,10 @@ theorem packF_eq : ∀ (acc : ℕ) (xs : List ℕ),
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     omega
 
-/-- **A call's key's digits**: `1100` a word. -/
+/-- **A call's key's digits**: `1800` a word. -/
 theorem keyDigits_le (k : Guest.Located.CallKey) :
     Auto.LeanVM.Guest.DecodeR.keyDigits.c0.price k ≤
-      1400 * (k.2.1.length + k.2.2.length) + 800 := by
+      1800 * (k.2.1.length + k.2.2.length) + 800 := by
   have h1 := codeDigits_eq k.2.1
   have h2 := codeDigits_eq k.2.2
   have h3 := append_le (keySep :: codeDigits k.2.2) (codeDigits k.2.1)
@@ -335,12 +327,12 @@ theorem keyDigits_le (k : Guest.Located.CallKey) :
   link_norm
   link_omega
 
-/-- **A call's key**: both lists' codes. -/
+/-- **A call's key**: both lists' codes, three lanes a word. -/
 theorem callKey_le (j : ℕ) (args rets : List E) :
     Auto.LeanVM.Guest.Located.callKey.c0.price j args rets ≤
-      600 * (args.length + rets.length) + 1000 := by
+      700 * (args.length + rets.length) + 1000 := by
   have hc : ∀ x, Auto.LeanVM.Guest.Located.callKey.c0.lam0.price x + capture 0 ≤
-      160 + capture cap := fun x ↦ by
+      250 + capture cap := fun x ↦ by
     rw [Auto.LeanVM.Guest.Located.callKey.c0.lam0.price_eq,
       Auto.LeanVM.Guest.Located.wordCode.c0.price_eq]
     link_norm
@@ -351,12 +343,12 @@ theorem callKey_le (j : ℕ) (args rets : List E) :
   link_norm
   link_omega
 
-/-- **The frame of a call of `w ≤ 94` words**: the callee's index, the key, its digits packed,
+/-- **The frame of a call of `w ≤ 84` words**: the callee's index, the key, its digits packed,
 the map's read. -/
 theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E}
-    (hw : args.length + rets.length ≤ 94) :
-    frRC.price d j args rets ≤ 8 * ((args.length + rets.length) * (args.length + rets.length)) +
-      3000 * (args.length + rets.length) + 4000 := by
+    (hw : args.length + rets.length ≤ 84) :
+    frRC.price d j args rets ≤ 20 * ((args.length + rets.length) * (args.length + rets.length)) +
+      4000 * (args.length + rets.length) + 5000 := by
   have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
   have hl : (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets).2.1.length +
       (Guest.Located.callKey (Guest.Fast.canonIndex j) args rets).2.2.length =
@@ -391,7 +383,7 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
   have e3 := op_le_wide (o := .truncatedSubtract) hv (b := 1) (by decide) (by decide)
     (by decide) (by decide)
   generalize args.length + rets.length = w at *
-  have e : (2 * w + 2) * (2 * w + 2) = 4 * (w * w) + 8 * w + 4 := by ring
+  have e : (3 * w + 2) * (3 * w + 2) = 9 * (w * w) + 12 * w + 4 := by ring
   simp only [Price.dictGet, Price.dictCell] at *
   cases v with
   | zero => simp only [Nat.rec_zero]; link_norm; link_omega
@@ -402,10 +394,10 @@ theorem frR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) {args rets : List E
     link_norm
     link_omega
 
-/-- **A frame's lookup on a key of `w ≤ 94` words**: `8w² + 3000w + 4000`. -/
+/-- **A frame's lookup on a key of `w ≤ 84` words**: `20w² + 4000w + 5000`. -/
 theorem fr_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (args rets : List E) {w : ℕ}
-    (hw : args.length + rets.length = w) (h94 : w ≤ 94) :
-    frRC.price d j args rets ≤ 8 * (w * w) + 3000 * w + 4000 := by
+    (hw : args.length + rets.length = w) (h84 : w ≤ 84) :
+    frRC.price d j args rets ≤ 20 * (w * w) + 4000 * w + 5000 := by
   have := frR_le h j (args := args) (rets := rets) (by omega)
   rwa [hw] at this
 

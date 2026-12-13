@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecoderTables.GuestTables
 public import LeanVM.Guest.DecoderTables.GuestLanes
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's frame cells, packed four to a number
@@ -14,8 +15,6 @@ position (`packLanes`), and row `0` each function's slot `4·(g + 1) + k` (`gues
 `i` of function `j` (`locAt`) is read with two lookups of `j` and one of `i`, and arithmetic on the
 slot alone: the price of a read does not depend on `i`, which may be any number. Packing within a
 function's row instead would divide `i`, whose limbs a reader does not bound.
-
-`LanesCheck.lean` proves `locAt j i` the cell of `guestLocs`, function by function.
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -60,21 +59,6 @@ noncomputable def locAt (j i : ℕ) : ℕ :=
 
 /-! ## The lanes -/
 
-theorem lanesWord_cell (l : List ℕ) (h : ∀ x ∈ l, x < 65536) (k : ℕ) :
-    (lanesWord l >>> (16 * k)) % 65536 = l.getD k 0 := by
-  induction l generalizing k with
-  | nil => simp [lanesWord]
-  | cons a l ih =>
-    have ha := h a (by simp)
-    cases k with
-    | zero => simp only [lanesWord, Nat.mul_zero, Nat.shiftRight_zero, List.getD_cons_zero]; omega
-    | succ k =>
-      rw [List.getD_cons_succ, ← ih (fun x hx ↦ h x (by simp [hx])) k, Nat.mul_succ, Nat.add_comm,
-        Nat.shiftRight_add, Nat.shiftRight_eq_div_pow (lanesWord (a :: l)) 16]
-      congr 2
-      simp only [lanesWord]
-      omega
-
 theorem lanesWord_lt (l : List ℕ) (h : ∀ x ∈ l, x < 65536) : lanesWord l < 65536 ^ l.length := by
   induction l with
   | nil => simp [lanesWord]
@@ -105,47 +89,12 @@ theorem packLanesN_getD (n : ℕ) (rows : List (List ℕ)) (i : ℕ) :
         cases r <;> simp
       · rfl
 
-theorem length_le_maxLength {rows : List (List ℕ)} {r : List ℕ} (h : r ∈ rows) :
-    r.length ≤ maxLength rows := by
-  induction rows with
-  | nil => simp at h
-  | cons x rows ih =>
-    simp only [maxLength, List.map_cons, List.foldr_cons] at ih ⊢
-    rcases List.mem_cons.1 h with rfl | h
-    · exact Nat.le_max_left _ _
-    · exact (ih h).trans (Nat.le_max_right _ _)
-
-theorem getD_mem_or_nil (rows : List (List ℕ)) (k : ℕ) :
-    rows.getD k [] ∈ rows ∨ rows.getD k [] = [] := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : rows[k]? with
-  | none => exact Or.inr rfl
-  | some r => exact Or.inl (List.mem_of_getElem? h)
-
 theorem getD_lt_of_all {r : List ℕ} {B : ℕ} (hB : 0 < B) (h : ∀ x ∈ r, x < B) (i : ℕ) :
     r.getD i 0 < B := by
   rw [List.getD_eq_getElem?_getD]
   cases hi : r[i]? with
   | none => exact hB
   | some x => exact h x (List.mem_of_getElem? hi)
-
-/-- **A lane of the packed rows**: lane `k` of entry `i` is row `k`'s entry `i`, the rows' entries
-below `2^16`. -/
-theorem packLanes_cell (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, x < 65536) (i k : ℕ) :
-    ((packLanes rows).getD i 0 >>> (16 * k)) % 65536 = (rows.getD k []).getD i 0 := by
-  rw [packLanes, packLanesN_getD]
-  split
-  · rw [lanesWord_cell _ (fun x hx ↦ ?_)]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD (l := rows)]
-      cases rows[k]? <;> simp
-    · obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hx
-      exact getD_lt_of_all (by norm_num) (h r hr) i
-  · rename_i hi
-    rw [Nat.zero_shiftRight, Nat.zero_mod]
-    rcases getD_mem_or_nil rows k with hr | hr
-    · have := length_le_maxLength hr
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
-    · rw [hr]; rfl
 
 /-- Every packed number of at most four rows below `2^16` is one limb. -/
 theorem packLanes_lt (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, x < 65536)

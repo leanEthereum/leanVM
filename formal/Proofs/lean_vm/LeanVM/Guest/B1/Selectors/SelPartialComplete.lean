@@ -10,7 +10,13 @@ module
 
 public import LeanVM.Guest.B1.Selectors.SelPartial
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
+import LeanVM.Guest.Data.ValNames.sel_partial_nibble__L
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 
 /-!
 # `sel_partial_nibble` is complete
@@ -26,7 +32,7 @@ the tables in memory (`eqLevels_getD`, `gTable_getD`).
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open Finset
 
 @[expose] public section
@@ -183,8 +189,8 @@ theorem holds_spPre_iff {w : ℕ} :
     (∀ k < 4 * w - 2 ^ w, σ (.n (spC w + 2 ^ w + w - 1 + k)) = word 0 0 ∧
       LoadHolds rd (σ (.n (valf% «sel_partial_nibble» "g_out"))) (2 ^ w + k) (σ (.n (spC w + 2 ^ w + w - 1 + k))))) ∧
     σ (.n (spR w)) = word 0 0 := by
-  have nL := tb_noRetList_flatten_range (w - 1) _ (fun t => spLevel_noRet (t + 1))
-  have nG := tb_noRetList_flatten_range (w - 1) _ (fun t => spGStep_noRet w (t + 1))
+  have nL := Core.noRetList_flatten_range (w - 1) _ (fun t => spLevel_noRet (t + 1))
+  have nG := Core.noRetList_flatten_range (w - 1) _ (fun t => spGStep_noRet w (t + 1))
   have nA := tb_noRetList_mapAtoms (2 ^ (w + 1) - 2) (fun e ↦ .load (.n (spEq e)) (.n (valf% «sel_partial_nibble» "eq_out")) e)
   have nB := tb_noRetList_mapAtoms (2 ^ w) (fun u ↦ .load (.n (spG w u)) (.n (valf% «sel_partial_nibble» "g_out")) u)
   have n0 : Stmt.noRetList [Stmt.atom (.load (.n 5) (.n (valf% «sel_partial_nibble» "z1")) 0), Stmt.atom (.load (.n 6) (.n (valf% «sel_partial_nibble» "z")) 0)] =
@@ -194,17 +200,17 @@ theorem holds_spPre_iff {w : ℕ} :
   have nP := spPad_noRet (spP w) (.n (valf% «sel_partial_nibble» "eq_out")) (2 ^ (w + 1) - 2) (8 * w - (2 ^ (w + 1) - 2))
   have nQ := spPad_noRet (spC w + 2 ^ w + w - 1) (.n (valf% «sel_partial_nibble» "g_out")) (2 ^ w) (4 * w - 2 ^ w)
   rw [spPre]
-  rw [tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nB, nP, nQ, n0, n1,
+  rw [tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nB, nP, nQ, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nB, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nB, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nG, nA, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nG, nA, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, nP, n0, n1,
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, nP, n0, n1,
       Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, nP, n0, Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nA, n0, Bool.and_self]),
-    tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, nP, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nA, n0, Bool.and_self]),
+    tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, n0, Bool.and_self]),
     tb_holdsList_append_noRet n0, tb_holdsList_mapAtoms, tb_holdsList_mapAtoms,
     tb_holdsList_flatten_range _ _ (fun t => spLevel_noRet (t + 1)),
     tb_holdsList_flatten_range _ _ (fun t => spGStep_noRet w (t + 1)), holds_spPad_iff,

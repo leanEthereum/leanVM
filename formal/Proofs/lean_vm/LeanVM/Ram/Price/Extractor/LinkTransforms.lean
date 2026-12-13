@@ -1,8 +1,9 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledTransforms
-public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Price.Extractor.Transforms
+import LeanVM.Prover.Ntt
 
 /-!
 # Compiled prices within the models: the transforms
@@ -27,20 +28,20 @@ public section
 /-! ## `K`'s inverse -/
 
 theorem powTwoPow_le (a : K) {k : ℕ} (hk : k < 2 ^ 64) :
-    BF64.powTwoPow.c0.price a k ≤ 400 * k + 100 := by
+    LeanVM.Parameters.K.powTwoPow.c0.price a k ≤ 400 * k + 100 := by
   induction k generalizing a with
-  | zero => rw [BF64.powTwoPow.c0.price_eq]; bound_ops; link_norm; simp; link_omega
+  | zero => rw [LeanVM.Parameters.K.powTwoPow.c0.price_eq]; bound_ops; link_norm; simp; link_omega
   | succ k ih =>
     have := ih (a * a) (by link_omega)
-    rw [BF64.powTwoPow.c0.price_eq]
+    rw [LeanVM.Parameters.K.powTwoPow.c0.price_eq]
     simp only [show k < k + 1 by link_omega, ↓reduceIte]
     bound_ops
     link_norm
     link_omega
 
 /-- **Itoh-Tsujii's inverse** within the model's `72` rounds. -/
-theorem invItohTsujii_le (a : K) : BF64.invItohTsujii.c0.price a ≤ kInv := by
-  rw [BF64.invItohTsujii.c0.price_eq]
+theorem invItohTsujii_le (a : K) : LeanVM.Parameters.K.inv.c0.price a ≤ kInv := by
+  rw [LeanVM.Parameters.K.inv.c0.price_eq]
   bound_by [powTwoPow_le]
   split <;> link_norm <;> link_omega
 

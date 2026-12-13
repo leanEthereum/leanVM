@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.VerifySub.C.Hon
 
   `verify_sub`'s honest valuation on a memory: its evaluation list evaluated from the arguments,
-  loads read from the memory, allocations' and callees' words from an oracle.
+  loads read from the memory, allocations', `frameAddr`s' and callees' words from an oracle.
 -/
 
 module
@@ -10,17 +10,17 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Flat
 public import LeanVM.Guest.B1.Fwd.FlatIte
 public import LeanVM.Guest.B1.Fwd.NotStored
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Terminal.KidsDep
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'`: `2020` values). `verify_sub` has no `ite` and no `assertNe`, so each
+arguments `args` (`vs_chk'`: `2133` values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
-parameters are the arguments (`vsC_param`), an allocation's or a callee's value is the oracle's
+parameters are the arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
 -/
 
@@ -48,9 +48,10 @@ theorem vs_notIte : vsCPre.all notIteB = true := by decide +kernel
 /-- The stores of the evaluation list. -/
 def vsSL : List Atom := storesOf 6 vsEvL
 
-/-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `fp_w`, the ring
-map's challenges, `c_table`, the deferred claim's cells. -/
-def vsStorePtrs : List ℕ := [26, 71, 83, 386, 918, 919, 5]
+/-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `fp_w`, `idx_tab`, the
+ring map's challenges, `c_table`, the deferred claim's cells. -/
+def vsStorePtrs : List ℕ :=
+  [val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "fp_w", val% «verify_sub» "idx_tab", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table", val% «verify_sub» "defer_out"]
 
 theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 
@@ -58,7 +59,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 2020 := by decide +kernel
+theorem vs_chk' : chk 6 vsEvL = some 2133 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -97,20 +98,20 @@ theorem vs_goodL (hl : args.length = 6) {n : ℕ} {blk : List Stmt}
     ∀ s ∈ blk, GoodS rd vsSL w (vsσ rd w args) s :=
   fun _ hs ↦ vs_goodS hl (vs_mem_slice heq hs)
 
-/-- The values the oracle defines: an allocation's, a call's returns. -/
+/-- The values the oracle defines: an allocation's, a `frameAddr`'s, a call's returns. -/
 def vsDefW : Stmt → List V
   | .atom (.hint (.alloc d _)) => [d]
+  | .atom (.frameAddr p _) => [p]
   | .atom (.hint (.allocDyn d _)) => [d]
   | .call _ _ r => r
   | .dispatch _ _ _ r => r
   | _ => []
 
-/-- The values the oracle defines, in order: the allocations and the callees' returns. -/
+/-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
 def vsWVars : List ℕ :=
-  [6, 25, 26, 64, 71, 72, 83, 253, 254, 274, 275, 276, 355, 356, 357, 358, 359, 360, 361, 364,
-    365, 366, 367, 368, 369, 370, 371, 380, 386, 597, 598, 599, 600, 601, 602, 603, 604, 605, 608,
-    609, 610, 611, 612, 613, 614, 615, 616, 617, 619, 620, 625, 626, 627, 628, 629, 630, 631, 918,
-    919, 1432, 1992, 1993, 1994, 1995, 1996]
+  [6, 25, 26, 112, 119, 120, 131, 313, 314, 334, 335, 336, 359, 360, 361, 398, 655, 658, 659, 660, 661, 662, 697,
+    698, 699, 700, 701, 702, 703, 705, 706, 707, 711, 714, 715, 716, 717, 718, 719, 981, 982, 1495, 2102, 2105, 2106,
+    2107, 2108, 2109]
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 
@@ -128,12 +129,15 @@ theorem vs_goodS_defW {s : Stmt} {σ : Val} (hg : GoodS rd vsSL w σ s) {v : V} 
         simp only [vsDefW, List.mem_singleton] at hv
         subst hv; exact hg
       | _ => simp [vsDefW] at hv
+    | frameAddr p run =>
+      simp only [vsDefW, List.mem_singleton] at hv
+      subst hv; exact hg
     | _ => simp [vsDefW] at hv
   | call f a r => exact hg v hv
   | dispatch x fs a r => exact hg v hv
   | _ => simp [vsDefW] at hv
 
-/-- **An allocation's or a callee's value is the oracle's.** -/
+/-- **An allocation's, a `frameAddr`'s or a callee's value is the oracle's.** -/
 theorem vs_w (hl : args.length = 6) {a : ℕ} (ha : a ∈ vsWVars) : vsσ rd w args (.n a) = w a := by
   have hm : V.n a ∈ vsCPre.flatMap vsDefW := by rw [vs_defW]; exact List.mem_map_of_mem ha
   obtain ⟨s, hs, hv⟩ := List.mem_flatMap.mp hm

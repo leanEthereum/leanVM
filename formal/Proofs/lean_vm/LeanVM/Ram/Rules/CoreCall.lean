@@ -1,7 +1,12 @@
 module
 
-public import LeanVM.Ram.Rules.Kit
+import LeanVM.Ram.Rules.Kit
 import LeanVM.Ram.Code.Call
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Repr
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Core rules: calls, closures applied, bodies
@@ -462,7 +467,7 @@ private theorem applyHeader_spec {og : Operand} {os : List Operand} {p : ℕ} {d
       s'.m rS = G + 2 ∧ s'.m rE = G + 2 + n ∧ s'.m rD = s.m rHP + 2 ∧
       ∀ x, x < rT ∨ regEnd ≤ x → s'.m x = s.m x := by
   have hrh := regEnd_lt_heapCap
-  have hPB := poolBase_eq (P := P)
+  have hPB := layoutOf_poolBase (P := P)
   -- the closure's pointer into `rG`
   obtain ⟨sa, ha, hpca, hma, hGa, hcosta, hina, houta⟩ := fetchI_spec (a := A) (R := rG) (s := s)
     (by rw [hpc]; exact hc.fetch) (fun off ho ↦ reg_ne (by decide) (hog off ho).1) (by decide)
@@ -541,7 +546,7 @@ private theorem applyCall_spec {og : Operand} {os : List Operand} {p : ℕ} {des
   have hrh := regEnd_lt_heapCap
   have hFT : rFP < rT := by decide
   have hFPr : rFP < regEnd := by decide
-  have hPB := poolBase_eq (P := P)
+  have hPB := layoutOf_poolBase (P := P)
   have hBr : regEnd ≤ B := by omega
   have hPS := maxFrame_add_three_le_poolSize P
   have hreg : ∀ x, x < regEnd → x < B + 2 := fun x hx ↦ by omega

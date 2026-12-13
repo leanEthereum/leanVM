@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.AsmNodes
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.Group.Defs
 
 /-!
 # Price models: the committed words

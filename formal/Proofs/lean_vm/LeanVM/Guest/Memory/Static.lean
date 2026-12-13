@@ -8,9 +8,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Memory.SelArm
+public import LeanVM.Guest.Memory.Tree
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # Static weight bounds
@@ -122,7 +123,7 @@ def guardOf (b : Aff) : Option (ℕ × ℕ) :=
 
 /-- A constant word is `g^e`: the word `2^e` below the first reduction, by one product above. -/
 def constOk (w : E) (e : ℕ) : Bool :=
-  decide (e < 2 ^ 20) && decide (w.limb 1 = 0) &&
+  decide (e < 2 ^ 20) && decide (w.limb 1 = 0) && decide (w.limb 2 = 0) &&
     (if e < 64 then decide (w.limb 0 = K.ofBits (2 ^ e)) else decide (w.limb 0 = K.ofBits (Pow.gpowM e)))
 
 /-- `lookupV`, compiled. -/
@@ -656,7 +657,7 @@ noncomputable def defsOf (l : List Stmt) : List Atom :=
     (fun s _ r ↦ Stmt.casesOn (motive_1 := fun _ ↦ List Atom) s
       (fun a ↦ Atom.casesOn (motive := fun _ ↦ List Atom) a (fun _ _ ↦ a :: r) (fun _ _ _ ↦ a :: r)
         (fun _ _ _ ↦ a :: r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ _ ↦ r)
-        (fun _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
+        (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
       (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ ↦ r)) l
 
 /-- The first of the atoms `as` defining `d`, by the recursor. -/

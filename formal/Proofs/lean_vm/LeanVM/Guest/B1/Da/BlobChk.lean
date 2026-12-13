@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Da.BlobDefs
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.Data.NameStrings
 
@@ -27,10 +27,6 @@ theorem find_da_verify_blob :
 
 theorem c_idx : coreProgram.find? fn_idx% «da_verify_blob_loop0» = some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
   find_of_idx
-
-theorem find_c : coreProgram.find? fn_idx% «da_verify_blob_loop0» =
-    some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
-  c_idx
 
 end
 end LeanVM.Guest.B1.Da

@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.DischargeX
+import LeanVM.Guest.Memory.DischargeX
+public import LeanVM.Guest.Memory.HintsIn
+public import LeanVM.Guest.Memory.Discharge
+public import LeanVM.Guest.Memory.HonestX
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The hint-only cells

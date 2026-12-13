@@ -1,7 +1,10 @@
 module
 
-public import LeanVM.Ram.Steps
+import LeanVM.Ram.Steps
 public import LeanVM.Ram.Price
+public import LeanVM.Ram.Defs
+import Mathlib.Order.Defs.LinearOrder
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The compiler to the RAM
@@ -1625,6 +1628,19 @@ theorem slotsAlts_take_le {ars : List ℕ} {alts : List Term} {k : ℕ} {b : Ter
       omega
 
 end Decompose
+
+/-- A leaf's slot operand is one of the environment's. -/
+theorem leafOp_mem {L : Layout} {ops : List Operand} {t : Term} {off : ℕ}
+    (h : leafOp L ops t = .slot off) : Operand.slot off ∈ ops := by
+  cases t with
+  | position i =>
+    simp only [leafOp, List.getD_eq_getElem?_getD] at h
+    cases hi : ops[i]? with
+    | none => rw [hi] at h; cases h
+    | some o => rw [hi] at h; cases h; exact List.mem_of_getElem? hi
+  | literal v => cases v <;> simp_all [leafOp]
+  | constructor k ts => cases ts <;> simp_all [leafOp]
+  | _ => simp [leafOp] at h
 
 end
 
