@@ -320,7 +320,7 @@ theorem oqQ_step (hr : r.Ok) :
             · exact h
             · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
           obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hq
-          obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
+          obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
             hb1 hf6 hpd hpd24 hcd8 hn1
             (by omega) hU l0All hff hpf hbf (Res.KidRel.rel hfirst) hnl hrecs hT
           rw [p2, p0, h19', h22', e_add_eq_zero_iff.mp hass', word_one, one_pow, mul_one, ← pow_one gen] at hv
@@ -354,7 +354,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
+        obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
           hs hb0 hpd hpd24 hcd8 hn1
           (by omega) (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
@@ -387,7 +387,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨-, _, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
+        obtain ⟨-, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
           hb1 hf6 hpd hpd24
           hcd8 hn1 (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX))
           (k := 0) (by rw [pow_zero, mul_one])

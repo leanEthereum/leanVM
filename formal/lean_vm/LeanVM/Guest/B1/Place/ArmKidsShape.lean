@@ -34,7 +34,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 /-- A call's returns' count. -/
 def OsKidK.nr : OsKidK → ℕ
   | .asg _ => 0
-  | .om _ | .otr _ => 4
+  | .rnd _ _ | .om _ | .otr _ => 4
   | .lq _ => 3
   | .res _ => 2
   | _ => 1
@@ -47,63 +47,82 @@ theorem callOk_mk {c : OsCfg} {σ : Val} {f : FnId} {a r : List V} {K : OsKidK} 
     (ha : a.length = K.sig.2) (hr : r.length = K.nr) : CallOk c (Main.mkCall σ (none, f, a, r)) K :=
   ⟨rfl, hf, ha, hr⟩
 
-theorem osRounds_atoms (c : OsCfg) : ∀ i n s, Atoms (osRounds c i n s).1
-  | _, 0, _ => rfl
-  | i, n + 1, _ => atoms_append (osRound_atoms _ _ _) (osRounds_atoms c (i + 1) n _)
-
 theorem osRates_callS (c : OsCfg) (l : ℕ) (s : OsSt) : (osRates c l s).1.filterMap Main.Stmt.callS = [] := by
   unfold osRates
   dsimp only
   rw [List.filterMap_append, callS_atoms (osPad_atoms _ _)]
   rfl
 
-/-- The frames before a level's positions: its message's. -/
+/-- The frames before a level's positions: its rounds', then its message's. -/
 theorem lvPre_callS (c : OsCfg) (l : ℕ) (lv : OsLv) (s : OsSt) :
     (lvPre c l lv s).filterMap Main.Stmt.callS =
-      (if l = c.yrLevel then (osFinalMsg c lv (osRounds c lv.foldsOff lv.folds (osRates c l s).2).2).1
+      (osRounds c lv.foldsOff lv.folds (osRates c l s).2).1.filterMap Main.Stmt.callS ++
+      (if l = c.yrLevel then (osFinalMsg c (osRounds c lv.foldsOff lv.folds (osRates c l s).2).2).1
         else (osCommit c l lv (osRounds c lv.foldsOff lv.folds (osRates c l s).2).2).1).filterMap
         Main.Stmt.callS := by
   have hq : ∀ t, (osQGrind t).1.filterMap Main.Stmt.callS = [] := fun t ↦ callS_atoms (gcInlineT_atoms _ _ _ _)
   unfold lvPre
   dsimp only
-  rw [List.filterMap_append, List.filterMap_append, List.filterMap_append, osRates_callS,
-    callS_atoms (osRounds_atoms _ _ _ _), hq, List.nil_append, List.nil_append, List.append_nil]
+  rw [List.filterMap_append, List.filterMap_append, List.filterMap_append, osRates_callS, hq, List.nil_append,
+    List.append_nil]
   split_ifs <;> rfl
 
-theorem commit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a1 r1 a2 r2 : List V,
-    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS =
-      [(none, omName (2 + lv.folds, 1), a1, r1), (none, spfName lv.logCols, a2, r2)] ∧
-    a1.length = 3 ∧ r1.length = 4 ∧ a2.length = 3 ∧ r2.length = 1 := by
+theorem commit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
+    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS = [(none, spfName lv.logCols, a, r)] ∧
+    a.length = 3 ∧ r.length = 1 := by
   unfold osCommit
   dsimp only
-  simp only [List.filterMap_append, callS_atoms (osHeap_atoms _ _), callS_atoms (osCurS_atoms _),
-    callS_atoms (gcInlineT_atoms _ _ _ _), callS_atoms (osMatS_atoms _ _ _ _), callS_atoms (osPtr_atoms _),
-    callS_atoms (osPad_atoms _ _), List.nil_append]
-  exact ⟨_, _, _, _, rfl, rfl, by simp [osRun], rfl, rfl⟩
+  simp only [List.filterMap_append, callS_atoms (osStIn_atoms _ _ _), callS_atoms (osPad_atoms _ _),
+    callS_atoms (osMatS_atoms _ _ _ _), List.nil_append]
+  exact ⟨_, _, rfl, rfl, rfl⟩
 
-theorem finalMsg_callS (c : OsCfg) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
-    (osFinalMsg c lv s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen + lv.folds, 1), a, r)] ∧
+theorem finalMsg_callS (c : OsCfg) (s : OsSt) : ∃ a r : List V,
+    (osFinalMsg c s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen, 1), a, r)] ∧
     a.length = 3 ∧ r.length = 4 := by
   unfold osFinalMsg
   dsimp only
   simp only [List.filterMap_append, callS_atoms (osCurS_atoms _), callS_atoms (osPtr_atoms _), List.nil_append]
   exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
 
-/-- A level's frames before its positions: `opening_message`, at a non-final level `squeeze_point_from`. -/
+theorem forall₂_of_all {α β : Type} {R : α → β → Prop} : ∀ {l : List α} {k : List β}, l.length = k.length →
+    (∀ x ∈ l, ∀ y ∈ k, R x y) → List.Forall₂ R l k
+  | [], [], _, _ => .nil
+  | x :: l, y :: k, hl, h => .cons (h x List.mem_cons_self y List.mem_cons_self)
+      (forall₂_of_all (by simpa using hl) fun x' hx y' hy ↦ h x' (List.mem_cons_of_mem _ hx) y' (List.mem_cons_of_mem _ hy))
+  | [], _ :: _, hl, _ | _ :: _, [], hl, _ => by simp at hl
+
+/-- A level's rounds' frames: one `plain_round` a round. -/
+theorem rounds_calls (σ : Val) (c : OsCfg) (l : ℕ) (s : OsSt) :
+    List.Forall₂ (CallOk c) (((osRounds c (osLvA c l).foldsOff (osLvA c l).folds s).1.filterMap
+      Main.Stmt.callS).map (Main.mkCall σ)) ((List.range (osLvA c l).folds).map (.rnd l)) := by
+  rw [osRounds_eq]
+  obtain ⟨hl, hx⟩ := osTailRounds_callS (osFch c) (osLvA c l).folds (osLvA c l).foldsOff s
+  refine forall₂_of_all (by rw [List.length_map, hl, List.length_map, List.length_range]) fun x hx' y hy ↦ ?_
+  obtain ⟨x, hxm, rfl⟩ := List.mem_map.mp hx'
+  obtain ⟨j, -, rfl⟩ := List.mem_map.mp hy
+  obtain ⟨h1, h2, h3, h4⟩ := hx x hxm
+  obtain ⟨cv, f, a, r⟩ := x
+  simp only at h1 h2 h3 h4
+  subst h1 h2
+  exact callOk_mk rfl h3 h4
+
+/-- A level's frames before its positions: its rounds' `plain_round`, then `opening_message` at the final level,
+`squeeze_point_from` at a non-final one. -/
 theorem lvK_A (σ : Val) (c : OsCfg) (l : ℕ) (s : OsSt) :
     List.Forall₂ (CallOk c) (lvK σ c l (osLvA c l) s).A
-      (if l = c.yrLevel then [.om l] else [.om l, .spf l]) := by
+      ((List.range (osLvA c l).folds).map (.rnd l) ++ if l = c.yrLevel then [.om l] else [.spf l]) := by
   simp only [lvK]
-  rw [lvPre_callS]
+  rw [lvPre_callS, List.map_append]
+  refine List.rel_append (rounds_calls σ c l _) ?_
   split_ifs with h
-  · obtain ⟨a, r, e, ha, hr⟩ := finalMsg_callS c (osLvA c l)
+  · obtain ⟨a, r, e, ha, hr⟩ := finalMsg_callS c
       (osRounds c (osLvA c l).foldsOff (osLvA c l).folds (osRates c l s).2).2
     rw [e, List.map_cons, List.map_nil]
-    exact .cons (callOk_mk (by simp [OsKidK.f, osOmN, h]) ha hr) .nil
-  · obtain ⟨a1, r1, a2, r2, e, h1, h2, h3, h4⟩ := commit_callS c l (osLvA c l)
+    exact .cons (callOk_mk rfl ha hr) .nil
+  · obtain ⟨a, r, e, ha, hr⟩ := commit_callS c l (osLvA c l)
       (osRounds c (osLvA c l).foldsOff (osLvA c l).folds (osRates c l s).2).2
-    rw [e, List.map_cons, List.map_cons, List.map_nil]
-    exact .cons (callOk_mk (by simp [OsKidK.f, osOmN, h]) h1 h2) (.cons (callOk_mk rfl h3 h4) .nil)
+    rw [e, List.map_cons, List.map_nil]
+    exact .cons (callOk_mk rfl ha hr) .nil
 
 theorem lvK_B_length (σ : Val) (c : OsCfg) (l : ℕ) (lv : OsLv) (s : OsSt) :
     (lvK σ c l lv s).B.length = if l = c.yrLevel then 1 else 2 := by
@@ -141,21 +160,20 @@ theorem lvK_B {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK 
 theorem lvK_calls {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (l : ℕ)
     (s : OsSt) :
     List.Forall₂ (CallOk (osCfgR m ri)) (lvK σ (osCfgR m ri) l (osLvA (osCfgR m ri) l) s).calls
-      (if l = (osCfgR m ri).yrLevel then [.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l]) := by
+      (osLvKs (osCfgR m ri) l) := by
   have hA := lvK_A σ (osCfgR m ri) l s
   have hS := lvK_sq (m := m) hri hR l s
   have hB := lvK_B (m := m) hri hR l s
-  simp only [OsLvK.calls]
+  simp only [OsLvK.calls, osLvKs]
   split_ifs at hA hB ⊢
-  · exact List.rel_append hA (.cons hS hB)
-  · exact List.rel_append hA (.cons hS hB)
+  · simpa only [List.append_assoc, List.singleton_append] using List.rel_append hA (.cons hS hB)
+  · simpa only [List.append_assoc, List.singleton_append] using List.rel_append hA (.cons hS hB)
 
 /-- **The levels' frames are their kinds'.** -/
 theorem levels_calls {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK (addressOfIndex ri)) :
     ∀ (lvs : List OsLv) (lvl : ℕ) (s : OsSt), (∀ i (h : i < lvs.length), lvs[i] = osLvA (osCfgR m ri) (lvl + i)) →
       List.Forall₂ (CallOk (osCfgR m ri)) ((osLvKOf σ (osCfgR m ri) lvl lvs s).flatMap OsLvK.calls)
-        ((List.range' lvl lvs.length).flatMap fun l ↦ if l = (osCfgR m ri).yrLevel then
-          [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l])
+        ((List.range' lvl lvs.length).flatMap (osLvKs (osCfgR m ri)))
   | [], _, _, _ => .nil
   | lv :: rest, lvl, s, h => by
     have h0 : lv = osLvA (osCfgR m ri) lvl := by
@@ -171,13 +189,6 @@ theorem levels_calls {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate)
 theorem head_calls (σ : Val) (c : OsCfg) :
     List.Forall₂ (CallOk c) ((headFrames c).map (Main.mkCall σ)) [.asg 0, .asg 1] :=
   .cons (callOk_mk rfl rfl rfl) (.cons (callOk_mk rfl rfl rfl) .nil)
-
-theorem forall₂_of_all {α β : Type} {R : α → β → Prop} : ∀ {l : List α} {k : List β}, l.length = k.length →
-    (∀ x ∈ l, ∀ y ∈ k, R x y) → List.Forall₂ R l k
-  | [], [], _, _ => .nil
-  | x :: l, y :: k, hl, h => .cons (h x List.mem_cons_self y List.mem_cons_self)
-      (forall₂_of_all (by simpa using hl) fun x' hx y' hy ↦ h x' (List.mem_cons_of_mem _ hx) y' (List.mem_cons_of_mem _ hy))
-  | [], _ :: _, hl, _ | _ :: _, [], hl, _ => by simp at hl
 
 /-- **The closing rounds' frames are their kinds'.** -/
 theorem tail_calls (σ : Val) (c : OsCfg) :
@@ -289,8 +300,7 @@ theorem yrLevel_le (m ri : ℕ) : (osCfgR m ri).yrLevel ≤ (osCfgR m ri).levels
     exact Nat.zero_le _
 
 /-- The calls' kinds, the head's, the levels', the closing rounds' and the finish's. -/
-theorem osKidKs_eq (c : OsCfg) : osKidKs c = [.asg 0, .asg 1] ++ ((List.range c.levels.length).flatMap (fun l ↦
-    if l = c.yrLevel then [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l]) ++
+theorem osKidKs_eq (c : OsCfg) : osKidKs c = [.asg 0, .asg 1] ++ ((List.range c.levels.length).flatMap (osLvKs c) ++
       ((List.range c.yrLog).map OsKidK.otr ++ (OsKidK.ffm :: ((List.range c.yrLevel).map OsKidK.izb ++
         (List.range c.yrLevel).flatMap fun l ↦ [OsKidK.res l, .izr l, .slow l])))) := by
   simp only [osKidKs, List.append_assoc, List.singleton_append]
@@ -337,9 +347,7 @@ theorem forall₂_self {l : List (Tree → Prop)} : List.Forall₂ (fun T T' : T
 theorem levels_Ts {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
     {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val) (rd : Reader) :
     ∀ (lvs : List OsLv) (lvl : ℕ) (s : OsSt), (∀ i (h : i < lvs.length), lvs[i] = osLvA c (lvl + i)) →
-      ((List.range' lvl lvs.length).flatMap fun l ↦ if l = c.yrLevel then
-          [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l]).map
-        (fun K ↦ K.T fs Bk H rd) =
+      ((List.range' lvl lvs.length).flatMap (osLvKs c)).map (fun K ↦ K.T fs Bk H rd) =
       lvTs (lvTB fs (some Bk) fun _ ↦ armXT) (lvTB fs (some Bk) fun _ ↦ armXT)
         (lvTB fs (some Bk) fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧
           armXT rd t) rd lvl (osLvKOf σ c lvl lvs s)
@@ -352,12 +360,20 @@ theorem levels_Ts {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E}
     have hA := (lvK_A σ c lvl s).length_eq
     have hB := lvK_B_length σ c lvl (osLvA c lvl) s
     simp only [osLvKOf, lvTs, List.flatMap_cons, List.length_cons, List.range'_succ, List.map_append]
-    rw [levels_Ts H σ rd rest (lvl + 1) _ fun i hi ↦ by
+    rw [levels_Ts H σ rd rest (lvl + 1) (osLevel c lvl (osLvA c lvl) s).2 fun i hi ↦ by
       rw [show lvl + 1 + i = lvl + (i + 1) by omega]
       have := h (i + 1) (by simp; omega)
       rwa [List.getElem_cons_succ] at this]
+    have hr : ((List.range (osLvA c lvl).folds).map (OsKidK.rnd lvl)).map (fun K ↦ K.T fs Bk H rd) =
+        List.replicate (osLvA c lvl).folds (lvTB fs (some Bk) (fun _ ↦ armXT) lvl rd) := by
+      rw [List.map_map]
+      exact (List.map_congr_left (g := fun _ ↦ lvTB fs (some Bk) (fun _ ↦ armXT) lvl rd) fun _ _ ↦ rfl).trans
+        (by rw [List.map_const', List.length_range])
     rw [List.map_const', List.map_const', hA, hB]
-    split_ifs <;> rfl
+    unfold osLvKs
+    split_ifs <;>
+      simp only [List.map_append, hr, List.length_append, List.length_map, List.length_range, List.replicate_add,
+        List.append_assoc] <;> rfl
 
 /-- The closing rounds' and the finish's frames, as many as their kinds. -/
 theorem armRest_length (σ : Val) {c : OsCfg} (hyr : c.yrLevel ≤ c.levels.length) :
