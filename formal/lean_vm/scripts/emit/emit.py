@@ -8,7 +8,9 @@ Instructions are tuples: `('xor', a, b, c)`, `('mul', a, b, c)`, `('set', o, imm
 `('slot', x, first, dst)`, `('jump', oc, od, of)`, `('keccak', m0, m1, m2, m3, tail, b8, cap, out, x0, x1, flags)` (flags as
 `bridge-cert/data.keccak_flags` reads them),
 `('fail', why)`. Immediates: `('lit', k0, k1)`, `('gp', e)`, `('pc', t)`, `('entry', f)`, `('halt',)`. Plumbing:
-`('const', c, k0, k1)`, `('gp', c, e)`, `('selfFp', q, o)`. A site is a dict with the fields of `Emit.Site`."""
+`('const', c, k0, k1)`, `('gp', c, e)`, `('selfFp', q, o)`. A site is a dict with the fields of `Emit.Site`. A constant's
+`k1` is its limbs `1` and `2` as one number, Lean's `k1 + 2^64·k2` (`core-mode/compiled.set_imm`), so that it lies in `K`
+exactly when `k1` is `0`."""
 
 
 def site(pre=(), mid=(), cells=(), tgts=(), form=0, tbl=0, chain=(), sel=()):

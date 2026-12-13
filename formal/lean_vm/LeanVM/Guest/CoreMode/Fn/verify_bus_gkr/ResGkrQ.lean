@@ -18,6 +18,7 @@ import LeanVM.Guest.B1.VerifySub.SoundFront
 import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.VerifySub.Tail
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layer__L
@@ -35,11 +36,12 @@ import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 import LeanVM.Guest.B2C.CplSpec
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Gkr.VbgPin
 
 /-!
 # `verify_bus_gkr`'s cursors
 
-`VbgQ J`: at an instance of `verify_bus_gkr`, its cursor is `stream·g^13` (`vbgCurOff`). `vbgQ_all`: its only caller
+`VbgQ J`: at an instance of `verify_bus_gkr`, its cursor is `stream·g^11` (`vbgCurOff`). `vbgQ_all`: its only caller
 is `verify_sub` (`Res.termCallers_all`), at `vbgArgsV` (`vs_vbg_sites`), whose front puts the cursor
 `13` words past the stream (`VerifySub.vs_front`, on the table reader `Ref.rdT`).
 
@@ -70,14 +72,14 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- `verify_bus_gkr`'s cursor's words into its stream. -/
-abbrev vbgCurOff : ℕ := 13
+abbrev vbgCurOff : ℕ := 11
 
 /-- **`verify_bus_gkr`'s cursor**: `vbgCurOff` words into its stream. -/
 def VbgQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ vbgCurOff
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
-def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "fs0@2~6", val% «verify_sub» "stream"].map .n
+def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "fs0@2~6", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "stream"].map .n
 
 /-- **`gkr_layers__L{o}`'s depth and root slot**: `n_four = g^n`, `rem_g = g^r`, `start_g = g^(2 - o)`,
 the root-most slot's cursor `q ≤ 28` words into the stream. -/
@@ -121,12 +123,15 @@ theorem vsSizesT_noRet : Stmt.noRetList VerifySub.vsSizesT = true := by decide +
 
 theorem vsOodT_noRet : Stmt.noRetList VerifySub.vsOodT = true := by decide +kernel
 
-/-- **`verify_sub` passes its bus GKR a cursor `13` words into its stream**, at any reader: the out-of-domain
-sample's `opening_message` (one word and the bus grind's nonce) returns the cursor `2` words past its own,
-`11` words into the stream. -/
-theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val} (hC : CallRel.Le C (coreProgram.Rel rd))
+theorem vsDepthT_noRet : Stmt.noRetList VerifySub.vsDepthT = true := by decide +kernel
+
+theorem vsFpwT_noRet : Stmt.noRetList VerifySub.vsFpwT = true := by decide +kernel
+
+/-- **`verify_sub` passes its bus GKR a cursor `11` words into its stream**, at any reader: the product
+`stream·g^11` its calls start with. -/
+theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val}
     {rets : List E} (hb : Stmt.HoldsList C rd σ VerifySub.vsT False (fun rs ↦ rs = rets)) :
-    σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "stream")) * gen ^ vbgCurOff := by
+    σ (.n (val% «verify_sub» "fs0@2~6")) = σ (.n (val% «verify_sub» "stream")) * gen ^ vbgCurOff := by
   rw [VerifySub.vsT_split] at hb
   rw [holdsList_append] at hb
   obtain ⟨-, hb⟩ := (holdsList_noRet _ VerifySub.vsHeadT_noRet _ _).1 hb
@@ -141,21 +146,15 @@ theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val} (hC : CallRel.Le C (cor
   rw [holdsList_append] at hb
   obtain ⟨-, hb⟩ := (holdsList_noRet _ VerifySub.vsPlaceT_noRet _ _).1 hb
   rw [holdsList_append] at hb
-  obtain ⟨hO, -⟩ := (holdsList_noRet _ vsOodT_noRet _ _).1 hb
-  rw [VerifySub.vsOodT] at hO
-  simp only [holdsList_append] at hO
-  obtain ⟨-, hO⟩ := (holds_fsNonceT _ _ _ _ _).1 hO
-  obtain ⟨-, hO⟩ := (holdsList_noRet (tail3T _ _ _) (by rfl) _ _).1 hO
-  obtain ⟨-, hO⟩ := (holdsList_noRet [permA _ _ _] (by rfl) _ _).1 hO
-  obtain ⟨-, -, -, hO⟩ := (holds_gcInlineOT _ _ _ _ _ _ _).1 hO
-  simp only [Stmt.HoldsList, Stmt.Holds, VerifySub.vsAlloc, VerifySub.vsConst, VerifySub.vsMul,
-    VerifySub.vsCall, Atom.Holds, List.map_cons, List.map_nil] at hO
-  obtain ⟨-, -, -, -, eW, mC, hom, -⟩ := hO
-  obtain ⟨xs, -, -, -, nn, -, c, d, t', -, hrets⟩ :=
-    (opening_message_holds (1, 1) (by decide) rd _ _).1 (hC _ _ _ hom)
-  simp only [List.cons.injEq, and_true] at hrets
-  obtain ⟨-, -, -, hcur⟩ := hrets
-  rw [hcur, mC, eW, VerifySub.word_g11, mul_assoc, ← pow_add]
+  obtain ⟨-, hb⟩ := (holdsList_noRet _ vsOodT_noRet _ _).1 hb
+  rw [holdsList_append] at hb
+  obtain ⟨-, hb⟩ := (holdsList_noRet _ vsDepthT_noRet _ _).1 hb
+  rw [holdsList_append] at hb
+  obtain ⟨-, hb⟩ := (holdsList_noRet _ vsFpwT_noRet _ _).1 hb
+  simp only [VerifySub.vsCallsT, List.cons_append, Stmt.HoldsList, Stmt.Holds, VerifySub.vsConst,
+    VerifySub.vsMul, Atom.Holds] at hb
+  obtain ⟨c656, m657, -⟩ := hb
+  rw [m657, c656, VerifySub.word_2048]
 
 /-! ## Down from `verify_sub` -/
 
@@ -181,12 +180,12 @@ theorem vbgQ_step (hr : r.Ok) :
     · exfalso
       rw [hnI] at h
       subst h
-      obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans find_vbg)
+      obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans B1.Tables.vbg_find)
       rw [vbg_not_loop] at hl
       cases hl
   subst hvs
   obtain rfl : fnI = fn% «verify_sub» := Option.some.inj (hfI.symm.trans VerifySub.find_vs)
-  obtain rfl : fn = fn% «verify_bus_gkr» := Option.some.inj (hfn.symm.trans find_vbg)
+  obtain rfl : fn = fn% «verify_bus_gkr» := Option.some.inj (hfn.symm.trans B1.Tables.vbg_find)
   -- its call of `verify_bus_gkr`
   have hs := Res.calls_sites (show Res.sitesB _ (fn% «verify_sub»).body = true by
     rw [VerifySub.vs_body]; exact vs_vbg_sites) hw c hc
@@ -194,13 +193,13 @@ theorem vbgQ_step (hr : r.Ok) :
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   rw [hs, vbg_params] at hpar
   simp only [vbgArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
-  obtain ⟨-, e1, -, -, -, e5, -⟩ := hpar
+  obtain ⟨-, e1, -, -, e4, -⟩ := hpar
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
-  rw [e1, e5]
-  exact vs_vbgCur (fun _ _ _ h ↦ Res.KidRel.rel h) hb
+  rw [e1, e4]
+  exact vs_vbgCur hb
 
 /-- **`verify_bus_gkr`'s cursor at every honest instance.** -/
 theorem vbgQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VbgQ J :=
@@ -221,15 +220,15 @@ theorem glsQ_step (hr : r.Ok) :
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).1 hcf with h | ⟨h, hl⟩
   · simp only [List.mem_singleton] at h
     subst h
-    obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans find_vbg)
+    obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans B1.Tables.vbg_find)
     have hmem : [glcLsN 0, glcLsN 1].contains (glcLsN o) = true := by
       interval_cases o <;> decide
     -- the arguments
     have hs := Res.calls_sites vbg_ls_sites hw c hc
     simp only [hcf, hmem, Bool.not_true, Bool.false_or, beq_iff_eq] at hs
-    rw [hs, hp', glcPar9_eq] at hpar
+    rw [hs, hp', glcPar7_eq] at hpar
     simp only [vbgLsArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
-    obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
+    obtain ⟨p0, -, -, p3, p4, p5, p8, -⟩ := hpar
     -- the dispatch's arm
     rw [vbg_split] at hw
     obtain ⟨sel, hsel, hx⟩ := walk_disp_sel vbg_split_sites.1 vbg_split_sites.2 hw hc (by rw [hcf]; exact hmem)
@@ -282,12 +281,12 @@ theorem glsLQ_step (hr : r.Ok) :
       LoadHolds r.img.read (σ (.n (valf% «gkr_layers» «_loop0» "layers"))) (6 * (2 * (4 * m) + 2 - o) + 1) (σ (.n (valf% «gkr_layers» «_loop0» "stream")) * gen ^ q) ∧
       q ≤ 28 + 560 * m by
     obtain ⟨m, n, q, h0, h1, hmn, hn, h5, hsl, hq⟩ := H
-    obtain ⟨m', hm', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glcPar9_eq) h1 (by omega)
+    obtain ⟨m', hm', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glcPar7_eq) h1 (by omega)
     obtain rfl : m = m' := gen_pow_inj (by omega) (by omega) (h0.symm.trans h0')
     exact ⟨m, n, q, h0, h1, hm', hn, h5, hsl, hq⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-  rw [hp', glcPar9_eq] at hpar
+  rw [hp', glcPar7_eq] at hpar
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).2.1 hcf with h | ⟨h, hl⟩
   · -- `gkr_layers__L{o}`'s call
     simp only [List.mem_singleton] at h
@@ -298,7 +297,7 @@ theorem glsLQ_step (hr : r.Ok) :
     simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     rw [hs.1] at hpar
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
-    obtain ⟨p0, p1, p2, -, -, p5, -, -, p8, -⟩ := hpar
+    obtain ⟨p0, p1, p2, -, -, p5, p8, -⟩ := hpar
     rw [hbL] at hb
     obtain ⟨c11, -, -, -⟩ := gls_holds hb
     obtain ⟨n, rr, q, h3, hn, -, -, h5, hsl, hq⟩ := glsQ_all hr I hI o ho σI bufsI kidsI hIt
@@ -309,16 +308,16 @@ theorem glsLQ_step (hr : r.Ok) :
     subst h
     obtain rfl := Option.some.inj (hfI.symm.trans hf')
     obtain ⟨p0, prest, i0, hps, hargs, hi0, -⟩ := loop_tail hfI hlp hnc hw hh hci hcf
-    rw [hp', glcPar9_eq] at hps
+    rw [hp', glcPar7_eq] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hargs] at hpar
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
-    obtain ⟨p0, p1, p2, -, -, p5, -, -, p8, -⟩ := hpar
+    obtain ⟨p0, p1, p2, -, -, p5, p8, -⟩ := hpar
     obtain ⟨m, n, q, h0I, h1I, hmn, hn, h5I, hslI, hqI⟩ := hQI o ho σI bufsI kidsI hIt
     rw [hb'] at hb
     obtain ⟨m10, -, hcalls⟩ := glsl_holds hb
     have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n (valf% «gkr_layers» «_loop0» "layers")), σI (.n (valf% «gkr_layers» «_loop0» "rounds")), σI (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), gen ^ m,
-        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "g_bus_mu")), σI (.n (valf% «gkr_layers» «_loop0» "tabs")), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
+        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
       have := Res.KidRel.rel (hcalls p hp)
       rwa [m10, h0I, h5I, gl_pow4] at this
     obtain ⟨q1, h1, hq1⟩ := gl_slots ho (by omega) 4 le_rfl hR hslI 4 le_rfl
@@ -344,7 +343,7 @@ theorem glastQ_step (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   obtain ⟨fn', hf', hp', -⟩ := glcFnCheck_sound ((glc_layers_check o ho).2.2 rr hrr)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
-  rw [hp', glcPar9_eq] at hpar
+  rw [hp', glcPar7_eq] at hpar
   rcases gl_caller hfI hw hc ((gl_callers_mem.1 o ho).2.2 rr hrr) hcf with h | ⟨h, hl⟩
   · simp only [List.mem_singleton] at h
     subst h
@@ -356,7 +355,7 @@ theorem glastQ_step (hr : r.Ok) :
     simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs'
     rw [hs'] at hpar
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
-    obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
+    obtain ⟨p0, -, -, p3, p4, p5, p8, -⟩ := hpar
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
     rw [hbL] at hb
@@ -404,7 +403,7 @@ theorem glQ_step (hr : r.Ok) :
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   rw [hp', glParams_eq] at hpar
   suffices H : ∃ m q, σ (.n 3) = gen ^ m ∧ m < 4 ∧ σ (.n 4) = gen ^ (4 * m + p) ∧ σ (.n 5) = gen ^ (2 - o) ∧
-      LoadHolds r.img.read (σ (.n 0)) (6 * (2 * (4 * m + p) + 2 - o) + 1) (σ (.n 8) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n 0)) (6 * (2 * (4 * m + p) + 2 - o) + 1) (σ (.n 6) * gen ^ q) ∧
       q ≤ 28 + 140 * (4 * m + p) by
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hq⟩ := H
     exact ⟨m, q, h3, hm, h4, h5, hsl, by omega⟩
@@ -424,12 +423,12 @@ theorem glQ_step (hr : r.Ok) :
       obtain rfl : fnI = fnL := Option.some.inj (hfI.symm.trans hfL)
       rw [site hbL (gl_sites o ho).2.1] at hpar
       simp only [glLsLArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
-      obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
+      obtain ⟨p0, -, -, p3, p4, p5, p8, -⟩ := hpar
       rw [hbL] at hb
       obtain ⟨m10, hxs, hcalls⟩ := glsl_holds hb
       obtain ⟨m, n, q, h0I, -, hmn, hn, h5I, hslI, hqI⟩ := glsLQ_all hr I hI o ho σI bufsI kidsI hIt
       have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n 2), σI (.n 3), σI (.n 4), gen ^ m,
-          gen ^ (4 * m + p), gen ^ (2 - o), σI (.n 6), σI (.n 7), σI (.n 8)] [] := fun p hp ↦ by
+          gen ^ (4 * m + p), gen ^ (2 - o), σI (.n 6)] [] := fun p hp ↦ by
         have := Res.KidRel.rel (hcalls p hp)
         rwa [m10, h0I, h5I, gl_pow4] at this
       obtain ⟨q', h', hq'⟩ := gl_slots ho (by omega) 4 le_rfl hR hslI p hp.le
@@ -441,12 +440,12 @@ theorem glQ_step (hr : r.Ok) :
       obtain rfl : fnI = fnL := Option.some.inj (hfI.symm.trans hfL)
       rw [site hbL ((gl_sites o ho).2.2 rr hrr)] at hpar
       simp only [glLastArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
-      obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
+      obtain ⟨p0, -, -, p3, p4, p5, p8, -⟩ := hpar
       rw [hbL] at hb
       obtain ⟨hxs, hcalls⟩ := glast_holds hb
       obtain ⟨n, q, h3I, hn, h4I, h5I, hslI, hqI⟩ := glastQ_all hr I hI rr hrr o ho σI bufsI kidsI hIt
       have hR : ∀ p < rr, coreProgram.Rel r.img.read (glName p o) [σI (.n 0), σI (.n 1), σI (.n 2), gen ^ n,
-          gen ^ (4 * n + p), gen ^ (2 - o), σI (.n 6), σI (.n 7), σI (.n 8)] [] := fun p hp ↦ by
+          gen ^ (4 * n + p), gen ^ (2 - o), σI (.n 6)] [] := fun p hp ↦ by
         have := Res.KidRel.rel (hcalls p hp)
         rwa [h3I, h4I, h5I, ← pow_add] at this
       obtain ⟨q', h', hq'⟩ := gl_slots ho hn rr hrr.le hR hslI p hprr.le

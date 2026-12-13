@@ -39,7 +39,7 @@ noncomputable def keccakCellsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om :
 
 /-- The word at an address, as its limbs read back, `0` where there is none. -/
 noncomputable def cellAt {κ : ℕ} (mem : MemoryImage κ) (a : K) : E :=
-  E.ofLimbs (mem.limbsAt a)[0] (mem.limbsAt a)[1]
+  E.ofLimbs (mem.limbsAt a)[0] (mem.limbsAt a)[1] (mem.limbsAt a)[2]
 
 /-- The input state of a `KECCAK` step (`keccakInput`), the zero state where it fails. -/
 noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
@@ -139,15 +139,25 @@ theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Fin 4 → K}
     ∃ cells input, readCells read fp (keccakInputCellOffset om otail ob8 ocap ox) = some cells ∧
       keccakInput f cells = some input ∧ r' = Registers.next ⟨pc, fp⟩ ∧
       (∀ c, f.place = some c → ∃ a b, read (fp * oout) = some a ∧
-        read (fp * (g * oout)) = some b ∧ placedBytes c a b = outputValue (keccakF1600 input)) ∧
+        read (fp * (g * oout)) = some b ∧ a.limb 2 = 0 ∧ b.limb 2 = 0 ∧
+        placedBytes c a b = outputValue (keccakF1600 input)) ∧
       (f.place = none → ∀ c : Fin 13, c.val < f.written →
         read (fp * (g ^ c.val * oout)) = some (cellsOfState (keccakF1600 input) f.outOdd c)) := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨cells, hc, input, hi, h⟩ := h
   refine ⟨cells, input, hc, hi, ?_⟩
   generalize keccakF1600 input = O at h ⊢
-  cases hp : f.place <;> simp_all [Option.bind_eq_some_iff]
-  aesop
+  cases hp : f.place with
+  | none =>
+    simp only [hp, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨u, hg, rfl⟩ := h
+    exact ⟨rfl, fun _ h ↦ absurd h (by simp), fun _ ↦ guard_eq_some hg⟩
+  | some c =>
+    simp only [hp, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨a, ha, b, hb, u, hg, rfl⟩ := h
+    obtain ⟨h2a, h2b, hpb⟩ := guard_eq_some hg
+    exact ⟨rfl, fun c' hc' ↦ ⟨a, b, ha, hb, h2a, h2b, by cases hc'; exact hpb⟩,
+      fun h ↦ absurd h (by simp)⟩
 
 /-- The read limb's fill of a row is the read limb that holds no lane. -/
 theorem keccakFills_fst (f : KeccakFlags) (cells : Fin 17 → E) (a b : E) :
@@ -228,14 +238,14 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
       rw [writeCell_state f.toKeccakFlagBits (keccakF1600 input) _ fl0 fl1 hp c]
       exact hst hp c ((KeccakFlagBits.writes_iff _ c).mp hcw)
     | some pc' =>
-      obtain ⟨a, b, ha, hb, hab⟩ := hpl pc' hp
+      obtain ⟨a, b, ha, hb, ha2, hb2, hab⟩ := hpl pc' hp
       have hfills : LeanVM.Prover.keccakFills f cells a b = (fl, fl0, fl1) := by
         rw [← MemoryImage.ofLimbs_limbsAt ha, ← MemoryImage.ofLimbs_limbsAt hb]
         exact hF.symm
       obtain ⟨h0, h1⟩ := placedCells_eq f cells pc' hp a b (outputWordK (keccakF1600 input))
         (inputWordK input (keccakFlagWord f) fl1) fl fl0 fl1 hfills
         (fun w hw ↦ by rw [hab, outputWordK_placeWords _ hw])
-        (fun i hi ↦ inputWordK_fill _ _ _ hi)
+        (fun i hi ↦ inputWordK_fill _ _ _ hi) ha2 hb2
       obtain ⟨htwo, -, hall⟩ := KeccakFlagBits.place_facts f.valid hp
       have hc2 : c.val < 2 := by
         have h2 : f.written = 2 := by simp [KeccakFlagBits.written, hall, htwo]

@@ -84,7 +84,7 @@ theorem wordBytes_hi {L : UInt64} (h : L >>> 16 = 0) {q : ℕ} (hq : 2 ≤ q) (h
 theorem pastZero_zero_one {w : E} (h : SlotTail w) : PastZero 0 1 w := by
   intro p hp hout
   have h2 : 2 ≤ p := by omega
-  rw [E.toBytes, h.2]
+  rw [Value.Keccak.cellBytes, h.2]
   have hl : (K.toBytes (w.limb 0)).length = 8 := by simp [K.toBytes, Protocol.KeccakHash.wordBytes]
   by_cases h8 : p < 8
   · rw [List.getElem?_append_left (by rw [hl]; exact h8)]
@@ -124,7 +124,7 @@ theorem getD_lt {locs : List ℕ} (h : ∀ c ∈ locs, Nat.blt c (2 ^ Bridge.cel
     locs.getD i 0 < 2 ^ Bridge.cellBits := by
   rw [List.getD_eq_getElem?_getD]
   cases hi : locs[i]? with
-  | none => simpa using Nat.two_pow_pos _
+  | none => simp
   | some x => simpa using h x (List.mem_of_getElem? hi)
 
 /-- **The fresh cells' checks of function `j`**, its fresh cells the bits of `s`, for the kernel: none, or `j` one

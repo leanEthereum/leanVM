@@ -2,8 +2,8 @@
 //! sharing the state / memory / bytecode buses, bound to one field-valued
 //! commitment and verified oracle-free. Addresses, the program counter, and read
 //! counts are g-powers, so every increment is a free ×g. Machine-word arithmetic
-//! is over `E = F128 = K[y]/(y²+x·y+1)` (XOR degree 1, MUL_NATIVE degree 2),
-//! with each word carried by two committed `K = F64` limbs. `KECCAK` adds the
+//! is over `E = F192 = K[y]/(y³+y+1)` (XOR degree 1, MUL_NATIVE degree 2),
+//! with each word carried by three committed `K = F64` limbs. `KECCAK` adds the
 //! memory/state/bytecode plumbing for one Keccak-f sponge step whose relation
 //! is discharged by the Keccak reduction (see [`crate::keccak`]). All
 //! challenges and transcript scalars live in the same tower E.
@@ -14,10 +14,10 @@ use crate::pcs;
 use crate::tables::{self, FillCtx, SEP_BYTECODE, SEP_MEM, SEP_STATE};
 use crate::transcript::ProverState;
 use crate::witness;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, N_COLUMNS,
-    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
+    N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
 };
 use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
@@ -40,11 +40,11 @@ pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 /// construction (the program's Fiat-Shamir IV). The boundary states are derived from the
 /// program, so they need no binding.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
-    ps.add_scalar(F128::new(log_mem as u64, 0));
+    ps.add_scalar(F192::new(log_mem as u64, 0, 0));
     for n in rows {
-        ps.add_scalar(F128::new(n as u64, 0));
+        ps.add_scalar(F192::new(n as u64, 0, 0));
     }
-    ps.add_scalar(F128::new(log_inv_rate as u64, 0));
+    ps.add_scalar(F192::new(log_inv_rate as u64, 0, 0));
 }
 
 /// Why [`prove`] produced no proof.
@@ -129,7 +129,7 @@ fn airs<'a>(
     cols: &'a [&'a [F64]],
     spans: &[(usize, usize)],
     verifier_tables: &[verifier::layout::Table],
-    xi: F128,
+    xi: F192,
 ) -> Vec<constraints::Air<'a>> {
     let base = xi_form_base(verifier_tables);
     let pows = primitives::field::powers(xi, n_xi_powers(verifier_tables));
@@ -163,7 +163,7 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims
     );
     let out_evals = &claims.evals[tables::keccakt::V_OUT..][..OUTPUT_WORDS];
     // A verifier helper's weights of the word weights `words`, in the prover's field.
-    let scalars = |words: &[F128], weights: fn(&[verifier::E]) -> Vec<verifier::E>| -> Vec<F128> {
+    let scalars = |words: &[F192], weights: fn(&[verifier::E]) -> Vec<verifier::E>| -> Vec<F192> {
         let words: Vec<_> = words.iter().map(to_scalar).collect();
         weights(&words).into_iter().map(from_scalar).collect()
     };
@@ -183,8 +183,8 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[constraints::Claims
 #[tracing::instrument(name = "Prove", skip_all, fields(log_inv_rate))]
 pub fn prove(
     program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    public_input: [F128; 2],
+    witness: &[(String, Vec<Vec<F192>>)],
+    public_input: [F192; 2],
     log_inv_rate: usize,
 ) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
@@ -225,7 +225,7 @@ pub fn prove(
         verifier::Digest(public_input_bytes(&public_input)).words(),
     );
 
-    // Announce the prover's sizes, then commit and take the commitment's OOD sample, before sampling any other challenge.
+    // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
     announce_public(&mut ps, w.log_mem, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)
@@ -262,7 +262,6 @@ pub fn prove(
             // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
             // batch settle the bus forms alongside the constraints.
             let verifier_tables = verifier::layout::tables();
-            ps.grind(verifier::grinding_bits(n_xi_powers(&verifier_tables) as u128 - 1));
             let xi = ps.sample();
             constraints::prove(
                 &airs(&l.taus, &bus, &cols, &spans, &verifier_tables, xi),
@@ -278,7 +277,7 @@ pub fn prove(
     // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
     // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
     // is still a challenge, squeezed after the commitment so the memory cannot
-    // be chosen to fit it. Its claims are lines in it, numerator one: no grind.
+    // be chosen to fit it.
     let r_pi = ps.sample();
     let output = keccak_output_claim(&mut ps, &table_claims);
     let l = &w.layout;
@@ -311,14 +310,14 @@ pub fn prove(
 
 /// Everything the PCS has to open, in the ORDER that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// virtual `KECCAK` columns', which go to the Keccak reduction), then the two public-input limb
+/// virtual `KECCAK` columns', which go to the Keccak reduction), then the three public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order.
 fn finish_claims(
     l: &Layout,
     bus_claims: Vec<ColumnClaim>,
     table_claims: &[constraints::Claims],
-    r_pi: F128,
+    r_pi: F192,
 ) -> Vec<pcs::StackClaim> {
     let mut claims = bus_claims;
     claims.reserve(N_COLUMNS - NUM_GLOBAL_COLUMNS);
@@ -344,12 +343,12 @@ fn finish_claims(
 /// The public input is the statement, so both sides evaluate the lines
 /// themselves and build byte-identical claims from their layouts; the prover
 /// sends nothing.
-fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
+fn bind_pi_claim(r: F192, l: &Layout) -> [ColumnClaim; 3] {
     let [a, b] = l.pi;
-    let limbs = [(a.c0, b.c0), (a.c1, b.c1)];
-    let mut point = vec![F128::ZERO; l.window(MEMORY_0).1];
+    let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
+    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
     point[0] = r;
-    [MEMORY_0, MEMORY_1].map(|col| {
+    [MEMORY_0, MEMORY_1, MEMORY_2].map(|col| {
         let (x, y) = limbs[col - MEMORY_0];
         ColumnClaim {
             col,
@@ -360,17 +359,26 @@ fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
 }
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.
-pub fn to_scalar(value: &F128) -> verifier::E {
-    verifier::E::new(value.c0, value.c1)
+pub fn to_scalar(value: &F192) -> verifier::E {
+    verifier::E::new(value.c0, value.c1, value.c2)
 }
 
-pub fn from_scalar(value: verifier::E) -> F128 {
-    F128::new(value.c0, value.c1)
+pub fn from_scalar(value: verifier::E) -> F192 {
+    F192::new(value.c0, value.c1, value.c2)
 }
 
-/// The statement as the 32 bytes the `verifier` crate takes: the two limbs of each half.
-pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
-    verifier::Digest::from_halves(to_scalar(&public_input[0]), to_scalar(&public_input[1])).0
+/// The statement as the 32 bytes the `verifier` crate takes: the two low limbs of each half, whose top limb is zero.
+pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
+    assert!(
+        public_input.iter().all(|half| half.c2 == 0),
+        "a public input half is 128 bits"
+    );
+    let words = public_input.map(|half| [half.c0, half.c1]);
+    let mut bytes = [0; 32];
+    for (chunk, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words.as_flattened()) {
+        *chunk = word.to_le_bytes();
+    }
+    bytes
 }
 
 /// Verify a proof against the public statement (program + public input). The `verifier` crate does it: this only
@@ -378,7 +386,7 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 #[tracing::instrument(name = "Verify", skip_all)]
 pub fn verify(
     program: &Program,
-    public_input: &[F128; 2],
+    public_input: &[F192; 2],
     proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
@@ -419,13 +427,13 @@ mod tests {
     use super::*;
 
     /// `SET` of a prover word.
-    fn set(o: u32, k: F128) -> Op {
+    fn set(o: u32, k: F192) -> Op {
         Op::Set { o, k: to_scalar(&k) }
     }
 
-    /// A K-embedded immediate (extension limb zero).
-    fn w(x: u64) -> F128 {
-        F128::new(x, 0)
+    /// A K-embedded immediate (extension limbs zero).
+    fn w(x: u64) -> F192 {
+        F192::from(F64(x))
     }
 
     /// A hand-assembled program: no hints, no debug information, started at `(pc, fp) = (0, 0)`. Straight-line
@@ -449,12 +457,12 @@ mod tests {
     #[test]
     fn halts_in_the_final_state() {
         let pi = [w(7), w(11)];
-        let (last_pc, other_fp) = (F128::from(g_pow(7)), F128::from(g_pow(1)));
+        let (last_pc, other_fp) = (F192::from(g_pow(7)), F192::from(g_pow(1)));
         let fill = Op::Xor { a: 0, b: 0, c: 0 };
         // The last slot is reached at `fp = g`, which is not main's, so it runs like any other.
         let program = |last| {
             let code = vec![
-                set(2, F128::ONE),                // the jump condition, and main's fp
+                set(2, F192::ONE),                // the jump condition, and main's fp
                 set(3, last_pc),                  // the last slot's pc
                 set(4, other_fp),                 // a frame pointer other than main's
                 Op::Jump { oc: 2, od: 3, of: 4 }, // -> (g^7, g)
@@ -469,13 +477,17 @@ mod tests {
         let jumping = program(Op::Jump { oc: 1, od: 2, of: 1 });
         let exec = execute(&jumping, &[], pi).expect("the run halts in the final state");
         assert_eq!(exec.cycles, 5, "three SETs and both JUMPs, the last slot's included");
-        assert_eq!(exec.rows(), [0, 0, 3, 0, 2, 0], "XOR, MUL, SET, DEREF, JUMP, KECCAK");
+        assert_eq!(
+            exec.trace.row_counts(),
+            [0, 0, 3, 0, 2, 0],
+            "XOR, MUL, SET, DEREF, JUMP, KECCAK"
+        );
         let (proof, _) = prove(&jumping, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&jumping, &pi, &proof).expect("the verifier accepts the run");
 
         // With the compiler's SET in the last slot the run has nowhere to go from there, its
         // successor g^8 being no bytecode address.
-        let err = execute(&program(set(5, F128::ONE)), &[], pi)
+        let err = execute(&program(set(5, F192::ONE)), &[], pi)
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");

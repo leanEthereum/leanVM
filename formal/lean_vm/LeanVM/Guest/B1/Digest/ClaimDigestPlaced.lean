@@ -143,7 +143,7 @@ noncomputable def cdKids (Lin : Layout) (eP n : ℕ) (d0 d1 : E) : List Kid :=
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 2^23`
 claims' cells at `g^eP` among the caller's words, their digest `[d0, d1]`. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
-    {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n)
+    {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
     {SB SK : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
@@ -179,7 +179,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
             (by simp only [groupsOf, bigGroups]; omega) (by simp only [claimGroup]; omega) hLS
           rwa [← hn'] at this
         · rw [hd]
-          exact claim_list_chain_completeAtTB fs cert (by omega) hn hl hLe hL0 hL1 hT)
+          exact claim_list_chain_completeAtTB fs cert (by omega) hn hl hcs hLe hL0 hL1 hT)
     (fun _ => le_rfl) (fun _ _ => by unfold cdKids; split_ifs <;> simp [clTs])
     (fun _ k hk _ i hi => by
       unfold cdKids at hk; split_ifs at hk
@@ -210,7 +210,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
         (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
     · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (m := 2) (.inr rfl))
+        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (by simp) (m := 2) (.inr rfl))
       have hc0 : cells = [] := List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero])
       exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
         (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd]; rfl) fun _ => rfl⟩

@@ -292,11 +292,11 @@ theorem gw_f2_map {α β : Type} {R : α → β → Prop} {F : ℕ → α} {G : 
 /-! ## `gkr_layer__L{p}_L{o}` -/
 
 /-- The value the loop's guard adds `x_m` to (`1`). -/
-def glOne (p : ℕ) : ℕ := if p = 0 then 59 else 61 + 78 * p
+def glOne (p : ℕ) : ℕ := if p = 0 then 60 else 62 + 132 * p
 
 /-- The loop's arguments past the start and end. -/
 def glLRest (p : ℕ) : List V :=
-  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 63, .n (valf% «gkr_layer» "tabs")] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6), .n (valf% «gkr_layer» "tabs")]
+  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 64] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6)]
 
 /-- `gkr_layer__L{p}_L{o}`. -/
 noncomputable def glFn : ℕ → ℕ → Fn
@@ -341,7 +341,7 @@ theorem gl_find (p o : ℕ) (hp : p < 4) (ho : o < 2) :
 /-- `gkr_layer__L{p}_L{o}`'s checks: its parameters, its loop call from `σ (glOne p + 2) = 1` below
 `x_m`, guarded by `σ (glOne p + 1) = 1 + x_m`. -/
 noncomputable def glChk (p o : ℕ) : Bool :=
-  decide ((glFn p o).params = glcPar9) &&
+  decide ((glFn p o).params = glcPar7) &&
   gwChk (glFn p o).body []
     [(some (.n (glOne p + 1)), glLoopName p o, .n (glOne p + 2) :: .n (valf% «gkr_layer» "x_m") :: glLRest p, [])]
     [.const (.n (glOne p)) (word 1 0), .add (.n (glOne p + 1)) (.n (glOne p)) (.n (valf% «gkr_layer» "x_m")),
@@ -403,19 +403,19 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
 
 /-- The layer calls `p < r` of `glcChain o hd x0 c0 r`. -/
 def glcCalls (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List (Option V × FnId × List V × List V) :=
-  (List.range r).map fun p ↦ (none, glLayerName p o, hd ++ [V.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8], [])
+  (List.range r).map fun p ↦ (none, glLayerName p o, hd ++ [V.n (glcXj x0 c0 p), .n 5, .n 6], [])
 
 /-- `gkr_last_layers__L{r}_L{o}`'s checks. -/
 noncomputable def glLastChk (r o : ℕ) : Bool :=
-  gwChk (glcLastBody r o) [.n (9 + 2 * (r - 1))] (glcCalls o [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four")] 4 9 r) [] &&
+  gwChk (glcLastBody r o) [.n (7 + 2 * (r - 1))] (glcCalls o [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four")] 4 7 r) [] &&
     (glcLastBody r o).dropLast.all gwNoDisp
 
 /-- `gkr_layers__L{o}`'s loop's checks: the four layers at `x_m = σ 0`, the guard
-`σ 19 = σ 0·g + σ 1`, the next counter `σ 21 = σ 0·g`. -/
+`σ 17 = σ 0·g + σ 1`, the next counter `σ 19 = σ 0·g`. -/
 noncomputable def glslChk (o : ℕ) : Bool :=
   gwChk (glcLsLBody o) []
-    (glcCalls o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 10 11 4 ++
-      [(some (V.n (valf% «gkr_layers» «_loop0» "s6#2")), glcLsLN o, [.n (valf% «gkr_layers» «_loop0» "s6#4"), .n (valf% «gkr_layers» «_loop0» "bound"), .n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "g_bus_mu"), .n (valf% «gkr_layers» «_loop0» "tabs"), .n (valf% «gkr_layers» «_loop0» "stream")], [])])
+    (glcCalls o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 8 9 4 ++
+      [(some (V.n (valf% «gkr_layers» «_loop0» "s6#2")), glcLsLN o, [.n (valf% «gkr_layers» «_loop0» "s6#4"), .n (valf% «gkr_layers» «_loop0» "bound"), .n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "stream")], [])])
     [.const (.n (valf% «gkr_layers» «_loop0» "s6#0")) (word 2 0), .mul (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#0")), .add (.n (valf% «gkr_layers» «_loop0» "s6#2")) (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "bound")),
       .const (.n (valf% «gkr_layers» «_loop0» "s6#3")) (word 2 0), .mul (.n (valf% «gkr_layers» «_loop0» "s6#4")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#3"))] &&
     (glcLsLBody o).dropLast.all gwNoDisp
@@ -462,7 +462,7 @@ theorem glLast_totalLeOn {Kg : ℕ → ℕ → ℕ}
     exact h3
   refine (htot _ ?_).trans (le_of_eq (by rfl))
   rw [flatCalls, gw_callSF hnd, hcs]
-  exact glc_calls_W htk hK ho (by omega) hn h3' 4 9
+  exact glc_calls_W htk hK ho (by omega) hn h3' 4 7
 
 /-- **`gkr_layers__L{o}`'s loop from `g^c` below `g^n` within `glsIter` per iteration** and its
 phantom frame. -/
@@ -505,7 +505,7 @@ theorem glsl_total {Kg : ℕ → ℕ → ℕ}
   refine (htot ((List.range 4).map (fun p ↦ glWB fs Kg p o c) ++
     [Budget.iterSum (glsIter fs Kg o) (c + 1) k + fs (glcLsLN o)]) ?_).trans ?_
   · rw [flatCalls, gw_callSF hnd, hcs, List.map_append]
-    refine List.rel_append (glc_calls_W htk hK ho le_rfl (by omega) h0' 10 11) (.cons ⟨?_, ?_⟩ .nil)
+    refine List.rel_append (glc_calls_W htk hK ho le_rfl (by omega) h0' 8 9) (.cons ⟨?_, ?_⟩ .nil)
     · intro ht t' rets' htn htv htb
       have ht' : σ (.n (valf% «gkr_layers» «_loop0» "s6#2")) ≠ 0 := by simpa [Main.mkCall] using ht
       have hc1 : c + 1 ≠ n := fun h ↦ ht' (by rw [e19', h]; exact e_add_self _)
@@ -526,9 +526,9 @@ theorem gls_flat : ∀ o < 2, (glcLsBody o).dropLast.all Stmt.flat = true := by 
 theorem gls_alloc (o : ℕ) : (glcLsBody o).dropLast.filterMap Main.Stmt.allocSz = [] := rfl
 
 theorem gls_flatCalls (o : ℕ) (σ : Val) : flatCalls (glcLsBody o).dropLast σ =
-    [⟨glcLsLN o, [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], [], decide (σ (.n (valf% «gkr_layers» "s0#1")) ≠ 0)⟩,
+    [⟨glcLsLN o, [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")], [], decide (σ (.n (valf% «gkr_layers» "s0#1")) ≠ 0)⟩,
       ⟨[glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) 0,
-        [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], [.n (valf% «gkr_layers» "done")], true⟩] := rfl
+        [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")], [.n (valf% «gkr_layers» "done")], true⟩] := rfl
 
 /-- **`gkr_layers__L{o}` within `glsKL` at `n_four = g^n`, `n ≤ 3`, and `rem_g = g^r`, `r < 4`.** -/
 theorem gls_totalLeOn {Kg : ℕ → ℕ → ℕ}
@@ -553,10 +553,10 @@ theorem gls_totalLeOn {Kg : ℕ → ℕ → ℕ}
   have h4' : σ (.n (valf% «gkr_layers» "rem_g")) = gen ^ r := by rw [← hpar0, hps] at h4; exact h4
   have e : (glcLsBody o).dropLast = [.atom (.const (.n (valf% «gkr_layers» "s0#0")) (word 1 0)),
       .atom (.add (.n (valf% «gkr_layers» "s0#1")) (.n (valf% «gkr_layers» "s0#0")) (.n (valf% «gkr_layers» "n_four"))), .atom (.const (.n (valf% «gkr_layers» "s0#2")) (word 1 0)),
-      .callIf (.n (valf% «gkr_layers» "s0#1")) (glcLsLN o) [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")],
+      .callIf (.n (valf% «gkr_layers» "s0#1")) (glcLsLN o) [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")],
       .atom (.mul (.n (valf% «gkr_layers» "m4~0")) (.n (valf% «gkr_layers» "n_four")) (.n (valf% «gkr_layers» "n_four"))), .atom (.mul (.n (valf% «gkr_layers» "m4")) (.n (valf% «gkr_layers» "m4~0")) (.n (valf% «gkr_layers» "m4~0"))),
       .dispatch (.n (valf% «gkr_layers» "rem_g")) [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o]
-        [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")] [.n (valf% «gkr_layers» "done")],
+        [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")] [.n (valf% «gkr_layers» "done")],
       .atom (.const (.n (valf% «gkr_layers» "s3#0")) (word 0 0))] := rfl
   have hd : ∀ s ∈ (glcLsBody o).dropLast, DispOk σ s := by
     intro s hs

@@ -953,7 +953,7 @@ variable (D : List Ev → Prop)
 of `b` bits passed on the permutation's third lane after a nonce. -/
 noncomputable def powF : Option (ℕ × E) → KeccakState → ℝ≥0∞
   | none, _ => 1
-  | some (b, _), u => ind (powOk b (Keccak.lane u 2) = true)
+  | some (b, _), u => ind (powOk b (Keccak.lane u 3) = true)
 
 /-- The group value of a state record: after the seed the group's first squeeze is a later
 permutation (`gv`); after a proof of work it is the state's own challenge (`gv1`). -/

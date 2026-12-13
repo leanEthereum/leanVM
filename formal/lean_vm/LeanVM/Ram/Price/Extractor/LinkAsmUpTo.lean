@@ -69,23 +69,20 @@ theorem skelReplayUpToD_done {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : 
         simp only [List.length_cons, List.take_succ_cons, List.cons_append, ← h1, skelReplayD, ht,
           hg, hv, h2, Option.map_some, and_self]
     | commit h w row =>
-      rcases ht : takeScalar proof with _ | ⟨x0, rest0⟩ <;>
+      rcases ht : takeDigest proof with _ | ⟨root, rest⟩ <;>
         rcases hg : sp.ground with _ | g <;>
         simp only [skelReplayUpToD, ht, hg, List.length_nil, List.take_zero, List.nil_append,
           skelReplayD, and_self]
-      rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
+      rcases hv : absorbD d sp (KeccakHash.digestHalves root).1 dsObserve with _ | v
       · simp [skelReplayD]
       dsimp only
-      rcases hv : absorbD d sp x0 dsObserve with _ | v
-      · simp [skelReplayD]
-      dsimp only
-      rcases hu : absorbD d v x1 dsObserve with _ | u
+      rcases hu : absorbD d v (KeccakHash.digestHalves root).2 dsObserve with _ | u
       · simp [skelReplayD]
       dsimp only
       obtain ⟨h1, h2⟩ := skelReplayUpToD_done (d := d) sk []
-        ⟨u, rest, roots ++ [(KeccakHash.digestFromHalves (x0, x1), h, w, row)]⟩
+        ⟨u, rest, roots ++ [(root, h, w, row)]⟩
       simp only [List.length_cons, List.take_succ_cons, List.cons_append, ← h1, skelReplayD, ht,
-        hg, ht1, hv, hu, h2, Option.map_some, and_self]
+        hg, hv, hu, h2, Option.map_some, and_self]
     | query i depth count =>
       simp only [skelReplayUpToD]
       rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
@@ -135,8 +132,8 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
     have ih := skelReplayUpToD_price_le hd sk
     have hsk' : ∀ op ∈ sk, OpSmall op := fun o ho ↦ hsk o (List.mem_cons_of_mem _ ho)
     have hop := hsk op List.mem_cons_self
-    have hm : skelOpM = 154969 := sponge_eq.2.2.2.2.2.2.1
-    have hc : commitOpM 64 = 207142 := sponge_eq.2.2.2.2.2.2.2
+    have hm : skelOpM = 166658 := sponge_eq.2.2.2.2.2.2.1
+    have hc : commitOpM 64 = 222086 := sponge_eq.2.2.2.2.2.2.2
     have hq : queryOpM = 70000000 := rfl
     have hb : dropByteM = 210 := rfl
     have hst : step = 439 := rfl
@@ -200,45 +197,37 @@ theorem skelReplayUpToD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) 
       dsimp only at hs hplen hr hro ⊢
       simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, queryShapes_commit]
       simp only [commitShapes, List.length_cons] at hr ⊢
-      have hT := takeScalar_le proof
-      rcases ht : takeScalar proof with _ | ⟨x, rest0⟩
+      have hT := takeDigest_le proof
+      rcases ht : takeDigest proof with _ | ⟨root, rest⟩
       · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-      have hrest0 : rest0.length ≤ proof.length := by
-        obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht
+      have hrest : rest.length ≤ proof.length := by
+        obtain ⟨pre, -, rfl⟩ := takeDigest_eq_some ht
         simp
       rcases hg : sp.ground with _ | g
-      · have hT' := takeScalar_le rest0
+      · have hH := digestHalves_price_le root
+        have hA := absorbD_price_le hd hs (KeccakHash.digestHalves root).1 dsObserve
         dsimp only
-        rcases ht' : takeScalar rest0 with _ | ⟨y, rest⟩
-        · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-        have hrest : rest.length ≤ rest0.length := by
-          obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht'
-          simp
-        have hA := absorbD_price_le hd hs x dsObserve
-        dsimp only
-        rcases hv : absorbD d sp x dsObserve with _ | v
+        rcases hv : absorbD d sp (KeccakHash.digestHalves root).1 dsObserve with _ | v
         · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
         have hv' := spOK_of_absorbD hs (by decide) hv
-        have hB := absorbD_price_le hd hv' y dsObserve
+        have hB := absorbD_price_le hd hv' (KeccakHash.digestHalves root).2 dsObserve
         dsimp only
-        rcases hw : absorbD d v y dsObserve with _ | u
+        rcases hw : absorbD d v (KeccakHash.digestHalves root).2 dsObserve with _ | u
         · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-        have hl : (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]).length +
-            (commitShapes sk).length ≤ 64 := by
+        have hl : (roots ++ [(root, h, w, row)]).length + (commitShapes sk).length ≤ 64 := by
           rw [List.length_append, List.length_singleton]
           omega
-        have hro' : RootsSmall (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]) := by
+        have hro' : RootsSmall (roots ++ [(root, h, w, row)]) := by
           intro z hz
           rcases List.mem_append.mp hz with hz | hz
           · exact hro z hz
           · rw [List.mem_singleton] at hz
             subst hz
             exact hop
-        have hR := ih [] ⟨u, rest, roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]⟩
-          (spOK_of_absorbD hv' (by decide) hw) ((hrest.trans hrest0).trans_lt hplen) hl hro' hsk'
-        have := Nat.mul_le_mul_left (queryShapes sk).length (hrest.trans hrest0)
-        have := digestFromHalves_price_le (x, y)
-        have := (append_le [(KeccakHash.digestFromHalves (x, y), h, w, row)] roots).trans
+        have hR := ih [] ⟨u, rest, roots ++ [(root, h, w, row)]⟩
+          (spOK_of_absorbD hv' (by decide) hw) (hrest.trans_lt hplen) hl hro' hsk'
+        have := Nat.mul_le_mul_left (queryShapes sk).length hrest
+        have := (append_le [(root, h, w, row)] roots).trans
           (loop_mono (show roots.length ≤ 64 by omega) le_rfl)
         dsimp only at *
         simp only [List.length_nil] at *
@@ -324,15 +313,12 @@ theorem skelBlindD_roots : ∀ {sk : List Op} {b : Bytes} {r : List (Digest256 �
         by simp only [List.length_append]; omega⟩
     | commit height width row =>
       simp only [skelBlindD] at h
-      rcases ht : takeScalar b with _ | ⟨x0, rest0⟩
+      rcases ht : takeDigest b with _ | ⟨root, rest⟩
       · simp [ht] at h
-      rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
-      · simp [ht, ht1] at h
-      simp only [ht, ht1, Option.map_eq_some_iff] at h
+      simp only [ht, Option.map_eq_some_iff] at h
       obtain ⟨x', h', rfl⟩ := h
       obtain ⟨h1, h2, h3⟩ := skelBlindD_roots h'
-      obtain ⟨p0, -, rfl⟩ := takeScalar_eq_some ht
-      obtain ⟨p1, -, rfl⟩ := takeScalar_eq_some ht1
+      obtain ⟨p0, -, rfl⟩ := takeDigest_eq_some ht
       exact ⟨by simpa [commitShapes, rootShape] using h1, by simp [h2],
         by simp only [List.length_append] at h3 ⊢; omega⟩
     | query i depth count =>
@@ -397,23 +383,17 @@ theorem skelBlindD_price_le : ∀ (sk : List Op) (b : Bytes) (r : List (Digest25
     | commit h w row =>
       simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte] at ⊢
       simp only [commitShapes, List.length_cons] at hr
-      have hT := takeScalar_le b
-      rcases ht : takeScalar b with _ | ⟨x, rest0⟩
+      have hT := takeDigest_le b
+      rcases ht : takeDigest b with _ | ⟨root, rest⟩
       · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-      have hT' := takeScalar_le rest0
-      dsimp only
-      rcases ht' : takeScalar rest0 with _ | ⟨y, rest⟩
-      · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
-      have hl : (r ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]).length +
-          (commitShapes sk).length ≤ 64 := by
+      have hl : (r ++ [(root, h, w, row)]).length + (commitShapes sk).length ≤ 64 := by
         rw [List.length_append, List.length_singleton]
         omega
       have := ih rest _ hl
       have := optionMap_le (fun r' ↦ ((none, none) :: r'.1, r'.2))
         (fun r' ↦ skelBlindDC.lam2.price r' + capture 0)
-        (skelBlindD sk rest (r ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)])) blindLam2_le
-      have := digestFromHalves_price_le (x, y)
-      have := (append_le [(KeccakHash.digestFromHalves (x, y), h, w, row)] r).trans
+        (skelBlindD sk rest (r ++ [(root, h, w, row)])) blindLam2_le
+      have := (append_le [(root, h, w, row)] r).trans
         (loop_mono (show r.length ≤ 64 by omega) le_rfl)
       dsimp only at *
       kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
@@ -437,12 +417,9 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
       levelsKnown.c0.price logN index A levels n ≤ 2000000 * levels.length + 100000
   | _, _, [], _, _, _, _, _ => by rw [levelsKnown.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | _, A, [l], n, h, _, hA, hn => by
-    have := skFoldRound_le
-    have hfl := skFoldRound_length
-    have := (length_le skFoldRound (by omega)).trans (loop_mono (n' := 7) hfl le_rfl)
-    have := op_le_word (o := .divide) hn (b := skFoldRound.length) (by omega)
+    have := op_le_word (o := .divide) hn (b := 3) (by decide)
     rw [levelsKnown.c0.price_eq]
-    simp only [loop_eq] at *
+    simp only at *
     kit_omega [dec_atoms]
   | index, A, l :: m :: rest, n, h, hI, hA, hn => by
     have hl := h l List.mem_cons_self
@@ -450,34 +427,32 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
     simp only [List.length_cons] at hI
     simp only [List.map_cons, List.sum_cons] at hA
     have ih := levelsKnown_price_le hN (index + 1) (A + l.fold) (m :: rest)
-      (n - (skFoldRounds l.fold).length - (skMidTail logN index (A + l.fold) l m).length) h.tail
+      (n - (skFolds l.fold).length - (skMidTail logN index (A + l.fold) l m).length) h.tail
       (by simp only [List.length_cons]; omega)
       (by simp only [List.map_cons, List.sum_cons]; omega) (by omega)
     simp only [List.length_cons] at ih
-    have := skFoldRound_le
-    have hfl := skFoldRound_length
-    have := (length_le skFoldRound (by omega)).trans (loop_mono (n' := 7) hfl le_rfl)
-    have := op_le_word (o := .divide) hn (b := skFoldRound.length) (by omega)
-    have := skFoldRounds_le l.fold (by omega)
-    have hfs := skFoldRounds_length l.fold
-    have := (length_le (skFoldRounds l.fold) (by omega)).trans
+    have := op_le_word (o := .divide) hn (b := 3) (by decide)
+    have := skFolds_le (k := l.fold) (by omega)
+    have hfs := skFolds_length l.fold
+    have := (length_le (skFolds l.fold) (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := op_le_word (o := .lessThan) hn (b := (skFoldRounds l.fold).length) (by omega)
-    have := op_le_word (o := .truncatedSubtract) hn (b := (skFoldRounds l.fold).length) (by omega)
+    have := op_le_word (o := .lessThan) hn (b := (skFolds l.fold).length) (by omega)
+    have := op_le_word (o := .truncatedSubtract) hn (b := (skFolds l.fold).length) (by omega)
     have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
     have := op_le_word (o := .add) (a := index) (b := 1) (by omega) (by omega)
     have := skMidTail_le (logN := logN) (index := index) (A := A + l.fold) (level := l)
-      (next := m) hN (by omega) hl.1 hm.1 hl.2.1 hm.2.1 hl.2.2
-    have hml := skMidTail_length (index := index) (A := A + l.fold) (next := m) hN hl.1 hl.2.2
+      (next := m) hN (by omega) hm.1 hl.2.1 hm.2.1 hl.2.2
+    have hml := skMidTail_length (index := index) (A := A + l.fold) (level := l) (next := m) hN
+      hl.2.2
     have := (length_le (skMidTail logN index (A + l.fold) l m) (by omega)).trans
       (loop_mono (n' := 340) hml le_rfl)
-    have := op_le_word (o := .truncatedSubtract) (a := n - (skFoldRounds l.fold).length)
+    have := op_le_word (o := .truncatedSubtract) (a := n - (skFolds l.fold).length)
       (b := (skMidTail logN index (A + l.fold) l m).length) (by omega) (by omega)
     have hk := levelsKnown_le logN (index + 1) (A + l.fold) (m :: rest)
-      (n - (skFoldRounds l.fold).length - (skMidTail logN index (A + l.fold) l m).length)
+      (n - (skFolds l.fold).length - (skMidTail logN index (A + l.fold) l m).length)
     have := op_le_word (o := .add) (a := l.fold)
       (b := levelsKnown logN (index + 1) (A + l.fold) (m :: rest)
-        (n - (skFoldRounds l.fold).length - (skMidTail logN index (A + l.fold) l m).length))
+        (n - (skFolds l.fold).length - (skMidTail logN index (A + l.fold) l m).length))
       (by omega) (by omega)
     rw [levelsKnown.c0.price_eq]
     simp only [List.length_cons, show rest.length + 1 < rest.length + 1 + 1 by omega, ↓reduceIte,
@@ -486,7 +461,7 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
 
 /-- **The rounds known from the body skeleton's length**, at an admissible stack and rate. -/
 theorem bodyKnownS_price_le {skLen μ ρ n : ℕ} (hadm : Whir.Admissible μ ρ) (hs : skLen < 2 ^ 64)
-    (hn : n < 2 ^ 64) : bodyKnownSC.price skLen μ ρ n ≤ 20000000 := by
+    (hn : n < 2 ^ 64) : bodyKnownSC.price skLen μ ρ n ≤ 25000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, -⟩ := ladder_facts hadm
   have hμ : μ ≤ 30 := hadm.2.1
   have := ladder_le hadm

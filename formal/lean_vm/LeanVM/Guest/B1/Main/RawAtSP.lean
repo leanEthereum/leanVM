@@ -318,7 +318,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hcs
   obtain ⟨e0, e1, e2⟩ := hcs
   have hw1 : walk σ' (l3PreT ++ Sig.sphSeg ++ l3PostA) = .fall (esP ++ esS ++ esQ) := by
-    rw [walk_append_fall' _ (walk_append_fall' _ hwP ▸ by rw [hwS]; rfl :
+    rw [walk_append_fall _ (walk_append_fall _ hwP ▸ by rw [hwS]; rfl :
       walk σ' (l3PreT ++ Sig.sphSeg) = .fall (esP ++ esS)), hwQ]
     rfl
   have hc1 : calls (esP ++ esS ++ esQ) = [c0, c1, c2] := by
@@ -327,7 +327,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     else .call fn_idx% «main_loop3» l3CallArgs [] with hct
   have hw : walk σ' (fn% «main_loop3»).body =
       .ret (esP ++ esS ++ esQ ++ [.inK (.n (val% «main_loop3» "s5#2")), ct]) [] := by
-    rw [l3_body, walk_append_fall' _ hw1]
+    rw [l3_body, walk_append_fall _ hw1]
     simp [walk, walk1, Out.seq, Out.pre, l3Call, hct]
   have hlok := Lift.loop3_lok
   have hf := find_loop3'
@@ -538,7 +538,7 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     (w.children.map (·.statement.claims.sphincs))
   rw [List.length_map] at hlen
   rw [flatMap_range_getD _ _ d0 0 _ hlen.ge, Nat.sub_zero, ← List.range_eq_range']
-  refine sameStreams_flatMap fun j hj => ?_
+  refine Memory.sameStreams_flatMap fun j hj => ?_
   have hj : j < (hRawS s w).length := List.mem_range.mp hj
   have e : gen ^ (rawSD fs fp hn d0).slot j = Hints.count ((sPlan s w).directSlots.getD j 0) := by
     show gen ^ (slotsOf (sPlan s w)).getD j 0 = _

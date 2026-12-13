@@ -20,11 +20,11 @@ stack size and the number of permutation queries. Where the verifier accepts, th
   states of `25` lanes);
 * the proof: its length, then its bytes. Every run of the verifier costs at most `leanVmCost`
   quarters of a query, fewer than `2^16`, its commitments at most `costHeight = 28` high with
-  rows of at most `64` words (`costLE_leanVmProgram`). A scalar is `16` bytes at a cost of at
-  least `1`, and an opened position reads at most its row and a digest a level
+  rows of at most `64` words (`costLE_leanVmProgram`). A scalar is `24` bytes at a cost of at
+  least `1`, a root `32` bytes at a cost of `2`, and an opened position reads at most its row and a digest a level
   (`openWith_length`, over `Protocol/OpenWithHash.lean`'s byte lemmas), `512 + 32 · 28` bytes at a
-  cost of `4 · 29`: a run reads at most `16` bytes a quarter (`run_consumes`). The verifier accepts
-  only with every byte read (`runProof`): at most `16 · leanVmCost ≤ 2^20` bytes
+  cost of `4 · 29`: a run reads at most `24` bytes a quarter (`run_consumes`). The verifier accepts
+  only with every byte read (`runProof`): at most `24 · leanVmCost ≤ 2^21` bytes
   (`proof_length_of_accepts`).
 
 The bound holds for the verifier over any permutation in any monad whose support is exact
@@ -40,8 +40,13 @@ open LeanVM.CostMachine (Encode encode)
 /-! ## What an opening reads -/
 
 theorem takeScalar_length {bytes rest : Bytes} {x : E} (h : takeScalar bytes = some (x, rest)) :
-    bytes.length = 16 + rest.length := by
+    bytes.length = 24 + rest.length := by
   obtain ⟨pre, hl, rfl⟩ := takeScalar_eq_some h
+  rw [List.length_append, hl]
+
+theorem takeDigest_length {bytes rest : Bytes} {d : Digest256}
+    (h : takeDigest bytes = some (d, rest)) : bytes.length = 32 + rest.length := by
+  obtain ⟨pre, hl, rfl⟩ := takeDigest_eq_some h
   rw [List.length_append, hl]
 
 /-- A level reads at most a digest a node. -/
@@ -157,14 +162,14 @@ def RootsSmall (height : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)) : 
   ∀ e ∈ roots, e.2.1 ≤ height ∧ e.2.2.2 ≤ 64
 
 /-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14`
-high with rows of at most `64` words, reads at most `16 n` bytes: a scalar is `16` bytes at a
-cost of at least `1`, and a position's row and path are at most `512 + 32 height` bytes at a cost
+high with rows of at most `64` words, reads at most `24 n` bytes: a scalar is `24` bytes at a
+cost of at least `1`, a root `32` bytes at a cost of `2`, and a position's row and path are at most `512 + 32 height` bytes at a cost
 of `4 (1 + height)`. -/
 theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) {Q : α → Prop} {a : α}
       {s' : VerifierProgramState}, VerifierProgram.Costs height p n Q →
       RootsSmall height s.roots →
-      some (a, s') ∈ support (Compile.run π p s) → s.proof.length ≤ 16 * n + s'.proof.length := by
+      some (a, s') ∈ support (Compile.run π p s) → s.proof.length ≤ 24 * n + s'.proof.length := by
   intro p
   induction p with
   | ret b =>
@@ -183,7 +188,7 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     · next x rest hx _ =>
       rw [mem_support_bind_iff] at h
       obtain ⟨_, -, h⟩ := h
-      have : rest.length ≤ 16 * (n - 1) + s'.proof.length := ih x _ (n - 1) (hc.2 x) (by exact hr) h
+      have : rest.length ≤ 24 * (n - 1) + s'.proof.length := ih x _ (n - 1) (hc.2 x) (by exact hr) h
       have := takeScalar_length hx
       have := hc.1
       omega
@@ -193,7 +198,7 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     intro s n Q a s' hc hr h
     rw [Compile.run, mem_support_bind_iff] at h
     obtain ⟨⟨c, sponge⟩, -, h⟩ := h
-    have : s.proof.length ≤ 16 * (n - 4) + s'.proof.length :=
+    have : s.proof.length ≤ 24 * (n - 4) + s'.proof.length :=
       ih c { s with sponge := sponge } (n - 4) (hc.2 c) (by exact hr) h
     have := hc.1
     omega
@@ -206,7 +211,7 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
       obtain ⟨⟨_, _⟩, -, h⟩ := h
       dsimp only at h
       split_ifs at h
-      · have : rest.length ≤ 16 * (n - 5) + s'.proof.length := ih _ (n - 5) hc.2 (by exact hr) h
+      · have : rest.length ≤ 24 * (n - 5) + s'.proof.length := ih _ (n - 5) hc.2 (by exact hr) h
         have := takeScalar_length hx
         have := hc.1
         omega
@@ -218,28 +223,23 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
     intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next x0 rest0 hx0 _ =>
-      split at h
-      · next x1 rest1 hx1 =>
-        rw [mem_support_bind_iff] at h
-        obtain ⟨_, -, h⟩ := h
-        rw [mem_support_bind_iff] at h
-        obtain ⟨_, -, h⟩ := h
-        have hr' : RootsSmall height (s.roots ++ [(digestFromHalves (x0, x1), ht, wd, row)]) := by
-          intro e he
-          rcases List.mem_append.mp he with he | he
-          · exact hr e he
-          · rw [List.mem_singleton] at he
-            subst he
-            exact ⟨hc.1, hc.2.1⟩
-        have : rest1.length ≤ 16 * (n - 2) + s'.proof.length :=
-          ih _ (n - 2) hc.2.2.2 (by exact hr') h
-        have := takeScalar_length hx0
-        have := takeScalar_length hx1
-        have := hc.2.2.1
-        omega
-      · rw [mem_support_pure_iff] at h
-        cases h
+    · next root rest hx0 _ =>
+      rw [mem_support_bind_iff] at h
+      obtain ⟨_, -, h⟩ := h
+      rw [mem_support_bind_iff] at h
+      obtain ⟨_, -, h⟩ := h
+      have hr' : RootsSmall height (s.roots ++ [(root, ht, wd, row)]) := by
+        intro e he
+        rcases List.mem_append.mp he with he | he
+        · exact hr e he
+        · rw [List.mem_singleton] at he
+          subst he
+          exact ⟨hc.1, hc.2.1⟩
+      have : rest.length ≤ 24 * (n - 2) + s'.proof.length :=
+        ih _ (n - 2) hc.2.2.2 (by exact hr') h
+      have := takeDigest_length hx0
+      have := hc.2.2.1
+      omega
     · rw [mem_support_pure_iff] at h
       cases h
   | query i ps k ih =>
@@ -254,13 +254,15 @@ theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
         obtain ⟨hht, hrow⟩ := hr _ (List.mem_of_getElem? hri)
         have h1 := openWith_length π ho
         have h2 : rest.length ≤
-            16 * (n - VerifierProgram.openCost height ps.length) + s'.proof.length :=
+            24 * (n - VerifierProgram.openCost height ps.length) + s'.proof.length :=
           ih _ _ (n - VerifierProgram.openCost height ps.length) (hc.2 _) (by exact hr) h
         have h3 := hc.1
         have h4 := Nat.mul_le_mul_left ps.length
           (show 8 * row + 32 * ht ≤ 64 * (1 + height) by simp only at hht hrow; omega)
         rw [show ps.length * (64 * (1 + height)) = 16 * VerifierProgram.openCost height ps.length
           by unfold VerifierProgram.openCost; ring] at h4
+        have h5 := Nat.mul_le_mul_right (VerifierProgram.openCost height ps.length)
+          (show 16 ≤ 24 by norm_num)
         omega
       · rw [mem_support_pure_iff] at h
         cases h
@@ -290,11 +292,11 @@ end Run
 
 /-- **The extractor input's length bound** at `N` permutation queries: the program's
 `1 + 12 · 2^30`, the public input's `4`, the queries' `1 + 51 · N`, the proof's
-`1 + 2^20`. -/
-def inputBound (N : ℕ) : ℕ := 51 * N + 12 * 2 ^ 30 + 1048583
+`1 + 2^21`. -/
+def inputBound (N : ℕ) : ℕ := 51 * N + 12 * 2 ^ 30 + 2097159
 
 /-- The extractor input's length bound at a program of at most `2^ℓ` instructions. -/
-def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 12 * 2 ^ ℓ + 1048583
+def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 12 * 2 ^ ℓ + 2097159
 
 theorem inputBoundAt_le {ℓ N : ℕ} (h : ℓ ≤ 30) : inputBoundAt ℓ N ≤ inputBound N := by
   have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h
@@ -310,10 +312,10 @@ section Accepts
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- **An accepted proof is at most `16 · leanVmCost ≤ 2^20` bytes.** -/
+/-- **An accepted proof is at most `24 · leanVmCost ≤ 2^21` bytes.** -/
 theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    proof.length ≤ 2 ^ 20 := by
+    proof.length ≤ 2 ^ 21 := by
   unfold leanVmVerifier verifyWith at h
   simp only [runProof_eq_runProofBool] at h
   rw [mem_support_bind_iff] at h
@@ -323,7 +325,7 @@ theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput}
   have hb := run_consumes π (show 14 ≤ costHeight by decide) _ _ _ hc
     (fun _ he ↦ absurd he List.not_mem_nil) hr
   rw [hs, List.length_nil, Nat.add_zero] at hb
-  exact hb.trans (show 16 * leanVmCost ≤ 2 ^ 20 by decide +kernel)
+  exact hb.trans (show 24 * leanVmCost ≤ 2 ^ 21 by decide +kernel)
 
 end Accepts
 
@@ -378,10 +380,10 @@ section Accepts
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- **An accepted proof is at most `2^20 + 1` numbers.** -/
+/-- **An accepted proof is at most `2^21 + 1` numbers.** -/
 theorem encode_proof_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (encode proof).length ≤ 1048577 := by
+    (encode proof).length ≤ 2097153 := by
   have hl := proof_length_of_accepts π h
   rw [CostMachine.length_encode_proof]
   omega

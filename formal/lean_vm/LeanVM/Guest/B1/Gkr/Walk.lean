@@ -159,7 +159,7 @@ theorem gkrPairs_invT (S : KeccakState) (xs : List E) (sh : ℕ)
     simp only [gkrPairs] at h
     obtain ⟨st1, X1, h1, h2⟩ := runT_bind_some h
     obtain ⟨hall, rfl, rfl, hpl⟩ := gkrPairs_invT S xs sh hp0 k _ _ h1
-    obtain ⟨D, rest, hok, hd, rfl, rfl⟩ := gkrStep_invT le_rfl false h2 (Or.inl rfl)
+    obtain ⟨D, rest, hok, hd, rfl, rfl⟩ := gkrStep_invT h2 (Or.inl rfl)
     have hok' := hok
     obtain ⟨hl, h4, h0, h1', h2', -⟩ := hok'
     obtain ⟨rfl, rfl⟩ := gkStepAt_eq hd (hl.trans hpl) h4 h0 h1' h2'
@@ -221,7 +221,7 @@ theorem gk_walk {depth : ℕ} {S : KeccakState} {xs : List E} {r : E × List E �
       by rw [hpl]; omega⟩
   · rw [show depth = 2 * (depth / 2) + 1 by omega, gkrLayers_odd] at h9
     obtain ⟨st1, X1, h11, h12⟩ := runT_bind_some h9
-    obtain ⟨D, rest1, hok, hd, rfl, rfl⟩ := gkrStep_invT (by norm_num) false h11 (Or.inr rfl)
+    obtain ⟨D, rest1, hok, hd, rfl, rfl⟩ := gkrStep_invT h11 (Or.inr rfl)
     have hok' := hok
     obtain ⟨hl, h4, h0', h1', h2', -⟩ := hok'
     obtain ⟨rfl, rfl⟩ := gkStepAt_eq (zs := x0 :: x1 :: zs2) (o := 2) (L := 0) hd

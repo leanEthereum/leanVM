@@ -312,7 +312,8 @@ class Walk:
         elif op == 'set':
             o, k0, k1 = a
             self.addW(A, o)
-            if (0 < k0 < 2 ** 64) or (0 < k1 < 2 ** 64): self.addNz(A, o)
+            # `k1` is the limbs `1` and `2` as one number (`compiled.set_imm`)
+            if (0 < k0 < 2 ** 64) or (0 < k1 < 2 ** 128): self.addNz(A, o)
         elif op == 'deref':
             p, o, c, mode = a
             self.reqW(A, p, i)

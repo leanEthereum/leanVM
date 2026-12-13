@@ -257,7 +257,7 @@ theorem block_selector_tab_complete_holds : block_selector_tab_complete_Spec := 
       simp only [btPre, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
       simp [hF, btkVal]
     simp only [btPre, h0, ↓reduceIte]
-    rw [tb_holdsList_append_noRet (tb_noRetList_flatten_range _ _ (btNibT_noRet n)),
+    rw [tb_holdsList_append_noRet (Core.noRetList_flatten_range _ _ (btNibT_noRet n)),
       tb_holdsList_flatten_range _ _ (btNibT_noRet n)]
     refine ⟨fun k hk ↦ ?_, ?_⟩
     · -- nibble `k`

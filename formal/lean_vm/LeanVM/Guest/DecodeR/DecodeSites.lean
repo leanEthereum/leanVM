@@ -34,7 +34,7 @@ def skelBytesF :
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
-    (x0.toBytes ++ x1.toBytes ++
+    (digestBytes (digestFromHalves (x0, x1)) ++
         (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
       (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
@@ -171,7 +171,7 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
-        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s60.e.s0#1"]) []) }
+        val% «main» "child_carried", val% «main» "defer_stmt"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
     subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
@@ -227,7 +227,7 @@ theorem rawXmssR_eq (la : List E) : ∀ n k,
     rawXmssR cellTabs d L la n (gen ^ k) =
       (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) (gen ^ j :: la) [])
   | 0, _ => rfl
-  | n + 1, k => by rw [rawXmssR, gen_pow_succ, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
+  | n + 1, k => by rw [rawXmssR, B1.gen_pow_mul_gen, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
 omit hdl hls in
 theorem rawSphincsR_eq (la : List E) : ∀ n k,
@@ -236,7 +236,7 @@ theorem rawSphincsR_eq (la : List E) : ∀ n k,
         sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by
-    rw [rawSphincsR, gen_pow_succ, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
+    rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :

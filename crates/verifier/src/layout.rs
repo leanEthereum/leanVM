@@ -75,12 +75,13 @@ pub struct BusBlock {
 pub const TAG: &[u8] = b"leanvm-v1";
 
 // The columns no instruction table owns. They come first in the global column numbering, the tables after.
-pub const NUM_GLOBAL_COLUMNS: usize = 5;
+pub const NUM_GLOBAL_COLUMNS: usize = 6;
 pub const MEMORY_0: usize = 0;
 pub const MEMORY_1: usize = 1;
-pub const MEMORY_FINAL_COUNTERS: usize = 2;
-pub const BYTECODE_FINAL_COUNTERS: usize = 3;
-pub const QKECCAK: usize = 4;
+pub const MEMORY_2: usize = 2;
+pub const MEMORY_FINAL_COUNTERS: usize = 3;
+pub const BYTECODE_FINAL_COUNTERS: usize = 4;
+pub const QKECCAK: usize = 5;
 
 pub const K_BITS: usize = 64;
 
@@ -158,7 +159,7 @@ pub const SEP_STATE: E = E::ONE;
 /// Memory's domain separator, the first coordinate of its bus tuples: `g^1` (§sec:arith).
 pub const SEP_MEM: E = E::GEN;
 /// Bytecode's domain separator, the first coordinate of its bus tuples: `g^2` (§sec:arith).
-pub const SEP_BYTECODE: E = E::new(4, 0);
+pub const SEP_BYTECODE: E = E::new(4, 0, 0);
 
 #[derive(Clone, Debug, Default)]
 pub struct Flushes {
@@ -203,13 +204,13 @@ impl Flushes {
         self.counted(&[constant(SEP_BYTECODE), col(pc, 0)], col(count, 1), count, &suffix);
     }
 
-    fn memory(&mut self, address: Form, count: usize, values: &[Form; 2]) {
+    fn memory(&mut self, address: Form, count: usize, values: &[Form; 3]) {
         self.counted(&[constant(SEP_MEM), address], col(count, 1), count, values);
     }
 
     /// `memory` when one of the columns `flags`, at most one of which is 1, is: the push's counter is
     /// `count·(1 + flag·(g + 1))`, `g·count`, an access, or `count`, which cancels the pull and touches no cell.
-    fn memory_if_any(&mut self, flags: &[usize], address: Form, count: usize, values: &[Form; 2]) {
+    fn memory_if_any(&mut self, flags: &[usize], address: Form, count: usize, values: &[Form; 3]) {
         let toggles = flags
             .iter()
             .flat_map(|&flag| [prod(flag, count, 1), prod(flag, count, 0)]);
@@ -217,7 +218,7 @@ impl Flushes {
         self.counted(&[constant(SEP_MEM), address], counter, count, values);
     }
 
-    /// The cell's limbs are the named columns, a missing high one zero.
+    /// The cell's limbs are the named columns, the missing high ones zero.
     fn memory_cols(&mut self, address: Form, count: usize, columns: &[usize]) {
         let values = std::array::from_fn(|limb| columns.get(limb).map_or(constant(E::ZERO), |&column| col(column, 0)));
         self.memory(address, count, &values);
@@ -252,8 +253,8 @@ fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
         ARITH_COLUMNS,
         ["pc", "fp", "o_a", "o_b", "o_c", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"],
     );
-    let va = cols(ARITH_COLUMNS, ["va_0", "va_1"]);
-    let vb = cols(ARITH_COLUMNS, ["vb_0", "vb_1"]);
+    let va = cols(ARITH_COLUMNS, ["va_0", "va_1", "va_2"]);
+    let vb = cols(ARITH_COLUMNS, ["vb_0", "vb_1", "vb_2"]);
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
     let operands = vec![
@@ -266,10 +267,14 @@ fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
     flushes.bytecode(pc, cnt_bc, opcode, operands);
     flushes.memory_cols(prod(fp, o_a, 0), cnt_a, &va);
     flushes.memory_cols(prod(fp, o_b, 0), cnt_b, &vb);
-    // Each product lane's terms `g^e va_j vb_k`, as (j, k, e): y^2 = x y + 1, and x = g.
-    const TOWER_LANES: [&[(usize, usize, u64)]; 2] = [&[(0, 0, 0), (1, 1, 0)], &[(0, 1, 0), (1, 0, 0), (1, 1, 1)]];
+    // Each product lane's terms `va_j vb_k`, as (j, k): y^3 = y + 1.
+    const TOWER_LANES: [&[(usize, usize)]; 3] = [
+        &[(0, 0), (1, 2), (2, 1)],
+        &[(0, 1), (1, 0), (1, 2), (2, 1), (2, 2)],
+        &[(0, 2), (1, 1), (2, 0), (2, 2)],
+    ];
     let result = if multiply {
-        TOWER_LANES.map(|lane| Form::sum(lane.iter().map(|&(j, k, e)| prod(va[j], vb[k], e))))
+        TOWER_LANES.map(|lane| Form::sum(lane.iter().map(|&(j, k)| prod(va[j], vb[k], 0))))
     } else {
         std::array::from_fn(|i| col(va[i], 0) + col(vb[i], 0))
     };
@@ -279,16 +284,10 @@ fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
 
 fn flushes_set() -> Flushes {
     let [pc, fp, o, cnt, cnt_bc] = cols(SET_COLUMNS, ["pc", "fp", "o", "cnt", "cnt_bc"]);
-    let k = cols(SET_COLUMNS, ["k_0", "k_1"]);
+    let k = cols(SET_COLUMNS, ["k_0", "k_1", "k_2"]);
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let operands = vec![
-        col(o, 0),
-        col(k[0], 0),
-        col(k[1], 0),
-        constant(E::ZERO),
-        constant(E::ZERO),
-    ];
+    let operands = vec![col(o, 0), col(k[0], 0), col(k[1], 0), col(k[2], 0), constant(E::ZERO)];
     flushes.bytecode(pc, cnt_bc, OP_SET, operands);
     flushes.memory_cols(prod(fp, o, 0), cnt, &k);
     flushes
@@ -299,7 +298,7 @@ fn flushes_deref() -> Flushes {
         cols(DEREF_COLUMNS, ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr"]);
     let [cnt_ptr, cnt_target, cnt_local, cnt_bc] =
         cols(DEREF_COLUMNS, ["cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"]);
-    let v3 = cols(DEREF_COLUMNS, ["v3_0", "v3_1"]);
+    let v3 = cols(DEREF_COLUMNS, ["v3_0", "v3_1", "v3_2"]);
 
     let gated = |lane: usize| [col(lane, 0), prod(f_pc, lane, 0), prod(f_fp, lane, 0)];
 
@@ -307,6 +306,7 @@ fn flushes_deref() -> Flushes {
     let store = [
         Form::sum(gated(v3[0]).into_iter().chain([prod(f_pc, pc, 2), prod(f_fp, fp, 0)])),
         Form::sum(gated(v3[1])),
+        Form::sum(gated(v3[2])),
     ];
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
@@ -494,13 +494,18 @@ fn flushes_keccak() -> Flushes {
         let values = [
             limb(even[cell].0, odd[cell].0, false),
             limb(even[cell].1, odd[cell].1, true),
+            constant(E::ZERO),
         ];
         flushes.memory(address(cell), KECCAK_CNT + cell, &values);
     }
     for k in 0..KECCAK_SLOT_CELLS {
-        let values = keccak_slot_limbs(k).map(|c| c.map_or(constant(E::ZERO), |c| prod(val, c, 0)));
+        let [lo, hi] = keccak_slot_limbs(k).map(|c| c.map_or(constant(E::ZERO), |c| prod(val, c, 0)));
         let address = prod(fp, o_x[k / 2], (k % 2) as u64);
-        flushes.memory(address, KECCAK_CNT + KECCAK_STATE_CELLS + k, &values);
+        flushes.memory(
+            address,
+            KECCAK_CNT + KECCAK_STATE_CELLS + k,
+            &[lo, hi, constant(E::ZERO)],
+        );
     }
     // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero: cell 0 always, cell
     // 1 under `out_two` or `out_all`, the rest under `out_all`. A placed write `place = 2c`, a two-cell write in the
@@ -521,14 +526,14 @@ fn flushes_keccak() -> Flushes {
         let hi = layout_limb(lane(even[cell].1), lane(odd[cell].1), out_odd, None);
         let address = prod(fp, o_out, cell as u64);
         match cell {
-            0 => flushes.memory(address, base + cell, &[placed(lo, 0), placed(hi, 1)]),
+            0 => flushes.memory(address, base + cell, &[placed(lo, 0), placed(hi, 1), constant(E::ZERO)]),
             1 => flushes.memory_if_any(
                 &[out_two, out_all],
                 address,
                 base + cell,
-                &[placed(lo, 2), placed(hi, 3)],
+                &[placed(lo, 2), placed(hi, 3), constant(E::ZERO)],
             ),
-            _ => flushes.memory_if_any(&[out_all], address, base + cell, &[lo, hi]),
+            _ => flushes.memory_if_any(&[out_all], address, base + cell, &[lo, hi, constant(E::ZERO)]),
         }
     }
     flushes
@@ -543,10 +548,10 @@ pub const OP_KECCAK: usize = 5;
 pub const N_TABLES: usize = 6;
 
 #[rustfmt::skip]
-const ARITH_COLUMNS: &[&str] = &["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"];
-const SET_COLUMNS: &[&str] = &["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"];
+const ARITH_COLUMNS: &[&str] = &["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"];
+const SET_COLUMNS: &[&str] = &["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt_bc"];
 #[rustfmt::skip]
-const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
+const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
 // KECCAK's columns: these, then the input lanes `in_l` (q_keccak's slots), the output words (`keccak::output_words`),
@@ -566,8 +571,6 @@ pub const KECCAK_READS: usize = 9;
 pub const KECCAK_CAP_CELLS: usize = 4;
 /// The cells a state takes in memory, which a `KECCAK` under `out_all` writes: its rate in a layout, then its capacity.
 pub const KECCAK_STATE_CELLS: usize = KECCAK_READS + KECCAK_CAP_CELLS;
-/// The rate lanes, 0 to 16: a message block's.
-pub const RATE_LANES: usize = crate::hash::RATE / 8;
 /// The cells of a `KECCAK`'s two value slots, two each.
 pub const KECCAK_SLOT_CELLS: usize = 4;
 /// The cells a `KECCAK` reads: a state's, then the value slots'.
@@ -689,7 +692,7 @@ pub fn tables() -> Vec<Table> {
         .iter_mut()
         .zip(output_words(&output))
     {
-        *padding = E::new(word, 0);
+        *padding = E::new(word, 0, 0);
     }
     vec![
         table(OP_XOR, named(ARITH_COLUMNS), flushes_arith(OP_XOR, false), |_| vec![]),
@@ -766,6 +769,7 @@ fn column_kappas(tables: &[Table], log_memory: usize, log_bytecode: usize, table
         log_memory,
         log_memory,
         log_memory,
+        log_memory,
         log_bytecode,
         keccak.log_steps + keccak.slot_bits(),
     ];
@@ -831,6 +835,7 @@ pub fn column_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> 
     let mut sources = vec![Some((0, 0)); N_COLUMNS];
     sources[MEMORY_0] = Some((1, 0));
     sources[MEMORY_1] = Some((1, 0));
+    sources[MEMORY_2] = Some((1, 0));
     sources[MEMORY_FINAL_COUNTERS] = Some((1, 0));
     sources[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
     // `q_keccak` is a slot of `2^log_steps` words for each of its slots, and the KECCAK table is `2^log_steps` rows.
@@ -1082,7 +1087,7 @@ mod tests {
     struct Row {
         cols: Vec<E>,
         /// The memory accesses, `(address, value)`.
-        accesses: Vec<(E, [E; 2])>,
+        accesses: Vec<(E, [E; 3])>,
     }
 
     fn head(name: &str) -> usize {
@@ -1140,7 +1145,7 @@ mod tests {
             }
         }
 
-        let cell = |[lo, hi]: [u64; 2]| [E::from(K(lo)), E::from(K(hi))];
+        let cell = |[lo, hi]: [u64; 2]| [E::from(K(lo)), E::from(K(hi)), E::ZERO];
         let mut accesses = Vec::new();
         let cell_addr = |c: usize| match c {
             0..4 => addr(10 + c as u64),
@@ -1175,7 +1180,7 @@ mod tests {
     }
 
     /// The memory accesses a row's flushes make: the pairs whose push and pull differ, a cancelled one's being equal.
-    fn accesses(t: &Table, cols: &[E]) -> Vec<(E, [E; 2])> {
+    fn accesses(t: &Table, cols: &[E]) -> Vec<(E, [E; 3])> {
         let eval = |forms: &[Form]| forms.iter().map(|f| f.evaluate(cols)).collect::<Vec<E>>();
         let pairs = t
             .flushes
@@ -1185,7 +1190,7 @@ mod tests {
             .map(|(p, q)| (eval(p), eval(q)));
         pairs
             .filter(|(p, q)| p[0] == SEP_MEM && p != q)
-            .map(|(p, _)| (p[1], [p[3], p[4]]))
+            .map(|(p, _)| (p[1], [p[3], p[4], p[5]]))
             .collect()
     }
 
@@ -1194,7 +1199,7 @@ mod tests {
     fn keccak_rows_make_the_models_accesses() {
         let t = &tables()[OP_KECCAK];
         let mut rng = Rng(0xdead_beef_1234_5678);
-        let key = |x: &(E, [E; 2])| (x.0.c0, x.0.c1);
+        let key = |x: &(E, [E; 3])| (x.0.c0, x.0.c1, x.0.c2);
         for word in valid_words() {
             for _ in 0..4 {
                 let mut row = row(&mut rng, word, &t.columns);
@@ -1227,7 +1232,10 @@ mod tests {
                 let eval = |forms: &[Form]| forms.iter().map(|f| f.evaluate(cols)).collect::<Vec<E>>();
                 let pairs = t.flushes.push.iter().zip(&t.flushes.pull).map(|(p, _)| eval(p));
                 let memory = pairs.filter(|p| p[0] == SEP_MEM).take(KECCAK_READ_CELLS);
-                memory.flat_map(|p| [p[3], p[4]]).flat_map(|e| [e.c0, e.c1]).collect()
+                memory
+                    .flat_map(|p| [p[3], p[4]])
+                    .flat_map(|e| [e.c0, e.c1, e.c2])
+                    .collect()
             };
             let base = reads(&row.cols);
             let mut cols = row.cols.clone();

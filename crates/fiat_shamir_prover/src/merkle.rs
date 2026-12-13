@@ -8,7 +8,7 @@ use verifier::Digest;
 /// A digest as the two scalars it travels in, its halves ([`Digest::halves`]) in the prover's field.
 pub fn hash_to_scalars<F: Scalar>(hash: &Hash) -> [F; 2] {
     let (low, high) = Digest(*hash).halves();
-    [low, high].map(|half| F::from_limbs([half.c0, half.c1]))
+    [low, high].map(|half| F::from_limbs([half.c0, half.c1, half.c2]))
 }
 
 /// Hash one leaf given as its words, little-endian on any host.

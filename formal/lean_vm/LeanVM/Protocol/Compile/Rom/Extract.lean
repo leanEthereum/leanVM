@@ -37,11 +37,12 @@ A fresh hash answer `u` at the input `x`, appended to the log `ℓ`, *fails* (`B
 * `u` is the 32-byte chunk at offset `0`, `32` or one of the seeding offsets `σ.offs` of `x` or
   of a hash input of `ℓ` (a prediction: Merkle node inputs carry their children at `0` and `32`,
   the IV's preimage the relation's and the bytecode's digests);
-* `u` is a root a permutation input of `ℓ` absorbs (`RootOf`): two adjacent waiting scalars with
-  tag `1` that encode it, or the last waiting scalar of the input that produced the state (the
-  first permutation entry whose output has the input's capacity, `predIn`) and the first one of
-  this input, a root straddling a forced permutation;
-* `u` is the IV a permutation input of `ℓ` carries in its first four lanes (`laneDigest`).
+* `u` is a value a permutation input of `ℓ` refers to (`RefOf`): for an input of nonzero capacity,
+  which continues a state, a root it absorbs (`RootOf`): two adjacent waiting scalars with tag `1`
+  that encode it, or the last waiting scalar of the input that produced the state (the first
+  permutation entry whose output has the input's capacity, `predIn`) and the first one of this
+  input, a root straddling a forced permutation; for an input of zero capacity, a seed's, the IV it
+  carries in its first four lanes (`laneDigest`).
 
 A fresh permutation answer `u` at the input `s` *fails* (`BadF`) if its capacity, lanes
 `16..25` (`capOf`), is the capacity of an output of `ℓ` (a collision of chaining values), or of
@@ -52,7 +53,9 @@ continues), or zero (the capacity of the seed's input).
 
 ### The count
 
-At most `(5 + |σ.offs|) · (|ℓ| + 1)` hash answers fail (`sum_badH_le`), and each of at most
+At most `(4 + |σ.offs|) · (|ℓ| + 1)` hash answers fail (`sum_badH_le`): `3 + |σ.offs|` per hash
+entry (its output and its input's chunks), four per permutation input (three pairs of slots and a
+straddling root, or one IV), and the `2 + |σ.offs|` chunks of `x`; and each of at most
 `2|ℓ| + 2` capacities excludes a `2^-576 ≤ 2^-256` fraction of the permutation's answers
 (`sum_badF_div_le`).
 
@@ -385,11 +388,17 @@ def straddleRoot (ℓ : Log) (t : KeccakState) : Option Digest256 :=
 def RootOf (ℓ : Log) (t : KeccakState) (r : Digest256) : Prop :=
   (∃ i < 3, pairRoot t i = some r) ∨ straddleRoot ℓ t = some r
 
+/-- The values the permutation input `t` refers to in the log `ℓ`: at the zero capacity, a seed's
+input, the IV in its first four lanes; at any other, a state's continuation, the roots it
+absorbs. -/
+def RefOf (ℓ : Log) (t : KeccakState) (u : Digest256) : Prop :=
+  if capOf t = 0 then laneDigest t = u else RootOf ℓ t u
+
 /-- A fresh hash answer `u` at `x` appended to `ℓ` fails. -/
 def BadH {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) (u : Digest256) : Prop :=
   u ∈ hOuts ℓ ∨
     (∃ y ∈ x :: hIns ℓ, ∃ o ∈ 0 :: 32 :: σ.offs, chunkAt o y = digestBytes u) ∨
-    ∃ t ∈ fIns ℓ, RootOf ℓ t u ∨ laneDigest t = u
+    ∃ t ∈ fIns ℓ, RefOf ℓ t u
 
 /-- A fresh permutation answer `u` at `s` appended to `ℓ` fails. -/
 def BadF (ℓ : Log) (s u : KeccakState) : Prop :=
@@ -485,22 +494,30 @@ theorem sum_rootOf_le (ℓ : Log) (t : KeccakState) : ∑ u, ind (RootOf ℓ t u
         add_le_add (list_sum_le _ _ _ fun i _ ↦ hpair i) hstr
     _ = 4 := by norm_num
 
-/-- **The count of failing hash answers**: at most `(5 + |σ.offs|) · (|ℓ| + 1)` digests fail at a
+/-- The values an input refers to: one IV at the zero capacity, else at most four roots. -/
+theorem sum_refOf_le (ℓ : Log) (t : KeccakState) : ∑ u, ind (RefOf ℓ t u) ≤ 4 := by
+  by_cases h0 : capOf t = 0
+  · simp only [RefOf, h0, ↓reduceIte]
+    exact (sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu').trans (by norm_num)
+  · simp only [RefOf, h0, ↓reduceIte]
+    exact sum_rootOf_le ℓ t
+
+/-- **The count of failing hash answers**: at most `(4 + |σ.offs|) · (|ℓ| + 1)` digests fail at a
 fresh input. -/
 theorem sum_badH_le {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    ∑ u, ind (BadH σ ℓ x u) ≤ ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) := by
+    ∑ u, ind (BadH σ ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) := by
   set O := 0 :: 32 :: σ.offs
   set L := x :: hIns ℓ
   have hpt : ∀ u, ind (BadH σ ℓ x u) ≤
       ((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
         (L.map fun y ↦ (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
-        ((fIns ℓ).map fun t ↦ ind (RootOf ℓ t u) + ind (laneDigest t = u)).sum := by
+        ((fIns ℓ).map fun t ↦ ind (RefOf ℓ t u)).sum := by
     intro u
     refine (ind_or_le _ _).trans (add_le_add ?_ ?_) |>.trans_eq (add_assoc _ _ _).symm
     · exact (ind_mono fun h ↦ ⟨u, h, rfl⟩).trans (ind_exists_le _ _)
     refine (ind_or_le _ _).trans (add_le_add ?_ ?_)
     · refine (ind_exists_le _ _).trans (List.sum_le_sum fun y _ ↦ ind_exists_le _ _)
-    · exact (ind_exists_le _ _).trans (List.sum_le_sum fun t _ ↦ ind_or_le _ _)
+    · exact ind_exists_le _ _
   have h1 : ∀ v ∈ hOuts ℓ, ∑ u, ind (v = u) ≤ 1 := fun v _ ↦
     sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu'
   have h2 : ∀ y ∈ L, ∑ u, (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum ≤
@@ -510,24 +527,19 @@ theorem sum_badH_le {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
     have := list_sum_le O (fun o ↦ ∑ u, ind (chunkAt o y = digestBytes u)) 1 fun o _ ↦
       sum_ind_le_one fun u u' hu hu' ↦ digestBytes_injective (hu.symm.trans hu')
     rwa [mul_one] at this
-  have h3 : ∀ t ∈ fIns ℓ, ∑ u, (ind (RootOf ℓ t u) + ind (laneDigest t = u)) ≤ 5 := by
-    intro t _
-    rw [Finset.sum_add_distrib]
-    calc _ ≤ 4 + 1 := add_le_add (sum_rootOf_le ℓ t)
-          (sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu')
-      _ = 5 := by norm_num
+  have h3 : ∀ t ∈ fIns ℓ, ∑ u, ind (RefOf ℓ t u) ≤ 4 := fun t _ ↦ sum_refOf_le ℓ t
   have hlen := length_leftOf_add_rightOf ℓ
   calc ∑ u, ind (BadH σ ℓ x u)
       ≤ ∑ u, (((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
           (L.map fun y ↦ (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
-          ((fIns ℓ).map fun t ↦ ind (RootOf ℓ t u) + ind (laneDigest t = u)).sum) :=
+          ((fIns ℓ).map fun t ↦ ind (RefOf ℓ t u)).sum) :=
         Finset.sum_le_sum fun u _ ↦ hpt u
     _ = ((hOuts ℓ).map fun v ↦ ∑ u, ind (v = u)).sum +
           (L.map fun y ↦ ∑ u, (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
-          ((fIns ℓ).map fun t ↦ ∑ u, (ind (RootOf ℓ t u) + ind (laneDigest t = u))).sum := by
+          ((fIns ℓ).map fun t ↦ ∑ u, ind (RefOf ℓ t u)).sum := by
         rw [Finset.sum_add_distrib, Finset.sum_add_distrib, sum_list_sum_comm, sum_list_sum_comm,
           sum_list_sum_comm]
-    _ ≤ (hOuts ℓ).length * 1 + L.length * (O.length : ℝ≥0∞) + (fIns ℓ).length * 5 :=
+    _ ≤ (hOuts ℓ).length * 1 + L.length * (O.length : ℝ≥0∞) + (fIns ℓ).length * 4 :=
         add_le_add (add_le_add (list_sum_le _ _ _ h1) (list_sum_le _ _ _ h2))
           (list_sum_le _ _ _ h3)
     _ ≤ _ := by
@@ -539,13 +551,13 @@ theorem sum_badH_le {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
         set a : ℝ≥0∞ := ((leftOf ℓ).length : ℝ≥0∞)
         set b : ℝ≥0∞ := ((rightOf ℓ).length : ℝ≥0∞)
         set o : ℝ≥0∞ := (σ.offs.length : ℝ≥0∞)
-        have e1 : a + (a + 1) * (o + 1 + 1) + b * 5 = a * (3 + o) + b * 5 + (2 + o) := by ring
-        have e2 : (5 + o) * (a + b + 1) = a * (3 + o) + a * 2 + (b * 5 + b * o) + (5 + o) := by
+        have e1 : a + (a + 1) * (o + 1 + 1) + b * 4 = a * (3 + o) + b * 4 + (2 + o) := by ring
+        have e2 : (4 + o) * (a + b + 1) = a * (3 + o) + a + (b * 4 + b * o) + (4 + o) := by
           ring
         rw [e1, e2]
-        have h25 : (2 : ℝ≥0∞) + o ≤ 5 + o := by gcongr; norm_num
-        calc a * (3 + o) + b * 5 + (2 + o) ≤ a * (3 + o) + b * 5 + (5 + o) := by gcongr
-          _ ≤ a * (3 + o) + a * 2 + (b * 5 + b * o) + (5 + o) := by
+        have h24 : (2 : ℝ≥0∞) + o ≤ 4 + o := by gcongr; norm_num
+        calc a * (3 + o) + b * 4 + (2 + o) ≤ a * (3 + o) + b * 4 + (4 + o) := by gcongr
+          _ ≤ a * (3 + o) + a + (b * 4 + b * o) + (4 + o) := by
             gcongr
             · exact le_self_add
             · exact le_self_add
@@ -576,6 +588,11 @@ theorem sum_badF_div_le (ℓ : Log) (s : KeccakState) :
         simp only [div_eq_mul_inv]
     _ ≤ C.length * 2⁻¹ ^ 256 := list_sum_le _ _ _ fun c _ ↦ sum_capOf_div_le c
     _ ≤ _ := by gcongr
+
+/-- The failure term of one fresh answer at a log of `k` entries: `(4 + |σ.offs|)(k + 1) / 2^256`
+bounds the probability that it collides with or predicts one of the values the log refers to. -/
+noncomputable def failStep {X : Type} (σ : Seeds X) (k : ℕ) : ℝ≥0∞ :=
+  ((4 + σ.offs.length) * (k + 1) : ℕ) / 2 ^ 256
 
 end Count
 
@@ -658,13 +675,13 @@ theorem lt_of_chunk (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj :
 before it. -/
 theorem lt_of_laneDigest (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (hc : laneDigest t = u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
   exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), Or.inr hc⟩)
+    (by simpa using hej), by simpa [RefOf, h0] using hc⟩)
 
 /-- The predecessor found in a prefix is found in every longer prefix. -/
 theorem predIn_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t t' : KeccakState}
@@ -693,13 +710,13 @@ theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakStat
 before it. -/
 theorem lt_of_rootOf (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (hr : RootOf (ℓ.take j) t u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf (ℓ.take j) t u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
   exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), Or.inl (rootOf_take_mono (by omega) hr)⟩)
+    (by simpa using hej), by simpa [RefOf, h0] using rootOf_take_mono (by omega) hr⟩)
 
 end Order
 

@@ -89,46 +89,9 @@ theorem has_put {S : ℕ} {w v : V} (h : has (put S w) v = true) : has S v = tru
     · exact Or.inr (flat_eq hv hw h.symm)
   · exact Or.inl h
 
-theorem has_put_self {S : ℕ} {v : V} (hv : flat v = true) : has (put S v) v = true := by
-  simp [has, put, hv, Nat.testBit_or]
-
-theorem has_put_of {S : ℕ} {w v : V} (h : has S v = true) : has (put S w) v = true := by
-  unfold has put at *
-  split_ifs
-  · simp only [Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at h ⊢
-    exact ⟨h.1, Or.inl h.2⟩
-  · exact h
-
-theorem has_putList {v : V} : ∀ {S : ℕ} {ws : List V}, has (putList S ws) v = true → has S v = true ∨ v ∈ ws
-  | _, [], h => Or.inl h
-  | S, w :: ws, h => by
-      rcases has_putList (S := put S w) h with h | h
-      · rcases has_put h with h | rfl
-        · exact Or.inl h
-        · exact Or.inr List.mem_cons_self
-      · exact Or.inr (List.mem_cons_of_mem _ h)
-
-theorem has_putList_of {v : V} : ∀ {S : ℕ} {ws : List V}, has S v = true → has (putList S ws) v = true
-  | _, [], h => h
-  | _, _ :: _, h => by rw [putList]; exact has_putList_of (has_put_of h)
-
-theorem has_putList_mem {v : V} (hv : flat v = true) :
-    ∀ {S : ℕ} {ws : List V}, v ∈ ws → has (putList S ws) v = true
-  | S, w :: ws, h => by
-      rw [putList]
-      rcases List.mem_cons.mp h with rfl | h
-      · exact has_putList_of (has_put_self hv)
-      · exact has_putList_mem hv h
-
 theorem has_land {S T : ℕ} {v : V} (h : has (S &&& T) v = true) : has S v = true ∧ has T v = true := by
   simp only [has, Bool.and_eq_true, Nat.testBit_and] at h ⊢
   exact ⟨⟨h.1, h.2.1⟩, h.1, h.2.2⟩
-
-theorem has_lor {S T : ℕ} {v : V} (h : has (S ||| T) v = true) : has S v = true ∨ has T v = true := by
-  simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at h ⊢
-  rcases h.2 with h2 | h2
-  · exact Or.inl ⟨h.1, h2⟩
-  · exact Or.inr ⟨h.1, h2⟩
 
 theorem has_of_sub {T S : ℕ} (hs : sub T S = true) {v : V} (h : has T v = true) : has S v = true := by
   simp only [sub, beq_iff_eq] at hs
@@ -183,12 +146,6 @@ theorem pins_putList {S : ℕ} (hS : Pins σ S) : ∀ {ws : List V}, (∀ w ∈ 
 theorem pins_land_left {S : ℕ} (T : ℕ) (h : Pins σ S) : Pins σ (S &&& T) := fun v hv ↦ h v (has_land hv).1
 
 theorem pins_land_right (S : ℕ) {T : ℕ} (h : Pins σ T) : Pins σ (S &&& T) := fun v hv ↦ h v (has_land hv).2
-
-theorem pins_lor {S T : ℕ} (h : Pins σ (S ||| T)) : Pins σ S ∧ Pins σ T :=
-  ⟨fun v hv ↦ h v (by simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at hv ⊢; exact ⟨hv.1, Or.inl hv.2⟩),
-    fun v hv ↦ h v (by simp only [has, Bool.and_eq_true, Nat.testBit_or, Bool.or_eq_true] at hv ⊢; exact ⟨hv.1, Or.inr hv.2⟩)⟩
-
-theorem pins_of_sub {T S : ℕ} (hs : sub T S = true) (h : Pins σ S) : Pins σ T := fun v hv ↦ h v (has_of_sub hs hv)
 
 /-! ## What an atom gives -/
 
@@ -246,7 +203,7 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
     obtain ⟨-, -, input, hin, -⟩ := ha
     simp only [pinAtom]
     split_ifs with hv
-    · obtain ⟨hr, -⟩ := (keccakInput_val hv _ input).mp hin
+    · obtain ⟨-, hr, -⟩ := (keccakInput_val hv _ input).mp hin
       have h14 := hr.2.2.2.2.1
       have h16 := hr.2.2.2.2.2
       refine pins_putOpt (pins_putOpt hS fun v hv' ↦ ?_) fun v hv' ↦ ?_
@@ -255,7 +212,7 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
       · have := cellsOf_map (σ := σ) hv' (by decide)
         exact this ▸ h16
     · have hv' : f.val = false := by simpa using hv
-      obtain ⟨hz, -⟩ := (keccakInput_noVal hv' _ input).mp hin
+      obtain ⟨-, hz, -⟩ := (keccakInput_noVal hv' _ input).mp hin
       have hk : ∀ (k : ℕ) (hk : k < 4) (v : V), ins[13 + k]? = some v → SlotTail (σ v) := by
         intro k hk v h
         have := cellsOf_map (σ := σ) h (by omega)
@@ -266,7 +223,6 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
       exact pins_putOpt (pins_putOpt (pins_putOpt (pins_putOpt hS (hk 0 (by decide)))
         (hk 1 (by decide))) (hk 2 (by decide))) (hk 3 (by decide))
   | _ => exact hS
-
 
 /-! ## Outcomes -/
 
@@ -502,7 +458,6 @@ theorem anArms_sound (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {S : ℕ}
           exact meetO_right _ h3
 end
 
-
 /-! ## The check -/
 
 /-- A need or a bad value: a placed write's (`false`) or a call's returned one (`true`). -/
@@ -569,8 +524,6 @@ def CallOk (es : List Ev) : Prop :=
   ∀ f args rets, Ev.call f args rets ∈ es → ∀ k ∈ rp f, ∀ v, rets[k]? = some v → (v, true) ∉ B → SlotTail (σ v)
 
 variable {σ B rp}
-
-theorem needOk_nil : NeedOk σ B [] := fun _ h ↦ by cases h
 
 theorem needOk_append {a b : List Tag} : NeedOk σ B (a ++ b) ↔ NeedOk σ B a ∧ NeedOk σ B b := by
   simp only [NeedOk, List.mem_append]
@@ -817,7 +770,6 @@ theorem chkL_sound : ∀ (ss : List Stmt) {S : ℕ} {nF nR : List Tag}, (∀ v �
           exact ⟨n0, nr, placedOk_append p1 p2, callOk_append c1 c2⟩
 end
 
-
 /-! ## A function's body -/
 
 /-- **`n` passes of the analysis** over a body, each from the facts the one before gives at the return. -/
@@ -852,10 +804,6 @@ theorem body_sound {body : List Stmt} {es : List Ev} {vs : List V} (n : ℕ) (hw
 def SmOk (P : Core.Program) (rd : Reader) (sm : FnId → List ℕ) : Prop :=
   ∀ (t : Tree) args rets, t.Valid P rd args rets → ∀ k ∈ sm t.name, ∀ w, args[k]? = some w → SlotTail w
 
-theorem mem_calls {es : List Ev} {f : FnId} {args rets : List V} (h : Ev.call f args rets ∈ es) :
-    (⟨f, args, rets, true⟩ : Call) ∈ calls es :=
-  List.mem_filterMap.mpr ⟨_, h, rfl⟩
-
 /-- **A call taken has its valid callee.** -/
 theorem kidsValid_mem {P : Core.Program} : ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks →
     ∀ c ∈ cs, c.taken = true → ∃ k : Tree, k.name = c.f ∧ k.Valid P rd (c.args.map σ) (c.rets.map σ)
@@ -885,7 +833,7 @@ theorem valid_sound {P : Core.Program} {f : FnId} {fn : Fn} (hf : P.find? f = so
   rw [events_node hf hw]
   refine body_sound n hw (fun e he ↦ ⟨hh e he, fun g cargs crets hc k hk w hkw ↦ ?_⟩) fun k hk w hw' ↦ ?_
   · subst hc
-    obtain ⟨t, htn, htv⟩ := kidsValid_mem hkv _ (mem_calls he) rfl
+    obtain ⟨t, htn, htv⟩ := kidsValid_mem hkv _ (Memory.mem_calls_of_call he) rfl
     have := hsm t _ _ htv k (by rw [htn]; exact hk) (σ w) (by simp [List.getElem?_map, hkw])
     exact this
   · exact hpre k hk (σ w) (by rw [← hret]; simp [List.getElem?_map, hw'])
@@ -912,7 +860,7 @@ theorem paramPins_sound {P : Core.Program} {f : FnId} {fn : Fn} (hf : P.find? f 
     have hP := passes_sound (σ := σ') (sm := sm) (rp0 := []) hwk
       (fun e he ↦ ⟨hh e he, fun g cargs crets hc k hk w hkw ↦ by
         subst hc
-        obtain ⟨t, htn, htv⟩ := kidsValid_mem hks _ (mem_calls he) rfl
+        obtain ⟨t, htn, htv⟩ := kidsValid_mem hks _ (Memory.mem_calls_of_call he) rfl
         exact hsm t _ _ htv k (by rw [htn]; exact hk) (σ' w) (by simp [List.getElem?_map, hkw])⟩)
       (fun _ h ↦ by cases h) n
     simp only [paramPins, List.mem_filter, List.mem_range] at hk

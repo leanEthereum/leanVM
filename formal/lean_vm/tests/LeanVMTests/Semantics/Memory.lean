@@ -36,7 +36,7 @@ decoder tests need.
 
 /-! ### A program -/
 
-def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0)
+def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
 def i1 : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .pc
 def i3 : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
@@ -89,7 +89,7 @@ def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
   (addressOfIndex 9) (addressOfIndex 13) (pair (addressOfIndex 19) (addressOfIndex 17)) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) .pc ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 2) .fp
-#guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3)) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4))
+#guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4) 0)
 
 /-! ### The bytecode cap -/
 
@@ -148,9 +148,9 @@ example : addressIndex? 2 (g + 1) = none :=
 /-! ### The image -/
 
 /-- Sixteen words, word `i` holding limbs `(i, 2i, 0)`. -/
-def image : MemoryImage 4 := fun i ↦ E.ofLimbs (K.ofBits i) (K.ofBits (2 * i))
+def image : MemoryImage 4 := fun i ↦ E.ofLimbs (K.ofBits i) (K.ofBits (2 * i)) 0
 
-example : image 5 = E.ofLimbs (K.ofBits 5) (K.ofBits 10) := rfl
+example : image 5 = E.ofLimbs (K.ofBits 5) (K.ofBits 10) 0 := rfl
 
 example : image.read 1 = some (image 0) := by simpa using MemoryImage.read_gpow (by decide) image 0
 example : image.read (addressOfIndex 5) = some (image 5) := MemoryImage.read_gpow
@@ -178,15 +178,15 @@ example (L : MemoryImage 40) : L.read 0 = none := MemoryImage.read_zero L
 /-- Lanes `1, 2, 3, 4`. -/
 def input : PublicInput := ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩
 
-example : input.word0 = E.ofLimbs 1 (K.ofBits 2) := rfl
-example : input.word1 = E.ofLimbs (K.ofBits 3) (K.ofBits 4) := rfl
+example : input.word0 = E.ofLimbs 1 (K.ofBits 2) 0 := rfl
+example : input.word1 = E.ofLimbs (K.ofBits 3) (K.ofBits 4) 0 := rfl
 
 -- Lane `2` rides `word1`, not `word0`; a three-lane packing would move it.
 #guard (PublicInput.mk ![1, K.ofBits 2, K.ofBits 5, K.ofBits 4]).word0 = input.word0
 #guard (PublicInput.mk ![1, K.ofBits 2, K.ofBits 5, K.ofBits 4]).word1 ≠ input.word1
 #guard (PublicInput.mk ![1, K.ofBits 5, K.ofBits 3, K.ofBits 4]).word0 ≠ input.word0
 
-/-- Distinct inputs are distinct words: `words_injective` on a concrete pair. -/
+/-- Distinct inputs are distinct words, on a concrete pair. -/
 example : (⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicInput) ≠ ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 5]⟩ := by decide
 
 end

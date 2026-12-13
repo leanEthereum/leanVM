@@ -75,9 +75,6 @@ theorem window_run (s : ℕ → E) {win : Window} {sc : E} (hto : win.toBit + wi
 
 /-! ## The output words -/
 
-theorem outputWindows_fit' : ∀ w < keccakOutputWords, ∀ win ∈ outputWordWindows w,
-    WinFits win ∧ win.slot < 25 := outputWindows_fit
-
 /-- **The first claim's weights against any bit weights**, by words and windows. -/
 theorem sum_outputWeights_gen (cs : List E) (b : ℕ → E) :
     ∑ j ∈ range keccakBits, (keccakOutputWeights cs).getD j 0 * b j =
@@ -168,15 +165,6 @@ theorem sum_point (len base p : ℕ) (g : ℕ → E) :
       have := Finset.mem_range.1 ht
       simp [show base + t ≠ p by omega]
 
-theorem vk_sum_filter_range (P : ℕ → Bool) (f : ℕ → E) (n : ℕ) :
-    (((List.range n).filter P).map f).sum = ∑ k ∈ range n, if P k then f k else 0 := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [List.range_succ, List.filter_append, List.map_append, List.sum_append, ih,
-      Finset.sum_range_succ]
-    by_cases h : P n <;> simp [h]
-
 /-- A window's term on a point mass at `p < 64`. -/
 theorem owTab_point (cs : List E) {p k : ℕ} (hp : p < 64) (hk : k < owTab.length) :
     (∑ t ∈ range (owTab.getD k default).2.len, cs.getD (owTab.getD k default).1 0 *
@@ -223,7 +211,7 @@ theorem flip0_eq (cs : List E) {p : ℕ} (hp : p < 64) :
   rw [sum_owTab (fun w win ↦ ∑ t ∈ range win.len, cs.getD w 0 * eOfNat (2 ^ (win.toBit + t)) *
       if 64 * win.slot + win.fromBit + t = p then 1 else 0), list_sum_getD owTab,
     Finset.sum_congr rfl fun k hk ↦ owTab_point cs hp (Finset.mem_range.1 hk), owTab_length,
-    flip0W, owinsAt, vk_sum_filter_range, add_mul, Finset.sum_mul]
+    flip0W, owinsAt, sum_filter_range, add_mul, Finset.sum_mul]
   refine congrArg₂ (· + ·) ?_ ?_
   · simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
     rw [sum_point]

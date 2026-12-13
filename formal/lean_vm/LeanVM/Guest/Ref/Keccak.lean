@@ -30,8 +30,7 @@ last the output cells.
 * `sponge tk msg m out`: that chain over the `m` message cells, the states' cells named `tk`
   (block `b`'s cell `c` is `tk (13 b + c)`), the padding cells constants;
 * `sponge_digest`: when its commands hold, the one or two cells `out` are the first of the
-  Keccak-256 digest of the message's bytes; `sponge_honest`: they hold when the states' cells are
-  the honest ones (`spongeAt`) and `out` holds that digest's cells.
+  Keccak-256 digest of the message's bytes.
 -/
 
 namespace LeanVM.Guest.Ref
@@ -101,12 +100,14 @@ theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail
       simpa [hl] using h2), hl]
   rw [padTail, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
 
-private theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : Nat) :
+/-- Evaluating an entry of a list of terms is the entry of the list of their values. -/
+theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : Nat) :
     (P.getD i (.const 0)).eval ρ = (P.map (Tm.eval ρ)).getD i 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases P[i]? <;> rfl
 
-private theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
+/-- A sponge addition evaluates to the sum of its terms' values. -/
+theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
     (spongeAdd st t).eval ρ = st.eval ρ + t.eval ρ := by
   unfold spongeAdd
   split
@@ -135,6 +136,31 @@ private theorem cells_spongeIns (ρ : X → E) (tk : Nat → Tm X) (P : List (Tm
   · rw [hm, zero_add]
   · rw [eval_spongeAdd, hm]
 
+/-- A byte lands in limb `0` or `1`: `xorByte` keeps cells' top limbs zero. -/
+private theorem limb2_xorByte {l : List E} (h : ∀ i, (l.getD i 0).limb 2 = 0) (pos v i : Nat) :
+    ((xorByte l pos v).getD i 0).limb 2 = 0 := by
+  have hb : (byteCell pos v).limb 2 = 0 := by unfold byteCell; split <;> rfl
+  have hi := h i
+  rw [List.getD_eq_getElem?_getD] at hi ⊢
+  cases hl : l[i]? with
+  | none => simp only [xorByte, List.getElem?_modify, hl]; exact limb_zero 2
+  | some a =>
+    rw [hl, Option.getD_some] at hi
+    simp only [xorByte, List.getElem?_modify, hl]
+    by_cases hk : pos / 16 = i <;> simp [hk, limb_add, hi, hb]
+
+/-- **The padded cells' top limbs are zero** when the message cells' are. -/
+theorem limb2_padCells {cs : List E} (h : ∀ c ∈ cs, c.limb 2 = 0) (len i : Nat) :
+    ((padCells cs len).getD i 0).limb 2 = 0 := by
+  refine limb2_xorByte (limb2_xorByte (fun j ↦ ?_) _ _) _ _ i
+  rw [List.getD_eq_getElem?_getD]
+  cases hx : (cs ++ List.replicate (padRead len - cs.length) 0)[j]? with
+  | none => exact limb_zero 2
+  | some a =>
+    rcases List.mem_append.mp (List.mem_of_getElem? hx) with hm | hm
+    · exact h a hm
+    · rw [List.eq_of_mem_replicate hm]; exact limb_zero 2
+
 /-- The state after block `b` of the sponge over the cells `cs`: the padded message's first
 `b + 1` blocks absorbed into the zero state. -/
 def spongeAt (cs : List E) (b : Nat) : KeccakState :=
@@ -160,7 +186,7 @@ private theorem spongeAt_digest (cs : List E) :
   exact hfin.2
 
 /-- The layout of the block after `b`: the other one. -/
-private theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
+theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
   simp only [inLayout]
   rcases Nat.mod_two_eq_zero_or_one b with h2 | h2 <;> simp [h2, Nat.add_mod]
 
@@ -244,83 +270,6 @@ theorem sponge_digest {rd : Reader} {ρ : X → E} (tk : Nat → Tm X) (msg : Li
       simp only [List.map_cons, List.map_nil, List.getD_cons_zero, List.getD_cons_succ] at h0 h1
       simp [h0, h1]
 
-/-- **The honest sponge holds**: when each block but the last writes its state's cells (`spongeAt`,
-in the next block's layout) to the names `tk`, and the one or two cells `out` are the first of the
-Keccak-256 digest of the message's bytes, the sponge's commands hold (`sponge_digest` back). -/
-theorem sponge_honest {rd : Reader} {ρ : X → E} (tk : Nat → Tm X) (msg : List (Tm X)) {m : Nat}
-    (hm : msg.length = m) (out : List (Tm X)) (ho : out.length = 1 ∨ out.length = 2)
-    (htk : ∀ b, b + 1 < blocks m → ∀ c : Fin 13,
-      (tk (13 * b + c)).eval ρ = cellsOfState (spongeAt (msg.map (Tm.eval ρ)) b) (inLayout (b + 1)) c)
-    (hout : out.map (Tm.eval ρ) =
-      [(digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).1,
-        (digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).2].take out.length) :
-    Cmd.SatList rd ρ (sponge tk msg m out) := by
-  subst hm
-  set B := blocks msg.length with hB
-  set P := appR msg ((padTail msg.length).map Tm.const) with hPdef
-  set cs := msg.map (Tm.eval ρ)
-  have hP : P.map (Tm.eval ρ) = padCells cs (16 * cs.length) := by
-    have e := padCells_eq cs
-    simp only [cs, List.length_map] at e
-    simp [P, appR_eq, e, cs, Function.comp_def, Tm.eval]
-  have hBc : B = 16 * cs.length / rate + 1 := by
-    show blocks msg.length = _
-    rw [show cs.length = msg.length from List.length_map ..]
-    rfl
-  simp only [sponge, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
-    KeccakWords]
-  simp only [← hPdef, ← hB]
-  intro b _ hb
-  refine ⟨by simp [spongeIns], ?_, ?_⟩
-  · by_cases hl : b + 1 = B
-    · rcases ho with ho | ho <;>
-        simp [hl, ho, keccakOutCount, KeccakFlagBits.written, spongeFlags]
-    · simp [hl, keccakOutCount, KeccakFlagBits.written, spongeFlags, spongeState]
-  refine KeccakHolds.of_block rfl (fun k ↦ ?_) (S := chainPrev zeroState (spongeAt cs) b)
-    (blk := (P.map (Tm.eval ρ)).drop (17 * b / 2)) (fun c ↦ ?_) ?_
-  · fin_cases k <;> simp [spongeIns, Tm.eval]
-  · rw [cells_spongeIns]
-    rcases Nat.eq_zero_or_pos b with rfl | hb0
-    · simp [chainPrev, cellsOfState_zero]
-    · simp only [chainPrev, show b ≠ 0 by omega, ↓reduceIte, htk (b - 1) (by omega) c,
-        Nat.sub_add_cancel hb0]
-      rfl
-  · rw [hP, show (spongeFlags B b out.length).odd = inLayout b from rfl, ← spongeAt_step cs b]
-    by_cases hl : b + 1 = B
-    · rw [ite_eq_left hl]
-      have hfin := spongeAt_digest cs
-      rw [show 16 * cs.length / rate = b by rw [hBc] at hl; omega] at hfin
-      have hd := digestHalves_digestOf (spongeAt cs b)
-      rw [hfin] at hd
-      rw [hd] at hout
-      unfold KeccakWrites
-      simp only [spongeFlags, hl, decide_false, ne_eq, not_true_eq_false, Bool.false_and]
-      intro c hc
-      rcases ho with ho | ho
-      · match out, ho with
-        | [o], _ =>
-          simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, Nat.reduceAdd,
-            List.take_succ_cons, List.take_zero, List.cons.injEq, and_true] at hout
-          simp [KeccakFlagBits.written] at hc
-          obtain rfl : c = 0 := Fin.ext (by omega)
-          simp [hout]
-      · match out, ho with
-        | [o0, o1], _ =>
-          simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, Nat.reduceAdd,
-            List.take_succ_cons, List.take_zero, List.cons.injEq, and_true] at hout
-          simp [KeccakFlagBits.written] at hc
-          match c, hc with
-          | ⟨0, _⟩, _ => simp [hout.1]
-          | ⟨1, _⟩, _ => simp [hout.2]
-    · rw [ite_eq_right hl]
-      unfold KeccakWrites
-      simp only [spongeFlags, hl, decide_true, ne_eq, not_false_eq_true, Bool.true_and]
-      intro c _
-      have hc := htk b (by omega) c
-      simp only [spongeState, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_range c.isLt, Option.map_some, Option.getD_some, Function.comp_apply]
-      rw [hc, inLayout_succ]
-
 /-! ## One `KECCAK` of 64 bytes -/
 
 /-- The compiler's padded cells of a 64-byte message are `hash2Msgs`. -/
@@ -357,12 +306,15 @@ theorem hash2_pair {l0 l1 r0 r1 o0 o1 : E}
   simp only [List.getD_cons_zero, List.getD_cons_succ] at h0 h1
   rw [HashesPair, h0, h1]
 
-/-- **`Cmd.hash2` is the pair's hash**: its relation holds exactly when its two output cells are
-the digest's (`hash2_pair`, and conversely). -/
-theorem hash2_iff {l0 l1 r0 r1 o0 o1 : E} :
+/-- **`Cmd.hash2` is the pair's hash**, on cells whose top limbs are zero: its relation holds
+exactly when its two output cells are the digest's (`hash2_pair`, and conversely). -/
+theorem hash2_iff {l0 l1 r0 r1 o0 o1 : E} (h0 : l0.limb 2 = 0) (h1 : l1.limb 2 = 0)
+    (h2 : r0.limb 2 = 0) (h3 : r1.limb 2 = 0) :
     KeccakWords (hash2Ins l0 l1 r0 r1) [o0, o1] hash2Flags ↔ HashesPair l0 l1 r0 r1 o0 o1 := by
-  refine ⟨hash2_pair, fun h ↦ ⟨rfl, rfl, KeccakHolds.of_block rfl (fun k ↦ by fin_cases k <;> rfl)
-    (hash2_cells l0 l1 r0 r1) ?_⟩⟩
+  refine ⟨hash2_pair, fun h ↦ ⟨rfl, rfl, KeccakHolds.of_block rfl (fun c ↦ ?_)
+    (fun k ↦ by fin_cases k <;> rfl) (hash2_cells l0 l1 r0 r1) ?_⟩⟩
+  · fin_cases c <;> simp [cellsOf, hash2Ins, hash2Msgs, LeanVM.Guest.word, K.ofBits_zero, limb_zero, h0, h1,
+      h2, h3]
   rw [HashesPair, ← hash2_digest, digestHalves_digestOf, Prod.mk.injEq] at h
   exact (keccakWrites_two rfl rfl).mpr h
 

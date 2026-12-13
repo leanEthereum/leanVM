@@ -38,7 +38,7 @@ import Mathlib.Tactic.NormNum
 * `kidTB_hXP`, `kidTB_hSP`: child `c`'s claim lists' digests within `ccBM fs SB` of its lists' lengths, on
   the walks the honest prover takes, by trees of honest shape (`ccHonest`) popping the slots' pushes;
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds;
-* `ChildDigestAnyX`, `ChildDigestMonoX`, `kidTB_hXPX`, `kidTB_hSPX`, `childListGoalsTBR_honestX`: the same, the
+* `ChildDigestAnyX`, `ChildDigestMonoX`, `kidTB_hXPX`, `kidTB_hSPX`: the same, the
   digests' trees also satisfying `X`.
 -/
 
@@ -161,13 +161,13 @@ theorem cellsCanonical_cells {α : Type} {f : α → Claim} (hf : ∀ c, Canonic
     B1.Digest.CellsCanonical (L.flatMap fun c ↦ (f c).toList) L.length := fun j hj ↦ by
   rw [getD_flatMap_uniform (f := fun c ↦ (f c).toList) L (fun a _ ↦ claimCells_length (f a)) j hj _
     (by decide), List.getD_eq_getElem _ _ (by simp [B1.Digest.claimCells]), Vector.getElem_toList]
-  exact hf L[j]
+  exact ⟨(hf L[j]).1, (hf L[j]).2 4⟩
 
 /-- **`ChildDigestAny`, the tree also satisfying `X`.** -/
 def ChildDigestAnyX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=
   ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
     23 ≤ κ → n < 2 ^ 23 → cells.length = B1.Digest.claimCells * n → B1.Digest.CellsCanonical cells n →
-    L < 2 ^ 23 →
+    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
     (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd rg eP L n o cells (fun j => base * gen ^ j)) →
     (∀ j < n, RegionL Lin (rg + o j)) →
     (∀ j < n, ∀ c < B1.Digest.claimCells, RegionL Lin (eP + B1.Digest.claimCells * o j + c)) →
@@ -182,7 +182,7 @@ def ChildDigestAnyX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree �
 def ChildDigestMonoX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=
   ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
     23 ≤ κ → n < 2 ^ 23 → cells.length = B1.Digest.claimCells * n → B1.Digest.CellsCanonical cells n →
-    L < 2 ^ 23 →
+    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
     (∀ j < n, mStart o j ≤ o j) → mStart o n ≤ L →
     (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd rg eP L n o cells (fun _ => base)) →
     (∀ j < n, RegionL Lin (rg + o j)) →
@@ -197,14 +197,14 @@ def ChildDigestMonoX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree �
 theorem _root_.LeanVM.Guest.B1.Digest.ChildDigestAny.toX {cert : FnId → V → ℕ}
     (h : ChildDigestAny fs cert) :
     ChildDigestAnyX fs cert fun _ => True :=
-  fun hκ hn hl hcan hL hmem hR2 hR3 hLS d0 d1 hd =>
-    (h hκ hn hl hcan hL hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
+  fun hκ hn hl hcan hcs hL hmem hR2 hR3 hLS d0 d1 hd =>
+    (h hκ hn hl hcan hcs hL hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
 
 theorem _root_.LeanVM.Guest.B1.Digest.ChildDigestMono.toX {cert : FnId → V → ℕ}
     (h : ChildDigestMono fs cert) :
     ChildDigestMonoX fs cert fun _ => True :=
-  fun hκ hn hl hcan hL hinc hend hmem hR2 hR3 hLS d0 d1 hd =>
-    (h hκ hn hl hcan hL hinc hend hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
+  fun hκ hn hl hcan hcs hL hinc hend hmem hR2 hR3 hLS d0 d1 hd =>
+    (h hκ hn hl hcan hcs hL hinc hend hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
 
 /-- **Child `c`'s leanXMSS list is complete**, on the walk the honest prover takes, by a tree popping its slots'
 pushes and satisfying `X`. -/
@@ -301,13 +301,14 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   have hcan : B1.Digest.CellsCanonical (w.children[c].statement.claims.xmss.flatMap (·.toClaim.toList))
       (hKid s w c).ex := by
     rw [hKid_ex hc]; exact cellsCanonical_cells LeanXmssClaim.canonical_toClaim _
+  have hcs := claimCells_top LeanXmssClaim.canonical_toClaim w.children[c].statement.claims.xmss
   have hn : (hKid s w c).ex < 2 ^ 23 := by rw [hKid_ex hc]; exact hlen
   have hn63 : ((xPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
     rw [hlenO]; omega
   cases hmono : hMonoX s w c
   · have := hA (κ := 23)
       (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
-      (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcan
+      (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcan hcs
       (by omega)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
@@ -327,7 +328,7 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       exact this j (by simpa using hj)
     have := hMo (κ := 23)
       (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
-      (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcan
+      (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcan hcs
       (by omega) hinc (mStart_le_of hlt)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
@@ -451,6 +452,7 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   have hcan : B1.Digest.CellsCanonical (w.children[c].statement.claims.sphincs.flatMap (·.toClaim.toList))
       (hKid s w c).es := by
     rw [hKid_es hc]; exact cellsCanonical_cells LeanSphincsClaim.canonical_toClaim _
+  have hcs := claimCells_top LeanSphincsClaim.canonical_toClaim w.children[c].statement.claims.sphincs
   have hn : (hKid s w c).es < 2 ^ 23 := by rw [hKid_es hc]; exact hlen
   have ea : (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd) =
       gen ^ rg := by rw [hrg, pow_add (a := gen) (hP fs fp iv s w 2)]; rfl
@@ -461,7 +463,7 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   · have := hA (κ := 23)
       (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1) (rg := rg)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
-      (by norm_num) hn hcells hcan (by omega)
+      (by norm_num) hn hcells hcan hcs (by omega)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, Bool.false_eq_true, ↓reduceIte] at this
@@ -481,7 +483,7 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     have := hMo (κ := 23)
       (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1) (rg := rg)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
-      (by norm_num) hn hcells hcan (by omega) hinc (mStart_le_of hlt)
+      (by norm_num) hn hcells hcan hcs (by omega) hinc (mStart_le_of hlt)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, ↓reduceIte, pow_zero, mul_one] at this
@@ -518,19 +520,6 @@ theorem childListGoalsTBR_honest (cert : FnId → V → ℕ) (hA : ChildDigestAn
       (fun c => ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => ccBM fs SB (hMonoS s w c) (hKid s w c).es) := fun _ hc =>
   ⟨kidTB_hXP cert hA hMo hl hc hLS, kidTB_hSP cert hA hMo hl hc hLS⟩
-
-/-- **`childListGoalsTBR_honest`, the digests' trees also satisfying `X`.** -/
-theorem childListGoalsTBR_honestX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDigestAnyX fs cert X)
-    (hMo : ChildDigestMonoX fs cert X) (hl : GuestLimits s w) {SB : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
-    ChildListGoalsTBR fs cert fp iv s w
-      (fun rd c t => (ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
-        t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧ X t)
-      (fun rd c t => (ccHonest (hKid s w c).es (hMonoS s w c) t ∧
-        t.pops coreProgram rd = Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧ X t)
-      (fun c => ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => ccBM fs SB (hMonoS s w c) (hKid s w c).es) := fun _ hc =>
-  ⟨kidTB_hXPX cert hA hMo hl hc hLS, kidTB_hSPX cert hA hMo hl hc hLS⟩
 
 end
 end LeanVM.Guest.B1.Main

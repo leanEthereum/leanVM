@@ -44,9 +44,9 @@ abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 /-- **The committed size of an execution**: the number of cells the honest prover commits to, every
 committed column at its table's height, the least power of two holding the table's rows (`1` for no
 row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Verifier/Layout.lean`). The
-memory has three columns of `2^κ` rows (its two limbs and its final counts), and the bytecode's
+memory has four columns of `2^κ` rows (its three limbs and its final counts), and the bytecode's
 counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
-of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 33`
+of that opcode the execution executes (`Execution.opcodeCount`), with `15, 15, 8, 15, 14, 33`
 committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the
 `KECCAK` table's `128` columns, the `25` input lanes and `14` more ride `q_keccak`'s slots and the
 `35` output words and `21` input words are not committed); and `q_keccak` has `2^6` rows per row
@@ -55,8 +55,8 @@ noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
     (execution : Execution program) : Nat :=
   let height (op : Opcode) : Nat := 2 ^ log2Ceil (execution.opcodeCount op)
   let keccakHeight : Nat := 2 ^ max (log2Ceil (execution.opcodeCount .keccak)) 9
-  3 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
-    13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
+  4 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
+    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
     14 * height .jump + 33 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-! ### The experiment -/
@@ -110,11 +110,11 @@ def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : Expe
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
       ValidExecution outcome.program outcome.input execution
 
-/-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
+/-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-128`, the round-by-round
 error of every verifier message after its proof of work, for each query and each of the verifier's
-own calls, and a quadratic term: `(Q + 2^14) / 2^125 + 5 (Q + 2^14)² / 2^256`. -/
+own calls, and a quadratic term: `(Q + 2^14) / 2^128 + (Q + 2^14)² / 2^255`. -/
 def knowledgeSoundnessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 14) / 2 ^ 125 + 5 * ((Q : Rat) + 2 ^ 14) ^ 2 / 2 ^ 256
+  ((Q : Rat) + 2 ^ 14) / 2 ^ 128 + ((Q : Rat) + 2 ^ 14) ^ 2 / 2 ^ 255
 
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
 adversary of at most `Q` queries to `π` and `π⁻¹` on every path (`Rpm.permutationCallCost`, its
@@ -153,7 +153,7 @@ def proveAndVerify {m : Type → Type} [Monad m] (π : KeccakState → m KeccakS
   | some proof => leanVmVerifier π program input proof
 
 /-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
-the honest prover (`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`, trying `2^35` nonces per
+the honest prover (`LeanVM.Prover.prove`, `Statement/Prover/Prove.lean`, trying `2^25` nonces per
 proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
 `π` (`Rpm.queryPermutation`). The outcome is the choice and the verdict. -/
 def completenessExperiment (adversary : CompletenessAdversary) :
@@ -161,12 +161,12 @@ def completenessExperiment (adversary : CompletenessAdversary) :
   let choice ← adversary
   let accepted ← proveAndVerify Rpm.queryPermutation choice.program choice.input
     (Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ
-      (2 ^ 35))
+      (2 ^ 25))
   return (choice, accepted)
 
 /-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
 adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
-and Keccak-f[1600] (each may complete a proof of work whose `2^35` nonces all failed), and
+and Keccak-f[1600] (each may complete a proof of work whose `2^25` nonces all failed), and
 `(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
 adversary's queries and the at most `2^82` permutation calls of the honest prover and the
 verifier: `(Q + 2^52) / 2^320 + (Q + 2^82)² / 2^508`. It is at most `2^-256` at `Q = 0` and below
@@ -178,9 +178,9 @@ def completenessBound (Q : Nat) : Rat :=
 and `π⁻¹` on every path (its coins free) chooses a program, a public input, an execution and a
 rate; against the lazily sampled permutation, the choice is in scope and yet the honest prover's
 proof is rejected, or none is made, with probability at most `completenessBound Q` (`2^-256` for a
-statement fixed in advance, `Q = 0`). The `2^35` nonces per proof of work cover the widest grind
-within the cap, the bus's `27` bits (`busGrindingBits` at depth `30`), and miss it with probability
-at most `2^-320`. -/
+statement fixed in advance, `Q = 0`). The `2^25` nonces per proof of work cover the only grind,
+WHIR's `17`-bit query grind (`Whir.queryGrindingBits`), and miss it with probability at most
+`2^-320`. -/
 def Completeness : Prop :=
   ∀ (adversary : CompletenessAdversary) (Q : Nat),
     adversary.QueryCostAtMost Rpm.permutationCallCost Q →

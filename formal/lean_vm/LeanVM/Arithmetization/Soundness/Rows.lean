@@ -76,10 +76,10 @@ structure RowRec where
   /-- The bytecode coordinates `(opcode, op₁, …, op₁₂)`. -/
   e : Vector K 13
   /-- The memory reads `(addr, count, limbs)`. -/
-  reads : List (K × K × Vector K 2)
+  reads : List (K × K × Vector K 3)
   /-- The gated memory reads `(flag, addr, count, limbs)` (`memReadIf`): a `KECCAK` row's reads,
   after the reads. -/
-  gated : List (K × K × K × Vector K 2)
+  gated : List (K × K × K × Vector K 3)
 
 /-- A record exists. -/
 instance : Inhabited RowRec := ⟨⟨0, 0, ⟨0, 0⟩, 0, 0, [], []⟩⟩
@@ -90,11 +90,11 @@ def RowRec.sends (x : RowRec) : List (String × Array K) :=
 
 /-- The reads a row makes: its reads and its gated reads at flag `1`. A gated read at flag `0` is a
 cancelled pair, and makes none. -/
-def RowRec.real (x : RowRec) : List (K × K × Vector K 2) :=
+def RowRec.real (x : RowRec) : List (K × K × Vector K 3) :=
   x.reads ++ (x.gated.filter fun y ↦ y.1 = 1).map (·.2)
 
 /-- The cancelled pairs of a row: its gated reads at flag `0`. -/
-def RowRec.skips (x : RowRec) : List (K × K × Vector K 2) :=
+def RowRec.skips (x : RowRec) : List (K × K × Vector K 3) :=
   (x.gated.filter fun y ↦ y.1 = 0).map (·.2)
 
 /-- The pulled state of a record. -/
@@ -120,12 +120,6 @@ theorem RowRec.chanOf_memPush (x : RowRec) :
     chanOf MemPush.name x.sends = x.reads.map (fun y ↦ memMsgOf y.1 (g * y.2.1) y.2.2) ++
       x.gated.map fun y ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 := by
   rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPush, gatedSends_memPush]
-
-/-- A row's bytecode pull: its entry at its counter, with its count. -/
-theorem RowRec.chanOf_bcPull (x : RowRec) :
-    chanOf BytecodePull.name x.sends = [bcMsgOf x.pc x.rbc x.e] := by
-  rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
-    chanOf, sendsOf_bcPull]
 
 /-- A component's row in the environment `env` has the shape of an opcode-table row: channel by
 channel it sends a record's messages, with at most thirty memory reads, plain or gated; a
@@ -184,7 +178,7 @@ theorem xor_opRow (env : Environment K) : OpRow (opcodeComponent xorTable) env :
   refine opRow_of_assumptions
     ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.xor r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
-     (r.fp * r.oC, r.rC, #v[r.vA[0] + r.vB[0], r.vA[1] + r.vB[1]])], []⟩,
+     (r.fp * r.oC, r.rC, #v[r.vA[0] + r.vB[0], r.vA[1] + r.vB[1], r.vA[2] + r.vB[2]])], []⟩,
     ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, xor_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
@@ -201,7 +195,7 @@ theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env :
   set r := (opcodeComponent setTable).rowInput env with hr
   have hx : eval env (varFromOffset SetRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
-    #v[Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    #v[Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0],
     [(r.fp * r.o, r.r, r.k)], []⟩, ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, set_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf]
@@ -209,7 +203,7 @@ theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env :
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : SetRefines (imageOf env.data).2 r ((opcodeComponent setTable).rowOutput env) := hs
     obtain ⟨-, hnext⟩ := (set_refines_iff _ _ _).mp hs'
-    refine ⟨.setConstant r.o (E.ofLimbs r.k[0] r.k[1]), by simp [busEntry, limb_ofLimbs],
+    refine ⟨.setConstant r.o (E.ofLimbs r.k[0] r.k[1] r.k[2]), by simp [busEntry, limb_ofLimbs],
       ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent setTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
@@ -221,8 +215,10 @@ theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env :
   refine opRow_of_assumptions
     ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.mulNative r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
-     (r.fp * r.oC, r.rC, #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[1],
-          r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + g * (r.vA[1] * r.vB[1])])], []⟩,
+     (r.fp * r.oC, r.rC, #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1],
+          r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1] +
+            r.vA[2] * r.vB[2],
+          r.vA[0] * r.vB[2] + r.vA[1] * r.vB[1] + r.vA[2] * r.vB[0] + r.vA[2] * r.vB[2]])], []⟩,
     ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, mul_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf, busEntry]
@@ -241,9 +237,9 @@ theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) e
   have hx : eval env (varFromOffset DerefRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.deref.busCode, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0],
-    [(r.fp * r.o1, r.r1, #v[r.p, 0]),
+    [(r.fp * r.o1, r.r1, #v[r.p, 0, 0]),
      (r.p * r.o2, r.r2, #v[(1 + r.fpc + r.ffp) * r.v3[0] + r.fpc * (g ^ 2 * r.pc) + r.ffp * r.fp,
-          (1 + r.fpc + r.ffp) * r.v3[1]]),
+          (1 + r.fpc + r.ffp) * r.v3[1], (1 + r.fpc + r.ffp) * r.v3[2]]),
      (r.fp * r.o3, r.r3, r.v3)], []⟩,
     ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, deref_sends_gen _ _ _ _ hx]
@@ -286,8 +282,8 @@ theorem jump_opRow (env : Environment K) : OpRow (opcodeComponent jumpTable) env
   refine opRow_of_assumptions
     ⟨⟨r.pc, r.fp, (opcodeComponent jumpTable).rowOutput env, r.rbc,
     busEntry (.jump r.oc r.od r.of),
-    [(r.fp * r.oc, r.rc, #v[r.vcond, 0]), (r.fp * r.od, r.rd, #v[r.vpc, 0]),
-     (r.fp * r.of, r.rf, #v[r.vfp, 0])], []⟩, ?_, rfl, by simp, ?_⟩
+    [(r.fp * r.oc, r.rc, #v[r.vcond, 0, 0]), (r.fp * r.od, r.rd, #v[r.vpc, 0, 0]),
+     (r.fp * r.of, r.rf, #v[r.vfp, 0, 0])], []⟩, ?_, rfl, by simp, ?_⟩
   · have ho : (opcodeComponent jumpTable).rowOutput env = _ :=
       jump_output_gen _ env (size JumpRow) r hx _ rfl
     rw [rowSends_mk, jump_sends_gen _ _ _ _ hx _ rfl, ho]
@@ -299,12 +295,12 @@ theorem jump_opRow (env : Environment K) : OpRow (opcodeComponent jumpTable) env
     exact ⟨_, rfl, hs'.exec_eq, fun h ↦ absurd rfl h⟩
 
 /-- A read is a read the row makes. -/
-theorem RowRec.mem_real_of_read {x : RowRec} {y : K × K × Vector K 2} (h : y ∈ x.reads) :
+theorem RowRec.mem_real_of_read {x : RowRec} {y : K × K × Vector K 3} (h : y ∈ x.reads) :
     memMsgOf y.1 y.2.1 y.2.2 ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2 :=
   List.mem_map_of_mem (List.mem_append_left _ h)
 
 /-- A gated read at flag `1` is a read the row makes. -/
-theorem RowRec.mem_real_of_gated {x : RowRec} {y : K × K × K × Vector K 2} (h : y ∈ x.gated)
+theorem RowRec.mem_real_of_gated {x : RowRec} {y : K × K × K × Vector K 3} (h : y ∈ x.gated)
     (h1 : y.1 = 1) :
     memMsgOf y.2.1 y.2.2.1 y.2.2.2 ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2 :=
   List.mem_map_of_mem (List.mem_append_right _
@@ -340,12 +336,14 @@ theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht
     · exact absurd (show MemPush.name = MemPull.name from hn) (by decide)
 
 /-- The limbs of a `KECCAK` row's cell `c`, as its circuit reads them. -/
-def keccakCellVec (r : KeccakRow K) (c : Fin 17) : Vector K 2 :=
-  #v[(keccakCells r.lin r.inw r.fill c).c0, (keccakCells r.lin r.inw r.fill c).c1]
+def keccakCellVec (r : KeccakRow K) (c : Fin 17) : Vector K 3 :=
+  #v[(keccakCells r.lin r.inw r.fill c).c0, (keccakCells r.lin r.inw r.fill c).c1,
+    (keccakCells r.lin r.inw r.fill c).c2]
 
 /-- The limbs of a `KECCAK` row's written cell `c`, as its circuit writes them. -/
-def keccakWriteVec (r : KeccakRow K) (c : Fin 13) : Vector K 2 :=
-  #v[(keccakWrites r.out r.inw r.fill0 r.fill1 c).c0, (keccakWrites r.out r.inw r.fill0 r.fill1 c).c1]
+def keccakWriteVec (r : KeccakRow K) (c : Fin 13) : Vector K 3 :=
+  #v[(keccakWrites r.out r.inw r.fill0 r.fill1 c).c0, (keccakWrites r.out r.inw r.fill0 r.fill1 c).c1,
+    (keccakWrites r.out r.inw r.fill0 r.fill1 c).c2]
 
 /-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
 and its thirty reads as gated reads: the seventeen cells read (gate `1`), and the thirteen writes

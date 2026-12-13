@@ -31,15 +31,15 @@ family's seeds put the program at the statement's root history.
   IV, is carried in the permutation input's first lanes, the permutation input has zero capacity,
   and, computed through answers without collisions, names the statement, because the IV's
   preimage is the version tag then the bytecode's words, which name the program
-  (`bytecodeWords_injective`), and the digest names the public input (`publicDigest_injective`).
+  (`bytecodeWords_injective`), and the digest names the public input (`publicInputDigest_injective`).
 * **The certificate** (`anyCert`): past a statement's root, the doom of `stmtCert` of that
   statement on the rest of the history. Roots are prefix-free (`stmt_eq_of_prefix`), so the
   history names the statement and every obligation is `stmtCert`'s.
 
 `leanVm_knowledge` and `leanVm_execution` state knowledge soundness for an adversary of `QA`
-queries that outputs a statement and a proof: with `N = QA + 13776`, the verifier accepts while
+queries that outputs a statement and a proof: with `N = QA + 12767`, the verifier accepts while
 the extractor finds no witness of the adversary's statement with probability at most
-`N · (2^-125 + 5N / 2^256)`, against the stacked opening's interface `O`.
+`N · 2^-128 + N(N + 1) / 2^255`, against the stacked opening's interface `O`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -47,7 +47,6 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest publicDigest_injective)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -209,11 +208,23 @@ end Transport
 
 /-! ## The statements and their program -/
 
+/-- **The digest names the public input.** -/
+theorem publicInputDigest_injective : Function.Injective publicInputDigest := by
+  intro a b h
+  have hl : ∀ i : Fin 4, a.lanes i = b.lanes i := by
+    intro i
+    have hw : (publicInputDigest a)[i.val] = (publicInputDigest b)[i.val] := by rw [h]
+    rw [← K.ofLane_lane (a.lanes i), ← K.ofLane_lane (b.lanes i)]
+    fin_cases i <;> simp_all [publicInputDigest]
+  cases a; cases b
+  simp only [PublicInput.mk.injEq]
+  exact funext hl
+
 /-- A statement: a program and a public input. -/
 abbrev Statement : Type := LeanIsaProgram × PublicInput
 
 /-- A word as a scalar: its first limb. -/
-def wordE (k : K) : E := E.ofLimbs k 0
+def wordE (k : K) : E := E.ofLimbs k 0 0
 
 /-- The value of a word, as a natural number. -/
 def kNat (k : K) : ℕ := k.toBitVec.toNat
@@ -424,7 +435,7 @@ def leanVmSeeds : Seeds Statement where
       rw [length_flatMap_kBytes, length_flatMap_kBytes] at this
       omega
     have hw := bytecodeWords_injective (flatMap_kBytes_inj hlen hb)
-    exact Prod.ext hw (publicDigest_injective hpd)
+    exact Prod.ext hw (publicInputDigest_injective hpd)
 
 /-! ## The certificate -/
 
@@ -517,7 +528,7 @@ theorem grindBits_stmt (x : Statement) (h' : List Ev) :
     simp [grindBits]
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
-group, is at most `2^-125`. -/
+group, is at most `2^-128`. -/
 theorem anyCert_bound (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (anyCert O).ε h ≤ εmsg := by
   by_cases hx : ∃ x, stmtHistory x <+: h
@@ -579,15 +590,13 @@ theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → O
   | .commit height width row k, s, h₀, h => by
     simp only [xrun]
     split
-    · split
-      · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
+    · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
+      · rfl
+      · simp only [Option.bind_some]
+        rcases absorb (m := Option) F sp0 _ _ with _ | sp1
         · rfl
         · simp only [Option.bind_some]
-          rcases absorb (m := Option) F sp0 _ _ with _ | sp1
-          · rfl
-          · simp only [Option.bind_some]
-            rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
-      · rfl
+          rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
     · rfl
   | .query i ps k, s, h₀, h => by
     simp only [xrun]
@@ -654,12 +663,12 @@ that outputs a statement and a proof makes the deployed verifier, with Keccak-25
 random oracles,
 accept while `extractStack` does not extract admissible sizes `s` and a stack satisfying
 `M3Holds (leanIsaInstance prog s) input` for the adversary's statement with
-probability at most `(QA + 13776) · (2^-125 + failBound leanVmSeeds (QA + 13776))`. -/
+probability at most `(QA + 12767) · 2^-128 + failBound leanVmSeeds (QA + 12767)`. -/
 theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
-      ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) := by
+      ((QA + 12767 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 12767) := by
   have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
     rowsFit_anyProgram εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
@@ -674,7 +683,7 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
 of `QA` queries that outputs a statement and a proof makes the deployed verifier accept, for a
 program with well-formed bytecode, while `extractStack` does not extract sizes `s` and a stack
 `q` whose witness represents a valid execution of the adversary's program on its public input,
-with probability at most `(QA + 13776) · (2^-125 + failBound leanVmSeeds (QA + 13776))`. -/
+with probability at most `(QA + 12767) · 2^-128 + failBound leanVmSeeds (QA + 12767)`. -/
 theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
@@ -683,7 +692,7 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
           some (⟨s, q⟩ : Σ s : Sizes, Column (leanIsaμ z.1.1.1.1 s)) ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
-      ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) := by
+      ((QA + 12767 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 12767) := by
   have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x)
     rowsFit_anyProgram εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
@@ -711,20 +720,21 @@ theorem inv_pow_eq_div (k n : ℕ) (h : k ≤ n) :
 /-- **The numeric bound**: for an adversary of at most `2^64` queries, the bound of the
 knowledge statement is at most `2^-60`. -/
 theorem leanVm_bound_le {QA : ℕ} (hQ : QA ≤ 2 ^ 64) :
-    ((QA + 13776 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 125 + failBound leanVmSeeds (QA + 13776)) ≤
+    ((QA + 12767 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 12767) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 60 := by
-  set N := QA + 13776 with hN
-  have hfail : failBound leanVmSeeds N = ((5 * N : ℕ) : ℝ≥0∞) / ((2 ^ 256 : ℕ) : ℝ≥0∞) := by
-    rw [failBound, Nat.cast_pow, Nat.cast_ofNat]
-    rfl
-  rw [hfail, inv_pow_eq_div 125 256 (by norm_num), ENNReal.div_add_div_same, ← mul_div_assoc,
-    ← Nat.cast_add, ← Nat.cast_mul, inv_pow_eq_div 60 256 (by norm_num)]
+  set N := QA + 12767 with hN
+  have hfail : failBound leanVmSeeds N =
+      ((N * (N + 1) : ℕ) : ℝ≥0∞) / ((2 ^ 255 : ℕ) : ℝ≥0∞) := by
+    rw [failBound_of_offs_nil rfl, Nat.cast_pow, Nat.cast_ofNat]
+  rw [hfail, inv_pow_eq_div 128 255 (by norm_num), ← mul_div_assoc, ← Nat.cast_mul,
+    ENNReal.div_add_div_same, ← Nat.cast_add, inv_pow_eq_div 60 255 (by norm_num)]
   refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
-  have hN' : N ≤ 2 ^ 64 + 13776 := by omega
-  rw [show 256 - 125 = 131 from rfl, show 256 - 60 = 196 from rfl]
-  calc N * (2 ^ 131 + 5 * N) ≤ (2 ^ 64 + 13776) * (2 ^ 131 + 5 * (2 ^ 64 + 13776)) :=
-        Nat.mul_le_mul hN' (Nat.add_le_add_left (Nat.mul_le_mul_left 5 hN') _)
-    _ ≤ 2 ^ 196 := by norm_num
+  have hN' : N ≤ 2 ^ 64 + 12767 := by omega
+  rw [show 255 - 128 = 127 from rfl, show 255 - 60 = 195 from rfl]
+  calc N * 2 ^ 127 + N * (N + 1)
+      ≤ (2 ^ 64 + 12767) * 2 ^ 127 + (2 ^ 64 + 12767) * (2 ^ 64 + 12767 + 1) := by
+        gcongr
+    _ ≤ 2 ^ 195 := by norm_num
 
 end
 end LeanVM.Protocol.EndToEnd.Sound

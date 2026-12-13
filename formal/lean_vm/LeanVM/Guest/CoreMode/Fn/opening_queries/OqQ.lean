@@ -57,7 +57,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- `opening_first`'s arguments in `opening_queries`' frame. -/
 def oqFirstArgsV : List V :=
-  [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
+  [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
 
 end
 
@@ -90,9 +90,9 @@ theorem oq_main_sites : ∀ p ∈ openingQueriesLoops,
 theorem lq_oq_sites : ∀ e ∈ Whir.lqTable,
     Res.sitesB (fun f args _ ↦ !(openingQueriesLoops.any (·.1 == f)) ||
         (f == Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) &&
-          args == CoreMode.Own.level_queries.lqOqArgs e.2.2.1))
+          args == CoreMode.Own.level_queries.lqOqArgs e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1))
       (Whir.lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2) = true := by
+        e.2.2.2.2.2.2.2.2) = true := by
   decide +kernel
 
 /-- An entry's `opening_queries` has its path depth, below the cap. -/
@@ -233,12 +233,13 @@ theorem oqQ_step (hr : r.Ok) :
     obtain ⟨hname', hargs⟩ := hsites
     have hpd' := lq_oq_shape e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
-    have hlast : σI (.n (Whir.lqLast e.2.2.1)) = gen ^ (e.2.1 - 1) := by
+    have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
+        gen ^ (e.2.1 - 1) := by
       have hA := hbI
-      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hA
+      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyR_flat _ _ _ _ _ _ _ _)] at hA
       have h := hA.1 _ (by
-        rw [CoreMode.Own.level_queries.lqBodyA_split]
-        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _))
+        rw [CoreMode.Own.level_queries.lqBodyR_split]
+        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _ _))
       rw [Whir.stmtOk_atom, Whir.holds_const] at h
       rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
     -- the callee's parameters
@@ -319,7 +320,7 @@ theorem oqQ_step (hr : r.Ok) :
             · exact h
             · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
           obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hq
-          obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
+          obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
             hb1 hf6 hpd hpd24 hcd8 hn1
             (by omega) hU l0All hff hpf hbf (Res.KidRel.rel hfirst) hnl hrecs hT
           rw [p2, p0, h19', h22', e_add_eq_zero_iff.mp hass', word_one, one_pow, mul_one, ← pow_one gen] at hv
@@ -353,7 +354,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
+        obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
           hs hb0 hpd hpd24 hcd8 hn1
           (by omega) (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
@@ -386,7 +387,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨-, _, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
+        obtain ⟨-, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
           hb1 hf6 hpd hpd24
           hcd8 hn1 (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX))
           (k := 0) (by rw [pow_zero, mul_one])

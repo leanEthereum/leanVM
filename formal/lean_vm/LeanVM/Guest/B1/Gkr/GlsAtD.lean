@@ -74,11 +74,11 @@ def prevT (et0 : ℕ) (po : List (List E × Main.Layout)) : ℕ :=
   | none => et0
 
 /-- **Layer `j` as a callee**: its sponge's run the previous callee's returned run, else `et0`. -/
-noncomputable def gkKid (j eL eR eP ec et0 : ℕ) (gmu tabs stream : E) : KidO where
+noncomputable def gkKid (j eL eR eP ec et0 : ℕ) (stream : E) : KidO where
   f := glLayerName (j % 4) o
   taken := true
   args := fun _ => [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ (j / 4),
-    gen ^ j, gen ^ (2 - o), gmu, tabs, stream]
+    gen ^ j, gen ^ (2 - o), stream]
   Lin := fun _ po _ => gkLin S xs o j eL eP ec (prevT et0 po)
   Out := fun _ => gkOut S xs o j eL eR ec
 
@@ -88,10 +88,10 @@ noncomputable def gkSlotE (j eL ec et : ℕ) : ℕ × List E :=
     (gkSl S xs o (j + 1 - o)).2.1.values ++ [gen ^ (3 * gkPos o (j + 1 - o))])
 
 /-- Layers `j0 .. j0 + r - 1` as callees. -/
-noncomputable def gkKids (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) : ℕ → ℕ → List KidO
+noncomputable def gkKids (eL eR eP ec et0 : ℕ) (stream : E) : ℕ → ℕ → List KidO
   | _, 0 => []
-  | j0, r + 1 => gkKid S xs o j0 eL eR eP ec et0 gmu tabs stream ::
-      gkKids eL eR eP ec et0 gmu tabs stream (j0 + 1) r
+  | j0, r + 1 => gkKid S xs o j0 eL eR eP ec et0 stream ::
+      gkKids eL eR eP ec et0 stream (j0 + 1) r
 
 /-- Layer `j`'s point rows and words. -/
 noncomputable def gkLinT (j eL eP ec : ℕ) : Main.Layout := (gkLin S xs o j eL eP ec 0).drop 2
@@ -197,20 +197,20 @@ theorem prevT_snoc (et0 : ℕ) (po : List (List E × Main.Layout)) (rs : List E)
 /-- **A run of layers as callees**: their results a run of layers' (`GOut`), its demands the
 callees' in order; the words they read lie in the first's words, the others' rows and words, their
 demands and their returned runs. -/
-theorem gkKids_run (ho : o < 2) (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) :
+theorem gkKids_run (ho : o < 2) (eL eR eP ec et0 : ℕ) (stream : E) :
     ∀ (r j0 : ℕ) (pre : List ℕ) (po : List (List E × Main.Layout)) (pd : List Main.Layout) (fps : List ℕ)
       (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
       fps.length = r → outs.length = r → dems.length = r →
-      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs →
+      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs →
       GOut S xs o j0 r eL eR ec
-        (takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs)
+        (takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs)
         dems.flatten ∧
-      (∀ q ∈ Kid.lins (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems),
+      (∀ q ∈ Kid.lins (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems),
         q ∈ gkLinR S xs o eL eP ec (prevT et0 po) j0 r ++ dems.flatten ++
-          takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs) ∧
+          takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs) ∧
       ∀ (R Dacc : ℕ → Prop), (∀ i, Main.RegionL (gkLinR S xs o eL eP ec (prevT et0 po) j0 r ++ dems.flatten) i →
         R i ∨ Dacc i) →
-        RegionsOk R Dacc (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs
+        RegionsOk R Dacc (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs
   | 0, j0, pre, po, pd, fps, outs, dems, h1, h2, h3, _ => by
     obtain rfl := List.length_eq_zero_iff.mp h1
     obtain rfl := List.length_eq_zero_iff.mp h2
@@ -226,16 +226,16 @@ theorem gkKids_run (ho : o < 2) (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) :
     simp only at hL hD hr1
     subst hL hD
     have hpt := prevT_snoc et0 po rs (ts 0) (cellsList (gkNext S xs o j0))
-    obtain ⟨g1, m1, r1⟩ := gkKids_run ho eL eR eP ec et0 gmu tabs stream r (j0 + 1) (pre ++ [p])
+    obtain ⟨g1, m1, r1⟩ := gkKids_run ho eL eR eP ec et0 stream r (j0 + 1) (pre ++ [p])
       (po ++ [(rs, [(ts 0, cellsList (gkNext S xs o j0))])]) (pd ++ [gkDem S xs o j0 eL eR ec (ts 0) (wss 0)])
       fps outs dems (by simpa using h1) (by simpa using h2) (by simpa using h3) hok
     rw [hpt] at m1 r1
-    have hto : takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 (r + 1))
+    have hto : takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 (r + 1))
         (p :: fps) ((rs, [(ts 0, cellsList (gkNext S xs o j0))]) :: outs)
         (gkDem S xs o j0 eL eR ec (ts 0) (wss 0) :: dems)) ((rs, [(ts 0, cellsList (gkNext S xs o j0))]) :: outs) =
         [(ts 0, cellsList (gkNext S xs o j0))] ++ takenOuts (atAllO (pre ++ [p])
           (po ++ [(rs, [(ts 0, cellsList (gkNext S xs o j0))])]) (pd ++ [gkDem S xs o j0 eL eR ec (ts 0) (wss 0)])
-          (gkKids S xs o eL eR eP ec et0 gmu tabs stream (j0 + 1) r) fps outs dems) outs := rfl
+          (gkKids S xs o eL eR eP ec et0 stream (j0 + 1) r) fps outs dems) outs := rfl
     -- the next layer's slot and run are this layer's demand and result
     have hnext : ∀ q ∈ gkLinR S xs o eL eP ec (ts 0) (j0 + 1) r, q ∈ gkLinS S xs o eL eP ec (j0 + 1) r ∨
         q ∈ gkDem S xs o j0 eL eR ec (ts 0) (wss 0) ∨ q ∈ [(ts 0, cellsList (gkNext S xs o j0))] := by
@@ -309,29 +309,29 @@ theorem gk_layerOk (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {j : �
 theorem gkKids_dem (hfit : Lift.RunsFit fs cert)
     (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) (hd : depth ≤ 32)
-    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) :
+    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et0 : ℕ) (stream : E) :
     ∀ r j0, j0 + r ≤ (depth - 1) / 2 → KidsDemO fs cert κ (fun _ _ => True)
-      (gkKids S xs (depth % 2) eL eR eP ec et0 gmu tabs stream j0 r) (glHBs fs (depth % 2) j0 r)
+      (gkKids S xs (depth % 2) eL eR eP ec et0 stream j0 r) (glHBs fs (depth % 2) j0 r)
   | 0, _, _ => trivial
   | r + 1, j0, h => by
-    refine ⟨fun _ ps os ds => ?_, gkKids_dem hfit hinj κ hd hrun eL eR eP ec et0 gmu tabs stream r (j0 + 1) (by omega)⟩
+    refine ⟨fun _ ps os ds => ?_, gkKids_dem hfit hinj κ hd hrun eL eR eP ec et0 stream r (j0 + 1) (by omega)⟩
     obtain ⟨hok, hpend, hplen, hvlen⟩ := gk_layerOk hrun (j := j0) (by omega)
-    exact gkr_layer_completeAtDem hfit hinj κ (by omega) (by omega) hok hpend hplen hvlen _ eL eR eP _ _ gmu tabs stream
+    exact gkr_layer_completeAtDem hfit hinj κ (by omega) (by omega) hok hpend hplen hvlen _ eL eR eP _ _ stream
 
-theorem kidsOBound_gkKids (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) (o : ℕ) :
-    ∀ r j0, kidsOBound fs (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) (glHBs fs o j0 r) =
+theorem kidsOBound_gkKids (eL eR eP ec et0 : ℕ) (stream : E) (o : ℕ) :
+    ∀ r j0, kidsOBound fs (gkKids S xs o eL eR eP ec et0 stream j0 r) (glHBs fs o j0 r) =
       (glHBs fs o j0 r).sum
   | 0, _ => rfl
   | r + 1, j0 => by
     simp only [gkKids, glHBs, kidsOBound, gkKid, ↓reduceIte, List.headD_cons, List.tail_cons, List.sum_cons]
-    rw [kidsOBound_gkKids eL eR eP ec et0 gmu tabs stream o r (j0 + 1)]
+    rw [kidsOBound_gkKids eL eR eP ec et0 stream o r (j0 + 1)]
 
 end Run
 
-theorem length_gkKids {S : KeccakState} {xs : List E} {o : ℕ} (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) :
-    ∀ r j0, (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r).length = r
+theorem length_gkKids {S : KeccakState} {xs : List E} {o : ℕ} (eL eR eP ec et0 : ℕ) (stream : E) :
+    ∀ r j0, (gkKids S xs o eL eR eP ec et0 stream j0 r).length = r
   | 0, _ => rfl
-  | r + 1, j0 => by rw [gkKids, List.length_cons, length_gkKids eL eR eP ec et0 gmu tabs stream r (j0 + 1)]
+  | r + 1, j0 => by rw [gkKids, List.length_cons, length_gkKids eL eR eP ec et0 stream r (j0 + 1)]
 
 theorem prevT_cons (et0 : ℕ) (q : List E × Main.Layout) {po : List (List E × Main.Layout)} (h : po ≠ []) :
     prevT et0 (q :: po) = prevT et0 po := by
@@ -353,13 +353,13 @@ theorem gkLinR_add {S : KeccakState} {xs : List E} {o : ℕ} (eL eP ec et : ℕ)
 
 /-- **The last layer's run and next slot**: its returned run, and its demand the next slot naming it. -/
 theorem gkKids_last {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL eR eP ec et0 : ℕ)
-    (gmu tabs stream : E) (x : ℕ) :
+    (stream : E) (x : ℕ) :
     ∀ (r j0 : ℕ) (pre : List ℕ) (po : List (List E × Main.Layout)) (pd : List Main.Layout) (fps : List ℕ)
       (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
-      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 (r + 1)) fps outs dems) outs →
+      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 (r + 1)) fps outs dems) outs →
       fps.length = r + 1 → outs.length = r + 1 → dems.length = r + 1 →
       (prevT x outs, cellsList (gkNext S xs o (j0 + r))) ∈
-          takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 (r + 1)) fps outs dems) outs ∧
+          takenOuts (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 (r + 1)) fps outs dems) outs ∧
         gkSlotE S xs o (j0 + r + 1) eL ec (prevT x outs) ∈ dems.flatten
   | r, j0, pre, po, pd, p :: fps, o1 :: outs, d :: dems, h, h1, h2, h3 => by
     obtain ⟨-, ts, wss, -, hL, hD⟩ := gOut_one (S := S) (xs := xs) ho (h.1 rfl)
@@ -377,7 +377,7 @@ theorem gkKids_last {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL e
       simp
     | succ r =>
       have hne : outs ≠ [] := by rintro rfl; simp at h2
-      obtain ⟨ih1, ih2⟩ := gkKids_last ho eL eR eP ec et0 gmu tabs stream x r (j0 + 1) _ _ _ fps outs dems
+      obtain ⟨ih1, ih2⟩ := gkKids_last ho eL eR eP ec et0 stream x r (j0 + 1) _ _ _ fps outs dems
         h.2 (by simpa using h1) (by simpa using h2) (by simpa using h3)
       rw [prevT_cons x _ hne]
       rw [show j0 + 1 + r = j0 + (r + 1) by omega] at ih1 ih2
@@ -401,15 +401,15 @@ theorem gOut_last {S : KeccakState} {xs : List E} {o j0 r eL eR ec : ℕ} {L D :
 
 /-- **The layers' calls match them**: call `p` of layer `j0 + p` on its arguments, entered,
 returning nothing. -/
-theorem gkKids_calls {S : KeccakState} {xs : List E} {o : ℕ} {σ : Val} (eL eR eP ec et0 : ℕ) (gmu tabs stream : E) :
+theorem gkKids_calls {S : KeccakState} {xs : List E} {o : ℕ} {σ : Val} (eL eR eP ec et0 : ℕ) (stream : E) :
     ∀ (r j0 : ℕ) (g : ℕ → Call) (pre : List ℕ) (po : List (List E × Main.Layout)) (pd : List Main.Layout)
       (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
       fps.length = r → outs.length = r → dems.length = r → (∀ x ∈ outs, x.1 = []) →
       (∀ p < r, (g p).f = glLayerName ((j0 + p) % 4) o ∧ (g p).taken = true ∧ (g p).rets = [] ∧
         (g p).args.map σ = [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP),
-          gen ^ ((j0 + p) / 4), gen ^ (j0 + p), gen ^ (2 - o), gmu, tabs, stream]) →
+          gen ^ ((j0 + p) / 4), gen ^ (j0 + p), gen ^ (2 - o), stream]) →
       CallsMatch σ ((List.range r).map g)
-        (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs
+        (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs
   | 0, _, _, _, _, _, fps, outs, dems, h1, h2, h3, _, _ => by
     obtain rfl := List.length_eq_zero_iff.mp h1
     obtain rfl := List.length_eq_zero_iff.mp h2
@@ -419,7 +419,7 @@ theorem gkKids_calls {S : KeccakState} {xs : List E} {o : ℕ} {σ : Val} (eL eR
     rw [List.range_succ_eq_map, List.map_cons, List.map_map]
     obtain ⟨gf, gt, gr, ga⟩ := hg 0 (by omega)
     refine ⟨gf, gt, fun _ => ⟨by simpa [KidO.at, gkKid] using ga, by rw [gr, ho o1 List.mem_cons_self]; rfl⟩, ?_⟩
-    refine gkKids_calls eL eR eP ec et0 gmu tabs stream r (j0 + 1) (g ∘ Nat.succ) _ _ _ fps outs dems
+    refine gkKids_calls eL eR eP ec et0 stream r (j0 + 1) (g ∘ Nat.succ) _ _ _ fps outs dems
       (by simpa using h1) (by simpa using h2) (by simpa using h3)
       (fun x hx => ho x (List.mem_cons_of_mem _ hx)) fun q hq => ?_
     have := hg (q + 1) (by omega)

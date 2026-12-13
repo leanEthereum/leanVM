@@ -24,14 +24,13 @@ The prover is transcribed from leanVM:
 * the Fiat-Shamir sponge is the one `run` checks (`crates/fiat_shamir_prover/src/lib.rs`, `observe`,
   `sample`): a scalar sent is absorbed with tag `1`, a challenge squeezed by a permutation;
 * the proof of work is `grind`: the smallest `u64` nonce `n`, as the scalar with limbs
-  `(n, 0)`, which absorbed as a nonce makes the next challenge's low `bits` bits zero, and, where
-  the strategy asks it (`outsideK`, `grind_sample`), draws a challenge outside `K`. Here the search
-  is bounded by a `fuel`: nonces `0, …, fuel - 1` (`findNonce`);
+  `(n, 0, 0)`, which absorbed as a nonce makes the low `bits` bits of the permutation's fourth lane
+  zero. Here the search is bounded by a `fuel`: nonces `0, …, fuel - 1` (`findNonce`);
 * a commitment is the Merkle tree of `merkle_tree` (`crates/pcs/src/merkle.rs`): the
   `2^height` rows of the word hashed as the little-endian bytes of their `K` words,
   each parent the hash of the 64 bytes of its children, left first
   (`crates/fiat_shamir_prover/src/merkle.rs`);
-  its root's bytes are its two halves' (`digestHalves`, `digestBytes_eq_halves`);
+  its root is sent as its 32 bytes and absorbed as its two halves (`digestHalves`);
 * an opening is the tree's pruned opening at the positions (`openingBytes`, `prunedBytes`): the
   rows the proof carries of the leaves at the distinct positions, then the siblings no path gives
   (`open`, `crates/fiat_shamir_prover/src/merkle.rs`), its tokens last first after the rest of the
@@ -85,9 +84,6 @@ structure Strategy where
   msg : List Ev → E
   /-- The word committed at a `commit` node. -/
   word : List Ev → Word
-  /-- Whether the proof of work at a `grind` node takes only a nonce whose challenge lies outside
-  `K` (`nonceUsable`, `grind_sample`). -/
-  outsideK : List Ev → Bool := fun _ ↦ false
 
 namespace Strategy
 
@@ -152,8 +148,8 @@ section Prover
 
 variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
-/-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n` (`F128::new(n, 0)`). -/
-def nonceOf (n : ℕ) : E := E.ofLimbs (K.ofBits n) 0
+/-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n`. -/
+def nonceOf (n : ℕ) : E := E.ofLimbs (K.ofBits n) 0 0
 
 /-- The sponge after absorbing a scalar with a tag, at `Id`. -/
 def absorbI (sp : Sponge) (x : E) (tag : ℕ) : Sponge := Id.run (absorb (m := Id) F sp x tag)
@@ -162,20 +158,17 @@ def absorbI (sp : Sponge) (x : E) (tag : ℕ) : Sponge := Id.run (absorb (m := I
 def squeezeI (sp : Sponge) : E × Sponge := Id.run (squeeze (m := Id) F sp)
 
 /-- The proof of work of a nonce at the sponge `sp`: the nonce absorbed with tag `4` and
-permuted, the permutation's third lane; and the sponge after it, its first two lanes the waiting
-challenge (`absorbNonce`, what `run` checks at a `grind` node). -/
+permuted, the permutation's fourth lane; and the sponge after it, with the waiting challenge
+(`absorbNonce`, what `run` checks at a `grind` node). -/
 def powStep (sp : Sponge) (n : E) : UInt64 × Sponge := Id.run (absorbNonce (m := Id) F sp n)
 
-/-- A nonce passes the search: its proof of work passes `powOk`, and its challenge is usable
-(`nonceUsable`). -/
-def nonceOk (bits : ℕ) (outsideK : Bool) (sp : Sponge) (n : E) : Bool :=
-  powOk bits (powStep F sp n).1 &&
-    LeanVM.Prover.nonceUsable outsideK (challengeOf (powStep F sp n).2.state)
+/-- A nonce passes the search: its proof of work passes `powOk`. -/
+def nonceOk (bits : ℕ) (sp : Sponge) (n : E) : Bool := powOk bits (powStep F sp n).1
 
-/-- The proof-of-work search (`grind`, `grind_sample` with `outsideK`): the smallest `n < fuel`
-whose proof of work passes `powOk` and whose challenge is usable, if any. -/
-def findNonce (bits : ℕ) (outsideK : Bool) (sp : Sponge) (fuel : ℕ) : Option E :=
-  ((List.range fuel).find? fun n ↦ nonceOk F bits outsideK sp (nonceOf n)).map nonceOf
+/-- The proof-of-work search (`grind`): the smallest `n < fuel` whose proof of work passes
+`powOk`, if any. -/
+def findNonce (bits : ℕ) (sp : Sponge) (fuel : ℕ) : Option E :=
+  ((List.range fuel).find? fun n ↦ nonceOk F bits sp (nonceOf n)).map nonceOf
 
 /-- The leaf hash: the hash of the leaf's words as little-endian bytes (`hash_words`). -/
 def leafHash (leaf : List K) : Digest256 := H (leaf.flatMap K.toBytes)
@@ -221,7 +214,7 @@ def proveFrom (S : Strategy) (fuel : ℕ) {α : Type} :
   | .sample k, sp, h, rs =>
     proveFrom S fuel (k (squeezeI F sp).1) (squeezeI F sp).2
       (h ++ [Ev.sample (squeezeI F sp).1]) rs
-  | .grind bits k, sp, h, rs => match findNonce F bits (S.outsideK h) sp fuel with
+  | .grind bits k, sp, h, rs => match findNonce F bits sp fuel with
     | none => none
     | some n =>
       (proveFrom S fuel k (powStep F sp n).2 (h ++ [Ev.grind bits]) rs).map (n.toBytes ++ ·)
@@ -416,13 +409,12 @@ def rootsOf (cs : List (ℕ × ℕ × Word)) (rs : List ℕ) : List (Digest256 �
   List.zipWith (fun c r ↦ (treeRoot H c.1 c.2.2, c.1, c.2.1, r)) cs rs
 
 /-- The proof-of-work search returns a nonce that passes the check `run` makes. -/
-theorem powOk_of_findNonce {bits : ℕ} {o : Bool} {sp : Sponge} {fuel : ℕ} {n : E}
-    (hn : findNonce F bits o sp fuel = some n) : powOk bits (powStep F sp n).1 = true := by
+theorem powOk_of_findNonce {bits : ℕ} {sp : Sponge} {fuel : ℕ} {n : E}
+    (hn : findNonce F bits sp fuel = some n) : powOk bits (powStep F sp n).1 = true := by
   unfold findNonce at hn
   obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp hn
-  have h := (List.find?_some hm :)
-  simp only [nonceOk, Bool.and_eq_true] at h
-  exact h.1
+  have h := List.find?_some hm
+  exact h
 
 /-- A program in which every proof of work is followed at once by a challenge keeps the
 property along a history. -/
@@ -455,7 +447,7 @@ def traceOk (S : Strategy) (fuel : ℕ) : VerifierProgram Bool → Sponge → Li
       traceOk S fuel (k (S.msg h)) (absorbI F sp (S.msg h) dsObserve) (h ++ [Ev.read (S.msg h)])
   | .sample k, sp, h =>
       traceOk S fuel (k (squeezeI F sp).1) (squeezeI F sp).2 (h ++ [Ev.sample (squeezeI F sp).1])
-  | .grind b k, sp, h => sp.ground = none ∧ ∃ n, findNonce F b (S.outsideK h) sp fuel = some n ∧
+  | .grind b k, sp, h => sp.ground = none ∧ ∃ n, findNonce F b sp fuel = some n ∧
       traceOk S fuel k (powStep F sp n).2 (h ++ [Ev.grind b])
   | .commit ht w r k, sp, h => sp.ground = none ∧ RowShaped w r (S.word h) ∧
       traceOk S fuel k
@@ -555,14 +547,9 @@ theorem run_proveFrom_trace (S : Strategy) (fuel : ℕ) (p : VerifierProgram Boo
       rfl
     rw [hc, hroots] at hrun
     refine ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr
-      ⟨(digestHalves (treeRoot H ht (S.word h))).1, (digestHalves (treeRoot H ht (S.word h))).2,
-        (digestHalves (treeRoot H ht (S.word h))).2.toBytes ++ (f ++ mid ++ b), f ++ mid ++ b, ?_,
-        takeScalar_toBytes_append _ _, hg0, ?_⟩, hs⟩
-    · rw [digestBytes_eq_halves]
-      simp only [List.append_assoc]
-      exact takeScalar_toBytes_append _ _
-    · rw [digestOfScalars_digestScalars]
-      exact hrun
+      ⟨treeRoot H ht (S.word h), f ++ mid ++ b, ?_, hg0, hrun⟩, hs⟩
+    simp only [List.append_assoc]
+    exact takeDigest_digestBytes_append _ _
   | query i ps k ih =>
     intro h sp rs bs htr hws hp
     obtain ⟨rows, hans, hrange, htr⟩ := htr
@@ -707,9 +694,9 @@ theorem runProof_prove (H : Bytes → Digest256) (F : KeccakState → KeccakStat
 /-! ## When the prover produces a proof -/
 
 /-- The proof-of-work search fails exactly when no nonce below `fuel` passes. -/
-theorem findNonce_eq_none_iff (F : KeccakState → KeccakState) (bits : ℕ) (o : Bool) (sp : Sponge)
+theorem findNonce_eq_none_iff (F : KeccakState → KeccakState) (bits : ℕ) (sp : Sponge)
     (fuel : ℕ) :
-    findNonce F bits o sp fuel = none ↔ ∀ n < fuel, nonceOk F bits o sp (nonceOf n) = false := by
+    findNonce F bits sp fuel = none ↔ ∀ n < fuel, nonceOk F bits sp (nonceOf n) = false := by
   unfold findNonce
   simp [List.find?_eq_none]
 
@@ -718,7 +705,7 @@ program is at `p`, if the search succeeds at every `grind` node the program can 
 sponge, the prover produces a proof. -/
 theorem proveFrom_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakState) (S : Strategy) (fuel : ℕ)
     {P : VerifierProgram Bool}
-    (hg : ∀ h bits k sp o, P.after h = some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+    (hg : ∀ h bits k sp, P.after h = some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     ∀ (p : VerifierProgram Bool) (h : List Ev) (sp : Sponge) (rs : List ℕ), P.after h = some p →
       proveFrom H F S fuel p sp h rs ≠ none := by
   intro p
@@ -738,7 +725,7 @@ theorem proveFrom_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakS
     simp only [proveFrom]
     split
     · rename_i hn
-      exact absurd hn (hg h b k sp _ ha)
+      exact absurd hn (hg h b k sp ha)
     · simp only [ne_eq, Option.map_eq_none_iff]
       exact ih _ _ _ (by rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after])
   | commit ht w r k ih =>
@@ -757,7 +744,7 @@ theorem proveFrom_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakS
 `grind` node of the program, at every sponge. -/
 theorem prove_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakState) (P : VerifierProgram Bool) (S : Strategy)
     (seed : KeccakState) (fuel : ℕ)
-    (hg : ∀ h bits k sp o, P.after h = some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+    (hg : ∀ h bits k sp, P.after h = some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     prove H F P S seed fuel ≠ none := by
   exact proveFrom_ne_none H F S fuel hg P [] ⟨seed, [], none⟩ [] (VerifierProgram.after.eq_1 P)
 
@@ -769,7 +756,7 @@ theorem exists_prove_runProof (H : Bytes → Digest256) (F : KeccakState → Kec
     (S : Strategy) (seed : KeccakState) (fuel : ℕ) (hP : GrindThenSample P)
     (hc : ∀ chal, runI P S chal = some true)
     (hs : ∀ chal, shapedI P S chal)
-    (hg : ∀ h bits k sp o, P.after h = some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+    (hg : ∀ h bits k sp, P.after h = some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     ∃ π, prove H F P S seed fuel = some π ∧ runProofWithHash (m := Id) H F P seed π = true := by
   obtain ⟨π, hπ⟩ := Option.ne_none_iff_exists'.mp (prove_ne_none H F P S seed fuel hg)
   exact ⟨π, hπ, runProof_prove H F P S seed fuel hP hc hs hπ⟩

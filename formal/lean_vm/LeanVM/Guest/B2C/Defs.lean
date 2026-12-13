@@ -105,7 +105,7 @@ noncomputable def fs (f : FnId) : ℕ :=
 
 /-- A fixed cell's word in the frame at `fp`. -/
 def PC.word (fp : ℕ) : PC → E
-  | .k k0 k1 => OffsetInstruction.immediateWord k0 k1
+  | .k k0 k1 k2 => OffsetInstruction.immediateWord k0 k1 k2
   | .fpg e => ofK (addressOfIndex (fp + e))
 
 /-- The cells of values. -/
@@ -272,8 +272,14 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
 
-/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
-noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
+/-- A function the core program finds has an index. -/
+theorem idxOf_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : ∃ j, idxOf f = some j := by
+  have h' : List.find? (fun g ↦ g.id == f) coreProgram = some fn := h
+  have hid : fn.id = f := by simpa using List.find?_some h'
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some h')
+  rw [coreProgram_getElem_id hi] at hid
+  have := coreProgram_length_succ
+  exact ⟨f, idxOf_of_lt (by omega) (by omega)⟩
 
 end
 end LeanVM.Guest.B2C

@@ -1,99 +1,111 @@
-/-
-  Common.FieldModulus
-
-  `y^2 + x·y + 1` has no root and is irreducible over `GF(2^64)`, on CompPoly's `BF64`: the law
-  that makes `E = K[y]/(y^2 + x·y + 1)` a field (`K.no_root`, `Common.FieldLaws`) and CompPoly's
-  extension at its parameters one (`ePoly_irreducible`, `Common.FieldBridge`).
--/
-
 module
 
-public import CompPoly.Fields.Binary.BF64
+public import Common.FieldBridgeK
+import Mathlib.Tactic.LinearCombination
+
+/-!
+# The modulus of `E`
+
+`E = K[y]/(y^3 + y + 1)` is CompPoly's `BF64.Ext3`, the extension of `BF64` by the same cubic,
+which has no root in `GF(2^64)` and so is irreducible (`BF64.ext3Poly_irreducible`). `E.toExt`
+reads a word's limbs as `Ext3`'s coefficients and carries `E`'s sum, product and powers to `Ext3`'s
+(`E.toExt_mul`: the product in `K[y]` reduced by `y^3 = y + 1`), so `E` has no zero divisors
+(`E.eq_zero_or_eq_zero_of_mul_eq_zero`). `Common.FieldLaws` builds `E`'s field on these, and
+`Common.FieldBridge` the ring isomorphism.
+-/
 
 @[expose] public section
 
-namespace LeanVM.Parameters.FieldModulus
+namespace LeanVM.Parameters
 
-open Polynomial
+open CompPoly.Extension BF64
 
-/-- `t ↦ Σ_{i < n} t^(2^i)` from `acc`, by repeated squaring: what the kernel evaluates. -/
-def traceIter : ℕ → BF64 → BF64 → BF64
-  | 0, _, acc => acc
-  | n + 1, t, acc => traceIter n (t * t) (acc + t)
+/-- `Ext3`'s coefficient indices. -/
+abbrev eIdx0 : Fin ext3Params.d := ⟨0, by decide⟩
+abbrev eIdx1 : Fin ext3Params.d := ⟨1, by decide⟩
+abbrev eIdx2 : Fin ext3Params.d := ⟨2, by decide⟩
 
-theorem traceIter_eq (n : ℕ) (t acc : BF64) :
-    traceIter n t acc = acc + ∑ i ∈ Finset.range n, t ^ 2 ^ i := by
-  induction n generalizing t acc with
-  | zero => simp [traceIter]
-  | succ n ih =>
-    rw [traceIter, ih, Finset.sum_range_succ', pow_zero, pow_one, add_assoc, add_comm t]
-    congr 2
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [← sq, ← pow_mul, pow_succ, mul_comm]
+/-- An `E` word as CompPoly's `Ext3`: limb `i` is the coefficient of `y^i`. -/
+def E.toExt (x : E) : Ext3 := Ext.ofVector #v[x.c0.toBF, x.c1.toBF, x.c2.toBF]
 
-/-- `x⁻¹ = x^63 + x^3 + x^2 + 1`, as `x · (x^63 + x^3 + x^2 + 1) = x^64 + x^4 + x^3 + x = 1`. -/
-theorem x_mul_inv_word :
-    BF64.ofBitVec (BitVec.ofNat 64 2) * BF64.ofBitVec (BitVec.ofNat 64 0x800000000000000D) = 1 := by
-  decide +kernel
+/-- An `Ext3` word as an `E` word. -/
+def E.ofExt (z : Ext3) : E :=
+  ⟨K.ofBF (Ext.coeff z eIdx0), K.ofBF (Ext.coeff z eIdx1), K.ofBF (Ext.coeff z eIdx2)⟩
 
-/-- The absolute trace of `x^-2` is one. -/
-theorem traceIter_inv_sq :
-    traceIter 64 (BF64.ofBitVec (BitVec.ofNat 64 0x800000000000000D) *
-      BF64.ofBitVec (BitVec.ofNat 64 0x800000000000000D)) 0 = 1 := by
-  decide +kernel
+@[simp] theorem E.ofExt_toExt (x : E) : E.ofExt x.toExt = x := by
+  cases x
+  rfl
 
-/-- In characteristic two the trace of `t^2 + t` vanishes: it telescopes to `t^(2^64) + t`. -/
-theorem trace_sq_add_self (t : BF64) : ∑ i ∈ Finset.range 64, (t ^ 2 + t) ^ 2 ^ i = 0 := by
-  let := Fintype.ofFinite BF64
-  have hadd : ∀ i : ℕ, (t ^ 2 + t) ^ 2 ^ i = t ^ 2 ^ (i + 1) + t ^ 2 ^ i := fun i ↦ by
-    rw [add_pow_char_pow, ← pow_mul, ← pow_succ']
-  have tel : ∀ n : ℕ,
-      ∑ i ∈ Finset.range n, (t ^ 2 ^ (i + 1) + t ^ 2 ^ i) = t ^ 2 ^ n + t := by
-    intro n
-    induction n with
-    | zero => simp [CharTwo.add_self_eq_zero]
-    | succ n ih =>
-      rw [Finset.sum_range_succ, ih]
-      calc t ^ 2 ^ n + t + (t ^ 2 ^ (n + 1) + t ^ 2 ^ n)
-          = t ^ 2 ^ (n + 1) + t + (t ^ 2 ^ n + t ^ 2 ^ n) := by ring
-        _ = t ^ 2 ^ (n + 1) + t := by rw [CharTwo.add_self_eq_zero, add_zero]
-  have hq : t ^ 2 ^ 64 = t := by
-    have := FiniteField.pow_card t
-    rwa [BF64.card_bf64] at this
-  simp only [hadd]
-  rw [tel, hq, CharTwo.add_self_eq_zero]
+@[simp] theorem E.toExt_ofExt (z : Ext3) : (E.ofExt z).toExt = z := by
+  apply Ext.ext
+  intro i
+  match i with
+  | ⟨0, _⟩ => rfl
+  | ⟨1, _⟩ => rfl
+  | ⟨2, _⟩ => rfl
 
-/-- `y^2 + x·y + 1` has no root in `GF(2^64)`: a root `a` gives `t = a/x` with `t^2 + t = x^-2`,
-whose trace is then zero, while the kernel computes it to be one. -/
-theorem sq_add_mul_add_one_ne_zero (a : BF64) :
-    a ^ 2 + BF64.ofBitVec (BitVec.ofNat 64 2) * a + 1 ≠ 0 := by
-  intro ha
-  set gi : BF64 := BF64.ofBitVec (BitVec.ofNat 64 0x800000000000000D)
-  have hg : BF64.ofBitVec (BitVec.ofNat 64 2) * gi = 1 := x_mul_inv_word
-  have key : (a * gi) ^ 2 + a * gi + gi * gi = 0 := by
-    calc (a * gi) ^ 2 + a * gi + gi * gi
-        = (a ^ 2 + BF64.ofBitVec (BitVec.ofNat 64 2) * a + 1) * (gi * gi) := by
-          linear_combination (-(a * gi)) * hg
-      _ = 0 := by rw [ha, zero_mul]
-  have ht : (a * gi) ^ 2 + a * gi = gi * gi := by
-    rwa [add_eq_zero_iff_eq_neg, CharTwo.neg_eq] at key
-  have h0 := trace_sq_add_self (a * gi)
-  rw [ht] at h0
-  have h1 := traceIter_inv_sq
-  rw [traceIter_eq, zero_add] at h1
-  rw [h1] at h0
-  exact one_ne_zero h0
+theorem E.toExt_injective : Function.Injective E.toExt :=
+  fun a b h ↦ by rw [← E.ofExt_toExt a, h, E.ofExt_toExt]
 
-/-- The same, as a polynomial's root. -/
-theorem no_root (a : BF64) :
-    ¬ (X ^ 2 + C (BF64.ofBitVec (BitVec.ofNat 64 2)) * X + 1 : Polynomial BF64).IsRoot a :=
-  fun h ↦ sq_add_mul_add_one_ne_zero a (by simpa [Polynomial.IsRoot] using h)
+/-- A word's image is fixed by its three coefficients. -/
+theorem E.toExt_eq_iff {x : E} {z : Ext3} :
+    x.toExt = z ↔ x.c0.toBF = Ext.coeff z eIdx0 ∧ x.c1.toBF = Ext.coeff z eIdx1 ∧
+      x.c2.toBF = Ext.coeff z eIdx2 := by
+  constructor
+  · rintro rfl
+    exact ⟨rfl, rfl, rfl⟩
+  · rintro ⟨h0, h1, h2⟩
+    apply Ext.ext
+    intro i
+    match i with
+    | ⟨0, _⟩ => exact h0
+    | ⟨1, _⟩ => exact h1
+    | ⟨2, _⟩ => exact h2
 
-/-- **`y^2 + x·y + 1` is irreducible over `GF(2^64)`.** -/
-theorem irreducible :
-    Irreducible (X ^ 2 + C (BF64.ofBitVec (BitVec.ofNat 64 2)) * X + 1 : Polynomial BF64) := by
-  have hdeg : (X ^ 2 + C (BF64.ofBitVec (BitVec.ofNat 64 2)) * X + 1 : Polynomial BF64).natDegree =
-      2 := by compute_degree!
-  exact Polynomial.irreducible_of_degree_le_three_of_not_isRoot (by rw [hdeg]; decide) no_root
+@[simp] theorem E.toExt_zero : (0 : E).toExt = 0 := E.toExt_eq_iff.mpr ⟨rfl, rfl, rfl⟩
+@[simp] theorem E.toExt_one : (1 : E).toExt = 1 := E.toExt_eq_iff.mpr ⟨rfl, rfl, rfl⟩
+@[simp] theorem E.toExt_add (x y : E) : (x + y).toExt = x.toExt + y.toExt :=
+  E.toExt_eq_iff.mpr ⟨rfl, rfl, rfl⟩
 
-end LeanVM.Parameters.FieldModulus
+/-- A word is `c0 + c1·y + c2·y^2` in `Ext3`, `y` the adjoined root `ext3Gen`. -/
+theorem E.toExt_eq (x : E) : x.toExt = algebraMap BF64 Ext3 x.c0.toBF +
+    algebraMap BF64 Ext3 x.c1.toBF * ext3Gen + algebraMap BF64 Ext3 x.c2.toBF * ext3Gen ^ 2 := by
+  have hgen2 :
+      ext3Gen ^ 2 = Ext.ofFn fun i : Fin ext3Params.d ↦ if (i : ℕ) = 2 then 1 else 0 := by
+    rw [show ext3Gen ^ 2 = Ext.monomialMod 2 from Ext.toQuot_injective (by
+      rw [Ext.toQuot_pow, toQuot_ext3Gen, Ext.toQuot_monomialMod])]
+    decide +kernel
+  rw [← Algebra.smul_def, ← Algebra.smul_def, Algebra.algebraMap_eq_smul_one, hgen2,
+    ext3Gen_eq_gen]
+  refine E.toExt_eq_iff.mpr ⟨?_, ?_, ?_⟩ <;>
+    simp only [Ext.coeff_add, Ext.coeff_smul, Ext.coeff_one, Ext.coeff_gen, Ext.coeff_ofFn] <;>
+    simp
+
+/-- **`E`'s product is `Ext3`'s**: both are the product in `K[y]` reduced by `y^3 = y + 1`. -/
+@[simp] theorem E.toExt_mul (x y : E) : (x * y).toExt = x.toExt * y.toExt := by
+  have h0 : (x * y).c0 = x.c0 * y.c0 + (x.c1 * y.c2 + x.c2 * y.c1) := rfl
+  have h1 : (x * y).c1 =
+      x.c0 * y.c1 + x.c1 * y.c0 + (x.c1 * y.c2 + x.c2 * y.c1) + x.c2 * y.c2 := rfl
+  have h2 : (x * y).c2 = x.c0 * y.c2 + x.c1 * y.c1 + x.c2 * y.c0 + x.c2 * y.c2 := rfl
+  rw [E.toExt_eq, E.toExt_eq x, E.toExt_eq y, h0, h1, h2]
+  simp only [K.toBF_add, K.toBF_mul, map_add, map_mul]
+  set a1 := algebraMap BF64 Ext3 x.c1.toBF
+  set a2 := algebraMap BF64 Ext3 x.c2.toBF
+  set b1 := algebraMap BF64 Ext3 y.c1.toBF
+  set b2 := algebraMap BF64 Ext3 y.c2.toBF
+  linear_combination (-(a1 * b2 + a2 * b1 + a2 * b2 * ext3Gen)) * ext3Gen_pow_three
+
+@[simp] theorem E.toExt_pow (x : E) (n : ℕ) : (x ^ n).toExt = x.toExt ^ n := by
+  rw [show x ^ n = powBySquaring n x n 1 from rfl,
+    powBySquaring_map _ E.toExt_mul n x n 1 le_rfl, E.toExt_one, one_mul]
+
+/-- `E` has no zero divisors, as `Ext3` is a field. -/
+theorem E.eq_zero_or_eq_zero_of_mul_eq_zero {x y : E} (h : x * y = 0) : x = 0 ∨ y = 0 := by
+  have h' : x.toExt * y.toExt = 0 := by rw [← E.toExt_mul, h, E.toExt_zero]
+  refine (mul_eq_zero.mp h').imp (fun hx ↦ ?_) (fun hy ↦ ?_)
+  · exact E.toExt_injective (hx.trans E.toExt_zero.symm)
+  · exact E.toExt_injective (hy.trans E.toExt_zero.symm)
+
+end LeanVM.Parameters
+
+end

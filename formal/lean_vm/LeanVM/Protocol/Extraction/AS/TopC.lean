@@ -484,8 +484,7 @@ def wordsC (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState)
 theorem wordsC_eq (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
     (roots : List (Digest256 × ℕ × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
   unfold wordsC wordsA
-  refine List.mapIdx_eq_mapIdx_iff.mpr fun i _ ↦ ?_
-  rw [lvC_eq]
+  exact List.mapIdx_eq_mapIdx_iff.mpr fun _ _ ↦ rfl
 
 end
 

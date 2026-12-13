@@ -7,7 +7,7 @@ use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{FIRST, LOOPS, LOW, may_be_loop};
 use isa::{KeccakFlags, RHint};
-use primitives::field::{F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 /// The first iteration's frame, above `LOW` so that the segments own their frames.
@@ -24,17 +24,17 @@ const EXTRA: u32 = 40;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
-type Run = (Program, Vec<(String, Vec<Vec<F128>>)>);
+type Run = (Program, Vec<(String, Vec<Vec<F192>>)>);
 
-fn address(i: usize) -> F128 {
-    F128::from(g_pow(i))
+fn address(i: usize) -> F192 {
+    F192::from(g_pow(i))
 }
 
-fn word(v: u64) -> F128 {
-    F128::new(v, 0)
+fn word(v: u64) -> F192 {
+    F192::new(v, 0, 0)
 }
 
-fn set(o: usize, k: F128) -> Op {
+fn set(o: usize, k: F192) -> Op {
     Op::Set {
         o: o as u32,
         k: to_scalar(&k),
@@ -71,9 +71,9 @@ fn main(frame0: usize) -> usize {
 /// slots at cells 52 and 53. An iteration that takes the extra path pops one more entry of `pad`, or with `heap` allocates
 /// one more buffer, in its frame and at the same frame cells as the others.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
-    let mut code = vec![set(7, F128::ZERO); 64];
+    let mut code = vec![set(7, F192::ZERO); 64];
     code[0] = set(frame0, word(7));
-    code[1] = set(2, F128::ONE);
+    code[1] = set(2, F192::ONE);
     code[2] = set(3, address(MARKER as usize));
     code[3] = set(4, address(frame0));
     code[4] = set(310, word(7));
@@ -81,7 +81,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     code[7] = Op::Jump { oc: 2, od: 3, of: 4 };
     let mut body = vec![
         set(4, word(7)),
-        set(5, F128::ONE),
+        set(5, F192::ONE),
         // Back-solve the next frame's first cell: the loop's one argument.
         Op::Mul {
             a: STRIDE as u32,
@@ -93,7 +93,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
     if keccak {
         // The value slots, which a row without `val` reads as zero.
-        body.extend([set(52, F128::ZERO), set(53, F128::ZERO)]);
+        body.extend([set(52, F192::ZERO), set(53, F192::ZERO)]);
         body.push(Op::Keccak {
             m: [1, 2, 3, 4],
             tail: 8,
@@ -157,7 +157,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         .map(|s| (s.to_string(), Vec::new()))
         .into();
     for (i, it) in iterations.iter().enumerate() {
-        let more = F128::from(u128::from(i + 1 < iterations.len()));
+        let more = F192::from(F64(u64::from(i + 1 < iterations.len())));
         streams[0]
             .1
             .push(vec![address(1000 + i), address(frame0 + (i + 1) * STRIDE), more]);
@@ -167,7 +167,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
             streams[3 + q].1.push(vec![word(it.values[q])]);
         }
         let fp = address(frame0 + i * STRIDE);
-        streams[6].1.push(vec![F128::from(u128::from(it.extra)), fp]);
+        streams[6].1.push(vec![F192::from(F64(u64::from(it.extra))), fp]);
         if it.extra {
             streams[7].1.push(vec![word(7)]);
         }
@@ -190,7 +190,7 @@ fn execute((program, witness): &Run, segments: bool) -> (Result<Execution, ExecE
     let run = execute_as(
         program,
         witness,
-        [F128::ZERO; 2],
+        [F192::ZERO; 2],
         &mut |l: &Lanes| steps.push(*l),
         segments,
     );

@@ -68,16 +68,16 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hpf : ff.params = oqFirstParams) (hbf : ff.body = oqFirstT s level0RowFns)
     (hlf : coreProgram.loop first = false) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ}
     (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < l0Zeros)
-    {links queries coefs tabs cap flags : E} {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW}
+    {links queries eqw tabs cap flags : E} {alphas : List E} {slot tie : ℕ} {w pw : QW}
     {prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags links 0 rounds slot tie w pw
+    (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie w pw
       (ofK (Parameters.addressOfIndex (fp + cert first (.n 15)))) prev bp)
-    (hrl : rounds.length = s.folds) (hrow : w.2.1.length = 64)
-    (hzr : w.2.1.take z = List.replicate z 0) (hR : RoundsAt rd coefs rounds)
-    (hRc : ∀ l < 12, InR R coefs l) :
+    (hrl : alphas.length = s.folds) (hrow : w.2.1.length = 64)
+    (hzr : w.2.1.take z = List.replicate z 0) (hR : EqwAt rd eqw alphas)
+    (hRc : ∀ l < 64, InR R eqw l) :
     RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 3)) fp
       (fs first + fs (level0RowFns.getD z 1)) first
-      [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z] []
+      [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z] []
       ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ [l0RowPop z w.2.1] ++
         oqSibsE s.pd w.2.2) := by
   set ra := ofK (Parameters.addressOfIndex (fp + cert first (.n 15))) with hra
@@ -85,7 +85,7 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
   have hlen : level0RowFns.length = 32 := rfl
   have hz' : z < level0RowFns.length := by rw [hlen]; exact hz
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, ∀ v : V, σ v = oqFirstF
-      [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z]
+      [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z]
       (slotV rd queries n slot tie)
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2]
       (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
@@ -94,9 +94,8 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (Own := Own) (fun off ho ↦ inR_runCells ho) [l0RowPop z w.2.1] hσ
   have hw : walk σ ff.body = .ret (oqFirstEv s level0RowFns[z]! σ) [] := by
     rw [hbf, oqFirstT_eq]; exact hrun.ret []
-  have h6 : rounds.length = 6 := hrl.trans hf6
-  have hfold : qwFold s.base rounds w = foldRowE (lanesOf 1 w.2.1) (eOfNat w.1) rounds := by
-    rw [qwFold, hb1, foldRow_eq]; rfl
+  have h6 : alphas.length = 6 := hrl.trans hf6
+  have hfold : qwFold s.base alphas w = foldRow (lanesOf 1 w.2.1) alphas := by rw [qwFold, hb1]
   have hownD : ∀ bufs i, Own i →
       ownData cert fp (fp + fs first) first bufs (oqFirstEv s level0RowFns[z]! σ) i :=
     fun _ i hi ↦ Or.inr ⟨_, by rw [hruns]; exact List.mem_singleton_self _, hi.1, hi.2⟩
@@ -114,14 +113,11 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       show RelAtInP coreProgram fs cert rd _ (fun _ ↦ False) _ _ level0RowFns[z]! _ _ _
       rw [hcargs, hcrets, getElem!_eq_getD hz']
       exact l0Row_relAtInP (fs := fs) (cert := cert) hP l0RunOk hz (l0Fns_all z hz) hrow hzr hR
-        h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ Or.inl hi) (x := eOfNat w.1)
-        (by rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact H.pos)
+        h6 (fun off ho ↦ (hRc off ho).mono fun i hi ↦ Or.inl hi)
         (by rw [loadHolds_mul_gen_pow, Nat.add_comm, ← hfold]; exact H.fold)
-        (fun off ho ↦ by
-          have h : InR R queries (slot + off) := by
-            rcases ho with rfl | rfl
-            · exact H.rq _ (Or.inl rfl)
-            · rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inr rfl)))
+        (by
+          have h : InR R queries (slot + qFold) := by
+            rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inr rfl)))
           exact (inR_mul_gen h).mono fun i hi ↦ Or.inl hi) _)
     (fun A hA ↦ by
       obtain ⟨p, off, ⟨i, hi, hRi⟩, rfl⟩ := hrun.loads A hA
@@ -221,20 +217,20 @@ theorem oqMain0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s first loop) (hlm : coreProgram.loop name = false)
     {R Rl : ℕ → Prop} {fp N nl : ℕ} (hN : N + 2 < ordG)
-    {cap flags coefs queries tabs oddG nLast zeros : E} {kl : List Pop}
+    {cap flags eqw queries tabs oddG nLast zeros : E} {kl : List Pop}
     (hlink0 : LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
     (hRl : ∀ i, Rl i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (N + 2)))
     (hloop : if N ≠ 0 then
       RelAtInP coreProgram fs cert rd Rl (fun _ ↦ False)
         (fp + fs name + (N + 2)) nl loop
-        [1, gen ^ N, ofK (Parameters.addressOfIndex (fp + fs name)), queries, nLast, zeros, coefs,
+        [1, gen ^ N, ofK (Parameters.addressOfIndex (fp + fs name)), queries, nLast, zeros, eqw,
           tabs, cap, flags] [] kl
       else nl = fs (tailKey loop) ∧ kl = []) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp (fs name + (N + 2) + nl) name
-      [cap, flags, coefs, queries, tabs, gen ^ N, oddG, nLast, zeros] [] kl := by
+      [cap, flags, eqw, queries, tabs, gen ^ N, oddG, nLast, zeros] [] kl := by
   set lk := ofK (Parameters.addressOfIndex (fp + fs name)) with hlk
   set Links : ℕ → Prop := fun i ↦ fp + fs name ≤ i ∧ i < fp + fs name + (N + 2) with hLinks
-  set σ : Val := Val.ofArgs [cap, flags, coefs, queries, tabs, gen ^ N, oddG, nLast, zeros,
+  set σ : Val := Val.ofArgs [cap, flags, eqw, queries, tabs, gen ^ N, oddG, nLast, zeros,
     word 4 0, gen ^ N * word 4 0, lk, word 0 0, word 1 0, word 1 0 + gen ^ N, word 1 0] with hσ
   set B1 : List Stmt :=
     [.atom (.const (.n 9) (word 4 0)), .atom (.mul (.n 10) (.n oqMN) (.n 9))] with hB1d
@@ -279,7 +275,7 @@ theorem oqMain0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     rw [word_one]
   have htk := one_add_gen_pow (N := N) (by omega)
   rw [hs10] at eal
-  have hargs : (oqMCallArgs s 15).map σ = [1, gen ^ N, lk, queries, nLast, zeros, coefs, tabs,
+  have hargs : (oqMCallArgs s 15).map σ = [1, gen ^ N, lk, queries, nLast, zeros, eqw, tabs,
       cap, flags] := by
     simp only [oqMCallArgs, hLL, List.map_cons, List.map_nil]
     show [word 1 0, _, _, _, _, _, _, _, _, _] = _
@@ -287,7 +283,7 @@ theorem oqMain0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     rfl
   have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) hP
     (R := R) (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp) (N := nl + 0)
-    (pss := [] ++ [kl]) (args := [cap, flags, coefs, queries, tabs, gen ^ N, oddG, nLast, zeros])
+    (pss := [] ++ [kl]) (args := [cap, flags, eqw, queries, tabs, gen ^ N, oddG, nLast, zeros])
     hfm (Or.inl hlm) (by rw [hpm]; rfl) hw rfl full.holds
     (by rw [eald, eal]; rfl) (fun q hq ↦ by rw [eaddr] at hq; cases hq) ?_ ?_
     (fun _ h ↦ h.elim) full.pops
@@ -323,12 +319,12 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s first loop) (hlm : coreProgram.loop name = false)
     {R Rf Rl Df : ℕ → Prop} {fp N nl nf odd : ℕ} (hodd : odd ≤ 1) (hN : 2 * N + 2 < ordG)
-    {cap flags coefs queries tabs nLast zeros : E} {kf kl : List Pop}
+    {cap flags eqw queries tabs nLast zeros : E} {kf kl : List Pop}
     (hlink0 : LoadHolds rd (ofK (Parameters.addressOfIndex (fp + fs name))) 0 0)
     (hRf : ∀ i, Rf i → R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (2 * N + 2)))
     (hfirst : odd = 1 → RelAtInP coreProgram fs cert rd Rf Df
       (fp + fs name + (2 * N + 2)) nf first
-      [cap, flags, coefs, queries, ofK (Parameters.addressOfIndex (fp + fs name)), tabs, nLast,
+      [cap, flags, eqw, queries, ofK (Parameters.addressOfIndex (fp + fs name)), tabs, nLast,
         zeros] [] kf)
     (hRl : ∀ i, Rl i →
       R i ∨ (fp + fs name ≤ i ∧ i < fp + fs name + (2 * N + 2)) ∨ (odd = 1 ∧ Df i))
@@ -336,15 +332,15 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       RelAtInP coreProgram fs cert rd Rl
         (fun _ ↦ False) (fp + fs name + (2 * N + 2) + odd * nf) nl loop
         [1, gen ^ N, ofK (Parameters.addressOfIndex (fp + fs name)) * gen ^ odd, queries, nLast,
-          zeros, coefs, tabs, cap, flags] [] kl
+          zeros, eqw, tabs, cap, flags] [] kl
       else nl = fs (tailKey loop) ∧ kl = []) :
     RelAtInP coreProgram fs cert rd R (fun _ ↦ False) fp
       (fs name + (2 * N + 2) + (odd * nf + nl)) name
-      [cap, flags, coefs, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros] []
+      [cap, flags, eqw, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros] []
       ((if odd = 1 then kf else []) ++ kl) := by
   set lk := ofK (Parameters.addressOfIndex (fp + fs name)) with hlk
   set Links : ℕ → Prop := fun i ↦ fp + fs name ≤ i ∧ i < fp + fs name + (2 * N + 2) with hLinks
-  set σ : Val := Val.ofArgs [cap, flags, coefs, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros,
+  set σ : Val := Val.ofArgs [cap, flags, eqw, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros,
     gen ^ N * gen ^ N, word 2 0, gen ^ N * gen ^ N * word 2 0, word 2 0,
     gen ^ N * gen ^ N * word 2 0 * word 2 0, lk, word 0 0, word 1 0, gen ^ odd + word 1 0,
     word 2 0, lk * gen ^ odd, word 1 0, word 1 0 + gen ^ N, word 1 0] with hσ
@@ -355,7 +351,7 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     .atom (.const (.n 16) (word 1 0)), .atom (.add (.n 17) (.n oqMOdd) (.n 16))] with hB2d
   set B4 : List Stmt := [.atom (.const (.n 18) (word 2 0)),
     .atom (.assertEq (.n oqMOdd) (.n 18))] with hB4d
-  set fargs : List V := [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs,
+  set fargs : List V := [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs,
     .n oqMNLast, .n oqMZeros] with hfargs
   set B3 : List Stmt := [.atom (.mul (.n 19) (.n 14) (.n oqMOdd)),
     .atom (.const (.n 20) (word 1 0)), .atom (.add (.n 21) (.n 20) (.n oqMN)),
@@ -394,7 +390,7 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     rw [hs21]; exact isInK_add (by simpa using gen_pow_isInK 0) (gen_pow_isInK N)
   have htk := one_add_gen_pow (N := N) (by omega)
   have hlargs : (oqMCallArgs s 22).map σ = [1, gen ^ N, lk * gen ^ odd, queries, nLast, zeros,
-      coefs, tabs, cap, flags] := by
+      eqw, tabs, cap, flags] := by
     simp only [oqMCallArgs, hLL, List.map_cons, List.map_nil]
     show [word 1 0, _, _, _, _, _, _, _, _, _] = _
     rw [word_one]
@@ -480,7 +476,7 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
   rw [hs13] at eal
   have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) hP
     (R := R) (D := fun _ ↦ False) (Dk := fun _ ↦ False) (fp := fp) (N := odd * nf + (nl + 0))
-    (pss := kb ++ [kl]) (args := [cap, flags, coefs, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros])
+    (pss := kb ++ [kl]) (args := [cap, flags, eqw, queries, tabs, gen ^ N, gen ^ odd, nLast, zeros])
     hfm (Or.inl hlm) (by rw [hpm]; rfl) hw rfl full.holds
     (by rw [eald, eal]; rfl) (fun q hq ↦ by rw [eaddr] at hq; cases hq) ?_ ?_
     (fun _ h ↦ h.elim) full.pops

@@ -78,9 +78,9 @@ fn print_whir_query_table() {
     println!("{}", lean_literal(&rows));
 }
 
-/// The Lean verifier's stack window, grinds and claim cap are the Rust one's, which the provers and the search read. A
-/// verifier asking for fewer bits than the prover grinds still accepts every honest proof, so only this catches a
-/// drift below the target.
+/// The Lean verifier's stack window, security target, query grind and claim cap are the Rust one's, which the provers
+/// and the search read. A verifier asking for fewer bits than the prover grinds still accepts every honest proof, so
+/// only this catches a drift below the target.
 #[test]
 fn lean_constants_match_rust() {
     let source = read_formal(LEAN_VERIFIER);
@@ -89,9 +89,6 @@ fn lean_constants_match_rust() {
         ("maxLogStack", MAX_STACKED_LOG),
         ("securityBits", verifier::SECURITY_BITS as usize),
         ("queryGrindingBits", verifier::QUERY_GRINDING_BITS as usize),
-        ("foldGrindingBits", verifier::FOLD_GRINDING_BITS as usize),
-        ("batchGrindingBits", verifier::BATCH_GRINDING_BITS as usize),
-        ("oodGrindingBits", verifier::OOD_GRINDING_BITS as usize),
         ("maxStackedClaims", verifier::MAX_STACKED_CLAIMS),
     ] {
         assert!(

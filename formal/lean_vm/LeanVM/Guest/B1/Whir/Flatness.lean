@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.FinishSplit
 import LeanVM.Guest.B1.Whir.SqLoop
-import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Whir.Commit
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.B1.Whir.Flat
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -61,32 +61,24 @@ theorem osStIn_flat (run : Bool) (sp b : ℕ) : Flat (osStIn run sp b) := by
 theorem osPtr_flat (s : OsSt) : Flat (osPtr s).1 := by
   unfold osPtr; split <;> rfl
 
-theorem osRoundCore_flat (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) :
-    Flat (osRoundCore c b cb co claim i sp run pad) := by
-  unfold osRoundCore
-  have hp := osPad_flat pad (b + 17)
-  have hs := osStIn_flat run sp (b + 12)
-  have hg := gcInlineT_flat foldGrind ((osPad pad (b + 17)).2.2 + 16 + 13)
-    (.n ((osPad pad (b + 17)).2.2 + 16 + 1)) (.n osTabs)
-  simp only [Flat] at hp hs hg
-  simp [Flat, Stmt.flat, List.range_succ, hp, hs, hg, osPerm, permA]
-
 theorem osRound_flat (c : OsCfg) (i : ℕ) (s : OsSt) : Flat (osRound c i s).1 :=
-  osRoundCore_flat _ _ _ _ _ _ _ _ _
+  flat_append (osPtr_flat _) (flat_append (osCurS_flat _) (by simp [Flat, Stmt.flat]))
 
 theorem osRounds_flat (c : OsCfg) : ∀ i n s, Flat (osRounds c i n s).1
   | _, 0, _ => rfl
   | i, n + 1, _ => flat_append (osRound_flat _ _ _) (osRounds_flat c (i + 1) n _)
 
-theorem osFinalMsg_flat (c : OsCfg) (lv : OsLv) (s : OsSt) : Flat (osFinalMsg c lv s).1 :=
+theorem osFinalMsg_flat (c : OsCfg) (s : OsSt) : Flat (osFinalMsg c s).1 :=
   flat_append (osPtr_flat _) (flat_append (osCurS_flat _) rfl)
 
 theorem osCommit_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osCommit c lvl lv s).1 := by
-  unfold osCommit
-  simp only [Flat, List.all_append, List.all_cons, List.all_nil, Stmt.flat,
-    osHeap_flat _ _, osPtr_flat _, osCurS_flat _, osMatS_flat _ _ _ _, gcInlineT_flat _ _ _ _,
-    Bool.and_true, Bool.true_and, osPad_flat]
-  simp [stLoadT, osPerm, permA, Stmt.flat]
+  have hp := osPad_flat s.pad (s.k + 11)
+  have hs := osStIn_flat s.run s.sp (s.k + 6)
+  simp only [Flat] at hp hs
+  unfold osCommit osPackTop osLanes2
+  simp only [Flat, List.all_append, List.all_cons, List.all_nil, Stmt.flat, osMatS_flat _ _ _ _,
+    Bool.and_true, Bool.true_and, hp, hs]
+  simp [stLoadT, osPerm, permA, addrT, Stmt.flat]
 
 theorem osPositions_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osPositions c lvl s).1 :=
   flat_append (osPtr_flat _) rfl
@@ -104,18 +96,14 @@ theorem osLam_flat (s : OsSt) : Flat (osLam s).1 := by
   simp only [Flat] at hp hs
   simp [osLam, Flat, Stmt.flat, hp, hs, osPerm, permA]
 
-theorem osHsCoefs_flat (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
-    ∀ n i k, Flat (osHsCoefs src dst sc si di n i k).1
+theorem osHsCoefs_flat (src dst : ℕ) (sc : ℕ → ℕ) : ∀ n i k, Flat (osHsCoefs src dst sc n i k).1
   | 0, _, _ => rfl
   | n + 1, i, k => by
-    refine flat_append ?_ (osHsCoefs_flat src dst sc si di n (i + 1) _)
+    refine flat_append ?_ (osHsCoefs_flat src dst sc n (i + 1) _)
     unfold osHsCoef; split_ifs <;> rfl
 
-theorem osHsMid_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osHsMid c lvl lv s).1 :=
-  osHsCoefs_flat _ _ _ _ _ _ _ _
-
 theorem osHsFinal_flat (c : OsCfg) (lv : OsLv) (s : OsSt) : Flat (osHsFinal c lv s).1 :=
-  flat_append (osHeap_flat _ _) (osHsCoefs_flat _ _ _ _ _ _ _ _)
+  flat_append (osHeap_flat _ _) (osHsCoefs_flat _ _ _ _ _ _)
 
 theorem osQueries_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osQueries c lvl lv s).1 := by
   have hm : ∀ P b o (s : OsSt), (osMatS P b o s).1.all Stmt.flat = true := osMatS_flat
@@ -133,14 +121,14 @@ theorem osLevel_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osLe
     (flat_append (osQGrind_flat _) (flat_append (osPositions_flat _ _ _) (flat_append ?_ (flat_append ?_
       (flat_append (osQueries_flat _ _ _ _) ?_)))))))
   · split_ifs
-    · exact osFinalMsg_flat _ _ _
+    · exact osFinalMsg_flat _ _
     · exact osCommit_flat _ _ _ _
   · split_ifs
     · rfl
     · exact osLam_flat _
   · split_ifs
     · exact osHsFinal_flat _ _ _
-    · exact osHsMid_flat _ _ _ _
+    · rfl
   · split_ifs
     · rfl
     · exact osGlue_flat _ _ _

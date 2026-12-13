@@ -1,5 +1,5 @@
 //! Witness commitment: an inner-product PCS committing over `K = F_{2^64}` and
-//! opening over `E = F_{2^128}` (doc §sec:stacking, §annex:pcs), through **WHIR**. An
+//! opening over `E = F_{2^192}` (doc §sec:stacking, §annex:pcs), through **WHIR**. An
 //! opening proves `Σ_x q(x)·W(x) = C` against any verifier-evaluable `E`-valued
 //! weight `W` (a point evaluation `q̂(r)` is `W = eq(r,·)`). A batch of claims
 //! `q̂(point_j) = value_j` folds with random `γ`s into one weight and target,
@@ -19,9 +19,8 @@
 //! rides the proof.
 //!
 //! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
-//! Johnson list decoding with OOD binding and round-by-round soundness
-//! ([`crate::SECURITY_BITS`]). L0 takes its OOD sample right after its root
-//! ([`::pcs::ood`]); each deeper commitment takes one inside the opening, after its own grind. The base-field
+//! list decoding with OOD binding and round-by-round soundness ([`verifier::SECURITY_BITS`]). L0 takes its OOD sample
+//! right after its root ([`::pcs::ood`]); each deeper commitment takes one inside the opening. The base-field
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
 

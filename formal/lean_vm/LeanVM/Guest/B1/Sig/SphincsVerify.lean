@@ -30,6 +30,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics Sphincs
 open HashSig (HashInput)
+open LeanVM.Guest.Value.Keccak (cellBytes)
 
 @[expose] public section
 
@@ -146,7 +147,7 @@ theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :
     Sphincs.chainCount]
 
 theorem length_spRandBytes (ρ : SphName → E) : (spRandBytes ρ).length = valueBytes := by
-  simp [spRandBytes, E.toBytes, K.toBytes, valueBytes]
+  simp [spRandBytes, cellBytes, K.toBytes, valueBytes]
 
 theorem length_spChainValue (ρl : LName → E) (i : ℕ) : (spChainValue ρl i).length = 18 := by
   unfold spChainValue

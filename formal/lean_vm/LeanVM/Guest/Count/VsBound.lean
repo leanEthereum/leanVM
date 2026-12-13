@@ -43,36 +43,27 @@ theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «lo
   rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, ← fsLp_eq, fsFast_eq]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- The statically bounded callees' words: the opening message, the squeeze dispatch's largest
-arm, `keccak_claims`. -/
-kernel_lit wOm : ℕ := wSBFast fn_idx% «opening_message__L1_L1»
+/-- The statically bounded callees' words: the squeeze dispatch's largest arm, `keccak_claims`. -/
 kernel_lit wSq : ℕ := B1.VerifySub.armMax wSBFast B1.VerifySub.squeezeNames
 kernel_lit wKc : ℕ := wSBFast fn_idx% «keccak_claims»
 
-theorem vs_static : wSB fn_idx% «opening_message__L1_L1» = wOm ∧
-    B1.VerifySub.armMax wSB B1.VerifySub.squeezeNames = wSq ∧ wSB fn_idx% «keccak_claims» = wKc := by
-  rw [← wOm_eq, ← wSq_eq, ← wKc_eq, wSBFast_eq]
-  exact ⟨rfl, rfl, rfl⟩
-
-/-- The bus grind dispatch's largest arm. -/
-kernel_lit busGrindMaxV : ℕ := B1.VerifySub.busGrindMax fsFast
-
-theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = busGrindMaxV := by
-  rw [← busGrindMaxV_eq, fsFast_eq]
+theorem vs_static : B1.VerifySub.armMax wSB B1.VerifySub.squeezeNames = wSq ∧
+    wSB fn_idx% «keccak_claims» = wKc := by
+  rw [← wSq_eq, ← wKc_eq, wSBFast_eq]
+  exact ⟨rfl, rfl⟩
 
 /-- **`verify_sub`'s words per child but `open_stacked`'s**: its frame and buffers, and its
 callees' bounds in call order (`B1.VerifySub.vsBsWith`). -/
 kernel_lit vsFixed : ℕ :=
   fsVs + B1.VerifySub.vsOwnBufs + (vsBg + vsBg + (fsL0 + 2 * fsAsg) + (fsCp + B1.Tables.cpSizes.sum) + (fsL16 + 2 * fsAsg) +
-    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + (32 * vsWords.Krho + fsLp) + wKc + vkBoundV +
+    wSq + vbgMaxV + vtMaxV + (32 * vsWords.Krho + fsLp) + wKc + vkBoundV +
     (fsRst + B1.VerifySub.rstBufs + vsWords.B14) + termBoundV)
 
 /-- The bound's sum regrouped, over variables: regrouped at the callees' literal bounds, the kernel
 adds them in unary. -/
-private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt lp kc vk rst rb b14 x tb : ℕ) :
-    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, om, bus, vbg, vt, lp, kc, vk, rst + rb + b14, x,
-      tb].sum =
-    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + om + bus + vbg + vt + lp + kc + vk +
+private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq vbg vt lp kc vk rst rb b14 x tb : ℕ) :
+    s0 + s1 + [bg, bg, l0 + 2 * asg, cp + c, l16 + 2 * asg, sq, vbg, vt, lp, kc, vk, rst + rb + b14, x, tb].sum =
+    s0 + s1 + (bg + bg + (l0 + 2 * asg) + (cp + c) + (l16 + 2 * asg) + sq + vbg + vt + lp + kc + vk +
       (rst + rb + b14) + tb) + x := by
   simp only [List.sum_cons, List.sum_nil]
   omega
@@ -86,8 +77,8 @@ theorem vsBoundAt_eq (μ r : ℕ) :
     show vsWordsOs.toVsWords = vsWords from rfl, vbgMax_eq, vtMax_eq, bg_eq,
     vkBound_eq, termBound_eq, show vsWords.Kst = wSB from rfl, ← vsFixed_eq]
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := vs_frames
-  obtain ⟨k1, k2, k3⟩ := vs_static
-  rewrite [h1, h2, h3, h4, h5, h6, h7, k1, k2, k3, busGrindMax_eq]
+  obtain ⟨k1, k2⟩ := vs_static
+  rewrite [h1, h2, h3, h4, h5, h6, h7, k1, k2]
   exact vsSum_eq ..
 
 end

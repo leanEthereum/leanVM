@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.Common.Run
 `StepsAgree` speaks of the deployed run's query steps (`Limits.queryStepsOf`); `qstT` lists the
 same steps along the carried run (`Tables.runT`), and they are equal on a carried sponge
 (`qstT_eq`). They split at a `bind` past a run of its first part (`qstT_bind`). `rounds_plain`: a
-level's fold rounds, carried. `CStepsEq.lean` reads the honest run's steps level by level.
+level's fold rounds (`levelFolds`), carried. `CStepsEq.lean` reads the honest run's steps level by level.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -46,7 +46,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
     | none => qstT (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (Keccak.lane (s.sponge.nonceState n) 3) then
         qstT k { s with
           sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -72,7 +72,7 @@ theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sp
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
+      if powOk bits (Keccak.lane (s.nonceState n) 3) = true then
         Guest.Limits.queryStepsOf k
           ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩
       else [] := by
@@ -132,7 +132,7 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       rw [qs_grind_carried b k (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ n xs os R]
-      show _ = if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _
+      show _ = if powOk b (Keccak.lane (s.nonceState n) 3) = true then _ else _
       split
       · exact ih ⟨⟨s.nonceState n, []⟩, some (challengeOf (s.nonceState n)), xs, os, R⟩
           ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
@@ -196,8 +196,8 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
       simp only [runT] at h
       split at h
       · rename_i hp
-        show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _) =
-          (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _) ++ _
+        show (if powOk b (Keccak.lane (s.nonceState n) 3) = true then _ else _) =
+          (if powOk b (Keccak.lane (s.nonceState n) 3) = true then _ else _) ++ _
         simp only [hp, ↓reduceIte]
         exact qstT_bind f k _ a st' h
       · simp at h
@@ -206,7 +206,10 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
     | [], _, h => simp [runT] at h
     | [_], _, h => simp [runT] at h
     | _ :: _ :: _, some _, h => simp [runT] at h
-    | x0 :: x1 :: xs, none, h => exact qstT_bind f k _ a st' h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runT] at h
+      split_ifs at h
+      exact qstT_bind f k _ a st' h
   | .query i ps k, ⟨s, g, stream, os, R⟩, a, st', h => by
     cases hR : R[i]? with
     | none => simp [runT, hR] at h
@@ -225,18 +228,18 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
           exact congrArg _ (qstT_bind f (k rows) _ a st' h)
 
 /-- The fold rounds of a level of the honest run, carried, to a sponge `Sim` to theirs. -/
-theorem rounds_plain {n : ℕ} {s : WhirState} {S : KeccakState} {rw rest : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
-    (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n S rw)
-    (h : runT (foldRounds n s) ⟨⟨S, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
-    p = roundsSpec n s S rw ∧ st1.sponge.Sim ⟨roundsCap n S rw, []⟩ ∧
+theorem rounds_plain {s : WhirState} {S : KeccakState} {pairs : List (E × E)} {rest : List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {p : WhirState × List E} {st1 : TSt}
+    (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp)
+    (h : runT (levelFolds pairs.length s) ⟨⟨S, []⟩, none, tailWords pairs ++ rest, os, R⟩ =
+      some (p, st1)) :
+    p = (rsSt s S pairs, rsAlphas s S pairs) ∧ st1.sponge.Sim (rsF s S pairs) ∧
       st1 = ⟨st1.sponge, none, rest, os, R⟩ := by
-  obtain ⟨F'', hs, e⟩ := runT_of_runsTo (foldRounds_run n s S rw hrl hok) hc rest os R
+  obtain ⟨F'', hs, e⟩ := runT_of_runsTo (levelFolds_run0 pairs S s) hc rest os R
   rw [e] at h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨rfl, hs, rfl⟩
-
 
 end
 end LeanVM.Guest.B1.Whir

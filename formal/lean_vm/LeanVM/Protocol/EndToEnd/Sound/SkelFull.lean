@@ -52,13 +52,13 @@ theorem SkelAt.finalQueries {β : Type} (i depth count : ℕ)
 proof of work, the positions' samples, the opening of commitment `index` at those positions, and
 the last sumcheck. -/
 def skFinalTail (logN index A : ℕ) (level : Whir.Level) : List Op :=
-  List.replicate (2 ^ (logN - A) + level.fold) .read ++ skGrind Whir.queryGrindingBits ++
+  List.replicate (2 ^ (logN - A)) .read ++ skGrind Whir.queryGrindingBits ++
     List.replicate (sqFinalSamples (logN - A + level.logInvRate) level.queries) .sample ++
     [.query index (logN - A + level.logInvRate) level.queries] ++
     skSum 3 (List.replicate (logN - A) false)
 
 theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
-    (s : WhirState) (rounds : List FoldRound) :
+    (s : WhirState) (rounds : List E) :
     SkelP (finalTailG logN laneFolds eb index level s rounds)
       (skFinalTail logN index s.alphas.length level) fun _ ↦ True := by
   unfold finalTailG
@@ -76,8 +76,8 @@ theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
 /-- The skeleton of the levels from level `index`, whole, `A` the folds made before them. -/
 def skLevelsFull (logN : ℕ) : ℕ → ℕ → List Whir.Level → List Op
   | _, _, [] => []
-  | index, A, [level] => skFoldRounds level.fold ++ skFinalTail logN index (A + level.fold) level
-  | index, A, level :: next :: rest => skFoldRounds level.fold ++
+  | index, A, [level] => skFolds level.fold ++ skFinalTail logN index (A + level.fold) level
+  | index, A, level :: next :: rest => skFolds level.fold ++
       skMidTail logN index (A + level.fold) level next ++
       skLevelsFull logN (index + 1) (A + level.fold) (next :: rest)
 

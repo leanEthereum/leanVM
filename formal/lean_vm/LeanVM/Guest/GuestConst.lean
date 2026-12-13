@@ -13,7 +13,7 @@ public meta import Lean.Elab.Term
 
 `guest-export` writes each top-level constant `C` of the guest to `Data/Consts.lean` as
 `Data.const_C`, a literal. `guest_const% C` elaborates to that literal, so a definition that mirrors
-`C` (`abbrev levelOodGrind : ℕ := guest_const% OOD_GRIND_BITS`) reads exactly as a hand copy of
+`C` (`abbrev sizeBits : ℕ := guest_const% SIZE_BITS`) reads exactly as a hand copy of
 it, and a change to `C` in the guest reaches it by the export alone.
 -/
 

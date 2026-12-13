@@ -110,7 +110,7 @@ theorem splice_of_body {body xs ys : List Stmt} {ks : List (List Pop)} {p : List
     {vs vs' : List V} (hb : body = xs ++ ys) (hx : SplicePops rd σ xs ks p) (hy : walk σ ys = .ret es' vs')
     (hc : calls es' = []) (hw : walk σ body = .ret es vs) : splice rd σ es ks = p ++ evPops rd σ es' := by
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0, hy, Out.pre] at hw
+  rw [hb, walk_append_fall ys hw0, hy, Out.pre] at hw
   cases hw
   have e := splice_append (rd := rd) (σ := σ) es0 es' ks [] hc0
   rw [List.append_nil] at e

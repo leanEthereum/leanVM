@@ -3,7 +3,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import re
-from symev import IR, parse_atom, VT_LEAN
+from symev import IR, parse_atom, VT_LEAN, wtxt
 from vtconst import KB, P, arr, const
 
 def atom(p): return parse_atom(IR[p])
@@ -43,7 +43,7 @@ def lean_atom(a):
     op, args = a
     if op in ('mul', 'add'): return f'.{op} (.n {args[0]}) (.n {args[1]}) (.n {args[2]})'
     if op == 'load': return f'.load (.n {args[0]}) (.n {args[1]}) {args[2]}'
-    if op == 'const': return f'.const (.n {args[0]}) (word {args[1][0]} {args[1][1]})'
+    if op == 'const': return f'.const (.n {args[0]}) ({wtxt(args[1])})'
     raise ValueError(a)
 
 def group_lemma(gi, key, size):
@@ -146,6 +146,12 @@ abbrev vtWInvGen : E := word 9223372036854775821 0
 /-- `g^(N_BLOCK_GROUPS - 1)` and `g^(RANK_KEY_BOUND - 1)`, the ranks' range checks' bounds, as the data writes them. -/
 abbrev vtWGrp : E := word @WG@ 0
 abbrev vtWRank : E := word @WR@ 0
+
+/-- The sides' first ranks: the push side's statement and first value, the count side's. -/
+abbrev vtPushP0 : ℕ := @PP0@
+abbrev vtPushV0 : ℕ := @PV0@
+abbrev vtCountP0 : ℕ := @CP0@
+abbrev vtCountV0 : ℕ := @CV0@
 
 /-- A word inverting `g^b`. -/
 theorem vt_wInv {W b : ℕ} (hW : K.ofBits W * Parameters.addressOfIndex b = 1) :
@@ -272,23 +278,24 @@ def main():
     for k, v in sub.items():
         out[0] = out[0].replace(f'@{k}@', str(v))
     assert not re.search(r'@[A-Z0-9]+@', out[0]), re.findall(r'@[A-Z0-9]+@', out[0])
-    (pp, pv, pn), (cp, cv, cn) = R[0], R[COUNT_SIDE]
+    pn, cn = R[0][2], R[COUNT_SIDE][2]
     out[0] += f"""theorem vtPush0_check :
-    stmtsEqb (vtRank0T {pv} {SGS[0]} 0) ((vtAt {pp}).take (vtRank0T {pv} {SGS[0]} 0).length) = true := by
+    stmtsEqb (vtRank0T vtPushV0 {SGS[0]} 0) ((vtAt vtPushP0).take (vtRank0T vtPushV0 {SGS[0]} 0).length) = true := by
   decide +kernel
 
 theorem vtCount0_check :
-    stmtsEqb (vtRank0T {cv} {SGS[COUNT_SIDE]} {COUNT_SIDE}) ((vtAt {cp}).take (vtRank0T {cv} {SGS[COUNT_SIDE]} {COUNT_SIDE}).length) = true := by
+    stmtsEqb (vtRank0T vtCountV0 {SGS[COUNT_SIDE]} {COUNT_SIDE})
+      ((vtAt vtCountP0).take (vtRank0T vtCountV0 {SGS[COUNT_SIDE]} {COUNT_SIDE}).length) = true := by
   decide +kernel
 
 theorem vtPush_check : ∀ r < {pn}, 1 ≤ r →
-    stmtsEqb (vtRankAt {pv} {SGS[0]} 0 r) ((vtAt (vtRp {pp} r)).take (vtRankAt {pv} {SGS[0]} 0 r).length) =
+    stmtsEqb (vtRankAt vtPushV0 {SGS[0]} 0 r) ((vtAt (vtRp vtPushP0 r)).take (vtRankAt vtPushV0 {SGS[0]} 0 r).length) =
       true := by
   decide +kernel
 
 theorem vtCount_check : ∀ r < {cn}, 1 ≤ r →
-    stmtsEqb (vtRankAt {cv} {SGS[COUNT_SIDE]} {COUNT_SIDE} r) ((vtAt (vtRp {cp} r)).take (vtRankAt {cv} {SGS[COUNT_SIDE]} {COUNT_SIDE} r).length) =
-      true := by
+    stmtsEqb (vtRankAt vtCountV0 {SGS[COUNT_SIDE]} {COUNT_SIDE} r)
+      ((vtAt (vtRp vtCountP0 r)).take (vtRankAt vtCountV0 {SGS[COUNT_SIDE]} {COUNT_SIDE} r).length) = true := by
   decide +kernel"""
     out.append('/-- Each group\'s block-offset statements: position, `kappa_g`\'s variable, its load '
                'offset, the first block\'s variable. -/\n'

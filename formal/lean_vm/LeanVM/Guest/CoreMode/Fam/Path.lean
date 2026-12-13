@@ -169,14 +169,6 @@ theorem pathAtoms_evs : ∀ (ss : List Stmt) (p : List (V × Bool)), walk σ ss 
         exact hsub _ (pathAtoms_evs _ p hns (fun s hs => ht s (List.mem_cons_of_mem _ hs)) a ha)
     · simp at ha
 
-theorem mem_blockCallees {f : FnId} : ∀ {ss : List Stmt} {s : Stmt}, s ∈ ss → f ∈ Stmt.callees s →
-    f ∈ Stmt.blockCallees ss
-  | t :: ss, s, hs, hf => by
-    rw [Stmt.blockCallees, List.mem_append]
-    rcases List.mem_cons.mp hs with rfl | hs
-    · exact Or.inl hf
-    · exact Or.inr (mem_blockCallees hs hf)
-
 /-- A call of a block's path is a call of one of its statements' paths. -/
 theorem calls_mem : ∀ {ss : List Stmt} {c : Call}, c ∈ calls (walk σ ss).evs →
     ∃ s ∈ ss, c ∈ calls (walk1 σ s).evs

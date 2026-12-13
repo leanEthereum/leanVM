@@ -464,5 +464,11 @@ end
 
 end Insts
 
+/-- An `inK` event allocates no destination. -/
+theorem allocDsts_inK (c : V) (xs : List Ev) : allocDsts (.inK c :: xs) = allocDsts xs := rfl
+
+/-- An `inK` event touches no address. -/
+theorem addrs_inK (c : V) (xs : List Ev) : addrs (.inK c :: xs) = addrs xs := rfl
+
 end
 end LeanVM.Guest.Memory

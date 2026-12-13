@@ -8,10 +8,10 @@
 //! 4. a sumcheck over the bit position, on tables of 2048;
 //! 5. `beta`, which batches what that leaves into one claim, which the linear map takes to the round's input.
 
-use primitives::field::F128;
+use primitives::field::F192;
 use primitives::multilinear::{fold, poly_eval};
 use primitives::transcript::ProverState;
-use verifier::keccak::{BITS, LOCAL_BITS, PRODUCT_BITS, along};
+use verifier::keccak::{BITS, LOCAL_BITS, along, layer_point};
 
 use crate::protocol::{Claim, instance_weights, next_weights};
 use crate::table::{Summand, Tables};
@@ -33,11 +33,8 @@ pub(crate) fn prove_layer(
     let (product, per_pack) = tracing::info_span!("Product").in_scope(|| product::polynomial(&layer, claim));
     ps.add_scalars(&product);
 
-    // 2. `s`: the product polynomial has degree PRODUCT_BITS - 1.
-    // Bad event, probability `2^-64`: `s` in `K` (which holds every proper subfield) has no power basis. A verifier
-    // accepts any passing nonce, so the prover grinds on.
-    let bits = fiat_shamir::grinding_bits(PRODUCT_BITS as u128 - 1);
-    let s = ps.grind_sample(bits, |s| s.to_limbs()[1] != 0);
+    // 2. `s`, which generates `E`, so it has a power basis (`skip::AtS`).
+    let s: F192 = layer_point(ps.sample().into()).into();
     let mu = instance_weights(s);
     let kappa = mu.iter().sum();
     let mut sumcheck = Sumcheck {
@@ -58,8 +55,7 @@ pub(crate) fn prove_layer(
     let (local, t) = prove_positions(ps, &claim.weights, folded, kappa);
     ps.add_scalars(&t);
 
-    // 5. `beta`: the next claim is quadratic in it.
-    ps.grind(fiat_shamir::grinding_bits(2));
+    // 5. `beta`.
     let beta = ps.sample();
     Claim {
         mu,
@@ -113,7 +109,7 @@ impl<'a> Layer<'a> {
 
     /// Each task's weight in `eq`, a table over the blocks then the segment: the padding block's is the sum over
     /// the blocks it stands for.
-    pub fn task_weights(&self, eq: &[F128]) -> Vec<F128> {
+    pub fn task_weights(&self, eq: &[F192]) -> Vec<F192> {
         let (n_blocks, written) = (self.n_blocks(), self.written());
         let eq = |segment: usize| &eq[n_blocks * segment..][..n_blocks];
         (0..self.segments())
@@ -127,8 +123,8 @@ impl<'a> Layer<'a> {
 
 /// The normalized sumcheck over the pack and the segment: `value` is what the rounds still to come must sum to.
 pub(crate) struct Sumcheck {
-    pub value: F128,
-    pub point: Vec<F128>,
+    pub value: F192,
+    pub point: Vec<F192>,
 }
 
 impl Sumcheck {
@@ -136,7 +132,7 @@ impl Sumcheck {
     /// `one` and `infinity` at `0`, `1` and infinity, and bind its variable, the claim's coordinate on which is `r`.
     /// Returns the challenge. Without `one`, `value = (1 + r) h(0) + r h(1) = c0 + r (c1 + c2)` gives the coefficient
     /// the other values do not, which needs `r` nonzero.
-    pub fn round(&mut self, ps: &mut ProverState, zero: F128, one: Option<F128>, infinity: F128, r: F128) -> F128 {
+    pub fn round(&mut self, ps: &mut ProverState, zero: F192, one: Option<F192>, infinity: F192, r: F192) -> F192 {
         let (c0, c2) = (zero, infinity);
         let c1 = match one {
             Some(one) => zero + one + infinity,
@@ -154,16 +150,16 @@ impl Sumcheck {
 /// Step 4: the sumcheck of `sum over j of w[j] (kappa T[j] + (kappa + T[j + 1]) T[j + 2])` over the bit
 /// position, `T` being `folded`, the state at the bound pack and segment. Returns its point and `T`, `T[j + 1]` and
 /// `T[j + 2]` there.
-fn prove_positions(ps: &mut ProverState, weights: &[F128], folded: Vec<F128>, kappa: F128) -> (Vec<F128>, [F128; 3]) {
+fn prove_positions(ps: &mut ProverState, weights: &[F192], folded: Vec<F192>, kappa: F192) -> (Vec<F192>, [F192; 3]) {
     let cube = 1 << LOCAL_BITS;
-    let shift = |k: usize| -> Vec<F128> {
+    let shift = |k: usize| -> Vec<F192> {
         (0..cube)
-            .map(|j| if j < BITS { folded[along(j, k)] } else { F128::ZERO })
+            .map(|j| if j < BITS { folded[along(j, k)] } else { F192::ZERO })
             .collect()
     };
-    let mut t: [Vec<F128>; 3] = [0, 1, 2].map(shift);
+    let mut t: [Vec<F192>; 3] = [0, 1, 2].map(shift);
     let mut w = weights.to_vec();
-    w.resize(cube, F128::ZERO);
+    w.resize(cube, F192::ZERO);
     let mut point = Vec::with_capacity(LOCAL_BITS);
     for _ in 0..LOCAL_BITS {
         ps.add_round_poly(&position_round(&w, &t, kappa), false);
@@ -176,11 +172,11 @@ fn prove_positions(ps: &mut ProverState, weights: &[F128], folded: Vec<F128>, ka
 }
 
 /// The coefficients of a round of step 4 in the variable it binds, the lowest.
-fn position_round(w: &[F128], t: &[Vec<F128>; 3], kappa: F128) -> [F128; 4] {
-    let mut h = [F128::ZERO; 4];
+fn position_round(w: &[F192], t: &[Vec<F192>; 3], kappa: F192) -> [F192; 4] {
+    let mut h = [F192::ZERO; 4];
     for i in 0..w.len() / 2 {
         // Each factor as `a + b X`.
-        let line = |v: &[F128]| (v[2 * i], v[2 * i] + v[2 * i + 1]);
+        let line = |v: &[F192]| (v[2 * i], v[2 * i] + v[2 * i + 1]);
         let (w, t0, t1, t2) = (line(w), line(&t[0]), line(&t[1]), line(&t[2]));
         let u = (kappa + t1.0, t1.1);
         let a = [

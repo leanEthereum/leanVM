@@ -191,7 +191,7 @@ theorem chain_last {P : List E} {S0 : KeccakState} {B : ℕ} {O : ℕ → Keccak
 /-! ## The padding cells -/
 
 /-- The cell `xor_byte` XORs byte `v` into a message cell with: `v` at byte `pos % 16`, in limb
-`0` or `1` (`F128::new(v << 8·(byte % 8), 0)` or `F128::new(0, ·)`, `builtins.rs`). -/
+`0` or `1` (`F192::new(v << 8·(byte % 8), 0, 0)` or `F192::new(0, ·, 0)`, `builtins.rs`). -/
 def byteCell (pos v : ℕ) : E :=
   if pos % 16 < 8 then LeanVM.Guest.word (v * 2 ^ (8 * (pos % 16))) 0
   else LeanVM.Guest.word 0 (v * 2 ^ (8 * (pos % 16 - 8)))
@@ -517,24 +517,6 @@ theorem whole_chain {cells : List E} {pre : List UInt8} {n B : ℕ} {O : ℕ →
       (pre ++ cellsBytes cells).length = rate * (n + B) := by
   refine ⟨?_, by rw [List.length_append, hpre, length_cellsBytes, hB, Nat.mul_add]⟩
   rw [chain_last hO hB0, absorbChunks_append _ _ _ _ _ hpre]
-
-/-- **The Fiat-Shamir seed** (`keccak_cells([iv_0, iv_1, pi_0, pi_1], sp, final=0)` in
-`verify_sub`): one block of the digests' cells, zero-extended, is
-`keccakF (Compile.seedInput iv pi)`. -/
-theorem absorbChunks_seed (iv pi : Digest256) :
-    absorbChunks 1 zeroState (cellsBytes [(digestHalves iv).1, (digestHalves iv).2,
-      (digestHalves pi).1, (digestHalves pi).2]) = keccakF1600 (Compile.seedInput iv pi) := by
-  rw [absorbChunks, absorbChunks, absorbBlock_take, absorbBlock_eq]
-  refine congrArg keccakF1600 ?_
-  apply Vector.ext
-  intro i hi
-  simp only [xorRate, Vector.getElem_ofFn, Compile.seedInput]
-  split
-  · rename_i h17
-    rw [leLane_cellsBytes, lane_zeroState, UInt64.zero_xor]
-    interval_cases i <;> simp [digestHalves, limb_zero]
-  · rename_i h17
-    rw [dite_eq_right (by omega), dite_eq_right (by omega), lane_zeroState]
 
 end
 end LeanVM.Guest.Value.Keccak

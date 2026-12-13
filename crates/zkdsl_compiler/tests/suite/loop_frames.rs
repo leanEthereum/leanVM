@@ -1,6 +1,6 @@
 use crate::common::{compile, prove_and_verify};
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{OP_DEREF, OP_MUL};
 use zkdsl_compiler::parse;
 
@@ -50,7 +50,7 @@ def main():
     let program = compile(&parse(source).unwrap());
     for end in [2, 3, 9] {
         let sum = (2..end).map(g_pow).sum::<F64>();
-        let public = [F128::from(sum), F128::from(g_pow(end))];
+        let public = [F192::from(sum), F192::from(g_pow(end))];
         assert!(execute(&program, &[], public).unwrap().unconstrained_reads.is_empty());
         if end == 9 {
             prove_and_verify(source, &[], public);
@@ -72,7 +72,7 @@ def main():
     return
 "#;
     let program = compile(&parse(source).unwrap());
-    let execution = execute(&program, &[], [F128::from(F64(7)), F128::ZERO]).unwrap();
+    let execution = execute(&program, &[], [F192::from(F64(7)), F192::ZERO]).unwrap();
     assert!(execution.unconstrained_reads.is_empty());
 }
 
@@ -120,7 +120,7 @@ def main():
     assert seen[GEN] == GEN
     return
 "#;
-    let public = [F128::ZERO, g_pow(2).into()];
+    let public = [F192::ZERO, g_pow(2).into()];
     for bound in ["GEN ** 2", "public[GEN]"] {
         let source = source.replace("STOP", bound);
         let program = compile(&parse(&source).unwrap());
@@ -153,7 +153,7 @@ def main():
     return
 "#
             );
-            execute(&compile(&parse(&source).unwrap()), &[], [F128::ONE, F128::ZERO])
+            execute(&compile(&parse(&source).unwrap()), &[], [F192::ONE, F192::ZERO])
                 .unwrap()
                 .rows()
         };

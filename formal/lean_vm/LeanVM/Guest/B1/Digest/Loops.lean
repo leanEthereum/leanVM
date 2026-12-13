@@ -14,7 +14,7 @@ import LeanVM.Guest.B1.Digest.Range
 # Loops with calls; range checks by evaluation
 
 * `splitLoopF`, `loopShapeF`, `loop_stepF`: a `mul_range` helper whose body is a flat block
-  (atoms and calls) before the conditional call (`Digest/Steps`' `loop_step` for blocks of atoms);
+  (atoms and calls) before the conditional call;
 * `rcBoundOk`, `rcBound_sound`: `x` range-checked against a runtime bound `b · g⁻¹`;
   `rcConstOk`, `rcConst_sound`: against a compile-time `g^c`.
 

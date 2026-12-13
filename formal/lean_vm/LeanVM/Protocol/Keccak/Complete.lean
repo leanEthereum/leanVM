@@ -39,12 +39,12 @@ returns holds of the states before the round (`batch_eq`).
 
 /-! ### The pack and segment rounds -/
 
-/-- The honest normalized equality-mode rounds of `keccakPackRounds` for the family `F`: each round sends `F(acc ++ [x])` without its constant coefficient, grinds, and returns the challenges. -/
+/-- The honest normalized equality-mode rounds of `keccakPackRounds` for the family `F`: each
+round sends `F(acc ++ [x])` without its constant coefficient, and returns the challenges. -/
 noncomputable def hPack (F : List E → E) : List E → List E → Script (List E)
   | [], _ => Script.ret []
   | rk :: rs, acc =>
-    ((Script.sendList (wire (some rk) (coeffsOf 2 fun x ↦ F (acc ++ [x])))).bind fun _ ↦
-      Script.grindBits (roundBits 3 (some rk))).bind fun _ ↦
+    (Script.sendList (wire (some rk) (coeffsOf 2 fun x ↦ F (acc ++ [x])))).bind fun _ ↦
       Script.sampleE.bind fun c ↦
         (hPack F rs (acc ++ [c])).bind fun r ↦ Script.ret (c :: r)
 
@@ -98,13 +98,13 @@ theorem follows_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Un
 noncomputable def hLayer (T : States) (P : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
   Script.sendList (gList (Gpoly T P claim.point claim.weights)) >>= fun _ ↦
   Script.ret () >>= fun _ ↦
-  Script.grindSample (grindingBits (productBits - 1)) >>= fun s ↦
+  Script.sampleE >>= fun t ↦
+  let s := keccakLayerPoint t
   hPack (FP T P s claim.weights claim.point) claim.point [] >>= fun pk ↦
   hSumcheck 4 (FX T P s claim.weights pk) (List.replicate keccakLocalBits none) [] >>=
     fun ps ↦
   Script.sendList [Tk T P s pk 0 ps.1, Tk T P s pk 1 ps.1, Tk T P s pk 2 ps.1] >>= fun _ ↦
   Script.ret () >>= fun _ ↦
-  Script.grindBits (grindingBits 2) >>= fun _ ↦
   Script.sampleE >>= fun b ↦
   Script.ret ⟨Tk T P s pk 0 ps.1 + b * (Tk T P s pk 1 ps.1 + b * Tk T P s pk 2 ps.1),
     keccakInstanceWeights s, pk, keccakLinearTranspose (batchW ps.1 b)⟩
@@ -129,12 +129,14 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
   refine Follows.bind_of (Follows.ret_require (R := fun cs' _ _ ↦ cs' = cs₁) hcheck rfl)
     fun cs₂ _ _ h₂ ↦ ?_
   subst h₂
-  rw [gList_length G]
-  refine Follows.grindSample_grindP _ cs₂ fun s ↦ ?_
+  refine Follows.bind_of (Follows.sampleE_sampleE cs₂) fun cs₃ t t' h₃ ↦ ?_
+  obtain ⟨rfl, rfl⟩ := h₃
+  dsimp only
+  generalize keccakLayerPoint t = s
   -- the pack rounds
   have hpack := follows_pack (FP T P s claim.weights claim.point) claim.point
     (fun _ acc hacc ↦ FP_eqFamily P s claim.weights (fun _ : Unit ↦ T) claim.point hshape.2.1 ()
-      acc hacc) cs₂ claim.point [] (polyEval (gList G) s) rfl
+      acc hacc) cs₃ claim.point [] (polyEval (gList G) s) rfl
     (by rw [FP_nil, polyEval_gList (natDegree_Gpoly _ _ _ _)])
   refine Follows.bind_of hpack fun cs₄ pk res h₄ ↦ ?_
   obtain ⟨rfl, hpt, hlen, hval⟩ := h₄
@@ -172,9 +174,7 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
   · simp only [List.getD_cons_zero, List.getD_cons_succ]
     exact hfinal
   subst h₇
-  refine Follows.bind_of (Follows.grindBits_grindP _ cs₇) fun cs₇' _ _ h₇' ↦ ?_
-  subst h₇'
-  refine Follows.bind_of (Follows.sampleE_sampleE _) fun cs₈ b b' h₈ ↦ ?_
+  refine Follows.bind_of (Follows.sampleE_sampleE cs₇) fun cs₈ b b' h₈ ↦ ?_
   obtain ⟨rfl, rfl⟩ := h₈
   simp only [Follows, List.getD_cons_zero, List.getD_cons_succ]
   refine ⟨trivial, by rw [hpt], ⟨keccakInstanceWeights_length s, ?_,
@@ -190,7 +190,7 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
 
 For a column `col` whose output's claim holds (`OutTrue`), whose middle state agrees with the first
 segment's output under the output's weights (`MidTrue`) and whose input words' claim holds
-(`InTrue`), all at `inst`, the honest prover `hKeccak` passes the grinds and sends
+(`InTrue`), all at `inst`, the honest prover `hKeccak` passes no grind and sends
 
 * `committed`, the middle state's share of the first claim (`committedOf`);
 * the twelve layers' messages (`hLayers`, `hLayer`);
@@ -269,13 +269,11 @@ theorem slicesOf_getD (col : ℕ → K) (pt : List E) {z : ℕ} (hz : z < 64) :
 /-- **The honest Keccak prover**, returning what the verifier returns. -/
 noncomputable def hKeccak (col : ℕ → K) (inst : List E) (output inputs : List E × E) :
     Script (List E × List E) :=
-  Script.grindBits (grindingBits keccakSegmentBits) >>= fun _ ↦
   Script.sampleN keccakSegmentBits >>= fun segment ↦
   Script.sendE (committedOf P col inst segment output.1) >>= fun _ ↦
   hLayers P col (List.range' 0 12)
     (keccakFirstClaim inst segment output (committedOf P col inst segment output.1))
     >>= fun claim ↦
-  Script.grindBits (grindingBits 2) >>= fun _ ↦
   Script.sampleE >>= fun gamma ↦
   hSumcheck 3 (openF P col claim
       (keccakFirstClaim inst segment output (committedOf P col inst segment output.1)) inst
@@ -293,11 +291,9 @@ theorem follows_keccak (col : ℕ → K) {inst : List E} {output inputs : List E
     (hin : InTrue (P + 4) col inst inputs) (cs : Commits) :
     Follows (fun cs' a res ↦ cs' = cs ∧ a = res ∧ slicesTrue (P + 4) col res.1 res.2)
       (hKeccak P col inst output inputs) (verifyKeccak (P + 4) inst output inputs) cs := by
-  rw [verifyKeccak_split]
+  rw [verifyKeccak_eq]
   unfold hKeccak
-  refine Follows.bind_of (Follows.grindBits_grindP _ _) fun cs₀ _ _ h₀ ↦ ?_
-  subst h₀
-  refine Follows.bind_of (Follows.sampleN_sampleN _ keccakSegmentBits) fun cs₁ seg seg' h₁ ↦ ?_
+  refine Follows.bind_of (Follows.sampleN_sampleN cs keccakSegmentBits) fun cs₁ seg seg' h₁ ↦ ?_
   obtain ⟨rfl, rfl, hs⟩ := h₁
   rw [keccakSegmentBits_eq] at hs
   refine Follows.bind_of (Follows.sendE_readE _ _) fun cs₂ _ c h₂ ↦ ?_
@@ -306,9 +302,7 @@ theorem follows_keccak (col : ℕ → K) {inst : List E} {output inputs : List E
   refine Follows.bind_of (follows_layers P col _ 12 0 rfl _ (firstClaim_shape _ hi hs hw)
     (first_true P col hi hs hout hmid)) fun cs₃ claim claim' h₃ ↦ ?_
   obtain ⟨rfl, rfl, hshape, htrue⟩ := h₃
-  refine Follows.bind_of (Follows.grindBits_grindP _ _) fun cs₄ _ _ h₄ ↦ ?_
-  subst h₄
-  refine Follows.bind_of (Follows.sampleE_sampleE _) fun cs₅ g g' h₅ ↦ ?_
+  refine Follows.bind_of (Follows.sampleE_sampleE cs₃) fun cs₅ g g' h₅ ↦ ?_
   obtain ⟨rfl, rfl⟩ := h₅
   unfold openTail
   have hv : claim.value + g * (committedOf P col inst seg output.1 + g * inputs.2) =

@@ -181,7 +181,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     rw [h1] at h2
     obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
     rw [← hb]
-    exact B2C.isInK_ofK _
+    exact Value.ofK_isInK _
   | load d p off =>
     simp only [pinK, decide_eq_true_eq] at hp
     subst hp
@@ -221,7 +221,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
         rw [hps] at hu'
         simp only [List.take_succ_cons, List.take_zero, List.mem_singleton] at hu'
         rw [hu', hσ]
-        exact B2C.isInK_ofK _
+        exact Value.ofK_isInK _
     · exact pinK_sound hr hI hIt hev hh (Bridge.spine_on_path _ hw b hb) hv
     · exact hh _ (Bridge.spine_on_path _ hw b hb)
   | tab =>

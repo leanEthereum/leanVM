@@ -190,11 +190,11 @@ theorem pack_chain {first : ℕ}
     {pts : List E} {y : ℕ}
     (hsg : sg = gen ^ (y / krStep)) (hrg : rg = gen ^ (y % krStep)) (hy32 : y < 32)
     (hpts : pts.length = y) (hpp : ReadsAt rd pp pts)
-    (h0 : RoundRec rd rec 0 t0 cur hv) (ht0 : PtrOf rd t0 S0) {tb : E}
+    (h0 : RoundRec rd rec 0 t0 cur hv) (ht0 : PtrOf rd t0 S0)
     (hloop : IsInK (1 + sg) ∧
-      (1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt, tb] []))
+      (1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt] []))
     (hrem : IsInK (1 + rg) ∧
-      (1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec * sg, pp * sg ^ 8, tb,
+      (1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec * sg, pp * sg ^ 8,
         pt * sg ^ 8] []))
     (hlast : RoundRec rd (rec * sg * rg) 0 tL curL vL) :
     ∃ (msgs : List (E × E)) (chs : List E), msgs.length = y ∧
@@ -207,9 +207,9 @@ theorem pack_chain {first : ℕ}
     have hne := gen_pow_ne_one (h := y / krStep) (by omega) (hlt _ (by simp [krStep]; omega))
     obtain ⟨fn, hf, hb, hp⟩ := find_pack8 hfirst
     have hrel := hloop.2 (by rw [hsg]; exact hne)
-    exact loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt, tb])
+    exact loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt])
       (N := sg) (m := y / krStep) (B := Pack8Step rd rec pp pt)
-      (fun d x h' => pack8_step hf hb hp d x sg rec pp pt tb h') hsg (hlt _ (by simp [krStep]; omega))
+      (fun d x h' => pack8_step hf hb hp d x sg rec pp pt h') hsg (hlt _ (by simp [krStep]; omega))
       0 (by rw [pow_zero]; exact hrel) j (Nat.zero_le _) hj
   have hrems : ∀ k < y % krStep, PackRemStep rd (rec * sg) (pp * sg ^ 8) (pt * sg ^ 8) (gen ^ k) := by
     intro k hk
@@ -217,9 +217,9 @@ theorem pack_chain {first : ℕ}
     obtain ⟨fn, hf, hb, hp⟩ := find_packRem hfirst
     have hrel := hrem.2 (by rw [hrg]; exact hne)
     exact loop_sound (P := coreProgram) (f := remLoopName first)
-      (ps := [rg, rec * sg, pp * sg ^ 8, tb, pt * sg ^ 8]) (N := rg) (m := y % krStep)
+      (ps := [rg, rec * sg, pp * sg ^ 8, pt * sg ^ 8]) (N := rg) (m := y % krStep)
       (B := PackRemStep rd (rec * sg) (pp * sg ^ 8) (pt * sg ^ 8))
-      (fun d x h' => packRem_step hf hb hp d x rg _ _ tb _ h') hrg (hlt _ (by simp [krStep]; omega))
+      (fun d x h' => packRem_step hf hb hp d x rg _ _ _ h') hrg (hlt _ (by simp [krStep]; omega))
       0 (by rw [pow_zero]; exact hrel) k (Nat.zero_le _) hk
   have hinv8 : ∀ j ≤ y / krStep, PackInv rd rec pt cur hv S0 pts j (8 * j) := by
     intro j hj

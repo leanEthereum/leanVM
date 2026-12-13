@@ -49,9 +49,9 @@ noncomputable def listedT (tt : Trie ℕ) (v : V) (c : ℕ) : Bool :=
   v == V.n v.idx && getF tt c == some v.idx
 
 /-- The fixed cells' constants, by cell. -/
-noncomputable def statCst (P : Plumb) : Trie (ℕ × ℕ) :=
+noncomputable def statCst (P : Plumb) : Trie (ℕ × ℕ × ℕ) :=
   P.stat.foldl (fun t q ↦ match q.2 with
-    | .k a b => setF (a, b) envDepth t q.1
+    | .k a b d => setF (a, b, d) envDepth t q.1
     | .fpg _ => t) .nil
 
 /-- The temporaries' cells. -/
@@ -76,7 +76,7 @@ the frame; no table selector a temporary. -/
 noncomputable def listsOk (P : Plumb) (n : ℕ) : Bool :=
   (statCst P).seq fun cst ↦ natSeq (tmpCells P) fun tc ↦
   P.stat.all (fun q ↦ Nat.ble 2 q.1 && Nat.blt q.1 n && match q.2 with
-    | .k a b => getF cst q.1 == some (a, b)
+    | .k a b d => getF cst q.1 == some (a, b, d)
     | .fpg _ => true) &&
   pairsOk P.tmps n && pairsOk P.runs n && P.runs.all (fun p ↦ !bitN tc p.2) &&
   P.sites.all (fun s ↦ Nat.ble 2 s.q && Nat.blt s.q n) &&

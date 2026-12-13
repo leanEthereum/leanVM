@@ -100,7 +100,6 @@ claim `output` (a weight per bit, its value) and the input words' `inputs` (a we
 value) at `inst`: the committed outputs' part of the first claim, the reduction, the opening. -/
 def keccakProve (col : Nat → K) (P : Nat) (inst : List E) (output inputs : List E × E) :
     Script Unit :=
-  (Script.grindBits (grindingBits keccakSegmentBits)).bind fun _ ↦
   (Script.sampleN keccakSegmentBits).bind fun segment ↦
   let committedW :=
     slotWeightOf (eqKernel segment) output.1.toArray 1 (keccakSegments - 1)
@@ -112,7 +111,6 @@ def keccakProve (col : Nat → K) (P : Nat) (inst : List E) (output inputs : Lis
   (Script.sendE committed).bind fun _ ↦
   let first := keccakFirstClaim inst segment output committed
   (layersProve col P (List.range' 0 12) first).bind fun claim ↦
-  (Script.grindBits (grindingBits 2)).bind fun _ ↦
   Script.sampleE.bind fun gamma ↦
   openProve col P claim eq committedSums committedW blockW gamma
 

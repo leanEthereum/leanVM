@@ -54,7 +54,7 @@ four `o_m`, the tail from `g^6`, `o_b8 = g^10`, the capacity from `g^11`, the sl
 index. -/
 
 /-- A word from its limbs' lanes. -/
-def w (lo hi : UInt64) : E := E.ofLimbs (K.ofLane lo) (K.ofLane hi)
+def w (lo hi : UInt64) : E := E.ofLimbs (K.ofLane lo) (K.ofLane hi) 0
 
 /-- The memory of the words `words`, word `(i, x)` at `g^i`. -/
 def memoryOf (words : List (Nat × E)) (a : K) : Option E :=

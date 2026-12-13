@@ -75,7 +75,7 @@ theorem hashOver_keccakF1600 : LeanDa.hashOver keccakF1600 = keccak256Bytes := r
 
 /-- The statement's commitment to the matrix of codewords `rows`, as bytes, is the crate's, computed
 level by level (`LeanDa.commitCodewords_eq_commitCells`). -/
-theorem commitCells_keccakF1600 (rows : List (List E))
+theorem commitCells_keccakF1600 (rows : List (List LeanDa.Symbol))
     (hrows : ∀ row ∈ rows, row.length = 2 ^ LeanDa.logM) (hle : rows.length ≤ LeanDa.maxRows) :
     (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows rows)).toBytes =
       LeanDa.commitCodewordsWithHash keccak256Bytes rows := by

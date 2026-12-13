@@ -41,7 +41,6 @@ JOBS = [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),
     (['gencsort.py'], ['VtC/SGrpT'], None),
-    (['genaux.py'], [], 'VtC/RcReads'),
     (['genbglue.py'], [], 'VtC/BGlueGen'),
     (['genstores.py'], [], 'VtC/Stores'),
 ]

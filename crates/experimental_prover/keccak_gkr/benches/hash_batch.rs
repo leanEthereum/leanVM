@@ -66,9 +66,7 @@ fn main() {
         let commit_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();
-        // The instance and the lanes' weights pin the committed middle states, a polynomial identity of degree
-        // `n_log + LANE_BITS` in them.
-        ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
+        // The instance and the lanes' weights pin the committed middle states.
         let instance = ps.sample_vec(shape.n_log());
         let lanes = ps.sample_vec(LANE_BITS);
         let output =
@@ -84,9 +82,8 @@ fn main() {
         // The reduction's opening, then the OOD sample's claim.
         let t = Instant::now();
         let ring = opening.into_pcs_claims(0);
-        let points = [ood];
         committed.truncate(held);
-        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &points, &ring);
+        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[ood], &ring);
         let open_s = t.elapsed().as_secs_f64();
 
         let proof = ps.into_proof();

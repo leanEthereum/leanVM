@@ -11,6 +11,7 @@ import LeanVM.Guest.Emit.CallSim
 import LeanVM.Guest.Local.Base
 public import LeanVM.Guest.Emit.RunSim
 import LeanVM.Parameters.Field
+import LeanVM.Guest.Emit.FaDefer
 
 /-!
 # Branches
@@ -53,9 +54,6 @@ namespace Ctl
 theorem sc_put_set (o : ℕ) (k : Imm) (st : Emit.St) : (put (.set o k) st).sc = st.sc := eff_sc _ _
 theorem sc_put_jump (a b c : ℕ) (st : Emit.St) : (put (.jump a b c) st).sc = st.sc := eff_sc _ _
 
-theorem sc_need (b : Bool) (w : ℕ) (st : Emit.St) : (need b w st).sc = st.sc := by
-  unfold need; cases b <;> rfl
-
 theorem chain_need (b : Bool) (w : ℕ) (st : Emit.St) : (need b w st).chain = st.chain := by
   unfold need; cases b <;> rfl
 
@@ -79,7 +77,7 @@ theorem instrOk_slot {X : Emit.Ctx} {ins : OffsetInstruction} {x f d : ℕ}
 
 /-- `gpOk`: the bits are `g^e`. -/
 theorem gpOk_sound {X : Emit.Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true) :
-    OffsetInstruction.immediateWord k0 0 = ofK (addressOfIndex e) := by
+    OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex e) := by
   unfold gpOk at h
   cases hb : Nat.beq k0 1
   · rw [hb] at h
@@ -97,11 +95,11 @@ theorem gpOk_sound {X : Emit.Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e
 /-- A `SET` of a function offset. -/
 theorem instrOk_setPc {X : Emit.Ctx} (hp : X.pows.Ok) {ins : OffsetInstruction} {o t : ℕ}
     (h : instrOk X ins (.set o (.pc t)) = true) :
-    ∃ k0, ins = .set o k0 0 ∧ OffsetInstruction.immediateWord k0 0 = ofK (addressOfIndex (X.entry + t)) := by
+    ∃ k0, ins = .set o k0 0 0 ∧ OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex (X.entry + t)) := by
   cases ins with
-  | set o' k0 k1 =>
+  | set o' k0 k1 k2 =>
     simp only [instrOk, immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, rfl, hg⟩ := h
+    obtain ⟨rfl, ⟨rfl, rfl⟩, hg⟩ := h
     exact ⟨k0, rfl, gpOk_sound hp hg⟩
   | _ => simp [instrOk] at h
 
@@ -372,7 +370,7 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
 
 theorem chain_plumb1 (X : Emit.Ctx) (p : Plumb) (st : Emit.St) : (plumb1 X p st).chain = st.chain := by
   cases p with
-  | const c k0 k1 => exact ((keeps_setAvail _ _ _).2.2.2).trans (put_chain _ _)
+  | const c k0 k1 k2 => exact ((keeps_setAvail _ _ _).2.2.2).trans (put_chain _ _)
   | gp c e => exact ((keeps_setAvail _ _ _).2.2.2).trans (put_chain _ _)
   | selfFp q o =>
     show (put _ (put _ (freshW q st))).chain = _

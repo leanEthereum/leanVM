@@ -5,6 +5,7 @@ import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen
 import LeanVM.Ram.Price.Decoder.LinkConst
 import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkWhirQuery
 public import LeanVM.Ram.Decoder.CompiledSigs
 
 /-!
@@ -29,11 +30,19 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Guest.DecodeR
 
 /-! ## The walk's parts -/
 
-/-- A word's sixteen bytes before a tail. -/
-theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl = 1849 := by
+/-- A word's twenty-four bytes before a tail. -/
+theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl ≤ 2800 := by
   rw [eBytesOntoC.price_eq]
   simp only [wordBytesOnto_price]
   link_norm
+  omega
+
+/-- A root's thirty-two bytes, from its halves, before a tail. -/
+theorem rootBytesOnto_price (x0 x1 : E) (tl : Bytes) : rootBytesOntoC.price x0 x1 tl ≤ 3800 := by
+  rw [rootBytesOntoC.price_eq]
+  simp only [wordBytesOnto_price]
+  link_norm
+  omega
 
 /-- The openings read, over the phases. -/
 def openCount (os : List (List Opening)) : ℕ := (os.map List.length).sum
@@ -128,10 +137,8 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
             · rw [List.mem_singleton.1 hx]
               exact hfit)
           hos hN
-        have e1 := eBytesOnto_price x1 (skelBytesK sk
+        have e1 := rootBytesOnto_price x0 x1 (skelBytesK sk
           (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc)
-        have e2 := eBytesOnto_price x0 (eBytesOnto x1 (skelBytesK sk
-          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc))
         have e4 := digestFromHalves_le (x0, x1)
         have e5 := append_c0_le roots [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]
         simp only []
@@ -176,7 +183,7 @@ theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : Openings
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
         skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
-      1031800000 + openCount r.openings * 926000 +
+      1057800000 + openCount r.openings * 926000 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars

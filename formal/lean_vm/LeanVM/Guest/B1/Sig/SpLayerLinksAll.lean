@@ -19,11 +19,10 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `sp_layer`, linked
 
-`sp_layer_fwd`, `sp_layer_bwd` and `sp_layer_sem_iff` are what the pieces of `SpLayerLinks0` to
-`SpLayerLinks3` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`), at any
+`sp_layer_sem_iff` is what the pieces of `SpLayerLinks0` to
+`SpLayerLinks3` give (`Map.pieces_sem_iff`), at any
 reader. `sp_layer_frame`: a call of `sp_layer` under a call relation that unfolds at a frame map
-`V` is its reference function at the names of its frame's valuation, `slMap.rho (V f args rets)`;
-`sp_layer_call`: so the call's words are in `spLayerR`.
+`V` is its reference function at the names of its frame's valuation, `slMap.rho (V f args rets)`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -63,26 +62,6 @@ theorem sl_calls {C : CallRel} {rd : Reader} : Cmd.CallsOk C rd spLayerRef.body 
   · obtain rfl : i = 9 := by have : slRefCuts.length = 9 := rfl; omega
     exact (slPieceLast_parts sl_piece_last).2
 
-/-- **A valuation of `sp_layer`'s body is one of its reference function's names.** -/
-theorem sp_layer_fwd {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
-    (hb : Stmt.HoldsList C rd σ Fn.«sp_layer».core.body False kret) :
-    ∃ ρ : LName → E, Fn.«sp_layer».core.params.map σ = spLayerRef.params.map ρ ∧
-      Cmd.SatList rd ρ spLayerRef.body ∧ kret (spLayerRef.rets.map (Tm.eval ρ)) := by
-  obtain ⟨h1, -, h3, h4⟩ := Map.pieces_fwd_at (pos := []) sl_distinct sl_params.1
-    (Tm.eqbs_sound sl_params.2) (flatten_cutAt _ _).symm (flatten_cutAt _ _).symm sl_pieces rfl hb
-    sl_calls
-  exact ⟨_, h1, h3, h4⟩
-
-/-- **A valuation of `sp_layer`'s reference function's names is one of its body.** -/
-theorem sp_layer_bwd {C : CallRel} {rd : Reader} {ρ : LName → E}
-    (hsat : Cmd.SatList rd ρ spLayerRef.body) :
-    ∃ σ : Val, Fn.«sp_layer».core.params.map σ = spLayerRef.params.map ρ ∧
-      Stmt.HoldsList C rd σ Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρ)) := by
-  obtain ⟨h1, -, h3⟩ := Map.pieces_bwd_at (C := C) (pos := [])
-    (kret := (· = spLayerRef.rets.map (Tm.eval ρ))) (Tm.eqbs_sound sl_params.2)
-    (flatten_cutAt _ _).symm (flatten_cutAt _ _).symm sl_pieces rfl hsat rfl sl_calls
-  exact ⟨_, h1, h3⟩
-
 /-- **`sp_layer`'s core IR is its reference function**: the same relation, at any reader. -/
 theorem sp_layer_sem_iff {C : CallRel} {rd : Reader} (args rets : List E) :
     Fn.«sp_layer».core.Sem C rd args rets ↔ spLayerR rd args rets :=
@@ -105,13 +84,6 @@ theorem sp_layer_frame {P : Program} {C : CallRel} {rd : Reader} {V : B1.FrameMa
     (Tm.eqbs_sound sl_params.2) (flatten_cutAt _ _).symm (flatten_cutAt _ _).symm sl_pieces rfl hb
     sl_calls
   exact ⟨h1.symm.trans hpar, h3, h4⟩
-
-/-- **A call of `sp_layer` is in its reference function's relation**, at a frame map. -/
-theorem sp_layer_call {P : Program} {C : CallRel} {rd : Reader} {V : B1.FrameMap}
-    (hP : P.find? fn_idx% «sp_layer» = some Fn.«sp_layer».core) (hU : B1.UnfoldsVP P rd C V)
-    {args rets : List E} (h : C fn_idx% «sp_layer» args rets) : spLayerR rd args rets :=
-  let ⟨h1, h2, h3⟩ := sp_layer_frame hP hU h
-  ⟨_, h1, h2, h3⟩
 
 end
 end LeanVM.Guest.B1.Sig

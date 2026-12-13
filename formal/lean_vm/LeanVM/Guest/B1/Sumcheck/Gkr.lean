@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Vc
+import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Vc
@@ -24,13 +25,12 @@ import Mathlib.Tactic.IntervalCases
 # The layer loop
 
 `gkr_layer__L{p}_L{o}`'s loop (`guests/lean_ethereum.py`, `gkr_layer`'s `for y in mul_range(1,
-x_m)`), at `(y, x_m, head, qrow, nqrow, tabs)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
+x_m)`), at `(y, x_m, head, qrow, nqrow)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
 pointer to the sponge's state, the cursor, the claim), runs eight rounds (`gkr_round`, inlined:
 four words at the cursor absorbed, the permutation and its challenge, the first from the five words
 loaded through the pointer, the eq factor `qrow·y^8[q]`, the challenge stored at `nqrow·y^8[q]`, the
 claim folded), stores a pointer to the last state, the cursor `32` words on and the claim in the
-next record, and runs on at `y·g` below `x_m`. Each round's grind is of `0` bits as deployed, a
-plain permutation, and `tabs` goes unread.
+next record, and runs on at `y·g` below `x_m`.
 
 `vc` computes an iteration's condition, its call of the next under any call relation, which the
 kernel compares with `GlIterV` (`kernel_rfl`, `glLoop_sem`);
@@ -63,24 +63,70 @@ coefficients `a, b, c, e`, the challenge `r`. -/
 def gkFold (claim f a b c e r : E) : E :=
   claim + f * (a + b + c + e) + r * (a + r * (b + r * (c + r * e)))
 
+/-- A state's challenge as `vc` computes it (`challenge_from_state`): its cell `0` plus `y²` times
+its cell `1` (`Keccak.challengeOf_cells`). -/
+abbrev chCells (S : KeccakState) : E := cellsOfState S false 0 + y * y * cellsOfState S false 1
+
 /-- `n` rounds from round `q` on the claim `claim` and the source `st`, as `vc` computes them:
-each round's four words at `cur[4q ..]`, its permutation (`PermFrom`, the first from the five
-words loaded through `t`), its eq factor at `pt[q]`, its challenge at `npt[noff + q]`, the claim
-folded; then `post` of the final claim and state. -/
+each round's four words at `cur[4q ..]`, each with its hinted top limb (`fs_pack`), its permutation
+(`PermFrom`, the first from the five words loaded through `t`), its eq factor at `pt[q]`, its
+challenge at `npt[noff + q]`, the claim folded; then `post` of the final claim and state. -/
 def GkLoopV (rd : Reader) (t cur pt npt : E) (noff : ℕ) (post : E → KeccakState → Prop) :
     ℕ → ℕ → E → Option KeccakState → Prop
   | _, 0, claim, some S => post claim S
   | _, 0, _, none => False
   | q, n + 1, claim, st =>
-    ∃ a, LoadHolds rd cur (4 * q) a ∧ ∃ b, LoadHolds rd cur (4 * q + 1) b ∧
-      ∃ c, LoadHolds rd cur (4 * q + 2) c ∧ ∃ e, LoadHolds rd cur (4 * q + 3) e ∧
-        PermFrom rd t (tagRate [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]) st
-          fun S ↦ ∃ f, LoadHolds rd pt q f ∧ LoadHolds rd npt (noff + q) (cellsOfState S false 0) ∧
-            GkLoopV rd t cur pt npt noff post (q + 1) n
-              (gkFold claim f a b c e (cellsOfState S false 0)) (some S)
+    ∃ a, LoadHolds rd cur (4 * q) a ∧ ∃ la, IsInK la ∧ IsInK la ∧
+    ∃ b, LoadHolds rd cur (4 * q + 1) b ∧ ∃ lb, IsInK lb ∧ IsInK lb ∧
+    ∃ c, LoadHolds rd cur (4 * q + 2) c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧
+    ∃ e, LoadHolds rd cur (4 * q + 3) e ∧ ∃ le, IsInK le ∧ IsInK le ∧
+      PermFrom rd t (scalarRate [a, b, c, e] [la, lb, lc, le] dsObserve ++ List.replicate 0 0) st
+        fun S ↦ ∃ f, LoadHolds rd pt q f ∧ LoadHolds rd npt (noff + q) (chCells S) ∧
+          GkLoopV rd t cur pt npt noff post (q + 1) n (gkFold claim f a b c e (chCells S)) (some S)
+
+/-- **Four words read and packed, then their permutation**, as `vc` writes it (`fs_next` four
+times, each word's top limb hinted): the hints are the words' top limbs and the permutation is
+`tagRate`'s. -/
+theorem packedFour_iff {rd : Reader} {fs0 : E} {st : Option KeccakState} {t : ℕ}
+    {A B C D : E → Prop} {k : E → E → E → E → KeccakState → Prop} :
+    (∃ a, A a ∧ ∃ la, IsInK la ∧ IsInK la ∧ ∃ b, B b ∧ ∃ lb, IsInK lb ∧ IsInK lb ∧
+      ∃ c, C c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧ ∃ e, D e ∧ ∃ le, IsInK le ∧ IsInK le ∧
+      PermFrom rd fs0 (scalarRate [a, b, c, e] [la, lb, lc, le] t ++ List.replicate 0 0) st
+        (k a b c e)) ↔
+      ∃ a, A a ∧ ∃ b, B b ∧ ∃ c, C c ∧ ∃ e, D e ∧
+        PermFrom rd fs0 (tagRate [(a, t), (b, t), (c, t), (e, t)]) st (k a b c e) := by
+  constructor
+  · rintro ⟨a, ha, la, hla, -, b, hb, lb, hlb, -, c, hc, lc, hlc, -, e, he, le, hle, -, h⟩
+    exact ⟨a, ha, b, hb, c, hc, e, he, ((permFrom_scalarRate (xs := [a, b, c, e])
+      (ls := [la, lb, lc, le]) rfl (by simp [hla, hlb, hlc, hle]) st (k a b c e)).mp h).2⟩
+  · rintro ⟨a, ha, b, hb, c, hc, e, he, h⟩
+    exact ⟨a, ha, _, ofK_isInK _, ofK_isInK _, b, hb, _, ofK_isInK _, ofK_isInK _,
+      c, hc, _, ofK_isInK _, ofK_isInK _, e, he, _, ofK_isInK _, ofK_isInK _,
+      (permFrom_scalarRate (xs := [a, b, c, e]) (ls := topsOf [a, b, c, e]) rfl
+        (by simp [topsOf, ofK_isInK]) st (k a b c e)).mpr ⟨rfl, h⟩⟩
+
+/-- `packedFour_iff` with a fact `P` of the four words between their hints and their
+permutation (a layer's product check). -/
+theorem packedFourP_iff {rd : Reader} {fs0 : E} {st : Option KeccakState} {t : ℕ}
+    {A B C D : E → Prop} {P : E → E → E → E → Prop} {k : E → E → E → E → KeccakState → Prop} :
+    (∃ a, A a ∧ ∃ la, IsInK la ∧ IsInK la ∧ ∃ b, B b ∧ ∃ lb, IsInK lb ∧ IsInK lb ∧
+      ∃ c, C c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧ ∃ e, D e ∧ ∃ le, IsInK le ∧ IsInK le ∧ P a b c e ∧
+      PermFrom rd fs0 (scalarRate [a, b, c, e] [la, lb, lc, le] t ++ List.replicate 0 0) st
+        (k a b c e)) ↔
+      ∃ a, A a ∧ ∃ b, B b ∧ ∃ c, C c ∧ ∃ e, D e ∧ P a b c e ∧
+        PermFrom rd fs0 (tagRate [(a, t), (b, t), (c, t), (e, t)]) st (k a b c e) := by
+  constructor
+  · rintro ⟨a, ha, la, hla, -, b, hb, lb, hlb, -, c, hc, lc, hlc, -, e, he, le, hle, -, hP, h⟩
+    exact ⟨a, ha, b, hb, c, hc, e, he, hP, ((permFrom_scalarRate (xs := [a, b, c, e])
+      (ls := [la, lb, lc, le]) rfl (by simp [hla, hlb, hlc, hle]) st (k a b c e)).mp h).2⟩
+  · rintro ⟨a, ha, b, hb, c, hc, e, he, hP, h⟩
+    exact ⟨a, ha, _, ofK_isInK _, ofK_isInK _, b, hb, _, ofK_isInK _, ofK_isInK _,
+      c, hc, _, ofK_isInK _, ofK_isInK _, e, he, _, ofK_isInK _, ofK_isInK _, hP,
+      (permFrom_scalarRate (xs := [a, b, c, e]) (ls := topsOf [a, b, c, e]) rfl
+        (by simp [topsOf, ofK_isInK]) st (k a b c e)).mpr ⟨rfl, h⟩⟩
 
 /-- An iteration of the loop `nm`, its call of the next under `C`, as `vc` computes it. -/
-def GlIterV (C : CallRel) (rd : Reader) (nm : FnId) (y xm head qrow nqrow tabs : E) : Prop :=
+def GlIterV (C : CallRel) (rd : Reader) (nm : FnId) (y xm head qrow nqrow : E) : Prop :=
   ∃ t, LoadHolds rd (head * (y * y * y)) 0 t ∧
     ∃ cur, LoadHolds rd (head * (y * y * y)) 1 cur ∧
       ∃ claim, LoadHolds rd (head * (y * y * y)) 2 claim ∧
@@ -89,79 +135,87 @@ def GlIterV (C : CallRel) (rd : Reader) (nm : FnId) (y xm head qrow nqrow tabs :
           (fun claim' S' ↦ RetRun rd S' fun t' ↦ LoadHolds rd (head * (y * y * y)) 3 t' ∧
             LoadHolds rd (head * (y * y * y)) 4 (cur * word 4294967296 0) ∧
             LoadHolds rd (head * (y * y * y)) 5 claim' ∧ IsInK (y * gen + xm) ∧
-            (y * gen + xm ≠ 0 → C nm [y * gen, xm, head, qrow, nqrow, tabs] []) ∧
+            (y * gen + xm ≠ 0 → C nm [y * gen, xm, head, qrow, nqrow] []) ∧
             True) 0 8 claim none
 
-private theorem glLoop_sem00 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L0_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L0_L0_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem00 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L0_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L0_L0_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find00 : coreProgram.find? fn_idx% «gkr_layer__L0_L0_loop0» = some (fn% «gkr_layer__L0_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L0_L0_loop0`. -/
+theorem glLoop_find00 : coreProgram.find? fn_idx% «gkr_layer__L0_L0_loop0» = some (fn% «gkr_layer__L0_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem10 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L1_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L1_L0_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem10 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L1_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L1_L0_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find10 : coreProgram.find? fn_idx% «gkr_layer__L1_L0_loop0» = some (fn% «gkr_layer__L1_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L1_L0_loop0`. -/
+theorem glLoop_find10 : coreProgram.find? fn_idx% «gkr_layer__L1_L0_loop0» = some (fn% «gkr_layer__L1_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem20 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L2_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L2_L0_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem20 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L2_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L2_L0_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find20 : coreProgram.find? fn_idx% «gkr_layer__L2_L0_loop0» = some (fn% «gkr_layer__L2_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L2_L0_loop0`. -/
+theorem glLoop_find20 : coreProgram.find? fn_idx% «gkr_layer__L2_L0_loop0» = some (fn% «gkr_layer__L2_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem30 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L3_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L3_L0_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem30 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L3_L0_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L3_L0_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find30 : coreProgram.find? fn_idx% «gkr_layer__L3_L0_loop0» = some (fn% «gkr_layer__L3_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L3_L0_loop0`. -/
+theorem glLoop_find30 : coreProgram.find? fn_idx% «gkr_layer__L3_L0_loop0» = some (fn% «gkr_layer__L3_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem01 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L0_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L0_L1_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem01 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L0_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L0_L1_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find01 : coreProgram.find? fn_idx% «gkr_layer__L0_L1_loop0» = some (fn% «gkr_layer__L0_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L0_L1_loop0`. -/
+theorem glLoop_find01 : coreProgram.find? fn_idx% «gkr_layer__L0_L1_loop0» = some (fn% «gkr_layer__L0_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem11 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L1_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L1_L1_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem11 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L1_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L1_L1_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find11 : coreProgram.find? fn_idx% «gkr_layer__L1_L1_loop0» = some (fn% «gkr_layer__L1_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L1_L1_loop0`. -/
+theorem glLoop_find11 : coreProgram.find? fn_idx% «gkr_layer__L1_L1_loop0» = some (fn% «gkr_layer__L1_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem21 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L2_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L2_L1_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem21 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L2_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L2_L1_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find21 : coreProgram.find? fn_idx% «gkr_layer__L2_L1_loop0» = some (fn% «gkr_layer__L2_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L2_L1_loop0`. -/
+theorem glLoop_find21 : coreProgram.find? fn_idx% «gkr_layer__L2_L1_loop0» = some (fn% «gkr_layer__L2_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
-private theorem glLoop_sem31 (C : CallRel) (rd : Reader) (y xm head qrow nqrow tabs : E) :
-    (fn% «gkr_layer__L3_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd fn_idx% «gkr_layer__L3_L1_loop0» y xm head qrow nqrow tabs := by
-  vc [word_gen, word_zero, word_one]
+private theorem glLoop_sem31 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
+    (fn% «gkr_layer__L3_L1_loop0»).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd fn_idx% «gkr_layer__L3_L1_loop0» y xm head qrow nqrow := by
+  vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find31 : coreProgram.find? fn_idx% «gkr_layer__L3_L1_loop0» = some (fn% «gkr_layer__L3_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L3_L1_loop0`. -/
+theorem glLoop_find31 : coreProgram.find? fn_idx% «gkr_layer__L3_L1_loop0» = some (fn% «gkr_layer__L3_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
 /-- `gkr_layer__L{p}_L{o}`'s loop function. -/
@@ -189,26 +243,26 @@ theorem glLoop_find (p o : ℕ) (hp : p < 4) (ho : o < 2) :
 
 /-- **The loop's iteration is its condition**, its call of the next under any `C`. -/
 theorem glLoop_sem (p o : ℕ) (hp : p < 4) (ho : o < 2) (C : CallRel) (rd : Reader)
-    (y xm head qrow nqrow tabs : E) :
-    (glLoopFn p o).Sem C rd [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV C rd (glLoopName p o) y xm head qrow nqrow tabs :=
+    (y xm head qrow nqrow : E) :
+    (glLoopFn p o).Sem C rd [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV C rd (glLoopName p o) y xm head qrow nqrow :=
   match p, o, hp, ho with
-  | 0, 0, _, _ => glLoop_sem00 C rd y xm head qrow nqrow tabs
-  | 1, 0, _, _ => glLoop_sem10 C rd y xm head qrow nqrow tabs
-  | 2, 0, _, _ => glLoop_sem20 C rd y xm head qrow nqrow tabs
-  | 3, 0, _, _ => glLoop_sem30 C rd y xm head qrow nqrow tabs
-  | 0, 1, _, _ => glLoop_sem01 C rd y xm head qrow nqrow tabs
-  | 1, 1, _, _ => glLoop_sem11 C rd y xm head qrow nqrow tabs
-  | 2, 1, _, _ => glLoop_sem21 C rd y xm head qrow nqrow tabs
-  | 3, 1, _, _ => glLoop_sem31 C rd y xm head qrow nqrow tabs
+  | 0, 0, _, _ => glLoop_sem00 C rd y xm head qrow nqrow
+  | 1, 0, _, _ => glLoop_sem10 C rd y xm head qrow nqrow
+  | 2, 0, _, _ => glLoop_sem20 C rd y xm head qrow nqrow
+  | 3, 0, _, _ => glLoop_sem30 C rd y xm head qrow nqrow
+  | 0, 1, _, _ => glLoop_sem01 C rd y xm head qrow nqrow
+  | 1, 1, _, _ => glLoop_sem11 C rd y xm head qrow nqrow
+  | 2, 1, _, _ => glLoop_sem21 C rd y xm head qrow nqrow
+  | 3, 1, _, _ => glLoop_sem31 C rd y xm head qrow nqrow
 
 /-- **The loop's iteration is its condition**, at depth `d + 1`. -/
 theorem glLoop_iff (p o : ℕ) (hp : p < 4) (ho : o < 2) (rd : Reader) (d : ℕ)
-    (y xm head qrow nqrow tabs : E) :
-    coreProgram.relN rd (d + 1) (glLoopName p o) [y, xm, head, qrow, nqrow, tabs] [] ↔
-      GlIterV (coreProgram.relN rd d) rd (glLoopName p o) y xm head qrow nqrow tabs := by
+    (y xm head qrow nqrow : E) :
+    coreProgram.relN rd (d + 1) (glLoopName p o) [y, xm, head, qrow, nqrow] [] ↔
+      GlIterV (coreProgram.relN rd d) rd (glLoopName p o) y xm head qrow nqrow := by
   rw [relN_succ_iff_fnSem (glLoop_find p o hp ho)]
-  exact glLoop_sem p o hp ho _ rd y xm head qrow nqrow tabs
+  exact glLoop_sem p o hp ho _ rd y xm head qrow nqrow
 
 /-! ## The rounds -/
 
@@ -219,19 +273,19 @@ theorem gkFold_eq (claim f a b c e r : E) :
   ring
 
 /-- A round of `gkrRun` from a sponge with nothing waiting: the permutation of its four words, its
-challenge the cell `0`. -/
+challenge `chCells`. -/
 theorem gkrRun_cons_eq (S0 : KeccakState) (a b c e f : E) (cs : List (List E)) (es : List E)
     (claim : E) :
     gkrRun ([a, b, c, e] :: cs) (f :: es) claim ⟨S0, []⟩ =
       let P := (⟨S0, [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]⟩ : Fs).perm
-      let res := gkrRun cs es (gkFold claim f a b c e (cellsOfState P false 0)) ⟨P, []⟩
-      (cellsOfState P false 0 :: res.1, res.2) := by
+      let res := gkrRun cs es (gkFold claim f a b c e (chCells P)) ⟨P, []⟩
+      (chCells P :: res.1, res.2) := by
   have h : (⟨S0, []⟩ : Fs).absorbAll [a, b, c, e] dsObserve =
       ⟨S0, [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
   rw [gkrRun, h]
-  simp only [Fs.squeeze, cellsOfState_zero, gkFold_eq]
+  simp only [Fs.squeeze, Keccak.challengeOf_cells, gkFold_eq]
 
 /-- From two sponges of one capacity and one queue, at least one round runs the same. -/
 theorem gkrRun_cons_sim {s t : Fs} (h : s.Sim t) (c : List E) (cs : List (List E)) (e : E)
@@ -248,7 +302,8 @@ theorem readsAt_four_pow {rd : Reader} {p a b c e : E} {q : ℕ} {xs : List E} :
     show 4 * q + 1 + 1 = 4 * q + 2 by omega, show 4 * q + 2 + 1 = 4 * q + 3 by omega,
     show 4 * q + 3 + 1 = 4 * (q + 1) by omega]
 
-private theorem length_four {c : List E} (h : c.length = 4) : ∃ a b d e, c = [a, b, d, e] :=
+/-- A list of length four is four words. -/
+theorem length_four {c : List E} (h : c.length = 4) : ∃ a b d e, c = [a, b, d, e] :=
   match c, h with
   | [a, b, d, e], _ => ⟨a, b, d, e, rfl⟩
 
@@ -271,7 +326,7 @@ theorem gkLoopV_some_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
       rw [List.length_eq_zero_iff.mp hl, List.length_eq_zero_iff.mp he] at h
       exact h
   | n + 1, q, claim, S => by
-    rw [GkLoopV]
+    rw [GkLoopV, packedFour_iff]
     constructor
     · rintro ⟨a, ha, b, hb, c, hc, e, he, hp⟩
       rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
@@ -317,7 +372,7 @@ theorem gkLoopV_none_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
         ReadsAt rd (pt * gen ^ q) es ∧ ∃ ws, CapAt rd t ws ∧
           ReadsAt rd (npt * gen ^ (noff + q)) (gkrRun cs es claim (Fs.ofWords ws)).1 ∧
           post (gkrRun cs es claim (Fs.ofWords ws)).2.1 (gkrRun cs es claim (Fs.ofWords ws)).2.2.state := by
-  rw [GkLoopV]
+  rw [GkLoopV, packedFour_iff]
   constructor
   · rintro ⟨a, ha, b, hb, c, hc, e, he, hp⟩
     rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve), (c, dsObserve), (e, dsObserve)])
@@ -375,11 +430,11 @@ private theorem pow8_eq (j : ℕ) : gen ^ j * gen ^ j * (gen ^ j * gen ^ j) *
 
 /-- **An iteration** at `y = g^j`: eight rounds from the record `head·g^(3j)` to the next, their
 eq factors at `qrow·g^(8j)`, their challenges at `nqrow·g^(8j)`; and the guard and the next call. -/
-theorem glIter_sound {rd : Reader} {d : ℕ} {nm : FnId} {j : ℕ} {xm head qrow nqrow tabs : E}
-    (h : GlIterV (coreProgram.relN rd d) rd nm (gen ^ j) xm head qrow nqrow tabs) :
+theorem glIter_sound {rd : Reader} {d : ℕ} {nm : FnId} {j : ℕ} {xm head qrow nqrow : E}
+    (h : GlIterV (coreProgram.relN rd d) rd nm (gen ^ j) xm head qrow nqrow) :
     GkRoundsOut 8 1 rd (head * gen ^ (3 * j)) (qrow * gen ^ (8 * j)) (nqrow * gen ^ (8 * j)) ∧
       (gen ^ j * gen + xm ≠ 0 →
-        coreProgram.relN rd d nm [gen ^ j * gen, xm, head, qrow, nqrow, tabs] []) := by
+        coreProgram.relN rd d nm [gen ^ j * gen, xm, head, qrow, nqrow] []) := by
   obtain ⟨t, ht, cur, hcur, claim, hcl, hv⟩ := h
   obtain ⟨cs, es, hl, h4, hcs, hel, hes, ws, hw, hrs, hpost⟩ := (gkLoopV_none_iff ..).mp hv
   obtain ⟨t', hst, h3, h4', h5, -, hcall, -⟩ := retRun_iff.mp hpost
@@ -401,8 +456,8 @@ theorem glIter_sound {rd : Reader} {d : ℕ} {nm : FnId} {j : ℕ} {xm head qrow
 /-- **The loop from `g^k`**: it ends at `x_m = g^m`, `k < m`, and every iteration `k ≤ j < m` is
 eight rounds between records. -/
 theorem glLoop_sound {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader} {k : ℕ}
-    {xm head qrow nqrow tabs : E}
-    (h : coreProgram.Rel rd (glLoopName p o) (gen ^ k :: [xm, head, qrow, nqrow, tabs]) []) :
+    {xm head qrow nqrow : E}
+    (h : coreProgram.Rel rd (glLoopName p o) (gen ^ k :: [xm, head, qrow, nqrow]) []) :
     ∃ m, k < m ∧ xm = gen ^ m ∧ ∀ j, k ≤ j → j < m →
       GkRoundsOut 8 1 rd (head * gen ^ (3 * j)) (qrow * gen ^ (8 * j)) (nqrow * gen ^ (8 * j)) := by
   refine tb_loop_sound (B := fun x ↦ ∀ j, x = gen ^ j →

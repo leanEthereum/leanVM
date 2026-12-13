@@ -3,8 +3,8 @@
 //!
 //! Lanes of field elements, lane `i` holding element `i`:
 //! - [`F64x8`]: eight `K` elements, with `+` and `*`.
-//! - [`F128x8`]: eight `E` elements, with `+`, `*` and the mixed product by eight `K` elements ([`F128x8::mul_base`]).
-//! - [`Acc8`]: eight unreduced `E` sums. [`F128x8::mul_unreduced`] and [`F128x8::mul_base_unreduced`] land products
+//! - [`F192x8`]: eight `E` elements, with `+`, `*` and the mixed product by eight `K` elements ([`F192x8::mul_base`]).
+//! - [`Acc8`]: eight unreduced `E` sums. [`F192x8::mul_unreduced`] and [`F192x8::mul_base_unreduced`] land products
 //!   here, `+` adds them, and one reduction ends a sum of many: per lane ([`Acc8::reduce`]) or of all eight
 //!   ([`Acc8::sum`]).
 //! - [`Wide8`]: eight sums of 128-bit carry-less products of words, for polynomials no reduction may touch; and
@@ -25,7 +25,7 @@
 
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
-use super::{F64, F128};
+use super::{F64, F192};
 
 #[allow(dead_code, reason = "a vector backend uses only the bodies it has no arm for")]
 mod portable;
@@ -44,7 +44,7 @@ cfg_select! {
     }
 }
 pub use backend::{
-    Acc8, ByteMap, F64x8, F128x8, Wide8, clmul8_low, map_bytes, map_fields, transpose_bits, transpose_bytes,
+    Acc8, ByteMap, F64x8, F192x8, Wide8, clmul8_low, map_bytes, map_fields, transpose_bits, transpose_bytes,
     transpose_words,
 };
 
@@ -119,17 +119,17 @@ impl F64x8 {
     }
 }
 
-impl F128x8 {
+impl F192x8 {
     /// The eight elements of `src`, which holds exactly eight.
     #[inline(always)]
-    pub fn load(src: &[F128]) -> Self {
+    pub fn load(src: &[F192]) -> Self {
         Self::from_array(src.try_into().expect("a lane load reads eight elements"))
     }
 
     /// Write the eight elements over `dst`, which holds exactly eight.
     #[inline(always)]
-    pub fn store(self, dst: &mut [F128]) {
-        let dst: &mut [F128; 8] = dst.try_into().expect("a lane store writes eight elements");
+    pub fn store(self, dst: &mut [F192]) {
+        let dst: &mut [F192; 8] = dst.try_into().expect("a lane store writes eight elements");
         *dst = self.to_array();
     }
 
@@ -166,7 +166,7 @@ macro_rules! additive {
         }
     )*};
 }
-additive!(F64x8, F128x8, Acc8, Wide8);
+additive!(F64x8, F192x8, Acc8, Wide8);
 
 impl Mul for F64x8 {
     type Output = Self;
@@ -176,7 +176,7 @@ impl Mul for F64x8 {
     }
 }
 
-impl Mul for F128x8 {
+impl Mul for F192x8 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
@@ -184,7 +184,7 @@ impl Mul for F128x8 {
     }
 }
 
-impl MulAssign for F128x8 {
+impl MulAssign for F192x8 {
     #[inline(always)]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
@@ -197,11 +197,11 @@ mod tests {
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Random elements with the reduction's corner cases mixed in.
-    fn ext8(rng: &mut impl Rng) -> [F128; 8] {
-        let mut e: [F128; 8] = rng.random();
-        e[2] = F128::new(u64::MAX, u64::MAX);
-        e[5] = F128::ZERO;
-        e[6] = F128::new(1 << 63, 1 << 63);
+    fn ext8(rng: &mut impl Rng) -> [F192; 8] {
+        let mut e: [F192; 8] = rng.random();
+        e[2] = F192::new(u64::MAX, u64::MAX, u64::MAX);
+        e[5] = F192::ZERO;
+        e[6] = F192::new(1 << 63, 1 << 63, 1 << 63);
         e
     }
 
@@ -223,9 +223,9 @@ mod tests {
         for _ in 0..500 {
             let (a, b, c) = (ext8(&mut rng), ext8(&mut rng), ext8(&mut rng));
             let (k, l) = (base8(&mut rng), base8(&mut rng));
-            let (va, vb, vc) = (F128x8::from_array(&a), F128x8::from_array(&b), F128x8::from_array(&c));
+            let (va, vb, vc) = (F192x8::from_array(&a), F192x8::from_array(&b), F192x8::from_array(&c));
             let (vk, vl) = (F64x8::from_array(&k), F64x8::from_array(&l));
-            let (r, t): (F128, F64) = rng.random();
+            let (r, t): (F192, F64) = rng.random();
 
             // One element.
             for i in 0..8 {
@@ -235,14 +235,14 @@ mod tests {
             // Moves.
             assert_eq!(va.to_array(), a);
             assert_eq!(vk.to_array(), k);
-            assert_eq!(F128x8::splat(r).to_array(), [r; 8]);
+            assert_eq!(F192x8::splat(r).to_array(), [r; 8]);
             assert_eq!(F64x8::splat(t).to_array(), [t; 8]);
-            assert_eq!(F128x8::ZERO.to_array(), [F128::ZERO; 8]);
+            assert_eq!(F192x8::ZERO.to_array(), [F192::ZERO; 8]);
             assert_eq!(F64x8::ZERO.to_array(), [F64::ZERO; 8]);
-            assert_eq!(Acc8::ZERO.reduce().to_array(), [F128::ZERO; 8]);
+            assert_eq!(Acc8::ZERO.reduce().to_array(), [F192::ZERO; 8]);
             assert_eq!(F64x8::load(&k).to_array(), k);
-            let mut e = [F128::ZERO; 8];
-            F128x8::load(&a).store(&mut e);
+            let mut e = [F192::ZERO; 8];
+            F192x8::load(&a).store(&mut e);
             assert_eq!(e, a);
 
             // `K` lanes.

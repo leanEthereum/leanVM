@@ -14,9 +14,9 @@ public import LeanVM.Guest.CoreMode.LenFlat
 # No residual divisors, no pass
 
 `nzrOk` reads the frame walk's residual divisors (`FFun.nzr`) at every offset of the code, which the kernel goes
-through even when there are none, as for every function on the core route but a few. `nzrOk_of_or` checks their
+through even when there are none, as for every function on the core route but a few. `nzrOk_of_preK` checks their
 absence first (`trieNil`), the pass only when there are some, one walk of the code's chunks up to the last divisor
-(`nzrOk_of_preK`, `takeChunks`): the walk's state at an offset depends on the code before it alone.
+(`takeChunks`): the walk's state at an offset depends on the code before it alone.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -37,15 +37,6 @@ noncomputable def takeChunks {α : Type} (C : List (List α)) : ℕ → List (Li
 end
 
 public section
-
-/-- **`nzrOk`, its residual divisors' absence first.** -/
-theorem nzrOk_of_or {Cf : CFun} {res : Exec.Trie (List Mode.Res)} {code : List OffsetInstruction}
-    (h : (trieNil Cf.frame.nzr || nzrOk Cf res code) = true) : nzrOk Cf res code = true := by
-  rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · unfold nzrOk
-    exact List.all_eq_true.mpr fun i _ ↦ by rw [Check.getF_eq, trieNil_get h]
-  · exact h
 
 theorem takeChunks_flatten {α : Type} : ∀ (C : List (List α)) (n : ℕ), (takeChunks C n).flatten = C.flatten.take n
   | [], _ => by simp [takeChunks]

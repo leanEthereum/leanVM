@@ -1,6 +1,6 @@
 //! Helpers shared by the integration tests, reached as `crate::common::…`.
 
-use primitives::field::F128;
+use primitives::field::F192;
 use zkdsl_compiler::parse;
 
 /// `ast` compiled into the `isa::Program` the provers take.
@@ -26,7 +26,7 @@ pub fn compile_error(src: &str) -> String {
 
 /// Proves `src` on `witness` with the public input `want` and verifies the proof.
 #[track_caller]
-pub fn prove_and_verify(src: &str, witness: &[(String, Vec<Vec<F128>>)], want: [F128; 2]) {
+pub fn prove_and_verify(src: &str, witness: &[(String, Vec<Vec<F192>>)], want: [F192; 2]) {
     let program = match parse(src) {
         Ok(ast) => compile(&ast),
         Err(e) => panic!("should parse: {e}\n{src}"),
@@ -40,13 +40,13 @@ pub fn prove_and_verify(src: &str, witness: &[(String, Vec<Vec<F128>>)], want: [
     }
 }
 
-/// [`zkdsl_compiler::f128_literal`] of a prover word.
-pub fn f128_literal(x: F128) -> String {
-    zkdsl_compiler::f128_literal(lean_vm_core::cpu::to_scalar(&x))
+/// [`zkdsl_compiler::word_literal`] of a prover word.
+pub fn word_literal(x: F192) -> String {
+    zkdsl_compiler::word_literal(lean_vm_core::cpu::to_scalar(&x))
 }
 
 /// The program's own instruction mix: executed but not proven.
-pub fn mix(src: &str, pi: [F128; 2]) -> [usize; lean_vm_core::cpu::Stats::TABLES.len()] {
+pub fn mix(src: &str, pi: [F192; 2]) -> [usize; lean_vm_core::cpu::Stats::TABLES.len()] {
     lean_vm_core::cpu::execute(&compile(&parse(src).expect("parse")), &[], pi)
         .unwrap()
         .rows()

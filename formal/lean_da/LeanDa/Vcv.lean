@@ -33,7 +33,7 @@ def positionBindingGameVcv (r : ℕ) (adversary : PositionBindingAdversaryVcv r)
 abbrev MembershipAdversaryVcv (r : ℕ) :=
   OracleComp RandomPermutationOracles (LeanVM.Protocol.Digest256 × (Fin (r * cellsPerRow) → Cell))
 
-noncomputable def membershipGameVcv (r : ℕ) (adversary : MembershipAdversaryVcv r) :
+def membershipGameVcv (r : ℕ) (adversary : MembershipAdversaryVcv r) :
     OracleComp RandomPermutationOracles (Bool × (Fin (r * cellsPerRow) → Cell)) := do
   let (root, cells) ← adversary
   let accepted ← relationWith queryPermutation root cells
@@ -52,7 +52,7 @@ abbrev LeanDaMembershipSoundVcv : Prop :=
     QueryCostAtMost adversary permutationCallCost Q →
       Pr{let out ← runWithRandomPermutation (membershipGameVcv r adversary)}[
           out.1 = true ∧ ¬ IsCodewordMatrix out.2] ≤
-        ((Q : ℝ≥0∞) + 2 ^ 10) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+        ((Q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 179 +
           ((Q : ℝ≥0∞) + 2 ^ 19) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247
 
 end LeanDa

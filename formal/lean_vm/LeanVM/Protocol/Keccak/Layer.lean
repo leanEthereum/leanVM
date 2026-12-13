@@ -20,8 +20,8 @@ is *alive*:
 | after | alive | escape of the next challenge |
 | --- | --- | --- |
 | the start | the claim holds after the round (`ClaimTrue`) | |
-| `product`, check | `product` is `G`'s coefficient list | `s`: `46/|E|` (`G` has degree `46`) |
-| `s` | `product(s) = G(s)` | |
+| `product`, check | `product` is `G`'s coefficient list | `t`: `92/|E|` (`G(s(t))` has degree `92`) |
+| `t` | `product(s) = G(s)` at `s = keccakLayerPoint t` | |
 | pack rounds | `value = FP acc` | each: `3/|E|` |
 | position rounds | `value = FX acc` | each: `3/|E|` |
 | `t`, check | `t_k = T_k` | `β`: `2/|E|` |
@@ -30,7 +30,7 @@ is *alive*:
 The reads keep doom with the alive predicate unchanged; a check replaces it by one that, with the
 check, implies it (`product_check`, `final_check`). The carried predicate `R` rides along.
 
-`layerSpec`: lead `0`; the groups' leads are `L₀·46/|E|` (`s`), `L₀·3/|E|` (each round) and
+`layerSpec`: lead `0`; the groups' leads are `L₀·92/|E|` (`t`), `L₀·3/|E|` (each round) and
 `L₀·2/|E| + T` (`β`, then the follower's lead `T`).
 -/
 
@@ -64,7 +64,6 @@ def layerTail (claim : KeccakClaim) (s : E) (res : E × List E) (res2 : List E �
   VerifierProgram.require (dot ((eqKernel res2.1).take keccakBits) claim.weights *
     (sumE (keccakInstanceWeights s) * t.getD 0 0 +
       (sumE (keccakInstanceWeights s) + t.getD 1 0) * t.getD 2 0) = res2.2) >>= fun _ ↦
-  VerifierProgram.grindProofOfWork (grindingBits 2) >>= fun _ ↦
   VerifierProgram.sampleChallenge >>= fun beta ↦
   VerifierProgram.ret ⟨t.getD 0 0 + beta * (t.getD 1 0 + beta * t.getD 2 0),
       keccakInstanceWeights s,
@@ -76,11 +75,10 @@ def layerProg (P step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim
   VerifierProgram.require (projectedOf claim product + iotaOf P step claim * sumE claim.mu =
       claim.value) >>=
     fun _ ↦
-  VerifierProgram.grindProofOfWork (grindingBits (productBits - 1)) >>= fun _ ↦
-  VerifierProgram.sampleChallenge >>= fun s ↦
-  keccakPackRounds claim.point (polyEval product s) >>= fun res ↦
+  VerifierProgram.sampleChallenge >>= fun t ↦
+  keccakPackRounds claim.point (polyEval product (keccakLayerPoint t)) >>= fun res ↦
   sumcheck res.1 4 (List.replicate keccakLocalBits none) >>= fun res2 ↦
-  layerTail claim s res res2
+  layerTail claim (keccakLayerPoint t) res res2
 
 theorem verifyKeccakLayer_eq (P step : ℕ) (claim : KeccakClaim) :
     verifyKeccakLayer (P + 4) step claim = layerProg P step claim :=
@@ -107,11 +105,44 @@ theorem product_check (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
     projected_eq claim.mu product hshape.1 _ hG, iotaOf, iota_eq step P _ _ hshape.2.1,
     sumE_mu hshape.1]
 
+/-- `keccakLayerPoint` as a polynomial of degree two. -/
+noncomputable def layerPointPoly : E[X] := (X * X + X + C keccakPointOffset) * C yInv
+
+theorem eval_layerPointPoly (t : E) : layerPointPoly.eval t = keccakLayerPoint t := by
+  simp [layerPointPoly, keccakLayerPoint]
+
+/-- **Schwartz–Zippel through the layer's point**: distinct polynomials of degree `d` agree at
+`keccakLayerPoint t` for a fraction `2d/|E|` of the challenges `t` at most, as `p ∘ s` has
+degree `2d` and is nonzero when `p` is. -/
+theorem sz_escape_layerPoint {p q : E[X]} (hne : p ≠ q) {d : ℕ} (hp : p.natDegree ≤ d)
+    (hq : q.natDegree ≤ d) :
+    avgE (fun t ↦ indE (p.eval (keccakLayerPoint t) = q.eval (keccakLayerPoint t))) ≤
+      errE (d * 2) := by
+  have hφ : layerPointPoly.natDegree ≤ 2 :=
+    (natDegree_mul_le_of_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
+      (natDegree_mul_le_of_le natDegree_X_le natDegree_X_le) (natDegree_X_le.trans (by norm_num)))
+      ((natDegree_C _).trans_le (by norm_num))) (natDegree_C _).le).trans (by norm_num)
+  have hc : layerPointPoly.coeff 2 = yInv := by
+    simp [layerPointPoly, coeff_X, ← pow_two]
+  have hne' : p.comp layerPointPoly ≠ q.comp layerPointPoly := by
+    intro h
+    rcases comp_eq_zero_iff.1 (by rw [sub_comp, h, sub_self] : (p - q).comp layerPointPoly = 0)
+      with h | ⟨_, h⟩
+    · exact hne (sub_eq_zero.1 h)
+    · have := congrArg (·.coeff 2) h
+      simp only [hc, coeff_C, OfNat.ofNat_ne_zero, ite_false] at this
+      exact absurd this (by decide)
+  refine (avgE_mono fun t ↦ indE_mono fun ht ↦ ?_).trans (sz_escape hne'
+    (natDegree_comp_le.trans (Nat.mul_le_mul hp hφ))
+    (natDegree_comp_le.trans (Nat.mul_le_mul hq hφ)))
+  simpa only [eval_comp, eval_layerPointPoly] using ht
+
 /-- **The evaluation point's escape**: a product list other than `G`'s coefficients agrees with
-`G` at `46` points at most. -/
+`G` at `keccakLayerPoint t` for `92` challenges `t` at most. -/
 theorem s_escape {product : List E} (hlen : product.length = 47) {G : E[X]} (hG : G.natDegree ≤ 46)
     (h : ¬ ∀ c < 47, product.getD c 0 = G.coeff c) :
-    avgE (fun s ↦ indE (polyEval product s = G.eval s)) ≤ errE 46 := by
+    avgE (fun t ↦ indE (polyEval product (keccakLayerPoint t) = G.eval (keccakLayerPoint t))) ≤
+      errE 92 := by
   have hne : listPoly product ≠ G := by
     intro he
     refine h fun c hc ↦ ?_
@@ -119,9 +150,9 @@ theorem s_escape {product : List E} (hlen : product.length = 47) {G : E[X]} (hG 
     · simp
     · intro b _ hb; simp [coeff_C_mul, coeff_X_pow, Ne.symm hb]
     · intro hn; exact absurd (Finset.mem_range.2 (by omega)) hn
-  refine (avgE_mono fun s ↦ indE_mono fun hs ↦ ?_).trans
-    (sz_escape hne ((natDegree_listPoly product).trans (by omega)) hG)
-  rw [eval_listPoly]; exact hs
+  refine (avgE_mono fun t ↦ indE_mono fun ht ↦ ?_).trans
+    (sz_escape_layerPoint hne (d := 46) ((natDegree_listPoly product).trans (by omega)) hG)
+  rw [eval_listPoly]; exact ht
 
 /-- **β's escape**: distinct triples give distinct quadratics in `β`. -/
 theorem quad_escape {t0 t1 t2 a0 a1 a2 : E} (h : ¬ (t0 = a0 ∧ t1 = a1 ∧ t2 = a2)) :
@@ -166,8 +197,7 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
     Spec (layerTail claim s res res2)
       (Doomed C (fun q ↦ res2.2 = phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q))
       (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
-  (doomReadN (T := if grindingBits 2 = 0 then (L₀ : ℝ≥0∞) * errE 2 + T else 0) hst _
-    (grindLead_le' _ hβ) 2).bind' fun t ↦
+  (doomReadN (T := (L₀ : ℝ≥0∞) * errE 2 + T) hst _ hβ 2).bind' fun t ↦
     (Spec.require (Pre := fun h ↦ t.length = 2 + 1 ∧ Doomed C (fun q ↦ res2.2 =
         phi (Tq q) P s claim.weights res.2 res2.1 ∧ R q) h)
       (Post := fun _ h ↦ Doomed C (fun q ↦ (t.getD 0 0 = Tk (Tq q) P s res.2 0 res2.1 ∧
@@ -176,8 +206,6 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
       fun _ hpre hc ↦ Doomed.mono hpre.2 fun q ⟨ht, hR⟩ ↦
         ⟨final_check (Tq q) P s claim.weights res.2 res2.1 res2.2 t hres2
           hshape.2.2 ht hc, hR⟩).bind' fun _ ↦
-      ((doomGrind hst _ True (grindingBits 2) (discount_le _ hβ)).mono (fun _ h ↦ ⟨trivial, h⟩)
-        (fun _ _ h ↦ h.2) le_rfl le_rfl le_rfl).bind' fun _ ↦
       (doomSample (εmax := εmax) (T := T) hst hcard _
         (fun b q ↦ t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
           Tk (Tq q) P s res.2 0 res2.1 + b * (Tk (Tq q) P s res.2 1 res2.1 +
@@ -196,20 +224,21 @@ noncomputable def tailSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
 
 /-- **One layer** (`verify_layer`, `keccak.rs`): from doom of "the claim
 holds of the states after the round" to doom of "the next claim holds of the states before it",
-a claim of the same shape. Lead `0`; the evaluation point's group `L₀·46/|E|`, each sumcheck
-round's `L₀·3/|E|`, `β`'s `L₀·2/|E|` plus the follower's lead `T`. -/
+a claim of the same shape. Lead `0`; the evaluation point's group `L₀·92/|E|`, each sumcheck
+round's `L₀·3/|E|`, `β`'s `L₀·2/|E|` plus the follower's lead `T`, each carried by the read before
+it. -/
 noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (Tq : β → States) (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     Spec (verifyKeccakLayer (P + 4) step claim)
       (Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q))
       (fun c h ↦ ClaimShape P c ∧ Doomed C (fun q ↦ ClaimTrue (Tq q) P c ∧ R q) h) εmax 0 T :=
   have h3 : (L₀ : ℝ≥0∞) * errE 3 + 0 ≤ εmax := by rw [add_zero]; exact h3
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
-  have hb : grindingBits (productBits - 1) ≠ 0 := by rw [grindingBits_product]; norm_num
+  have h92 : (L₀ : ℝ≥0∞) * errE 92 + 0 ≤ εmax := by rw [add_zero]; exact h92
   Spec.congr (verifyKeccakLayer_eq P step claim).symm <|
-  (doomReadN (T := 0) hst _ h0 46).bind' fun product ↦
+  (doomReadN (T := (L₀ : ℝ≥0∞) * errE 92 + 0) hst _ h92 46).bind' fun product ↦
   (Spec.require
     (Pre := fun h ↦ product.length = 46 + 1 ∧
       Doomed C (fun q ↦ ClaimTrue (afterRound (Tq q) step) P claim ∧ R q) h)
@@ -217,19 +246,18 @@ noncomputable def layerSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
       (Gpoly (Tq q) P claim.point claim.weights).coeff c) ∧ R q) h)
     fun _ hpre hc ↦ ⟨hpre.1, Doomed.mono hpre.2 fun q ⟨hG, hR⟩ ↦
       ⟨product_check (Tq q) step P claim hshape product hG hc, hR⟩⟩).bind' fun _ ↦
-  ((doomGrind (T := (L₀ : ℝ≥0∞) * errE 46 + 0) hst _ (product.length = 47)
-    (grindingBits (productBits - 1)) (by rw [add_zero]; exact h46)).mono (fun _ h ↦ h)
-    (fun _ _ h ↦ h) le_rfl (by simp [hb]) le_rfl).bind' fun _ ↦
   if hlen : product.length = 47 then
     ((doomSample (εmax := εmax) (T := 0) hst hcard _
-      (fun s q ↦ polyEval product s = (Gpoly (Tq q) P claim.point claim.weights).eval s ∧ R q)
-      (errE 46) fun q hq ↦ by
+      (fun t q ↦ polyEval product (keccakLayerPoint t) =
+        (Gpoly (Tq q) P claim.point claim.weights).eval (keccakLayerPoint t) ∧ R q)
+      (errE 92) fun q hq ↦ by
         by_cases hR : R q
-        · exact (avgE_mono fun s ↦ indE_mono fun hs ↦ hs.1).trans
+        · exact (avgE_mono fun t ↦ indE_mono fun ht ↦ ht.1).trans
             (s_escape hlen (natDegree_Gpoly _ _ _ _) fun h ↦ hq ⟨h, hR⟩)
         · exact (avgE_mono fun s ↦ indE_mono (q := False) fun h ↦ hR h.2).trans
             ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)).mono
-      (fun _ h ↦ h.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun s ↦
+      (fun _ h ↦ h.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun t ↦
+    let s := keccakLayerPoint t
     ((packSpec (T := 0) hst hcard R (FP_eqFamily P s claim.weights Tq claim.point hshape.2.1)
       le_rfl h0 h3 claim.point [] (polyEval product s) rfl).mono
       (fun _ hd ↦ Doomed.mono hd fun q ⟨hv, hR⟩ ↦ ⟨by

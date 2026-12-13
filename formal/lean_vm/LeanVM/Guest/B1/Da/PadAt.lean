@@ -124,7 +124,7 @@ theorem dl_rel (hL : L = guest_const% DA_LOG_MAX_ROWS) (hT : ReadsAt rd (gen ^ b
     coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestCells (daTree r L syms)) := by
   rw [rootsCells, readsAt_append] at hT
   have hc := da_levels_complete L (Or.inl hL) rd (gen ^ bT) (rootLeaves r L syms) (length_rootLeaves r L syms)
-    (treeMem_of_reads (length_rootLeaves r L syms) hT.1)
+    (pairCells_digestHalves_limb2 _ _) (treeMem_of_reads (length_rootLeaves r L syms) hT.1)
   rw [rootLeaves, cellRoot_mRoot] at hc
   exact hc
 

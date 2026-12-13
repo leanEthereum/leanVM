@@ -90,7 +90,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
 and the limbs the image holds there. -/
 noncomputable def readsOf {κ : ℕ} (mem : MemoryImage κ) (fp : K) (cnt : ℕ → K) (ins :
     LeanIsaInstruction) :
-    List (K × K × Vector K 2) :=
+    List (K × K × Vector K 3) :=
   (readAddrs mem fp ins).mapIdx fun j a ↦ (a, cnt j, mem.limbsAt a)
 
 /-! ## The `KECCAK` row's counts and cancelled pairs -/
@@ -106,41 +106,41 @@ noncomputable def keccakCnt (f : KeccakFlags) (cnt : ℕ → K) : Vector K 30 :=
 
 /-- A `KECCAK` row's thirty reads in the circuit's order: whether its flags make each, the address,
 and the limbs the circuit carries (the row's own formulas, `keccak_sends_gen`). -/
-def keccakItems (r : KeccakRow K) (f : KeccakFlags) : List (Bool × K × Vector K 2) :=
-  [(true, r.fp * r.om[0], #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0]]),
-   (true, r.fp * r.om[1], #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2]]),
-   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5]]),
-   (true, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7]]),
-   (true, r.fp * ((g ^ 0) * r.otail), #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14]]),
-   (true, r.fp * ((g ^ 1) * r.otail), #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10]]),
-   (true, r.fp * ((g ^ 2) * r.otail), #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12]]),
-   (true, r.fp * ((g ^ 3) * r.otail), #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14]]),
-   (true, r.fp * r.ob8, #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15], r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16]]),
-   (true, r.fp * ((g ^ 0) * r.ocap), #v[r.lin[17], r.lin[18]]),
-   (true, r.fp * ((g ^ 1) * r.ocap), #v[r.lin[19], r.lin[20]]),
-   (true, r.fp * ((g ^ 2) * r.ocap), #v[r.lin[21], r.lin[22]]),
-   (true, r.fp * ((g ^ 3) * r.ocap), #v[r.lin[23], r.lin[24]]),
-   (true, r.fp * ((g ^ 0) * r.ox[0]), #v[r.inw[4] * r.lin[5], r.inw[4] * r.lin[6]]),
-   (true, r.fp * ((g ^ 1) * r.ox[0]), #v[r.inw[4] * r.inw[13], 0]),
-   (true, r.fp * ((g ^ 0) * r.ox[1]), #v[r.inw[4] * r.inw[15], r.inw[4] * r.inw[16]]),
-   (true, r.fp * ((g ^ 1) * r.ox[1]), #v[r.inw[4] * r.inw[17], 0]),
-   (true, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]), r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1])]),
-   (f.writes 1, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]), r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3])]),
-   (f.outAll, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3], r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4]]),
-   (f.outAll, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5], r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6]]),
-   (f.outAll, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7], r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8]]),
-   (f.outAll, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9], r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10]]),
-   (f.outAll, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11], r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12]]),
-   (f.outAll, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13], r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14]]),
-   (f.outAll, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15], r.inw[1] * r.out[16]]),
-   (f.outAll, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18]]),
-   (f.outAll, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20]]),
-   (f.outAll, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22]]),
-   (f.outAll, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24]])]
+def keccakItems (r : KeccakRow K) (f : KeccakFlags) : List (Bool × K × Vector K 3) :=
+  [(true, r.fp * r.om[0], #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0], 0]),
+   (true, r.fp * r.om[1], #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2], 0]),
+   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5], 0]),
+   (true, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7], 0]),
+   (true, r.fp * ((g ^ 0) * r.otail), #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14], 0]),
+   (true, r.fp * ((g ^ 1) * r.otail), #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10], 0]),
+   (true, r.fp * ((g ^ 2) * r.otail), #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12], 0]),
+   (true, r.fp * ((g ^ 3) * r.otail), #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14], 0]),
+   (true, r.fp * r.ob8, #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15], r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16], 0]),
+   (true, r.fp * ((g ^ 0) * r.ocap), #v[r.lin[17], r.lin[18], 0]),
+   (true, r.fp * ((g ^ 1) * r.ocap), #v[r.lin[19], r.lin[20], 0]),
+   (true, r.fp * ((g ^ 2) * r.ocap), #v[r.lin[21], r.lin[22], 0]),
+   (true, r.fp * ((g ^ 3) * r.ocap), #v[r.lin[23], r.lin[24], 0]),
+   (true, r.fp * ((g ^ 0) * r.ox[0]), #v[r.inw[4] * r.lin[5], r.inw[4] * r.lin[6], 0]),
+   (true, r.fp * ((g ^ 1) * r.ox[0]), #v[r.inw[4] * r.inw[13], 0, 0]),
+   (true, r.fp * ((g ^ 0) * r.ox[1]), #v[r.inw[4] * r.inw[15], r.inw[4] * r.inw[16], 0]),
+   (true, r.fp * ((g ^ 1) * r.ox[1]), #v[r.inw[4] * r.inw[17], 0, 0]),
+   (true, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]), r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1]), 0]),
+   (f.writes 1, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]), r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3]), 0]),
+   (f.outAll, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3], r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4], 0]),
+   (f.outAll, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5], r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6], 0]),
+   (f.outAll, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7], r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8], 0]),
+   (f.outAll, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9], r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10], 0]),
+   (f.outAll, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11], r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12], 0]),
+   (f.outAll, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13], r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14], 0]),
+   (f.outAll, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15], r.inw[1] * r.out[16], 0]),
+   (f.outAll, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18], 0]),
+   (f.outAll, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20], 0]),
+   (f.outAll, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22], 0]),
+   (f.outAll, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24], 0])]
 
 /-- Gated reads `(made, addr, v)` with their counts: a read made takes the next count, `cnt n`, one
 not made `1`. -/
-def withCnts (cnt : ℕ → K) : ℕ → List (Bool × K × Vector K 2) → List (Bool × K × K × Vector K 2)
+def withCnts (cnt : ℕ → K) : ℕ → List (Bool × K × Vector K 3) → List (Bool × K × K × Vector K 3)
   | _, [] => []
   | n, (b, a, v) :: L => (b, a, if b then cnt n else 1, v) :: withCnts cnt (if b then n + 1 else n) L
 
@@ -154,7 +154,7 @@ noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (o
 do not make, each at its address, at count `1`, with the limbs the circuit carries there; none for
 any other instruction. -/
 noncomputable def skipsOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → K) :
-    List (K × K × Vector K 2) :=
+    List (K × K × Vector K 3) :=
   match sk.ins with
   | .keccak om otail ob8 ocap oout ox f =>
       ((keccakItems (keccakRowOfSk mem sk om otail ob8 ocap oout ox f cnt 1) f).filter
@@ -230,7 +230,7 @@ theorem set_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {
   simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next]
 
 /-- The `DEREF` row of an execution sends the `DEREF` messages: the pointer cell carries
-`(p, 0)`, the target `p·o₂` the limbs of the mode's source, and the local cell its word. -/
+`(p, 0, 0)`, the target `p·o₂` the limbs of the mode's source, and the local cell its word. -/
 theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
     {next : Registers K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
     (r1 r2 r3 rbc : K) (data : ProverData K) :
@@ -245,15 +245,16 @@ theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K} 
   rw [rowSends_mk, deref_sends_gen _ _ _ _ (eval_rowVar _ data)]
   simp only [derefRowOf] at hflags h1 h3 h2 ⊢
   obtain ⟨h4, h5⟩ := Prod.ext_iff.mp hflags
-  -- the pointer cell holds `(p, 0)`
+  -- the pointer cell holds `(p, 0, 0)`
   have e1 := MemImage.limbsAt_eq_of_read h1
-  simp only [limb0_ofLimbs, limb1_ofLimbs] at e1
+  simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at e1
   have e1' : (mem.limbsAt (fp * o1))[1] = 0 := by rw [e1]; rfl
+  have e1'' : (mem.limbsAt (fp * o1))[2] = 0 := by rw [e1]; rfl
   -- the target cell holds the limbs of the mode's source
   have e2 := MemImage.limbsAt_eq_of_read h2
   rw [← storeCoords_eval, h4, h5] at e2
-  simp only [limb0_ofLimbs, limb1_ofLimbs] at e2
-  simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next, e1', e2]
+  simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at e2
+  simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next, e1', e1'', e2]
 
 /-- The indicator slot of a `JUMP` raw row is its second witness. -/
 theorem jumpRaw_get_indicator (r : JumpRow K) (w b : K) (data : ProverData K) :
@@ -271,17 +272,17 @@ theorem jumpRaw_sends (r : JumpRow K) (w b : K) (data : ProverData K) :
            0, 0, 0, 0]),
        (BytecodePush.name, #[r.pc, g * r.rbc, Opcode.jump.busCode, r.oc, r.od, r.of, 0, 0, 0, 0, 0,
            0, 0, 0, 0]),
-       (MemPull.name, #[r.fp * r.oc, r.rc, r.vcond, 0]),
-       (MemPush.name, #[r.fp * r.oc, g * r.rc, r.vcond, 0]),
-       (MemPull.name, #[r.fp * r.od, r.rd, r.vpc, 0]),
-       (MemPush.name, #[r.fp * r.od, g * r.rd, r.vpc, 0]),
-       (MemPull.name, #[r.fp * r.of, r.rf, r.vfp, 0]),
-       (MemPush.name, #[r.fp * r.of, g * r.rf, r.vfp, 0])] :=
+       (MemPull.name, #[r.fp * r.oc, r.rc, r.vcond, 0, 0]),
+       (MemPush.name, #[r.fp * r.oc, g * r.rc, r.vcond, 0, 0]),
+       (MemPull.name, #[r.fp * r.od, r.rd, r.vpc, 0, 0]),
+       (MemPush.name, #[r.fp * r.od, g * r.rd, r.vpc, 0, 0]),
+       (MemPull.name, #[r.fp * r.of, r.rf, r.vfp, 0, 0]),
+       (MemPush.name, #[r.fp * r.of, g * r.rf, r.vfp, 0, 0])] :=
   jump_sends_gen (varFromOffset JumpRow 0) (Environment.fromArray (jumpRaw r w b) data)
     (size JumpRow) r (eval_rowVar_append r #[w, b] data) b (jumpRaw_get_indicator r w b data)
 
 /-- The `JUMP` row of an execution, with its honest local witnesses, sends the `JUMP` messages:
-the condition, destination and frame cells carry `(v, 0)` for the words in `K` they hold, and
+the condition, destination and frame cells carry `(v, 0, 0)` for the words in `K` they hold, and
 the pushed successor is the destination and frame when the condition is nonzero and the
 fall-through otherwise. -/
 theorem jump_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {next : Registers K}
@@ -301,36 +302,33 @@ theorem jump_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {
   have ec := MemImage.limbsAt_eq_of_read hc
   have ed := MemImage.limbsAt_eq_of_read hd
   have ef := MemImage.limbsAt_eq_of_read hf
-  simp only [limb0_ofLimbs, limb1_ofLimbs] at ec ed ef
+  simp only [limb0_ofLimbs, limb1_ofLimbs, limb2_ofLimbs] at ec ed ef
   have ec1 : (mem.limbsAt (fp * oc))[1] = 0 := by rw [ec]; rfl
   have ed1 : (mem.limbsAt (fp * od))[1] = 0 := by rw [ed]; rfl
   have ef1 : (mem.limbsAt (fp * of))[1] = 0 := by rw [ef]; rfl
+  have ec2 : (mem.limbsAt (fp * oc))[2] = 0 := by rw [ec]; rfl
+  have ed2 : (mem.limbsAt (fp * od))[2] = 0 := by rw [ed]; rfl
+  have ef2 : (mem.limbsAt (fp * of))[2] = 0 := by rw [ef]; rfl
   subst hnext
   by_cases h0 : (mem.limbsAt (fp * oc))[0] = 0
-  · simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next, h0, ec1, ed1, ef1]
-  · simp [sendsOf, memMsgOf, bcMsgOf, busEntry, h0, ec1, ed1, ef1, add_assoc,
+  · simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next, h0, ec1, ed1, ef1, ec2, ed2, ef2]
+  · simp [sendsOf, memMsgOf, bcMsgOf, busEntry, h0, ec1, ed1, ef1, ec2, ed2, ef2, add_assoc,
       CharTwo.add_self_eq_zero]
-
-/-- A memory message is its address, its count, then its limbs. -/
-theorem memMsgOf_eq (a c : K) (v : Vector K 2) : memMsgOf a c v = #[a, c] ++ v.toArray := by
-  obtain ⟨⟨l⟩, hl⟩ := v
-  match l, hl with
-  | [_, _], _ => rfl
 
 /-! ## `KECCAK` -/
 
 /-- Gated reads send, up to order, the reads their flags name and the others as cancelled
 pairs. -/
 theorem sendsOf_gated_perm (pc fp : K) (next : Registers K) (rbc : K) (e : Vector K 13)
-    (reads : List (K × K × Vector K 2)) (G : List (Bool × K × K × Vector K 2)) :
+    (reads : List (K × K × Vector K 3)) (G : List (Bool × K × K × Vector K 3)) :
     (sendsOf pc fp next rbc e reads ++ gatedSends (G.map fun x ↦ (bitK x.1, x.2))).Perm
       (sendsOf pc fp next rbc e (reads ++ (G.filter (·.1)).map (·.2)) ++
         skipSends ((G.filter (!·.1)).map (·.2))) := by
-  let rd : K × K × Vector K 2 → List (String × Array K) := fun y ↦
+  let rd : K × K × Vector K 3 → List (String × Array K) := fun y ↦
     [(MemPull.name, memMsgOf y.1 y.2.1 y.2.2), (MemPush.name, memMsgOf y.1 (g * y.2.1) y.2.2)]
-  let sk : K × K × Vector K 2 → List (String × Array K) := fun y ↦
+  let sk : K × K × Vector K 3 → List (String × Array K) := fun y ↦
     [(MemPull.name, memMsgOf y.1 y.2.1 y.2.2), (MemPush.name, memMsgOf y.1 y.2.1 y.2.2)]
-  let F : Bool × K × K × Vector K 2 → List (String × Array K) := fun x ↦
+  let F : Bool × K × K × Vector K 3 → List (String × Array K) := fun x ↦
     if x.1 then rd x.2 else sk x.2
   have hG : gatedSends (G.map fun x ↦ (bitK x.1, x.2)) = G.flatMap F := by
     simp only [gatedSends, List.flatMap_map]
@@ -353,8 +351,8 @@ theorem sendsOf_gated_perm (pc fp : K) (next : Registers K) (rbc : K) (e : Vecto
 
 /-- The reads made among gated reads are the reads at the next counts, carrying the image's
 limbs. -/
-theorem withCnts_on (cnt : ℕ → K) (limbs : K → Vector K 2) :
-    ∀ (n : ℕ) (L : List (Bool × K × Vector K 2)), (∀ x ∈ L, x.1 = true → x.2.2 = limbs x.2.1) →
+theorem withCnts_on (cnt : ℕ → K) (limbs : K → Vector K 3) :
+    ∀ (n : ℕ) (L : List (Bool × K × Vector K 3)), (∀ x ∈ L, x.1 = true → x.2.2 = limbs x.2.1) →
       ((withCnts cnt n L).filter (·.1)).map (·.2) =
         ((L.filter (·.1)).map (·.2.1)).mapIdx fun j a ↦ (a, cnt (n + j), limbs a)
   | _, [], _ => rfl
@@ -374,7 +372,7 @@ theorem withCnts_on (cnt : ℕ → K) (limbs : K → Vector K 2) :
       rw [Nat.add_assoc, Nat.add_comm 1 j]
 
 /-- The reads not made among gated reads are cancelled pairs at count `1`. -/
-theorem withCnts_off (cnt : ℕ → K) : ∀ (n : ℕ) (L : List (Bool × K × Vector K 2)),
+theorem withCnts_off (cnt : ℕ → K) : ∀ (n : ℕ) (L : List (Bool × K × Vector K 3)),
     ((withCnts cnt n L).filter (!·.1)).map (·.2) = (L.filter (!·.1)).map fun x ↦ (x.2.1, 1, x.2.2)
   | _, [] => rfl
   | n, (b, a, v) :: L => by cases b <;> simp [withCnts, withCnts_off cnt _ L]
@@ -435,8 +433,8 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
   obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, w0, w1,
     w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
   have bit1 : ∀ {b : Bool}, b = true → bitK b = 1 := fun h ↦ by simp [h, bitK]
-  have lim : ∀ {a v0 v1 : K}, mem.read a = some ⟨v0, v1⟩ →
-      #v[v0, v1] = mem.limbsAt a ∧ ∃ w, mem.read a = some w :=
+  have lim : ∀ {a v0 v1 : K}, mem.read a = some ⟨v0, v1, 0⟩ →
+      #v[v0, v1, 0] = mem.limbsAt a ∧ ∃ w, mem.read a = some w :=
     fun h ↦ ⟨(MemImage.limbsAt_eq_of_read h).symm, _, h⟩
   intro x hx hx1
   simp only [keccakItems, List.mem_cons, List.not_mem_nil, or_false] at hx

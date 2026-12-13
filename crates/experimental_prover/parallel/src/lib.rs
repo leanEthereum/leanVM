@@ -531,19 +531,6 @@ unsafe fn task_chunks<'a, T, const N: usize>(views: &[Chunks<T>; N], i: usize) -
     })
 }
 
-/// Parallel `dst.chunks_mut(chunk).zip(src.chunks(chunk))`, for a kernel that
-/// writes one table while reading another of the same length.
-pub fn chunks_mut_zip<T: Send, S: Sync, F>(dst: &mut [T], src: &[S], chunk: usize, f: F)
-where
-    F: Fn(usize, &mut [T], &[S]) + Sync,
-{
-    assert_eq!(dst.len(), src.len(), "chunks_mut_zip: slices differ in length");
-    chunks_mut(dst, chunk, |i, sub| {
-        let start = i * chunk;
-        f(i, sub, &src[start..start + sub.len()]);
-    });
-}
-
 /// Parallel `data.iter_mut().enumerate().for_each(f)`, chunked by
 /// [`recommended_chunk_size`]. Hands the closure each element's **global** index.
 #[inline]

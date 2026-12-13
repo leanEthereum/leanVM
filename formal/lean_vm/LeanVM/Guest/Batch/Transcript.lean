@@ -15,14 +15,15 @@ public import LeanVM.Guest.Batch.Bounded
 public import Clean.Circuit.Explicit
 public import LeanVM.Guest.Batch.Vcv
 import VCVio.EvalDist.Monad.Basic
+import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 /-!
 # The batching's transcript is the verifier program
 
 `batchWith` (`Statement/LeanVmGuestBatching.lean`) makes the calls the verifier program
 `nodeBatchingProgram` makes on the batching's stream, over any permutation in any monad
-(`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the proof of
-work and the samples are the same calls, and the final value's read, after a squeeze, calls nothing.
+(`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the samples
+are the same calls, and the final value's read, after a squeeze, calls nothing.
 Where `batchWith`'s checks fail it defers nothing; so `BatchingSoundVcv` follows from
 `batch_node_sound` (`batchingSound_holds_vcv`).
 -/
@@ -82,11 +83,6 @@ theorem observe_run (x : E) (sp : Sponge) :
 omit [LawfulMonad m] in
 /-- `sample` is `squeeze`. -/
 theorem sample_run' (sp : Sponge) : (sample F).run sp = Compile.squeeze F sp := rfl
-
-omit [LawfulMonad m] in
-/-- `grind` is `absorbNonce` and the check. -/
-theorem grind_run' (bits : ℕ) (n : E) (sp : Sponge) :
-    (grind F bits n).run sp = (fun p ↦ (powOk bits p.1, p.2)) <$> Compile.absorbNonce F sp n := rfl
 
 theorem forIn_observe (xs : List E) (sp : Sponge) :
     (forIn xs PUnit.unit (fun x _ ↦ do
@@ -192,22 +188,17 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
   conv_lhs => rw [absorbAll_ground F ⟨seed, [], none⟩, bind_map_left]
   refine bind_congr fun ⟨st, pe, g⟩ ↦ ?_
   simp only [VerifierProgram.require, ↓reduceIte, VerifierProgram.ret_bind, batchingAfterChildren,
-    VerifierProgram.grindProofOfWork, show batchLambdaGrindBits ≠ 0 by decide, ↓reduceIte,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind,
     VerifierProgram.sampleChallenge, VerifierProgram.readScalar]
-  simp only [B1.streamBytes_cons, B1.streamBytes_append, Compile.run, takeScalar_toBytes_append,
-    grind_run', Compile.absorbNonce, Compile.duplex, bind_assoc, map_bind, pure_bind,
-    bind_map_left]
-  refine bind_congr fun sp ↦ bind_congr fun state ↦ ?_
-  split
-  · simp only [sample_run', Compile.squeeze, StateT.run_bind, pure_bind, map_bind]
-    rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] _, bind_assoc]
-    refine bind_congr fun p ↦ ?_
-    simp only [B1.streamBytes_nil, List.append_nil, Compile.run, B1.takeScalar_toBytes,
-      Compile.absorb, rateScalars, List.length_nil, show ¬ (0 = 4) by decide, ↓reduceIte,
-      pure_bind]
-    split_ifs with h1 h2 h2 <;> simp_all [Compile.run]
-  · simp
+  simp only [B1.streamBytes_cons, B1.streamBytes_append, Compile.run, sample_run', Compile.squeeze,
+    Compile.duplex, bind_assoc, pure_bind]
+  refine bind_congr fun state ↦ ?_
+  rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] _, bind_assoc]
+  refine bind_congr fun p ↦ ?_
+  simp only [B1.streamBytes_nil, List.append_nil, Compile.run, B1.takeScalar_toBytes,
+    Compile.absorb, rateScalars, List.length_nil, show ¬ (0 = 4) by decide, ↓reduceIte,
+    pure_bind]
+  split_ifs with h1 h2 h2 <;> simp_all [Compile.run]
 
 open Classical in
 /-- **The batching over `F` is the program run from its seeding**, where its checks pass. -/
@@ -231,14 +222,14 @@ end Generic
 
 /-- **`BatchingSoundVcv`, its event on the outcome's projections**: where its checks pass, the
 batching over `π` is the program `batch_node_sound` bounds (`batchWith_eq_runBatching`), at the
-guest's bytecode (`2^23` words) and `M = 17`, where `QV = 261` and `31 · 2^-130 ≤ 2^-125`; elsewhere
+guest's bytecode (`2^23` words) and `M = 17`, where `QV = 259` and `31 · 2^-192 ≤ 2^-187`; elsewhere
 it defers nothing. -/
 theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
       (∃ claim ∈ outcome.2, claim.Holds (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 187 + (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   unfold batchingGameVcv
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
@@ -247,7 +238,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     decide
   refine le_trans ?_ ((batch_node_sound (M := maxRecursions + 1) (by rw [hlog, hb])
     (by norm_num [maxRecursions]) A hA (hQV.trans (by norm_num))).trans ?_)
-  · rw [rpmGame_bind, rpmGame_bind]
+  · rw [runWithRandomPermutation_bind, runWithRandomPermutation_bind]
     refine prEvent_bind_le_of_pointwise _ _ _ _ _ fun ⟨⟨cs, h⟩, s⟩ ↦ ?_
     dsimp only
     classical
@@ -264,23 +255,22 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
       simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure, prEvent_pure_prop]
       simp
   · generalize batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) = QV at hQV
-    rw [show max (2 * (maxRecursions + 1) - 3) 8 = 31 by decide]
-    have h125 : (2 : ℝ≥0∞)⁻¹ ^ 125 = 32 * (2 : ℝ≥0∞)⁻¹ ^ 130 := by
+    rw [show max (2 * (maxRecursions + 1) - 3) 2 = 31 by decide]
+    have h187 : (2 : ℝ≥0∞)⁻¹ ^ 187 = 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
       have h1 : (32 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 5 = 1 := by
         rw [show (32 : ℝ≥0∞) = 2 ^ 5 by norm_num, ← mul_pow,
           ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
-      calc (2 : ℝ≥0∞)⁻¹ ^ 125 = (2 : ℝ≥0∞)⁻¹ ^ 125 * (32 * (2 : ℝ≥0∞)⁻¹ ^ 5) := by
+      calc (2 : ℝ≥0∞)⁻¹ ^ 187 = (2 : ℝ≥0∞)⁻¹ ^ 187 * (32 * (2 : ℝ≥0∞)⁻¹ ^ 5) := by
             rw [h1, mul_one]
-        _ = 32 * (2 : ℝ≥0∞)⁻¹ ^ 130 := by ring
+        _ = 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by ring
     have hn : ((Q + QV : ℕ) : ℝ≥0∞) + 1 ≤ (Q : ℝ≥0∞) + 2 ^ 9 := by
       have : Q + QV + 1 ≤ Q + 2 ^ 9 := by rw [show (2 : ℕ) ^ 9 = 512 by norm_num]; omega
       exact_mod_cast this
-    have hn' : ((Q + QV : ℕ) : ℝ≥0∞) ≤ (Q : ℝ≥0∞) + 2 ^ 9 := le_self_add.trans hn
-    calc _ ≤ ((Q : ℝ≥0∞) + 2 ^ 9) * 32 * (2 : ℝ≥0∞)⁻¹ ^ 130 +
-          5 * ((Q : ℝ≥0∞) + 2 ^ 9) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-          gcongr ?_ * ?_ * _ + 5 * ?_ ^ 2 * _
+    calc _ ≤ ((Q : ℝ≥0∞) + 2 ^ 9) * 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 +
+          ((Q : ℝ≥0∞) + 2 ^ 9) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+          gcongr ?_ * ?_ * _ + ?_ ^ 2 * _
           norm_num
-      _ = _ := by rw [h125]; ring
+      _ = _ := by rw [h187]; ring
 
 /-- **`BatchingSoundVcv`** (`batch_sound_aux`). -/
 theorem batchingSound_holds_vcv : BatchingSoundVcv := by

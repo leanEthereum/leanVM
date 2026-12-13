@@ -149,16 +149,5 @@ theorem chRef_fwd {args rets : List E} (h : chRef.Sem rd args rets) : ClaimChain
   obtain ⟨ρ, rfl, hb, rfl⟩ := h
   exact ⟨ρ .chain, ((chRef_body_iff ρ).mp hb).1⟩
 
-/-- **`ClaimChainM` gives `chRef`'s relation.** -/
-theorem chRef_bwd {args rets : List E} (h : ClaimChainM rd args rets) : chRef.Sem rd args rets := by
-  obtain ⟨chain, h⟩ := h
-  match args, rets, h with
-  | [e, ng, b, g, r], [d0, d1], h =>
-    obtain ⟨-, -, -, -, ⟨tb, htb⟩, ⟨tg, htg⟩, ⟨tr, htr⟩, -, tn, htn⟩ := id h
-    let ρ : ChName → E := fun
-      | .e => e | .ng => ng | .b => b | .g => g | .r => r | .chain => chain
-      | .tb => tb | .tg => tg | .tr => tr | .tn => tn | .d0 => d0 | .d1 => d1
-    exact ⟨ρ, rfl, (chRef_body_iff ρ).mpr ⟨h, htb, htg, htr, htn⟩, rfl⟩
-
 end
 end LeanVM.Guest.B1.Digest

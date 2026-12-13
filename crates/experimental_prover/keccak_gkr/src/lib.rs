@@ -85,8 +85,8 @@
 //! the inverse evaluation map turns into coefficients once a layer (`products_gfni`); elsewhere, the
 //! positions grouped by each byte of their weight (`prover`'s digit buckets).
 //!
-//! The four rounds' sums are binary polynomials of degree at most 173. With AVX2 and GFNI they
-//! are taken on residues modulo 24 irreducibles of degree 8, where a product is a byte product
+//! The four rounds' sums are binary polynomials of degree at most 237. With AVX2 and GFNI they
+//! are taken on residues modulo the 30 irreducibles of degree 8, where a product is a byte product
 //! (`skip_gfni`); with AVX2 and PCLMULQDQ but no GFNI, by carry-less products on a row's shared
 //! cofactors (`skip_clmul`).
 //!
@@ -97,7 +97,7 @@
 //! binds two rounds' variables: over each quad of the rows it writes it sums the next round and, as a
 //! quadratic in that round's challenge, the round after, so the table is read once per two rounds (`prover`).
 
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::{F64, F192, F192Unreduced};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
@@ -143,17 +143,17 @@ pub use witness::{Shape, Witness};
 /// are bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
-    pub instance: Vec<F128>,
-    pub weights: Vec<F128>,
-    pub value: F128,
-    pub block_weights: Vec<F128>,
+    pub instance: Vec<F192>,
+    pub weights: Vec<F192>,
+    pub value: F192,
+    pub block_weights: Vec<F192>,
 }
 
 impl OutputClaim {
     /// The true claim at `instance` on the batch of `inputs`, padded with all-zero inputs, by running the permutation,
     /// its lanes combined by the `eq` table of `lane_point`, bit `z` of a lane weighing `x^z`, and nothing claimed on
     /// the block: what a caller without a claim of its own (a test, a benchmark) binds and passes.
-    pub fn of_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], instance: Vec<F128>, lane_point: &[F128]) -> Self {
+    pub fn of_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], instance: Vec<F192>, lane_point: &[F192]) -> Self {
         let lanes = eq_table(lane_point);
         let permute = |mut state: [u64; STATE_LANES]| {
             primitives::hash::keccak_f(&mut state);
@@ -163,19 +163,21 @@ impl OutputClaim {
         let eq = eq_table(&instance);
         let value = parallel::fold_reduce(
             shape.n(),
-            || F128Unreduced::ZERO,
+            || F192Unreduced::ZERO,
             |acc, i| {
                 let output = inputs.get(i).map_or(padding, |&x| permute(x));
-                let word: F128 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
+                let word: F192 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
                 *acc ^= eq[i].mul_unreduced(word);
             },
             |a, b| a ^ b,
         );
         Self {
             instance,
-            weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+            weights: (0..BITS)
+                .map(|j| lanes[j / 64] * F192::new(1 << (j % 64), 0, 0))
+                .collect(),
             value: value.reduce(),
-            block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
+            block_weights: vec![F192::ZERO; 64 << shape.slot_log()],
         }
     }
 }
@@ -195,7 +197,6 @@ impl Witness {
         );
         let instance = &output.instance;
         // The first claim is multilinear in the segment.
-        ps.grind(fiat_shamir::grinding_bits(shape.seg_log() as u128));
         let segment = ps.sample_vec(shape.seg_log());
         let point = [&instance[4..], &segment[..]].concat();
         let mut first = first_claim(shape, &instance[..4], point, output.weights.clone());

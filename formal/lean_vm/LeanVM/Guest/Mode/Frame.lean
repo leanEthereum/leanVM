@@ -30,11 +30,6 @@ def NzAt (s : St) (o : ℕ) : Prop := ∃ u, s.mem.get (s.fp + o) = some u ∧ u
 def ZNz (s : St) (b c : ℕ) : Prop :=
   ∃ u v, s.mem.get (s.fp + b) = some u ∧ s.mem.get (s.fp + c) = some v ∧ (u = 0 → v ≠ 0)
 
-theorem ZNz.of_nzAt {s : St} {b c : ℕ} (h : NzAt s b) (hc : s.mem.written (s.fp + c) = true) : ZNz s b c := by
-  obtain ⟨u, hu, hne⟩ := h
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hc
-  exact ⟨u, v, hu, hv, fun h ↦ absurd h hne⟩
-
 /-- The cells an instruction reads, written: the `written` conjuncts of `OpModed`, a back-solved
 `MUL`'s product nonzero where its known operand is zero (on the reference, where `MUL` holds, the
 known operand is then nonzero), a `KECCAK`'s seventeen cells. -/
@@ -132,9 +127,10 @@ theorem runOp_next {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (hfp : s.fp < m
       (by simp [OpOf]) e).le
     simp only [runOp, bind_ok] at e
     obtain ⟨a1, -, p, -, e⟩ := e
-    split_ifs at e
-    · simp [bind_ok] at e
-    simp only [bind_ok] at e
+    by_cases hpK : IsInK p
+    swap
+    · simp [hpK, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at e
+    simp only [hpK, not_true_eq_false, ↓reduceIte, bind_ok] at e
     obtain ⟨⟨a2, s2⟩, hlog, a3, -, s3, hs3, e⟩ := e
     simp only [pure_ok] at e; subst e
     obtain ⟨f2, -, -⟩ := St.derefCell_ok hs hlog
@@ -182,7 +178,6 @@ theorem runOp_writes {C : Ctx} {s s' : St} {op : Op} {a b c : ℕ} {k : E} (hs :
     obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
     obtain ⟨rfl, -⟩ := cellAt_ok hcc
     exact put_written hs.wf hm
-
 
 /-- **A `KECCAK` writes its output run**, its first `written` cells (a placed write's two among
 them); it moves to the next `pc` in the same frame and extends the memory. -/

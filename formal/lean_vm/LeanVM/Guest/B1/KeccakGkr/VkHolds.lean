@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkHolds
 
-  `verify_keccak`'s core IR computes its meaning on a memory image.
+  `verify_keccak`'s core IR computes its meaning.
 -/
 
 module
@@ -16,10 +16,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 @[expose] public section
 
-/-- **`verify_keccak`**: its core IR computes its meaning on a memory image. -/
-theorem verify_keccak_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ κ) (L : MemoryImage κ)
-    {rd : Reader} (hrd : rd = L.read) : verify_keccak_Spec rd :=
-  verify_keccak_holds_of rd (keccak_layer_holds hκ hκ' L hrd)
+/-- **`verify_keccak`**: its core IR computes its meaning. -/
+theorem verify_keccak_holds (rd : Reader) : verify_keccak_Spec rd :=
+  verify_keccak_holds_of rd (keccak_layer_holds rd)
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -51,7 +51,7 @@ def many {α : Type} (item : R α) : R (List α) := do
   let n ← nat
   (List.range n).mapM fun _ => item
 
-def eR : R E := do return word (← hex) (← hex)
+def eR : R E := do return word (← hex) (← hex) (← hex)
 
 /-- The bytes of hex digits read in pairs onto `acc`, or `none` on a non-digit or an odd count. -/
 def hexBytes? (acc : Array UInt8) : List Char → Option (Array UInt8)
@@ -138,7 +138,13 @@ def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
   let some s := sphincsSignature? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
   return (claim, s)
 
-def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
+/-- A symbol, written as a word whose top limb is zero. -/
+def symR : R LeanDa.Symbol := do
+  let x ← eR
+  unless x.limb 2 = 0 do throw "a symbol's top limb is not zero"
+  return ⟨x.limb 0, x.limb 1⟩
+
+def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many symR)⟩
 
 /-- The blob matrix checked directly, with the DA claim it opens (`NodeWitness.daMatrix`): `direct`, the
 root, the membership challenge, the rows; or `none`. -/
@@ -179,13 +185,8 @@ def caseR : R Case := do
   expect "batch"
   let bc ← many eR
   let stars ← many eR
-  -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' pairs (a
-  -- round grinds no nonce, `Batch.sumcheckRoundCells`); a leaf batches nothing.
-  let hints : BatchingHints :=
-    if Batch.batchLambdaGrindBits = 0 then ⟨0, pairs bc, stars.getD 0 0⟩ else
-    match bc with
-    | nonce :: rounds => ⟨nonce, pairs rounds, stars.getD 0 0⟩
-    | [] => ⟨0, [], stars.getD 0 0⟩
+  -- `bc_sumcheck_msgs` is the rounds' pairs (`Batch.sumcheckRoundCells`); a leaf batches nothing.
+  let hints : BatchingHints := ⟨pairs bc, stars.getD 0 0⟩
   expect "streams"
   let streams ← many do
     expect "stream"

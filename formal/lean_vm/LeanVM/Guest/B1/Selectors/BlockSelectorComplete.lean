@@ -144,7 +144,7 @@ theorem block_selector_complete_holds : block_selector_complete_Spec := by
             have := hbr k (by simp; omega)
             rwa [List.getElem_map, ← List.getD_eq_getElem _ false] at this
           have lb2 : LoadHolds rd sb k (bsB bs k * bsB bs k) := by
-            rw [bsB, bitE_mul_self]; exact lb
+            rw [bsB, Value.bitE_mul_self]; exact lb
           have lz : LoadHolds rd z1 k (zs1.getD k 0) := by
             have := hzr k (by omega)
             rwa [← List.getD_eq_getElem _ 0] at this

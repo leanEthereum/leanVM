@@ -25,6 +25,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop, its callees' predicates of the memory
@@ -132,14 +133,14 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
       (args := [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)])
       (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hm => by
     obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
+    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, hk.tops, rfl⟩
   have ksdD : CompleteAtDTBR fs cert 23 fn_idx% «statement_digest» Lin
       [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)]
       (Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]) Pd (SB fn_idx% «statement_digest») :=
     ksd.toRQ fun rd rets Lout ho hm t hn hv => by
       obtain ⟨rfl, -⟩ := ho
       obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-      exact hPd rd t _ _ hn hv ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
+      exact hPd rd t _ _ hn hv ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, hk.tops, rfl⟩
   have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts4D (Px rd) (Ps rd) (Pd rd) (Pv rd))
       [Bx, Bs, SB fn_idx% «statement_digest», Bv] :=
     ⟨fun _ => hXT, fun _ => hST, fun _ => ksdD, fun _ => hVT.lowMono (by norm_num), trivial⟩
@@ -232,7 +233,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     rcases List.mem_append.mp hs with hs | hs
     · have hk' := List.all_eq_true.mp l5_kinds s hs
       match s, hk' with
-      | .atom a, _ => exact hV.atoms a (Da.mem_atomsIn hs)
+      | .atom a, _ => exact hV.atoms a (Digest.mem_atomsIn hs)
       | .call .., _ => trivial
       | .callIf .., hk' => simp [l5Kind] at hk'
       | .ite .., hk' => simp [l5Kind] at hk'
@@ -253,7 +254,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
     (Dk := fun i => (fun _ => False) i ∨ outRegion ks [o1, o2, o3, o4] i)
-    coreProgram_wf find_l5 l5_loop hparams hw' rfl hev hcalls
+    coreProgram_wf l5_idx l5_loop hparams hw' rfl hev hcalls
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
       by_cases hlast : c + 1 = nk

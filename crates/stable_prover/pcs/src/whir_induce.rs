@@ -6,7 +6,7 @@
 //! The LCH novel basis over `K` (standard basis `v_i = x^i`), and the induction of a level's query weights onto the
 //! message's coefficients.
 
-use primitives::field::{Acc8, F64, F64x8, F128, F128x8};
+use primitives::field::{Acc8, F64, F64x8, F192, F192x8};
 use verifier::Subspace;
 
 /// `basis_poly[j] = sum_i w_i X_j(q_i)` over the `2^log_msg_cols` coefficients `j`: the queries' column weights,
@@ -14,7 +14,7 @@ use verifier::Subspace;
 ///
 /// `X_j` is the product of `What_k` over the bits `k` of `j`, so it splits into a factor `L(j_lo)` on the low bits
 /// and `H(j_hi)` on the high ones, and a run of coefficients that share `j_hi` is `sum_i (w_i H_i(j_hi)) L_i(j_lo)`.
-pub(crate) fn induce_basis(log_msg_cols: usize, queries: &[usize], weights: &[F128]) -> Vec<F128> {
+pub(crate) fn induce_basis(log_msg_cols: usize, queries: &[usize], weights: &[F192]) -> Vec<F192> {
     assert_eq!(queries.len(), weights.len());
     let lo = log_msg_cols / 2;
     let subspace = Subspace::new(log_msg_cols);
@@ -25,11 +25,11 @@ pub(crate) fn induce_basis(log_msg_cols: usize, queries: &[usize], weights: &[F1
         low.resize(low.len().next_multiple_of(8), F64::ZERO);
         (low, tensor(&what[lo..log_msg_cols]))
     });
-    let mut basis = parallel::filled(1 << log_msg_cols, F128::ZERO);
+    let mut basis = parallel::filled(1 << log_msg_cols, F192::ZERO);
     parallel::chunks_mut(&mut basis, 1 << lo, |j_hi, out| {
         let mut acc = vec![Acc8::ZERO; out.len().div_ceil(8)];
         for ((low, high), &w) in tables.iter().zip(weights) {
-            let scale = F128x8::splat(w.mul_base(high[j_hi]));
+            let scale = F192x8::splat(w.mul_base(high[j_hi]));
             for (acc, low) in acc.iter_mut().zip(low.as_chunks::<8>().0) {
                 *acc += scale.mul_base_unreduced(F64x8::from_array(low));
             }
@@ -78,7 +78,7 @@ pub(crate) mod tests {
 
     /// `sum_j p[j] X_j(x)`, from `what = What_i(x)` for every bit `i` of the indices: the polynomial of novel-basis
     /// coefficients `p` at `x`.
-    pub(crate) fn novel_sum_at(p: &[F128], what: &[F64]) -> F128 {
+    pub(crate) fn novel_sum_at(p: &[F192], what: &[F64]) -> F192 {
         p.iter().enumerate().map(|(j, &v)| v.mul_base(novel_x_c(j, what))).sum()
     }
 
@@ -96,7 +96,7 @@ pub(crate) mod tests {
                 .iter()
                 .map(|&q| novel_basis_at(&Subspace::new(log_msg_cols), q))
                 .collect();
-            let want: Vec<F128> = (0..1usize << log_msg_cols)
+            let want: Vec<F192> = (0..1usize << log_msg_cols)
                 .map(|j| {
                     what.iter()
                         .zip(&weights)

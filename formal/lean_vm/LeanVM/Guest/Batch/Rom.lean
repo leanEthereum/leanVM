@@ -3,7 +3,7 @@
 
   The batching in the random-oracle model: the batching program, with Keccak-256 and
   Keccak-f[1600] independent random oracles, accepts children with a false claim with probability
-  at most the number of queries times `max(2M - 3, 8) · 2^-130` plus the oracles' collision terms.
+  at most the number of queries times `max(2M - 3, 2) · 2^-192` plus the oracles' collision terms.
 -/
 
 module
@@ -35,9 +35,8 @@ history; nothing is doomed before. `batch_rom`: an adversary of `QA` queries to 
 together outputs a proof; the probability that the batching program, Keccak-256 and
 Keccak-f[1600] random oracles, accepts while the proof's stream begins with the count and the
 cells of fewer than `M` children of the bytecode's shapes one of whose claims is false
-(`StreamChildClaimFalse`) is at most `(QA + QV) · (batchε M + 5 (QA + QV) / 2^256)`, `QV` the
-program's query bound (`batchingQueryBound`), `batchε M = max(2M - 3, 8) · 2^-130`.
-`batch_rom_bits`: for `QA + QV ≤ 2^64` that is at most `(QA + QV) · max(2M - 3, 8) · 2^-129`.
+(`StreamChildClaimFalse`) is at most `(QA + QV) · batchε M + (QA + QV)(QA + QV + 1) / 2^255`,
+`QV` the program's query bound (`batchingQueryBound`), `batchε M = max(2M - 3, 2) · 2^-192`.
 
 With `runProof_batchAny`, the program is `batch` with its final check that the deferred
 claim holds; so the bound is that of the batching itself, Keccak-256 and Keccak-f[1600] modelled
@@ -184,10 +183,10 @@ theorem eq_of_flatMap_childCells {bytecode : List K} :
     rw [hc, eq_of_flatMap_childCells (fun x hx ↦ hs x (List.mem_cons_of_mem _ hx))
       (fun x hx ↦ hs' x (List.mem_cons_of_mem _ hx)) h2]
 
-/-! ## The batching after its children: one proof of work, before `λ` -/
+/-! ## The batching after its children -/
 
 /-- The moves a batching's part allows: no commitment, every proof of work of at most `64` bits
-and followed by a challenge, no return right after one. -/
+and followed by a challenge, no return right after one (the batching has none). -/
 abbrev BMoves {α : Type} (p : VerifierProgram α) : Prop :=
   Moves (· ≤ 64) False (fun _ ↦ True) (fun _ ↦ False) p
 
@@ -204,8 +203,6 @@ theorem movesOK_require (q : Prop) (inst : Decidable q) : BMoves (@VerifierProgr
 theorem movesOK_batchRest (bytecode : List K) (cs : List ChildClaims) :
     BMoves (batchingAfterChildren (BytecodeClaim.Holds bytecode) bytecode cs) := by
   unfold batchingAfterChildren
-  refine Moves.seq (Moves.grindP fun _ ↦ by decide) (fun _ _ ↦ ?_)
-    (fun _ _ _ ↦ Moves.startsSample_sampleChallenge _)
   refine Moves.seq' Moves.sampleE fun _ _ ↦ ?_
   refine Moves.seq' (movesOK_roundsProg _ _) fun _ _ ↦ ?_
   refine Moves.seq' Moves.readE fun _ _ ↦ ?_
@@ -354,7 +351,7 @@ noncomputable def batchCert (hM : M ≤ 2 ^ 64 - 1) : Cert (boundedBatchingProgr
       (by rwa [after_drop hap] at ha) hDp
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
-challenge, is at most `batchε M`. -/
+challenge (none), is at most `batchε M`. -/
 theorem batchCert_bound (hM : M ≤ 2 ^ 64 - 1) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (batchCert hb hM).ε h ≤ batchε M := by
   by_cases hx : ∃ (p : BatchPre M bytecode) (h' : List Ev), h = p.hist ++ h'
@@ -422,13 +419,12 @@ theorem costs_roundsProg : ∀ (k : ℕ) (claim : E), Costs 0 (sumcheckRoundsPro
     refine Costs.seq Costs.sampleE (fun _ _ ↦ ?_) (by omega)
     exact Costs.seq (costs_roundsProg k _) (fun _ _ ↦ trivial) (by omega)
 
-/-- The batching after its children costs `5` for the proof of work, `4` for the challenge, `6`
-per round, and the final read. -/
+/-- The batching after its children costs `4` for the challenge, `6` per round, and the final
+read. -/
 theorem costs_batchRest (bytecode : List K) (cs : List ChildClaims) :
     CostLE 0 (batchingAfterChildren (BytecodeClaim.Holds bytecode) bytecode cs)
-      (5 + 4 + 6 * Nat.log2 bytecode.length + 1) := by
+      (4 + 6 * Nat.log2 bytecode.length + 1) := by
   unfold batchingAfterChildren
-  refine Costs.seq (Costs.grindP _) (fun _ _ ↦ ?_) (by omega)
   refine Costs.seq Costs.sampleE (fun _ _ ↦ ?_) (by omega)
   refine Costs.seq (costs_roundsProg _ _) (fun _ _ ↦ ?_) (by omega)
   refine Costs.seq Costs.readE (fun _ _ ↦ ?_) (by omega)
@@ -439,7 +435,7 @@ and the rest. -/
 theorem costs_batchAny (M : ℕ) (bytecode : List K) :
     CostLE 0 (boundedBatchingProgram M bytecode)
       (rateScalars + (M * (childWordCount (Nat.log2 bytecode.length) +
-        ratePadding (childWordCount (Nat.log2 bytecode.length))) + 5 + 4 + 6 * Nat.log2 bytecode.length +
+        ratePadding (childWordCount (Nat.log2 bytecode.length))) + 4 + 6 * Nat.log2 bytecode.length +
           1)) :=
   Costs.bind (costs_readCount M) fun n hn ↦
     (Costs.bind (costs_readChildren _ n) fun cs _ ↦ costs_batchRest bytecode cs).mono
@@ -513,14 +509,14 @@ theorem doomed_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.le
 /-- **The batching in the random-oracle model.** An adversary of `QA` queries to Keccak-256 and
 Keccak-f[1600], independent random oracles, outputs a proof; the probability that the batching
 program accepts it while it begins with fewer than `M` children of the bytecode's shapes one of
-whose claims is false is at most `(QA + QV) · (batchε M + failBound (QA + QV))`, `QV` the
+whose claims is false is at most `(QA + QV) · batchε M + failBound (QA + QV)`, `QV` the
 program's query bound. -/
 theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
     (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
-      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
-        (batchε M + failBound batchSeeds (QA + batchingQueryBound bytecode M)) :=
+      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
+        failBound batchSeeds (QA + batchingQueryBound bytecode M) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
     (fun _ ↦ rootOk_batch M bytecode) (noCommitA_boundedBatching M bytecode).rowsFit (batchε M)
     (batchCert_bound hb hM) A QA hA
@@ -528,57 +524,12 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
     (fun z _ ↦ StreamChildClaimFalse bytecode M z.2)
     fun _ _ hv hf ↦ doomed_of_falseChildren hb hM hv hf
 
-/-! ## The bound in bits -/
+/-! ## The failure term -/
 
-/-- The failure term of the batching's one seeding: `5N/2^256`. -/
+/-- The failure term of the batching's one seeding: `N(N + 1)/2^255`. -/
 theorem failBound_batchSeeds (N : ℕ) :
-    failBound batchSeeds N = ((5 * N : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
-  simp [failBound, batchSeeds]
-
-/-- **The batching's error**, explicit: `Q · (max(2M - 3, 8) · 2^-130 + 5Q/2^256)` for
-`Q = QA + QV` queries. -/
-theorem batch_rom_explicit (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
-    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
-    (hA : IsTotalQueryBound A QA) :
-    Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
-      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
-        ((max (2 * M - 3) 8 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 130 +
-          ((5 * (QA + batchingQueryBound bytecode M) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  rw [← failBound_batchSeeds]
-  exact batch_rom hb hM A QA hA
-
-/-- `m · 2^-130 + 5N/2^256 ≤ m · 2^-129` for `m ≥ 1` and `N ≤ 2^64`. -/
-theorem bits_129 {m N : ℕ} (hm : 1 ≤ m) (hN : N ≤ 2 ^ 64) :
-    (m : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 130 + ((5 * N : ℕ) : ℝ≥0∞) / 2 ^ 256 ≤
-      (m : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 129 := by
-  have h2 : (2 : ℝ≥0∞) ^ 256 = ((2 ^ 256 : ℕ) : ℝ≥0∞) := by rw [Nat.cast_pow, Nat.cast_ofNat]
-  rw [h2, inv_pow_eq_div 130 256 (by norm_num), inv_pow_eq_div 129 256 (by norm_num),
-    ← mul_div_assoc, ← mul_div_assoc, ← Nat.cast_mul, ← Nat.cast_mul,
-    ENNReal.div_add_div_same, ← Nat.cast_add]
-  refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
-  rw [show 256 - 130 = 126 from rfl, show 256 - 129 = 127 from rfl]
-  have : 5 * N ≤ m * 2 ^ 126 := by
-    calc 5 * N ≤ 5 * 2 ^ 64 := by omega
-      _ ≤ 1 * 2 ^ 126 := by norm_num
-      _ ≤ m * 2 ^ 126 := by gcongr
-  calc m * 2 ^ 126 + 5 * N ≤ m * 2 ^ 126 + m * 2 ^ 126 := by omega
-    _ = m * 2 ^ 127 := by ring
-
-/-- **The batching in the random-oracle model, in bits**: for `Q = QA + QV ≤ 2^64` queries to
-Keccak-256 and Keccak-f[1600] together, the adversary and the batching program's, the program
-accepts fewer than `M` children with a false claim with probability at most
-`Q · max(2M - 3, 8) · 2^-129`. -/
-theorem batch_rom_bits (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
-    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
-    (hA : IsTotalQueryBound A QA) (hQ : QA + batchingQueryBound bytecode M ≤ 2 ^ 64) :
-    Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
-      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
-        ((max (2 * M - 3) 8 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 129) := by
-  refine (batch_rom_explicit hb hM A QA hA).trans ?_
-  gcongr
-  exact bits_129 (by omega) hQ
+    failBound batchSeeds N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 :=
+  failBound_of_offs_nil rfl N
 
 end
 end LeanVM.Guest.Batch

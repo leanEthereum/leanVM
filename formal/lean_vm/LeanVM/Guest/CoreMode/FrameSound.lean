@@ -77,7 +77,7 @@ theorem envOk_mem {Fn : FFun} (h : envOk Fn = true) {n : ℕ} {v : Exec.Sym} (hm
 /-- **The entry state holds** where the entry facts do. -/
 theorem entryF_holds {Fn : FFun} (henv : envOk Fn = true) {s : St} (h : EntryFr img Fn.sig s) :
     FHolds img s (entryF Fn) := by
-  refine ⟨⟨stHolds_init fun n v hv ↦ ?_, fun _ h ↦ by simp [entryF, Bits.has] at h, fun _ _ _ h ↦ by simp [entryF] at h,
+  refine ⟨⟨Exec.stHolds_init fun n v hv ↦ ?_, fun _ h ↦ by simp [entryF, Bits.has] at h, fun _ _ _ h ↦ by simp [entryF] at h,
     fun _ _ h ↦ by simp [entryF] at h, fun _ _ h ↦ by simp [entryF] at h⟩,
     ⟨fun o ho ↦ ?_, fun _ _ _ h ↦ by simp [entryF] at h⟩⟩
   · rcases get_envOf Fn.F.env .nil hv with hm | hm

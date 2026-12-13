@@ -2,7 +2,7 @@
 //! witness generation, and leave proving/verification untouched.
 
 use crate::common::prove_and_verify;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 
 #[test]
 fn print_is_constraint_free() {
@@ -20,6 +20,6 @@ def main():
     p[GEN] = b[1]
     return
 ";
-    let want = [F128::from(F64(5) * primitives::field::g_pow(1)), F128::from(F64(3))];
+    let want = [F192::from(F64(5) * primitives::field::g_pow(1)), F192::from(F64(3))];
     prove_and_verify(src, &[], want);
 }

@@ -83,20 +83,6 @@ def loadsOk (atoms : List Atom) (p : V) (msg : List (Option V)) : Bool :=
     | some v => atoms.any (isLoadAt v p i)
     | none => false
 
-theorem loads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {msg : List (Option V)}
-    (h : loadsOk atoms p msg = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    ReadsAt rd (σ p) (msg.map (srcVal σ)) := by
-  intro i hi
-  rw [List.length_map] at hi
-  simp only [loadsOk, List.all_eq_true, List.mem_range] at h
-  have hi' := h i hi
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some] at hi'
-  rw [List.getElem_map]
-  revert hi'
-  cases msg[i] with
-  | none => simp
-  | some v => intro hv; exact load_sound hv hat
-
 /-! ## Straight-line digests -/
 
 /-- The returned values are copies of the chain's digest cells. -/

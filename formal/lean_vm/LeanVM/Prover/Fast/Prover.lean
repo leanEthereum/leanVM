@@ -46,24 +46,11 @@ def treeLayers.fast : ℕ → Array E → List (Array E)
   | zero => rfl
   | succ n ih => simp only [treeLayers, treeLayers.fast, ih]
 
-/-- `foldRoundsA`, copied. -/
-def foldRoundsA.fast : ℕ → ℕ → Array E → Array E → Script (Array E × Array E)
-  | 0, _, f, w => return (f, w)
-  | n + 1, s, f, w => do
-    let (f, w) ← foldRoundA f w s
-    foldRoundsA.fast n (s / 2) f w
-
-@[csimp] theorem foldRoundsA.fast_eq : @foldRoundsA = @foldRoundsA.fast := by
-  funext n s f w
-  induction n generalizing s f w with
-  | zero => rfl
-  | succ n ih => simp only [foldRoundsA, foldRoundsA.fast, ih]
-
 /-- `levelsA`, copied. -/
 def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
-  | mu, level :: rest, f, w => do
-    let (p, w) ← foldRoundsA level.fold (2 ^ level.fold) f w
+  | mu, level :: rest, w, p => do
+    let (w, p) ← foldRoundsA level.fold w p
     let mu := mu - level.fold
     let depth := mu + level.logInvRate
     match rest with
@@ -72,25 +59,22 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
       Script.grindBits Whir.queryGrindingBits
       let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
-      tailA mu w (p.extract 0 (2 ^ mu))
+      (foldRoundsA mu w p).bind fun _ ↦ .ret ()
     | next :: _ => do
-      let low := p.extract 0 (2 ^ mu)
-      Script.commitS (levelWordFast (mu - next.fold) next.fold next.logInvRate low)
-      Script.sendList (p.extract (2 ^ mu) p.size).toList
-      Script.grindBits Whir.oodGrindingBits
+      Script.commitS (levelWordFast (mu - next.fold) next.fold next.logInvRate p)
       let z ← Script.sampleN mu
       let e := eqTable z
-      Script.sendE (dotA low e)
+      Script.sendE (dotA p e)
       Script.grindBits Whir.queryGrindingBits
       let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
-      levelsA.fast mu rest low
-        (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
+      levelsA.fast mu rest (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
+        p
 
 @[csimp] theorem levelsA.fast_eq : @levelsA = @levelsA.fast := by
-  funext mu levels f w
-  induction levels generalizing mu f w with
+  funext mu levels w p
+  induction levels generalizing mu w p with
   | nil => rfl
   | cons level rest ih =>
     cases rest with
@@ -126,15 +110,14 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Script GkrState
   | 0, s => .ret s
   | 1, s =>
-    (gkrStepA (A₀.getD 0 #[]) (A₁.getD 0 #[]) (A₂.getD 0 #[]) 1 true s).bind
+    (gkrStepA (A₀.getD 0 #[]) (A₁.getD 0 #[]) (A₂.getD 0 #[]) 1 s).bind
       (gkrLayersA.fast A₀ A₁ A₂ 0)
   | n + 2, s =>
     if n % 2 = 1 then
-      (gkrStepA (A₀.getD (n + 1) #[]) (A₁.getD (n + 1) #[]) (A₂.getD (n + 1) #[]) 1 false
-        s).bind
+      (gkrStepA (A₀.getD (n + 1) #[]) (A₁.getD (n + 1) #[]) (A₂.getD (n + 1) #[]) 1 s).bind
         (gkrLayersA.fast A₀ A₁ A₂ (n + 1))
     else
-      (gkrStepA (A₀.getD n #[]) (A₁.getD n #[]) (A₂.getD n #[]) 2 (n = 0) s).bind
+      (gkrStepA (A₀.getD n #[]) (A₁.getD n #[]) (A₂.getD n #[]) 2 s).bind
         (gkrLayersA.fast A₀ A₁ A₂ n)
 
 @[csimp] theorem gkrLayersA.fast_eq : @gkrLayersA = @gkrLayersA.fast := by
@@ -164,15 +147,15 @@ section Run
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- `searchM`, copied. -/
-def searchM.fast (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
+def searchM.fast (bits : ℕ) (sp : Sponge) : ℕ → ℕ → m (Option E)
   | _, 0 => pure none
   | n, count + 1 => do
     let r ← absorbNonce F sp (nonceOf n)
-    if powOk bits r.1 && nonceUsable outsideK (challengeOf r.2.state) then pure (some (nonceOf n))
-    else searchM.fast bits outsideK sp (n + 1) count
+    if powOk bits r.1 then pure (some (nonceOf n))
+    else searchM.fast bits sp (n + 1) count
 
 @[csimp] theorem searchM.fast_eq : @searchM = @searchM.fast := by
-  funext m _ F bits outsideK sp n count
+  funext m _ F bits sp n count
   induction count generalizing n with
   | zero => rfl
   | succ count ih => simp only [searchM, searchM.fast, ih]
@@ -204,7 +187,7 @@ def runFrom.fast (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFrom.fast fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
+    match ← findNonceM F bits sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n

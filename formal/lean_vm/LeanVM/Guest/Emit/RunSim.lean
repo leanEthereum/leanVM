@@ -96,7 +96,7 @@ structure EnvOk (E : Env) : Prop where
 
 /-- The word a symbolic immediate denotes, in context `X`. -/
 def ImmIs (X : Emit.Ctx) (w : E) : Imm → Prop
-  | .lit k0 k1 => w = OffsetInstruction.immediateWord k0 k1
+  | .lit k0 k1 k2 => w = OffsetInstruction.immediateWord k0 k1 k2
   | .gp e => w = ofK (addressOfIndex e)
   | .pc t => w = ofK (addressOfIndex (X.entry + t))
   | .entry f => ∃ e, entryOf X f = some e ∧ w = ofK (addressOfIndex e)
@@ -450,8 +450,8 @@ theorem grows_need (b : Bool) (w : ℕ) (st : Emit.St) : Grows st (need b w st) 
   · exact grows_push _ _
   · exact Grows.refl _
 
-theorem grows_setConst (u : Bool) (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst u c k0 k1 st) :=
-  (grows_put (.set c (.lit k0 k1)) st).trans (keeps_fileUnless u c (.set c (.lit k0 k1)) _).grows
+theorem grows_setConst (u : Bool) (c k0 k1 k2 : ℕ) (st : Emit.St) : Grows st (setConst u c k0 k1 k2 st) :=
+  (grows_put (.set c (.lit k0 k1 k2)) st).trans (keeps_fileUnless u c (.set c (.lit k0 k1 k2)) _).grows
 
 /-- A state with the output, offset and obligations of one `st` grows to grows to it. -/
 theorem Grows.congr {st a b : Emit.St} (h : Grows st a) (h1 : b.out = a.out) (h2 : b.pc = a.pc)
@@ -474,7 +474,7 @@ theorem grows_emitFa (X : Emit.Ctx) (src k p : ℕ) (st : Emit.St) : Grows st (e
 
 theorem grows_plumb1 (X : Emit.Ctx) (p : Plumb) (st : Emit.St) : Grows st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact grows_setConst false c k0 k1 st
+  | const c k0 k1 k2 => exact grows_setConst false c k0 k1 k2 st
   | gp c e => exact (grows_put _ _).trans (keeps_setAvail _ _ _).grows
   | selfFp q o =>
     have h := ((keeps_freshW q st).grows.trans (grows_put (.deref q 0 0 .fp) _)).trans
@@ -549,7 +549,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | const d x =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_setConst _ _ _ _ _
+    · exact grows_setConst _ _ _ _ _ _
     · exact grows_need _ _ _
   | add d a b =>
     simp only [emitAtom]
@@ -911,12 +911,6 @@ theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt
   have hagS : Agrees E (E.S s st) := hag'.of_grows (grows_emitL _ _ _ _ ss _)
   show HoldsQ E.Q E.CR E.L.read E.σ s (HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret) E.kret
   exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
-
-/-- **A block's claim from each statement's.** -/
-theorem blockSim_of {E : Env} {Kn : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn s) →
-    BlockSim E Kn ss
-  | [], _ => blockSim_nil E Kn
-  | _ :: _, h => blockSim_cons (h _ List.mem_cons_self) (blockSim_of fun s hs ↦ h s (List.mem_cons_of_mem _ hs))
 
 end
 

@@ -103,7 +103,7 @@ theorem fin : (S.w.inner + stackWeight S.layout (openedClaims S.claims) S.kc.2.1
     S.ctab S.oodZ S.lam S.w.point) * S.w.residual = S.w.target := by
   have h := S.acc
   unfold Whir.WhirEnd.Accepts at h
-  rw [S.ood_inv.2.2.1, S.ring_inv.2.2.2.2, S.hkc1, batchBasis_eq] at h
+  rw [S.ood_inv.2.1, S.ring_inv.2.2.2, S.hkc1, batchBasis_eq] at h
   exact h
 
 theorem layout_logMemory : S.layout.logMemory = S.logMem := by rw [S.hlayout]; rfl
@@ -116,7 +116,7 @@ theorem stackLog_eq' (hbl : bytecode.length = 2 ^ 23) :
 
 /-- The terminal's bases at `certify_placement`'s offsets `e` and `open_stacked`'s points. -/
 def termBases (bs : List ℕ) (sqE e pb pb1 : ℕ) : TermBases :=
-  ⟨sqE, vb bs 5, vb bs 9, vb bs 4, e, vb bs 12, vb bs 17, pb, pb1, vb bs 6⟩
+  ⟨sqE, vb bs 5, vb bs 8, vb bs 4, e, vb bs 11, vb bs 16, pb, pb1, vb bs 6⟩
 
 /-- The terminal's arguments at its bases. -/
 noncomputable def termArgsH (B : TermBases) : List E :=
@@ -138,11 +138,11 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
       (S.termArgsH (termBases bs sqE e291 pb pb1)) := by
   have hm : ∀ q ∈ S.termLin bs sqE, ReadsAt rd (ptr q.1) q.2 := ht
   have mZ := hm (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])
-  have mC := hm (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])
+  have mC := hm (vb bs 8, S.H.chiW) (by simp [ChildSegs.termLin])
   have mK := hm (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)) (by simp [ChildSegs.termLin])
   have mE := hm (sqE, expTabAllWords) (by simp [ChildSegs.termLin])
-  have mV := hm (vb bs 12, S.kc.2.1) (by simp [ChildSegs.termLin])
-  have mT := hm (vb bs 17, S.ctab) (by simp [ChildSegs.termLin])
+  have mV := hm (vb bs 11, S.kc.2.1) (by simp [ChildSegs.termLin])
+  have mT := hm (vb bs 16, S.ctab) (by simp [ChildSegs.termLin])
   have mO := hm (vb bs 6, S.oodZ) (by simp [ChildSegs.termLin])
   have hd := S.d_bounds hbl
   obtain ⟨-, -, hpl, -⟩ := S.gkr_inv hbl
@@ -235,7 +235,7 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a
     rcases hi with h | h | h | h | h | h | h | h | h | h
     · exact regionL_of (hT (vb bs 5, S.rG.2.1) (by simp [ChildSegs.termLin])) h.1
         (by simp only [hpl]; omega)
-    · exact regionL_of (hT (vb bs 9, S.H.chiW) (by simp [ChildSegs.termLin])) h.1
+    · exact regionL_of (hT (vb bs 8, S.H.chiW) (by simp [ChildSegs.termLin])) h.1
         (by simp [hcl]; omega)
     · exact regionL_of (hT (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·))
         (by simp [ChildSegs.termLin])) h.1
@@ -246,9 +246,9 @@ theorem term_via (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ) (sqE : ℕ) (a
         (by simp [Tables.tb_stackOffsets_length, Tables.cpKs_length]; omega)
     · exact regionL_of (hT (sqE, expTabAllWords) (by simp [ChildSegs.termLin])) (by omega)
         (by simp [length_expTabAllWords]; omega)
-    · exact regionL_of (hT (vb bs 12, S.kc.2.1) (by simp [ChildSegs.termLin])) h.1
+    · exact regionL_of (hT (vb bs 11, S.kc.2.1) (by simp [ChildSegs.termLin])) h.1
         (by rw [hzl]; omega)
-    · exact regionL_of (hT (vb bs 17, S.ctab) (by simp [ChildSegs.termLin])) h.1
+    · exact regionL_of (hT (vb bs 16, S.ctab) (by simp [ChildSegs.termLin])) h.1
         (by rw [S.ctab_len]; omega)
     · exact regionL_of (q := (pb, S.w.point ++ List.replicate (Whir.pointCap - S.μs) 0))
         (by simp) h.1 (by simp [hwl, Whir.pointCap]; omega)

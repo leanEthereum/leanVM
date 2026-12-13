@@ -87,6 +87,13 @@ theorem l0RowR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fr : Option K) {z : ℕ} 
 
 /-! ## A query -/
 
+/-- A digest of its two halves (`digestFromHalves`). -/
+theorem digestFromHalves_le (p : E × E) :
+    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
+  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
+  link_norm
+  omega
+
 /-- **An opened position's bound**: `ns` path cells read, its record's word, the path's `P`
 digests. -/
 def queryM (cW ns P : ℕ) : ℕ := ns * (cW + 1500) + cW + 1900 * P + 21000

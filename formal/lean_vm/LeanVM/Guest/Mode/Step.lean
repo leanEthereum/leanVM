@@ -7,6 +7,7 @@ public import LeanVM.Prover.ExecuteHint
 import LeanVM.Prover.ExecuteOp
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # A function's certificate, and a `JUMP`'s values
@@ -64,8 +65,8 @@ open LeanVM.Prover.Exec
 
 /-! ## What a `JUMP` does -/
 
-theorem ofK_limbs {x : E} (h1 : x.limb 1 = 0) : x = ofK (x.limb 0) :=
-  E.ext fun l ↦ by fin_cases l <;> simp [h1]
+theorem ofK_limbs {x : E} (h : IsInK x) : x = ofK (x.limb 0) :=
+  E.ext fun l ↦ by fin_cases l <;> simp [h.1, h.2]
 
 /-- A `JUMP` reads three written cells, and falls through on `0` or goes where its target and frame
 cells name. -/
@@ -105,17 +106,14 @@ theorem jump_vals {C : Ctx} {s s' : St} {c d f : ℕ} (hs : s.Good)
 
 /-! ## Conditions -/
 
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 = 0 :=
-  eq_zero_of_limbs (by simp [OffsetInstruction.immediateWord, K.ofBits_zero])
-    (by simp [OffsetInstruction.immediateWord, K.ofBits_zero])
-
-theorem imm_ne_zero {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : ¬(a = 0 ∧ b = 0)) :
-    OffsetInstruction.immediateWord a b ≠ 0 := by
+theorem imm_ne_zero {a b c : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hc : c < 2 ^ 64)
+    (h : ¬(a = 0 ∧ b = 0 ∧ c = 0)) : OffsetInstruction.immediateWord a b c ≠ 0 := by
   intro h0
   have h1 := congrArg (·.limb 0) h0
   have h2 := congrArg (·.limb 1) h0
-  simp only [OffsetInstruction.immediateWord, limb_ofLimbs, limb_zero] at h1 h2
-  exact h ⟨(K.ofBits_eq_zero_iff ha).mp h1, (K.ofBits_eq_zero_iff hb).mp h2⟩
+  have h3 := congrArg (·.limb 2) h0
+  simp only [OffsetInstruction.immediateWord, limb_ofLimbs, limb_zero] at h1 h2 h3
+  exact h ⟨(K.ofBits_eq_zero_iff ha).mp h1, (K.ofBits_eq_zero_iff hb).mp h2, (K.ofBits_eq_zero_iff hc).mp h3⟩
 
 /-! ## Residuals -/
 

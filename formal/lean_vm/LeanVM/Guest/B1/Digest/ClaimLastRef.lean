@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.RecRef
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Digest.ChildLastRef
 
 /-!
 # `claim_list_last(state, blk, k)`, from its source
@@ -86,15 +87,6 @@ private theorem clPad_eval (ρ : ClName → E) (n : ℕ) :
 
 private theorem const_eval (ρ : ClName → E) (l : List E) : (l.map Tm.const).map (Tm.eval ρ) = l := by
   simp [Function.comp_def, Tm.eval]
-
-private theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
-    ((List.range n).map fun i => cells.getD i 0) = cells :=
-  List.ext_getElem (by simp [hl]) fun i _ h => by simp [List.getElem?_eq_getElem h]
-
-private theorem chain_zero {init : List E} {out : List E} :
-    ChainR init (padCells [0] 0) 1 true out ↔
-      ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) true out :=
-  Iff.rfl
 
 private theorem reads_iff (ρ : ClName → E) (n : ℕ) :
     Cmd.SatList rd ρ (unroll 0 n (fun i => [.load (.v (.cell i)) (.v .blk) i])) ↔

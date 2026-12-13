@@ -111,6 +111,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
                 Some(OP_KECCAK) => {
                     keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
                 }
+                Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -140,6 +141,7 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::xorshift;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
 
@@ -147,19 +149,13 @@ mod tests {
     fn evaluate_matches_the_fold() {
         // Programs of XORs with random operands: distinct words, a repeated one (the opcode), zero slots, at the
         // largest size zero blocks (slots 7 to 15), and points on both sides of the block split.
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        };
+        let mut next = xorshift(0x9E37_79B9_7F4A_7C15);
         for variables in [BUS_BITS, BUS_BITS + 3, BLOCK_LOG, BLOCK_LOG + 2] {
             let n = 1 << (variables - BUS_BITS);
             let mut stacked_bytecode = vec![0u64; 1 << variables];
             stacked_bytecode[3 * n..4 * n].fill(1 << OP_XOR);
             stacked_bytecode[4 * n..7 * n].fill_with(&mut next);
-            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next())).collect();
+            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next(), next())).collect();
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));

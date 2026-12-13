@@ -130,7 +130,7 @@ noncomputable def vbgC : List Stmt := (vbgBody.drop (pos% «verify_bus_gkr» "do
 
 /-- The dispatch's arguments. -/
 noncomputable def vbgDArgs : List V :=
-  [vpv 1, vpv 5, vpv 8, vpv 18, vpv 20, vpv 14, vprm 2, vprm 4, vprm 5]
+  [vpv 1, vpv 5, vpv 8, vpv 18, vpv 20, vpv 14, vprm 4]
 
 /-- The returned values. -/
 def vbgRets : List V :=
@@ -161,7 +161,7 @@ def vbgAddrZ : V × V :=
 /-- The binary root layer's state run, its pointer and first cell. -/
 def vbgAddrN : V × V :=
   (.n (val% «verify_bus_gkr» "s27.t.s6.i0:fs_store.s1#0"),
-    .n (val% «verify_bus_gkr» "s27.t.s3.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s0#0"))
+    .n (val% «verify_bus_gkr» "s27.t.s3.i0:squeeze.s0.i0:fs_perm.s0#0"))
 
 theorem vbg_addrs : vbgA.filterMap Stmt.addrS = [] ∧ vbgZ.filterMap Stmt.addrS = [vbgAddrZ] ∧
     vbgN.filterMap Stmt.addrS = [vbgAddrN] ∧ vbgB.filterMap Stmt.addrS = [] ∧
@@ -209,18 +209,7 @@ theorem walk_vbgShape (σ : Val) {A z n B C w : List Stmt} (hA : A.all Stmt.stra
   rw [walk_append, walk_straight_fall σ A hA, walk, hi1, walk_straight_fall σ w hw, hd]
   simp only [Out.seq, Out.pre, List.cons_append, List.nil_append]
 
-theorem allocDsts_append' (l l' : List Ev) : allocDsts (l ++ l') = allocDsts l ++ allocDsts l' :=
-  List.filterMap_append
-
-theorem allocs_append' (σ : Val) (l l' : List Ev) : allocs σ (l ++ l') = allocs σ l ++ allocs σ l' :=
-  List.filterMap_append
-
-theorem addrs_append' (l l' : List Ev) : addrs (l ++ l') = addrs l ++ addrs l' := List.filterMap_append
-
 theorem calls_append' (l l' : List Ev) : calls (l ++ l') = calls l ++ calls l' := List.filterMap_append
-
-theorem loadAddrs_append' (σ : Val) (l l' : List Ev) :
-    loadAddrs σ (l ++ l') = loadAddrs σ l ++ loadAddrs σ l' := List.filterMap_append
 
 /-! ## The buffers' words -/
 
@@ -237,7 +226,7 @@ private theorem padW_length (n : ℕ) (l : List E) : (padW n l).length = n := by
 theorem readsAt_take' {rd : Reader} {p : E} {l : List E} (n : ℕ) (h : ReadsAt rd p l) :
     ReadsAt rd p (l.take n) := by
   rw [← List.take_append_drop n l] at h
-  exact (tbReadsAt_append.mp h).1
+  exact (readsAt_append.mp h).1
 
 private theorem readsAt_padW {rd : Reader} {p : E} {n : ℕ} {l : List E} (hl : l.length ≤ n)
     (h : ReadsAt rd p (padW n l)) : ReadsAt rd p l := by
@@ -349,7 +338,7 @@ theorem vbg_memLay {rd : Reader} {d : ℕ} (hd1 : 1 ≤ d) (hd : d ≤ 32) {S : 
     rw [List.mem_range] at hi
     have h0 := M (a := vbgEP d b) (ws := vbgPtsW d S xs) (by simp)
     unfold vbgPtsW at h0
-    have h1 := (tbReadsAt_append.mp h0).2
+    have h1 := (readsAt_append.mp h0).2
     rw [List.length_replicate] at h1
     have h2 := Main.readsAt_flatMap_of (List.range (d / 2 + d % 2)) (fun _ _ => padW_length 40 _) h1 i
       (by simpa using hi)

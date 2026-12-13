@@ -5,8 +5,8 @@
 //! - Layer `i` cuts the rows into `2^i` blocks and pairs each block's top half with its bottom half, row by row, under
 //!   one twiddle per block: layer 0 pairs rows half the domain apart, the last layer adjacent rows.
 //! - A codeword is `2^r` copies of the message, `r` the log inverse rate, transformed from layer `r` on.
-//! - An `E` element is two `K` words and the twiddles lie in `K`, so an `E`-valued encode is the base transform over
-//!   twice the lanes.
+//! - An `E` element is three `K` words and the twiddles lie in `K`, so an `E`-valued encode is the base transform over
+//!   three times the lanes.
 //!
 //! A transform on the pool runs in two phases, so that a large buffer takes few passes over memory (the in-place
 //! encode, on one thread, runs the second alone):
@@ -325,7 +325,7 @@ impl AdditiveNttF64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::field::F128;
+    use primitives::field::F192;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Reference: one butterfly at a time over `num_ntts` interleaved lanes, layers from `start`.
@@ -451,14 +451,14 @@ mod tests {
         }
     }
 
-    /// An `E`-valued encode, as twice the `K` lanes, equals the transform with true `E` by `K` products.
+    /// An `E`-valued encode, as three times the `K` lanes, equals the transform with true `E` by `K` products.
     #[test]
     fn extension_encode_matches_the_extension_transform() {
         let mut rng = StdRng::seed_from_u64(0xE128);
         for (log_d, lanes, rate) in [(3usize, 1usize, 1usize), (8, 4, 2), (12, 16, 1), (4, 2, 4)] {
             let ntt = AdditiveNttF64::standard(log_d);
-            let msg: Vec<F128> = (0..(lanes << log_d) >> rate).map(|_| rng.random()).collect();
-            let mut want: Vec<F128> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
+            let msg: Vec<F192> = (0..(lanes << log_d) >> rate).map(|_| rng.random()).collect();
+            let mut want: Vec<F192> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
             for layer in rate..log_d {
                 let half = 1usize << (log_d - layer - 1);
                 for block in 0..1usize << layer {
@@ -470,12 +470,12 @@ mod tests {
                     }
                 }
             }
-            let got = sunk(1 << log_d, 2 * lanes, |out, done| {
-                ntt.encode_rows(primitives::cast_slice(&msg), 2 * lanes, rate, out, done)
+            let got = sunk(1 << log_d, 3 * lanes, |out, done| {
+                ntt.encode_rows(primitives::cast_slice(&msg), 3 * lanes, rate, out, done)
             });
             assert_eq!(
                 got,
-                primitives::cast_slice::<F128, F64>(&want),
+                primitives::cast_slice::<F192, F64>(&want),
                 "log_d={log_d}, lanes={lanes}, rate={rate}"
             );
         }

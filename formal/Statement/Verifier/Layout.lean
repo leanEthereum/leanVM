@@ -25,18 +25,19 @@ open LeanVM.Semantics
 def busBits : Nat := 4
 
 /-- The columns no instruction table owns, first in the global numbering. -/
-def globalColumnCount : Nat := 5
+def globalColumnCount : Nat := 6
 
-/-- Global column `memory0`, the memory's low limb; then `memory1`, its high limb,
-`memoryFinalCounters` and `bytecodeFinalCounters`. -/
+/-- Global column `memory0`, the memory's limb `0`; then `memory1` and `memory2`, its limbs `1`
+and `2`, `memoryFinalCounters` and `bytecodeFinalCounters`. -/
 def memory0 : Nat := 0
 def memory1 : Nat := 1
-def memoryFinalCounters : Nat := 2
-def bytecodeFinalCounters : Nat := 3
+def memory2 : Nat := 2
+def memoryFinalCounters : Nat := 3
+def bytecodeFinalCounters : Nat := 4
 /-- Global column `QKECCAK`, the Keccak reduction's committed column: per step, its input state's
 lanes and the state after every `keccakDepth` rounds but the last, a lane per slot, and in the
 slots left over the `KECCAK` table's own first committed columns (`keccakSlot`). -/
-def qkeccak : Nat := 4
+def qkeccak : Nat := 5
 
 def kBits : Nat := 64
 
@@ -309,10 +310,10 @@ def memoryIfAny (f : Flushes) (flags : List Nat) (address : Form) (count : Nat)
     (Form.sum (Form.col count :: flags.flatMap fun flag ↦
       [Form.prod flag count 1, Form.prod flag count])) count values
 
-/-- `memory` holding the columns, a missing high limb zero. -/
+/-- `memory` holding the columns, the missing high limbs zero. -/
 def memoryCols (f : Flushes) (address : Form) (count : Nat) (columns : List Nat) : Flushes :=
   f.memory address count
-    (columns.map (Form.col ·) ++ List.replicate (2 - columns.length) (Form.const 0))
+    (columns.map (Form.col ·) ++ List.replicate (3 - columns.length) (Form.const 0))
 
 end Flushes
 
@@ -320,14 +321,14 @@ end Flushes
 
 /-- The columns of the `XOR` and `MUL` tables. -/
 def arithColumns : List String :=
-  ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c",
-    "cnt_bc"]
+  ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a",
+    "cnt_b", "cnt_c", "cnt_bc"]
 
-def setColumns : List String := ["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"]
+def setColumns : List String := ["pc", "fp", "o", "k_0", "k_1", "k_2", "cnt", "cnt_bc"]
 
 def derefColumns : List String :=
-  ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target",
-    "cnt_local", "cnt_bc"]
+  ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "v3_2", "cnt_ptr",
+    "cnt_target", "cnt_local", "cnt_bc"]
 
 def jumpColumns : List String :=
   ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc",
@@ -378,23 +379,24 @@ def keccakSlotOf (l : Nat) : Option Nat :=
   if keccakIn ≤ l ∧ l < keccakIn + 25 then some (l - keccakIn)
   else ((keccakCommitted.take qkeccakSpare).idxOf? l).map (qkeccakSlots + ·)
 
-/-- Each limb of an `E` product, its terms `g^e · va_j · vb_k` as `(j, k, e)`, folded by
-`y² = x·y + 1` and `x = g`. -/
-def towerLanes : List (List (Nat × Nat × Nat)) :=
-  [[(0, 0, 0), (1, 1, 0)], [(0, 1, 0), (1, 0, 0), (1, 1, 1)]]
+/-- Each limb of an `E` product, its terms `va_j · vb_k` as `(j, k)`, folded by `y^3 = y + 1`
+and `y^4 = y^2 + y`. -/
+def towerLanes : List (List (Nat × Nat)) :=
+  [[(0, 0), (1, 2), (2, 1)], [(0, 1), (1, 0), (1, 2), (2, 1), (2, 2)],
+    [(0, 2), (1, 1), (2, 0), (2, 2)]]
 
 /-- The flushes of the `XOR` table (`multiply` false) and the `MUL` table: the state step, the
 bytecode read, the operands' cells at `fp·o_a` and `fp·o_b`, and the cell at `fp·o_c` holding the
 result (the limbs' sums, or the product by `towerLanes`). -/
 def flushesArith (opcode : Nat) (multiply : Bool) : Flushes :=
   let c := columnIndexByName arithColumns
-  let va := [c "va_0", c "va_1"]
-  let vb := [c "vb_0", c "vb_1"]
+  let va := [c "va_0", c "va_1", c "va_2"]
+  let vb := [c "vb_0", c "vb_1", c "vb_2"]
   let result : List Form :=
     if multiply then
       towerLanes.map fun lane ↦
-        Form.sum (lane.map fun (j, k, e) ↦ Form.prod (va.getD j 0) (vb.getD k 0) e)
-    else (List.range 2).map fun i ↦ (Form.col (va.getD i 0)).add (Form.col (vb.getD i 0))
+        Form.sum (lane.map fun (j, k) ↦ Form.prod (va.getD j 0) (vb.getD k 0))
+    else (List.range 3).map fun i ↦ (Form.col (va.getD i 0)).add (Form.col (vb.getD i 0))
   let f : Flushes := {}
   let f := f.stateStep (c "pc") (c "fp")
   let f := f.bytecode (c "pc") (c "cnt_bc") opcode
@@ -407,11 +409,11 @@ def flushesArith (opcode : Nat) (multiply : Bool) : Flushes :=
 holding the constant `k`. -/
 def flushesSet : Flushes :=
   let c := columnIndexByName setColumns
-  let k := [c "k_0", c "k_1"]
+  let k := [c "k_0", c "k_1", c "k_2"]
   let f : Flushes := {}
   let f := f.stateStep (c "pc") (c "fp")
   let f := f.bytecode (c "pc") (c "cnt_bc") opSet
-    (Form.col (c "o") :: k.map (Form.col ·) ++ [Form.const 0, Form.const 0])
+    (Form.col (c "o") :: k.map (Form.col ·) ++ [Form.const 0])
   f.memoryCols (Form.prod (c "fp") (c "o")) (c "cnt") k
 
 /-- The `DEREF` table's flushes: the state step, the bytecode read, the cell at `fp·o1` holding
@@ -423,11 +425,11 @@ def flushesDeref : Flushes :=
   let fp := c "fp"
   let fPc := c "f_pc"
   let fFp := c "f_fp"
-  let v3 := [c "v3_0", c "v3_1"]
+  let v3 := [c "v3_0", c "v3_1", c "v3_2"]
   let gated := fun lane ↦ [Form.col lane, Form.prod fPc lane, Form.prod fFp lane]
   let store : List Form :=
     [Form.sum (gated (v3.getD 0 0) ++ [Form.prod fPc pc 2, Form.prod fFp fp]),
-      Form.sum (gated (v3.getD 1 0))]
+      Form.sum (gated (v3.getD 1 0)), Form.sum (gated (v3.getD 2 0))]
   let f : Flushes := {}
   let f := f.stateStep pc fp
   let f := f.bytecode pc (c "cnt_bc") opDeref
@@ -523,7 +525,7 @@ holding its lanes in the layout `odd` names (`cellLanes`, `LeanIsa.lean`), a lim
 lane zero: cell `0` always, cell `1` under `outTwo` or `outAll`, the rest under `outAll`
 (`memoryIfAny`). A placed write `place = 2c`, a two-cell write in the even layout, writes the
 output's `18` bytes at byte `2c` and the cells' other bytes, `fill0`'s and `fill1`'s: limb `k`
-leaves its default, output lane `k`, for `keccakPlaceLimb`'s. -/
+leaves its default, output lane `k`, for `keccakPlaceLimb`'s. Every cell's limb `2` is zero. -/
 def flushesKeccak : Flushes :=
   let c := columnIndexByName keccakColumns
   let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
@@ -551,12 +553,12 @@ def flushesKeccak : Flushes :=
       Form.sum (layoutLimb (lane (pick h (cellLanes false cell)))
           (lane (pick h (cellLanes true cell))) (flag keccakFlagOdd) (some (c "fill")) ::
         (keccakLimbTerms cell (h = 1)).toList.map (Form.prod val ·))
-    f.memory (address cell) (keccakCnt + cell) values) f
+    f.memory (address cell) (keccakCnt + cell) (values ++ [Form.const 0])) f
   let f := (List.range keccakSlotCells).foldl (fun f k ↦
     let (lo, hi) := keccakSlotLimbs k
     let values := [Form.prod val lo, match hi with
       | some hi => Form.prod val hi
-      | none => Form.const 0]
+      | none => Form.const 0, Form.const 0]
     f.memory (Form.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
       values) f
   let placed := fun (base : Form) (k : Nat) ↦
@@ -571,11 +573,11 @@ def flushesKeccak : Flushes :=
     let hi := layoutLimb (lane (cellLanes false cell).2) (lane (cellLanes true cell).2)
       (flag keccakFlagOutOdd) none
     let address := Form.prod fp (c "o_out") cell
-    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1]
+    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1, Form.const 0]
     else if cell = 1 then
       f.memoryIfAny [flag keccakFlagOutTwo, flag keccakFlagOutAll] address (base + cell)
-        [placed lo 2, placed hi 3]
-    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi]) f
+        [placed lo 2, placed hi 3, Form.const 0]
+    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi, Form.const 0]) f
 
 /-- One instruction's table: its columns, its bus flushes, its constraints. -/
 structure Table where
@@ -725,7 +727,7 @@ def keccakVirtualColumns : List Nat :=
 block. -/
 def columnKappas (logMemory logBytecode : Nat) (tableLogHeights : List Nat) : List Nat :=
   let qkeccakKappa := tableLogHeights.getD opKeccak 0 + qkeccakSlotBits
-  [logMemory, logMemory, logMemory, logBytecode, qkeccakKappa] ++
+  [logMemory, logMemory, logMemory, logMemory, logBytecode, qkeccakKappa] ++
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
 /-- The level-0 lanes a commitment to the first `placed` words of a `2^stackLog`-word stack

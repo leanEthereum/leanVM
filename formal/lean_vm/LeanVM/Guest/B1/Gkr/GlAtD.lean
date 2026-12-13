@@ -76,18 +76,18 @@ def GlOutD (o j : ℕ) (s : Fs) (st : GkrState) (D : GkStepD) (P eL eR ec : ℕ)
 `i - 1`, its frames from `fpL`. -/
 def glRecA (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (a fpL : ℕ) : ℕ → ℕ
   | 0 => a
-  | i + 1 => fpL + i * fs f + cert f (.n 312)
+  | i + 1 => fpL + i * fs f + cert f (.n 524)
 
 /-- Layer `j`'s call of its loop at `x_m = g^m` (`j = 4m + p`), the head run at `a`. -/
 noncomputable def glKid (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j : ℕ) (s : Fs) (st : GkrState)
-    (D : GkStepD) (P eR eP ec : ℕ) (tabs : E) (a : ℕ) : KidDem :=
+    (D : GkStepD) (P eR eP ec : ℕ) (a : ℕ) : KidDem :=
   ⟨glLoopName p o, decide (1 + gen ^ m ≠ 0),
     fun _ ↦ [1, gen ^ m, ptr (eR + 3 * P), ptr (eP + 40 * (j + 1) + 2 * p),
-      ptr (eP + 40 * (j + 1) + 42 + 2 * p), tabs],
+      ptr (eP + 40 * (j + 1) + 42 + 2 * p)],
     fun ps ↦ glLoopLin fs cert (glLoopName p o) s st D p m (eR + 3 * P) ec (eP + 40 * (j + 1))
       ((D.st' s st 2).point ++ if o = 1 then [0] else []) 0 a (ps.getLastD 0),
     fun ps rets Lout Ldem ↦ (rets = [] ∧
-      Lout = loopOut fs cert (glLoopName p o) 312 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
+      Lout = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
 
 /-- Layer `j`'s demand: the records from `P`, the head run at `a`, the loop's frames from `fpL`, and
 the next slot, its pointer `g^tN`. -/
@@ -100,7 +100,7 @@ noncomputable def glDem (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j
 /-! ## Small facts -/
 
 theorem gla_recA_succ (f : FnId) (a fpL i : ℕ) :
-    glRecA fs cert f a fpL (i + 1) = glRecA fs cert f (fpL + cert f (.n 312)) (fpL + fs f) i := by
+    glRecA fs cert f a fpL (i + 1) = glRecA fs cert f (fpL + cert f (.n 524)) (fpL + fs f) i := by
   cases i with
   | zero => simp [glRecA]
   | succ i => simp only [glRecA]; ring
@@ -112,14 +112,14 @@ theorem gla_recs_read {rd : Reader} {f : FnId} {s : Fs} {st : GkrState} {D : GkS
   | 0, k, a, fp, hd, h, i, hi => by
     obtain rfl : i = 0 := by omega
     unfold glRecs at h
-    exact (tbReadsAt_append.mp h).1
+    exact (readsAt_append.mp h).1
   | d + 1, k, a, fp, hd, h, i, hi => by
     rw [glRecs_succ (by omega)] at h
-    obtain ⟨h0, h1⟩ := tbReadsAt_append.mp h
+    obtain ⟨h0, h1⟩ := readsAt_append.mp h
     rcases i with _ | i
     · exact h0
     · have h1' : ReadsAt rd (ptr (hE + 3 * (k + 1)))
-          (glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 312)) (fp + fs f)) := by
+          (glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 524)) (fp + fs f)) := by
         rw [show hE + 3 * (k + 1) = hE + 3 * k + 3 by ring, ptr_add (hE + 3 * k) 3]
         exact h1
       have := gla_recs_read d (k + 1) _ _ (by omega) h1' i (by omega)
@@ -127,21 +127,10 @@ theorem gla_recs_read {rd : Reader} {f : FnId} {s : Fs} {st : GkrState} {D : GkS
       rw [gla_recA_succ]
       exact this
 
-theorem gla_vRun13 (r : ℕ) : vRun r 13 = .n r :: vRun (r + 1) 12 := by
-  simp [vRun, List.range_succ_eq_map, Nat.add_comm, Nat.add_left_comm]
-
-theorem gla_run_get (r k : ℕ) (hk : k < 13) :
-    (V.n r :: vRun (r + 1) 12)[k]'(by simp; omega) = .n (r + k) := by
-  interval_cases k <;> rfl
-
 theorem gla_runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre) :
     (V.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) :=
   List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 13)),
-    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [gla_vRun13]; rfl⟩
-
-theorem gla_mem_loopOut {f : FnId} {r : ℕ} {St : ℕ → KeccakState} {m fp i : ℕ} (hi : i < m) :
-    (fp + i * fs f + cert f (.n r), cellsList (St (0 + i + 1))) ∈ loopOut fs cert f r St m 0 fp :=
-  List.mem_map.mpr ⟨i, List.mem_range.mpr (by omega), rfl⟩
+    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_13]; rfl⟩
 
 theorem gla_getLastD (ps : List ℕ) (p : ℕ) : (ps ++ [p]).getLastD 0 = p := by
   simp [List.getLastD_eq_getLast?]
@@ -203,56 +192,56 @@ theorem gla_mono {κ : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} {args : List 
     let ⟨t, ht, _⟩ := hr rd hl hm; ⟨t, ht, trivial⟩⟩
 
 /-- **The call's guard and arguments and the tail's pointers**, from the atoms of `glNeedT`. -/
-theorem gla_tvals {rd : Reader} {σ : Val} {p m : ℕ} (hp : p < 4) {hE rowE : ℕ} {tabs : E}
-    (hA : ∀ a ∈ glNeedT p, a.Holds rd σ) (a3 : σ (.n 3) = gen ^ m) (a7 : σ (.n 7) = tabs)
-    (V52 : σ (.n 52) = ptr rowE) (V53 : σ (.n 53) = ptr hE) :
+theorem gla_tvals {rd : Reader} {σ : Val} {p m : ℕ} (hp : p < 4) {hE rowE : ℕ}
+    (hA : ∀ a ∈ glNeedT p, a.Holds rd σ) (a3 : σ (.n 3) = gen ^ m)
+    (V53 : σ (.n 53) = ptr rowE) (V54 : σ (.n 54) = ptr hE) :
     σ (.n (glCI p)) = 1 + gen ^ m ∧
-      (glArgsV p).map σ = [1, gen ^ m, ptr hE, ptr (rowE + 2 * p), ptr (rowE + 42 + 2 * p), tabs] ∧
+      (glArgsV p).map σ = [1, gen ^ m, ptr hE, ptr (rowE + 2 * p), ptr (rowE + 42 + 2 * p)] ∧
       σ (.n (glRdL p)) = ptr (hE + 3 * m) ∧ σ (.n (glTpt p)) = ptr (rowE + 2 * p + 8 * m) ∧
       σ (.n (glNtpt p)) = ptr (rowE + 42 + 2 * p + 8 * m) := by
   by_cases hp0 : p = 0
   · subst hp0
     simp only [glNeedT, ↓reduceIte, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq, Atom.Holds] at hA
-    obtain ⟨c59, a60, c61, c62, m63, m64, m65, m66, m67, m68, m69, m70, c71, m72, m73⟩ := hA
-    have w59 : σ (.n 59) = 1 := c59.trans word_one
-    have w61 : σ (.n 61) = 1 := c61.trans word_one
-    have w62 : σ (.n 62) = gen ^ 42 := c62.trans (word_two_pow (by norm_num))
-    have w71 : σ (.n 71) = gen ^ 42 := c71.trans (word_two_pow (by norm_num))
-    show σ (.n 60) = _ ∧ [σ (.n 61), σ (.n 3), σ (.n 53), σ (.n 52), σ (.n 63), σ (.n 7)] = _ ∧
-      σ (.n 66) = _ ∧ σ (.n 70) = _ ∧ σ (.n 73) = _
+    obtain ⟨c60, a61, c62, c63, m64, m65, m66, m67, m68, m69, m70, m71, c72, m73, m74⟩ := hA
+    have w60 : σ (.n 60) = 1 := c60.trans word_one
+    have w62 : σ (.n 62) = 1 := c62.trans word_one
+    have w63 : σ (.n 63) = gen ^ 42 := c63.trans (word_two_pow (by norm_num))
+    have w72 : σ (.n 72) = gen ^ 42 := c72.trans (word_two_pow (by norm_num))
+    show σ (.n 61) = _ ∧ [σ (.n 62), σ (.n 3), σ (.n 54), σ (.n 53), σ (.n 64)] = _ ∧
+      σ (.n 67) = _ ∧ σ (.n 71) = _ ∧ σ (.n 74) = _
     simp only [Nat.mul_zero, Nat.add_zero]
-    refine ⟨by rw [a60, w59, a3], ?_, ?_, ?_, ?_⟩
-    · rw [m63, w61, w62, a3, V53, V52, a7, ptr_add rowE 42]
-    · rw [m66, m65, m64, V53, a3, ptr_add hE (3 * m)]; ring
-    · rw [m70, m69, m68, m67, V52, a3, ptr_add rowE (8 * m)]; ring
-    · rw [m73, m72, m69, m68, m67, w71, V52, a3, ptr_add (rowE + 42) (8 * m), ptr_add rowE 42]
+    refine ⟨by rw [a61, w60, a3], ?_, ?_, ?_, ?_⟩
+    · rw [m64, w62, w63, a3, V54, V53, ptr_add rowE 42]
+    · rw [m67, m66, m65, V54, a3, ptr_add hE (3 * m)]; ring
+    · rw [m71, m70, m69, m68, V53, a3, ptr_add rowE (8 * m)]; ring
+    · rw [m74, m73, m70, m69, m68, w72, V53, a3, ptr_add (rowE + 42) (8 * m), ptr_add rowE 42]
       ring
   · simp only [glNeedT, hp0, ↓reduceIte, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq, Atom.Holds] at hA
-    obtain ⟨c61, a62, c63, c64, m65, c66, m67, m68, m69, m70, m71, m72, m73, c74, m75, m76, c77, m78,
-      m79⟩ := hA
-    have eCI : glCI p = 62 + 78 * p := by simp [glCI, hp0]
-    have eArgs : glArgsV p = [.n (63 + 78 * p), .n 3, .n 53, .n (65 + 78 * p), .n (67 + 78 * p), .n 7] := by
+    obtain ⟨c62, a63, c64, c65, m66, c67, m68, m69, m70, m71, m72, m73, m74, c75, m76, m77, c78, m79,
+      m80⟩ := hA
+    have eCI : glCI p = 63 + 132 * p := by simp [glCI, hp0]
+    have eArgs : glArgsV p = [.n (64 + 132 * p), .n 3, .n 54, .n (66 + 132 * p), .n (68 + 132 * p)] := by
       simp [glArgsV, hp0]
-    have eRdL : glRdL p = 70 + 78 * p := by simp only [glRdL, glDA, hp0, ↓reduceIte]; omega
-    have eTpt : glTpt p = 76 + 78 * p := by simp only [glTpt, glDB, hp0, ↓reduceIte]; omega
-    have eNtpt : glNtpt p = 79 + 78 * p := by simp only [glNtpt, glDB, hp0, ↓reduceIte]; omega
+    have eRdL : glRdL p = 71 + 132 * p := by simp only [glRdL, glDA, hp0, ↓reduceIte]; omega
+    have eTpt : glTpt p = 77 + 132 * p := by simp only [glTpt, glDB, hp0, ↓reduceIte]; omega
+    have eNtpt : glNtpt p = 80 + 132 * p := by simp only [glNtpt, glDB, hp0, ↓reduceIte]; omega
     rw [eCI, eArgs, eRdL, eTpt, eNtpt]
     simp only [List.map_cons, List.map_nil]
-    have w1 : σ (.n (61 + 78 * p)) = 1 := c61.trans word_one
-    have w1' : σ (.n (63 + 78 * p)) = 1 := c63.trans word_one
-    have w2 : σ (.n (64 + 78 * p)) = gen ^ (2 * p) := c64.trans (word_two_pow (by omega))
-    have w2' : σ (.n (74 + 78 * p)) = gen ^ (2 * p) := c74.trans (word_two_pow (by omega))
-    have w42 : σ (.n (66 + 78 * p)) = gen ^ (42 + 2 * p) := c66.trans (word_two_pow (by omega))
-    have w42' : σ (.n (77 + 78 * p)) = gen ^ (42 + 2 * p) := c77.trans (word_two_pow (by omega))
-    have x8 : σ (.n (73 + 78 * p)) = gen ^ (8 * m) := by rw [m73, m72, m71, a3]; ring
-    refine ⟨by rw [a62, w1, a3], ?_, ?_, ?_, ?_⟩
-    · rw [w1', a3, V53, m65, m67, w2, w42, V52, a7, ptr_add rowE (2 * p),
+    have w1 : σ (.n (62 + 132 * p)) = 1 := c62.trans word_one
+    have w1' : σ (.n (64 + 132 * p)) = 1 := c64.trans word_one
+    have w2 : σ (.n (65 + 132 * p)) = gen ^ (2 * p) := c65.trans (word_two_pow (by omega))
+    have w2' : σ (.n (75 + 132 * p)) = gen ^ (2 * p) := c75.trans (word_two_pow (by omega))
+    have w42 : σ (.n (67 + 132 * p)) = gen ^ (42 + 2 * p) := c67.trans (word_two_pow (by omega))
+    have w42' : σ (.n (78 + 132 * p)) = gen ^ (42 + 2 * p) := c78.trans (word_two_pow (by omega))
+    have x8 : σ (.n (74 + 132 * p)) = gen ^ (8 * m) := by rw [m74, m73, m72, a3]; ring
+    refine ⟨by rw [a63, w1, a3], ?_, ?_, ?_, ?_⟩
+    · rw [w1', a3, V54, m66, m68, w2, w42, V53, ptr_add rowE (2 * p),
         show rowE + 42 + 2 * p = rowE + (42 + 2 * p) by ring, ptr_add rowE (42 + 2 * p)]
-    · rw [m70, m69, m68, V53, a3, ptr_add hE (3 * m)]; ring
-    · rw [m76, m75, x8, w2', V52, ptr_add (rowE + 2 * p) (8 * m), ptr_add rowE (2 * p)]
-    · rw [m79, m78, x8, w42', V52, ptr_add (rowE + 42 + 2 * p) (8 * m),
+    · rw [m71, m70, m69, V54, a3, ptr_add hE (3 * m)]; ring
+    · rw [m77, m76, x8, w2', V53, ptr_add (rowE + 2 * p) (8 * m), ptr_add rowE (2 * p)]
+    · rw [m80, m79, x8, w42', V53, ptr_add (rowE + 42 + 2 * p) (8 * m),
         show rowE + 42 + 2 * p = rowE + (42 + 2 * p) by ring, ptr_add rowE (42 + 2 * p)]
 
 /-! ## The layer -/
@@ -268,10 +257,10 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']) (κ : ℕ) {o j : ℕ} (ho : o < 2) (hj : j < 64)
     {s : Fs} {st : GkrState} {D : GkStepD} (hok : D.Ok s st 2) (hpend : s.pend = [])
     (hplen : st.point.length = 2 * j + 2 - o) (hvlen : st.values.length = 3)
-    (P eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+    (P eL eR eP ec et : ℕ) (stream : E) :
     CompleteAtDem fs cert κ (glLayerName (j % 4) o) (fun _ ↦ glLin o j s st D P eL eP ec et)
       [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ (j / 4), gen ^ j,
-        gen ^ (2 - o), gmu, tabs, stream]
+        gen ^ (2 - o), stream]
       (fun _ ↦ GlOutD o j s st D P eL eR ec) (fun _ _ ↦ True)
       (fs (glLayerName (j % 4) o) + (j / 4 * fs (glLoopName (j % 4) o) + fs (tailKey (glLoopName (j % 4) o)))) := by
   obtain ⟨p, m, hp, hpj, hmj⟩ : ∃ p m, p < 4 ∧ j % 4 = p ∧ j / 4 = m :=
@@ -291,11 +280,11 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
   have hpad := gla_padLen ho
   have hfind := glLayer_find hp ho
   set r0 := cert (glLayerName p o) (.n (glHR p))
-  set rN := cert (glLayerName p o) (.n (glNA p o - 13))
+  set rN := cert (glLayerName p o) (.n (glNA p o - 16))
   -- the two frame runs: in the body, fitting the frame, apart
   have mHr : Atom.frameAddr (.n (glHA p)) (vRun (glHR p) 13) ∈ glNeed p o :=
     List.mem_append_left _ (by simp [glNeedC])
-  have mNr : Atom.frameAddr (.n (glNA p o)) (vRun (glNA p o - 13) 13) ∈ glNeed p o :=
+  have mNr : Atom.frameAddr (.n (glNA p o)) (vRun (glNA p o - 16) 13) ∈ glNeed p o :=
     List.mem_append_left _ (by simp [glNeedC])
   have memP : ∀ {a : Atom}, a ∈ glNeed p o → Stmt.atom a ∈ glLA1 p o ++ [glCallS p o] ++ glLA2 p o :=
     fun ha ↦ by
@@ -304,23 +293,23 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       tauto
   have inBody : ∀ {a : Atom}, a ∈ glNeed p o → a ∈ Lift.blockAtoms (glLayerFn p o).body := fun ha ↦ by
     rw [glLayer_body hp ho]
-    exact gl_mem_blockAtoms (List.mem_append_left _ (memP ha))
+    exact Lift.mem_blockAtoms (List.mem_append_left _ (memP ha))
   have bH := inBody mHr
   have bN := inBody mNr
-  rw [gla_vRun13] at bH bN
+  rw [vRun_13] at bH bN
   have fitH : r0 + 13 ≤ fs (glLayerName p o) := by simpa using hfit _ _ hfind _ _ _ bH
   have fitN : rN + 13 ≤ fs (glLayerName p o) := by simpa using hfit _ _ hfind _ _ _ bN
-  have hgap : glHR p + 13 ≤ glNA p o - 13 := by unfold glHR glNA glDB; split_ifs <;> omega
+  have hgap : glHR p + 13 ≤ glNA p o - 16 := by unfold glHR glNA glDB; split_ifs <;> omega
   have apart : r0 + 13 ≤ rN ∨ rN + 13 ≤ r0 := by
     by_contra hc
     rcases le_total r0 rN with h | h
     · have e := hinj _ _ hfind _ _ _ _ _ _ bH bN (rN - r0) (by simp; omega) 0 (by simp) (by omega)
-      rw [gla_run_get _ _ (by omega), gla_run_get _ _ (by omega)] at e
+      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
     · have e := hinj _ _ hfind _ _ _ _ _ _ bN bH (r0 - rN) (by simp; omega) 0 (by simp) (by omega)
-      rw [gla_run_get _ _ (by omega), gla_run_get _ _ (by omega)] at e
+      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
@@ -328,7 +317,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     (glLayer_body hp ho) (gla_flat hp ho) (glLayer_noLoadIte hp ho) []
     (fun fp _ ↦ [(fp + rN, cellsList (D.s' s st 2).state)])
     (fun fp _ ↦ [(fp + r0, cellsList (glSt s st D p 0))]) ?_ ?_
-    (fun fp ↦ [glKid fs cert p o m j s st D P eR eP ec tabs (fp + r0)])
+    (fun fp ↦ [glKid fs cert p o m j s st D P eR eP ec (fp + r0)])
     [m * fs (glLoopName p o) + fs (tailKey (glLoopName p o))]
     (m * fs (glLoopName p o) + fs (tailKey (glLoopName p o))) (fun _ _ ↦ True) ?_ ?_
     (fun _ _ _ _ ↦ []) (fun _ _ _ _ ↦ .nil) (fun _ _ _ _ ↦ [])
@@ -347,7 +336,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     refine ⟨fun ht ps ↦ ?_, trivial⟩
     simp only [glKid, gla_getLastD, List.headD_cons]
     exact glLoop_completeAtDem hfit κ hp ho hcl h4 (gla_taken_pos ht) (lt_of_lt_of_le hm16 (by norm_num))
-      (by omega) (eR + 3 * P) ec (eP + 40 * (j + 1)) ⟨_, rfl⟩ tabs (fp + r0)
+      (by omega) (eR + 3 * P) ec (eP + 40 * (j + 1)) ⟨_, rfl⟩ (fp + r0)
   · -- the callee's words
     intro fp
     simp only [kidsDBound, glKid, List.headD_cons]
@@ -368,7 +357,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     · exact ⟨a, rfl⟩
     · exact (show _ ∧ False from ho').2.elim
   have hoL : decide (1 + gen ^ m ≠ 0) = true → (oL.1 = [] ∧
-      oL.2 = loopOut fs cert (glLoopName p o) 312 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
+      oL.2 = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
   have hRl : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) fpL).length = 3 * (m + 1) :=
     glRecs_length m 0 (Nat.sub_zero m) _ _
   have hRl' : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) ([fpL].getD 0 0)).length =
@@ -376,7 +365,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
   refine ⟨⟨rfl, _, _, rfl, by rw [hmj]; rfl, by rw [hmj]; exact hRl⟩, ?_⟩
   intro rd _ hRL _ hLin hDem hto
   -- the memory
-  obtain ⟨v0, v1, v2, hv⟩ := tb_list3_eq hvlen
+  obtain ⟨v0, v1, v2, hv⟩ := list_three hvlen
   have mSlot : ReadsAt rd (ptr (eL + 6 * (2 * j + 2 - o))) [ptr et, ptr ec, v0, v1, v2, gen ^ (3 * P)] := by
     have := hLin _ (.head _)
     rw [hv] at this
@@ -404,14 +393,14 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     cases ht : decide (1 + gen ^ m ≠ 0)
     · rfl
     · exact (hoL ht).2
-  have mLoop : ∀ i < m, ReadsAt rd (ptr (fpL + i * fs (glLoopName p o) + cert (glLoopName p o) (.n 312)))
+  have mLoop : ∀ i < m, ReadsAt rd (ptr (fpL + i * fs (glLoopName p o) + cert (glLoopName p o) (.n 524)))
       (cellsList (glSt s st D p (i + 1))) := by
     intro i hi
     have ht := gla_taken_of_pos (m := m) (by omega) hm16
     have hto' : MemL rd ((if decide (1 + gen ^ m ≠ 0) = true then oL.2 else []) ++ []) := hto
     simp only [ht, ↓reduceIte] at hto'
     rw [(hoL ht).1.2] at hto'
-    have := hto' _ (List.mem_append_left _ (gla_mem_loopOut (fs := fs) (cert := cert) hi))
+    have := hto' _ (List.mem_append_left _ (VerifySub.mem_loopOut (fs := fs) (cert := cert) hi))
     rwa [Nat.zero_add] at this
   have hRS : ∀ i ≤ m, ReadsAt rd (ptr (glRecA fs cert (glLoopName p o) (fp + r0) fpL i))
       (cellsList (glSt s st D p i)) := by
@@ -430,13 +419,13 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         (ptr_add _ _).symm, hv]
       exact mSlot
     · simp only [↓reduceIte]
-      exact gl_ptrAt_cells mS
+      exact ptrAt_of_reads mS
     · rw [show ptr eP * gen ^ (40 * (j + 1)) = ptr (eP + 40 * (j + 1)) from (ptr_add _ _).symm]
       exact mRow
     · rw [show ptr eP * gen ^ (40 * (j + 2)) = ptr (eP + 40 * (j + 2)) from (ptr_add _ _).symm]
-      exact (tbReadsAt_append.mp mNrow).1
+      exact (readsAt_append.mp mNrow).1
     · intro ho1
-      have h1 := (tbReadsAt_append.mp mNrow).2
+      have h1 := (readsAt_append.mp mNrow).2
       simp only [ho1, ↓reduceIte] at h1
       have h0 := h1 0 (by simp)
       rw [loadHolds_mul_gen_pow, hnl] at h0
@@ -452,19 +441,19 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       rw [hmj] at hi
       rw [hpj]
       simp only [Nat.add_sub_cancel_left]
-      exact gl_ptrAt_cells (hRS i hi)
+      exact ptrAt_of_reads (hRS i hi)
     · intro i hi
       rw [hmj] at hi
       rw [hpj]
       simp only [Nat.add_sub_cancel_left]
-      exact gl_stateAt_cells (hRS i hi)
+      exact stateAt_of_readsAt (hRS i hi)
     · simp only [hne, ↓reduceIte]
       rw [hmj, show ptr eL * gen ^ (6 * (2 * j + 4 - o)) = ptr (eL + 6 * (2 * j + 4 - o)) from
         (ptr_add _ _).symm]
       exact mNext
     · simp only [hne, ↓reduceIte]
-      exact gl_stateAt_cells mN
-  have hRel := gl_complete (gmu := gmu) (tabs := tabs) (stream := stream) ho hGM
+      exact stateAt_of_readsAt mN
+  have hRel := gl_complete (stream := stream) ho hGM
   unfold GlLay at hRel
   rw [hpj, hmj, rel_iff_fnSem hfind] at hRel
   obtain ⟨σ, hpar, hH⟩ := hRel
@@ -482,31 +471,31 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
   have hAT : ∀ a ∈ glNeedT p, a.Holds rd σ := fun a ha ↦ hA a (List.mem_append_right _ ha)
   simp only [glNeedC, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     Atom.Holds] at hAC
-  obtain ⟨m9, m10, m11, m12, m13, m14, l15, l16, l43, c44, m45, m46, m47, m48, m49, m50, m51, m52, m53, -,
+  obtain ⟨m7, m8, m9, m10, m11, m12, l13, l40, l44, c45, m46, m47, m48, m49, m50, m51, m52, m53, m54, -,
     lHA, -, lNA, lTT, lTCur⟩ := hAC
   have hpar0 := hpar
   rw [glLayer_params hp ho] at hpar
-  have hpar' : [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)] =
-      [ptr eL, ptr eR, ptr eP, gen ^ m, gen ^ j, gen ^ (2 - o), gmu, tabs, stream] := hpar
+  have hpar' : [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6)] =
+      [ptr eL, ptr eR, ptr eP, gen ^ m, gen ^ j, gen ^ (2 - o), stream] := hpar
   simp only [List.cons.injEq, and_true] at hpar'
-  obtain ⟨a0, a1, a2, a3, a4, a5, -, a7, -⟩ := hpar'
+  obtain ⟨a0, a1, a2, a3, a4, a5, -⟩ := hpar'
   -- the pointers
-  have V14 : σ (.n 14) = ptr (eL + 6 * (2 * j + 2 - o)) := by
-    rw [m14, m13, m12, m11, m10, m9, a0, a4, a5, ptr_add eL, show 2 * j + 2 - o = j + j + (2 - o) by omega]
+  have V12 : σ (.n 12) = ptr (eL + 6 * (2 * j + 2 - o)) := by
+    rw [m12, m11, m10, m9, m8, m7, a0, a4, a5, ptr_add eL, show 2 * j + 2 - o = j + j + (2 - o) by omega]
     ring
-  rw [V14] at l15 l16 l43 lNA
-  have V15 : σ (.n 15) = ptr et := loadHolds_unique l15 (mSlot 0 (by simp))
-  have V16 : σ (.n 16) = ptr ec := loadHolds_unique l16 (mSlot 1 (by simp))
-  have V43 : σ (.n 43) = gen ^ (3 * P) := loadHolds_unique l43 (mSlot 5 (by simp))
-  have V52 : σ (.n 52) = ptr (eP + 40 * (j + 1)) := by
-    rw [m52, m51, m50, m49, m48, m47, m46, m45, c44, word_gen, a2, a4, ptr_add eP]
+  rw [V12] at l13 l40 l44 lNA
+  have V13 : σ (.n 13) = ptr et := loadHolds_unique l13 (mSlot 0 (by simp))
+  have V40 : σ (.n 40) = ptr ec := loadHolds_unique l40 (mSlot 1 (by simp))
+  have V44 : σ (.n 44) = gen ^ (3 * P) := loadHolds_unique l44 (mSlot 5 (by simp))
+  have V53 : σ (.n 53) = ptr (eP + 40 * (j + 1)) := by
+    rw [m53, m52, m51, m50, m49, m48, m47, m46, c45, word_gen, a2, a4, ptr_add eP]
     ring
-  have V53 : σ (.n 53) = ptr (eR + 3 * P) := by
-    rw [m53, a1, V43, ptr_add eR]
-  obtain ⟨Vguard, Vargs, VRdL, VTpt, VNtpt⟩ := gla_tvals hp hAT a3 a7 V52 V53
+  have V54 : σ (.n 54) = ptr (eR + 3 * P) := by
+    rw [m54, a1, V44, ptr_add eR]
+  obtain ⟨Vguard, Vargs, VRdL, VTpt, VNtpt⟩ := gla_tvals hp hAT a3 V53 V54
   have R0 := hRec 0 (Nat.zero_le _)
   rw [Nat.add_zero] at R0
-  rw [V53] at lHA
+  rw [V54] at lHA
   have VHA : σ (.n (glHA p)) = ptr (fp + r0) := loadHolds_unique lHA (R0 0 (by simp [glRecW]))
   have VNA : σ (.n (glNA p o)) = ptr (fp + rN) := by
     have n0 := mNext 0 (by simp)
@@ -583,33 +572,33 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     rcases hb with ⟨e, h | ⟨h1, h2⟩⟩ | ⟨e, h1, h2⟩ | ⟨e, h⟩ | ⟨e, h | ⟨h1, h2⟩⟩ | ⟨e, h⟩ | ⟨e, h⟩ |
       ⟨e, h1, h2⟩ | ⟨e, h⟩ | ⟨e, h⟩ | ⟨e, h⟩ <;> rw [e]
     · -- the slot
-      exact ⟨_, by rw [V14, gl_ptr_limb], Or.inl (gl_regionL (.head _) (by omega)
+      exact ⟨_, by rw [V12, VerifySub.ptr_limb], Or.inl (gl_regionL (.head _) (by omega)
         (by simp only [List.length_append, List.length_cons, List.length_nil, hvlen]; omega))⟩
     · -- the next slot
-      refine ⟨_, by rw [V14, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.tail _ (.head _)) (by omega) ?_))⟩
+      refine ⟨_, by rw [V12, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.tail _ (.head _)) (by omega) ?_))⟩
       simp only [List.length_append, List.length_cons, List.length_nil]
       rw [show (D.st' s st 2).values.length = 3 from rfl]
       omega
     · -- the sponge's state
-      exact ⟨_, by rw [V15, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.head _)) (by omega)
+      exact ⟨_, by rw [V13, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.head _)) (by omega)
         (by rw [cellsList_length]; omega))⟩
     · -- the head's words
-      exact ⟨_, by rw [V16, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+      exact ⟨_, by rw [V40, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
         (by omega) (by rw [hxl]; omega))⟩
     · -- the point row
-      exact ⟨_, by rw [V52, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
+      exact ⟨_, by rw [V53, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
         (by rw [hplen]; omega))⟩
     · -- the next row's cells
-      refine ⟨_, by rw [V52, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
+      refine ⟨_, by rw [V53, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
         (by omega) ?_)⟩
       rw [List.length_append, hnl, hpad]
       omega
     · -- the head record
-      exact ⟨_, by rw [V53, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
+      exact ⟨_, by rw [V54, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
     · -- the last record
-      exact ⟨_, by rw [VRdL, gl_ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
+      exact ⟨_, by rw [VRdL, VerifySub.ptr_limb], Or.inr (Or.inl (gl_regionL (.head _) (by omega) (by rw [hRl']; omega)))⟩
     · -- the last record's state: the head run or the loop's last run
-      rw [VTT, gl_ptr_limb]
+      rw [VTT, VerifySub.ptr_limb]
       rcases Nat.eq_zero_or_pos m with hm0 | hm0
       · subst hm0
         exact ⟨_, rfl, Or.inr (Or.inr (Or.inl (gl_regionL (List.mem_append_right _ (.head _))
@@ -618,17 +607,17 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
         have hr : RegionL oL.2 (glRecA fs cert (glLoopName p o) (fp + r0) fpL (m' + 1) + q.2) := by
           rw [(hoL ht).1.2]
-          exact gl_regionL (gla_mem_loopOut (i := m') (by omega)) (by simp only [glRecA]; omega)
+          exact gl_regionL (VerifySub.mem_loopOut (i := m') (by omega)) (by simp only [glRecA]; omega)
             (by simp only [glRecA, cellsList_length]; omega)
         exact ⟨_, rfl, Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ht, hr⟩))))⟩
     · -- the tail's words
-      exact ⟨_, by rw [VTCur, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+      exact ⟨_, by rw [VTCur, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
         (by omega) (by rw [hxl]; omega))⟩
     · -- the tail's eq factors
-      exact ⟨_, by rw [VTpt, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
+      exact ⟨_, by rw [VTpt, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.head _))) (by omega)
         (by rw [hplen]; omega))⟩
     · -- the tail's challenges' cells
-      refine ⟨_, by rw [VNtpt, gl_ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
+      refine ⟨_, by rw [VNtpt, VerifySub.ptr_limb], Or.inl (gl_regionL (.tail _ (.tail _ (.tail _ (.head _))))
         (by omega) ?_)⟩
       rw [List.length_append, hnl, hpad]
       omega

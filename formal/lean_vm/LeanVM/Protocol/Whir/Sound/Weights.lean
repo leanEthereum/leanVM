@@ -8,6 +8,7 @@ public import CompPoly.Multilinear.Basic
 import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Claims
+public import Statement.Verifier.Whir
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
@@ -19,7 +20,7 @@ import LeanVM.ToMathlib.List
 
 In order:
 
-* the code of a level: its lanes, domain, degree and thresholds;
+* the code of a level: its lanes, domain, degree and threshold;
 * the verifier's weights at the terminal point and what the round-by-round analysis needs of each
   (`sum_inducedWeight_mul`).
 -/
@@ -34,12 +35,12 @@ namespace LeanVM.Protocol.Whir.Sound
 Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
 `sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
-folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). All its rounds, and
-the list it starts on, are analysed at the level's final degree `d = 2^κ − 1 + ℓ`, at the
-thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of the last round (the Rust's
-`agreement`, `crates/verifier/tests/whir_table/search.rs`).
+folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
+it starts on, are analysed at the degree `d = 2^κ − 1` and the one threshold `A`: a plain fold
+keeps a tuple's agreement set exactly outside few challenges (`exists_pair_of_lineExact`), so no
+round loses a column.
 
-* `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `thr j`.
+* `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `listMax`.
 * Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
   lane bits by `rowsOf m O`: lane `⟨u⟩`, bit `0` of `u` lowest, which a fold binds first.
 -/
@@ -49,7 +50,7 @@ section
 open LeanVM.Parameters LeanVM.Protocol.Whir Finset
 
 /-- **The code of a level**: message variables `κ` after its folds, log inverse rate `R`, folds
-`ℓ`, threshold `A` of its last round. -/
+`ℓ`, threshold `A` of its rounds. -/
 structure LevelCode where
   /-- The message variables after the level's folds. -/
   κ : ℕ
@@ -57,7 +58,7 @@ structure LevelCode where
   R : ℕ
   /-- The level's folds. -/
   ℓ : ℕ
-  /-- The agreement threshold of the level's last round. -/
+  /-- The agreement threshold of the level's rounds. -/
   A : ℕ
   /-- The domain fits in `K`. -/
   h64 : κ + R ≤ 64
@@ -74,14 +75,11 @@ abbrev n : ℕ := 2 ^ (P.κ + P.R)
 /-- The domain `D_{κ,R}`. -/
 abbrev dom : Fin P.n ↪ E := domain P.κ P.R P.h64
 
-/-- The degree bound of every round of the level, `2^κ − 1 + ℓ`. -/
-abbrev deg : ℕ := 2 ^ P.κ - 1 + P.ℓ
+/-- The degree bound of every round of the level, `2^κ − 1`. -/
+abbrev deg : ℕ := 2 ^ P.κ - 1
 
-/-- The threshold of round `j`, `A − (ℓ − j)`. -/
-abbrev thr (j : ℕ) : ℕ := P.A - (P.ℓ - j)
-
-/-- The list bound the level starts on, `jl(n, A_0, d)`. -/
-abbrev listMax : ℕ := jl P.n (P.thr 0) P.deg
+/-- The list bound of the level's rounds, `jl(n, A, d)`. -/
+abbrev listMax : ℕ := jl P.n P.A P.deg
 
 /-- The message variables are fewer than `64`. -/
 theorem κ_lt : P.κ < 64 := by have := P.h64; have := P.hR; omega
@@ -116,8 +114,8 @@ What the round-by-round analysis needs of each:
   inner product with a message is the message's multilinear extension at `z`
   (`sum_eqEval_vec`, `Sound/Novel.lean`);
 * the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex D
-  `lem:colweight` (`inducedWeight_eq_sum`, through `LeanVM.Protocol.Whir.inducedWeight_eq`; the
-  verifier's own `subspaceRoots` is the Annex's roots, `subspaceRoots_eq`), hence
+  `lem:colweight` (`inducedWeight_eq_sum`; the verifier's `subspaceRoots` is the Annex's roots,
+  `verifier_subspaceRoots_eq`), hence
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
 * the opening weight read at the rotated point, `w(p[ℓ₀:] ++ p[:ℓ₀])`, is multiaffine when `w` is

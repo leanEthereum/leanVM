@@ -47,9 +47,6 @@ open Finset
 
 /-! ## The blocks -/
 
-/-- Each table's opcode is its index. -/
-theorem opcode_tables : ∀ t : Fin 6, (tables.getD t default).opcode = t := by decide
-
 /-- The rows `busBlocks` walks: the tables with their heights and row counts. -/
 theorem zip_tables_tableLogs (s : Sizes) :
     List.zip tables (List.zip (tableLogs s) (tableRows s)) =

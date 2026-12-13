@@ -89,7 +89,7 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   rw [e] at hr
   rw [hq]
   rw [xCells_toClaim]
-  exact cl_pops_honest (fun c _ => claimCells_length c.toClaim) hn (readsAt_append'.mp hr).1 hv hT.1
+  exact cl_pops_honest (fun c _ => claimCells_length c.toClaim) hn (readsAt_append.mp hr).1 hv hT.1
 
 /-- **`MainGoalsRR.cls`**: `claim_list_digest` on the leanSPHINCS list within its bound, by a tree of honest shape
 popping `q.ps`, the list's honest pushes. -/
@@ -113,7 +113,7 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   rw [e] at hr
   rw [hq]
   rw [sCells_toClaim]
-  exact cl_pops_honest (fun c _ => claimCells_length c.toClaim) hn (readsAt_append'.mp hr).1 hv hT.1
+  exact cl_pops_honest (fun c _ => claimCells_length c.toClaim) hn (readsAt_append.mp hr).1 hv hT.1
 
 /-- `MainSegs.cx` for `q.px` the leanXMSS list's pushes. -/
 theorem mainSegs_cx {q : MainPops}

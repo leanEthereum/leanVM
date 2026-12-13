@@ -35,9 +35,8 @@ inductive Script (α : Type) : Type where
   | send (x : E) (k : Script α)
   /-- Receive a challenge. -/
   | sample (k : E → Script α)
-  /-- Pass a proof of work; with `outsideK`, by a nonce whose challenge lies outside `K`
-  (`nonceUsable`). -/
-  | grind (outsideK : Bool) (k : Script α)
+  /-- Pass a proof of work. -/
+  | grind (k : Script α)
   /-- Commit a matrix. -/
   | commit (word : Word) (k : Script α)
   /-- Receive the opened rows. -/
@@ -52,7 +51,7 @@ def bind : Script α → (α → Script β) → Script β
   | ret a, f => f a
   | send x k, f => send x (k.bind f)
   | sample k, f => sample fun c ↦ (k c).bind f
-  | grind o k, f => grind o (k.bind f)
+  | grind k, f => grind (k.bind f)
   | commit w k, f => commit w (k.bind f)
   | query k, f => query fun r ↦ (k r).bind f
 
@@ -81,12 +80,7 @@ def sampleN : Nat → Script (List E)
 
 /-- Pass a proof of work of `bits` bits: nothing at `0` bits, as the verifier's
 `grindProofOfWork`. -/
-def grindBits (bits : Nat) : Script Unit := if bits = 0 then ret () else grind false (ret ())
-
-/-- Pass a proof of work of `bits > 0` bits, then receive its challenge, which lies outside `K`
-(`nonceUsable`: its second limb nonzero, as the Keccak GKR's `s` asks); at `0` bits, only the
-challenge. -/
-def grindSample (bits : Nat) : Script E := if bits = 0 then sampleE else grind true sampleE
+def grindBits (bits : Nat) : Script Unit := if bits = 0 then ret () else grind (ret ())
 
 /-- Commit a matrix. -/
 def commitS (word : Word) : Script Unit := commit word (ret ())
@@ -101,7 +95,7 @@ def alongside {α : Type} [Inhabited α] : VerifierProgram α → Script β → 
   | .ret a, _ => ret a
   | .read k, send x S => send x (alongside (k x) S)
   | .sample k, sample S => sample fun c ↦ alongside (k c) (S c)
-  | .grind _ k, grind o S => grind o (alongside k S)
+  | .grind _ k, grind S => grind (alongside k S)
   | .commit _ _ _ k, commit w S => commit w (alongside k S)
   | .query _ _ k, query S => query fun rows ↦ alongside (k rows) (S rows)
   | _, _ => ret default
@@ -111,7 +105,7 @@ its result; `default` where it reads, which such a program never does. -/
 def follow {α : Type} [Inhabited α] : VerifierProgram α → Script α
   | .ret a => ret a
   | .sample k => sample fun c ↦ follow (k c)
-  | .grind _ k => grind false (follow k)
+  | .grind _ k => grind (follow k)
   | _ => ret default
 
 end Script
@@ -124,20 +118,14 @@ def wire : Option E → List E → List E
   | none, c => c.headD 0 :: c.drop 2
   | some _, c => c.drop 1
 
-/-- The grind after a round polynomial of these coefficients in the round's mode, for its degree,
-the equality factor included. -/
-def roundGrind (mode : Option E) (c : List E) : Nat :=
-  grindingBits (c.length - 1 + if mode.isSome then 1 else 0)
-
 /-- **A stateful sumcheck prover**: per round the coefficients `round st` (constant first) on the
-wire in the round's mode and the grind for their degree, then the challenge `c`, the state
-becoming `fold st c`; the challenges in order, and the last state. -/
+wire in the round's mode, then the challenge `c`, the state becoming `fold st c`; the challenges in
+order, and the last state. -/
 def sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     List (Option E) → σ → Script (List E × σ)
   | [], st => .ret ([], st)
   | mode :: modes, st =>
-    (Script.sendList (wire mode (round st))).bind fun _ ↦
-    (Script.grindBits (roundGrind mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
+    (Script.sendList (wire mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
       (sumcheckBy round fold modes (fold st c)).bind fun r ↦ .ret (c :: r.1, r.2)
 
 end LeanVM.Prover

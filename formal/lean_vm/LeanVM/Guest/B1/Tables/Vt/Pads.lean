@@ -42,12 +42,12 @@ def vtPadNames : List FnId := (List.range 31).map (lName paddingWeightS)
 abbrev vtW30 : E := word 1073741824 0
 
 /-- Table `t`'s height statements, `t ≠ 5`, values from `v`: `τ_g = kb[2 + t]` (variable
-`20 + t`) below `g^31`. -/
+`kb[2] + t`) below `g^31`. -/
 def vtPadT (v t : ℕ) : List Stmt :=
   [.atom (.const (.n v) vtW30),
-    .atom (.rangeCheck (.n (20 + t)) (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
+    .atom (.rangeCheck (.n ((val% «verify_tables» "kb[2]") + t)) (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
     .atom (.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) t),
-    .dispatch (.n (20 + t)) vtPadNames [.n (v + 4), .n (val% «verify_tables» "zeta")] [.n (v + 5), .n (v + 6), .n (v + 7)],
+    .dispatch (.n ((val% «verify_tables» "kb[2]") + t)) vtPadNames [.n (v + 4), .n (val% «verify_tables» "zeta")] [.n (v + 5), .n (v + 6), .n (v + 7)],
     .atom (.const (.n (v + 8)) (word 1 0)), .atom (.assertEq (.n (v + 6)) (.n (v + 8))),
     .atom (.const (.n (v + 9)) (word 0 0)), .atom (.add (.n (v + 10)) (.n (v + 7)) (.n (v + 9))),
     .atom (.hint (.inverse (.n (v + 10)) (.n (v + 11)))),
@@ -71,7 +71,7 @@ def vtPad5T (v : ℕ) : List Stmt :=
 
 /-- Table `t`'s first statement and first value, `t < 5` (the tables before `KECCAK`). -/
 def vtPadPos (t : ℕ) : ℕ := 656 + 10 * t
-def vtPadVal (t : ℕ) : ℕ := 681 + 13 * t
+def vtPadVal (t : ℕ) : ℕ := 680 + 13 * t
 
 theorem vtPad_check : ∀ t < 6, t ≠ 5 →
     stmtsEqb (vtPadT (vtPadVal t) t)
@@ -79,7 +79,7 @@ theorem vtPad_check : ∀ t < 6, t ≠ 5 →
   decide +kernel
 
 theorem vtPad5_check :
-    stmtsEqb (vtPad5T 746) ((vtAt 706).take (vtPad5T 746).length) = true := by
+    stmtsEqb (vtPad5T 745) ((vtAt 706).take (vtPad5T 745).length) = true := by
   decide +kernel
 
 /-- `kappa_base` in the frame: `kb[0] = 1`, `kb[1 + t] = dims_g[t]`. -/
@@ -97,7 +97,7 @@ theorem vtW30_eq : vtW30 = ofK (Parameters.addressOfIndex 30) := by
     gen_pow_eq_ofK]
 
 /-- Table `t`'s padding weight's value. -/
-def vtPadV (t : ℕ) : ℕ := 686 + 13 * t
+def vtPadV (t : ℕ) : ℕ := 685 + 13 * t
 
 /-- What table `t`'s height statements give. -/
 def VtPadOk (rd : Reader) (σ : Val) (t : ℕ) : Prop :=
@@ -129,8 +129,9 @@ theorem vt_pad {rd : Reader} (hrd : rd = Lm.read) (σ : Val) (h : VtH rd σ) {t 
   simp only [vtPadT, Stmt.HoldsList, Stmt.Holds, and_true] at hs
   obtain ⟨c1, rc, l5, hd, c9, q, c10, a11, -, n13⟩ := hs
   simp only [Atom.Holds] at c1 l5 c9 q c10 a11 n13
-  have l0 : LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) (t + 1) (σ (.n (20 + t))) := by
-    have := (vt_kb h).2 (t + 1) (by omega); rwa [show 19 + (t + 1) = 20 + t by omega] at this
+  have l0 : LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) (t + 1) (σ (.n ((val% «verify_tables» "kb[2]") + t))) := by
+    have := (vt_kb h).2 (t + 1) (by omega)
+    rwa [show (val% «verify_tables» "kb[1]") + (t + 1) = (val% «verify_tables» "kb[2]") + t by omega] at this
   obtain ⟨τ, hτ, hv⟩ := vt_rc hμ Lm hrd (K := 31) (by omega) (by norm_num) (by rw [c1, vtW30_eq]) rc
   have hp := vt_pad_arm hτ hv hd
   simp only [List.map_cons, List.map_nil, PadWeightOut] at hp
@@ -170,7 +171,7 @@ theorem vt_pad5 {rd : Reader} (hrd : rd = Lm.read) (σ : Val) (h : VtH rd σ) :
     rw [hv, hdv, c10, ← pow_add] at m11
     exact gen_pow_inj (by omega) (by omega) m11
   refine ⟨τ, n, zs, hτ, by rw [← hv]; exact l0, by rw [← hrows]; exact l5, hn, hzl, hzs,
-    by rw [show vtPadV 5 = 746 + 5 from rfl]; exact hpad, ?_⟩
+    by rw [show vtPadV 5 = 745 + 5 from rfl]; exact hpad, ?_⟩
   show τ = max (log2Ceil n) 9
   rcases Nat.eq_or_lt_of_le (show 9 ≤ τ by omega) with h9 | h9
   · rw [← h9]

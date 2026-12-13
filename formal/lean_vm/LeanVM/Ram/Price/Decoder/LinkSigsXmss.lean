@@ -6,6 +6,7 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 import LeanVM.Ram.Price.Decoder.LinkConst
+import LeanVM.Ram.Price.Decoder.LinkSplit
 
 /-!
 # Compiled prices: a raw leanXMSS check off its frame
@@ -325,7 +326,7 @@ theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.
 /-- **Grid cell `k`'s word** (`xGridR`): a name's word, at the edges `0`, `81`, `82` a product or a
 sum with a constant. -/
 theorem xGridR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {k : ℕ} (hk : k < 2 ^ 32) : xGridR.c0.price T d L fo k ≤ cW + 4020 := by
+    {k : ℕ} (hk : k < 2 ^ 32) : xGridR.c0.price T d L fo k ≤ cW + 4700 := by
   have e0 := xnR_le h hT fo (x := .edge 0) fun j hj ↦ by
     rcases hj with hj | hj <;> cases hj
     norm_num
@@ -358,16 +359,16 @@ the chain's two hinted start cells, a window's digest. -/
 theorem xChainR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
     {a i : ℕ} (ha : a < 256) (hi : i < 72) :
     xChainR.c0.price T d L fo a i ≤
-      2 * cW + 6290 + (if i = 0 then 2000 else 0) + if i = 71 then 2000 else 0 := by
+      2 * cW + 6290 + (if i = 0 then 2700 else 0) + if i = 71 then 2700 else 0 := by
   have e0 := byteDigit_le (v := a) (j := i % 4) (by omega) (Nat.mod_lt _ (by omega))
   have hd : Guest.B1.Sig.byteDigit a (i % 4) < 4 := by unfold Guest.B1.Sig.byteDigit; omega
   have g0 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16) ≤
-      cW + 2020 + if i = 0 then 2000 else 0 := by
+      cW + 2020 + if i = 0 then 2700 else 0 := by
     by_cases h0 : i = 0
     · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
     · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
   have g1 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16 + 1) ≤
-      cW + 2020 + if i = 71 then 2000 else 0 := by
+      cW + 2020 + if i = 71 then 2700 else 0 := by
     by_cases h0 : i = 71
     · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
     · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
@@ -401,7 +402,7 @@ an edge's term more. -/
 theorem xChainsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
     (fo : Option K) {arms : Array ℕ} (harm : ∀ j, arms.getD j 0 < 256) :
     ∀ n i, i + n ≤ 72 → xChainsR.c0.price T d L fo arms n i ≤
-      n * (2 * cW + 6790) + 100 + (if i = 0 then 2000 else 0) + if i ≤ 71 then 2000 else 0
+      n * (2 * cW + 6790) + 100 + (if i = 0 then 2700 else 0) + if i ≤ 71 then 2700 else 0
   | 0, i, _ => by
     rw [xChainsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -481,11 +482,11 @@ theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} 
   have g2 := logGTR_le (h L) (xwR T d L fo 114) (b := 256) (by norm_num)
   have hg1 := logGTR_lt d (xwR T d L fo 113) (b := 256) (by norm_num)
   have hg2 := logGTR_lt d (xwR T d L fo 114) (b := 256) (by norm_num)
-  have tb := eToBytes_price_le (xwR T d L fo 112)
-  have hb : (xwR T d L fo 112).toBytes.length = 16 := rfl
-  have ap := append_c0_le (xwR T d L fo 112).toBytes
+  have tb := cellLam_le Auto.LeanVM.Guest.Value.Keccak.cellBytes.c0.price_eq (xwR T d L fo 112)
+  have hb : (LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112)).length = 16 := rfl
+  have ap := append_c0_le (LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112))
     [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]
-  generalize hrb : (xwR T d L fo 112).toBytes ++
+  generalize hrb : LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112) ++
     [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8] = rb
   have hrl : rb.length = 18 := by rw [← hrb, List.length_append, hb]; rfl
   have en := leNum_le rb hrl.le

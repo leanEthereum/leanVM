@@ -66,11 +66,10 @@ end LeanVM.Guest.B1.Arm
 /-!
 # The arm's frames and callees' predicates
 
-* `lrAtO_of_D`: `level_residual`'s placed statement at no bound.
 * `mem_lvK_B`, `mem_osLevels`, `lvPre_sub_body`, `named_of_plain`, `mem_resFrames`, `mem_finFrames`, `tl_sub_body`:
   the arm's frames by name; `selOk_body`, `selName_rate`: the body selected at the rate.
 * `lvTs_length`, `lvTs_imp`, `lvTs_forall₂`, `kidsT_mono`: callees' trees of stronger predicates satisfy weaker ones;
-  `armTsR_congr`, `armTsR_xt`, `armTsR_total`: `armTsR` at any valuation, within a bound `armXT` and its name's
+  `armTs_xt`, `armTs_total`: `armTsR` within a bound `armXT` and its name's
   bound of words.
 * `NamesOk`, `namesOk_all`, `asg_free`: the arms' callees' ids apart; `arm_argsOk`: the arm passes every callee the
   arguments `osArgsOk` asks.
@@ -87,11 +86,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
-
-theorem lrAtO_of_D {name : FnId} {cols nhs hbits : ℕ} (h : LrAtD fs cert κ name cols nhs hbits) :
-    LrAtO fs cert κ name cols nhs hbits none :=
-  fun q hq1 hq2 Lin P BD HS M D p fo hsv h1 h2 hF h3 ↦
-    (h q hq1 (lt_of_le_of_lt hq2 (by decide)) Lin P BD HS M D p fo hsv h1 h2 hF h3).toO
 
 theorem mkCall_f' (σ : Val) (x : Option V × FnId × List V × List V) :
     (Main.mkCall σ x).f = x.2.1 := by
@@ -110,21 +104,17 @@ theorem mem_lvK_B {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {s : OsSt} {c' 
     exact lvIzF_f hx
   · exact Or.inr h
 
-theorem osSizesL_length {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) :
-    (osSizesL c).length = 19 + c.yrLevel := by
-  simp [osSizesL, Nat.min_eq_left h]
-  omega
+theorem osSizesL_length (c : OsCfg) : (osSizesL c).length = 17 := rfl
 
-theorem osSizesL_hi {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) (j : ℕ) :
-    (osSizesL c).getD (11 + c.yrLevel + j) 0 =
-      [c.yrLen + (c.levels.getD c.yrLevel default).folds, yrLogCap, pointCap, pointCap,
-        c.levels.length * ligColsCap, c.levels.length, c.levels.length, 2 * c.levels.length].getD j 0 := by
+theorem osSizesL_hi (c : OsCfg) (j : ℕ) :
+    (osSizesL c).getD (9 + j) 0 =
+      [c.yrLen, yrLogCap, pointCap, pointCap, c.levels.length * ligColsCap, c.levels.length, c.levels.length,
+        2 * c.levels.length].getD j 0 := by
   unfold osSizesL
   dsimp only
-  rw [List.getD_append_right _ _ _ _ (by simp [Nat.min_eq_left h]; omega)]
+  rw [List.getD_append_right _ _ _ _ (by simp)]
   congr 1
-  simp [Nat.min_eq_left h]
-  omega
+  simp
 
 /-- A level's statements are the body's. -/
 theorem mem_osLevels (c : OsCfg) : ∀ (lvl : ℕ) (lvs : List OsLv) (s0 : OsSt) (i : ℕ)
@@ -244,21 +234,6 @@ theorem selOk_body {c : OsCfg} {ri : ℕ} (hri : ri < 4)
     obtain ⟨rfl, h4, hq⟩ := bodyOkS_match hb'
     simp [SelOk, selIs, h4, hq, hri]
 
-/-- **Callees' trees by level don't depend on the valuation**, only on how many frames each level sets up. -/
-theorem lvTs_osLvKOf (TA TS TB : ℕ → Reader → Tree → Prop)
-    (rd : Reader) (σ σ' : Val)
-    (c : OsCfg) : ∀ (l : ℕ) (lvs : List OsLv) (st : OsSt),
-      lvTs TA TS TB rd l (osLvKOf σ' c l lvs st) = lvTs TA TS TB rd l (osLvKOf σ c l lvs st)
-  | _, [], _ => rfl
-  | l, lv :: rest, st => by
-    simp only [osLvKOf, lvTs, lvK, List.map_map, List.map_append, List.map_cons, List.map_nil, Function.comp_def]
-    rw [lvTs_osLvKOf TA TS TB rd σ σ' c (l + 1) rest]
-
-theorem filterMap_callSF_length (σ σ' : Val) (l : List Stmt) :
-    (l.filterMap (Stmt.callSF σ')).length = (l.filterMap (Stmt.callSF σ)).length := by
-  have h : ∀ s : Stmt, (Stmt.callSF σ' s).isSome = (Stmt.callSF σ s).isSome := fun s ↦ by cases s <;> rfl
-  simp only [List.length_filterMap_eq_countP, h]
-
 /-- **A dispatch on the rate's selector `g^ri`** enters the rate's row's callee. -/
 theorem selName_rate {σ : Val} {m ri : ℕ} (hri : ri < 4)
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (l : ℕ) (f : OsLv → FnId) :
@@ -320,15 +295,6 @@ theorem lvTs_forall₂ {TA TA' TS TS' TB TB' : ℕ → Reader → Tree → Prop}
     simp only [lvTs]
     exact List.rel_append (List.rel_append (forall₂_map_same _ fun _ _ ↦ hA l)
       (.cons (hS l) (forall₂_map_same _ fun _ _ ↦ hB l))) (lvTs_forall₂ hA hS hB (l + 1) ks)
-
-/-- **`armTsR` doesn't depend on the valuation.** -/
-theorem armTsR_congr {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
-    {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ σ' : Val)
-    (rd : Reader) : armTsR (fs := fs) Bd H σ' rd = armTsR (fs := fs) Bd H σ rd := by
-  have e : (armRest σ' c).length = (armRest σ c).length := by
-    simp only [armRest, finFrames, List.length_append, List.length_map, filterMap_callSF_length σ σ']
-  unfold armTsR
-  rw [lvTs_osLvKOf _ _ _ rd σ σ' c 0 c.levels (osHead c).2, e]
 
 /-- **Within a bound, the arm's callees' trees satisfy `armXT`.** -/
 theorem armTs_xt {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
@@ -431,8 +397,8 @@ theorem osArgsOk_pos {m : ℕ} {f : FnId} {a : List E} (h : f ∈ osPosNames m)
 
 theorem osArgsOk_res {m : ℕ} {f : FnId} {a : List E} (h1 : f ∉ osPosNames m) (h : f ∈ osResNames m)
     (h' : ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osResidualName (osLvR m 0 l) ∧
-      a.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
-      a.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))) : osArgsOk m f a := by
+      a.getD 3 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
+      a.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))) : osArgsOk m f a := by
   simp only [osArgsOk, h1, h, ↓reduceIte]
   exact h'
 
@@ -511,7 +477,7 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
   · obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp hffm
     exact hkind _ K hK _
   · exact hkind _ .iz (by rw [mkCall_f', hiz]; exact osKindOf_isZero) _
-  · -- a residual, its batches at arguments `4` and `5`
+  · -- a residual, its batches at arguments `3` and `4`
     have hjy : j < (osCfgR m ri).yrLevel :=
       lt_of_lt_of_le hj (by rw [List.length_take]; exact min_le_left _ _)
     have hjl : j < (osCfgR m ri).levels.length := by omega

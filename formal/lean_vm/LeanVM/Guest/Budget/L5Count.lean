@@ -21,6 +21,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 import LeanVM.Guest.B1.Main.MainWords
 import Clean.Circuit.Explicit
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop's instructions
@@ -41,7 +42,7 @@ open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts4 l5Evs l5Pre l5Tail l5Body
-  l5Body_split l5Pre_straight l5_body find_l5)
+  l5Body_split l5Pre_straight l5_body l5_idx)
 
 @[expose] public section
 
@@ -53,7 +54,7 @@ def l5B (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (V : ℕ → �
 theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
     (hf : coreProgram.find? (fn_idx% main_loop4) = some fn) (hw : walk σ fn.body = .ret es vs) :
     es = l5Evs σ := by
-  rw [find_l5, Option.some.injEq] at hf
+  rw [l5_idx, Option.some.injEq] at hf
   subst hf
   have hw' := walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
   rw [← l5Body_split, l5Body, ← l5_body] at hw'
@@ -139,14 +140,14 @@ theorem iterSum_l5B_le (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) 
 def vsCnt (op : Opcode) (μ _r : ℕ) : ℕ := (vsCountT op).getD (μ - 20) 0
 
 /-- **`verify_sub`'s instructions of `op` on B1-d's tree at the deployed bounds** (`vsTs` at
-`Count.vsWordsOs` and `vkBound`, the bus grind's arm at `d`): at most `vsCnt op μ r`. -/
-theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
-    (hd : d < 14) {rd : Reader} {t : Tree} {args rets : List E}
+`Count.vsWordsOs` and `vkBound`): at most `vsCnt op μ r`. -/
+theorem vs_weight_le_deployed (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
+    {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub»
-      (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
+      (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
-  vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide))
+  vs_weight_le_vsTs op hμ1 hμ2 (vbgMax_eq.trans_le (by decide))
     (by rw [Count.vs_frames.2.2.2.2.2.2]; decide) (vkBound_eq.trans_le (by decide))
     h hv hb
 

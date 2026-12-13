@@ -48,7 +48,7 @@ def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Memory.tableC
 
 /-- The slot a `SET` writes. -/
 def setCell? : OffsetInstruction → Option (ℕ × E)
-  | .set o k0 k1 => some (o, OffsetInstruction.immediateWord k0 k1)
+  | .set o k0 k1 k2 => some (o, OffsetInstruction.immediateWord k0 k1 k2)
   | _ => none
 
 theorem tableCells_eq : Memory.tableCells = Data.f0.code.filterMap setCell? := by
@@ -65,14 +65,15 @@ theorem f0_entry : Data.f0.entryPc = 0 := by rfl
 
 /-- Instruction `i` of `__jump_tables` is a `SET` of a slot of the table. -/
 theorem f0_instr {i : ℕ} (hi : i < Data.f0.instructionCount) :
-    ∃ o k0 k1, Data.f0.instructionAt i = .set o k0 k1 ∧ (o, OffsetInstruction.immediateWord k0 k1) ∈ Memory.tableCells := by
+    ∃ o k0 k1 k2, Data.f0.instructionAt i = .set o k0 k1 k2 ∧
+      (o, OffsetInstruction.immediateWord k0 k1 k2) ∈ Memory.tableCells := by
   have hc := CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem f0_mem) hi
   have hmem : Data.f0.instructionAt i ∈ Data.f0.code := List.mem_of_getElem? hc
   have hs := List.all_eq_true.mp f0_all_set _ hmem
   rcases h : Data.f0.instructionAt i with
-      _ | _ | ⟨o, k0, k1⟩ | _ | _ | _ <;> rw [h] at hs hmem <;>
+      _ | _ | ⟨o, k0, k1, k2⟩ | _ | _ | _ <;> rw [h] at hs hmem <;>
     simp only [setCell?, Option.isSome_none, Bool.false_eq_true] at hs
-  exact ⟨o, k0, k1, rfl, tableCells_eq ▸ List.mem_filterMap.mpr ⟨_, hmem, rfl⟩⟩
+  exact ⟨o, k0, k1, k2, rfl, tableCells_eq ▸ List.mem_filterMap.mpr ⟨_, hmem, rfl⟩⟩
 
 theorem f0_fetch {i : ℕ} (hi : i < Data.f0.instructionCount) :
     guestProgram.fetch (addressOfIndex i) = some (Data.f0.instructionAt
@@ -99,7 +100,7 @@ theorem safe_jumpTables {κ : ℕ} {L : MemoryImage κ} {k : ℕ} (h : Safe gues
     | succ i ih =>
       intro hi
       obtain ⟨hh, k', hk'⟩ := ih (by omega)
-      obtain ⟨o, k0, k1, hins, -⟩ := f0_instr (show i < Data.f0.instructionCount by omega)
+      obtain ⟨o, k0, k1, k2, hins, -⟩ := f0_instr (show i < Data.f0.instructionCount by omega)
       have hf := f0_fetch (show i < Data.f0.instructionCount by omega)
       rw [hins] at hf
       obtain ⟨k'', -, hH, hs⟩ := hk'.fallThrough hf (f0_pc_lt (by omega)) rfl
@@ -115,7 +116,7 @@ theorem safe_jumpTables {κ : ℕ} {L : MemoryImage κ} {k : ℕ} (h : Safe gues
       (CompiledFunction.wellChunked_of_mem f0_mem) ▸ hi
   have hc := CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem f0_mem) hlen
   rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hc
-  obtain ⟨o, k0, k1, hins, -⟩ := f0_instr hlen
+  obtain ⟨o, k0, k1, k2, hins, -⟩ := f0_instr hlen
   have hH := hh i hlen
   rw [hc, hins] at hq
   rw [hins] at hH
@@ -135,11 +136,11 @@ theorem reach_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : JumpTables L) :
     | zero => exact fun _ ↦ Reach.refl _
     | succ i ih =>
       intro hi
-      obtain ⟨o, k0, k1, hins, hq⟩ := f0_instr (show i < Data.f0.instructionCount by omega)
+      obtain ⟨o, k0, k1, k2, hins, hq⟩ := f0_instr (show i < Data.f0.instructionCount by omega)
       have hf := f0_fetch (show i < Data.f0.instructionCount by omega)
       rw [hins] at hf
-      have hH : Holds L i 1 (.set o k0 k1) := by
-        show L.read (1 * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1)
+      have hH : Holds L i 1 (.set o k0 k1 k2) := by
+        show L.read (1 * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1 k2)
         rw [gpow_mul_one]
         exact h _ hq
       exact (ih (by omega)).trans (reach_fallThrough hf (f0_pc_lt (by omega)) rfl hH)
@@ -179,11 +180,11 @@ theorem jt_of_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : End.JumpTables L) 
   rw [Bool.and_eq_true] at he
   obtain ⟨hlt, he⟩ := he
   have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
-  obtain ⟨o, k0, k1, hins, hmem⟩ := End.f0_instr hlen
+  obtain ⟨o, k0, k1, k2, hins, hmem⟩ := End.f0_instr hlen
   rw [hins] at he
   simp only [Bool.and_eq_true, beq_iff_eq] at he
-  obtain ⟨⟨ho, hk1⟩, hf⟩ := he
-  subst ho hk1
+  obtain ⟨⟨⟨ho, hk1⟩, hk2⟩, hf⟩ := he
+  subst ho hk1 hk2
   have := h _ hmem
   rwa [imm_of_ofBits (PowTree.find_ok hpows hf)] at this
 

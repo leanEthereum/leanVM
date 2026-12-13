@@ -48,18 +48,18 @@ def glLayerName : ℕ → ℕ → FnId
 
 /-- **A layer's call is its condition.** -/
 theorem glLayer_iff (p o : ℕ) (hp : p < 4) (ho : o < 2) (rd : Reader)
-    (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd (glLayerName p o) [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd p o (glLoopName p o) layers rounds pts xm xj start tabs :=
+    (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd (glLayerName p o) [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd p o (glLoopName p o) layers rounds pts xm xj start :=
   match p, o, hp, ho with
-  | 0, 0, _, _ => glLayer_iff00 rd layers rounds pts xm xj start gmu tabs stream
-  | 1, 0, _, _ => glLayer_iff10 rd layers rounds pts xm xj start gmu tabs stream
-  | 2, 0, _, _ => glLayer_iff20 rd layers rounds pts xm xj start gmu tabs stream
-  | 3, 0, _, _ => glLayer_iff30 rd layers rounds pts xm xj start gmu tabs stream
-  | 0, 1, _, _ => glLayer_iff01 rd layers rounds pts xm xj start gmu tabs stream
-  | 1, 1, _, _ => glLayer_iff11 rd layers rounds pts xm xj start gmu tabs stream
-  | 2, 1, _, _ => glLayer_iff21 rd layers rounds pts xm xj start gmu tabs stream
-  | 3, 1, _, _ => glLayer_iff31 rd layers rounds pts xm xj start gmu tabs stream
+  | 0, 0, _, _ => glLayer_iff00 rd layers rounds pts xm xj start stream
+  | 1, 0, _, _ => glLayer_iff10 rd layers rounds pts xm xj start stream
+  | 2, 0, _, _ => glLayer_iff20 rd layers rounds pts xm xj start stream
+  | 3, 0, _, _ => glLayer_iff30 rd layers rounds pts xm xj start stream
+  | 0, 1, _, _ => glLayer_iff01 rd layers rounds pts xm xj start stream
+  | 1, 1, _, _ => glLayer_iff11 rd layers rounds pts xm xj start stream
+  | 2, 1, _, _ => glLayer_iff21 rd layers rounds pts xm xj start stream
+  | 3, 1, _, _ => glLayer_iff31 rd layers rounds pts xm xj start stream
 
 /-! ## Words and sponges -/
 
@@ -102,10 +102,9 @@ theorem kids_eq (S : KeccakState) (ch0 ch1 ch2 : List E) (h0 : ch0.length = 4)
     (h1 : ch1.length = 4) (h2 : ch2.length = 4) :
     ((((⟨S, []⟩ : Fs).absorbAll ch0 dsObserve).absorbAll ch1 dsObserve).absorbAll ch2
         dsObserve).squeezeN 2 =
-      ([cellsOfState (⟨(⟨(⟨S, obsPend ch0⟩ : Fs).perm, obsPend ch1⟩ : Fs).perm, obsPend ch2⟩ : Fs).perm
-          false 0,
-        cellsOfState (⟨(⟨(⟨(⟨S, obsPend ch0⟩ : Fs).perm, obsPend ch1⟩ : Fs).perm, obsPend ch2⟩ :
-          Fs).perm, []⟩ : Fs).perm false 0],
+      ([chCells (⟨(⟨(⟨S, obsPend ch0⟩ : Fs).perm, obsPend ch1⟩ : Fs).perm, obsPend ch2⟩ : Fs).perm,
+        chCells (⟨(⟨(⟨(⟨S, obsPend ch0⟩ : Fs).perm, obsPend ch1⟩ : Fs).perm, obsPend ch2⟩ :
+          Fs).perm, []⟩ : Fs).perm],
         ⟨(⟨(⟨(⟨(⟨S, obsPend ch0⟩ : Fs).perm, obsPend ch1⟩ : Fs).perm, obsPend ch2⟩ : Fs).perm, []⟩ :
           Fs).perm, []⟩) := by
   have a0 : (⟨S, []⟩ : Fs).absorbAll ch0 dsObserve = ⟨S, obsPend ch0⟩ := by
@@ -113,7 +112,7 @@ theorem kids_eq (S : KeccakState) (ch0 ch1 ch2 : List E) (h0 : ch0.length = 4)
     rfl
   rw [a0, fs_absorbAll_full ⟨S, obsPend ch0⟩ (by simp [obsPend, h0]) ch1 (by omega) (by omega),
     fs_absorbAll_full ⟨_, ch1.map (·, dsObserve)⟩ (by simp [h1]) ch2 (by omega) (by omega)]
-  simp only [Fs.squeezeN, Fs.squeeze, cellsOfState_zero, obsPend]
+  simp only [Fs.squeezeN, Fs.squeeze, Keccak.challengeOf_cells, obsPend]
 
 /-- **Three runs of rounds in sequence**, each from the last one's state with nothing waiting. -/
 theorem gkrRun_append3 {c1 c2 c3 : List (List E)} {e1 e2 e3 : List E} (h1 : c1.length = e1.length)
@@ -169,15 +168,15 @@ theorem oddPad_imp {rd : Reader} {o : ℕ} {n : E} {P : Prop} (h : oddPad rd o n
 `x_j = g^(4m + p)`, `start_g = g^(2 - o)` is a step of two levels from the slot of `2j + 2 - o` to
 the next. -/
 theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
-    {layers rounds pts gmu tabs stream : E} {m : ℕ} (hj : 4 * m + p < 2 ^ 30)
+    {layers rounds pts stream : E} {m : ℕ} (hj : 4 * m + p < 2 ^ 30)
     (hrel : coreProgram.Rel rd (glLayerName p o)
-      [layers, rounds, pts, gen ^ m, gen ^ (4 * m + p), gen ^ (2 - o), gmu, tabs, stream] []) :
+      [layers, rounds, pts, gen ^ m, gen ^ (4 * m + p), gen ^ (2 - o), stream] []) :
     LyB rd o layers pts (4 * m + p) := by
   intro S cur st pos hslot
   rw [glLayer_iff p o hp ho] at hrel
-  obtain ⟨t, ht, cur', hcur, hperm⟩ := hrel
+  obtain ⟨t, ht, hperm⟩ := hrel
   rw [permFrom_iff (pend := []) (by simp)] at hperm
-  obtain ⟨ws, hw, v0, hv0, v1, hv1, v2, hv2, pos', hpos, hloop⟩ := hperm
+  obtain ⟨ws, hw, cur', hcur, v0, hv0, v1, hv1, v2, hv2, pos', hpos, hloop⟩ := hperm
   set j := 4 * m + p with hjdef
   have eL : layers * sqE (sqE (gen ^ j * gen ^ j * gen ^ (2 - o)) *
       (gen ^ j * gen ^ j * gen ^ (2 - o))) = layers * gen ^ (6 * (2 * j + 2 - o)) := by
@@ -204,7 +203,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
   -- the combiner: the state the slot's pointer names, squeezed
   rw [perm_congr_capOf (capOf_ofCap_capOf S) []] at hloop
   set s := (⟨S, []⟩ : Fs) with hsdef
-  have hlam : cellsOfState s.perm false 0 = s.squeeze.1 := cellsOfState_zero _
+  have hlam : chCells s.perm = s.squeeze.1 := (Keccak.challengeOf_cells _).symm
   rw [hlam] at hloop
   have hclaim0 : v0 + s.squeeze.1 * (v1 + s.squeeze.1 * v2) = polyEval st.values s.squeeze.1 := by
     rw [hw3]
@@ -266,12 +265,17 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
   set rT := gkrRun (cT :: csT') (fT :: esT') rL.2.1 ⟨rL.2.2.state, []⟩ with hrT
   simp only [Nat.mul_zero, pow_zero, mul_one, Nat.add_zero] at hcsT hesT hrsT
   -- the children
-  obtain ⟨e0, he0, e1, he1, e2, he2, e3, he3, hk⟩ := oddPad_imp hpostT
+  have hk := oddPad_imp hpostT
+  unfold GlKidsV at hk
+  rw [packedFour_iff] at hk
+  obtain ⟨e0, he0, e1, he1, e2, he2, e3, he3, hk⟩ := hk
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
     (by simp), startOf_some] at hk
+  rw [packedFour_iff] at hk
   obtain ⟨e4, he4, e5, he5, e6, he6, e7, he7, hk⟩ := hk
   rw [permFrom_iff (pend := [(e4, dsObserve), (e5, dsObserve), (e6, dsObserve), (e7, dsObserve)])
     (by simp), startOf_some] at hk
+  rw [packedFourP_iff] at hk
   obtain ⟨e8, he8, e9, he9, e10, he10, e11, he11, hchk, hk⟩ := hk
   rw [permFrom_iff (pend := [(e8, dsObserve), (e9, dsObserve), (e10, dsObserve), (e11, dsObserve)])
     (by simp), startOf_some, permFrom_iff (pend := []) (by simp), startOf_some] at hk
@@ -286,7 +290,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
     rcases hc with (h | h) | h
     exacts [h4H c h, h4L c h, h4T c h]
   have hes : ReadsAt rd row (esH ++ esL ++ (fT :: esT')) := by
-    rw [tbReadsAt_append, tbReadsAt_append, List.length_append, helH, helL,
+    rw [readsAt_append, readsAt_append, List.length_append, helH, helL,
       show row * gen ^ (2 * p + 8 * m) = row * gen ^ (2 * p) * gen ^ (m * 8) by ring]
     exact ⟨⟨hesH, hesL⟩, hesT⟩
   have hes_eq : esH ++ esL ++ (fT :: esT') = st.point :=
@@ -305,7 +309,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
     rw [e_add_eq_zero_iff.mp hchk]
     simp only [polyEval, prodE, List.foldr, List.foldl]
     ring
-  have hstep := gkrStep_run (step := 2) le_rfl false (st := st) (s := s) hsc
+  have hstep := gkrStep_run (step := 2) (st := st) (s := s) hsc
     (ch0 := [e0, e1, e2, e3]) (ch1 := [e4, e5, e6, e7]) (ch2 := [e8, e9, e10, e11]) rfl rfl rfl
     hcheck
   rw [hpT, kids_eq _ _ _ _ rfl rfl rfl] at hstep
@@ -325,9 +329,9 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
   refine ⟨_, _, _, pos' * (sqE (gen ^ m * gen) * (gen ^ m * gen)), hstep, ?_, ⟨⟨k11, ?_,
     hst11.ptrOf⟩, ?_, by simp, fun i hi => ?_, ?_, ?_, ?_⟩⟩
   · -- the words read
-    rw [tbReadsAt_append, flatten_length_four h4, hlen]
+    rw [readsAt_append, flatten_length_four h4, hlen]
     refine ⟨?_, ?_⟩
-    · rw [List.flatten_append, List.flatten_append, tbReadsAt_append, tbReadsAt_append,
+    · rw [List.flatten_append, List.flatten_append, readsAt_append, readsAt_append,
         List.length_append, flatten_length_four h4H, flatten_length_four h4L, hlH, hlL]
       refine ⟨⟨hcsH, ?_⟩, ?_⟩
       · rw [show cur * gen ^ (4 * (2 * p)) = cur * gen ^ (8 * p) by ring]
@@ -353,14 +357,14 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
       gkrRun_length _ _ _ _ (hlT.trans helT.symm), hlH, hlL, hlT]
     omega
   · rw [show pts * gen ^ (40 * (j + 2)) = row * gen ^ 40 by rw [← hrowd]; ring,
-      tbReadsAt_append]
+      readsAt_append]
     refine ⟨fun k hk => ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil] at hk
       rw [loadHolds_mul_gen_pow]
       interval_cases k
       · exact hy0
       · exact hy1
-    · rw [tbReadsAt_append, tbReadsAt_append, List.length_append, hrs4, hrsL4]
+    · rw [readsAt_append, readsAt_append, List.length_append, hrs4, hrsL4]
       simp only [List.length_cons, List.length_nil]
       refine ⟨⟨?_, ?_⟩, ?_⟩
       · rw [show row * gen ^ 40 * gen ^ 2 = row * gen ^ 42 by ring]

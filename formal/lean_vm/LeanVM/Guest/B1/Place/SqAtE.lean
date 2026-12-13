@@ -106,16 +106,7 @@ theorem RelAtInCT.dmono' {P : Core.Program} {fs : FnId → ℕ} {cert : FnId →
   let ⟨t, ⟨hn, hv, hb, hp, hB, ht, hl, hd⟩, hT⟩ := h
   ⟨t, ⟨hn, hv, hb, hp, hB, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
 
-/-- **A tree popping `ps` whose nodes satisfy `Q'`** when every valid tree of `f` whose nodes satisfy `Q` does. -/
-theorem RelAtInPE.qmono {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
-    {Q Q' : FnId → Val → Prop} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
-    (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps)
-    (hq : ∀ t : Tree, t.name = f → t.Valid P rd args rets → t.Every Q → t.Every Q') :
-    RelAtInPE P fs cert rd Q' R D fp n f args rets ps :=
-  let ⟨t, ht, hp, hE⟩ := h
-  ⟨t, ht, hp, hq t ht.1 ht.2.1 hE⟩
-
-/-- **`RelAtInPE.qmono` given the tree placed loading from `R`.** -/
+/-- **`RelAtInPE` from `Q` to `Q'`, given the tree placed loading from `R`.** -/
 theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
     {Q Q' : FnId → Val → Prop} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps)
@@ -127,27 +118,10 @@ theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId �
 /-- The squeeze's output run of an iteration of `name` entered at `fp`: its frame's run at `17`. -/
 def sqRunAt (cert : FnId → V → ℕ) (name : FnId) (fp : ℕ) : ℕ := fp + cert name (.n 17)
 
-/-- The words of a run of the state `S`'s cells hold the state there. -/
-theorem sq_stateAt_of_reads {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    StateAt rd q S :=
-  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw ↦ by
-    have h := (hq k (by simpa [cellsList] using hk)).2
-    rw [hw.2] at h
-    rw [Option.some.inj h]
-    interval_cases k <;> rfl⟩
-
-/-- The words of a run of the state `S`'s cells hold its pointer's five loads. -/
-theorem sq_ptrAt_of_reads {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    PtrAt rd q S := by
-  intro j hj
-  interval_cases j
-  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
-
 theorem sqLoopPre_run_mem (lv : OsLv) (name : FnId) (σ : Val) :
     ((.n 17 : V), 13) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
-  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 30) (osRun 17 13)), List.mem_flatMap.mpr
-    ⟨.atom (.frameAddr (.n 30) (osRun 17 13)), ?_, List.mem_singleton_self _⟩, rfl⟩
+  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), List.mem_flatMap.mpr
+    ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), ?_, List.mem_singleton_self _⟩, rfl⟩
   simp [sqLoopPre, sqLoopA, addrT]
 
 /-- **One iteration of a squeeze loop, placed at `(fp, c)`, its nodes satisfying `Q`**: its decoder at `c`, its
@@ -164,7 +138,7 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
     (hrow : LoadHolds rd (sqz * X) 0 t) (hptr : PtrAt rd t S) (hnext : LoadHolds rd (sqz * X) 1 t')
     (hst : StateAt rd t' (⟨S, []⟩ : Fs).perm) (ht' : t' = ofK (addressOfIndex (sqRunAt cert name fp)))
     (hdec : RelAtInPE coreProgram fs cert rd Q Rd Dd c (fs (sqDecName lv))
-      (sqDecName lv) [ch, queries * X ^ (128 / lv.depth), tabs] [] [])
+      (sqDecName lv) [ch, queries * X ^ (192 / lv.depth), tabs] [] [])
     (hRd : ∀ i, Rd i → R i) (hK : IsInK (X * gen + N))
     (hRt : ∀ i, Rt i → R i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 13))
     (htail : if X * gen + N ≠ 0 then
@@ -320,10 +294,10 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hmem : ∀ rd, LowDef k rd → MemL rd Lin → PtrAt rd p0 S0 ∧ ∀ t < n - e,
       LoadHolds rd (sqz * gen ^ (e + t)) 0 (sqPtr fs cert name fp p0 t) ∧
         LoadHolds rd (sqz * gen ^ (e + t)) 1 (sqPtr fs cert name fp p0 (t + 1)))
-    (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 128 / lv.depth,
-      LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) i
+    (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 192 / lv.depth,
+      LoadHolds rd (queries * (gen ^ (e + t)) ^ (192 / lv.depth)) i
           (eOfNat (qwPosOf lv.depth (w t) i)) ∧
-        LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) (qWins + i)
+        LoadHolds rd (queries * (gen ^ (e + t)) ^ (192 / lv.depth)) (qWins + i)
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv name (n - e) fp t) lv.depth lv.capDepth i))
     (hreg : ∀ j, e ≤ j → j < n → ∀ o < 2, ∃ i,
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex o =
@@ -331,7 +305,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hregd : ∀ t < n - e, QwRegs lv.depth [w t,
-        queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] Rd) :
+        queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] Rd) :
     ∃ Lown : Layout,
       Within (sqStRuns fs cert name fp S0 (n - e) 0 ++ sqRuns fs cert lv name (n - e) fp w 0 ++ Lown)
         fp (sqTot fs lv name (n - e) 0) ∧
@@ -354,7 +328,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) Rd
           (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
           (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
-          [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht =>
+          [w t, queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] [] [] := fun t ht =>
     hdec _ _ _ Lin Rd _ (hregd t ht) fun rd hl hmm =>
       ⟨(hdmem rd hl hmm).1, fun i hi => (hdmem rd hl hmm).2 t ht i hi⟩
   classical
@@ -472,11 +446,11 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     intro t ht
     cases t with
     | zero => exact hp0
-    | succ s => exact sq_ptrAt_of_reads (hrun s (by omega))
+    | succ s => exact ptrAt_of_reads (hrun s (by omega))
   have hrel : ∀ t (ht : t < m), RelAtInPE coreProgram fs cert rd (Q rd) Rd
       (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
       (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
-      [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht => by
+      [w t, queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] [] [] := fun t ht => by
     refine RelAtInPE.qmonoIn ((Classical.choose_spec (hdecj t ht)).2.2 rd hlow
       (Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨?_, ?_⟩, hLin⟩))
       fun t hn hv hP hE => hQd rd t _ _ hn hv hP hE
@@ -522,7 +496,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (Dt := fun _ => False) (N := gen ^ n) (sqz := sqz) (queries := queries) (tabs := tabs)
         (Q rd) (fun σ => hQ rd t σ (by omega)) (fp + t * fs name) (sqDecAt fs lv name m fp t)
         (Bt := fs (Memory.tailKey name)) (m := 0) hr0 (hptr t (by omega)) hn0
-        (sq_stateAt_of_reads (hrun t (by omega))) rfl
+        (stateAt_of_readsAt (hrun t (by omega))) rfl
         (hrel t (by omega)) (fun i hi => Or.inl (hRd i hi)) (hKj (e + t))
         (fun _ h => h.elim) (by rw [ite_eq_right (not_not.mpr h0)]; exact ⟨rfl, rfl⟩)
         (fun t' ht' => let ⟨i, hi, hR⟩ := hreg (e + t) (by omega) (by omega) t' ht'; ⟨i, hi, Or.inl hR⟩)
@@ -556,7 +530,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (Q rd) (fun σ => hQ rd t σ (by omega)) (fp + t * fs name)
         (sqDecAt fs lv name m fp t) (Bt := (m - (t + 1)) * fs name + fs (Memory.tailKey name))
         (m := (m - (t + 1)) * fs (sqDecName lv))
-        hr0 (hptr t (by omega)) hn0 (sq_stateAt_of_reads (hrun t (by omega))) rfl
+        hr0 (hptr t (by omega)) hn0 (stateAt_of_readsAt (hrun t (by omega))) rfl
         (hrel t (by omega)) (fun i hi => Or.inl (hRd i hi)) (hKj (e + t))
         (fun i hi => by
           rcases hi with hi | ⟨s', hs', h1, h2⟩
@@ -601,6 +575,14 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   rcases List.mem_append.mp hq with hq | hq
   · exact Or.inr ⟨q, hq, h1, h2⟩
   · exact Or.inl ⟨q, hq, h1, h2⟩
+
+/-- The squeeze states after `t + 1` permutations are those after `t` from the permuted start. -/
+theorem sqStates_succ' (S0 : KeccakState) : ∀ t, sqStates S0 (t + 1) = sqStates (⟨S0, []⟩ : Fs).perm t
+  | 0 => by rw [sqStates.eq_2, sqStates.eq_1, sqStates.eq_1]
+  | t + 1 =>
+    calc sqStates S0 (t + 1 + 1) = (⟨sqStates S0 (t + 1), []⟩ : Fs).perm := sqStates.eq_2 S0 (t + 1)
+      _ = (⟨sqStates (⟨S0, []⟩ : Fs).perm t, []⟩ : Fs).perm := by rw [sqStates_succ' S0 t]
+      _ = sqStates (⟨S0, []⟩ : Fs).perm (t + 1) := (sqStates.eq_2 _ t).symm
 
 end
 end LeanVM.Guest.B1
