@@ -154,7 +154,7 @@ def pinIn (v : V) : Ev → Bool
   | .atom (.rangeCheck x y _ _ _) => veq x v || veq y v
   | .atom (.frameAddr p _) => veq p v
   | .atom (.assertInK a b) => veq a v || veq b v
-  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0)
+  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0 ∧ w.limb 2 = 0)
   | _ => false
 
 /-- `v` a listed value or put in `K` by an event of `sp`. -/
@@ -186,7 +186,7 @@ def upAt (g : FnId) (ws : List V) (v : V) : Bool :=
 /-- An event puts `v` nonzero in `K`: a nonzero constant of `K`, an address a load, touch or range
 check reads, a word of a call its callee pins. -/
 def pinNz (v : V) : Ev → Bool
-  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0) && !decide (w.limb 0 = 0)
+  | .atom (.const d w) => veq d v && decide (w.limb 1 = 0 ∧ w.limb 2 = 0) && !decide (w.limb 0 = 0)
   | .atom (.load _ p _) => veq p v
   | .atom (.touch _ p) => veq p v
   | .atom (.rangeCheck x y _ _ _) => veq x v || veq y v

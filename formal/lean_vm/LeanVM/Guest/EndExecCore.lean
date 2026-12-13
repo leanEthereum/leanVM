@@ -522,18 +522,18 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     intro o w hm
     have hb := List.all_eq_true.mp hstat _ hm
     simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hb
-    refine ⟨hF.stat _ hm hb.1.1 hb.1.2, fun a b hw' ↦ ?_⟩
+    refine ⟨hF.stat _ hm hb.1.1 hb.1.2, fun a b d hw' ↦ ?_⟩
     subst hw'
-    simpa only [Bool.and_eq_true, Nat.blt_eq] using hb.2
+    simpa only [Bool.and_eq_true, Nat.blt_eq, and_assoc] using hb.2
   refine ⟨?zero, ?nz, ?self, ?pcw, ?cond, ?arm, hsel, fun _ _ _ x fs args rets hm ↦ hdsel x fs args rets hm⟩
   case zero =>
     intro o hz
     rw [hrd]
     unfold AlignCtx.zeroAt at hz
     split at hz
-    · rename_i k0 k1 hso
+    · rename_i k0 k1 k2 hso
       simp only [Bool.and_eq_true, Nat.beq_eq] at hz
-      obtain ⟨rfl, rfl⟩ := hz
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hz
       rw [(hstatB (statOf_ofData hso)).1]
       simp [PC.word, Mode.imm_zero]
     · cases hz
@@ -542,11 +542,11 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     rw [hrd]
     unfold AlignCtx.nzAt at hz
     split at hz
-    · rename_i k0 k1 hso
+    · rename_i k0 k1 k2 hso
       obtain ⟨hr, hk⟩ := hstatB (statOf_ofData hso)
-      obtain ⟨ha, hb⟩ := hk k0 k1 rfl
-      refine ⟨_, hr, Mode.imm_ne_zero ha hb fun ⟨h0, h1⟩ ↦ ?_⟩
-      subst h0 h1
+      obtain ⟨ha, hb, hc⟩ := hk k0 k1 k2 rfl
+      refine ⟨_, hr, Mode.imm_ne_zero ha hb hc fun ⟨h0, h1, h2⟩ ↦ ?_⟩
+      subst h0 h1 h2
       simp at hz
     · cases hz
   case self =>

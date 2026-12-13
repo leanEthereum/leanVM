@@ -108,10 +108,10 @@ def layout(exe: Path, directory: Path) -> dict:
     for kind, *fields in traced["events"]:
         if kind == "scalars":
             out["runs"].append((at, fields[0]))
-            at += 16 * fields[0]
+            at += 24 * fields[0]
         elif kind == "nonce":
             out["nonces"].append((at, fields[0]))
-            at += 16
+            at += 24
         elif kind == "root":
             out["roots"].append(at)
             at += 32
@@ -194,7 +194,7 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
         cases.append(("public", f"public input byte {at}", [flip(I, at)]))
     proof = data[P]
     for table in range(6):  # the announced row counts, scalars 1..6: the padding rows move
-        at = 16 * (1 + table)
+        at = 24 * (1 + table)
         rows = int.from_bytes(proof[at : at + 8], "little")
         full = 1 << max(rows - 1, 0).bit_length()
         changes = (("one fewer", rows - 1), ("one more", rows + 1), ("none", 0), ("a full table", full), ("above the cap", 2**32 + 1))
@@ -214,8 +214,8 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
         (P, "truncate", sizes[P], "empty proof"),
         (P, "append", bytes(1), "zero byte appended"),
         (P, "append", bytes(8), "zero word appended"),
-        (P, "append", bytes(16), "zero scalar appended"),
-        (P, "append", rng.randbytes(16), "random scalar appended"),
+        (P, "append", bytes(24), "zero scalar appended"),
+        (P, "append", rng.randbytes(24), "random scalar appended"),
         (P, "append", bytes(32), "zero digest appended"),
         (I, "truncate", 1, "public input cut by one byte"),
         (I, "append", bytes(1), "byte appended to the public input"),
@@ -228,7 +228,7 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
     for file, operation, argument, label in length:
         cases.append(("length", label, [(operation, file, argument)]))
     for index, (first, count) in enumerate(events["runs"]):
-        at = first + 16 * (0, count // 2, count - 1)[index % 3]
+        at = first + 24 * (0, count // 2, count - 1)[index % 3]
         if index % 2 == 0:
             cases.append(("scalar", f"scalar at byte {at} limb 0 bit 0", [flip(P, at)]))
         else:
@@ -268,13 +268,13 @@ def random_case(events: dict, sizes: dict, data: dict, rng: random.Random):
     if kind in ("scalar", "zero", "swap"):
         first, count = rng.choice([run for run in events["runs"] if run[1] >= (2 if kind == "swap" else 1)])
         if kind == "swap":
-            i, j = (first + 16 * k for k in rng.sample(range(count), 2))
+            i, j = (first + 24 * k for k in rng.sample(range(count), 2))
             return ("random-swap", f"scalars at bytes {i} and {j} swapped",
-                    [("set", P, i, proof[j:j + 16]), ("set", P, j, proof[i:i + 16])])
-        at = first + 16 * rng.randrange(count)
+                    [("set", P, i, proof[j:j + 24]), ("set", P, j, proof[i:i + 24])])
+        at = first + 24 * rng.randrange(count)
         if kind == "scalar":
-            return ("random-scalar", f"scalar at byte {at} replaced by a random element", [("set", P, at, rng.randbytes(16))])
-        return ("random-scalar", f"scalar at byte {at} replaced by zero", [("set", P, at, bytes(16))])
+            return ("random-scalar", f"scalar at byte {at} replaced by a random element", [("set", P, at, rng.randbytes(24))])
+        return ("random-scalar", f"scalar at byte {at} replaced by zero", [("set", P, at, bytes(24))])
     index = rng.randrange(len(events["openings"]))
     o = events["openings"][index]
     if kind == "word" or o["digests"] == 0:
