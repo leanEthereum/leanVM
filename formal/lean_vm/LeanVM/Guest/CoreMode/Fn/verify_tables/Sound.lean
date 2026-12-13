@@ -134,8 +134,8 @@ theorem expFacts_ok_of (hP : VtPQAll) : ∀ c ∈ expFacts, ExpOk c := by
     dsimp only at hJt hf hv ⊢
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
     rw [vt_params] at hv
-    simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 18),
-      List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 18), Option.map_some, Option.some.injEq] at hv
+    simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 17),
+      List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 17), Option.map_some, Option.some.injEq] at hv
     subst hv
     obtain ⟨pi, lm, w, pt, vals, hPre⟩ := hP r hr J hJ σ bufs kids hJt
     rw [vt_args] at hPre
