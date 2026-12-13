@@ -551,14 +551,14 @@ data `Sp`, the claim `tcl` entering the closing rounds and the finish's `res`: t
 `assert_small_g_power`, each level's (`cvMid`, `cvFin` at its guest data `osMidWA`, `osFinWA`),
 the closing rounds' (`tailCV`), the finish's (`osFinCVA`). -/
 def osCVA (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z e1 e2 : ℕ)
-    (Sp : OsSpD) (tcl res : E) : List (List E) :=
+    (Sp : OsSpD) (lcl : ℕ → E) (tcl res : E) : List (List E) :=
   [[gen ^ e1, args.getD 8 0], [gen ^ e2, args.getD 8 0]] ++
     (List.range c.levels.length).flatMap (fun l ↦
       if l = c.yrLevel then
-        cvFin c (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
+        cvFin c (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
           (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
       else
-        cvMid l (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
+        cvMid l (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
           (args.getD 0 0) (osPtrA c b osIxOodA) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs
           (gen ^ z)) ++
     tailCV Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
@@ -669,7 +669,8 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   qMem : ∀ b (rd : Reader), OsMemA rd c b own → ∀ l < c.levels.length,
     ReadsAt rd (osPtrA c b osIxFchA * gen ^ (osLvA c l).foldsOff) (alphas l) ∧
     (l = c.yrLevel → WordsAt rd (osHsPtrA c b l) (hsv l))
-  /-- The claim entering the closing rounds. -/
+  /-- The claim entering each level, and the closing rounds. -/
+  lcl : ℕ → E
   tcl : E
   /-- `fold_final_msg` on the final message and the tail challenges returns `res`. -/
   ffm_ok : ∀ b (rd : Reader), OsMemC c b own cur xs rd →
@@ -687,7 +688,7 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
       LowAgree rd rd0 → BlkF C rd (Val.ofArgs args) 9 kEnd f (osBodyA c) (fun σ' ↦
         OsOutA c b tabs tgt inn res own (osLvDA c (Sp.withP P)) z e1 e2 σ' ∧
         ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ') =
-          osCVA c args b cur tabs own z e1 e2 (Sp.withP P) tcl res ∧
+          osCVA c args b cur tabs own z e1 e2 (Sp.withP P) lcl tcl res ∧
         OsLoadsIn c b own cur tabs xs (Sp.withP P) σ' ∧ WinEx (osBodyA c) σ' ∧
         OsNamedA c b own cur xs (Sp.withP P) σ' ∧ OsAddrA c (Sp.withP P) σ')
 

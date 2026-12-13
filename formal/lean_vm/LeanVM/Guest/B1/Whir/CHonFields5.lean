@@ -18,7 +18,7 @@ import Mathlib.Data.List.GetD
 /-!
 # The queries' marks and folds
 
-`HonRun.finFold`: at the final level, each query's fold is the final lane's value, as
+`HonRun.finFold`: at the final level, each query's fold is the final polynomial's value, as
 `final_folds` evaluates it (`FinOk.req` with `ffVal_eq_novelEval`). `HonRun.own_mark`,
 `HonRun.own_fold`: a query's mark and fold in the queries' cells. `HonRun.fld_marks`,
 `fld_folds`, `fld_finals`: OsHonest's fields.
@@ -42,50 +42,41 @@ variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {x
   (hR : HonRun μ r lanes target S root xs os w cfg Ls)
 include hR
 
-/-- **The final level's folds are the final lane's values**, as `final_folds` evaluates them from
-the normalized lane (`ffVal`). -/
+/-- **The final level's folds are the final polynomial's values**, as `final_folds` evaluates them
+from the normalized polynomial (`ffVal`). -/
 theorem finFold : ∀ k < ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qs μ).length,
-    foldRow (lanesOf (lvBase (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)
-        (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase.map (·.leaf)).getD k []))
-      (K.ofBits (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qs μ).getD k 0))
-      (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rounds =
-    ffVal ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).logCols
-      ((osCfgR (μ - minOpenLog) (r - 1)).yrLen + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).folds)
-      ((osCfgR (μ - minOpenLog) (r - 1)).yrLog + 1) (hdOf μ r lanes Ls).hsFC
-      (eOfNat (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qs μ).getD k 0)) := by
+    foldRow (lanesOf (lvBase (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase.map (·.leaf)).getD k [])) (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).alphas =
+      ffVal ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).logCols (hdOf μ r lanes Ls).hsFC
+        (eOfNat (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qs μ).getD k 0)) := by
   intro k hk
   have hy := hR.yr
   have hm := hR.m11
   have hyl : (osCfgR (μ - minOpenLog) (r - 1)).yrLevel < osNLevels (μ - minOpenLog) := by
     rw [← osCfgR_levels_length _ (r - 1)]; omega
   have hB := hR.lvb (l := (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) (by omega)
-  obtain ⟨-, -, -, hylen, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hvanE, -, -, h64, hle, hlc, -⟩ :=
-    hR.fin
-  obtain ⟨rw, W, hd, -, -, -, -, hfin, -⟩ := hR.last
-  set L := Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default with hL
+  obtain ⟨-, -, -, hylen, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hvanv, -, h64, hlc, -⟩ := hR.fin
+  obtain ⟨pairs, W, hd, -, -, -, hfin, -⟩ := hR.last
+  set L := (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default) with hL
   set lv := (osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default with hlv
-  have hrw : L.rw = rw := by unfold LvAt.rw; rw [hd]
+  have hpr : L.pairs = pairs := by unfold LvAt.pairs; rw [hd]
   have hfw : L.fw = W := by unfold LvAt.fw; rw [hd]
-  have hqs : L.qs μ = W.qs (rsF L.level L.S rw)
-      (μ - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate) L.level.queries := by
-    unfold LvAt.qs; rw [hd]; simp only [LvAt.F, LvAt.mu, LvAt.dp, LvAt.s1, hrw]
+  have hqs : L.qs μ = W.qs (rsF L.s L.S pairs)
+      (μ - (rsSt L.s L.S pairs).alphas.length + L.level.logInvRate) L.level.queries := by
+    rw [← hpr]; unfold LvAt.qs; simp only [hd]
   have hph : L.phase = W.phase := by unfold LvAt.phase; rw [hd]
-  have hrd : L.rounds = rsRounds L.level L.s L.S rw := by simp only [LvAt.rounds, hrw]
-  have hmu : μ - (rsSt L.level L.s L.S rw).alphas.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
-    have := hB.mu
-    simp only [LvAt.mu, LvAt.s1, hrw] at this
-    rw [this, hlc]
-  have hk' : k < (W.qs (rsF L.level L.S rw)
-      (μ - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate) L.level.queries).length := by
+  have hal : L.alphas = rsAlphas L.s L.S pairs := by rw [← hpr]
+  have hmu : μ - (rsSt L.s L.S pairs).alphas.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by
+    rw [← hpr]; exact hB.mu.trans hlc
+  have hk' : k < (W.qs (rsF L.s L.S pairs)
+      (μ - (rsSt L.s L.S pairs).alphas.length + L.level.logInvRate) L.level.queries).length := by
     rw [← hqs]; exact hk
   have ho : k < W.phase.length := by rw [hfin.plen]; exact hk'
   have hreq := (hfin.req k hk' ho).trans
-    (congrArg (fun m ↦ Verifier.novelEval W.fold (Verifier.subspaceAt m _)) hmu)
+    (congrArg (fun m ↦ Verifier.novelEval W.poly (Verifier.subspaceAt m _)) hmu)
   -- the fold
-  rw [hqs, hph, hrd, List.getD_eq_getElem _ _ hk', getD_map_lt _ _ _ ho, lanesOf_base, hreq]
-  -- the final lane
-  have hflen : W.fold.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLen + lv.folds := by
-    rw [hfin.flen, hmu, hylen, ← hB.fold]
+  rw [hqs, hph, hal, List.getD_eq_getElem _ _ hk', getD_map_lt _ _ _ ho, lanesOf_base, hreq, hlc]
+  -- the final polynomial
+  have hpl : W.poly.length = 2 ^ (osCfgR (μ - minOpenLog) (r - 1)).yrLog := by rw [hfin.flen, hmu]
   have hlv' : lv = osLvR (μ - minOpenLog) (r - 1) (osCfg (μ - minOpenLog)).yrLevel :=
     (osLvR_eq_getD hyl).symm
   have hvan : vanishOk (osLvR (μ - minOpenLog) (r - 1) (osCfg (μ - minOpenLog)).yrLevel).vanish
@@ -93,25 +84,22 @@ theorem finFold : ∀ k < ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel d
     vanish_allR (ri := r - 1) hm hyl
   rw [← hlv', hlc] at hvan
   have hv : ∀ i < (osCfgR (μ - minOpenLog) (r - 1)).yrLog,
-      (osVals (lrVo (osCfgR (μ - minOpenLog) (r - 1)).yrLog) (osCfgR (μ - minOpenLog) (r - 1)).yrLog).getD i 0 =
-        ofK ((subspaceRoots (osCfgR (μ - minOpenLog) (r - 1)).yrLog).getD i 0) := fun i hi ↦ by
-    have hvanE' : lv.vanish = lrVo (osCfgR (μ - minOpenLog) (r - 1)).yrLog := hvanE
-    rw [← hvanE', osVals_getD hi, word_eOfNat, eOfNat, vanish_val hvan i hi.le]
-  rw [hlc, ← hflen]
-  refine (ffVal_eq_novelEval h64 _ W.fold (hdOf μ r lanes Ls).hsFC hv (by rw [hflen]; exact hle)
-    ?_ (fun c' hc ↦ ?_)).symm
-  · simp only [OsHD.hsFC, List.length_map, List.length_range, hflen]
+      (osVals (lrVo (osCfgR (μ - minOpenLog) (r - 1)).yrLog) (osCfgR (μ - minOpenLog) (r - 1)).yrLog).getD i 0 = ofK ((subspaceRoots (osCfgR (μ - minOpenLog) (r - 1)).yrLog).getD i 0) := fun i hi ↦ by
+    have hvanE : lv.vanish = lrVo (osCfgR (μ - minOpenLog) (r - 1)).yrLog := hvanv
+    rw [← hvanE, osVals_getD hi, word_eOfNat, eOfNat, vanish_val hvan i hi.le]
+  refine (ffVal_eq_novelEval h64 _ W.poly (hdOf μ r lanes Ls).hsFC hv hpl ?_ (fun c' hc ↦ ?_)).symm
+  · simp only [OsHD.hsFC, List.length_map, List.length_range, hpl, hylen]
     rfl
-  · have hc' : c' < (osCfgR (μ - minOpenLog) (r - 1)).yrLen + lv.folds := by rw [← hflen]; exact hc
+  · have hc' : c' < (osCfgR (μ - minOpenLog) (r - 1)).yrLen := by rw [← hylen, ← hpl]; exact hc
     simp only [OsHD.hsFC]
     rw [getD_map_lt _ _ _ (by simp only [List.length_range]; exact hc'), List.getElem_range, word0_ofK]
-    obtain ⟨rf1, rf2, -⟩ := osLvR_rateFree (μ - minOpenLog) (r - 1) (osCfg (μ - minOpenLog)).yrLevel
-    have hs := hsScale_final hm (c := c') (by rw [osLvFin, ← rf1, ← hlv']; exact hc')
+    obtain ⟨-, rf2, -⟩ := osLvR_rateFree (μ - minOpenLog) (r - 1) (osCfg (μ - minOpenLog)).yrLevel
+    have hs := hsScale_final hm c'
     rw [osLvFin, ← rf2, ← hlv'] at hs
-    show (hdOf μ r lanes Ls).Lf.fw.fold.getD c' 0 * ofK (K.ofBits (hsScale lv.vanish
-      ((osCfg (μ - minOpenLog)).yrLog + 1) c' 1)) = _
+    show (hdOf μ r lanes Ls).Lf.fw.poly.getD c' 0 * ofK (K.ofBits (hsScale lv.vanish
+      (osCfg (μ - minOpenLog)).yrLog c' 1)) = _
     rw [hs]
-    show L.fw.fold.getD c' 0 * _ = _
+    show L.fw.poly.getD c' 0 * _ = _
     rw [hfw]
     rfl
 
@@ -135,15 +123,14 @@ theorem own_mark {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   have := OsHD.qMark_eq
   have := OsHD.qFold_eq
   have h9 := (hdOf μ r lanes Ls).qry_size hS
-  rw [(hdOf μ r lanes Ls).own_word (e := qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+  rw [(hdOf μ r lanes Ls).own_word (e := qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 8) (by omega)) (by rw [h9]; omega),
     OsHD.ownW_qry]
   exact (hdOf μ r lanes Ls).qry_mark hS hl hQ
 
 /-- **Query `k`'s row's fold** in the queries' cells. -/
 theorem own_fold {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {k : ℕ} (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
     (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
-      foldRow (lanesOf (lvBase l) (((Ls.getD l default).phase.map (·.leaf)).getD k []))
-        (K.ofBits (((Ls.getD l default).qs μ).getD k 0)) (Ls.getD l default).rounds := by
+      foldRow (lanesOf (lvBase l) (((Ls.getD l default).phase.map (·.leaf)).getD k [])) (Ls.getD l default).alphas := by
   have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
   have hQ := lt_of_lt_of_le hk (hR.q_le_sq hl)
   obtain ⟨-, htop⟩ := chain_disj hS.pos
@@ -154,7 +141,7 @@ theorem own_fold {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   have := OsHD.qMark_eq
   have := OsHD.qFold_eq
   have h9 := (hdOf μ r lanes Ls).qry_size hS
-  rw [(hdOf μ r lanes Ls).own_word (e := qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+  rw [(hdOf μ r lanes Ls).own_word (e := qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 8) (by omega)) (by rw [h9]; omega),
     OsHD.ownW_qry]
   exact (hdOf μ r lanes Ls).qry_fold hS hl hQ
 
@@ -189,17 +176,15 @@ theorem phase_at {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
 theorem fld_folds {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ndW Ls l) {k : ℕ}
     (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) (hqk : ((Ls.getD l default).qs μ).getD k 0 = opPos (Ls.getD l default).phase j) :
     (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
-      foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base (opRow (Ls.getD l default).phase j)) (K.ofBits (opPos (Ls.getD l default).phase j))
-        (Ls.getD l default).rounds := by
-  rw [hR.own_fold hl hk, hR.phase_at hl hj hk hqk, hqk, (hR.cdpd hl).2.2.2]
+      foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base (opRow (Ls.getD l default).phase j))
+        (Ls.getD l default).alphas := by
+  rw [hR.own_fold hl hk, hR.phase_at hl hj hk hqk, (hR.cdpd hl).2.2.2]
 
 /-- **OsHonestA's `finals`.** -/
 theorem fld_finals {j : ℕ} (hj : j < ndW Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
-    foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) (osCfgR (μ - minOpenLog) (r - 1)).yrLevel).base (opRow (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j))
-        (K.ofBits (opPos (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rounds =
-      ffVal ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).logCols
-        ((osCfgR (μ - minOpenLog) (r - 1)).yrLen + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).folds)
-        ((osCfgR (μ - minOpenLog) (r - 1)).yrLog + 1) (hdOf μ r lanes Ls).hsFC (eOfNat (opPos (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) := by
+    foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) (osCfgR (μ - minOpenLog) (r - 1)).yrLevel).base (opRow (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).alphas =
+      ffVal ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).logCols (hdOf μ r lanes Ls).hsFC
+        (eOfNat (opPos (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) := by
   have hy := hR.yr
   have hl : (osCfgR (μ - minOpenLog) (r - 1)).yrLevel < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by omega
   obtain ⟨hs, hq⟩ := (hR.fld_op hl hj).2.1

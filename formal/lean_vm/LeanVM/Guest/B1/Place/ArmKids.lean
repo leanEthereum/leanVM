@@ -586,12 +586,12 @@ def fixK (k : ℕ) (pre : List ℕ) (p : ℕ) : List ℕ := (List.range k).map (
 
 /-- Level `l`'s calls' values (`osCVA`'s level part). -/
 def osLvCV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z : ℕ) (Sp : OsSpD)
-    (l : ℕ) : List (List E) :=
+    (lcl : ℕ → E) (l : ℕ) : List (List E) :=
   if l = c.yrLevel then
-    cvFin c (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
+    cvFin c (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
       (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
   else
-    cvMid l (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
+    cvMid l (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
       (args.getD 0 0) (osPtrA c b osIxOodA) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
 
 /-- The closing rounds' calls' values (`osCVA`'s). -/
@@ -601,13 +601,13 @@ def osTlCV (c : OsCfg) (cur : E) (Sp : OsSpD) (tcl : E) : List (List E) :=
 
 /-- **A call's values** (its selector, arguments and returns), `osCVA`'s entry of its kind. -/
 def osKV (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z e1 e2 : ℕ) (Sp : OsSpD)
-    (tcl res : E) : OsKidK → List E
+    (lcl : ℕ → E) (tcl res : E) : OsKidK → List E
   | .asg i => [gen ^ (if i = 0 then e1 else e2), args.getD 8 0]
-  | .rnd l j => (osLvCV c args b cur tabs own z Sp l).getD j []
-  | .spf l | .om l => (osLvCV c args b cur tabs own z Sp l).getD (osLvA c l).folds []
-  | .lp l => (osLvCV c args b cur tabs own z Sp l).getD ((osLvA c l).folds + 1) []
-  | .izl l => (osLvCV c args b cur tabs own z Sp l).getD ((osLvA c l).folds + 2) []
-  | .lq l => (osLvCV c args b cur tabs own z Sp l).getD ((osLvA c l).folds + if l = c.yrLevel then 2 else 3) []
+  | .rnd l j => (osLvCV c args b cur tabs own z Sp lcl l).getD j []
+  | .spf l | .om l => (osLvCV c args b cur tabs own z Sp lcl l).getD (osLvA c l).folds []
+  | .lp l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + 1) []
+  | .izl l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + 2) []
+  | .lq l => (osLvCV c args b cur tabs own z Sp lcl l).getD ((osLvA c l).folds + if l = c.yrLevel then 2 else 3) []
   | .otr j => (osTlCV c cur Sp tcl).getD j []
   | .ffm => (osFinCVA c b own (osLvDA c Sp) res).getD 0 []
   | .izb l => (osFinCVA c b own (osLvDA c Sp) res).getD (1 + l) []
@@ -623,7 +623,7 @@ variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res :
 def osKVAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c args cur tabs xs tgt inn res pt pt1)
     (name : FnId) (fp : ℕ) (fps : List ℕ) (K : OsKidK) : List E :=
   osKV c args (fp + fs name) cur tabs H.own H.z H.e1 H.e2
-    (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) H.tcl res K
+    (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) H.lcl H.tcl res K
 
 /-- The runs a call placed at `p` returns: a Fiat-Shamir callee's state run, `level_positions`' decoders' and loop's
 runs. -/
