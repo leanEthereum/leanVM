@@ -2,6 +2,7 @@ module
 
 public import StackOffsetsX64.StubFileBinding
 import all Kraken.Mem
+import StackOffsetsX64.MachineSteps
 import StackOffsetsX64.TextLookup
 
 /-!
@@ -91,6 +92,9 @@ Every failure continues at `fail` from an arbitrary state. When `argc = 2`, the 
 calls succeed, the run reaches `0x400393` in a state `d` with `StockSetupDone s byte d`: the arena
 `[0x20000000, 0x78000000)` reads as zero, the guard and stack region `[0x10000000, 0x10011000)` is absent, and
 then the stack `[0x10001000, 0x10011000)` is present.
+`stockCliSetupFailsOrDone` is the same run with the cause of each failure: the run is at `fail` in a state with
+`StockSetupFailed`, which names the failed check (`argc`, the selector byte or one of the three host calls) and the
+host calls before it. `stockCliSetupEventually` follows from it.
 
 `StockEntryImage file m` states the case-record, table and `selected_case` premises of `StockHostAt` for the
 entry memory `m`, for all 11 cases. `stockSetupDoneHostAt` derives `StockHostAt` for the selected case from
@@ -139,6 +143,8 @@ rest of the stub's range being zero. Kraken runs the stub from the `Executable`,
 @[expose] public section
 
 namespace StackOffsetsX64.Admission
+
+open MachineSteps (outsideRange insideRange)
 
 /-- `_start` at `0x4002f0`: the label of the stub's entry. -/
 def cliStart : Kraken.Sized Directive :=
@@ -993,7 +999,9 @@ theorem hostSetupStepOfStep1 {e : Executable} {post : MachineState → Prop}
   | done t holds => exact .done t holds
   | step t mid first _ next => exact .step t mid (.inl first) next
 
-private theorem hostCallAdvance {e : Executable} {post : MachineState → Prop} (pc next : Int64)
+/-- A run of `hostSetupStep` steps over a raw `syscall` row at `pc` whose registers satisfy `HostSetupArgs` to
+    `next`, `pc + 2`, from every state that `HostSetupCall` allows. -/
+theorem hostCallAdvance {e : Executable} {post : MachineState → Prop} (pc next : Int64)
     (fits : pc + 2 = next) (code : e.directivesAtAddress pc = [cliSyscall]) (d : MachineData)
     (args : HostSetupArgs d.regs)
     (cont : ∀ d', HostSetupCall d d' →
@@ -1021,50 +1029,66 @@ structure StockSetupDone (entry : MachineData) (byte : UInt8) (d : MachineData) 
     HostUnmapped 0x10000000 0x11000 arena guard ∧
     HostOpened 0x10001000 0x10000 guard d.dmem
 
-/-- The setup run from `0x4002f0` under the host-call premise, for any `e` with `StockCliSelectionAt e` and
-    `StockSetupChecksAt e`, with the three load premises of `stockCliSelectionEventually`. Every failure
-    reaches `fail` (`0x40050f`) in some state. If `argc = 2` and the byte is accepted, every run that
-    passes the three checks reaches `0x400393` in a state `d` with `StockSetupDone s byte d`. -/
-theorem stockCliSetupEventually (e : Executable) (selection : StockCliSelectionAt e)
+/-- The run from `s` at `_start`, with the entry loads `argc`, `argv1` and `byte`, is at `fail` (`0x40050f`)
+    because the command line or the setup failed: `argc` is not 2 (`cliArgcFailure`); or the selector byte is not
+    one of `0` to `:` (`cliSelectorFailure`); or one of the three host calls did not return its success value after
+    the calls before it returned theirs, in the failure state of its check (`cliArenaCheckFailure`,
+    `cliGuardCheckFailure`, `cliStackCheckFailure`). Each call goes from the state in which the stub makes it to a
+    state that `HostSetupCall` allows. -/
+def StockSetupFailed (s : MachineData) (argc argv1 : UInt64) (byte : UInt8) (t : MachineState) : Prop :=
+  (argc ≠ 2 ∧ t = cliArgcFailure s argc) ∨
+  (argc = 2 ∧ ¬ CliSelectorByte byte ∧ t = cliSelectorFailure s argv1 byte) ∨
+  (argc = 2 ∧ ∃ af d1, HostSetupCall (cliSelectedData s byte af) d1 ∧
+    (d1.regs.rax ≠ 0x20000000 ∧ t = cliArenaCheckFailure d1 ∨
+      d1.regs.rax = 0x20000000 ∧ ∃ af1 d2, HostSetupCall (cliArenaCheckedData d1 af1) d2 ∧
+        (d2.regs.rax ≠ 0x10000000 ∧ t = cliGuardCheckFailure d2 ∨
+          d2.regs.rax = 0x10000000 ∧ ∃ d3, HostSetupCall (cliGuardCheckedData d2) d3 ∧
+            d3.regs.rax ≠ 0 ∧ ∃ af3, t = cliStackCheckFailure d3 af3)))
+
+/-- `stockCliSetupEventually` with the cause of each failure: every failure reaches `fail` in a state `t` with
+    `StockSetupFailed s argc argv1 byte t`, and if `argc = 2` and the byte is accepted, every run that passes the
+    three checks reaches `0x400393` in a state `d` with `StockSetupDone s byte d`. -/
+theorem stockCliSetupFailsOrDone (e : Executable) (selection : StockCliSelectionAt e)
     (checks : StockSetupChecksAt e) (s : MachineData) (argc argv1 : UInt64) (byte : UInt8)
     (argcRead : s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (argc.toNat : Int))
     (argvRead : argc = 2 →
       s.dmem.loadInt (s.regs.rsp.toBitVec + 16#64) 8 = some (argv1.toNat : Int))
     (byteRead : argc = 2 → s.dmem.loadInt argv1.toBitVec 1 = some (byte.toNat : Int))
     (post : MachineState → Prop)
-    (failed : ∀ d, Eventually (hostSetupStep e) post ⟨d, 0x40050f⟩)
+    (failed : ∀ t, StockSetupFailed s argc argv1 byte t → Eventually (hostSetupStep e) post t)
     (ready : argc = 2 → CliSelectorByte byte → ∀ d, StockSetupDone s byte d →
       Eventually (hostSetupStep e) post ⟨d, 0x400393⟩) :
     Eventually (hostSetupStep e) post ⟨s, 0x4002f0⟩ := by
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockCliSelectionOutcome e selection s argc argv1 byte argcRead argvRead byteRead)) ?_
-  rintro _ (⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨two, digit, af, rfl⟩)
-  · exact failed _
-  · exact failed _
+  rintro _ (⟨ne, rfl⟩ | ⟨two, bad, rfl⟩ | ⟨two, digit, af, rfl⟩)
+  · exact failed _ (.inl ⟨ne, rfl⟩)
+  · exact failed _ (.inr (.inl ⟨two, bad, rfl⟩))
   refine hostCallAdvance 0x400337 0x400339 (by decide) checks.arenaCall _
     (.inl ⟨rfl, .inr rfl, rfl, by change (0x20000000 : UInt64).toNat % 0x1000 = 0; decide,
       by change (0x58000000 : UInt64).toNat % 0x1000 = 0; decide⟩)
     fun d1 call1 => ?_
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockSetupChecksOutcome e checks d1).1) ?_
-  rintro _ (⟨_, rfl⟩ | ⟨ok1, af1, rfl⟩)
-  · exact failed _
+  rintro _ (⟨ne1, rfl⟩ | ⟨ok1, af1, rfl⟩)
+  · exact failed _ (.inr (.inr ⟨two, af, d1, call1, .inl ⟨ne1, rfl⟩⟩))
   refine hostCallAdvance 0x400366 0x400368 (by decide) checks.guardCall _
     (.inl ⟨rfl, .inl rfl, rfl, by change (0x10000000 : UInt64).toNat % 0x1000 = 0; decide,
       by change (0x11000 : UInt64).toNat % 0x1000 = 0; decide⟩)
     fun d2 call2 => ?_
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockSetupChecksOutcome e checks d2).2.1) ?_
-  rintro _ (⟨_, rfl⟩ | ⟨ok2, rfl⟩)
-  · exact failed _
+  rintro _ (⟨ne2, rfl⟩ | ⟨ok2, rfl⟩)
+  · exact failed _ (.inr (.inr ⟨two, af, d1, call1, .inr ⟨ok1, af1, d2, call2, .inl ⟨ne2, rfl⟩⟩⟩))
   refine hostCallAdvance 0x400388 0x40038a (by decide) checks.stackCall _
     (.inr ⟨rfl, rfl, by change (0x10001000 : UInt64).toNat % 0x1000 = 0; decide,
       by change (0x10000 : UInt64).toNat % 0x1000 = 0; decide⟩)
     fun d3 call3 => ?_
   refine eventually_trans _ _ _ _ (hostSetupStepOfStep1
     (stockSetupChecksOutcome e checks d3).2.2) ?_
-  rintro _ (⟨_, _, rfl⟩ | ⟨ok3, af3, rfl⟩)
+  rintro _ (⟨ne3, af3, rfl⟩ | ⟨ok3, af3, rfl⟩)
   · exact failed _
+      (.inr (.inr ⟨two, af, d1, call1, .inr ⟨ok1, af1, d2, call2, .inr ⟨ok2, d3, call3, ne3, af3, rfl⟩⟩⟩))
   apply ready two digit
   obtain ⟨⟨rax1, rcx1, r111, regs1⟩, zmms1, df1⟩ := call1.frame
   obtain ⟨⟨rax2, rcx2, r112, regs2⟩, zmms2, df2⟩ := call2.frame
@@ -1085,6 +1109,26 @@ theorem stockCliSetupEventually (e : Executable) (selection : StockCliSelectionA
     rfl
   · exact zmms3.trans (zmms2.trans zmms1)
   · exact df3.trans (df2.trans df1)
+
+/-- The setup run from `0x4002f0` under the host-call premise, for any `e` with `StockCliSelectionAt e` and
+    `StockSetupChecksAt e`, with the three load premises of `stockCliSelectionEventually`. Every failure
+    reaches `fail` (`0x40050f`) in some state. If `argc = 2` and the byte is accepted, every run that
+    passes the three checks reaches `0x400393` in a state `d` with `StockSetupDone s byte d`. -/
+theorem stockCliSetupEventually (e : Executable) (selection : StockCliSelectionAt e)
+    (checks : StockSetupChecksAt e) (s : MachineData) (argc argv1 : UInt64) (byte : UInt8)
+    (argcRead : s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (argc.toNat : Int))
+    (argvRead : argc = 2 →
+      s.dmem.loadInt (s.regs.rsp.toBitVec + 16#64) 8 = some (argv1.toNat : Int))
+    (byteRead : argc = 2 → s.dmem.loadInt argv1.toBitVec 1 = some (byte.toNat : Int))
+    (post : MachineState → Prop)
+    (failed : ∀ d, Eventually (hostSetupStep e) post ⟨d, 0x40050f⟩)
+    (ready : argc = 2 → CliSelectorByte byte → ∀ d, StockSetupDone s byte d →
+      Eventually (hostSetupStep e) post ⟨d, 0x400393⟩) :
+    Eventually (hostSetupStep e) post ⟨s, 0x4002f0⟩ := by
+  refine stockCliSetupFailsOrDone e selection checks s argc argv1 byte argcRead argvRead byteRead post
+    (fun t failure => ?_) ready
+  rcases failure with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ |
+    ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, ⟨_, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩⟩ <;> exact failed _
 
 /-- For every entry state and byte, some state satisfies `StockSetupDone`. -/
 theorem stockSetupDoneSatisfiable (entry : MachineData) (byte : UInt8) :
@@ -1136,32 +1180,6 @@ private theorem loadBytesPresent (m : Mem 64) (addr : BitVec 64) (n : Nat)
     obtain ⟨v, found⟩ := Option.isSome_iff_exists.mp (all x List.mem_cons_self)
     obtain ⟨bytes, loaded⟩ := ih (fun y member => all y (List.mem_cons_of_mem _ member))
     exact ⟨v :: bytes, by simp [List.mapM_cons, found, loaded]⟩
-
-private theorem outsideRange (a : BitVec 64) (base : UInt64) (length : Nat)
-    (fits : base.toNat + length ≤ 2 ^ 64)
-    (out : a.toNat < base.toNat ∨ base.toNat + length ≤ a.toNat) :
-    ¬ (a - base.toBitVec).toNat < length := by
-  rw [BitVec.toNat_sub]
-  change ¬ (2 ^ 64 - base.toNat + a.toNat) % 2 ^ 64 < length
-  have := a.isLt
-  have := base.toNat_lt
-  rcases out with low | high
-  · rw [Nat.mod_eq_of_lt (by omega)]
-    omega
-  · rw [show 2 ^ 64 - base.toNat + a.toNat = (a.toNat - base.toNat) + 2 ^ 64 by omega,
-      Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
-    omega
-
-private theorem insideRange (a : BitVec 64) (base : UInt64) (length : Nat)
-    (low : base.toNat ≤ a.toNat) (high : a.toNat < base.toNat + length) :
-    (a - base.toBitVec).toNat < length := by
-  rw [BitVec.toNat_sub]
-  change (2 ^ 64 - base.toNat + a.toNat) % 2 ^ 64 < length
-  have := a.isLt
-  have := base.toNat_lt
-  rw [show 2 ^ 64 - base.toNat + a.toNat = (a.toNat - base.toNat) + 2 ^ 64 by omega,
-    Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
-  omega
 
 /-- After a successful setup, every byte below `0x10000000` has its entry value: the three calls touch only
     `[0x10000000, 0x78000000)`. -/

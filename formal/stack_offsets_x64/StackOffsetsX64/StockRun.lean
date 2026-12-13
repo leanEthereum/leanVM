@@ -4,9 +4,6 @@ public import StackOffsetsX64.Program
 public import StackOffsetsX64.RunImage
 public import StackOffsetsX64.Singleton
 import StackOffsetsX64.MachineSteps
-import all StackOffsetsX64.Singleton
-import all StackOffsetsX64.EntrySetup
-import all StackOffsetsX64.RunImage
 import all Kraken.Mem
 
 /-!
@@ -21,15 +18,20 @@ This module composes the stub, `stack_offsets` and the checks after its return i
 placement, and `stockFileSmallCaseRunFailsOrReachesCompare` for the executable that `stockProgramWithoutSortOfSlice`
 returns from a file's stub bytes. Both are about the runs of `hostSetupStep`, so they rest on the host-call premise.
 Their other premises are those of `stockEntryOutcome`, with `StockSmallCaseRunImage` in place of `StockEntryImage`, a
-selector byte `0`, `1` or `2`, and DF clear at `_start`. Every run reaches `fail` at `0x40050f`, when a host call
-does not return its success value, or reaches `0x4004ea` in `StockCompareReady`: RSP and the five sentinels that the
-checks compare are as the checks require, the result holds the case's length as its capacity and its length and the
+selector byte `0`, `1` or `2`, and DF clear at `_start`. Every run reaches `fail` at `0x40050f` in a state with
+`StockSetupFailed`, because `argc` is not 2 or a host call of the setup did not return its success value, or reaches
+`0x4004ea` in `StockCompareReady`: RSP and RBX, RBP and R13 to R15 hold what the checks require (R12 passed its check
+and then took the record's address), the result holds the case's length as its capacity and its length and the
 case's expected log size, RCX is the length, RSI the result's data pointer, RDI the case's expected offsets pointer,
-each of the RCX qwords at RSI equals the qword at RDI, ZF is set and DF is clear.
+each of the RCX qwords at RSI equals the qword at RDI, ZF is set and DF is clear. The `fail` branch is typed: the
+checks after the return jump to `fail` too, when the length or the log size differs, and no run here takes those
+jumps.
 
 The run has four parts:
 
-1. `stockEntryOutcome`, from `_start` to the entry state `stockFixtureEntry` of `stack_offsets`.
+1. `stockCliSetupFailsOrDone` and `stockAdmissionRunOutcome`, from `_start` to the entry state `stockFixtureEntry` of
+   `stack_offsets`, or to `fail` with the cause of the failure. The run's proofs read `stockFixtureEntry` through
+   `stockFixtureEntryData`.
 2. The entry premises of `stack_offsets`: `EmptyEntry` for case 0, and `SingletonEntry` with the cursor `HEAP_START`
    for cases 1 and 2. They follow from `StockSmallCaseRunImage` at `_start`, from `StockSetupDone` (the arena that the
    first `mmap` zero-filled, the stack that `mprotect` opened, and every byte below the guard region as at `_start`)
@@ -41,17 +43,19 @@ The run has four parts:
 
 The run stops at `0x4004ea`. Kraken has no `cmps`, so the stub holds `repz cmpsq` as raw bytes, which a step cannot
 execute: no theorem states that the comparison sets ZF, that the run reaches `exit`, or the exit code. The state at
-`0x4004ea` states the comparison's operands, which a model of `repz cmpsq` needs: with DF clear it compares the RCX
-qwords from RSI and RDI upward, and those are equal.
+`0x4004ea` states the comparison's operands, which a model of `repz cmpsq` needs: the count, the two pointers, equal
+qwords from RSI and RDI upward, and DF clear.
 
 DF clear at `_start` is a premise on the entry state, not an image fact: Linux starts a process with DF clear, and the
 loader is not modeled. The host calls keep DF (`HostSyscallFrame`), and no row of the run writes it, so it is clear at
-`0x4004ea`. Without it, DF at the comparison is DF at `_start`, which nothing else fixes, and with DF set `repz cmpsq`
-steps down from RSI and RDI and compares other qwords.
+`0x4004ea`. It makes `StockCompareReady` the precondition that a model of `cmps` needs for a count of 2 or more, where
+DF decides which qwords the comparison reads. For the cases here, of count 0 or 1, the comparison's outcome does not
+depend on DF: it compares no pair or the one pair at RSI and RDI, and DF changes only RSI and RDI after it.
 
 `stockSmallCaseRunPremisesSatisfiable` shows that the premises of `stockFileSmallCaseRunFailsOrReachesCompare` hold
 together for the synthetic file `stockSmallCaseRunEntryFile`, the entry state `stockSmallCaseRunEntryState` and the
-selector byte `0`. Neither is the linked image or the state that Linux builds.
+selector byte `0`, and an `example` applies `stockFileSmallCaseRunFailsOrReachesCompare` to them. Neither is the linked
+image or the state that Linux builds.
 
 The cases 3 to 10 are not covered: cases 3, 4 and 8 to 10 reach the sort functions, whose rows `ProgramWithoutSortAt`
 does not hold, and cases 5 to 7 are rejected before the call.
@@ -186,10 +190,6 @@ end Forms
 private theorem wordOfNat (x : BitVec 64) : BitVec.ofInt 64 (x.toNat : Int) = x := by
   rw [BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-/-- A word of a register read back from its unsigned value. -/
-private theorem regOfNat (x : UInt64) : UInt64.ofBitVec (BitVec.ofInt 64 (x.toNat : Int)) = x := by
-  rw [← UInt64.toNat_toBitVec, wordOfNat]
-
 /-- Steps the check of one sentinel: `movabs $k,%rax`, `cmp %rax,%r` and the `jne` to `reject_abi`, which falls
 through when `held` shows that `r` holds `k`. -/
 local macro "sentinel_check " checks:ident abi:ident i:num j:num k:num held:ident : tactic => `(tactic| (
@@ -255,7 +255,7 @@ private theorem returnChecksPass {e : Executable} (checks : StockReturnChecksAt 
   refine stepThen (loadDisp64Step (checks.executes (i := 31) rfl) _
     (by simp only [Reg64s.get64, Reg64s.set64, UInt64.toBitVec_ofBitVec, wordOfNat]; rfl) (by exact recordExpected)
     _ ?_)
-  exact .done _ ⟨rfl, regOfNat _, regOfNat _, regOfNat _, z, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact .done _ ⟨rfl, restored _, restored _, restored _, z, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## The state at the comparison -/
 
@@ -296,7 +296,7 @@ structure StockCompareReady (index : Fin stockCaseArguments.length) (t : Machine
     t.data.dmem.loadInt (t.data.regs.rdi.toBitVec + BitVec.ofNat 64 (8 * j)) 8 = some v
   /-- ZF is set, by the check of the log size, so a count of zero leaves it set. -/
   zf : t.data.status.zf = true
-  /-- DF is clear, so the comparison steps RSI and RDI up. -/
+  /-- DF is clear, so a comparison of two or more qwords steps RSI and RDI up. -/
   df : t.data.df = false
 
 /-! ## From the return to the comparison, for a case of length 0 or 1 -/
@@ -317,10 +317,6 @@ private structure ReturnCheckFacts (s : MachineData) (index : Fin stockCaseArgum
     some ((stockCaseExpectedWords index).1.toNat : Int)
   recordLog : s.dmem.loadInt (stockCaseRecordAddress index + 24#64) 8 =
     some ((stockCaseExpectedWords index).2.toNat : Int)
-
-/-- Discharges a bound on the address of a byte of a load, by `omega` after unfolding the address. -/
-local macro "address_bound" : tactic => `(tactic|
-  (simp only [BitVec.toNat_add, BitVec.toNat_ofNat, UInt64.toNat_toBitVec, UInt64.reduceToNat] at *; omega))
 
 /-- Two memories that agree on the eight bytes from `a` give the same eight-byte load at `a`. -/
 private theorem loadKept {m m' : DataMem} {a : BitVec 64} (fits : a.toNat + 8 ≤ 2 ^ 64)
@@ -602,16 +598,19 @@ private theorem fixtureRunReachesCompare {e : Executable} (placed : ProgramWitho
       (by rw [entryLowLoad done _ selector _ (by decide)]; exact image.smallCaseWord ⟨5, by decide⟩)
 
 /-- The run from `_start` for the selector bytes `0`, `1` and `2`, under the host-call premise, in an executable that
-holds the rows outside the sort functions (`ProgramWithoutSortAt`) and the admission placement. Every run reaches
-`fail` at `0x40050f`, when `argc` is not 2 or a host call does not return its success value, or has `argc = 2` and
-reaches the comparison `repz cmpsq` at `0x4004ea` in `StockCompareReady` for the selected case: `stack_offsets`
-returned, the checks of RSP, the sentinels, the capacity, the length and the log size passed, and for each of the
-case's qwords the result's offset at RSI equals the expected offset at RDI.
+holds the rows outside the sort functions (`ProgramWithoutSortAt`) and the admission placement. Every run either
+reaches `fail` at `0x40050f` in a state with `StockSetupFailed`, because `argc` is not 2 or a host call of the setup
+did not return its success value, or has `argc = 2` and reaches the comparison `repz cmpsq` at `0x4004ea` in
+`StockCompareReady` for the selected case: `stack_offsets` returned, the checks of RSP, the sentinels, the capacity,
+the length and the log size passed, and for each of the case's qwords the result's offset at RSI equals the expected
+offset at RDI. No run reaches `fail` from the checks after the return.
 
 The hypotheses: `argcRead`, `argvRead` and `byteRead` are the entry loads of `stockEntryOutcome`; `image` gives the
 bytes of the image that the run reads (`StockSmallCaseRunImage`, which gives `StockEntryImage`); `smallCase` selects
 the cases 0 to 2, whose runs do not reach the sort functions, which `ProgramWithoutSortAt` does not place; and
-`directionClear`, DF clear at `_start` as Linux starts a process, makes DF clear at the comparison, which reads it. -/
+`directionClear`, DF clear at `_start` as Linux starts a process, keeps DF clear at the comparison. It makes
+`StockCompareReady` the precondition that a model of `cmps` needs for a count of 2 or more; for the counts 0 and 1 of
+these cases, the comparison's outcome does not depend on DF. -/
 theorem stockSmallCaseRunFailsOrReachesCompare (e : Executable) (placed : ProgramWithoutSortAt e)
     {readCode : Int64 → Nat → Option (List UInt8)} (admission : StockAdmissionPlacement e readCode)
     (file : List UInt8) (s : MachineData) (argc argv1 : UInt64) (byte : UInt8)
@@ -620,18 +619,19 @@ theorem stockSmallCaseRunFailsOrReachesCompare (e : Executable) (placed : Progra
     (byteRead : argc = 2 → s.dmem.loadInt argv1.toBitVec 1 = some (byte.toNat : Int))
     (image : StockSmallCaseRunImage file s.dmem) (smallCase : byte = 0x30 ∨ byte = 0x31 ∨ byte = 0x32)
     (directionClear : s.df = false) :
-    Eventually (hostSetupStep e) (fun t => t.pc = 0x40050f ∨
+    Eventually (hostSetupStep e) (fun t => StockSetupFailed s argc argv1 byte t ∨
       argc = 2 ∧ ∃ digit : CliSelectorByte byte, StockCompareReady (cliCaseIndex byte digit) t)
       ⟨s, 0x4002f0⟩ := by
-  refine eventually_trans _ _ _ _ (stockEntryOutcome e placed.cliSelection placed.setupChecks placed.stackWindow
-    placed.caseSelection admission file s argc argv1 byte argcRead argvRead byteRead image.entryImage) ?_
-  rintro t (fail | ⟨two, digit, d, done, result⟩)
-  · exact .done _ (.inl fail)
+  refine stockCliSetupFailsOrDone e placed.cliSelection placed.setupChecks s argc argv1 byte argcRead argvRead
+    byteRead _ (fun t failure => .done _ (.inl failure)) fun two digit d done => ?_
   have small : (cliCaseIndex byte digit).val < 3 := by
     change byte.toNat - 48 < 3
     rcases smallCase with rfl | rfl | rfl <;> decide
   have short : ∀ index : Fin stockCaseArguments.length, index.val < 3 → (stockCaseLength index).toNat ≤ 1 := by
     decide
+  refine eventually_trans _ _ _ _ (hostSetupStepOfStep1 (stockAdmissionRunOutcome e placed.stackWindow
+    placed.caseSelection admission file d (cliCaseIndex byte digit) (stockSetupDoneHostAt digit image.entryImage done)))
+    fun t result => ?_
   obtain ⟨-, rfl⟩ : (stockCaseLength (cliCaseIndex byte digit)).toNat ≤ 96 ∧
       t = stockFixtureEntry d (cliCaseIndex byte digit) := by
     have := short _ small
@@ -652,7 +652,7 @@ theorem stockFileSmallCaseRunFailsOrReachesCompare (file : List UInt8) {e : Exec
     (byteRead : argc = 2 → s.dmem.loadInt argv1.toBitVec 1 = some (byte.toNat : Int))
     (image : StockSmallCaseRunImage file s.dmem) (smallCase : byte = 0x30 ∨ byte = 0x31 ∨ byte = 0x32)
     (directionClear : s.df = false) :
-    Eventually (hostSetupStep e) (fun t => t.pc = 0x40050f ∨
+    Eventually (hostSetupStep e) (fun t => StockSetupFailed s argc argv1 byte t ∨
       argc = 2 ∧ ∃ digit : CliSelectorByte byte, StockCompareReady (cliCaseIndex byte digit) t)
       ⟨s, 0x4002f0⟩ :=
   let ⟨placed, admission⟩ := stockProgramWithoutSortFilePlacements file accepted
@@ -776,7 +776,8 @@ theorem stockSmallCaseRunPremisesSatisfiable :
     stockSmallCaseRunEntryFile, List.append_assoc, List.drop_left' (List.length_replicate ..),
     List.take_left' stockStubBytesLength]
 
-example : Eventually (hostSetupStep programTextWithoutSort) (fun t => t.pc = 0x40050f ∨
+example : Eventually (hostSetupStep programTextWithoutSort) (fun t =>
+      StockSetupFailed stockSmallCaseRunEntryState 2 0x7f7000000018 0x30 t ∨
       (2 : UInt64) = 2 ∧ ∃ digit : CliSelectorByte 0x30, StockCompareReady (cliCaseIndex 0x30 digit) t)
       ⟨stockSmallCaseRunEntryState, 0x4002f0⟩ :=
   let ⟨accepted, argc, argv, byte, image, clear⟩ := stockSmallCaseRunPremisesSatisfiable

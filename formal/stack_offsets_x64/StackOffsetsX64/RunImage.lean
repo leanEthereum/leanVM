@@ -258,7 +258,8 @@ local macro "file_slice" : tactic => `(tactic| (
   repeat (rw [FileRange.slice_append_of_le]; rotate_left; file_lengths)
   exact FileRange.slice_end (by file_lengths) (by file_lengths)))
 
-private theorem stockSmallCaseRunFileLength : stockSmallCaseRunFile.length = 0x5030 := by
+/-- `stockSmallCaseRunFile` has `0x5030` bytes, up to the end of `bssRange`'s offsets. -/
+theorem stockSmallCaseRunFileLength : stockSmallCaseRunFile.length = 0x5030 := by
   rw [stockSmallCaseRunFile]
   file_lengths
 
