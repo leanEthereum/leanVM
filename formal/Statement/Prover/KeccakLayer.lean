@@ -181,8 +181,8 @@ def batchWeights (p : List E) (beta : E) : List E :=
     e.getD j 0 + beta * (e.getD (keccakAlong j 4) 0 + beta * e.getD (keccakAlong j 3) 0)
 
 /-- **The honest prover of layer `d`** on the column `col` (the states `11 - d` rounds into each
-segment), from `claim`: `G`'s coefficients, the point `s` from its challenge, the pack rounds, the position rounds, `t`, `β`,
-and the next claim. -/
+segment), from `claim`: `G`'s coefficients, the point `s` from its challenge, the pack rounds, the
+position rounds, `t`, `β`, and the next claim. -/
 def layerProve (col : Nat → K) (P d : Nat) (claim : KeccakClaim) : Script KeccakClaim :=
   let masks := layerMasks col P (11 - d)
   (Script.sendList (gCoeffs P masks claim.point claim.weights)).bind fun _ ↦
