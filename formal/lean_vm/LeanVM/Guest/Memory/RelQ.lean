@@ -69,11 +69,6 @@ theorem relNQ_mono {m n : ℕ} (h : m ≤ n) : CallRel.Le (P.relNQ rd Q m) (P.re
 
 theorem relNQ_le_relQ (n : ℕ) : CallRel.Le (P.relNQ rd Q n) (P.RelQ rd Q) := fun _ _ _ h => ⟨n, h⟩
 
-theorem relNQ_le_relN : ∀ n, CallRel.Le (P.relNQ rd Q n) (P.relN rd n)
-  | 0 => fun _ _ _ h => h.elim
-  | n + 1 => fun _ _ _ ⟨fn, hf, σ, hp, hb, _⟩ =>
-      ⟨fn, hf, σ, hp, holdsList_mono (relNQ_le_relN n) fn.body id (fun _ h => h) hb⟩
-
 /-- A family of continuations, monotone in the call relation and reached at a finite depth of
 `Program.relNQ`. -/
 structure FinitaryQ (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop) (F : CallRel → Prop) : Prop where

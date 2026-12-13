@@ -198,17 +198,6 @@ theorem FlatFn.agree (F : FlatFn) {rd1 rd2 : Reader} {w : ℕ → E} {args : Lis
   unfold FlatFn.σ B1.Val.ofArgs
   exact hag _ hv
 
-/-- **A call statement's values are not range-check reads.** -/
-theorem FlatFn.call_vals (F : FlatFn) {s : Stmt} (hs : s ∈ F.pre) (hc : callB s = true) :
-    ∀ v ∈ s.vals, F.aux v.idx = false := by
-  have hfix : fixNe s = s := by cases s <;> simp_all [callB, fixNe]
-  have hm : s ∈ F.evL := by
-    have := F.evL_mem hs (fun c z n h ↦ by subst h; simp [callB] at hc)
-    rwa [hfix] at this
-  have hd := List.all_eq_true.mp F.hdead s hm
-  exact dead_vals hd (fun x y t1 t2 k h ↦ by subst h; simp [callB] at hc)
-    (fun t p h ↦ by subst h; simp [callB] at hc)
-
 theorem regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
     RegionL L i ∨ RegionL L' i := by
   obtain ⟨q, hq, h1, h2⟩ := h

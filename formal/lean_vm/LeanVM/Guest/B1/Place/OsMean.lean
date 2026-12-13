@@ -32,7 +32,7 @@ sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain
 its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
-holds the same lie in their region; `CapFixed`: the same for capacity cells.
+holds the same lie in their region.
 
 -/
 
@@ -152,11 +152,6 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
   obtain ⟨ws, hl, hr⟩ := h q hq
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact forced_load_region (v := ws[t]'(by omega)) hl0 hm0 fun rd hl hm ↦ hr rd hl hm t (by omega)
-
-/-- **Capacity cells every defined-low memory holding `M` holds the same**, at the pointers `is`. -/
-def CapFixed (κ : ℕ) (is : List ℕ) (a : List E) (M : Layout) : Prop :=
-  ∀ i ∈ is, ∃ ws : List E, ws.length = 5 ∧
-    ∀ rd, LowDef κ rd → MemL rd M → ∀ j < 5, LoadHolds rd (a.getD i 0) (8 + j) (ws.getD j 0)
 
 end
 end LeanVM.Guest.B1

@@ -26,10 +26,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- The callees of the frames `cs`, each reading `Lk` and returning its frame's words. -/
-noncomputable def osKidsOf (σ : Val) (Lk : Layout) (cs : List Call) : List Kid :=
-  cs.map fun c => ⟨c.f, c.taken, c.args.map σ, Lk, Returns (c.rets.map σ)⟩
-
 theorem os_regionL_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) : RegionL L i ∨ RegionL L' i := by
   obtain ⟨q, hq, h1, h2⟩ := h
   rcases List.mem_append.mp hq with hq | hq

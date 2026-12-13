@@ -60,20 +60,6 @@ def ifFrames (fs : FnId → ℕ) (pre : List Stmt) : ℕ :=
     | .callIf _ f _ => some (fs (tailKey f))
     | _ => none).sum
 
-theorem kidsDTB_of_getElem {κ : ℕ} {σS : Val} {L : Layout} :
-    ∀ (cs : List Call) (Ts : List (Tree → Prop)) (Bs : List ℕ),
-      (∀ i (c : Call), cs[i]? = some c → c.taken = true →
-        CompleteAtDTB fs cert κ c.f L (c.args.map σS) (Returns (c.rets.map σS))
-          (Ts.getD i fun _ ↦ True) (Bs.getD i 0)) →
-      KidsDTB fs cert κ (cs.map (kidOf σS L)) Ts Bs
-  | [], _, _, _ => trivial
-  | c :: cs, Ts, Bs, h => by
-    refine ⟨fun ht ↦ ?_, kidsDTB_of_getElem cs Ts.tail Bs.tail fun i c' hc ht ↦ ?_⟩
-    · have := h 0 c rfl ht
-      cases Ts <;> cases Bs <;> exact this
-    · have := h (i + 1) c' (by simpa using hc) ht
-      cases Ts <;> cases Bs <;> simpa using this
-
 /-- `completeAtDTB_of_relIn` with the callee's words bounded on the memories it runs on only (defined below `2^κ` and
 holding `Lin`, its tree built on `lowLin rd1 κ Lin`), loading from a region `R` within `Lin`: its tree placed loading
 from `R` (`Tree.PlacedIn`). -/

@@ -24,8 +24,6 @@ import Mathlib.Data.List.GetD
   caller's. `osMemA_of_lk`: a memory holding them holds the buffers (`OsMemA`).
 * `qbpA c ws`: the windows' pointers' words, level `l`'s `ws l` at its offset;
   `memL_qbp_slice`: level `l`'s slice of them, at the level's offset.
-* `os_calls_of_allOkF`: a flat block holding at a call relation `C` makes `C` hold of each taken
-  frame, a dispatch's the callee its selector names.
 -/
 
 /-!
@@ -436,58 +434,6 @@ theorem memL_qbp_slice {rd : Reader} {c : OsCfg} {ws : ℕ → List E} {e : ℕ}
 
 /-! ## The named callees -/
 
-/-- **A flat block holding at `C` makes `C` hold of each taken frame**, a dispatch's the callee its
-selector names. -/
-theorem os_calls_of_allOkF {C : CallRel} {rd : Reader} {σ : Val} :
-    ∀ {pre : List Stmt}, Whir.AllOk C rd σ pre → (∀ s ∈ pre, DispOk σ s) →
-      (∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1) →
-      ∀ c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ), c.taken = true →
-        C c.f (c.args.map σ) (c.rets.map σ)
-  | [], _, _, _, c, hc, _ => by simp at hc
-  | s :: pre, h, hdo, hfl, c, hc, ht => by
-    have h0 : Whir.StmtOk C rd σ s := h s (List.mem_cons_self ..)
-    have h1 : Whir.AllOk C rd σ pre := fun s' hs' => h s' (List.mem_cons_of_mem _ hs')
-    have hdo1 : ∀ s ∈ pre, DispOk σ s := fun s' hs' ↦ hdo s' (List.mem_cons_of_mem _ hs')
-    have hfl1 : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1 :=
-      fun s' hs' ↦ hfl s' (List.mem_cons_of_mem _ hs')
-    have ih := os_calls_of_allOkF h1 hdo1 hfl1 c
-    match s, h0 with
-    | .atom _, _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      exact ih hc ht
-    | .call f args rets, h0 =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, List.map_cons,
-        List.mem_cons] at hc
-      rcases hc with rfl | hc
-      · exact h0
-      · exact ih hc ht
-    | .callIf cv f args, h0 =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, List.map_cons,
-        List.mem_cons] at hc
-      rcases hc with rfl | hc
-      · simp only [Main.mkCall, decide_eq_true_eq] at ht
-        exact h0.2 ht
-      · exact ih hc ht
-    | .ret _, _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      exact ih hc ht
-    | .ite .., _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      exact ih hc ht
-    | .match_ .., _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      exact ih hc ht
-    | .dispatch x fs args rets, h0 =>
-      simp only [List.filterMap_cons, Stmt.callSF, List.map_cons, List.mem_cons] at hc
-      rcases hc with rfl | hc
-      · obtain ⟨j, -, hj64, hx⟩ := hdo _ (List.mem_cons_self ..)
-        have hl := hfl _ (List.mem_cons_self ..) x fs args rets rfl
-        have := (Whir.stmtOk_dispatch hx hj64 hl h0).2
-        simp only [Main.mkCall]
-        rw [hx, logG_spec hj64]
-        exact this
-      · exact ih hc ht
-
 /-- `σ'` agrees with `σ` on every call statement's condition, selector, arguments and returns. -/
 def CallAg (pre : List Stmt) (σ' σ : Val) : Prop :=
   ∀ s ∈ pre, ∀ vs, Stmt.callVarsS s = some vs → vs.map σ' = vs.map σ
@@ -495,72 +441,6 @@ def CallAg (pre : List Stmt) (σ' σ : Val) : Prop :=
 theorem callAg_v {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) {s : Stmt} (hs : s ∈ pre) {vs : List V}
     (hv : Stmt.callVarsS s = some vs) {v : V} (hvv : v ∈ vs) : σ' v = σ v :=
   List.map_inj_left.mp (h s hs vs hv) v hvv
-
-/-- **Valuations agreeing on the call statements set up the same frames.** -/
-theorem calls_congr : ∀ {pre : List Stmt} {σ' σ : Val}, CallAg pre σ' σ →
-    (pre.filterMap (Stmt.callSF σ')).map (Main.mkCall σ') = (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)
-  | [], _, _, _ => rfl
-  | s :: pre, σ', σ, h => by
-    have ih := calls_congr (pre := pre) fun s' hs' ↦ h s' (List.mem_cons_of_mem _ hs')
-    have h0 := h s List.mem_cons_self
-    match s, h0 with
-    | .atom _, _ => exact ih
-    | .ite .., _ => exact ih
-    | .match_ .., _ => exact ih
-    | .ret _, _ => exact ih
-    | .call f a r, _ => simpa [Stmt.callSF, Main.Stmt.callS, Main.mkCall] using ih
-    | .callIf cv f a, h0 =>
-      have e : σ' cv = σ cv := List.map_inj_left.mp (h0 _ rfl) cv List.mem_cons_self
-      simpa [Stmt.callSF, Main.Stmt.callS, Main.mkCall, e] using ih
-    | .dispatch x fs a r, h0 =>
-      have e : σ' x = σ x := List.map_inj_left.mp (h0 _ rfl) x List.mem_cons_self
-      simpa [Stmt.callSF, Main.mkCall, e] using ih
-
-/-- A frame's arguments and returns are among its statement's call values. -/
-theorem call_vars_mem {σ : Val} : ∀ {pre : List Stmt} {c : Call},
-    c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ) →
-      ∃ s ∈ pre, ∃ vs, Stmt.callVarsS s = some vs ∧ (∀ v ∈ c.args, v ∈ vs) ∧ ∀ v ∈ c.rets, v ∈ vs
-  | [], _, h => by simp at h
-  | s :: pre, c, h => by
-    rw [List.filterMap_cons] at h
-    match s, h with
-    | .atom _, h => obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .ite .., h => obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .match_ .., h => obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .ret _, h => obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .call f a r, h =>
-      simp only [Stmt.callSF, Main.Stmt.callS, List.map_cons, List.mem_cons] at h
-      rcases h with rfl | h
-      · exact ⟨_, List.mem_cons_self, _, rfl, fun v hv ↦ List.mem_append_left _ hv,
-          fun v hv ↦ List.mem_append_right _ hv⟩
-      · obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .callIf cv f a, h =>
-      simp only [Stmt.callSF, Main.Stmt.callS, List.map_cons, List.mem_cons] at h
-      rcases h with rfl | h
-      · exact ⟨_, List.mem_cons_self, _, rfl, fun v hv ↦ List.mem_cons_of_mem _ hv, fun v hv ↦ by
-          simp [Main.mkCall] at hv⟩
-      · obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-    | .dispatch x fs a r, h =>
-      simp only [Stmt.callSF, List.map_cons, List.mem_cons] at h
-      rcases h with rfl | h
-      · exact ⟨_, List.mem_cons_self, _, rfl,
-          fun v hv ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hv),
-          fun v hv ↦ List.mem_cons_of_mem _ (List.mem_append_right _ hv)⟩
-      · obtain ⟨s', hs', r⟩ := call_vars_mem (pre := pre) h; exact ⟨s', List.mem_cons_of_mem _ hs', r⟩
-
-theorem dispOk_congr {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) (hdo : ∀ s ∈ pre, DispOk σ s) :
-    ∀ s ∈ pre, DispOk σ' s := fun s hs ↦ by
-  match s, hs with
-  | .dispatch x fs a r, hs =>
-    have e : σ' x = σ x := callAg_v h hs rfl List.mem_cons_self
-    obtain ⟨j, h1, h2, h3⟩ := hdo _ hs
-    exact ⟨j, h1, h2, e.trans h3⟩
-  | .atom _, _ => trivial
-  | .call .., _ => trivial
-  | .callIf .., _ => trivial
-  | .ite .., _ => trivial
-  | .match_ .., _ => trivial
-  | .ret _, _ => trivial
 
 end
 end LeanVM.Guest.B1.Arm

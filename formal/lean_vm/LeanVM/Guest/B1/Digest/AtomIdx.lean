@@ -19,8 +19,8 @@ The checkers search a body's atoms for the one defining a value (`atoms.any (isL
 `mulOf atoms x`, …), a pass over the body each. `atomIdx atoms` holds the atoms by their key
 `searchKey` (the value an atom defines, a `KECCAK`'s first output, a range check's value), each
 bucket in the body's order (`cands_eq`), so a search reads one bucket (`any_cands`,
-`findSome_cands`). The kernel's forms (`rateOkK`, `retOkK`) search the
-buckets; `retOkK_eq` equals `retOkK` to its check, which proofs read.
+`findSome_cands`). The kernel's form `retOkK` searches the
+buckets; `retOkK_eq` equals it to its check, which proofs read.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -181,20 +181,6 @@ noncomputable def evalPK (T : Exec.Trie (List Atom)) (x : V) (src : Option V) (l
       addWith (bucket T x) x fun p q => (decide (p = v) && (bucket T q).any (isConstAt q lo hi)) ||
         (decide (q = v) && (bucket T p).any (isConstAt p lo hi))
   | none => (bucket T x).any (isConstAt x lo hi)
-
-theorem evalPK_eq (x : V) (src : Option V) (lo hi : ℕ) :
-    evalPK (atomIdx atoms) x src lo hi = evalP atoms x src lo hi := by
-  cases src <;> simp only [evalPK, evalP, any_isConstAt, addWith_cands]
-
-/-- `rateOk`, searching the index. -/
-noncomputable def rateOkK (T : Exec.Trie (List Atom)) (x : V) (y : Option V) (src : Option V)
-    (lo hi : ℕ) : Bool :=
-  match y with
-  | none => evalPK T x src lo hi
-  | some y =>
-    (src.isNone && lo == 0 && hi == 0 && (decide (x = y) || (bucket T x).any (isCopyAt x y))) ||
-    addWith (bucket T x) x fun p q => (decide (p = y) && evalPK T q src lo hi) ||
-      (decide (q = y) && evalPK T p src lo hi)
 
 /-! ## Loads and products on the index -/
 

@@ -181,10 +181,6 @@ section
 
 variable {rd : Reader} {W W' : K → Prop} {σ : Val}
 
-theorem getF_setF_if {α : Type} {a : α} {t : Trie α} {n : ℕ} (h : n + 1 < 2 ^ Exec.indexDepth) (m : ℕ) :
-    getF (setF a Exec.indexDepth t n) m = if m = n then some a else getF t m := by
-  rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq a _ t n m h, Check.getF_eq]
-
 theorem getF_setF_or {α : Type} {a b : α} {t : Trie α} {n m : ℕ} (h : getF (setF a Exec.indexDepth t n) m = some b) :
     getF t m = some b ∨ b = a :=
   (Check.getF_setF h).elim (fun h ↦ .inr h.2) .inl

@@ -224,52 +224,5 @@ variable {Q : FnId → Val → Prop}
 
 theorem glc_isInK_one : IsInK (1 : E) := by simpa using gen_pow_isInK 0
 
-/-- **An iteration of `gkr_layers__L{o}`'s loop** at `g^m`: its four layers and the next
-iteration give it, `Q` at every call. -/
-theorem glsl_iterQ {rd : Reader} (hQ : GlcQ Q) {o m : ℕ} (ho : o < 2)
-    {N layers rounds pts start stream : E} (hN : IsInK N)
-    (hL : ∀ p < 4, GlLayQ rd Q o layers rounds pts start stream (4 * m + p))
-    (hnext : gen ^ m * gen + N ≠ 0 → coreProgram.RelQ rd Q (glcLsLN o)
-      [gen ^ m * gen, N, layers, rounds, pts, start, stream] []) :
-    coreProgram.RelQ rd Q (glcLsLN o) [gen ^ m, N, layers, rounds, pts, start, stream] [] := by
-  obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).2.1
-  set x := gen ^ m with hx
-  set X := x * x * (x * x) with hXd
-  let σ : Val := fun v ↦ if v.idx < 7 then
-      [x, N, layers, rounds, pts, start, stream].getD v.idx 0
-    else if v.idx = 7 then x * x else if v.idx = 8 then X
-    else if v.idx < 15 then (if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 8) / 2))
-    else [gen, x * gen, x * gen + N, gen, x * gen].getD (v.idx - 15) 0
-  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.1)⟩
-  · rw [hp]; simp [glcPar7, σ, List.range_succ]
-  · rw [hb, glcLsLBody, holdsList_append, holdsList_append]
-    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-    refine ⟨by simp [σ], by simp [σ, X], ?_⟩
-    refine holds_glcChain (X := X) (by simp [σ]) 4 (fun p hp1 hpr ↦ ?_) (fun p hp ↦ ?_) ?_
-    · have i1 : ¬ 9 + 2 * p - 2 < 7 := by omega
-      have i2 : 9 + 2 * p - 2 ≠ 7 := by omega
-      have i3 : 9 + 2 * p - 2 ≠ 8 := by omega
-      have i4 : 9 + 2 * p - 2 < 15 := by omega
-      have i5 : (9 + 2 * p - 2) % 2 = 1 := by omega
-      have j1 : ¬ 9 + 2 * p - 1 < 7 := by omega
-      have j2 : 9 + 2 * p - 1 ≠ 7 := by omega
-      have j3 : 9 + 2 * p - 1 ≠ 8 := by omega
-      have j4 : 9 + 2 * p - 1 < 15 := by omega
-      have j5 : ¬ (9 + 2 * p - 1) % 2 = 1 := by omega
-      have j6 : (9 + 2 * p - 1 - 8) / 2 = p := by omega
-      simp only [σ, i1, i2, i3, i4, i5, j1, j2, j3, j4, j5, j6, ↓reduceIte, and_self]
-    · have h := hL p hp
-      unfold GlLayQ at h
-      rw [show (4 * m + p) % 4 = p by omega, show (4 * m + p) / 4 = m by omega, pow_add,
-        ← glc_pow4 m, ← hx, ← hXd] at h
-      simpa [σ] using h
-    · simp only [List.map_cons, List.map_nil]
-      refine ⟨by simp [σ, word_gen], by simp [σ], by simp [σ], by simp [σ, word_gen],
-        by simp [σ], ?_, fun hne ↦ ?_, trivial⟩
-      · simp only [σ]; norm_num
-        exact isInK_add (isInK_mul (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)) hN
-      · have := hnext (by simpa [σ] using hne)
-        simpa [σ] using this
-
 end
 end LeanVM.Guest.B1.Tables

@@ -203,22 +203,6 @@ theorem runsTo_readE {sp : Sponge} (hg : sp.ground = none) (x : E) :
   cases hg
   exact fun _ _ _ ↦ rfl
 
-/-- A read with no challenge waiting absorbs the stream's first scalar. -/
-theorem runD_read_cons {β : Type} (g : E → VerifierProgram β) {sp : Sponge}
-    (hg : sp.ground = none) (x : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runD ((VerifierProgram.read VerifierProgram.ret).bind g) ⟨sp, x :: xs, os, roots⟩ =
-      runD (g x) ⟨obs sp x, xs, os, roots⟩ := by
-  obtain ⟨st, pe, g⟩ := sp
-  cases hg
-  rfl
-
-/-- A sample squeezes the sponge. -/
-theorem runD_sample {β : Type} (g : E → VerifierProgram β) (sp : Sponge) (xs : List E)
-    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runD ((VerifierProgram.sample VerifierProgram.ret).bind g) ⟨sp, xs, os, roots⟩ =
-      runD (g (sq sp).1) ⟨(sq sp).2, xs, os, roots⟩ := rfl
-
 theorem obsAll_ground : ∀ (sp : Sponge) (xs : List E), (obsAll sp xs).ground = sp.ground
   | _, [] => rfl
   | sp, x :: xs => (obsAll_ground (obs sp x) xs).trans (obs_ground' sp x)

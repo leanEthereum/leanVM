@@ -59,21 +59,6 @@ noncomputable def locAt (j i : ℕ) : ℕ :=
 
 /-! ## The lanes -/
 
-theorem lanesWord_cell (l : List ℕ) (h : ∀ x ∈ l, x < 65536) (k : ℕ) :
-    (lanesWord l >>> (16 * k)) % 65536 = l.getD k 0 := by
-  induction l generalizing k with
-  | nil => simp [lanesWord]
-  | cons a l ih =>
-    have ha := h a (by simp)
-    cases k with
-    | zero => simp only [lanesWord, Nat.mul_zero, Nat.shiftRight_zero, List.getD_cons_zero]; omega
-    | succ k =>
-      rw [List.getD_cons_succ, ← ih (fun x hx ↦ h x (by simp [hx])) k, Nat.mul_succ, Nat.add_comm,
-        Nat.shiftRight_add, Nat.shiftRight_eq_div_pow (lanesWord (a :: l)) 16]
-      congr 2
-      simp only [lanesWord]
-      omega
-
 theorem lanesWord_lt (l : List ℕ) (h : ∀ x ∈ l, x < 65536) : lanesWord l < 65536 ^ l.length := by
   induction l with
   | nil => simp [lanesWord]
@@ -103,23 +88,6 @@ theorem packLanesN_getD (n : ℕ) (rows : List (List ℕ)) (i : ℕ) :
         intro r _
         cases r <;> simp
       · rfl
-
-theorem length_le_maxLength {rows : List (List ℕ)} {r : List ℕ} (h : r ∈ rows) :
-    r.length ≤ maxLength rows := by
-  induction rows with
-  | nil => simp at h
-  | cons x rows ih =>
-    simp only [maxLength, List.map_cons, List.foldr_cons] at ih ⊢
-    rcases List.mem_cons.1 h with rfl | h
-    · exact Nat.le_max_left _ _
-    · exact (ih h).trans (Nat.le_max_right _ _)
-
-theorem getD_mem_or_nil (rows : List (List ℕ)) (k : ℕ) :
-    rows.getD k [] ∈ rows ∨ rows.getD k [] = [] := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : rows[k]? with
-  | none => exact Or.inr rfl
-  | some r => exact Or.inl (List.mem_of_getElem? h)
 
 theorem getD_lt_of_all {r : List ℕ} {B : ℕ} (hB : 0 < B) (h : ∀ x ∈ r, x < B) (i : ℕ) :
     r.getD i 0 < B := by

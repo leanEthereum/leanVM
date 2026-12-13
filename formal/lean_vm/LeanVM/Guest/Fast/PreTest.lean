@@ -13,7 +13,7 @@ import LeanVM.Guest.Fast.GLanesCheck
 
 `Located.preTestWith discreteLog rd j fp` decides function `j`'s precondition at the frame `fp`
 (the replayed frame map's test, `Located/ReplayFast.lean`) from what a caller knows of `j`
-(`glob.sig j`). `fnPreTest D Pw rd fp t` decides it from `j`'s entry `t` of a table of the functions'
+(`glob.sig j`). The checks below decide it from `j`'s entry of a table of the functions'
 preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D`
 (`discreteLogWith D`) and the powers `gen^(2^j)`, `j < 34`, of the exponent tables (`Pw`:
 `genPows`, `34` squarings), all built once by the caller: each list of checks through a function of one check
@@ -134,14 +134,6 @@ def powsFrom (y : K) : ℕ → List E
 def genPows : Array E :=
   (squaresFrom Protocol.Verifier.gen B1.sizeBits ++ powsFrom 1 smallPowBound).toArray
 
-/-- **A function's precondition at the frame `fp`**, from its entry of the table. -/
-def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (t : Option FnPre) :
-    Bool :=
-  match t with
-  | none => true
-  | some t => t.env.all (envOne Pw rd fp) && t.pre.all (bndOne D Pw rd fp) &&
-      t.mem.all (memOne D Pw rd fp)
-
 /-! ## They are the precondition's test -/
 
 theorem readIs_eq (o : Option E) (x : E) : readIs o x = decide (o = some x) := by
@@ -243,20 +235,6 @@ theorem powBelow_eq_isPowBelow (w : E) (n : ℕ) :
 theorem powBelow_eq : isPowBelow discreteLog = powBelow discreteLogTables := by
   funext w n
   rw [powBelow_eq_isPowBelow]
-
-theorem bndTestWith_eq_all (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) :
-    bndTestWith discreteLog rd fp bnd = bnd.all (bndOne discreteLogTables genPows rd fp) := by
-  unfold bndTestWith bndOne readPowBelow
-  simp only [gpowAt_genPows]
-  rw [powBelow_eq]
-  rfl
-
-theorem memTestWith_eq_all (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) :
-    memTestWith discreteLog rd fp mem = mem.all (memOne discreteLogTables genPows rd fp) := by
-  unfold memTestWith memOne memCell memAt readPowBelow
-  simp only [gpowAt_genPows]
-  rw [powBelow_eq]
-  rfl
 
 end
 
