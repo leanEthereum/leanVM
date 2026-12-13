@@ -14,14 +14,14 @@ use crate::multilinear::poly_eval;
 use crate::{VerifierError, require};
 
 const DS_OBSERVE: u64 = 1;
-pub(crate) const DS_POW_NONCE: u64 = 4;
+const DS_POW_NONCE: u64 = 4;
 /// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its three limbs and a tag.
 pub const RATE_SCALARS: usize = 4;
 
 /// A duplex sponge over Keccak-f\[1600\], in overwrite mode. The rate is lanes 0..16 and the capacity lanes 16..25. A
 /// permutation writes waiting scalar `i` over lanes `4i..4i+4`, zeroes the rest of the rate and keeps the capacity. A
 /// fifth scalar, or a challenge, permutes what waits, and every challenge takes a permutation of its own.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Sponge {
     state: [u64; STATE_LANES],
     pending: [(E, u64); RATE_SCALARS],
@@ -56,7 +56,7 @@ impl Sponge {
         self.n_pending = 0;
     }
 
-    pub(crate) fn absorb(&mut self, value: E, tag: u64) {
+    fn absorb(&mut self, value: E, tag: u64) {
         assert!(self.ground.is_none(), "a grind is followed by a challenge");
         if self.n_pending == RATE_SCALARS {
             self.duplex();
@@ -85,7 +85,7 @@ impl Sponge {
 
     /// Absorb a grinding nonce and permute: the output gives the next challenge, kept for [`Self::sample`], and its
     /// fourth lane is returned, the proof of work. The challenge stays uniform given that lane.
-    pub(crate) fn absorb_nonce(&mut self, nonce: E) -> u64 {
+    fn absorb_nonce(&mut self, nonce: E) -> u64 {
         self.absorb(nonce, DS_POW_NONCE);
         self.duplex();
         self.ground = Some(self.challenge());

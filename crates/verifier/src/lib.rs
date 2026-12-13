@@ -324,9 +324,9 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         }));
     }
 
-    // 5] binding the public input: each memory limb's claim is that limb's public line at the challenge, which the verifier
-    // evaluates itself, so the prover sends nothing. The public input's words are 128-bit, so the top limb's claim is
-    // zero.
+    // 5] binding the public input: each memory limb's claim is that limb's public line at the challenge, which the
+    // verifier evaluates itself, so the prover sends nothing. The public input's words are 128-bit, so the top limb's
+    // claim is zero.
     let public_challenge = transcript.sample();
     let (first, second) = public_input.halves();
     let mut public_point = vec![E::ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];

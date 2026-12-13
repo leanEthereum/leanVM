@@ -17,10 +17,9 @@ pub const N_TREES: usize = 3;
 /// The zerocheck reads at least zeta's first two coordinates, the last layer's `y`.
 const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 
-/// The batched GKR over the [`N_TREES`] trees. It reads the push and pull trees' one root, then the count root;
-/// then each layer from the root down: the combiner, the sumcheck rounds (each its coefficients and its challenge),
-/// every tree's children, and `y`. Returns the count root, the point zeta and the trees'
-/// leaf values there.
+/// The batched GKR over the [`N_TREES`] trees. It reads the push and pull trees' one root, then the count root; then
+/// each layer from the root down: the combiner, the sumcheck rounds (each its coefficients and its challenge), every
+/// tree's children, and `y`. Returns the count root, the point zeta and the trees' leaf values there.
 fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Result<(E, Vec<E>, Vec<E>), VerifierError> {
     let (shared, count) = (transcript.next_scalar()?, transcript.next_scalar()?);
     let mut values = vec![shared, shared, count];
