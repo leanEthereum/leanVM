@@ -301,6 +301,24 @@ pub fn powers(base: E, count: usize) -> Vec<E> {
         .collect()
 }
 
+/// A xorshift generator of test inputs.
+#[cfg(test)]
+pub(crate) fn xorshift(mut state: u64) -> impl FnMut() -> u64 + Clone {
+    move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    }
+}
+
+/// Test elements of `E`, three [`xorshift`] words each.
+#[cfg(test)]
+pub(crate) fn random_e(seed: u64) -> impl FnMut() -> E {
+    let mut next = xorshift(seed);
+    move || E::new(next(), next(), next())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -362,13 +380,7 @@ mod tests {
         for (a, b, c) in K_VECTORS {
             assert_eq!(K(a) * K(b), K(c));
         }
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let random = iter::repeat_with(move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        });
+        let random = iter::repeat_with(xorshift(0x9E37_79B9_7F4A_7C15));
         let operands = K_VECTORS
             .iter()
             .flat_map(|&(a, b, c)| [a, b, c])

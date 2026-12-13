@@ -80,18 +80,13 @@ pub fn ring_switch(point: Vec<E>, s: &[E], transcript: &mut Transcript) -> (E, i
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::random_e;
 
     /// The target and the coefficients against `sum_i x^i sum_k c_k s_i^(2^k)`, with `c_k` from the two stages
     /// written out.
     #[test]
     fn target_and_coefficients_expand_the_map() {
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            E::new(state, state.rotate_left(29), state.rotate_left(51))
-        };
+        let mut next = random_e(0x9E37_79B9_7F4A_7C15);
         let challenges: Vec<E> = (0..2 * RING_MAP_WIDTH).map(|_| next()).collect();
         let (f, g) = challenges.split_at(RING_MAP_WIDTH);
         let coefficients = ring_coefficients(f, g);

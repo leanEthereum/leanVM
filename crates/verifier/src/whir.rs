@@ -324,16 +324,7 @@ pub fn verify_whir(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn generator() -> impl FnMut() -> E {
-        let mut state = 0x2545_F491_4F6C_DD1Du64;
-        move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            E::new(state, state.rotate_left(23), state.rotate_left(47))
-        }
-    }
+    use crate::field::random_e;
 
     /// `W_i(x) = prod_(u in span(1, x, ..., x^(i-1))) (x + u)`, straight from the definition.
     fn vanishing(i: usize, x: K) -> K {
@@ -347,7 +338,7 @@ mod tests {
     /// `What_i(x)` and `P(x) = sum_c p_c X_c(x)` against the vanishing polynomials multiplied out.
     #[test]
     fn novel_basis_matches_the_vanishing_products() {
-        let mut next = generator();
+        let mut next = random_e(0x2545_F491_4F6C_DD1D);
         let mu = 4;
         let subspace = Subspace::new(mu);
         let coefficients: Vec<E> = (0..(1 << mu) + 3).map(|_| next()).collect();
@@ -372,7 +363,7 @@ mod tests {
     /// A row of lane values folds to the folded lane's value at its point.
     #[test]
     fn row_fold_is_the_folded_lane() {
-        let mut next = generator();
+        let mut next = random_e(0x2545_F491_4F6C_DD1D);
         let (mu, k) = (4, 3);
         let subspace = Subspace::new(mu);
         let mut lanes: Vec<Vec<E>> = (0..1 << k).map(|_| (0..1 << mu).map(|_| next()).collect()).collect();
