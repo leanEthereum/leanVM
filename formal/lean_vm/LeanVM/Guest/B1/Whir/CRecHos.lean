@@ -128,7 +128,7 @@ theorem noQuery_flatPre (bytecode : List K) (pi : Digest256) : NoQuery (flatPre 
   refine NoQuery.bind (noQuery_commitStack ls.1.stackLog ls.2 ls.1.stackLanes) fun _ ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_readOod ls.1.stackLog)) fun ood ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_require (busDepth ls.1 < 64))) fun _ ↦ ?_
-  refine NoQuery.bind (noQuery_of_nc (noCommit_busChallenges (busDepth ls.1))) fun wb ↦ ?_
+  refine NoQuery.bind (noQuery_of_nc noCommit_busChallenges) fun wb ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_gkrPhase (busDepth ls.1))) fun rg ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg ls.1 pi wb.1 wb.2 rg.2.1
     rg.2.2)) fun bc ↦ ?_
@@ -182,6 +182,12 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   -- the stack's root
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
   obtain ⟨x0, x1, hsB, -, hspB, hrB, hoB⟩ := commitStack_runId hB
+  obtain ⟨y0, y1, hsB', hy0, hy1⟩ := commitStack_limbs hB
+  have hx01 : x0.limb 2 = 0 ∧ x1.limb 2 = 0 := by
+    rw [hsB] at hsB'
+    simp only [List.cons.injEq] at hsB'
+    rw [hsB'.1, hsB'.2.1]
+    exact ⟨hy0, hy1⟩
   have hg2 : st2.sponge.ground = none := by
     rw [hspB, absorb_ground, absorb_ground]; exact hg1
   have hc2 : (((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve).Carries st2.sponge := by
@@ -196,7 +202,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
-    seg_runsTo (noCommit_busChallenges _) (endsAny_busChallenges _).clear hg3 hD
+    seg_runsTo noCommit_busChallenges endsAny_busChallenges.clear hg3 hD
   -- the bus's GKR
   obtain ⟨rG, st5, hE, h⟩ := runId_bind_some h
   obtain ⟨xsG, hxsG, hO5, hR5, hg5, runG⟩ :=
@@ -293,7 +299,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     rw [hsteps]
     exact hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
-    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
+    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
     runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs,
     s7, runR, hcl, stream8, w, _, _,

@@ -119,7 +119,7 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
         H.z H.e1 H.e2 σ →
       ((osBodyA (osCfgR m ri)).filterMap Stmt.callVarsS).map (·.map σ) =
         osCVA (osCfgR m ri) args (fp + fs name) cur tabs H.own H.z H.e1 H.e2
-          (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp (Pk fp fps outs dems))) H.tcl res →
+          (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp (Pk fp fps outs dems))) H.lcl H.tcl res →
       OsNamedA (osCfgR m ri) (fp + fs name) H.own cur xs
         (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp (Pk fp fps outs dems))) σ →
       OsAddrA (osCfgR m ri) (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp (Pk fp fps outs dems))) σ →
