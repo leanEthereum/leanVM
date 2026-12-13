@@ -39,7 +39,7 @@ seeding `batchSeedOf`) accepts a proof that begins with fewer than `M` children 
 shapes one of whose claims is false (`StreamChildClaimFalse`) by `batch_rom`'s bound at the
 adversary's `QA` queries, plus `rpmError (QA + QV · 2^32)`, `QV` the program's query bound, each
 query at most `2^32` permutation calls. `batch_bound_le`: for `QA ≤ 2^128` and `QV ≤ 2^96`, at most
-`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + 5 (QA + QV + 1)² · 2^-257`, the per-query
+`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + (QA + QV + 1)² · 2^-255`, the per-query
 `max(2M - 3, 2) · 2^-192` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|`
 (`RomSpec.lean`); `batch_stream_sound_holds` is it as `BatchingStreamSound`.
 `batchingSound_holds_vcv`, the end statement in VCVio `BatchingSoundVcv`, follows: given children
@@ -158,14 +158,14 @@ theorem batch_rpm (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
 
 /-- **The batching's bound up to `2^128` queries of the adversary**: for `QA ≤ 2^128` and a program
 bound `QV ≤ 2^96`, `batch_rpm`'s bound is at most
-`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + 5 (QA + QV + 1)² · 2^-257`: `batchε M` per query, the
-failure term `5 (QA + QV)(QA + QV + 1) / 2^257`, and the transfer's
+`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + (QA + QV + 1)² · 2^-255`: `batchε M` per query, the
+failure term `(QA + QV)(QA + QV + 1) / 2^255`, and the transfer's
 `(QA + QV · 2^32)² / 2^508 ≤ 2^-250`, within one more `batchε M`. -/
 theorem batch_bound_le {QA QV M : ℕ} (hQA : QA ≤ 2 ^ 128) (hQV : QV ≤ 2 ^ 96) :
     ((QA + QV : ℕ) : ℝ≥0∞) * batchε M + failBound batchSeeds (QA + QV) +
         rpmError (QA + QV * 2 ^ 32) ≤
       (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
-        5 * (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   have hq : QA + QV * 2 ^ 32 ≤ 2 ^ 129 :=
     calc QA + QV * 2 ^ 32 ≤ 2 ^ 128 + 2 ^ 96 * 2 ^ 32 :=
           Nat.add_le_add hQA (Nat.mul_le_mul_right _ hQV)
@@ -182,30 +182,29 @@ theorem batch_bound_le {QA QV M : ℕ} (hQA : QA ≤ 2 ^ 128) (hQV : QV ≤ 2 ^ 
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 192 := Common.inv_two_pow_le_of_le (by norm_num)
       _ ≤ (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 := le_mul_of_one_le_left zero_le hm
   have hf : failBound batchSeeds (QA + QV) ≤
-      5 * (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+      (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
     rw [failBound_batchSeeds, div_eq_mul_inv, ENNReal.inv_pow, pow_two]
     push_cast
-    exact mul_le_mul_left (mul_le_mul_right (mul_le_mul_left le_self_add _) 5) _
+    exact mul_le_mul_left (mul_le_mul_left le_self_add _) _
   rw [batchε]
   calc ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
         failBound batchSeeds (QA + QV) + rpmError (QA + QV * 2 ^ 32)
       ≤ ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
-        5 * (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 +
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 +
           (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 :=
         add_le_add (add_le_add le_rfl hf) hr
     _ = (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
-        5 * (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by ring
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by ring
 
 /-- **Past `2^128` adversary queries the batching's bound exceeds one**: its second term alone is
-at least `5 · 2^256 · 2^-257 ≥ 1`. -/
+at least `2^256 · 2^-255 = 2`. -/
 theorem one_le_batchingBound {QA QV M : ℕ} (hQA : 2 ^ 128 < QA) :
     1 ≤ (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
-      5 * (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+      (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   refine le_add_left (Common.one_le_mul_inv_two_pow ?_)
-  have : 2 ^ 257 ≤ 5 * (QA + QV + 1) ^ 2 :=
-    calc 2 ^ 257 = 2 * (2 ^ 128) ^ 2 := by rw [pow_succ', ← pow_mul]
-      _ ≤ 5 * (2 ^ 128) ^ 2 := Nat.mul_le_mul_right _ (by norm_num)
-      _ ≤ 5 * (QA + QV + 1) ^ 2 := Nat.mul_le_mul_left 5 (Nat.pow_le_pow_left (by omega) 2)
+  have : 2 ^ 255 ≤ (QA + QV + 1) ^ 2 :=
+    calc 2 ^ 255 ≤ (2 ^ 128) ^ 2 := by norm_num
+      _ ≤ (QA + QV + 1) ^ 2 := Nat.pow_le_pow_left (by omega) 2
   exact_mod_cast this
 
 /-! ## The end statements -/
@@ -370,7 +369,7 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
       outcome.2 = true ∧ SomeChildClaimFalseAt bytecode M outcome.1] ≤
       (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
           (2 : ℝ≥0∞)⁻¹ ^ 192 +
-        5 * (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+        (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   have hA' : Common.QueryCostAtMost
       ((fun o : List ChildClaims × BatchingHints ↦ ((), (B1.streamBytes (batchingStream o.1 o.2) : Proof))) <$>
         A) Common.permutationCallCost QA := by

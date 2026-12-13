@@ -120,7 +120,7 @@ theorem batchingSound_iff_vcv : BatchingSound ↔ BatchingSoundVcv := by
   rw [BatchingSoundVcv, ← Rpm.forall_toOracleComp]
   refine forall_congr' fun A ↦ forall_congr' fun Q ↦ ?_
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.Pr_run_le_iff _ _ (by positivity),
-    toOracleComp_batchingGame, Rpm.ofReal_bound_five Q 9 9 187 257]
+    toOracleComp_batchingGame, Rpm.ofReal_bound Q 9 9 187 255]
 
 /-- **`BatchingSound`**: `batchingSound_holds_vcv` read in the statement's model. -/
 theorem batchingSound_holds : BatchingSound := batchingSound_iff_vcv.2 batchingSound_holds_vcv

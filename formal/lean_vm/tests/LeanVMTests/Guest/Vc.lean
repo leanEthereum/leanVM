@@ -85,7 +85,7 @@ end
 * `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`, and in the
   random-permutation model `batch_rpm` and the transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
-  has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
+  has no hash answer carried by a later hash step (so `failBound` is `N(N + 1) / 2^255`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
 * **The condition doing the work.** `rounds_sound` needs the final claim to be `f` at the
   challenges: with no round, a false first claim (`1`, the cube sum of `0` being `0`) leaves no

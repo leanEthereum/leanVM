@@ -22,7 +22,7 @@ every log `ℓ`:
   `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + failStep σ |ℓ|)`,
 
 where `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h` and
-`failStep σ k = (5 + |σ.offs|)(k + 1) / 2^256`.
+`failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`.
 
 The proof (see `LeanVM.Protocol.Compile.Rom.Potential` for the terms):
 
@@ -149,7 +149,7 @@ theorem sum_badF_div_le' (σ : Seeds X) (ℓ : Log) (s : KeccakState) :
   rw [failStep, div_eq_mul_inv, ENNReal.inv_pow]
   gcongr
   calc 2 * ℓ.length + 2 = 2 * (ℓ.length + 1) := by ring
-    _ ≤ (5 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
+    _ ≤ (4 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
 
 /-- A hash entry raises the potential only by failing. -/
 theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Digest256) :

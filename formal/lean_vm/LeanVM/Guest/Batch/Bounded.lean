@@ -120,7 +120,7 @@ def BatchingStreamSound : Prop :=
       outcome.2 = true ∧ StreamChildClaimFalse bytecode M outcome.1.2] ≤
       (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
           (2 : ℝ≥0∞)⁻¹ ^ 192 +
-        5 * (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257
+        (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255
 
 end LeanVM.Guest.Batch
 

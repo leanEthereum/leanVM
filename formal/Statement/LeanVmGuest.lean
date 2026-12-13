@@ -323,7 +323,7 @@ def batchingGame (adversary : BatchingAdversary) :
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
 and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
 permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
-claim is false with probability at most `(Q + 2^9) / 2^187 + 5 (Q + 2^9)² / 2^257`: each of its
+claim is false with probability at most `(Q + 2^9) / 2^187 + (Q + 2^9)² / 2^255`: each of its
 challenges escapes with probability at most `(2 · maxRecursions - 1) / |E| ≤ 2^-187`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
@@ -332,7 +332,7 @@ def BatchingSound : Prop :=
     Rpm.Pr (Rpm.run (batchingGame adversary))
         (fun (children, deferred) ↦ (∃ claim ∈ deferred, claim.Holds bytecode) ∧
           ¬ ChildBytecodeClaimsHold bytecode children) ≤
-      ((Q : Rat) + 2 ^ 9) / 2 ^ 187 + 5 * ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 257
+      ((Q : Rat) + 2 ^ 9) / 2 ^ 187 + ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 255
 
 end LeanVM.Guest.Batch
 

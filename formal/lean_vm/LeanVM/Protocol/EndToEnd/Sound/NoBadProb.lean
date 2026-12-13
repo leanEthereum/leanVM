@@ -360,7 +360,8 @@ theorem seed_fresh {ℓ₀ ℓ : Log} (hf : ¬ Fail σ ℓ) (hpre : ℓ₀ <+: �
   obtain ⟨d, hd, hF⟩ := Option.bind_eq_some_iff.mp hseed
   obtain ⟨iH, hiH, heH, hnH⟩ := (lookH_eq_some_iff _ _ _).mp hd
   obtain ⟨j, hj, hej, hnj⟩ := (lookF_eq_some_iff _ _ _).mp hF
-  have hHj : iH < j := lt_of_laneDigest hf hiH hj heH hej (laneDigest_seedInput d pd)
+  have hHj : iH < j := lt_of_laneDigest hf hiH hj heH hej (capOf_seedInput d pd)
+    (laneDigest_seedInput d pd)
   refine ⟨j, ?_, ⟨hj, _, hej⟩, fun k hk ↦ ?_⟩
   · rcases hH₀ : lookH ℓ₀ (versionTag ++ bc.flatMap K.toBytes) with _ | d₀
     · -- The hash's entry is past `ℓ₀`.

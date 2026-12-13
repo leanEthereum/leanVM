@@ -39,7 +39,7 @@ family's seeds put the program at the statement's root history.
 `leanVm_knowledge` and `leanVm_execution` state knowledge soundness for an adversary of `QA`
 queries that outputs a statement and a proof: with `N = QA + 12767`, the verifier accepts while
 the extractor finds no witness of the adversary's statement with probability at most
-`N · 2^-128 + 5N(N + 1) / 2^257`, against the stacked opening's interface `O`.
+`N · 2^-128 + N(N + 1) / 2^255`, against the stacked opening's interface `O`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -724,18 +724,17 @@ theorem leanVm_bound_le {QA : ℕ} (hQ : QA ≤ 2 ^ 64) :
       (2 : ℝ≥0∞)⁻¹ ^ 60 := by
   set N := QA + 12767 with hN
   have hfail : failBound leanVmSeeds N =
-      ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / ((2 ^ 257 : ℕ) : ℝ≥0∞) := by
-    rw [failBound, Nat.cast_pow, Nat.cast_ofNat]
-    rfl
-  rw [hfail, inv_pow_eq_div 128 257 (by norm_num), ← mul_div_assoc, ← Nat.cast_mul,
-    ENNReal.div_add_div_same, ← Nat.cast_add, inv_pow_eq_div 60 257 (by norm_num)]
+      ((N * (N + 1) : ℕ) : ℝ≥0∞) / ((2 ^ 255 : ℕ) : ℝ≥0∞) := by
+    rw [failBound_of_offs_nil rfl, Nat.cast_pow, Nat.cast_ofNat]
+  rw [hfail, inv_pow_eq_div 128 255 (by norm_num), ← mul_div_assoc, ← Nat.cast_mul,
+    ENNReal.div_add_div_same, ← Nat.cast_add, inv_pow_eq_div 60 255 (by norm_num)]
   refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
   have hN' : N ≤ 2 ^ 64 + 12767 := by omega
-  rw [show 257 - 128 = 129 from rfl, show 257 - 60 = 197 from rfl]
-  calc N * 2 ^ 129 + 5 * (N * (N + 1))
-      ≤ (2 ^ 64 + 12767) * 2 ^ 129 + 5 * ((2 ^ 64 + 12767) * (2 ^ 64 + 12767 + 1)) := by
+  rw [show 255 - 128 = 127 from rfl, show 255 - 60 = 195 from rfl]
+  calc N * 2 ^ 127 + N * (N + 1)
+      ≤ (2 ^ 64 + 12767) * 2 ^ 127 + (2 ^ 64 + 12767) * (2 ^ 64 + 12767 + 1) := by
         gcongr
-    _ ≤ 2 ^ 197 := by norm_num
+    _ ≤ 2 ^ 195 := by norm_num
 
 end
 end LeanVM.Protocol.EndToEnd.Sound

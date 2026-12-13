@@ -318,7 +318,7 @@ the digest into the sponge's first state; the compiled verifier makes three quer
 proof (`toy_queryBound`): the hash, the seed's permutation and the squeeze, the scalar waiting in
 the sponge. Every accepted proof has a doomed boundary prefix (the empty history), so `romSound`
 bounds the acceptance probability of every adversary with `Q_A` queries by
-`(Q_A + 3) · 2^-192 + 5 (Q_A + 3)(Q_A + 4) / 2^257` (`toy_accept_le`), instantiated also at a concrete
+`(Q_A + 3) · 2^-192 + (Q_A + 3)(Q_A + 4) / 2^255` (`toy_accept_le`), instantiated also at a concrete
 adversary. Negative checks: the trivial doom predicate is not a certificate (the verdict refutes
 doom: `Cert.final` is load-bearing); a 70-bit proof of work passes on a zero lane, which is
 why the discount is `2^-min(b, 64)` and not `2^-b`; extraction from no answers gives zero
@@ -348,7 +348,7 @@ example : Fintype.card Digest256 = 2 ^ 256 := card_digest
 example : Fintype.card KeccakState = 2 ^ 1600 := card_kstate
 
 example {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    ∑ u, ind (BadH σ ℓ x u) ≤ ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
+    ∑ u, ind (BadH σ ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
   sum_badH_le σ ℓ x
 
 example (ℓ : Log) (s : KeccakState) :
@@ -359,14 +359,14 @@ example (ℓ : Log) (s : KeccakState) :
 example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
     (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
+      pot D σ P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
     (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
+      pot C.D σ P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ P [] = 0 :=
@@ -387,7 +387,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + ((5 + σ.offs.length) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
+      (QA + QV : ℕ) * εmax + ((4 + σ.offs.length) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
   romSound P C σ hroot hfit εmax hε A QA hA QV hV
 
 /-! ### A tiny program and its certificate -/
@@ -526,7 +526,7 @@ theorem toy_doomed (z : Unit × Proof) (c : KeccakCalls.QueryCache) : Doomed toy
 
 /-- **The random-oracle theorem on the toy program.** Every adversary with at most `QA` queries
 makes the compiled toy verifier accept with probability at most
-`(QA + 3) · 2^-192 + 5 (QA + 3)(QA + 4) / 2^257`. -/
+`(QA + 3) · 2^-192 + (QA + 3)(QA + 4) / 2^255`. -/
 theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤

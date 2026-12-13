@@ -39,11 +39,12 @@ where
 
 * `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h`: the certificate's
   escape bound of each group of challenges, discounted by the proof of work before it;
-* `failBound σ N = (5 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
-  `failStep σ k = (5 + |σ.offs|)(k + 1) / 2^256`, the probability that a fresh answer at a log of
+* `failBound σ N = (4 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
+  `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`, the probability that a fresh answer at a log of
   `k` entries collides with or predicts a value the log refers to (`Fail`): a hash answer that is an
   earlier hash output, a Merkle child or seeding digest inside an earlier input, a root absorbed
-  by a permutation input, or an IV a permutation input carries; a permutation answer whose
+  by a permutation input of nonzero capacity, or the IV one of zero capacity carries (at most four
+  values per permutation input); a permutation answer whose
   capacity (`576` bits) is an earlier output's or input's, or zero;
 * the extracted history (`extractedFrom`) is the interactive history of the verifier's run on
   `π` from the root, every query answered by the final random-oracle cache, every commitment
@@ -95,22 +96,31 @@ open scoped ENNReal
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- The failure term of `N` fresh answers, `failStep σ k` summed over `k < N`:
-`(5 + |σ.offs|) N (N + 1) / 2^257` bounds the probability that some answer collides with or
+`(4 + |σ.offs|) N (N + 1) / 2^257` bounds the probability that some answer collides with or
 predicts one of the values the log before it refers to. -/
 noncomputable def failBound {X : Type} (σ : Seeds X) (N : ℕ) : ℝ≥0∞ :=
-  ((5 + σ.offs.length) * (N * (N + 1)) : ℕ) / 2 ^ 257
+  ((4 + σ.offs.length) * (N * (N + 1)) : ℕ) / 2 ^ 257
 
 /-- The failure terms of the first `N` answers sum to `failBound σ N`. -/
 theorem sum_failStep {X : Type} (σ : Seeds X) (N : ℕ) :
     ∑ k ∈ Finset.range N, failStep σ k = failBound σ N := by
-  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (5 + σ.offs.length) * (k + 1) =
-      (5 + σ.offs.length) * (n * (n + 1)) := fun n ↦ by
+  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (4 + σ.offs.length) * (k + 1) =
+      (4 + σ.offs.length) * (n * (n + 1)) := fun n ↦ by
     induction n with
     | zero => rfl
     | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; ring
   rw [failBound, ← hsum, Nat.cast_mul, Nat.cast_ofNat, pow_succ, mul_comm _ (2 : ℝ≥0∞),
     ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top, Nat.cast_sum]
   simp only [failStep, div_eq_mul_inv, Finset.sum_mul]
+
+/-- For seedings with no offsets, as leanVM's and the batching's, the failure term is
+`N (N + 1) / 2^255`. -/
+theorem failBound_of_offs_nil {X : Type} {σ : Seeds X} (h : σ.offs = []) (N : ℕ) :
+    failBound σ N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
+  rw [failBound, h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
+    show (2 : ℝ≥0∞) ^ 257 = 4 * 2 ^ 255 by
+      rw [show (4 : ℝ≥0∞) = 2 ^ 2 by norm_num, ← pow_add],
+    ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)]
 
 /-- Some boundary prefix, past the statement's root, of the extracted history of the verifier's
 run on the statement and proof `z`, under the answers of the cache `c`, is doomed. -/

@@ -395,11 +395,14 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
       rw [hfin, capOf_duplexOf] at h0
       exact fCap_ne_zero hf hm hem (hcu.trans h0)
     · rfl
+  have hcap0 : capOf (duplexOf c ps) ≠ 0 := by
+    rw [capOf_duplexOf, ← hcu]
+    exact fCap_ne_zero hf hm hem
   -- the words the entry's commitments read are the whole log's
   have hW : ∀ r ∈ rootsList (prePos pos₀ ++ ps), ∀ ht w,
       extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w := by
     intro r hr ht w
-    refine extract_take_eq hf (fun i hi x hei ↦ lt_of_rootOf hf hi hj hei hej ?_) ht w
+    refine extract_take_eq hf (fun i hi x hei ↦ lt_of_rootOf hf hi hj hei hej hcap0 ?_) ht w
     refine rootOf_of_mem_rootsList hv (fun ht' w' r' k' x₀ hpos ↦ ?_) hr
     refine ⟨s, predIn_take hf hm hmj hem (by rw [capOf_duplexOf, hcu]), ?_⟩
     exact hhalf ht' w' r' k' x₀ (by rw [hpos])
@@ -444,7 +447,7 @@ theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest25
     | succ n ih =>
       intro i hi hn f hf' k hk hek
       rcases σ.refs x ds hlen i hi with hl | ⟨j', f', hij, hf'', o, ho, hc⟩
-      · exact lt_of_laneDigest hf hk hj hek hej hl
+      · exact lt_of_laneDigest hf hk hj hek hej (σ.cap0 x ds) hl
       · have hj' : j' < ds.length := by
           rw [hlen]; exact (List.getElem?_eq_some_iff.mp hf'').1
         obtain ⟨g, hg, hgl⟩ := hall j' hj'

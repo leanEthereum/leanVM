@@ -112,9 +112,9 @@ def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : Expe
 
 /-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-128`, the round-by-round
 error of every verifier message after its proof of work, for each query and each of the verifier's
-own calls, and a quadratic term: `(Q + 2^14) / 2^128 + 5 (Q + 2^14)² / 2^257`. -/
+own calls, and a quadratic term: `(Q + 2^14) / 2^128 + (Q + 2^14)² / 2^255`. -/
 def knowledgeSoundnessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 14) / 2 ^ 128 + 5 * ((Q : Rat) + 2 ^ 14) ^ 2 / 2 ^ 257
+  ((Q : Rat) + 2 ^ 14) / 2 ^ 128 + ((Q : Rat) + 2 ^ 14) ^ 2 / 2 ^ 255
 
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
 adversary of at most `Q` queries to `π` and `π⁻¹` on every path (`Rpm.permutationCallCost`, its

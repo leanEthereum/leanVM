@@ -665,7 +665,7 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ValidExecution z.program z.input t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 128 +
-        5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 257 :=
+        (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
 /-- The numbers: `12767 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/

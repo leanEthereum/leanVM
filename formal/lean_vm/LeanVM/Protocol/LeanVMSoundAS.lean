@@ -24,7 +24,7 @@ public import LeanVM.Protocol.ExperimentVcv
 `knowledgeSoundnessRomAS`: for an adversary of at most `Q` queries, the verifier accepts while the
 agreement-set extractor (`Sound.extractAS`, over any near-tuple decoder `D`, on the adversary's
 answers) does not return a valid execution with probability at most `soundnessErrorAS Q`: the
-random-oracle theorem's `(Q + V) · 2^-128 + 5 (Q + V)(Q + V + 1) / 2^257` (an accepted proof whose
+random-oracle theorem's `(Q + V) · 2^-128 + (Q + V)(Q + V + 1) / 2^255` (an accepted proof whose
 extracted history is not a good run is doomed, `Sound.doomedRun_of_verify`); a fresh challenge of a round
 the extractor lifts making the round bad, `Sound.liftError` in all
 (`Sound.prEvent_logged2_noBadOK_le`; where the adversary did not compute the seed, every round is
@@ -55,7 +55,7 @@ a bad lifted round (`Sound.liftError`; with the seed unseen every round is lifte
 hash answer of the verifier that is a root the replay reads (`rootCap · 2^-256` per call). -/
 noncomputable def soundnessErrorAS (Q : ℕ) : ℝ≥0∞ :=
   ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-      ((5 * ((Q + verifierQueries) * (Q + verifierQueries + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 +
+      (((Q + verifierQueries) * (Q + verifierQueries + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 +
     Sound.liftError +
     (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
 
@@ -126,7 +126,7 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
       (Extraction.ExtractProofs.keysCover_supportKeys
         (Extraction.ExtractProofs.finite_of_keysCover (Sound.keysCover_lookH w.1.2)))
     exact hno ⟨t, ht, htv⟩
-  · rw [leanVmQueryBound_eq, failBound]
+  · rw [leanVmQueryBound_eq, failBound_of_offs_nil rfl]
     rfl
   · rw [leanVmQueryBound_eq]
     rfl
@@ -177,23 +177,22 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.inv_two_pow_le_of_le (by norm_num)
   set N : ℕ := Q + verifierQueries
   have hN : (N : ℝ≥0∞) + 1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := (add_le_add le_rfl (by norm_num)).trans hA3
-  have h5 : ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 ≤
-      5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+  have h2 : ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 ≤ (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
     rw [div_eq_mul_inv, ENNReal.inv_pow, pow_two]
     push_cast
-    exact mul_le_mul_left (mul_le_mul_right (mul_le_mul' (le_self_add.trans hN) hN) 5) _
+    exact mul_le_mul_left (mul_le_mul' (le_self_add.trans hN) hN) _
   unfold soundnessErrorAS knowledgeSoundnessBoundVcv
-  calc (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 +
+  calc (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 +
         Sound.liftError +
         (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
         rpmError (Q + verifierPermCalls)
-      ≤ (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 +
+      ≤ (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 +
           (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 :=
-        add_le_add (add_le_add (add_le_add (add_le_add le_rfl h5) hLift) hRoots) hR
+        add_le_add (add_le_add (add_le_add (add_le_add le_rfl h2) hLift) hRoots) hR
     _ = ((N : ℝ≥0∞) + 3) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by ring
+          (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by ring
     _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 :=
+          (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 :=
         add_le_add (mul_le_mul_left hA3 _) le_rfl
 
 end

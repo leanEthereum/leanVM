@@ -76,7 +76,7 @@ def BreaksKnowledgeSoundnessVcv (extractor : StraightLineExtractorVcv)
 
 /-- The knowledge-soundness bound in `ℝ≥0∞` (`knowledgeSoundnessBound`'s). -/
 noncomputable def knowledgeSoundnessBoundVcv (Q : ℕ) : ℝ≥0∞ :=
-  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257
+  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255
 
 /-- **Knowledge soundness in the random-permutation model**, in VCVio
 (`KnowledgeSoundness`'s). -/
