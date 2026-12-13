@@ -62,3 +62,8 @@ name = "allocator-encoding"
 root = "AllocatorEncodingReplay"
 srcDir = "cli"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "image-ranges"
+root = "ImageRanges"
+srcDir = "cli"

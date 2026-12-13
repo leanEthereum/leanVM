@@ -22,7 +22,10 @@ STUB_OFFSET = 0x2F0
 STUB_SHA256 = "a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e"
 # The other byte ranges that the Lean modules model, and `memcpy` (README.md, "Linked byte ranges"): name, virtual
 # address, length, segment flags and SHA-256. Each lies at file offset `address - 0x400000`. `check-digests.py`, in
-# the gate, checks that the README's table and the Lean replays give these ranges the same digests.
+# the gate, checks that the README's table and the Lean replays give these ranges the same digests. The last two,
+# all four words of the case records and the inputs and expected offsets of the cases 0 to 2, are the bytes that
+# `StockRunImage` takes in the file (`stockCaseRecordBytes`, `stockSmallCaseBytes`), which `replay-image-ranges.sh`
+# compares with these digests in the gate.
 LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
@@ -45,6 +48,8 @@ LINKED_RANGES = (
     ("stable::quicksort", 0x400F80, 2983, READ_EXECUTE,
      "520822c63d789afbc7b02949622108a7bf889b3a20136c81e4072c35619286a8"),
     ("stack table", 0x4049F8, 784, READ_ONLY, "84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037"),
+    ("case record words", 0x403000, 352, READ_ONLY, "f06ebfaca872a1ca3e1591c07c0751992322cd0bab7e7301b14e852280e39b9b"),
+    ("small case data", 0x403D70, 48, READ_ONLY, "85c2737b2238cbcfae6166e905e26af2fcf9c2096f8cff01b8461f49d082a5a3"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -85,6 +90,9 @@ MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memse
 NEXT = 0x405000
 NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
 HEAP_START = 0x20000000
+# The result buffer (32 bytes) and the `selected_case` slot (8 bytes) in `.bss`, which `StockRunImage` takes as
+# reading zero (`bssRange`): `check_run_image` checks that they lie in the zero-fill part of the writable segment.
+RESULT_BSS = (0x405008, 0x405030)
 # The sections of the read-execute load segment, which `strict.ld` places, the same in both linkers' images: name,
 # type, flags, address, file offset and size. Both are `PROGBITS` and allocated and executable (`AX`).
 CODE_SECTIONS = ((".fixture", 1, 6, 0x400120, 0x120, 0x1C4), (".text", 1, 6, 0x4002F0, 0x2F0, 0x1D9C))
@@ -489,6 +497,8 @@ def check_linked_range_controls(data, image, layout):
     # Each control flips one byte inside the range it names. The ranges may overlap (the allocator divides lie inside
     # "__rust_alloc", "sort divq" inside the "drift::sort prefix"), so a control must make exactly the ranges that
     # contain its byte fail, whatever the order of LINKED_RANGES, and the named range must be one of them.
+    # The case records' digest covers the first 16 bytes of each 32-byte record, so a byte of words 2 and 3 fails
+    # only "case record words".
     controls = (
         ("body", 0x120 + 0x10),
         ("case selector", 0x3BE + 3),
@@ -510,6 +520,8 @@ def check_linked_range_controls(data, image, layout):
         ("stable::quicksort", 0xF80 + 0x100),
         ("stack table", 0x49F8 + 8 * 95),
         ("case records", 0x3000 + 8),
+        ("case record words", 0x3000 + 16),
+        ("small case data", 0x3D70 + 32),
     )
     ranges = {name: (start - 0x400000, size) for name, start, size, _, _ in LINKED_RANGES}
     ranges["case records"] = (CASE_RECORDS - 0x400000, 32 * 11)
@@ -524,7 +536,7 @@ def check_linked_range_controls(data, image, layout):
             if name == "case records"
             else f"linked {name} does not match the pinned digest"
             for name, (lo, length) in ranges.items()
-            if lo <= offset < lo + length
+            if lo <= offset < lo + length and (name != "case records" or (offset - lo) % 32 < 16)
         }
         changed = bytearray(data)
         changed[offset] ^= 1
@@ -534,7 +546,8 @@ def check_linked_range_controls(data, image, layout):
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
         " divides, __rust_alloc, __rust_alloc_zeroed, memcpy, memset, the four panic ranges, the sort entry"
-        " prefixes, drift::sort, stable::quicksort, the stack table and the case records"
+        " prefixes, drift::sort, stable::quicksort, the stack table, the case records, all four words of the case"
+        " records and the small case data"
     )
 
 
@@ -608,6 +621,57 @@ def check_allocator_got_and_cursor_controls(data, symbols, image, layout):
                 ) from error
         else:
             raise RuntimeError(f"allocator GOT and cursor check accepted a changed {description} in {image}")
+        print(f"{image}: rejected the changed {description}: {expected_error}")
+
+
+def check_run_image(symbols, layout):
+    """Check the facts of the stock image that `StockRunImage` takes and that the other checks do not give: the
+    symbols `result` and `selected_case` are at the start of `RESULT_BSS` and eight bytes before its end, `RESULT_BSS`
+    lies in the zero-fill part of the writable segment, and the GOT slot of `memset` and `NEXT` lie at file offset
+    `address - 0x400000`, where `FileRanges.lean` names them. Their words are checked by
+    `check_allocator_got_and_cursor`, and the case records' and small case data's bytes by their digests in
+    `LINKED_RANGES`, at the file offsets that `linked_range_failures` checks."""
+    _, _, loads = layout
+    if (symbol_address(symbols, "result"), symbol_address(symbols, "selected_case")) != (RESULT_BSS[0],
+                                                                                       RESULT_BSS[1] - 8):
+        raise ValueError("result and selected_case are not at 0x405008 and 0x405028")
+    if not any(flags == READ_WRITE and vaddr + filesz <= RESULT_BSS[0] and RESULT_BSS[1] <= vaddr + memsz
+               for flags, _, vaddr, filesz, memsz, _, _ in loads):
+        raise ValueError("the result buffer and selected_case are outside the writable zero-fill range")
+    for description, address, flags in (("memset GOT slot", MEMSET_SLOT, READ_ONLY),
+                                        ("initial NEXT word", NEXT, READ_WRITE)):
+        if load_offset(loads, address, 8, flags, description) != address - 0x400000:
+            raise ValueError(f"the {description} is not at file offset {address - 0x400000:#x}")
+
+
+def check_run_image_controls(data, symbols, image, layout):
+    # Each control changes one value and must fail at its own condition: the symbol `result` moved by eight bytes, the
+    # writable segment's file size grown so that the result buffer is file-backed, and the read-only segment's file
+    # offset moved by one page, which moves the GOT slot's file offset but no virtual address.
+    phoff, headers, loads = layout
+    rw = next(i for i, (kind, flags, _, va, _, _, memsz, _) in enumerate(headers)
+              if kind == 1 and flags == READ_WRITE and va <= RESULT_BSS[0] < va + memsz)
+    grown = bytearray(data)
+    struct.pack_into("<Q", grown, phoff + rw * PROGRAM_HEADER.size + 32, RESULT_BSS[0] + 8 - headers[rw][3])
+    moved_loads = [(flags, offset + PAGE_SIZE if flags == READ_ONLY else offset, *rest)
+                   for flags, offset, *rest in loads]
+    controls = (
+        ("symbol result", dict(symbols, result=RESULT_BSS[0] + 8), layout,
+         "result and selected_case are not at 0x405008 and 0x405028"),
+        ("writable segment's file size", symbols, image_layout(bytes(grown), STACK_SIZE),
+         "the result buffer and selected_case are outside the writable zero-fill range"),
+        ("read-only segment's file offset", symbols, (phoff, headers, moved_loads),
+         "the memset GOT slot is not at file offset 0x4d10"),
+    )
+    check_run_image(symbols, layout)
+    for description, changed_symbols, changed_layout, expected_error in controls:
+        try:
+            check_run_image(changed_symbols, changed_layout)
+        except ValueError as error:
+            if str(error) != expected_error:
+                raise RuntimeError(f"unexpected run image control failure in {image} for the {description}") from error
+        else:
+            raise RuntimeError(f"run image check accepted a changed {description} in {image}")
         print(f"{image}: rejected the changed {description}: {expected_error}")
 
 
@@ -776,8 +840,8 @@ def main():
             check_linked_ranges(data, layout)
             print(
                 f"{name}: body, case selector, admission bytes, divides, allocator functions, memcpy, panic ranges,"
-                " sort entry prefixes, drift::sort, stable::quicksort, stack table and case records match their pinned"
-                " digests"
+                " sort entry prefixes, drift::sort, stable::quicksort, stack table, case records, all four words of the"
+                " case records and small case data match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
             check_table_pin_control(data, symbols, expected, table_offset, name, layout)
@@ -793,6 +857,12 @@ def main():
                 " 0x400640, and the file-backed initial NEXT word at 0x405000 is 0x20000000"
             )
             check_allocator_got_and_cursor_controls(data, symbols, name, layout)
+            check_run_image(symbols, layout)
+            print(
+                f"{name}: result and selected_case lie in the zero-fill part of the writable segment at"
+                " [0x405008, 0x405030), and the GOT slot of memset and NEXT at file offsets 0x4d10 and 0x5000"
+            )
+            check_run_image_controls(data, symbols, name, layout)
             starts = check_call_starts(name, layout, arguments.llvm_objdump)
             print(f"{name}: the only executable sections are the pinned .fixture and .text")
             print(
