@@ -168,11 +168,7 @@ Let $\RS[\E,\dom,\kdim]$ have rate $\rate$, let $\rad \in (0, 1-\rate)$, and let
 \]
 \end{lemma}
 
-The bound does not grow with $\ell$. This is a theorem of Jo~\cite[Thm.~4.4]{Jo26}: for a code linear over a field $\F$, and a fold whose two coefficients are functions of a seed drawn uniformly from a set of at most $|\F|$ elements, the MCA error of every interleaving of the code equals that of the code itself, at every radius. Both hypotheses hold here, with $\F = \E$:
-\begin{itemize}[itemsep=1pt]
-\item \emph{The code is $\E$-linear.} Its domain lies in $\K$, but $\RS[\E,\dom,\kdim]$ is an $\E$-subspace of $\E^\dom$, and so is each of its interleavings.
-\item \emph{The seed set is no larger than the field.} The seed is the fold challenge $\fc$, drawn from $\E$ itself, and the coefficients are $(1+\fc, \fc)$.
-\end{itemize}
+The bound does not grow with $\ell$. This is a theorem of Jo~\cite[Thm.~4.4]{Jo26}: for a code linear over a field $\F$, and a fold whose two coefficients are functions of a seed drawn uniformly from a set of at most $|\F|$ elements, the MCA error of every interleaving of the code equals that of the code itself, at every radius. Both hold here, with $\F=\E$: $\RS[\E,\dom,\kdim]$ is $\E$-linear, and the seed is the fold challenge $\fc\in\E$.
 The theorem holds at every radius, hence in the list-decoding regime of Theorem~\ref{thm:mca-johnson}, and the event it bounds is the MCA event of that theorem, with one agreement set shared by the fold and by every lane. A lane-by-lane union bound would instead pay $2^{\ell-1}\epsilon$.
 
 \begin{proof}
