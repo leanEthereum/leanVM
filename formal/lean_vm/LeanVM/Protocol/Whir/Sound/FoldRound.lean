@@ -90,14 +90,6 @@ theorem forall_cube_succ {P : (Fin (m + 1) → Bool) → Prop} :
   · exact h.1 _
   · exact h.2 _
 
-theorem exists_cube_succ {P : (Fin (m + 1) → Bool) → Prop} :
-    (∃ v, P v) ↔ ∃ u, P (Fin.cons false u) ∨ P (Fin.cons true u) := by
-  refine ⟨fun ⟨v, hv⟩ ↦ ?_, fun ⟨u, hu⟩ ↦ hu.elim (fun h ↦ ⟨_, h⟩) fun h ↦ ⟨_, h⟩⟩
-  rw [← Fin.cons_self_tail v] at hv
-  cases h0 : v 0
-  · exact ⟨Fin.tail v, Or.inl (by rwa [h0] at hv)⟩
-  · exact ⟨Fin.tail v, Or.inr (by rwa [h0] at hv)⟩
-
 theorem agreeT_joinT (dom : Fin n ↪ E) (Q : (Fin (m + 1) → Bool) → Fin n → E)
     (F G : (Fin m → Bool) → E[X]) :
     agreeT dom (joinT F G) Q =

@@ -402,19 +402,6 @@ theorem sum_challengeOf_div (f : E → ℝ≥0∞) :
   simp only [challengeEquiv_fst] at this
   exact this
 
-/-- **A uniform challenge has a zero second limb with probability `2^-64`.** -/
-theorem sum_limb_one_eq_zero_div :
-    (∑ c : E, ind (c.limb 1 = 0)) / Fintype.card E = 2⁻¹ ^ 64 := by
-  let e : E ≃ K × (K × K) :=
-    ⟨fun c ↦ (c.limb 1, (c.limb 0, c.limb 2)), fun p ↦ E.ofLimbs p.2.1 p.1 p.2.2,
-      fun c ↦ ofLimbs_limb c, fun p ↦ by simp⟩
-  have h := sum_fst_div e fun w ↦ ind (w = 0)
-  have h1 : ∑ w : K, ind (w = 0) = 1 := by
-    rw [Fintype.sum_eq_single 0 fun w hw ↦ by simp [ind, hw]]
-    simp [ind]
-  rw [h1, card_K, Nat.cast_pow, Nat.cast_ofNat, one_div, ENNReal.inv_pow] at h
-  exact h
-
 /-- A state is its rate (`16` lanes) and its capacity. -/
 def capEquiv : KeccakState ≃ (Fin 16 → UInt64) × (Fin 9 → UInt64) := splitEquiv 16 (by norm_num)
 

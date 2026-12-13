@@ -138,29 +138,5 @@ theorem vs_namesA {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSeg
     .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <|
     .cons (fun pv ↦ (hQ pv).2.2.1) <| .cons (fun pv ↦ (hQ pv).2.2.2) .nil
 
-/-- **`verify_sub` is complete on an honest child**, from the assumed callees' `KidOk` at every frame
-pointer, the slots' names and the lift obligations `VsObl`: within its frame, its buffers and the
-callees' bounds `vsBs`, by a node of flat shape on `vsPsA P` whose valuation satisfies `Qn`. -/
-theorem verify_sub_completeV {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-    (hfit : Lift.RunsFit fs cert) (hap : VsRunsApart cert) (κ : ℕ) (sqE : ℕ) (Q : ℕ → VsKidSlots)
-    (own : ℕ → List (List E)) (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) vsSizes)
-    (Lin : Main.Layout) (args : List E) (Qn : Reader → Val → Prop) {Krho : ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «verify_sub_loop0» LoopPre
-      fun a ↦ logG (a.getD 1 0) * Krho + fs fn_idx% «verify_sub_loop0»)
-    (htk : fs (tailKey fn_idx% «verify_sub_loop0») ≤ fs fn_idx% «verify_sub_loop0»)
-    (hτ : S.τ ≤ S.kPt.length) (hτ64 : S.τ < 2 ^ 64 - 1) (b : ℕ → ℕ) (P : ℕ → Reader → Tree → Prop)
-    {ncp nvt nos nterm : FnId}
-    (hQ : ∀ fp pv, ((Q fp).cp pv).f = ncp ∧ ((Q fp).vt pv).f = nvt ∧ ((Q fp).os pv).f = nos ∧
-      ((Q fp).term pv).f = nterm)
-    (hk : ∀ fp, ∀ j ∈ vsAssumed, KidOk fs cert κ ((vsKidsAt S fs cert sqE Q fp).getD j noKid) (b j) (P j))
-    (hob : VsObl S fs cert κ sqE Q own Lin args Qn) :
-    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
-      (fun rd t => Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs ncp nvt nos nterm) (vsBs fs S.μs S.τ Krho b) ((vsPsA P).map (· rd))) t ∧
-        ∃ σ bufs ks, t = .node fn_idx% «verify_sub» σ bufs ks ∧ Qn rd σ)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBs fs S.μs S.τ Krho b).sum) :=
-  verify_sub_completeA S hfit hap κ sqE Q own hown Lin args _ _ _ Qn (fun fp ↦ vs_namesA S _ sqE _ (Q fp) (hQ fp))
-    (fun fp ↦ vs_kidsDepBPR S hfit κ _ sqE _ (Q fp) hT htk hτ hτ64 b P (hk fp)) hob
-
 end
 end LeanVM.Guest.B1.VerifySub

@@ -111,17 +111,6 @@ theorem runsTo_reads {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List
   simp only [List.append_nil, List.length_nil, Nat.zero_add] at hl
   exact ⟨hl, sp', hc'⟩
 
-theorem carries_of_runsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) : ∃ sp', s'.Carries sp' := by
-  obtain ⟨sp', hc', -⟩ := h sp hc [] [] []
-  exact ⟨sp', hc'⟩
-
-theorem carries_absorbAll (xs : List E) (t : ℕ) : ∀ {s : Fs} {sp : Sponge}, s.Carries sp →
-    ∃ sp', (s.absorbAll xs t).Carries sp' := by
-  induction xs with
-  | nil => intro s sp h; exact ⟨sp, h⟩
-  | cons x xs ih => intro s sp h; exact ih (carries_absorb h x t)
-
 /-- The bus's GKR walk and its count root's check: the walk's reads. -/
 theorem reads_gkrPhase (d : ℕ) :
     Child.Reads (Tables.gkrPhase d) (2 + Child.gkrReads d 0) fun _ ↦ True := by

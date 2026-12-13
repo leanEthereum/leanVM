@@ -133,7 +133,7 @@ COUNT_OM = {'verify_sub': ('VsCountData', 0)}
 
 def vs_st(g):
     """Its statically bounded callees but its opening arm: its static calls, then the arms of its other dispatches
-    (`squeeze_point_from`'s by the stack log, `bus_grind_check`'s by the grinding bits), each once, in order; not the
+    (`squeeze_point_from`'s by the stack log), each once, in order; not the
     callees counted otherwise (ratio-bounded or by their trees' shapes, `vscount`)."""
     import vscount
     skip = set(vscount.shaped()) | set(vscount.ratio_words())

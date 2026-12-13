@@ -92,8 +92,6 @@ theorem per {l : ℕ} (hl : l < c.levels.length) : 1 ≤ sqPer (c.levels.getD l 
 theorem mid {l : ℕ} (hl : l < c.yrLevel) : (c.levels.getD l default).logCols ≤ ligColsCap :=
   hS.2.2.2.2.2.1 l hl
 
-theorem fo0 : (c.levels.getD 0 default).foldsOff = 0 := hS.2.2.2.2.2.2.1
-
 theorem fo {l : ℕ} (hl : l + 1 < c.levels.length) :
     (c.levels.getD (l + 1) default).foldsOff =
       (c.levels.getD l default).foldsOff + (c.levels.getD l default).folds :=

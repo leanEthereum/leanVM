@@ -100,10 +100,6 @@ theorem runsG_sample_inv {s t : Fs} {g : Option E} {xs : List E} {a : E}
     (r2 := xs) (by simp)
   exact ⟨by simpa using ex.symm, ea, et, eg⟩
 
-theorem runsG_carries {α : Type} {p : VerifierProgram α} {s t : Fs} {xs : List E} {a : α}
-    (h : RunsG p s none xs a t none) (hc : ∃ sp, s.Carries sp) : ∃ sp, t.Carries sp :=
-  RunsG.carries h hc
-
 /-! ## The table loop on every evaluations' words -/
 
 /-- The evaluations' count: every table's width. -/
@@ -288,7 +284,6 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   · rw [et9.2, et8.2]; rfl
   · rw [← hs3]
     exact hbv
-
 
 end
 

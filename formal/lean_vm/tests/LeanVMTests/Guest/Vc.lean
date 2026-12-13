@@ -1673,7 +1673,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 #guard y * y⁻¹ = 1
 #guard y⁻¹ = E.ofLimbs 1 0 1
 
-/-- A word with both limbs. -/
+/-- A word with limbs `0` and `1`, its top limb zero. -/
 def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222) 0
 
 -- `pack64x2`.

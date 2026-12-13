@@ -130,7 +130,7 @@ theorem vtAB_busH_totals {H : VtHonest} (hx5 : H.xs5.length = 5) : H.busH.totals
 /-- Honest words padded to their allocation read their own prefix. -/
 theorem vt_reads_unpad {rd : Reader} {p : E} {l pad : List E} {m : ℕ} (h : ReadsAt rd p (l.take m ++ pad))
     (hl : l.length ≤ m) : ReadsAt rd p l := by
-  rw [List.take_of_length_le hl] at h; exact (tbReadsAt_append.mp h).1
+  rw [List.take_of_length_le hl] at h; exact (readsAt_append.mp h).1
 
 section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
@@ -331,7 +331,7 @@ theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps 
     rw [e]
     exact M.zR hn
   · exact M.run2394
-  · have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).2
+  · have m := (readsAt_append.mp (readsAt_append.mp M.cur).1).2
     rwa [List.length_append, h.hx5, h.hbcW, ← ptr_add] at m
   · exact M.zK hn
   · exact M.zC hn

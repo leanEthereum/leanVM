@@ -20,7 +20,7 @@ The verifier is `LeanVM.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
 (`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
 The honest prover is the statement's (`LeanVM.Prover.levelsA`, `Statement/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
-(`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next
+(`stackTable`, `basisTable`): the fold rounds on novel-basis coefficient tables, the next
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
 
 * `honestOpening μ R q claims`: the batching challenge, then those levels.
@@ -30,10 +30,8 @@ level's word, the out-of-domain values, the final level's folded lane and the ta
   admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
   multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
   `[stackCommit μ R q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. Its proof is the affine fold's honest identities (the
-  table's `u₁ = ⟨W₁, G⟩` in characteristic two, the folded claim by linearity, the fold of an
-  opened row being the folded lane at its point by Annex D's `lem:mulx`) and the tail sumcheck's.
-  The consequences below take it as a hypothesis.
+  final level, and the terminal check. Its proof is `openingComplete` (`OpeningProof.lean`); the
+  consequences below take it as a hypothesis.
 * `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
   interactive run it gives against every challenge function.
 -/

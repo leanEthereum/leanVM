@@ -85,12 +85,6 @@ theorem gl_stateAt_cells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt r
     rw [Option.some.inj this]
     interval_cases k <;> rfl⟩
 
-/-- A run at `ptr b` read from `ptr (b + k)` on. -/
-theorem gl_readsAt_ptr {rd : Reader} {b k : ℕ} {ws : List E} :
-    ReadsAt rd (ptr (b + k)) ws ↔ ∀ i (hi : i < ws.length), LoadHolds rd (ptr b) (k + i) ws[i] := by
-  rw [ptr_add]
-  exact tbReadsAt_gen_pow_mul
-
 theorem gl_st'_point_length {D : GkStepD} {s : Fs} {st : GkrState} (hcl : D.cs.length = st.point.length) :
     (D.st' s st 2).point.length = 2 + st.point.length := by
   show (D.ys s st 2 ++ (D.run s st).1).length = _
@@ -246,9 +240,9 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   have hcur : ReadsAt rd (ptr ec) D.xs := hL _ mC
   have hrow : ReadsAt rd (ptr rowE) st.point := hL _ mP
   have hnr : ReadsAt rd (ptr (rowE + 40)) ((D.st' s st 2).point ++ rest) := hL _ mN
-  have hwc : ReadsAt rd (ptr ec) D.cs.flatten := (tbReadsAt_append.mp hcur).1
+  have hwc : ReadsAt rd (ptr ec) D.cs.flatten := (readsAt_append.mp hcur).1
   have hnrow : ReadsAt rd (ptr rowE * gen ^ 40) (D.st' s st 2).point := by
-    rw [← ptr_add]; exact (tbReadsAt_append.mp hnr).1
+    rw [← ptr_add]; exact (readsAt_append.mp hnr).1
   -- records `k` and `k + 1`
   have erec : glRecs fs cert f s st D p ec m k a fp = glRecW s st D p ec k a ++
       (glRecW s st D p ec (k + 1) t' ++ (List.range (m - (k + 1))).flatMap fun i ↦
@@ -257,8 +251,8 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
     rfl
   have hrec' := hrec
   rw [erec] at hrec'
-  obtain ⟨hr0, hr1⟩ := tbReadsAt_append.mp hrec'
-  have hr1' := (tbReadsAt_append.mp hr1).1
+  obtain ⟨hr0, hr1⟩ := readsAt_append.mp hrec'
+  have hr1' := (readsAt_append.mp hr1).1
   have toH : ∀ j w, LoadHolds rd (ptr (hE + 3 * k)) j w → LoadHolds rd (ptr hE) (3 * k + j) w :=
     fun j w h ↦ by rw [ptr_add, loadHolds_mul_gen_pow] at h; exact h
   have toH1 : ∀ j w, LoadHolds rd (ptr (hE + 3 * k) * gen ^ (glRecW s st D p ec k a).length) j w →
@@ -394,7 +388,7 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
     rw [glRecs_succ (by omega)] at hr
     rcases hq with rfl | rfl | rfl | rfl | rfl
     · exact hR
-    · have := (tbReadsAt_append.mp hr).2
+    · have := (readsAt_append.mp hr).2
       rwa [show (glRecW s st D p ec k a).length = 3 from rfl, ← ptr_add,
         show hE + 3 * k + 3 = hE + 3 * (k + 1) by ring] at this
     · exact hL _ (.tail _ (.tail _ (.head _)))

@@ -60,27 +60,6 @@ theorem runsTo_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {xs1 xs2 
 
 /-! ## Runs as equations of the carried run -/
 
-/-- A run is an equation of the carried run, on any rest of the stream, up to the end state's
-capacity. -/
-theorem RunsTo.runT_eq {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') (hc : ∃ sp, s.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
-    ∃ s'', s''.Sim s' ∧ runT p ⟨s, none, xs ++ rest, os, R⟩ = some (a, ⟨s'', none, rest, os, R⟩) := by
-  obtain ⟨sp, hsp⟩ := hc
-  obtain ⟨sp', hc', he⟩ := h sp hsp rest os R
-  obtain ⟨s'', hr, hc''⟩ := runT_of_runId p ⟨s, none, xs ++ rest, os, R⟩ sp hsp a _ he
-  refine ⟨s'', ⟨hc''.1.symm.trans hc'.1, hc''.2.1.symm.trans hc'.2.1⟩, ?_⟩
-  rw [hr]
-  simp [hc'.2.2]
-
-theorem runT_bind' {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st : TSt) :
-    runT (p >>= f) st = (runT p st).bind (fun r ↦ runT (f r.1) r.2) := runT_bind p f st
-
-theorem runT_require {c : Prop} [Decidable c] (st : TSt) :
-    runT (VerifierProgram.require c) st = if c then some ((), st) else none := by
-  unfold VerifierProgram.require
-  split <;> rfl
-
 /-! ## The slot sumcheck, honestly -/
 
 /-- The sponge and the claim before round `j` of the plain degree-3 sumcheck from the sponge `s`
@@ -293,8 +272,6 @@ def n : ℕ := (tableHeightsOf H.rows).foldl max 0
 
 /-- The sponge at the start. -/
 def s0 : Fs := ⟨H.S, []⟩
-
-theorem s0_car : ∃ sp, H.s0.Carries sp := ⟨⟨H.S, [], none⟩, rfl, rfl, rfl⟩
 
 /-- The sponge after the framework words. -/
 def s1 : Fs := H.s0.absorbAll H.xs5 dsObserve

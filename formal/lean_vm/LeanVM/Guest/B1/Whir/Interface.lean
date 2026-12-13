@@ -17,9 +17,8 @@ public import LeanVM.Guest.B1.Common.Sponge
 (`guests/lean_ethereum.py`, `open_stacked`) runs
 the stacked WHIR opening of one child's proof, `verifyWhir` (`Statement/Verifier/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
-fold rounds of CWYZ26's affine combiner (`foldRound`), each non-final level's commitment, high
-part, out-of-domain points and values, query grind, batching grind and `λ`, the final level's
-lane and its query checks, and the closing sumcheck. The terminal's check
+fold rounds (`foldRound`), each non-final level's commitment, out-of-domain point and value, query
+grind and `λ`, the final level's polynomial and its query checks, and the closing sumcheck. The terminal's check
 `(inner + evaluateBasis point) · residual = claim` is `check_opening_terminal`'s, which evaluates
 the transparent weight `evaluateBasis`. It has `openArms` specializations `open_stacked__L{m}`, one
 per stack log `μ = minOpenLog + m ≤ 30`, each reading its size's rows of the `LIG_*` tables at
@@ -39,7 +38,7 @@ level's `match` on the rate dispatches into helpers specialized on the rate's sh
   the stream words at the cursor and some openings run `whirOpen μ r target` to `w`; the call
   returns `w`'s claim, two buffers holding `w`'s point (`μ` coordinates, witness order) and its
   coordinates plus one, zero-padded (one-padded) to `pointCap = 40`, `w`'s glued weight and its
-  final lane's low part at the tail challenges.
+  final polynomial at the tail challenges (`residual`).
 * `open_stacked_sound_w_SpecP P osW` (`InterfaceW.lean`): in the program `P`, every specialization's call relation at `rateSel r` gives that, on a memory
   image of `2^κ` words, `11 ≤ κ ≤ 32` (the query windows' range checks, `decode_query_windows`) whose
   window tables are at `tabs` (`WinTabs`: the grinds' and the query windows' lookups).

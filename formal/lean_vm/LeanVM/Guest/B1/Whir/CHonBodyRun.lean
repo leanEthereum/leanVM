@@ -477,11 +477,6 @@ namespace SpFacts
 variable {h : OsHD} {Sp : OsSpD} (G : SpFacts h Sp)
 include G
 
-/-- The final level's words at any normalized polynomial's pointer. -/
-theorem finW (pH : E) : (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2
-    pH Sp.fin).SameWords Sp.fin :=
-  let ⟨a, b, c⟩ := G.fin; ⟨a.symm, b.symm, c.symm⟩
-
 end SpFacts
 
 namespace LvFacts

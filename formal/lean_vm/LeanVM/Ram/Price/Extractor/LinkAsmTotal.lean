@@ -98,16 +98,6 @@ theorem upToF_sizes {d : Ram.Dict} {bc : List K} {s : ReplayState}
   rw [hu1]
   exact ha
 
-/-- **The stack the replay up to the stuck point decodes is the one the budget reads.** -/
-theorem announced_of_upToF {d : Ram.Dict} {prog : LeanIsaProgram} {π : Proof} {s : ReplayState}
-    (hs : s.proof = π)
-    {u : (LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)}
-    (hu : upToF d (bytecodeWordsF prog) s = some u) :
-    CostMachine.announcedStackLog prog π = u.1.1.stackLog := by
-  obtain ⟨h, hm, hd⟩ := upToF_sizes hu
-  rw [hs] at hm
-  exact LeanVM.Extraction.AS.announced_of_reads prog π hm (by rwa [bytecodeWordsF_eq] at hd)
-
 /-- The extractor's replay: the replay up to the stuck point from the seed, or the one without
 the sponge. -/
 theorem replayXF_cases {d : Ram.Dict} {bc : List K} {pd : Digest256} {π : Proof}

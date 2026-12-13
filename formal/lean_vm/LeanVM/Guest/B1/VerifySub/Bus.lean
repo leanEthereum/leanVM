@@ -60,16 +60,6 @@ theorem vs_fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
   subst h
   rfl
 
-/-- **`k + 1` samples from a ground challenge** `c` at the state `S`: `c`, then `k` squeezed. -/
-theorem runsFromG_sampleN_succ (k : ℕ) (S : KeccakState) (c : E) :
-    RunsFromG (VerifierProgram.sampleChallenges (k + 1)) S c []
-      (c :: ((⟨S, []⟩ : Fs).squeezeN k).1) ((⟨S, []⟩ : Fs).squeezeN k).2 := by
-  have h := (runsFromG_sample S c).bind
-    (f := fun x ↦ do let xs ← VerifierProgram.sampleChallenges k; return x :: xs)
-    ((runsTo_sampleN k ⟨S, []⟩).bind
-      (f := fun xs ↦ (pure (c :: xs) : VerifierProgram (List E))) (runsTo_ret _ _))
-  simpa [VerifierProgram.sampleChallenges] using h
-
 /-- The rate of a squeeze, on the padding run's zeros: nothing waiting. -/
 theorem vsZeroRate_map (hz : PadRunOk σ 7) : vsZeroRate.map σ = rateOf [] := by
   have e := rateIns_words (σ := σ) (ps := []) (rate := []) (z := 8) (by simp) (by simp) hz (by omega)

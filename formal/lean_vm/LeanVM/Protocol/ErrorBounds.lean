@@ -23,10 +23,6 @@ open scoped ENNReal
 
 theorem verifierQueries_eq : verifierQueries = 12767 := rfl
 
-theorem rpmError_eq (q : ℕ) :
-    rpmError q = ((q ^ 2 : ℕ) : ℝ≥0∞) / ((2 ^ 508 : ℕ) : ℝ≥0∞) := by
-  rw [rpmError, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat]
-
 theorem verifierPermCalls_eq : verifierPermCalls = 12767 * 2 ^ 30 := rfl
 
 end

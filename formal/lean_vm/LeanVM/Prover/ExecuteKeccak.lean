@@ -69,17 +69,6 @@ def kWrites (m : Mem) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : 
 theorem kWritten_le (f : KeccakFlags) : f.written ≤ 13 := by
   unfold KeccakFlagBits.written; split_ifs <;> omega
 
-theorem kWrites_fst {m : Mem} {fp out : ℕ} {f : KeccakFlags} {O : KeccakState} {x : ℕ × E}
-    (hx : x ∈ kWrites m fp out f O) : ∃ c < 13, x.1 = fp + (out + c) := by
-  unfold kWrites at hx
-  split at hx
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact ⟨0, by omega, rfl⟩
-    · exact ⟨1, by omega, rfl⟩
-  · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
-    exact ⟨k, lt_of_lt_of_le (List.mem_range.mp hk) (kWritten_le f), rfl⟩
-
 /-! ## The pieces of a step -/
 
 /-- The writes of a `KECCAK` without a placed write, each cell found by `cellAt`, are `kWrites`'

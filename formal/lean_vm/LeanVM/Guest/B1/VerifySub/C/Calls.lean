@@ -127,9 +127,6 @@ theorem vs_callsMatch_of {σ : Val} {ks : List KidD} {outs : List (List E × Mai
 
 /-! ## The returns -/
 
-theorem vsRetVarsV_w : ∀ j < 14, ∀ k < (vsRetVarsV.getD j []).length,
-    (vsRetVarsV.getD j []).getD k 0 ∈ vsWVars := by decide +kernel
-
 /-- **A frame's returns are the oracle's**: the callee's result, of the frame's length. -/
 theorem vs_retsV {rd : Reader} {args : List E} (hl : args.length = 6) (kw : ℕ → E) (bs : List ℕ)
     (ra : ℕ × ℕ × ℕ) (outs : List (List E × Main.Layout)) {j : ℕ} (hj : j < 14)

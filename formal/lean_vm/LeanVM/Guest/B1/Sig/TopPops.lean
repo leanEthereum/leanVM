@@ -106,12 +106,6 @@ theorem itemPops_some_append (l : List (String × Dest)) (is : List (Option (Str
   | nil => rfl
   | cons _ _ ih => exact congrArg (_ :: ·) ih
 
-/-- Items without calls pop their entries. -/
-theorem itemPops_some (l : List (String × Dest)) (ks : List (List Pop)) :
-    itemPops rd σ (l.map some) ks = l.map (itemPop rd σ) := by
-  have := itemPops_some_append (rd := rd) (σ := σ) l [] ks
-  rwa [List.append_nil, show itemPops rd σ [] ks = [] from rfl, List.append_nil] at this
-
 theorem armItems_fallPops : ∀ (ss : List Stmt) {l : List (String × Dest)}, armItems ss = some l →
     FallPops rd σ ss (l.map (itemPop rd σ))
   | [], _, h => by cases h; exact FallPops.nil
@@ -174,23 +168,9 @@ theorem fallPops_of_splicePops {ss : List Stmt} {ps : List Pop} (h : SplicePops 
   have hc' : calls es = [] := List.eq_nil_of_length_eq_zero hc
   exact ⟨es, hw, hc', (splice_nil_of_calls es hc').symm⟩
 
-/-- **A body ending in a `return`** after a block popping `ps` returns popping `ps`. -/
-theorem retPops_of_getLast {ss : List Stmt} {vs : List V} {ps : List Pop}
-    (h : ss.getLast? = some (.ret vs)) (hf : FallPops rd σ ss.dropLast ps) :
-    ∃ es, walk σ ss = .ret es vs ∧ calls es = [] ∧ evPops rd σ es = ps := by
-  have e := List.dropLast_append_getLast? _ h
-  rw [← e]
-  exact retPops_of_fallPops hf
-
 /-- Every entry's term is the map's. -/
 def termsOk {X : Type} [DecidableEq X] (m : Map X) (l : List (ℕ × Tm X)) : Bool :=
   l.all fun p => (m.e p.1).1.eqb p.2
-
-theorem termsOk_sound {X : Type} [DecidableEq X] {m : Map X} {l : List (ℕ × Tm X)} (h : termsOk m l = true)
-    (ρ : X → E) {k : ℕ} {t : Tm X} (hk : (k, t) ∈ l) : m.sig ρ (.n k) = t.eval ρ := by
-  have := Tm.eqb_sound (List.all_eq_true.mp h _ hk)
-  show (m.e k).1.eval ρ = _
-  rw [this]
 
 /-! ## Arms popping items of their own -/
 

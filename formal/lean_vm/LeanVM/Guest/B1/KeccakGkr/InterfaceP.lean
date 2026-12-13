@@ -106,16 +106,6 @@ waiting. -/
 def plainStart (k0 : ℕ) (S : KeccakState) (w : E) : Fs :=
   ⟨S, if k0 = 1 then [(w, dsObserve)] else []⟩
 
-theorem _root_.LeanVM.Guest.B1.Fs.Sim.plainRun_eq {s t : Fs} (h : s.Sim t) :
-    ∀ (rounds : List (E × E)) (v : E),
-      (plainRun rounds v s).1 = (plainRun rounds v t).1 ∧
-        (plainRun rounds v s).2.1 = (plainRun rounds v t).2.1 ∧
-        (plainRun rounds v s).2.2.Sim (plainRun rounds v t).2.2
-  | [], _ => ⟨rfl, rfl, h⟩
-  | (c0, c2) :: rest, v => by
-    simp only [plainRun, ((h.absorb c0 dsObserve).absorb c2 dsObserve).squeeze]
-    exact ⟨trivial, trivial, Fs.Sim.refl _⟩
-
 /-- At least one round, the final sponge is the same. -/
 theorem _root_.LeanVM.Guest.B1.Fs.Sim.plainRun_cons {s t : Fs} (h : s.Sim t) (c : E × E) (rest : List (E × E)) (v : E) :
     plainRun (c :: rest) v s = plainRun (c :: rest) v t := by
@@ -165,10 +155,6 @@ def plainName : ℕ → FnId
 def keccak_plain_rounds_SpecP (P : Program) : Prop :=
   ∀ n ∈ [4, 6], ∀ (rd : Reader) (args rets : List E),
     P.Rel rd (plainName n) args rets ↔ MeaningPlainRounds n rd args rets
-
-theorem readsAt_gen_pow_iff {rd : K → Option E} {p : E} {a : ℕ} {xs : List E} :
-    ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
-  simp only [ReadsAt, loadHolds_mul_gen_pow]
 
 /-- **`keccak_plain_rounds` through a pointer naming `S`**: its `n > 0` rounds are `plainRun` of
 the stream words at the cursor from `⟨S, []⟩`; the challenges are at `point`, and the function

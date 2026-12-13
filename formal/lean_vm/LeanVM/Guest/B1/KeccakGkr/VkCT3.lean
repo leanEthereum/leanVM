@@ -55,8 +55,6 @@ namespace VkData
 variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {rd : Reader} {A : VkAt} {fp : ℕ}
   {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
 
-theorem layer0_S : (D.layer 0).S = D.s0.perm := rfl
-
 /-- **Claim `s ≥ 1`'s record**, from layer `s`'s words. -/
 theorem ct_claimRec (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) :

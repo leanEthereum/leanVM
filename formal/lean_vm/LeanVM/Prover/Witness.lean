@@ -334,13 +334,6 @@ theorem cellAt_eq_getD (img : MemoryImage κ) (a : K) :
   | none => rfl
   | some v => exact ofLimbs_limb v
 
-/-- An array read through `getD` within its size is the array. -/
-theorem ofFn_getD_toArray {n : ℕ} (v : Vector K n) (d : K) :
-    Array.ofFn (fun j : Fin n ↦ v.toArray.getD j d) = v.toArray := by
-  apply Array.ext (by simp)
-  intro i h1 h2
-  simp [Array.getD_eq_getD_getElem?]
-
 /-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
 theorem ofFn_outputWordK (S : KeccakState) :
     (Vector.ofFn fun w : Fin 35 ↦ outputWordK S w).toArray = outputWordsK S := by
@@ -975,7 +968,6 @@ theorem bcCell_trace (hb : TraceBounds t) (x : ℕ) (hx : x < 2 ^ prog.logSize) 
     (g ^ skelBcFin t.runSkels (addressOfIndex i))))[x]?.bind (·[1]?)).getD 0 = _
   rw [List.getElem?_ofFn]
   simp [hx, rawRow, bytecodeRow_toArray, bytecodeRowOf]
-
 
 end
 

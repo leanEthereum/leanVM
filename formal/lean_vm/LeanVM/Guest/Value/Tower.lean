@@ -103,10 +103,6 @@ theorem y_mul_y : y * y = E.ofLimbs 0 0 1 := by
   rw [y_eq, mul_limbs, ofLimbs_inj]
   refine ⟨?_, ?_, ?_⟩ <;> ring
 
-/-- `y³ = y + 1`. -/
-theorem y_cube : y * y * y = y + 1 := by
-  rw [← y_pow_three, pow_three, mul_assoc]
-
 /-- `y⁻¹ = 1 + y²`, the limb vector `(1, 0, 1)` (the guest's `Y_INV`). -/
 theorem y_inv : y⁻¹ = E.ofLimbs 1 0 1 := by
   refine inv_eq_of_mul_eq_one_right ?_
@@ -293,7 +289,7 @@ theorem two_pow_mul_or {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ||| r = 2 ^ s 
       (Nat.le_of_not_lt hj)))]
     omega
 
-/-- The disjoint-bit split (`doc/leanvm` §sec:prog-byte-counter): a multiple of `2^s` plus a
+/-- The disjoint-bit split: a multiple of `2^s` plus a
 value below `2^s` is their sum. -/
 theorem eOfNat_add_of_lt {s q r : ℕ} (hr : r < 2 ^ s) :
     eOfNat (2 ^ s * q) + eOfNat r = eOfNat (2 ^ s * q + r) := by
@@ -359,11 +355,6 @@ theorem coordBasis_mul_eOfNat {i v : ℕ} (hi : i < 192) (h : 2 ^ (i % 64) * v <
 theorem gen_pow_eq_eOfNat {a : ℕ} (h : a < 64) : gen ^ a = eOfNat (2 ^ a) := by
   rw [gen, eOfNat, ← ofK_pow, show K.ofBits 2 = g from rfl, g_pow_eq_ofBits h]
   rfl
-
-/-- `GEN · v = E(2v)` without reduction: one Horner step of a little-endian reconstruction. -/
-theorem gen_mul_eOfNat {v : ℕ} (h : 2 * v < 2 ^ 64) : gen * eOfNat v = eOfNat (2 * v) := by
-  rw [gen]
-  exact eOfNat_two_pow_mul (s := 1) h
 
 end
 end LeanVM.Guest.Value

@@ -55,14 +55,6 @@ def omPairs (xs : List E) : Option E → List (E × ℕ)
   | some nn => xs.map (·, dsObserve) ++ [(nn, dsPowNonce)]
   | none => xs.map (·, dsObserve)
 
-theorem absorbPairs_omPairs (s : Fs) (xs : List E) (nonce : Option E) :
-    (s.absorbPairs (omPairs xs nonce)).perm = omState s xs nonce := by
-  cases nonce with
-  | none => simp only [omPairs, omState, Fs.absorbPairs, Fs.absorbAll, List.foldl_map]
-  | some nn =>
-    simp only [omPairs, omState, Fs.absorbPairs, Fs.absorbAll, Fs.nonceState, List.foldl_append,
-      List.foldl_map, List.foldl_cons, List.foldl_nil]
-
 theorem Fs.Sim.omState {s t : Fs} (h : s.Sim t) (xs : List E) (nonce : Option E) :
     omState s xs nonce = omState t xs nonce := by
   cases nonce with

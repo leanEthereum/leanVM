@@ -47,7 +47,6 @@ import LeanVM.Guest.B1.Opening.Level
 import LeanVM.Guest.B1.Opening.Level0
 import LeanVM.Guest.B1.Opening.Level0T
 import LeanVM.Guest.B1.Opening.LoopFrames
-import LeanVM.Guest.B1.Opening.Meaning
 import LeanVM.Guest.B1.Opening.Nodes
 import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.B1.Opening.NovelSum
@@ -206,7 +205,6 @@ import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.B1.Common.Loops
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Guest.B1.Common.Run
@@ -250,7 +248,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Level0, []),
     (`LeanVM.Guest.B1.Opening.Level0T, []),
     (`LeanVM.Guest.B1.Opening.LoopFrames, []),
-    (`LeanVM.Guest.B1.Opening.Meaning, []),
     (`LeanVM.Guest.B1.Opening.Nodes, []),
     (`LeanVM.Guest.B1.Opening.NovelEval, []),
     (`LeanVM.Guest.B1.Opening.NovelSum, []),
@@ -397,7 +394,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Common.Atoms, []),
     (`LeanVM.Guest.B1.Common.HashPair, []),
     (`LeanVM.Guest.B1.Common.Basic, []),
-    (`LeanVM.Guest.B1.Common.Loops, []),
     (`LeanVM.Guest.B1.Common.MemSize, []),
     (`LeanVM.Guest.B1.Common.Phase, []),
     (`LeanVM.Guest.B1.Common.Run, []),

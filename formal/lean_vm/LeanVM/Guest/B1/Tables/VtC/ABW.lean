@@ -153,7 +153,7 @@ theorem vtAB_cur5 (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hlen : (H.xs5 ++ H.bcW ++ H.xsR).length = H.cewAt := by
     simp only [List.length_append, h.hx5, h.hbcW, h.hxR, VtHonest.cewAt]
   rw [e, ← hlen]
-  exact (tbReadsAt_append.mp M.cur).2
+  exact (readsAt_append.mp M.cur).2
 
 set_option maxRecDepth 10000 in
 /-- **Statements `x@10 ..< vtLastAt - 4`**, the window's facts and the evaluations it reads. -/
@@ -310,7 +310,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have m0 : ReadsAt rd (ptr B.pool) H.poolW :=
     M.linR (q := (B.pool, H.poolW)) (by simp [VtHonest.linLAt, VtHonest.linL])
   rw [VtHonest.poolW] at m0
-  have m := (tbReadsAt_append.mp m0).2
+  have m := (readsAt_append.mp m0).2
   have hp : ∀ c < 3, LoadHolds rd (σh (.n 11)) (nPooled + c) (H.pcW.getD c 0) := by
     intro c hc
     have := vt_readsGetD m (k := c) (by simp [VtHonest.pcW]; omega)

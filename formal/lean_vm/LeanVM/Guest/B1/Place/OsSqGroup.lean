@@ -154,12 +154,6 @@ theorem sqW_load {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L 
   rw [ofK_addr_shift]
   exact (loadHolds_ofK_iff (by omega)).mp this
 
-theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
-    {n eq b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
-    RegionL (sqW fs cert lv L n eq b) (eq + lv.posOff + j * sqPer lv + (qWins + i)) := by
-  obtain ⟨hk, -⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
-  exact ⟨_, List.mem_singleton_self _, by omega, by simp only; omega⟩
-
 /-! ## The group, placed -/
 
 /-- **The loop of a level's decoders, placed at `fp`**: entered when `2 ≤ n` by a tree popping nothing whose every

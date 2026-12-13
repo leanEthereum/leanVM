@@ -2,24 +2,7 @@
 LeanVM/Guest/B1/Ring/WeightComplete.lean ring_switch_weight
 LeanVM/Guest/B1/Eq/RsRows.lean@rs_eq_rows_L0_body rs_eq_rows__L0
 LeanVM/Guest/B1/Eq/PlusOne.lean plus_one_run__L
-# B1/Gkr: the layer's templates GlT.glBody assembles before its renamed tail (checked by gl_fnIs_layers), the loop's (gl_fnIs_loops), verify_bus_gkr_loop0's body (l8Check), the layers' and last layers' bodies (GlCLayers)
-tie glPre gkr_layer__L
-tie glHeadRounds gkr_layer__L
-tie glHeadStore0 gkr_layer__L
-tie glHeadStoreP gkr_layer__L
-tie glHeadStore gkr_layer__L
-tie glLoopCall0 gkr_layer__L
-tie glLoopCallP gkr_layer__L
-tie glLoopCall gkr_layer__L
-tie glTailSetup0 gkr_layer__L
-tie glTailSetupP gkr_layer__L
-tie glTailSetup gkr_layer__L
-tie glTailRounds gkr_layer__L
-tie glPad gkr_layer__L
-tie glLoopPre gkr_layer__L_loop0
-tie glLoopRounds gkr_layer__L_loop0
-tie glLoopPost gkr_layer__L_loop0
-tie l8Body verify_bus_gkr_loop0
+# B1/Gkr: the layers' and last layers' bodies (GlCLayers)
 tie glcLsBody gkr_layers__L
 tie glcLsLBody gkr_layers__L_loop0
 tie glcLastBody gkr_last_layers__L
@@ -28,10 +11,7 @@ LeanVM/Guest/B1/VerifySub/Bus.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Body.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Vals.lean verify_sub
 LeanVM/Guest/B1/VerifySub/CLoads.lean verify_sub
-LeanVM/Guest/B1/VerifySub/CMatch.lean verify_sub
 LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean verify_sub
-LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean@cpPop_honest certify_placement
-LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean@vs_child_pops verify_sub
 LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean@vsPops_honest verify_sub
 LeanVM/Guest/B1/VerifySub/Ctab.lean verify_sub
 LeanVM/Guest/B1/VerifySub/SoundOf.lean verify_sub
@@ -53,7 +33,6 @@ LeanVM/Guest/B1/VerifySub/NodeShapes.lean@vsOsS verify_sub
 LeanVM/Guest/B1/VerifySub/NodeShapes.lean@cpOrdA certify_placement
 LeanVM/Guest/B1/VerifySub/NodeShapes.lean@vtOrdA verify_tables
 LeanVM/Guest/B1/VerifySub/NodeShapes.lean@vtZcA verify_tables
-LeanVM/Guest/B1/VerifySub/CompleteBP.lean@cpσ_136 certify_placement
 # Opening: the loop's parameters and guard, the main function's frame (every specialization names them alike)
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqLoopParams opening_queries__L_loop0
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqGuard_hc opening_queries__L_loop0
@@ -73,7 +52,6 @@ LeanVM/Guest/B1/Main/MainGoalsHL5T.lean main_loop4
 LeanVM/Guest/B1/Main/L5RPops.lean main_loop4
 LeanVM/Guest/B1/Main/RawCChk.lean main_loop3
 LeanVM/Guest/B1/Main/RawAtSP.lean main_loop3
-LeanVM/Guest/B1/Main/RawAt.lean@rawS_relIn main_loop3
 LeanVM/Guest/B1/Main/Loops2.lean@l3Ok main_loop2
 LeanVM/Guest/B1/Main/Loops2.lean@l4Ok main_loop3
 LeanVM/Guest/B1/Main/Loops.lean@l5Ok main_loop4
@@ -127,10 +105,6 @@ LeanVM/Guest/B1/Da/WeightsAt.lean da_weights
 LeanVM/Guest/B1/Da/Offsets.lean@da_column_offsets_val da_column_offsets
 # Digest: each function's own declarations; the generic frame and loop walks (anyOk, grpOk, monoOk, loop steps) stay parametric; a proof over every `*_last__L{k}` by its family
 LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest
-LeanVM/Guest/B1/Digest/ChildListDefs.lean@cclP child_claim_list_last__L
-LeanVM/Guest/B1/Digest/ChildListDefs.lean@cclOk child_claim_list_last__L
-LeanVM/Guest/B1/Digest/MonoDefs.lean@endOf child_claim_list_mono_last__L
-LeanVM/Guest/B1/Digest/MonoDefs.lean@mlOk child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/Range.lean list_split
 # Selectors: each specialization family by its file
 LeanVM/Guest/B1/Selectors/BlockSelector.lean block_selector__L
@@ -153,8 +127,6 @@ LeanVM/Guest/B1/Selectors/SharedTables.lean@ssFound shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedTables.lean@shared_selector_tables_holds shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedTablesComplete.lean@lp_iter shared_selector_tables_loop0
 LeanVM/Guest/B1/Selectors/SharedWeight.lean shared_selector_tables
-# Fs
-LeanVM/Guest/B1/Fs/MessageSound.lean opening_message__L
 # Bits
 LeanVM/Guest/B1/Bits/Grind.lean grind_check__L
 LeanVM/Guest/B1/Bits/GrindPlaced.lean grind_check__L
@@ -208,8 +180,6 @@ LeanVM/Guest/B1/Whir/HelperT.lean@lrBody level_residual__L
 LeanVM/Guest/B1/Whir/LpSound.lean level_positions__L
 LeanVM/Guest/B1/Whir/LqSound.lean level_queries__L
 LeanVM/Guest/B1/Whir/LrSound.lean@lr_sound level_residual__L
-LeanVM/Guest/B1/Whir/LrSound.lean@lrLoop1_step level_residual__L_loop0
-LeanVM/Guest/B1/Whir/LrSound.lean@lrLoop2_step level_residual__L_loop1
 LeanVM/Guest/B1/Whir/Template.lean@sqLoopBody level_positions__L_loop0
 LeanVM/Guest/B1/Whir/SqLoop.lean@sqLoopA level_positions__L_loop0
 LeanVM/Guest/B1/Whir/SqLoop.lean@sqLoop_step level_positions__L_loop0
@@ -229,7 +199,6 @@ tie vtBoffT verify_tables
 tie vtEvRest verify_tables
 tie vtEvalT verify_tables
 tie vtFwSelT verify_tables
-tie vtIdxcT verify_tables
 tie vtPad5T verify_tables
 tie vtPadT verify_tables
 tie vtRank0T verify_tables
@@ -238,11 +207,7 @@ tie vtSelT verify_tables
 tie zBlk verify_tables
 tie zRest verify_tables
 tie zTRest verify_tables
-tie zTail verify_tables
-tie epcCall verify_tables
 tie imCall verify_tables
-tie loopCall verify_tables
-tie otrCall verify_tables
 tie porCall verify_tables
 tie pwCall verify_tables
 tie shCall verify_tables
@@ -271,8 +236,6 @@ LeanVM/Guest/B1/Tables/VtC/ZSetup.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/AsmForms.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/Shared.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/ZTail.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/ARelIn.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/AWeight.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/BAll.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/Base.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/SAll.lean verify_tables
@@ -287,11 +250,9 @@ LeanVM/Guest/B1/Tables/VtC/SP2.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/SLoads.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/SelsAll.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/FData.lean verify_tables
-LeanVM/Guest/B1/Tables/Kids/Loop10.lean verify_tables_loop0
 LeanVM/Guest/B1/Tables/Kids/Shared.lean shared_selector_tables
 LeanVM/Guest/B1/Tables/Kids/BlockSelTab.lean block_selector_tab__L
-# B1/Sig: the xmss segment's pops (each declaration about main_loop2's segment)
-# files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Addr,Core,Step}: verify_lean_xmss' own template)
+# files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: mixed (KeccakGkr's PackComplete*, PackLoop), generic (Sig's Codeword)
 LeanVM/Guest/B1/KeccakGkr/VkChain.lean verify_keccak
 LeanVM/Guest/B1/KeccakGkr/VkStep.lean verify_keccak
 LeanVM/Guest/B1/KeccakGkr/LayerT.lean keccak_layer__L
@@ -301,8 +262,6 @@ LeanVM/Guest/B1/KeccakGkr/LayerCSpec.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/PlainCompleteIn.lean keccak_plain_rounds__L
 LeanVM/Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop0_facts child_claim_list_mono_loop0
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop1_facts child_claim_list_mono_loop1
 LeanVM/Guest/CoreMode/Fn/column_selector/ResCs.lean column_selector__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@GlLQ gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@gll_next gkr_layer__L_loop0
@@ -315,14 +274,11 @@ LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@VbgQ verify_bus_gkr
 LeanVM/Guest/CoreMode/Fn/verify_keccak/ResSt.lean@VkQ verify_keccak
 LeanVM/Guest/CoreMode/Fn/verify_sub/Front.lean verify_sub
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVt.lean@VtQ verify_tables
-LeanVM/Guest/CoreMode/Fn/verify_tables/ResVt.lean@vt_cur13 verify_tables
-LeanVM/Guest/CoreMode/Fn/verify_tables/ResVt.lean@vt_zc_front verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtG.lean verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@VtLQ verify_tables_loop0
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10ArgsV verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@vt_facts verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@VtExps verify_tables
-LeanVM/Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@vt_exps verify_tables
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@ml_inst child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@mlGlF child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/certify_placement/Data.lean certify_placement
@@ -367,30 +323,12 @@ align vtPre verify_tables
 align vbgBody verify_bus_gkr
 align vbgPre verify_bus_gkr
 align mPre main
-align monoFlat child_claim_list_mono
-align anyFlat child_claim_list_any
 align cellPre da_verify_cell
 align vecP da_vector
 align wsP da_weights
 align dvP da_verify
 align aggP aggregate_claims
-align sBody verify_sig_lean_sphincs
-# B1/Gkr: the layer's tail in the canonical numbering (`glRho 0 0`, `gkr_layer__L0_L0`'s), and the templates and lemmas at `p = 0` named by it
-LeanVM/Guest/B1/Gkr/GlTail.lean gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlCTail.lean gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glLoopCall0 gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glTailSetup0 gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glKids gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glCheck gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glY gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlT.lean@glNext gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlCMid.lean@glc_lcall gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlCMid.lean@glc_tsetup gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlCLayer.lean@glKids_load gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlCLayer.lean@glc_layer gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/GlLayer.lean@gl_layer gkr_layer__L0_L0
-LeanVM/Guest/B1/Gkr/Holds.lean verify_bus_gkr
-# Read per declaration (review round m29): templates and valuations of one function, family or set of loops
+# Read per declaration: templates and valuations of one function, family or set of loops
 LeanVM/Guest/B1/Da/LevelsSound.lean@dl_sound da_levels__L
 LeanVM/Guest/B1/Da/LevelsComplete.lean@dl_complete da_levels__L
 LeanVM/Guest/B1/Da/LevelsCDefs.lean@lvlCall da_levels__L
@@ -410,22 +348,11 @@ LeanVM/Guest/B1/Main/HintsX.lean@dupPre main_loop0,main_loop1
 LeanVM/Guest/B1/Main/HintsX.lean@dupStep main_loop0,main_loop1
 LeanVM/Guest/B1/Main/HintsX.lean@dupLoopStep main_loop0,main_loop1
 LeanVM/Guest/B1/Da/Offsets.lean@offLoopA da_column_offsets_loop0,da_column_offsets_loop1,da_column_offsets_loop2,da_column_offsets_loop3,da_column_offsets_loop4,da_column_offsets_loop5,da_column_offsets_loop6
-LeanVM/Guest/B1/Gkr/GlCInLs.lean@glcLastPre gkr_last_layers__L
-LeanVM/Guest/B1/Gkr/GlCInLs.lean@glcLsPre gkr_layers__L
-LeanVM/Guest/B1/Gkr/GlCInLs.lean@glcLs_callSF gkr_layers__L
-LeanVM/Guest/B1/Gkr/GlCLoop.lean@glcPre gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCLoop.lean@glcPost gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCLoop.lean@glcBody gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCLoop.lean@glcPar6 gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCIn.lean@glLoopPostA gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCIn.lean@glLoopNext gkr_layer__L_loop0
-LeanVM/Guest/B1/Gkr/GlCIn.lean@glLA gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLRest gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glChk gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@gl_totalLeOn gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLast_totalLeOn gkr_last_layers__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
-LeanVM/Guest/B1/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
 LeanVM/Guest/Lift/XmssLeaf.lean@segLoad main_loop2
 LeanVM/Guest/Fast/Main.lean main
 LeanVM/Guest/SoundFacts.lean main
@@ -456,7 +383,6 @@ LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@monoSite_of child_claim
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@nzVal_ml0 child_claim_list_mono_last__L0
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResMR.lean child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStL.lean@LayQ keccak_layer__L
-LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStL.lean@stepCall verify_keccak
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@stArgs keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@layIdx_facts keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10_next verify_tables_loop0
@@ -473,6 +399,4 @@ LeanVM/Guest/B1/Place/ArmLay.lean@sqEb decode_query_windows__L
 LeanVM/Guest/B1/Place/ArmLay.lean@sqGroupRuns_mem decode_query_windows__L
 LeanVM/Guest/B1/Da/LevelsTab.lean@dlOk da_levels__L
 LeanVM/Guest/B1/Main/MainPopsSR.lean@mfA main_loop0,main_loop1
-LeanVM/Guest/B1/Main/MainPopsSR.lean@mfPre main_loop0,main_loop1
 LeanVM/Guest/B1/Main/MainPopsSR.lean@mf_pops main_loop0,main_loop1
-LeanVM/Guest/B1/Main/MainPushes.lean@l2Pre_pops main_loop2

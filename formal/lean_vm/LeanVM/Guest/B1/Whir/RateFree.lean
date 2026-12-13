@@ -147,13 +147,6 @@ theorem osPtBlks_congr {c' : OsCfg} {tch : ℕ} (h : ∀ i, osPtSrc c tch i = os
 theorem headD_rf (L : List OsLv) : (L.map OsLv.rf).headD default = (L.headD default).rf := by
   cases L <;> rfl
 
-theorem getD_rf (L : List OsLv) (i : ℕ) : (L.map OsLv.rf).getD i default = (L.getD i default).rf := by
-  induction L generalizing i with
-  | nil => rfl
-  | cons a L ih => cases i with
-    | zero => rfl
-    | succ n => exact ih n
-
 /-- The body at the levels `L` is the body at their rate-free columns. -/
 theorem osBody_wl : osBody (c.withLevels L) = osBody (c.withLevels (L.map OsLv.rf)) := by
   have hpt : ∀ tch i, osPtSrc (c.withLevels L) tch i = osPtSrc (c.withLevels (L.map OsLv.rf)) tch i := by

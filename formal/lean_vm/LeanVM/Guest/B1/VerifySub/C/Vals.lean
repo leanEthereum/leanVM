@@ -116,9 +116,6 @@ theorem vsHeadT_good (hl : args.length = 6) : ∀ s ∈ vsHeadT, GoodS rd vsSL w
 theorem vsReadsT_mem : ∀ s ∈ vsReadsT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 10) (by decide +kernel) hs
 
-theorem vsReadsT_good (hl : args.length = 6) : ∀ s ∈ vsReadsT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsReadsT_mem s hs)
-
 theorem vsSizesT_mem : ∀ s ∈ vsSizesT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 97) (by decide +kernel) hs
 
@@ -134,9 +131,6 @@ theorem vsPushT_good (hl : args.length = 6) : ∀ s ∈ vsPushT, GoodS rd vsSL w
 theorem vsRootsT_mem : ∀ s ∈ vsRootsT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 304) (by decide +kernel) hs
 
-theorem vsRootsT_good (hl : args.length = 6) : ∀ s ∈ vsRootsT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsRootsT_mem s hs)
-
 theorem vsPlaceT_mem : ∀ s ∈ vsPlaceT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 311) (by decide +kernel) hs
 
@@ -151,9 +145,6 @@ theorem vsOodT_good (hl : args.length = 6) : ∀ s ∈ vsOodT, GoodS rd vsSL w �
 
 theorem vsDepthT_mem : ∀ s ∈ vsDepthT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 343) (by decide +kernel) hs
-
-theorem vsDepthT_good (hl : args.length = 6) : ∀ s ∈ vsDepthT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsDepthT_mem s hs)
 
 theorem vsFpwT_mem : ∀ s ∈ vsFpwT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 347) (by decide +kernel) hs
@@ -181,9 +172,6 @@ theorem vsCtabT_good (hl : args.length = 6) : ∀ s ∈ vsCtabT, GoodS rd vsSL w
 
 theorem vsLamT_mem : ∀ s ∈ vsLamT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 1193) (by decide +kernel) hs
-
-theorem vsLamT_good (hl : args.length = 6) : ∀ s ∈ vsLamT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsLamT_mem s hs)
 
 theorem vsTailP_mem : ∀ s ∈ vsTailP, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 1787) (by decide +kernel) hs

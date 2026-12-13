@@ -18,7 +18,7 @@ import LeanVM.Facts.CommittedSize
 /-!
 # Completeness for executions within the budget
 
-The completeness theorems of `EndToEnd.Completeness` start from a witness at admissible sizes
+The completeness theorems of `EndToEnd.Complete` (`Complete/Theorem.lean`) start from a witness at admissible sizes
 (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
 execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
 terms in `Statement/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at

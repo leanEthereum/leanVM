@@ -215,12 +215,6 @@ namespace LvFacts
 variable {h : OsHD} {xs : List E} {lane : ℕ} {w : WhirEnd} (F : LvFacts h xs lane w)
 include F
 
-theorem fold_eq {l : ℕ} (hl : l < h.c.levels.length) : (h.L l).level.fold = (osLvA h.c l).folds := by
-  have hy := F.yrE
-  by_cases hf : l = h.c.yrLevel
-  · subst hf; exact F.fin.2.1
-  · exact (F.mid l (by omega)).2.1
-
 theorem mu_eq {l : ℕ} (hl : l < h.c.yrLevel) : (h.L l).mu h.logN = (osLvA h.c l).logCols := by
   have hy := F.yrE
   obtain ⟨-, -, hcols, -⟩ := F.mid l hl

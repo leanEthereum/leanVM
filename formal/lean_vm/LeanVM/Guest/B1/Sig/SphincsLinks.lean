@@ -148,10 +148,6 @@ abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
 /-- The window table `tabs`, `main`'s. -/
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
-/-- The positions the elaborators below read the statements at. -/
-theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 361 :=
-  ⟨rfl, rfl⟩
-
 /-- The map, computed at elaboration. -/
 noncomputable def sphMap : Map SphName := sphincs_map% 11 361
 

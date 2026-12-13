@@ -116,18 +116,6 @@ theorem leafOkList_append (lok : Atom → Bool) : ∀ (l l' : List Stmt),
     rw [List.cons_append, Stmt.leafOkList, Stmt.leafOkList, leafOkList_append lok l l',
       Bool.and_assoc]
 
-/-- A leaf body checked by ranges of statements: the range from `a` and the rest from `a + n`
-make the rest from `a`. -/
-theorem leafOk_drop {lok : Atom → Bool} {l : List Stmt} {a n : ℕ}
-    (h : Stmt.leafOkList lok ((l.drop a).take n) = true)
-    (h' : Stmt.leafOkList lok (l.drop (a + n)) = true) : Stmt.leafOkList lok (l.drop a) = true := by
-  rw [← List.take_append_drop n (l.drop a), leafOkList_append, List.drop_drop]
-  exact Bool.and_eq_true_iff.mpr ⟨h, h'⟩
-
-theorem leafOk_end {lok : Atom → Bool} {l : List Stmt} {a : ℕ} (ha : l.length ≤ a) :
-    Stmt.leafOkList lok (l.drop a) = true := by
-  rw [List.drop_eq_nil_of_le ha]; rfl
-
 /-- An event of a leaf body's walk: an atom passing `lok`, or a branch condition. -/
 def EvLeafOk (lok : Atom → Bool) : Ev → Prop
   | .atom a => lok a = true

@@ -78,9 +78,9 @@ end LeanVMTests.Parameters
 ## The field arithmetic as compiled
 
 The statement's `K` and `E` arithmetic is on machine words (`Statement.Field`). The compiled
-checks (`#guard`) below run the product, the inverse and the quadratic product against vectors
+checks (`#guard`) below run the product, the inverse and the product in `E` against vectors
 computed independently (arbitrary-precision integers: the carry-less product reduced by
-`x^64 + x^4 + x^3 + x + 1`, and `y^2 = x·y + 1`), including the operands `1` and `2^64 - 1` (a
+`x^64 + x^4 + x^3 + x + 1`, and `y^3 = y + 1`), including the operands `1` and `2^64 - 1` (a
 top bit). The kernel checks evaluate the statement's product and CompPoly's `BF64` product on the
 same words, independently of the compiler. A wrong vector is a mutation each check rejects
 (`K.ofBits 0x1A ≠ …` below).

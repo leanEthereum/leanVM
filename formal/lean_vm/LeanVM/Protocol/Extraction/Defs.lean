@@ -52,30 +52,6 @@ def encode {μ : ℕ} (q : Vector K (2 ^ μ)) (u v : ℕ) : K :=
   ∑ j ∈ Finset.range (2 ^ (μ - initialFold)),
     q.getD (j + 2 ^ (μ - initialFold) * u) 0 * novelBasis j (K.ofBits v)
 
-/-- The columns, among the `2^(μ − 6 + R)` of the code at rate `2^-R`, at which the word `W`
-agrees with the encoding of `q` on every lane, a leaf holding lane `u` at word `63 − u`. -/
-def agreement {μ : ℕ} (R : ℕ) (W : ℕ → List K) (q : Vector K (2 ^ μ)) : Finset ℕ :=
-  (Finset.range (2 ^ (μ - initialFold + R))).filter fun v ↦
-    ∀ u : Fin (2 ^ initialFold), (W v).reverse.getD u 0 = encode q u v
-
-/-- The columns at which the word `W` agrees, on every lane `u`, with the level-0 polynomial of
-low part lane `u` of `q` and high part `W_κ·H_u`: `encode q u v + W_κ(x_v)·H_u(x_v)`. -/
-def agreementWith {μ : ℕ} (R : ℕ) (W : ℕ → List K) (q : Vector K (2 ^ μ))
-    (H : Fin (2 ^ initialFold) → Polynomial K) : Finset ℕ :=
-  (Finset.range (2 ^ (μ - initialFold + R))).filter fun v ↦
-    ∀ u : Fin (2 ^ initialFold), (W v).reverse.getD u 0 =
-      encode q u v + subspacePoly (μ - initialFold) (K.ofBits v) * (H u).eval (K.ofBits v)
-
-/-- **The candidates** of a committed word: the stacks of `2^μ` words such that, for some high
-parts `H_u` of degree below `6`, the lanes `encode q u + W_κ·H_u` (`κ = μ − 6`; polynomials of
-degree at most `2^κ + 5` whose low part, their novel coefficients below `2^κ`, is lane `u` of
-`q`) agree with the word on at least `A` columns: the low parts of level 0's list at its
-degree `2^κ − 1 + 6`, which WHIR's soundness quantifies over. With `H = 0` a stack whose
-encoding agrees with the word is one (`agreement`). -/
-def Candidates (μ R A : ℕ) (W : ℕ → List K) : Set (Vector K (2 ^ μ)) :=
-  {q | ∃ H : Fin (2 ^ initialFold) → Polynomial K, (∀ u, (H u).degree < initialFold) ∧
-    A ≤ (agreementWith R W q H).card}
-
 /-! ## The committed word -/
 
 open Classical in

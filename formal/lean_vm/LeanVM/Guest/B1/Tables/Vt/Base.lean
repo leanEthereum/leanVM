@@ -178,11 +178,6 @@ noncomputable def vtAt (n : ℕ) : List Stmt := dropFlat2 vtTabLensG vtTabLensB 
 theorem vtPre_drop (n : ℕ) : vtPre.drop n = vtAt n := by
   rw [vtAt, ← vtTabLensG_eq, ← vtTabLensB_eq, dropFlat2_eq, vtTab_flatten]
 
-/-- A comparison with `vtPre` at a position, read through `vtAt`. -/
-theorem vtAt_eqb {l : List Stmt} {n m : ℕ} (h : stmtsEqb l ((vtPre.drop n).take m) = true) :
-    stmtsEqb l ((vtAt n).take m) = true :=
-  vtPre_drop n ▸ h
-
 /-- The valuation `σ` satisfies every statement of `verify_tables` before its `ret`. -/
 def VtH (rd : Reader) (σ : Val) : Prop :=
   ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ vtPre True kret

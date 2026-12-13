@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.CLvB
 
-  A level after its positions honestly: the high part, the queries' dispatch and the glue.
+  A level after its positions honestly: the final polynomial, the queries' dispatch and the glue.
 -/
 
 module
@@ -43,7 +43,7 @@ theorem osStep_of {σ σ' : Val} {st st' : OsSt} (hsf : st.Sf c) (hok : st.Ok c 
   ⟨⟨⟨⟨hsp, hrun, hcb, hcl, fun p hp ↦ by have := hsf.below.pad p (hpad ▸ hp); omega, hmb⟩, hco,
     by have := hsf.k; omega⟩, hm, hpad ▸ (hok.agree hag).pad⟩, hk, hag⟩
 
-/-! ## The high part -/
+/-! ## The final polynomial -/
 
 theorem osHsCoef_k (src i sc dst o k : ℕ) : k + 1 ≤ (osHsCoef src i sc dst o k).2 := by
   unfold osHsCoef; split_ifs <;> simp

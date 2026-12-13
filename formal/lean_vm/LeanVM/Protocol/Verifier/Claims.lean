@@ -595,8 +595,6 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
 
 /-! ## The opening -/
 
-theorem qkeccak_not_virtual : qkeccak ∉ keccakVirtualColumns := by decide +kernel
-
 theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 201) :
     c.onStack layout =
       if c.column ∈ keccakVirtualColumns then none else some (c.stackClaim layout) := by
@@ -680,7 +678,6 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
       simp only [memory0, memory1, memory2, List.mem_cons, List.not_mem_nil, or_false] at this
       omega
   rw [filterMap_onStack hl _ hlt]
-
 
 /-- The verifier program on the claim-list form. -/
 theorem leanVmProgram_eq (bytecode : List K) (publicInput : Digest256) :

@@ -96,10 +96,6 @@ def vsAtomsOf (l : List Stmt) : List Atom := l.filterMap fun s ↦ match s with
   | .atom a => some a
   | _ => none
 
-theorem vs_mem_atomsOf {l : List Stmt} {a : Atom} (h : a ∈ vsAtomsOf l) : Stmt.atom a ∈ l := by
-  obtain ⟨s, hs, he⟩ := List.mem_filterMap.1 h
-  cases s <;> simp_all
-
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
 def vsSidePieces : List Atom :=
   [vsSPw, vsSProws, vsSPquot, vsSPrng, vsSPdims0, vsSPdims, vsSPkb, vsSPpush, vsSPfpw, vsSPst1, vsSPst2,
@@ -139,8 +135,6 @@ def vsKShapeB : Stmt → Bool
   | .atom (.keccak ins outs f) => decide (f = fsFlags) && decide (outs.length = 13) &&
       decide (ins.drop 13 = [.n 8, .n 9, .n 8, .n 9])
   | _ => true
-
-theorem vs_kshape : vsCPre.all vsKShapeB = true := by decide +kernel
 
 /-! ## What the body takes -/
 
@@ -477,15 +471,6 @@ theorem vs_keccakHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n
     (Atom.keccak ins outs f).Holds rd ς :=
   kecChain_holds (S := vsSL) (w := w) (fun _ ↦ rfl) (vs_zero hl) _ _ vs_kecChain hb
     (fun _ ha ↦ vs_goodS hl (mem_atomsL.1 ha)) ins outs f (mem_atomsL.2 hs)
-
-/-- **A permutation of the body holds its output run**: the cells of `permOf` of the thirteen words it
-reads, on the honest valuation of a memory and an oracle making `vsKecBase`'s words `KECCAK` cells. -/
-theorem vs_permRun (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0) {ins outs : List V}
-    (hi : ins.length = 13) (ho : outs.length = 13) {n : ℕ}
-    (hs : stmtsEqb [permA ins outs 8] ((vsCPre.drop n).take 1) = true) :
-    RunOf ς outs (permOf (ins.map ς)) := by
-  have hm : permA ins outs 8 ∈ vsCPre := vs_mem_slice hs List.mem_cons_self
-  exact runOf_of_holds ho ((holds_keccak_permA hi ho (vs_zero hl)).1 (vs_keccakHolds hl hb hm)).2
 
 /-- The positions of the packed words' `fs_pack` blocks. -/
 def vsPackPos (k : ℕ) : ℕ := [11, 21, 32, 43, 55, 66, 77, 88, 325].getD k 0

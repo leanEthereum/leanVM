@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.RingMap
 
-  The verifier's ring-switching computations over F128 (the drawn map's inner stage, its
+  The verifier's ring-switching computations over `E` (the drawn map's inner stage, its
   Frobenius coefficients and the target by Horner sums at `z_p = x^(2^(64 - 8p))`), proved equal
   to the two-stage map `Φ` of `ToArkLib/FrobeniusMap.lean`; the weight `W(u) = Φ(eq(r, u))` and its
   multilinear extension; completeness and soundness of the reduction, as field lemmas.

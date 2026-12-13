@@ -19,8 +19,6 @@ import LeanVM.GetElemDecide
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Abel
 
-
-
 @[expose] public section
 
 /-!
@@ -102,9 +100,6 @@ lanes, its input words those of its lanes, flag word and fill limb (the Keccak r
 def KeccakRowValid (r : KeccakRow K) : Prop :=
   (∀ w : Fin 35, r.out[w] = outputWordK (keccakF1600 r.lanes) w) ∧
     ∀ v : Fin 21, r.inw[v] = inputWordK r.lanes r.fword r.fill1 v
-
-theorem laneK_lanes (r : KeccakRow K) {l : ℕ} (hl : l < 25) : laneK r.lanes l = r.lin[l] := by
-  simp [laneK, KeccakRow.lanes, lane_ofFn _ hl]
 
 /-! ## The flags -/
 

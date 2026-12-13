@@ -23,15 +23,14 @@ import Mathlib.Algebra.Polynomial.FieldDivision
 # Polynomial tuples and their claims
 
 Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`,
-Definitions `def:interleaved`, `def:tuple-claim`), for the deployed code: the
+Definition `def:interleaved`), for the deployed code: the
 domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube points of
 `m` lane variables, a word `Q : (Fin m → Bool) → Fin n → E`.
 
 * `vanE κ`: the subspace polynomial `W_κ`, monic of degree `2^κ`, over `E`. A polynomial `P` splits
   as `P = P mod W_κ + W_κ (P div W_κ)`, its *low part* of degree below `2^κ` a message
-  (`lowMsg κ P`, the inverse of `msgPoly κ` on degrees below `2^κ`). The Annex's low part, the
-  coefficients of `X_c`, `c < 2^κ`, in the novel basis, is this one on degrees below `2^(κ+1)`, as
-  `X_{2^κ + j} = Ŵ_κ X_j` is a multiple of `W_κ` (`lowMsg_msgPoly_add`).
+  (`lowMsg κ P`, the inverse of `msgPoly κ` on degrees below `2^κ`; `lowMsg_msgPoly_add`: it drops a
+  multiple of `W_κ`).
 * `tclaim κ Φ U = claimSum Φ (lowMsg κ ∘ U)`: the weight `Φ` against a tuple `U`, the lane variables
   first; coefficients of `W_κ` and above carry no weight. On a tuple of degree below `2^κ` it is the
   weight against the decoded message.

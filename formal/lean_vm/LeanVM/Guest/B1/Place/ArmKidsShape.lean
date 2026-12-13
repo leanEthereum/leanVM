@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmKidsMem
 import Mathlib.Data.List.GetD
+import LeanVM.ToMathlib.List
 
 /-!
 # The arm's callees against the body
@@ -338,19 +339,10 @@ theorem body_calls {σ : Val} {m ri : ℕ} (hm : m < 11) (hri : ri < 4)
   exact List.rel_append (head_calls σ _) (List.rel_append hlv
     (List.rel_append (tail_calls σ _) (fin_calls σ (by omega))))
 
-theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} : ∀ {l : List α} {k : List β}, List.Forall₂ R l k →
-    ∀ y ∈ k, ∃ x ∈ l, R x y
-  | _, _, .nil, _, hy => absurd hy List.not_mem_nil
-  | _, _, .cons h hs, y, hy => by
-    rcases List.mem_cons.mp hy with rfl | hy
-    · exact ⟨_, List.mem_cons_self, h⟩
-    · obtain ⟨x, hx, hr⟩ := forall₂_mem_right hs y hy
-      exact ⟨x, List.mem_cons_of_mem _ hx, hr⟩
-
 /-- **A call kind's callee is the arm's.** -/
 theorem kind_name_mem {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {K : OsKidK} (hK : K ∈ osKidKs (osCfgR m ri)) :
     K.f (osCfgR m ri) ∈ osCalleeNames (osCfgR m ri) := by
-  obtain ⟨c', hc', hok⟩ := forall₂_mem_right (body_calls (σ := σRate ri) hm hri rfl) K hK
+  obtain ⟨c', hc', hok⟩ := List.forall₂_mem_right (body_calls (σ := σRate ri) hm hri rfl) K hK
   rw [← hok.2.1]
   exact osKids_names (dispOk_rate hm hri) c' hc'
 

@@ -251,12 +251,6 @@ theorem shift_xor (a : ℕ) {c k : ℕ} (hc : c < 2 ^ k) (z : ℕ) :
     rw [h0, Nat.xor_zero, e, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, Nat.mul_comm a,
       Nat.mul_add_div (by positivity), Nat.div_eq_of_lt hc, Nat.add_zero, Nat.mul_div_cancel_left _ (by positivity)]
 
-/-- `be_word`s of disjoint parts add as words: `indexWord` of the shifted parts side by side. -/
-theorem beWordN_add (a : ℕ) {c k : ℕ} (hc : c < 2 ^ k) (z : ℕ) :
-    word (beWordN (a * 2 ^ k) 0 z) 0 + word (beWordN c 0 z) 0 = indexWord ((a * 2 ^ k + c) / 2 ^ z) := by
-  rw [word_beWordN, word_beWordN, ← indexWord_xor, shift_xor a hc z]
-  simp
-
 /-- A multiple of `2^k` and a number divide by `2^z ≤ 2^k` apart. -/
 theorem div_add_high (a c : ℕ) {k z : ℕ} (hz : z ≤ k) : (a * 2 ^ k + c) / 2 ^ z = c / 2 ^ z + a * 2 ^ k / 2 ^ z := by
   have e : a * 2 ^ k = 2 ^ z * (a * 2 ^ (k - z)) := by

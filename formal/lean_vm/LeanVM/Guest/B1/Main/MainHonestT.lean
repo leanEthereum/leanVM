@@ -171,9 +171,6 @@ variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256}
 
 /-! ## Child `c` -/
 
-theorem belowLog_of {o L : ℕ} (h : o < L) (hL : L < 2 ^ 32) : B1.Digest.BelowLog (gen ^ L) o :=
-  ⟨by omega, L - o - 1, by omega, by congr 1; omega⟩
-
 theorem cover_bound (hl : GuestLimits s w) :
     s.claims.xmss.length + (xPlan s w).duplicates.length +
       (s.claims.sphincs.length + (sPlan s w).duplicates.length) < 2 ^ 23 := by

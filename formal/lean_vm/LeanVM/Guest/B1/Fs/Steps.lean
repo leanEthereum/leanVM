@@ -131,14 +131,6 @@ theorem scalarRate_topsOf (xs : List E) (t : ℕ) :
     rw [ih, ← word_y_sq, scalarCells_eq]
     rfl
 
-theorem length_scalarRate {xs ls : List E} (h : xs.length = ls.length) (t : ℕ) :
-    (scalarRate xs ls t).length = 2 * xs.length := by
-  induction xs generalizing ls with
-  | nil => rfl
-  | cons x xs ih =>
-    match ls, h with
-    | l :: ls, h => simp [scalarRate, ih (by simpa using h)]; omega
-
 /-- Hinted top limbs in `K` whose packed cells are `KECCAK` cells are the honest ones. -/
 theorem scalarRate_pin {xs ls : List E} (hl : xs.length = ls.length) (hk : ∀ l ∈ ls, IsInK l)
     (t : ℕ) (hz : ∀ w ∈ scalarRate xs ls t, w.limb 2 = 0) : ls = topsOf xs := by
@@ -225,11 +217,6 @@ def packCells (qs : List (E × E × ℕ)) : List E :=
 
 /-- The scalars and tags of `fs_pack`'s triples. -/
 def packPend (qs : List (E × E × ℕ)) : List (E × ℕ) := qs.map fun q ↦ (q.1, q.2.2)
-
-theorem length_packCells (qs : List (E × E × ℕ)) : (packCells qs).length = 2 * qs.length := by
-  induction qs with
-  | nil => rfl
-  | cons q qs ih => simp only [packCells, List.flatMap_cons, List.length_append] at ih ⊢; simp [ih]; omega
 
 /-- **`fs_pack`'s hints pinned**: hinted top limbs in `K` whose packed cells are `KECCAK` cells are
 the scalars' top limbs, and the cells are then `pendCells`. -/

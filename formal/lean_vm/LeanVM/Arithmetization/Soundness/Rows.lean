@@ -121,12 +121,6 @@ theorem RowRec.chanOf_memPush (x : RowRec) :
       x.gated.map fun y ↦ memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2 := by
   rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPush, gatedSends_memPush]
 
-/-- A row's bytecode pull: its entry at its counter, with its count. -/
-theorem RowRec.chanOf_bcPull (x : RowRec) :
-    chanOf BytecodePull.name x.sends = [bcMsgOf x.pc x.rbc x.e] := by
-  rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
-    chanOf, sendsOf_bcPull]
-
 /-- A component's row in the environment `env` has the shape of an opcode-table row: channel by
 channel it sends a record's messages, with at most thirty memory reads, plain or gated; a
 memory pull of multiplicity `1` is a read the row makes; under its assumptions, with a bytecode

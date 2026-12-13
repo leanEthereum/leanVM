@@ -100,11 +100,6 @@ theorem byteOf_ofNat' (n : Nat) {k : Nat} (hk : k < 8) :
 
 @[simp] theorem lane_ofBits (n : Nat) : (K.ofBits n).lane = UInt64.ofNat n := rfl
 
-/-- Lane `l` of a block XORed into the zero state. -/
-theorem lane_xorRate_zero (b : List UInt8) (l : Nat) (hl : l < 25) :
-    (xorRate zeroState b)[l] = if l < 17 then littleEndianLane b l else 0 := by
-  simp [xorRate, lane_zeroState]
-
 /-- A block's permutation input reads only its first `136` bytes. -/
 theorem xorRate_take (S : KeccakState) (bs : List UInt8) :
     xorRate S (bs.take rate) = xorRate S bs := by

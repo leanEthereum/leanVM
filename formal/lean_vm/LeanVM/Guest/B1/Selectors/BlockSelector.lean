@@ -227,7 +227,5 @@ theorem block_selector_sound {n : ℕ} (hn : n < 34) {rd : Reader} {args rets : 
       simp only [Function.comp_apply]
       rw [← (hb k hk').2.1]
 
-theorem block_selector_holds : block_selector_Spec := fun _ hn _ _ _ h => block_selector_sound hn h
-
 end
 end LeanVM.Guest.B1.Tables

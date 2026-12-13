@@ -191,9 +191,6 @@ theorem ite {q : Prop} [Decidable q] {p p' : VerifierProgram α} (hp : q → Mov
 
 /-! ## Challenges first -/
 
-theorem startsSample_sampleChallenge {R : β → Prop} (k : E → VerifierProgram β) :
-    (sampleChallenge >>= k).StartsSample R := trivial
-
 theorem startsSample_sampleChallenges {R : β → Prop} {n : ℕ} (hn : n ≠ 0)
     (k : List E → VerifierProgram β) : (sampleChallenges n >>= k).StartsSample R := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
@@ -636,15 +633,6 @@ theorem moves_leanVmProgram_le (hB : grindCap ≤ B) (bytecode : List K) (public
 theorem Moves.lift {p : VerifierProgram α} {Q : α → Prop}
     (h : Moves G64 False Q (fun _ ↦ False) p) : Moves G64 True Q (fun _ ↦ False) p :=
   h.liftTrue
-
-/-- **`verify_execution`**, for a check of the fixed polynomial's value that makes no prover
-move. -/
-theorem moves_verifyExecution {bytecodeValue : List K → List E → E → VerifierProgram Unit}
-    (hb : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (bytecodeValue w p v))
-    (bytecode : List K) (publicInput : Digest256) :
-    Moves G64 True (fun _ ↦ True) (fun _ ↦ False)
-      (verifyExecution bytecodeValue bytecode publicInput) :=
-  moves_verifyExecution_le (by decide) hb bytecode publicInput
 
 end Phases
 

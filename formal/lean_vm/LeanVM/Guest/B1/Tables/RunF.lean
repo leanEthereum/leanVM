@@ -218,10 +218,6 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
 /-- The `Fs` a sponge's carrier is. -/
 def fsOfT (sp : Sponge) : Fs := ⟨sp.state, sp.pending⟩
 
-theorem sim_fsOfT {s : Fs} {g : Option E} {sp : Sponge} (h : TCar s g sp) :
-    s.Sim (fsOfT sp) ∧ g = sp.ground :=
-  ⟨⟨h.1.symm, h.2.1.symm⟩, h.2.2.symm⟩
-
 /-- Two states carrying one sponge carry the same ones. -/
 theorem TCar.trans {s t : Fs} {g g' : Option E} {sp sp' : Sponge} (h1 : TCar s g sp')
     (h2 : TCar s g sp) (h3 : TCar t g' sp) : TCar t g' sp' :=

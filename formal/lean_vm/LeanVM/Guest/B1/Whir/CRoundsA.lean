@@ -149,9 +149,6 @@ theorem gc_blk {σ : Val} {b o wi ti : ℕ} (rd0 : Reader) (hl0 : LowDef 11 rd0)
 theorem osRounds_k (i n : ℕ) (st : OsSt) : st.k ≤ (osRounds c i n st).2.k := by
   rw [osRounds_eq]; exact osTailRounds_k _ _ _ _
 
-theorem osRounds_sf (i n : ℕ) (st : OsSt) (h : st.Sf c) : (osRounds c i n st).2.Sf c := by
-  rw [osRounds_eq]; exact osTailRounds_sf _ _ _ _ h
-
 /-- **The fold rounds, honestly**: the closing rounds' template into `fold_challenges` (`osRounds_eq`),
 from the sponge holding the state `S`, its pointer value `a0`, the rounds' output runs at `ts`. -/
 theorem osRounds_completeA (pairs : List (E × E)) (i : ℕ) (st : OsSt) (σ : Val) (S : KeccakState) (a0 : E)

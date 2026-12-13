@@ -107,8 +107,6 @@ theorem vsh_disp {C C' : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List Fn
 
 /-! ## Sizes -/
 
-theorem shSizes_length (H : VtHonest) : H.shSizes.length = 12 := by simp [VtHonest.shSizes]
-
 theorem ownW0_length_sizes (H : VtHonest) (B : VtBases) (j : ℕ) : (H.ownW0 B j).length = H.sizes.getD j 0 := by
   rw [VtHonest.ownW0, ← H.ownW_lengths B (fun _ ↦ 0), List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_map]

@@ -550,7 +550,6 @@ def rngC (r : Mode.Rng) : Option CRun :=
 /-- Strand `i` of a stride-one run of `S·n` cells: its cells `i, i + S, …`. -/
 def strand (q : CRun) (S n i : ℕ) : CRun := ⟨⟨q.base.bases, q.base.off + i⟩, S, .num 0, .num n⟩
 
-
 /-- The cell `c` is a point of the run of constant bounds `r`. -/
 def ptIn (c : CCell) (r : Mode.Rng) : Bool :=
   match runPts ⟨[], 0⟩ r, monoC r.q with
@@ -1846,10 +1845,6 @@ noncomputable def faCallOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
         (!(Cf.fn.loop && Nat.beq i (code.length - 2)) || facW Cf code i ((tailArgs Cf.fn.body).map V.idx))
       | some (.deref _ _ o .cell) => farW Cf code i o
       | _ => true
-
-theorem faCallOk_nil {Cf : CFun} (h : Cf.H.fac = []) (h' : Cf.H.far = []) (code : List OffsetInstruction) :
-    faCallOk Cf code = true := by
-  simp [faCallOk, h, h']
 
 /-- **The heap check of a function on the core route**: the check without calls (`heapOk`, `postOk`, straight
 line, its promised cells over parameters), or the check with calls (`HeapCSpec`, at its callees'

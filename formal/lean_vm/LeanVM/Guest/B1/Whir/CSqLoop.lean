@@ -154,10 +154,6 @@ theorem cellsList_getD (S : KeccakState) {k : ℕ} (hk : k < 13) :
     (cellsList S).getD k 0 = cellsOfState S false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
-theorem capOf_getD (S : KeccakState) {j : ℕ} (hj : j < 5) :
-    (capOf S).getD j 0 = cellsOfState S false ⟨8 + j, by omega⟩ := by
-  interval_cases j <;> rfl
-
 /-- **The squeeze loop's iteration holds at its values**, at a row whose power digits read
 `192/d`. -/
 theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth)) 1 = 192 / lv.depth) :

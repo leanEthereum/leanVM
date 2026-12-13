@@ -116,7 +116,7 @@ theorem ptrIn_lay {L : Main.Layout} {q : ℕ × List E} (hq : q ∈ L) {m : ℕ}
 
 theorem readsAt_take_pad {rd : Reader} {p : E} {l pad : List E} {m : ℕ} (h : ReadsAt rd p (l.take m ++ pad))
     (hl : l.length ≤ m) : ReadsAt rd p l := by
-  rw [List.take_of_length_le hl] at h; exact (tbReadsAt_append.mp h).1
+  rw [List.take_of_length_le hl] at h; exact (readsAt_append.mp h).1
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 

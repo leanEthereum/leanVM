@@ -823,7 +823,7 @@ theorem read_at (k : ℕ) (v : Vector K 3) (hk : k < 32 := by decide)
     (imageOf tabData).2.read (addressOfIndex k) = some (E.ofLimbs v[0] v[1] v[2]) :=
   readAt (dataOf_logSize rfl) (dataOf_wellShaped rfl) k v hk hv
 
-/-- `read_at` with the word's two limbs spelled out, for the kernel fixtures. -/
+/-- `read_at` with the word's limbs spelled out, its top limb zero, for the kernel fixtures. -/
 theorem read_lit (k : ℕ) (a b : K) (hk : k < 32 := by decide)
     (hv : memTable[k]'(by rw [show memTable.size = 32 from rfl]; exact hk) = #v[a, b, 0] :=
       by decide +kernel) :

@@ -154,12 +154,6 @@ theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
     simp only [osKindEntryOk, beq_iff_eq] at he
     subst he; exact h.iz
 
-/-- **Every named leaf callee is complete placed on its meaning, its loads in the caller's words**,
-on memories defined below `2^κ`. -/
-theorem kindD_holds {f : FnId} {K : OsKind} (hK : osKindOf f = some K) (hl : K.leaf = true) :
-    CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) :=
-  kindD (osCalleesRegD_holds κ) hK hl
-
 /-! ## Fixed loads -/
 
 /-- **Words every defined-low memory holding `M` holds the same** at a callee's loads. -/
@@ -208,20 +202,6 @@ theorem osCR_special {rd : Reader} {Sp : FnId → List E → List E → Prop}
     {X : OsKind → List E → Prop} {f : FnId} (hK : osKindOf f = none) {a r : List E}
     (h : Sp f a r) : osCR rd Sp X f a r := by
   unfold osCR; rw [hK]; exact h
-
-theorem os_allOk_mono {C C' : CallRel} {rd : Reader} {σ : Val} (hC : ∀ f a r, C f a r → C' f a r) :
-    ∀ {ss : List Stmt}, AllOk C rd σ ss → AllOk C' rd σ ss := fun h s hs ↦ by
-  have h0 := h s hs
-  match s, h0 with
-  | .atom _, h0 => exact h0
-  | .call .., h0 => exact hC _ _ _ h0
-  | .callIf .., h0 => exact ⟨h0.1, fun hc ↦ hC _ _ _ (h0.2 hc)⟩
-  | .ret _, h0 => exact h0
-  | .ite .., h0 => exact h0
-  | .match_ .., h0 => exact h0
-  | .dispatch .., h0 =>
-    obtain ⟨j, hj, hx, hc⟩ := h0
-    exact ⟨j, hj, hx, hC _ _ _ hc⟩
 
 /-- The facts of a named callee's loads its meaning does not fix: its read words and capacity
 cells, fixed on every memory holding `M`. -/

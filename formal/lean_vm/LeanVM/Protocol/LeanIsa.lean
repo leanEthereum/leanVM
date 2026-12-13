@@ -445,10 +445,6 @@ theorem kappa_of_isVirtual {c : Col} (h : IsVirtual c) : kappa prog s c = s.τ 5
   simp only [kappa, h.1]
   rfl
 
-/-- A lane has `KECCAK`'s log-height. -/
-theorem kappa_of_isLane {c : Col} (h : IsLane c) : kappa prog s c = s.τ 5 :=
-  kappa_of_isVirtual prog s h.isVirtual
-
 /-- The Keccak region: `QKECCAK`, `2 ^ τ_KECCAK` steps. -/
 def keccakRegion : KeccakRegion (shape prog s) := ⟨keccakCol, s.τ 5, rfl⟩
 

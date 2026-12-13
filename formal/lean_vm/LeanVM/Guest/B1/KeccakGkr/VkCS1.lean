@@ -86,9 +86,6 @@ theorem taken_atAllO : ∀ (pre : List ℕ) (po : List (List E × Layout)) (pd :
   | _, _, _, _ :: _, _ :: _, [], _, _, _, hk' => by simp [atAllO] at hk'
   | _, _, _, _ :: _, _ :: _, _ :: _, [], _, _, hk' => by simp [atAllO] at hk'
 
-theorem take_succ_cons_fp {α : Type} (p : α) (ps : List α) (i : ℕ) :
-    [p] ++ ps.take (i + 1) = (p :: ps).take (i + 1 + 1) := by simp
-
 /-- **Each callee's `Out` on its results.** -/
 theorem outsOk_atAllO : ∀ (pre : List ℕ) (po : List (List E × Layout)) (pd : List Layout) (ks : List KidO)
     (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout),

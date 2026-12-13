@@ -46,7 +46,7 @@ a bound `M ≤ 2^64 - 1` on the children's count: an adversary of `QA` queries t
 outputs a proof; the probability that the batching's verifier, Keccak-256 the sponge over `π` and
 Keccak-f[1600] `π`, accepts it while its stream begins with fewer than `M` children of the
 bytecode's shapes one of whose claims is false is at most
-`(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, for the program's query bound
+`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + 5 (QA + QV)² · 2^-256`, for the program's query bound
 `QV = batchingQueryBound bytecode M ≤ 2^96`; the adversary's private coins are free
 (`BatchingStreamSound` with the two calls). -/
 def BatchingSoundWithHash : Prop :=

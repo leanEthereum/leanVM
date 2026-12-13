@@ -611,13 +611,6 @@ theorem skel_sampleChallenges : ∀ n, SkelP (VerifierProgram.sampleChallenges n
       SkelP.ret (Q := fun ys : List E ↦ ys.length = n + 1) (by simp [hxs])).mono ?_ fun _ h ↦ h
     simp [List.replicate_succ]
 
-theorem skel_grindProofOfWork (bits : ℕ) :
-    SkelP (VerifierProgram.grindProofOfWork bits) (skGrind bits) fun _ ↦ True := by
-  unfold VerifierProgram.grindProofOfWork skGrind
-  split
-  · exact SkelP.ret trivial
-  · exact SkelP.grind (SkelP.ret trivial)
-
 theorem skel_require (c : Prop) [Decidable c] :
     SkelP (VerifierProgram.require c) [] fun _ ↦ c := by
   unfold VerifierProgram.require
@@ -1465,11 +1458,6 @@ theorem drop {p : VerifierProgram α} {f : α → VerifierProgram β} {sk : List
 theorem ret' (a : α) (g : α → γ) (c : γ) (h : g a = c) : DecP (.ret a) g fun _ ↦ some c :=
   h ▸ ret a g
 
-/-- A projection every returned value has is read off no history. -/
-theorem of_returns {p : VerifierProgram α} {g : α → γ} {c : γ}
-    (h : ∀ a, VerifierProgram.Returns p a → g a = c) : DecP p g fun _ ↦ some c :=
-  fun _ a ha ↦ by rw [h a (returns_of_after ha)]
-
 theorem congr {p : VerifierProgram α} {g : α → γ} {d d' : List Ev → Option γ} (hp : DecP p g d)
     (e : ∀ h, d h = d' h) : DecP p g d' := fun h a ha ↦ (e h).symm.trans (hp h a ha)
 
@@ -1522,9 +1510,6 @@ theorem dec_sampleChallenge : DecP VerifierProgram.sampleChallenge id fun h ↦
     rfl
 
 /-! ### The opening's trace -/
-
-theorem head?_take_one (h : List Ev) : (h.take 1).head? = h.head? := by
-  rcases h with _ | ⟨e, t⟩ <;> rfl
 
 /-- A level's fold challenges, read off its sumcheck's history: each round's two reads, then its
 sample. -/

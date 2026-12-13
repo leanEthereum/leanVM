@@ -140,10 +140,6 @@ theorem noCommitA_readE : NoCommitA VerifierProgram.readScalar := fun _ ↦ triv
 
 theorem noCommitA_sampleE : NoCommitA VerifierProgram.sampleChallenge := fun _ ↦ trivial
 
-theorem noCommitA_grind (bits : ℕ) : NoCommitA (VerifierProgram.grindProofOfWork bits) := by
-  unfold VerifierProgram.grindProofOfWork
-  split <;> trivial
-
 theorem noCommitA_readN : ∀ n, NoCommitA (VerifierProgram.readScalars n)
   | 0 => trivial
   | n + 1 => by

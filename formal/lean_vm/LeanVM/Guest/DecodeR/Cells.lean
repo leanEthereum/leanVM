@@ -174,27 +174,6 @@ section Sigs
 
 open LeanVM.Guest.Fast
 
-/-- `main_loop2`'s words leanXMSS's reader reads, at their cells. -/
-theorem xmssFrame_list : siteList cellTabs.xmssFrame xmssWordsList.length =
-    (List.range xmssWordsList.length).map fun j ↦
-      cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
-  refine (siteList_line (xmssFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
-/-- `main_loop3`'s words leanSPHINCS's reader reads, at their cells. -/
-theorem sphincsFrame_list : siteList cellTabs.sphincsFrame spWordsList.length =
-    (List.range spWordsList.length).map fun j ↦
-      cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
-  refine (siteList_line (sphincsFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
-/-- `sp_layer`'s words leanSPHINCS's reader reads, at their cells. -/
-theorem layerFrame_list : siteList cellTabs.layerFrame spLayerWordsList.length =
-    (List.range spLayerWordsList.length).map fun j ↦
-      cellOf (fn_idx% sp_layer) (spLayerWordsList.getD j 0) := by
-  refine (siteList_line (layerFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
 /-- The owner tables hold every entry the readers read. -/
 theorem xmssWordsList_size : xWordsSize ≤ xmssWordsList.length := by decide +kernel
 

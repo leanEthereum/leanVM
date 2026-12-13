@@ -93,7 +93,6 @@ theorem getD_flatMap_const {α : Type} (f : ℕ → List α) {c : ℕ} (hf : ∀
   rw [← offOf_const f hf j]
   exact getD_flatMap_range_of f d n j r hj (by rw [hf]; exact hr)
 
-
 /-! ## An honest query -/
 
 /-- An honest deeper position's row: its shape, first value, padding run, row and the level's
@@ -314,14 +313,6 @@ theorem val_lane (hf1 : 1 ≤ d.s.folds) {l : ℕ} (hl : l < d.s.I) :
     omega
   unfold oqLane lane
   split <;> exact d.val_split hp (by omega)
-
-/-- **The fold's value**: the dot product's last sum. -/
-theorem val_v (hI : 2 ≤ d.s.I) : d.val d.v = d.dacc (d.s.I - 1) := by
-  rw [v, dotAcc, show d.D + 3 * (d.s.I - 1) + 1 = d.D + (3 * d.s.I - 2) by omega,
-    val_dot d (by omega), dotV, ite_eq_right (by omega)]
-  simp only [show 3 * d.s.I - 2 + 1 = 3 * (d.s.I - 1) + 2 by omega, Nat.mul_add_mod,
-    show 2 % 3 = 2 from rfl, show (3 * (d.s.I - 1) + 2) / 3 = d.s.I - 1 by omega]
-  rfl
 
 end QD
 

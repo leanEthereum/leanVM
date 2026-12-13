@@ -315,12 +315,6 @@ theorem jump_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {
   · simp [sendsOf, memMsgOf, bcMsgOf, busEntry, h0, ec1, ed1, ef1, ec2, ed2, ef2, add_assoc,
       CharTwo.add_self_eq_zero]
 
-/-- A memory message is its address, its count, then its limbs. -/
-theorem memMsgOf_eq (a c : K) (v : Vector K 3) : memMsgOf a c v = #[a, c] ++ v.toArray := by
-  obtain ⟨⟨l⟩, hl⟩ := v
-  match l, hl with
-  | [_, _, _], _ => rfl
-
 /-! ## `KECCAK` -/
 
 /-- Gated reads send, up to order, the reads their flags name and the others as cancelled

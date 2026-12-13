@@ -272,8 +272,5 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
 
-/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
-noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
-
 end
 end LeanVM.Guest.B2C

@@ -168,13 +168,6 @@ theorem eqwT_filterMap {β : Type} (f : Stmt → Option β) (hc : ∀ k c, f (os
 theorem eqwT_straight (n k : ℕ) : (eqwT n k).1.all Main.Stmt.straight = true := by
   unfold eqwT; split <;> rfl
 
-/-- `level_queries`' statements past the eq table: its head and its calls, the root, `λ^q`. -/
-theorem lqPreB_eq (q base folds leaf d cd mu fin : ℕ) :
-    lqPreB q base folds leaf d cd mu fin = osHeap (2 ^ (folds + 1) - 2) 6 ++ eqTreeA folds ++
-      (lqBodyR q base folds leaf d cd mu fin).1.drop (eqTreeT folds).length := by
-  rw [lqPreB, lqBodyR, eqTreeT_eq]
-  simp [List.drop_left']
-
 theorem lqPreB_straight {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).all Main.Stmt.straight = true := by
   rw [lqPreB, lqBodyR]

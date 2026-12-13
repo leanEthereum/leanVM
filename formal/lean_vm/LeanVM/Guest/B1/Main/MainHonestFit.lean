@@ -116,8 +116,6 @@ theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length +
     · simp
     · simp; ring
 
-theorem length_raw {α W : Type} (l : List (α × W)) : (l.map (·.1)).length = l.length := by simp
-
 /-- **After the last child, the running count is the coverage table's size.** -/
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
   rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld, length_made, length_made]
@@ -195,8 +193,8 @@ theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
     (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
     ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k 0)) := by
   have hL : L = L.take k ++ L[k] :: L.drop (k + 1) := by simp
-  rw [hL, List.flatMap_append, List.flatMap_cons, B1.Digest.readsAt_append,
-    B1.Digest.readsAt_append] at h
+  rw [hL, List.flatMap_append, List.flatMap_cons, readsAt_append,
+    readsAt_append] at h
   have hlen : ((L.take k).flatMap digestCells).length = 2 * k := by
     rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp; omega

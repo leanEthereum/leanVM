@@ -7,7 +7,7 @@
 //! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
 //! `<dir>/<case>.txt` ([`run`]).
 //!
-//! The tokens: a field element is its two limbs in hex, a `K` word one hex token, a byte string one hex token, a
+//! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
 
 use super::*;

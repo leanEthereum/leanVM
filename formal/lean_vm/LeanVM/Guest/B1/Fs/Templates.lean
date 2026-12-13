@@ -178,10 +178,6 @@ theorem fsPackCellT_cells {x : V} {b t : ℕ} (h : FsPackCellOk σ x b t) (hz : 
     (σ (.n b), σ (.n (b + 1))) = Keccak.scalarCells (σ x) t := by
   rw [h.1, h.2, Value.Keccak.scalarCells, word, K.ofBits_zero, hz, ← eq_ofLimbs_of_limb2 hz]
 
-theorem fsPackCellOk_of_vals {x : V} {b t : ℕ} (h0 : σ (.n b) = σ x) (h1 : σ (.n (b + 1)) = word 0 t) :
-    FsPackCellOk σ x b t :=
-  ⟨h0, h1⟩
-
 /-! ## `fs_next`, `fs_next_cell` and the nonce -/
 
 /-- `fs_next(rate, k, cursor)`'s atoms from the value `b`: the word at `cur·g^off` into `b`, then
@@ -208,11 +204,6 @@ theorem holds_fsNextCellT (cur : V) (off b : ℕ) (next : Prop) (kret : List E �
 nonce loaded into `b`, its cells `b + 6`, `b + 8` with the tag `DS_POW_NONCE = 4`. -/
 def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
   .atom (.load (.n b) cur off) :: fsPackT (.n b) (b + 1) dsPowNonce
-
-theorem holds_fsNonceT (cur : V) (off b : ℕ) (next : Prop) (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (fsNonceT cur off b) next kret ↔
-      (LoadHolds rd (σ cur) off (σ (.n b)) ∧ FsPackOk σ (.n b) (b + 1) dsPowNonce) ∧ next := by
-  rw [fsNonceT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, holds_fsPackT, and_assoc]
 
 /-! ## The padding run and the rate -/
 

@@ -100,21 +100,6 @@ theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Ke
   | _ :: steps, _ => (retOK_verifyKeccakLayer _ _ _).bind fun c hc ↦
       (retOK_keccakLayers logSteps steps c).mono fun _ h ↦ h.trans hc
 
-/-- The reduction returns a point of `h + 6` coordinates and `64` slices. -/
-theorem retOK_verifyKeccak (h : ℕ) (inst : List E) (output inputs : List E × E) :
-    RetOK (fun r : List E × List E ↦ r.1.length = h + 6 ∧ r.2.length = 64)
-      (verifyKeccak h inst output inputs) := by
-  rw [verifyKeccak_eq]
-  unfold gkrProg
-  simp only [VerifierProgram.bind_eq]
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ ?_
-  unfold openTail
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (retOK_sumcheck 3 _ _).bind fun r hr ↦ (RetOK.readN kBits).bind fun sl hsl ↦
-    RetOK.bind_true fun _ ↦ RetOK.ret ⟨by
-      rw [hr, List.length_replicate, show qkeccakSlotBits = 6 by decide], hsl⟩
-
 /-- A specification from a precondition that never holds. -/
 def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (h : ∀ h, Pre h → False) :
@@ -503,13 +488,6 @@ theorem claimsPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → 
         simp [keccakInputWords, keccakFlagCount]; omega, keccakInw_sub,
         show 35 + (j - 35) = j by omega]
   · exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
-
-/-- **The honest side**: on a column whose committed middle state is twelve rounds of the input,
-the middle state agrees at every point. -/
-theorem midAgree_of_valid {col : ℕ → K} (hreg : RegionValid h col) (pt : List E) :
-    midAgree h col pt := fun _ _ ↦ by
-  unfold stepMle
-  exact Finset.sum_congr rfl fun x hx ↦ by simp only [hreg x (Finset.mem_range.1 hx)]
 
 theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
   simp only [errE, Nat.cast_add, add_mul]

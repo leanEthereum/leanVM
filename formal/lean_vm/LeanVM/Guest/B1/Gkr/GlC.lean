@@ -194,7 +194,7 @@ theorem readsAt_get {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {k
 
 theorem readsAt_mid {rd : Reader} {p : E} {xs ys zs : List E} (h : ReadsAt rd p (xs ++ ys ++ zs)) :
     ReadsAt rd (p * gen ^ xs.length) ys :=
-  (tbReadsAt_append.mp (tbReadsAt_append.mp h).1).2
+  (readsAt_append.mp (readsAt_append.mp h).1).2
 
 theorem readsAt_seg {rd : Reader} {p : E} {es : List E} (h : ReadsAt rd p es) {a : ℕ}
     (ha : a ≤ es.length) (n : ℕ) : ReadsAt rd (p * gen ^ a) ((es.drop a).take n) := by
@@ -375,8 +375,8 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
   rw [show 2 * j + 4 - o = 2 * p + 8 * m + (k' + 1) + 2 by omega] at hnext hpad hnst
   rw [show 4 * (2 * j + 2 - o) + 12 = 4 * (2 * p + 8 * m + (k' + 1)) + 12 by omega] at hnext
   have hW : ReadsAt rd cur (D.cs.flatten ++ (D.ch0 ++ (D.ch1 ++ D.ch2))) := hwords
-  have hwc := (tbReadsAt_append.mp hW).1
-  have hwk := (tbReadsAt_append.mp hW).2
+  have hwc := (readsAt_append.mp hW).1
+  have hwk := (readsAt_append.mp hW).2
   rw [flatten_length_four h4, hcl, hplen] at hwk
   have eL : layers * sqE (sqE (gen ^ j * gen ^ j * gen ^ (k' + 1)) *
       (gen ^ j * gen ^ j * gen ^ (k' + 1))) = layers * gen ^ (6 * (2 * p + 8 * m + (k' + 1))) := by
@@ -479,7 +479,7 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
           D.ch1 dsObserve).absorbAll D.ch2 dsObserve := by
         unfold GkStepD.sb
         rw [hrunEta]
-      have hy : ReadsAt rd (row * gen ^ 40) ((D.sb s st).squeezeN 2).1 := (tbReadsAt_append.mp hnrow).1
+      have hy : ReadsAt rd (row * gen ^ 40) ((D.sb s st).squeezeN 2).1 := (readsAt_append.mp hnrow).1
       have hst : StateAt rd (tl (2 * p + 8 * m + (k' + 1) + 2)) ((D.sb s st).squeezeN 2).2.state := hnst
       have hvs : (D.st' s st 2).values = [multilinearEval D.ch0 ((D.sb s st).squeezeN 2).1,
           multilinearEval D.ch1 ((D.sb s st).squeezeN 2).1,

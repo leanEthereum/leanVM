@@ -220,7 +220,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UIn
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
       rw [he] at h1
-      exact (readsAt_append'.mp h1).1)
+      exact (readsAt_append.mp h1).1)
     hS.ls hS.l0 hS.l1 hS.t (by rw [claimList_cells hf]; rfl)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/

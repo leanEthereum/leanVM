@@ -150,35 +150,5 @@ private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : Re
     rwa [List.getElem_append_left hk] at this
   · simpa using h xs.length (by simp)
 
-/-- **`opening_message__L{n}_L1` is complete, placed, within its frame**: on a memory holding the run
-of `S`'s cells at `g^fsE`, the `n` words `xs` then the nonce `nn` at `g^curE` and `xs` at `g^outE`,
-it returns the challenge and the proof-of-work lane of the last state `omState ⟨S, []⟩ xs (some nn)`, a pointer
-to its run and the cursor past the nonce. -/
-theorem opening_message_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)
-    (κ : ℕ) {n : ℕ} (hn : (n, 1) ∈ omDeployed) (S : KeccakState) (xs : List E) (hl : xs.length = n) (nn : E)
-    (fsE curE outE : ℕ) :
-    CompleteAtDTB fs cert κ (omName (n, 1)) [(fsE, cellsList S), (curE, xs ++ [nn]), (outE, xs)]
-      [ofK (addressOfIndex fsE), ofK (addressOfIndex curE), ofK (addressOfIndex outE)]
-      (RunOut (omState ⟨S, []⟩ xs (some nn))
-        [challengeOf (omState ⟨S, []⟩ xs (some nn)), powLane (omState ⟨S, []⟩ xs (some nn))]
-        [ofK (addressOfIndex curE) * gen ^ (n + 1)])
-      (fun _ => True) (fs (omName (n, 1))) := by
-  have hsim := (sim_ofWords S).omState xs (some nn)
-  refine completeAtDTB_of_runLeafOk (om_ok n hn) κ le_rfl (fun q hq t ht => ?_) hfit fun fp =>
-    ⟨_, _, ⟨_, rfl, rfl⟩, by simp [cellsList], rfl, fun rd _ hm => ?_⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact ⟨curE + t, Main.addr_ofK _ _, ⟨_, .tail _ (.head _), by simp, by simp [hl]; omega⟩⟩
-    · exact ⟨outE + t, Main.addr_ofK _ _, ⟨_, .tail _ (.tail _ (.head _)), by simp, by simp [hl]; omega⟩⟩
-    · exact ⟨fsE + t, Main.addr_ofK _ _, ⟨_, .head _, by simp,
-        by simp only [cellsList, List.length_cons, List.length_nil]; omega⟩⟩
-  · refine (opening_message_holds (n, 1) hn rd _ _).mpr ?_
-    obtain ⟨hcur, hnn⟩ := readsAt_append_one (hm (curE, _) (.tail _ (.tail _ (.head _))))
-    simp only [MeaningOpeningMessage, ↓reduceIte]
-    refine ⟨xs, hl, hcur, hm (outE, _) (.tail _ (.tail _ (.tail _ (.head _)))), nn, fun _ => hl ▸ hnn, capOf S,
-      (ptrAt_of_readsCells (hm (fsE, cellsList S) (.tail _ (.head _)))).capAt, ?_⟩
-    rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm (_, _) (.head _)), rfl⟩
-
 end
 end LeanVM.Guest.B1

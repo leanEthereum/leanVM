@@ -100,13 +100,6 @@ theorem rateCell_past (ps : List (E × ℕ)) {c : ℕ} (hc : 2 * ps.length ≤ c
 
 /-! ## The duplex step -/
 
-/-- Lanes past the waiting scalars' are zero. -/
-theorem getD_pendingLanes_past (ps : List (E × ℕ)) {i : ℕ} (h : 4 * ps.length ≤ i) :
-    (Compile.pendingLanes ps).getD i 0 = 0 := by
-  simp only [List.getD_eq_getElem?_getD,
-    List.getElem?_eq_none (show (Compile.pendingLanes ps).length ≤ i by rw [length_pendingLanes]; omega),
-    Option.getD_none]
-
 /-- The thirteen cells of a duplex step: the rate cells of the waiting scalars, then the state's
 cells `8..12`. -/
 def duplexCells (S : KeccakState) (pending : List (E × ℕ)) (c : Fin 13) : E :=

@@ -143,6 +143,26 @@ theorem loadHolds_mul_gen_pow (rd : K → Option E) (p : E) (j k : ℕ) (w : E) 
         pow_add]
     exact h
 
+/-- Two runs of words, one after the other. -/
+theorem readsAt_append {rd : K → Option E} {p : E} {xs ys : List E} :
+    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
+  constructor
+  · intro h
+    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
+    · have := h k (by rw [List.length_append]; omega)
+      rwa [List.getElem_append_left hk] at this
+    · have := h (xs.length + k) (by rw [List.length_append]; omega)
+      rw [List.getElem_append_right (by omega)] at this
+      simp only [Nat.add_sub_cancel_left] at this
+      exact (loadHolds_mul_gen_pow rd p _ k _).mpr this
+  · rintro ⟨h1, h2⟩ k hk
+    rw [List.length_append] at hk
+    by_cases hkx : k < xs.length
+    · rw [List.getElem_append_left hkx]; exact h1 k hkx
+    · rw [List.getElem_append_right (by omega)]
+      have := (loadHolds_mul_gen_pow rd p _ _ _).mp (h2 (k - xs.length) (by omega))
+      rwa [show xs.length + (k - xs.length) = k by omega] at this
+
 theorem loadHolds_unique {rd : K → Option E} {p : E} {k : ℕ} {w w' : E} (h : LoadHolds rd p k w)
     (h' : LoadHolds rd p k w') : w = w' :=
   Option.some.inj (h.2.symm.trans h'.2)

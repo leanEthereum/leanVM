@@ -291,13 +291,6 @@ noncomputable def loadsOkK (T : Exec.Trie (List Atom)) (p : V) (msg : List (Opti
     | some v => (bucket T v).any (isLoadAt v p i)
     | none => false
 
-theorem loadsOkK_eq (p : V) (msg : List (Option V)) :
-    loadsOkK (atomIdx atoms) p msg = loadsOk atoms p msg := by
-  unfold loadsOkK loadsOk
-  congr 1; funext i
-  rw [msgAt_eq]
-  rcases h : msg.getD i none with _ | v <;> simp only [any_isLoadAt]
-
 /-- `retOk`, searching the index. -/
 noncomputable def retOkK (T : Exec.Trie (List Atom)) (s : ChainSpec) (r0 r1 : V) : Bool :=
   (bucket T r0).any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
@@ -324,9 +317,6 @@ theorem monoOfK_eq : ∀ (fuel : ℕ) (v : V), monoOfK (atomIdx atoms) fuel v = 
 noncomputable def monoIsK (T : Exec.Trie (List Atom)) (x base y : V) (e : ℕ) : Bool :=
   (monoOfK T 40 x).isPerm (base :: List.replicate e y)
 
-theorem monoIsK_eq (x base y : V) (e : ℕ) : monoIsK (atomIdx atoms) x base y e = monoIs atoms x base y e := by
-  simp only [monoIsK, monoIs, monoOfK_eq]
-
 /-- `genMulOk`, searching the index. -/
 noncomputable def genMulOkK (T : Exec.Trie (List Atom)) (x p : V) : Bool :=
   match mulOf (bucket T x) x with
@@ -350,18 +340,6 @@ noncomputable def loopShapeK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) : 
        | none => false)
   | none => false
 
-theorem loopShapeK_eq (fn : Fn) (f : FnId) :
-    loopShapeK (atomIdx (loopAtoms fn)) fn f = loopShape fn f := by
-  unfold loopShapeK loopShape
-  cases h : splitLoop fn.body with
-  | none => rfl
-  | some r =>
-    obtain ⟨as, c, g, args⟩ := r
-    have hl : loopAtoms fn = as := by simp [loopAtoms, h]
-    rw [hl]
-    simp only [genMulOkK_eq, addOf_cands]
-    rcases addOf as c with _ | ⟨p, q⟩ <;> rfl
-
 /-! ## Range checks and loads by value -/
 
 /-- The bound of the first range check of `x`. -/
@@ -369,19 +347,6 @@ def rcOf (atoms : List Atom) (x : V) : Option V :=
   atoms.findSome? fun a => match a with
     | .rangeCheck x' _ _ _ k => if x' = x then some k else none
     | _ => none
-
-/-- The pointer and offset of the first load into `x`. -/
-def loadOf (atoms : List Atom) (x : V) : Option (V × ℕ) :=
-  atoms.findSome? fun a => match a with
-    | .load d p off => if d = x then some (p, off) else none
-    | _ => none
-
-theorem rcOf_cands {atoms : List Atom} (x : V) : rcOf (bucket (atomIdx atoms) x) x = rcOf atoms x :=
-  findSome_cands fun a b h => by
-    cases a <;> simp only [reduceCtorEq] at h
-    split at h
-    · rename_i hd; simp [searchKey, hd]
-    · simp at h
 
 theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
     (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :

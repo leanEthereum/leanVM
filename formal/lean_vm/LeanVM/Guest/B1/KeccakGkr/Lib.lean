@@ -118,25 +118,6 @@ theorem readsAt_gen_pow_mul {p : E} {a : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 
-/-- Two runs of words, one after the other. -/
-theorem readsAt_append {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  rw [readsAt_gen_pow_mul]
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by simp; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by simp; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simpa using this
-  · rintro ⟨hx, hy⟩ k hk
-    by_cases h : k < xs.length
-    · rw [List.getElem_append_left h]; exact hx k h
-    · rw [List.getElem_append_right (by omega)]
-      have := hy (k - xs.length) (by simp at hk; omega)
-      rwa [show xs.length + (k - xs.length) = k by omega] at this
-
 /-! ## Statement lists without `ret` -/
 
 theorem noRetList_append : ∀ (a b : List Stmt),

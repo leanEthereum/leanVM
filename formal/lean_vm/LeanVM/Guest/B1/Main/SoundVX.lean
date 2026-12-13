@@ -72,10 +72,6 @@ theorem deferOfCells_of {d : BytecodeClaim} (hl : d.bytecodePoint.length = bytec
   simp
 
 set_option maxRecDepth 100000 in
-/-- `tabs = g_squares · g^236`'s word. -/
-theorem word_g236 : word 133823759239872512 0 = gen ^ 236 := by
-  rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
-  congr 1
 
 theorem length_readCells (rd : Reader) (p : E) (n : ℕ) : (readCells rd p n).length = n := by
   rw [readCells_eq_memRun, length_memRun]

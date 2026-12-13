@@ -17,14 +17,14 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A level, honestly
 
-A level is its `level_rate` block (`osRates`), its rounds (`osRounds`, inline grinds on `rd0`'s
-words, `RoundsH`), its message (a non-final level's next commitment `osCommit`, the final level's
-lane `osFinalMsg`), the query grind (`osQGrind`), the positions (`osPositions`), a non-final level's
-batching challenge (`osLam`), its high part (`osHsMid`, `osHsFinal`), the queries (`osQueries`) and a
-non-final level's glue (`osGlue`); `BlkA.seqK` composes them.
+A level is its `level_rate` block (`osRates`), its rounds (`osRounds`), its message (a non-final
+level's next commitment `osCommit`, the final level's polynomial `osFinalMsg`), the query grind
+(`osQGrind`), the positions (`osPositions`), a non-final level's batching challenge (`osLam`), the
+final level's polynomial normalized (`osHsFinal`), the queries (`osQueries`) and a non-final
+level's glue (`osGlue`); `BlkA.seqK` composes them.
 
-* `MidW`: a non-final level's data (round words, the next root's cells and high part, the
-  out-of-domain values, the nonces, the cap's root cells, the pointers of `sent` and the
+* `MidW`: a non-final level's data (round words, the next root's cells, the out-of-domain
+  value, the query nonce, the cap's root cells, the pointers of `sent` and the
   squeeze run); its honest values from the sponge's state `S` entering the level (`S1`, `cl1`,
   `cur1`, `S2`, `S3`, `SL`, `lam`, `claimOut`). `lpArgsV`: `level_positions`' honest arguments.
 * `MidC C rd σ …`: the level's calls (their states' pointers any words) and memory at those values

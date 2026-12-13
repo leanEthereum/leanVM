@@ -342,8 +342,5 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       bitsPow_eq_prod (m := n) (by simp [bs]) hg]
     exact Finset.prod_congr rfl fun i hi => by rw [hbs i (Finset.mem_range.mp hi)]
 
-theorem block_selector_tab_holds : block_selector_tab_Spec :=
-  fun _ hn _ hμ Lm rd hrd _ _ h => block_selector_tab_sound hn hμ Lm rd hrd h
-
 end
 end LeanVM.Guest.B1.Tables

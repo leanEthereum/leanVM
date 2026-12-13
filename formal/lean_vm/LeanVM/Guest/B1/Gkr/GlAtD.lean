@@ -112,10 +112,10 @@ theorem gla_recs_read {rd : Reader} {f : FnId} {s : Fs} {st : GkrState} {D : GkS
   | 0, k, a, fp, hd, h, i, hi => by
     obtain rfl : i = 0 := by omega
     unfold glRecs at h
-    exact (tbReadsAt_append.mp h).1
+    exact (readsAt_append.mp h).1
   | d + 1, k, a, fp, hd, h, i, hi => by
     rw [glRecs_succ (by omega)] at h
-    obtain ⟨h0, h1⟩ := tbReadsAt_append.mp h
+    obtain ⟨h0, h1⟩ := readsAt_append.mp h
     rcases i with _ | i
     · exact h0
     · have h1' : ReadsAt rd (ptr (hE + 3 * (k + 1)))
@@ -434,9 +434,9 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     · rw [show ptr eP * gen ^ (40 * (j + 1)) = ptr (eP + 40 * (j + 1)) from (ptr_add _ _).symm]
       exact mRow
     · rw [show ptr eP * gen ^ (40 * (j + 2)) = ptr (eP + 40 * (j + 2)) from (ptr_add _ _).symm]
-      exact (tbReadsAt_append.mp mNrow).1
+      exact (readsAt_append.mp mNrow).1
     · intro ho1
-      have h1 := (tbReadsAt_append.mp mNrow).2
+      have h1 := (readsAt_append.mp mNrow).2
       simp only [ho1, ↓reduceIte] at h1
       have h0 := h1 0 (by simp)
       rw [loadHolds_mul_gen_pow, hnl] at h0

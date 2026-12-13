@@ -34,8 +34,8 @@ family's modules.
 | `statement_digest` | Keccak-256 of the eight header cells, two limbs each, and the 24 deferred words, three limbs each (`statementDigest`) |
 | `list_split` | `n = 136 · bigs + 17 · groups + rest`, `bigs < 2^20`, `groups < 8`, `rest < 17` |
 
-**Cells and bytes.** A cell holds sixteen bytes, its two limbs (`Value.Keccak.cellsBytes`, the
-cell's `E.toBytes`). A digest's two cells are `digestHalves` (`digestCells`).
+**Cells and bytes.** A cell holds sixteen bytes, its limbs `0` and `1` (`Value.Keccak.cellsBytes`),
+its top limb zero. A digest's two cells are `digestHalves` (`digestCells`).
 
 **The memory.** A range check (`assert log x < log b`) is an exact relation on the memory read
 (`RangeChecked`); on a memory image of `2^κ` words, `16 ≤ κ ≤ 32` (`MemOk`, as every valid

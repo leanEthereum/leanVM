@@ -96,28 +96,5 @@ theorem chkV_of_run {cert : ℕ → CertV} {om : ℕ → Vec} {j : ℕ} {fn : Fn
     (hc : (cert j).final (om j) r = true) : chkV cert om j fn = true :=
   chkFnV_of_run ht hb hc
 
-/-- **A function's vector check split at its first top-level selector** (`selSplit`). -/
-theorem chkV_of_split {cert : ℕ → CertV} {om : ℕ → Vec} {j : ℕ} {fn : Fn} {x n : ℕ}
-    {pre : List (ℕ × ℕ)} {b : AffV} {ks : List (V × ℕ)} (hj : cert j = .stat pre b ks)
-    (hs : topSel fn.body = some (x, n))
-    (hc : (Nat.blt 0 n && Nat.blt n 4611686018427387904 && armLeL x n fn.body) = true)
-    (harms : ∀ r < n, ∃ acc, runB AccV.add AccV.zero (stepV cert j fn) (selL x r fn.body) ([], []) = some acc ∧
-      (cert j).final (om j) acc = true) : chkV cert om j fn = true := by
-  unfold chkV chkFnV
-  rw [hj]
-  dsimp only
-  rw [Bool.or_eq_true]; right
-  unfold selSplit
-  rw [hs]
-  dsimp only
-  rw [hc, Bool.true_and, List.all_eq_true]
-  intro r hr
-  obtain ⟨acc, hrun, hfin⟩ := harms r (List.mem_range.mp hr)
-  simp only [stepV, hj, CertV.guard, CertV.ks] at hrun
-  rw [hj] at hfin
-  unfold statBV
-  rw [blockRV_run, hrun]
-  exact hfin
-
 end
 end LeanVM.Guest.Memory

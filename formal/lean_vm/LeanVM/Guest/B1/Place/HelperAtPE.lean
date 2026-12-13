@@ -58,11 +58,6 @@ theorem CompleteAtOPE.toOP {Bd : Option ℕ} (h : CompleteAtOPE fs cert k f Lin 
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, hn, fun rd hl hm => (hr rd hl hm).toP⟩
 
-theorem CompleteAtEPE.toOPE {Bd : Option ℕ} (h : CompleteAtEPE fs cert k f Lin args Out n ps Q)
-    (hn : ∀ B ∈ Bd, n ≤ B) : CompleteAtOPE fs cert k f Lin args Out Bd ps Q := fun fp =>
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩
-
 /-- `CompleteAtEPE` from a tree whose size is shown equal to `B`. -/
 theorem CompleteAtEPE.of_eq {B : ℕ}
     (h : ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
