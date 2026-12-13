@@ -238,11 +238,11 @@ theorem retOK_keccakPhase_columns (layout : Verifier.Layout) (claims : List Veri
 open Classical in
 /-- **The Keccak phase's specification** on the instance's reading: from `KeccakPre` to
 `KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·8/|E|`: the batch's seven
-challenges and the segment challenge; the evaluation points `L₀·46/|E|` (`h46`), every other
+challenges and the segment challenge; the evaluation points `L₀·92/|E|` (`h92`), every other
 group at most `L₀·3/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} (hT : T ≤ εmax)
-    (h46 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 46 ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 + (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmax)
     (claims : List Verifier.ColumnClaim) :
@@ -259,7 +259,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
       (qkOf (verifierLayout prog s)) := by
     rw [hP]; exact virtualReading prog s
   (Sound.Spec.retInv ((KeccakGkr.keccakPhaseSpec hst hcard (fun q c ↦ WireHolds prog s c q)
-      (qkOf (verifierLayout prog s)) (s.τ 5 - 4) hW (verifierLayout prog s) hτ hT h46 h3 h2
+      (qkOf (verifierLayout prog s)) (s.τ 5 - 4) hW (verifierLayout prog s) hτ hT h92 h3 h2
       claims).mono (Pre' := KeccakPre prog s C claims) (fun _ hp ↦ by rw [hP]; exact hp)
       (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)
     (fun r ↦ ∀ c ∈ r.1, c.column ∉ keccakVirtualColumns)

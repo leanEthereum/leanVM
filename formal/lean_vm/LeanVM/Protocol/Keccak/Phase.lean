@@ -495,12 +495,12 @@ theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
 `PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·keccakWordBits/|E|`) and the Keccak reduction
-(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|`, every pack and
+(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·92/|E|`, every pack and
 position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
     (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (P : ℕ) (hW : VirtualReading (P + 4) Wire qk)
     (layout : Layout) (hτ : layout.tableLogHeights.getD opKeccak 0 = P + 4) (hT : T ≤ εmax)
-    (h46 : (L₀ : ℝ≥0∞) * errE 46 ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
     (claims : List ColumnClaim) :
@@ -527,7 +527,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard
       fun s ↦
     if hs : s.1.1.length = 1600 then
       Spec.congr (by rw [hτ]; rfl) <|
-      ((gkrSpec (output := s.1) (inputs := s.2) hst hcard R qk P hn hs hT h46 h3 h2).mono
+      ((gkrSpec (output := s.1) (inputs := s.2) hst hcard R qk P hn hs hT h92 h3 h2).mono
           (fun _ (hp : ClaimsPost (P + 4) C qk R point s _) ↦ hp.2)
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl).bind' fun r ↦
         (Spec.ret (Post := PhaseOut (P + 4) (C := C) Wire qk) (claims', r.1, r.2)).mono
