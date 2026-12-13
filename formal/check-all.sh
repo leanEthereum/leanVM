@@ -458,7 +458,10 @@ stack_offsets_x64() {
     StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable \
     StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare \
     StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare \
-    StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
+    StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable \
+    StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise \
+    StackOffsetsX64.SortContracts.insertionSortContractSatisfiable \
+    StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable
   replay stack_offsets_x64
 }
 

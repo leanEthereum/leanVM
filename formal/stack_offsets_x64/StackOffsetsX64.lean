@@ -12,6 +12,7 @@ public import StackOffsetsX64.Singleton
 public import StackOffsetsX64.Program
 public import StackOffsetsX64.RunImage
 public import StackOffsetsX64.StockRun
+public import StackOffsetsX64.SortContracts
 import StackOffsetsX64.FileRangeBinding
 
 /-!
@@ -102,6 +103,13 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   `stockFileSmallCaseRunFailsOrReachesCompare` for the executable bound to a file's stub bytes); a synthetic file and
   entry state meet the premises (`stockSmallCaseRunPremisesSatisfiable`). The run stops at the comparison, which
   Kraken does not model.
+- The contracts of the sort functions (`StackOffsetsX64.SortContracts`, with `StackOffsetsX64.WordArrays`):
+  `InsertionSortContract` and `DriftsortMainContract` state, as premises that no theorem proves for the linked code,
+  that `insertion_sort_shift_left` and `driftsort_main` return with the array of distinct indices at RDI sorted by
+  the key of the linked comparison, `xs.mergeSort (keyLe sizes)`, the callee-saved registers and DF kept and every
+  byte outside the array and a named stack window unchanged. Each holds for a step relation that sorts in one step,
+  and one state meets its premises (`insertionSortContractSatisfiable`, `driftsortMainContractSatisfiable`); a
+  `keyLt`-sorted permutation is that result (`eq_mergeSort_of_perm_of_pairwise`).
 
 ## What is trusted
 
@@ -127,7 +135,7 @@ rest of the sort code after the divide of `drift::sort`; and a stack bound.
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed
 directives with GNU as and compare them with the linked bytes, and `replay-image-ranges.sh` compares the named ranges
-with `check-image.py`'s. The 83 results that `README.md` presents are pinned below, and `check-all.sh` names each of
+with `check-image.py`'s. The 86 results that `README.md` presents are pinned below, and `check-all.sh` names each of
 them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -516,3 +524,18 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise
+
+/-- info: 'StackOffsetsX64.SortContracts.insertionSortContractSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortContracts.insertionSortContractSatisfiable
+
+/-- info: 'StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable
