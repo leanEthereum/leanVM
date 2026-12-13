@@ -16,12 +16,9 @@ import LeanVM.Guest.Memory.Retemp
 /-!
 # Pure functions, placed
 
-**A pure function whose loads read the caller's words** is complete in the placed form
-(`completeAtD_of_relIn`): if on every memory defined below `2^κ` and holding the caller's words
-`Lin` its relation holds by a tree loading from `Lin` only (`Program.RelIn`), then on a memory
-`rd1` kept on `Lin` and below `2^κ` (`lowLin`) one tree serves, placed at every frame pointer, every
-memory defined below `2^κ` and holding `Lin` (`relAtIn_uniform_pure`): the range checks' reads only
-need the memory defined there.
+**The caller's words, kept.** `lowLin rd1 κ Lin`: the memory `rd1` kept on the caller's words `Lin`
+and below `2^κ`: defined below `2^κ` when `rd1` is (`lowLin_low`), holding `Lin` when `rd1` does
+(`lowLin_memL`).
 
 **Leaf bodies.** `Stmt.leafOk lok`: a body of atoms, branches and arms only (no call, no
 `callIf`, no dispatch), every atom placing nothing (`atomUnplaced`) and passing `lok`. Its walks'
@@ -54,35 +51,6 @@ theorem lowLin_low {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hl : LowDef κ rd1)
 theorem lowLin_memL {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hL : MemL rd1 Lin) :
     MemL (lowLin rd1 κ Lin) Lin :=
   B1.Main.memL_restrict hL fun _ hi => Or.inl hi
-
-/-- **A pure function loading the caller's words, placed**: its relation on every memory defined
-below `2^κ` and holding `Lin`, by trees loading from `Lin`, gives it at every frame pointer by one
-tree. -/
-theorem completeAtD_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
-    (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E}
-    (h : ∀ rd, LowDef κ rd → MemL rd Lin → coreProgram.RelIn rd (RegionL Lin) g args rets) :
-    CompleteAtD fs cert κ g Lin args (Returns rets) := by
-  intro fp
-  classical
-  by_cases hex : ∃ rd1, LowDef κ rd1 ∧ MemL rd1 Lin
-  swap
-  · refine ⟨0, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hl hL => absurd ⟨rd, hl, ?_⟩ hex⟩
-    simpa using hL
-  obtain ⟨rd1, hl1, hL1⟩ := hex
-  obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
-    (h _ (lowLin_low (Lin := Lin) hl1) (lowLin_memL hL1))
-  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd hl hL => ?_⟩
-  have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
-  · rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, B1.Main.memL_agree hL' hL1 i hi]
-  · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
-    obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv
-    · rw [B1.Main.memL_agree hL' hL1 i hi, ← B1.Main.restrict_of (rd := rd1)
-        (S := fun i => RegionL Lin i ∨ i < 2 ^ κ) ⟨i, rfl, Or.inl hi⟩]
-      exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
-    · exact hl i hi
-  · obtain ⟨q, hq, _⟩ := hi; simp at hq
 
 /-! ## Leaf bodies -/
 

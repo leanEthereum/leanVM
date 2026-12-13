@@ -24,9 +24,8 @@ import Mathlib.Data.List.GetD
   caller's. `osMemA_of_lk`: a memory holding them holds the buffers (`OsMemA`).
 * `qbpA c ws`: the windows' pointers' words, level `l`'s `ws l` at its offset;
   `memL_qbp_slice`: level `l`'s slice of them, at the level's offset.
-* `os_calls_of_allOkF`: a named frame of a flat body proved at `osCR` on every
-  memory holding `Lk`, at a valuation agreeing on the calls (`CallAg`), is complete placed on `Lk`, at
-  an optional bound.
+* `os_calls_of_allOkF`: a flat block holding at a call relation `C` makes `C` hold of each taken
+  frame, a dispatch's the callee its selector names.
 -/
 
 /-!
@@ -562,19 +561,6 @@ theorem dispOk_congr {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) (h
   | .ite .., _ => trivial
   | .match_ .., _ => trivial
   | .ret _, _ => trivial
-
-/-- **A taken frame of a flat block holding at `C` under a valuation agreeing on the calls**: `C`
-holds of it at the block's valuation. -/
-theorem os_call_of_allOkAg {C : CallRel} {rd : Reader} {σ σ' : Val} {pre : List Stmt}
-    (h : Whir.AllOk C rd σ' pre) (hag : CallAg pre σ' σ) (hdo : ∀ s ∈ pre, DispOk σ s)
-    (hfl : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    {c : Call} (hc : c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c.taken = true) :
-    C c.f (c.args.map σ) (c.rets.map σ) := by
-  obtain ⟨s, hs, vs, hv, ha, hr⟩ := call_vars_mem hc
-  have e1 : c.args.map σ' = c.args.map σ := List.map_inj_left.mpr fun v hv' ↦ callAg_v hag hs hv (ha v hv')
-  have e2 : c.rets.map σ' = c.rets.map σ := List.map_inj_left.mpr fun v hv' ↦ callAg_v hag hs hv (hr v hv')
-  rw [← e1, ← e2]
-  exact os_calls_of_allOkF h (dispOk_congr hag hdo) hfl c (by rw [calls_congr hag]; exact hc) ht
 
 end
 end LeanVM.Guest.B1.Arm

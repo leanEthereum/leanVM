@@ -265,7 +265,7 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) (ks : List Kid) (Ts : List (Tree → P
 
 /-! ## Pure functions and leaves -/
 
-/-- **A pure function loading the caller's words, within `B`**: `completeAtD_of_relIn`, its size
+/-- **A pure function loading the caller's words, within `B`**: complete placed, its size
 the words of a valid tree of it at `args` (or `0` when no memory holds the caller's words). -/
 theorem completeAtDTB_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E} {B : ℕ}

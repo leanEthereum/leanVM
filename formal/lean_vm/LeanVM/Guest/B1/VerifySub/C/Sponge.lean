@@ -49,32 +49,6 @@ open LeanVM.Node
 
 /-! ## The Spec's runs, read back -/
 
-/-- **One plain round of a sumcheck**: its polynomial read, its challenge squeezed; the rest runs
-from a sponge with nothing waiting. -/
-theorem sp_round {claim : E} {l : List (Option E)} {st st' : TSt} {x : List E × E}
-    (h : runT (sumcheck claim 3 (none :: l)) st = some (x, st')) :
-    ∃ (c : E) (st2 : TSt) (x' : List E × E), (st2.sponge.pend = [] ∧ st2.ground = none) ∧
-      runT (sumcheck c 3 l) st2 = some (x', st') := by
-  simp only [sumcheck] at h
-  obtain ⟨m, st1, h1, h⟩ := runT_bind_some h
-  obtain ⟨ch, st2, h2, h⟩ := runT_bind_some h
-  obtain ⟨⟨p, f⟩, st3, h3, h⟩ := runT_bind_some h
-  obtain ⟨-, rfl⟩ := runT_pure_some h
-  simp only [sumcheckRoundPoly] at h1
-  obtain ⟨c0, sa, ha, h1⟩ := runT_bind_some h1
-  obtain ⟨s, g, zs, os, R⟩ := st
-  cases g with
-  | some _ => cases zs <;> exact absurd ha (by simp [VerifierProgram.readScalar, runT])
-  | none =>
-  obtain ⟨zs', -, rfl⟩ := runT_readE_some ha
-  obtain ⟨tl, sb, hb, h1⟩ := runT_bind_some h1
-  obtain ⟨rest, -, -, rfl⟩ := runT_readN_some _ _ _ _ _ _ _ hb
-  obtain ⟨-, rfl⟩ := runT_pure_some h1
-  rw [runT_sampleE] at h2
-  simp only [Option.some.injEq, Prod.mk.injEq] at h2
-  obtain ⟨-, rfl⟩ := h2
-  exact ⟨_, _, _, ⟨rfl, rfl⟩, h3⟩
-
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)

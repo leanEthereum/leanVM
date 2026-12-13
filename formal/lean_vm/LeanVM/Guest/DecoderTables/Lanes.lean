@@ -15,8 +15,6 @@ position (`packLanes`), and row `0` each function's slot `4·(g + 1) + k` (`gues
 `i` of function `j` (`locAt`) is read with two lookups of `j` and one of `i`, and arithmetic on the
 slot alone: the price of a read does not depend on `i`, which may be any number. Packing within a
 function's row instead would divide `i`, whose limbs a reader does not bound.
-
-`LanesCheck.lean` proves `locAt j i` the cell of `guestLocs`, function by function.
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -129,24 +127,6 @@ theorem getD_lt_of_all {r : List ℕ} {B : ℕ} (hB : 0 < B) (h : ∀ x ∈ r, x
   cases hi : r[i]? with
   | none => exact hB
   | some x => exact h x (List.mem_of_getElem? hi)
-
-/-- **A lane of the packed rows**: lane `k` of entry `i` is row `k`'s entry `i`, the rows' entries
-below `2^16`. -/
-theorem packLanes_cell (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, x < 65536) (i k : ℕ) :
-    ((packLanes rows).getD i 0 >>> (16 * k)) % 65536 = (rows.getD k []).getD i 0 := by
-  rw [packLanes, packLanesN_getD]
-  split
-  · rw [lanesWord_cell _ (fun x hx ↦ ?_)]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD (l := rows)]
-      cases rows[k]? <;> simp
-    · obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hx
-      exact getD_lt_of_all (by norm_num) (h r hr) i
-  · rename_i hi
-    rw [Nat.zero_shiftRight, Nat.zero_mod]
-    rcases getD_mem_or_nil rows k with hr | hr
-    · have := length_le_maxLength hr
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
-    · rw [hr]; rfl
 
 /-- Every packed number of at most four rows below `2^16` is one limb. -/
 theorem packLanes_lt (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, x < 65536)

@@ -24,8 +24,6 @@ cells of its buffers when its frame is at `fp`.
 * `WalkAt`: what a returning path at `σ` places with its frame at `fp`: its buffers `sizes` after
   its frame, its frame runs in its frame, its calls the callees `ks` with results `outs`, its
   loads in the caller's region or its own data.
-* `WalkAtL`: one iteration of a loop, its buffers from the start `c` of its own words, its calls
-  the callees then the tail call.
 -/
 
 namespace LeanVM.Guest.B1
@@ -119,20 +117,6 @@ private theorem relAtInT_walk {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
   rfl
 
 /-! ## Loops -/
-
-/-- **A returning loop iteration placed at frame `fp`, its own words from `c`**: its `HeapBuf`s are
-`sizes` from `c`; its frame runs in its frame; its calls are the callees `ks` with results `outs`,
-then the tail call of `f` on `args'`, entered iff `tk`, returning nothing; its loads read `R` or its
-own data. -/
-def WalkAtL (cert : FnId → V → ℕ) (f : FnId) (fp c : ℕ) (sizes : List ℕ)
-    (R : ℕ → Prop) (ks : List Kid) (outs : List (List E × Layout)) (tk : Bool) (args' : List E)
-    (σ : Val) (es : List Ev) : Prop :=
-  allocs σ es = sizes ∧
-    (allocDsts es).map σ = (bases c sizes).map (fun b => ofK (addressOfIndex b)) ∧
-    (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + cert f q.2))) ∧
-    (∃ cs ct, calls es = cs ++ [ct] ∧ CallsMatch σ cs ks outs ∧ ct.f = f ∧ ct.taken = tk ∧
-      ct.args.map σ = args' ∧ ct.rets = []) ∧
-    ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧ (R i ∨ ownData cert fp c f sizes es i)
 
 /-- **Loop iterations from `i`, `t` of them**, iteration `i` by a tree of `S i` given the rest's
 predicate; none past the last. -/

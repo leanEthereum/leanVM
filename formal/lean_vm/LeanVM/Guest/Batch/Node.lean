@@ -33,98 +33,11 @@ theorem rsRun_length : ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
   | [], _, _ => rfl
   | _ :: rest, _, _ => by simp [rsRun, rsRun_length rest]
 
-/-- **The rounds read their messages**: a run of `k` rounds, then a continuation, on a stream
-reads `2k` scalars and runs the continuation on the rest. -/
-theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β) :
-    ∀ (k : ℕ) (claim : E) (sp : Sponge) (zs : List E) (os : List (List Opening))
-      (roots : List (Digest256 × ℕ × ℕ × ℕ)) {r : β × B1.TypedState},
-      runD ((sumcheckRoundsProgram claim k).bind f) ⟨sp, zs, os, roots⟩ = some r →
-        2 * k ≤ zs.length ∧ ∃ x sp', runD (f x) ⟨sp', zs.drop (2 * k), os, roots⟩ = some r
-  | 0, claim, sp, zs, os, roots, r, h => ⟨by omega, _, _, h⟩
-  | k + 1, claim, sp, zs, os, roots, r, h => by
-    obtain ⟨st, pe, _ | c⟩ := sp
-    swap
-    · exfalso
-      revert h
-      rcases zs with _ | ⟨_, _⟩ <;> simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped]
-    rcases zs with _ | ⟨g1, _ | ⟨gInf, zs⟩⟩
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
-    · simp only [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.sampleChallenge, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
-        VerifierProgram.ret_bind] at h
-      have h' : runD ((sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInf)
-          (sq (obs (obs ⟨st, pe, none⟩ g1) gInf)).1) k).bind
-            fun a ↦ f ((sq (obs (obs ⟨st, pe, none⟩ g1) gInf)).1 :: a.1, a.2))
-          ⟨(sq (obs (obs ⟨st, pe, none⟩ g1) gInf)).2, zs, os, roots⟩ = some r := by
-        rw [runD_read_cons _ rfl, runD_read_cons _ ((obs_ground' _ _).trans rfl), runD_sample] at h
-        exact h
-      obtain ⟨hlen, x, sp', hx⟩ := runD_roundsProg_bind _ k _ _ zs os roots h'
-      have e : (g1 :: gInf :: zs).drop (2 * (k + 1)) = zs.drop (2 * k) := by
-        rw [show 2 * (k + 1) = 2 * k + 2 by ring]
-        rfl
-      rw [e]
-      exact ⟨by simp; omega, _, sp', hx⟩
-
 /-- The stream of the batching, its parts. -/
 theorem batchStream_eq (cs : List ChildClaims) (h : BatchingHints) :
     batchingStream cs h = cellsBeforeChallenge cs ++
       (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue]) := by
   simp only [batchingStream, sumcheckRoundCells_eq, List.append_assoc]
-
-theorem length_rounds_flat (rounds : List (E × E)) :
-    (rounds.flatMap fun g ↦ [g.1, g.2]).length = 2 * rounds.length := by
-  induction rounds with
-  | nil => rfl
-  | cons g rest ih => simp [ih]; ring
-
-/-- The run of the batching from its seed, with the count's and the children's cells read. -/
-theorem runD_batchOf (check : BytecodeClaim → Prop) {bytecode : List K} {cs : List ChildClaims}
-    (rest : List E) :
-    runD (nodeBatchingProgram check bytecode cs)
-        ⟨⟨batchSeed, [], none⟩, cellsBeforeChallenge cs ++ rest, [], []⟩ =
-      runD (batchingAfterChildren check bytecode cs) ⟨batchSponge cs, rest, [], []⟩ := by
-  rw [nodeBatchingProgram, runD_bind_of_runsTo (runsTo_readN' rfl (cellsBeforeChallenge cs) rfl),
-    ← List.nil_append rest, runD_bind_of_runsTo (runsTo_require rfl _)]
-  rfl
-
-/-- The tail of the batching: the final value read, the check, acceptance. -/
-theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} {zs : List E}
-    {s : B1.TypedState} (h : runD (VerifierProgram.readScalar >>= fun bv ↦
-        @VerifierProgram.require (c bv) (dc bv) >>= fun _ ↦
-      (pure true : VerifierProgram Bool)) ⟨sp, zs, [], []⟩ = some (true, s)) (hs : s.stream = []) :
-    zs.length = 1 := by
-  obtain ⟨st, pe, _ | g⟩ := sp
-  swap
-  · exfalso
-    revert h
-    rcases zs with _ | ⟨_, _⟩ <;> simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped]
-  rcases zs with _ | ⟨v, ws⟩
-  · exact absurd h (by simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
-  · have e := runD_bind_of_runsTo (f := fun bv ↦ @VerifierProgram.require (c bv) (dc bv) >>= fun _ ↦
-      (pure true : VerifierProgram Bool)) (runsTo_readE (sp := ⟨st, pe, none⟩) rfl v) ws [] []
-    simp only [List.singleton_append] at e
-    rw [e, @runD_require_true (c v) (dc v)] at h
-    split_ifs at h with hc
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h
-      have hw : ws = [] := by rw [← h.2] at hs; exact hs
-      rw [hw]
-      rfl
-
-/-- A node's batching reads scalars only. -/
-theorem noCommitA_nodeBatching (check : BytecodeClaim → Prop) (bytecode : List K)
-    (cs : List ChildClaims) : B1.NoCommitA (nodeBatchingProgram check bytecode cs) := by
-  simp only [nodeBatchingProgram, VerifierProgram.bind_eq]
-  exact B1.NoCommitA.bind (B1.noCommitA_readN _) fun _ ↦
-    B1.NoCommitA.bind (B1.noCommitA_require _) fun _ ↦ noCommitA_batchingAfterChildren _ _ _
-
-/-- The batching run on a stream's bytes, with the deployed hashes: the program's typed run on the
-stream from the batching seed, accepting where it returns `true` with the stream consumed. -/
-theorem runBatching_eq {P : VerifierProgram Bool} (hP : B1.NoCommitA P) (stream : List E) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 P (B1.streamBytes stream)) =
-      (match runD P ⟨⟨batchSeed, [], none⟩, stream, [], []⟩ with
-        | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
-        | _ => false) :=
-  hP.runProof_streamBytes keccak256 keccakF1600 batchSeed stream
 
 /-- `batch` defers a claim at a point of as many coordinates as the hints have rounds. -/
 theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : BytecodeClaim}

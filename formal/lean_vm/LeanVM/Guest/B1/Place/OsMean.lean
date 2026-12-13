@@ -32,8 +32,7 @@ sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain
 its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
-holds the same lie in their region; `CapFixed`: the same for capacity cells. `osCR rd Sp X`: the call relation of the memory `rd`, each
-named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` for the others.
+holds the same lie in their region; `CapFixed`: the same for capacity cells.
 
 -/
 
@@ -158,21 +157,6 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
 def CapFixed (κ : ℕ) (is : List ℕ) (a : List E) (M : Layout) : Prop :=
   ∀ i ∈ is, ∃ ws : List E, ws.length = 5 ∧
     ∀ rd, LowDef κ rd → MemL rd M → ∀ j < 5, LoadHolds rd (a.getD i 0) (8 + j) (ws.getD j 0)
-
-/-! ## The call relation -/
-
-/-- **The call relation of a memory**: a named callee's meaning there, and `X` of its arguments
-(the facts of its loads the meaning does not fix); else `Sp`. -/
-@[irreducible] def osCR (rd : Reader) (Sp : FnId → List E → List E → Prop)
-    (X : OsKind → List E → Prop) : CallRel := fun f a r ↦
-  match osKindOf f with
-  | some K => K.Pre rd a r ∧ X K a
-  | none => Sp f a r
-
-/-- The facts of a named callee's loads its meaning does not fix: its read words and capacity
-cells, fixed on every memory holding `M`. -/
-def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop :=
-  FixedReads κ K.spec a M ∧ CapFixed κ K.capArgs a M
 
 end
 end LeanVM.Guest.B1

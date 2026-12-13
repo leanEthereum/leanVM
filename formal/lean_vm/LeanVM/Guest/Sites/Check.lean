@@ -630,33 +630,6 @@ def walkL (C : List ℕ) : List ℕ → ℕ → Bool :=
       Bool.rec (andK (Nat.beq x (getN C (Nat.pred c) 0)) (ih (Nat.shiftRight L 4)))
         (ih (Nat.shiftRight L 4)) (Nat.beq c 0))
 
-theorem walkL_spec {C : List ℕ} : ∀ (D : List ℕ) (L : ℕ), walkL C D L = true →
-    ∀ o, lane L o ≠ 0 → D[o]? = some (C.getD (lane L o - 1) 0)
-  | [], L, h, o, ho => by
-    have : L = 0 := Nat.eq_of_beq_eq_true h
-    subst this
-    simp [lane] at ho
-  | x :: D, L, h, o, ho => by
-    replace h : Bool.rec (andK (Nat.beq x (getN C (Nat.pred (Nat.land L 15)) 0))
-        (walkL C D (Nat.shiftRight L 4))) (walkL C D (Nat.shiftRight L 4))
-        (Nat.beq (Nat.land L 15) 0) = true := by
-      simpa only [walkL, natSeq_eq] using h
-    have hrest : walkL C D (L >>> 4) = true := by
-      cases hc : Nat.beq (Nat.land L 15) 0
-      · rw [hc] at h; exact (andK_true h).2
-      · rw [hc] at h; exact h
-    rcases o with _ | o
-    · have hl : Nat.land L 15 ≠ 0 := by simpa [lane] using ho
-      have hb : Nat.beq (Nat.land L 15) 0 = false := by
-        rw [Bool.eq_false_iff, Ne, Nat.beq_eq]; exact hl
-      rw [hb] at h
-      obtain ⟨he, _⟩ := andK_true h
-      rw [Nat.beq_eq, getN_eq] at he
-      simp only [List.getElem?_cons_zero, he, lane, Nat.mul_zero, Nat.shiftRight_zero]
-      rfl
-    · rw [← lane_succ] at ho ⊢
-      exact walkL_spec D (L >>> 4) hrest o ho
-
 /-- Group `g`'s check: its window from its base and its table's first offset `st` (`findW`), walked
 by its table's map `L`, its class cells `width · g, …` of `cls`. -/
 noncomputable def grpChk (s : Split) (cls : List ℕ) (st L g : ℕ) : Bool :=

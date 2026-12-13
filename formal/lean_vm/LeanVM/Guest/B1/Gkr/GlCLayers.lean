@@ -32,9 +32,7 @@ call of `gkr_layer__L{p}_L{o}` at `x_j = x_m^4·g^p`) and dispatches on `rem_g =
 one template (`glcChain`: `x_j` computed `g` times the previous one).
 
 * `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
-  (`Program.RelQ`);
-* `glsl_completeQ`, `glcLast_completeQ`: the loop and `gkr_last_layers__L{r}_L{o}` from their layers, `Q`
-  at every call, for a `Q` that holds at every function but the layers (`GlcQ`).
+  (`Program.RelQ`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -224,37 +222,6 @@ theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 
 
 variable {Q : FnId → Val → Prop}
 
-/-- **`gkr_last_layers__L{r}_L{o}`, completely**, `Q` at every call. -/
-theorem glcLast_completeQ {rd : Reader} (hQ : GlcQ Q) {o r n : ℕ} (ho : o < 2) (hr : r < 4)
-    {layers rounds pts start stream : E}
-    (hL : ∀ p < r, GlLayQ rd Q o layers rounds pts start stream (4 * n + p)) :
-    coreProgram.RelQ rd Q (glcLastN r o) [layers, rounds, pts, gen ^ n,
-      gen ^ n * gen ^ n * (gen ^ n * gen ^ n), start, stream] [0] := by
-  obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound ((glc_layers_check o ho).2.2 r hr)
-  set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
-  let args : List E := [layers, rounds, pts, gen ^ n, X, start, stream]
-  let σ : Val := fun v ↦ if v.idx < 7 then args.getD v.idx 0
-    else if v.idx = 7 + 2 * (r - 1) then 0
-    else if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 6) / 2)
-  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.2 r hr)⟩
-  · rw [hp]; simp [glcPar7, σ, List.range_succ, args]
-  · rw [hb, glcLastBody, holdsList_append]
-    refine holds_glcChain (X := X) (by simp [σ, args]) r (fun p hp1 hpr ↦ ?_) (fun p hp ↦ ?_) ?_
-    · have i1 : ¬ 7 + 2 * p - 2 < 7 := by omega
-      have i2 : 7 + 2 * p - 2 ≠ 7 + 2 * (r - 1) := by omega
-      have i3 : (7 + 2 * p - 2) % 2 = 1 := by omega
-      have j1 : ¬ 7 + 2 * p - 1 < 7 := by omega
-      have j2 : 7 + 2 * p - 1 ≠ 7 + 2 * (r - 1) := by omega
-      have j3 : ¬ (7 + 2 * p - 1) % 2 = 1 := by omega
-      have j4 : (7 + 2 * p - 1 - 6) / 2 = p := by omega
-      simp only [σ, i1, i2, i3, j1, j2, j3, j4, ↓reduceIte, and_self]
-    · have h := hL p hp
-      unfold GlLayQ at h
-      rw [show (4 * n + p) % 4 = p by omega, show (4 * n + p) / 4 = n by omega, pow_add, ← hXd.trans (glc_pow4 n)] at h
-      simpa [σ, args] using h
-    · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-      exact ⟨by simp [σ, word_zero], by simp [σ]⟩
-
 theorem glc_isInK_one : IsInK (1 : E) := by simpa using gen_pow_isInK 0
 
 /-- **An iteration of `gkr_layers__L{o}`'s loop** at `g^m`: its four layers and the next
@@ -303,31 +270,6 @@ theorem glsl_iterQ {rd : Reader} (hQ : GlcQ Q) {o m : ℕ} (ho : o < 2)
         exact isInK_add (isInK_mul (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)) hN
       · have := hnext (by simpa [σ] using hne)
         simpa [σ] using this
-
-/-- **`gkr_layers__L{o}`'s loop, completely**: its four layers at every `m < n` give the loop from
-`1` below `g^n`, `Q` at every call. -/
-theorem glsl_completeQ {rd : Reader} (hQ : GlcQ Q) {o n : ℕ} (ho : o < 2) (hn : 0 < n) (hnb : n < 2 ^ 30)
-    {layers rounds pts start stream : E}
-    (hL : ∀ j < 4 * n, GlLayQ rd Q o layers rounds pts start stream j) :
-    coreProgram.RelQ rd Q (glcLsLN o) [1, gen ^ n, layers, rounds, pts, start, stream] [] := by
-  have hit : ∀ m < n, ∀ p < 4, GlLayQ rd Q o layers rounds pts start stream (4 * m + p) :=
-    fun m hm p hp ↦ hL _ (by omega)
-  have key : ∀ t, t < n → coreProgram.RelQ rd Q (glcLsLN o)
-      [gen ^ (n - 1 - t), gen ^ n, layers, rounds, pts, start, stream] [] := by
-    intro t
-    induction t with
-    | zero =>
-      intro _
-      refine glsl_iterQ hQ ho (gen_pow_isInK _) (hit _ (by omega)) fun hne ↦ ?_
-      rw [← pow_succ, show n - 1 - 0 + 1 = n by omega, e_add_self] at hne
-      exact absurd rfl hne
-    | succ t ih =>
-      intro ht
-      refine glsl_iterQ hQ ho (gen_pow_isInK _) (hit _ (by omega)) fun _ ↦ ?_
-      rw [← pow_succ, show n - 1 - (t + 1) + 1 = n - 1 - t by omega]
-      exact ih (by omega)
-  have := key (n - 1) (by omega)
-  rwa [show n - 1 - (n - 1) = 0 by omega, pow_zero] at this
 
 end
 end LeanVM.Guest.B1.Tables

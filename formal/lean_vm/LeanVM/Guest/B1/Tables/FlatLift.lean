@@ -28,11 +28,10 @@ valuation, `Fwd.ev` on the memory `rd` and the oracle `w` from `args`.
 `F` is complete on the caller's words `Lin` (`FlatLiftT`) when, at every frame pointer,
 its own buffers' words `own fp` (the allocator's sizes `sizes` from `fp + fs F.name`) and an oracle
 `w fp` make the honest valuation satisfy every statement (`VSH`, calls by relations loading from
-the layout `flatL`) on every memory defined below `2^κ` holding `Lin` and the buffers, its loads
+the caller's words and the buffers) on every memory defined below `2^κ` holding `Lin` and the buffers, its loads
 inside listed buffers of that layout (`LoadsInBuf`), its allocations the allocator's, its returns
-`rets`. The callees are placed from their relations (`Lift.completeAtD_of_relIn`); their
-arguments and returns are the same on every such memory, the evaluations agreeing off the range
-checks' reads (`FlatFn.agree`, `ev_agree`), so they are fixed from one such memory.
+`rets`. The callees' arguments and returns are the same on every such memory, the evaluations
+agreeing off the range checks' reads (`FlatFn.agree`, `ev_agree`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -77,11 +76,6 @@ structure FlatFn where
 /-- **The honest valuation** of a flat function. -/
 noncomputable def FlatFn.σ (F : FlatFn) (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
   B1.Val.ofArgs (ev rd w args F.evL)
-
-/-- The layout of the caller's words and the buffers at `fp`. -/
-def flatL (f : FnId) (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E))
-    (fs : FnId → ℕ) (fp : ℕ) : Layout :=
-  Lin ++ bufL (fp + fs f) sizes (own fp)
 
 namespace FlatFn
 
@@ -179,20 +173,6 @@ where
 noncomputable def kidOf (σ : Val) (L : Layout) (c : Call) : Kid :=
   ⟨c.f, c.taken, c.args.map σ, L, Returns (c.rets.map σ)⟩
 
-theorem callsMatch_kids {σ σS : Val} {L : Layout} :
-    ∀ (cs : List Call) (outs : List (List E × Layout)),
-      (∀ c ∈ cs, ∀ v ∈ c.args ++ c.rets, σ v = σS v) →
-      OutsOk (cs.map (kidOf σS L)) outs → CallsMatch σ cs (cs.map (kidOf σS L)) outs
-  | [], [], _, _ => trivial
-  | [], _ :: _, _, h => h.elim
-  | _ :: _, [], _, h => h.elim
-  | c :: cs, o :: os, hag, ⟨ho, hos⟩ => by
-    refine ⟨rfl, rfl, fun ht ↦ ⟨?_, ?_⟩, callsMatch_kids cs os
-      (fun c' hc' ↦ hag c' (List.mem_cons_of_mem _ hc')) hos⟩
-    · exact List.map_congr_left fun v hv ↦ hag c List.mem_cons_self v (List.mem_append_left _ hv)
-    · rw [show o.1 = c.rets.map σS from (ho ht).1]
-      exact List.map_congr_left fun v hv ↦ hag c List.mem_cons_self v (List.mem_append_right _ hv)
-
 /-! ## The honest valuation on two memories -/
 
 /-- **On two memories holding the layout, the honest valuations agree off the range checks'
@@ -282,128 +262,6 @@ theorem FlatFn.loads_in (F : FlatFn) {σ : Val} {bufs : List (E × ℕ)} {L L' :
   let ⟨d, hd⟩ := F.loadsEv_mem hq
   let ⟨i, hi, hr⟩ := inBuf_region hbufs (hld d q.1 q.2 hd)
   ⟨i, hi, regionL_append hr⟩
-
-theorem kidOf_region {σ : Val} {L L' : Layout} {cs : List Call} {k : Kid}
-    (hk : k ∈ cs.map (kidOf σ (L ++ L'))) {i : ℕ} (hi : RegionL k.Lin i) : RegionL L i ∨ RegionL L' i := by
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp hk
-  exact regionL_append hi
-
-theorem kidOf_memL {σ : Val} {L L' : Layout} {cs : List Call} {k : Kid} {rd : Reader}
-    (hk : k ∈ cs.map (kidOf σ (L ++ L'))) (h : MemL rd L) (h' : MemL rd L') : MemL rd k.Lin := by
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp hk
-  exact Main.memL_append.mpr ⟨h, h'⟩
-
-/-! ## The calls, fixed across memories -/
-
-/-- **A flat function's calls are the same on every memory** holding a layout `L fp` that its loads
-stay inside: one valuation `σS fp`, the honest one on some such memory, gives every call's
-arguments and returns on each, and each entered call's relation, loading from the region `Rk fp g` of its callee `g`,
-holds at them on each. -/
-theorem FlatFn.fixCallsK (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)
-    (L : ℕ → Layout) (Rk : ℕ → FnId → ℕ → Prop) (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
-    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧ ∀ i < q.2, RegionL (L fp) (b + i))
-    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      (∀ s ∈ F.pre, VSH (fun g => coreProgram.RelIn rd (Rk fp g) g) rd (F.σ rd (w fp) args) s) ∧
-      LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL) :
-    ∃ σS : ℕ → Val, ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
-      (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
-      ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
-        ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
-          coreProgram.RelIn rd' (Rk fp c.f) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)) := by
-  classical
-  -- one memory holding the layout, where there is one
-  obtain ⟨rdS, hS⟩ : ∃ rdS : ℕ → Reader, ∀ fp, (∃ rd, LowDef κ rd ∧ MemL rd (L fp)) →
-      LowDef κ (rdS fp) ∧ MemL (rdS fp) (L fp) :=
-    ⟨fun fp ↦ if h : ∃ rd, LowDef κ rd ∧ MemL rd (L fp) then h.choose else fun _ ↦ none,
-      fun fp h ↦ by simp only [h, ↓reduceDIte]; exact h.choose_spec⟩
-  refine ⟨fun fp ↦ F.σ (rdS fp) (w fp) args, fun fp rd0 hl0 hL0 ↦ ?_⟩
-  beta_reduce
-  obtain ⟨hlS, hLS⟩ := hS fp ⟨rd0, hl0, hL0⟩
-  -- the valuations agree at a call's values
-  have hag : ∀ rd, LowDef κ rd → MemL rd (L fp) → ∀ s ∈ F.pre, callB s = true → ∀ v ∈ s.vals,
-      F.σ rd (w fp) args v = F.σ (rdS fp) (w fp) args v := fun rd hlow hL s hs hc v hv ↦
-    F.agree hl hL hLS (hbufs fp) (hrun fp rd hlow hL).2 (F.call_vals hs hc v hv)
-  have hvS := (hrun fp (rdS fp) hlS hLS).1
-  generalize F.σ (rdS fp) (w fp) args = σS at hag hvS
-  have hmap : ∀ rd, LowDef κ rd → MemL rd (L fp) → ∀ s ∈ F.pre, callB s = true → ∀ l : List V,
-      (∀ v ∈ l, v ∈ s.vals) → l.map (F.σ rd (w fp) args) = l.map σS :=
-    fun rd hlow hL s hs hc l hl' ↦ List.map_congr_left fun v hv ↦ hag rd hlow hL s hs hc v (hl' v hv)
-  have hagc : ∀ rd, LowDef κ rd → MemL rd (L fp) →
-      ∀ c ∈ flatCalls F.pre σS, ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS v := by
-    intro rd hlow hL c hc v hv
-    obtain ⟨t, ht', rfl⟩ := List.mem_map.mp hc
-    obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht'
-    cases s with
-    | call f a r =>
-      simp only [Stmt.callSF, Main.Stmt.callS, Option.some.injEq] at hst
-      subst hst
-      exact hag rd hlow hL _ hs rfl v (by simpa [Main.mkCall, Stmt.vals] using hv)
-    | callIf cnd f a =>
-      simp only [Stmt.callSF, Main.Stmt.callS, Option.some.injEq] at hst
-      subst hst
-      exact hag rd hlow hL _ hs rfl v (by simp_all [Main.mkCall, Stmt.vals])
-    | dispatch x fs' a r =>
-      simp only [Stmt.callSF, Option.some.injEq] at hst
-      subst hst
-      exact hag rd hlow hL _ hs rfl v (by simp_all [Main.mkCall, Stmt.vals])
-    | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
-  refine ⟨?_, hagc rd0 hl0 hL0, fun c hc ht ↦ ?_⟩
-  · unfold flatCalls
-    rw [List.map_filterMap, List.map_filterMap]
-    refine List.filterMap_congr fun s hs ↦ ?_
-    cases s with
-    | call f a r => simp only [Stmt.callSF, Main.Stmt.callS, Option.map_some, Main.mkCall]
-    | callIf c f a =>
-      simp only [Stmt.callSF, Main.Stmt.callS, Option.map_some, Main.mkCall]
-      rw [hag rd0 hl0 hL0 _ hs rfl c (by simp [Stmt.vals])]
-    | dispatch x fs' a r =>
-      simp only [Stmt.callSF, Option.map_some, Main.mkCall]
-      rw [hag rd0 hl0 hL0 _ hs rfl x (by simp [Stmt.vals])]
-    | _ => simp only [Stmt.callSF, Main.Stmt.callS, Option.map_none]
-  -- each entered callee's relation
-  obtain ⟨t, ht', rfl⟩ := List.mem_map.mp hc
-  obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht'
-  have hok := List.all_eq_true.mp F.hcall s hs
-  cases s with
-  | call f a r =>
-    simp only [Stmt.callSF, Main.Stmt.callS, Option.some.injEq] at hst
-    subst hst
-    simp only [Main.mkCall]
-    refine ⟨by simpa [callOk] using hok, fun rd hlow hL ↦ ?_⟩
-    have h : coreProgram.RelIn rd (Rk fp f) f (a.map (F.σ rd (w fp) args))
-        (r.map (F.σ rd (w fp) args)) := (hrun fp rd hlow hL).1 _ hs
-    rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
-      hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
-  | callIf cnd f a =>
-    simp only [Stmt.callSF, Main.Stmt.callS, Option.some.injEq] at hst
-    subst hst
-    simp only [Main.mkCall, decide_eq_true_eq, List.map_nil] at ht ⊢
-    refine ⟨by simpa [callOk] using hok, fun rd hlow hL ↦ ?_⟩
-    have h : IsInK (F.σ rd (w fp) args cnd) ∧ (F.σ rd (w fp) args cnd ≠ 0 →
-        coreProgram.RelIn rd (Rk fp f) f (a.map (F.σ rd (w fp) args)) []) :=
-      (hrun fp rd hlow hL).1 _ hs
-    have h2 := h.2 (by rw [hag rd hlow hL _ hs rfl cnd (by simp [Stmt.vals])]; exact ht)
-    rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv])] at h2
-  | dispatch x fs' a r =>
-    simp only [Stmt.callSF, Option.some.injEq] at hst
-    subst hst
-    simp only [callOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hok
-    obtain ⟨j, hj, hxj, -⟩ := hvS _ hs
-    have hlog : logG (σS x) = j := by rw [hxj]; exact logG_spec (by omega)
-    simp only [Main.mkCall, hlog, List.getD_eq_getElem _ _ hj]
-    refine ⟨by simpa using hok.1 _ (List.getElem_mem hj), fun rd hlow hL ↦ ?_⟩
-    obtain ⟨j', hj', hxj', h⟩ := ((hrun fp rd hlow hL).1 _ hs :
-      ∃ (j' : ℕ) (h : j' < fs'.length), F.σ rd (w fp) args x = ofK (addressOfIndex j') ∧
-        coreProgram.RelIn rd (Rk fp fs'[j']) fs'[j'] (a.map (F.σ rd (w fp) args))
-          (r.map (F.σ rd (w fp) args)))
-    have hjj : j' = j := by
-      have := congrArg logG (hxj'.symm.trans ((hag rd hlow hL _ hs rfl x (by simp [Stmt.vals])).trans hxj))
-      rwa [logG_spec (by omega), logG_spec (by omega)] at this
-    subst hjj
-    rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
-      hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
-  | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
 
 end
 end LeanVM.Guest.B1.Tables

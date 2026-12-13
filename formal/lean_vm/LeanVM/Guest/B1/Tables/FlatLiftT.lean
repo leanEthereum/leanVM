@@ -19,8 +19,7 @@ import LeanVM.Guest.Memory.Retemp
 /-!
 # A flat function's callees, placed
 
-`FlatFn.kidsDTBK`: the entered callees of `F`'s fixed calls complete, placed, by trees of the given shapes within
-the given bounds; `completeAtDTB_of_relIn_onR`: one callee, its tree loading from a region within its words.
+`completeAtDTB_of_relIn_onR`: one callee, its tree loading from a region within its words.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -112,76 +111,6 @@ theorem completeAtDTB_of_relIn_onR {S : List FnId} (hS : coreProgram.PureIn S) {
         (S := fun i => RegionL Lin i ∨ i < 2 ^ κ) ⟨i, rfl, Or.inl hi⟩]
       exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
     · exact hl i hi
-
-/-- Callees' trees satisfying stronger predicates satisfy the weaker ones. -/
-theorem kidsT_map_imp {g h : (Tree → Prop) → Tree → Prop} (hg : ∀ T t, g T t → h T t) :
-    ∀ {cs : List Call} {Ts : List (Tree → Prop)} {ks : List Tree}, KidsT cs (Ts.map g) ks → KidsT cs (Ts.map h) ks
-  | [], _, _, _ => trivial
-  | _ :: _, [], _, _ => trivial
-  | _ :: _, _ :: _, [], _ => trivial
-  | _ :: _, T :: _, _ :: _, ⟨h1, h2⟩ => ⟨fun ht ↦ hg T _ (h1 ht), kidsT_map_imp hg h2⟩
-
-/-- **The entered callees of fixed calls are complete, placed, by trees satisfying `Ts` within
-the bounds `Bs`**, when every valid tree of call `i`'s callee at its honest arguments, on every
-memory holding the layout, satisfies `Ts[i]` and is within `Bs[i]`; each callee's tree is placed loading from
-the region `Rk fp g` of its function `g` (`Tree.PlacedIn`), where its relation loads from. -/
-theorem FlatFn.kidsDTBK (F : FlatFn) {κ : ℕ} {args : List E} {L : ℕ → Layout}
-    {Rk : ℕ → FnId → ℕ → Prop}
-    {w : ℕ → ℕ → E} {σS : ℕ → Val} (hRk : ∀ fp g i, Rk fp g i → RegionL (L fp) i)
-    (hS : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
-      (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
-      ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
-        ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
-          coreProgram.RelIn rd' (Rk fp c.f) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)))
-    (Ts : List (Tree → Prop)) (Bs : List ℕ)
-    (hT : ∀ fp rd, LowDef κ rd → MemL rd (L fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        (Ts.getD i fun _ ↦ True) t)
-    (hB : ∀ fp rd, LowDef κ rd → MemL rd (L fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ rd', LowDef κ rd' → MemL rd' (L fp) → ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd' (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        t.total fs ≤ Bs.getD i 0) :
-    ∀ fp, KidsDTB fs cert κ ((flatCalls F.pre (σS fp)).map (kidOf (σS fp) (L fp)))
-      (Ts.map fun T t ↦ T t ∧ t.PlacedIn coreProgram fs cert (Rk fp t.name)) Bs := by
-  intro fp
-  refine kidsDTB_of_getElem _ _ Bs fun i c hc ht ↦ ?_
-  by_cases hex : ∃ rd, LowDef κ rd ∧ MemL rd (L fp)
-  swap
-  · intro fp'
-    exact ⟨0, [], c.rets.map (σS fp), [], Nat.zero_le _, ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hlow hL ↦ absurd ⟨rd, hlow, by simpa using hL⟩ hex⟩
-  obtain ⟨rd0, hl0, hL0⟩ := hex
-  have hcm : c ∈ flatCalls F.pre (σS fp) := List.mem_of_getElem? hc
-  obtain ⟨hmem, hrel⟩ := (hS fp rd0 hl0 hL0).2.2 c hcm ht
-  -- on each memory, the call is the `i`-th, at the same arguments
-  have hc' : ∀ rd, LowDef κ rd → MemL rd (L fp) → (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c :=
-    fun rd hlow hL ↦ by rw [(hS fp rd hlow hL).1]; exact hc
-  have ha : ∀ rd, LowDef κ rd → MemL rd (L fp) →
-      c.args.map (σS fp) = c.args.map (F.σ rd (w fp) args) := fun rd hlow hL ↦
-    List.map_congr_left fun v hv ↦ ((hS fp rd hlow hL).2.1 c hcm v (List.mem_append_left _ hv)).symm
-  have hBi : ∀ rd', LowDef κ rd' → MemL rd' (L fp) → ∀ (t : Tree) (r : List E), t.name = c.f →
-      t.Valid coreProgram rd' (c.args.map (σS fp)) r → t.BufsOk coreProgram →
-      t.total fs ≤ Bs.getD i 0 := by
-    intro rd' hl' hL' t r hn hv hbo
-    rw [ha rd0 hl0 hL0] at hv
-    exact hB fp rd0 hl0 hL0 i c (hc' rd0 hl0 hL0) ht rd' hl' hL' t r hn hv hbo
-  refine ((completeAtDTB_of_relIn_onR F.hpure hmem (hRk fp c.f) hBi hrel).and_valid_on
-    (Q := fun t ↦ t.name = c.f ∧ (Ts.getD i fun _ ↦ True) t) fun rd hlow hL t r hn hv hbo ↦
-      ⟨hn, ?_⟩).mono le_rfl fun t ⟨hP, hn, hT'⟩ ↦ ?_
-  · rw [ha rd hlow hL] at hv
-    exact hT fp rd hlow hL i c (hc' rd hlow hL) ht t r hn hv hbo
-  · rw [List.getD_eq_getElem?_getD] at hT' ⊢
-    rw [List.getElem?_map]
-    cases e : Ts[i]? with
-    | none => trivial
-    | some T0 =>
-      rw [e, Option.getD_some] at hT'
-      rw [Option.map_some, Option.getD_some]
-      exact ⟨hT', by rw [hn]; exact hP⟩
 
 end
 end LeanVM.Guest.B1.Tables

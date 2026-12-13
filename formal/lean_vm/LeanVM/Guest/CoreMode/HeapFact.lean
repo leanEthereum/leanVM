@@ -296,17 +296,6 @@ theorem StOk.viewOf {st0 : CSt} (h : StOk rd W σ st0) {fs : List HFact} (hf : �
     StOk rd W σ (viewOf st0 fs) :=
   h.viewAt fun p hp ↦ hf p.2 (mem_numFrom hp)
 
-/-- **A fact had stays** when another is put, unless the other takes its slot. -/
-theorem hasAt_putAt_keep {st : CSt} {m n : ℕ} {f f' : HFact} (h : st.HasAt m f) (hk : f'.KeyOk n)
-    (hc : f'.slot n = f.slot m → f' = f) : (st.putAt n f').HasAt m f := by
-  cases f' <;> cases f <;> dsimp only [CSt.putAt, CSt.HasAt, HFact.KeyOk] at h hk ⊢ <;> first
-    | exact h
-    | exact List.mem_cons_of_mem _ h
-    | (rw [getF_setF_if hk]
-       split_ifs with he
-       · subst he; cases hc rfl; rfl
-       · exact h)
-
 end
 
 end

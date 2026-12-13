@@ -140,14 +140,5 @@ end
 
 /-! ## The instructions of a path -/
 
-/-- The instructions of opcode `op` an item executes: an instruction's, a `JUMP` or a branch
-one `JUMP`, a fact none. -/
-def itemOp : Item → Opcode → ℕ
-  | .ins (.instr _ ins), op => if op = ins.toLeanIsaInstruction.opcode then 1 else 0
-  | .ins (.jump ..), op => if op = .jump then 1 else 0
-  | .ins _, _ => 0
-  | .fact _, _ => 0
-  | .branch .., op => if op = .jump then 1 else 0
-
 end
 end LeanVM.Guest.B2C

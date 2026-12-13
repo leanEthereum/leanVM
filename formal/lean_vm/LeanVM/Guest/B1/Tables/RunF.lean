@@ -21,7 +21,7 @@ names the sponge's capacity and queue, not its whole state.
 
 `RunsG.unbind`, at no ground challenge at either end: an accepting run of `p >>= f` from a state some sponge
 carries is a run of `p` on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
-`f a` on the rest from there (`RunsFromX`). `runsToX_det`: against a known run of `p`, `g` is
+`f a` on the rest from there. `runsToX_det`: against a known run of `p`, `g` is
 `none`.
 -/
 
@@ -594,11 +594,6 @@ def RunsG {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : Lis
 abbrev RunsToX {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (s' : Fs)
     (g : Option E) : Prop :=
   RunsG p s none xs a s' g
-
-/-- `RunsTo` from a sponge carried with the ground challenge `g`. -/
-abbrev RunsFromX {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : List E) (a : α)
-    (s' : Fs) : Prop :=
-  RunsG p s g xs a s' none
 
 theorem RunsTo.toG {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsTo p s xs a s') : RunsG p s none xs a s' none := h

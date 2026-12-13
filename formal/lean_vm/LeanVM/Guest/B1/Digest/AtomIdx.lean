@@ -19,8 +19,8 @@ The checkers search a body's atoms for the one defining a value (`atoms.any (isL
 `mulOf atoms x`, …), a pass over the body each. `atomIdx atoms` holds the atoms by their key
 `searchKey` (the value an atom defines, a `KECCAK`'s first output, a range check's value), each
 bucket in the body's order (`cands_eq`), so a search reads one bucket (`any_cands`,
-`findSome_cands`). The kernel's forms (`rateOkK`, `retOkK`, `ChainSpec.blockOkK`) search the
-buckets; `rateOkK_eq` and `retOkK_eq` equal the first two to the checks, which proofs read.
+`findSome_cands`). The kernel's forms (`rateOkK`, `retOkK`) search the
+buckets; `retOkK_eq` equals `retOkK` to its check, which proofs read.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -132,11 +132,6 @@ variable {atoms : List Atom}
     (bucket (atomIdx atoms) x).any (isLoadAt x p o) = atoms.any (isLoadAt x p o) :=
   any_cands fun a h => by cases a <;> simp_all [isLoadAt, searchKey]
 
-theorem any_isKeccakAt (ins : List V) (v : V) (vs : List V) (fl : KeccakFlags) :
-    (bucket (atomIdx atoms) v).any (isKeccakAt ins (v :: vs) fl) =
-      atoms.any (isKeccakAt ins (v :: vs) fl) :=
-  any_cands fun a h => by cases a <;> simp_all [isKeccakAt, searchKey]
-
 @[simp] theorem addWith_cands (x : V) (f : V → V → Bool) :
     addWith (bucket (atomIdx atoms) x) x f = addWith atoms x f :=
   any_cands fun a h => by cases a <;> simp_all [searchKey]
@@ -200,40 +195,6 @@ noncomputable def rateOkK (T : Exec.Trie (List Atom)) (x : V) (y : Option V) (sr
     (src.isNone && lo == 0 && hi == 0 && (decide (x = y) || (bucket T x).any (isCopyAt x y))) ||
     addWith (bucket T x) x fun p q => (decide (p = y) && evalPK T q src lo hi) ||
       (decide (q = y) && evalPK T p src lo hi)
-
-theorem rateOkK_eq (x : V) (y src : Option V) (lo hi : ℕ) :
-    rateOkK (atomIdx atoms) x y src lo hi = rateOk atoms x y src lo hi := by
-  cases y <;> simp only [rateOkK, rateOk, evalPK_eq, any_isCopyAt, addWith_cands]
-
-namespace ChainSpec
-
-variable (s : ChainSpec)
-
-/-- `blockOk`, searching the index by the block's first output value (`atoms` itself for a block
-that writes none). -/
-noncomputable def blockOkK (T : Exec.Trie (List Atom)) (atoms : List Atom) (k : ℕ) : Bool :=
-  (s.blk k).1.length == 17 && (k + 1 == s.nb || (s.outsV k).length == 13) &&
-    (match s.outsV k with
-     | [] => atoms
-     | v :: _ => bucket T v).any (isKeccakAt (s.blk k).1 (s.outsV k)
-      (chainFlags s.final s.lastOuts.length s.nb k))
-
-/-- `rateAt`, searching the index. -/
-noncomputable def rateAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  rateOkK T (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
-    (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
-
-/-- `capAt`, searching the index. -/
-noncomputable def capAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  match s.prevV k c with
-  | none => (bucket T (s.inV k c)).any (isConstAt (s.inV k c) 0 0)
-  | some y => decide (s.inV k c = y)
-
-/-- `slotAt`, searching the index. -/
-noncomputable def slotAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  (bucket T (s.inV k c)).any (isConstAt (s.inV k c) 0 0)
-
-end ChainSpec
 
 /-! ## Loads and products on the index -/
 

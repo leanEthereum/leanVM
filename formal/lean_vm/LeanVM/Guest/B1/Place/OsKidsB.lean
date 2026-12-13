@@ -25,18 +25,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- The callees' bound is at most the calls' larger of frame and bound. -/
-theorem os_kidsBound_le (σ : Val) (Lk : Layout) (Bk : FnId → ℕ) (cs : List Call) :
-    kidsBound fs (fun k => Bk k.f) (osKidsOf σ Lk cs) ≤ (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum := by
-  induction cs with
-  | nil => simp [kidsBound, osKidsOf]
-  | cons c cs ih =>
-    simp only [kidsBound, osKidsOf, List.map_cons, List.sum_cons] at ih ⊢
-    refine Nat.add_le_add ?_ ih
-    split
-    · exact le_max_right _ _
-    · exact le_max_left _ _
-
 /-- **`OsCompleteAtP` within `B` words.** -/
 def OsCompleteAtPB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (f : FnId) (Lin : ℕ → Layout)
     (args rets : List E) (Lout : ℕ → Layout) (B : ℕ) : Prop :=

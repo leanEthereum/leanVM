@@ -21,7 +21,7 @@ root of the constraints it meets. `Program.RelQ P rd Q` asks `Q f σ` of the val
 every call of `f` it derives, so its trees satisfy `Q` at every node.
 
 * `Fn.SemQ`, `Program.relNQ`, `Program.RelQ`: `Fn.Sem`, `Program.relN`, `Program.Rel` with `Q`;
-* `relQ_le_rel`, `relQ_iff_sem` (the fixed point, by the finitary argument of `rel_iff`);
+* `relQ_iff_sem` (the fixed point, by the finitary argument of `rel_iff`);
 * `relNQ_tree`, `Program.RelQ.tree`: a derivation is a valid tree satisfying `Tree.Every Q`.
 -/
 
@@ -73,11 +73,6 @@ theorem relNQ_le_relN : ∀ n, CallRel.Le (P.relNQ rd Q n) (P.relN rd n)
   | 0 => fun _ _ _ h => h.elim
   | n + 1 => fun _ _ _ ⟨fn, hf, σ, hp, hb, _⟩ =>
       ⟨fn, hf, σ, hp, holdsList_mono (relNQ_le_relN n) fn.body id (fun _ h => h) hb⟩
-
-/-- **`Program.RelQ` is below `Program.Rel`.** -/
-theorem relQ_le_rel {f : FnId} {args rets : List E} (h : P.RelQ rd Q f args rets) : P.Rel rd f args rets :=
-  let ⟨n, hn⟩ := h
-  ⟨n, relNQ_le_relN n f args rets hn⟩
 
 /-- A family of continuations, monotone in the call relation and reached at a finite depth of
 `Program.relNQ`. -/

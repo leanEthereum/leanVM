@@ -13,12 +13,11 @@ import LeanVM.Guest.Fast.GLanesCheck
 
 `Located.preTestWith discreteLog rd j fp` decides function `j`'s precondition at the frame `fp`
 (the replayed frame map's test, `Located/ReplayFast.lean`) from what a caller knows of `j`
-(`glob.sig j`). `preTestAt D T Pw rd j fp` decides it from a table `T` of the functions'
+(`glob.sig j`). `fnPreTest D Pw rd fp t` decides it from `j`'s entry `t` of a table of the functions'
 preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D`
 (`discreteLogWith D`) and the powers `gen^(2^j)`, `j < 34`, of the exponent tables (`Pw`:
-`genPows`, `34` squarings), all built once by the caller: one entry by its own function
-(`fnPreTest`), each list of checks through a function of one check (`envOne`, `bndOne`, `memOne`)
-by partial application, the logarithm passed as a value to `powBelowAt`, so that it
+`genPows`, `34` squarings), all built once by the caller: each list of checks through a function of one check
+(`envOne`, `bndOne`, `memOne`) by partial application, the logarithm passed as a value to `powBelowAt`, so that it
 compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
 -/
 
@@ -143,13 +142,6 @@ def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp :
   | some t => t.env.all (envOne Pw rd fp) && t.pre.all (bndOne D Pw rd fp) &&
       t.mem.all (memOne D Pw rd fp)
 
-/-- **Function `j`'s precondition at the frame `fp`**, from the table `T` of the functions'
-preconditions, the logarithm's baby-step tables `D` and the powers `Pw` (`genPows`) given (but
-for the jump table, `preTest`). -/
-def preTestAt (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E) (rd : K → Option E)
-    (j : ℕ) (fp : K) : Bool :=
-  decide (2 ≤ j) && decide (j < nFns) && fnPreTest D Pw rd fp (T.getD j none)
-
 /-! ## They are the precondition's test -/
 
 theorem readIs_eq (o : Option E) (x : E) : readIs o x = decide (o = some x) := by
@@ -265,19 +257,6 @@ theorem memTestWith_eq_all (rd : K → Option E) (fp : K) (mem : List (ℕ × �
   simp only [gpowAt_genPows]
   rw [powBelow_eq]
   rfl
-
-/-- **The test of an entry `fnPreOf s` is the three tests of `s`.** -/
-theorem fnPreTest_fnPreOf (rd : K → Option E) (fp : K) (s : Sig) :
-    fnPreTest discreteLogTables genPows rd fp (fnPreOf s) =
-      (envTest rd fp s.env && bndTestWith discreteLog rd fp s.pre &&
-        memTestWith discreteLog rd fp s.mem) := by
-  rw [envTest_eq, bndTestWith_eq_all, memTestWith_eq_all]
-  unfold fnPreOf
-  cases h : (envChecks s.env).isEmpty && s.pre.isEmpty && s.mem.isEmpty
-  · rfl
-  · simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    simp [fnPreTest, h1, h2, h3]
 
 end
 

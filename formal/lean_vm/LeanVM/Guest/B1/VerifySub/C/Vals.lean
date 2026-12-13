@@ -103,9 +103,6 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 local notation "ς" => vsσ rd w args
 
-/-- The tail but its `ret`. -/
-def vsTailP : List Stmt := vsTailT.dropLast
-
 theorem vsHeadT_mem : ∀ s ∈ vsHeadT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 0) (by decide +kernel) hs
 
