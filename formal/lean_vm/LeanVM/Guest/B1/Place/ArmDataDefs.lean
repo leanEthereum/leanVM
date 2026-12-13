@@ -82,10 +82,11 @@ def frAt : List Stmt → List (V × List V)
   | .atom (.frameAddr p run) :: ss => (p, run) :: frAt ss
   | _ :: ss => frAt ss
 
-/-- **The body's frame runs**: `2 · yrLevel + 1` of them, each non-final level's message and positions, then the
-final level's message, each `13` long, no value in two of them or twice in one. -/
+/-- **The body's frame runs**: `3 · yrLevel` of them (level `0`'s commitment and positions, each later
+non-final level's first round, commitment and positions, the final level's first round), each `13`
+long, no value in two of them or twice in one. -/
 def FrOk (c : OsCfg) : Prop :=
-  (frAt (osBodyA c)).length = 2 * c.yrLevel + 1 ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 13) ∧
+  (frAt (osBodyA c)).length = 3 * c.yrLevel ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 13) ∧
     ((frAt (osBodyA c)).map Prod.snd).flatten.Nodup
 
 /-- No two equal numbers, by raw comparisons. -/
@@ -103,7 +104,7 @@ theorem nodup_of_natNodupB : ∀ {l : List ℕ}, natNodupB l = true → l.Nodup
 
 /-- `FrOk`'s facts of the frame runs `fa`, by raw comparisons of the values' indices. -/
 def frOkB (y : ℕ) (fa : List (V × List V)) : Bool :=
-  Nat.beq fa.length (2 * y + 1) && fa.all (fun q ↦ Nat.beq q.2.length 13) &&
+  Nat.beq fa.length (3 * y) && fa.all (fun q ↦ Nat.beq q.2.length 13) &&
     natNodupB (((fa.map Prod.snd).flatten).map V.idx)
 
 theorem frOk_of {c : OsCfg} (h : frOkB c.yrLevel (frAt (osBodyA c)) = true) : FrOk c := by

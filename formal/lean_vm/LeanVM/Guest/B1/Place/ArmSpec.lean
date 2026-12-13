@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmDataDefs
+public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.ArmXT
 public import LeanVM.Guest.B1.Place.LpAtE
 public import LeanVM.Guest.B1.Place.LqAtOP
