@@ -71,8 +71,8 @@ fn tampers_fail_their_check() {
     let end = stream.len();
     let tail = round * mu;
     let final_level = round * folds[folds.len() - 1] + (1 << mu) + 1 + tail;
-    // The roots' first halves in the stream, each 32 bytes of the proof rather than two scalars: the commitment's, after
-    // the announced sizes (the memory, every table and the rate), then each level's but the last.
+    // The roots' first halves in the stream, each 32 bytes of the proof rather than two scalars: the commitment's,
+    // after the announced sizes (the memory, every table and the rate), then each level's but the last.
     let mut roots = vec![verifier::layout::N_TABLES + 2];
     let mut level_end = end - final_level;
     for &k in folds[..folds.len() - 1].iter().rev() {

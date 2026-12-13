@@ -56,8 +56,8 @@ impl Search for Sequential {
 /// The rate's lanes, four per scalar.
 const RATE_LANES: usize = 4 * RATE_SCALARS;
 
-// Domain tags, the fourth lane of an absorbed scalar. Nonzero, so a scalar never reads as the
-// zeroed rate past the last one, and distinct, so a grinding nonce never reads as a sent scalar.
+// Domain tags, the fourth lane of an absorbed scalar. Nonzero, so a scalar never reads as the zeroed rate past the last
+// one, and distinct, so a grinding nonce never reads as a sent scalar.
 const DS_OBSERVE: u64 = 1;
 const DS_POW_NONCE: u64 = 4;
 

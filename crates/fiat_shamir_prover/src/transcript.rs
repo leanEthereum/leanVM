@@ -6,9 +6,8 @@ use crate::merkle::{Hash, hash_to_scalars};
 use crate::{FiatShamirState, Scalar, Search};
 
 /// Writes the proof's bytes, a scalar as the verifier's field element's three words, a root as its 32 bytes and a
-/// Merkle opening as
-/// [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings from the back, so
-/// the openings follow the scalars, the last one first. A long grind searches on `S`.
+/// Merkle opening as [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings
+/// from the back, so the openings follow the scalars, the last one first. A long grind searches on `S`.
 pub struct ProverState<F, S> {
     fs: FiatShamirState<F>,
     proof: Vec<u8>,

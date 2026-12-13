@@ -783,8 +783,8 @@ impl Table for KeccakTable {
             );
         }
         // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, and the top limb
-        // zero: cell 0 always, cell 1 under `out_two` or `out_all`, the rest under `out_all`. Under a placed write limb `k` leaves its
-        // default, output lane `k`, for `keccak_place_limb`'s.
+        // zero: cell 0 always, cell 1 under `out_two` or `out_all`, the rest under `out_all`. Under a placed write limb
+        // `k` leaves its default, output lane `k`, for `keccak_place_limb`'s.
         let out = O_M0 + isa::KECCAK_OPERAND_OUT;
         let [out_odd, out_two, out_all] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_OUT_ALL].map(flag);
         let placed = |base: Coord, k: usize| {
