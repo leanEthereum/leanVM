@@ -143,9 +143,9 @@ theorem kc_le : B2C.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_
 /-- **The slots' and `verify_keccak`'s bounds** at the deployed instance, `open_stacked`'s at the stack log `μ`. -/
 noncomputable def vsSlotB (μ : ℕ) : ℕ → ℕ
   | 3 => B2C.fs fn_idx% «certify_placement» + Tables.cpSizes.sum
-  | 9 => Tables.vtMax B2C.fs Count.vsWordsOs.vt
-  | 12 => vkBound
-  | 14 => osBosAt B2C.fs Count.vsWordsOs.Bnd μ
+  | 7 => Tables.vtMax B2C.fs Count.vsWordsOs.vt
+  | 10 => vkBound
+  | 12 => osBosAt B2C.fs Count.vsWordsOs.Bnd μ
   | _ => termBound B2C.fs Count.vsWordsOs.Beqc Count.vsWordsOs.K15 Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
 
 /-- **The slots' and `verify_keccak`'s predicates** at the deployed instance: `certify_placement` pops its group
@@ -154,10 +154,10 @@ within its callees' bounds, the terminal within its weights; every tree exact. -
 noncomputable def vsSlotP {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) :
     ℕ → Reader → Tree → Prop
   | 3 => fun rd t ↦ vsPcp S.logMem S.hs rd t ∧ ExE rd t
-  | 9 => fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
+  | 7 => fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (vtWB Count.vsWordsOs.toVsWords op) t) ∧ Tables.VtPops S.H rd t) ∧ ExE rd t
-  | 12 => ExE
-  | 14 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+  | 10 => ExE
+  | 12 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
       OsWithin B2C.fs Count.vsWordsOs.Bnd (S.μs - Whir.minOpenLog) t) ∧ ExE rd t
   | _ => fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (termWB Count.vsWordsOs.toVsWords op) t) ∧ ExE rd t
