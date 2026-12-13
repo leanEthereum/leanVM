@@ -324,6 +324,15 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
 /-! ### One sample -/
 
 omit [ShakeTable] in
+theorem flatMap_bytes16_length (values : List Digest) :
+    (values.flatMap (bytesLE hashBytes)).length = hashBytes * values.length := by
+  induction values with
+  | nil => simp
+  | cons value values ih =>
+      simp only [List.flatMap_cons, List.length_append, bytesLE_length, ih, List.length_cons]
+      ring
+
+omit [ShakeTable] in
 /-- A randomizer derivation (`n + 110` bytes) is no canonical graph input (`n + 22 + n c` bytes). -/
 theorem randomizer_ne_canonical (prf : HashOutput) (parameter parameter' : PublicParameter)
     (message : Message) (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
@@ -333,7 +342,7 @@ theorem randomizer_ne_canonical (prf : HashOutput) (parameter parameter' : Publi
   intro h
   have := congrArg List.length h
   rw [randomizerHashInput_length, canonicalGraphInput, tweakableHashInput_length',
-    Graph.flatMap_digests_length] at this
+    flatMap_bytes16_length] at this
   rw [hashBytes_eq] at this
   omega
 

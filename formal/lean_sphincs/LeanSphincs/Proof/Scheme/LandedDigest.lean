@@ -17,6 +17,11 @@ namespace leanSphincs.Security
 variable [Params]
 open Concrete
 
+theorem evalDist_digestBlock_uniform :
+    (truncateMessageDigest <$> ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))) =ᵈ
+      ($ᵗ MessageDigest : ProbComp MessageDigest) :=
+  evalDist_truncateMessageDigest_uniform
+
 /-- The input of a digest call (the digest has one call). -/
 abbrev digestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (_call : DigestCall) : HashInput :=

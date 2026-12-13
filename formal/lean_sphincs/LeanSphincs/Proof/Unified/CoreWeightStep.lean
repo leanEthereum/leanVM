@@ -36,6 +36,10 @@ theorem nu_eq_one_div_space : ν = 1 / space := by
   unfold ν space
   rw [one_div]
 
+theorem tsum_trunc_eq_meanD (G : Digest → ℝ≥0∞) :
+    (∑' u, Pr{let x ← ($ᵗ HashOutput : ProbComp HashOutput)}[x = u] * G (truncateHash u)) = meanD G :=
+  mean_trunc G
+
 theorem meanD_ite_not_mem (S : Set Digest) (hS : S.Finite) (c : ℝ≥0∞) :
     meanD (fun t => if t ∈ S then 0 else c) = (1 - (S.encard : ℝ≥0∞) / space) * c := by
   have h1 : (fun t : Digest => if t ∈ S then (0 : ℝ≥0∞) else c) =
@@ -259,7 +263,7 @@ theorem coreWeight_readOutside_isA (K : Ctx) {s : St} {x : HashInput} (F_arm : S
           (meanD_ite_not_mem _ (Set.toFinite _) _).symm
     _ = ∑' u, Pr{let y ← ($ᵗ HashOutput : ProbComp HashOutput)}[y = u] *
           (if truncateHash u ∈ K.ContactB s l i then 0 else uaFactor * coreWeight K s F_arm) :=
-          (PotentialA.mean_trunc _).symm
+          (tsum_trunc_eq_meanD _).symm
     _ ≤ _ := tsum_le_tsum fun u => mul_le_mul_right (hpt u) _
 
 /-! ### `IsB` (one step below WOTS word) -/
@@ -428,7 +432,7 @@ theorem coreWeight_readOutside_isB (K : Ctx) {s : St} {x : HashInput} (F_arm : S
         split_ifs
         · simp only [div_eq_mul_inv]; ring
         · ring
-      rw [heq_mult, ← meanD_ite_not_eq (K.front l i), ← PotentialA.mean_trunc]
+      rw [heq_mult, ← meanD_ite_not_eq (K.front l i), ← tsum_trunc_eq_meanD]
       exact tsum_le_tsum fun u => mul_le_mul_right (hpt u) _
   · intro hBLc u
     have hW : K.WotsBad (s.store x u) ↔ K.WotsBad s := by
@@ -593,7 +597,7 @@ theorem coreWeight_readOutside_isEnc (K : Ctx) {s : St} {x : HashInput} (F_arm :
               (if K.Armed (s.store x u) then 0 else coreWeight K (s.store x u) F_arm)) +
             meanD (fun t => if t ∈ K.markAll l then coreWeight K s F_arm else 0) := by
             simp_rw [mul_add]; rw [tsum_add]; congr 1
-            exact PotentialA.mean_trunc (fun t => if t ∈ K.markAll l then coreWeight K s F_arm else 0)
+            exact tsum_trunc_eq_meanD (fun t => if t ∈ K.markAll l then coreWeight K s F_arm else 0)
         _ ≤ _ := by
             refine add_le_add le_rfl ?_
             refine (meanD_ite_le _ (K.markAll l) (fun _ h => h) _).trans ?_
@@ -681,7 +685,7 @@ theorem coreWeight_readOutside_isEnc (K : Ctx) {s : St} {x : HashInput} (F_arm :
         _ = (∑' u, Pr{let y ← ($ᵗ HashOutput : ProbComp HashOutput)}[y = u] * coreWeight K (s.store x u) F_arm) +
               meanD (fun t => if badU t then coreWeight K s F_arm else 0) := by
               simp_rw [mul_add]; rw [tsum_add]; congr 1
-              exact PotentialA.mean_trunc (fun t => if badU t then coreWeight K s F_arm else 0)
+              exact tsum_trunc_eq_meanD (fun t => if badU t then coreWeight K s F_arm else 0)
         _ ≤ _ := add_le_add le_rfl hmean_bad
     have hsub := tsub_le_iff_right.2 hsum
     refine le_trans ?_ hsub
@@ -1054,7 +1058,7 @@ theorem coreWeightB_readOutside_isB (K : Ctx) {s : St} {x : HashInput} (F_arm : 
         have hmul : meanD (fun t => if t = K.front l i then ccStep ^ r else 1) * coreWeight K s F_arm =
             meanD (fun t => (if t = K.front l i then ccStep ^ r else 1) * coreWeight K s F_arm) := by
           unfold meanD; rw [mul_assoc, Finset.sum_mul]
-        rw [hmul, ← PotentialA.mean_trunc]
+        rw [hmul, ← tsum_trunc_eq_meanD]
         exact tsum_le_tsum fun u => mul_le_mul_right (hpt u) _
       · simp only [hcc0, ite_false, ite_true, mul_zero, mul_one, zero_add]
         have hpt : ∀ u, (if truncateHash u = K.front l i then 0 else coreWeightB K s F_arm (r + 1)) ≤
@@ -1066,7 +1070,7 @@ theorem coreWeightB_readOutside_isB (K : Ctx) {s : St} {x : HashInput} (F_arm : 
             unfold coreWeightB
             refine mul_le_mul' hcw_u ?_
             exact (ccFactor_anti_r K s r).trans (by unfold ccFactor; rw [(hne_u hf).2])
-        rw [← meanD_ite_not_eq (K.front l i), ← PotentialA.mean_trunc]
+        rw [← meanD_ite_not_eq (K.front l i), ← tsum_trunc_eq_meanD]
         exact tsum_le_tsum fun u => mul_le_mul_right (hpt u) _
     · intro ha
       rw [readOutside_fresh x s hx, OracleComp.tsum_prEvent_map_mul]
@@ -1080,7 +1084,7 @@ theorem coreWeightB_readOutside_isB (K : Ctx) {s : St} {x : HashInput} (F_arm : 
           rw [ite_eq_right ha']
           unfold coreWeightB
           exact mul_le_mul' hcw_u ((ccFactor_anti_r K s r).trans (by unfold ccFactor; rw [(hne_u hf).2]))
-      rw [← meanD_ite_not_eq (K.front l i), ← PotentialA.mean_trunc]
+      rw [← meanD_ite_not_eq (K.front l i), ← tsum_trunc_eq_meanD]
       exact tsum_le_tsum fun u => mul_le_mul_right (hpt u) _
 
 theorem coreWeightB_readOutside_isEnc (K : Ctx) {s : St} {x : HashInput} (F_arm : Set FIn) (r : ℕ)
@@ -1195,9 +1199,23 @@ theorem probeFactor_anti {p x : ℕ} (hpx : p ≤ x) (hx : (x : ℝ) < spaceReal
     one_div_le_one_div_of_le hpos_x (by linarith)
   linarith
 
+theorem probeFactor_le_fresh (x : ℕ) (hx : (x : ℝ) < spaceReal) :
+    probeFactor x ≤ 1 - 1 / space := by
+  unfold probeFactor
+  have hsp : (0 : ℝ) < spaceReal := spaceReal_pos
+  have hfresh : (1 : ℝ≥0∞) - 1 / space = ENNReal.ofReal (1 - 1 / spaceReal) := by
+    rw [ENNReal.ofReal_sub _ (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_div_of_pos hsp, ENNReal.ofReal_one]
+    congr 1; unfold space spaceReal; rw [ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
+  rw [hfresh]
+  apply ENNReal.ofReal_le_ofReal
+  have hpos_x : (0 : ℝ) < spaceReal - x := by linarith
+  have hinv : 1 / spaceReal ≤ 1 / (spaceReal - x) :=
+    one_div_le_one_div_of_le hpos_x (by linarith [(Nat.cast_nonneg x : (0 : ℝ) ≤ x)])
+  linarith
+
 theorem probeFactor_le_uaFactor (x : ℕ) (hx : (x : ℝ) < spaceReal) :
     probeFactor x ≤ uaFactor := by
-  refine (HiddenDebt.probeFactor_le_fresh x hx).trans ?_
+  refine (probeFactor_le_fresh x hx).trans ?_
   unfold uaFactor
   refine tsub_le_tsub_left ?_ 1
   rw [ENNReal.div_le_iff_le_mul (Or.inl (by unfold space; simp)) (Or.inl two_mul_space_ne_top)]

@@ -343,7 +343,7 @@ theorem prepared_clean (keyOutput : HashOutput) (fixed : HiddenGraph.Table) (hig
     unfold materialT answersT at hempty
     rw [canonicalGraphInput_struct _ _ (materialOts (splitMaterial keyOutput highs remaining fixed)) _
       (materialFts (splitMaterial keyOutput highs remaining fixed)) _ _ _ hrow fun child hchild =>
-        labelsOf_agree keyOutput highs remaining _ fixed (mix_known fixed table) child
+        labelsOf_agree keyOutput highs remaining _ fixed (mix_agree_fixed fixed table) child
           (cellKnown_children position hrow hpairP child hchild)] at hempty
     rw [hempty]
     exact Finset.notMem_empty _

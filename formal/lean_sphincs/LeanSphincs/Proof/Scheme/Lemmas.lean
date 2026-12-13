@@ -79,6 +79,11 @@ theorem walk_add_ne (y : Randomness) (j : Nat) (h0 : 0 < j) (hj : j < 2 ^ digest
 
 /-! ### Bounds of the parameters -/
 
+theorem ofNat_inj_of_lt' {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
+    (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
+  have htoNat := congrArg BitVec.toNat h
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
+
 theorem totalHeight_le_34 : totalHeight ≤ 34 := Params.totalHeight_le
 
 theorem subtreeHeight_le_total : subtreeHeight ≤ totalHeight := Params.subtreeHeight_le
@@ -138,16 +143,16 @@ theorem layerAddress_injective {lay lay' : Layer} (h : layerAddress lay = layerA
 
 theorem layerAddress_ofNat_injective {lay lay' : Layer}
     (h : BitVec.ofNat 8 (layerAddress lay) = BitVec.ofNat 8 (layerAddress lay')) : lay = lay' :=
-  layerAddress_injective (ofNat_inj_of_lt (layerAddress_lt lay) (layerAddress_lt lay') h)
+  layerAddress_injective (ofNat_inj_of_lt' (layerAddress_lt lay) (layerAddress_lt lay') h)
 
 theorem tree_ofNat_injective {tree tree' : TreeIndex}
     (h : BitVec.ofNat 64 tree.val = BitVec.ofNat 64 tree'.val) : tree = tree' :=
-  Fin.ext (ofNat_inj_of_lt (tree.isLt.trans_le (two_pow_totalHeight_le.trans (by decide)))
+  Fin.ext (ofNat_inj_of_lt' (tree.isLt.trans_le (two_pow_totalHeight_le.trans (by decide)))
     (tree'.isLt.trans_le (two_pow_totalHeight_le.trans (by decide))) h)
 
 theorem leaf_ofNat_injective {leaf leaf' : LeafIndex}
     (h : BitVec.ofNat 32 leaf.val = BitVec.ofNat 32 leaf'.val) : leaf = leaf' :=
-  Fin.ext (ofNat_inj_of_lt (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') h)
+  Fin.ext (ofNat_inj_of_lt' (leaf_lt_two_pow_32 leaf) (leaf_lt_two_pow_32 leaf') h)
 
 theorem instance_injective {index index' : Index} (htree : instanceTree index = instanceTree index')
     (hkeypair : instanceKeypair index = instanceKeypair index') : index = index' := by
