@@ -2,6 +2,7 @@ module
 
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
+import StackOffsetsX64.MachineSteps
 import StackOffsetsX64.TextLookup
 
 /-!
@@ -85,9 +86,6 @@ private theorem toNat_get32 (regs : Reg64s) (r : Reg64) :
     (regs.get (.low r .W32)).toNat = (regs.get64 r).toNat % 2 ^ 32 := by
   simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
 
-private theorem get64 (regs : Reg64s) (r : Reg64) : regs.get (.low r .W64) = regs.get64 r := by
-  simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
-
 private theorem beq_zero {w : Nat} (v : BitVec w) : (v == 0) = decide (v.toNat = 0) := by
   by_cases h : v.toNat = 0 <;> simp [h, ← BitVec.toNat_inj]
 
@@ -132,7 +130,7 @@ private theorem divqInterp [Kraken.Labels] (s : MachineData) (pc : Int64)
       (s.setReg (.low .rax .W64) (BitVec.ofNat 64 q)).setReg (.low .rdx .W64) (BitVec.ofNat 64 r) =
         { s with regs := { s.regs with rax := .ofNat q, rdx := .ofNat r } } := rfl
   simp only [divqRsi, Directives.interp, Directive.interp, Instr.interp, Operation.interp,
-    RegOrMem.interp, beq_zero, get64, toNat_ofNat_bne, Width.bits, set64]
+    RegOrMem.interp, beq_zero, MachineSteps.get_low64, toNat_ofNat_bne, Width.bits, set64]
   rfl
 
 /-- The step of `div %esi` at `pc`, where `e` holds the size-zero labels `labels` and then `div %esi`, for a
