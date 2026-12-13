@@ -357,28 +357,13 @@ pub(crate) fn induce_basis_auto(
     }
 }
 
-/// `W-hat_i(x)` for `i <= mu`.
-pub(crate) fn novel_basis_at(x: F64, mu: usize) -> Vec<F64> {
+/// `sum_j p[j] X_j(x)`: the polynomial of novel-basis coefficients `p`, a power of two of them, at `x`.
+pub(crate) fn novel_eval(p: &[F192], x: F64) -> F192 {
+    let mu = p.len().ilog2() as usize;
     let sks_vks = eval_sk_at_vks(mu);
-    let mut out = vec![F64::ZERO; mu + 1];
-    normalized_sks_at(x, &sks_vks, &invert_sks(&sks_vks), &mut out);
-    out
-}
-
-/// `X_c(x)` from `what = W-hat_i(x)` for every bit `i` of `c`.
-#[inline]
-fn novel_x_c(c: usize, what: &[F64]) -> F64 {
-    (0..usize::BITS as usize)
-        .filter(|&i| (c >> i) & 1 == 1)
-        .map(|i| what[i])
-        .product()
-}
-
-/// `sum_j p[j] X_(first + j)(x)`, from `what = W-hat_i(x)` for every bit `i` of the indices: what the coefficients
-/// from `first` on add to a polynomial at `x`.
-pub(crate) fn novel_sum_at(p: &[F192], first: usize, what: &[F64]) -> F192 {
-    p.iter()
-        .enumerate()
-        .map(|(j, &v)| v.mul_base(novel_x_c(first + j, what)))
-        .sum()
+    // `W-hat_i(x)` for `i <= mu`, and `X_j(x)` the product of those at the bits `i` of `j`.
+    let mut what = vec![F64::ZERO; mu + 1];
+    normalized_sks_at(x, &sks_vks, &invert_sks(&sks_vks), &mut what);
+    let x_j = |j: usize| (0..mu).filter(|&i| (j >> i) & 1 == 1).map(|i| what[i]).product::<F64>();
+    p.iter().enumerate().map(|(j, &v)| v.mul_base(x_j(j))).sum()
 }

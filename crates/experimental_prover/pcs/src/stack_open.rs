@@ -228,24 +228,8 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
-    use crate::whir::SumcheckMessage;
+    use crate::whir::tests::{fold_ref, msg_ref};
     use crate::whir_lanes::LaneRounds;
-    use primitives::multilinear::interp;
-
-    /// The message of a round over the adjacent pairs of `f` and `w`.
-    fn dense_message(f: &[F192], w: &[F192]) -> SumcheckMessage {
-        let (mut u_0, mut u_2) = (F192::ZERO, F192::ZERO);
-        for ([f0, f1], [w0, w1]) in f.as_chunks::<2>().0.iter().zip(w.as_chunks::<2>().0) {
-            u_0 += *f0 * *w0;
-            u_2 += (*f0 + *f1) * (*w0 + *w1);
-        }
-        SumcheckMessage { u_0, u_2 }
-    }
-
-    /// The adjacent pairs of `v` folded at `r`.
-    fn dense_fold(v: &[F192], r: F192) -> Vec<F192> {
-        v.as_chunks::<2>().0.iter().map(|&[a, b]| interp(a, b, r)).collect()
-    }
 
     /// The level-0 rounds on a projected basis must send the messages of the dense rounds on the transposed stack and
     /// dense weight, and leave the same lane and weight, across claims inside
@@ -373,8 +357,8 @@ mod tests {
                 let mut w = transpose(&|i| dense[i]);
                 for round in 0..LANE_ROUNDS {
                     let r = rng.random();
-                    assert_eq!(lanes.message(), dense_message(&f, &w), "{context}, round {round}");
-                    (f, w) = (dense_fold(&f, r), dense_fold(&w, r));
+                    assert_eq!(lanes.message(), msg_ref(&f, &w), "{context}, round {round}");
+                    (f, w) = (fold_ref(&f, r), fold_ref(&w, r));
                     lanes.fold(r);
                 }
                 let (p, b, _) = lanes.finish(false);

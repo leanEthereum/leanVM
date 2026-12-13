@@ -717,7 +717,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
             ps.add_merkle_opening(opening);
             if cfg!(test) {
                 for (row, &q) in rows.chunks_exact(wtns.num_interleaved).zip(&queries) {
-                    let at = novel_sum_at(&p, 0, &novel_basis_at(F64(q as u64), mu));
+                    let at = novel_eval(&p, F64(q as u64));
                     assert_eq!(fold_row(row.iter().copied(), &rs), at, "final row {q}");
                 }
             }
@@ -793,7 +793,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
             .map(|(row, &q)| {
                 let value = fold_row(row.iter().copied(), &rs);
                 if cfg!(test) {
-                    let at = novel_sum_at(&p, 0, &novel_basis_at(F64(q as u64), mu));
+                    let at = novel_eval(&p, F64(q as u64));
                     assert_eq!(value, at, "level {level}, row {q}");
                 }
                 value
@@ -818,7 +818,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
     use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -971,27 +971,29 @@ mod tests {
             let f: Vec<F192> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
             let wtns = ligero_commit_ext(&f, mu, k, log_inv_rate);
             let rs: Vec<F192> = (0..k).map(|_| rng.random()).collect();
-            let mut p = f;
-            for &r in &rs {
-                p = p.as_chunks::<2>().0.iter().map(|&[a, b]| interp(a, b, r)).collect();
-            }
+            let p = rs.iter().fold(f, |p, &r| fold_ref(&p, r));
             let queries: Vec<usize> = (0..20).map(|_| rng.random_range(0..wtns.block_len)).collect();
             let (rows, _) = wtns.open(&queries);
             for (row, &q) in rows.chunks_exact(1 << k).zip(&queries) {
-                let at = novel_sum_at(&p, 0, &novel_basis_at(F64(q as u64), mu));
+                let at = novel_eval(&p, F64(q as u64));
                 assert_eq!(fold_row(row.iter().copied(), &rs), at, "k {k}, mu {mu}, position {q}");
             }
         }
     }
 
     /// Scalar `(u_0, u_2)` over adjacent pairs; a trailing odd element is ignored.
-    fn msg_ref(f: &[F192], b: &[F192]) -> SumcheckMessage {
+    pub(crate) fn msg_ref(f: &[F192], b: &[F192]) -> SumcheckMessage {
         let (mut u_0, mut u_2) = (F192::ZERO, F192::ZERO);
         for (p, q) in f.as_chunks::<2>().0.iter().zip(b.as_chunks::<2>().0.iter()) {
             u_0 += p[0] * q[0];
             u_2 += (p[0] + p[1]) * (q[0] + q[1]);
         }
         SumcheckMessage { u_0, u_2 }
+    }
+
+    /// Scalar fold of the adjacent pairs at `r`.
+    pub(crate) fn fold_ref(x: &[F192], r: F192) -> Vec<F192> {
+        x.as_chunks::<2>().0.iter().map(|&[a, b]| interp(a, b, r)).collect()
     }
 
     /// The adjacent-pair round kernels agree with scalar references, at the sizes the rounds run.
@@ -1005,9 +1007,7 @@ mod tests {
             let b: Vec<F192> = (0..n).map(|_| rng.random()).collect();
             assert_eq!(round_msg_lsb(&f, &b), msg_ref(&f, &b), "round_msg_lsb, n={n}");
 
-            let fold =
-                |x: &[F192]| -> Vec<F192> { x.as_chunks::<2>().0.iter().map(|p| interp(p[0], p[1], r)).collect() };
-            let (nb_ref, nf_ref) = (fold(&b), fold(&f));
+            let (nb_ref, nf_ref) = (fold_ref(&b, r), fold_ref(&f, r));
             let (nf, nb, msg) = fold_and_msg_lsb(&f, &b, r);
             assert_eq!(
                 (&nf, &nb, msg),
