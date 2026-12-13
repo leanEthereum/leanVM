@@ -94,7 +94,8 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
 - The run from `_start` to the stub's comparison for the cases 0 to 2 (`StackOffsetsX64.StockRun`): under the
   host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockSmallCaseRunImage`, a selector
   byte `0`, `1` or `2` and DF clear at `_start`, in an executable with `ProgramWithoutSortAt` and the admission
-  placement, every run from `0x4002f0` reaches `fail` at `0x40050f` or reaches the `repz cmpsq` at `0x4004ea` in
+  placement, every run from `0x4002f0` reaches `fail` at `0x40050f` in `StockSetupFailed`, because `argc` is not 2
+  or a host call of the setup did not return its success value, or reaches the `repz cmpsq` at `0x4004ea` in
   `StockCompareReady`: `stack_offsets` returned, the checks of RSP, the sentinels, the capacity, the length and the
   log size passed, RCX is the case's length, RSI the result's data pointer and RDI the expected offsets pointer, each
   of those qwords at RSI equals the one at RDI, ZF is set and DF clear (`stockSmallCaseRunFailsOrReachesCompare`, and

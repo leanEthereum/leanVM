@@ -25,7 +25,11 @@ only this module uses are private.
 * Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
   what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
   `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value
-  (through the private `mapM_isSome`), and `toIntSmall` the signed value of a word below `2 ^ 63`.
+  (through the private `mapM_isSome`), `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`,
+  `zeroByte` and `loadStoreWord` what an eight-byte store leaves or writes, `restored` a register word read back from
+  its unsigned value, and `outsideRange` and `insideRange` whether an address lies among the bytes of a range
+  modulo `2 ^ 64`.
+* Tactics: `address_bound` discharges a bound on the address of a byte of a load.
 -/
 
 @[expose] public section
@@ -528,5 +532,71 @@ theorem loadInt_isSome {m : DataMem} {a : BitVec 64} {n : Nat} :
 /-- The signed value of a word below `2 ^ 63` is its unsigned value. -/
 theorem toIntSmall (x : BitVec 64) (small : x.toNat < 2 ^ 63) : x.toInt = x.toNat := by
   rw [BitVec.toInt_eq_toNat_cond]; simp; omega
+
+/-- An eight-byte store at `start` keeps the byte at `a` outside its eight bytes. -/
+theorem keepByte {m : DataMem} {start a : BitVec 64} {v : Int}
+    (apart : a.toNat < start.toNat ∨ start.toNat + 8 ≤ a.toNat) (fits : start.toNat + 8 ≤ 2 ^ 64) :
+    (m.storeInt start 8 v).get? a = m.get? a :=
+  storeKeepsByte m start a v (by have := a.isLt; rw [BitVec.toNat_sub]; omega)
+
+/-- An eight-byte store of zero at `start` makes each of its eight bytes zero. -/
+theorem zeroByte {m : DataMem} {start a : BitVec 64}
+    (inside : start.toNat ≤ a.toNat ∧ a.toNat < start.toNat + 8) (fits : start.toNat + 8 ≤ 2 ^ 64) :
+    (m.storeInt start 8 0).get? a = some 0 := by
+  have offset : (a - start).toNat = a.toNat - start.toNat := by rw [BitVec.toNat_sub]; omega
+  have zeros : ∀ i < 8, (Int.toBytes 8 0)[i]? = some 0 := by decide
+  rw [storeIntGet _ _ _ _ _ (by decide), offset, ite_eq_left (by omega)]
+  exact zeros _ (by omega)
+
+/-- The eight-byte load at `a` after an eight-byte store of a word `x` at `a` reads `x` unsigned. -/
+theorem loadStoreWord (m : DataMem) (a x : BitVec 64) :
+    (m.storeInt a 8 x.toInt).loadInt a 8 = some (x.toNat : Int) := by
+  rw [loadStoreSame]
+  have bytes : ((List.range 8).map fun i => (Int.toBytes 8 x.toInt)[i]?) = (Int.toBytes 8 x.toInt).map some :=
+    List.ext_getElem (by simp [Int.toBytes_length]) fun i _ _ => by simp
+  rw [bytes, List.mapM_map, show (id ∘ some : UInt8 → Option UInt8) = pure from rfl, List.mapM_pure, List.map_id']
+  change some (Int.ofBytes (Int.toBytes 8 x.toInt)) = _
+  rw [ofBytes_toBytes, Int.take, BitVec.toInt_eq_toNat_cond, Option.some.injEq]
+  have := x.isLt
+  have pow : (2 : Int) ^ (8 * 8) = 18446744073709551616 := by decide
+  rw [pow]
+  split <;> omega
+
+/-- A register word read back from its unsigned value, as a pop restores the word that a push stored. -/
+theorem restored (x : UInt64) : UInt64.ofBitVec (BitVec.ofInt 64 (x.toNat : Int)) = x := by
+  rw [BitVec.ofInt_natCast, ← UInt64.toNat_toBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- An address outside the `length` bytes from `base`, which end at or below `2 ^ 64`, is not among them modulo
+`2 ^ 64`. -/
+theorem outsideRange (a : BitVec 64) (base : UInt64) (length : Nat)
+    (fits : base.toNat + length ≤ 2 ^ 64)
+    (out : a.toNat < base.toNat ∨ base.toNat + length ≤ a.toNat) :
+    ¬ (a - base.toBitVec).toNat < length := by
+  rw [BitVec.toNat_sub]
+  change ¬ (2 ^ 64 - base.toNat + a.toNat) % 2 ^ 64 < length
+  have := a.isLt
+  have := base.toNat_lt
+  rcases out with low | high
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+  · rw [show 2 ^ 64 - base.toNat + a.toNat = (a.toNat - base.toNat) + 2 ^ 64 by omega,
+      Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- An address among the `length` bytes from `base` is among them modulo `2 ^ 64`. -/
+theorem insideRange (a : BitVec 64) (base : UInt64) (length : Nat)
+    (low : base.toNat ≤ a.toNat) (high : a.toNat < base.toNat + length) :
+    (a - base.toBitVec).toNat < length := by
+  rw [BitVec.toNat_sub]
+  change (2 ^ 64 - base.toNat + a.toNat) % 2 ^ 64 < length
+  have := a.isLt
+  have := base.toNat_lt
+  rw [show 2 ^ 64 - base.toNat + a.toNat = (a.toNat - base.toNat) + 2 ^ 64 by omega,
+    Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- Discharges a bound on the address of a byte of a load, by `omega` after unfolding the address. -/
+macro "address_bound" : tactic => `(tactic|
+  (simp only [BitVec.toNat_add, BitVec.toNat_ofNat, UInt64.toNat_toBitVec, UInt64.reduceToNat] at *; omega))
 
 end StackOffsetsX64.MachineSteps
