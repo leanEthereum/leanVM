@@ -1408,9 +1408,11 @@ pub(super) fn walk<M: Machine>(
                 // The message cells, then the capacity cells, then the value slots' cells.
                 let mut reads = [[0; 2]; KECCAK_READ_CELLS];
                 let mut cells = [0u32; KECCAK_READ_CELLS];
-                for (c, read) in reads.iter_mut().enumerate() {
+                for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
-                    cells[c] = at(at(fp, offset)?, step)?;
+                    *cell = at(at(fp, offset)?, step)?;
+                }
+                for (c, read) in reads.iter_mut().enumerate() {
                     let (word, count) = m.read(cells[c]);
                     // A cell's read carries a zero top limb, so a word with one set has no row.
                     if word.c2 != 0 {

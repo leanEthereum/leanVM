@@ -313,6 +313,37 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
 /// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
 /// with a value byte set (lane 5, lane 9's low half) or a slot with a byte from 18 on set, without `val` a slot set. A
 /// flag word no verifier accepts, `val` on an odd row, is no program.
+/// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
+/// with the same fault by both provers: every address before any read.
+#[test]
+fn keccak_faults_are_reported_in_one_order() {
+    let ops = vec![
+        Op::Set {
+            o: 2,
+            k: E::new(1, 1, 1),
+        },
+        Op::Keccak {
+            m: [2, 2, 2, 2],
+            tail: 2,
+            b8: 2,
+            cap: (1 << 28) - 1,
+            out: 40,
+            x: [2, 2],
+            flags: KeccakFlags::default(),
+        },
+        Op::Set { o: 3, k: E::ZERO },
+        Op::Xor { a: 0, b: 0, c: 0 },
+    ];
+    let refused = prove_identically(
+        &program(ops, [], 64).unwrap(),
+        [E::new(3, 7, 0), E::new(5, 0, 0)],
+        &[],
+        1,
+        "two faults",
+    );
+    assert!(refused.is_err());
+}
+
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     /// A message cell's limb, or a slot cell's.
