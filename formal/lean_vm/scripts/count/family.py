@@ -172,8 +172,9 @@ def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
     for a, n, _, _, r1, _ in reversed(rs):
         end = a + n == len(ss)
         if r1 is None:
-            steps.append('  have %sh%d := %s (zero := %s) %sCut_%d%s_%d'
-                         % (tag, a, 'runB_dropStopAll' if end else 'runB_dropStop', cut.zero, pre, j, tag, a))
+            # only the last range stops (`cut_walk`'s assertion above)
+            steps.append('  have %sh%d := runB_dropStopAll (zero := %s) %sCut_%d%s_%d'
+                         % (tag, a, cut.zero, pre, j, tag, a))
         elif end:
             steps.append('  have %sh%d := runB_dropAll (zero := %s) %s %sCut_%d%s_%d'
                          % (tag, a, cut.zero, cut.assoc, pre, j, tag, a))

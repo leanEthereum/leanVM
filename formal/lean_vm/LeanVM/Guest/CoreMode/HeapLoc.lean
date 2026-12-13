@@ -3136,6 +3136,9 @@ theorem walkOk_chunkNext {g : G} {F : List Stmt → List Stmt} {exit p a : ℕ} 
 /-- A body with no continuation listed in a branch is its statements. -/
 theorem bodyC_nil (ss : List Stmt) : bodyC [] ss = ss := rfl
 
+/-- The body a body with dispatches is walked as, no continuation listed in a branch: its dispatches as matches. -/
+theorem bodyC_dispF (f : Fn) : bodyC [] (dispF f).body = dispL f.body := rfl
+
 /-- The body a split arm's walk reads, no continuation listed in a branch: the function's at the arm. -/
 theorem bodyC_selF (x r : ℕ) (f : Fn) : bodyC [] (selF x r f).body = selL x r f.body := rfl
 
