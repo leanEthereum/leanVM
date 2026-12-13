@@ -2,8 +2,8 @@
   LeanVM.Guest.Memory.HonestMain
 
   From `main`'s uniform placed relation at `0` to an honest tree (`HonestAt`): the memory image of
-  a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`), the
-  discharge's address field, and `honestAt_retemp`. Ported from leanVM `3f7dc219`'s
+  a consistent layout and the header, the certificate's facts the discharge takes (`KFacts`) and the
+  discharge's address field. Ported from leanVM `3f7dc219`'s
   `B1/Main/HonestImage.lean` and `B1/Main/HonestPiece.lean`.
 -/
 
@@ -24,9 +24,6 @@ when the entries lie in `[2, 2^κ)`.
 `KFacts`: the certificate's facts the discharge takes of a tree (the checker's). `dischargeAddr`:
 every equation of a tree valid on a memory image and placed at `0` names a word of it, its loads
 and range checks by validity, its `frameAddr` runs by their certificate cells in their frames.
-With them `End.honest_of_main` (`EndComplete.lean`): if `main` holds by a tree placed at `0` of
-`N ≤ 2^30` words on every memory holding a consistent layout `L` in `[2, N)` and the header, an
-honest tree of `N` words exists.
 -/
 
 namespace LeanVM.Guest.B1.Main

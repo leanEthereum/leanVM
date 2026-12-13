@@ -127,14 +127,6 @@ theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSK
   exact (h1 rd t args rets hn hp hv hb).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_left _ he) _)
 
-/-- A function's words at `B2C.fs` from its constant certificate. -/
-theorem totalLe_at {j B : ℕ} {f : FnId} (h : wOkB j f = true) (he : wSBJ j ≤ B)
-    (hj : (coreProgram[j]?).map Fn.id = some f) :
-    TotalLe coreProgram LeanVM.Guest.B2C.fs f fun _ ↦ B := by
-  have h1 := wSB_totalLe h
-  rw [wSB_idx hj] at h1
-  exact fun rd t args rets hn hv hb ↦ (h1 rd t args rets hn hv hb).trans he
-
 theorem vkLoop_fs : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
   rw [fs_idx (j := idx% «verify_keccak_loop0») (by decide +kernel)]; decide +kernel
 

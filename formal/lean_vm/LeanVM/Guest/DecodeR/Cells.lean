@@ -28,7 +28,7 @@ given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
 
 The functional decoder reads a frame's word of function `j`'s value `v` at `locAt j v`, off the
 packed table of every function's cells (`Guest/DecoderTables/Lanes.lean`). That is the certificate's
-cell `cellOf j v` (`locAt_eq_cellOf`), which each site's literal holds at its reads
+cell `cellOf j v`, which each site's literal holds at its reads
 (`Sites/Cells.lean`), given that the certificates' windows are consecutive (`conts`, the static
 checks'): the sites' cells read what the table does.
 -/
@@ -38,11 +38,6 @@ namespace LeanVM.Guest.Sites
 open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
-
-/-- **The packed table's cell is the certificate's.** -/
-theorem locAt_eq_cellOf {j : ℕ} (hj : j < nFns) (i : ℕ) : locAt j i = cellOf j i := by
-  rw [locAt_eq (by rw [guestLocsList_length]; exact hj), guestLocsList_eq j hj]
-  rfl
 
 /-- **Every certificate's windows are consecutive**: a function's by its static checks; there are
 none in `__jump_tables`' certificate and past the functions. -/

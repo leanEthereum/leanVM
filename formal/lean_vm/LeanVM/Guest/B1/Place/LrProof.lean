@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Place.LrProof
 
-  `level_residual` and `level_residual_sum` placed: `level_residual` complete at every specialization of
-  `lrTable`.
+  `level_residual` and `level_residual_sum` placed, entry by entry of `lrTable`; `OsFinal.lean` states
+  `level_residual` complete.
 -/
 
 module
@@ -37,7 +37,7 @@ memory holding their words (`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
 * `res_relAtIn`: the body at `fp`, its loops' trees given.
 * `res_key`: the body at `fp`, its buffer's words honest, on every memory holding the buffer and the caller's words,
   from its loops' completeness.
-* `lr_key`, `lrAtD_of`, `level_residual_completeAt`: `LrAtD` at every entry of `lrTable`, from its facts (`LrFacts`:
+* `lr_key`: `level_residual` at `fp`, its buffer's words honest, from an entry's facts (`LrFacts`:
   its sizes decided, `lrTable_sizes`; its loops pure at every row, `lrLoop1_pure`, `lrLoop2_pure`).
 -/
 
@@ -856,31 +856,6 @@ theorem lr_key {name loop1 loop2 : FnId} {q cols : ℕ}
         rw [loadHolds_mul_gen_pow, show resBatch * (q / resBatch) + (qFold + k) =
           qFold + (resBatch * (q / resBatch) + k) by omega]
         exact hX _ (by omega)) hD hrs hg) fp
-
-/-- **`level_residual` at an entry is `LrAtD`.** -/
-theorem lrAtD_of {name loop1 loop2 : FnId} {cols : ℕ}
-    (hlr : FnIs name (osParams 5) (lrBody loop1 loop2))
-    (hl1 : FnIs loop1 (osParams 6) (lrLoop1Body cols loop1))
-    (hl2 : FnIs loop2 (osParams 6) (lrLoop2Body cols loop2))
-    (hF : LrFacts cols loop1 loop2) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-    (κ : ℕ) : LrAtD fs cert κ name cols := by
-  intro q hqb hq Lin P BD M D p fo hreg hfreg hmem fp
-  obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hreg hfreg hmem fp
-  refine ⟨fs name + (resSizes q).sum + m, resLb fs name (lrF cols D fo M) (0, 0) p q fp, _, [],
-    ⟨rfl, rfl⟩, ?_, by simp [resLb, DisjL],
-    fun rd hl hL ↦ relAtIn_dmono (hm rd hl (by simpa using hL)) (fun i hi ↦ ?_)⟩
-  · intro e he
-    simp only [resLb, List.nil_append, List.mem_singleton] at he
-    subst he
-    simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
-    omega
-  · obtain ⟨e, he, _⟩ := hi; simp at he
-
-/-- **`level_residual` is complete placed at every specialization.** -/
-theorem level_residual_completeAt : level_residual_completeAt_Spec := by
-  intro fs cert κ _ _ _ e he
-  obtain ⟨hlr, hl1, hl2⟩ := lrTable_ok e he
-  exact lrAtD_of hlr hl1 hl2 (lrTable_facts e he) fs cert κ
 
 end
 end LeanVM.Guest.B1

@@ -106,18 +106,6 @@ theorem expTabAll_prefix : expTabAllWords.take winTabAt = expTableWords := by
   rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
     expTabWord, ite_eq_left_of_eq_true _ _ (eq_true hk), List.getD_eq_getElem _ _ h2]
 
-theorem expTabAll_win : (expTabAllWords.drop winTabAt).take (2 ^ winTabBits) =
-    (List.range (2 ^ winTabBits)).map eOfNat := by
-  rw [winTabAt_eq]
-  apply List.ext_getElem (by simp [length_expTabAllWords, winTabBits])
-  intro k h1 h2
-  simp only [List.length_map, List.length_range] at h2
-  simp only [List.getElem_take, List.getElem_drop, List.getElem_map, List.getElem_range]
-  have hk : k < 2048 := by simpa [winTabBits] using h2
-  rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
-    expTabWord, ite_eq_right_of_eq_false _ _ (eq_false (by omega)),
-    ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_sub_cancel_left]
-
 theorem expTabAll_W : expTabAllWords.take (winTabAt + 2 ^ winTabBits) = Tables.expTableWordsW := by
   rw [winTabAt_eq]
   have hl : expTableWords.length = 236 := by simp [expTableWords, length_etWordsN]

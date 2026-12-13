@@ -243,36 +243,6 @@ theorem loop_args {rd : Reader} {σ : Val} {atoms : List Atom} {args : List V} {
   simp only [List.tail_cons] at htail
   rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
 
-/-- **A run of a loop helper**: some valuation of its body's atoms with the counter `x` and the
-other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
-theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hok : loopShape fn f = true) {x : E} {ps : List E} (h : coreProgram.Rel rd f (x :: ps) []) :
-    ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ (∀ a ∈ loopAtoms fn, a.Holds rd σ) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf _ _).mp h
-  simp only [loopShape, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨h2, hpar⟩, hok⟩ := hok
-  unfold loopAtoms
-  split at hok
-  · rename_i atoms c g args hsl
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
-    obtain ⟨⟨⟨⟨rfl, hlen⟩, htail⟩, hg⟩, hc⟩ := hok
-    rw [splitLoop_eq hsl, holds_loopBody] at hb
-    obtain ⟨hat, -, hcall⟩ := hb
-    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
-    refine ⟨σ, hx0, hps, by simpa [hsl] using hat, fun hne => ?_⟩
-    split at hc
-    · rename_i p q hpq
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      obtain ⟨hp', rfl⟩ := hc
-      have hcv : σ c = x * gen + ps.headD 0 := by
-        rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
-      have := hcall (by rw [hcv]; exact hne)
-      have hargs := loop_args hlen h2 hg hat htail hx0 hps
-      rwa [hargs] at this
-    · exact absurd hc (by simp)
-  · exact absurd hok (by simp)
-
 /-! ## Flat blocks: atoms and calls -/
 
 /-- A statement without control flow of its own: an atom or a call. -/

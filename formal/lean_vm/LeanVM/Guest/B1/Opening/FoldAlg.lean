@@ -18,8 +18,7 @@ public import Common.FieldLaws
 `foldRow` (`Statement/Verifier/Whir.lean`) folds adjacent lanes `(v₀, v₁)` to
 `(1 + α)·v₀ + α·v₁`, round `j` by `α_j`, which is `multilinearEval`. On a row of `2^n` lanes it is
 the row's dot product with the eq table `eqKernel alphas` (`foldRow_eq_sum`), the sum the guest
-runs (`opening_query`, `level0_fold`): `dotRun_eq` reads its running sum, `dotRun_live` the one
-that leaves out lanes known to be zero.
+runs (`opening_query`, `level0_fold`): `dotRun_eq` reads its running sum.
 
 `novel_eval` folds the coefficients the lowest bit first (`nvPair`, `nvTree`, `novelSum`); the
 unnormalized subspace chain is `wsChain`.
@@ -68,16 +67,6 @@ theorem dotRun_eq {w v acc : ℕ → E} {n : ℕ} (hn : 1 ≤ n) (h0 : acc 0 = w
   induction m with
   | zero => rw [h0, zero_add, Finset.sum_range_one]
   | succ m ih => rw [hs m hm, ih (by omega), Finset.sum_range_succ _ (m + 1)]
-
-/-- **The running dot product over the live lanes**: of `N ≥ 1` lanes the first `L ≤ N` are live, the
-others zero; a running sum over the live ones ends at the dot product of all `N`. -/
-theorem dotRun_live {w v acc : ℕ → E} {L N : ℕ} (hL : 1 ≤ L) (hLN : L ≤ N)
-    (hdead : ∀ l, L ≤ l → l < N → v l = 0) (h0 : acc 0 = w 0 * v 0)
-    (hs : ∀ l, l + 1 < L → acc (l + 1) = acc l + w (l + 1) * v (l + 1)) :
-    acc (L - 1) = ∑ l ∈ range N, w l * v l := by
-  rw [dotRun_eq hL h0 hs, ← Finset.sum_range_add_sum_Ico _ hLN,
-    Finset.sum_eq_zero (s := Ico L N) fun l hl ↦ by
-      rw [hdead l (Finset.mem_Ico.mp hl).1 (Finset.mem_Ico.mp hl).2, mul_zero], add_zero]
 
 /-! ## `novel_eval` -/
 

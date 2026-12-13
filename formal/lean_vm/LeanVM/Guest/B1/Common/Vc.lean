@@ -17,7 +17,7 @@ import LeanVM.Guest.Value.Tower
 A function's statement `P.Rel rd name args rets ↔ Meaning` is proved by `rw [rel_iff_fnSem h]`
 (`h` its `find?`, at `coreProgram` `coreProgram_find?_at (j := idx% «name») rfl`), a case split
 on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning to the condition.
-`scalarCells_eq` and `word_dsObserve` write a waiting scalar's cells as `fs_pack` computes them,
+`scalarCells_eq` writes a waiting scalar's cells as `fs_pack` computes them,
 its top limb hinted honestly (`top_pin_iff` binds it).
 -/
 
@@ -45,8 +45,6 @@ theorem scalarCells_eq (x : E) (t : ℕ) :
     Value.Keccak.scalarCells x t = (x + word 0 0 1 * ofK (x.limb 2), ofK (x.limb 2) + word 0 t) := by
   rw [word_y_sq, Value.top_pin_eq, ofK_eq_ofLimbs, word, add_limbs, Value.Keccak.scalarCells]
   simp [K.ofBits_zero]
-
-theorem word_dsObserve : word 0 Protocol.Compile.dsObserve = word 0 1 := rfl
 
 end
 end LeanVM.Guest.B1

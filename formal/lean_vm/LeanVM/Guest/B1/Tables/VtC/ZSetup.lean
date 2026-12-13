@@ -27,7 +27,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # The table sumcheck's setup, completely
 
-Helpers for the honest valuation: a read of a word the memory holds (`z_read`), a product read
+Helpers for the honest valuation: a product read
 as a quotient (`z_div`), a passing range check (`z_rc`, `z_rcd`).
 
 `vtZ_complete`: statements `vtZLo ..< vtZHi` hold of the honest valuation: the hinted `g^n` with
@@ -49,13 +49,6 @@ open LeanVM.Guest.B1.Fwd
 
 section Helpers
 variable {rd : Reader} {σ : Val}
-
-/-- A read of a word the memory holds. -/
-theorem z_read {d p : V} {off : ℕ} {v : E}
-    (hg : Atom.load d p off ∈ vtSL ∨ σ d = rdAt rd (σ p) off) (hS : Atom.load d p off ∉ vtSL)
-    (hm : LoadHolds rd (σ p) off v) : σ d = v ∧ (Atom.load d p off).Holds rd σ := by
-  have e : σ d = v := by rw [hg.resolve_left hS, rdAt, hm.2]; rfl
-  exact ⟨e, by show LoadHolds rd _ _ _; rw [e]; exact hm⟩
 
 /-- A product read as a quotient. -/
 theorem z_div {d x y : V} (hg : σ x = σ d * (σ y)⁻¹) (hy : σ y ≠ 0) :

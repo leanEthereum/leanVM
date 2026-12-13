@@ -48,7 +48,7 @@ def cpRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD
 def osRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 12 ([], [])
 
 open Classical in
-/-- Where `verify_bus_gkr` returned the GKR leaves (`VbgOut`). -/
+/-- Where `verify_bus_gkr` returned the GKR leaves. -/
 noncomputable def leavesB (pv : List (List E × Main.Layout)) : ℕ :=
   if h : ∃ b, (gkRes pv).1.getD 2 0 = ptr b ∧ (b, S.rG.2.2) ∈ (gkRes pv).2 then
     Classical.choose h else 0

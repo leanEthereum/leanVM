@@ -36,14 +36,6 @@ theorem allocsAt_flatten (σ : Val) : ∀ L : List (List Stmt), AllocsAt σ L.fl
   | [] => rfl
   | a :: L => by rw [List.flatten_cons, allocsAt_append, allocsAt_flatten σ L]; rfl
 
-theorem bufsAt_seq (c : OsCfg) (b j : ℕ) : ∀ n : ℕ,
-    ((List.range n).map fun l ↦ bufsAt c b (j + l) 1).flatten = bufsAt c b j n
-  | 0 => by simp [bufsAt]
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, List.flatten_append, bufsAt_seq c b j n]
-    simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-    rw [bufsAt_add]
-
 theorem cvOf_flatten (σ : Val) : ∀ L : List (List Stmt), cvOf L.flatten σ = (L.map (cvOf · σ)).flatten
   | [] => rfl
   | a :: L => by rw [List.flatten_cons, cvOf_append, cvOf_flatten σ L]; rfl

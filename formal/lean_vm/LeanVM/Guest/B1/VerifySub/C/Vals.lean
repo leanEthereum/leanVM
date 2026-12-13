@@ -16,8 +16,7 @@ import LeanVM.Guest.B1.VerifySub.Front
 
 On the honest valuation `vsσ rd w args` (`ς`) every statement satisfies its equations (`vs_goodS`),
 so its values follow from the oracle's (`w`: the allocations, the `frameAddr`s, the callees'
-returns, the grinds' windows), the arguments and the words read. `vsHeadT_good` .. `vsTailP_good`:
-the sections' equations by their positions. The values:
+returns, the grinds' windows), the arguments and the words read. The values:
 
 * `vs_ws`: the stream's words `0 .. 10` (`vsWv k`);
 * `vs_sizesV`: `g^(rate - 1)`, `g^(logMem - 1)`, their bounds, `kb` in the frame;
@@ -104,14 +103,8 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 local notation "ς" => vsσ rd w args
 
-/-- The tail but its `ret`. -/
-def vsTailP : List Stmt := vsTailT.dropLast
-
 theorem vsHeadT_mem : ∀ s ∈ vsHeadT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 0) (by decide +kernel) hs
-
-theorem vsHeadT_good (hl : args.length = 6) : ∀ s ∈ vsHeadT, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsHeadT_mem s hs)
 
 theorem vsReadsT_mem : ∀ s ∈ vsReadsT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 10) (by decide +kernel) hs
@@ -143,9 +136,6 @@ theorem vsOodT_mem : ∀ s ∈ vsOodT, s ∈ vsCPre :=
 theorem vsOodT_good (hl : args.length = 6) : ∀ s ∈ vsOodT, GoodS rd vsSL w ς s :=
   fun s hs ↦ vs_goodS hl (vsOodT_mem s hs)
 
-theorem vsDepthT_mem : ∀ s ∈ vsDepthT, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 343) (by decide +kernel) hs
-
 theorem vsFpwT_mem : ∀ s ∈ vsFpwT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 347) (by decide +kernel) hs
 
@@ -172,12 +162,6 @@ theorem vsCtabT_good (hl : args.length = 6) : ∀ s ∈ vsCtabT, GoodS rd vsSL w
 
 theorem vsLamT_mem : ∀ s ∈ vsLamT, s ∈ vsCPre :=
   fun _ hs ↦ vs_mem_slice (n := 1193) (by decide +kernel) hs
-
-theorem vsTailP_mem : ∀ s ∈ vsTailP, s ∈ vsCPre :=
-  fun _ hs ↦ vs_mem_slice (n := 1787) (by decide +kernel) hs
-
-theorem vsTailP_good (hl : args.length = 6) : ∀ s ∈ vsTailP, GoodS rd vsSL w ς s :=
-  fun s hs ↦ vs_goodS hl (vsTailP_mem s hs)
 
 /-! ## The values -/
 

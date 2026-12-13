@@ -48,7 +48,7 @@ callees (`kindDBE` within `OsLeafBounds`), the split tables (`SplitAt`), and the
 # `level_queries` with its pops, within a words bound
 
 `lqAtOP_of_EP`: `LqAtEP` gives `LqAtOP` at every bound of its words `lqNB` (`lqN_le`). `level_queries_completeAtBP`:
-every entry of `lqTable`; `level_queries_completeAtOP`: at no bound.
+every entry of `lqTable`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -86,25 +86,13 @@ theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → �
   fun e he _ hB ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert hκ
     (opening_queries_completeAtEP fs cert hfit hinj) e he) (lqTable_facts e he).2.1 htl hB
 
-/-- **`level_queries` with its pops at no words bound.** -/
-theorem level_queries_completeAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
-    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
-    ∀ e ∈ lqTable,
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 none :=
-  fun e he Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW
-      r0 r1 z zeros hrl hz hst hcaps hreg hmem ↦
-    (level_queries_completeAtEP fs cert hκ (opening_queries_completeAtEP fs cert hfit hinj) e he Lin lam ealphas
-      ehs equeries etabs alphas hsv eb pq mk fd D
-      slot tie qs rows sibs other opener capW flW r0 r1 z zeros hrl hz hst hcaps hreg hmem).toOP
-        fun _ h ↦ by cases h
-
 end
 end LeanVM.Guest.B1
 
 /-!
 # `level_positions`, placed and exact
 
-`lpLoop_fit`: the squeeze loop's state run fits its frame (`Lift.RunsFit`). `level_positions_completeAtE` (no bound) and
+`lpLoop_fit`: the squeeze loop's state run fits its frame (`Lift.RunsFit`).
 `level_positions_completeAtBE` (every words bound of its trees, frames below `2^32`): every entry of `lpTable` is
 `LpAtOE`, by `lp_placedE`.
 -/
@@ -135,20 +123,6 @@ theorem lpLoop_fit {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hfit : Lift.
     exact Or.inr (Or.inr (Or.inr (Or.inl (by simp [addrT, Lift.blockAtoms, Lift.stmtAtoms]))))
   have h := hfit _ fn hf _ _ _ hm
   rwa [show (osRun 17 13).tail.length + 1 = 13 by simp [osRun]] at h
-
-/-- **`level_positions` is complete placed and exact at every specialization.** -/
-theorem level_positions_completeAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
-    (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 8 ≤ κ) :
-    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 none := by
-  intro e he S hS hSB
-  obtain ⟨hlp, hl⟩ := lpTable_ok e he
-  obtain ⟨hpw, hmem⟩ := lpTable_facts e he
-  have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
-  have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
-  intro w t0 S0 eq tabs Lin hw hreg hregt hreg0 hmemL fp
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec (lpLoop_fit hfit he) hw fp
-    (hreg fp) (hregt fp) (hreg0 fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
-  exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B hB ↦ absurd hB (by simp), hR⟩
 
 /-- **`level_positions` placed and exact within every words bound of its trees**, frames below `2^32`, its
 positions before the queries' windows' pointers. -/

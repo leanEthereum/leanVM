@@ -17,11 +17,10 @@ caller's words (`Reg args (RegionL Lin)`), and a precondition `Pre` on every mem
 `2^k` holding them, `f` is complete placed (`CompleteAtD`) returning `rets`. `RegPtrs spec`: for
 each `(j, n) ∈ spec`, the `n` words from argument `j`'s pointer lie in the region.
 
-**The lift** (`completeRelRegD_of_iff`): a function whose body is a leaf (atoms, branches, arms;
-nothing placed) loading only `param j` at offsets below `n`, `(j, n) ∈ spec` (`specLoad`), its
-parameters `.n 0, .n 1, …` at the spec's indices (`LeafSpecOk`, a kernel check: `leafSpecB`), and
-whose relation is its meaning `Pre`, is `CompleteRelRegD … Pre (RegPtrs spec)`: its loads lie in
-the caller's words, so `Lift.completeAtD_of_relIn` places it.
+**The check** (`LeafSpecOk`, a kernel check: `leafSpecB`): a function whose body is a leaf (atoms,
+branches, arms; nothing placed) loading only `param j` at offsets below `n`, `(j, n) ∈ spec`
+(`specLoad`), its parameters `.n 0, .n 1, …` at the spec's indices. Its loads are at those
+pointers and offsets (`loads_spec`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -73,29 +72,6 @@ theorem loads_spec {spec : List (ℕ × ℕ)} {σ : Val} {es : List Ev}
   | _ => simp [Ev.loadAddr?] at hea
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- **A leaf callee whose relation is its meaning, placed on its regions.** -/
-theorem completeRelRegD_of_iff {f : FnId} {spec : List (ℕ × ℕ)}
-    {Pre : Reader → List E → List E → Prop} (hok : LeafSpecOk f spec)
-    (hiff : ∀ rd args rets, coreProgram.Rel rd f args rets ↔ Pre rd args rets) (k : ℕ) :
-    CompleteRelRegD fs cert k f Pre (RegPtrs spec) := by
-  obtain ⟨fn, hf, hpar, hleaf⟩ := hok
-  intro args rets Lin hreg hpre
-  refine Lift.completeAtD_of_relIn (Lift.pureIn_of_leafOk hf hleaf) (List.mem_singleton_self _)
-    fun rd hl hL => Lift.relIn_of_leaf hf hleaf (fun σ es vs hp hw A hA => ?_)
-      ((hiff rd args rets).mpr (hpre rd hl hL))
-  have hall := Lift.walk_leafOk (σ := σ) fn.body hleaf
-  rw [hw] at hall
-  obtain ⟨q, hq, off, hoff, rfl⟩ := loads_spec hall A hA
-  have hσ : σ (.n q.1) = args.getD q.1 0 := by
-    have h1 := hpar q hq
-    have h2 : (fn.params.map σ)[q.1]? = args[q.1]? := by rw [hp]
-    rw [List.getElem?_map, h1] at h2
-    simp only [Option.map_some] at h2
-    rw [List.getD_eq_getElem?_getD, ← h2]
-    rfl
-  rw [hσ]
-  exact hreg q hq off hoff
 
 /-! ## The kernel's check -/
 

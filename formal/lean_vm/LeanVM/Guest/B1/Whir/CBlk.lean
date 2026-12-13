@@ -191,9 +191,6 @@ theorem osMatP_noWin (plan : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base
 theorem osMat_noWin (base off k : ℕ) : (osMat base off k).1.all Stmt.noWin = true := by
   unfold osMat; split <;> rfl
 
-theorem osPad_noWin (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.all Stmt.noWin = true := by
-  cases pad <;> rfl
-
 /-! ## Listed values -/
 
 /-- The values `vs` from `k`. -/

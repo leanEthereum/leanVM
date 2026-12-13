@@ -24,8 +24,8 @@ import Mathlib.Data.List.GetD
 # The honest sponge
 
 An honest child's segments (`ChildSegs`) fix each end sponge up to `Fs.Sim` (its capacity and its
-queue): `sp_s1` and `H/Runs`' `ood_inv`, `bus_inv`, `ring_inv` read them back, `sp_s6` says
-`verify_keccak` leaves a full queue. `ChildSegs.busEnd`: the state the bus challenges' last squeeze
+queue): `sp_s1` and `H/Runs`' `ood_inv`, `bus_inv`, `ring_inv` read them back.
+`ChildSegs.busEnd`: the state the bus challenges' last squeeze
 writes, which `S.s3` carries (`sp_s3`); `ChildSegs.canon`: the same segments with `S.s3` that state
 (`canon_hs3`).
 
@@ -49,94 +49,9 @@ open LeanVM.Node
 
 /-! ## The Spec's runs, read back -/
 
-/-- **The queue's length after absorbing `xs`**: it fills to four, then starts over. -/
-theorem sp_absorbAll_len (t : ℕ) : ∀ (xs : List E) (s : Fs), s.pend.length ≤ 4 →
-    0 < s.pend.length + xs.length → (s.absorbAll xs t).pend.length = (s.pend.length + xs.length - 1) % 4 + 1
-  | [], s, h4, h0 => by
-    simp only [Fs.absorbAll, List.foldl_nil, List.length_nil, Nat.add_zero]
-    simp only [List.length_nil, Nat.add_zero] at h0
-    omega
-  | x :: xs, s, h4, _ => by
-    have hr : rateScalars = 4 := rfl
-    have hl : (s.absorb x t).pend.length = if s.pend.length = 4 then 1 else s.pend.length + 1 := by
-      unfold Fs.absorb
-      by_cases h : s.pend.length = 4 <;> simp [hr, h]
-    rw [Fs.absorbAll_cons, sp_absorbAll_len t xs _ (by rw [hl]; split_ifs <;> omega)
-      (by rw [hl]; split_ifs <;> omega), hl, List.length_cons]
-    split_ifs <;> omega
-
-/-- **One plain round of a sumcheck**: its polynomial read, its challenge squeezed; the rest runs
-from a sponge with nothing waiting. -/
-theorem sp_round {claim : E} {l : List (Option E)} {st st' : TSt} {x : List E × E}
-    (h : runT (sumcheck claim 3 (none :: l)) st = some (x, st')) :
-    ∃ (c : E) (st2 : TSt) (x' : List E × E), (st2.sponge.pend = [] ∧ st2.ground = none) ∧
-      runT (sumcheck c 3 l) st2 = some (x', st') := by
-  simp only [sumcheck] at h
-  obtain ⟨m, st1, h1, h⟩ := runT_bind_some h
-  obtain ⟨ch, st2, h2, h⟩ := runT_bind_some h
-  obtain ⟨⟨p, f⟩, st3, h3, h⟩ := runT_bind_some h
-  obtain ⟨-, rfl⟩ := runT_pure_some h
-  simp only [sumcheckRoundPoly] at h1
-  obtain ⟨c0, sa, ha, h1⟩ := runT_bind_some h1
-  obtain ⟨s, g, zs, os, R⟩ := st
-  cases g with
-  | some _ => cases zs <;> exact absurd ha (by simp [VerifierProgram.readScalar, runT])
-  | none =>
-  obtain ⟨zs', -, rfl⟩ := runT_readE_some ha
-  obtain ⟨tl, sb, hb, h1⟩ := runT_bind_some h1
-  obtain ⟨rest, -, -, rfl⟩ := runT_readN_some _ _ _ _ _ _ _ hb
-  obtain ⟨-, rfl⟩ := runT_pure_some h1
-  rw [runT_sampleE] at h2
-  simp only [Option.some.injEq, Prod.mk.injEq] at h2
-  obtain ⟨-, rfl⟩ := h2
-  exact ⟨_, _, _, ⟨rfl, rfl⟩, h3⟩
-
-/-- **A plain sumcheck of at least one round** ends with nothing waiting: its last challenge
-squeezed. -/
-theorem sp_sumcheck_end : ∀ (n : ℕ) (claim : E) (st st' : TSt) (x : List E × E),
-    runT (sumcheck claim 3 (List.replicate (n + 1) none)) st = some (x, st') →
-      st'.sponge.pend = [] ∧ st'.ground = none := by
-  intro n
-  induction n with
-  | zero =>
-    intro claim st st' x h
-    obtain ⟨c, st2, x', h2, h⟩ := sp_round h
-    obtain ⟨-, rfl⟩ := runT_pure_some (a := (([] : List E), c)) h
-    exact h2
-  | succ n ih =>
-    intro claim st st' x h
-    obtain ⟨c, st2, x', -, h⟩ := sp_round h
-    exact ih _ _ _ _ h
-
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-
-/-- **`verify_keccak` leaves a full queue**: its sixty-four slices read after a squeeze. -/
-theorem sp_s6 : S.s6.pend.length = rateScalars := by
-  obtain ⟨s'', hs, h⟩ := RunsTo.toT S.runKk []
-  rw [List.append_nil] at h
-  unfold verifyKeccak at h
-  dsimp only at h
-  obtain ⟨_, st0, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st1, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st2, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st3, -, h⟩ := runT_bind_some h
-  obtain ⟨⟨pt, val⟩, st6, h6, h⟩ := runT_bind_some h
-  obtain ⟨sl, st7, h7, h⟩ := runT_bind_some h
-  obtain ⟨_, st8, h8, h⟩ := runT_bind_some h
-  obtain ⟨-, rfl⟩ := runT_pure_some h
-  obtain ⟨-, rfl⟩ := runT_require_some h8
-  rw [show S.layout.tableLogHeights.getD opKeccak 0 + qkeccakSlotBits =
-    S.layout.tableLogHeights.getD opKeccak 0 + 5 + 1 by rw [show qkeccakSlotBits = 6 by decide]] at h6
-  obtain ⟨hp6, hg6⟩ := sp_sumcheck_end _ _ _ _ _ h6
-  obtain ⟨s6', g6, zs6, os6, R6⟩ := st6
-  dsimp only at hp6 hg6
-  subst hg6
-  obtain ⟨rest, hl, -, e⟩ := runT_readN_some _ _ _ _ _ _ _ h7
-  simp only [TSt.mk.injEq] at e
-  rw [← hs.2, e.1, sp_absorbAll_len _ _ _ (by rw [hp6]; simp) (by rw [hl]; simp [kBits]), hp6, hl]
-  rfl
 
 /-- **The announced sizes' run absorbs their words**, up to `Fs.Sim`. -/
 theorem sp_s1 : S.s1.Sim ((seedFs iv (statementDigest iv c.statement)).absorbAll

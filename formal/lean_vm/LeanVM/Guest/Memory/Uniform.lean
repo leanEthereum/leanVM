@@ -35,7 +35,7 @@ caller's words `Lin`: `f` holds of `args` and `rets` by a tree placed at `fp` (`
 words, loading from its own data or from `Lin`, its data containing `Lout`. Both layouts lie in
 `[fp, fp + n)` (`Within`), so a caller's honest memory can hold them with its own.
 
-* `kidsFromIn_of_kidsD`, `kidsFromIn_of_kidsB`: the callees of a caller (`Kid`: callee, taken or not,
+* `kidsFromIn_of_kidsD`: the callees of a caller (`Kid`: callee, taken or not,
   arguments, the words it reads, what it returns), each `CompleteAt` and placed at the running
   offsets from `b`, give `KidsFromIn` on every memory holding their layouts;
 * `completeAt_of_rel_pureD`, `completeAt_of_rel_pureB`, `completeAt_of_rel_pureBat`: a function of a pure set whose relation holds on
@@ -324,21 +324,6 @@ theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (
 
 /-! ## Callees in batches -/
 
-/-- **Two batches of callees in sequence**: the second from any data that contains the first's
-claims. -/
-theorem kidsFromIn_append {rd : Reader} {σ : Val} {R : ℕ → Prop} :
-    ∀ (cs1 cs2 : List Call) (Dacc : ℕ → Prop) (b n1 n2 : ℕ) (D1 D : ℕ → Prop),
-      KidsFromIn coreProgram fs cert rd σ R Dacc cs1 b n1 D1 →
-      (∀ Dacc' : ℕ → Prop, (∀ i, D1 i → Dacc' i) →
-        KidsFromIn coreProgram fs cert rd σ R Dacc' cs2 (b + n1) n2 D) →
-      KidsFromIn coreProgram fs cert rd σ R Dacc (cs1 ++ cs2) b (n1 + n2) D
-  | [], cs2, Dacc, b, n1, n2, D1, D, ⟨hn, hD⟩, h2 => by
-    subst hn; simpa using h2 Dacc hD
-  | _ :: cs1, cs2, Dacc, b, n1, n2, D1, D, ⟨m, n', Rk, Dk, hn, hR, hc, hk⟩, h2 =>
-    ⟨m, n' + n2, Rk, Dk, by omega, hR, hc,
-      kidsFromIn_append cs1 cs2 _ (b + m) n' n2 D1 D hk fun Dacc' h => by
-        rw [show b + m + n' = b + n1 by omega]; exact h2 Dacc' h⟩
-
 /-! ## Completeness with disjoint layouts
 
 `CompleteAtD` is `CompleteAt` with its layouts pairwise disjoint (`DisjL`), so that a memory
@@ -472,7 +457,7 @@ theorem completeAt_of_rel_pureD {S : List FnId} (hS : coreProgram.PureIn S) {g :
 /-! ## Completeness with bounded trees
 
 `CompleteAtB … B` is `CompleteAtD` with the tree's size at most `B`, so that a caller's size is
-bounded by its callees' bounds: `kidsFromIn_of_kidsB`, `completeAt_of_rel_pureB`. -/
+bounded by its callees' bounds: `completeAt_of_rel_pureB`. -/
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of at most `B`
 words.** -/
@@ -482,12 +467,6 @@ def CompleteAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ n ≤ B ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
-
-/-- A relation complete by trees of at most `B` words. -/
-def CompleteRelB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Pre : Reader → List E → List E → Prop) (B : ℕ) : Prop :=
-  ∀ (args rets : List E) (Lin : Layout), (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
-    CompleteAtB fs cert k f Lin args (Returns rets) B
 
 theorem CompleteAtD.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} (h : CompleteAtD fs cert k' f Lin args Out) (hk : k' ≤ k) :
@@ -504,76 +483,6 @@ theorem CompleteAtB.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
 /-- The callees' bound: an entered one's `bd`, a skipped one's tail. -/
 def kidsBound (fs : FnId → ℕ) (bd : Kid → ℕ) (ks : List Kid) : ℕ :=
   (ks.map fun k => if k.taken = true then bd k else fs (tailKey k.f)).sum
-
-theorem kidsFromIn_of_kidsB (κ : ℕ) (bd : Kid → ℕ) : ∀ (ks : List Kid),
-    (∀ k ∈ ks, k.taken = true → CompleteAtB fs cert κ k.f k.Lin k.args k.Out (bd k)) → ∀ b : ℕ,
-    ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), OutsOk ks outs ∧ Within L b N ∧
-      DisjL L ∧ N ≤ kidsBound fs bd ks ∧ OutsIn ks outs L ∧
-      ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop), CallsMatch σ cs ks outs →
-        LowDef κ rd → MemL rd L → MemL rd (Kid.lins ks) → RegionsOk R Dacc ks outs →
-        KidsFromIn coreProgram fs cert rd σ R Dacc cs b N (fun i => Dacc i ∨ outRegion ks outs i)
-  | [], _, b => ⟨0, [], [], trivial, fun _ h => by simp at h, disj_nil, le_rfl, trivial,
-      fun rd σ cs R Dacc hc _ _ _ _ => by
-      match cs, hc with
-      | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
-  | k :: ks, hok, b => by
-    by_cases ht : k.taken = true
-    · obtain ⟨n, Lown, rets, Lout, hout, hw, hd, hnb, hrel⟩ := hok k (by simp) ht b
-      obtain ⟨N, L, outs, ho, hW, hD, hNb, hI, hK⟩ := kidsFromIn_of_kidsB κ bd ks
-        (fun k' hk' => hok k' (by simp [hk'])) (b + n)
-      have hB1 : n + N ≤ kidsBound fs bd (k :: ks) := by
-        simp only [kidsBound, List.map_cons, List.sum_cons, ht, ↓reduceIte] at hNb ⊢; omega
-      refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, ⟨fun _ => hout, ho⟩, ?_,
-        disj_append hd hD hw hW le_rfl, hB1,
-        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
-      · rw [within_append]
-        exact ⟨hw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
-      · intro rd σ cs R Dacc hc hlow hL hLin hRg
-        match cs, hc with
-        | c :: cs, ⟨hf, hct, hcar, hc⟩ =>
-          obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
-          simp only [Kid.lins, List.flatMap_cons] at hLin
-          obtain ⟨hLk, hLs⟩ := Main.memL_append.mp hLin
-          obtain ⟨hR1, hR2⟩ := hRg
-          obtain ⟨ha, hr⟩ := hcar ht
-          refine ⟨n, N, RegionL k.Lin, RegionL Lout, rfl, hR1 ht, ?_, ?_⟩
-          · rw [hct]
-            simp only [ht, ↓reduceIte]
-            rw [hf, ha, hr]
-            exact hrel rd hlow (Main.memL_append.mpr ⟨hL1, hLk⟩)
-          · refine kidsFromIn_dend cs _ _ _ ?_ (hK rd σ cs R _ hc hlow hL2 hLs ?_)
-            · intro i hi
-              rcases hi with hi | ⟨_, hi⟩ | hi
-              · exact Or.inl (Or.inl hi)
-              · exact Or.inl (Or.inr ⟨by rw [hct]; exact ht, hi⟩)
-              · exact Or.inr hi
-            · simpa [hct] using hR2
-    · obtain ⟨N, L, outs, ho, hW, hD, hNb, hI, hK⟩ := kidsFromIn_of_kidsB κ bd ks
-        (fun k' hk' => hok k' (by simp [hk'])) (b + fs (tailKey k.f))
-      have hB1 : fs (tailKey k.f) + N ≤ kidsBound fs bd (k :: ks) := by
-        simp only [kidsBound, List.map_cons, List.sum_cons, ht, Bool.false_eq_true, ↓reduceIte]
-          at hNb ⊢
-        omega
-      refine ⟨fs (tailKey k.f) + N, L, ([], []) :: outs, ⟨fun h => absurd h ht, ho⟩,
-        hW.mono (by omega) (by omega), hD, hB1, ⟨fun h => absurd h ht, hI⟩, ?_⟩
-      intro rd σ cs R Dacc hc hlow hL hLin hRg
-      match cs, hc with
-      | c :: cs, ⟨hf, hct, _, hc⟩ =>
-        simp only [Kid.lins, List.flatMap_cons] at hLin
-        refine ⟨fs (tailKey k.f), N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
-        · have ht' : k.taken = false := by simpa using ht
-          rw [hct, ht']
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          rw [hf]
-        · refine kidsFromIn_dend cs _ _ _ ?_ (hK rd σ cs R _ hc hlow hL (Main.memL_append.mp hLin).2 ?_)
-          · intro i hi
-            rcases hi with hi | ⟨h, _⟩ | hi
-            · exact Or.inl (Or.inl hi)
-            · exact absurd h ht
-            · exact Or.inr hi
-          · have := hRg.2
-            simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
-            exact this
 
 /-- `completeAt_of_rel_pureD` by a bounded tree: the bound on the valid trees of `g` at the call's
 arguments. -/

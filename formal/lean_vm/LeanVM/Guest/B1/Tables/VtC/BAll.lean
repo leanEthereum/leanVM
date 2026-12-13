@@ -186,9 +186,5 @@ theorem vtB_loadsInBuf (σ : Val) (h1897 : σ (.n (val% «verify_tables» "curso
     exact ⟨(σ (.n (val% «verify_tables» "cursor@1")), 15), by simp [vtBufsB, vtBufsBIdx], 14, h1897, by norm_num⟩
   · exact vt_inBuf_direct (List.mem_map.mpr ⟨q, hq, rfl⟩) hoff
 
-theorem vtB_loads_checkA : ((vtPre.drop 743).take 908).all (fun s ↦ match s with
-    | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
-    | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
-
 end
 end LeanVM.Guest.B1.Tables

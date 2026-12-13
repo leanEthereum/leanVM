@@ -71,7 +71,7 @@ equations, as one conjunction), `vt_goodS` (an `ite`'s branches'), `vt_read` (a 
 word the memory holds).
 
 **What holds by evaluation alone** (`autoB`): constants, sums, copies, products of older values,
-hints. `vt_block`: a block's statements satisfy `VSH` when the others (`rest`, a filter the
+hints. `vt_blockR`: a slice's statements satisfy `VSH` when the others (`rest`, a filter the
 kernel computes) do. `loadsBelow`/`vt_bufLoad`: every load through a pointer of a buffer whose
 words the memory holds stays inside it (one kernel check), a read reads the buffer's word.
 -/
@@ -195,17 +195,6 @@ theorem vsh_auto (hl : args.length = 17) {s : Stmt} (hs : s ∈ vtPre) (ha : aut
       | hint _ => exact True.intro
       | _ => simp only [hintB, Bool.false_eq_true] at ha
   | _ => simp only [autoB, Bool.false_eq_true] at ha
-
-/-- **A block's statements hold** when the ones evaluation alone does not settle (`rest`) do. -/
-theorem vt_block (hl : args.length = 17) (n : ℕ) (blk : List Stmt)
-    (heq : stmtsEqb blk ((vtPre.drop n).take blk.length) = true) (rest : List Stmt)
-    (hrest : stmtsEqb (blk.filter (fun s ↦ !autoB s)) rest = true)
-    (h : ∀ s ∈ rest, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) :
-    ∀ s ∈ blk, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
-  intro s hs
-  cases ha : autoB s
-  · exact h s (stmtsEqb_sound hrest ▸ List.mem_filter.mpr ⟨hs, by simp [ha]⟩)
-  · exact vsh_auto hl (vt_mem_slice heq hs) ha
 
 /-! ## At `vtAt`: what a kernel check evaluates fast -/
 

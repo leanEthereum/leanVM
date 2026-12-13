@@ -1560,18 +1560,6 @@ theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → FnId → Sig → Bo
       rw [show i + (e + 1) = i + 1 + e by omega]
       exact ⟨pc, j, h3, h4, h5⟩
 
-theorem armsOk_get {G : Glob} {entry base : ℕ} :
-    ∀ {i : ℕ} {ts : List ℕ}, armsOk G entry base i ts = true →
-      ∀ e (he : e < ts.length), G.jt.get (base + (i + e)) = some (entry + ts[e])
-  | _, [], _, _, he => absurd he (Nat.not_lt_zero _)
-  | i, t :: ts, h, e, he => by
-    simp only [armsOk, Bool.and_eq_true, beq_iff_eq] at h
-    cases e with
-    | zero => simpa using h.1
-    | succ e =>
-      rw [show i + (e + 1) = i + 1 + e by omega]
-      simpa using armsOk_get h.2 e (by simpa using he)
-
 theorem tableBase_sound (hB : BookHolds L fp B) {t c base : ℕ} (h : tableBase B t c = some base) :
     ∃ pv, L.read (fp * addressOfIndex c) = some pv ∧ IsInK pv ∧
       ∃ v, L.read (fp * addressOfIndex t) = some v ∧ L.read (pv.limb 0 * addressOfIndex base) = some

@@ -117,19 +117,6 @@ theorem MemoryImage.limbsAt_getElem_zero {κ : ℕ} {L : MemoryImage κ} {a : K}
   rw [h]
   rfl
 
-/-- The two words determine the input: no lane is dropped or shared. -/
-theorem PublicInput.words_injective :
-    Function.Injective fun p : PublicInput ↦ (p.word0, p.word1) := by
-  rintro ⟨p⟩ ⟨q⟩ h
-  simp only [Prod.mk.injEq, PublicInput.word0, PublicInput.word1] at h
-  congr 1
-  funext i
-  fin_cases i
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.1
-  · simpa using congrArg (fun z : E ↦ z.limb 0) h.2
-  · simpa using congrArg (fun z : E ↦ z.limb 1) h.2
-
 /-! ## Instruction -/
 
 /-! ### Proof helpers -/

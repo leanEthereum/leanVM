@@ -14,8 +14,8 @@ import Mathlib.Init
 
 The kernel reduces a function defined by structural recursion through its `brecOn` encoding and
 its `match`, slower per element than the same function written with `List.rec`:
-`List.map`, `List.zipIdx`, `List.drop` and `==` cost the checkers that the kernel evaluates
-(`decide +kernel`) more than the work they do. `mapR`, `zipIdxR`, `dropR` and `natsBeqOn` are those
+`List.map`, `List.drop` and `==` cost the checkers that the kernel evaluates
+(`decide +kernel`) more than the work they do. `mapR`, `dropR` and `natsBeqOn` are those
 functions by the recursor, equal to them (`mapR_eq`, …); `ListK` has `List.all`, `List.any` and
 `List.foldl`'s.
 `dropR l k` is the tail of `dropR l (k - 1)`, so suffixes of one list read in increasing order cost
@@ -35,10 +35,6 @@ variable {α : Type u} {β : Type v}
 /-- `List.map`, by the recursor. -/
 noncomputable def mapR (f : α → β) (l : List α) : List β :=
   List.rec (motive := fun _ ↦ List β) [] (fun a _ r ↦ f a :: r) l
-
-/-- `List.zipIdx`, by the recursor. -/
-noncomputable def zipIdxR (l : List α) (n : Nat) : List (α × Nat) :=
-  List.rec (motive := fun _ ↦ Nat → List (α × Nat)) (fun _ ↦ []) (fun a _ r n ↦ (a, n) :: r (n + 1)) l n
 
 /-- `l = m.map f` on lists of numbers, by the recursors and `Nat.beq`: a mismatch ends the walk
 (`natsBeqOn_eq`). -/

@@ -19,7 +19,8 @@ import LeanVM.Guest.Memory.GuestWf
 passes that run to its next round, whose words then depend on the frame pointer, so here the
 run lies at `fp + cert (.n 31)` (`PlainRoundOutAt`).
 
-* `completeAtFBT_of_runLeaf`: `completeAtDTB_of_runLeaf` with results depending on the frame pointer.
+* `completeAtFBT_of_runLeaf`: a straight leaf with frame runs complete, placed, within its frame, its results
+  depending on the frame pointer.
 * `plain_round_completeAtFBT`: `plain_round` complete, its run at `fp + cert (.n 31)`,
   by a tree exact at every node (`pr_exactFree`).
 * `plain_round_completeAtDem`: the same as a callee with an empty demand, its words and
@@ -37,8 +38,8 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **A straight leaf with frame runs, its results depending on the frame pointer**
-(`completeAtDTB_of_runLeaf`). -/
+/-- **A straight leaf with frame runs, its results depending on the frame pointer**: complete,
+placed, within its frame. -/
 theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     {as : List Atom} {vs : List V} (hs : straightBody fn.body = some (as, vs))
     (hna : as.all Atom.noAlloc = true) (κ : ℕ) {B : ℕ} (hB : fs f ≤ B) {Lin : ℕ → Main.Layout} {args : List E}
@@ -77,7 +78,7 @@ theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     rw [allocs_atoms hna, List.sum_nil, Nat.add_zero, Nat.add_zero] at ht
     exact ⟨t, ht, trivial⟩
 
-/-- **What `plain_round` returns at its frame `fp`** after the squeeze `s` (`PlainRoundOut`): a pointer
+/-- **What `plain_round` returns at its frame `fp`** after the squeeze `s`: a pointer
 to the run of `s.2.state` at `fp + cert (.n 31)`, the cursor two words on, the round's value and `s.1`. -/
 def PlainRoundOutAt (cert : FnId → V → ℕ) (s : E × Fs) (cur claim c0 c2 : E) (fp : ℕ) :
     List E → Main.Layout → Prop := fun rets L =>

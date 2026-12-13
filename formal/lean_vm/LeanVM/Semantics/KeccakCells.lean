@@ -379,9 +379,6 @@ theorem keccakInput_rowCells (f : KeccakFlags) (L : KeccakState) (fill fill1 : K
 theorem K.ext_lane {a b : K} (h : a.lane = b.lane) : a = b := by
   cases a; cases b; simp_all
 
-theorem UInt64.xor_left_comm' (a b c : UInt64) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
-  rw [← UInt64.xor_assoc, UInt64.xor_comm a b, UInt64.xor_assoc]
-
 theorem E.ext_limbs {x z : E} (h0 : x.limb 0 = z.limb 0) (h1 : x.limb 1 = z.limb 1)
     (h2 : x.limb 2 = z.limb 2) : x = z := by
   rw [← ofLimbs_limb x, ← ofLimbs_limb z, h0, h1, h2]

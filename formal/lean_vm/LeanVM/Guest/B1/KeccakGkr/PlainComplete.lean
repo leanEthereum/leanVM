@@ -30,28 +30,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- Pairs read in order from `p`, one at a time. -/
-theorem pairs_of_readsAt {rd : K → Option E} {p : E} : ∀ (ms : List (E × E)) (o : ℕ),
-    ReadsAt rd (p * gen ^ o) (ms.flatMap fun m ↦ [m.1, m.2]) →
-    ∀ q < ms.length, LoadHolds rd p (o + 2 * q) (ms.getD q (0, 0)).1 ∧
-      LoadHolds rd p (o + 2 * q + 1) (ms.getD q (0, 0)).2
-  | [], _, _, q, hq => absurd hq (by simp)
-  | (g1, g2) :: ms, o, h, q, hq => by
-    rw [List.flatMap_cons, show [(g1, g2).1, (g1, g2).2] = [g1, g2] from rfl, List.cons_append,
-      List.cons_append, List.nil_append] at h
-    rcases q with _ | q
-    · have h0 := h 0 (by simp)
-      have h1 := h 1 (by simp)
-      simp only [loadHolds_mul_gen_pow] at h0 h1
-      exact ⟨by simpa using h0, by simpa using h1⟩
-    · have ih := pairs_of_readsAt ms (o + 2) (fun k hk ↦ by
-        have := h (k + 2) (by simpa using hk)
-        rw [loadHolds_mul_gen_pow] at this ⊢
-        simpa [show o + (k + 2) = o + 2 + k by omega] using this) q (by simpa using hq)
-      simp only [List.getD_cons_succ]
-      rw [show o + 2 * (q + 1) = o + 2 + 2 * q by omega]
-      exact ih
-
 /-- **`keccak_plain_rounds`' meaning on an honest memory**: `n > 0` rounds of stream words at the
 cursor, from the sponge `⟨S, []⟩` whose capacity is at `fs0`, the challenges `plainRun` squeezes at
 the point, and a run of the last state at `p`. -/
