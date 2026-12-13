@@ -20,20 +20,17 @@ generated (`Sites/Cells.lean`, by `scripts/decoder-table-chunks`) and checked he
   (`Row`), each read with a cell (`rows`) or each row's reads at one cell (`arms`); or every cell
   of a function (`whole`);
 * `Site.Ok s c`: row `q`'s read `k` is at the cell `c q k`; `Site.cells`: the cells `c` of a
-  site's packed cells, `Split.cells`: of a two-level table (a class cell for each group and class,
-  a class for each member);
+  site's packed cells;
 * `pairsChk`: the kernel's check of sites against their packed cells, each row's read as a list in
   order (`Site.rowsOf`), and `pairsChk_spec`, given that every certificate's windows are consecutive
-  (`Conts`, which the static checks give); `Split.chk`, of a two-level table.
+  (`Conts`, which the static checks give).
 
 The check (`notes/kernel-cost.md`) reads a value's cell in the certificate's window that holds it,
 off the window's literal: a drop of the literal by the recursor (`dropN`), whose suffixes the
 kernel caches. A row's reads are in one window but where it straddles two (`rowK`): the drop to
 its last read is forced first, every `256`th suffix before the next (`dropB`), so that no read
 recurses more than `256` deep, and each read is then a cached suffix. A walk over the rows carries
-the window of the last one, and searches the function's windows only when a row is not in it. A
-two-level table is checked by class rather than by read: each table's map of offsets to classes
-against its members' classes, and each group's window walked once against its table's map.
+the window of the last one, and searches the function's windows only when a row is not in it.
 -/
 
 namespace LeanVM.Guest.Sites
@@ -91,35 +88,6 @@ theorem Site.Ok.arms {n K : ℕ} {r : ℕ → Row} {c : ℕ → ℕ → ℕ} (h 
 theorem Site.Ok.whole {j : ℕ} {c : ℕ → ℕ → ℕ} (h : (Site.whole j).Ok c) {v : ℕ}
     (hv : v < (certOf j).locs.length) : cellOf j v = c 0 v :=
   h v hv
-
-/-- **A two-level table of a site's cells** (`Split.site`): `rows` rows of `K` reads, row `q` of
-group `grp q` and member `mem q`. Group `g` is function `gfn g`'s values from `gbase g` on, of
-table `gtab g`, with `width` class cells; member `m` is of table `mtab m`, its reads at the
-offsets `moffs m`, each read's class a cell of the classes (`Split.cells`). -/
-structure Split where
-  rows : ℕ
-  K : ℕ
-  width : ℕ
-  grp : ℕ → ℕ
-  mem : ℕ → ℕ
-  groups : ℕ
-  gfn : ℕ → ℕ
-  gbase : ℕ → ℕ
-  gtab : ℕ → ℕ
-  members : ℕ
-  mtab : ℕ → ℕ
-  moffs : ℕ → List ℕ
-
-/-- Row `q`: its group's function and base, its member's offsets. -/
-def Split.row (s : Split) (q : ℕ) : Row := ⟨s.gfn (s.grp q), s.gbase (s.grp q), s.moffs (s.mem q)⟩
-
-/-- The site of a two-level table. -/
-def Split.site (s : Split) : Site := .rows s.rows s.K s.row
-
-/-- Row `q`'s read `k`'s cell: the class cell `width · grp q + id` of the class cells `cls`, its
-class `id` cell `K · mem q + k` of the classes `ids`, both packed. -/
-def Split.cells (s : Split) (ids cls : List ℕ) (q k : ℕ) : ℕ :=
-  cell cls (s.width * s.grp q + cell ids (s.K * s.mem q + k))
 
 /-- **Every certificate's windows are consecutive** (`StaticOk.cont`). -/
 def Conts : Prop := ∀ j, Cont (certOf j) (certOf j).cuts.length
@@ -590,61 +558,6 @@ theorem pairsChk_spec (hc : Conts) :
 theorem pairsChk_get {ps : List (Site × (ℕ → List ℕ))} (h : pairsChk ps = true) (hc : Conts)
     (i : ℕ) (hi : i < ps.length) : ps[i].1.Ok (ps[i].1.expect ps[i].2) :=
   pairsChk_spec hc h _ (List.getElem_mem hi)
-
-/-! ## Two-level tables
-
-A two-level table's reads are checked a table and a group at a time, through a map of each
-table's offsets to their classes (`maps`, one number a table, `4` bits an offset from the table's
-first `mins`, `0` unread, else the class and one): each member's reads are at offsets of its class
-(`memChk`), and each group's window, walked once from its base and the table's first offset, holds
-at each mapped offset its class's cell (`walkL`), so that a row's reads are its group's cells at
-its member's classes. -/
-
-/-- Lane `o` of `L`, `4` bits a lane. -/
-def lane (L o : ℕ) : ℕ := L >>> (4 * o) &&& 15
-
-theorem lane_succ (L o : ℕ) : lane (L >>> 4) o = lane L (o + 1) := by
-  rw [lane, lane, show 4 * (o + 1) = 4 + 4 * o by omega, Nat.shiftRight_add]
-
-/-- The tests `t d next`, `d < n`, each continuing with `next`. -/
-def allK (n : ℕ) (t : ℕ → Bool → Bool) : Bool :=
-  Nat.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun _ ih d ↦ t d (natSeq (Nat.succ d) ih)) n 0
-
-/-- A member's `n` next reads at the offsets `os` (then `0`), their classes `es` (then `0`): each
-offset from `s` on, mapped from `s` to its class by `L`. -/
-def memChk (s L : ℕ) : ℕ → List ℕ → List ℕ → Bool :=
-  Nat.rec (motive := fun _ ↦ List ℕ → List ℕ → Bool) (fun _ _ ↦ true)
-    (fun _ ih os es ↦ hdTl os fun a t ↦ hdTl es fun x xs ↦ andK (Nat.ble s a)
-      (andK (Nat.beq (Nat.land (Nat.shiftRight L (Nat.mul 4 (Nat.sub a s))) 15) (Nat.succ x))
-        (ih t xs)))
-
-/-- The window's drop `D` from a group's base, its offsets mapped by `L`: each mapped offset's
-cell its class's in `C` (the class's lane less one), every mapped offset in `D`. -/
-def walkL (C : List ℕ) : List ℕ → ℕ → Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun L ↦ Nat.beq L 0)
-    (fun x _ ih L ↦ natSeq (Nat.land L 15) fun c ↦
-      Bool.rec (andK (Nat.beq x (getN C (Nat.pred c) 0)) (ih (Nat.shiftRight L 4)))
-        (ih (Nat.shiftRight L 4)) (Nat.beq c 0))
-
-/-- Group `g`'s check: its window from its base and its table's first offset `st` (`findW`), walked
-by its table's map `L`, its class cells `width · g, …` of `cls`. -/
-noncomputable def grpChk (s : Split) (cls : List ℕ) (st L g : ℕ) : Bool :=
-  natSeq (s.gfn g) fun j ↦ natSeq (Nat.add (s.gbase g) st) fun b ↦ natSeq (findW j b 0) fun w ↦
-    andK (andK (Nat.ble (lo j w) b) (Nat.ble w (nc j)))
-      (walkL (dropN (unpackN cls) (Nat.mul s.width g)) (dropB (win j w) (Nat.sub b (lo j w))) L)
-
-/-- **The check of a two-level table**: the rows' groups and members within range and of one
-table, each member's reads at offsets of their classes, each group's window at its classes' cells,
-by the tables' first offsets `mins` and maps `maps`. -/
-noncomputable def Split.chk (s : Split) (ids cls mins maps : List ℕ) : Bool :=
-  andK (allK s.rows fun q k ↦ andK (andK (Nat.blt (s.mem q) s.members) (Nat.blt (s.grp q) s.groups))
-      (andK (Nat.beq (s.mtab (s.mem q)) (s.gtab (s.grp q))) k))
-    (andK (allK s.members fun m k ↦ andK
-        (memChk (getN mins (s.mtab m) 0) (getN maps (s.mtab m) 0) s.K (s.moffs m)
-          (dropN (unpackN ids) (Nat.mul s.K m))) k)
-      (allK s.groups fun g k ↦
-        andK (grpChk s cls (getN mins (s.gtab g) 0) (getN maps (s.gtab g) 0) g) k))
 
 end
 
