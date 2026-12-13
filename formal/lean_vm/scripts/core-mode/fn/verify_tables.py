@@ -466,6 +466,4 @@ OWN = [
     'LeanVM/Guest/B1/Tables/Vt/**',
     'LeanVM/Guest/B1/Tables/VtC/**',
     'LeanVM/Guest/B1/Tables/Kids/**',
-    'LeanVM/Guest/B1/Exact/VerifyTables.lean',
-    'LeanVM/Guest/B1/Exact/VtOwn.lean',
 ]
