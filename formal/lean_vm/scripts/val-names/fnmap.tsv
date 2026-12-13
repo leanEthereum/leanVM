@@ -179,7 +179,6 @@ LeanVM/Guest/B1/Exact/Padding.lean padding_weight__L
 LeanVM/Guest/B1/Exact/RsEqRun.lean rs_eq_run
 LeanVM/Guest/B1/Exact/SharedTables.lean shared_selector_tables
 LeanVM/Guest/B1/Exact/VkExact.lean verify_keccak
-LeanVM/Guest/B1/Exact/VtOwn.lean verify_tables
 # Place: the level functions' proofs over their families
 LeanVM/Guest/B1/Place/LpProof.lean level_positions__L
 LeanVM/Guest/B1/Place/LqProof.lean level_queries__L
