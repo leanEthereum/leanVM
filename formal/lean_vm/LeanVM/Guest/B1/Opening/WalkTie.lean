@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.WalkTie
 
-  An opened position's tie to the path before it (`walk_link`).
+  A path's tie to the path before it (`walk_link`).
 -/
 
 module

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesPath
 
-  An opened position's Merkle path below the cap: the nodes its windows' arms hash.
+  A query's Merkle path below the cap: the nodes its windows' arms hash.
 -/
 
 module

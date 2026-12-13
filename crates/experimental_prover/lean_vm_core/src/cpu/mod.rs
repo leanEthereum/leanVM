@@ -359,6 +359,18 @@ fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
     })
 }
 
+/// The segments the runs on this thread dispatched and merged, since it started.
+#[doc(hidden)]
+pub fn __segments() -> (usize, usize) {
+    segments::SEGMENTS.get()
+}
+
+/// The pool's workers.
+#[doc(hidden)]
+pub fn __workers() -> usize {
+    parallel::num_threads()
+}
+
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.
 pub fn to_scalar(value: &F128) -> verifier::E {
     verifier::E::new(value.c0, value.c1)

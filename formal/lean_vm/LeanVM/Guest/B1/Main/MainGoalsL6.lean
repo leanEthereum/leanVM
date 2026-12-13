@@ -160,6 +160,7 @@ section Honest
 
 variable {rd : Reader} {c nk : ℕ} {cpi s0 s1 gsq cfresh p0 p1 : E}
 
+/-- The fresh claim's offset, `xc^24` as the body multiplies it out. -/
 theorem l6_x24 (c : ℕ) :
     gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c) *
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c)) *
@@ -167,7 +168,8 @@ theorem l6_x24 (c : ℕ) :
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c))) = gen ^ (24 * c) := by
   rw [mul_comm 24 c, pow_mul]; ring
 
-set_option maxRecDepth 4000 in
+-- Each `rfl` unfolds the honest valuation's `getD` over its 23 words, past the default depth.
+set_option maxRecDepth 1024 in
 /-- **`main_loop5`'s block holds at its honest values**, the statement's digest's halves read back. -/
 theorem l6_holds (h0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
     (h1 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 1 p1) :
@@ -191,6 +193,7 @@ theorem l6_fresh : l6σ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1 (.n 
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c)))) = _
   rw [l6_x24]
 
+/-- The honest valuation holds the arguments in its first seven cells. -/
 theorem l6_s1 (args : List E) (p0 p1 : E) (h : args.length = 7) :
     ∀ i < 7, l6σ args p0 p1 (.n i) = args.getD i 0 := fun i hi ↦ by
   show (l6Vals args p0 p1).getD i 0 = _

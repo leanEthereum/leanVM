@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 # `open_stacked`'s callees' words bounds
 
 `wSBos f`: `wSB f`, but for the callees whose words certificates read their arguments' exponents
-(`level_positions`, `level_residual`) and for `level_queries`, which has none, `osRtTab`'s entry of `f`'s
+(`level_positions`, `level_residual`) and for `level_queries`, whether or not a certificate bounds its words, `osRtTab`'s entry of `f`'s
 core index (`Count/VsOsTab.lean`, generated). `osAsgs m f`: the exponents arm `m` passes `f` at the arguments its certificate reads,
 one assignment per rate and level whose row names `f` (`B1.osArgsOk`). `statAtB pre b asg B`: a
 certificate's preconditions hold and its bound is at most `B` at the assignment `asg`. `leafOkB m f`:

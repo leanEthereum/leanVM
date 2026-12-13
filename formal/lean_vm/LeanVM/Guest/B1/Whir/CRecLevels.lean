@@ -153,14 +153,14 @@ end
 end LeanVM.Guest.B1.Whir
 
 /-!
-## On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`Hints.capPushes`) for its opened positions.
+## On the honest run, each level's hinted cap and flags (`capW`, `flW`) are the hint generator's (`Hints.capPushes`) for its paths.
 -/
 
 /-!
 # The honest run's caps are the generator's
 
 * `HonRun.capDepth_hints`: the level's cap depth is `Hints.capDepthOf` of its query count and depth;
-* `HonRun.capHints`: `capW` and `flW` are `Hints.capPushes` of the level's depth, cap depth and opened positions.
+* `HonRun.capHints`: `capW` and `flW` are `Hints.capPushes` of the level's depth, cap depth and paths.
 -/
 
 namespace LeanVM.Guest.B1.Whir

@@ -69,6 +69,13 @@ macro_rules! tiers {
                 base::ExperimentalProver::set_low_memory(on);
             }
 
+            /// The segments the runs on this thread dispatched and merged, in every copy.
+            fn segments() -> (usize, usize) {
+                [$(#[$cfg] $tier::cpu::__segments(),)* base::cpu::__segments()]
+                    .into_iter()
+                    .fold((0, 0), |(d, m), (dispatched, merged)| (d + dispatched, m + merged))
+            }
+
             fn dot_rows(self, rows: &[u64], weights: &[E]) -> Vec<E> {
                 match self {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::dot_rows(rows, weights),)*
@@ -140,6 +147,13 @@ fn warn_unused_features(chosen: Tier) {
          could be.\nTo use them, {fix}. LEANVM_TIER={chosen:?} silences this.\n{rule}",
         unused.join(", ")
     );
+}
+
+/// The segments the runs on this thread dispatched and merged, since it started, and the pool's workers: a loop runs as
+/// segments only with two or more.
+#[doc(hidden)]
+pub fn __segments() -> ((usize, usize), usize) {
+    (Tier::segments(), base::cpu::__workers())
 }
 
 /// The tiers this CPU runs, fastest first.

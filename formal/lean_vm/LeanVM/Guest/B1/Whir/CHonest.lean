@@ -635,7 +635,7 @@ end LeanVM.Guest.B1.Whir
 `osHonest`: every accepting run (`HonRun`) has `OsHonestA` at the arm of `μ` and the rate `r`:
 the buffers' honest words `own` (`Whir/CHonBuf`), the sponge's honest data `OsHD.spD` (its pointer
 the second argument, its state the run's), the stored positions, the hinted caps and flags (`capW`,
-`flW`), the levels' opened positions (`COpened`), the memory facts on every memory holding the
+`flW`), the levels' paths (`COpened`), the memory facts on every memory holding the
 buffers, `fold_final_msg`'s meaning and the named callees' reads, and the body at values fixed
 before the callees and the memory (`HonRun.body_honest`). `osHonest_fields`: its caps, flags and
 levels' data are the run's; `osHonest_sp`: its sponge starts from the run's state at `fs0`.

@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `opening_first` and `opening_queries`, placed with their pops
 
-* `oqFirst_relAtInP`: `opening_first` on the first opened position, its row's frame after its
+* `oqFirst_relAtInP`: `opening_first` on the first path, its row's frame after its
   own, its run its claimed data (the loop's first iteration reads it);
 * `oqMain0_relAtInP`: `opening_queries` deeper: its frame, its links (their first word `0`), then
   its loop, which loads from the region and the links;
@@ -59,7 +59,7 @@ theorem kidsFromInP_cons {σ : Val} {R Dacc Dend Rk Dk : ℕ → Prop} {c : Call
 
 /-! ## `opening_first` -/
 
-/-- **`opening_first`, placed, with its pops**: on the first opened position, its slot, its row
+/-- **`opening_first`, placed, with its pops**: on the first path, its slot, its row
 (`l0RowPop`) and its path's siblings; its row's frame after its own. Its run, at its frame's cell
 of the leaf's digest, is its claimed data. -/
 theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId → V → ℕ) {s : Oq}

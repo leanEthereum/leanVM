@@ -5,7 +5,9 @@
 //! one call of the loop's helper, in its own frame among frames reserved before the loop. The run goes serially through
 //! iteration 0, predicts every later iteration's start (frame, `next_free`, stream cursors, and the arguments the
 //! previous iteration wrote into its frame) as linear in its index from iterations 0 and 1, runs iterations `1..n` as one
-//! segment per pool thread, the last up to the loop's return to its caller, and merges them in serial order.
+//! segment per pool thread, the last up to the loop's return to its caller, and merges them in serial order. A loop
+//! that would more than double the heap, as sampled from iteration 0, runs iteration 1 serially too, and its segments
+//! start at iteration 2 once iteration 1 ended where predicted.
 //!
 //! A segment owns its iterations' frames and heap at or above [`LOW`] and writes them in place. It reaches every other
 //! cell through its overlay, which starts from memory as the dispatch found it, from the predicted arguments, or unwritten
@@ -212,7 +214,6 @@ fn iterations(m: &mut Mem<'_>, l: Loop, fp: u32) -> Option<usize> {
     Some(n as usize)
 }
 
-#[cfg(test)]
 thread_local! {
     /// Segments this thread dispatched, and merged.
     pub(super) static SEGMENTS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
@@ -235,6 +236,11 @@ pub(super) fn run(
         let Some(n) = iterations(m, l, fp0).filter(|&n| n >= 3 && !unalike.contains(&pc)) else {
             continue;
         };
+        // Only a loop whose frames lie below the heap it started at, reserved before it, so that no segment's heap
+        // reaches another's frames.
+        if u64::from(fp0) + n as u64 * u64::from(l.frame) > u64::from(nf0) {
+            continue;
+        }
         // Iteration 0's frame as it starts: the arguments its caller wrote, the first two where every iteration returns
         // (`zkdsl_compiler`'s calling convention).
         let frame0: Vec<Cell> = (fp0..fp0 + l.frame).map(|c| m.cell(c)).collect();
@@ -271,12 +277,9 @@ pub(super) fn run(
             first = 2;
         }
         let segments = ((n - first) / per_segment).min(parallel::num_threads());
-        // Only a loop whose frames lie below the heap it started at, reserved before it, so that no segment's heap
-        // reaches another's frames.
-        let reserved = u64::from(fp0) + n as u64 * u64::from(l.frame) <= u64::from(nf0);
         // Nothing touched the heap past the first segment's start: the segments' heap is fresh.
         let fresh = m.used <= run.next_free as usize;
-        if segments < 2 || !reserved || !fresh || reach >= u64::from(MAX_CELLS) {
+        if segments < 2 || !fresh || reach >= u64::from(MAX_CELLS) {
             continue;
         }
         // Iterations `first..n`, the last segment's up to the loop's return.
@@ -417,7 +420,6 @@ fn dispatch(
         }
         outs.truncate(merged);
         finish(run, &mut outs, step);
-        #[cfg(test)]
         SEGMENTS.with(|s| s.set((s.get().0 + segments, s.get().1 + merged)));
         Some(merged)
     });

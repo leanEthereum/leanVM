@@ -25,7 +25,7 @@ walk's run's address, then the walk's block and the guard (`oqLoop0A_eq`).
 `oqIter0F`: the iteration's honest values: its arguments, its link, its slot's (`slotV`), its
 row's (`QD.val`), its walk's (`WV.val`), its guard's (`oqGuardV`).
 
-**`oqIter0_run`**: at these values, on an opened position the memory holds (`PosOk`), the body
+**`oqIter0_run`**: at these values, on a path the memory holds (`PosOk`), the body
 runs (`Run`) along `oqLoop0Ev`, popping the position's slot, row and siblings, its loads in the
 region and the frame's own run; its events have no call and no `HeapBuf`, and one run.
 -/
@@ -153,7 +153,7 @@ theorem oqIter0F_facts {s : Oq} {args sv : List E} {rounds : List FoldRound} {w 
 
 /-! ## The iteration -/
 
-/-- **A deeper iteration runs at its honest values**, on an opened position the memory holds: along
+/-- **A deeper iteration runs at its honest values**, on a path the memory holds: along
 `oqLoop0Ev`, popping the position's slot, row and siblings, loading from the region and the
 frame's own run. Its events have no call and no `HeapBuf`, and the walk's run. -/
 theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 6 * oqNpw s)

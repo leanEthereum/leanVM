@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesAllW
 
-  Every deployed specialization of `opening_queries` is sound with its opened positions named.
+  Every deployed specialization of `opening_queries` is sound with its paths named.
 -/
 
 module
@@ -19,7 +19,7 @@ open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- **Every deployed `opening_queries` is sound with its opened positions named**: its base's
+/-- **Every deployed `opening_queries` is sound with its paths named**: its base's
 theorem at its functions (`oqFns_all`) and its shape's facts (`oqSide_all`). -/
 theorem opening_queries_all_sound : opening_queries_all_sound_SpecP coreProgram := by
   intro p hp

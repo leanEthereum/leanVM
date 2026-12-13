@@ -1,15 +1,15 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
-//! signature, and a node over four leaves of one shape and rate, whose loop over its children's proofs may run as
-//! parallel segments; the same refusal of a forged signature the native pre-check misses; every compiler test program,
+//! signature, and a node over four leaves of one shape and rate, whose loop over its children's proofs experimental
+//! runs as parallel segments that all merge, given two or more workers; the same refusal of a forged signature the native pre-check misses; every compiler test program,
 //! or the same refusal; a hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of
 //! hand-assembled `KECCAK` rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
-use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
+use experimental_dispatch::{__segments, __tiers_here, __with_tier, ExperimentalProver};
 use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
@@ -20,9 +20,9 @@ use verifier::E;
 mod keccak_model;
 use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
-/// The proofs `P` gives, the three leaves', the node's, the second-level node's and the node over alike leaves', then
-/// why it refuses a forged signature.
-fn proofs<P: Prover>() -> ([Vec<u8>; 6], Option<AggregateError>) {
+/// The proofs `P` gives, the three leaves', the node's, the second-level node's and the node over alike leaves', why it
+/// refuses a forged signature, and the segments the alike node's run dispatched and merged, by `segments`' count.
+fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> ([Vec<u8>; 6], Option<AggregateError>, (usize, usize)) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
         aggregation::aggregate::<P>(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
@@ -47,7 +47,9 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 6], Option<AggregateError>) {
         .iter()
         .map(|s| aggregate(&[], vec![s.clone()], vec![], None, 1).unwrap())
         .collect();
+    let before = segments();
     let segmented = aggregate(&alike, vec![], vec![], None, 1).unwrap();
+    let after = segments();
     // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
@@ -57,15 +59,23 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 6], Option<AggregateError>) {
     (
         [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
+        (after.0 - before.0, after.1 - before.1),
     )
 }
 
 #[test]
 fn stable_and_experimental_proofs_are_identical() {
-    let (stable, stable_refusal) = proofs::<StableProver>();
+    let (stable, stable_refusal, _) = proofs::<StableProver>(|| (0, 0));
     assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
     for tier in __tiers_here() {
-        let (experimental, experimental_refusal) = __with_tier(tier, proofs::<ExperimentalProver>);
+        let (experimental, experimental_refusal, (dispatched, merged)) =
+            __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
+        if __segments().1 > 1 {
+            assert!(
+                dispatched > 0 && merged == dispatched,
+                "{tier:?}: the alike node merges {merged} of {dispatched} segments"
+            );
+        }
         let names = [
             "left leaf",
             "right leaf",

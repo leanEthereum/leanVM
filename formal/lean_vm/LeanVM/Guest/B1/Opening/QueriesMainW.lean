@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesMainW
 
-  `opening_queries`, its opened positions named: the function's body gives its meaning.
+  `opening_queries`, its paths named: the function's body gives its meaning.
 -/
 
 module
@@ -19,7 +19,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# `opening_queries`, its opened positions named
+# `opening_queries`, its paths named
 
 `oqMain0_sound` (deeper levels): on a memory image, under a call relation `C ≤ Rel` unfolding at
 `V`, a valuation holding the function's body gives `MeaningOpeningQueries` at

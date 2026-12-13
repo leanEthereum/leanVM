@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesComplete3
 
-  The honest values of a walk (`walk_path`, `walk_link`, inline in an opened position), and their
+  The honest values of a walk (`walk_path`, `walk_link`, inline in a query's opening), and their
   cells in a frame.
 -/
 

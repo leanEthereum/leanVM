@@ -1506,6 +1506,32 @@ fn a_repeated_position_is_opened_again() {
     }
 }
 
+/// Level 0's marks are distinct: its odd first query's, `0`, and an iteration's two, `xi^2` and `xi^2 * g`. Level 0
+/// opens its odd first query alone, then two an iteration. The first pair's second opening taking the first's query,
+/// and with an odd first, the first pair's first taking the odd first's query, are refused at the second mark stored
+/// into that query's cell.
+#[test]
+fn level_zero_marks_are_distinct() {
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    let child = prove(&[], &signers, &[]);
+    assert_eq!(
+        opened_levels(&child)[0].0.len() % 2,
+        1,
+        "level 0 has an odd first query"
+    );
+    let forgeries: [Forgery; 2] = [
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_slots", 2)[0] = hints.entry_mut("merkle_slots", 1)[0]),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_slots", 1)[0] = hints.entry_mut("merkle_slots", 0)[0]),
+    ];
+    for forgery in forgeries {
+        let refused = refusal(
+            aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+            "a level-0 query opened twice",
+        );
+        assert_refused_at(&refused, "opening_queries", "query[GEN ** Q_MARK] = mark");
+    }
+}
+
 #[test]
 fn guest_column_selectors_match_native_eq() {
     let kbc = 18;

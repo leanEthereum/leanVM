@@ -26,7 +26,7 @@ import Mathlib.Tactic.Positivity
 * `ArrInv`, `ArrInv.foldl`: an array holding `g` on a set of indices and `z` elsewhere, kept by a fold of writes each of its index's value;
 * `mem_capStepsOf`: the cap's steps are the openings' climbs' levels from `depth - cd`;
 * `capPushes_eq`: the generator's cap and flags are `capCell` and `capFl`;
-* `mem_opened_iff`, `opened_capPushes`: a level's, written from its opened positions' openings, are its phase's.
+* `mem_opened_iff`, `opened_capPushes`: a level's, written from its paths' openings, are its phase's.
 -/
 
 namespace LeanVM.Guest.B1.Whir

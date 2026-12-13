@@ -194,7 +194,7 @@ theorem oqIter1F_facts {s : Oq} {args svA svB rets : List E} {WA WB : WV} (hA : 
       ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < oqEnd s (oqAbt s) false by omega),
       Nat.add_sub_cancel_left]
 
-/-- **A level-0 iteration runs at its honest values**, on two opened positions the memory holds,
+/-- **A level-0 iteration runs at its honest values**, on two paths the memory holds,
 the second tied to the first: along `oqLoop1Ev`, popping the two slots, its rows' call's entries
 `kR` and the two paths' siblings, loading from the region and the frame's own runs. Its one call
 is the rows' arm at `zeros = g^z`. -/
@@ -385,7 +385,7 @@ noncomputable def oqFirstF (args sv rets : List E) (W : WV) (i : ℕ) : E :=
   else if i < 17 then rets.getD (i - 15) 0
   else W.val true (i - 17)
 
-/-- **`opening_first` runs at its honest values**, on the first opened position: along
+/-- **`opening_first` runs at its honest values**, on the first path: along
 `oqFirstEv`, popping the slot, its row's call's entries `kR` and the path's siblings. -/
 theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {κ : ℕ}
     (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Own : ℕ → Prop}

@@ -73,7 +73,8 @@ fn main(frame0: usize) -> usize {
 ///
 /// A frame holds the return pc and frame at cells 0 and 1, which every iteration writes into the next frame, and the
 /// argument 7 at cell 2, which the next iteration's `MUL` solves for. Its `loop` entry, at cells 40 to 42, gives the
-/// cell its `DEREF` links with that argument, the next frame and whether there is one. With `heap`, each iteration
+/// cell its `DEREF` links with that argument, the next frame and whether there is one. After its `DEREF`s a hint writes
+/// the inverse of cell 26 into cell 46. With `heap`, each iteration
 /// allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With `keccak`, each runs a
 /// `KECCAK` of its `loop` entry after its `DEREF`s, into its frame cell 50, its value slots at cells 52 and 53. One that
 /// takes the extra path pops one more entry of `pad`, or with `heap` allocates one more buffer, in its frame and at the
@@ -168,9 +169,12 @@ fn sized(frame0: usize, iterations: &[Iteration], buffer: Option<u32>, keccak: b
         (LOOP + 6, vec![write(1)]),
         (LOOP + 7, vec![write(2)]),
     ]);
-    if buffer.is_some() {
-        hints.insert(LOOP + 8, vec![alloc(21)]);
-    }
+    // A hint whose output is a function of a cell's value: the inverse of cell 26, which a `DEREF` linked, into cell 46.
+    let inverse = RHint::Inverse { value: 26, dst: 46 };
+    hints.insert(
+        LOOP + 8,
+        [inverse].into_iter().chain(buffer.map(|_| alloc(21))).collect(),
+    );
     let program = Program::from(isa::CompiledProgram {
         prog: code,
         hints,
@@ -235,7 +239,8 @@ fn divergence(run: &Run) -> (Option<String>, (usize, usize)) {
     let (segmented, steps) = execute(run, true);
     let d = match (serial, segmented) {
         (Ok(s), Ok(e)) => {
-            let cells = (0..s.mem_used).all(|i| s.mem.cell(i) == e.mem.cell(i));
+            // Every cell, past the used ones too: the proof commits them all.
+            let cells = s.mem.len() == e.mem.len() && (0..s.mem.len()).all(|i| s.mem.cell(i) == e.mem.cell(i));
             let same = (s.cycles, s.mem_used, s.mem.len(), &s.unconstrained_reads, &s.trace)
                 == (e.cycles, e.mem_used, e.mem.len(), &e.unconstrained_reads, &e.trace);
             (!cells || !same).then(|| "differs from serial".into())
@@ -248,13 +253,16 @@ fn divergence(run: &Run) -> (Option<String>, (usize, usize)) {
     (d, SEGMENTS.get())
 }
 
-/// The segments a loop runs as: one per worker, none with one worker, so a positive control holds only with two or
-/// more.
+/// The segments a loop runs as, `n` its iterations past those the run confirms serially: one per worker, at most one
+/// an iteration, none if that leaves fewer than two, so a positive control holds only with two or more workers.
+fn segments_over(n: usize) -> usize {
+    let s = parallel::num_threads().min(n);
+    if s < 2 { 0 } else { s }
+}
+
+/// The segments the test loop runs as, past its iteration 0.
 fn segments() -> usize {
-    match parallel::num_threads() {
-        1 => 0,
-        t => t.min(ITERATIONS - 1),
-    }
+    segments_over(ITERATIONS - 1)
 }
 
 /// The segment iteration `k` falls in.
@@ -263,10 +271,21 @@ fn segment_of(k: usize) -> usize {
     (0..s).find(|&c| k < 1 + (c + 1) * (ITERATIONS - 1) / s).unwrap()
 }
 
+/// The segments that merge when iteration `k` alone is unalike: those before its segment, or every one when its
+/// segment is the last, which merges where it ended.
+fn merged_up_to(k: usize) -> usize {
+    if segment_of(k) + 1 == segments() {
+        segments()
+    } else {
+        segment_of(k)
+    }
+}
+
 /// Pointers and writes to cells of the iteration's own, in a low range no other iteration reaches.
 fn benign(i: usize) -> Iteration {
     Iteration {
-        ptrs: std::array::from_fn(|k| 2000 + 16 * i + k),
+        // The third links cell 26 with the first write's cell, written by then, whose inverse the hint takes.
+        ptrs: std::array::from_fn(|k| if k == 2 { 2008 + 16 * i } else { 2000 + 16 * i + k }),
         wptrs: std::array::from_fn(|k| 2008 + 16 * i + k),
         values: [7; 3],
         extra: false,
@@ -303,14 +322,9 @@ fn unalike_iteration_merges_the_segments_up_to_it() {
             let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
             iterations[k].extra = true;
             let run = plain(FRAME0, &iterations, heap);
-            let merged = if segment_of(k) + 1 == segments() {
-                segments()
-            } else {
-                segment_of(k)
-            };
             assert_eq!(
                 divergence(&run),
-                (None, (segments(), merged)),
+                (None, (segments(), merged_up_to(k))),
                 "heap {heap}, iteration {k}"
             );
         }
@@ -366,7 +380,7 @@ fn unpredicted_argument_is_not_merged() {
 }
 
 /// A loop with a `KECCAK` row an iteration hands on the serial run's steps, in order, when its segments merge and when
-/// only some of them do.
+/// one iteration is unalike.
 #[test]
 fn keccak_steps_are_the_serial_ones() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
@@ -378,9 +392,12 @@ fn keccak_steps_are_the_serial_ones() {
     let mut iterations = iterations;
     iterations[ITERATIONS / 2].extra = true;
     let run = program(FRAME0, &iterations, false, true, no_prefix());
-    let (d, (_, merged)) = divergence(&run);
-    assert_eq!(d, None, "partly merged");
-    assert!(segments() == 0 || merged < segments(), "partly merged");
+    let merged = if segments() == 0 {
+        0
+    } else {
+        merged_up_to(ITERATIONS / 2)
+    };
+    assert_eq!(divergence(&run), (None, (segments(), merged)), "partly merged");
 }
 
 /// A run whose prefix writes or links a later iteration's frame or heap, or whose iteration 0 links one, gives the serial
@@ -441,7 +458,9 @@ fn a_link_into_the_confirmed_frame_is_serial() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
     // Buffers that grow the heap past twice what iterations 0 and 1 used.
     let run = |iterations: &[Iteration]| sized(FRAME0, iterations, Some(4096), false, no_prefix());
-    assert_eq!(divergence(&run(&iterations)), (None, (segments(), segments())));
+    // Iterations 0 and 1 run serially.
+    let segments = segments_over(ITERATIONS - 2);
+    assert_eq!(divergence(&run(&iterations)), (None, (segments, segments)));
     let cell = FRAME0 + 2 * STRIDE + 44;
     let mut linked = iterations.clone();
     linked[1].ptrs[0] = cell;
@@ -559,7 +578,9 @@ def main():
         assert!(rows(true) == rows(false), "differs from serial");
         SEGMENTS.get()
     };
-    assert_eq!(segmented(&alike), (2 * segments(), 2 * segments()));
+    // The loops' iterations past their first: 60 and 56 of them.
+    let both = segments_over(59) + segments_over(55);
+    assert_eq!(segmented(&alike), (both, both));
     let chained = compiled(
         r#"
 def chain(buf):
@@ -576,9 +597,9 @@ def main():
 "#,
     );
     let (dispatched, merged) = segmented(&chained);
-    assert_eq!(dispatched, segments(), "dispatched once");
+    assert_eq!(dispatched, segments_over(59), "dispatched once");
     assert!(
-        segments() == 0 || merged < dispatched,
+        dispatched == 0 || merged < dispatched,
         "{merged} of {dispatched} merged"
     );
     // A first iteration that alone allocates, sampled as the heap every iteration grows by, predicts a heap iteration 1
