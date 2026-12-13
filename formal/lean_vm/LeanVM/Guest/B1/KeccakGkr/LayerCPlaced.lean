@@ -623,9 +623,8 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
       e1022⟩ := packSetup_goods gP
     have hHB : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False
         (fun r ↦ r = D.rets (ptr bcur) (ptr (layRunAt cert first fp))) := by
-      rw [wBeta] at hH
-      exact (congrArg (fun l ↦ Stmt.HoldsList (fun _ _ _ ↦ True) rd σ l False
-        (fun r ↦ r = D.rets (ptr bcur) (ptr (layRunAt cert first fp)))) hbody).mpr hH
+      rw [wBeta, ← hbody] at hH
+      exact hH
     refine ⟨σ, ?_, layerPre_disp hf σ, hHB, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · -- the parameters
       rw [hparams]
