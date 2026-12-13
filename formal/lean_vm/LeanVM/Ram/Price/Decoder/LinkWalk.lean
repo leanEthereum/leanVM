@@ -5,6 +5,7 @@ import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen
 import LeanVM.Ram.Price.Decoder.LinkConst
 import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkWhirQuery
 public import LeanVM.Ram.Decoder.CompiledSigs
 
 /-!
@@ -40,13 +41,6 @@ theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl ≤ 2800 
 theorem rootBytesOnto_price (x0 x1 : E) (tl : Bytes) : rootBytesOntoC.price x0 x1 tl ≤ 3800 := by
   rw [rootBytesOntoC.price_eq]
   simp only [wordBytesOnto_price]
-  link_norm
-  omega
-
-/-- A digest of its two halves (`digestFromHalves`). -/
-theorem digestFromHalves_le (p : E × E) :
-    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   omega
 
@@ -189,7 +183,7 @@ theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : Openings
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
         skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
-      1031800000 + openCount r.openings * 926000 +
+      1057800000 + openCount r.openings * 926000 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars

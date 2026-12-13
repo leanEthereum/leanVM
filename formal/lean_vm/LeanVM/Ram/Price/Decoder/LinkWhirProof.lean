@@ -102,7 +102,7 @@ theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSm
   have hfr :
       (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords 18)).toArray.getD (4 + t) 0)
       (List.range 9)).length + (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords
-        18)).toArray.getD (13 + t) 0) (List.range 5)).length ≤ 94 := by simp
+        18)).toArray.getD (13 + t) 0) (List.range 5)).length ≤ 84 := by simp
   have hfr' := frR_le h (Guest.Fast.openStackedIdx (Guest.DecodeR.logGTR d
     ((fwList d L fo (siteList T.verifySubWords 18)).toArray.getD 0 0) 11)) hfr
   simp only [List.length_map, List.length_range] at hfr'

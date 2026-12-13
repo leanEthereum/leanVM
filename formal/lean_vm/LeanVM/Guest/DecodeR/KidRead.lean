@@ -45,7 +45,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
     (hc : c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]"))) {r : Read}
     (hr : r = vsPiR cellTabs whirTabs d' t.memory dl₀
       (frR d' (fn_idx% verify_sub) (subArgsR cellTabs d' t.memory c) [])) :
-    r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 362 ∧
+    r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 369 ∧
       ∀ phase ∈ r.openings, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
@@ -96,7 +96,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
   exact h1
 
 /-- **On a valid execution, what a child's `verify_sub` frame read is small**, off the sites at
-the replay's dictionary: at most `8192` scalars and `362` openings, each leaf of at most `128`
+the replay's dictionary: at most `8192` scalars and `369` openings, each leaf of at most `128`
 words at a position below `2^64`. -/
 theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
@@ -107,7 +107,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]")) →
     let r := vsPiR cellTabs whirTabs d' t.memory dl₀
       (frR d' (fn_idx% verify_sub) (subArgsR cellTabs d' t.memory c) [])
-    r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 362 ∧
+    r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 369 ∧
       ∀ phase ∈ r.openings, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   intro d' hc r
   obtain ⟨hd, hframes⟩ := framesR_replay hl he hdl hv

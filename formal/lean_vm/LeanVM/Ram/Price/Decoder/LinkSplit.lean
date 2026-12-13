@@ -4,6 +4,8 @@ public import LeanVM.Ram.Decoder.CompiledEntry
 public import LeanVM.Ram.Price.Kit
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkBytes
+import LeanVM.Ram.Price.Decoder.LinkWalkOpen
+import LeanVM.Ram.Price.Extractor.LinkKeys
 import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 import LeanVM.Ram.Price.Extractor.LinkAsmRunner
@@ -25,33 +27,64 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Cells' bytes -/
 
-theorem length_eToBytes (x : E) : x.toBytes.length = 16 := rfl
+/-- A cell's sixteen claim bytes, its two low limbs': each reader's closure. -/
+theorem cellLam_le {pf : E → ℕ}
+    (h : ∀ c : E, pf c = field + wordBytesOntoC.price (c.limb 0).lane [] + call 2 + field +
+      wordBytesOntoC.price (c.limb 1).lane [] + call 2 +
+      List.append.c0.price (c.limb 0).toBytes (c.limb 1).toBytes + call 2 + body) (c : E) :
+    pf c ≤ 6000 := by
+  have hk : (c.limb 0).toBytes.length = 8 := by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+  have := append_le (c.limb 1).toBytes (c.limb 0).toBytes
+  rw [h, wordBytesOnto_price, wordBytesOnto_price]
+  simp only [hk, loop] at this
+  link_norm
+  omega
 
-theorem length_flatMap_eToBytes (cells : List E) : (cells.flatMap E.toBytes).length = 16 * cells.length := by
-  induction cells with
-  | nil => rfl
-  | cons x l ih => rw [List.flatMap_cons, List.length_append, ih, length_eToBytes, List.length_cons]; ring
-
-/-- At most eight cells' bytes, as an array (the compiler shares the cells' `E.toBytes` closure,
-`xmssOfClaimR`'s). -/
-theorem cellsBytes_le {cells : List E} (hl : cells.length ≤ 8) :
-    closure 0 + List.map.c0.price E.toBytes
-        (fun x ↦ Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.lam0.price x + capture 0) cells + call 2 +
-      List.flatten.c0.price (cells.map E.toBytes) + call 1 +
-      arrOfList (cells.flatMap E.toBytes).length ≤ 260000 := by
-  have hm := map_le E.toBytes
-    (fun x ↦ Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.lam0.price x + capture 0)
-    (c := 20100) cells fun x _ ↦ by
-      have := eToBytes_price_le x
-      rw [Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.lam0.price_eq]
+/-- At most eight cells' bytes, as an array, each cell's closure within `4000`. -/
+theorem cellsBytes_le {pf : E → ℕ} (hpf : ∀ c, pf c ≤ 6000) {cells : List E}
+    (hl : cells.length ≤ 8) :
+    closure 0 + List.map.c0.price (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
+        (fun x ↦ pf x + capture 0) cells + call 2 +
+      List.flatten.c0.price (cells.map fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) +
+        call 1 +
+      arrOfList (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length ≤
+        260000 := by
+  have hm := map_le (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
+    (fun x ↦ pf x + capture 0) (c := 20100) cells fun x _ ↦ by
+      have := hpf x
       link_norm
       omega
-  have hf := flatten_le (cells.map E.toBytes)
-  rw [← List.flatMap_def, length_flatMap_eToBytes] at hf
-  rw [length_flatMap_eToBytes]
+  have hf := flatten_le (cells.map fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
+  rw [← List.flatMap_def, length_flat_cells] at hf
+  rw [length_flat_cells]
   simp only [List.length_map] at hm hf ⊢
   link_norm
   omega
+
+/-- A claim's five cells' bytes. -/
+theorem nodeCellBytes_le (c : Node.Claim) : Auto.LeanVM.Node.cellBytes.c0.price c ≤ 200000 := by
+  have hm := map_le (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
+    (fun x ↦ Auto.LeanVM.Node.cellBytes.c0.lam0.price x + capture 0) (c := 20100) c.toList
+    fun x _ ↦ by
+      have hk : (x.limb 0).toBytes.length = 8 := by
+        simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+      have := append_le (x.limb 1).toBytes (x.limb 0).toBytes
+      have := wordBytes_price_le (x.limb 0).lane
+      have := wordBytes_price_le (x.limb 1).lane
+      simp only [hk, loop] at *
+      rw [Auto.LeanVM.Node.cellBytes.c0.lam0.price_eq]
+      link_norm
+      omega
+  have hf := flatten_le (c.toList.map fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1))
+  rw [← List.flatMap_def, length_flat_cells] at hf
+  rw [Auto.LeanVM.Node.cellBytes.c0.price_eq]
+  simp only [List.length_map, Vector.length_toList] at hm hf ⊢
+  link_norm
+  omega
+
+theorem length_nodeCellBytes (c : Node.Claim) : (Node.cellBytes c).length = 80 := by
+  rw [Node.cellBytes, length_flat_cells, Vector.length_toList]
+
 
 /-! ## A statement's claim of its five cells -/
 
@@ -79,7 +112,7 @@ theorem vec36Runs_le (bs : Array UInt8) {e₁ e₂ e₃ a₀ a₁ a₂ a₃ : �
 /-- **Five cells read as a leanXMSS claim.** -/
 theorem xmssOfClaimR_le (c : Node.Claim) :
     Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.price c ≤ claimParse := by
-  have := cellsBytes_le (cells := c.toList) (by simp)
+  have := nodeCellBytes_le c
   have := vec36Runs_le (Decoder.claimBytesArr c) (e₁ := 12) (e₂ := 14) (e₃ := 18) (a₀ := 20)
     (a₁ := 0) (a₂ := 68) (a₃ := 2) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
@@ -87,7 +120,7 @@ theorem xmssOfClaimR_le (c : Node.Claim) :
     (a₁ := 32) (a₂ := 64) (a₃ := 0) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.price_eq,
-    show (Node.cellBytes c).length = (c.toList.flatMap E.toBytes).length from rfl]
+    length_nodeCellBytes]
   unfold claimParse
   link_norm
   omega
@@ -95,7 +128,7 @@ theorem xmssOfClaimR_le (c : Node.Claim) :
 /-- **Five cells read as a leanSPHINCS claim.** -/
 theorem sphincsOfClaimR_le (c : Node.Claim) :
     Auto.LeanVM.Ram.Decoder.sphincsOfClaimR.c0.price c ≤ claimParse := by
-  have := cellsBytes_le (cells := c.toList) (by simp)
+  have := nodeCellBytes_le c
   have := vec36Runs_le (Decoder.claimBytesArr c) (e₁ := 18) (e₂ := 30) (e₃ := 32) (a₀ := 2)
     (a₁ := 20) (a₂ := 0) (a₃ := 68) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
@@ -103,7 +136,7 @@ theorem sphincsOfClaimR_le (c : Node.Claim) :
     (a₁ := 0) (a₂ := 0) (a₃ := 0) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.sphincsOfClaimR.c0.price_eq,
-    show (Node.cellBytes c).length = (c.toList.flatMap E.toBytes).length from rfl]
+    length_nodeCellBytes]
   unfold claimParse
   link_norm
   omega
@@ -127,10 +160,10 @@ theorem vec36Of_le (bs : Array UInt8) {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 
 /-- **Eight cells read as a leanXMSS claim**: their bytes, two ranges of `36`. -/
 theorem xmssOfCells_le {cells : List E} (hl : cells.length = 8) :
     Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price cells ≤ 320000 := by
-  have := cellsBytes_le hl.le
+  have := cellsBytes_le (cellLam_le Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price_eq) hl.le
   have := length_le cells (by omega)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 52) (b := 0) (by norm_num) (by norm_num)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 82) (b := 100) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (a := 52) (b := 0) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (a := 82) (b := 100) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price_eq]
   simp only [hl, le_refl, ↓reduceIte]
   bound_ops
@@ -140,10 +173,10 @@ theorem xmssOfCells_le {cells : List E} (hl : cells.length = 8) :
 /-- **Eight cells read as a leanSPHINCS claim**. -/
 theorem sphincsOfCells_le {cells : List E} (hl : cells.length = 8) :
     Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price cells ≤ 320000 := by
-  have := cellsBytes_le hl.le
+  have := cellsBytes_le (cellLam_le Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price_eq) hl.le
   have := length_le cells (by omega)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 0) (b := 52) (by norm_num) (by norm_num)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 80) (b := 98) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (a := 0) (b := 52) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (a := 80) (b := 98) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price_eq]
   simp only [hl, le_refl, ↓reduceIte]
   bound_ops
