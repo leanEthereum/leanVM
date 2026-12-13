@@ -24,8 +24,8 @@ public import LeanVM.Protocol.ExperimentVcv
 `knowledgeSoundnessRomAS`: for an adversary of at most `Q` queries, the verifier accepts while the
 agreement-set extractor (`Sound.extractAS`, over any near-tuple decoder `D`, on the adversary's
 answers) does not return a valid execution with probability at most `soundnessErrorAS Q`: the
-random-oracle theorem's `(Q + V) · (2^-128 + 5 (Q + V) / 2^256)` (an accepted proof whose extracted
-history is not a good run is doomed, `Sound.doomedRun_of_verify`); a fresh challenge of a round
+random-oracle theorem's `(Q + V) · 2^-128 + 5 (Q + V)(Q + V + 1) / 2^257` (an accepted proof whose
+extracted history is not a good run is doomed, `Sound.doomedRun_of_verify`); a fresh challenge of a round
 the extractor lifts making the round bad, `Sound.liftError` in all
 (`Sound.prEvent_logged2_noBadOK_le`; where the adversary did not compute the seed, every round is
 lifted); and a fresh hash answer of the verifier that is a root the replay reads,
@@ -54,8 +54,8 @@ noncomputable def extractorAS (D : ExactDecoder) : Extractor := fun prog input a
 a bad lifted round (`Sound.liftError`; with the seed unseen every round is lifted), and a fresh
 hash answer of the verifier that is a root the replay reads (`rootCap · 2^-256` per call). -/
 noncomputable def soundnessErrorAS (Q : ℕ) : ℝ≥0∞ :=
-  ((Q + verifierQueries : ℕ) : ℝ≥0∞) *
-      ((2 : ℝ≥0∞)⁻¹ ^ 128 + ((5 * (Q + verifierQueries) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
+  ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+      ((5 * ((Q + verifierQueries) * (Q + verifierQueries + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 +
     Sound.liftError +
     (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
 
@@ -175,31 +175,26 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
           exact_mod_cast hq
       _ = (2 : ℝ≥0∞)⁻¹ ^ 250 := Common.two_pow_mul_inv_pow 129 250
       _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.inv_two_pow_le_of_le (by norm_num)
-  have h5 : ((5 * (Q + verifierQueries) : ℕ) : ℝ≥0∞) / 2 ^ 256 =
-      5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-    rw [Nat.cast_mul, div_eq_mul_inv, ENNReal.inv_pow, Nat.cast_ofNat]
+  set N : ℕ := Q + verifierQueries
+  have hN : (N : ℝ≥0∞) + 1 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := (add_le_add le_rfl (by norm_num)).trans hA3
+  have h5 : ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 ≤
+      5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
+    rw [div_eq_mul_inv, ENNReal.inv_pow, pow_two]
+    push_cast
+    exact mul_le_mul_left (mul_le_mul_right (mul_le_mul' (le_self_add.trans hN) hN) 5) _
   unfold soundnessErrorAS knowledgeSoundnessBoundVcv
-  rw [h5]
-  calc ((Q + verifierQueries : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256) +
+  calc (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 +
         Sound.liftError +
         (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
         rpmError (Q + verifierPermCalls)
-      = ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 +
-          (Sound.liftError +
-            (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) +
-            rpmError (Q + verifierPermCalls)) := by ring
-    _ ≤ ((Q + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 +
-          ((2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128) :=
-        add_le_add le_rfl (add_le_add (add_le_add hLift hRoots) hR)
-    _ = (((Q + verifierQueries : ℕ) : ℝ≥0∞) + 3) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * ((Q + verifierQueries : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by ring
+      ≤ (N : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 +
+          (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 + (2 : ℝ≥0∞)⁻¹ ^ 128 :=
+        add_le_add (add_le_add (add_le_add (add_le_add le_rfl h5) hLift) hRoots) hR
+    _ = ((N : ℝ≥0∞) + 3) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+          5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by ring
     _ ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-          5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-        have hA : ((Q + verifierQueries : ℕ) : ℝ≥0∞) ≤ (Q + 2 ^ 14 : ℝ≥0∞) := le_self_add.trans hA3
-        gcongr
+          5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 :=
+        add_le_add (mul_le_mul_left hA3 _) le_rfl
 
 end
 end LeanVM

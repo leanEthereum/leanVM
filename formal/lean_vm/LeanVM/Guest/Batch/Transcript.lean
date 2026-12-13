@@ -229,7 +229,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
       (∃ claim ∈ outcome.2, claim.Holds (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 187 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 187 + 5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
   unfold batchingGameVcv
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
@@ -266,9 +266,8 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     have hn : ((Q + QV : ℕ) : ℝ≥0∞) + 1 ≤ (Q : ℝ≥0∞) + 2 ^ 9 := by
       have : Q + QV + 1 ≤ Q + 2 ^ 9 := by rw [show (2 : ℕ) ^ 9 = 512 by norm_num]; omega
       exact_mod_cast this
-    have hn' : ((Q + QV : ℕ) : ℝ≥0∞) ≤ (Q : ℝ≥0∞) + 2 ^ 9 := le_self_add.trans hn
     calc _ ≤ ((Q : ℝ≥0∞) + 2 ^ 9) * 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 +
-          5 * ((Q : ℝ≥0∞) + 2 ^ 9) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+          5 * ((Q : ℝ≥0∞) + 2 ^ 9) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 257 := by
           gcongr ?_ * ?_ * _ + 5 * ?_ ^ 2 * _
           norm_num
       _ = _ := by rw [h187]; ring

@@ -665,7 +665,7 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ValidExecution z.program z.input t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 128 +
-        5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
+        5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 257 :=
   knowledgeSoundness_holds_vcv A Q hA
 
 /-- The numbers: `12767 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
@@ -1222,15 +1222,16 @@ example {ι : Type} [DecidableEq ι] {spec : OracleSpec.{0, 0} ι}
 
 example {D₁ R₁ D₂ R₂ : Type} [DecidableEq D₁] [DecidableEq D₂] [SampleableType R₁]
     [SampleableType R₂] [Fintype R₁] [Fintype R₂] {α : Type}
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℝ≥0∞} (N : ℕ) (hΦ : LogStepBelow N Φ δ)
+    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogStepAt Φ δ)
     (hΦ₀ : Φ [] = 0) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
     (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
     (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (hN : Q_A + Q_V ≤ N) (bad : α → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop)
+    (bad : α → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop)
     (hbad : ∀ z ∈ support (logExperiment A V), z.1.2 = true → bad z.1.1 (cacheOf z.2) →
       1 ≤ Φ z.2) :
-    Pr{let z ← romExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤ (Q_A + Q_V : ℕ) * δ :=
-  prEvent_romExperiment_le_of_logFreshStepBelow N hΦ hΦ₀ A V Q_A Q_V hA hV hN bad hbad
+    Pr{let z ← romExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
+      ∑ i ∈ Finset.range (Q_A + Q_V), δ i :=
+  prEvent_romExperiment_le_of_logFreshStepAt hΦ hΦ₀ A V Q_A Q_V hA hV bad hbad
 
 example {D₁ R₁ D₂ R₂ : Type} [DecidableEq D₁] [DecidableEq D₂] [SampleableType R₁]
     [SampleableType R₂] {α : Type} (oa : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) :

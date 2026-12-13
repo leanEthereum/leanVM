@@ -577,6 +577,11 @@ theorem sum_badF_div_le (ℓ : Log) (s : KeccakState) :
     _ ≤ C.length * 2⁻¹ ^ 256 := list_sum_le _ _ _ fun c _ ↦ sum_capOf_div_le c
     _ ≤ _ := by gcongr
 
+/-- The failure term of one fresh answer at a log of `k` entries: `(5 + |σ.offs|)(k + 1) / 2^256`
+bounds the probability that it collides with or predicts one of the values the log refers to. -/
+noncomputable def failStep {X : Type} (σ : Seeds X) (k : ℕ) : ℝ≥0∞ :=
+  ((5 + σ.offs.length) * (k + 1) : ℕ) / 2 ^ 256
+
 end Count
 
 /-! ### Order facts without failure -/

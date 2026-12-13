@@ -35,8 +35,8 @@ history; nothing is doomed before. `batch_rom`: an adversary of `QA` queries to 
 together outputs a proof; the probability that the batching program, Keccak-256 and
 Keccak-f[1600] random oracles, accepts while the proof's stream begins with the count and the
 cells of fewer than `M` children of the bytecode's shapes one of whose claims is false
-(`StreamChildClaimFalse`) is at most `(QA + QV) · (batchε M + 5 (QA + QV) / 2^256)`, `QV` the
-program's query bound (`batchingQueryBound`), `batchε M = max(2M - 3, 2) · 2^-192`.
+(`StreamChildClaimFalse`) is at most `(QA + QV) · batchε M + 5 (QA + QV)(QA + QV + 1) / 2^257`,
+`QV` the program's query bound (`batchingQueryBound`), `batchε M = max(2M - 3, 2) · 2^-192`.
 
 With `runProof_batchAny`, the program is `batch` with its final check that the deferred
 claim holds; so the bound is that of the batching itself, Keccak-256 and Keccak-f[1600] modelled
@@ -509,14 +509,14 @@ theorem doomed_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.le
 /-- **The batching in the random-oracle model.** An adversary of `QA` queries to Keccak-256 and
 Keccak-f[1600], independent random oracles, outputs a proof; the probability that the batching
 program accepts it while it begins with fewer than `M` children of the bytecode's shapes one of
-whose claims is false is at most `(QA + QV) · (batchε M + failBound (QA + QV))`, `QV` the
+whose claims is false is at most `(QA + QV) · batchε M + failBound (QA + QV)`, `QV` the
 program's query bound. -/
 theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
     (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
-      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
-        (batchε M + failBound batchSeeds (QA + batchingQueryBound bytecode M)) :=
+      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
+        failBound batchSeeds (QA + batchingQueryBound bytecode M) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
     (fun _ ↦ rootOk_batch M bytecode) (noCommitA_boundedBatching M bytecode).rowsFit (batchε M)
     (batchCert_bound hb hM) A QA hA
@@ -526,9 +526,9 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
 
 /-! ## The failure term -/
 
-/-- The failure term of the batching's one seeding: `5N/2^256`. -/
+/-- The failure term of the batching's one seeding: `5N(N + 1)/2^257`. -/
 theorem failBound_batchSeeds (N : ℕ) :
-    failBound batchSeeds N = ((5 * N : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+    failBound batchSeeds N = ((5 * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 := by
   simp [failBound, batchSeeds]
 
 end

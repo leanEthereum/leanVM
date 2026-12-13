@@ -17,11 +17,12 @@ For the potential `pot C.D σ P` of a certificate `C : Cert P` and the family of
 every log `ℓ`:
 
 * `step_ineqH`: for a hash input `x` the log does not answer,
-  `(∑ u, pot (ℓ ++ [(x, u)])) / |Digest256| ≤ pot ℓ + (5 + |σ.offs|)(|ℓ| + 1) / 2^256`;
+  `(∑ u, pot (ℓ ++ [(x, u)])) / |Digest256| ≤ pot ℓ + failStep σ |ℓ|`;
 * `step_ineqF`: for a permutation input `s` the log does not answer,
-  `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + (5 + |σ.offs|)(|ℓ| + 1) / 2^256)`,
+  `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + failStep σ |ℓ|)`,
 
-where `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h`.
+where `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h` and
+`failStep σ k = (5 + |σ.offs|)(k + 1) / 2^256`.
 
 The proof (see `LeanVM.Protocol.Compile.Rom.Potential` for the terms):
 
@@ -135,19 +136,17 @@ theorem list_sum_div {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ�
     (L.map f).sum / c = (L.map fun x ↦ f x / c).sum := by
   simp only [div_eq_mul_inv, List.sum_map_mul_right]
 
-/-- The failure bound of one hash answer, over `2^256`. -/
+/-- The failure bound of one hash answer. -/
 theorem sum_badH_div_le (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Digest256 ≤
-      ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 := by
-  rw [card_digest, Nat.cast_pow, Nat.cast_ofNat]
+    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Digest256 ≤ failStep σ ℓ.length := by
+  rw [failStep, card_digest, Nat.cast_pow, Nat.cast_ofNat]
   exact ENNReal.div_le_div_right (sum_badH_le σ ℓ x) _
 
-/-- The failure bound of one permutation answer, over `2^256`. -/
+/-- The failure bound of one permutation answer. -/
 theorem sum_badF_div_le' (σ : Seeds X) (ℓ : Log) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤
-      ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 := by
+    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep σ ℓ.length := by
   refine (sum_badF_div_le ℓ s).trans ?_
-  rw [div_eq_mul_inv, ENNReal.inv_pow]
+  rw [failStep, div_eq_mul_inv, ENNReal.inv_pow]
   gcongr
   calc 2 * ℓ.length + 2 = 2 * (ℓ.length + 1) := by ring
     _ ≤ (5 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
@@ -169,7 +168,7 @@ theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Di
 failing. -/
 theorem step_ineqH (D : List Ev → Prop) (ℓ : Log) (x : Bytes) :
     (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 := by
+      pot D σ P ℓ + failStep σ ℓ.length := by
   have h1 : (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
       (∑ u, (ind (BadH σ ℓ x u) + pot D σ P ℓ)) / Fintype.card Digest256 :=
     ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ pot_append_inl_le D ℓ x u) _
@@ -185,7 +184,7 @@ theorem step_ineqF {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
     (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) := by
+      pot C.D σ P ℓ + (εmax + failStep σ ℓ.length) := by
   by_cases hf : Fail σ ℓ
   · have h1 : pot C.D σ P ℓ = 1 := by simp only [pot, hf, ↓reduceIte]
     rw [h1]

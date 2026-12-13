@@ -25,14 +25,14 @@ The bounds of `LeanVM.Protocol.ToVCVio.Rom.Potential` apply to `loggedRO`
 fresh query to either oracle (`LogFreshStepBound Φ δ`, `logFreshStepBound_iff`), a computation
 with at most `Q` queries run from `ℓ₀` reaches an event forcing `1 ≤ Φ` of the final log with
 probability at most `Φ ℓ₀ + Q · δ` (`prEvent_run_loggedRO_le_of_freshStepBound`). The
-length-capped form (`prEvent_run_loggedRO_le_of_freshStepBelow`) needs the step bound only at
-logs shorter than a cap `N ≥ |ℓ₀| + Q`.
+length-indexed form (`prEvent_run_loggedRO_le_of_freshStepAt`) takes an increment `δ k` at logs of
+length `k` and sums it over the lengths the run passes.
 
 The log determines a cache, its lookup function (`cacheOf`). Running `loggedRO` from `ℓ₀` and
 reading the final log as a cache has the same distribution of output and cache as VCVio's
 `randomOracle` run from `cacheOf ℓ₀` (`map_run_simulateQ_loggedRO`). So a bound proved with an
 order-aware potential on logs is a bound about `randomOracle`
-(`prEvent_romExperiment_le_of_logFreshStepBelow`).
+(`prEvent_romExperiment_le_of_logFreshStepAt`).
 -/
 
 namespace LeanVM.Protocol
@@ -323,22 +323,24 @@ theorem logFreshStepBound_iff (Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ�
     · exact h1 ℓ x ((lookL_eq_none_iff ℓ x).mp ht)
     · exact h2 ℓ s ((lookR_eq_none_iff ℓ s).mp ht)
 
-/-- The length-capped step condition, one oracle at a time. -/
-def LogStepBelow (N : ℕ) (Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞) (δ : ℝ≥0∞) : Prop :=
-  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (x : D₁), ℓ.length < N → x ∉ (leftOf ℓ).map Prod.fst →
-    (∑ u : R₁, Φ (ℓ ++ [.inl (x, u)])) / Fintype.card R₁ ≤ Φ ℓ + δ) ∧
-  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (s : D₂), ℓ.length < N → s ∉ (rightOf ℓ).map Prod.fst →
-    (∑ u : R₂, Φ (ℓ ++ [.inr (s, u)])) / Fintype.card R₂ ≤ Φ ℓ + δ)
+/-- The step condition at each log length, one oracle at a time: a fresh query at a log of
+length `k` raises `Φ` by at most `δ k` in expectation. -/
+def LogStepAt (Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞) (δ : ℕ → ℝ≥0∞) : Prop :=
+  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (x : D₁), x ∉ (leftOf ℓ).map Prod.fst →
+    (∑ u : R₁, Φ (ℓ ++ [.inl (x, u)])) / Fintype.card R₁ ≤ Φ ℓ + δ ℓ.length) ∧
+  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (s : D₂), s ∉ (rightOf ℓ).map Prod.fst →
+    (∑ u : R₂, Φ (ℓ ++ [.inr (s, u)])) / Fintype.card R₂ ≤ Φ ℓ + δ ℓ.length)
 
 omit [SampleableType R₁] [SampleableType R₂] in
-theorem logStepBelow_lazy {N : ℕ} {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℝ≥0∞}
-    (h : LogStepBelow N Φ δ) :
-    ∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (t : D₁ ⊕ D₂), ℓ.length < N → logLookup ℓ t = none →
-      (∑ u, Φ (logRecord ℓ t u)) / Fintype.card ((Spec₂ D₁ R₁ D₂ R₂).Range t) ≤ Φ ℓ + δ := by
-  intro ℓ t hN ht
+theorem logStepAt_lazy {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞}
+    (h : LogStepAt Φ δ) :
+    ∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (t : D₁ ⊕ D₂), logLookup ℓ t = none →
+      (∑ u, Φ (logRecord ℓ t u)) / Fintype.card ((Spec₂ D₁ R₁ D₂ R₂).Range t) ≤
+        Φ ℓ + δ ℓ.length := by
+  intro ℓ t ht
   rcases t with x | s
-  · exact h.1 ℓ x hN ((lookL_eq_none_iff ℓ x).mp ht)
-  · exact h.2 ℓ s hN ((lookR_eq_none_iff ℓ s).mp ht)
+  · exact h.1 ℓ x ((lookL_eq_none_iff ℓ x).mp ht)
+  · exact h.2 ℓ s ((lookR_eq_none_iff ℓ s).mp ht)
 
 omit [DecidableEq D₁] [DecidableEq D₂] [SampleableType R₁] [SampleableType R₂] [Fintype R₁]
   [Fintype R₂] in
@@ -355,16 +357,16 @@ theorem prEvent_run_loggedRO_le_of_freshStepBound {α : Type}
     Pr{let z ← (simulateQ loggedRO oa).run ℓ₀}[ev z.1 z.2] ≤ Φ ℓ₀ + Q * δ :=
   prEvent_run_le_of_freshStepBound loggedRO_isLazySampler hΦ oa Q hQ ℓ₀ ev hev
 
-/-- **Markov at one for `loggedRO`, length-capped form.** -/
-theorem prEvent_run_loggedRO_le_of_freshStepBelow {α : Type}
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℝ≥0∞} (N : ℕ) (hΦ : LogStepBelow N Φ δ)
+/-- **Markov at one for `loggedRO`, length-indexed form.** -/
+theorem prEvent_run_loggedRO_le_of_freshStepAt {α : Type}
+    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogStepAt Φ δ)
     (oa : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (ℓ₀ : List (LogEntry D₁ R₁ D₂ R₂)) (hℓ₀ : ℓ₀.length + Q ≤ N)
-    (ev : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
+    (ℓ₀ : List (LogEntry D₁ R₁ D₂ R₂)) (ev : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
     (hev : ∀ z ∈ support ((simulateQ loggedRO oa).run ℓ₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ loggedRO oa).run ℓ₀}[ev z.1 z.2] ≤ Φ ℓ₀ + Q * δ :=
-  prEvent_run_le_of_freshStepBelow loggedRO_isLazySampler List.length N
-    (fun ℓ t u _ ↦ (length_logRecord ℓ t u).le) (logStepBelow_lazy hΦ) oa Q hQ ℓ₀ hℓ₀ ev hev
+    Pr{let z ← (simulateQ loggedRO oa).run ℓ₀}[ev z.1 z.2] ≤
+      Φ ℓ₀ + ∑ i ∈ Finset.range Q, δ (ℓ₀.length + i) :=
+  prEvent_run_le_of_freshStepAt loggedRO_isLazySampler List.length
+    (fun ℓ t u _ ↦ length_logRecord ℓ t u) (logStepAt_lazy hΦ) oa Q hQ ℓ₀ ev hev
 
 /-! ## The logged experiment -/
 
@@ -386,38 +388,41 @@ theorem prEvent_romExperiment_eq_logExperiment {α : Type}
       Pr{let z ← logExperiment A V}[ev z.1 (cacheOf z.2)] :=
   prEvent_run_randomOracle_eq_loggedRO _ ev
 
-/-- **The logged experiment bound, length-capped form.** -/
-theorem prEvent_logExperiment_le_of_freshStepBelow {α : Type}
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℝ≥0∞} (N : ℕ) (hΦ : LogStepBelow N Φ δ)
+/-- **The logged experiment bound, length-indexed form.** -/
+theorem prEvent_logExperiment_le_of_freshStepAt {α : Type}
+    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogStepAt Φ δ)
     (hΦ₀ : Φ [] = 0) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
     (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
     (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (hN : Q_A + Q_V ≤ N) (bad : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
+    (bad : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
     (hbad : ∀ z ∈ support (logExperiment A V), z.1.2 = true → bad z.1.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← logExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤ (Q_A + Q_V : ℕ) * δ := by
-  have h := prEvent_run_loggedRO_le_of_freshStepBelow N hΦ _ (Q_A + Q_V)
+    Pr{let z ← logExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
+      ∑ i ∈ Finset.range (Q_A + Q_V), δ i := by
+  have h := prEvent_run_loggedRO_le_of_freshStepAt hΦ _ (Q_A + Q_V)
     (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (V a) _ Q_V _ _).mpr (hV a)) []
-    (by simpa using hN) (fun r ℓ ↦ r.2 = true ∧ bad r.1 ℓ) (fun z hz h ↦ hbad z hz h.1 h.2)
-  rwa [hΦ₀, zero_add] at h
+    (fun r ℓ ↦ r.2 = true ∧ bad r.1 ℓ) (fun z hz h ↦ hbad z hz h.1 h.2)
+  simp only [hΦ₀, zero_add, List.length_nil] at h
+  exact h
 
 /-- **The `randomOracle` experiment bound through an order-aware potential.** If `Φ` on logs
-vanishes on the empty log and rises by at most `δ` per fresh query to either oracle at logs
-shorter than `N ≥ Q_A + Q_V`, then in VCVio's `romExperiment` an adversary with at most `Q_A`
-queries and a verifier with at most `Q_V` queries make the verifier accept while `bad` holds of
-the adversary's output and the final cache with probability at most `(Q_A + Q_V) · δ`, provided
-that on every reachable outcome of the logged experiment, acceptance and `bad` of the log's
-cache force `1 ≤ Φ` of the final log. -/
-theorem prEvent_romExperiment_le_of_logFreshStepBelow {α : Type}
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℝ≥0∞} (N : ℕ) (hΦ : LogStepBelow N Φ δ)
+vanishes on the empty log and rises by at most `δ k` per fresh query to either oracle at a log of
+length `k`, then in VCVio's `romExperiment` an adversary with at most `Q_A` queries and a verifier
+with at most `Q_V` queries make the verifier accept while `bad` holds of the adversary's output
+and the final cache with probability at most `δ 0 + ⋯ + δ (Q_A + Q_V - 1)`, provided that on every
+reachable outcome of the logged experiment, acceptance and `bad` of the log's cache force
+`1 ≤ Φ` of the final log. -/
+theorem prEvent_romExperiment_le_of_logFreshStepAt {α : Type}
+    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogStepAt Φ δ)
     (hΦ₀ : Φ [] = 0) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
     (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
     (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (hN : Q_A + Q_V ≤ N) (bad : α → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop)
+    (bad : α → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop)
     (hbad : ∀ z ∈ support (logExperiment A V), z.1.2 = true → bad z.1.1 (cacheOf z.2) →
       1 ≤ Φ z.2) :
-    Pr{let z ← romExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤ (Q_A + Q_V : ℕ) * δ := by
+    Pr{let z ← romExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
+      ∑ i ∈ Finset.range (Q_A + Q_V), δ i := by
   rw [prEvent_romExperiment_eq_logExperiment A V fun r c ↦ r.2 = true ∧ bad r.1 c]
-  exact prEvent_logExperiment_le_of_freshStepBelow N hΦ hΦ₀ A V Q_A Q_V hA hV hN
+  exact prEvent_logExperiment_le_of_freshStepAt hΦ hΦ₀ A V Q_A Q_V hA hV
     (fun a ℓ ↦ bad a (cacheOf ℓ)) hbad
 
 end Rom
