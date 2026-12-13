@@ -29,9 +29,9 @@ public import LeanVM.Protocol.Compile.SpecRules.NeverRet
 form of `Statement/Verifier/Lib.lean`'s `verifyExecution` (`LeanVM.Protocol.Verifier.Claims`)
 returning its data, with the bytecode claim checked right after the bus phase
 (`verifyBusBalanceEv`), from no doom, rejecting where it returns in doom, every group of
-challenges at most `εmsg = 2^-128` after the grind before it. The stack's root has no
-out-of-domain sample: it is list binding, so the phases after it face every candidate of level 0's
-list, at most `listMax₀ ≤ 2^12` of them (`OpeningIface.listMax₀_le`). It composes:
+challenges at most `εmsg = 2^-128` after the grind before it. The stack's root is followed
+by one out-of-domain sample (`readOod`, Annex B's `lem:ood`), which leaves at most one candidate
+of level 0's list of at most `listMax₀ ≤ 2^12` (`left`, `OpeningIface.listMax₀_le`). It composes:
 
 1. the announced sizes (dead): no doom. Unless the announced value is the verifier's layout at
    admissible sizes `s` with an admissible WHIR shape (`Good`), the rest is dead;
@@ -192,7 +192,7 @@ theorem isMultiaffine_eqEval_any (O : OpeningIface) (z : List E) (n : ℕ) :
 
 /-- **What the assembly takes of the front phases** (the bus, table, public-input and Keccak
 specifications composed): for admissible sizes, any finite candidate set of at most `2^12` stacks
-(level 0's list, the root being list binding) and any follower's lead `T ≤ εmsg` (the group of ring
+(level 0's list) and any follower's lead `T ≤ εmsg` (the group of ring
 switching and the opening's `λ` after the last move), from "a stack is committed and no candidate
 satisfies the relation" to `FrontPost`, lead at most `εmsg` (the bus's fingerprint group, right
 after the root). -/

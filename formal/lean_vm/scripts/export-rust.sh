@@ -15,7 +15,7 @@
 # and in `traces` mode, for the Lean prover's differential test (`lake exe leanvm-prove`,
 # `scripts/prover-diff.py`), the execution by the Rust interpreter (`cpu::execute`):
 #
-#   memory.bin            the execution's memory, 16 bytes per cell (two limbs, little-endian);
+#   memory.bin            the execution's memory, 24 bytes per cell (three limbs, little-endian);
 #   trace.txt             `<log2 cells> <instructions executed> <rate>`;
 #   advice.txt            the run's advice (`CompiledProgram::export_hints`), for `lake exe leanvm-execute`;
 #   rust.txt              the Rust prover's wall time in seconds.

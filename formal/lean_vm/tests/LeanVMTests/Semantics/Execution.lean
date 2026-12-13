@@ -9,10 +9,8 @@ to reduce there; they do from a plain file and not from a `module`.
 Nothing here evaluates `addressIndex?`: every fetch and read is `LeanIsaProgram.fetch_gpow` or
 `MemoryImage.read_gpow` at a literal index, or one of the failure lemmas.
 
-Fixtures, from leanVM's executor tests: `mul_128bit_word` (leanVM `ba214b81de`, the operands the
-test's and the product as its executor's `F128` arithmetic computes it, checked against
-`crates/primitives/src/field/gf2_64x2.rs`'s reference) as a `ValidExecution`;
-`halts_in_the_final_state` (`crates/lean_vm_core/src/cpu/mod.rs`):
+Fixtures: a product of two words with all three limbs (`mulX`, `mulY`, `mulXY`) as a
+`ValidExecution`; from leanVM's executor tests, `halts_in_the_final_state` (`cpu/mod.rs`):
 the machine halts in the final state `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached
 in another frame, is a step of a valid execution, and a `SET_CONSTANT` there leaves no valid
 execution, whatever the memory. Also a taken `JUMP`; a `DEREF` in `pc` mode;

@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Place.OsBos
 /-!
 # The honest buffers' configuration facts
 
-`HonStatic c`: the levels' segments of `queries` in order within its buffer, the
-out-of-domain rows and the high parts within their strides, the fold rounds' offsets, and the
+`HonStatic c`: the levels' segments of `queries` in order within its buffer, the levels'
+columns within their cap, the fold rounds' offsets, and the
 buffers' sizes (`osSizesL`) at the indices the reads use, the positions' total the rate's `pos_totals` entry. `Whir/CHonStatic{0..3}.lean` decide it for the 28 candidates.
 `chain_disj`: segments in order are disjoint.
 -/

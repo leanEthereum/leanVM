@@ -1059,7 +1059,7 @@ theorem replayU_cut_split {bytecode : List K} {pd : Digest256} {s : VerifierProg
 /-- **The partial replay of the cut verifier gives the true trace but in its unknown rounds**:
 where the replay of the cut verifier on `F` returns its trace, the partial replay on answers `F`
 extends gives the sizes and the roots, and its body's trace is the
-true one in shape, high parts, final polynomial and the challenges of its first `knownRounds`
+true one in shape, final polynomial and the challenges of its first `knownRounds`
 rounds. -/
 theorem replayUpToS_cut (hF : ∀ x v, F₀ x = some v → F x = some v) {bytecode : List K}
     {pd : Digest256} {s : VerifierProgramState} {a : Verifier.Layout × ℕ} {tr : WhirTrace}

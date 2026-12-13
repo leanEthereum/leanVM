@@ -113,8 +113,8 @@ def limits (c : Case) : List (String × Bool) :=
     List (String × Bool))
 
 def showLimbs (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  s!"({c0}, {c1})"
+  let (c0, c1, c2) := limbsOf x
+  s!"({c0}, {c1}, {c2})"
 
 /-- The first difference of two streams, if any. -/
 def entryDiff (a b : List Entry) : Option String :=

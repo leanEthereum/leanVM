@@ -18,7 +18,7 @@ What the compiler computes in `F192` while folding (`crates/zkdsl_compiler/src/l
 `lower/eval.rs`), on the Spec's fields:
 
 * `word c0 c1 c2`, the element `c0 + c1·y + c2·y²` from three 64-bit limbs; `litField n`, the word
-  whose low two limbs a 128-bit source literal's bits spell (`lit_field`);
+  whose low two limbs a 128-bit source literal's bits spell (the compiler's `field::word`);
 * `powBin`, square-and-multiply over the bits of the exponent, and `gpowK e = g^e` by it
   (`g_pow_u128`, proved equal to `gpow e` by `gpowK_eq`); `fieldPow` (`field_pow`);
 * `limbsOf` and `wordBit`, a word's limbs and bits as the hints read them;
@@ -47,7 +47,7 @@ def u32Bound : Nat := 2 ^ 32
 /-- The word with these three 64-bit limbs (`F192::new`), the top one `0` unless given. -/
 def word (c0 c1 : Nat) (c2 : Nat := 0) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1) (K.ofBits c2)
 
-/-- A source literal, the word whose low two limbs its 128 bits spell (`lit_field`). -/
+/-- A source literal, the word whose low two limbs its 128 bits spell (the compiler's `field::word`). -/
 def litField (n : Nat) : E := word (n % u64Bound) (n / u64Bound % u64Bound) 0
 
 /-- `acc · b^e`, by square-and-multiply over at most `fuel` bits of `e`. -/

@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Whir.FactsSound
 
   From a candidate's checked facts, its callees' meanings and its semantic facts (the vanishing
-  tables, the high parts' normalizers, the loop helpers): `LevelsOk` and `FinStaticS`.
+  tables, the final polynomial's normalizers, the loop helpers): `LevelsOk` and `FinStaticS`.
 -/
 
 module

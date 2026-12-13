@@ -19,7 +19,7 @@ The mutation positions come from the Lean verifier's run of the honest proof (`l
 proof-of-work nonces and openings (`layout`). Each structured case changes one thing:
 
   scalar      one bit of one scalar of each run of scalars: the first, the middle or the last in
-              turn, the low bit of limb 0 or the top bit of limb 1 in turn;
+              turn, the low bit of limb 0 or the top bit of limb 1 or 2 in turn;
   root        the low bit of either limb of a root half;
   nonce       one bit of each proof-of-work nonce: the low bit, the top bit of limb 0 or a bit of
               limb 1 in turn;
@@ -229,10 +229,11 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
         cases.append(("length", label, [(operation, file, argument)]))
     for index, (first, count) in enumerate(events["runs"]):
         at = first + 24 * (0, count // 2, count - 1)[index % 3]
-        if index % 2 == 0:
+        limb = index % 3
+        if limb == 0:
             cases.append(("scalar", f"scalar at byte {at} limb 0 bit 0", [flip(P, at)]))
         else:
-            cases.append(("scalar", f"scalar at byte {at} limb 1 bit 63", [flip(P, at + 15, 7)]))
+            cases.append(("scalar", f"scalar at byte {at} limb {limb} bit 63", [flip(P, at + 8 * limb + 7, 7)]))
     for index, (at, bits) in enumerate(events["nonces"]):
         label, edit = (("low bit", flip(P, at)), ("bit 63", flip(P, at + 7, 7)), ("limb 1 bit 0", flip(P, at + 8)))[index % 3]
         cases.append(("nonce", f"nonce at byte {at} ({bits} bits) {label}", [edit]))

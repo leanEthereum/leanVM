@@ -109,9 +109,9 @@ keeps the total read count below `2^64 - 1`, the bound the bus argument of `Soun
 data). The memory block's index column is fixed to `g^i`, so
 `IndexColumnsAreRowIndices w` is a theorem (§6.5, the index column the verifier computes;
 `layout.rs`, `Index`). The prover data is derived from the rows, and the memory
-block, named `"mem"`, holds the limbs in its first two cells, so the image the data names *is* the
+block, named `"mem"`, holds the limbs in its first three cells, so the image the data names *is* the
 block (`memRows_data`) and `SeedRowsAreTheImage w` is a theorem (§6.2 "Seed" and "Finalize";
-`cpu/layout.rs`, `MEMORY_0, MEMORY_1` and `MEMORY_FINAL_COUNTERS`, the index and finalize
+`cpu/layout.rs`, `MEMORY_0, MEMORY_1, MEMORY_2` and `MEMORY_FINAL_COUNTERS`, the index and finalize
 columns free).
 The bytecode block's counter and entry columns are fixed to the program's, so
 `BytecodeRowsAreTheProgram prog w` is a theorem (§8.6 Bus 4: the verifier forms "the program's

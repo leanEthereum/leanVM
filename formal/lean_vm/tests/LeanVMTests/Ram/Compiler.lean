@@ -647,8 +647,7 @@ Each needed a compiler change: equal branches' dictionaries collapsed (`if`, dep
 match on a number), a proof built from the dictionary left in place, a non-recursive function
 given a lambda calling the function being compiled unfolded (an `Option` bind), a recursive call
 in a `let` captured by a lambda, and a closure of a dependent function type. `K`'s embedding in
-`E` compiles through its limbs (`ofBase_eq`), not `E`'s constructor (whose one field is not the
-two limbs `E` encodes as). -/
+`E` compiles through its limbs (`ofK_eq_ofLimbs`). -/
 
 /-- A read under `if`, both branches leaving the dictionary. -/
 def readNz (d : Dict) (k : ℕ) : Option ℕ :=

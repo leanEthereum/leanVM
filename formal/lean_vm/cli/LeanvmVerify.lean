@@ -37,11 +37,11 @@ def verifyFiles (bytecode publicInput proof : List UInt8) : Bool :=
 
 /-- What the verifier reads of the proof. -/
 inductive Event where
-  /-- `count` scalars in a row, 16 bytes each. -/
+  /-- `count` scalars in a row, 24 bytes each. -/
   | scalars (count : ℕ)
   /-- A proof-of-work nonce, a scalar, checked to `bits` bits. -/
   | nonce (bits : ℕ)
-  /-- A commitment's root, two scalars. -/
+  /-- A commitment's root, its 32 bytes. -/
   | root
   /-- An opening at `positions` of a commitment to `2^height` leaves of `width` words, `row` of them
   read. -/

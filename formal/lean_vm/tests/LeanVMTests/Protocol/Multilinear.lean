@@ -373,7 +373,7 @@ def slot6 : List K :=
     K.ofBits 63, K.ofBits 67]
 
 /-- Slot 7: `KECCAK`'s fourth message cell, the first `DEREF` flag (`1` for the `pc` mode), zero
-for the rest (`SET_CONSTANT`'s two limbs are slots 5 and 6). -/
+for the rest (`SET_CONSTANT`'s third limb, zero here). -/
 def slot7 : List K :=
   [0, 0, 0, 0, 0, K.ofBits 20, 1, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
 
