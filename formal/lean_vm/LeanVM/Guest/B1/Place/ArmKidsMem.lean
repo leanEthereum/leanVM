@@ -133,27 +133,36 @@ theorem osKidKs_get_of_mem {c : OsCfg} {K : OsKidK} (hK : K ∈ osKidKs c) :
   obtain ⟨hlt, hget⟩ := osKidKs_getD_ix hK
   exact ⟨hlt, by rw [← List.getD_eq_getElem _ (.asg 0) hlt]; exact hget⟩
 
-theorem mem_osKidKs_lv {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) {K : OsKidK}
-    (hK : K ∈ (if l = c.yrLevel then [OsKidK.om l, .lp l, .lq l] else [.om l, .spf l, .lp l, .izl l, .lq l])) :
+theorem mem_osKidKs_lv {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) {K : OsKidK} (hK : K ∈ osLvKs c l) :
     K ∈ osKidKs c := by
   unfold osKidKs
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ (List.mem_flatMap.mpr ⟨l, List.mem_range.mpr hl, hK⟩)))))
 
-theorem mem_osKidKs_om {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) : OsKidK.om l ∈ osKidKs c :=
-  mem_osKidKs_lv hl (by split_ifs <;> simp)
+theorem mem_osKidKs_rnd {c : OsCfg} {l j : ℕ} (hl : l < c.levels.length) (hj : j < (osLvA c l).folds) :
+    OsKidK.rnd l j ∈ osKidKs c :=
+  mem_osKidKs_lv hl (List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))
+
+theorem mem_osKidKs_om {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) (hy : l = c.yrLevel) :
+    OsKidK.om l ∈ osKidKs c :=
+  mem_osKidKs_lv hl (by simp [osLvKs, hy])
 
 theorem mem_osKidKs_lp {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) : OsKidK.lp l ∈ osKidKs c :=
-  mem_osKidKs_lv hl (by split_ifs <;> simp)
+  mem_osKidKs_lv hl (by unfold osLvKs; split_ifs <;> simp)
 
 theorem mem_osKidKs_spf {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) (hy : l ≠ c.yrLevel) :
     OsKidK.spf l ∈ osKidKs c :=
-  mem_osKidKs_lv hl (by simp [hy])
+  mem_osKidKs_lv hl (by simp [osLvKs, hy])
 
 theorem mem_osKidKs_otr {c : OsCfg} {j : ℕ} (hj : j < c.yrLog) : OsKidK.otr j ∈ osKidKs c := by
   unfold osKidKs
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))))
+
+/-- A level's `level_positions` call is its own. -/
+theorem lp_mem_osLvKs {c : OsCfg} {l l' : ℕ} (h : OsKidK.lp l ∈ osLvKs c l') : l = l' := by
+  unfold osLvKs at h
+  split_ifs at h <;> simpa using h
 
 /-- A `level_positions` call is of a level. -/
 theorem lt_of_mem_osKidKs_lp {c : OsCfg} {l : ℕ} (h : OsKidK.lp l ∈ osKidKs c) : l < c.levels.length := by
@@ -161,8 +170,7 @@ theorem lt_of_mem_osKidKs_lp {c : OsCfg} {l : ℕ} (h : OsKidK.lp l ∈ osKidKs 
     List.mem_range, List.mem_map] at h
   rcases h with ((((h | ⟨l', hl', hK⟩) | ⟨_, _, h⟩) | h) | ⟨_, _, h⟩) | ⟨_, _, h⟩
   · rcases h with h | h <;> cases h
-  · split_ifs at hK <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hK <;>
-      rcases hK with h | h | h | h | h <;> first | (cases h; exact hl') | cases h
+  · exact lp_mem_osLvKs hK ▸ hl'
   · cases h
   · cases h
   · cases h
@@ -207,10 +215,10 @@ end Kids
 
 /-! ## The returned runs' states -/
 
-theorem osMsgOutA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) :
-    osMsgOutA c (Sp.withP P) l = osMsgOutA c Sp l := by
+theorem osMsgOutA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) :
+    osMsgOutA c (Sp.withP P) = osMsgOutA c Sp := by
   unfold osMsgOutA
-  rw [osMsgInA_withP]
+  rw [osLvStA_withP]
   rfl
 
 theorem osTailStA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (j : ℕ) :
@@ -245,7 +253,102 @@ theorem lpLast_run {name loop : FnId} {S d cd : ℕ} {S0 : KeccakState} {w : ℕ
 
 theorem lpLast_one {name loop : FnId} {d cd p : ℕ} {t0 : E} : lpLast fs cert name loop 1 d cd p t0 = t0 := rfl
 
-/-- **The callees' returned runs, held**, at the pointers they give. -/
+/-- **The callees' returned runs, held**, at the pointers they give, the final level among the levels and every
+level squeezing. -/
+theorem osKidRuns {c : OsCfg} {name : FnId} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
+    {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (hyl : c.yrLevel < c.levels.length)
+    (hsq : ∀ l < c.levels.length, 1 ≤ (osLvA c l).squeezes) (Lin : Layout) (fp : ℕ)
+    (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout)
+    (hfl : fps.length = (osKidDs fs cert H name Lin fp).length)
+    (hdl : dems.length = (osKidDs fs cert H name Lin fp).length)
+    (ho : OutsOk (atAllD [] (osKidDs fs cert H name Lin fp) fps dems) outs) (rd : Reader)
+    (hfr : MemL rd (osFrL cert c name H.Sp fp))
+    (hto : MemL rd (takenOuts (atAllD [] (osKidDs fs cert H name Lin fp) fps dems) outs)) :
+    OsKidRunsA rd c (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))) := by
+  have hM : ∀ K ∈ osKidKs c, MemL rd (K.lout fs cert H (fps.getD (K.ix c) 0)) :=
+    fun K hK q hq ↦ hto q (kid_lout_mem H hfl hdl ho hK q hq)
+  have hfrm : ∀ j < 3 * c.yrLevel,
+      RunHeld rd (ofK (addressOfIndex (osFrI cert c name fp j))) (osFrW c H.Sp j) :=
+    fun j hj ↦ runHeld_of_memL hfr (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
+  -- level `l`'s round `j`'s returned run
+  have hrnd : ∀ l < c.levels.length, ∀ j < (osPairsA c H.Sp l).length,
+      RunHeld rd (((List.range (osLvA c l).folds).map
+          (fun j ↦ (OsKidK.rnd l j).ptrAt cert c (fps.getD (osLvIx c l + j) 0))).getD j 0)
+        (osRndStA (osPairsA c H.Sp l) (osLvStA c H.Sp l) (j + 1)) := by
+    intro l hl j hj
+    have hjf : j < (osLvA c l).folds := by rw [← H.pairs_len l hl]; exact hj
+    rw [List.getD_eq_getElem _ _ (by simpa using hjf), List.getElem_map, List.getElem_range]
+    exact runHeld_of_memL (hM (.rnd l j) (mem_osKidKs_rnd hl hjf)) (List.mem_singleton_self _)
+  refine ⟨fun l hl ↦ ⟨fun j hj ↦ ?_, ?_, ?_⟩, fun j hj ↦ ?_, ?_, ?_, fun j hj ↦ ?_⟩
+  · have hne : l ≠ c.yrLevel := by omega
+    have h := hrnd l (by omega) j (by rw [osPairsA, ite_eq_right hne]; exact hj)
+    rw [osPairsA, ite_eq_right hne] at h
+    rw [osLvStA_withP]
+    exact h
+  · have hne : l ≠ c.yrLevel := by omega
+    have h := runHeld_of_memL (hM (.spf l) (mem_osKidKs_spf (by omega) hne)) (List.mem_singleton_self _)
+    rw [osLvStA_withP]
+    exact h
+  · have hne : l ≠ c.yrLevel := by omega
+    have hS1 := hsq l (by omega)
+    show PtrAt rd (lpLast fs cert (osPositionsName (osLvA c l)) (lpLoopA c l) (osLvA c l).squeezes
+      (osLvA c l).depth (osLvA c l).capDepth (fps.getD (osLpIx c l) 0) (osFrP cert c name fp (3 * l + 1)))
+      (sqStateD ((H.Sp.mid l).S2 (osLvA c l) (osLvStA c (H.Sp.withP _) l) 0) ((osLvA c l).squeezes - 1))
+    rw [osLvStA_withP]
+    rcases Nat.lt_or_ge (osLvA c l).squeezes 2 with h2 | h2
+    · have e1 : (osLvA c l).squeezes = 1 := by omega
+      rw [e1, lpLast_one]
+      have h := hfrm (3 * l + 1) (by omega)
+      rw [osFrW, ite_eq_right (by omega), ite_eq_left (by omega), show (3 * l + 1) / 3 = l by omega] at h
+      exact h.ptrAt
+    · obtain ⟨i, hi, hmem⟩ := lpLast_run (fs := fs) (cert := cert) (name := osPositionsName (osLvA c l))
+        (loop := lpLoopA c l) (d := (osLvA c l).depth) (cd := (osLvA c l).capDepth) (S0 := (osLvDA c H.Sp l).S)
+        (w := sqSample (osLvDA c H.Sp l).w0 (osLvDA c H.Sp l).S) (p := fps.getD (osLpIx c l) 0)
+        (t0 := osFrP cert c name fp (3 * l + 1)) h2
+      rw [hi]
+      have h := runHeld_of_memL (hM (.lp l) (mem_osKidKs_lp (by omega))) hmem
+      simp only [osLvDA, ite_eq_right hne] at h
+      exact h.ptrAt
+  · have h := hrnd c.yrLevel hyl j (by rw [osPairsA, ite_eq_left rfl]; exact hj)
+    rw [osPairsA, ite_eq_left rfl] at h
+    rw [osLvStA_withP]
+    exact h
+  · have h := runHeld_of_memL (hM (.om c.yrLevel) (mem_osKidKs_om hyl rfl)) (List.mem_singleton_self _)
+    rw [osMsgOutA_withP]
+    exact h
+  · have hS1 := hsq _ hyl
+    show PtrAt rd (lpLast fs cert (osPositionsName (osLvA c c.yrLevel)) (lpLoopA c c.yrLevel)
+      (osLvA c c.yrLevel).squeezes (osLvA c c.yrLevel).depth (osLvA c c.yrLevel).capDepth
+      (fps.getD (osLpIx c c.yrLevel) 0)
+      ((OsKidK.om c.yrLevel).ptrAt cert c (fps.getD (osMsgIx c c.yrLevel) 0)))
+      (sqStateD (H.Sp.fin.S2 (osLvStA c (H.Sp.withP _) c.yrLevel) 0) ((osLvA c c.yrLevel).squeezes - 1))
+    rw [osLvStA_withP]
+    have hom := runHeld_of_memL (hM (.om c.yrLevel) (mem_osKidKs_om hyl rfl)) (List.mem_singleton_self _)
+    rcases Nat.lt_or_ge (osLvA c c.yrLevel).squeezes 2 with h2 | h2
+    · have e1 : (osLvA c c.yrLevel).squeezes = 1 := by omega
+      rw [e1, lpLast_one]
+      exact hom.ptrAt
+    · obtain ⟨i, hi, hmem⟩ := lpLast_run (fs := fs) (cert := cert)
+        (name := osPositionsName (osLvA c c.yrLevel)) (loop := lpLoopA c c.yrLevel)
+        (d := (osLvA c c.yrLevel).depth) (cd := (osLvA c c.yrLevel).capDepth)
+        (S0 := (osLvDA c H.Sp c.yrLevel).S)
+        (w := sqSample (osLvDA c H.Sp c.yrLevel).w0 (osLvDA c H.Sp c.yrLevel).S)
+        (p := fps.getD (osLpIx c c.yrLevel) 0)
+        (t0 := (OsKidK.om c.yrLevel).ptrAt cert c (fps.getD (osMsgIx c c.yrLevel) 0)) h2
+      rw [hi]
+      have h := runHeld_of_memL (hM (.lp _) (mem_osKidKs_lp hyl)) hmem
+      simp only [osLvDA] at h
+      exact h.ptrAt
+  · have h := runHeld_of_memL (hM (.otr j) (mem_osKidKs_otr hj)) (List.mem_singleton_self _)
+    rw [osTailStA_withP]
+    have e : (H.Sp.withP (osPtrsOf cert c name fp (osPkOf fs cert c name fp fps))).ts.getD j 0 =
+        (OsKidK.otr j).ptrAt cert c (fps.getD (osTlIx c + j) 0) := by
+      show ((List.range c.yrLog).map _).getD j 0 = _
+      rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map, List.getElem_range]
+    rw [e]
+    exact h
+
+/-- **An arm's callees' returned runs, held**, at the pointers they give. -/
 theorem arm_kidRuns {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (fp : ℕ)
@@ -256,95 +359,9 @@ theorem arm_kidRuns {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
     (hfr : MemL rd (osFrL cert (osCfgR m ri) name H.Sp fp))
     (hto : MemL rd (takenOuts (atAllD [] (osKidDs fs cert H name Lin fp) fps dems) outs)) :
     OsKidRunsA rd (osCfgR m ri) (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp
-      (osPkOf fs cert (osCfgR m ri) name fp fps))) := by
-  have hyl := (armBody_ok ri hm).2.2.2.2
-  have hLv := armLv_ok hm hri
-  have hM : ∀ K ∈ osKidKs (osCfgR m ri), MemL rd (K.lout fs cert H (fps.getD (K.ix (osCfgR m ri)) 0)) :=
-    fun K hK q hq ↦ hto q (kid_lout_mem H hfl hdl ho hK q hq)
-  have hfrm : ∀ j < 2 * (osCfgR m ri).yrLevel + 1,
-      RunHeld rd (ofK (addressOfIndex (osFrI cert (osCfgR m ri) name fp j))) (osFrW (osCfgR m ri) H.Sp j) :=
-    fun j hj ↦ runHeld_of_memL hfr (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
-  refine ⟨fun l hl ↦ ⟨?_, ?_, ?_⟩, ?_, ?_, fun j hj ↦ ?_⟩
-  · have h := runHeld_of_memL (hM (.om l) (mem_osKidKs_om (by omega))) (List.mem_singleton_self _)
-    rw [osMsgOutA_withP]
-    exact h
-  · have hne : l ≠ (osCfgR m ri).yrLevel := by omega
-    have h := runHeld_of_memL (hM (.spf l) (mem_osKidKs_spf (by omega) hne)) (List.mem_singleton_self _)
-    rw [osMsgInA_withP]
-    have e : ((⟨osMsgOutA (osCfgR m ri) H.Sp l, []⟩ : Fs).squeezeN ((osLvA (osCfgR m ri) l).logCols - 1)).2.state =
-        spfState (osMsgInA (osCfgR m ri) H.Sp l) (H.Sp.mid l).msg (H.Sp.mid l).n1
-          (osLvA (osCfgR m ri) l).logCols := by
-      simp only [spfState, osMsgOutA, osMsgA, ite_eq_right hne]
-    show RunHeld rd _ (spfState (osMsgInA (osCfgR m ri) H.Sp l) (H.Sp.mid l).msg (H.Sp.mid l).n1
-      (osLvA (osCfgR m ri) l).logCols)
-    rw [← e]
-    exact h
-  · have hne : l ≠ (osCfgR m ri).yrLevel := by omega
-    have hS1 := (hLv l (by omega)).2.2.2.2.2.2.1
-    show RunHeld rd (lpLast fs cert (osPositionsName (osLvA (osCfgR m ri) l)) (lpLoopA (osCfgR m ri) l)
-      (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth (osLvA (osCfgR m ri) l).capDepth
-      (fps.getD (osLpIx (osCfgR m ri) l) 0) (ofK (addressOfIndex (osFrI cert (osCfgR m ri) name fp (2 * l + 1)))))
-      (sqStateD ((H.Sp.mid l).S2 (osLvA (osCfgR m ri) l) (osLvStA (osCfgR m ri) (H.Sp.withP _) l) 0)
-        ((osLvA (osCfgR m ri) l).squeezes - 1))
-    rw [osLvStA_withP]
-    rcases Nat.lt_or_ge (osLvA (osCfgR m ri) l).squeezes 2 with h2 | h2
-    · have e1 : (osLvA (osCfgR m ri) l).squeezes = 1 := by omega
-      rw [e1, lpLast_one]
-      have h := hfrm (2 * l + 1) (by omega)
-      rw [osFrW, ite_eq_right (by omega), ite_eq_right (by omega), show (2 * l + 1) / 2 = l by omega] at h
-      exact h
-    · obtain ⟨i, hi, hmem⟩ := lpLast_run (fs := fs) (cert := cert) (name := osPositionsName (osLvA (osCfgR m ri) l))
-        (loop := lpLoopA (osCfgR m ri) l) (d := (osLvA (osCfgR m ri) l).depth)
-        (cd := (osLvA (osCfgR m ri) l).capDepth) (S0 := (osLvDA (osCfgR m ri) H.Sp l).S)
-        (w := sqSample (osLvDA (osCfgR m ri) H.Sp l).w0 (osLvDA (osCfgR m ri) H.Sp l).S)
-        (p := fps.getD (osLpIx (osCfgR m ri) l) 0)
-        (t0 := ofK (addressOfIndex (osFrI cert (osCfgR m ri) name fp (2 * l + 1)))) h2
-      rw [hi]
-      have h := runHeld_of_memL (hM (.lp l) (mem_osKidKs_lp (by omega))) hmem
-      simp only [osLvDA, ite_eq_right hne] at h
-      exact h
-  · have h := runHeld_of_memL (hM (.om (osCfgR m ri).yrLevel) (mem_osKidKs_om hyl)) (List.mem_singleton_self _)
-    rw [osMsgOutA_withP]
-    exact h
-  · have hS1 := (hLv _ hyl).2.2.2.2.2.2.1
-    show RunHeld rd (lpLast fs cert (osPositionsName (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel))
-      (lpLoopA (osCfgR m ri) (osCfgR m ri).yrLevel) (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).squeezes
-      (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).depth (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).capDepth
-      (fps.getD (osLpIx (osCfgR m ri) (osCfgR m ri).yrLevel) 0)
-      (ofK (addressOfIndex ((OsKidK.om (osCfgR m ri).yrLevel).runAt cert (osCfgR m ri)
-        (fps.getD (osLvIx (osCfgR m ri) (osCfgR m ri).yrLevel) 0)))))
-      (sqStateD (H.Sp.fin.S2 (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel)
-        (osLvStA (osCfgR m ri) (H.Sp.withP _) (osCfgR m ri).yrLevel) 0)
-        ((osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).squeezes - 1))
-    rw [osLvStA_withP]
-    rcases Nat.lt_or_ge (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).squeezes 2 with h2 | h2
-    · have e1 : (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).squeezes = 1 := by omega
-      rw [e1, lpLast_one]
-      have h := runHeld_of_memL (hM (.om (osCfgR m ri).yrLevel) (mem_osKidKs_om hyl)) (List.mem_singleton_self _)
-      simp only [osMsgOutA, osMsgA, osMsgInA, ite_true] at h
-      exact h
-    · obtain ⟨i, hi, hmem⟩ := lpLast_run (fs := fs) (cert := cert)
-        (name := osPositionsName (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel))
-        (loop := lpLoopA (osCfgR m ri) (osCfgR m ri).yrLevel) (d := (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).depth)
-        (cd := (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).capDepth)
-        (S0 := (osLvDA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel).S)
-        (w := sqSample (osLvDA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel).w0
-          (osLvDA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel).S)
-        (p := fps.getD (osLpIx (osCfgR m ri) (osCfgR m ri).yrLevel) 0)
-        (t0 := ofK (addressOfIndex ((OsKidK.om (osCfgR m ri).yrLevel).runAt cert (osCfgR m ri)
-          (fps.getD (osLvIx (osCfgR m ri) (osCfgR m ri).yrLevel) 0)))) h2
-      rw [hi]
-      have h := runHeld_of_memL (hM (.lp _) (mem_osKidKs_lp hyl)) hmem
-      simp only [osLvDA, ite_true] at h
-      exact h
-  · have h := runHeld_of_memL (hM (.otr j) (mem_osKidKs_otr hj)) (List.mem_singleton_self _)
-    rw [osTailStA_withP]
-    have e : (H.Sp.withP (osPtrsOf cert (osCfgR m ri) name fp (osPkOf fs cert (osCfgR m ri) name fp fps))).ts.getD j 0 =
-        ofK (addressOfIndex ((OsKidK.otr j).runAt cert (osCfgR m ri) (fps.getD (osTlIx (osCfgR m ri) + j) 0))) := by
-      show ((List.range (osCfgR m ri).yrLog).map _).getD j 0 = _
-      rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map, List.getElem_range]
-    rw [e]
-    exact h
+      (osPkOf fs cert (osCfgR m ri) name fp fps))) :=
+  osKidRuns H (armBody_ok ri hm).2.2.2.2 (fun l hl ↦ (armLv_ok hm hri l hl).2.2.2.2.2.2.1) Lin fp fps outs dems
+    hfl hdl ho rd hfr hto
 
 /-- **The callees' words held and in the caller's regions or the earlier callees'**, the queries' cells with the
 windows' pointers where the callees put `level_positions`. -/
@@ -370,7 +387,7 @@ theorem arm_kidLins {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (_hκ : 11 ≤ κ)
   have hyl := (armBody_ok ri hm).2.2.2.2
   have hLv := armLv_ok hm hri
   have hl' : H.own.length = (osSizesL (osCfgR m ri)).length := H.own_len.length_eq
-  have hSL := osSizesL_length (c := osCfgR m ri) hyl.le
+  have hSL := osSizesL_length (osCfgR m ri)
   have h10 : osIxQposA < (osSizesL (osCfgR m ri)).length := by simp only [osIxQposA]; omega
   have hW := osOwnQ_lenW H.own_len
   have hQl := osOwnQ_length (fs := fs) (cert := cert) hm hri H.own_len fps
