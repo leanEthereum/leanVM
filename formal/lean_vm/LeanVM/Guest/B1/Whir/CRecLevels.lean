@@ -107,7 +107,11 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
-    | x0 :: x1 :: xs, none, h => exact queryStepsOf_openings k _ a st' h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runId, runTyped] at h
+      split at h
+      · exact queryStepsOf_openings k _ a st' h
+      · exact absurd h (by rintro ⟨⟩)
   | .query i ps k, ⟨sp, stream, os, R⟩, a, st', h => by
     cases hR : R[i]? with
     | none =>
