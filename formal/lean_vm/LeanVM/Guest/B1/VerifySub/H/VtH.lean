@@ -41,15 +41,6 @@ theorem chunks_flatten : ∀ (ks : List ℕ) (l : List E), l.length = ks.sum →
     rw [chunks, List.flatten_cons, chunks_flatten ks (l.drop k) (by simp; omega),
       List.take_append_drop]
 
-theorem chunks_getElem_length : ∀ (ks : List ℕ) (l : List E), l.length = ks.sum →
-    ∀ i (hi : i < (chunks ks l).length), ((chunks ks l)[i]).length = ks.getD i 0
-  | [], _, _, i, hi => absurd hi (by simp [chunks])
-  | k :: ks, l, h, 0, _ => by simp only [List.sum_cons] at h; simp [chunks]; omega
-  | k :: ks, l, h, i + 1, hi => by
-    simp only [List.sum_cons] at h
-    simp only [chunks, List.getElem_cons_succ, List.getD_cons_succ]
-    exact chunks_getElem_length ks (l.drop k) (by simp; omega) i (by simpa [chunks] using hi)
-
 namespace VtHonest
 
 /-- The sponge after the evaluations does not read the state after the run. -/

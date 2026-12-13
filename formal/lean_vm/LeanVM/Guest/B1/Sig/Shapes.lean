@@ -39,8 +39,6 @@ def hintW (s : String) (vs : List V) : Stmt := .atom (.hint (.witness s (.stack 
 def addS (d a b : V) : Stmt := .atom (.add d a b)
 def mulS (d a b : V) : Stmt := .atom (.mul d a b)
 
-def loadS (d p : V) (off : Nat) : Stmt := .atom (.load d p off)
-
 /-- `n` consecutive values from `o`. -/
 def runV (o n : Nat) : List V := (List.range n).map fun k => .n (o + k)
 

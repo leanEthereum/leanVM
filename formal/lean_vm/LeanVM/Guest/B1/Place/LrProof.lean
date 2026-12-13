@@ -37,7 +37,7 @@ memory holding their words (`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
 * `res_relAtIn`: the body at `fp`, its loops' trees given.
 * `res_key`: the body at `fp`, its buffer's words honest, on every memory holding the buffer and the caller's words,
   from its loops' completeness.
-* `lr_key`, `lrAtD_of`, `level_residual_completeAt`: `LrAtD` at every entry of `lrTable`, from its facts (`LrFacts`:
+* `lr_key`, `lrAtD_of`: `LrAtD` at every entry of `lrTable`, from its facts (`LrFacts`:
   its sizes decided, `lrTable_sizes`; its loops pure at every row, `lrLoop1_pure`, `lrLoop2_pure`).
 -/
 
@@ -875,12 +875,6 @@ theorem lrAtD_of {name loop1 loop2 : FnId} {cols : ℕ}
     simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
     omega
   · obtain ⟨e, he, _⟩ := hi; simp at he
-
-/-- **`level_residual` is complete placed at every specialization.** -/
-theorem level_residual_completeAt : level_residual_completeAt_Spec := by
-  intro fs cert κ _ _ _ e he
-  obtain ⟨hlr, hl1, hl2⟩ := lrTable_ok e he
-  exact lrAtD_of hlr hl1 hl2 (lrTable_facts e he) fs cert κ
 
 end
 end LeanVM.Guest.B1

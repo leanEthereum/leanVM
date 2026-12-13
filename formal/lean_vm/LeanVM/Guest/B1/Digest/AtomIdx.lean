@@ -19,8 +19,8 @@ The checkers search a body's atoms for the one defining a value (`atoms.any (isL
 `mulOf atoms x`, …), a pass over the body each. `atomIdx atoms` holds the atoms by their key
 `searchKey` (the value an atom defines, a `KECCAK`'s first output, a range check's value), each
 bucket in the body's order (`cands_eq`), so a search reads one bucket (`any_cands`,
-`findSome_cands`). The kernel's forms (`ChainSpec.checkK`, `stLoadsOkK`, `monoIsK`, …) search the
-buckets; `ChainSpec.checkK_eq`, `stLoadsOkK_eq`, … equal them to the checks, which proofs read.
+`findSome_cands`). The kernel's forms (`ChainSpec.checkK`, `stLoadsOkK`, …) search the
+buckets; `blockOkK_eq`, `retOkK_eq`, … equal them to the checks, which proofs read.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -259,9 +259,6 @@ noncomputable def checkK (T : Exec.Trie (List Atom)) (atoms : List Atom) : Bool 
       (List.range 4).all (fun j => s.capAtK T k (9 + j)) &&
       (List.range 4).all fun j => s.slotAtK T k (13 + j)
 
-theorem checkK_eq : s.checkK (atomIdx atoms) atoms = s.check atoms := by
-  simp only [checkK, check, blockOkK_eq, rateAtK_eq, capAtK_eq, slotAtK_eq]
-
 end ChainSpec
 
 /-! ## Loads and products on the index -/
@@ -275,21 +272,11 @@ noncomputable def stLoadsOkK (T : Exec.Trie (List Atom)) (p : V) (vs : List V) (
   (List.range vs.length).all fun c =>
     (bucket T (vs.getD c default)).any (isLoadAt (vs.getD c default) p (off + c))
 
-theorem stLoadsOkK_eq (p : V) (vs : List V) (off : ℕ) :
-    stLoadsOkK (atomIdx atoms) p vs off = stLoadsOk atoms p vs off := by
-  simp only [stLoadsOkK, stLoadsOk, any_isLoadAt]
-
 /-- Message cell `i`, read by `dropR`: cells read in order share their suffixes. -/
 noncomputable def msgAt (msg : List (Option V)) (i : ℕ) : Option V := (B2C.dropR msg i).headD none
 
 theorem msgAt_eq (msg : List (Option V)) (i : ℕ) : msgAt msg i = msg.getD i none := by
   rw [msgAt, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
-
-/-- `loadsOk`, searching the index. -/
-noncomputable def loadsOkK (T : Exec.Trie (List Atom)) (p : V) (msg : List (Option V)) : Bool :=
-  (List.range msg.length).all fun i => match msgAt msg i with
-    | some v => (bucket T v).any (isLoadAt v p i)
-    | none => false
 
 /-- `retOk`, searching the index. -/
 noncomputable def retOkK (T : Exec.Trie (List Atom)) (s : ChainSpec) (r0 r1 : V) : Bool :=
@@ -306,38 +293,10 @@ noncomputable def monoOfK (T : Exec.Trie (List Atom)) : ℕ → V → List V
     | some (p, q) => monoOfK T fuel p ++ monoOfK T fuel q
     | none => [v]
 
-theorem monoOfK_eq : ∀ (fuel : ℕ) (v : V), monoOfK (atomIdx atoms) fuel v = monoOf atoms fuel v
-  | 0, _ => rfl
-  | fuel + 1, v => by
-    unfold monoOfK monoOf
-    rw [mulOf_cands]
-    rcases mulOf atoms v with _ | ⟨p, q⟩ <;> first | rfl | simp only [monoOfK_eq fuel]
-
-/-- `monoIs`, searching the index. -/
-noncomputable def monoIsK (T : Exec.Trie (List Atom)) (x base y : V) (e : ℕ) : Bool :=
-  (monoOfK T 40 x).isPerm (base :: List.replicate e y)
-
 /-- `genMulOk`, searching the index. -/
 noncomputable def genMulOkK (T : Exec.Trie (List Atom)) (x p : V) : Bool :=
   match mulOf (bucket T x) x with
   | some (a, b) => decide (a = p) && (bucket T b).any (isConstAt b 2 0)
-  | none => false
-
-theorem genMulOkK_eq (x p : V) : genMulOkK (atomIdx atoms) x p = genMulOk atoms x p := by
-  unfold genMulOkK genMulOk
-  rw [mulOf_cands]
-  rcases mulOf atoms x with _ | ⟨a, b⟩ <;> first | rfl | simp only [any_isConstAt]
-
-/-- `loopShape`, searching the index `T` of the loop's atoms. -/
-noncomputable def loopShapeK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) : Bool :=
-  decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
-  match splitLoop fn.body with
-  | some (_, c, g, args) =>
-    g == f && decide (args.length = fn.params.length) && decide (args.tail = fn.params.tail) &&
-      genMulOkK T (args.headD default) (V.n 0) &&
-      (match addOf (bucket T c) c with
-       | some (p, q) => genMulOkK T p (V.n 0) && decide (q = V.n 1)
-       | none => false)
   | none => false
 
 /-! ## Range checks and loads by value -/

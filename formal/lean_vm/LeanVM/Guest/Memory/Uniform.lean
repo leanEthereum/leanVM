@@ -483,12 +483,6 @@ def CompleteAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
-/-- A relation complete by trees of at most `B` words. -/
-def CompleteRelB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Pre : Reader → List E → List E → Prop) (B : ℕ) : Prop :=
-  ∀ (args rets : List E) (Lin : Layout), (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
-    CompleteAtB fs cert k f Lin args (Returns rets) B
-
 theorem CompleteAtD.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} (h : CompleteAtD fs cert k' f Lin args Out) (hk : k' ≤ k) :
     CompleteAtD fs cert k f Lin args Out := fun fp =>

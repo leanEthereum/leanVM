@@ -24,7 +24,7 @@ expansion (`w.idx < o`, `tabs.idx < o`), no store into its values (`loadInto`), 
 windows the honest ones (`gcWin`), a memory where the windows' range checks pass (`hrc`) and the
 tables at `tabs` (`WinTabs`): every own value is `gcVals`' (`gcInline_vals_of_good`), the range
 checks' complements and touched words being the only ones their relations allow. So
-`gcInline_complete_of` applies (`gcInline_holds_of_good`).
+`gcInline_complete_of` applies.
 
 The proof is for `gcInlineOT b o off w tabs`, the expansion with its table reads at `off`, where
 the tables are a constant `tabs·g^off` folded into the reads (`gcInlineO_vals_of_good`, its blocks
@@ -386,39 +386,6 @@ theorem gcInline_vals_of_good {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs
     (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j) :
     ∀ k, 2 ≤ k → k < gcLen b → σ (.n (o + k - 2)) = gcVals rd b (σ w) (σ tabs) k :=
   gcInlineO_vals_of_good (off := 0) hb hwo hto hg hS hrc (by rwa [pow_zero, mul_one]) hwin
-
-/-- **`grind_check` inlined, evaluated: its table reads' pointers** are the tables' words `tabs·g^e`,
-`e < 2^11`: the head's, at `o + gcW b + 5`, and step `i + 1`'s, at `o + gcW b + 9 (i + 1) + 4`. -/
-theorem gcInline_ptrs_of_good {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineT b o w tabs, GoodS rd S wo σ s)
-    (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd (σ tabs))
-    (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j) :
-    (∃ e < 2 ^ 11, σ (.n (o + gcW b + 5)) = σ tabs * gen ^ e) ∧
-      ∀ i < gcW b, ∃ e < 2 ^ 11, σ (.n (o + gcW b + 9 * (i + 1) + 4)) = σ tabs * gen ^ e :=
-  gcInlineO_ptrs_of_good (off := 0) hb hwo hto hg hS hrc (by rwa [pow_zero, mul_one]) hwin
-
-/-- The inlined `grind_check`'s table reads' pointers: the head's, then each step's. -/
-def gcPtrs (b o : ℕ) : List V :=
-  .n (o + gcW b + 5) :: (List.range (gcW b)).map fun i => .n (o + gcW b + 9 * (i + 1) + 4)
-
-/-- **`grind_check` inlined, evaluated, holds**: on the caller's evaluated valuation, the word
-passing the proof of work. -/
-theorem gcInline_holds_of_good {C : CallRel} {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V}
-    (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineT b o w tabs, GoodS rd S wo σ s)
-    (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd (σ tabs))
-    (hwin : ∀ j ≤ gcW b, wo (o + j) = gcWin b (σ w) j)
-    (hwk : IsInK (σ w)) (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0) {next : Prop} (hn : next)
-    {kret : List E → Prop} : Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret :=
-  gcInline_complete_of hrc hb ht hwk hlow
-    (gcInline_vals_of_good hb hwo hto hg hS hrc ht hwin) hn
 
 end
 end LeanVM.Guest.B1

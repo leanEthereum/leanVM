@@ -34,14 +34,8 @@ abbrev shared_selector_tables_Spec : Prop := shared_selector_tables_SpecP corePr
 /-- `shared_selector_tables_complete_SpecP` at the guest's `coreProgram`. -/
 abbrev shared_selector_tables_complete_Spec : Prop := shared_selector_tables_complete_SpecP coreProgram
 
-/-- `block_selector_tab_SpecP` at the guest's `coreProgram`. -/
-abbrev block_selector_tab_Spec : Prop := block_selector_tab_SpecP coreProgram
-
 /-- `block_selector_tab_complete_SpecP` at the guest's `coreProgram`. -/
 abbrev block_selector_tab_complete_Spec : Prop := block_selector_tab_complete_SpecP coreProgram
-
-/-- `block_selector_SpecP` at the guest's `coreProgram`. -/
-abbrev block_selector_Spec : Prop := block_selector_SpecP coreProgram
 
 /-- `block_selector_complete_SpecP` at the guest's `coreProgram`. -/
 abbrev block_selector_complete_Spec : Prop := block_selector_complete_SpecP coreProgram

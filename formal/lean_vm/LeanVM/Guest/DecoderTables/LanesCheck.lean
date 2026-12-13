@@ -10,8 +10,8 @@ import Mathlib.Tactic.NormNum
 `locAt j i` (`Lanes.lean`) is function `j`'s frame cell `i` of the table `guestLocsList`, for every
 function `j`: the slots name each function's group and lane (`guestSlots_ok`, by the kernel's
 evaluation of the slots and groups, numbers only, one walk of the slots), and every cell is below
-`2^16` (`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). Every
-packed number is one limb (`guestLanes_lt`: at most four functions a group, `guestLaneGroups_le`).
+`2^16` (`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). At most
+four functions share a group (`guestLaneGroups_le`).
 -/
 
 namespace LeanVM.Guest.DecoderTables
@@ -71,24 +71,6 @@ theorem group_rows_lt (g : List ℕ) :
   rcases getD_mem_or_nil guestLocsList j with h | h
   · exact guestLocsList_cell_lt h hx
   · rw [h] at hx; simp at hx
-
-/-- **Every packed number is one limb.** -/
-theorem guestLanes_lt (r i : ℕ) : (guestLanes.getD r #[]).getD i 0 < 2 ^ 64 := by
-  rw [guestLanes_getD, toArray_getD']
-  cases r with
-  | zero =>
-    have h := guestSlotsList_lt
-    rw [List.all_eq_true] at h
-    exact getD_lt_of_all (by norm_num) (fun x hx ↦ of_decide_eq_true (h x hx)) i
-  | succ g =>
-    rw [guestLanesList_group]
-    refine packLanes_lt _ (group_rows_lt _) ?_ i
-    rw [List.length_map]
-    rcases getD_mem_or_nil guestLaneGroups g with h | h
-    · have := guestLaneGroups_le
-      rw [List.all_eq_true] at this
-      exact of_decide_eq_true (this _ h)
-    · rw [h]; simp
 
 /-- **Function `j`'s cell `i`, read off the packed table**, is the table's, for every function. -/
 theorem locAt_eq {j : ℕ} (hj : j < guestLocsList.length) (i : ℕ) :

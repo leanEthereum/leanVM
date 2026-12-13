@@ -34,7 +34,7 @@ one template (`glcChain`: `x_j` computed `g` times the previous one).
 * `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
   (`Program.RelQ`);
 * `gls_completeQ`: every layer `j < 4n + r` gives `gkr_layers__L{o}` at `g^n`, `g^r`, `Q` at every call,
-  for a `Q` that holds at every function but the layers (`GlcQ`); `gls_complete`, with no `Q`.
+  for a `Q` that holds at every function but the layers (`GlcQ`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -362,15 +362,6 @@ theorem gls_completeQ {rd : Reader} (hQ : GlcQ Q) {o n r : ℕ} (ho : o < 2) (hr
         (pts := pts) (start := start) (stream := stream)
         (fun p hp ↦ hL _ (by omega))
       interval_cases r <;> simpa [σ, hXd] using this
-
-/-- **`gkr_layers__L{o}`, completely**: every layer `j < 4n + r` gives it at `n_four = g^n`,
-`rem_g = g^r`, returning `0`. -/
-theorem gls_complete {rd : Reader} {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb : n < 2 ^ 30)
-    {layers rounds pts start stream : E}
-    (hL : ∀ j < 4 * n + r, GlLay rd o layers rounds pts start stream j) :
-    coreProgram.Rel rd (glcLsN o) [layers, rounds, pts, gen ^ n, gen ^ r, start, stream]
-      [0] :=
-  relQ_true.mp (gls_completeQ (fun _ _ _ => trivial) ho hr hnb fun j hj => relQ_true.mpr (hL j hj))
 
 end
 end LeanVM.Guest.B1.Tables

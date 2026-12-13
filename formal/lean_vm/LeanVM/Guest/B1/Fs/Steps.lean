@@ -25,8 +25,7 @@ the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
   `KECCAK` cells (`topsZero`, top limbs zero), `k` of its state;
 * `scalarRate xs ls t`: the rate words of the scalars `xs` packed by `fs_pack` on the hinted top
   limbs `ls`, zeros past them; `PackedFrom rd xs t k`: the hints `∃ l, IsInK l ∧ IsInK l ∧ …` of
-  `fs_pack` around `k` of the rate (`packedFrom_iff`: once the rate's cells are `KECCAK` cells, the
-  hints are the scalars' top limbs and the rate is `tagRate`);
+  `fs_pack` around `k` of the rate;
 * `StartOf rd fs0 st k`: the same source as a sponge, `k` of the state it continues
   (`ofCap` of the loaded words, `CapAt`); `permFrom_iff`: a permutation of up to four scalars is
   `Fs.perm` of that sponge with them waiting;
@@ -144,28 +143,6 @@ theorem scalarRate_pin {xs ls : List E} (hl : xs.length = ls.length) (hk : ∀ l
       rw [topsOf, List.map_cons, (top_pin_iff x l).mp ⟨hk.1, hz.1⟩,
         ih (by simpa using hl) hk.2 hz.2.2]
       rfl
-
-/-- **`fs_pack`'s hints collapse**: when `k` of the hinted limbs forces the packed cells to be
-`KECCAK` cells, the hints are the scalars' top limbs. -/
-theorem packedFrom_iff {xs : List E} {t : ℕ} {k : List E → Prop}
-    (hk : ∀ ls, ls.length = xs.length → (∀ l ∈ ls, IsInK l) → k ls →
-      ∀ w ∈ scalarRate xs ls t, w.limb 2 = 0) :
-    PackedFrom xs k ↔ k (topsOf xs) := by
-  induction xs generalizing k with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [PackedFrom]
-    have hk' : ∀ l, IsInK l → ∀ ls, ls.length = xs.length → (∀ l ∈ ls, IsInK l) → k (l :: ls) →
-        ∀ w ∈ scalarRate xs ls t, w.limb 2 = 0 := fun l hl ls hls hks h w hw ↦
-      hk (l :: ls) (by simpa using hls) (by simpa [hl] using hks) h w (by simp [scalarRate, hw])
-    constructor
-    · rintro ⟨l, hl, -, h⟩
-      rw [ih (hk' l hl)] at h
-      have hks : ∀ l' ∈ l :: topsOf xs, IsInK l' := by simp [topsOf, hl, ofK_isInK]
-      have hz := hk (l :: topsOf xs) (by simp [topsOf]) hks h
-      rwa [scalarRate_pin (xs := x :: xs) (by simp [topsOf]) hks t hz] at h
-    · intro h
-      exact ⟨ofK (x.limb 2), ofK_isInK _, ofK_isInK _, (ih (hk' _ (ofK_isInK _))).mpr h⟩
 
 /-- A permutation's rate words are `KECCAK` cells. -/
 theorem PermFrom.tops {rd : Reader} {fs0 : E} {rate : List E} {st : Option KeccakState}

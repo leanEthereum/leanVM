@@ -22,8 +22,7 @@ by partial application, the logarithm passed as a value to `powBelowAt`, so that
 compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
 
 **`preTestWith_eq_preTable`**: `preTestWith discreteLog = preTestAt discreteLogTables preTable
-genPows`, the table the kernel wrote out (`Fast/PreTable.lean`); with `preTest_eq_discreteLog`,
-`preTest_eq_preTable`.
+genPows`, the table the kernel wrote out (`Fast/PreTable.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -296,10 +295,6 @@ theorem preTestWith_eq_preTable :
   · rw [preTable_getD hj.2, fnPreTest_fnPreOf]
     simp [hj.1, hj.2, Bool.and_assoc]
   · rcases not_and_or.mp hj with h | h <;> simp [h]
-
-/-- **The precondition's test is `preTestAt discreteLogTables preTable genPows`.** -/
-theorem preTest_eq_preTable : preTest = preTestAt discreteLogTables preTable genPows :=
-  preTest_eq_discreteLog.trans preTestWith_eq_preTable
 
 end
 

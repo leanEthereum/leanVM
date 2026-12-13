@@ -22,7 +22,7 @@ names the sponge's capacity and queue, not its whole state.
 `RunsTo.unbindX`: an accepting run of `p >>= f` from a state some sponge carries is a run of `p`
 on a prefix of the words, to a sponge carried with a ground challenge `g` (`RunsToX`), and of
 `f a` on the rest from there (`RunsFromX`). `runsToX_det`: against a known run of `p`, `g` is
-`none`; `RunsTo.unbind_at` splits so where a run of `p` is known.
+`none`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -711,17 +711,6 @@ theorem runsToX_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {g : Opt
     (h1 : RunsToX p s xs1 a t1 g) (h2 : RunsTo p s xs2 b t2) (hc : ∃ sp, s.Carries sp)
     (he : xs1 ++ r1 = xs2 ++ r2) : a = b ∧ t1.Sim t2 ∧ g = none ∧ r1 = r2 :=
   RunsG.det h1 (RunsTo.toG h2) hc he
-
-/-- **An accepting run of a sequence splits** where a run of its first part is known. -/
-theorem RunsTo.unbind_at {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    {s s'' t : Fs} {xs ys : List E} {a : α} {b : β}
-    (h : RunsTo (p >>= f) s xs b s'') (hc : ∃ sp, s.Carries sp) (hp : RunsTo p s ys a t)
-    (hpre : ∃ r, xs = ys ++ r) : ∃ xs2, xs = ys ++ xs2 ∧ RunsTo (f a) t xs2 b s'' := by
-  obtain ⟨a1, xs1, xs2, s1, g, he, r1, k1⟩ := RunsTo.unbindX h hc
-  obtain ⟨r, hr⟩ := hpre
-  obtain ⟨ea, es, eg, er⟩ := runsToX_det r1 hp hc (r1 := xs2) (r2 := r) (by rw [← he, hr])
-  subst ea eg er
-  exact ⟨xs2, hr, RunsTo.sim k1 es.symm (Fs.Sim.refl _)⟩
 
 end
 end LeanVM.Guest.B1.Tables

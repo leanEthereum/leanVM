@@ -19,9 +19,6 @@ public import LeanVM.Guest.Memory.Uniform
 `OsLeafBounds` gives the arm), it is `CompleteAtB … B`.
 
 * `CompleteAtO … Bd`: `CompleteAtD` or `CompleteAtB`, by `Bd` (`toD`, `toB` and back, `toO`).
-* `CompleteAtPO … Lin rets Lout Bd`: the same with the words read (`Lin fp`), the returns (`rets fp`) and
-  the buffers handed back (`Lout fp`) depending on the frame pointer `fp`. `level_positions` takes this form:
-  the caller's window pointers point into its decoders' frames, and its returned pointer into its loop's.
 * `CompleteAtE … n`: complete by a tree of exactly `n` words (`toB`).
 -/
 
@@ -40,14 +37,6 @@ def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
-
-/-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading `Lin fp` and
-handing back the buffers `Lout fp`**, by a tree within `Bd` when given. -/
-def CompleteAtPO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
-    (Lin : ℕ → Layout) (args : List E) (rets : ℕ → List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
-    (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
-      RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args (rets fp)
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of exactly `n`
 words.** -/

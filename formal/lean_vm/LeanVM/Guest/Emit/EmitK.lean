@@ -53,9 +53,6 @@ def nseqK (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k
 /-- `k b`, `b` evaluated first. -/
 def bseqK (b : Bool) (k : Bool → β) : β := Bool.rec (k false) (k true) b
 
-/-- `k l`, `l`'s head evaluated first. -/
-def lseqK (l : List α) (k : List α → β) : β := List.casesOn (motive := fun _ ↦ β) l (k []) fun a as ↦ k (a :: as)
-
 /-- `k t`, `t`'s root evaluated first. -/
 def tseqK (t : Trie α) (k : Trie α → β) : β :=
   Trie.casesOn (motive := fun _ ↦ β) t (k .nil) fun v l r ↦ k (.node v l r)

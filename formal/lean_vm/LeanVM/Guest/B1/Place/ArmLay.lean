@@ -21,11 +21,10 @@ import Mathlib.Data.List.GetD
 
 * `baseA c b j`: buffer `j`'s base, the buffers from `b` (`osSizesL`); `osLkA`: the callees'
   words, the buffers but the queries' windows' pointers (the decoders write them) and the
-  caller's. `osMemA_of_lk`, `osHA_of_lk`: a memory holding them holds the buffers (`OsMemA`) and
-  the dispatch relation satisfies `OsHA`.
+  caller's. `osMemA_of_lk`: a memory holding them holds the buffers (`OsMemA`).
 * `qbpA c ws`: the windows' pointers' words, level `l`'s `ws l` at its offset;
   `memL_qbp_slice`: level `l`'s slice of them, at the level's offset.
-* `os_calls_of_allOkF`, `os_kid_namedO`: a named frame of a flat body proved at `osCR` on every
+* `os_calls_of_allOkF`: a named frame of a flat body proved at `osCR` on every
   memory holding `Lk`, at a valuation agreeing on the calls (`CallAg`), is complete placed on `Lk`, at
   an optional bound; `os_kid_namedX`: any statement its kind's
   callees satisfy on `Lk`.
@@ -317,26 +316,6 @@ theorem regionL_osLkA {c : OsCfg} {b : ℕ} {own : List (List E)} {q : List E} {
         simp only [hq]; omega
   · exact Or.inl ⟨x, hx, h1, h2⟩
 
-/-- **The dispatch relation on a memory holding the callees' words satisfies `OsHA`**, the
-sponge's runs held on every memory holding them. -/
-theorem osHA_of_lk {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} {cur tabs : E}
-    {xs : List E} {Sp : OsSpD} (hl : own.length = (osSizesL c).length)
-    (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs)
-    (hSp : ∀ rd, LowDef κ rd → MemL rd (osLkA c b own Lin) → OsSpMemA rd c Sp) {rd : Reader}
-    (hlow : LowDef κ rd) (hm : MemL rd (osLkA c b own Lin)) :
-    OsHA (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b own Lin))) rd c b own cur tabs xs Sp := by
-  obtain ⟨h1, h2⟩ := hLin rd hlow (memL_lin_of_lkA hm)
-  refine ⟨⟨h1, h2, osMemA_of_lk hl hm, hSp rd hlow hm⟩, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
-    fun f a r hK ↦ osCR_special hK trivial⟩
-  have hq : ∀ rd', LowDef κ rd' → MemL rd' (osLkA c b own Lin) → OsMemQ c b own cur tabs xs Sp rd' :=
-    fun rd' hl' hm' ↦ ⟨(hLin rd' hl' (memL_lin_of_lkA hm')).1, (hLin rd' hl' (memL_lin_of_lkA hm')).2,
-      osMemA_of_lk hl hm', hSp rd' hl' hm'⟩
-  refine ⟨fun q hq' ↦ ?_, fun i hi ↦ ?_⟩
-  · obtain ⟨ws, hw, hr⟩ := hx.1 q hq'
-    exact ⟨ws, hw, fun rd' hl' hm' ↦ hr rd' (hq rd' hl' hm')⟩
-  · obtain ⟨ws, hw, hr⟩ := hx.2 i hi
-    exact ⟨ws, hw, fun rd' hl' hm' ↦ hr rd' (hq rd' hl' hm')⟩
-
 /-- A buffer's word, loaded. -/
 theorem osMemA_load {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} (hM : OsMemA rd c b own)
     {j : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osIxQposA) {t : ℕ}
@@ -515,24 +494,6 @@ theorem os_calls_of_allOkF {C : CallRel} {rd : Reader} {σ : Val} :
 def CallAg (pre : List Stmt) (σ' σ : Val) : Prop :=
   ∀ s ∈ pre, ∀ vs, Stmt.callVarsS s = some vs → vs.map σ' = vs.map σ
 
-theorem callAg_of_eq : ∀ {pre : List Stmt} {σ' σ : Val},
-    (pre.filterMap Stmt.callVarsS).map (·.map σ') = (pre.filterMap Stmt.callVarsS).map (·.map σ) →
-      CallAg pre σ' σ
-  | [], _, _, _ => fun _ hs ↦ absurd hs List.not_mem_nil
-  | s :: pre, σ', σ, h => by
-    intro s' hs' vs hv
-    rw [List.filterMap_cons] at h
-    rcases List.mem_cons.mp hs' with rfl | hs'
-    · rw [hv] at h
-      simp only [List.map_cons, List.cons.injEq] at h
-      exact h.1
-    · cases e : Stmt.callVarsS s with
-      | none => rw [e] at h; exact callAg_of_eq h s' hs' vs hv
-      | some w =>
-        rw [e] at h
-        simp only [List.map_cons, List.cons.injEq] at h
-        exact callAg_of_eq h.2 s' hs' vs hv
-
 theorem callAg_v {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) {s : Stmt} (hs : s ∈ pre) {vs : List V}
     (hv : Stmt.callVarsS s = some vs) {v : V} (hvv : v ∈ vs) : σ' v = σ v :=
   List.map_inj_left.mp (h s hs vs hv) v hvv
@@ -637,20 +598,6 @@ theorem os_kid_namedX {Lk : Layout} {σ : Val} {pre : List Stmt}
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact hnamed _ _ (fixedReads_region (hpre rd0 hl0 hm0).2.1 ⟨rd0, hl0, hm0⟩)
     fun rd hl hm ↦ (hpre rd hl hm).1
-
-theorem os_kid_namedO {Lk : Layout} {σ : Val} {pre : List Stmt}
-    {Sp : FnId → List E → List E → Prop}
-    (hall : ∀ rd, LowDef κ rd → MemL rd Lk → ∃ σ', AllOk (osCR rd Sp (OsXOk κ Lk)) rd σ' pre ∧ CallAg pre σ' σ)
-    (hdo : ∀ s ∈ pre, DispOk σ s)
-    (hfl : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 Lk)
-    {c : Call} (hc : c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c.taken = true)
-    {K : OsKind} (hK : osKindOf c.f = some K) {Bd : Option ℕ}
-    (hnamed : ∀ (args rets : List E), RegPtrs K.spec args (RegionL Lk) →
-      (∀ rd, LowDef κ rd → MemL rd Lk → K.Pre rd args rets) →
-      CompleteAtO fs cert κ c.f Lk args (Returns rets) Bd) :
-    CompleteAtO fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) Bd :=
-  os_kid_namedX hall hdo hfl hex hc ht hK hnamed
 
 end
 end LeanVM.Guest.B1.Arm

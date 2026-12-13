@@ -24,12 +24,6 @@ noncomputable def krPiece (J : List ℕ) (i a n : ℕ) (L : List ℕ) : Bool :=
   (Stmt.blockCallees (((krBody i).drop a).take n) == L.map krName) &&
     L.all fun k => decide (k ∈ J) && Nat.blt k coreProgram.length
 
-theorem blockCallees_append : ∀ (l l' : List Stmt),
-    Stmt.blockCallees (l ++ l') = Stmt.blockCallees l ++ Stmt.blockCallees l'
-  | [], _ => by simp [Stmt.blockCallees]
-  | s :: l, l' => by
-      rw [List.cons_append, Stmt.blockCallees, Stmt.blockCallees, blockCallees_append l l', List.append_assoc]
-
 /-- **A function's closure check from one piece of its whole body**, its calls `C i` the piece's. -/
 theorem krClosedAt_of_piece {J : List ℕ} {C : ℕ → List ℕ} {i n : ℕ} {L : List ℕ}
     (h : krPiece J i 0 n L = true) (hc : (decide (C i = L) && Nat.ble (krBody i).length n) = true) :

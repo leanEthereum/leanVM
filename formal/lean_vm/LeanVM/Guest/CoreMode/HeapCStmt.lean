@@ -163,10 +163,6 @@ theorem PostW.mono {ws0 : List E} {W W' : K → Prop} (hw : ∀ x, W x → W' x)
     (h : PostW sigOf H rd σ ws0 W vs) : PostW sigOf H rd σ ws0 W' vs :=
   PostW0.mono (fun x hx ↦ hx.imp_left (hw x)) h
 
-theorem PostW0.toW {ws0 : List E} {W : K → Prop} {vs : List V} (h : PostW0 sigOf H rd σ ws0 W vs) :
-    PostW sigOf H rd σ ws0 W vs :=
-  h.mono fun _ ↦ Or.inl
-
 theorem outC_pre {ws0 : List E} {W : K → Prop} {o : Out} (h : OutC sigOf H σ rd ws0 W o) (c : V) :
     OutC sigOf H σ rd ws0 W (o.pre [.inK c]) := by
   have key : ∀ es', CovC sigOf H rd σ W es' → CovC sigOf H rd σ W ([Ev.inK c] ++ es') := fun es' hc ↦

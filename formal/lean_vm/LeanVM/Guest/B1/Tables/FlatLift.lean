@@ -25,15 +25,14 @@ the checker, its range checks' reads (`aux`) used by nothing else (`deadS`), its
 `kids` placing nothing (`Program.PureIn`) with short dispatch lists. `F.σ rd w args`: the honest
 valuation, `Fwd.ev` on the memory `rd` and the oracle `w` from `args`.
 
-`F` is complete on the caller's words `Lin` (`flat_completeAtTBR`, `FlatLiftT`) when, at every frame pointer,
+`F` is complete on the caller's words `Lin` (`FlatLiftT`) when, at every frame pointer,
 its own buffers' words `own fp` (the allocator's sizes `sizes` from `fp + fs F.name`) and an oracle
 `w fp` make the honest valuation satisfy every statement (`VSH`, calls by relations loading from
 the layout `flatL`) on every memory defined below `2^κ` holding `Lin` and the buffers, its loads
 inside listed buffers of that layout (`LoadsInBuf`), its allocations the allocator's, its returns
 `rets`. The callees are placed from their relations (`Lift.completeAtD_of_relIn`); their
 arguments and returns are the same on every such memory, the evaluations agreeing off the range
-checks' reads (`FlatFn.agree`, `ev_agree`), so they are fixed from one such memory
-(`FlatFn.fixCalls`).
+checks' reads (`FlatFn.agree`, `ev_agree`), so they are fixed from one such memory.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -175,16 +174,6 @@ where
     | .ret _, h => h
     | .match_ .., h => h
 
-/-- The callees a statement's frame may enter. -/
-def stmtCallees : Stmt → List FnId
-  | .call f _ _ | .callIf _ f _ => [f]
-  | .dispatch _ fs _ _ => fs
-  | .ite _ z n => (z ++ n).flatMap fun
-      | .call f _ _ | .callIf _ f _ => [f]
-      | .dispatch _ fs _ _ => fs
-      | _ => []
-  | _ => []
-
 /-- The callee an entered frame is, its arguments' and returns' words under `σ`, on the layout
 `L`. -/
 noncomputable def kidOf (σ : Val) (L : Layout) (c : Call) : Kid :=
@@ -281,59 +270,6 @@ theorem sholds_of_straight {C : CallRel} {rd : Reader} {σ : Val} {kret : List E
       · exact h.1
       · exact sholds_of_straight ss hst.2 h.2 t ht
     | _ => simp [straightB] at hst
-
-/-- **Each statement of a body whose relation holds holds**, an `ite` by its taken branch. -/
-theorem vsh_of_holdsList {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} :
-    ∀ (ss : List Stmt) {next : Prop}, ss.all iteOk = true →
-      Stmt.HoldsList C rd σ ss next kret → ∀ s ∈ ss, VSH C rd σ s
-  | [], _, _, _ => fun _ h ↦ absurd h (by simp)
-  | s :: ss, next, hok, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at hok
-    simp only [Stmt.HoldsList] at h
-    intro t ht
-    cases s with
-    | atom a =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact vsh_of_holdsList ss hok.2 h.2 t ht
-    | call f a r =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact vsh_of_holdsList ss hok.2 h.2 t ht
-    | callIf c f a =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact ⟨h.1, h.2.1⟩
-      · exact vsh_of_holdsList ss hok.2 h.2.2 t ht
-    | dispatch x fs a r =>
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact h.1
-      · exact vsh_of_holdsList ss hok.2 h.2 t ht
-    | ite c z n =>
-      simp only [iteOk, Bool.and_eq_true] at hok
-      obtain ⟨hk, hz, hn⟩ := h
-      have tail : Stmt.HoldsList C rd σ ss next kret := by
-        by_cases hc : σ c = 0
-        · exact holdsList_tail z hok.1.1 (hz hc)
-        · exact holdsList_tail n hok.1.2 (hn hc)
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact ⟨hk, fun hc ↦ sholds_of_straight z hok.1.1 (hz hc),
-          fun hc ↦ sholds_of_straight n hok.1.2 (hn hc)⟩
-      · exact vsh_of_holdsList ss hok.2 tail t ht
-    | _ => simp [iteOk, straightB] at hok
-where
-  holdsList_tail {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} :
-      ∀ (z : List Stmt) {next : Prop}, z.all straightB = true →
-        Stmt.HoldsList C rd σ z next kret → next
-    | [], _, _, h => h
-    | s :: ss, _, hst, h => by
-      simp only [List.all_cons, Bool.and_eq_true] at hst
-      simp only [Stmt.HoldsList] at h
-      cases s with
-      | atom a => exact holdsList_tail ss hst.2 h.2
-      | call f a r => exact holdsList_tail ss hst.2 h.2
-      | callIf c f a => exact holdsList_tail ss hst.2 h.2.2
-      | dispatch x fs a r => exact holdsList_tail ss hst.2 h.2
-      | _ => simp [straightB] at hst
 
 /-! ## The body on one memory -/
 
@@ -495,21 +431,6 @@ theorem FlatFn.fixCallsK (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.leng
     rwa [hmap rd hlow hL _ hs rfl a (fun v hv ↦ by simp [Stmt.vals, hv]),
       hmap rd hlow hL _ hs rfl r (fun v hv ↦ by simp [Stmt.vals, hv])] at h
   | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
-
-/-- **`FlatFn.fixCallsK`, every callee loading from the layout.** -/
-theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.length = F.k)
-    (L : ℕ → Layout) (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
-    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧ ∀ i < q.2, RegionL (L fp) (b + i))
-    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      (∀ s ∈ F.pre, VSH (coreProgram.RelIn rd (RegionL (L fp))) rd (F.σ rd (w fp) args) s) ∧
-      LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL) :
-    ∃ σS : ℕ → Val, ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
-      (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
-      ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
-        ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
-          coreProgram.RelIn rd' (RegionL (L fp)) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)) :=
-  F.fixCallsK hl L (fun fp _ => RegionL (L fp)) w bufs hbufs hrun
 
 end
 end LeanVM.Guest.B1.Tables

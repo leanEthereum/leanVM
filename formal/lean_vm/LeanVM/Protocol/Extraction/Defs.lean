@@ -45,13 +45,6 @@ def normSubspacePoly (i : ℕ) (a : K) : K :=
 def novelBasis (j : ℕ) (a : K) : K :=
   ∏ i ∈ Finset.range 64, if j.testBit i then normSubspacePoly i a else 1
 
-/-- **The encoding of a stack** of `2^μ` words, at lane `u` and column `v`: with `κ = μ − 6`,
-lane `u` is the message of the `2^κ` cells `j + 2^κ·u`, `j < 2^κ`, as coefficients of the novel
-basis, evaluated at the domain point `x_v`: `Σ_j q[j + 2^κ·u] · X_j(x_v)`. -/
-def encode {μ : ℕ} (q : Vector K (2 ^ μ)) (u v : ℕ) : K :=
-  ∑ j ∈ Finset.range (2 ^ (μ - initialFold)),
-    q.getD (j + 2 ^ (μ - initialFold) * u) 0 * novelBasis j (K.ofBits v)
-
 /-! ## The committed word -/
 
 open Classical in

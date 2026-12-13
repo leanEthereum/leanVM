@@ -214,7 +214,7 @@ noncomputable def gcIterVal (rd : Reader) (b : ℕ) (w tabs : E) (i r : ℕ) : E
   | 7 => eOfNat (gcV b w i % 2 ^ 11)
   | _ => eOfNat (gcV b w i)
 
-/-- The tail's honest values, by offset, and `0` past the expansion (`gcVals_len`). -/
+/-- The tail's honest values, by offset, and `0` past the expansion. -/
 def gcTailVal (b : ℕ) (w : E) (r : ℕ) : E :=
   match r with
   | 0 => word (2 ^ b) 0
@@ -282,11 +282,6 @@ theorem gv_acc {i : ℕ} (h : i ≤ gcW b) :
       ite_eq_left (by omega)]
   · rw [gv_iter hi h (by omega)]
     rfl
-
-/-- The honest valuation is `0` at the first value past the expansion. -/
-theorem gcVals_len : gcVals rd b w tabs (gcLen b) = 0 := by
-  rw [gcLen, show 10 * gcW b + 11 = 10 * gcW b + 9 + 2 by ring, gv_tail]
-  rfl
 
 end Eval
 
@@ -425,13 +420,6 @@ theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 �
   obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineT b o w tabs next kret).mp h
   have hw := gc_sound hκ hκ11 L hrd (gc_shape b hb) ht hh hi htl
   exact ⟨hw, hn⟩
-
-/-- **`grind_check` inlined is sound on a reader**: wherever the tables are at `tabs`, the lane
-passes the proof of work. -/
-def GcSoundOn (rd : Reader) (b : ℕ) : Prop :=
-  ∀ {C : CallRel} {σ : Val} {o : ℕ} {w tabs : V} {next : Prop} {kret : List E → Prop},
-    WinTabs rd (σ tabs) → Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret →
-      ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next
 
 /-- **The expansion is complete** wherever the windows' range checks pass: on a valuation holding
 the honest values on its values, it holds. -/

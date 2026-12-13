@@ -22,7 +22,7 @@ import Mathlib.Tactic.Ring
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
 cells (`Value.Keccak.cellBytes`). A 128-bit value `v` is the cell `cellOf128 v`, and a cell
-`x` reads back as `cellVal x`, whose bytes are `x`'s (`bytesLE_cellVal`).
+`x` reads back as `cellVal x`.
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 -/
@@ -145,41 +145,10 @@ theorem toNat_cellVal (x : E) : (cellVal x).toNat = cellNat x := by
   rw [two_pow_mul_or h0]
   omega
 
-/-- **A cell's bytes are its value's.** -/
-theorem bytesLE_cellVal (x : E) : HashSig.littleEndianBytes 16 (cellVal x) = cellBytes x := by
-  rw [bytesLE_eq, toNat_cellVal, cellBytes_eq_leBytes]
-
-theorem cellNat_cellOf128 (v : BitVec 128) : cellNat (cellOf128 v) = v.toNat := by
-  have hv := v.isLt
-  simp only [cellNat, cellOf128, ofLimbs_limb0, ofLimbs_limb1]
-  show (v.extractLsb' 0 64).toNat + 2 ^ 64 * (v.extractLsb' 64 64).toNat = v.toNat
-  rw [BitVec.extractLsb'_toNat, BitVec.extractLsb'_toNat, Nat.shiftRight_zero,
-    Nat.shiftRight_eq_div_pow]
-  have : v.toNat / 2 ^ 64 < 2 ^ 64 := by omega
-  rw [Nat.mod_eq_of_lt this]
-  omega
-
 theorem limb_eq_of_kToNat {a b : K} (h : kToNat a = kToNat b) : a = b := by
   rw [← ofBits_kToNat a, ← ofBits_kToNat b, h]
 
-theorem cellOf128_cellVal {x : E} (hx : x.limb 2 = 0) : cellOf128 (cellVal x) = x := by
-  rw [eq_ofLimbs x, cellOf128, ofLimbs_inj]
-  have h0 := kToNat_lt (x.limb 0)
-  have h1 := kToNat_lt (x.limb 1)
-  have ht := toNat_cellVal x
-  refine ⟨limb_eq_of_kToNat ?_, limb_eq_of_kToNat ?_, hx.symm⟩
-  · show ((cellVal x).extractLsb' 0 64).toNat = _
-    rw [BitVec.extractLsb'_toNat, Nat.shiftRight_zero, ht, cellNat,
-      Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
-  · show ((cellVal x).extractLsb' 64 64).toNat = _
-    rw [BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, ht, cellNat,
-      Nat.add_mul_div_left _ _ (by norm_num), Nat.div_eq_of_lt h0, zero_add, Nat.mod_eq_of_lt h1]
-
 theorem kToNat_zero : kToNat (0 : K) = 0 := rfl
-
-theorem cellNat_eOfNat {n : Nat} (h : n < 2 ^ 64) : cellNat (eOfNat n) = n := by
-  rw [cellNat, eOfNat_eq_ofLimbs, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits, Nat.mod_eq_of_lt h,
-    kToNat_zero, mul_zero, add_zero]
 
 /-! ## Hash outputs -/
 
@@ -217,15 +186,6 @@ theorem digestBytes_eq (d : Digest256) :
   simp only [List.size_toArray] at hl
   match l, hl with
   | [a, b, c, e], _ => rfl
-
-/-- The number of a digest's 32 bytes: its two cells'. -/
-theorem leNat_digestBytes (d : Digest256) :
-    leNat (digestBytes d) = cellNat (digestHalves d).1 + 2 ^ 128 * cellNat (digestHalves d).2 := by
-  rw [digestBytes_eq, leNat_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes, leNat_leBytes,
-    leNat_leBytes, length_leBytes,
-    Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).1; norm_num; omega),
-    Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).2; norm_num; omega)]
-  norm_num
 
 /-! ## 128-bit cells -/
 

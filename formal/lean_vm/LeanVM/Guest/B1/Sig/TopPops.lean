@@ -20,7 +20,7 @@ import Mathlib.Data.List.GetD
 An atom pops an item (`atomItem`): a witness hint its stream and destination. A block of top-level
 atoms, `match`es whose arms are atoms popping the same items (`armsAlike`), and calls (`topOkC`)
 falls through, under a valuation taking an arm at each `match`, popping its items with each call's
-entries spliced in (`topOkC_splicePops`). Where a `match`'s arms are atoms popping items of their
+entries spliced in. Where a `match`'s arms are atoms popping items of their
 own (`topOkV`), the block pops, at each `match`, the items of the arm it takes (`topPopsV`,
 `topOkV_splicePops`).
 -/
@@ -131,35 +131,6 @@ theorem armsAlike_fallPops {x : V} {arms : List (List Stmt)} (h : armsAlike arms
     | succ j => rw [List.getElem_cons_succ, hall _ (List.getElem_mem _), hl]
   simp only [List.headD_cons, hl, Option.getD_some]
   exact FallPops.match_ hk hk64 hx (armItems_fallPops _ hkl)
-
-/-- **A block of atoms, `match`es of arms popping alike and calls pops its items**, each call's
-entries spliced in, when each `match` takes an arm. -/
-theorem topOkC_splicePops : ∀ (ss : List Stmt) (ks : List (List Pop)), topOkC ss = true →
-    nCalls (topItems ss) = ks.length →
-    (∀ p ∈ topMatchesC ss, ∃ k < p.2, k < 2 ^ 64 - 1 ∧ σ p.1 = ofK (addressOfIndex k)) →
-    SplicePops rd σ ss ks (itemPops rd σ (topItems ss) ks)
-  | [], ks, _, hn, _ => by
-    obtain rfl : ks = [] := List.eq_nil_of_length_eq_zero hn.symm
-    exact ⟨[], rfl, rfl, rfl⟩
-  | .atom a :: ss, ks, h, hn, hm => by
-    simp only [topItems, nCalls_some_append] at hn ⊢
-    rw [itemPops_some_append, ← Atom.pops_item]
-    exact (SplicePops.of_fallPops (FallPops.atom a)).append
-      (topOkC_splicePops ss ks h hn fun p hp => hm p (by simpa [topMatchesC] using hp))
-  | .match_ x arms :: ss, ks, h, hn, hm => by
-    simp only [topOkC, Bool.and_eq_true] at h
-    simp only [topItems, nCalls_some_append] at hn ⊢
-    obtain ⟨k, hk, hk64, hx⟩ := hm (x, arms.length) (by simp [topMatchesC])
-    rw [itemPops_some_append]
-    exact (SplicePops.of_fallPops (armsAlike_fallPops h.1 hk hk64 hx)).append
-      (topOkC_splicePops ss ks h.2 hn fun p hp => hm p (by simp [topMatchesC, hp]))
-  | .call f args rets :: ss, ks, h, hn, hm => by
-    obtain ⟨k, ks, rfl⟩ : ∃ k t, ks = k :: t := List.exists_cons_of_ne_nil (by
-      rintro rfl; simp [topItems, nCalls] at hn)
-    exact (SplicePops.call f args rets k).append
-      (topOkC_splicePops ss ks h (by simpa [topItems, nCalls] using hn) fun p hp => hm p (by simpa [topMatchesC] using hp))
-  | .ite .. :: _, _, h, _, _ | .callIf .. :: _, _, h, _, _ | .dispatch .. :: _, _, h, _, _
-  | .ret .. :: _, _, h, _, _ => by simp [topOkC] at h
 
 /-- A block with no calls that splices nothing falls through. -/
 theorem fallPops_of_splicePops {ss : List Stmt} {ps : List Pop} (h : SplicePops rd σ ss [] ps) :

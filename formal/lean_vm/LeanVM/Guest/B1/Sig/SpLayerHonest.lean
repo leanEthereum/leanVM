@@ -39,8 +39,6 @@ holding its first `256` words and the byte table at the call's `byte_bits`:
   cells and the target sum (`sl_digits_tail`);
 * the encoding's row, its counter slot the counter's bytes and the padding (`sl_enc`).
 
-A layer that verifies has digits summing to the target (`digits_sum_of_verifyLayer`).
-
 An honest call's data (`SlData`) is what `Prover.sphincsLayer` reads: the parameter `P`, the
 index, the layer, the layer's part of the signature and the value it signs. Chain `i`'s rows hold
 in its digit's arm when its slots hold its values step by step (`SlData.chainAt`, `sl_chain`); the
@@ -228,18 +226,6 @@ theorem sl_enc {rd : Reader} {ρ : LName → E} {cb : List UInt8} (hcb : cb.leng
     (thWords_tops hc0 htT rfl rfl rfl rfl rfl hm0 hm1 hy0 rfl) he0 he1
   rw [kstep_eq_kHash (by simp [hcb]), ← List.append_assoc]
   exact he
-
-/-! ## A verified layer's digits -/
-
-/-- **A layer that verifies has digits summing to the target**: its counter encodes what it signs. -/
-theorem digits_sum_of_verifyLayer {P M sig : List UInt8} {index layer : ℕ}
-    (h : (Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 P index layer M sig)).isSome) :
-    (Id.run (Sphincs.digits (m := Id) keccakF1600 P layer (Sphincs.position index layer).1
-      (Sphincs.position index layer).2 M (sig.take 4))).sum = Sphincs.targetSum := by
-  by_contra hne
-  simp only [Sphincs.verifyLayer, Sphincs.wotsPublicKeyFromSignature, List.take_take,
-    show min 4 (4 + Sphincs.chainCount * Sphincs.valueBytes) = 4 from rfl] at h
-  simp [hne] at h
 
 /-! ## An honest call's data -/
 

@@ -67,13 +67,6 @@ def pairCells (nodes : List (E × E)) : List E := nodes.flatMap fun p ↦ [p.1, 
 `da_verify` reads its count's off (`main`'s window table `tabs`). -/
 def CountWords (rd : Reader) (bb : E) : Prop := ∀ v ≤ LeanDa.maxRows, LoadHolds rd bb v (word v 0)
 
-/-- **`da_verify(tabs)`**: on the count table, a witness opens the claim of the returned root
-and challenge `z` (`Da.MatrixWitness.Opens`), the three returned words the root's cells and `z`. -/
-def MeaningDaVerify (rd : Reader) : List E → List E → Prop
-  | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest256) (z : E),
-      w.Opens root z ∧ rets = digestCells root ++ [z]
-  | _, _ => False
-
 /-! ## `da_padding` -/
 
 /-- **`da_padding(n_blob_g)`**: `n_blob = g^r` for `1 ≤ r ≤ LeanDa.maxRows`, and the function

@@ -31,13 +31,7 @@ cells of its buffers when its frame is at `fp`.
   relation: the callees are placed by `KidsDTB`) and its path is `WalkAt`. The tree is
   `Budget.NodeHonest`, its calls the path's (`retEvs`).
 * `completeAtL_walkStep`: one iteration of a loop (`WalkAtL`: its buffers from the start `c` of
-  its own words, its calls the callees then the tail call), then the rest (`completeAtL_tail`);
-  `completeAtL_iter`: `r` iterations by induction, the trees `iterT`.
-* `completeAt_refDTBR`, `completeAt_refOutDTBR`, `completeAtL_refStep`: the same from a valuation `ρ` of a linked reference
-  function's names (`Map.checkC`), its commands holding with calls dropped (`Cmd.SatListC` under
-  `trueRel`, which `Cmd.satListC_true` gives from `Cmd.SatList`); the core valuation is
-  `m.sig ρ`. The cells the function writes are loads of the reference function, so `ρ` names them
-  and they hold `own fp` at the honest pointers.
+  its own words, its calls the callees then the tail call), then the rest (`completeAtL_tail`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -328,28 +322,6 @@ def iterT (S : ℕ → (Tree → Prop) → Tree → Prop) : ℕ → ℕ → Tree
   | 0, _ => fun _ => False
   | t + 1, i => S i (iterT S t (i + 1))
 
-/-- **A loop of `r` iterations, complete**, from each iteration complete within `K` and the rest
-(`completeAtL_walkStep`): iterations `i` to `r - 1`, on the arguments `argsOf i`, within
-`(r - i) · K` and a tail frame. -/
-theorem completeAtL_iter {κ : ℕ} {f : FnId} {Lin : Layout} {r K : ℕ} (argsOf : ℕ → List E)
-    (S : ℕ → (Tree → Prop) → Tree → Prop)
-    (hstep : ∀ i, i < r → ∀ (Tt : Tree → Prop) (Bt : ℕ),
-      (i + 1 < r → CompleteAtL fs cert κ f Lin (argsOf (i + 1)) (Returns []) Tt (· ≤ Bt)) →
-      fs (tailKey f) ≤ Bt → CompleteAtL fs cert κ f Lin (argsOf i) (Returns []) (S i Tt) (· ≤ K + Bt)) :
-    ∀ t i, i + 1 + t = r →
-      CompleteAtL fs cert κ f Lin (argsOf i) (Returns []) (iterT S (t + 1) i)
-        (· ≤ (t + 1) * K + fs (tailKey f)) := by
-  intro t
-  induction t with
-  | zero =>
-    intro i hi
-    exact (hstep i (by omega) _ _ (fun h => absurd h (by omega)) le_rfl).mono
-      (fun x hx => by omega) fun _ h => h
-  | succ t ih =>
-    intro i hi
-    exact (hstep i (by omega) _ _ (fun _ => ih (i + 1) (by omega)) (Nat.le_add_left _ _)).mono
-      (fun x hx => by rw [Nat.succ_mul]; omega) fun _ h => h
-
 /-! ## From a linked reference function -/
 
 section Ref
@@ -360,40 +332,6 @@ variable {X : Type} [DecidableEq X]
 
 /-- The call relation that holds of every call. -/
 def trueRel : CallRel := fun _ _ _ => True
-
-omit [DecidableEq X] in
-mutual
-/-- A command that holds holds with its calls dropped. -/
-theorem Cmd.satC_true {rd : Reader} {ρ : X → E} : ∀ c : Cmd X, c.Sat rd ρ → c.SatC trueRel rd ρ
-  | .call .., _ => trivial
-  | .ifNz _ z n, h => by
-    rw [Cmd.Sat] at h
-    rw [Cmd.SatC]
-    exact ⟨h.1, fun h0 => Cmd.satListC_true z (h.2.1 h0), fun h0 => Cmd.satListC_true n (h.2.2 h0)⟩
-  | .match_ _ arms, h => by
-    rw [Cmd.Sat] at h
-    rw [Cmd.SatC]
-    exact Cmd.satArmsC_true arms _ _ h
-  | .load .., h | .hash2 .., h | .eq .., h | .range .., h | .keccak .., h
-  | .inK .., h => by
-    rw [Cmd.Sat] at h
-    rw [Cmd.SatC]
-    exact h
-
-/-- **A block that holds holds with its calls dropped.** -/
-theorem Cmd.satListC_true {rd : Reader} {ρ : X → E} :
-    ∀ cs : List (Cmd X), Cmd.SatList rd ρ cs → Cmd.SatListC trueRel rd ρ cs
-  | [], _ => trivial
-  | c :: cs, h => ⟨Cmd.satC_true c h.1, Cmd.satListC_true cs h.2⟩
-
-theorem Cmd.satArmsC_true {rd : Reader} {ρ : X → E} : ∀ (arms : List (List (Cmd X))) (j : Nat) (w : E),
-    Cmd.SatArms rd ρ w j arms → Cmd.SatArmsC trueRel rd ρ w j arms
-  | [], _, _, h => h
-  | a :: as, j, w, h => by
-    rw [Cmd.SatArms] at h
-    rw [Cmd.SatArmsC]
-    exact h.imp (fun h => ⟨h.1, Cmd.satListC_true a h.2⟩) (Cmd.satArmsC_true as (j + 1) w)
-end
 
 /-- **A checked map carries a reference valuation to the core function**, its calls under `C`:
 the parameters' words and the body, which returns the reference function's returns. -/
@@ -406,97 +344,6 @@ theorem Map.checkC_bwd_satC [Coded X] {m : Map X} {fn : Fn} {r : Func X} (h : m.
   rw [← hpar, show fn.params.map (m.sig ρ) = (fn.params.map m.h).map (Tm.eval ρ) from
     (List.map_map ..).symm, hp, List.map_map]
   rfl
-
-/-- **A function linked to a reference function, complete, placed, by a node of honest shape,
-within a bound** (`completeAt_walkDTBR`): at every frame pointer and memory holding the caller's
-words and the cells `own fp` it writes, a valuation `ρ` of the names satisfies the reference
-function's commands, calls dropped, and the core path at `m.sig ρ` is `WalkAt`. -/
-theorem completeAt_refDTBR [Coded X] {m : Map X} {r : Func X} {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hlink : m.checkC fn r = true)
-    (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
-    (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes) (kids : ℕ → List Kid)
-    (Q : Reader → Val → Prop) (Ts : List (Tree → Prop)) (Bs : List ℕ) (KB : ℕ)
-    (hkc : ∀ fp, KidsDTB fs cert κ (kids fp) Ts Bs) (hKB : ∀ fp, kidsBoundL fs (kids fp) Bs ≤ KB)
-    (hkl : ∀ fp, (kids fp).length ≤ Ts.length)
-    (hkr : ∀ fp, ∀ k ∈ kids fp, k.taken = true → ∀ i, RegionL k.Lin i →
-      RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp)) i)
-    (hkm : ∀ fp rd, MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin → ∀ k ∈ kids fp,
-      MemL rd k.Lin)
-    (hρ : ∀ fp (outs : List (List E × Layout)), OutsOk (kids fp) outs → ∀ rd, LowDef κ rd →
-      MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
-      ∃ ρ : X → E, r.params.map ρ = args ∧ Cmd.SatListC trueRel rd ρ r.body ∧
-        r.rets.map (Tm.eval ρ) = rets ∧
-        (∀ es vs, walk (m.sig ρ) fn.body = .ret es vs →
-          WalkAt fs cert f fp sizes (RegionL Lin) (kids fp) outs (m.sig ρ) es) ∧ Q rd (m.sig ρ)) :
-    CompleteAtDTBR fs cert κ f Lin args (Returns rets)
-      (fun rd ↦ Budget.NodeHonest coreProgram f (Q rd) (fun σ ↦ calls (retEvs fn σ)) (fun _ ↦ sizes) Ts)
-      (fs f + sizes.sum + KB) :=
-  completeAt_walkDTBR hf hl κ Lin args rets sizes own hown kids Q Ts Bs KB hkc hKB hkl hkr hkm
-    fun fp outs ho rd hlow hB hLin =>
-      let ⟨ρ, hpar, hsat, hret, hwk, hQ⟩ := hρ fp outs ho rd hlow hB hLin
-      let h := Map.checkC_bwd_satC hlink hpar hsat hret
-      ⟨m.sig ρ, trueRel, h.1, h.2, hwk, hQ⟩
-
-/-- **`completeAt_refDTBR` returning its buffers** (`completeAt_walkOutDTBR`). -/
-theorem completeAt_refOutDTBR [Coded X] {m : Map X} {r : Func X} {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hlink : m.checkC fn r = true)
-    (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E) (rets : ℕ → List E)
-    (Res : List E → Layout → Prop) (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
-    (hout : ∀ fp, Res (rets fp) (bufL (fp + fs f) sizes (own fp))) (kids : ℕ → List Kid)
-    (Q : Reader → Val → Prop) (Ts : List (Tree → Prop)) (Bs : List ℕ) (KB : ℕ)
-    (hkc : ∀ fp, KidsDTB fs cert κ (kids fp) Ts Bs) (hKB : ∀ fp, kidsBoundL fs (kids fp) Bs ≤ KB)
-    (hkl : ∀ fp, (kids fp).length ≤ Ts.length)
-    (hkr : ∀ fp, ∀ k ∈ kids fp, k.taken = true → ∀ i, RegionL k.Lin i →
-      RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp)) i)
-    (hkm : ∀ fp rd, MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin → ∀ k ∈ kids fp,
-      MemL rd k.Lin)
-    (hρ : ∀ fp (outs : List (List E × Layout)), OutsOk (kids fp) outs → ∀ rd, LowDef κ rd →
-      MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
-      ∃ ρ : X → E, r.params.map ρ = args ∧ Cmd.SatListC trueRel rd ρ r.body ∧
-        r.rets.map (Tm.eval ρ) = rets fp ∧
-        (∀ es vs, walk (m.sig ρ) fn.body = .ret es vs →
-          WalkAt fs cert f fp sizes (RegionL Lin) (kids fp) outs (m.sig ρ) es) ∧ Q rd (m.sig ρ)) :
-    CompleteAtDTBR fs cert κ f Lin args Res
-      (fun rd ↦ Budget.NodeHonest coreProgram f (Q rd) (fun σ ↦ calls (retEvs fn σ)) (fun _ ↦ sizes) Ts)
-      (fs f + sizes.sum + KB) :=
-  completeAt_walkOutDTBR hf hl κ Lin args rets Res sizes own hown hout kids Q Ts Bs KB hkc hKB hkl hkr hkm
-    fun fp outs ho rd hlow hB hLin =>
-      let ⟨ρ, hpar, hsat, hret, hwk, hQ⟩ := hρ fp outs ho rd hlow hB hLin
-      let h := Map.checkC_bwd_satC hlink hpar hsat hret
-      ⟨m.sig ρ, trueRel, h.1, h.2, hwk, hQ⟩
-
-/-- **`completeAtL_walkStep` from a linked reference function**: at every frame pointer, start of
-its own words and memory, a valuation `ρ` of the names satisfies the reference function's commands,
-calls dropped, and the core path at `m.sig ρ` is `WalkAtL`. -/
-theorem completeAtL_refStep [Coded X] {m : Map X} {r : Func X} {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hlink : m.checkC fn r = true)
-    (hl : coreProgram.loop f = true) (κ : ℕ) (Lin : Layout) (args args' : List E) (last : Prop)
-    [Decidable last] (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ c, List.Forall₂ (fun c s => c.length ≤ s) (own c) sizes) (kids : ℕ → List Kid)
-    (Q : Val → Prop) (Ts : List (Tree → Prop)) (Tt : Tree → Prop) (Bs : List ℕ) (KB Bt : ℕ)
-    (hkc : ∀ c, KidsDTB fs cert κ (kids c) Ts Bs) (hKB : ∀ c, kidsBoundL fs (kids c) Bs ≤ KB)
-    (hkl : ∀ c, (kids c).length = Ts.length)
-    (hkr : ∀ c, ∀ k ∈ kids c, k.taken = true → ∀ i, RegionL k.Lin i →
-      RegionL Lin i ∨ RegionL (bufL c sizes (own c)) i)
-    (hkm : ∀ c rd, MemL rd (bufL c sizes (own c)) → MemL rd Lin → ∀ k ∈ kids c, MemL rd k.Lin)
-    (htail : ¬ last → CompleteAtL fs cert κ f Lin args' (Returns []) Tt (· ≤ Bt))
-    (htk : fs (tailKey f) ≤ Bt)
-    (hρ : ∀ fp c (outs : List (List E × Layout)), OutsOk (kids c) outs → ∀ rd, LowDef κ rd →
-      MemL rd (bufL c sizes (own c)) → MemL rd Lin →
-      ∃ ρ : X → E, r.params.map ρ = args ∧ Cmd.SatListC trueRel rd ρ r.body ∧ r.rets.map (Tm.eval ρ) = [] ∧
-        (∀ es vs, walk (m.sig ρ) fn.body = .ret es vs →
-          WalkAtL cert f fp c sizes (RegionL Lin) (kids c) outs (decide (¬ last)) args' (m.sig ρ) es) ∧
-        Q (m.sig ρ)) :
-    CompleteAtL fs cert κ f Lin args (Returns [])
-      (Budget.NodeHonest coreProgram f Q (fun σ ↦ calls (retEvs fn σ)) (fun _ ↦ sizes) (Ts ++ [Tt]))
-      (· ≤ (fs f + sizes.sum + KB) + Bt) :=
-  completeAtL_walkStep hf hl κ Lin args args' last sizes own hown kids Q Ts Tt Bs KB Bt hkc hKB hkl hkr hkm
-    htail htk fun fp c outs ho rd hlow hB hLin =>
-      let ⟨ρ, hpar, hsat, hret, hwk, hQ⟩ := hρ fp c outs ho rd hlow hB hLin
-      let h := Map.checkC_bwd_satC hlink hpar hsat hret
-      ⟨m.sig ρ, trueRel, h.1, h.2, hwk, hQ⟩
 
 end Ref
 

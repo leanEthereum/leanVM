@@ -23,9 +23,8 @@ generated (`Sites/Cells.lean`, by `scripts/decoder-table-chunks`) and checked he
   site's packed cells, `Split.cells`: of a two-level table (a class cell for each group and class,
   a class for each member);
 * `pairsChk`: the kernel's check of sites against their packed cells, each row's read as a list in
-  order (`Site.rowsOf`), and `pairsChk_spec`; `Split.chk` and `Split.chk_spec`, of a two-level
-  table; both given that every certificate's windows are consecutive (`Conts`, which the static
-  checks give).
+  order (`Site.rowsOf`), and `pairsChk_spec`, given that every certificate's windows are consecutive
+  (`Conts`, which the static checks give); `Split.chk`, of a two-level table.
 
 The check (`notes/kernel-cost.md`) reads a value's cell in the certificate's window that holds it,
 off the window's literal: a drop of the literal by the recursor (`dropN`), whose suffixes the
@@ -732,36 +731,6 @@ noncomputable def Split.chk (s : Split) (ids cls mins maps : List ℕ) : Bool :=
           (dropN (unpackN ids) (Nat.mul s.K m))) k)
       (allK s.groups fun g k ↦
         andK (grpChk s cls (getN mins (s.gtab g) 0) (getN maps (s.gtab g) 0) g) k))
-
-theorem Split.chk_spec {s : Split} {ids cls mins maps : List ℕ} (hc : Conts)
-    (h : s.chk ids cls mins maps = true) : s.site.Ok (s.cells ids cls) := by
-  obtain ⟨hr, h'⟩ := andK_true h
-  obtain ⟨hm, hg⟩ := andK_true h'
-  have hR := allK_spec (P := fun q ↦ s.mem q < s.members ∧ s.grp q < s.groups ∧
-      s.mtab (s.mem q) = s.gtab (s.grp q)) (fun q k ht ↦ by
-    obtain ⟨h1, h2⟩ := andK_true ht
-    obtain ⟨h3, h4⟩ := andK_true h1
-    obtain ⟨h5, h6⟩ := andK_true h2
-    rw [Nat.blt_eq] at h3 h4
-    exact ⟨⟨h3, h4, Nat.eq_of_beq_eq_true h5⟩, h6⟩) hr
-  have hM := allK_spec (P := fun m ↦ memChk (getN mins (s.mtab m) 0) (getN maps (s.mtab m) 0) s.K
-      (s.moffs m) (dropN (unpackN ids) (Nat.mul s.K m)) = true) (fun _ _ ht ↦ andK_true ht) hm
-  have hG := allK_spec (P := fun g ↦
-      grpChk s cls (getN mins (s.gtab g) 0) (getN maps (s.gtab g) 0) g = true)
-    (fun _ _ ht ↦ andK_true ht) hg
-  intro q hq k hk
-  obtain ⟨hmq, hgq, ht⟩ := hR q hq
-  obtain ⟨hs, hl⟩ := memChk_spec _ _ _ (hM _ hmq) k hk
-  have e : (dropN (unpackN ids) (Nat.mul s.K (s.mem q))).getD k 0 =
-      cell ids (s.K * s.mem q + k) := by
-    rw [dropN_eq, Nat.mul_eq, List.getD_eq_getElem?_getD, List.getElem?_drop,
-      ← List.getD_eq_getElem?_getD, unpackN_getD]
-  rw [e, ht] at hl
-  rw [ht] at hs
-  have := grpChk_spec hc (hG _ hgq) ((s.moffs (s.mem q)).getD k 0 - getN mins (s.gtab (s.grp q)) 0)
-    (by omega)
-  rw [hl, Nat.add_sub_cancel, Nat.add_assoc, Nat.add_sub_cancel' hs] at this
-  exact this
 
 end
 

@@ -22,8 +22,7 @@ import LeanVM.Guest.B1.Common.Vc
   `carries_squeeze`, `bsRun_run`).
 * `blkChain t bs S`: a chain of permutations from `S`, each taking a block of four scalars;
   `absorb_blocks`: from a sponge with four waiting scalars, absorbing whole blocks of four words
-  permutes the waiting scalars, then each block, and leaves the last block waiting; `perm_block`:
-  a block's permutation as `vc` writes it.
+  permutes the waiting scalars, then each block, and leaves the last block waiting.
 * `RowR rd p s`: the nine words at `p` carry the sponge `s` with four waiting scalars: a pointer
   naming its state, then cells that are the scalars' rate cells once the permutation reading them
   pins their top limbs (`fs_store`, `fs_pack`), as `aggregate_claims` keeps it between children.
@@ -161,14 +160,6 @@ theorem absorb_blocks {last : List E} (hl : last.length = 4) (t : ℕ) :
       absorb_blocks hl t (st := ⟨st.perm, [(a0, t), (a1, t), (a2, t), (a3, t)]⟩) rfl
         (fun b hb' ↦ hb b (List.mem_cons_of_mem _ hb'))]
     simp only [blkChain, List.foldl_cons, List.map_cons, List.map_nil]
-
-/-- **A block's permutation as `vc` writes it**: the four scalars' rate cells, then the cells
-`8..12` of the state before it. -/
-theorem perm_block (S : KeccakState) (a b c e : E) (t : ℕ) :
-    keccakF1600 (stateOfCells (cells13 (tagRate [(a, t), (b, t), (c, t), (e, t)] ++ capOf S)) false) =
-      (⟨S, [a, b, c, e].map (·, t)⟩ : Fs).perm := by
-  rw [tagRate_eq _ (by simp), ← permOf_carried]
-  rfl
 
 /-! ## A row of the sponge -/
 

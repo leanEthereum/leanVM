@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Fs.LeafPlaced
 
-  Leaf callees, placed and bounded (`CompleteRelB`), from their `Rel`-level meaning and the kernel's
+  Leaf callees, placed and bounded, from their `Rel`-level meaning and the kernel's
   check of their bodies (`LeafSpecOk`).
 -/
 
@@ -21,9 +21,6 @@ import Mathlib.Data.List.GetD
 
 /-!
 # Leaf callees, placed and bounded
-
-`completeAtDTBR_of_leafNode`: from a valuation running the body on each memory, the tree is that
-valuation's node, so a caller keeps its facts.
 
 `completeAtDTB_of_runLeaf`: a straight body (`straightBody`: atoms, then a return) with no
 `HeapBuf` and frame runs (`frameAddr`), its relation holding on each memory holding the caller's
@@ -56,33 +53,6 @@ theorem leaf_node {f : FnId} {fn : Fn} {lok : Atom → Bool} (hf : coreProgram.f
   refine ⟨⟨fn, hf, hp, es, vs, hw, hr, hes, ?_⟩, ?_⟩
   · rw [Lift.calls_nil_of_leafOk hall]; exact trivial
   · rw [Tree.BufsOk, Memory.events_node hf hw, allocs_pure hpure]; exact ⟨rfl, trivial⟩
-
-/-- **A leaf callee by its node**: on each memory, a valuation running the body to `rets`, loading
-the caller's words, satisfying `Q`; the tree is its node. -/
-theorem completeAtDTBR_of_leafNode {f : FnId} {fn : Fn} {lok : Atom → Bool}
-    (hf : coreProgram.find? f = some fn) (hleaf : Lift.Stmt.leafOkList lok fn.body = true) (κ : ℕ) {B : ℕ}
-    (hT : TotalLe coreProgram fs f fun _ => B) {Lin : Layout} {args rets : List E} {Q : Reader → Val → Prop}
-    (h : ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ es vs, fn.params.map σ = args ∧
-      walk σ fn.body = .ret es vs ∧ vs.map σ = rets ∧ (∀ e ∈ es, e.Holds rd σ) ∧
-      (∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧ RegionL Lin i) ∧ Q rd σ) :
-    CompleteAtDTBR fs cert κ f Lin args (Returns rets) (fun rd t => ∃ σ, t = .node f σ [] [] ∧ Q rd σ) B := by
-  intro fp
-  by_cases hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 Lin
-  swap
-  · exact ⟨0, [], rets, [], Nat.zero_le _, ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
-  obtain ⟨rd0, hl0, hL0⟩ := hex
-  obtain ⟨σ0, es0, vs0, hp0, hw0, hr0, hes0, -, -⟩ := h rd0 hl0 hL0
-  obtain ⟨hv0, hb0⟩ := leaf_node hf hleaf hp0 hw0 hr0 hes0
-  refine ⟨fs f, [], rets, [], hT rd0 _ args rets rfl hv0 hb0, ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-    fun rd hl hL => ?_⟩
-  obtain ⟨σ, es, vs, hp, hw, hr, hes, hld, hQ⟩ := h rd hl (by simpa using hL)
-  obtain ⟨hv, hb⟩ := leaf_node hf hleaf hp hw hr hes
-  refine ⟨.node f σ [] [], ⟨rfl, hv, hb,
-    placed_of_pure (Lift.pureIn_of_leafOk hf hleaf) _ hv hb (List.mem_singleton_self f) _, rfl,
-    loadsIn_of_loadsR _ _ _ ?_, fun i hi => ?_⟩, σ, rfl, hQ⟩
-  · rw [Tree.LoadsR, Memory.events_node hf hw]; exact ⟨hld, trivial⟩
-  · obtain ⟨q, hq, _⟩ := hi; simp at hq
 
 /-! ## Straight leaves with frame runs -/
 

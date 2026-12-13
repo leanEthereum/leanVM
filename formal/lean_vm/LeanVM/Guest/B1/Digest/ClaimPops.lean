@@ -85,19 +85,6 @@ theorem words_heap (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) (off len :
 /-- A claim's hint at `p`, its cells from `CLAIM_CELLS k`. -/
 def claimHint (p : V) (k : ℕ) : Option (String × Dest) := some ("claims", .heap p (claimCells * k) claimCells)
 
-/-- **Claim hints at `g^e`, then a skeleton**: the claims `L`, then the skeleton's entries. -/
-theorem spliceS_claims {σ : Val} {p : V} {e : ℕ} (hp : σ p = gen ^ e) (xs : List (Option (String × Dest)))
-    (ks : List (List Pop)) :
-    ∀ L : List ℕ, spliceS rd σ (L.map (claimHint p) ++ xs) ks = L.map (claimPop rd e) ++ spliceS rd σ xs ks
-  | [] => rfl
-  | k :: L => by
-    rw [List.map_cons, List.cons_append, claimHint, spliceS, spliceS_claims hp xs ks L, List.map_cons,
-      List.cons_append, words_heap σ hp, claimPop]
-    congr 3
-    funext c
-    congr 3
-    ring
-
 /-- An atom, a call or a branch with empty arms. -/
 def flatNE : Stmt → Bool
   | .atom _ => true

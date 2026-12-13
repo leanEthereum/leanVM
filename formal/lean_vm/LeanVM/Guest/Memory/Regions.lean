@@ -516,54 +516,6 @@ theorem pick_quiet {x : V} {args rets : List V} :
         trivial
       · exact pick_quiet gs (j + 1)
 
-mutual
-theorem walk1_quiet : ∀ (s : Stmt), Stmt.quiet S s = true → (walk1 σ s).All Ev.quiet
-  | .atom _, h => by
-      intro e he
-      rw [List.mem_singleton] at he
-      subst he
-      exact h
-  | .ite c z n, h => by
-      simp only [Stmt.quiet, Bool.and_eq_true] at h
-      rw [walk1]
-      refine Out.all_pre (fun e he => by rw [List.mem_singleton] at he; subst he; trivial) ?_
-      split_ifs
-      · exact walk_quiet z h.1
-      · exact walk_quiet n h.2
-  | .match_ x arms, h => walkArms_quiet x arms 0 h
-  | .call .., _ => by
-      intro e he
-      rw [List.mem_singleton] at he
-      subst he
-      trivial
-  | .callIf c f args, _ => by
-      rw [walk1]
-      intro e he
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl
-      · trivial
-      · split_ifs <;> trivial
-  | .dispatch x fs args rets, _ => pick_quiet fs 0
-  | .ret _, _ => fun _ he => (List.not_mem_nil he).elim
-
-theorem walk_quiet : ∀ (ss : List Stmt), Stmt.quietList S ss = true → (walk σ ss).All Ev.quiet
-  | [], _ => fun _ he => (List.not_mem_nil he).elim
-  | s :: ss, h => by
-      simp only [Stmt.quietList, Bool.and_eq_true] at h
-      rw [walk]
-      exact Out.all_seq (walk_quiet ss h.2) (walk1_quiet s h.1)
-
-theorem walkArms_quiet (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.quietArms S arms = true →
-    (walkArms σ x j arms).All Ev.quiet
-  | [], _, _ => trivial
-  | a :: as, j, h => by
-      simp only [Stmt.quietArms, Bool.and_eq_true] at h
-      unfold walkArms
-      split_ifs
-      · exact walk_quiet a h.1
-      · exact walkArms_quiet x as (j + 1) h.2
-end
-
 end Pure
 
 /-! ## At the root -/

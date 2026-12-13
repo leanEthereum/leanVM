@@ -99,29 +99,6 @@ theorem runB_cut (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) :
           funext x
           simp [hassoc]
 
-theorem runB_stop : ∀ {l : List Stmt} {ρ : σ} {r : A} (l' : List Stmt), runS add step l ρ = some (r, none) →
-    runB add zero step (l ++ l') ρ = some r
-  | [], _, _, _, h => by cases h
-  | [s], ρ, r, l', h => by
-      rw [runS_one] at h
-      simp only [List.cons_append, List.nil_append, runB, h]
-  | s :: s' :: ss, ρ, r, l', h => by
-      rw [runS_cons] at h
-      rcases hs : step s ρ with _ | ⟨r1, _ | ρ1⟩ <;> rw [hs] at h
-      · cases h
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, -⟩ := h
-        rw [List.cons_append, runB, hs]
-      · simp only at h
-        rcases hq : runS add step (s' :: ss) ρ1 with _ | ⟨q1, q2⟩ <;> rw [hq] at h
-        · cases h
-        · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, rfl⟩ := h
-          have ih := runB_stop l' hq
-          rw [List.cons_append, runB, hs]
-          simp only
-          rw [ih]; rfl
-
 /-- The range from `a` and the walk from `a + n` make the walk from `a`. -/
 theorem runB_drop (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : List Stmt} {a n : ℕ}
     {ρ ρ' : σ} {r R : A} (h : runS add step ((l.drop a).take n) ρ = some (r, some ρ'))

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Bridge.ProgAlKeys
 
-  The callees the alignment's tables name are compiled functions (`calleesOf_mem`), the guest's entries are
-  keys of the tries (`entry_key`), and a trie built from a list holds only its pairs (`getF_trieOf`), apart from
+  The callees the alignment's tables name are compiled functions (`calleesOf_mem`), and a trie built from a list holds only its pairs (`getF_trieOf`), apart from
   the deployed alignment's checks.
 -/
 
@@ -47,13 +46,6 @@ theorem entry_le_of_mem : ∀ {s e : ℕ} {fns : List CompiledFunction}, LeanVM.
     rcases List.mem_cons.mp hf with rfl | hf
     · omega
     · exact entry_le_of_mem h.2 hf
-
-/-- A guest function's entry is a key of the tries. -/
-theorem entry_key {c : ℕ} (hc : c < nFns) : (fnOf c).entryPc + 1 < 2 ^ Exec.indexDepth := by
-  have h1 := entry_le_of_mem functions_consecutive (B2C.fnOf_memC hc)
-  have h2 : Data.codeLen < 2 ^ 19 - 1 := codeLen_lt
-  have h3 : (2 : ℕ) ^ Exec.indexDepth = 1048576 := by norm_num [Exec.indexDepth]
-  omega
 
 end
 

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Exact.Atoms
 
-  Every atom of a block passing a test (`Stmt.atomsAll`), split over appended blocks, and a block with no computed
-  hint passing the pinned-hint check (`blockNextOk_of_atomsAll`).
+  Every atom of a block passing a test (`Stmt.atomsAll`); a block's callees split over appended blocks.
 -/
 
 module
@@ -14,10 +13,8 @@ public import LeanVM.Guest.B2C.KernelList
 /-!
 # Every atom
 
-`Stmt.atomsAll p ss`: every atom of `ss`, in nested blocks too, satisfies `p`. It distributes over `++`
-(`atomsAll_append`), as `Stmt.blockCallees` does (`blockCallees_append`), so a large body is checked by pieces, each in
-a kernel evaluation of its own. A block none of whose atoms satisfies `p` passes `Stmt.blockNextOk p q`
-(`blockNextOk_of_atomsAll`).
+`Stmt.atomsAll p ss`: every atom of `ss`, in nested blocks too, satisfies `p`. `Stmt.blockCallees` distributes over `++`
+(`blockCallees_append`), so a large body is checked by pieces, each in a kernel evaluation of its own.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -65,42 +62,6 @@ def Stmt.armsAtomsAll (p : Atom → Bool) : List (List Stmt) → Bool
 end
 
 variable {p : Atom → Bool} {q : Atom → Atom → Bool}
-
-theorem Stmt.atomsAll_append : ∀ (l l' : List Stmt),
-    Stmt.atomsAll p (l ++ l') = (Stmt.atomsAll p l && Stmt.atomsAll p l')
-  | [], _ => by simp [Stmt.atomsAll]
-  | _ :: l, l' => by simp only [List.cons_append, Stmt.atomsAll, Stmt.atomsAll_append l l', Bool.and_assoc]
-
-mutual
-/-- **A block none of whose atoms satisfies `p` passes `Stmt.blockNextOk p q`.** -/
-theorem blockNextOk_of_atomsAll : ∀ (ss : List Stmt), Stmt.atomsAll (fun a => !p a) ss = true →
-    Stmt.blockNextOk p q ss = true
-  | [], _ => by rw [Stmt.blockNextOk]
-  | .atom a :: rest, h => by
-      rw [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
-      have hp : p a = false := by simpa using h.1
-      have hh : Stmt.headOk p q a rest = true := by
-        unfold Stmt.headOk; split <;> simp [hp]
-      rw [Stmt.blockNextOk, Stmt.nextOk, hh, blockNextOk_of_atomsAll rest h.2]; rfl
-  | .ite _ z n :: rest, h => by
-      simp only [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
-      rw [Stmt.blockNextOk, Stmt.nextOk, blockNextOk_of_atomsAll z h.1.1, blockNextOk_of_atomsAll n h.1.2,
-        blockNextOk_of_atomsAll rest h.2]; rfl
-  | .match_ _ arms :: rest, h => by
-      simp only [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
-      rw [Stmt.blockNextOk, Stmt.nextOk, armsNextOk_of_atomsAll arms h.1, blockNextOk_of_atomsAll rest h.2]; rfl
-  | .call .. :: rest, h | .callIf .. :: rest, h | .dispatch .. :: rest, h | .ret _ :: rest, h => by
-      rw [Stmt.atomsAll, Stmt.atomOk, Bool.true_and] at h
-      rw [Stmt.blockNextOk, Stmt.nextOk, Bool.true_and]; exact blockNextOk_of_atomsAll rest h
-
-/-- `blockNextOk_of_atomsAll` for arms. -/
-theorem armsNextOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll (fun a => !p a) as = true →
-    Stmt.armsNextOk p q as = true
-  | [], _ => by rw [Stmt.armsNextOk]
-  | a :: as, h => by
-      rw [Stmt.armsAtomsAll, Bool.and_eq_true] at h
-      rw [Stmt.armsNextOk, blockNextOk_of_atomsAll a h.1, armsNextOk_of_atomsAll as h.2]; rfl
-end
 
 end
 end LeanVM.Guest.Core

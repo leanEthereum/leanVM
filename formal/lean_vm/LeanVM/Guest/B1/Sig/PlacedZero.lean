@@ -99,26 +99,9 @@ theorem has_put_of {S : ℕ} {w v : V} (h : has S v = true) : has (put S w) v = 
     exact ⟨h.1, Or.inl h.2⟩
   · exact h
 
-theorem has_putList {v : V} : ∀ {S : ℕ} {ws : List V}, has (putList S ws) v = true → has S v = true ∨ v ∈ ws
-  | _, [], h => Or.inl h
-  | S, w :: ws, h => by
-      rcases has_putList (S := put S w) h with h | h
-      · rcases has_put h with h | rfl
-        · exact Or.inl h
-        · exact Or.inr List.mem_cons_self
-      · exact Or.inr (List.mem_cons_of_mem _ h)
-
 theorem has_putList_of {v : V} : ∀ {S : ℕ} {ws : List V}, has S v = true → has (putList S ws) v = true
   | _, [], h => h
   | _, _ :: _, h => by rw [putList]; exact has_putList_of (has_put_of h)
-
-theorem has_putList_mem {v : V} (hv : flat v = true) :
-    ∀ {S : ℕ} {ws : List V}, v ∈ ws → has (putList S ws) v = true
-  | S, w :: ws, h => by
-      rw [putList]
-      rcases List.mem_cons.mp h with rfl | h
-      · exact has_putList_of (has_put_self hv)
-      · exact has_putList_mem hv h
 
 theorem has_land {S T : ℕ} {v : V} (h : has (S &&& T) v = true) : has S v = true ∧ has T v = true := by
   simp only [has, Bool.and_eq_true, Nat.testBit_and] at h ⊢

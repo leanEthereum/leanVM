@@ -40,7 +40,7 @@ The rows the schemes take:
 
 Each has its converse for completeness (`th_one_holds`, `th_two_holds`, `th_enc_holds`). `kstep pre x`
 is the value one permutation of the padded block `pre ‖ x` gives: the first 18 bytes of
-Keccak-256 of `pre ‖ x` (`kstep_eq_kHash`), the schemes' `Th` (`kstep_th`, `kstep_tweakableHash`).
+Keccak-256 of `pre ‖ x` (`kstep_eq_kHash`), the schemes' `Th` (`kstep_th`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -82,13 +82,6 @@ theorem kstep_th {pre : List UInt8} (P : HashSig.PublicParameter) (A : List UInt
     kstep pre x = HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A x)) := by
   rw [le18_th _ _ _ (by rw [HashSig.hasherInput, ← hpre]; exact h)]
   rw [HashSig.hasherInput, ← hpre]
-  rfl
-
-/-- **leanSPHINCS's tweakable hash is a step** over the prefix `P ‖ address`. -/
-theorem kstep_tweakableHash {pre : List UInt8} (P address x : List UInt8) (hpre : pre = P ++ address)
-    (h : (pre ++ x).length < 136) :
-    kstep pre x = Id.run (Sphincs.tweakableHash (m := Id) (fun s ↦ pure (keccakF1600 s)) P address x) := by
-  rw [kstep_eq_kHash h, hpre]
   rfl
 
 /-! ## Bytes of words -/

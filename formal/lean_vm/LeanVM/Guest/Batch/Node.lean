@@ -15,7 +15,7 @@ public import LeanVM.Facts.BytecodeShape
 /-!
 # A node's batching
 
-`batchRun_batchOf_iff`: for a deferred claim `d` of the bytecode's shape, the batching program `nodeBatchingProgram (· = d)` accepts the stream of the children's claims and the
+For a deferred claim `d` of the bytecode's shape, the batching program `nodeBatchingProgram (· = d)` accepts the stream of the children's claims and the
 hints exactly where `batch` defers `d`. The program reads the sumcheck's `log₂ |bytecode|`
 rounds; an accepting run consumes the whole stream, so the hints have that many rounds
 (`rounds_length_of_accepts`), and `batch` defers a claim at a point of as many coordinates as the
@@ -175,21 +175,6 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
   have := congrArg (fun c : BytecodeClaim ↦ c.bytecodePoint.length) (Option.some.inj e)
   simp only [rsRun_length] at this
   exact this.symm
-
-/-- **A node's batching is `batch`**: for a deferred claim of the bytecode's shape, the
-program accepts the stream exactly where `batch` defers that claim. -/
-theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
-    {d : BytecodeClaim} (hd : d.HasBytecodeShape bytecode) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
-      (B1.streamBytes (batchingStream cs h))) = true ↔ batchCore cs h = some d := by
-  constructor
-  · intro hacc
-    exact (batchRun_iff_of_rounds (rounds_length_of_accepts hacc)).mp hacc
-  · intro hb
-    have hr : h.sumcheckMessages.length = Nat.log2 bytecode.length := by
-      rw [← batch_point_length hb]
-      exact hd
-    exact (batchRun_iff_of_rounds hr).mpr hb
 
 /-! ## `NodeRelation` with the guest program's transcript -/
 

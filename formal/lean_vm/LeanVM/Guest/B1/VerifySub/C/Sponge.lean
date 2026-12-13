@@ -24,8 +24,8 @@ import Mathlib.Data.List.GetD
 # The honest sponge
 
 An honest child's segments (`ChildSegs`) fix each end sponge up to `Fs.Sim` (its capacity and its
-queue): `sp_s1` and `H/Runs`' `ood_inv`, `bus_inv`, `ring_inv` read them back, `sp_s6` says
-`verify_keccak` leaves a full queue. `ChildSegs.busEnd`: the state the bus challenges' last squeeze
+queue): `sp_s1` and `H/Runs`' `ood_inv`, `bus_inv`, `ring_inv` read them back.
+`ChildSegs.busEnd`: the state the bus challenges' last squeeze
 writes, which `S.s3` carries (`sp_s3`); `ChildSegs.canon`: the same segments with `S.s3` that state
 (`canon_hs3`).
 
@@ -111,32 +111,6 @@ theorem sp_sumcheck_end : ∀ (n : ℕ) (claim : E) (st st' : TSt) (x : List E �
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-
-/-- **`verify_keccak` leaves a full queue**: its sixty-four slices read after a squeeze. -/
-theorem sp_s6 : S.s6.pend.length = rateScalars := by
-  obtain ⟨s'', hs, h⟩ := RunsTo.toT S.runKk []
-  rw [List.append_nil] at h
-  unfold verifyKeccak at h
-  dsimp only at h
-  obtain ⟨_, st0, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st1, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st2, -, h⟩ := runT_bind_some h
-  obtain ⟨_, st3, -, h⟩ := runT_bind_some h
-  obtain ⟨⟨pt, val⟩, st6, h6, h⟩ := runT_bind_some h
-  obtain ⟨sl, st7, h7, h⟩ := runT_bind_some h
-  obtain ⟨_, st8, h8, h⟩ := runT_bind_some h
-  obtain ⟨-, rfl⟩ := runT_pure_some h
-  obtain ⟨-, rfl⟩ := runT_require_some h8
-  rw [show S.layout.tableLogHeights.getD opKeccak 0 + qkeccakSlotBits =
-    S.layout.tableLogHeights.getD opKeccak 0 + 5 + 1 by rw [show qkeccakSlotBits = 6 by decide]] at h6
-  obtain ⟨hp6, hg6⟩ := sp_sumcheck_end _ _ _ _ _ h6
-  obtain ⟨s6', g6, zs6, os6, R6⟩ := st6
-  dsimp only at hp6 hg6
-  subst hg6
-  obtain ⟨rest, hl, -, e⟩ := runT_readN_some _ _ _ _ _ _ _ h7
-  simp only [TSt.mk.injEq] at e
-  rw [← hs.2, e.1, sp_absorbAll_len _ _ _ (by rw [hp6]; simp) (by rw [hl]; simp [kBits]), hp6, hl]
-  rfl
 
 /-- **The announced sizes' run absorbs their words**, up to `Fs.Sim`. -/
 theorem sp_s1 : S.s1.Sim ((seedFs iv (statementDigest iv c.statement)).absorbAll

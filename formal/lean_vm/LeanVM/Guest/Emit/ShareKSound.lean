@@ -393,14 +393,6 @@ theorem astep_storesNext (nfp fs : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St
       · exact astep_put _ _
       · exact AStep.refl _
 
-theorem astep_retCopies (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St), AStep Ψ Cl st (retCopies one o cs st)
-  | _, [], _ => AStep.refl _
-  | o, c :: cs, st => by
-      refine AStep.trans ?_ (astep_retCopies one (Nat.succ o) cs _)
-      cases Nat.beq c o
-      · exact (astep_need _ _ _).trans (astep_put _ _)
-      · exact AStep.refl _
-
 theorem astep_emitCall (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) :
     AStep Ψ Cl st (emitCall form f nfp en oc args rets st) := by
   unfold emitCall

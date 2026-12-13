@@ -186,7 +186,7 @@ example : input.word1 = E.ofLimbs (K.ofBits 3) (K.ofBits 4) 0 := rfl
 #guard (PublicInput.mk ![1, K.ofBits 2, K.ofBits 5, K.ofBits 4]).word1 ≠ input.word1
 #guard (PublicInput.mk ![1, K.ofBits 5, K.ofBits 3, K.ofBits 4]).word0 ≠ input.word0
 
-/-- Distinct inputs are distinct words: `words_injective` on a concrete pair. -/
+/-- Distinct inputs are distinct words, on a concrete pair. -/
 example : (⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicInput) ≠ ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 5]⟩ := by decide
 
 end

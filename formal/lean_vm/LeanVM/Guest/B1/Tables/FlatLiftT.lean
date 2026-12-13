@@ -19,11 +19,8 @@ import LeanVM.Guest.Memory.Retemp
 /-!
 # Flat functions, placed, by a tree of honest shape
 
-`flat_completeAtTBR`: `F` complete (`FlatLift`) by a tree `NodeHonest F.name (Q rd) (flatCalls F.pre)
-(fun _ ↦ sizes) Ts` when the honest valuation satisfies `Q rd` on every memory `rd` holding the layout,
-`Ts` covers the body's calls, and the predicate `Ts[i]` holds of every valid tree of call `i`'s
-callee at its honest arguments, on every memory defined below `2^κ` holding the layout
-(the callee's `Lift.completeAtD_of_relIn`).
+`flat_completeAtTBRK`: `F` complete, placed, by a tree of honest shape, within its frame, its buffers and its
+callees' bounds.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -63,9 +60,6 @@ def ifFrames (fs : FnId → ℕ) (pre : List Stmt) : ℕ :=
   (pre.filterMap fun s ↦ match s with
     | .callIf _ f _ => some (fs (tailKey f))
     | _ => none).sum
-
-theorem sum_eq_headD_tail (Bs : List ℕ) : Bs.sum = Bs.headD 0 + Bs.tail.sum := by
-  cases Bs <;> simp
 
 theorem kidsDTB_of_getElem {κ : ℕ} {σS : Val} {L : Layout} :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (Bs : List ℕ),
@@ -203,32 +197,6 @@ theorem FlatFn.kidsDTBK (F : FlatFn) {κ : ℕ} {args : List E} {L : ℕ → Lay
       rw [Option.map_some, Option.getD_some]
       exact ⟨hT', by rw [hn]; exact hP⟩
 
-/-- **The entered callees of fixed calls are complete, placed, by trees satisfying `Ts` within
-the bounds `Bs`**, when every valid tree of call `i`'s callee at its honest arguments, on every
-memory holding the layout, satisfies `Ts[i]` and is within `Bs[i]`. -/
-theorem FlatFn.kidsDTB (F : FlatFn) {κ : ℕ} {args : List E} {L : ℕ → Layout} {w : ℕ → ℕ → E}
-    {σS : ℕ → Val}
-    (hS : ∀ fp rd, LowDef κ rd → MemL rd (L fp) →
-      flatCalls F.pre (F.σ rd (w fp) args) = flatCalls F.pre (σS fp) ∧
-      (∀ c ∈ flatCalls F.pre (σS fp), ∀ v ∈ c.args ++ c.rets, F.σ rd (w fp) args v = σS fp v) ∧
-      ∀ c ∈ flatCalls F.pre (σS fp), c.taken = true → c.f ∈ F.kids ∧
-        ∀ rd', LowDef κ rd' → MemL rd' (L fp) →
-          coreProgram.RelIn rd' (RegionL (L fp)) c.f (c.args.map (σS fp)) (c.rets.map (σS fp)))
-    (Ts : List (Tree → Prop)) (Bs : List ℕ)
-    (hT : ∀ fp rd, LowDef κ rd → MemL rd (L fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        (Ts.getD i fun _ ↦ True) t)
-    (hB : ∀ fp rd, LowDef κ rd → MemL rd (L fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ rd', LowDef κ rd' → MemL rd' (L fp) → ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd' (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        t.total fs ≤ Bs.getD i 0) :
-    ∀ fp, KidsDTB fs cert κ ((flatCalls F.pre (σS fp)).map (kidOf (σS fp) (L fp))) Ts Bs := fun fp ↦
-  kidsDTB_map_drop (F.kidsDTBK (cert := cert) (Rk := fun fp _ => RegionL (L fp)) (fun _ _ _ h => h) hS Ts Bs hT hB fp)
-    fun _ _ h ↦ h.1
-
 /-- **A flat function is complete, placed, by a tree of honest shape, within its frame, its
 buffers and its callees' bounds**, its valuation satisfying `Q fp rd` on each memory `rd` at the frame pointer `fp`,
 each callee's relation loading from the region `Rk fp g` of its function `g`, and its tree placed loading from there
@@ -285,48 +253,6 @@ theorem flat_completeAtTBRK (F : FlatFn) {κ : ℕ} (Lin : Layout) (args rets : 
   refine ⟨_, hp, hdo, hh, hsz, hbs, ?_, F.loads_in (hbufs fp) hld, hQ fp rd hlow hL⟩
   rw [hcs]
   exact callsMatch_kids _ outs hag ho
-
-/-- **A flat function is complete, placed, by a tree of honest shape, within its frame, its
-buffers and its callees' bounds**, its valuation satisfying `Q rd` on each memory `rd`. -/
-theorem flat_completeAtTBR (F : FlatFn) {κ : ℕ} (Lin : Layout) (args rets : List E)
-    (hl : args.length = F.k)
-    (sizes : List ℕ) (own : ℕ → List (List E))
-    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
-    (w : ℕ → ℕ → E) (bufs : ℕ → List (E × ℕ))
-    (hbufs : ∀ fp, ∀ q ∈ bufs fp, ∃ b, q.1 = ofK (addressOfIndex b) ∧
-      ∀ i < q.2, RegionL (flatL F.name Lin sizes own fs fp) (b + i))
-    (hrun : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) →
-      (∀ s ∈ F.pre, VSH (coreProgram.RelIn rd (RegionL (flatL F.name Lin sizes own fs fp))) rd
-        (F.σ rd (w fp) args) s) ∧
-      LoadsInBuf (F.σ rd (w fp) args) (bufs fp) F.evL ∧
-      (F.pre.filterMap Main.Stmt.allocSz).map
-        (fun x => x.2.elim id fun s => logG (F.σ rd (w fp) args s)) = sizes ∧
-      ((F.pre.filterMap Main.Stmt.allocSz).map Prod.fst).map (F.σ rd (w fp) args) =
-        (bases (fp + fs F.name) sizes).map (fun b => ofK (addressOfIndex b)) ∧
-      F.rets.map (F.σ rd (w fp) args) = rets)
-    (Q : Reader → Val → Prop) (Ts : List (Tree → Prop))
-    (hQ : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) →
-      Q rd (F.σ rd (w fp) args))
-    (hTl : (F.pre.filter callB).length ≤ Ts.length)
-    (hT : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        (Ts.getD i fun _ ↦ True) t)
-    (Bs : List ℕ) (KB : ℕ)
-    (hB : ∀ fp rd, LowDef κ rd → MemL rd (flatL F.name Lin sizes own fs fp) → ∀ i (c : Call),
-      (flatCalls F.pre (F.σ rd (w fp) args))[i]? = some c → c.taken = true →
-      ∀ rd', LowDef κ rd' → MemL rd' (flatL F.name Lin sizes own fs fp) → ∀ (t : Tree) (r : List E), t.name = c.f →
-        t.Valid coreProgram rd' (c.args.map (F.σ rd (w fp) args)) r → t.BufsOk coreProgram →
-        t.total fs ≤ Bs.getD i 0)
-    (hKB : ∀ σ, callsBound fs (flatCalls F.pre σ) Bs ≤ KB) :
-    CompleteAtDTBR fs cert κ F.name Lin args (Returns rets)
-      (fun rd ↦ Budget.NodeHonest coreProgram F.name (Q rd) (flatCalls F.pre) (fun _ ↦ sizes) Ts)
-      (fs F.name + sizes.sum + KB) :=
-  (flat_completeAtTBRK F Lin args rets hl sizes own hown w bufs hbufs
-    (fun fp _ => RegionL (flatL F.name Lin sizes own fs fp)) (fun _ _ _ h => h) hrun (fun _ ↦ Q) Ts hQ hTl hT Bs
-    KB hB hKB).mono le_rfl fun _ _ ⟨_, σ, ks, e, hq, hc, hlen, hk⟩ ↦
-      ⟨σ, ks, e, hq, hc, by simpa using hlen, kidsT_map_drop (fun _ _ h ↦ h.1) hk⟩
 
 end
 end LeanVM.Guest.B1.Tables

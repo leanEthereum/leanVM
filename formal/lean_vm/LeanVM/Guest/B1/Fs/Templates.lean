@@ -38,8 +38,8 @@ kernel evaluation (`stmtsEqb_sound`).
 * `stLoadT p b` (`state=sp` with `sp` a pointer): the five loads of the state's cells `8..12`
   through `p` into `b … b + 4` (`stLoadT_capOf`: through a pointer naming `S`, `capOf S`).
 * `permA ins outs` (`fs_perm`'s `KECCAK`, flags `fsFlags`): the eight rate values then the state's
-  five, `KECCAK` cells; its thirteen outputs are the cells of `permOf` of the words read
-  (`holds_permA`), the carried sponge's next state (`permA_carried`, `permA_loaded` from five
+  five, `KECCAK` cells; its thirteen outputs are the cells of `permOf` of the words read,
+  the carried sponge's next state (`permA_carried`, `permA_loaded` from five
   loaded words).
 * `addrT b outs` (`fs_ptr(nxt)`): the address of a permutation's output run, a run of its state
   (`addrT_stateAt`).
@@ -382,17 +382,6 @@ theorem holds_keccak_permA {ins outs : List V} (hi : ins.length = 13) (ho : outs
     rw [List.getElem_append_left (by omega)]
   simp only [hs, ht, implies_true, true_and]
 
-/-- **`fs_perm`'s statement holds**, its slots zero, exactly when the thirteen words it reads are
-`KECCAK` cells and its thirteen output values are the cells of `permOf` of them. -/
-theorem holds_permA {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13) {z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) (next : Prop) (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ [permA ins outs z] next kret ↔
-      ((∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
-        ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) ∧
-        next := by
-  simp only [permA, Stmt.HoldsList, Stmt.Holds]
-  rw [holds_keccak_permA hi ho hz]
-
 /-- The values `outs` hold the cells of the state `S` in the even layout (a permutation's output
 run). -/
 def RunOf (σ : Val) (outs : List V) (S : KeccakState) : Prop :=
@@ -640,19 +629,6 @@ theorem ofWords_absorbAll_squeeze (ws xs : List E) (t : ℕ) (hx : xs.length ≤
 
 /-- Absorb scalars, each with its own tag. -/
 def Fs.absorbPairs (s : Fs) (ps : List (E × ℕ)) : Fs := ps.foldl (fun s p ↦ s.absorb p.1 p.2) s
-
-/-- Absorbing below a full queue appends. -/
-theorem Fs.absorbPairs_short (s : Fs) (ps : List (E × ℕ)) (h : s.pend.length + ps.length ≤ 4) :
-    s.absorbPairs ps = ⟨s.state, s.pend ++ ps⟩ := by
-  induction ps generalizing s with
-  | nil => simp [Fs.absorbPairs]
-  | cons p ps ih =>
-    simp only [List.length_cons] at h
-    have hl : s.pend.length ≠ rateScalars := by unfold rateScalars; omega
-    simp only [Fs.absorbPairs, List.foldl_cons] at ih ⊢
-    rw [show s.absorb p.1 p.2 = ⟨s.state, s.pend ++ [(p.1, p.2)]⟩ by simp [Fs.absorb, hl],
-      ih _ (by simp; omega)]
-    simp
 
 end
 end LeanVM.Guest.B1

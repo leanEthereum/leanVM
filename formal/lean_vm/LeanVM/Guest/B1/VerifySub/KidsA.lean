@@ -22,9 +22,6 @@ words by a tree of `P`, skipped with its tail frame at most `b`. On an honest ch
 - 5, `squeeze_point_from__L{m}` from the out-of-domain permutation (`spf_kidOk`);
 - 8, `verify_sub_loop0`, entered when the `KECCAK` table's log height `τ` is not zero (`rho_kidOk`);
 - 9, `keccak_claims` from the run `verify_tables` returned (`kc_kidOk`).
-
-`vs_kidsDepBPR`: all fourteen within `vsBs b` by trees of `vsPsA P`, from the eleven others' `KidOk`
-at bounds `b j` and predicates `P j`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -103,24 +100,8 @@ def vsPsA (P : ℕ → Reader → Tree → Prop) : List (Reader → Tree → Pro
   [P 0, P 1, P 2, P 3, P 4, fun _ _ ↦ True, P 6, P 7, fun _ _ ↦ True, fun _ _ ↦ True, P 10, P 11,
     P 12, P 13]
 
-/-- The callees whose completeness `vs_kidsDepBPR` assumes. -/
+/-- The callees whose completeness is assumed. -/
 def vsAssumed : List ℕ := [0, 1, 2, 3, 4, 6, 7, 10, 11, 12, 13]
-
-/-- **`verify_sub`'s callees within their bounds** on an honest child, from the assumed callees'
-`KidOk`. -/
-theorem vs_kidsDepBPR {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-    (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) {Krho : ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «verify_sub_loop0» LoopPre
-      fun a ↦ logG (a.getD 1 0) * Krho + fs fn_idx% «verify_sub_loop0»)
-    (htk : fs (tailKey fn_idx% «verify_sub_loop0») ≤ fs fn_idx% «verify_sub_loop0»)
-    (hτ : S.τ ≤ S.kPt.length) (hτ64 : S.τ < 2 ^ 64 - 1) (b : ℕ → ℕ) (P : ℕ → Reader → Tree → Prop)
-    (hk : ∀ j ∈ vsAssumed, KidOk fs cert κ ((S.kids bs sqE a Q).getD j noKid) (b j) (P j)) :
-    KidsDepBPR fs cert κ (S.kids bs sqE a Q) (vsBs fs S.μs S.τ Krho b) (vsPsA P) := by
-  have h : ∀ j, j ∈ vsAssumed → KidOk fs cert κ ((S.kids bs sqE a Q).getD j noKid) (b j) (P j) := hk
-  exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
-    S.spf_kidOk hfit κ bs sqE a Q, h 6 (by decide), h 7 (by decide), S.rho_kidOk κ bs sqE a Q hT htk hτ hτ64,
-    S.kc_kidOk hfit κ bs sqE a Q, h 10 (by decide), h 11 (by decide), h 12 (by decide), h 13 (by decide),
-    trivial⟩
 
 /-- The callees' names: the slots' `ncp`, `nvt`, `nos`, `nterm`. -/
 def vsNamesA (μ : ℕ) (ncp nvt nos nterm : FnId) : List FnId :=

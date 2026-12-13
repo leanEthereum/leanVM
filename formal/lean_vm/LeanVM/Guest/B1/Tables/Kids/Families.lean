@@ -32,8 +32,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 
 `plain_round` writes its permutation's output run in its frame (`frameAddr`), so it is no leaf:
 `plCheck g n tbl` asks of a flat body with no call that its parameters are `.n 0 ..< .n n` and that it loads
-only through the table's parameters below their bounds; `relIn_of_plCheck` loads from `R` when those runs lie in
-`R`.
+only through the table's parameters below their bounds.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -75,33 +74,6 @@ noncomputable def plCheck (g : FnId) (n : ℕ) (tbl : List (ℕ × ℕ)) : Bool 
       fn.body.dropLast.all noDispB && fn.body.dropLast.all noLoadIte &&
       (fn.body.dropLast.filterMap Main.Stmt.callS).isEmpty
   | none => false
-
-/-- **A function passing `plCheck` loads from `R`** when its table's parameter runs lie in `R`. -/
-theorem relIn_of_plCheck {g : FnId} {n : ℕ} {tbl : List (ℕ × ℕ)} (hck : plCheck g n tbl = true) {rd : Reader}
-    {R : ℕ → Prop} {args rets : List E} (hreg : ∀ pb ∈ tbl, pb.1 < n ∧ PtrIn R (args.getD pb.1 0) pb.2)
-    (h : coreProgram.Rel rd g args rets) : coreProgram.RelIn rd R g args rets := by
-  unfold plCheck at hck
-  split at hck
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff] at hck
-    obtain ⟨⟨⟨⟨⟨⟨hp, hlast⟩, hfl⟩, hlv⟩, hnd⟩, hnl⟩, hnc⟩ := hck
-    split at hlast
-    · rename_i vs hl
-      have hb : fn.body = fn.body.dropLast ⧺ [.ret vs] := (List.dropLast_append_getLast? _ hl).symm
-      refine relIn_of_flatRel hf hb hfl h (fun σ hpar _ ↦ ⟨fun s hs ↦ dispOk_of_noDisp
-        (List.all_eq_true.mp hnd s hs), loads_via hlv fun pb hpb ↦ ?_, fun c hc _ ↦ ?_⟩) hnl
-      · obtain ⟨hlt, hr⟩ := hreg pb hpb
-        have : σ (.n pb.1) = args.getD pb.1 0 := by
-          rw [← hpar, hp]
-          simp [List.getD_eq_getElem?_getD, hlt]
-        rw [this]; exact hr
-      · rw [filterMap_callSF hnd, hnc] at hc
-        simp at hc
-    · exact absurd hlast (by simp)
-  · exact absurd hck (by simp)
-
-theorem pr_plCheck : plCheck fn_idx% «plain_round» 3 [(0, 13), (1, 2)] = true := by
-  decide +kernel
 
 section
 variable {rd : Reader} {R : ℕ → Prop}

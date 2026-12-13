@@ -23,8 +23,6 @@ every call of `f` it derives, so its trees satisfy `Q` at every node.
 * `Fn.SemQ`, `Program.relNQ`, `Program.RelQ`: `Fn.Sem`, `Program.relN`, `Program.Rel` with `Q`;
 * `relQ_le_rel`, `relQ_iff_sem` (the fixed point, by the finitary argument of `rel_iff`),
   `relQ_true` (with no predicate it is `Program.Rel`);
-* `rel_relQ`: on a set of functions calling only functions of the set (`callsOnly`, a `Bool`)
-  where `Q` holds of every valuation, `Program.Rel` gives `Program.RelQ`;
 * `relNQ_tree`, `Program.RelQ.tree`: a derivation is a valid tree satisfying `Tree.Every Q`.
 -/
 
@@ -228,21 +226,6 @@ theorem holdsArms_mono_on {C C' : CallRel} (x : V) :
 end
 
 end Closed
-
-/-- **`Program.Rel` gives `Program.RelQ` on a set closed under calls** where `Q` holds of every
-valuation. -/
-theorem rel_relQ {S : List FnId} (hS : ∀ g ∈ S, ∀ fn, P.find? g = some fn → callsOnly fn S = true)
-    (hQ : ∀ g ∈ S, ∀ σ, Q g σ) {g : FnId} (hg : g ∈ S) {args rets : List E}
-    (h : P.Rel rd g args rets) : P.RelQ rd Q g args rets := by
-  obtain ⟨n, hn⟩ := h
-  refine ⟨n, ?_⟩
-  induction n generalizing g args rets with
-  | zero => exact hn.elim
-  | succ n ih =>
-      obtain ⟨fn, hf, σ, hp, hb⟩ := hn
-      have hc := List.all_eq_true.mp (hS g hg fn hf)
-      exact ⟨fn, hf, σ, hp, holdsList_mono_on fn.body
-        (fun g' hg' a r h => ih (List.contains_iff_mem.mp (hc g' hg')) h) id (fun _ h => h) hb, hQ g hg σ⟩
 
 /-! ## Call trees -/
 

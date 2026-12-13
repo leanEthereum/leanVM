@@ -109,13 +109,6 @@ end
 /-- No condition on an atom but placing nothing. -/
 def anyAtom : Atom → Bool := fun _ ↦ true
 
-theorem leafOkList_append (lok : Atom → Bool) : ∀ (l l' : List Stmt),
-    Stmt.leafOkList lok (l ++ l') = (Stmt.leafOkList lok l && Stmt.leafOkList lok l')
-  | [], _ => by simp [Stmt.leafOkList]
-  | s :: l, l' => by
-    rw [List.cons_append, Stmt.leafOkList, Stmt.leafOkList, leafOkList_append lok l l',
-      Bool.and_assoc]
-
 /-- An event of a leaf body's walk: an atom passing `lok`, or a branch condition. -/
 def EvLeafOk (lok : Atom → Bool) : Ev → Prop
   | .atom a => lok a = true

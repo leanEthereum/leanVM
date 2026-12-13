@@ -66,11 +66,10 @@ end LeanVM.Guest.B1.Arm
 /-!
 # The arm's frames and callees' predicates
 
-* `lrAtO_of_D`: `level_residual`'s placed statement at no bound.
 * `mem_lvK_B`, `mem_osLevels`, `lvPre_sub_body`, `named_of_plain`, `mem_resFrames`, `mem_finFrames`, `tl_sub_body`:
   the arm's frames by name; `selOk_body`, `selName_rate`: the body selected at the rate.
 * `lvTs_length`, `lvTs_imp`, `lvTs_forall₂`, `kidsT_mono`: callees' trees of stronger predicates satisfy weaker ones;
-  `armTsR_congr`, `armTsR_xt`, `armTsR_total`: `armTsR` at any valuation, within a bound `armXT` and its name's
+  `armTs_xt`, `armTs_total`: `armTsR` within a bound `armXT` and its name's
   bound of words.
 * `NamesOk`, `namesOk_all`, `asg_free`: the arms' callees' ids apart; `arm_argsOk`: the arm passes every callee the
   arguments `osArgsOk` asks.
@@ -87,9 +86,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
-
-theorem lrAtO_of_D {name : FnId} {cols : ℕ} (h : LrAtD fs cert κ name cols) : LrAtO fs cert κ name cols none :=
-  fun q hq1 hq2 Lin P BD M D p fo h1 h2 h3 ↦ (h q hq1 (lt_of_le_of_lt hq2 (by decide)) Lin P BD M D p fo h1 h2 h3).toO
 
 theorem mkCall_f' (σ : Val) (x : Option V × FnId × List V × List V) :
     (Main.mkCall σ x).f = x.2.1 := by
@@ -314,15 +310,6 @@ theorem lvTs_forall₂ {TA TA' TS TS' TB TB' : ℕ → Reader → Tree → Prop}
     simp only [lvTs]
     exact List.rel_append (List.rel_append (forall₂_map_same _ fun _ _ ↦ hA l)
       (.cons (hS l) (forall₂_map_same _ fun _ _ ↦ hB l))) (lvTs_forall₂ hA hS hB (l + 1) ks)
-
-/-- **`armTsR` doesn't depend on the valuation.** -/
-theorem armTsR_congr {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
-    {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ σ' : Val)
-    (rd : Reader) : armTsR (fs := fs) Bd H σ' rd = armTsR (fs := fs) Bd H σ rd := by
-  have e : (armRest σ' c).length = (armRest σ c).length := by
-    simp only [armRest, finFrames, List.length_append, List.length_map, filterMap_callSF_length σ σ']
-  unfold armTsR
-  rw [lvTs_osLvKOf _ _ _ rd σ σ' c 0 c.levels (osHead c).2, e]
 
 /-- **Within a bound, the arm's callees' trees satisfy `armXT`.** -/
 theorem armTs_xt {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}

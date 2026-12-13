@@ -18,7 +18,7 @@ import LeanVM.Protocol.Compile.Prog
 equation lemmas read backwards here; it is `runT` (`runTc_runT`), and it splits at a `bind`
 (`runTc_bind`).
 
-The primitives read backwards (`runTc_read`, `runTc_sample_none`, `runTc_sample_some`,
+The primitives read backwards (`runTc_read`, `runTc_sample_none`,
 `runTc_grind`, `runTc_commit`, `runTc_query`, `runTc_require`), and the loops of reads and samples
 (`runTc_readScalars`, `runTc_sampleChallenges`). `runT_of_runsWith`: a forward run (`RunsWith`) is
 the carried run on any rest, to a sponge `Sim` to the forward run's, so a forward lemma fixes what
@@ -264,14 +264,6 @@ theorem runTc_sample_none {k : E → VerifierProgram α} {st : TSt} {r : α × T
     (h : runTc (.sample k) st = some r) (hg : st.ground = none) :
     runTc (k st.sponge.squeeze.1) ⟨st.sponge.squeeze.2, none, st.stream, st.openings, st.roots⟩ =
       some r := by
-  obtain ⟨s, g, stream, os, R⟩ := st
-  simp only at hg
-  subst hg
-  exact h
-
-theorem runTc_sample_some {k : E → VerifierProgram α} {st : TSt} {r : α × TSt} {c : E}
-    (h : runTc (.sample k) st = some r) (hg : st.ground = some c) :
-    runTc (k c) ⟨st.sponge, none, st.stream, st.openings, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   simp only at hg
   subst hg

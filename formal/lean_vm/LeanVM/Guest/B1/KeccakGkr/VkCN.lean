@@ -15,9 +15,9 @@ import Mathlib.Data.List.GetD
 /-!
 # The layout's facts
 
-* `lins_atAllO_get`, `outsOk_atAllO_get`, `takenOuts_atAllO_get`: callee `i` placed after the
-  frame pointers, results and demands before it: its words are among the callees', its results
-  satisfy its `Out`, its returned layout is among the entered callees'.
+* `lins_atAllO_get`, `takenOuts_atAllO_get`: callee `i` placed after the
+  frame pointers, results and demands before it: its words are among the callees', its returned
+  layout is among the entered callees'.
 * For `σ = D.σA …`: `σA_good` (the body's equations), `σA_params` (the arguments), `σA_ret` (a
   call's returns are its callee's results), `w_bits` (the bits of `y`).
 -/
@@ -53,24 +53,6 @@ theorem lins_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List
       (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) q
       (by simpa only [List.append_assoc, List.singleton_append] using hq)
     simpa only [Kid.lins] using this
-
-theorem outsOk_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
-    (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
-    OutsOk (atAllO pre po pd ks fps outs dems) outs →
-    ∀ (i : ℕ) (hi : i < ks.length) (_ : i < fps.length) (h2 : i < outs.length) (h3 : i < dems.length),
-      ks[i].taken = true → ks[i].Out (pre ++ fps.take (i + 1)) outs[i].1 outs[i].2 dems[i]
-  | [], _, _, _, _, _, _, _, _, hi, _, _, _, _ => absurd hi (by simp)
-  | _ :: _, _, _, _, [], _, _, _, _, _, h1, _, _, _ => absurd h1 (by simp)
-  | _ :: _, _, _, _, _ :: _, [], _, _, _, _, _, h2, _, _ => absurd h2 (by simp)
-  | _ :: _, _, _, _, _ :: _, _ :: _, [], _, _, _, _, _, h3, _ => absurd h3 (by simp)
-  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, 0, _, _, _, _, ht => by
-    simp only [List.take_succ_cons, List.take_zero, List.getElem_cons_zero]
-    exact ho.1 ht
-  | k :: ks, pre, po, pd, p :: ps, o :: os, d :: ds, ho, i + 1, hi, h1, h2, h3, ht => by
-    simp only [List.take_succ_cons, List.getElem_cons_succ] at ht ⊢
-    have := outsOk_atAllO_get ks (pre ++ [p]) (po ++ [o]) (pd ++ [d]) ps os ds ho.2 i
-      (by simpa using hi) (by simpa using h1) (by simpa using h2) (by simpa using h3) ht
-    simpa only [List.append_assoc, List.singleton_append] using this
 
 theorem takenOuts_atAllO_get : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E × Main.Layout))
     (pd : List Main.Layout) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout)
