@@ -79,7 +79,7 @@ theorem finC_of {h : OsHD} {Sp : OsSpD} {p : E × E × E} {b : ℕ} {cur tabs : 
     (hdep : ((h.c.levels.getD h.c.yrLevel default)).depth = h.Lf.dp h.logN)
     (hq : h.Lf.level.queries = ((h.c.levels.getD h.c.yrLevel default)).queries)
     (hsq : ((h.c.levels.getD h.c.yrLevel default)).squeezes =
-      sqCount (128 / ((h.c.levels.getD h.c.yrLevel default)).depth) ((h.c.levels.getD h.c.yrLevel default)).queries)
+      sqCount (192 / ((h.c.levels.getD h.c.yrLevel default)).depth) ((h.c.levels.getD h.c.yrLevel default)).queries)
     (hsuf : h.Lf.xs <:+ xs)
     (hlane : h.Lf.fw.fold.length = h.c.yrLen + ((h.c.levels.getD h.c.yrLevel default)).folds)
     (hG : ∀ j < ((h.c.levels.getD h.c.yrLevel default)).folds, h.G.getD (((h.c.levels.getD h.c.yrLevel default)).foldsOff + j) 0 =
@@ -141,7 +141,7 @@ theorem finC_of {h : OsHD} {Sp : OsSpD} {p : E × E × E} {b : ℕ} {cur tabs : 
   rw [e2] at r2
   have hqS : h.Lf.qS h.logN = W'.qS (rsF h.Lf.level h.Lf.S rw) := by
     simp only [LvAt.qS, hd, LvAt.F, hLrw]
-  have hfe := h.foldsEnd_le hS hln
+  have hfe := h.folds_le hS hln
   have h2 : (osSizesL h.c).getD 0 0 = h.c.yrLen + ((h.c.levels.getD h.c.yrLevel default)).folds := by
     rw [hS.head (j := 0) (by omega)]; rfl
   have h4 : (osSizesL h.c).getD 2 0 = h.c.nFolds := by rw [hS.head (j := 2) (by omega)]; rfl

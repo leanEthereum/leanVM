@@ -49,11 +49,11 @@ structure LvB (c : OsCfg) (logN l : ℕ) (L : LvAt) : Prop where
   fold : L.level.fold = ((c.levels.getD l default)).folds
   dep : ((c.levels.getD l default)).depth = L.dp logN
   q : L.level.queries = ((c.levels.getD l default)).queries
-  sq : ((c.levels.getD l default)).squeezes = sqCount (128 / ((c.levels.getD l default)).depth) ((c.levels.getD l default)).queries
+  sq : ((c.levels.getD l default)).squeezes = sqCount (192 / ((c.levels.getD l default)).depth) ((c.levels.getD l default)).queries
   g1 : L.s1.alphas.length = ((c.levels.getD l default)).foldsOff + ((c.levels.getD l default)).folds
   mu : L.mu logN = ((c.levels.getD l default)).logCols
   qsh : QshOk l ((c.levels.getD l default))
-  P1 : 1 ≤ 128 / ((c.levels.getD l default)).depth
+  P1 : 1 ≤ 192 / ((c.levels.getD l default)).depth
 
 namespace HonRun
 

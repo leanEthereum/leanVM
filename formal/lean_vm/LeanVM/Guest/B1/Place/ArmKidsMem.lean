@@ -372,7 +372,7 @@ theorem arm_kidLins {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (_hκ : 11 ≤ κ)
   have hl' : H.own.length = (osSizesL (osCfgR m ri)).length := H.own_len.length_eq
   have hSL := osSizesL_length (c := osCfgR m ri) hyl.le
   have h10 : osIxQposA < (osSizesL (osCfgR m ri)).length := by simp only [osIxQposA]; omega
-  have hW := osOwnQ_lenW hm H.own_len
+  have hW := osOwnQ_lenW H.own_len
   have hQl := osOwnQ_length (fs := fs) (cert := cert) hm hri H.own_len fps
   have hF : qWins ≤ qFold := by decide
   have hlk : MemL rd (osLkA (osCfgR m ri) (fp + fs name) H.own Lin) :=

@@ -119,7 +119,7 @@ theorem finFold : ∀ k < ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel d
 theorem q_le_sq {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
     ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).squeezes * sqPer ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default) := by
   have hB := hR.lvb hl
-  have := sqCount_mul (P := 128 / ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth) (q := ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) hB.P1
+  have := sqCount_mul (P := 192 / ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth) (q := ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) hB.P1
   rwa [← hB.sq] at this
 
 /-- **Query `k`'s mark** in the queries' cells. -/

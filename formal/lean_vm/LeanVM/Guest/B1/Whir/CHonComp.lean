@@ -236,10 +236,10 @@ theorem body_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {args : List E} {cur tabs : E}
       rw [hcl] at ecl
       rw [hcu] at ecur
       rw [hcl, hcu, hq.tabs] at ecv
-      have k43 : osB c + 39 ≤ (osLevels c 0 c.levels (osHead c).2).2.k := hq.ok.sf.kB
+      have k43 : osB c + 36 ≤ (osLevels c 0 c.levels (osHead c).2).2.k := hq.ok.sf.kB
       refine ⟨hstep.ok, hstep.le, fun i hi ↦ ?_, ?_, ?_, e1, ?_, ecl, ?_, fun l hl ↦ ?_, ecv⟩
       · rw [hstep.agree _ (by show osB c + 12 + 2 * i < _; omega)]; exact hq.ptr i hi
-      · rw [hstep.agree _ (by show osB c + 38 < _; omega)]; exact hq.qp
+      · rw [hstep.agree _ (by show osB c + 34 < _; omega)]; exact hq.qp
       · rw [hstep.agree _ (by show 7 < _; simp only [osB] at k43; omega)]; exact hq.tabs
       · exact (congrArg (fun k ↦ σ' (.n k)) e0).trans e2
       · exact ecur.trans (by rw [mul_assoc, ← pow_add])

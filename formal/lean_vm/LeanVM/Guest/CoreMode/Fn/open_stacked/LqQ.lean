@@ -111,7 +111,7 @@ theorem vs_os_sites :
 /-- `verify_sub`'s sections before its tail return nothing. -/
 theorem vsPre_noRet : Stmt.noRetList (VerifySub.vsHeadT ++ (VerifySub.vsReadsT ++ (VerifySub.vsSizesT ++
     (VerifySub.vsPushT ++ (VerifySub.vsRootsT ++ (VerifySub.vsPlaceT ++ (VerifySub.vsOodT ++
-      (VerifySub.vsBusGrindT ++ (VerifySub.vsFpwT ++ (VerifySub.vsCallsT ++ (VerifySub.vsMapsT ++
+      (VerifySub.vsDepthT ++ (VerifySub.vsFpwT ++ (VerifySub.vsCallsT ++ (VerifySub.vsMapsT ++
         (VerifySub.vsCtabT ++ VerifySub.vsLamT)))))))))))) = true := by
   decide +kernel
 
@@ -121,7 +121,7 @@ theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
     σ (.n (val% «verify_sub» "sumcheck_target~3")) =
       σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
   rw [VerifySub.vsT_split] at h
-  simp only [← List.append_assoc] at h
+  simp only [VerifySub.vsBackT, ← List.append_assoc] at h
   rw [holdsList_append] at h
   simp only [List.append_assoc] at h
   have h := ((holdsList_noRet _ vsPre_noRet _ _).1 h).2
@@ -176,7 +176,7 @@ theorem osQ_step (hr : r.Ok) :
       σI (.n (val% «verify_sub» "rate_sel")) = gen ^ (lir - 1) := by
     have h := hb
     rw [VerifySub.vsT_split, holdsList_append] at h
-    obtain ⟨-, -, h⟩ := VerifySub.vsHeadT_holds h
+    obtain ⟨-, -, -, h⟩ := VerifySub.vsHeadT_holds h
     rw [holdsList_append] at h
     obtain ⟨-, -, -, h⟩ := VerifySub.vsReadsT_holds h
     rw [holdsList_append] at h
