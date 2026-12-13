@@ -94,31 +94,12 @@ theorem memL_agree {rd rd' : Reader} {L : Layout} (h : MemL rd L) (h' : MemL rd'
 
 /-! ## Reading a layout's buffers -/
 
-theorem readsAt_append' {rd : Reader} {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by simp; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by simp; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simp only [Nat.add_sub_cancel_left] at this
-      rw [loadHolds_mul_gen_pow]; exact this
-  · rintro ⟨h1, h2⟩ k hk
-    rcases Nat.lt_or_ge k xs.length with hk' | hk'
-    · rw [List.getElem_append_left hk']; exact h1 k hk'
-    · rw [List.getElem_append_right hk']
-      have := h2 (k - xs.length) (by simp at hk; omega)
-      rw [loadHolds_mul_gen_pow, show xs.length + (k - xs.length) = k by omega] at this
-      exact this
-
 theorem readsAt_flatMap_of {α : Type} {rd : Reader} {f : α → List E} {w : ℕ} :
     ∀ (l : List α) {p : E}, (∀ a ∈ l, (f a).length = w) → ReadsAt rd p (l.flatMap f) →
       ∀ c (hc : c < l.length), ReadsAt rd (p * gen ^ (w * c)) (f l[c])
   | [], _, _, _, c, hc => absurd hc (by simp)
   | a :: l, p, hw, h, c, hc => by
-    rw [List.flatMap_cons, readsAt_append'] at h
+    rw [List.flatMap_cons, readsAt_append] at h
     rcases c with _ | c
     · simpa using h.1
     · have := readsAt_flatMap_of l (fun b hb => hw b (List.mem_cons_of_mem _ hb)) h.2 c
@@ -126,16 +107,6 @@ theorem readsAt_flatMap_of {α : Type} {rd : Reader} {f : α → List E} {w : �
       rw [hw a List.mem_cons_self, mul_assoc, ← pow_add, show w + w * c = w * (c + 1) by ring]
         at this
       simpa using this
-
-theorem readsAt_range_flatMap {rd : Reader} {p : E} {m w : ℕ} {f : ℕ → List E}
-    (hw : ∀ c < m, (f c).length = w) (h : ReadsAt rd p ((List.range m).flatMap f)) :
-    ∀ c < m, ∀ k < w, LoadHolds rd p (w * c + k) ((f c).getD k 0) := by
-  intro c hc k hk
-  have := readsAt_flatMap_of (List.range m) (fun a ha => hw a (List.mem_range.mp ha)) h c
-    (by simpa using hc)
-  simp only [List.getElem_range] at this
-  rw [← loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by rw [hw c hc]; exact hk)]
-  exact this k (by rw [hw c hc]; exact hk)
 
 end
 end LeanVM.Guest.B1.Main

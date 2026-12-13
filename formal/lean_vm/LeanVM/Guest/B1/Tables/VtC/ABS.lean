@@ -84,7 +84,7 @@ theorem VtMem.bcp (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.bcp
 /-- The bytecode share's words, at the cursor. -/
 theorem VtMem.bcWord (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {i : ℕ} (hi : i < 10) :
     LoadHolds rd (ptr B.cur) (5 + i) (H.bcW.getD i 0) := by
-  have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
+  have m := (readsAt_append.mp (readsAt_append.mp M.cur).1).1
   have := m (5 + i) (by simp [h.hx5, h.hbcW]; omega)
   rw [List.getElem_append_right (by simp [h.hx5])] at this
   simp only [h.hx5, Nat.add_sub_cancel_left] at this
@@ -116,14 +116,14 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
     rw [show 1209 + k = 1201 + (8 + k) by omega, this]
     exact cellsOfState_limb2 _ _ _
   have hcur8 : ∀ i < 8, LoadHolds rd (σh (.n 1)) i ((H.xs5 ++ H.bcW).getD i 0) := fun i hi ↦ by
-    have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
+    have m := (readsAt_append.mp (readsAt_append.mp M.cur).1).1
     rw [p1, List.getD_eq_getElem _ _ (by simp [h.hx5, h.hbcW]; omega)]
     exact m i (by simp [h.hx5, h.hbcW]; omega)
   have S1 := vtB_share0 (rd := rd) (w := vtWo H B cert fs fp fps) hl hcur8 hst
   have hall := forall_slice_join (a := 0) (l1 := 1651) (l2 := vtFreshEnd - 1651) (by simpa using P0) S1
   have hS : VtHS 0 vtFreshEnd rd σh := VtHS.of_vsh (by simpa using hall)
   have hcur : ReadsAt rd (σh (.n 1)) (H.xs5 ++ H.bcW) := by
-    rw [p1]; exact (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
+    rw [p1]; exact (readsAt_append.mp (readsAt_append.mp M.cur).1).1
   obtain ⟨ech, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (vt_stateAt_cells m0).ptrOf) hcur
   exact ⟨by simpa using hall, hS, ech, hrun⟩
 

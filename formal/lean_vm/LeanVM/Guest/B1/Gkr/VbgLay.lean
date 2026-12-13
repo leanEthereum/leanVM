@@ -129,9 +129,9 @@ theorem readsAt_drop {rd : Reader} {cur : E} {xs ys rest : List E} {o : ℕ} (hx
   by_cases ho : o ≤ xs.length
   · have e : xs = xs.take o ++ (ys ++ rest) := by rw [← h, List.take_append_drop]
     rw [e] at hx
-    have := (tbReadsAt_append.mp hx).2
+    have := (readsAt_append.mp hx).2
     rw [List.length_take, Nat.min_eq_left ho] at this
-    exact (tbReadsAt_append.mp this).1
+    exact (readsAt_append.mp this).1
   · have h0 : xs.drop o = [] := List.drop_eq_nil_of_le (by omega)
     rw [h0] at h
     obtain rfl : ys = [] := (List.append_eq_nil_iff.mp h.symm).1

@@ -80,18 +80,13 @@ theorem zcRoundsW_reads {rd : Reader} {R : E} {tr : ℕ → E} {S0 : KeccakState
     obtain rfl : j = 0 := by omega
     simpa [zcRoundsW] using hR
   | succ n ih =>
-    rw [zcRoundsW, List.range_succ, List.flatMap_append, ← zcRoundsW, tbReadsAt_append,
+    rw [zcRoundsW, List.range_succ, List.flatMap_append, ← zcRoundsW, readsAt_append,
       zcRoundsW_len] at hR
     intro j hj
     rcases Nat.lt_or_ge j (n + 1) with hj' | hj'
     · exact ih hR.1 j (by omega)
     · obtain rfl : j = n + 1 := by omega
       simpa using hR.2
-
-/-- A record's parts. -/
-theorem zc_rec_parts {rd : Reader} {p t a b : E} (h : ReadsAt rd p [t, a, b]) :
-    LoadHolds rd p 0 t ∧ LoadHolds rd p 1 a ∧ LoadHolds rd p 2 b :=
-  ⟨h 0 (by simp), h 1 (by simp), h 2 (by simp)⟩
 
 /-- **`chi` is `zc_rk` reversed** on the honest buffers. -/
 theorem zc_chiRev {rd : Reader} {rkb chi : E} {S0 : KeccakState} {cl0 : E} {xs : List E} {n : ℕ}

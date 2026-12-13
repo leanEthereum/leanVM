@@ -71,13 +71,6 @@ theorem claimAt_slots {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : 
   funext i
   rw [cellAt_eq_memAt, memAt_of_load (h.2 j hj i i.isLt)]
 
-/-- A cell of cells with zero top limbs, or the default, has a zero top limb. -/
-theorem getD_top {cells : List E} (ht : ∀ x ∈ cells, x.limb 2 = 0) (m : ℕ) : (cells.getD m 0).limb 2 = 0 := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : cells[m]? with
-  | none => exact limb_zero 2
-  | some x => exact ht x (List.mem_of_getElem? h)
-
 /-- A slot's cells whose last cell is in `K` and whose top limbs are zero are canonical. -/
 theorem canonical_slot {cells : List E} {n j : ℕ} (hc : CellsCanonical cells n)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) (hj : j < n) :
@@ -85,7 +78,7 @@ theorem canonical_slot {cells : List E} {n j : ℕ} (hc : CellsCanonical cells n
   have e : claimCells = 5 := rfl
   have h := hc j hj
   rw [e] at h
-  exact And.intro (by simpa using h.1) fun i => by simpa using getD_top ht (5 * j + i)
+  exact And.intro (by simpa using h.1) fun i => by simpa using Sig.limb2_getD ht (5 * j + i)
 
 /-- **A list of claims read at the slots `o j` of a table hashes as the slots' cells** when each
 claim is canonical, for a reading `ofClaim` whose canonical claims' bytes are their cells'. -/

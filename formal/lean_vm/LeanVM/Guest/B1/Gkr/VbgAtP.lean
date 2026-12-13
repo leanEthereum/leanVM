@@ -414,7 +414,7 @@ theorem vbg_linsOk {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Ke
       EntryOk rd R (vbgEP depth b + 40 * (k + depth % 2), (gkSl S xs (depth % 2) k).2.1.point) := by
     intro k hk1 hk
     obtain ⟨h1, h2⟩ := sRowF k hk1 hk
-    refine ⟨(tbReadsAt_append.mp h1).1, fun i hi1 hi2 => h2 i hi1 ?_⟩
+    refine ⟨(readsAt_append.mp h1).1, fun i hi1 hi2 => h2 i hi1 ?_⟩
     dsimp only at hi2 ⊢
     rw [List.length_append]
     omega

@@ -408,7 +408,7 @@ theorem arm_kidLins {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (_hκ : 11 ≤ κ)
     refine ⟨?_, fun p i hi ↦ ?_⟩
     · have hA : ((H.own.getD osIxQposA []).take qWins).length = qWins := by
         rw [List.length_take]; omega
-      have h1 := (Main.readsAt_append'.mp (Main.readsAt_append'.mp (by unfold osOwnQ at hQr; exact hQr)).1).2
+      have h1 := (readsAt_append.mp (readsAt_append.mp (by unfold osOwnQ at hQr; exact hQr)).1).2
       rw [hA, ofK_addr_mul_gen_pow] at h1
       have h2 := memL_qbp_slice h1 hl (by rw [winPtrsA_length])
       rw [← hpo] at h2

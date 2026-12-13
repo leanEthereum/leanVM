@@ -50,26 +50,6 @@ theorem readsAt_memRun {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs)
 @[simp] theorem length_memRun (rd : Reader) (p : E) (n : ℕ) : (memRun rd p n).length = n := by
   simp [memRun]
 
-/-- A run read in two parts. -/
-theorem readsAt_append {rd : Reader} {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by rw [List.length_append]; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by rw [List.length_append]; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simp only [Nat.add_sub_cancel_left] at this
-      exact (loadHolds_mul_gen_pow rd p _ k _).mpr this
-  · rintro ⟨h1, h2⟩ k hk
-    rw [List.length_append] at hk
-    by_cases hkx : k < xs.length
-    · rw [List.getElem_append_left hkx]; exact h1 k hkx
-    · rw [List.getElem_append_right (by omega)]
-      have := (loadHolds_mul_gen_pow rd p _ _ _).mp (h2 (k - xs.length) (by omega))
-      rwa [show xs.length + (k - xs.length) = k by omega] at this
-
 /-! ## Loop bodies -/
 
 /-- A `mul_range` helper's body: atoms, the conditional call, `ret []`. -/
@@ -348,16 +328,6 @@ theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
   rw [stmtEqb_sound he] at hs
   exact ⟨(h _ hs).1, (h _ hs).2.1⟩
-
-theorem dispatch_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt}
-    {kret : List E → Prop} (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {x : V}
-    {fs : List FnId} {args rets : List V}
-    (hm : ss.any (stmtEqb · (.dispatch x fs args rets)) = true) :
-    ∃ (j : ℕ) (hj : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
-      C fs[j] (args.map σ) (rets.map σ) := by
-  obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
-  rw [stmtEqb_sound he] at hs
-  exact (h _ hs).1
 
 end
 end LeanVM.Guest.B1.Digest

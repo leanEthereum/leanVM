@@ -109,7 +109,7 @@ noncomputable def l10Lin (fs : FnId → ℕ) (cert : FnId → V → ℕ) (S0 : K
 theorem readsAt_ptr_append {rd : Reader} {b : ℕ} {xs ys : List E} (h : ReadsAt rd (ptr b) (xs ++ ys)) :
     ReadsAt rd (ptr (b + xs.length)) ys := by
   rw [ptr_add]
-  exact (VerifySub.readsAt_append.mp h).2
+  exact (readsAt_append.mp h).2
 
 theorem l10Lin_mem {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp k a fp : ℕ} {rd : Reader}
     (hk : k + 1 < n) (h : MemL rd (l10Lin fs cert S0 cl0 xs n rb bcur bk bp k a fp))

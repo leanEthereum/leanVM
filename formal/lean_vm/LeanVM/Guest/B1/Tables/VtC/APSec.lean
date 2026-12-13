@@ -148,9 +148,6 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtWb_lt {i : ℕ} (hw : ∀ i < 1650, w i = vtWb H cert fs fp i) (hi : i < 1650) :
-    w i = vtWb H cert fs fp i := hw i hi
-
 theorem vtAllocVars_lt : ∀ j < 125, vtAllocVars.getD j 0 < 1650 := by decide +kernel
 
 theorem vtSelK_lt : (∀ i < 55, vtSelKP i + 1 < 1650) ∧ ∀ i < 49, vtSelKC i + 1 < 1650 := by decide +kernel
@@ -265,11 +262,11 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
   have mZeta : ReadsAt rd (ptr B.zeta) H.point := lin (B.zeta, H.point) (by simp [VtHonest.linL])
   have hcur : ReadsAt rd ((H.args B).getD 1 0) (H.xs5 ++ H.bcW) := by
     have m : ReadsAt rd (ptr B.cur) (H.xs5 ++ H.bcW ++ H.xsR ++ H.sentW) := mCur
-    exact (tbReadsAt_append.mp (tbReadsAt_append.mp m).1).1
+    exact (readsAt_append.mp (readsAt_append.mp m).1).1
   have hpool : ∀ i < 5, LoadHolds rd ((H.args B).getD 11 0) i (H.xs5.getD i 0) := by
     intro i hi
     have m : ReadsAt rd (ptr B.pool) (H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW) := mPool
-    have m4 := (tbReadsAt_append.mp (tbReadsAt_append.mp m).1).1
+    have m4 := (readsAt_append.mp (readsAt_append.mp m).1).1
     show LoadHolds rd (ptr B.pool) i _
     rw [List.getD_eq_getElem H.xs5 0 (by omega)]
     exact m4 i (by omega)

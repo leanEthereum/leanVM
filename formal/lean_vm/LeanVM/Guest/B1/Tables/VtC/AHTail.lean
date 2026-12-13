@@ -41,7 +41,7 @@ theorem getElem?_append4 {α : Type} (X : List α) (a a' b c d : α) {j : ℕ} (
     simp
 
 theorem readsAt_left {rd : Reader} {p : E} {l m : List E} (h : ReadsAt rd p (l ++ m)) : ReadsAt rd p l :=
-  (VerifySub.readsAt_append.mp h).1
+  (readsAt_append.mp h).1
 
 theorem readsAt_dropP {rd : Reader} {b : ℕ} {L : List E} (j : ℕ) (h : ReadsAt rd (ptr b) L) :
     ReadsAt rd (ptr (b + j)) (L.drop j) := by

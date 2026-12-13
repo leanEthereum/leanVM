@@ -376,7 +376,7 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
     have hsl := vbgLay_slot hm (k := depth / 2) (by omega) le_rfl
     unfold vbgSlotW at hsl
     rw [show 2 * (depth / 2) + depth % 2 = depth by omega, gkSl_off_end hd1 hrun] at hsl
-    refine vbgTailW_complete hd1 ?_ ?_ hgls (gkSl_inv S xs _ _).1 (tbReadsAt_append.mp hsl).1 hloop hV
+    refine vbgTailW_complete hd1 ?_ ?_ hgls (gkSl_inv S xs _ _).1 (readsAt_append.mp hsl).1 hloop hV
     · rw [loadHolds_mul_gen_pow, Nat.add_zero]
       have := readsAt_get hB (k := depth) (by simp; omega)
       rwa [tb_getD_range (by omega)] at this
@@ -511,12 +511,7 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
     have hy1 := readsAt_get hrw (k := 1) (by simp [Fs.squeezeN])
     rw [loadHolds_mul_gen_pow] at hy1
     exact vbgTwoW_complete (by simpa using h0l) (by simpa using h1l) (by simpa using h2l) hk hchk
-      (tbReadsAt_append.mp hrw).1 (by simpa [Fs.squeezeN, vbgPinsAt] using hy1) hst (by rw [hnxt]; exact hsl) htail
-
-/-- `verify_bus_gkr`'s returns as `VbgOut`. -/
-theorem vbgOut_mk {t' cur : E} {vals : List E} {Lout : List (ℕ × List E)} {b : ℕ}
-    (h : (b, vals) ∈ Lout) : VbgOut t' cur vals [t', cur, ofK (addressOfIndex b)] Lout :=
-  ⟨b, rfl, h⟩
+      (readsAt_append.mp hrw).1 (by simpa [Fs.squeezeN, vbgPinsAt] using hy1) hst (by rw [hnxt]; exact hsl) htail
 
 end
 end LeanVM.Guest.B1.Tables

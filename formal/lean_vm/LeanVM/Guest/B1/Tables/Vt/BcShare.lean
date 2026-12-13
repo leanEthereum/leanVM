@@ -230,7 +230,7 @@ theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E} (hwl :
       have := hx45 k hk; rwa [u2, u1, hp1] at this
     have rv : ReadsAt rd (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 8 * gen ^ 2 * gen ^ 2 * gen ^ 2) [σ (.n (val% «verify_tables» "x@9"))] := by
       rw [tbReadsAt_singleton, ← hp1, ← u1, ← u2, ← u3]; exact lv
-    exact tbReadsAt_append.mpr ⟨r01, tbReadsAt_append.mpr ⟨r23, tbReadsAt_append.mpr ⟨r45, rv⟩⟩⟩
+    exact readsAt_append.mpr ⟨r01, readsAt_append.mpr ⟨r23, readsAt_append.mpr ⟨r45, rv⟩⟩⟩
   refine ⟨[x0, x1, x2, x3, x4, x5], _, rfl, by simpa using hrd, ?_, ?_, ht4, pv, ?_⟩
   · intro k hk
     simp only [vtBcSlots, List.length_cons, List.length_nil] at hk

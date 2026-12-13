@@ -237,7 +237,7 @@ private theorem padW_length (n : ℕ) (l : List E) : (padW n l).length = n := by
 theorem readsAt_take' {rd : Reader} {p : E} {l : List E} (n : ℕ) (h : ReadsAt rd p l) :
     ReadsAt rd p (l.take n) := by
   rw [← List.take_append_drop n l] at h
-  exact (tbReadsAt_append.mp h).1
+  exact (readsAt_append.mp h).1
 
 private theorem readsAt_padW {rd : Reader} {p : E} {n : ℕ} {l : List E} (hl : l.length ≤ n)
     (h : ReadsAt rd p (padW n l)) : ReadsAt rd p l := by
@@ -349,7 +349,7 @@ theorem vbg_memLay {rd : Reader} {d : ℕ} (hd1 : 1 ≤ d) (hd : d ≤ 32) {S : 
     rw [List.mem_range] at hi
     have h0 := M (a := vbgEP d b) (ws := vbgPtsW d S xs) (by simp)
     unfold vbgPtsW at h0
-    have h1 := (tbReadsAt_append.mp h0).2
+    have h1 := (readsAt_append.mp h0).2
     rw [List.length_replicate] at h1
     have h2 := Main.readsAt_flatMap_of (List.range (d / 2 + d % 2)) (fun _ _ => padW_length 40 _) h1 i
       (by simpa using hi)

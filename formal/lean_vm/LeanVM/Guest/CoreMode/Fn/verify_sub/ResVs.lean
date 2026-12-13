@@ -157,7 +157,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
       (by rw [F.h713]; exact hwords)
   simp only [List.cons.injEq, and_true] at hretC
   obtain ⟨e714, -, -⟩ := hretC
-  obtain ⟨hcsR, hesR⟩ := VerifySub.readsAt_append.1 hwts
+  obtain ⟨hcsR, hesR⟩ := readsAt_append.1 hwts
   have hV := hcs.vk _ _ (Res.KidRel.rel F.hvkc)
   simp only [List.map_cons, List.map_nil] at hV
   obtain ⟨xsK, _, _, _, _, -, hrunK, -, -, -, -, -, -, hretK⟩ :=

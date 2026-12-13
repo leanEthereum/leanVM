@@ -55,18 +55,6 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 theorem vtF_mem {s : Stmt} (hs : s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo)) : s ∈ vtPre :=
   List.mem_of_mem_drop (List.mem_of_mem_take hs)
 
-/-- A read of a word the memory holds, by membership. -/
-theorem vt_readM (hl : args.length = 17) {d p : V} {off : ℕ}
-    (hs : Stmt.atom (.load d p off) ∈ vtPre) (hS : Atom.load d p off ∉ vtSL) {v : E}
-    (hm : LoadHolds rd (vtσ rd w args p) off v) :
-    vtσ rd w args d = v ∧ VSH (coreProgram.Rel rd) rd (vtσ rd w args) (.atom (.load d p off)) := by
-  have h := vt_goodS (rd := rd) (w := w) hl hs
-  simp only [fixNe, GoodS, Good] at h
-  have e : vtσ rd w args d = v := by rw [h.resolve_left hS, rdAt, hm.2]; rfl
-  refine ⟨e, ?_⟩
-  show LoadHolds rd _ _ _
-  rw [e]; exact hm
-
 /-! ## The evaluations -/
 
 /-- The cursor's read. -/
@@ -148,11 +136,11 @@ theorem vtF_air (hl : args.length = 17) {τs : ℕ → ℕ}
     rw [gd, hτ, mul_assoc, inv_mul_cancel₀ hτ0, mul_one]
   · have hm := hs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     have hS := not_mem_vtSL (vtF_noStore.2.2 t ht).1 (.n (vtAirX t + 2)) 0
-    exact (vt_readM (rd := rd) (w := w) hl hm hS hcpL).2
+    exact (vtB_readM (rd := rd) (w := w) hl hm hS hcpL).2
   · have hm := hs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ List.mem_cons_self))))
     have hS := not_mem_vtSL (vtF_noStore.2.2 t ht).2 (.n (vtAirX t + 4)) 0
-    exact (vt_readM (rd := rd) (w := w) hl hm hS hpeL).2
+    exact (vtB_readM (rd := rd) (w := w) hl hm hS hpeL).2
 
 /-- Table `t`'s weight pointers: `cprod·g^(n-τ)` and `peq·g^τ`. -/
 theorem vtF_airVals (hl : args.length = 17) {τs : ℕ → ℕ}
@@ -238,7 +226,7 @@ theorem vtF_stateTop (hl : args.length = 17)
     have hm : Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := hs _ (by
       simp only [vtCapT, stLoadT]
       interval_cases i <;> simp)
-    rw [(vt_readM hl hm (not_mem_vtSL vtF_spNoStore _ _) hu).1]
+    rw [(vtB_readM hl hm (not_mem_vtSL vtF_spNoStore _ _) hu).1]
     exact hu2
   | succ j ih =>
     intro hj v hv
@@ -280,15 +268,15 @@ theorem vtF_cap (hl : args.length = 17)
   simp only [vtCapT, stLoadT, List.mem_cons, List.not_mem_nil, or_false] at hm hm'
   rcases hm with rfl | rfl | rfl | rfl | rfl
   · obtain ⟨v, hv, -⟩ := hsp 0 (by norm_num)
-    exact (vt_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
   · obtain ⟨v, hv, -⟩ := hsp 1 (by norm_num)
-    exact (vt_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
   · obtain ⟨v, hv, -⟩ := hsp 2 (by norm_num)
-    exact (vt_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
   · obtain ⟨v, hv, -⟩ := hsp 3 (by norm_num)
-    exact (vt_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
   · obtain ⟨v, hv, -⟩ := hsp 4 (by norm_num)
-    exact (vt_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
+    exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) hv).2
 
 /-! ## The window -/
 

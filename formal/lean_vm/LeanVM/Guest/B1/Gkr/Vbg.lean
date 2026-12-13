@@ -278,7 +278,7 @@ theorem ly_chain {rd : Reader} {layers pts : E} {sh m : ℕ} (hsh2 : sh < 2)
     obtain ⟨xs, st, S, pos, hrun, hrd, hslot⟩ := ih (by omega)
     obtain ⟨xs', st', S', pos', hrun', hrd', hslot'⟩ := hB n (by omega) S _ st pos hslot
     refine ⟨xs ++ xs', st', S', pos', hrun.bind hrun', ?_, ?_⟩
-    · rw [tbReadsAt_append]
+    · rw [readsAt_append]
       exact ⟨hrd, hrd'⟩
     · rw [show 2 * (n + 1) + 2 - sh = 2 * n + 2 - sh + 2 by omega, List.length_append, pow_add,
         ← mul_assoc]
@@ -559,7 +559,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32) (L : MemoryImage μ) (
   obtain rfl := loadHolds_unique h397 hcurS
   refine ⟨depth, _, _, S2, x414, x410, rfl, hd, ?_, hph, htokS2, hpl, by rw [hw]; rfl, hz, ?_, ?_⟩
   · simp only [List.append_nil, List.singleton_append]
-    rw [tbReadsAt_cons, tbReadsAt_cons, tbReadsAt_append]
+    rw [tbReadsAt_cons, tbReadsAt_cons, readsAt_append]
     have h94' : LoadHolds rd (cur * gen) 0 x94 := by
       rw [← pow_one gen, loadHolds_mul_gen_pow]
       exact h94

@@ -66,17 +66,6 @@ theorem leaf_lt_e {i : ℕ} (hi : i < d.s.chainLen) : d.b ≤ d.kL + i ∧ d.kL 
   rw [leafVals_length] at h2
   omega
 
-/-- The leaf's cells: `σ` at `b + m` is the row's cell `m`. -/
-theorem pk_val (hv : d.Hv σ) {m : ℕ} (hm : m < d.s.ncells) :
-    σ (.n (d.b + m)) = d.cell m := by
-  have h1 := d.ch_lt_e
-  have h2 := d.ch_eq
-  have h3 := d.kL_eq
-  have h4 := d.k1_eq
-  rw [leafVals_length] at h2
-  rw [rowVals_length] at h4
-  rw [hv _ (by omega) (by omega), val_row d hm]
-
 /-- The leaf's blocks, decoded. -/
 theorem leafV_block (hs : d.s.RowShape) {k r : ℕ} (hk1 : 1 ≤ k) (hk : k < d.s.B)
     (hr : r < (if k + 1 = d.s.B then 23 else 22)) :
@@ -131,7 +120,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
   have hlc : d.s.lc = 17 * (d.s.B - 1) / 2 + 8 := rfl
   -- σ on the leaf cells, on the outputs, on the inputs
   have sP : ∀ m < d.s.ncells, σ (.n (d.b + m)) = d.P m := fun m hm => by
-    rw [d.pk_val hv hm, P]; simp [hm]
+    rw [d.sigma_cell hv hm, P]; simp [hm]
   have sleaf : ∀ i < d.s.chainLen, σ (.n (d.kL + i)) = d.leafV i := fun i hi => by
     obtain ⟨h1, h2⟩ := d.leaf_lt_e hi
     rw [hv _ h1 h2, val_leaf d hi]
@@ -343,7 +332,7 @@ theorem oqLeaf_digest (hs : d.s.RowShape) (hrow : d.row.length = 2 * d.s.ncells)
       digestHalves d.leaf :=
   oqLeaf_sound (rd := fun _ ↦ none) hs (d.oqLeaf_complete (rd := fun _ ↦ none) hs hv hpad hz) hpad
     (fun i hi ↦ by rw [hz i hi, word_zero]) (by simp)
-    (fun j hj ↦ by rw [d.pk_val hv hj]; simp [List.getD_eq_getElem?_getD, hj])
+    (fun j hj ↦ by rw [d.sigma_cell hv hj]; simp [List.getD_eq_getElem?_getD, hj])
     (d.leaf_bytes hrow)
 
 end QD

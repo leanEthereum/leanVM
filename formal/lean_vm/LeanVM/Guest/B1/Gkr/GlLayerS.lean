@@ -290,7 +290,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
     rcases hc with (h | h) | h
     exacts [h4H c h, h4L c h, h4T c h]
   have hes : ReadsAt rd row (esH ++ esL ++ (fT :: esT')) := by
-    rw [tbReadsAt_append, tbReadsAt_append, List.length_append, helH, helL,
+    rw [readsAt_append, readsAt_append, List.length_append, helH, helL,
       show row * gen ^ (2 * p + 8 * m) = row * gen ^ (2 * p) * gen ^ (m * 8) by ring]
     exact ⟨⟨hesH, hesL⟩, hesT⟩
   have hes_eq : esH ++ esL ++ (fT :: esT') = st.point :=
@@ -329,9 +329,9 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
   refine ⟨_, _, _, pos' * (sqE (gen ^ m * gen) * (gen ^ m * gen)), hstep, ?_, ⟨⟨k11, ?_,
     hst11.ptrOf⟩, ?_, by simp, fun i hi => ?_, ?_, ?_, ?_⟩⟩
   · -- the words read
-    rw [tbReadsAt_append, flatten_length_four h4, hlen]
+    rw [readsAt_append, flatten_length_four h4, hlen]
     refine ⟨?_, ?_⟩
-    · rw [List.flatten_append, List.flatten_append, tbReadsAt_append, tbReadsAt_append,
+    · rw [List.flatten_append, List.flatten_append, readsAt_append, readsAt_append,
         List.length_append, flatten_length_four h4H, flatten_length_four h4L, hlH, hlL]
       refine ⟨⟨hcsH, ?_⟩, ?_⟩
       · rw [show cur * gen ^ (4 * (2 * p)) = cur * gen ^ (8 * p) by ring]
@@ -357,14 +357,14 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
       gkrRun_length _ _ _ _ (hlT.trans helT.symm), hlH, hlL, hlT]
     omega
   · rw [show pts * gen ^ (40 * (j + 2)) = row * gen ^ 40 by rw [← hrowd]; ring,
-      tbReadsAt_append]
+      readsAt_append]
     refine ⟨fun k hk => ?_, ?_⟩
     · simp only [List.length_cons, List.length_nil] at hk
       rw [loadHolds_mul_gen_pow]
       interval_cases k
       · exact hy0
       · exact hy1
-    · rw [tbReadsAt_append, tbReadsAt_append, List.length_append, hrs4, hrsL4]
+    · rw [readsAt_append, readsAt_append, List.length_append, hrs4, hrsL4]
       simp only [List.length_cons, List.length_nil]
       refine ⟨⟨?_, ?_⟩, ?_⟩
       · rw [show row * gen ^ 40 * gen ^ 2 = row * gen ^ 42 by ring]

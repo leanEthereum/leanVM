@@ -137,7 +137,7 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
   have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
   have hs : ∀ z < 64, LoadHolds rd (σ (.n 8)) z (D.slices.getD z 0) := fun z hz ↦ by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hsl z (by omega)
-  obtain ⟨hcs1, hes1⟩ := LeanVM.Guest.B1.VerifySub.readsAt_append.1 hcs
+  obtain ⟨hcs1, hes1⟩ := readsAt_append.1 hcs
   rw [h.2.2.2.1] at hes1
   obtain ⟨lanes, loc, -, hlocL, hw, l3007, lE, hE5, -⟩ :=
     vkFinA_holds (C := fun _ _ _ ↦ True) (next := True) (kret := fun _ ↦ True) hτ1 hτ2 h11 (by simp [hptL]) hsp hcr h706 hs
