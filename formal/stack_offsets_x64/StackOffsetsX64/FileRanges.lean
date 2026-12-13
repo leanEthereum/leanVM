@@ -14,8 +14,8 @@ which the file does not back: `bssRange` names them by address and length alone.
 in a file, and `FileRange.Mapped` states that memory returns them at the range's address.
 
 The module also gives the bytes that the linked image holds in the two ranges that `replay/check-image.py` pins by
-digest for the whole run, `stockCaseRecordBytes` and `stockSmallCaseBytes`, and the two words it checks by value,
-`memsetEntryWord` and `heapStartWord`.
+digest for a run for the cases 0 to 2, `stockCaseRecordBytes` and `stockSmallCaseBytes`, and the two words it checks
+by value, `memsetEntryWord` and `heapStartWord`.
 
 `FileRangeBinding.lean` proves that the pinned statements read the file at these names, and `lake exe image-ranges`
 (`cli/ImageRanges.lean`) prints them, with the bytes, for `replay/replay-image-ranges.sh`, which compares them with

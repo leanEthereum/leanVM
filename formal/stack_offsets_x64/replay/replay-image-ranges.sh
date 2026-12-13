@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Runs `lake exe image-ranges`, which prints the named ranges of `StackOffsetsX64/FileRanges.lean` and the two words
-# that `StockRunImage` takes, and writes the bytes that `StockRunImage` takes at the case records and the small case
-# data. Compares the printed values with check-image.py's constants (`STUB`, `STUB_OFFSET`, `LINKED_RANGES`,
+# that `StockSmallCaseRunImage` takes, and writes the bytes that `StockSmallCaseRunImage` takes at the case records and
+# the small case data. Compares the printed values with check-image.py's constants (`STUB`, `STUB_OFFSET`, `LINKED_RANGES`,
 # `CASE_RECORDS`, `MEMSET_SLOT`, `NEXT`, `RESULT_BSS`, `MEMSET_ENTRY`, `HEAP_START`; every other range at file offset
 # `address - 0x400000`, as check-image.py checks it), and the SHA-256 of the written bytes with the pins of
 # "case record words" and "small case data" in `LINKED_RANGES` and with `CASE_RECORDS_SHA256`, which check-image.py
-# checks in the stock images. Four controls must fail: the stub's offset changed in a copy of the printed lines, the
-# initial word of `NEXT` changed there, `STUB_OFFSET` changed in a copy of check-image.py, and a byte of word 2 of the
-# first case record changed in a copy of the written bytes.
+# checks in the stock images. Six controls must fail: the stub's offset changed in a copy of the printed lines, the
+# initial word of `NEXT` changed there, `memset`'s entry word changed there, `STUB_OFFSET` changed in a copy of
+# check-image.py, a byte of word 2 of the first case record changed in a copy of the written bytes, and a byte of the
+# small case data changed in a copy of the written bytes.
 set -euo pipefail
 unset CDPATH
 
@@ -101,23 +102,32 @@ print(f"The {len(lean)} named ranges and words that lake exe image-ranges prints
 stub = next(line for line in lean if line[:2] == ("file", "stub"))
 moved = ("file", "stub", stub[2], stub[3] + 1, stub[4])
 heap = next(line for line in lean if line[:2] == ("word", "HEAP_START"))
+entry = next(line for line in lean if line[:2] == ("word", "memset entry"))
 changed_records = bytearray(records)
 changed_records[16] ^= 1
+changed_small = bytearray(small)
+changed_small[16] ^= 1
 if source.count("STUB_OFFSET = 0x2F0") != 1:
     sys.exit("error: the control's text STUB_OFFSET = 0x2F0 does not occur once in check-image.py")
 controls = (
-    ("the stub's file offset printed as 0x2f1", lean - {stub} | {moved}, c, records,
+    ("the stub's file offset printed as 0x2f1", lean - {stub} | {moved}, c, records, small,
      f"lake exe image-ranges prints {moved}, which check-image.py does not give"),
     ("the initial word of NEXT printed as 0x20000008", lean - {heap} | {("word", "HEAP_START", 0x20000008)}, c,
-     records, f"lake exe image-ranges prints {('word', 'HEAP_START', 0x20000008)}, which check-image.py does not give"),
+     records, small,
+     f"lake exe image-ranges prints {('word', 'HEAP_START', 0x20000008)}, which check-image.py does not give"),
+    ("memset's entry word printed as 0x400648", lean - {entry} | {("word", "memset entry", 0x400648)}, c,
+     records, small,
+     f"lake exe image-ranges prints {('word', 'memset entry', 0x400648)}, which check-image.py does not give"),
     ("STUB_OFFSET = 0x2F1 in check-image.py", lean, constants(source.replace("STUB_OFFSET = 0x2F0",
-                                                                             "STUB_OFFSET = 0x2F1")), records,
+                                                                             "STUB_OFFSET = 0x2F1")), records, small,
      f"lake exe image-ranges prints {stub}, which check-image.py does not give"),
-    ("a byte of the first case record's expected offsets pointer", lean, c, bytes(changed_records),
+    ("a byte of the first case record's expected offsets pointer", lean, c, bytes(changed_records), small,
      "the bytes that lake exe image-ranges writes for the case record words do not have the pinned digest"),
+    ("a byte of case 1's input word in the small case data", lean, c, records, bytes(changed_small),
+     "the bytes that lake exe image-ranges writes for the small case data do not have the pinned digest"),
 )
-for description, changed_lean, changed_constants, changed_records, expected in controls:
-    found = failures(changed_lean, changed_constants, changed_records, small)
+for description, changed_lean, changed_constants, changed_records, changed_small, expected in controls:
+    found = failures(changed_lean, changed_constants, changed_records, changed_small)
     if expected not in found:
         sys.exit(f"error: the comparison did not reject {description} as expected: {found}")
     print(f"Rejected {description}: {expected}")

@@ -439,15 +439,21 @@ stack_offsets_x64() {
     StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2 \
     StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
     StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable \
-    StackOffsetsX64.Program.programTextAt StackOffsetsX64.Program.ProgramAt.cliSelection \
-    StackOffsetsX64.Program.ProgramAt.setupChecks StackOffsetsX64.Program.ProgramAt.stackWindow \
-    StackOffsetsX64.Program.ProgramAt.caseSelection StackOffsetsX64.Program.ProgramAt.admission \
-    StackOffsetsX64.Program.stockProgramFilePlacements StackOffsetsX64.Admission.StockRunImage.entryImage \
-    StackOffsetsX64.Admission.StockRunImage.nextWord StackOffsetsX64.Admission.StockRunImage.memsetSlotWord \
-    StackOffsetsX64.Admission.StockRunImage.smallCaseWord \
-    StackOffsetsX64.Admission.StockRunImage.expectedOffsetsWord \
-    StackOffsetsX64.Admission.StockRunImage.expectedLogWord StackOffsetsX64.Admission.StockRunImage.bssPresent \
-    StackOffsetsX64.Admission.stockRunImageSatisfiable
+    StackOffsetsX64.Program.programTextWithoutSortAt \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.stackWindow \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.caseSelection \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.admission \
+    StackOffsetsX64.Program.stockProgramWithoutSortFilePlacements \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.entryImage \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.nextWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.memsetSlotWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.smallCaseWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent \
+    StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
   replay stack_offsets_x64
 }
 

@@ -6,9 +6,9 @@ import StackOffsetsX64.FileRanges
 # The named ranges and the run image's bytes
 
 `lake exe image-ranges DIR` prints the named ranges of `StackOffsetsX64/FileRanges.lean`, one per line, and the two
-words that `StockRunImage` takes by value, and writes the bytes of the two ranges that `check-image.py` pins by digest
-for the whole run, `stockCaseRecordBytes` to `DIR/case-records.bin` and `stockSmallCaseBytes` to
-`DIR/small-case-data.bin`. Each line is tab-separated: `file`, the range's name, its address, its file offset and its
+words that `StockSmallCaseRunImage` takes by value, and writes the bytes of the two ranges that `check-image.py` pins
+by digest for a run for the cases 0 to 2, `stockCaseRecordBytes` to `DIR/case-records.bin` and `stockSmallCaseBytes`
+to `DIR/small-case-data.bin`. Each line is tab-separated: `file`, the range's name, its address, its file offset and its
 length; `memory`, the name, its address and its length, for a range that the file does not back; or `word`, the name
 and its value. `replay/replay-image-ranges.sh`, in the gate, compares the lines with `replay/check-image.py`'s
 `STUB`, `STUB_OFFSET`, `LINKED_RANGES`, `CASE_RECORDS`, `MEMSET_SLOT`, `NEXT`, `RESULT_BSS`, `MEMSET_ENTRY` and

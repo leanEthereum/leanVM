@@ -24,8 +24,8 @@ STUB_SHA256 = "a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e"
 # address, length, segment flags and SHA-256. Each lies at file offset `address - 0x400000`. `check-digests.py`, in
 # the gate, checks that the README's table and the Lean replays give these ranges the same digests. The last two,
 # all four words of the case records and the inputs and expected offsets of the cases 0 to 2, are the bytes that
-# `StockRunImage` takes in the file (`stockCaseRecordBytes`, `stockSmallCaseBytes`), which `replay-image-ranges.sh`
-# compares with these digests in the gate.
+# `StockSmallCaseRunImage` takes in the file (`stockCaseRecordBytes`, `stockSmallCaseBytes`), which
+# `replay-image-ranges.sh` compares with these digests in the gate.
 LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
@@ -90,8 +90,8 @@ MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memse
 NEXT = 0x405000
 NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
 HEAP_START = 0x20000000
-# The result buffer (32 bytes) and the `selected_case` slot (8 bytes) in `.bss`, which `StockRunImage` takes as
-# reading zero (`bssRange`): `check_run_image` checks that they lie in the zero-fill part of the writable segment.
+# The result buffer (32 bytes) and the `selected_case` slot (8 bytes) in `.bss`, which `StockSmallCaseRunImage` takes
+# as present (`bssRange`): `check_run_image` checks that they lie in the zero-fill part of the writable segment.
 RESULT_BSS = (0x405008, 0x405030)
 # The sections of the read-execute load segment, which `strict.ld` places, the same in both linkers' images: name,
 # type, flags, address, file offset and size. Both are `PROGBITS` and allocated and executable (`AX`).
@@ -625,7 +625,7 @@ def check_allocator_got_and_cursor_controls(data, symbols, image, layout):
 
 
 def check_run_image(symbols, layout):
-    """Check the facts of the stock image that `StockRunImage` takes and that the other checks do not give: the
+    """Check the facts of the stock image that `StockSmallCaseRunImage` takes and that the other checks do not give: the
     symbols `result` and `selected_case` are at the start of `RESULT_BSS` and eight bytes before its end, `RESULT_BSS`
     lies in the zero-fill part of the writable segment, and the GOT slot of `memset` and `NEXT` lie at file offset
     `address - 0x400000`, where `FileRanges.lean` names them. Their words are checked by
@@ -646,8 +646,9 @@ def check_run_image(symbols, layout):
 
 def check_run_image_controls(data, symbols, image, layout):
     # Each control changes one value and must fail at its own condition: the symbol `result` moved by eight bytes, the
-    # writable segment's file size grown so that the result buffer is file-backed, and the read-only segment's file
-    # offset moved by one page, which moves the GOT slot's file offset but no virtual address.
+    # writable segment's file size grown so that the result buffer is file-backed, the read-only segment's file offset
+    # moved by one page, which moves the GOT slot's file offset but no virtual address, and the writable segment's file
+    # offset moved by one page, which moves the file offset of `NEXT` but no virtual address.
     phoff, headers, loads = layout
     rw = next(i for i, (kind, flags, _, va, _, _, memsz, _) in enumerate(headers)
               if kind == 1 and flags == READ_WRITE and va <= RESULT_BSS[0] < va + memsz)
@@ -655,6 +656,8 @@ def check_run_image_controls(data, symbols, image, layout):
     struct.pack_into("<Q", grown, phoff + rw * PROGRAM_HEADER.size + 32, RESULT_BSS[0] + 8 - headers[rw][3])
     moved_loads = [(flags, offset + PAGE_SIZE if flags == READ_ONLY else offset, *rest)
                    for flags, offset, *rest in loads]
+    moved_writable = [(flags, offset + PAGE_SIZE if flags == READ_WRITE else offset, *rest)
+                      for flags, offset, *rest in loads]
     controls = (
         ("symbol result", dict(symbols, result=RESULT_BSS[0] + 8), layout,
          "result and selected_case are not at 0x405008 and 0x405028"),
@@ -662,6 +665,8 @@ def check_run_image_controls(data, symbols, image, layout):
          "the result buffer and selected_case are outside the writable zero-fill range"),
         ("read-only segment's file offset", symbols, (phoff, headers, moved_loads),
          "the memset GOT slot is not at file offset 0x4d10"),
+        ("writable segment's file offset", symbols, (phoff, headers, moved_writable),
+         "the initial NEXT word is not at file offset 0x5000"),
     )
     check_run_image(symbols, layout)
     for description, changed_symbols, changed_layout, expected_error in controls:
