@@ -127,13 +127,6 @@ theorem WordsAt.present {m : DataMem} {p : Nat} {xs : List Nat} (words : WordsAt
     omega
   rwa [address] at byte
 
-/-- The `8 xs.length` bytes of a word array whose range ends at or below `2 ^ 64` load. -/
-theorem WordsAt.loadInt_isSome {m : DataMem} {p : Nat} {xs : List Nat} (words : WordsAt m p xs)
-    (fits : p + 8 * xs.length ≤ 2 ^ 64) : (m.loadInt (BitVec.ofNat 64 p) (8 * xs.length)).isSome :=
-  MachineSteps.loadInt_isSome.mpr fun i hi => words.present fits _
-    (by simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-    (by simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-
 /-- `n` words read from the address `p`, each the unsigned value of its eight bytes, or zero when one is absent. -/
 def readWords (m : DataMem) (p n : Nat) : List Nat :=
   (List.range n).map fun i => ((m.loadInt (BitVec.ofNat 64 (p + 8 * i)) 8).getD 0).toNat
@@ -213,7 +206,8 @@ theorem unchanged_storeInt (m : DataMem) (a : BitVec 64) (v : Int) (fits : a.toN
 
 /-- A load whose bytes lie outside the written set is unchanged. -/
 theorem Unchanged.loadInt {m m' : DataMem} {written : Nat → Prop} (frame : Unchanged m m' written)
-    {a : BitVec 64} {n : Nat} (fits : a.toNat + n ≤ 2 ^ 64) (apart : ∀ x, a.toNat ≤ x → x < a.toNat + n → ¬written x) :
+    {a : BitVec 64} {n : Nat} (fits : a.toNat + n ≤ 2 ^ 64)
+    (apart : ∀ x, a.toNat ≤ x → x < a.toNat + n → ¬written x) :
     m'.loadInt a n = m.loadInt a n :=
   loadInt_congr fun i hi => frame _ (apart _ (by simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
     (by simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
@@ -222,7 +216,8 @@ theorem Unchanged.loadInt {m m' : DataMem} {written : Nat → Prop} (frame : Unc
 theorem KeepsPresent.refl (m : DataMem) : KeepsPresent m m := fun _ h => h
 
 /-- `KeepsPresent` composes. -/
-theorem KeepsPresent.trans {m₁ m₂ m₃ : DataMem} (first : KeepsPresent m₁ m₂) (second : KeepsPresent m₂ m₃) :
+theorem KeepsPresent.trans {m₁ m₂ m₃ : DataMem} (first : KeepsPresent m₁ m₂)
+    (second : KeepsPresent m₂ m₃) :
     KeepsPresent m₁ m₃ := fun a h => second a (first a h)
 
 /-- A store keeps every present byte present. -/

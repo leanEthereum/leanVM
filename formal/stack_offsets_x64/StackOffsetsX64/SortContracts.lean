@@ -199,7 +199,8 @@ private theorem sortOracleReturned {s : MachineData} {sizesAt : Nat} {sizes xs :
     {stackBytes : Nat} (call : SortCall s sizesAt sizes xs ret stackBytes) (address length : MachineData → Nat)
     (sizesAddress : address s = sizesAt) (sizesLength : length s = sizes.length) (pc : Int64) :
     SortReturned s sizes xs ret stackBytes (sortOracle address length ⟨s, pc⟩) := by
-  obtain ⟨order, orderLength, ⟨-, inRange⟩, sizesWords, -, returnSlot, -, -, orderFits, sizesFits, -, -, -⟩ := call
+  obtain ⟨order, orderLength, ⟨-, inRange⟩, sizesWords, -, returnSlot, -, -, orderFits, sizesFits, -, -, -⟩ :=
+    call
   have xsRead : readWords s.dmem s.regs.rdi.toNat s.regs.rsi.toNat = xs := by
     rw [orderLength]
     exact order.readWords

@@ -22,13 +22,13 @@ only this module uses are private.
   `testImm8Step`). A lemma whose instruction reads or writes memory, `call` and `ret` included, takes the eight bytes
   it touches as a premise: Kraken requires them present.
 * Runs: `stepThen` continues a run after one step.
-* Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
-  what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
+* Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent` what
+  an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
   `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value
-  (through the private `mapM_isSome`), `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`,
-  `zeroByte` and `loadStoreWord` what an eight-byte store leaves or writes, `restored` a register word read back from
-  its unsigned value, and `outsideRange` and `insideRange` whether an address lies among the bytes of a range
-  modulo `2 ^ 64`.
+  (through the private `mapM_isSome`), `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`, `zeroByte`
+  and `loadStoreWord` what an eight-byte store leaves or writes, `restored` a register word read back from its
+  unsigned value, `loadWordLowByte` the low byte of a word, and `outsideRange` and `insideRange` whether an address
+  lies among the bytes of a range modulo `2 ^ 64`.
 * Tactics: `address_bound` discharges a bound on the address of a byte of a load.
 -/
 
@@ -594,6 +594,25 @@ theorem insideRange (a : BitVec 64) (base : UInt64) (length : Nat)
   rw [show 2 ^ 64 - base.toNat + a.toNat = (a.toNat - base.toNat) + 2 ^ 64 by omega,
     Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
   omega
+
+/-- The low byte of a word that a load of eight bytes reads: the load of one byte at the same address. -/
+theorem loadWordLowByte {m : DataMem} {a : BitVec 64} {v : Int} (word : m.loadInt a 8 = some v) :
+    m.loadInt a 1 = some (v % 256) := by
+  simp only [Mem.loadInt, Mem.loadBytes] at word ⊢
+  rw [show List.range 8 = 0 :: List.range' 1 7 from rfl] at word
+  rw [show List.range 1 = [0] from rfl]
+  simp at word ⊢
+  cases low : m[a]? with
+  | none => simp [low] at word
+  | some b =>
+    cases high : List.mapM (fun i => m[a + BitVec.ofNat 64 i]?) (List.range' 1 7) with
+    | none => simp [low, high] at word
+    | some bs =>
+      simp only [low, high, Option.bind_some, Function.comp_apply, Option.map_some, Option.some.injEq,
+        Int.ofBytes_cons] at word ⊢
+      simp only [Int.ofBytes, List.foldr_nil]
+      have := (UInt8.toNat_lt b : _ < 256)
+      omega
 
 /-- Discharges a bound on the address of a byte of a load, by `omega` after unfolding the address. -/
 macro "address_bound" : tactic => `(tactic|

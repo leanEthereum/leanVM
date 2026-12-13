@@ -461,7 +461,10 @@ stack_offsets_x64() {
     StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable \
     StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise \
     StackOffsetsX64.SortContracts.insertionSortContractSatisfiable \
-    StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable
+    StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable \
+    StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts \
+    StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts \
+    StackOffsetsX64.BodySorted.sortedPremisesSatisfiable
   replay stack_offsets_x64
 }
 
