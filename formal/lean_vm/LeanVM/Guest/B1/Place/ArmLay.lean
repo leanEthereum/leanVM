@@ -328,11 +328,14 @@ theorem osHA_of_lk {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} {c
   obtain ⟨h1, h2⟩ := hLin rd hlow (memL_lin_of_lkA hm)
   refine ⟨⟨h1, h2, osMemA_of_lk hl hm, hSp rd hlow hm⟩, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
     fun f a r hK ↦ osCR_special hK trivial⟩
-  intro q hq
-  obtain ⟨ws, hw, hr⟩ := hx q hq
-  refine ⟨ws, hw, fun rd' hl' hm' ↦ ?_⟩
-  obtain ⟨g1, g2⟩ := hLin rd' hl' (memL_lin_of_lkA hm')
-  exact hr rd' ⟨g1, g2, osMemA_of_lk hl hm', hSp rd' hl' hm'⟩
+  have hq : ∀ rd', LowDef κ rd' → MemL rd' (osLkA c b own Lin) → OsMemQ c b own cur tabs xs Sp rd' :=
+    fun rd' hl' hm' ↦ ⟨(hLin rd' hl' (memL_lin_of_lkA hm')).1, (hLin rd' hl' (memL_lin_of_lkA hm')).2,
+      osMemA_of_lk hl hm', hSp rd' hl' hm'⟩
+  refine ⟨fun q hq' ↦ ?_, fun i hi ↦ ?_⟩
+  · obtain ⟨ws, hw, hr⟩ := hx.1 q hq'
+    exact ⟨ws, hw, fun rd' hl' hm' ↦ hr rd' (hq rd' hl' hm')⟩
+  · obtain ⟨ws, hw, hr⟩ := hx.2 i hi
+    exact ⟨ws, hw, fun rd' hl' hm' ↦ hr rd' (hq rd' hl' hm')⟩
 
 /-- A buffer's word, loaded. -/
 theorem osMemA_load {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} (hM : OsMemA rd c b own)
@@ -632,7 +635,7 @@ theorem os_kid_namedX {Lk : Layout} {σ : Val} {pre : List Stmt}
     have h := os_call_of_allOkAg hA hag hdo hfl hc ht
     unfold osCR at h; rw [hK] at h; exact h
   obtain ⟨rd0, hl0, hm0⟩ := hex
-  exact hnamed _ _ (fixedReads_region (hpre rd0 hl0 hm0).2 ⟨rd0, hl0, hm0⟩)
+  exact hnamed _ _ (fixedReads_region (hpre rd0 hl0 hm0).2.1 ⟨rd0, hl0, hm0⟩)
     fun rd hl hm ↦ (hpre rd hl hm).1
 
 theorem os_kid_namedO {Lk : Layout} {σ : Val} {pre : List Stmt}

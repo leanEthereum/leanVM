@@ -27,11 +27,12 @@ with its meaning `OsKind.Pre` and its loads `OsKind.spec`). `decode_query_window
 complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir callees
 (`plain_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
 state run, so they are no leaves: their placed completeness hands back that run
-(`Fs/PlainRoundC`, `Fs/SqueezePointC`). Their loads (`OsKind.spec`) read the sponge's run at the
-argument pointer, its thirteen cells.
+(`Fs/PlainRoundC`, `Fs/SqueezePointC`). `opening_message` and `squeeze_point_from` read the
+sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain_round` reads only
+its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
-holds the same lie in their region. `osCR rd Sp X`: the call relation of the memory `rd`, each
+holds the same lie in their region; `CapFixed`, `capFixed_region`: the same for capacity cells. `osCR rd Sp X`: the call relation of the memory `rd`, each
 named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` for the others.
 
 -/
@@ -68,12 +69,17 @@ def OsKind.Pre : OsKind → Reader → List E → List E → Prop
 
 /-- A kind's loads: the argument index and the words read from it. -/
 def OsKind.spec : OsKind → List (ℕ × ℕ)
-  | .plain => [(0, 13), (1, 2)]
+  | .plain => [(1, 2)]
   | .msg n nonce => [(0, 13), (1, n + nonce), (2, n)]
   | .spf n => [(0, 13), (2, n)]
   | .cap d => merkleCapSpec d
   | .ffm n => foldFinalSpec n
   | .iz => []
+
+/-- A kind's sponge pointers read at their capacity cells `8 .. 12` only. -/
+def OsKind.capArgs : OsKind → List ℕ
+  | .plain => [0]
+  | _ => []
 
 /-- A kind whose callee is a leaf: it returns no pointer into its own frame. -/
 def OsKind.leaf : OsKind → Bool
@@ -170,6 +176,19 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact forced_load_region (v := ws[t]'(by omega)) hl0 hm0 fun rd hl hm ↦ hr rd hl hm t (by omega)
 
+/-- **Capacity cells every defined-low memory holding `M` holds the same**, at the pointers `is`. -/
+def CapFixed (κ : ℕ) (is : List ℕ) (a : List E) (M : Layout) : Prop :=
+  ∀ i ∈ is, ∃ ws : List E, ws.length = 5 ∧
+    ∀ rd, LowDef κ rd → MemL rd M → ∀ j < 5, LoadHolds rd (a.getD i 0) (8 + j) (ws.getD j 0)
+
+/-- **Fixed capacity cells lie in the layout's region.** -/
+theorem capFixed_region {is : List ℕ} {a : List E} {M : Layout} (h : CapFixed κ is a M)
+    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 M) {i : ℕ} (hi : i ∈ is) {j : ℕ} (hj : j < 5) :
+    ∃ e, (a.getD i 0).limb 0 * addressOfIndex (8 + j) = addressOfIndex e ∧ RegionL M e := by
+  obtain ⟨ws, -, hr⟩ := h i hi
+  obtain ⟨rd0, hl0, hm0⟩ := hex
+  exact forced_load_region (v := ws.getD j 0) hl0 hm0 fun rd hl hm ↦ hr rd hl hm j hj
+
 /-! ## The call relation -/
 
 /-- **The call relation of a memory**: a named callee's meaning there, and `X` of its arguments
@@ -204,9 +223,10 @@ theorem os_allOk_mono {C C' : CallRel} {rd : Reader} {σ : Val} (hC : ∀ f a r,
     obtain ⟨j, hj, hx, hc⟩ := h0
     exact ⟨j, hj, hx, hC _ _ _ hc⟩
 
-/-- The facts of a named callee's loads its meaning does not fix: its read words, fixed on every
-memory holding `M`. -/
-def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop := FixedReads κ K.spec a M
+/-- The facts of a named callee's loads its meaning does not fix: its read words and capacity
+cells, fixed on every memory holding `M`. -/
+def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop :=
+  FixedReads κ K.spec a M ∧ CapFixed κ K.capArgs a M
 
 end
 end LeanVM.Guest.B1

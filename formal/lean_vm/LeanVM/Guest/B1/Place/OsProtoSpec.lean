@@ -311,11 +311,13 @@ def OsMemQ (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List
     (rd : Reader) : Prop :=
   ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧ OsSpMemA rd c Sp
 
-/-- A named callee's loads, fixed on every memory holding the caller's words. -/
+/-- A named callee's loads and capacity cells, fixed on every memory holding the caller's words. -/
 def OsFixedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD)
     (K : OsKind) (a : List E) : Prop :=
-  ∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
-    ReadsAt rd' (a.getD q.1 0) ws
+  (∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ReadsAt rd' (a.getD q.1 0) ws) ∧
+  ∀ i ∈ K.capArgs, ∃ ws : List E, ws.length = 5 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ∀ j < 5, LoadHolds rd' (a.getD i 0) (8 + j) (ws.getD j 0)
 
 /-- **The callee relation and memory the body holds on.** -/
 def OsHA (C : CallRel) (rd : Reader) (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E)
