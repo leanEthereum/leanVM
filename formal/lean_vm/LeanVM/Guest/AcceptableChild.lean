@@ -151,7 +151,7 @@ def OpeningGivesNode (depth : ℕ) (queryOpening : ℕ × Opening) (heapNode : �
     digest = queryOpening.2.path.getD level default
 
 /-- The openings of one tree of height `depth`, each at its position, agree: the guest program
-opens each distinct position once, and ties its path to the one before it. -/
+opens every query in position order, and ties its path to the one before it. -/
 structure OpeningsAgree (depth : ℕ) (queryOpenings : List (ℕ × Opening)) : Prop where
   /-- Two openings giving one node of the tree a digest give it the same. -/
   nodes : ∀ a ∈ queryOpenings, ∀ b ∈ queryOpenings, ∀ heapNode digest digest',

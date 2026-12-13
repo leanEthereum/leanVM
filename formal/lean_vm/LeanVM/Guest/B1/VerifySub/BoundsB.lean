@@ -54,7 +54,7 @@ def busGrindMax (fs : FnId → ℕ) : ℕ :=
   lmax ((List.range 14).map fun j ↦ fs (busGrindName j))
 
 /-- **`verify_sub`'s callees' words facts with `open_stacked`'s**: its arms' callees' (`Bnd`),
-`level_queries`' at any count of distinct positions. -/
+`level_queries`' at any count of zero lanes. -/
 structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
   Bnd : FnId → ℕ
   hleaf : OsLeafBounds fs Bnd

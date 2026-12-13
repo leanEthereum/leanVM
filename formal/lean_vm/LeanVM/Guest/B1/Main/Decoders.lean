@@ -137,7 +137,7 @@ noncomputable def decWit (σ : Val) (rd : Reader)
       else none
     batchingHints := wA [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")),
       σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")),
-      σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s60.e.s0#1"))] }
+      σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s61.e.s0#1"))] }
 
 end
 end LeanVM.Guest.B1.Main

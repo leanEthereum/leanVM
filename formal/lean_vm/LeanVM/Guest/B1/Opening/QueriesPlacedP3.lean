@@ -70,25 +70,25 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R : ℕ → Prop} {fp z : ℕ} (hz : z < l0Zeros)
     {links queries coefs tabs cap flags : E} {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW}
     {prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags links 0 rounds slot tie w pw
+    (H : PosOk rd R s cd n queries tabs cap flags links 0 rounds slot tie 0 w pw
       (ofK (Parameters.addressOfIndex (fp + cert first (.n 15)))) prev bp)
     (hrl : rounds.length = s.folds) (hrow : w.2.1.length = 64)
     (hzr : w.2.1.take z = List.replicate z 0) (hR : RoundsAt rd coefs rounds)
     (hRc : ∀ l < 12, InR R coefs l) :
-    RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 3)) fp
+    RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 4)) fp
       (fs first + fs (level0RowFns.getD z 1)) first
       [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z] []
       ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ [l0RowPop z w.2.1] ++
         oqSibsE s.pd w.2.2) := by
   set ra := ofK (Parameters.addressOfIndex (fp + cert first (.n 15))) with hra
-  set Own := runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 3) with hOwn
+  set Own := runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 4) with hOwn
   have hlen : level0RowFns.length = 32 := rfl
   have hz' : z < level0RowFns.length := by rw [hlen]; exact hz
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, ∀ v : V, σ v = oqFirstF
       [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z]
-      (slotV rd queries n slot tie)
+      (slotV rd queries n slot tie ++ [word 0 0])
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2]
-      (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
+      (posWV rd s cd rounds tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
   obtain ⟨hpar, hrun, hcalls, hal, hald, haddrs, hruns, hraσ, hcargs, hcrets⟩ :=
     oqFirst_run (row := level0RowFns) hpd hpd24 hl hκ hn hcd hz' (by rw [hlen]; norm_num) H
       (Own := Own) (fun off ho ↦ inR_runCells ho) [l0RowPop z w.2.1] hσ

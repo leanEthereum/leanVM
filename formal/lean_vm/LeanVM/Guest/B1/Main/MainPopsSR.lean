@@ -342,10 +342,10 @@ noncomputable def sRawPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
   | [] => []
   | d0 :: _ => (List.range' 0 (hRawS s w).length).flatMap (sRawPop s w d0)
 
-/-- **`main`'s callees' honest entries**, the claim lists' digests' and the children's loop's given. -/
-noncomputable def mainPopsH (px ps p5 : Reader → List Pop) (s : NodeStatement) (w : NodeWitness) : MainPops :=
+/-- **`main`'s callees' honest entries**, the claim lists' digests' and the children's two loops' given. -/
+noncomputable def mainPopsH (px ps p5 p6 : Reader → List Pop) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   ⟨px, ps, fun _ => dupXPops s w, fun _ => dupSPops s w, fun _ => xRawPops s w, fun _ => sRawPops s w,
-    fun _ => daPopsH w, p5, fun _ => Hints.batchPushes w.batchingHints⟩
+    fun _ => daPopsH w, p5, p6, fun _ => Hints.batchPushes w.batchingHints⟩
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}

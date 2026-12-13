@@ -251,7 +251,7 @@ struct FnLower<'a> {
     /// An `addr()` names a frame cell by its offset, so the frame keeps its layout.
     addr_taken: bool,
     /// Generated loops that can reserve their complete run of frames.
-    loop_bounds: &'a mut HashMap<String, (u64, Option<u64>)>,
+    loop_bounds: &'a mut LoopBounds,
     queue: &'a mut Vec<Func>,
     /// Loops lowered so far in this function: the next helper is `__loop{loop_ctr}_{fn_name}`.
     loop_ctr: usize,
@@ -1753,7 +1753,6 @@ fn plus_k(lo: &Expr, hi: &Expr) -> Option<u128> {
     }
 }
 
-/// Lower one function to its instruction list and frame size.
 /// Whether a `return` of this function occurs in `stmts`: nested `if` and `unroll` bodies included, a
 /// `mul_range` body not, since it becomes a helper function whose `return` leaves the loop.
 fn has_return(stmts: &[Stmt]) -> bool {
@@ -1775,12 +1774,17 @@ fn param_binding(params: &[Param], i: usize) -> Binding {
     }
 }
 
+/// Each `mul_range` helper whose iterations all run to the self-call: its counter's first exponent and, if a constant,
+/// its stop exponent.
+pub(crate) type LoopBounds = HashMap<String, (u64, Option<u64>)>;
+
+/// Lower one function to its instruction list and frame size.
 pub(crate) fn lower_func(
     f: &Func,
     queue: &mut Vec<Func>,
     defs: &HashMap<&str, &Func>,
     const_arrays: &HashMap<&str, &[F128]>,
-    loop_bounds: &mut HashMap<String, (u64, Option<u64>)>,
+    loop_bounds: &mut LoopBounds,
     tables: &mut JumpTables,
 ) -> Lowered {
     // The captures of a loop helper that are its body's own names ([`FnLower::settle_loop_captures`]): each pass

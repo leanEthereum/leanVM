@@ -41,7 +41,7 @@ below the cap.
 Under a call relation `C ≤ Rel` that unfolds at `V` (`UnfoldsVP`), a valuation `σ` holding the body
 of a deployed specialization, its records naming positions (`QueryRecsOk`) and its split tables in
 memory, gives `MeaningOpeningQueries` at `oqsOf … σ V`, for the iterations and the odd count its
-hinted arguments name.
+arguments name.
 -/
 
 namespace LeanVM.Guest.B1
@@ -66,14 +66,14 @@ def oqQuery1W (s : Oq) (rd : Reader) (query : E) (row : List K) (A : ℕ) (σ : 
 /-- The frame of a level-0 iteration's rows: the call of `rows`' arm `log zeros` on the challenges
 and the pair's records. -/
 def oqRowsFrame (rows : List FnId) (V : FrameMap) (σ : Val) : Val :=
-  V (rows.getD (gLog7 (σ (.n oqZeros))) 1) [σ (.n oqCoefs), σ (.n 17), σ (.n 24)]
-    [σ (.n 26), σ (.n 27), σ (.n 28), σ (.n 29)]
+  V (rows.getD (gLog7 (σ (.n oqZeros))) 1) [σ (.n oqCoefs), σ (.n 18), σ (.n 24)]
+    [σ (.n 27), σ (.n 28), σ (.n 29), σ (.n 30)]
 
 /-- A loop iteration's positions, from its frame: two at level 0 (`base = 1`), their rows in their
 call's frame, one deeper. -/
 def oqIterOf (s : Oq) (rows : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : List QW :=
   if s.base = 1 then
-    [oqQuery1W s rd (σ (.n 17)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
+    [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
       oqQuery1W s rd (σ (.n 24))
         (l0Row (gLog7 (σ (.n oqZeros))) (l0B1 (gLog7 (σ (.n oqZeros)))) (oqRowsFrame rows V σ))
         (oqAb s) σ]

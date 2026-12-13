@@ -51,11 +51,11 @@ configuration `c`:
   read (the decoders write them);
 * `Sp`: the sponge's honest data, its pointer the second argument;
 * per level `l`: the positions the decoders store (`posW`); `level_queries`' hinted cap and flags
-  (`capW`, `flW`) checked to the level's root (`caps`), its `nd l` distinct positions in increasing
-  order (`ops`, each with the query that opens it, its row and its siblings below the cap, tied to
-  the one before it, `ties`), its repeats (`reps`), which with the openers are every query once
-  (`cover`), the marks and folds the queries' cells end with (`marks`, `folds`), the final level's
-  folds the final polynomial's values (`finals`);
+  (`capW`, `flW`) checked to the level's root (`caps`), its paths, one a query, in the order of
+  their positions (`ops`, each with the query it opens, its row and its siblings below the cap,
+  tied to the one before it, `ties`, or the same opening at its position, `same`), which open
+  every query once (`cover`), the marks and folds the queries' cells end with (`marks`, `folds`),
+  the final level's folds the final polynomial's values (`finals`);
 * on every memory holding the buffers at the base `b` (`OsMemA`): the rounds and the high part
   where the queries read them (`qMem`);
 * `z`, `e1`, `e2`: level 0's zero lanes (`zeros = g^z`, which its rows lead with) and the exponents
@@ -593,16 +593,12 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   hsv : ℕ → List E
   /-- Level `l`'s sampled positions, by query. -/
   qs : ℕ → ℕ → ℕ
-  /-- Level `l`'s distinct positions: their count, then by rank `j` the position, the query that
-  opens it, its row and its siblings below the cap. -/
-  nd : ℕ → ℕ
+  /-- Level `l`'s paths, one a query, in the order of their positions: by rank `j` the position,
+  the query it opens, its row and its siblings below the cap. -/
   ops : ℕ → ℕ → ℕ
   slot : ℕ → ℕ → ℕ
   rows : ℕ → ℕ → List K
   sibs : ℕ → ℕ → List Digest256
-  /-- Level `l`'s repeats, `queries - nd l` of them: the repeating query and the query that
-  opened its position. -/
-  reps : ℕ → ℕ → ℕ × ℕ
   /-- Level 0's zero lanes, which its rows lead with, and the exponents of the lane count's two
   small powers. -/
   z : ℕ
@@ -611,32 +607,28 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   z_lt : z < l0Zeros
   e1_lt : e1 < 2 ^ 36
   e2_lt : e2 < 2 ^ 36
-  rows0 : ∀ j < nd 0, (rows 0 j).take z = List.replicate z 0
-  rows_len : ∀ l < c.levels.length, ∀ j < nd l,
+  rows0 : ∀ j < (osLvA c 0).queries, (rows 0 j).take z = List.replicate z 0
+  rows_len : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
     (rows l j).length = rowLen (oqSA c l).base (oqSA c l).folds
   rounds_len : ∀ l < c.levels.length, (rounds l).length = (oqSA c l).folds
   hsv_len : (hsv c.yrLevel).length = c.yrLen + (osLvA c c.yrLevel).folds
   qs_eq : ∀ l < c.levels.length, ∀ k < (osLvA c l).queries,
     qs l k = qwPosOf (osLvA c l).depth (sqSample (osLvDA c Sp l).w0 (osLvDA c Sp l).S (k / osPerA c l))
       (k % osPerA c l)
-  nd_pos : ∀ l < c.levels.length, 1 ≤ nd l
-  nd_le : ∀ l < c.levels.length, nd l ≤ (osLvA c l).queries
-  ops_lt : ∀ l < c.levels.length, ∀ j < nd l, ops l j < 2 ^ (osLvA c l).depth
-  ops_mono : ∀ l < c.levels.length, ∀ j, j + 1 < nd l → ops l j < ops l (j + 1)
-  slot_ok : ∀ l < c.levels.length, ∀ j < nd l,
+  ops_lt : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries, ops l j < 2 ^ (osLvA c l).depth
+  ops_mono : ∀ l < c.levels.length, ∀ j, j + 1 < (osLvA c l).queries → ops l j ≤ ops l (j + 1)
+  slot_ok : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
     slot l j < (osLvA c l).queries ∧ qs l (slot l j) = ops l j
-  reps_ok : ∀ l < c.levels.length, ∀ r < (osLvA c l).queries - nd l,
-    (reps l r).1 < (osLvA c l).queries ∧ (∃ j < nd l, slot l j = (reps l r).2) ∧
-      qs l (reps l r).1 = qs l (reps l r).2
-  /-- The openers and the repeating queries are every query, once. -/
+  /-- The paths open every query, once. -/
   cover : ∀ l < c.levels.length,
-    ((List.range (nd l)).map (slot l) ++
-      (List.range ((osLvA c l).queries - nd l)).map fun r ↦ (reps l r).1).Perm
-        (List.range (osLvA c l).queries)
-  sibs_len : ∀ l < c.levels.length, ∀ j < nd l, (sibs l j).length = (oqSA c l).pd
-  /-- Two neighbouring positions parting below the cap, at level `t`: each one's sibling there is
-  the other's node, and above it they have the same siblings. -/
-  ties : ∀ l < c.levels.length, ∀ j, j + 1 < nd l →
+    ((List.range (osLvA c l).queries).map (slot l)).Perm (List.range (osLvA c l).queries)
+  sibs_len : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries, (sibs l j).length = (oqSA c l).pd
+  /-- Two neighbouring paths at one position are one opening. -/
+  same : ∀ l < c.levels.length, ∀ j, j + 1 < (osLvA c l).queries → ops l j = ops l (j + 1) →
+    rows l (j + 1) = rows l j ∧ sibs l (j + 1) = sibs l j
+  /-- Two neighbouring paths at two positions parting below the cap, at level `t`: each one's
+  sibling there is the other's node, and above it they have the same siblings. -/
+  ties : ∀ l < c.levels.length, ∀ j, j + 1 < (osLvA c l).queries → ops l j ≠ ops l (j + 1) →
     let t := Nat.log2 (ops l (j + 1) ^^^ ops l j)
     t < (oqSA c l).pd →
       (sibs l (j + 1)).getD t default =
@@ -645,31 +637,30 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
           climbD (merkleLeafDigest (rows l (j + 1))) (ops l (j + 1)) ((sibs l (j + 1)).take t) ∧
         ∀ k, t < k → k < (oqSA c l).pd →
           (sibs l (j + 1)).getD k default = (sibs l j).getD k default
-  /-- The hinted cap and flags, checked to the level's root, each opened position's leaf climbed
-  to its cap leaf, which is flagged. -/
+  /-- The hinted cap and flags, checked to the level's root, each path's leaf climbed to its cap
+  leaf, which is flagged. -/
   caps : ∀ l < c.levels.length,
     (capW l).length = 4 * 2 ^ (osLvA c l).capDepth ∧
     (flW l).length = 2 * 2 ^ (osLvA c l).capDepth ∧
     (∀ (rd : Reader) (CAP FL : E), ReadsAt rd CAP (capW l) → ReadsAt rd FL (flW l) →
       MeaningVerifyMerkleCap (osLvA c l).capDepth rd [CAP, FL] [(osRootA own l).1, (osRootA own l).2]) ∧
-    ∀ j < nd l,
+    ∀ j < (osLvA c l).queries,
       (capW l).getD (2 * (2 ^ (osLvA c l).capDepth + ops l j / 2 ^ (oqSA c l).pd)) 0 =
         (digestHalves (climbD (merkleLeafDigest (rows l j)) (ops l j) (sibs l j))).1 ∧
       (capW l).getD (2 * (2 ^ (osLvA c l).capDepth + ops l j / 2 ^ (oqSA c l).pd) + 1) 0 =
         (digestHalves (climbD (merkleLeafDigest (rows l j)) (ops l j) (sibs l j))).2 ∧
       (flW l).getD (2 ^ (osLvA c l).capDepth + ops l j / 2 ^ (oqSA c l).pd) 0 = 1
-  /-- The queries' marks: `1` at an opener, `g^(r + 1)` at repeat `r`. -/
-  marks : ∀ l < c.levels.length,
-    (∀ j < nd l, (osOwnA own osIxQposA).getD (qMark + (osLvA c l).posOff + slot l j) 0 = 1) ∧
-    ∀ r < (osLvA c l).queries - nd l,
-      (osOwnA own osIxQposA).getD (qMark + (osLvA c l).posOff + (reps l r).1) 0 = gen ^ (r + 1)
-  /-- The queries' folds: each query's is its position's row's. -/
-  folds : ∀ l < c.levels.length, ∀ j < nd l, ∀ k < (osLvA c l).queries, qs l k = ops l j →
-    (osOwnA own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
+  /-- The queries' marks: path `j`'s query's `oqMark odd j`, the level's `odd` first paths `0`. -/
+  marks : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
+    (osOwnA own osIxQposA).getD (qMark + (osLvA c l).posOff + slot l j) 0 =
+      oqMark (lqOdd (osLvA c l).queries (oqSA c l).base) j
+  /-- The queries' folds: path `j`'s query's is its row's. -/
+  folds : ∀ l < c.levels.length, ∀ j < (osLvA c l).queries,
+    (osOwnA own osIxQposA).getD (qFold + (osLvA c l).posOff + slot l j) 0 =
       foldRow (lanesOf (oqSA c l).base (rows l j)) (K.ofBits (ops l j)) (rounds l)
   /-- The final level's folds are the final lane's values, as `final_folds` evaluates them from the
   normalized lane `hsv` (`ffVal`). -/
-  finals : ∀ j < nd c.yrLevel,
+  finals : ∀ j < (osLvA c c.yrLevel).queries,
     foldRow (lanesOf (oqSA c c.yrLevel).base (rows c.yrLevel j)) (K.ofBits (ops c.yrLevel j))
         (rounds c.yrLevel) =
       ffVal (osLvA c c.yrLevel).logCols (c.yrLen + (osLvA c c.yrLevel).folds) (c.yrLog + 1)

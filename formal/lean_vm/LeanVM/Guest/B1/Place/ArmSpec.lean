@@ -101,15 +101,14 @@ def SplitAt (κ : ℕ) (Lin : Layout) (tabs : E) (etabs : ℕ) : Prop :=
 variable {fs : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
   {pt pt1 : List E}
 
-/-- Level `l`'s opened position `j`'s tie to the one before it (`Hints.pathTie`). -/
+/-- Level `l`'s path `j`'s tie to the one before it (`Hints.pathTie`). -/
 def osTieA (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l j : ℕ) : ℕ :=
   Hints.pathTie (oqSA c l).pd (if j = 0 then none else some (H.ops l (j - 1))) (H.ops l j)
 
-/-- Level `l`'s `level_queries` entries at the honest witness: its cap, its flags and its count of distinct
-positions, then its opened positions' walks and its repeats. -/
+/-- Level `l`'s `level_queries` entries at the honest witness: its cap and its flags, then its paths' walks. -/
 noncomputable def osLvPops (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l : ℕ) : List Pop :=
-  lqPopsE (oqSA c l) (osLvA c l).queries H.z (H.capW l) (H.flW l) (H.nd l) (H.slot l) (osTieA H l) (H.ops l)
-    (H.rows l) (H.sibs l) (fun r ↦ (H.reps l r).1) (fun r ↦ (H.reps l r).2)
+  lqPopsE (oqSA c l) (osLvA c l).queries H.z (H.capW l) (H.flW l) (H.slot l) (osTieA H l) (H.ops l)
+    (H.rows l) (H.sibs l)
 
 /-- The frames after the levels: the closing rounds' and the finish's. -/
 noncomputable def armRest (σ : Val) (c : OsCfg) : List Call :=

@@ -41,7 +41,7 @@ def MainPredsR.withExact (p : MainPredsR) : MainPredsR :=
     fun rd t => p.P0 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P1 rd t ∧ t.Every (ExactAt coreProgram rd),
     fun rd t => p.P2 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P3 rd t ∧ t.Every (ExactAt coreProgram rd),
     fun rd t => p.Pd rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.P5 rd t ∧ t.Every (ExactAt coreProgram rd),
-    fun rd t => p.Pa rd t ∧ t.Every (ExactAt coreProgram rd),
+    fun rd t => p.P6 rd t ∧ t.Every (ExactAt coreProgram rd), fun rd t => p.Pa rd t ∧ t.Every (ExactAt coreProgram rd),
     fun rd t => p.Pst rd t ∧ t.Every (ExactAt coreProgram rd)⟩
 
 theorem mTsR_withExact (m : MainIn) (p : MainPredsR) (rd : Reader) :
@@ -96,7 +96,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
   (w : NodeWitness)
 
 /-- **`MainGoalsRR`'s fields still given in E form**: `main_loop2` (free, its whole-body check too heavy),
-`main_loop3` and the children's loop (`aggregate_claims`' is `mainGoalsRR_agE`). -/
+`main_loop3` and the children's two loops (`aggregate_claims`' is `mainGoalsRR_agE`). -/
 structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
@@ -112,6 +112,9 @@ structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
+  l6 : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).l6Args 1) (Returns []) p.withExact.P6 b.B6
 
 variable {fs cert fp iv s w}
 
@@ -130,6 +133,7 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
   l4 := hE.l4
   dv := fun hn => (h.dv hn).andEvery (everyAll_exact da_verify_exactFree).everyOn
   l5 := hE.l5
+  l6 := hE.l6
   ag := hag
 
 variable {bytecode : List K}
@@ -149,7 +153,7 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
       (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
     fun hn => (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
       (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
-    hR.l3, hR.l4, hR.dv, hR.l5, hR.ag,
+    hR.l3, hR.l4, hR.dv, hR.l5, hR.l6, hR.ag,
     (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩⟩
 

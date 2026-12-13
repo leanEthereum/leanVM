@@ -41,8 +41,18 @@ theorem allAtoms_map_atom {α : Type} (l : List α) (f : α → Atom) :
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   exact ⟨_, rfl⟩
 
-theorem oqSlotT_atoms (queries nLast : V) (k : ℕ) : AllAtoms (oqSlotT queries nLast k) :=
-  allAtoms_atoms [_, _, _, _, _]
+theorem oqSlotA_atoms (queries nLast : V) (k : ℕ) : AllAtoms (oqSlotA queries nLast k) :=
+  allAtoms_atoms [_, _, _]
+
+theorem oqSlotT_atoms (queries nLast mark : V) (k : ℕ) : AllAtoms (oqSlotT queries nLast mark k) :=
+  allAtoms_append (oqSlotA_atoms _ _ _) (allAtoms_atoms [_])
+
+theorem oqSlotZT_atoms (queries nLast : V) (k : ℕ) : AllAtoms (oqSlotZT queries nLast k) :=
+  allAtoms_append (oqSlotA_atoms _ _ _) (allAtoms_atoms [_, _])
+
+theorem oqSlotGT_atoms (queries nLast link : V) (k : ℕ) :
+    AllAtoms (oqSlotGT queries nLast link k) :=
+  allAtoms_append (oqSlotA_atoms _ _ _) (allAtoms_atoms [_, _, _])
 
 theorem oqGuardA_atoms (g : ℕ) : AllAtoms (oqGuardA g) := allAtoms_atoms [_, _, _, _, _]
 
@@ -60,6 +70,12 @@ theorem oqTieHalfT_atoms (s : Oq) (A : ℕ) (prev : V) (d0 t half : ℕ) :
     AllAtoms (oqTieHalfT s A prev d0 t half) :=
   allAtoms_append (allAtoms_atoms [_, _]) (allAtoms_map_atom _ _)
 
+theorem oqSameHalfT_atoms (s : Oq) (A : ℕ) (prev : V) (d0 half : ℕ) :
+    AllAtoms (oqSameHalfT s A prev d0 half) := fun x hx ↦ by
+  rcases List.mem_cons.mp hx with rfl | h
+  · exact ⟨_, rfl⟩
+  · exact allAtoms_map_atom _ _ x h
+
 theorem oqTieT_atoms (s : Oq) (A At : ℕ) (pad : Bool) (prev tabs cap flags : V) (d0 c : ℕ) :
     AllAtoms (oqTieT s A At pad prev tabs cap flags d0 c) := by
   unfold oqTieT
@@ -69,6 +85,8 @@ theorem oqTieT_atoms (s : Oq) (A At : ℕ) (pad : Bool) (prev tabs cap flags : V
       (allAtoms_atoms [_])
   · exact allAtoms_append (allAtoms_append (allAtoms_atoms [_, _, _, _]) (oqCapT_atoms _ _ _ _ _ _))
       (allAtoms_atoms [_])
+  · exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_map_atom _ _)
+      (oqSameHalfT_atoms _ _ _ _ _)) (oqSameHalfT_atoms _ _ _ _ _)) (allAtoms_atoms [_])
   · exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
       (allAtoms_map_atom _ _) (allAtoms_atoms [_, _, _, _, _])) (oqTieHalfT_atoms _ _ _ _ _ _))
       (oqTieHalfT_atoms _ _ _ _ _ _)) (allAtoms_atoms [_])
@@ -80,12 +98,13 @@ theorem oqWalkT_flat (s : Oq) (query link prev tie tabs cap flags : V) (ld : Boo
   intro x hx
   unfold oqWalkT at hx
   simp only [List.mem_append] at hx
-  rcases hx with (((((((h | h) | h) | h) | h) | h) | h) | h) | h
-  · exact Or.inl (allAtoms_atoms [_, _, _] x h)
+  rcases hx with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h
+  · exact Or.inl (allAtoms_atoms [_, _, _, _] x h)
   · split at h
     · exact Or.inl (allAtoms_atoms [_] x h)
     · exact absurd h (by simp)
   · exact Or.inl (allAtoms_map_atom _ _ x h)
+  · exact Or.inl (allAtoms_atoms [_] x h)
   · exact Or.inl (allAtoms_map_atom _ _ x h)
   · exact Or.inl (allAtoms_atoms [_, _] x h)
   · split at h
@@ -109,7 +128,7 @@ theorem oqLoop0A_flat (s : Oq) : Flat (oqLoop0A s) := by
   simp only [List.mem_append] at hx
   rcases hx with ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h
   · exact Or.inl (allAtoms_atoms [_] x h)
-  · exact Or.inl (oqSlotT_atoms _ _ _ x h)
+  · exact Or.inl (oqSlotT_atoms _ _ _ _ x h)
   · exact Or.inl (oqRowT_atoms _ _ x h)
   · exact Or.inl (oqPadT_atoms _ x h)
   · exact Or.inl (oqLeafT_atoms _ _ _ _ x h)
@@ -125,9 +144,9 @@ theorem oqLoop1A_flatC (s : Oq) (rows : List FnId) : FlatC (oqLoop1A s rows) := 
   unfold oqLoop1A at hx
   simp only [List.mem_append] at hx
   rcases hx with (((((h | h) | h) | h) | h) | h) | h
-  · exact Or.inl (allAtoms_atoms [_, _] x h)
-  · exact Or.inl (oqSlotT_atoms _ _ _ x h)
-  · exact Or.inl (oqSlotT_atoms _ _ _ x h)
+  · exact Or.inl (allAtoms_atoms [_, _, _] x h)
+  · exact Or.inl (oqSlotT_atoms _ _ _ _ x h)
+  · exact Or.inl (oqSlotGT_atoms _ _ _ _ x h)
   · rw [List.mem_singleton.mp h]
     exact Or.inr (Or.inr (Or.inr ⟨_, _, _, _, rfl⟩))
   · exact flatC_of_flat (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _) x h
@@ -136,7 +155,7 @@ theorem oqLoop1A_flatC (s : Oq) (rows : List FnId) : FlatC (oqLoop1A s rows) := 
 
 /-- `opening_first`'s body but its return. -/
 def oqFirstA (s : Oq) (row : List FnId) : List Stmt :=
-  oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ⧺
+  oqSlotZT (.n oqFQueries) (.n oqFNLast) 8 ⧺
     [.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]] ⧺
     oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
       true 0 15 (oqBd s oqAf + 4) oqAf true
@@ -149,7 +168,7 @@ theorem oqFirstA_flatC (s : Oq) (row : List FnId) : FlatC (oqFirstA s row) := by
   unfold oqFirstA at hx
   simp only [List.mem_append] at hx
   rcases hx with (h | h) | h
-  · exact Or.inl (oqSlotT_atoms _ _ _ x h)
+  · exact Or.inl (oqSlotZT_atoms _ _ _ x h)
   · rw [List.mem_singleton.mp h]
     exact Or.inr (Or.inr (Or.inr ⟨_, _, _, _, rfl⟩))
   · exact flatC_of_flat (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _) x h
@@ -229,7 +248,7 @@ theorem pairs_getD {α : Type} [Inhabited α] (f g : ℕ → α) : ∀ N : ℕ,
 theorem oqIterOf_one {s : Oq} (hb : s.base = 1) (rows : List FnId) (rd : Reader) (V : FrameMap)
     (σ : Val) :
     oqIterOf s rows rd V σ =
-      [oqQuery1W s rd (σ (.n 17)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
+      [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
         oqQuery1W s rd (σ (.n 24))
           (l0Row (gLog7 (σ (.n oqZeros))) (l0B1 (gLog7 (σ (.n oqZeros)))) (oqRowsFrame rows V σ))
           (oqAb s) σ] := by

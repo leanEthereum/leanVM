@@ -13,7 +13,7 @@ each opening's queries; `DecodeR.decoderBytes` writes the bytes) off its frame `
 `d` an argument (`Fast.vsPiOfA`, at the sites' cells): `verify_sub`'s words, the size and rate
 (their selectors' exponents), the stream (the cursor's length by `cursorLenR`), then each level's
 `level_queries` dispatch (`levelR`): its arguments and returns in `open_stacked`'s frame, its
-callee's words (the hinted counts, capped by the level's queries), the `opening_queries` call's
+callee's words (its iterations' counts, capped by the level's queries), the `opening_queries` call's
 frame, its first position's function's and its loop's (`oqItersR`), each opened position's record
 and path (`queryR`), its row (a level-0 row in the frame of its row's call, `l0RowR`, at the arm
 of its zero lanes; a deeper one in the loop's frame, `rowOfWords`), then one opening a sampled
@@ -332,7 +332,7 @@ theorem oqIter1R_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCal
       ((fwList d L (frR d c.loop (x :: la) []) (siteRun cellTabs.oqLoopL0 (c.sh * 8) 8)).toArray).getD
         t 0 = framesR d L c.loop (x :: la) [] (.n (oqL0Vals.getD t 0)) := fun t ht ↦ by
     rw [siteRun, fwList_map, getD_toArray_map_range _ _ ht, oqLoopL0_at hc.sh ht, ← hc.loop, hσ]
-  have hq0 : oqQ (oqS c.sh) 0 = (17, oqAa) := by simp [oqQ, hb]
+  have hq0 : oqQ (oqS c.sh) 0 = (18, oqAa) := by simp [oqQ, hb]
   have hq1 : oqQ (oqS c.sh) 1 = (24, oqAb (oqS c.sh)) := by simp [oqQ, hb]
   unfold oqIter1R oqIterA oqIter1Z oqIter1At
   dsimp only
@@ -499,7 +499,7 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
     rw [← hVq', ← hvq, framesR_n, hc.canonLq]
   have hlw : ∀ t < 6,
       ((fwList d L vq (siteRun cellTabs.lqWords ((j * osMaxCalls + ci) * 6) 6)).toArray).getD t 0 =
-      Vq (.n ((lqVals (osCallAt j ci).base).getD t 0)) := fun t ht ↦ by
+      Vq (.n (lqVals.getD t 0)) := fun t ht ↦ by
     rw [siteRun, fwList_map, getD_toArray_map_range _ _ ht, lqWords_at hj hM ht, hVq]
   unfold levelR levelOsA levelOsF levelOsQ levelOsAt levelOsOf lqOddA lqItersA OsCall.shape
   dsimp only

@@ -41,20 +41,20 @@ mod opt;
 mod parser;
 pub use ast::*;
 pub(crate) use ir::*;
-use lower::lower_func;
+use lower::{LoopBounds, lower_func};
 pub(crate) use parser::subst_stmts;
 pub use parser::{f128_literal, parse, parse_const, parse_with_constants, parse_with_replacements};
 
 /// Compile an [`Ast`] to a provable [`CompiledProgram`]. Panics on a malformed program
 /// (unbound variable, missing `main`, address overflow).
 pub fn compile(ast: &Ast) -> CompiledProgram {
-    let (mut lowered, mut tables) = lower_all(ast);
+    let (mut lowered, mut tables, loop_bounds) = lower_all(ast);
     opt::optimize(&mut lowered, &mut tables);
-    assemble(lowered, tables)
+    assemble(lowered, tables, &loop_bounds)
 }
 
-/// Lower every function, `main` first.
-fn lower_all(ast: &Ast) -> (Vec<Lowered>, JumpTables) {
+/// Lower every function, `main` first, and record its loops.
+fn lower_all(ast: &Ast) -> (Vec<Lowered>, JumpTables, LoopBounds) {
     // Lower main first (it follows the table writes at pc 0), then the rest, expanding loop helpers.
     let mut queue: Vec<Func> = Vec::new();
     let main = ast
@@ -102,11 +102,11 @@ fn lower_all(ast: &Ast) -> (Vec<Lowered>, JumpTables) {
             &mut tables,
         ));
     }
-    (lowered, tables)
+    (lowered, tables, loop_bounds)
 }
 
 /// Lay out the lowered functions and the jump tables, and resolve them to a [`CompiledProgram`].
-fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
+fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables, loop_bounds: &LoopBounds) -> CompiledProgram {
     // The tables sit past `main`'s own cells. At pc 0, in `main`'s frame (`fp = g^0`),
     // one `SET` per slot writes them, then falls through into `main`.
     let tables_base = lowered[0].frame_size;
@@ -232,6 +232,18 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
             .map(|l| (l.name.clone(), entry[&l.name], l.code.len() as u32))
             .collect(),
         src_lines,
+        // In pc order, as the functions lie.
+        loops: lowered
+            .iter()
+            .filter_map(|l| {
+                let &(lo, hi) = loop_bounds.get(&l.name)?;
+                Some(isa::Loop {
+                    entry: entry[&l.name],
+                    frame: l.frame_size,
+                    count: hi.map(|hi| u32::try_from(hi - lo).expect("a loop count")),
+                })
+            })
+            .collect(),
     }
 }
 

@@ -2,8 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.level_queries.Data
 
   `level_queries`' own routing data (`CoreMode/FnReg.lean`): its specializations' semantic contracts' obligations,
-  proved by hand (`CoreMode.semB`): no contract of their own, their callees `opening_queries` and `level_repeats` with
-  theirs.
+  proved by hand (`CoreMode.semB`): no contract of their own, their callee `opening_queries` with its own.
 -/
 
 module

@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.Bits.SplitTie
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
+import Mathlib.Data.List.GetD
 
 /-!
 # A walk's tie (`walk_link`)
@@ -25,10 +26,11 @@ class:
   through the previous run: the path lands on its cap leaf (`CapPinned`);
 * with a previous path's run (`RunHolds`, whose address is not `0`), the class is not `0`: at
   class `1` the previous cap leaf's index is below this one's (the range check against
-  `idx·g⁻¹`) and the path lands on its cap leaf; at class `2 + t` the windows above `t`'s are the
-  previous path's, the split tables put the bit `t` at `0` there and `1` here with the same bits
-  above, and the digests read through the previous run are the tie's (`TiedAt`). Either way the
-  path is tied to the previous one (`PathTied`).
+  `idx·g⁻¹`) and the path lands on its cap leaf; at class `2 + t`, `t < pd`, the windows above
+  `t`'s are the previous path's, the split tables put the bit `t` at `0` there and `1` here with
+  the same bits above, and the digests read through the previous run are the tie's (`TiedAt`):
+  either way the path is tied to the previous one (`PathTied`). At class `pd + 2` its windows, its
+  fold, its leaf digest and its siblings are the previous path's (`SameAt`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -73,7 +75,15 @@ theorem oqTieT_one :
       [.atom (.load (.n (oqTi s At pad + 6)) (.n A) (oqRunWin s (oqNpw s)))] := by
   simp [oqTieT]
 
-theorem oqTieT_succ (t : ℕ) :
+theorem oqTieT_same :
+    oqTieT s A At pad prev tabs cap flags d0 (s.pd + 2) =
+      ((List.range (oqNpw s + 2)).map fun j ↦
+        Stmt.atom (.load (.n (oqW s A + j)) prev (oqRunWin s j))) ⧺
+      oqSameHalfT s A prev d0 0 ⧺ oqSameHalfT s A prev d0 1 ⧺
+      [.atom (.load (.n (oqTi s At pad + 6)) (.n A) (oqRunWin s (oqNpw s)))] := by
+  simp [oqTieT]
+
+theorem oqTieT_succ {t : ℕ} (ht : t ≠ s.pd) :
     oqTieT s A At pad prev tabs cap flags d0 (t + 2) =
       ((List.range (oqNpw s - t / 6)).map fun d ↦
         Stmt.atom (.load (.n (oqW s A + (t / 6 + 1 + d))) prev
@@ -87,7 +97,7 @@ theorem oqTieT_succ (t : ℕ) :
           (splitTab + splitTabLen + 64 * (t % 6)))] ⧺
       oqTieHalfT s A prev d0 t 0 ⧺ oqTieHalfT s A prev d0 t 1 ⧺
       [.atom (.load (.n (oqTi s At pad + 6)) (.n A) (oqRunWin s (oqNpw s)))] := by
-  simp [oqTieT]
+  simp [oqTieT, ht]
 
 /-- A tie's half: the loads of the previous run's node, sibling and siblings above, for one half
 of the digests. -/
@@ -106,21 +116,40 @@ theorem oqTieHalf_loads {rd : Reader} {t half : ℕ}
       rfl⟩))
   rwa [show t + 1 + (l - (t + 1)) = l by omega] at this
 
+/-- The same position's half: the loads of the previous run's leaf digest and siblings, for one
+half of the digests. -/
+theorem oqSameHalf_loads {rd : Reader} {half : ℕ}
+    (hA : ∀ a, Stmt.atom a ∈ oqSameHalfT s A prev d0 half → a.Holds rd σ) :
+    LoadHolds rd (σ prev) half (σ (.n (oqNode A d0 0 + half))) ∧
+      ∀ l < s.pd, LoadHolds rd (σ prev) (4 * l + 2 + half) (σ (.n (oqSib A l + half))) :=
+  ⟨hA (.load _ _ _) (by simp [oqSameHalfT]), fun l hl ↦ hA (.load _ _ _) (by
+    unfold oqSameHalfT
+    exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨l, List.mem_range.mpr hl, rfl⟩))⟩
+
 end Arms
 
+/-- A window's value is a word below `2^64 - 1`: at a cap depth `cd ≤ 8` a window has at most `8` bits. -/
+theorem qwVal_lt_word {d cd : ℕ} (hcd8 : cd ≤ 8) (x j : ℕ) : qwVal d cd x j < 2 ^ 64 - 1 := by
+  have h8 : (qwWin d cd j).2 ≤ 8 := by
+    unfold qwWin
+    split <;> simp
+    omega
+  exact lt_of_lt_of_le (qwVal_lt d cd x j) (le_trans (Nat.pow_le_pow_right (by norm_num) h8) (by norm_num))
+
 /-- **A walk's tie.** With `0` for the previous run the path lands on its cap leaf; with a
-previous path's run it is tied to that path. -/
+previous path's run it is tied to that path, or at its position with its fold. -/
 theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd = 6 * oqNpw s)
     {cd : ℕ} (hcd8 : cd ≤ 8)
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    (hT : SplitTabs rd (σ tabs)) {q : ℕ} (hq : q < 2 ^ (s.pd + cd)) {row : List K}
-    (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :
+    (hT : SplitTabs rd (σ tabs)) {q : ℕ} (hq : q < 2 ^ (s.pd + cd)) {row : List K} {f : E}
+    (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row) f) :
     (σ prev = 0 →
       CapPinned rd s.pd (σ cap) (σ flags) (q, row, oqSibsOf s.pd A σ)) ∧
-    ∀ w0 : QW, w0.1 < 2 ^ (s.pd + cd) →
-      RunHolds rd (σ prev) s.pd cd w0 →
-      PathTied rd s.pd (σ cap) (σ flags) w0 (q, row, oqSibsOf s.pd A σ) := by
+    ∀ (w0 : QW) (f0 : E), w0.1 < 2 ^ (s.pd + cd) → w0.2.2.length = s.pd →
+      RunHolds rd (σ prev) s.pd cd w0 f0 →
+      PathTied rd s.pd (σ cap) (σ flags) w0 (q, row, oqSibsOf s.pd A σ) ∨
+        SameAt w0 (q, row, oqSibsOf s.pd A σ) ∧ f = f0 := by
   obtain ⟨c, hcl, -, harm⟩ := oqWalk_tie hW
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hcapv : ∀ x : ℕ, x < 2 ^ (s.pd + cd) →
@@ -138,7 +167,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
     rw [oqTieT_zero] at harm
     have hcap := oqCap_sound (fun a ha ↦ harm a (by
       simp only [List.mem_append]; exact Or.inl (Or.inr ha))) hidx
-    refine ⟨fun _ ↦ capPinned_of hc hcap, fun w0 _ hrun ↦ absurd ?_ hrun.1⟩
+    refine ⟨fun _ ↦ capPinned_of hc hcap, fun w0 _ _ _ hrun ↦ absurd ?_ hrun.1⟩
     have h0 : σ (.n (oqTi s (oqAt A ld) pad + 1)) = word 0 0 := harm (.const _ _) (by simp)
     have h1 : σ prev + σ (.n (oqTi s (oqAt A ld) pad + 1)) = 0 :=
       harm (.assertEq _ _) (by simp)
@@ -149,9 +178,9 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
       simp only [List.mem_append]; exact Or.inl (Or.inr ha))) hidx
     have hld : LoadHolds rd (σ prev) (oqRunWin s (oqNpw s))
         (σ (.n (oqTi s (oqAt A ld) pad + 9))) := harm (.load _ _ _) (by simp)
-    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hld), fun w0 hq0 hrun ↦
-      Or.inl ⟨?_, capPinned_of hc hcap⟩⟩
-    have hv := (hrun.2 _ _ hld).2.2 (s.pd / 6) le_rfl (by unfold oqRunWin oqNpw; rfl)
+    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hld), fun w0 _ hq0 _ hrun ↦
+      Or.inl (Or.inl ⟨?_, capPinned_of hc hcap⟩)⟩
+    have hv := (hrun.2 _ _ hld).2.2.1 (s.pd / 6) le_rfl (by unfold oqRunWin oqNpw; rfl)
     rw [show s.pd / 6 = oqNpw s from rfl, hcapv w0.1 hq0] at hv
     have h7 : σ (.n (oqTi s (oqAt A ld) pad + 7)) = oqGInv := harm (.const _ _) (by simp)
     have h8 : σ (.n (oqTi s (oqAt A ld) pad + 8)) = σ (.n (oqIdx s A)) * σ (.n (oqTi s (oqAt A ld) pad + 7)) :=
@@ -166,9 +195,58 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
     have := gen_pow_inj (lt_trans (hlt8 w0.1 hq0) (by norm_num)) (by omega) hxe
     show w0.1 / 2 ^ s.pd < q / 2 ^ s.pd
     omega
-  · -- the paths part at level `t`
-    have ht : t < s.pd := by omega
-    rw [oqTieT_succ] at harm
+  · rcases Nat.lt_or_ge t s.pd with ht | ht
+    swap
+    · -- the same position
+      obtain rfl : t = s.pd := by omega
+      rw [oqTieT_same] at harm
+      have hw : ∀ j < oqNpw s + 2, LoadHolds rd (σ prev) (oqRunWin s j) (σ (.n (oqW s A + j))) :=
+        fun j hj ↦ harm (.load _ _ _) (by
+          simp only [List.mem_append, List.mem_map, List.mem_range]
+          exact Or.inl (Or.inl (Or.inl ⟨j, hj, rfl⟩)))
+      refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd (hw 0 (by omega))), fun w0 f0 hq0 hl0 hrun ↦
+        Or.inr ⟨⟨?_, ?_, ?_⟩, ?_⟩⟩
+      · -- the windows: the position
+        have hwin : ∀ j ≤ oqNpw s, qwVal (s.pd + cd) cd q j = qwVal (s.pd + cd) cd w0.1 j := by
+          intro j hj
+          have h1 := (hrun.2 _ _ (hw j (by omega))).2.2.1 j (by unfold oqNpw at hj; exact hj)
+            (by unfold oqRunWin; rfl)
+          rw [hc.win j hj] at h1
+          exact gen_pow_inj (qwVal_lt_word hcd8 _ _) (qwVal_lt_word hcd8 _ _) h1
+        have e64 : (64 : ℕ) ^ oqNpw s = 2 ^ s.pd := by
+          rw [hpd, pow_mul]; norm_num
+        refine eq_of_windows (w := oqNpw s) (fun j hj ↦ ?_) ?_
+        · have := hwin j hj.le
+          rwa [qwVal_path (by rw [hnp]; exact hj), qwVal_path (by rw [hnp]; exact hj)] at this
+        · have := hwin (oqNpw s) le_rfl
+          rwa [hcapv q hq, hcapv w0.1 hq0, ← e64] at this
+      · -- the leaf digest
+        obtain ⟨d0', -⟩ := oqSameHalf_loads (half := 0) (fun a ha ↦ harm a (by
+          simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr ha))))
+        obtain ⟨d1', -⟩ := oqSameHalf_loads (half := 1) (fun a ha ↦ harm a (by
+          simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
+        have e := (nodeAt_of_halves (((hrun.2 _ _ d0').1 0 (Nat.zero_le _)).1 rfl)
+          (((hrun.2 _ _ d1').1 0 (Nat.zero_le _)).2 rfl)).unique (hc.node 0 (Nat.zero_le _))
+        simp only [qwNode, climbNode_zero] at e
+        exact e.symm
+      · -- the siblings
+        obtain ⟨-, s0⟩ := oqSameHalf_loads (half := 0) (fun a ha ↦ harm a (by
+          simp only [List.mem_append]; exact Or.inl (Or.inl (Or.inr ha))))
+        obtain ⟨-, s1⟩ := oqSameHalf_loads (half := 1) (fun a ha ↦ harm a (by
+          simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
+        show oqSibsOf s.pd A σ = w0.2.2
+        refine List.ext_getElem (by rw [oqSibsOf_length, hl0]) fun l h1 h2 ↦ ?_
+        have hl : l < s.pd := by rw [oqSibsOf_length] at h1; exact h1
+        rw [← List.getD_eq_getElem _ default h1, ← List.getD_eq_getElem _ default h2]
+        exact (nodeAt_oqSibsOf hl σ).unique (nodeAt_of_halves
+          (((hrun.2 _ _ (s0 l hl)).2.1 l hl).1 rfl) (((hrun.2 _ _ (s1 l hl)).2.1 l hl).2 rfl))
+      · -- the fold
+        have h1 := (hrun.2 _ _ (hw (oqNpw s + 1) (by omega))).2.2.2
+          (by unfold oqRunWin oqNpw; omega)
+        rw [show oqW s A + (oqNpw s + 1) = oqFc s A by unfold oqFc oqIdx; omega, hc.fold] at h1
+        exact h1
+    -- the paths part at level `t`
+    rw [oqTieT_succ (by omega)] at harm
     have hmem : ∀ a : Atom, (Stmt.atom a ∈
         [Stmt.atom (.load (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t)) prev
             (oqRunWin s (t / 6))),
@@ -183,7 +261,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
         exact Or.inl (Or.inl (Or.inl (Or.inr ha))))
     have hk : LoadHolds rd (σ prev) (oqRunWin s (t / 6))
         (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t))) := hmem (.load _ _ _) (by simp)
-    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hk), fun w0 hq0 hrun ↦ Or.inr ⟨t, ht, ?_⟩⟩
+    refine ⟨fun h0 ↦ absurd h0 (load_ne_zero hrd hk), fun w0 _ hq0 _ hrun ↦ Or.inl (Or.inr ⟨t, ht, ?_⟩)⟩
     have hi : t / 6 < oqNpw s := by omega
     -- the windows
     have hk1 : σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 1)) =
@@ -196,7 +274,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
     have hl2 : LoadHolds rd (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 2)))
         (splitTab + splitTabLen + 64 * (t % 6)) (σ (.n (oqTi s (oqAt A ld) pad + 17 + 4 * t + 3))) :=
       hmem (.load _ _ _) (by simp)
-    have hnpv := (hrun.2 _ _ hk).2.2 (t / 6) (by unfold oqNpw at hi; omega)
+    have hnpv := (hrun.2 _ _ hk).2.2.1 (t / 6) (by unfold oqNpw at hi; omega)
       (by unfold oqRunWin; rfl)
     have hpath : ∀ x j : ℕ, j < oqNpw s → qwVal (s.pd + cd) cd x j = x / 64 ^ j % 64 :=
       fun x j hj ↦ qwVal_path (by rw [hnp]; exact hj) x
@@ -215,17 +293,10 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
         simp only [List.mem_append, List.mem_map, List.mem_range]
         exact Or.inl (Or.inl (Or.inl (Or.inl ⟨j - (t / 6 + 1), by omega, rfl⟩))))
       rw [show t / 6 + 1 + (j - (t / 6 + 1)) = j by omega] at hld
-      have h1 := (hrun.2 _ _ hld).2.2 j (by unfold oqNpw at hjw; exact hjw)
+      have h1 := (hrun.2 _ _ hld).2.2.1 j (by unfold oqNpw at hjw; exact hjw)
         (by unfold oqRunWin; rfl)
       rw [hc.win j hjw] at h1
-      have hb : ∀ x : ℕ, qwVal (s.pd + cd) cd x j < 2 ^ 64 - 1 := fun x ↦ by
-        have h := qwVal_lt (s.pd + cd) cd x j
-        have h8 : (qwWin (s.pd + cd) cd j).2 ≤ 8 := by
-          unfold qwWin
-          split <;> simp
-          omega
-        exact lt_of_lt_of_le h (le_trans (Nat.pow_le_pow_right (by norm_num) h8) (by norm_num))
-      exact gen_pow_inj (hb _) (hb _) h1
+      exact gen_pow_inj (qwVal_lt_word hcd8 _ _) (qwVal_lt_word hcd8 _ _) h1
     have e64 : (64 : ℕ) ^ oqNpw s = 2 ^ s.pd := by
       rw [hpd, pow_mul]; norm_num
     obtain ⟨p1, p0, pb⟩ := tiedAt_of_windows (q := w0.1) (q' := q) (w := oqNpw s) hi

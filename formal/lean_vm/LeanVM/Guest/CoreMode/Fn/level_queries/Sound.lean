@@ -29,9 +29,6 @@ theorem lq_rows : ∀ e ∈ lqTable, semsBits.testBit e.1 = false ∧
     oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ∈ B1.openingQueriesLoops.map (·.1) := by
   decide +kernel
 
-/-- `level_repeats` is the registry's `levelRepeatsName`. -/
-theorem lrp_name : levelRepeatsName = fn_idx% «level_repeats» := by decide +kernel
-
 /-- **Its semantic contracts' obligations** (`lq_semAt`), the callees' contracts the registry's. -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
@@ -41,12 +38,10 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     rw [hsm, ← Option.isNone_iff_eq_none, semOf_isNone, h]; rfl
   obtain ⟨h1, h2, h3, h4⟩ := lq_rows e he
   obtain ⟨p, hp, hpe⟩ := List.mem_map.mp h4
-  refine lq_semAt he hfind (hn _ h1) ?_ ?_ (hn _ h2) (hn _ h3) hxpre hxpost hB.holds
-  · rw [hsm, ← hpe]
-    exact semOf_of_mem (FnReg.sems_of_opening_queries _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))))
-  · rw [hsm, lrp_name]
-    exact semOf_of_mem (FnReg.sems_of_level_repeats _ (by simp [Own.level_repeats.sems]))
+  refine lq_semAt he hfind (hn _ h1) ?_ (hn _ h2) (hn _ h3) hxpre hxpost
+  rw [hsm, ← hpe]
+  exact semOf_of_mem (FnReg.sems_of_opening_queries _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))))
 
 end
 

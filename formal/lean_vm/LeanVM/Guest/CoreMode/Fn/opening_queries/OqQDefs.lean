@@ -24,11 +24,12 @@ def OqRecs (rd : Reader) (pd : ℕ) (queries nLast tabs : E) (n cd : ℕ) : Prop
   1 ≤ n ∧ n ≤ 2 ^ 11 ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ nLast = gen ^ (n - 1) ∧ QueryRecsOk rd queries n (pd + cd) cd ∧
     QWins rd pd queries nLast ∧ SplitTabs rd tabs
 
-/-- **The word at a link cell** is `0` (no path before) or the run of a path of depth `pd` (`RunHolds`). -/
+/-- **The word at a link cell** is `0` (no path before) or the run of a path of depth `pd` (`RunHolds`, with its
+fold). -/
 def PrevRun (rd : Reader) (pd cd : ℕ) (link : E) : Prop :=
-  ∀ v, LoadHolds rd link 0 v → v = 0 ∨ ∃ w0 : QW, w0.1 < 2 ^ (pd + cd) ∧ RunHolds rd v pd cd w0
+  ∀ v, LoadHolds rd link 0 v → v = 0 ∨ ∃ (w0 : QW) (f0 : E), w0.1 < 2 ^ (pd + cd) ∧ RunHolds rd v pd cd w0 f0
 
-/-- The positions a loop iteration opens: two at level 0, one deeper. -/
+/-- The paths a loop iteration walks: two at level 0, one deeper. -/
 def oqPaths (sh : OqShape) : ℕ := if sh.base = 1 then 2 else 1
 
 /-- **The level at an instance of an opening function**, a row `(specialization, loop, first, shape)` of

@@ -25,7 +25,7 @@ at cells `g^0` and `g^1`. They are the statement's witness generation
 (`Statement/LeanVmGuestProver.lean`, which mirrors `crates/aggregation`'s `aggregate`, `node.rs`,
 push for push): most definitions are its own, re-exported here; a child's hints are written
 again with the deferring verifier's run as `Coverage.childRead` states it and a level's Merkle
-hints split into their parts (`positionPushes`, `capPushes`), which the proofs reason about.
+hints split into their parts (`queryPushes`, `capPushes`), which the proofs reason about.
 `ProverGuest.honestPushes_eq` ties the two.
 
 Where the Rust reads a child's proof (`verifier::replay_unchecked`), this replays the Spec's
@@ -57,7 +57,7 @@ export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup l
   cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
   randomizerHint indexWord treeWord keyGrid windowQ lxQ xmssHints lowWord
   sphincsLayer spTopWindows sphincsHints daHints climbSteps leafCells queryWindowBits capDepthOf
-  openedPositions pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
+  openedQueries pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)
 
 @[expose] public section
@@ -69,18 +69,16 @@ def bit (b : Bool) : E := if b then 1 else 0
 
 /-! ## A child (`gen_verify`, `aggregation/child.rs`) -/
 
-/-- One opened position's pushes, the position before it `before`: the query that opens it and its
-path's tie (`merkle_slots`), its leaf's cells past the `zeros` (`merkle_leaf_rows`), its path's
-siblings below the cap (`merkle_children`), and each query that repeats it, with the one that
-opened it (`merkle_repeats`). -/
-def positionPushes (first : Bool) (zeros pathDepth : ℕ) (before : Option ℕ)
-    (p : Opening × ℕ × List ℕ) : List (String × Entry) :=
-  [("merkle_slots", [count p.2.1, count (pathTie pathDepth before p.1.leafIndex)]),
+/-- One opened query's pushes, the position before it `before`: the query and its path's tie
+(`merkle_slots`), its leaf's cells past the `zeros` (`merkle_leaf_rows`) and its path's siblings
+below the cap (`merkle_children`). -/
+def queryPushes (first : Bool) (zeros pathDepth : ℕ) (before : Option ℕ)
+    (p : Opening × ℕ) : List (String × Entry) :=
+  [("merkle_slots", [count p.2, count (pathTie pathDepth before p.1.leafIndex)]),
       ("merkle_leaf_rows", leafCells first (p.1.leaf.drop zeros))] ++
-    (p.1.path.take pathDepth).map ("merkle_children", digestCells ·) ++
-    p.2.2.map fun other ↦ ("merkle_repeats", [count other, count p.2.1])
+    (p.1.path.take pathDepth).map ("merkle_children", digestCells ·)
 
-/-- A level's cap pushes, from its depth, its cap's and its opened positions' openings: the cap's
+/-- A level's cap pushes, from its depth, its cap's and its opened queries' openings: the cap's
 nodes (`merkle_caps`) and, of those below the root, `1` for each a path climbs through
 (`merkle_cap_active`). -/
 def capPushes (depth capDepth : ℕ) (opened : List Opening) : List (String × Entry) :=
@@ -97,18 +95,14 @@ def capPushes (depth capDepth : ℕ) (opened : List Opening) : List (String × E
 
 /-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with,
 its commitment's height, its query count and its queries' openings, as the guest walks them
-(`merkle_hints`): the distinct positions' count (`merkle_distinct`; at level `0`, walked two at a
-time, the pairs and whether one is left), each distinct position's pushes, ascending
-(`positionPushes`), then the cap's (`capPushes`). -/
+(`merkle_hints`): each query's pushes in position order (`queryPushes`), then the cap's
+(`capPushes`). -/
 def levelHintsAt (first : Bool) (zeros depth count : ℕ) (phase : List Opening) :
     List (String × Entry) :=
   let capDepth := capDepthOf count depth
-  let opened := openedPositions phase
-  ("merkle_distinct",
-      if first then [Hints.count (opened.length / 2), Hints.count (opened.length % 2)]
-      else [Hints.count opened.length]) ::
-    ((none :: opened.map (some ·.1.leafIndex)).zip opened).flatMap (fun p ↦
-      positionPushes first zeros (depth - capDepth) p.1 p.2) ++
+  let opened := openedQueries phase
+  ((none :: opened.map (some ·.1.leafIndex)).zip opened).flatMap (fun p ↦
+      queryPushes first zeros (depth - capDepth) p.1 p.2) ++
     capPushes depth capDepth (opened.map (·.1))
 
 /-- One level's Merkle hints (`levelHintsAt`), the height its first opening's path length and the

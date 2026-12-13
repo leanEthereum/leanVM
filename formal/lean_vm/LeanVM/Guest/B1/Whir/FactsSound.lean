@@ -260,8 +260,6 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
       ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd
         (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
         args []
-  lrp : ∀ n, 1 ≤ n → n ≤ 2 ^ 11 → ∀ a r, C levelRepeatsName a r →
-    MeaningLevelRepeats n rd a r
   ff : ∀ e ∈ ffTable, 1 ≤ e.2.2.1 → e.2.2.2.1 ≤ e.2.1 + 1 → ∀ a r, C e.1 a r →
     MeaningFinalFolds e.2.1 e.2.2.1 e.2.2.2.1 rd a r
   tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
@@ -286,8 +284,7 @@ structure SemOk (c : OsCfg) : Prop where
 theorem qCalls_of {rd : Reader} {C : CallRel} {σ : Val} (hcal : Callees rd C σ) {lvl : ℕ}
     {lv : OsLv} (hcap : (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames)
     (hq0 : 0 < lv.queries) (hq11 : lv.queries ≤ 2 ^ 11) : QCalls rd C lvl lv := by
-  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc, fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_,
-    fun a r hc ↦ hcal.lrp lv.queries hq0 hq11 a r hc⟩
+  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc, fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_⟩
   obtain ⟨hmem, -, -, -, hspd, hcd2, hcd8, hcdd⟩ := id hsh
   have hpdd : sh.pd + lv.capDepth = lv.depth := by rw [hspd]; omega
   exact hcal.oq _ hmem V hU lv.capDepth lv.queries hcd2 hcd8 hq0 (lt_of_le_of_lt hq11 (by decide)) args

@@ -19,3 +19,4 @@ tracing.workspace = true
 [dev-dependencies]
 primitives = { package = "experimental_primitives", path = "../primitives", features = ["test-util"] }
 rand.workspace = true
+zkdsl_compiler.workspace = true

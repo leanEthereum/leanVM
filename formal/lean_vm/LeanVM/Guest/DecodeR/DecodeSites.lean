@@ -171,7 +171,7 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
-        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s60.e.s0#1"]) []) }
+        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s61.e.s0#1"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
     subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by

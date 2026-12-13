@@ -30,7 +30,8 @@ position (`heap_inj`), so two openings giving one heap node a digest give it the
 (`openWithHash_parts`), so two queries at one position have one opening (`openWithHash_agree`), and
 openings that agree are tied where they part (`openingsAgree_tie`): each one's sibling there is the
 other's node, and above it they carry the same siblings. These are the checks the guest program
-makes between the paths of a level's distinct positions.
+makes between the paths of a level's queries in position order: tied where they part, or at one
+position one opening.
 
 `steps_of_run` follows a run on the bytes: what holds of every rebuilt opening holds at every query
 step of the typed run on what it read. So the steps agree (`steps_agree_of_run`,

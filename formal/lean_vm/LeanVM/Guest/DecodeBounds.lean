@@ -273,7 +273,7 @@ theorem levelOsA_spec (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames)
       (levelOsA lanes rd σ Vn c).length = c.queries ∧
       ∀ o ∈ levelOsA lanes rd σ Vn c, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   have hodd : ∀ fr : Val, lqOddA lanes c fr = 1 → c.shape.oq.base = 1 := fun fr h ↦ by
-    have := Nat.min_le_right (logGTWith lanes (fr (.n (Whir.lqOddG c.base))) 128) c.base
+    have := Nat.min_le_right (logGTWith lanes (fr (.n Whir.lqOddG)) 128) c.base
     unfold lqOddA at h
     omega
   unfold levelOsA levelOsF levelOsQ levelOsAt

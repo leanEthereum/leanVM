@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.Loop4
 
-  B1 for `main_loop4`, the children's loop: its body checked by evaluation.
+  B1 for `main_loop4`, the children's statements' loop: its body checked by evaluation.
 -/
 
 module
@@ -13,11 +13,11 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop4
 
 /-!
-# `main_loop4`: the children
+# `main_loop4`: the children's statements
 
 Child `c`, its two counts addresses of the memory (`assert_gpow`), its DA digest hinted at
 `da_digests · c^2`, its claim lists rebuilt (`child_claim_list_digest`), its statement's digest
-and its proof checked (`verify_sub`): `l5Ok`, by evaluation.
+stored at `child_pi · c^2`: `l5Ok`, by evaluation. `main_loop5` checks its proof (`Loop5`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -32,7 +32,7 @@ def l5Ok (fn : Fn) : Bool :=
   let P := loopPre fn
   let A := atomsIn P
   loopShapeF fn fn_idx% «main_loop4» &&
-  decide (fn.params.length = 16) &&
+  decide (fn.params.length = 14) &&
   isMul A (.n (val% «main_loop4» "base~0")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 &&
   isTouch A (.n (val% «main_loop4» "s5#0")) (.n (val% «main_loop4» "child_meta[0]")) &&
@@ -51,11 +51,9 @@ def l5Ok (fn : Fn) : Bool :=
   isLoad A (.n (val% «main_loop4» "pi_0")) (.n (val% «main_loop4» "s16#0")) 0 &&
   monoIs A (.n (val% «main_loop4» "s17#0")) (.n (val% «main_loop4» "child_pi")) (.n (val% «main_loop4» "xc")) 2 &&
   isLoad A (.n (val% «main_loop4» "pi_1")) (.n (val% «main_loop4» "s17#0")) 1 &&
-  monoIs A (.n (val% «main_loop4» "s18#5")) (.n (val% «main_loop4» "child_fresh")) (.n (val% «main_loop4» "xc")) 24 &&
-  hasCall P fn_idx% «verify_sub» [.n (val% «main_loop4» "pi_0"), .n (val% «main_loop4» "pi_1"), .n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "s18#5")] [] &&
-  isMul A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "nsub_g")) &&
-  isMul A (.n (val% «main_loop4» "s19#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
-  isLoad A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1
+  isMul A (.n (val% «main_loop4» "s18#0")) (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "nsub_g")) &&
+  isMul A (.n (val% «main_loop4» "s18#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
+  isLoad A (.n (val% «main_loop4» "s18#0")) (.n (val% «main_loop4» "s18#1")) 1
 
 theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by decide +kernel
 

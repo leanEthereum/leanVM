@@ -43,6 +43,22 @@ pub struct CompiledProgram {
     pub fn_ranges: Vec<(String, u32, u32)>,
     /// Source line of the statement that emitted each pc, shorter than `prog`, which is padded.
     pub src_lines: Vec<u32>,
+    /// The `mul_range` loops whose every iteration runs to the self-call, one helper call each: an executor may run
+    /// their iterations in parallel. Not part of the proof.
+    pub loops: Vec<Loop>,
+}
+
+/// A `mul_range` loop's helper: an iteration is one call of it, in a frame of its own among frames reserved
+/// together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Loop {
+    /// The helper's first pc.
+    pub entry: u32,
+    /// Its frame's size, the distance between two iterations' frames.
+    pub frame: u32,
+    /// Its iterations, when a constant; otherwise the frame holds the counter `g^i` at offset 2 and the stop bound
+    /// `g^stop` at offset 3.
+    pub count: Option<u32>,
 }
 
 impl CompiledProgram {

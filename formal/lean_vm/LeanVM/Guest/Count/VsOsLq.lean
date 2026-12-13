@@ -22,7 +22,7 @@ theorem lqBounds_ok : (lqTable.all fun e ↦ Nat.ble
       e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2) (wSBos e.1)) = true := by
   decide +kernel
 
-/-- **`level_queries`' words within `wSBos`**, at any count of distinct positions. -/
+/-- **`level_queries`' words within `wSBos`**, at any count of zero lanes. -/
 theorem osLqBounds : B1.OsLqBounds B2C.fs wSBos := fun e he ↦ by
   have h := List.all_eq_true.mp lqBounds_ok e he
   rw [fsFast_eq] at h

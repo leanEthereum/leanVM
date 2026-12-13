@@ -16,19 +16,19 @@ public import LeanVM.Guest.Memory.LiftPure
 /-!
 # A call's honest data
 
-The honest data of a call at a level of `n` queries and cap depth `cd`, by opened position
-`j < D` (`D = oqCount odd base N`, in increasing order): the query it opens `slot j`, its tie
+The honest data of a call at a level of `n` queries and cap depth `cd`, by path `j < D`
+(`D = oqCount odd base N`, in the order of the positions): the query it opens `slot j`, its tie
 class `tie j` (`walk_link`: `0` the first, `1` a larger cap leaf than the path before it, `2 + t`
-parting from it at level `t`), its position `qs j`, row `rows j`, siblings below the cap `sibs j`
-(`oqQW`), and the address `eb j` of its windows' run. The caller's buffers are at `g^ecap` (the
+parting from it at level `t`, `pd + 2` at its position), its position `qs j`, row `rows j`,
+siblings below the cap `sibs j` (`oqQW`), and the address `eb j` of its windows' run. The caller's buffers are at `g^ecap` (the
 cap, offset to its leaves), `g^eflags` (the flags, offset likewise), `g^ecoefs` (the rounds'
 challenges), `g^equeries` (the records) and `g^etabs` (the window tables).
 
-* `OqStatic`: the opening's facts: each position's slot, range and lengths, and its tie to the
-  position before it;
+* `OqStatic`: the opening's facts: each path's slot, range and lengths, and its tie to the path
+  before it;
 * `OqLinMem`: what every memory holding the caller's words holds: the challenges, the split
-  tables, each opened record (position, windows, mark `1`, fold), and the cap leaf and flag of a
-  path that reads them (tie class below `2`);
+  tables, each opened record (position, windows, mark `oqMark odd j`, fold), and the cap leaf and
+  flag of a path that reads them (tie class below `2`);
 * `OqLinReg`: those words lie in the caller's region;
 * `oqPops`: the entries popped, a position's slot (`oqSlotE`), row (`oqRowE`, level 0's
   `l0RowPop`) and siblings (`oqSibsE`); at level 0 an iteration's two slots and two rows come
@@ -52,31 +52,33 @@ cap. -/
 def oqQW (qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256) (k : ℕ) : QW :=
   (qs k, rows k, sibs k)
 
-/-- **The opening's static facts** of the positions `j < D`: the slot a query's, the position
-below `2^(pd + cd)`, the row's and the siblings' lengths; the first tied to nothing, each later
-one at a larger cap leaf than the one before it or parting from it below the cap (`TiedAt`). -/
+/-- **The opening's static facts** of the paths `j < D`: the slot a query's, the position below
+`2^(pd + cd)`, the row's and the siblings' lengths; the first tied to nothing, each later one at a
+larger cap leaf than the one before it, parting from it below the cap (`TiedAt`), or the same
+path. -/
 def OqStatic (s : Oq) (cd n : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) (D : ℕ) : Prop :=
   (∀ j < D, slot j < n ∧ qs j < 2 ^ (s.pd + cd) ∧ (rows j).length = rowLen s.base s.folds ∧
     (sibs j).length = s.pd) ∧
   (0 < D → tie 0 = 0) ∧
   ∀ j, j + 1 < D → (tie (j + 1) = 1 ∧ qs j / 2 ^ s.pd < qs (j + 1) / 2 ^ s.pd) ∨
-    ∃ t < s.pd, tie (j + 1) = 2 + t ∧
-      TiedAt s.pd t (oqQW qs rows sibs j) (oqQW qs rows sibs (j + 1))
+    (∃ t < s.pd, tie (j + 1) = 2 + t ∧
+      TiedAt s.pd t (oqQW qs rows sibs j) (oqQW qs rows sibs (j + 1))) ∨
+    (tie (j + 1) = s.pd + 2 ∧ oqQW qs rows sibs (j + 1) = oqQW qs rows sibs j)
 
 /-- **What the memory holds of the caller's words**: the rounds' challenges at `coefs`, the split
-tables at `tabs`, and for each position `j < D` its record: the position, the windows' pointer
-`g^(eb j)` and the windows there, the mark `1` and the row's fold; its cap leaf and flag (at
-`cap` and `flags`, offset to the cap's leaves) when its tie reads them. -/
+tables at `tabs`, and for each path `j < D` its record: the position, the windows' pointer
+`g^(eb j)` and the windows there, the mark `oqMark odd j` and the row's fold; its cap leaf and flag
+(at `cap` and `flags`, offset to the cap's leaves) when its tie reads them. -/
 def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags coefs queries tabs : E)
     (rounds : List FoldRound) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest256) (eb : ℕ → ℕ) (D : ℕ) : Prop :=
+    (sibs : ℕ → List Digest256) (eb : ℕ → ℕ) (odd D : ℕ) : Prop :=
   RoundsAt rd coefs rounds ∧ SplitTabs rd tabs ∧
     ∀ j < D, LoadHolds rd queries (slot j) (eOfNat (qs j)) ∧
       LoadHolds rd queries (qWins + slot j) (ofK (Parameters.addressOfIndex (eb j))) ∧
       (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (ofK (Parameters.addressOfIndex (eb j))) i
         (gen ^ qwVal (s.pd + cd) cd (qs j) i)) ∧
-      LoadHolds rd queries (qMark + slot j) 1 ∧
+      LoadHolds rd queries (qMark + slot j) (oqMark odd j) ∧
       LoadHolds rd queries (qFold + slot j) (qwFold s.base rounds (oqQW qs rows sibs j)) ∧
       (tie j < 2 → CapPinned rd s.pd cap flags (oqQW qs rows sibs j))
 
@@ -173,7 +175,7 @@ def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop fir
       OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
         (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
         (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
-        slot tie qs rows sibs eb (oqCount odd s.base N)) →
+        slot tie qs rows sibs eb odd (oqCount odd s.base N)) →
     CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
         ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),

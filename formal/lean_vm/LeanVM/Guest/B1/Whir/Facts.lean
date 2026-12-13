@@ -119,13 +119,6 @@ def FfOk (c : OsCfg) (lv : OsLv) : Prop :=
 instance (c : OsCfg) (lv : OsLv) : Decidable (FfOk c lv) := by
   unfold FfOk; infer_instance
 
-/-- `level_repeats`' loop. -/
-def lrpLoop : FnId := (lrpTable.headD (0, 0)).2
-
-theorem lrp_fn : FnIs levelRepeatsName (osParams 3) (lrpBody lrpLoop) ∧
-    FnIs lrpLoop (osParams 4) (lrpLoopBody lrpLoop) :=
-  lrpTable_ok (levelRepeatsName, lrpLoop) (by decide)
-
 theorem lpOk_fn {lv : OsLv} (h : LpOk lv) :
     FnIs (osPositionsName lv) (osParams 5)
         (lpBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) ∧

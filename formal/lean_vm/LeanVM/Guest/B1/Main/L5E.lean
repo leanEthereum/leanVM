@@ -1,14 +1,15 @@
 /-
   LeanVM.Guest.B1.Main.L5E
 
-  `main`'s children loop with its pops, every node exact on the memory, given each child's `verify_sub` call's trees
-  exact (`mainGoalsRR_l5E`).
+  `main`'s children's two loops with their pops, every node exact on the memory: the statements' loop's
+  (`mainGoalsRR_l5E`) and, given each child's `verify_sub` call's trees exact, the proofs' loop's (`mainGoalsRR_l6E`).
 -/
 
 module
 
 public import LeanVM.Guest.B1.Main.L5RPops
 public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
+public import LeanVM.Guest.B1.Main.MainGoalsL6
 public import LeanVM.Guest.B1.Main.MainHonestE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
@@ -16,12 +17,15 @@ public import LeanVM.Guest.Data.NameStrings
 import Clean.Circuit.Explicit
 
 /-!
-# The children loop, every node exact
+# The children's loops, every node exact
 
 `main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests and the statement's digest are exact
-for free (`child_claim_list_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
-(`l5From_every`), and `mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree exact, `q` popping
-`l5PopsH`, given `verify_sub`'s trees exact.
+for free (`child_claim_list_digest_exactFree`). So a valid tree of `L5From` is exact (`l5From_every`), and
+`mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree exact, `q` popping `l5PopsH`.
+
+`main_loop5`'s body has none either (`l6_pinned`), so a valid tree of `L6From` whose `verify_sub` trees are exact is
+exact (`l6From_every`), and `mainGoalsRR_l6E` gives `MainGoalsRR.l6` with every node exact, `q` popping `l6PopsH`,
+given `verify_sub`'s trees exact.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -50,11 +54,15 @@ theorem l5_pinned :
     Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop4» default).body = true := by
   rw [l5_body]; decide +kernel
 
-/-- **A valid tree of `L5From` is exact** when its `verify_sub` trees are. -/
-theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → Tree → Prop}
-    (hPv : ∀ c t, Pvs c t → t.Every (ExactAt coreProgram rd)) :
+/-- `main_loop5`'s own computed hints are pinned by the next atom: it has none. -/
+theorem l6_pinned :
+    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop5» default).body = true := by
+  rw [l6_body]; decide +kernel
+
+/-- **A valid tree of `L5From` is exact.** -/
+theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} :
     ∀ m c (t : Tree) (args rets : List E), t.Valid coreProgram rd args rets →
-      L5From ex es Pxs Pss Pvs m c t → t.Every (ExactAt coreProgram rd) := by
+      L5From ex es Pxs Pss m c t → t.Every (ExactAt coreProgram rd) := by
   intro m
   induction m with
   | zero => intro _ _ _ _ _ h; exact h.elim
@@ -72,54 +80,93 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     cases hw
     rw [hcl] at hkv
     refine Tree.every_node.mpr ⟨exactAt_of_body find_l5 l5_pinned hv rd, everyKids_of_kidsT hkv
-      (by simp [l5CallList, l5Ts, l5Ts4]) hK fun cl T hm _ t hn htv hT => ?_⟩
-    simp only [l5CallList, l5Ts, l5Ts4, List.cons_append, List.nil_append, List.zip_cons_cons, List.zip_nil_right,
+      (by simp [l5CallList, l5Ts, l5Ts3]) hK fun cl T hm _ t hn htv hT => ?_⟩
+    simp only [l5CallList, l5Ts, l5Ts3, List.cons_append, List.nil_append, List.zip_cons_cons, List.zip_nil_right,
       List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
-    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
     · exact every_exact_of_free statement_digest_exactFree htv hn rd
+    · exact ih (c + 1) t _ _ htv hT
+
+/-- **A valid tree of `L6From` is exact** when its `verify_sub` trees are. -/
+theorem l6From_every {rd : Reader} {Pvs : ℕ → Tree → Prop}
+    (hPv : ∀ c t, Pvs c t → t.Every (ExactAt coreProgram rd)) :
+    ∀ m c (t : Tree) (args rets : List E), t.Valid coreProgram rd args rets →
+      L6From Pvs m c t → t.Every (ExactAt coreProgram rd) := by
+  intro m
+  induction m with
+  | zero => intro _ _ _ _ _ h; exact h.elim
+  | succ m ih =>
+    intro c t args rets hv hL
+    obtain ⟨σ, bufs, ks, rfl, hcl, hK⟩ := hL
+    have hv' := hv
+    obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
+    rw [find_l6] at hf'
+    obtain rfl := Option.some.inj hf'
+    have hw' : walk σ (coreProgram.getD idx% «main_loop5» default).body = .ret (l6Evs σ) [] := l6_walk σ
+    rw [hw'] at hw
+    cases hw
+    rw [hcl] at hkv
+    refine Tree.every_node.mpr ⟨exactAt_of_body find_l6 l6_pinned hv rd, everyKids_of_kidsT hkv
+      (by simp [l6CallList, l6Ts]) hK fun cl T hm _ t hn htv hT => ?_⟩
+    simp only [l6CallList, l6Ts, List.zip_cons_cons, List.zip_nil_right, List.mem_cons, Prod.mk.injEq,
+      List.not_mem_nil, or_false] at hm
+    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
-/-- **`MainGoalsRR.l5`, every node exact**, `q` popping `l5PopsH`: each child's `verify_sub` call by a tree also exact
-on the memory. -/
+/-- **`MainGoalsRR.l5`, every node exact**, `q` popping `l5PopsH`. -/
 theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
-    (hS : MainStatics fs SB SK) {px ps pv : ℕ → List Pop}
-    (hV : VerifySubGoalsTBR fs cert fp iv s w
-      (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
+    (hS : MainStatics fs SB SK) {px ps : ℕ → List Pop}
     (hX : ChildListGoalsTBR fs cert fp iv s w
       (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
       (fun rd c t => ccHonest (hKid s w c).es (hMonoS s w c) t ∧ t.pops coreProgram rd = ps c)
       (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
-    (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp iv s w).nc ≠ 0 →
+    (hq : ∀ rd, q.p5 rd = l5PopsH px ps s w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
   have hnc16 := hl.children_le_sixteen
-  have hV0 : VerifySubGoalsTBR fs cert fp iv s w
-      (fun rd c t => Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) Bv :=
-    fun c hc => (hV c hc).mono le_rfl fun _ _ h => h.1
-  have hk := fun c (hc : c < w.children.length) => kidOk cert hbl hn hl hV0.goals
-    (((hX c hc).1.toDTB (T' := fun _ => True) fun _ _ _ => trivial).toDT.toD)
-    (((hX c hc).2.toDTB (T' := fun _ => True) fun _ _ _ => trivial).toDT.toD) hc
-  refine (mainGoalL5TBR fs cert SB hS.main.st hbl hn hl hV hX h0).with_total.monoM le_rfl
-    fun rd _ hM t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L5From.mono (fun _ _ h => h.1) (fun _ _ h => h.1)
-      (fun _ _ h => h.1.1) _ _ t hT, htot⟩, ?_⟩, l5From_every (fun _ _ h => h.2) _ _ t _ _ hv hT⟩
+  have hk := fun c (hc : c < w.children.length) => kidOk (fs := fs) (fp := fp) hbl hn hl hc
+  refine (mainGoalL5TBR fs cert SB hS.main.st hbl hn hl hX h0).with_total.monoM le_rfl
+    fun rd _ hM t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L5From.mono (fun _ _ h => h.1) (fun _ _ h => h.1) _ _ t hT, htot⟩, ?_⟩,
+      l5From_every _ _ t _ _ hv hT⟩
   rw [hq rd, l5PopsH]
   have hv' : t.Valid coreProgram rd ((hm fs fp iv s w).l5Args (gen ^ 0)) rets := by
     rw [pow_zero]; exact hv
   exact l5From_popsS (Cr := hP fs fp iv s w 6) (D := hP fs fp iv s w 3) (nk := w.children.length)
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da)
-    (fun _ _ h => h.2) (fun _ _ h => h.2) (fun _ _ h => h.1.2) (by omega) rfl rfl rfl
+    (fun _ _ h => h.2) (fun _ _ h => h.2) (by omega) rfl rfl rfl
     (fun c hc => ⟨(hk c hc).defer_len, ((hk c hc).mem rd hM).2.2.2.2.2.2, ((hk c hc).mem rd hM).2.2.1,
       ((hk c hc).mem rd hM).2.2.2.1⟩) _ 0 t rets (by omega) hv' hT
+
+/-- **`MainGoalsRR.l6`, every node exact**, `q` popping `l6PopsH`: each child's `verify_sub` call by a tree also exact
+on the memory. -/
+theorem mainGoalsRR_l6E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
+    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
+    {pv : ℕ → List Pop}
+    (hV : VerifySubGoalsTBR fs cert fp iv s w
+      (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
+    (hq : ∀ rd, q.p6 rd = l6PopsH pv w) : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).l6Args 1) (Returns [])
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P6 (mainBsH fs SB SK Bv s w).B6 := by
+  intro h0
+  have hnc16 := hl.children_le_sixteen
+  refine (mainGoalL6TBR fs cert hbl hn hl hV h0).with_total.monoM le_rfl
+    fun rd _ _ t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L6From.mono (fun _ _ h => h.1.1) _ _ t hT, htot⟩, ?_⟩,
+      l6From_every (fun _ _ h => h.2) _ _ t _ _ hv hT⟩
+  rw [hq rd, l6PopsH]
+  have hv' : t.Valid coreProgram rd ((hm fs fp iv s w).l6Args (gen ^ 0)) rets := by
+    rw [pow_zero]; exact hv
+  exact l6From_popsS (nk := w.children.length) (fun _ _ h => h.1.2) (by omega) rfl _ 0 t rets (by omega) hv' hT
 
 end
 end LeanVM.Guest.B1.Main

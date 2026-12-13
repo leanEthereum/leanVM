@@ -351,21 +351,27 @@ theorem daHints_names (c : DaClaim) (w : Da.MatrixWitness) : ∀ p ∈ Hints.daH
   obtain ⟨row, -, rfl⟩ := List.mem_map.mp hp
   simp [daNames]
 
+/-- The children's statements' streams (`main_loop4`). -/
+def childStmtNames : List String :=
+  ["child_meta", "signers_split", "child_mono", "child_claim_gap", "child_claim_index", "child_defer", "child_da"]
+
+/-- The children's proofs' streams (`main_loop5`'s `verify_sub`). -/
+def childProofNames : List String :=
+  ["stream", "zc_tau_max", "table_logs", "col_group_order", "block_group_order", "merkle_leaf_rows",
+    "merkle_children", "merkle_caps", "merkle_cap_active", "merkle_slots"]
+
 /-- The children's streams. -/
-def childNames : List String :=
-  ["child_meta", "signers_split", "child_mono", "child_claim_gap", "child_claim_index", "child_defer", "child_da",
-    "stream", "zc_tau_max", "table_logs", "col_group_order", "block_group_order", "merkle_leaf_rows",
-    "merkle_children", "merkle_caps", "merkle_cap_active", "merkle_distinct", "merkle_slots", "merkle_repeats"]
+def childNames : List String := childStmtNames ++ childProofNames
 
 theorem levelHintsAt_names (first : Bool) (zeros depth count : ℕ) (phase : List Opening) :
-    ∀ p ∈ Hints.levelHintsAt first zeros depth count phase, p.1 ∈ childNames := by
+    ∀ p ∈ Hints.levelHintsAt first zeros depth count phase, p.1 ∈ childProofNames := by
   intro p hp
-  simp only [Hints.levelHintsAt, Hints.positionPushes, Hints.capPushes, List.mem_append, List.mem_flatMap,
+  simp only [Hints.levelHintsAt, Hints.queryPushes, Hints.capPushes, List.mem_append, List.mem_flatMap,
     List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hp
-  rcases hp with (rfl | ⟨_, _, ((rfl | rfl) | ⟨_, _, rfl⟩) | ⟨_, _, rfl⟩⟩) | rfl | rfl <;> simp [childNames]
+  rcases hp with ⟨_, _, (rfl | rfl) | ⟨_, _, rfl⟩⟩ | rfl | rfl <;> simp [childProofNames]
 
 theorem merkleHints_names : ∀ (first : Bool) (zeros : ℕ) (phases : List (List Opening)),
-    ∀ p ∈ Hints.merkleHints first zeros phases, p.1 ∈ childNames
+    ∀ p ∈ Hints.merkleHints first zeros phases, p.1 ∈ childProofNames
   | first, zeros, ph :: phs, p, hp => by
     rw [Hints.merkleHints] at hp
     rcases List.mem_append.mp hp with hp | hp
@@ -374,7 +380,7 @@ theorem merkleHints_names : ∀ (first : Bool) (zeros : ℕ) (phases : List (Lis
   | _, _, [], p, hp => by simp [Hints.merkleHints] at hp
 
 theorem childHints_names (bytecode : List K) (iv : Digest256) (c : Child) :
-    ∀ p ∈ Hints.childHints bytecode iv c, p.1 ∈ childNames := by
+    ∀ p ∈ Hints.childHints bytecode iv c, p.1 ∈ childProofNames := by
   intro p hp
   unfold Hints.childHints at hp
   split at hp
@@ -382,20 +388,21 @@ theorem childHints_names (bytecode : List K) (iv : Digest256) (c : Child) :
     dsimp only at hp
     rcases List.mem_append.mp hp with hp | hp
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp [childNames]
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp [childProofNames]
     · exact merkleHints_names true _ read.openings p hp
   · simp at hp
 
-theorem childSlotPushes_names (offsets : List ℕ) : ∀ p ∈ Hints.childSlotPushes offsets, p.1 ∈ childNames := by
+theorem childSlotPushes_names (offsets : List ℕ) :
+    ∀ p ∈ Hints.childSlotPushes offsets, p.1 ∈ childStmtNames := by
   intro p hp
   unfold Hints.childSlotPushes at hp
   split at hp
   · simp at hp
   · simp only [List.mem_cons] at hp
     rcases hp with rfl | hp
-    · simp [childNames]
+    · simp [childStmtNames]
     split at hp <;> simp only [List.mem_cons, List.mem_map] at hp <;>
-      rcases hp with rfl | ⟨_, _, rfl⟩ <;> simp [childNames]
+      rcases hp with rfl | ⟨_, _, rfl⟩ <;> simp [childStmtNames]
 
 /-- **The children's segment of `honestPushes`.** -/
 def childSeg (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : List Pop :=
@@ -410,20 +417,23 @@ theorem childSeg_names (bytecode : List K) (iv : Digest256) (s : NodeStatement) 
   intro p hp
   obtain ⟨⟨⟨c, xs⟩, ss⟩, -, hp⟩ := List.mem_flatMap.mp hp
   rcases List.mem_append.mp hp with hp | hp
-  · rcases List.mem_append.mp hp with hp | hp
+  · rw [childNames, List.mem_append]
+    left
+    rcases List.mem_append.mp hp with hp | hp
     · rcases List.mem_append.mp hp with hp | hp
       · rcases List.mem_cons.mp hp with rfl | hp
-        · simp [childNames]
+        · simp [childStmtNames]
         · exact childSlotPushes_names xs p hp
       · exact childSlotPushes_names ss p hp
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl <;> simp [childNames]
-  · exact childHints_names bytecode iv c p hp
+      rcases hp with rfl | rfl <;> simp [childStmtNames]
+  · exact List.mem_append_right _ (childHints_names bytecode iv c p hp)
 
 theorem not_da_of_child {x : String} (h : x ∈ childNames) : x ∉ daNames := by
-  simp only [childNames, List.mem_cons, List.not_mem_nil, or_false] at h
+  simp only [childNames, childStmtNames, childProofNames, List.cons_append, List.nil_append, List.mem_cons,
+    List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl <;> simp [daNames]
+    rfl <;> simp [daNames]
 
 /-! ## `main`'s entries -/
 
@@ -477,10 +487,10 @@ theorem tail_sameStreams :
     · exact fun e => hda q hq e.symm
 
 /-- **`main`'s entries are the honest pushes**, stream by stream, its callees' agreeing with their segments: the claim
-lists', the duplicates', the raw signatures', the DA check's, the children's, the batching's; `exponent_tables` and
-`statement_digest` popping nothing. -/
+lists', the duplicates', the raw signatures', the DA check's, the children's two loops', the batching's;
+`exponent_tables` and `statement_digest` popping nothing. -/
 theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
-    {pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop} (he : pe = []) (hst : pst = [])
+    {pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims" (s.claims.xmss.map xCells)))
     (hs : SameStreams ps (Hints.listPushes "claims" (s.claims.sphincs.map sCells)))
     (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)))
@@ -492,9 +502,9 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       (fun (c, slot) ↦
         ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)))
     (hd : w.daMatrix.isSome → SameStreams pd (daSeg w))
-    (h5 : SameStreams p5 (childSeg bytecode iv s w))
+    (h5 : SameStreams (p5 ++ p6) (childSeg bytecode iv s w))
     (ha : w.children ≠ [] → SameStreams pa (Hints.batchPushes w.batchingHints)) :
-    SameStreams (mainOwnPops (hm fs fp iv s w) pe px ps p0 p1 p2 p3 pd p5 pa pst)
+    SameStreams (mainOwnPops (hm fs fp iv s w) pe px ps p0 p1 p2 p3 pd p5 p6 pa pst)
       (Hints.honestPushes bytecode iv s w) := by
   have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   have hmeta : (hm fs fp iv s w).cnt.map (gen ^ ·) = [Hints.count s.claims.xmss.length,
@@ -548,6 +558,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     rfl
   rw [hH, mainOwnPops, he, hst, List.nil_append, List.append_nil, hmeta, hpick]
   simp only [List.map_append, List.map_map, List.append_assoc, List.cons_append, List.nil_append]
+  rw [← List.append_assoc p5 p6]
   refine SameStreams.cons _ (SameStreams.cons _ ?_)
   refine (hx.append (hs.append (h0.append (h1.append (h2.append (h3.append
     (hPD.append (h5.append (SameStreams.cons _ hLB))))))))).trans ?_

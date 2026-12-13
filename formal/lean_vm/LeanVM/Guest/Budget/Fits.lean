@@ -39,11 +39,12 @@ open LeanVM.Guest.End (work bytecode)
 
 @[expose] public section
 
-/-- A list's entries within `M` bound its entries by index. -/
-theorem getD_le_of_forall {l : List ℕ} {M : ℕ} (h : ∀ x ∈ l, x ≤ M) (i : ℕ) : l.getD i 0 ≤ M := by
+/-- `a` and a list's entries each within `M` bound `a` plus its entries by index. -/
+theorem add_getD_le {l : List ℕ} {a M : ℕ} (h0 : a ≤ M) (h : ∀ x ∈ l, a + x ≤ M) (i : ℕ) :
+    a + l.getD i 0 ≤ M := by
   rw [List.getD_eq_getElem?_getD]
   cases hi : l[i]? with
-  | none => exact Nat.zero_le _
+  | none => exact h0
   | some x => exact h x (List.mem_of_getElem? hi)
 
 /-- The children's charges, each within `M`. -/
@@ -62,7 +63,7 @@ noncomputable def childMax : Opcode → ℕ
 
 theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
     (Count.deployedInstrs op).childShape μ r ≤ childMax op := by
-  cases op <;> exact getD_le_of_forall (by decide) (μ - 20)
+  cases op <;> exact add_getD_le (by decide) (by decide) (μ - 20)
 
 /-- The log of the bound on each opcode's instructions at the deployed limits' caps. -/
 def instrLog : Opcode → ℕ

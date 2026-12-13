@@ -22,8 +22,9 @@ import Clean.Circuit.Explicit
 # `main`'s words, linear in the work
 
 Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs),
-`clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `l5Chain_le` (the
-children's loop, linear in the children and their claims). `mainWords`: the budget;
+`clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `l5B_le` (the
+children's loop, linear in the children and their claims), `l6B_le` (the children's proofs' loop,
+linear in the children and their `verify_sub` bounds). `mainWords`: the budget;
 `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
@@ -181,17 +182,16 @@ theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) :
 
 /-! ## The children's loop -/
 
-theorem l5Chain_le (K : ℕ → ℕ) : ∀ t c, l5ChainB fs K t c ≤
-    (t + 1) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4») + ∑ i ∈ Finset.range (t + 1), K (c + i)
-  | 0, c => by simp [l5ChainB]
+theorem loopChain_le (g : FnId) (K : ℕ → ℕ) : ∀ t c, loopChainB fs g K t c ≤
+    (t + 1) * fs g + fs (tailKey g) + ∑ i ∈ Finset.range (t + 1), K (c + i)
+  | 0, c => by simp [loopChainB]
   | t + 1, c => by
-    have ih := l5Chain_le K t (c + 1)
-    rw [l5ChainB, Finset.sum_range_succ']
+    have ih := loopChain_le g K t (c + 1)
+    rw [loopChainB, Finset.sum_range_succ']
     have e : ∑ i ∈ Finset.range (t + 1), K (c + 1 + i) = ∑ i ∈ Finset.range (t + 1), K (c + (i + 1)) :=
       Finset.sum_congr rfl fun i _ => by rw [Nat.add_right_comm, Nat.add_assoc]
     rw [e] at ih
-    have e2 : (t + 1 + 1) * fs fn_idx% «main_loop4» = fs fn_idx% «main_loop4» + (t + 1) * fs
-        fn_idx% «main_loop4» := by ring
+    have e2 : (t + 1 + 1) * fs g = fs g + (t + 1) * fs g := by ring
     simp only [Nat.add_zero]
     omega
 
@@ -208,20 +208,20 @@ theorem kid_counts (w : NodeWitness) (c : ℕ) : hEx w c + hEs w c =
   simp only [hEx, hEs, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases w.children[c]? <;> rfl
 
-/-- **The children's loop's words**: a constant, each child's constant and `verify_sub`'s bound
-`Bv c`, and a slope per child's claim. -/
-theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : NodeStatement} {w : NodeWitness}
+/-- **The children's loop's words**: a constant, each child's constant and a slope per child's
+claim. -/
+theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {s : NodeStatement} {w : NodeWitness}
     (hnc : w.children.length ≠ 0) :
     l5B fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
-      Bv w ≤ l5A0 fs + w.children.length * l5A1 fs SB +
-        ∑ c ∈ Finset.range w.children.length, Bv c + l5A2 fs * (End.work s w).childClaims := by
+      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) w ≤
+        l5A0 fs + w.children.length * l5A1 fs SB + l5A2 fs * (End.work s w).childClaims := by
   unfold l5B
-  have h := l5Chain_le fs (fun c => l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-    (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c)) (w.children.length - 1) 0
+  have h := loopChain_le fs fn_idx% «main_loop4» (fun c => l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c)
+    (hKid s w c).ex) (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)) (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
   have hK : ∀ c, l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c) ≤ ((l5A1 fs SB - fs fn_idx% «main_loop4» + Bv c) + l5A2 fs * (hEx w c + hEs w c)) := by
+      (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) ≤
+        l5A1 fs SB - fs fn_idx% «main_loop4» + l5A2 fs * (hEx w c + hEs w c) := by
     intro c
     have h1 := ccBM_le fs SB htk (hMonoX s w c) (hKid s w c).ex
     have h2 := ccBM_le fs SB htk (hMonoS s w c) (hKid s w c).es
@@ -230,8 +230,7 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : No
     have e : ccS fs * (hEx w c + hEs w c) = hEx w c * ccS fs + hEs w c * ccS fs := by ring
     omega
   have hs := Finset.sum_le_sum fun c (_ : c ∈ Finset.range w.children.length) => hK c
-  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_const, Finset.card_range,
-    smul_eq_mul, ← Finset.mul_sum] at hs
+  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, smul_eq_mul, ← Finset.mul_sum] at hs
   have hcc : ∑ c ∈ Finset.range w.children.length, (hEx w c + hEs w c) =
       (End.work s w).childClaims := by
     simp only [kid_counts]
@@ -247,6 +246,17 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : No
           fn_idx% «main_loop4» := by
     rw [← Nat.mul_add, Nat.sub_add_cancel hA]
   beta_reduce at h hs ⊢
+  omega
+
+/-- **The children's proofs' loop's words**: its last call's phantom, each child's frame and
+`verify_sub`'s bound `Bv c`. -/
+theorem l6B_le (Bv : ℕ → ℕ) {w : NodeWitness} (hnc : w.children.length ≠ 0) :
+    l6B fs Bv w ≤ l6A0 fs + w.children.length * fs fn_idx% «main_loop5» +
+      ∑ c ∈ Finset.range w.children.length, Bv c := by
+  have h := loopChain_le fs fn_idx% «main_loop5» Bv (w.children.length - 1) 0
+  rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
+  simp only [Nat.zero_add] at h
+  unfold l6B l6A0
   omega
 
 /-! ## `da_verify` at the direct witness, `aggregate_claims` -/
@@ -308,7 +318,8 @@ and rate. -/
 def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   base := fs fn_idx% «main» + 27 + fs fn_idx% «exponent_tables» + lit% B1.expTabN + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
     fs fn_idx% «main_loop0» + fs fn_idx% «main_loop1» +
-    fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» + (l5A0 fs + fs fn_idx% «main_loop4») + (agA0 fs SB + fs
+    fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» + (l5A0 fs + fs fn_idx% «main_loop4») +
+    (l6A0 fs + fs fn_idx% «main_loop5») + (agA0 fs SB + fs
         fn_idx% «aggregate_claims») + SB fn_idx% «statement_digest» +
     fs fn_idx% «statement_digest»
   declared := clS fs SK
@@ -318,7 +329,7 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   rawDa := dvC fs SB + fs fn_idx% «da_verify»
   rawDaRows := dvS fs SK
   rawDaPad := dvP fs SB SK
-  children := 53 + l5A1 fs SB + agA1 fs SK
+  children := 53 + l5A1 fs SB + fs fn_idx% «main_loop5» + agA1 fs SK
   childClaims := l5A2 fs
   childShape := Bvf
 
@@ -344,14 +355,15 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
           fn_idx% «main_loop2» + fs fn_idx% «main_loop2» +
       m.nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3» +
       (if m.nd = 1 then b.Bd + fs fn_idx% «da_verify» else 0) +
-      (if m.nc = 0 then fs fn_idx% «main_loop4» else b.B5 + fs fn_idx% «main_loop4» + b.Ba + fs
-          fn_idx% «aggregate_claims») +
+      (if m.nc = 0 then fs fn_idx% «main_loop4» + fs fn_idx% «main_loop5» else b.B5 + fs fn_idx% «main_loop4» +
+          b.B6 + fs fn_idx% «main_loop5» + b.Ba + fs fn_idx% «aggregate_claims») +
       SB fn_idx% «statement_digest» + fs fn_idx% «statement_digest» := by
   have t0 := htk fn_idx% «main_loop0»
   have t1 := htk fn_idx% «main_loop1»
   have t2 := htk fn_idx% «main_loop2»
   have t3 := htk fn_idx% «main_loop3»
   have t4 := htk fn_idx% «main_loop4»
+  have t5 := htk fn_idx% «main_loop5»
   -- each loop's term, taken or not, within its bound
   have i0 := ite_le_add (c := decide ¬m.nxd = 0) (a := m.nxd * iterK fs SK fn_idx% «main_loop0») t0
   have i1 := ite_le_add (c := decide ¬m.nsd = 0) (a := m.nsd * iterK fs SK fn_idx% «main_loop1») t1
@@ -406,11 +418,12 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have e10 : (mainBsH fs SB SK (childBv Bvf w) s w).Ba = aggB fs SB SK w.children.length := rfl
   have e11 : (mainBsH fs SB SK (childBv Bvf w) s w).B5 = l5B fs SB
       (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (childBv Bvf w) w := rfl
-  rw [e1, e2, e3, e4, e7, e8, e9, e10, e11] at hK
+      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) w := rfl
+  have e12 : (mainBsH fs SB SK (childBv Bvf w) s w).B6 = l6B fs (childBv Bvf w) w := rfl
+  rw [e1, e2, e3, e4, e7, e8, e9, e10, e11, e12] at hK
   rw [hcov'] at c1 c2 ⊢
   rw [e6]
-  simp only [End.Linear.eval, mainWords, l5A0]
+  simp only [End.Linear.eval, mainWords, l5A0, l6A0]
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
   have r2 : (s.claims.xmss.length + s.claims.sphincs.length) * clS fs SK =
       s.claims.xmss.length * clS fs SK + s.claims.sphincs.length * clS fs SK := Nat.add_mul _ _ _
@@ -432,9 +445,11 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have r8 : (dvC fs SB + fs fn_idx% «da_verify») * (End.work s w).rawDa =
       (End.work s w).rawDa * dvC fs SB + (End.work s w).rawDa * fs fn_idx% «da_verify» := by ring
   have erd : (End.work s w).rawDa = (hm fs 0 iv s w).nd := rfl
-  have r7 : (53 + l5A1 fs SB + agA1 fs SK) * (End.work s w).children =
+  have r7 : (53 + l5A1 fs SB + fs fn_idx% «main_loop5» + agA1 fs SK) * (End.work s w).children =
       53 * (End.work s w).children + (End.work s w).children * l5A1 fs SB +
-        agA1 fs SK * (End.work s w).children := by ring
+        (End.work s w).children * fs fn_idx% «main_loop5» + agA1 fs SK * (End.work s w).children := by ring
+  have t4 := htk fn_idx% «main_loop4»
+  have t5 := htk fn_idx% «main_loop5»
   by_cases hnc : w.children.length = 0
   · have hnc' : (hm fs 0 iv s w).nc = 0 := hnc
     rw [e6] at hnc
@@ -448,11 +463,12 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
     · omega
   · have hnc' : ¬ (hm fs 0 iv s w).nc = 0 := hnc
     have hA := aggB_le fs SB SK htk (m := w.children.length) (Nat.pos_of_ne_zero hnc)
-    have h5 := l5B_le fs SB htk (childBv Bvf w) (s := s) hnc
-    rw [sum_childBv Bvf s w] at h5
-    simp only [l5A0] at h5
+    have h5 := l5B_le fs SB htk (s := s) hnc
+    have h6 := l6B_le fs (childBv Bvf w) hnc
+    rw [sum_childBv Bvf s w] at h6
+    simp only [l5A0, l6A0] at h5 h6
     simp only [hnc', ↓reduceIte] at hK
-    rw [e6] at hA h5 hK
+    rw [e6] at hA h5 h6 hK
     split_ifs at hK with hnd
     · have r9 : (End.work s w).rawDa * fs fn_idx% «da_verify» = fs fn_idx% «da_verify» := by
         rw [erd, hnd, Nat.one_mul]

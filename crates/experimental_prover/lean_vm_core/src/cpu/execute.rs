@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::mem::take;
+use std::ops::Range;
 
 use super::hints::{BitsDest, GPow, MAX_CELLS, MAX_INDEX, RHint, bounded_dlog};
 use super::trace::{RowSet, Table};
@@ -294,19 +295,14 @@ impl<'a> Stream<'a> {
         self.next += 1;
         Ok(entry)
     }
-
-    /// Entries in the stream.
-    pub(super) fn len(&self) -> usize {
-        self.entries.map_or(0, <[_]>::len)
-    }
 }
 
 /// The program, and its hints as per-pc tables. `program.hints` is keyed by pc, so probing it each
 /// step costs a hash of the counter for what is almost always a miss; the program has one
 /// bytecode slot per pc, so flatten the map into a dense table: 0 = no hints, otherwise the
 /// 1-based index into `lists`, whose entries pair a pc's hints with where their streams
-/// start in `streams`, and the stream a loop may pop there once per iteration
-/// ([`super::segments`]), or `NO_MARK`.
+/// start in `streams`, and the program's loop whose entry the pc is ([`super::segments`]), or
+/// `NONE`. A loop's entry has a list, empty if it has no hints, so that one lookup finds the loop.
 pub(super) struct Plan<'a> {
     program: &'a Program,
     at: Vec<u32>,
@@ -316,7 +312,8 @@ pub(super) struct Plan<'a> {
     printing: bool,
 }
 
-const NO_MARK: u32 = u32::MAX;
+/// No stream, for a hint that pops none, and no loop.
+const NONE: u32 = u32::MAX;
 
 impl<'a> Plan<'a> {
     /// The plan, and the witness streams it indexes, resolved by name once so a pop indexes one.
@@ -325,31 +322,35 @@ impl<'a> Plan<'a> {
         let mut lists = Vec::with_capacity(program.hints.len());
         let mut hints = 0;
         for (&hpc, hs) in &program.hints {
-            lists.push((hs.as_slice(), hints, NO_MARK));
+            lists.push((hs.as_slice(), hints, NONE));
             at[hpc as usize] = lists.len() as u32;
             hints += hs.len();
         }
+        for (i, l) in program.loops.iter().enumerate() {
+            if at[l.entry as usize] == 0 {
+                lists.push((&[][..], hints, NONE));
+                at[l.entry as usize] = lists.len() as u32;
+            }
+            lists[at[l.entry as usize] as usize - 1].2 = i as u32;
+        }
         // Each list is its own allocation, so the pool reads them: a task numbers the streams of a run of lists in
-        // first-pop order, with their pops, and the runs are renumbered in order.
+        // first-pop order, and the runs are renumbered in order.
         const LISTS: usize = 1 << 10;
         let parts = parallel::map_collect(lists.len().div_ceil(LISTS), |t| {
-            let (mut names, mut index, mut printing) =
-                (Vec::<(&str, usize)>::new(), FastMap::<&str, u32>::default(), false);
+            let (mut names, mut index, mut printing) = (Vec::<&str>::new(), FastMap::<&str, u32>::default(), false);
             let ids: Vec<u32> = lists[t * LISTS..lists.len().min((t + 1) * LISTS)]
                 .iter()
                 .flat_map(|&(hs, ..)| hs)
                 .map(|h| match h {
                     RHint::WitnessStack { name, .. } | RHint::WitnessHeap { name, .. } => {
-                        let s = *index.entry(name).or_insert_with(|| {
-                            names.push((name.as_str(), 0));
+                        *index.entry(name).or_insert_with(|| {
+                            names.push(name.as_str());
                             names.len() as u32 - 1
-                        });
-                        names[s as usize].1 += 1;
-                        s
+                        })
                     }
                     _ => {
                         printing |= matches!(h, RHint::Print { .. });
-                        NO_MARK
+                        NONE
                     }
                 })
                 .collect();
@@ -357,16 +358,14 @@ impl<'a> Plan<'a> {
         });
         let mut streams: Vec<Stream> = Vec::new();
         let mut stream_of: FastMap<&str, u32> = FastMap::default();
-        // The hints popping each stream.
-        let mut pops: Vec<usize> = Vec::new();
         let mut hint_streams: Vec<u32> = Vec::with_capacity(hints);
         let mut printing = false;
         for (names, ids, p) in parts {
             printing |= p;
             let global: Vec<u32> = names
                 .into_iter()
-                .map(|(name, n)| {
-                    let s = *stream_of.entry(name).or_insert_with(|| {
+                .map(|name| {
+                    *stream_of.entry(name).or_insert_with(|| {
                         streams.push(Stream {
                             name,
                             entries: witness
@@ -375,28 +374,11 @@ impl<'a> Plan<'a> {
                                 .map(|(_, entries)| entries.as_slice()),
                             next: 0,
                         });
-                        pops.push(0);
                         streams.len() as u32 - 1
-                    });
-                    pops[s as usize] += n;
-                    s
+                    })
                 })
                 .collect();
-            hint_streams.extend(
-                ids.into_iter()
-                    .map(|s| if s == NO_MARK { s } else { global[s as usize] }),
-            );
-        }
-        // A stream one hint pops, with enough entries, may be a loop's, one entry an iteration.
-        for list in &mut lists {
-            let (hs, first, _) = *list;
-            list.2 = hint_streams[first..first + hs.len()]
-                .iter()
-                .copied()
-                .find(|&s| {
-                    s != NO_MARK && pops[s as usize] == 1 && super::segments::may_be_loop(streams[s as usize].len())
-                })
-                .unwrap_or(NO_MARK);
+            hint_streams.extend(ids.into_iter().map(|s| if s == NONE { s } else { global[s as usize] }));
         }
         let plan = Self {
             program,
@@ -408,11 +390,11 @@ impl<'a> Plan<'a> {
         (plan, streams)
     }
 
-    /// The stream marked at `pc`, which has hints.
+    /// The loop whose entry `pc` is, which has a list.
     #[inline(always)]
-    pub(super) fn mark(&self, pc: u32) -> Option<u32> {
-        let mark = self.lists[self.at[pc as usize] as usize - 1].2;
-        (mark != NO_MARK).then_some(mark)
+    pub(super) fn loop_at(&self, pc: u32) -> Option<isa::Loop> {
+        let l = self.lists[self.at[pc as usize] as usize - 1].2;
+        (l != NONE).then(|| self.program.loops[l as usize])
     }
 }
 
@@ -420,13 +402,12 @@ impl<'a> Plan<'a> {
 #[derive(Clone, Copy)]
 pub(super) enum Stop {
     Never,
-    /// At a marked pc whose stream has popped nothing yet.
-    First,
-    /// At `pc` once stream `stream` has popped `pops` entries.
-    At {
+    /// At a loop's entry, called from outside the loop: its iteration 0.
+    Loop,
+    /// At `pc` in frame `fp`.
+    Frame {
         pc: u32,
-        stream: u32,
-        pops: usize,
+        fp: u32,
     },
 }
 
@@ -556,6 +537,14 @@ impl Mem<'_> {
             .iter_mut()
             .map(|p| parallel::SendPtr(p.as_mut_ptr()))
             .collect()
+    }
+    /// Set the cells `cells` to `cell`, in reserved pages, leaving `used` alone: what a discarded segment wrote in
+    /// place goes back to what the serial run finds there.
+    pub(super) fn reset(&mut self, cells: Range<u32>, cell: Cell) {
+        for c in cells {
+            let c = c as usize;
+            self.pages[c >> PAGE_LOG][c & (PAGE - 1)] = cell;
+        }
     }
     /// Cell `c`, covered first.
     #[inline(always)]
@@ -760,8 +749,8 @@ pub fn execute(
     execute_with(program, witness, public_input, &mut |_: &Lanes| {})
 }
 
-/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
-/// segments ([`super::segments`]); the result is the serial run's either way.
+/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop the compiler names may run
+/// as parallel segments ([`super::segments`]); the result is the serial run's either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
@@ -843,8 +832,8 @@ fn execute_once(
     run.prof = std::env::var("DBG_PROF")
         .is_ok()
         .then(|| vec![0u64; program.prog.len()]);
-    // A profile and a print see every step in serial order.
-    if segments && run.prof.is_none() && !plan.printing {
+    // A profile and a print see every step in serial order, and one worker runs every loop serially.
+    if segments && run.prof.is_none() && !plan.printing && parallel::num_threads() > 1 {
         if !super::segments::run(&plan, &mut m, &mut run, keccak_step)? {
             return Ok(Err(run.rows.keccak.len()));
         }
@@ -942,6 +931,14 @@ pub(super) fn walk<M: Machine>(
         mut jump,
         mut keccak,
     } = std::mem::replace(&mut r.rows, RowSet::new());
+    // Every stop follows a taken `JUMP`: a loop's entry its caller's call, an iteration's start a self-call, a loop's
+    // return the last iteration's. A self-call takes the frame after its caller's: a caller whose loop's first frame
+    // lands there too is taken for one, and that loop runs serially.
+    let reached = |pc: u32, fp: u32, caller: u32| match stop {
+        Stop::Never => false,
+        Stop::Loop => plan.at[pc as usize] != 0 && plan.loop_at(pc).is_some_and(|l| fp != caller.wrapping_add(l.frame)),
+        Stop::Frame { pc: at, fp: frame } => pc == at && fp == frame,
+    };
     let stopped = loop {
         if pc >= ending_pc {
             // The machine halts in the final STATE `(g^{B-1}, g^0)`, the one the state bus
@@ -952,16 +949,6 @@ pub(super) fn walk<M: Machine>(
             if pc > ending_pc {
                 // The last slot ran in another frame and fell through to `g^B`, no address.
                 return Err(ExecError::new(program, ending_pc, Fault::HaltOutsideMain { fp }));
-            }
-        }
-        if plan.at[pc as usize] != 0 {
-            let reached = match stop {
-                Stop::Never => false,
-                Stop::First => plan.mark(pc).is_some_and(|s| streams[s as usize].next == 0),
-                Stop::At { pc: at, stream, pops } => pc == at && streams[stream as usize].next == pops,
-            };
-            if reached {
-                break true;
             }
         }
         if steps >= MAX_STEPS || m.abandoned() {
@@ -1378,6 +1365,7 @@ pub(super) fn walk<M: Machine>(
                     bytecode_read,
                 });
                 if taken {
+                    let caller = fp;
                     pc = m.g_log_below(d, program.prog.len()).ok_or_else(|| {
                         fail(Fault::NotAGPower {
                             what: "JUMP target",
@@ -1390,6 +1378,10 @@ pub(super) fn walk<M: Machine>(
                             value: f,
                         })
                     })?;
+                    if reached(pc, fp, caller) {
+                        steps += 1;
+                        break true;
+                    }
                 } else {
                     pc += 1;
                 }

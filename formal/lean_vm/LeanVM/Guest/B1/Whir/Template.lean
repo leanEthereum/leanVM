@@ -623,7 +623,7 @@ def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
 
 /-- The level's queries: `λ` (`0` at the final level), the round coefficients, the high part, the
 queries' cells, `zeros`, the window table, the dispatch on the rate into `level_queries` (the cap
-checked up to its root, the opened positions, the repeats, `λ^n`), the root into `level_roots`. -/
+checked up to its root, every query opened, `λ^n`), the root into `level_roots`. -/
 def osQueries (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let fin := lvl = c.yrLevel
   let li : List Stmt × ℕ × OsSt :=

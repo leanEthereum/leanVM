@@ -83,7 +83,7 @@ theorem childRead_eq : Prover.childRead = Coverage.childRead := by
 theorem levelHints_eq : Prover.levelHints = Hints.levelHints := by
   funext f z os
   simp only [Prover.levelHints, Hints.levelHints, Hints.levelHintsAt, Hints.capPushes,
-    Hints.positionPushes, List.map_map]
+    Hints.queryPushes, List.map_map]
   rfl
 
 theorem merkleHints_eq : Prover.merkleHints = Hints.merkleHints := by

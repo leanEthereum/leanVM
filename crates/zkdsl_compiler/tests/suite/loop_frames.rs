@@ -166,3 +166,47 @@ def main():
     let (one, two) = (per_iteration("a * x"), per_iteration("(a + b) * x"));
     assert_eq!((two[OP_MUL], two[OP_DEREF]), (one[OP_MUL], one[OP_DEREF] + 1));
 }
+
+/// The program names a loop whose iterations all run to the self-call, at its helper's entry with its frame's size and,
+/// if a constant, its count: a constant loop from `GEN` and a runtime one, not one whose body may return.
+#[test]
+fn compiled_loops_name_their_helpers() {
+    let source = r#"
+def early(stop):
+    for x in mul_range(1, stop):
+        if x == GEN:
+            return
+    return
+
+def main():
+    public = 1
+    sums = HeapBuf(GEN ** 5)
+    sums[GEN] = 0
+    for x in mul_range(GEN, GEN ** 4):
+        sums[x * GEN] = sums[x] + x
+    for x in mul_range(1, public[1]):
+        assert x != 0
+    early(public[1])
+    return
+"#;
+    let program = zkdsl_compiler::compile(&parse(source).unwrap());
+    let helpers: Vec<(&str, u32)> = (program.fn_ranges.iter())
+        .filter(|(name, ..)| name.starts_with("__loop"))
+        .map(|(name, entry, _)| (name.as_str(), *entry))
+        .collect();
+    let named = |l: &isa::Loop| {
+        helpers
+            .iter()
+            .find(|&&(_, entry)| entry == l.entry)
+            .map(|&(name, _)| name)
+    };
+    let loops: Vec<_> = program.loops.iter().map(|l| (named(l), l.count, l.frame > 0)).collect();
+    assert_eq!(
+        loops,
+        [
+            (Some("__loop0_main"), Some(3), true),
+            (Some("__loop1_main"), None, true)
+        ],
+        "{helpers:?}"
+    );
+}

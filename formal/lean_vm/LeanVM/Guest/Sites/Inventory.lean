@@ -139,16 +139,15 @@ def osCallWords : Site :=
       appN (osCallAt (q / osMaxCalls) (q % osMaxCalls)).args
         (osCallAt (q / osMaxCalls) (q % osMaxCalls)).rets⟩
 
-/-- The `level_queries` words a dispatch of base `base` reads (`levelOsN`): the cap's leaves and
-their flags, the hinted `g^iters` and `odd_g`, `g^(n - 1)`, the cap. -/
-def lqVals (base : ℕ) : List ℕ :=
-  [lqCapL base, lqFlagsL base, lqItersG, lqOddG base, lqLast base, lqCap]
+/-- The `level_queries` words a dispatch reads (`levelOsN`): the cap's leaves and their flags,
+`g^iters` and `odd_g`, `g^(n - 1)`, the cap. -/
+def lqVals : List ℕ := [lqCapL, lqFlagsL, lqItersG, lqOddG, lqLast, lqCap]
 
 /-- Row `j · osMaxCalls + ci`, read `t < 6`: the dispatch's `level_queries` word `t` (`lqVals`). -/
 def lqWords : Site :=
   .rows (osCallsTab.length * osMaxCalls) 6 fun q ↦ natSeq q fun q ↦
     ⟨(osCallAt (q / osMaxCalls) (q % osMaxCalls)).lq, 0,
-      lqVals (osCallAt (q / osMaxCalls) (q % osMaxCalls)).base⟩
+      lqVals⟩
 
 /-- The number of `opening_queries` shapes. -/
 def nShapes : ℕ := openingQueriesLoops.length
@@ -182,11 +181,11 @@ def oqOddVals : List ℕ := [oqFZeros, oqFCoefs, 13, 15, 16]
 
 /-- A level-0 iteration's words in the loop's frame (`oqIterOf`): its zero lanes, its rows'
 call's arguments (the challenges, the two records) and returns. -/
-def oqL0Vals : List ℕ := [oqZeros, oqCoefs, 17, 24, 26, 27, 28, 29]
+def oqL0Vals : List ℕ := [oqZeros, oqCoefs, 18, 24, 27, 28, 29, 30]
 
 /-- A loop iteration's position `q`: its record's value and its run's address' (`oqIterOf`). -/
 def oqQ (s : Oq) (q : ℕ) : ℕ × ℕ :=
-  if s.base = 1 then (if q = 0 then (17, oqAa) else (24, oqAb s)) else (16, oqA0 s)
+  if s.base = 1 then (if q = 0 then (18, oqAa) else (24, oqAb s)) else (16, oqA0 s)
 
 /-- A path's value `j` after its run's address: level `j / 2`'s sibling's cell `j % 2`
 (`oqSib`). -/

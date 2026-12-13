@@ -169,7 +169,7 @@ theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
     rw [Auto.LeanVM.Guest.B1.Sig.spLayerRetNames.c0.price_eq]
     link_norm
     omega
-  have e3 := fr_le h 22 (layerArgsR T d L fo l) (snsR T d L fo (spLayerRetNames l)) (w := 8)
+  have e3 := fr_le h (fn_idx% sp_layer) (layerArgsR T d L fo l) (snsR T d L fo (spLayerRetNames l)) (w := 8)
     (by rw [length_layerArgsR, snsR_eq, List.length_map]; rfl) (by norm_num)
   rw [layerFrR.c0.price_eq]
   link_norm

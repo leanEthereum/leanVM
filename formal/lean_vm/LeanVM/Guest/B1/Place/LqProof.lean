@@ -19,8 +19,8 @@ import LeanVM.Guest.StmtsAppend
 # `level_queries`, placed
 
 At every frame pointer, the specialization's walk is straight-line (the cap's and the flags' `HeapBuf`s, their
-hints, the distinct positions' count and its range check, `verify_merkle_cap`, `opening_queries`,
-`level_repeats`, the final level's `final_folds`, `λ^q` by square and multiply). `LqFacts`: the facts an entry of
+hints, `verify_merkle_cap`, the counts, `opening_queries`, the final level's `final_folds`, `λ^q` by square and
+multiply). `LqFacts`: the facts an entry of
 `lqTable` gives the placed proof (`LqProofP.lean`'s `lq_placedEP`).
 -/
 
@@ -43,8 +43,7 @@ abbrev lqPreB (q base folds leaf d cd mu nhs hbits fin : ℕ) : List Stmt :=
 theorem lqBody_pre (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     lqBody q base folds leaf d cd mu nhs hbits fin =
       lqPreB q base folds leaf d cd mu nhs hbits fin ⧺
-        [.ret [.n (lqAll base + 3 + fin), .n (lqAll base + 4 + fin),
-          .n (lqAll base + 5 + fin + osPowLen q)]] :=
+        [.ret [.n (19 + fin), .n (20 + fin), .n (21 + fin + osPowLen q)]] :=
   rfl
 
 theorem lq_pow_filterMap {β : Type} (f : Stmt → Option β) (hf : ∀ d a b, f (osMul d a b) = none)
@@ -56,44 +55,41 @@ theorem lq_pow_filterMap {β : Type} (f : Stmt → Option β) (hf : ∀ d a b, f
 
 theorem lqPreB_straight (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).all Main.Stmt.straight = true := by
-  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp [lqBodyA, lqHead, lqCalls, hb, hfin, osHeap, os_powSteps_straight, Main.Stmt.straight]
+  by_cases hfin : fin = 1 <;>
+    simp [lqBodyA, lqCalls, hfin, osHeap, os_powSteps_straight, Main.Stmt.straight]
 
 theorem lqPreB_allocs (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).filterMap Main.Stmt.allocSz =
       [(.n lqCap, .inr (.n 6)), (.n 9, .inr (.n 8))] := by
   simp only [lqPreB, lqBodyA, List.filterMap_append,
     lq_pow_filterMap Main.Stmt.allocSz (fun _ _ _ ↦ rfl)]
-  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;> simp only [lqHead, lqCalls, hb, hfin, ↓reduceIte] <;> rfl
+  by_cases hfin : fin = 1 <;> simp only [lqCalls, hfin, ↓reduceIte] <;> rfl
 
 theorem lqPreB_addrs (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).filterMap Main.Stmt.addrS = [] := by
   simp only [lqPreB, lqBodyA, List.filterMap_append,
     lq_pow_filterMap Main.Stmt.addrS (fun _ _ _ ↦ rfl)]
-  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;> simp only [lqHead, lqCalls, hb, hfin, ↓reduceIte] <;> rfl
+  by_cases hfin : fin = 1 <;> simp only [lqCalls, hfin, ↓reduceIte] <;> rfl
 
 /-- The final level's call of `final_folds`. -/
-def lqFfCall (base mu nhs hbits fin : ℕ) : List (Option V × FnId × List V × List V) :=
-  if fin = 1 then [(none, finalFoldsName mu nhs hbits, [.n 3, .n 2, .n (lqAll base + 3)], [])] else []
+def lqFfCall (mu nhs hbits fin : ℕ) : List (Option V × FnId × List V × List V) :=
+  if fin = 1 then [(none, finalFoldsName mu nhs hbits, [.n 3, .n 2, .n 19], [])] else []
 
 theorem lqPreB_calls (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).filterMap Main.Stmt.callS =
-      [(none, merkleCapName cd, [.n lqCap, .n 9], [.n (lqRoot base), .n (lqRoot base + 1)]),
+      [(none, merkleCapName cd, [.n lqCap, .n 9], [.n lqRoot, .n (lqRoot + 1)]),
         (none, oqName base folds leaf (d - cd),
-          [.n (lqCapL base), .n (lqFlagsL base), .n 1, .n 3, .n 5, .n lqItersG, .n (lqOddG base),
-            .n (lqLast base), .n 4], []),
-        (none, levelRepeatsName, [.n 3, .n (lqAll base + 1), .n (lqAll base + 2)], [])] ++
-        lqFfCall base mu nhs hbits fin := by
+          [.n lqCapL, .n lqFlagsL, .n 1, .n 3, .n 5, .n lqItersG, .n lqOddG, .n lqLast, .n 4], [])] ++
+        lqFfCall mu nhs hbits fin := by
   simp only [lqPreB, lqBodyA, List.filterMap_append,
     lq_pow_filterMap Main.Stmt.callS (fun _ _ _ ↦ rfl)]
-  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp only [lqHead, lqCalls, lqFfCall, lqRoot, hb, hfin, ↓reduceIte] <;> rfl
+  by_cases hfin : fin = 1 <;> simp only [lqCalls, lqFfCall, hfin, ↓reduceIte] <;> rfl
 
 theorem lqPreB_loads (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).filterMap Stmt.loadS = [] := by
   simp only [lqPreB, lqBodyA, List.filterMap_append,
     lq_pow_filterMap Stmt.loadS (fun _ _ _ ↦ rfl)]
-  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;> simp only [lqHead, lqCalls, hb, hfin, ↓reduceIte] <;> rfl
+  by_cases hfin : fin = 1 <;> simp only [lqCalls, hfin, ↓reduceIte] <;> rfl
 
 /-- **`level_queries` ends with its returns**: it is no loop helper. -/
 theorem lq_notLoop {q base folds leaf d cd mu nhs hbits fin : ℕ} {name : FnId} {fn : Fn}
@@ -126,16 +122,14 @@ def LqFacts (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
     (lqOqS base folds leaf d cd).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
-    (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1 ∧
-      finalFoldsName mu nhs hbits ≠ levelRepeatsName)
+    (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1)
 
 /-- `LqFacts` by numbers: the entry and shape of the numbers `k` (`Whir/OqKey`). -/
 def LqFactsK (k : List ℕ) (q base cd mu nhs hbits fin : ℕ) : Prop :=
   (oqEntryK k).isSome ∧ (oqShapeK k).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
-    (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1 ∧
-      finalFoldsName mu nhs hbits ≠ levelRepeatsName)
+    (fin = 1 → (mu, nhs, hbits, ffLoopK mu nhs hbits) ∈ ffTable.map (·.2) ∧ 1 ≤ nhs ∧ hbits ≤ mu + 1)
 
 instance (k : List ℕ) (q base cd mu nhs hbits fin : ℕ) :
     Decidable (LqFactsK k q base cd mu nhs hbits fin) := by

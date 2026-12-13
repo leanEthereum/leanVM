@@ -24,13 +24,13 @@ and the frame map `V`, reading words only.
 * `osQCallOf c lvl lv s`: the arguments (`lam, coefs, hs, queries, zeros, tabs`) and returns of
   level `lvl`'s `level_queries` dispatch from the state `s` before it (`osPreQ`); its
   `opening_queries` call is in the callee's frame (`osOqArgs`);
-* `osOpenedW`: a level's opened positions, the distinct sampled ones in increasing order, each
-  with its row and its siblings below the cap, off the `opening_queries` call's frames (`oqsOf`),
-  as many as the hinted counts say (`lqItersG`, `lqOddG`);
+* `osOpenedW`: a level's paths, one a sampled query in the order of their positions, each with its
+  row and its siblings below the cap, off the `opening_queries` call's frames (`oqsOf`), as many as
+  the counts say (`lqItersG`, `lqOddG`);
 * `osQPos rd queries j`: sampled query `j`'s position, the bit pattern of its cell `queries·g^j`;
 * `osLevelW`: a level's openings, one per sampled query in sampled order, a repeated position's
-  as often as it is sampled: the opened position equal to the query's (`osOpenedAt`), with the
-  cap's siblings from the memory (`toOpening`, `Opening/Witness.lean`);
+  as often as it is sampled: the first path at the query's position (`osOpenedAt`), with the cap's
+  siblings from the memory (`toOpening`, `Opening/Witness.lean`);
 * `open_stacked_osW rd m r σ V`: at the rate `r`'s configuration `osCfgR m (r - 1)`, the words at
   the cursor `σ 10`, and each level's openings.
 -/
@@ -50,28 +50,28 @@ def osReadN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (osMe
 
 /-! ## The levels' `level_queries` calls -/
 
-/-- The `opening_queries` call's arguments in `level_queries`' frame `Vq` on the arguments `A`, at a
-level of base `base`: the cap's leaves and their flags, `coefs`, `queries`, `tabs`, the hinted
-`g^iters` and `odd_g`, `g^(n - 1)`, `zeros`. -/
-def osOqArgs (Vq : Val) (A : List E) (base : ℕ) : List E :=
-  [Vq (.n (lqCapL base)), Vq (.n (lqFlagsL base)), A.getD 1 0, A.getD 3 0, A.getD 5 0,
-    Vq (.n lqItersG), Vq (.n (lqOddG base)), Vq (.n (lqLast base)), A.getD 4 0]
+/-- The `opening_queries` call's arguments in `level_queries`' frame `Vq` on the arguments `A`: the
+cap's leaves and their flags, `coefs`, `queries`, `tabs`, `g^iters` and `odd_g`, `g^(n - 1)`,
+`zeros`. -/
+def osOqArgs (Vq : Val) (A : List E) : List E :=
+  [Vq (.n lqCapL), Vq (.n lqFlagsL), A.getD 1 0, A.getD 3 0, A.getD 5 0, Vq (.n lqItersG),
+    Vq (.n lqOddG), Vq (.n lqLast), A.getD 4 0]
 
 /-! ## The openings -/
 
-/-- **Level `lvl`'s opened positions** from its `level_queries` call's frame `Vq` on the words
-`args`: the distinct sampled positions in increasing order, each with its row and its siblings
-below the cap, read off its `opening_queries` call's frame, its first position's and its loop's
-(`oqsOf`): the iterations the hinted `g^iters` names, after one position alone where
-`odd_g = g` (level 0; `1` deeper), at most `lv.queries` positions in all. -/
+/-- **Level `lvl`'s paths** from its `level_queries` call's frame `Vq` on the words `args`: one a
+sampled query, in the order of their positions, each with its row and its siblings below the cap,
+read off its `opening_queries` call's frame, its first path's and its loop's (`oqsOf`): the
+iterations `g^iters` names, after one path alone where `odd_g = g` (level 0; `1` deeper), at most
+`lv.queries` paths in all. -/
 def osOpenedW (rd : Reader) (V : FrameMap) (lvl : ℕ) (lv : OsLv) (Vq : Val)
     (args : List E) : List QW :=
   let n := osOqName lvl lv
   let base := lvBase lvl
-  let odd := min (gLog7 (Vq (.n (lqOddG base)))) base
+  let odd := min (gLog7 (Vq (.n lqOddG))) base
   oqsOf (oqShapeOf n).oq odd level0RowFns level0RowsFns (oqFirstOf n) (oqLoopOf n)
     (min (gLog7 (Vq (.n lqItersG))) ((lv.queries - odd) / (1 + base))) rd
-    (V n (osOqArgs Vq args base) []) V
+    (V n (osOqArgs Vq args) []) V
 
 /-- Sampled query `j`'s position, from the queries' cells at `queries`: the bit pattern of its
 cell's low limb. -/

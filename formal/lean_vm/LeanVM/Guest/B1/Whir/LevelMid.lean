@@ -190,8 +190,8 @@ theorem osLevelMid_sound {V : FrameMap}
   -- the queries
   have hmh : MatsOk σ h.2.mats := by rw [hhse, hL.mats, hSq.mats]; exact hC.mats
   have hf3 : 2 * lv.foldsOff < u128Bound := lt_of_le_of_lt (by omega) hF.r3
-  obtain ⟨hargs, hcapC, hcpl, hflg, hlast, hdist, -, hoqC, hall, hrepC, -, epow, lr0, lr1, hmq,
-    hqe⟩ := osLq_sound hU hcal.rate hcal.lq hF.qu hcd8 hF.pwQ hmh hf3 hF.hs8
+  obtain ⟨hargs, hcapC, hcpl, hflg, hit, hodd, hlast, hoqC, -, epow, lr0, lr1, hmq, hqe⟩ :=
+    osLq_sound hU hcal.rate hcal.lq hF.qu hcd8 hF.pwQ hmh hf3 hF.hs8
       (by rw [show h.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hoQ
   set A := osQArgs σ c lvl lv h.2 with hA
   set Vq := V (osQueriesName c lvl lv) A ((osQCallOf c lvl lv h.2).2.map σ) with hVq
@@ -211,8 +211,7 @@ theorem osLevelMid_sound {V : FrameMap}
   have hgcur : g.2.cur σ = la.2.cur σ := by simp only [OsSt.cur, egcb, egco]
   have hgrts : g.2.rts = f.2.rts := by rw [hge, hqe, hhse]; rfl
   -- the root
-  have hroot : (Vq (.n (lqRoot (lvBase lvl))), Vq (.n (lqRoot (lvBase lvl) + 1))) =
-      digestHalves root := by
+  have hroot : (Vq (.n lqRoot), Vq (.n (lqRoot + 1))) = digestHalves root := by
     rw [loadHolds_unique lr0 hin.r0, loadHolds_unique lr1 hin.r1]
   -- the positions
   set qs := sqPositions lv.depth (sqSample (challengeOf S') S') lv.queries with hqs
@@ -226,7 +225,7 @@ theorem osLevelMid_sound {V : FrameMap}
       ((osQCallOf c lvl lv h.2).2.map σ) = os := by rw [hargs]
   obtain ⟨rounds', hrl', hRA, hidx, hopen, hag, hfoldc, hzq⟩ :=
     osLvQueries_open hU hsh hF.q0 hF.q11 hF.it hF.d64 hcal.q (A := A)
-      (R := (osQCallOf c lvl lv h.2).2.map σ) hcapC hcpl hflg hlast hdist hoqC hall hrepC hroot
+      (R := (osQCallOf c lvl lv h.2).2.map σ) hcapC hcpl hflg hit hodd hlast hoqC hroot
       (show SplitTabs rd (A.getD 5 0) from hst) qs hqsl
       (fun k hk ↦ (hpos k hk : _))
   have hosl : os.length = qs.length := by rw [← hidx, List.length_map]

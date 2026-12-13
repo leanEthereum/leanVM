@@ -24,7 +24,7 @@ constants' `TotalLe` and the loops' runs, words per iteration and the run's one 
 (`LoopRunLe`, `LoopRunLe.totalLeOn` from a start below the end), or that phantom charged to each
 iteration (`LoopTotalLe`, `LoopTotalLe.totalLeOn`).
 
-`claim_list_digest`, `child_claim_list_digest`, `da_verify`, `verify_sub` and `main_loop4` have no
+`claim_list_digest`, `child_claim_list_digest`, `da_verify`, `verify_sub`, `main_loop4` and `main_loop5` have no
 static bound (their loops end at hinted values), nor `aggregate_claims` a words certificate (its
 `HeapBuf` sizes are powers of its argument).
 -/

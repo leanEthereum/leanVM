@@ -80,7 +80,7 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
     rfl).1
   obtain ⟨fn, hf, hbody, h⟩ := Arm.open_stacked_completeAtOT_of level_residual_slow_completeAt h2 h3 h4 hrf
     hcons hinj hκ hleaf hlq
-    (helperBounds fs cert κ hrf hcons hinj hκ hfs htl) hfs htl
+    (helperBounds fs cert κ hrf hcons hinj hκ hfs) hfs htl
     (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi rfl)
     (fun rd hl hmem ↦ by rw [hS0]; exact hLin rd hl hmem) hfs0 hTabs hLsq hRsq
   obtain ⟨fn', hf', hmu⟩ := Arm.armMute_all hm
@@ -114,14 +114,14 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
         rfl)) =
       (List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap
         (Whir.lvPops Ls μ r (committedLanes placed μ)) := by
-    obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ := hR.osHonest_fields (fs0 := fs0) (cur := cur) (tabs := tabs)
+    obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := hR.osHonest_fields (fs0 := fs0) (cur := cur) (tabs := tabs)
       (sq := ofK (addressOfIndex sqE)) h1 hlo hhi rfl
     have et : ∀ l, Arm.osTieA (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE))
         h1 hlo hhi rfl) l = Whir.opTie (Ls.getD l default).phase (oqSA (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)) l).pd :=
-      fun l ↦ funext fun j ↦ by unfold Arm.osTieA Whir.opTie; rw [e4]
+      fun l ↦ funext fun j ↦ by unfold Arm.osTieA Whir.opTie; rw [e3]
     refine List.flatMap_congr fun l hl ↦ ?_
     rw [List.mem_range] at hl
-    simp only [Arm.osLvPops, et, Whir.lvPops, e1, e2, e3, e4, e5, e6, e7, e8, e9]
+    simp only [Arm.osLvPops, et, Whir.lvPops, e1, e2, e3, e4, e5, e6, e7]
     by_cases h0 : l = 0
     · subst h0
       rfl

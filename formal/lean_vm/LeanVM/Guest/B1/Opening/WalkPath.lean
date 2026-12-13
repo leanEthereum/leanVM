@@ -22,15 +22,17 @@ import Mathlib.Tactic.IntervalCases
 On a memory image, of a walk `oqWalkT` holding in a frame `σ`, the run's address at `A`:
 
 * `rangeCheck_lt`: a range check against `k`, `k·g = g^c`, puts its value below `g^c`;
-* `walkCells_of`: the windows' cells hold the windows of the record's position and the nodes'
-  cells its leaf's digest climbed by the hinted siblings (`WalkCells`);
+* `walkCells_of`: the windows' cells hold the windows of the record's position, the fold's cell
+  the record's fold, and the nodes' cells its leaf's digest climbed by the hinted siblings
+  (`WalkCells`);
 * `runHolds_of`: the run's address is not `0`, and a load through it reads the path's nodes, its
-  siblings and its windows (`RunHolds`): what the next path's tie reads;
+  siblings, its windows and its fold (`RunHolds`): what the next path's tie reads;
 * `oqCap_sound`: a cap leaf's tie flags the leaf and lands the path's top node on its cells;
 * `tiedAt_of_windows`: positions with the same windows above one, where they differ past a bit,
   part at that bit;
 * **`oqTie_sound`**: the walk's tie. With `0` for the previous run, the path lands on its cap leaf
-  (`CapPinned`); with a previous path's run (`RunHolds`), it is tied to that path (`PathTied`).
+  (`CapPinned`); with a previous path's run (`RunHolds`), it is tied to that path (`PathTied`) or
+  at its position with its fold (`SameAt`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -97,6 +99,16 @@ theorem oqWalkT_mem_wins :
       oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
   simp [oqWalkT]
 
+theorem oqWalkT_mem_fold :
+    Stmt.atom (.load (.n (oqWp s A + 1)) query qFold) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
+
+theorem oqWalkT_mem_copy :
+    Stmt.atom (.copy (.n (oqFc s A)) (.n (oqWp s A + 1))) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
+
 theorem oqWalkT_mem_prev :
     Stmt.atom (.load prev link lo) ∈
       oqWalkT s query link prev tie tabs cap flags true lo d0 pr A pad := by
@@ -107,16 +119,16 @@ theorem oqWalkT_mem_window {i : ℕ} (hi : i ≤ oqNpw s) :
       oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
   unfold oqWalkT
   simp only [List.mem_append, List.mem_map, List.mem_range]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨i, by omega, rfl⟩))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨i, by omega, rfl⟩)))))))
 
 theorem oqWalkT_mem_tie :
-    Stmt.match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0)) ∈
+    Stmt.match_ tie ((List.range (s.pd + 3)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0)) ∈
       oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
   simp [oqWalkT]
 
 /-- The walk's tie: its class `c`, and the atoms of its arm. -/
 theorem oqWalk_tie (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) :
-    ∃ c < s.pd + 2, σ tie = gen ^ c ∧
+    ∃ c < s.pd + 3, σ tie = gen ^ c ∧
       ∀ a, Stmt.atom a ∈ oqTieT s A (oqAt A ld) pad prev tabs cap flags d0 c → a.Holds rd σ := by
   obtain ⟨j, hj, hx, harm⟩ := hW _ oqWalkT_mem_tie
   simp only [List.length_map, List.length_range] at hj
@@ -128,10 +140,12 @@ end Walk
 /-! ## The walk's cells -/
 
 /-- **A walk's cells**, the run's address at `A` and the leaf's digest at `d0`, for the position
-`q` and the leaf digest `leaf`: the windows' cells hold `q`'s windows, and the node's cells at
-level `l ≤ pd` the leaf's digest climbed `l` levels by the hinted siblings. -/
-structure WalkCells (s : Oq) (cd : ℕ) (σ : Val) (A d0 q : ℕ) (leaf : Digest256) : Prop where
+`q`, the leaf digest `leaf` and the fold `f`: the windows' cells hold `q`'s windows, the fold's
+cell `f`, and the node's cells at level `l ≤ pd` the leaf's digest climbed `l` levels by the
+hinted siblings. -/
+structure WalkCells (s : Oq) (cd : ℕ) (σ : Val) (A d0 q : ℕ) (leaf : Digest256) (f : E) : Prop where
   win : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j
+  fold : σ (.n (oqFc s A)) = f
   node : ∀ l ≤ s.pd, NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l)
 
 theorem qwNp_add (pd cd : ℕ) : qwNp (pd + cd) cd = pd / 6 := by
@@ -145,18 +159,22 @@ theorem testBit_window (q i r : ℕ) (hr : r < 6) :
   simp [hr, Nat.add_comm]
 
 /-- **The walk's cells**: with the padding run, the record's windows' pointer naming the windows
-of `q` and the leaf's digest in its cells. -/
+of `q`, its fold `f` and the leaf's digest in its cells. -/
 theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
     (hwins : FrameRun rd (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
       fun i ↦ gen ^ qwVal (s.pd + cd) cd q i)
-    {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : WalkCells s cd σ A d0 q leaf := by
+    {f : E} (hf : LoadHolds rd (σ query) qFold f)
+    {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : WalkCells s cd σ A d0 q leaf f := by
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hwin : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j := fun j hj ↦
     hwins.2 j (by rw [qwN, hnp]; omega) _ (hW.atom (oqWalkT_mem_window hj)).2
-  refine ⟨hwin, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
+  have hfc : σ (.n (oqFc s A)) = f := by
+    rw [(hW.atom oqWalkT_mem_copy : σ (.n (oqFc s A)) = σ (.n (oqWp s A + 1)))]
+    exact loadHolds_unique (hW.atom oqWalkT_mem_fold) hf
+  refine ⟨hwin, hfc, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
   refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
   · rw [qwVal_path (by rw [hnp]; exact hi)]
     exact Nat.mod_lt _ (by norm_num)
@@ -167,14 +185,15 @@ theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
 
 /-- **A path's run at `p`**, for the next path's tie: `p` is not `0`, and a load through it reads,
 at `4l` and `4l + 1`, the path's node at level `l ≤ pd`; at `4l + 2` and `4l + 3`, its sibling at
-level `l < pd`; at `4·pd + 2 + j`, its window `j`. -/
-def RunHolds (rd : Reader) (p : E) (pd cd : ℕ) (w : QW) : Prop :=
+level `l < pd`; at `4·pd + 2 + j`, its window `j`; past them, its query's fold `f`. -/
+def RunHolds (rd : Reader) (p : E) (pd cd : ℕ) (w : QW) (f : E) : Prop :=
   p ≠ 0 ∧ ∀ off v, LoadHolds rd p off v →
     (∀ l ≤ pd, (off = 4 * l → v = (digestHalves (qwNode w l)).1) ∧
       (off = 4 * l + 1 → v = (digestHalves (qwNode w l)).2)) ∧
     (∀ l < pd, (off = 4 * l + 2 → v = (digestHalves (w.2.2.getD l default)).1) ∧
       (off = 4 * l + 3 → v = (digestHalves (w.2.2.getD l default)).2)) ∧
-    ∀ j ≤ pd / 6, off = 4 * pd + 2 + j → v = gen ^ qwVal (pd + cd) cd w.1 j
+    (∀ j ≤ pd / 6, off = 4 * pd + 2 + j → v = gen ^ qwVal (pd + cd) cd w.1 j) ∧
+    (off = 4 * pd + 2 + pd / 6 + 1 → v = f)
 
 /-- The run's cell at `off`. -/
 theorem oqRun_getElem (s : Oq) (A d0 : ℕ) {off : ℕ} (h : off < (oqRun s A d0).length) :
@@ -189,15 +208,15 @@ theorem oqRun_getElem (s : Oq) (A d0 : ℕ) {off : ℕ} (h : off < (oqRun s A d0
       List.getElem_range]
     rw [show A + (k + 1 + 1) - 1 = A + 1 + k by omega]
 
-theorem oqRun_length (s : Oq) (A d0 : ℕ) : (oqRun s A d0).length = 4 * s.pd + oqNpw s + 3 := by
+theorem oqRun_length (s : Oq) (A d0 : ℕ) : (oqRun s A d0).length = 4 * s.pd + oqNpw s + 4 := by
   simp [oqRun]
 
 /-- **The walk's run**, as the next path reads it. -/
 theorem runHolds_of (hrd : rd = L.read) {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V}
     {ld : Bool} {lo d0 pr A : ℕ}
     {pad : Bool} (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    {q : ℕ} {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :
-    RunHolds rd (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) := by
+    {q : ℕ} {row : List K} {f : E} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row) f) :
+    RunHolds rd (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) f := by
   obtain ⟨c, -, -, harm⟩ := oqWalk_tie hW
   have hret : (Atom.load (.n (oqTi s (oqAt A ld) pad + 6)) (.n A) (oqRunWin s (oqNpw s))).Holds rd σ :=
     harm _ (by
@@ -207,13 +226,13 @@ theorem runHolds_of (hrd : rd = L.read) {s : Oq} {cd : ℕ} {query link prev tie
   have hF := hW.atom (oqWalkT_mem_addr (s := s) (query := query) (link := link) (prev := prev) (ld := ld) (tie := tie)
     (tabs := tabs) (cap := cap) (flags := flags) (lo := lo) (d0 := d0) (pr := pr) (A := A)
     (pad := pad))
-  have hread : ∀ off v, LoadHolds rd (σ (.n A)) off v → off < 4 * s.pd + oqNpw s + 3 →
+  have hread : ∀ off v, LoadHolds rd (σ (.n A)) off v → off < 4 * s.pd + oqNpw s + 4 →
       v = σ (if off = 0 then V.n d0 else if off = 1 then V.n (d0 + 1) else V.n (A + off - 1)) :=
     fun off v h ho ↦ by
       have := hF.2 off (by rw [oqRun_length]; exact ho) v h.2
       rw [this, oqRun_getElem]
   refine ⟨load_ne_zero hrd hret, fun off v h ↦
-    ⟨fun l hl ↦ ⟨?_, ?_⟩, fun l hl ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩⟩
+    ⟨fun l hl ↦ ⟨?_, ?_⟩, fun l hl ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_, ?_⟩⟩
   · rintro rfl
     have hn := hc.node l hl
     unfold NodeAt at hn
@@ -253,6 +272,10 @@ theorem runHolds_of (hrd : rd = L.read) {s : Oq} {cd : ℕ} {query link prev tie
     rw [hread _ v h (by unfold oqNpw; omega), ite_neg' (by omega), ite_neg' (by omega),
       show A + (4 * s.pd + 2 + j) - 1 = oqW s A + j by unfold oqW; omega]
     exact hw
+  · rintro rfl
+    rw [hread _ v h (by unfold oqNpw; omega), ite_neg' (by omega), ite_neg' (by omega),
+      show A + (4 * s.pd + 2 + s.pd / 6 + 1) - 1 = oqFc s A by unfold oqFc oqIdx oqW oqNpw; omega]
+    exact hc.fold
 
 /-! ## A cap leaf's tie -/
 
@@ -280,7 +303,7 @@ theorem oqCap_sound {rd : Reader} {s : Oq} {A : ℕ} {cap flags : V} {d0 k : ℕ
 
 /-- A path whose top node's cells are its cap leaf's, the leaf flagged, lands on the leaf. -/
 theorem capPinned_of {rd : Reader} {s : Oq} {cd : ℕ} {A d0 : ℕ} {capL flagsL : E} {q : ℕ}
-    {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row))
+    {row : List K} {f : E} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row) f)
     (h : LoadHolds rd flagsL (q / 2 ^ s.pd) 1 ∧
       LoadHolds rd capL (2 * (q / 2 ^ s.pd)) (σ (.n (oqNode A d0 s.pd))) ∧
       LoadHolds rd capL (2 * (q / 2 ^ s.pd) + 1) (σ (.n (oqNode A d0 s.pd + 1)))) :
@@ -326,6 +349,20 @@ theorem tiedAt_of_windows {q q' w i b : ℕ} (hi : i < w) (hb : b < 6)
   generalize q / 64 ^ i = X at *
   generalize q' / 64 ^ i = Y at *
   interval_cases b <;> omega
+
+/-- **Positions with the same windows are one.** -/
+theorem eq_of_windows : ∀ {q q' w : ℕ}, (∀ j < w, q' / 64 ^ j % 64 = q / 64 ^ j % 64) →
+    q' / 64 ^ w = q / 64 ^ w → q' = q
+  | q, q', 0, _, hcap => by simpa using hcap
+  | q, q', w + 1, h, hcap => by
+    have h0 := h 0 (by omega)
+    have ih := eq_of_windows (q := q / 64) (q' := q' / 64) (w := w)
+      (fun j hj ↦ by
+        have := h (j + 1) (by omega)
+        rwa [pow_succ', ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul] at this)
+      (by rwa [pow_succ', ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul] at hcap)
+    simp only [pow_zero, Nat.div_one] at h0
+    omega
 
 end
 end LeanVM.Guest.B1

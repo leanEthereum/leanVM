@@ -74,7 +74,7 @@ theorem popsKids_of_popsOf : ∀ {cs : List Call} {Ts : List (Tree → Prop)} {p
 def mainKidPopsR (m : MainIn) (q : MainPops) (rd : Reader) : List (List Pop) :=
   mainKidPops m [] (q.px rd) (q.ps rd) (if m.nxd = 0 then [] else q.p0 rd) (if m.nsd = 0 then [] else q.p1 rd)
     (if m.nrx = 0 then [] else q.p2 rd) (if m.nrs = 0 then [] else q.p3 rd) (q.pd rd)
-    (if m.nc = 0 then [] else q.p5 rd) (q.pa rd) []
+    (if m.nc = 0 then [] else q.p5 rd) (if m.nc = 0 then [] else q.p6 rd) (q.pa rd) []
 
 theorem popOk_true {c : Call} {T : Tree → Prop} {p : List Pop} (hc : c.taken = true)
     (h : ∀ t : Tree, T t → t.pops coreProgram rd = p) : PopOk rd σ c T p :=
@@ -111,6 +111,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   have e2 := taken_eq (a := m.nrx) (by omega) hv.g377
   have e3 := taken_eq (a := m.nrs) (by omega) hv.g380
   have e5 := taken_eq (a := m.nc) (by omega) hv.g434
+  have e6 := taken_eq (a := m.nc) (by omega) hv.g106
   unfold mCalls mTsR mainKidPopsR mainKidPops
   refine ⟨popOk_noWit exponent_tables_noWit, ?_⟩
   refine PopsOf.append (PopsOf.append (PopsOf.append (PopsOf.append ?_ ?_) ?_) ?_) ?_
@@ -119,7 +120,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   · split
     · exact ⟨popOk_true rfl fun _ h => h.2, trivial⟩
     · trivial
-  · exact ⟨popOk_loopS e5 fun _ h => h.2, trivial⟩
+  · exact ⟨popOk_loopS e5 fun _ h => h.2, popOk_loopS e6 fun _ h => h.2, trivial⟩
   · split
     · trivial
     · exact ⟨popOk_true rfl fun _ h => h.2, trivial⟩
@@ -145,7 +146,7 @@ theorem main_tree_popsR {m : MainIn} (hb : MainBounds (2 ^ 23) m) {bufs : List �
     SameStreams ((Memory.Tree.node fn_idx% «main» σ bufs ks).pops coreProgram rd)
       (mainOwnPops m [] (q.px rd) (q.ps rd) (if m.nxd = 0 then [] else q.p0 rd) (if m.nsd = 0 then [] else q.p1 rd)
         (if m.nrx = 0 then [] else q.p2 rd) (if m.nrs = 0 then [] else q.p3 rd) (q.pd rd)
-        (if m.nc = 0 then [] else q.p5 rd) (q.pa rd) []) := by
+        (if m.nc = 0 then [] else q.p5 rd) (if m.nc = 0 then [] else q.p6 rd) (q.pa rd) []) := by
   have hval' := hval
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := hval'
   rw [find_main] at hf
@@ -155,7 +156,7 @@ theorem main_tree_popsR {m : MainIn} (hb : MainBounds (2 ^ 23) m) {bufs : List �
   rw [hc] at hkv
   have hk := popsKids_of_popsOf hkv hT (main_popsOf hb hv p q)
   rw [Tree.pops_node find_main (walk_main σ), splice_mEvs]
-  exact (spliceS_sameStreams _ hk).trans (SameStreams.of_eq (main_spliceS hb.nd hb.nc hv _ _ _ _ _ _ _ _ _ _ _))
+  exact (spliceS_sameStreams _ hk).trans (SameStreams.of_eq (main_spliceS hb.nd hb.nc hv _ _ _ _ _ _ _ _ _ _ _ _))
 
 /-! ## Forgetting the pops -/
 
@@ -185,7 +186,7 @@ theorem mTsR_imp (m : MainIn) (p : MainPreds) (q : MainPops) (rd : Reader) :
   · split
     · exact .cons (fun _ h => h.1) .nil
     · exact .nil
-  · exact .cons (fun _ h => h.1) .nil
+  · exact .cons (fun _ h => h.1) (.cons (fun _ h => h.1) .nil)
   · split
     · exact .nil
     · exact .cons (fun _ h => h.1) .nil
@@ -240,7 +241,7 @@ structure MainPopsS (q : MainPops) : Prop where
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets →
       t.pops coreProgram rd = q.p1 rd
 
-/-- **Route R**: the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's loop and
+/-- **Route R**: the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's two loops and
 `aggregate_claims` within their bounds by trees of `p`'s predicates (`MainGoalsTBR`'s fields). -/
 structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
@@ -269,6 +270,9 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns []) p.P5 b.B5
+  l6 : (hm fs fp iv s w).nc ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).l6Args 1) (Returns []) p.P6 b.B6
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,

@@ -191,7 +191,8 @@ def qryC : List E :=
   (List.range (osPosTotal h.c + qFold)).map fun i ↦
     if i < qWins then h.qsegAt h.qposAt i
     else if i < qMark then 0
-    else if i < qFold then h.qsegAt (fun l k ↦ markOf (h.L l).phase k) (i - qMark)
+    else if i < qFold then h.qsegAt (fun l k ↦ markOf (h.L l).phase (lqOdd (h.lv l).queries (lvBase l)) k)
+      (i - qMark)
     else h.qsegAt h.qfoldAt (i - qFold)
 
 /-! ## Each level's buffers -/

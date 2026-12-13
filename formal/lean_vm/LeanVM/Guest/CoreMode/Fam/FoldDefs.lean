@@ -14,15 +14,13 @@ import LeanVM.Guest.Value.Bits
 # The folds of a level's queries
 
 A level of `n` queries keeps query `j`'s mark at `Q·g^(qMark + j)` and its row's fold at `Q·g^(qFold + j)`
-(`Guest/QueryRecord.lean`). No static signature says which fold cells are written between the opening of the level's
-distinct positions and the end of its repeats: the opened queries are those marked `1`, repeat `d`'s is the one marked
-`g^(d+1)` (`B1/Opening/Marks.lean`). These sets are what the semantic contracts of `opening_queries`, `level_repeats`
-and their loops state (`formal/notes/core-mode.md`, "Semantic contracts").
+(`Guest/QueryRecord.lean`). No static signature says that `opening_queries` writes every query's fold: each of its
+paths writes its own query's, the one it marks with its own cell of the links (`B1/Opening/Marks.lean`). These sets are
+what the semantic contracts of `opening_queries` and its loop state (`formal/notes/core-mode.md`, "Semantic
+contracts").
 
-* `Opened rd Q n`: the fold cells of the queries marked `1`;
-* `Repeated rd Q n d R`: the fold cells of the queries marked `g^(d'+1)`, `d ≤ d' < R`;
-* `OpenedAt`, `RepeatedAt`: the same at a frame's slot words, the level's size read off its last query's word
-  `g^(n-1)`, the repeats' range off the loop's counter `g^d` and bound `g^R`.
+* `Folds Q n`: the fold cells of the level's `n` queries;
+* `FoldsAt`: the same at a frame's slot words, the level's size read off its last query's word `g^(n-1)`.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -45,24 +43,12 @@ theorem limb_mul_gen_pow (Q : E) (j k : ℕ) :
 theorem exp_inj {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (h : gen ^ a = gen ^ b) : a = b :=
   Value.gen_pow_inj (by omega) (by omega) h
 
-/-- **The opened queries' fold cells**, of a level of `n` queries at `Q`: those of the queries marked `1`. -/
-def Opened (rd : Reader) (Q : E) (n : ℕ) (y : K) : Prop :=
-  ∃ j < n, LoadHolds rd Q (qMark + j) 1 ∧ y = foldAddr Q j
+/-- **The fold cells** of a level of `n` queries at `Q`. -/
+def Folds (Q : E) (n : ℕ) (y : K) : Prop := ∃ j < n, y = foldAddr Q j
 
-/-- **The repeats' fold cells** from repeat `d` to below `R`: those of the queries marked `g^(d'+1)`,
-`d ≤ d' < R`. -/
-def Repeated (rd : Reader) (Q : E) (n d R : ℕ) (y : K) : Prop :=
-  ∃ j < n, ∃ d', d ≤ d' ∧ d' < R ∧ LoadHolds rd Q (qMark + j) (gen ^ (d' + 1)) ∧ y = foldAddr Q j
-
-/-- `Opened` at a frame's words `ws`: the records at slot `q`, the last query's word `g^(n-1)` at slot `l`. -/
-def OpenedAt (q l : ℕ) (rd : Reader) (ws : List E) (y : K) : Prop :=
-  ∃ m < 2 ^ 32, ws.getD l 0 = gen ^ m ∧ Opened rd (ws.getD q 0) (m + 1) y
-
-/-- `Repeated` at a frame's words `ws`: the records at slot `q`, the last query's word at slot `l`, the repeats'
-counter `g^d` at slot `x` and their bound `g^R` at slot `b`. -/
-def RepeatedAt (q l x b : ℕ) (rd : Reader) (ws : List E) (y : K) : Prop :=
-  ∃ m d R, m < 2 ^ 32 ∧ d < 2 ^ 32 ∧ R < 2 ^ 32 ∧ ws.getD l 0 = gen ^ m ∧ ws.getD x 0 = gen ^ d ∧
-    ws.getD b 0 = gen ^ R ∧ Repeated rd (ws.getD q 0) (m + 1) d R y
+/-- `Folds` at a frame's words `ws`: the records at slot `q`, the last query's word `g^(n-1)` at slot `l`. -/
+def FoldsAt (q l : ℕ) (_ : Reader) (ws : List E) (y : K) : Prop :=
+  ∃ m < 2 ^ 32, ws.getD l 0 = gen ^ m ∧ Folds (ws.getD q 0) (m + 1) y
 
 end
 

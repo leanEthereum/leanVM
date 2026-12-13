@@ -1,8 +1,8 @@
 """`opening_queries`' contracts (`sigc.py`): its specializations `opening_queries__L{base}_L{folds}_L{leaf_cells}_L{path_depth}`
-and their loops, the counts runtime (`n_iters_g`, `odd_g`), the level's queries up to `n_last`'s exponent."""
+and their loops, the counts runtime (`n_iters_g`, `odd_g`), the level's queries up to `n_last`'s exponent, each opened."""
 from sigseed import cell, num, ex, run, prun, lt, sig
 import fnrules
-QW, Q_WINS = fnrules.guest_const('QW'), fnrules.guest_const('Q_WINS')
+QW, Q_WINS, Q_FOLD = fnrules.guest_const('QW'), fnrules.guest_const('Q_WINS'), fnrules.guest_const('Q_FOLD')
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 
 
@@ -27,10 +27,14 @@ def reads(folds, path_depth, coefs, queries, tabs, n_last):
         [prun(wins, range(n_win(path_depth)))]
 
 
-# `opening_queries(cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros)`
+# every query's fold, written at its return
+_FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(9, 1), 1, 0)
+
+
+# `opening_queries(cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros)`: every query's fold written
 def _main(folds, path_depth):
     pre, preR, preP = reads(folds, path_depth, 4, 5, 6, 9)
-    return sig(range(11), None, [], pre=pre, preR=preR, preP=preP)
+    return sig(range(11), None, [], pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
 
 
 # its loop (`xi, n_iters_g, links, queries, n_last, zeros, coefs, tabs, cap, flags`): the run of the path before the
@@ -46,14 +50,20 @@ for _k, (_b, _f, _, _d) in fnrules.shapes('opening_queries').items():
     CONTRACTS[_k] = _main(_f, _d)
     CONTRACTS[_k + '_loop0'] = _loop(_b, _f, _d)
 
+# The folds are its semantic contract's (`CoreMode/Fn/opening_queries/`): each path writes its query's, and the paths'
+# marks, each its own link cell, put every query among them, which no static signature says. So its heap signature
+# does not give its contract's fold run (`CFun.xpost`, `sem.py`).
+SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('opening_queries')}
+
 
 # ---- the reads of a path through the run of the path before it (`walk_link`), in `opening_first` and the loops
 
 def walks(k, path_depth):
-    """The paths `k`'s body ties to the run before: for each top-level `match` of `path_depth + 2` arms (the tie's),
+    """The paths `k`'s body ties to the run before: for each top-level `match` of `path_depth + 3` arms (the tie's),
     `(tie, prev, ws, own)`: its selector, the pointer its arms read the run before through, `ws[c] = (w, off)`, the
-    word arm `c >= 1` loads through it and its offset (the cap leaf's index window, `c = 1`; the parting window,
-    `c >= 2`), and whether `prev` is a frame address of the body (level 0's second path, tied to the first's run:
+    word arm `1 <= c <= path_depth + 1` loads through it and its offset (the cap leaf's index window, `c = 1`; the
+    parting window, `c >= 2`; arm `path_depth + 2`, the same position, loads only into cells the path wrote), and
+    whether `prev` is a frame address of the body (level 0's second path, tied to the first's run:
     its loads through it are of frame cells, stores for the certificate, `FA_STORES`) or a word read back from the
     links."""
     key = (k, path_depth)
@@ -64,7 +74,7 @@ def walks(k, path_depth):
         index = win(path_depth) + n_win(path_depth) - 1
         out = []
         for s in body:
-            if s[0] != 'match' or len(s[2]) != path_depth + 2:
+            if s[0] != 'match' or len(s[2]) != path_depth + 3:
                 continue
             a = next((x[1] for x in s[2][1] if x[0] == 'a' and x[1][0] == 'load' and x[1][3] == index and
                       x[1][2] not in own), None) or \

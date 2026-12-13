@@ -318,7 +318,7 @@ theorem osCallWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < o
 theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
     (ht : t < 6) :
     siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 6 + t) =
-      cellOf (osCallAt j ci).lq ((lqVals (osCallAt j ci).base).getD t 0) := by
+      cellOf (osCallAt j ci).lq (lqVals.getD t 0) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows (lqWords_ok conts) (key_lt hj hci) ht).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
