@@ -38,7 +38,7 @@ of level 0's list of at most `listMax₀ ≤ 2^12` (`left`, `OpeningIface.listMa
 2. the stack's root (`commitSpec`), creating `RootDoom`: the commitments have level 0's shape and
    fix the stack's word `W`;
 3. the front phases, the bus, the table sumcheck, the public input and the Keccak reduction
-   (`FrontIface.frontSpec`), on the bad candidates of `W` (`badCands`), ending in "none of them
+   (`FrontIface.frontSpec`), on the bad candidates of `W` (`cands₀`, `badOf`), ending in "none of them
    meets the column claims with true slices";
 4. ring switching (`ringSpec`), its sixteen challenges and the opening's `λ` one group: `2/|E|` per
    candidate for the ring and `(J − 1)·L₀/|E|` for `λ`, at most `(maxStackedClaims + 1)·L₀/|E|`

@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Place.OsBos
 
 `HonStatic c`: the levels' segments of `queries` in order within its buffer, the levels'
 columns within their cap, the fold rounds' offsets, and the
-buffers' sizes (`osSizesL`) at the indices the reads use, the positions' total the rate's `pos_totals` entry. `Whir/CHonStatic{0..3}.lean` decide it for the 28 candidates.
+buffers' sizes (`osSizesL`) at the indices the reads use, the positions' total the rate's `pos_totals` entry. `Whir/CHonStaticAll.lean` decides it for every arm at every rate.
 `chain_disj`: segments in order are disjoint.
 -/
 

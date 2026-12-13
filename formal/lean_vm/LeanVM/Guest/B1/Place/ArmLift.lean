@@ -35,7 +35,7 @@ the cursor's words, the window table and the split tables (`SplitAt`), is `Compl
 the point buffers' pointers, the glued weight and the residual's value, the buffers `pt`, `pt1`, within
 `osBos` words at the bound `Bk`: from the named leaf callees' placed statements (by trees satisfying `armXT`,
 `hnamedT`, and their bounds `hnamedB`), the Fiat-Shamir callees' pointer-form ones
-(`Fs/SqueezePointC`, `Fs/TailRoundC`) and the helpers' (`LpAtOE`, `LqAtOP`, `LrAtOq`, `LsAtO`). Its tree is its
+(`Fs/SqueezePointC`, `Fs/PlainRoundC`) and the helpers' (`LpAtOE`, `LqAtOP`, `LrAtOq`, `LsAtO`). Its tree is its
 node (`FlatNodeT`) at a valuation on the rate's selector with the body's window hints exact (`WinEx`), passing every
 callee the arguments `osArgsOk` asks, its frame addresses where it is placed, the callees' trees satisfying
 `armTsR`.

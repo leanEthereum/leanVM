@@ -609,7 +609,7 @@ theorem padBlock_price_le {rem : List UInt8} (hl : rem.length ≤ 135) :
     rw [LeanVM.Ram.Auto.LeanVM.Protocol.KeccakHash.padBlock.c0.lam0.lam0.price_eq]
     price_omega
 
-/-- The loops `absorbWithHD` and `keccak256HD` read. -/
+/-- The loops `walkD` and `evalD` read. -/
 theorem keccak_loops : loop 136 0 = 59953 ∧ nth 136 = 60392 ∧ loop 25 0 = 11224 ∧
     padBlockM = 377816 := ⟨rfl, rfl, rfl, rfl⟩
 

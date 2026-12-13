@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.VerifySub.RunId
 # The opening
 
 `always_whirOpen`: every end `whirOpen μ r target` returns has a point of `μ` coordinates: each
-fold round draws one `α` (`always_foldRounds`), the levels glue without drawing any
+level's fold rounds draw one `α` a round (`alwaysR_sumcheck`), the levels glue without drawing any
 (`glueLevel_alphas`), the final sumcheck draws the rest, and the ladder's folds leave the final
 level a variable (`ladder_sum_lt`). `ChildSegs.w_point_length`: the honest opening's.
 -/

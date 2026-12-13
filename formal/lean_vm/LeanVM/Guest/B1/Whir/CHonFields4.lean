@@ -102,7 +102,7 @@ end LeanVM.Guest.B1.Whir
 On `hR : HonRun μ r … cfg Ls`, `h := hdOf μ r lanes Ls`: the point buffers are the run's point
 zero-padded and one plus it one-padded (`fld_own_pt`, `fld_own_pt1`), the squeezes' capacities
 squeeze to the samples, each level's rounds
-are its `opening_queries`' folds (`fld_rounds_len`), the final lane is its coefficients
+are its `opening_queries`' folds (`fld_alphas_len`), the final lane is its coefficients
 (`fld_hsv_len`), and the positions are the samples' windows (`fld_qs_eq`).
 -/
 

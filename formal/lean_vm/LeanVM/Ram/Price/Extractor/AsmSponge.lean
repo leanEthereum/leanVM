@@ -6,7 +6,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Price models: the sponge, the seed, the skeleton's replay
 
-The models (`AsmKit.lean`) of `AS/Fast/{Sponge,HashIndex}.lean` and of the statement's helpers
+The models (`AsmKit.lean`) of `AS/Fast/{Sponge,SeedPath}.lean` and of the statement's helpers
 they call (`pendingLanes`, `duplexInput`, `challengeOf`, `littleEndianLane`, `padBlock`,
 `wordBytes`, `seedInput`). A model reads shapes only, so an absorption pays a duplex whether its
 pending list is full or not, and a match its dearer branch.
@@ -15,7 +15,7 @@ pending list is full or not, and a match its dearer branch.
   (`duplexInput` rebuilt them for each rate lane, `2^19`);
 * `absorbBlockM`, about `2^17.5`: the block's lanes in one walk (`blockLanes`), as an array
   (`littleEndianLane` walked the block's list to each of its bytes, `Σ_{i<17} 8·(8i + 8)` cells,
-  `2^22.1`); a whole block is read off the data, not cut off it (`absorbWithHD`);
+  `2^22.1`); a whole block is read off the data, not cut off it (`walkD`);
 * **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^19` per instruction
   (about a block of `136` bytes) and `2^19.4`;
 * **`bytecodeWordsM_le`**: `2^14.6` per instruction and `2^14.9`;
@@ -82,7 +82,7 @@ def blockLanesM : ℕ → ℕ
 closure applied, an entry) and the `xor`. -/
 def blockInputM : ℕ := call 2 + ofFn 25 (word + case + laneM + lam + get + body + word) + body
 
-/-- `absorbBlockHD d state block`: the block's lanes once, as an array, the input, the lookup. -/
+/-- `pathStepD d cur block`: the block's lanes once, as an array, the input, the lookup. -/
 def absorbBlockM : ℕ :=
   call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + closure 1 + call 2 + blockInputM +
     call 2 + gFwd + body
@@ -90,12 +90,12 @@ def absorbBlockM : ℕ :=
 /-- `padBlock rem`, at most `135` bytes: its length, the zeros, the append, two `modify`s. -/
 def padBlockM : ℕ := call 1 + 6 * loop 136 word + 4 * word + body
 
-/-- `absorbWithHD d n state data`. -/
+/-- `walkD d n cur data`. -/
 def absorbWithM : ℕ → ℕ
   | 0 => natCase + call 1 + padBlockM + call 3 + absorbBlockM + body
   | n + 1 => absorbWithM n + (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body)
 
-/-- `keccak256HD d data` on `D` bytes. -/
+/-- `evalD d data` on `D` bytes. -/
 def keccak256M (D : ℕ) : ℕ :=
   call 2 + nth D + num + loop 25 0 + call 4 + absorbWithM (D / 136) + opt + 4 * laneM +
     arrOfList 4 + ctor 1 + body
@@ -109,7 +109,7 @@ def toBytesM : ℕ := call 1 + word + wordBytesM + body
 /-- The seed's message, `versionTag` and the `16·2^ℓ` bytecode words' bytes: `9 + 2^(ℓ+7)`. -/
 def seedLen (ℓ : ℕ) : ℕ := 9 + 2 ^ (ℓ + 7)
 
-/-- `seedHD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
+/-- `seedPD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
 def seedM (ℓ : ℕ) : ℕ :=
   call 3 + gVersion + loop (16 * 2 ^ ℓ) (toBytesM + nth 8) + nth 9 + call 2 +
     keccak256M (seedLen ℓ) + opt + call 2 + seedInputM + call 2 + gFwd + body

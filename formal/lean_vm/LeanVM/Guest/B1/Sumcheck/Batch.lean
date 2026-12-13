@@ -23,8 +23,8 @@ degree-two round; it returns a pointer to the last state and the last claim.
 
 `vc` computes its condition: round by round, the two words read with their hinted top limbs, the
 permutation (`PermFrom` of `scalarRate`, the first from the five words loaded through `fs0`), the
-challenge stored, then the returned run (`RetRun`); `round_iff` reads the hints as the words' top
-limbs (`permFrom_scalarRate`). `BsRounds` is that condition for `n` rounds from round `k`, which the kernel compares
+challenge stored, then the returned run (`RetRun`), each permutation read by `permFrom_iff`.
+`BsRounds` is that condition for `n` rounds from round `k`, which the kernel compares
 with the computed one (`kernel_rfl`), and `bsRounds_some_iff` its meaning (`bsRun`) after the first
 round, by induction on `n`.
 -/

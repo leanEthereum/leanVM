@@ -42,7 +42,7 @@ inductive SdName where
   | arg (i : ℕ)
   /-- `defer[GEN ** i]`. -/
   | cell (i : ℕ)
-  /-- Pair `p`'s hinted top limb of its first word (`s_limbs[2]`). -/
+  /-- Pair `p`'s hinted top limb of its first word (`s_top[0]`). -/
   | top (p : ℕ)
   /-- Pair `p`'s hinted low limb of its second word (`t_lo[0]`). -/
   | lo (p : ℕ)

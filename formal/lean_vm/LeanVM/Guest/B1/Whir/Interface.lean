@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 (`guests/lean_ethereum.py`, `open_stacked`) runs
 the stacked WHIR opening of one child's proof, `verifyWhir` (`Statement/Verifier/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
-fold rounds (`foldRound`), each non-final level's commitment, out-of-domain point and value, query
+fold rounds (each level's `sumcheck`), each non-final level's commitment, out-of-domain point and value, query
 grind and `λ`, the final level's polynomial and its query checks, and the closing sumcheck. The terminal's check
 `(inner + evaluateBasis point) · residual = claim` is `check_opening_terminal`'s, which evaluates
 the transparent weight `evaluateBasis`. It has `openArms` specializations `open_stacked__L{m}`, one
