@@ -80,10 +80,9 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
     let layout = layout_of(kbc, summary.log_memory, rows);
     let taus = layout.taus;
     let sides = [layout.push, layout.pull, layout.count];
-    // The guest's buffers have fixed capacities, so its constants do not depend on a child's shape. A child that
-    // verifies fits them.
-    let fits = sides.iter().all(|blocks| leaf::layout(blocks).mu <= MU_CAP) && summary.read.scalars.len() <= STREAM_CAP;
-    if !fits {
+    // The guest's stream has a fixed capacity, so its constants do not depend on a child's shape. A child that
+    // verifies fits it.
+    if summary.read.scalars.len() > STREAM_CAP {
         return Err(AggregateError::InvalidChild);
     }
     let column_offsets: Vec<usize> = (layout.placements.iter())
@@ -242,9 +241,10 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
     hints
 }
 
-/// The guest's baked buffer caps, which `placeholder_map` compiles in and
-/// `gen_verify` admits against: one definition, so a hinted shape can never
-/// outgrow the buffer the guest was compiled with. They bound the buffers, not acceptance: the guest refuses a bus
-/// depth of `SIZE_BITS` (34) or more, below `MU_CAP`.
+/// The cells of a bus GKR point row in the guest, above any bus depth: a depth is at most the stack's log,
+/// [`verifier::MAX_STACKED_LOG`].
 pub(super) const MU_CAP: usize = 40;
+const _: () = assert!(verifier::MAX_STACKED_LOG < MU_CAP);
+/// The scalars of a child's proof the guest reads, zero-padded to it: one definition, which `placeholder_map` compiles
+/// in and `gen_verify` admits against.
 pub(super) const STREAM_CAP: usize = 8192;
