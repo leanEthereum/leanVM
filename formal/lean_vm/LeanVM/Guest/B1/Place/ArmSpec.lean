@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Place.LqAtOP
 public import LeanVM.Guest.B1.Place.Lr
 public import LeanVM.Guest.B1.Place.OsPlaceR
 public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Bits.Log2Placed
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Hints
