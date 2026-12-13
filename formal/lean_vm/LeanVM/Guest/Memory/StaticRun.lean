@@ -106,6 +106,29 @@ theorem runB_drop (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : L
     runB add zero step (l.drop a) ρ = some (add r R) := by
   rw [← List.take_append_drop n (l.drop a), runB_cut hassoc _ h, List.drop_drop, h']; rfl
 
+/-- A range to the end of the walk, which stops. -/
+theorem runB_dropStopAll : ∀ {l : List Stmt} {ρ : σ} {r : A}, runS add step l ρ = some (r, none) →
+    runB add zero step l ρ = some r
+  | [], _, _, h => by cases h
+  | [s], ρ, r, h => by
+      rw [runS_one] at h
+      simp only [runB, h]
+  | s :: s' :: ss, ρ, r, h => by
+      rw [runS_cons] at h
+      rcases hs : step s ρ with _ | ⟨r1, _ | ρ1⟩ <;> rw [hs] at h
+      · cases h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, -⟩ := h
+        rw [runB, hs]
+      · simp only at h
+        rcases hq : runS add step (s' :: ss) ρ1 with _ | ⟨q1, q2⟩ <;> rw [hq] at h
+        · cases h
+        · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          rw [runB, hs]
+          simp only
+          rw [runB_dropStopAll hq]; rfl
+
 /-- A range to the end of the walk, which does not stop. -/
 theorem runB_dropAll (hassoc : ∀ a b c, add (add a b) c = add a (add b c)) {l : List Stmt} {a : ℕ} {ρ ρ' : σ} {r : A}
     (h : runS add step (l.drop a) ρ = some (r, some ρ')) : runB add zero step (l.drop a) ρ = some (add r zero) := by

@@ -329,9 +329,8 @@ part_decoder() {
   [ -s "$d/in.txt" ] || return 0
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
-  sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
   python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
-    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
+    ${check[@]+"${check[@]}"}
 }
 
 # Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under

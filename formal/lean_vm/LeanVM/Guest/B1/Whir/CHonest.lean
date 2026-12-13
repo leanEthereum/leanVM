@@ -115,8 +115,8 @@ rate's selector `rateSel r` first, the configuration's facts decided (`*_all`), 
 from the run (`Whir/CHonBodyRun0`, `CHonFinRun`, `CHonRes`). The sponge's honest data `OsHD.spD`
 (the run's words, its pointer `fs0`) is on the run at every choice of the placement's pointers
 (`LvFacts.spFacts_withP`). `BodyFacts.cvBody_eq`: the body's calls' values (`OsHD.cvBody`) are
-`osCVA`, from the cursor's offsets (`LvFacts.curOff`), the levels' values free of the claim
-(`cvMid_cl`, `cvFin_cl`) and the finish's (`BodyFacts.finCV_eq`). `BodyFacts.ffm_ok`,
+`osCVA`, from the cursor's offsets (`LvFacts.curOff`), the levels' values
+(`cvMid`, `cvFin`) and the finish's (`BodyFacts.finCV_eq`). `BodyFacts.ffm_ok`,
 `BodyFacts.named_ok`: `fold_final_msg`'s meaning and the named callees' reads on every memory holding
 the caller's words.
 -/

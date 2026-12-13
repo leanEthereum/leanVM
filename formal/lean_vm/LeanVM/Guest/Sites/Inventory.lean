@@ -37,9 +37,7 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
-forms. `all` lists the sites
-in order and `splits` those whose cells are a two-level table: `scripts/decoder-table-chunks`
-names their cells by them.
+forms. `all` lists the sites in order: `scripts/decoder-table-chunks` names their cells by them.
 -/
 
 namespace LeanVM.Guest.Sites
@@ -257,9 +255,6 @@ theorem osCalls_first :
   decide +kernel
 
 /-! ## The inventory -/
-
-/-- The sites whose cells are a two-level table, by their index in `all`. -/
-def splits : List (ℕ × Split) := []
 
 /-- **Every site**, in order. -/
 def all : List Site := [

@@ -2,7 +2,6 @@ module
 
 public import LeanSphincs.Proof.Spec.LiftSpec
 public import LeanSphincs.Proof.Spec.Codec
-import LeanSphincs.Proof.Spec.Decode
 
 @[expose] public section
 
@@ -18,13 +17,31 @@ open Model Rpm
 
 /-! ## Bytes read as a little-endian number, and back -/
 
+/-- Byte `i` of a little-endian number. -/
+theorem foldr_bytes_div_mod : ∀ (l : List UInt8) (i : ℕ) (h : i < l.length),
+    l.foldr (fun b acc ↦ b.toNat + 256 * acc) 0 / 256 ^ i % 256 = l[i].toNat
+  | [], i, h => absurd h (by simp)
+  | b :: l, 0, _ => by
+    have hb := b.toNat_lt
+    simp only [List.foldr_cons, pow_zero, Nat.div_one, List.getElem_cons_zero]
+    omega
+  | b :: l, i + 1, h => by
+    have hb := b.toNat_lt
+    have ih := foldr_bytes_div_mod l i (by simpa using h)
+    simp only [List.foldr_cons, List.getElem_cons_succ]
+    rw [pow_succ, Nat.mul_comm (256 ^ i) 256, ← Nat.div_div_eq_div_mul]
+    have h2 : (b.toNat + 256 * List.foldr (fun b acc ↦ b.toNat + 256 * acc) 0 l) / 256 =
+        List.foldr (fun b acc ↦ b.toNat + 256 * acc) 0 l := by
+      omega
+    rw [h2, ih]
+
 /-- The bytes of the little-endian number of `n` bytes are these bytes. -/
 theorem bytesLE_eq_of_toNat {n : ℕ} (v : BitVec (8 * n)) (l : List UInt8) (hl : l.length = n)
     (hv : v.toNat = l.foldr (fun b acc ↦ b.toNat + 256 * acc) 0) : bytesLE n v = l := by
   refine List.ext_getElem (by rw [hl]; simp [bytesLE]) fun i h1 h2 ↦ ?_
   have hi : i < n := hl ▸ h2
   apply UInt8.toNat_inj.mp
-  rw [← foldr_bytes_byte l i h2, ← hv]
+  rw [← foldr_bytes_div_mod l i h2, ← hv]
   simp only [bytesLE, List.getElem_ofFn, UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat,
     Nat.shiftRight_eq_div_pow]
   rw [pow_mul]

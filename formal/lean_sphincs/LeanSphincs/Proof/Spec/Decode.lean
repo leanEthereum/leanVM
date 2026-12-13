@@ -22,8 +22,7 @@ def ofBytesLE (n : ℕ) (bytes : List UInt8) : BitVec (8 * n) :=
 /-- The bit vector of `n` bytes read as a big-endian number. -/
 def ofBytesBE (n : ℕ) (bytes : List UInt8) : BitVec (8 * n) := ofBytesLE n bytes.reverse
 
-/-- Byte `i` of a little-endian number is the list's byte `i`. -/
-theorem foldr_bytes_byte : ∀ (l : List UInt8) (i : ℕ) (h : i < l.length),
+private theorem foldr_bytes_byte : ∀ (l : List UInt8) (i : ℕ) (h : i < l.length),
     l.foldr (fun b acc ↦ b.toNat + 256 * acc) 0 / 256 ^ i % 256 = l[i].toNat
   | [], i, h => absurd h (by simp)
   | b :: l, 0, _ => by

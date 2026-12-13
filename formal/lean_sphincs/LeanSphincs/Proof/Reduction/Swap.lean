@@ -23,6 +23,8 @@ attribute [local instance] Classical.propDecidable
 
 /-! ### The low bits of a 256-bit value -/
 
+theorem digestBits_le_hashOutputBits : digestBits ≤ hashOutputBits := digestBits_le_output
+
 /-- `v` with its first `n` bytes replaced by `d`. -/
 def setLow (v : HashOutput) (d : Digest) : HashOutput :=
   BitVec.ofNat hashOutputBits (v.toNat / 2 ^ digestBits * 2 ^ digestBits + d.toNat)
@@ -31,7 +33,7 @@ theorem setLow_toNat (v : HashOutput) (d : Digest) :
     (setLow v d).toNat = v.toNat / 2 ^ digestBits * 2 ^ digestBits + d.toNat := by
   rw [setLow, BitVec.toNat_ofNat]
   apply Nat.mod_eq_of_lt
-  have hD := digestBits_le_output
+  have hD := digestBits_le_hashOutputBits
   have hv := v.isLt
   have hd := d.isLt
   have hsplit : 2 ^ hashOutputBits = 2 ^ (hashOutputBits - digestBits) * 2 ^ digestBits := by

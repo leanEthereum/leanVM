@@ -565,9 +565,9 @@ ram_compile staleResult := fun (d : Dict) (k : ℕ) ↦ (d, (d.set k 1).get k)
 
 /-! ### The fast extractor's and decoder's tables
 
-Small copies: `AS/Fast/HashIndex.lean`'s `fwdHStepD` and its fold `fwdHIndexD` (on table `0`),
+Small copies: a transcript's first forward answers (`fwdStepD`, its fold `fwdIndexD`, on table `0`),
 `AS/Fast/Replay.lean`'s `replayStepD` and a fold of it (a state packed to a number, the paths'
-array a list), and `Guest/DecodeR/Tables.lean`'s `fillLanes` (on `Dict`). -/
+array a list), and a fill of the decoder's lane table (`fillLanes`, on `Dict`). -/
 
 /-- A permutation query. -/
 inductive Query where

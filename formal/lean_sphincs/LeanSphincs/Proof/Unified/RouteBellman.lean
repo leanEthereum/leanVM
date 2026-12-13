@@ -761,7 +761,7 @@ theorem survival_step_unarmed_cap {s_cap B_min : ℝ≥0∞} {x p p' r : ℕ}
 theorem probeFactor_add_nu_le_one (p : ℕ) (hp : (p : ℝ) < spaceReal) :
     probeFactor p + ν ≤ 1 := by
   calc probeFactor p + ν ≤ (1 - 1 / space) + 1 / space := by
-        rw [nu_eq_one_div_space]; exact add_le_add (HiddenDebt.probeFactor_le_fresh p hp) le_rfl
+        rw [nu_eq_one_div_space]; exact add_le_add (probeFactor_le_fresh p hp) le_rfl
     _ = 1 := tsub_add_cancel_of_le (by rw [← nu_eq_one_div_space]; exact nu_le_one)
 
 /-- Pointwise survival step for `IsEnc` when `¬K.Armed s`! -/

@@ -25,9 +25,9 @@ The form `CompleteRelRegD` is in `Lift/RegD.lean`.
 **The leaves** (`OsCalleesRegD`): `verify_merkle_cap__L{D}`,
 `fold_final_msg__L{n}` and `is_zero`, with their meanings (B1's `*_holds`) and the loads a kernel
 check of each body bounds (`*Spec`). The Fiat-Shamir callees (`opening_message__L{n}_L{nonce}`,
-`squeeze_point_from__L{n}`, `opening_tail_round`) return their own frame's state run, so they are
-complete in the pointer form (`B1/Fs/SqueezePointC.lean`, `B1/Fs/TailRoundC.lean`). The grinds and
-the fold rounds are inline in `open_stacked`'s body. `decode_query_windows`, which writes its own
+`squeeze_point_from__L{n}`, `plain_round`) return their own frame's state run, so they are
+complete in the pointer form (`B1/Fs/SqueezePointC.lean`, `B1/Fs/PlainRoundC.lean`). The query grind
+is inline in `open_stacked`'s body. `decode_query_windows`, which writes its own
 frame run, has its own form (`QwDecodeAtDE`, `B1/Bits/QueryWindowsAt.lean`).
 -/
 

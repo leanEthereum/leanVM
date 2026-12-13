@@ -134,6 +134,12 @@ variable (keyOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : Coordinat
   (remaining : RemainingOutputs)
 
 omit [ShakeTable] in
+theorem mix_agree_fixed (table : HiddenGraph.Table) :
+    ∀ coordinate, KnownCoordinate coordinate →
+      mix fixed table coordinate = fixed coordinate :=
+  fun coordinate h => mix_known fixed table coordinate h
+
+omit [ShakeTable] in
 theorem graphCoordinates_T (table : HiddenGraph.Table)
     (htable : tableExtending (knownOf fixed) table = table) :
     graphCoordinates (materialT keyOutput fixed highs remaining table)
@@ -146,7 +152,7 @@ theorem publicData_T (table : HiddenGraph.Table) :
     GraphView.publicData (labelsOf (materialT keyOutput fixed highs remaining table)
       (answersT fixed highs remaining table)) =
       sampleData keyOutput fixed highs remaining :=
-  publicData_agree keyOutput highs remaining _ fixed (mix_known fixed table)
+  publicData_agree keyOutput highs remaining _ fixed (mix_agree_fixed fixed table)
 
 omit [ShakeTable] in
 theorem sampleFn_answer (table : HiddenGraph.Table)
@@ -169,7 +175,7 @@ theorem sampleFn_answer (table : HiddenGraph.Table)
     (fun address hactive => highHalves_split keyOutput highs remaining _ address hactive)]
   simp only [labelsOf_pair]
   unfold outsideFn
-  rw [structCache_agree keyOutput highs remaining _ fixed (mix_known fixed table)]
+  rw [structCache_agree keyOutput highs remaining _ fixed (mix_agree_fixed fixed table)]
 
 end Aux
 

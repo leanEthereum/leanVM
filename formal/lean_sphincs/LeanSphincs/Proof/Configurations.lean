@@ -127,7 +127,7 @@ theorem permutations_deriveSecrets (f : QueryImpl SchemeHashSpec Id) (read : Sha
     permutations f (deriveSecrets read parameter domain seed : OracleComp SchemeHashSpec ShakeOutput) =
       deriveCost read := by
   have h := permutations_query f (.inr (keygenHashInput parameter domain seed, read))
-  rw [hashCallCost, Security.keygenHashInput_length] at h
+  rw [hashCallCost, Security.keygenHashInput_length'] at h
   exact h
 
 theorem permutations_otsSecrets (f : QueryImpl SchemeHashSpec Id) (parameter : PublicParameter)

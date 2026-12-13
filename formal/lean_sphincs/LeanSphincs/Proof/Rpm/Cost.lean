@@ -154,7 +154,7 @@ theorem CostAtMost.deriveSecrets (read : ShakeRead) (parameter : PublicParameter
       ((keygenHashInput parameter domain seed).length / 136 + 1 + (read.bytes - 1) / 136) := by
     simp only [HasQuery.query]
     exact isWeightBound_query (hashPermutationCost ShakeRead.bytes) (.inr _)
-  rw [Security.keygenHashInput_length] at this
+  rw [Security.keygenHashInput_length'] at this
   have e : shakeCost read = (hashBytes + 54) / 136 + 1 + (read.bytes - 1) / 136 := by
     simp [shakeCost, shakeCallCost, callCost, ShakeRead.blocks]
   rw [e]
