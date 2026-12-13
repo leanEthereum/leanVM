@@ -32,12 +32,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
 
 /-! ## The residuals' names -/
 
-/-- A non-final level's residuals' kinds are the body's. -/
-theorem mem_osKidKs_res {c : OsCfg} {l : ℕ} (hl : l < c.yrLevel) {K : OsKidK}
-    (hK : K ∈ [OsKidK.res l, .izr l, .slow l]) : K ∈ osKidKs c := by
-  simp only [osKidKs, List.mem_append]
-  exact Or.inr (List.mem_flatMap.mpr ⟨l, List.mem_range.mpr hl, hK⟩)
-
 /-- **A non-final level's `level_residual` and `level_residual_slow` are the arm's callees.** -/
 theorem res_names {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).yrLevel) :
     osResidualName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) ∧

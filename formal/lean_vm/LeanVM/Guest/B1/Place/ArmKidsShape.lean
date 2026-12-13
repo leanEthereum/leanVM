@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmKids
+public import LeanVM.Guest.B1.Place.ArmKidsMem
 import Mathlib.Data.List.GetD
 
 /-!
@@ -354,6 +354,27 @@ theorem kind_name_mem {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {K : OsKidK} (hK
   rw [← hok.2.1]
   exact osKids_names (dispOk_rate hm hri) c' hc'
 
+theorem mem_osKidKs_asg {c : OsCfg} {i : ℕ} (hi : i < 2) : OsKidK.asg i ∈ osKidKs c := by
+  unfold osKidKs
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ ?_))))
+  obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+  all_goals simp
+
+theorem mem_osKidKs_ffm {c : OsCfg} : OsKidK.ffm ∈ osKidKs c := by
+  unfold osKidKs
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+
+theorem mem_osKidKs_izb {c : OsCfg} {l : ℕ} (hl : l < c.yrLevel) : OsKidK.izb l ∈ osKidKs c := by
+  unfold osKidKs
+  exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, List.mem_range.mpr hl, rfl⟩))
+
+/-- A non-final level's residuals' kinds are the body's. -/
+theorem mem_osKidKs_res {c : OsCfg} {l : ℕ} (hl : l < c.yrLevel) {K : OsKidK}
+    (hK : K ∈ [OsKidK.res l, .izr l, .slow l]) : K ∈ osKidKs c := by
+  unfold osKidKs
+  exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨l, List.mem_range.mpr hl, hK⟩)
+
 /-! ## The levels' calls' values -/
 
 theorem tailCV_len : ∀ (pairs : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E),
@@ -367,6 +388,20 @@ theorem tailCV_append_getD {pairs : List (E × E)} {n i : ℕ} (hn : pairs.lengt
     (tailCV pairs S sp cl cur ts ++ rest).getD (n + i) [] = rest.getD i [] := by
   rw [List.getD_append_right _ _ _ _ (by rw [tailCV_len]; omega), tailCV_len, hn, Nat.add_sub_cancel_left]
 
+theorem tailCV_append_getD_len {pairs : List (E × E)} {n : ℕ} (hn : pairs.length = n) (S : KeccakState)
+    (sp cl cur : E) (ts : List E) (rest : List (List E)) :
+    (tailCV pairs S sp cl cur ts ++ rest).getD n [] = rest.getD 0 [] :=
+  tailCV_append_getD (i := 0) hn S sp cl cur ts rest
+
+/-- A pointer then the ones a list maps from `0`. -/
+theorem getD_cons_range_map (a : E) (g : ℕ → E) {n j : ℕ} (hj : j ≤ n) :
+    (a :: (List.range n).map g).getD j 0 = if j = 0 then a else g (j - 1) := by
+  cases j with
+  | zero => rfl
+  | succ j =>
+    rw [List.getD_cons_succ, List.getD_eq_getElem _ _ (by simp; omega)]
+    simp
+
 /-- A level's helpers' data but its pointers do not read the sponge's pointers. -/
 theorem osLvDA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) :
     (osLvDA c (Sp.withP P) l).w0 = (osLvDA c Sp l).w0 ∧ (osLvDA c (Sp.withP P) l).S = (osLvDA c Sp l).S ∧
@@ -374,12 +409,6 @@ theorem osLvDA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) :
   unfold osLvDA
   simp only [osLvStA_withP]
   split_ifs <;> exact ⟨rfl, rfl, rfl, rfl⟩
-
-/-- Level `l`'s kinds are the body's. -/
-theorem mem_osKidKs_lv {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) {K : OsKidK} (hK : K ∈ osLvKs c l) :
-    K ∈ osKidKs c := by
-  simp only [osKidKs, List.mem_append]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (List.mem_flatMap.mpr ⟨l, List.mem_range.mpr hl, hK⟩)))))
 
 /-! ## The callees' predicates -/
 
