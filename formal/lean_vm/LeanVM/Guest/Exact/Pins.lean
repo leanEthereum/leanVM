@@ -505,7 +505,7 @@ theorem pinsIn_pick {x : V} {args rets : List V} :
     · exact pinsIn_pick (j + 1) fs
 
 /-- A dispatch calls one callee or gets stuck. -/
-theorem pick_fall {x : V} {args rets : List V} :
+theorem pick_stuck_or_call {x : V} {args rets : List V} :
     ∀ (j : ℕ) (fs : List FnId), pick σ x args rets j fs = .stuck ∨
       ∃ f, pick σ x args rets j fs = .fall [.call f args rets]
   | _, [] => .inl rfl
@@ -513,7 +513,7 @@ theorem pick_fall {x : V} {args rets : List V} :
     unfold pick
     split
     · exact .inr ⟨f, rfl⟩
-    · exact pick_fall (j + 1) fs
+    · exact pick_stuck_or_call (j + 1) fs
 
 /-- After a statement that falls through or gets stuck, a block keeps the path of the rest. -/
 theorem walk1_fall {s : Stmt}
@@ -567,7 +567,7 @@ theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck →
     walk1_fall (fun _ ↦ ⟨_, rfl⟩) rest hw b
       (runAtoms_mem rest (fun h ↦ hw (by rw [walk, h]; simp [walk1, Out.seq, Out.pre])) b hb)
   | .dispatch x fs args rets :: rest, hw => fun b hb ↦ by
-    have hp := pick_fall (σ := σ) (x := x) (args := args) (rets := rets) 0 fs
+    have hp := pick_stuck_or_call (σ := σ) (x := x) (args := args) (rets := rets) 0 fs
     refine walk1_fall (fun h ↦ ?_) rest hw b
       (runAtoms_mem rest (fun h ↦ hw (by
         rw [walk, h]; rcases hp with hp | ⟨f, hp⟩ <;> simp [walk1, hp, Out.seq, Out.pre])) b hb)

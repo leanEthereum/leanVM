@@ -75,7 +75,7 @@ def val (e : Expr) : R V := do
 
 def word' (e : Expr) : R E := do
   match e.consumeMData.getAppFnArgs with
-  | (``word, #[a, b]) => return word (← nat a) (← nat b)
+  | (``word, #[a, b, c]) => return word (← nat a) (← nat b) (← nat c)
   | _ => bad "a word" e
 
 def vals (e : Expr) : R (List V) := list val e
