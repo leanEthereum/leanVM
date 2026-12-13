@@ -30,10 +30,9 @@ raw words; the level-0 reversal and the regrouping of deeper rows into `E` (`ext
 program's.
 
 Every glued claim is evaluated at the terminal point from its `foldStart` on, the `α`s from there
-and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes; the deployed
-verifier checks that length, which always holds, and it is not checked here. An empty ladder, which
-`ladder` never returns, fails (`VerifierProgram.fail`). `novelBasis` has a basis element for every
-coefficient: on the final level `2^μ` coefficients against `2^(μ+1)` elements.
+and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes. An empty
+ladder, which `ladder` never returns, fails (`VerifierProgram.fail`). `novelBasis` has a basis
+element for every coefficient: on the final level `2^μ` coefficients against `2^(μ+1)` elements.
 -/
 
 @[expose] public section

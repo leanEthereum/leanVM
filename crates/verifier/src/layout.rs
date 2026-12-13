@@ -571,8 +571,6 @@ pub const KECCAK_READS: usize = 9;
 pub const KECCAK_CAP_CELLS: usize = 4;
 /// The cells a state takes in memory, which a `KECCAK` under `out_all` writes: its rate in a layout, then its capacity.
 pub const KECCAK_STATE_CELLS: usize = KECCAK_READS + KECCAK_CAP_CELLS;
-/// The rate lanes, 0 to 16: a message block's.
-pub const RATE_LANES: usize = crate::hash::RATE / 8;
 /// The cells of a `KECCAK`'s two value slots, two each.
 pub const KECCAK_SLOT_CELLS: usize = 4;
 /// The cells a `KECCAK` reads: a state's, then the value slots'.

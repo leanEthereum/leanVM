@@ -141,6 +141,7 @@ pub fn keccak_flags_are_valid(word: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::xorshift;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
 
@@ -148,13 +149,7 @@ mod tests {
     fn evaluate_matches_the_fold() {
         // Programs of XORs with random operands: distinct words, a repeated one (the opcode), zero slots, at the
         // largest size zero blocks (slots 7 to 15), and points on both sides of the block split.
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        };
+        let mut next = xorshift(0x9E37_79B9_7F4A_7C15);
         for variables in [BUS_BITS, BUS_BITS + 3, BLOCK_LOG, BLOCK_LOG + 2] {
             let n = 1 << (variables - BUS_BITS);
             let mut stacked_bytecode = vec![0u64; 1 << variables];

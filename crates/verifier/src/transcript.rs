@@ -2,26 +2,26 @@
 
 //! Proof transport and Fiat-Shamir.
 //!
-//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor reads every
-//! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
-//! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
-//! positions, ascending, then each sibling no path gives, bottom level first, left to right.
+//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor
+//! reads every absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at
+//! a time: a row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at
+//! the distinct positions, ascending, then each sibling no path gives, bottom level first, left to right.
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
 use crate::merkle::{MerklePath, hash_leaf, hash_pair};
-use crate::multilinear::{log2_strict, poly_eval};
+use crate::multilinear::poly_eval;
 use crate::{VerifierError, require};
 
 const DS_OBSERVE: u64 = 1;
-pub(crate) const DS_POW_NONCE: u64 = 4;
+const DS_POW_NONCE: u64 = 4;
 /// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its three limbs and a tag.
 pub const RATE_SCALARS: usize = 4;
 
 /// A duplex sponge over Keccak-f\[1600\], in overwrite mode. The rate is lanes 0..16 and the capacity lanes 16..25. A
 /// permutation writes waiting scalar `i` over lanes `4i..4i+4`, zeroes the rest of the rate and keeps the capacity. A
 /// fifth scalar, or a challenge, permutes what waits, and every challenge takes a permutation of its own.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Sponge {
     state: [u64; STATE_LANES],
     pending: [(E, u64); RATE_SCALARS],
@@ -56,7 +56,7 @@ impl Sponge {
         self.n_pending = 0;
     }
 
-    pub(crate) fn absorb(&mut self, value: E, tag: u64) {
+    fn absorb(&mut self, value: E, tag: u64) {
         assert!(self.ground.is_none(), "a grind is followed by a challenge");
         if self.n_pending == RATE_SCALARS {
             self.duplex();
@@ -85,7 +85,7 @@ impl Sponge {
 
     /// Absorb a grinding nonce and permute: the output gives the next challenge, kept for [`Self::sample`], and its
     /// fourth lane is returned, the proof of work. The challenge stays uniform given that lane.
-    pub(crate) fn absorb_nonce(&mut self, nonce: E) -> u64 {
+    fn absorb_nonce(&mut self, nonce: E) -> u64 {
         self.absorb(nonce, DS_POW_NONCE);
         self.duplex();
         self.ground = Some(self.challenge());
@@ -93,9 +93,9 @@ impl Sponge {
     }
 }
 
-/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS, an
-/// error is `N / |E|` with `N < 2^64` (the bus fingerprint's `2^mu`, `mu` at most the stack's log, `MAX_STACKED_LOG`; the root's OOD
-/// sample binds the commitment to one polynomial) and `|E| = 2^192`, so no such message grinds.
+/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS an
+/// error is `N / |E|`, with no list factor as the root's OOD sample binds the commitment to one polynomial: `N < 2^64`
+/// (at most the bus fingerprint's `2^mu`, `mu <= MAX_STACKED_LOG`) and `|E| = 2^192`, so no such message grinds.
 pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order
@@ -203,18 +203,17 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// The leaves at `queries` in a tree of `block_length` leaves, authenticated against `root`: each leaf is
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
     /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
-    /// query is below `block_length`, as sampling makes it: a larger one would open the leaf at its residue.
+    /// query is below `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn merkle(
         &mut self,
         root: Digest,
-        block_length: u64,
+        height: usize,
         queries: &[u64],
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let height = log2_strict(block_length)?;
         let mut positions = queries.to_vec();
         positions.sort_unstable();
         positions.dedup();
@@ -349,7 +348,7 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8], checked: bool| {
                     let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
-                    let rows = transcript.merkle(levels[height][0], n, &queries, row_words, leaf_words)?;
+                    let rows = transcript.merkle(levels[height][0], height, &queries, row_words, leaf_words)?;
                     Ok::<_, VerifierError>((rows, transcript.finish()?))
                 };
                 let (rows, read) = open(&proof, true).expect("an honest opening");
@@ -384,7 +383,7 @@ mod tests {
             let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
             proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
             let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
-            transcript.merkle(root, 2, &[q], 2, 3).map(drop)
+            transcript.merkle(root, 1, &[q], 2, 3).map(drop)
         };
         assert_eq!(open(0), Ok(()));
         assert_eq!(open(1), Err(VerifierError::MerkleRootMismatch));
