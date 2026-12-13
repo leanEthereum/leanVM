@@ -270,7 +270,6 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
   obtain ⟨i, hi, rfl⟩ := hv
   exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
 
-set_option maxRecDepth 10000 in
 /-- **Statements `vtZtLo ..< vtZtHi`**: the public input's binding, the run returned. -/
 theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
