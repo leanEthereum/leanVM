@@ -52,7 +52,7 @@ theorem osTailRounds_k4 (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k + 4 * n 
 
 /-- The finish's start: the tail challenges' value and the claim below its next free value. -/
 theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
-    osFinTch c < (osFinSt c).k ∧ (osFinSt c).claim < (osFinSt c).k ∧ osB c + 44 ≤ (osFinSt c).k := by
+    osFinTch c < (osFinSt c).k ∧ (osFinSt c).claim < (osFinSt c).k ∧ osB c + 36 ≤ (osFinSt c).k := by
   set st := osLvsEnd c with hst
   set k := st.k with hk
   set s0 : OsSt := { st with k := k + 2 } with hs0
@@ -79,7 +79,7 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
 
 /-- The finish's block ends past its start. -/
 theorem osFinishA_k {c : OsCfg} {st : OsSt} {tch : ℕ} (htch : tch < st.k)
-    (hk : osB c + 44 ≤ st.k) : st.k ≤ finEnd c st tch := by
+    (hk : osB c + 36 ≤ st.k) : st.k ≤ finEnd c st tch := by
   have w1 : st.k + 1 + 2 ≤ (osPtBlks c (st.k + 1) (st.k + 1 + 1) tch 0 pointCap (st.k + 1 + 2)).2 :=
     osPtBlks_next c _ _ tch pointCap 0 _
   set P2 := (osPtBlks c (st.k + 1) (st.k + 1 + 1) tch 0 pointCap (st.k + 1 + 2)).2
