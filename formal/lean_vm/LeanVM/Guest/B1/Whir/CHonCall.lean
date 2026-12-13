@@ -145,11 +145,10 @@ theorem spf_pre {S : KeccakState} {n : ℕ} (hn : 2 ≤ n) {t t' first p : E} (h
   rw [hm] at hr ht
   refine ⟨capOf S, hS.capAt, ?_, t', ?_, rfl⟩ <;> rw [hm, (sim_ofWords S).squeezeN_succ] <;> assumption
 
-/-- **`opening_tail_round`** through a pointer naming `S`, returning a run `t'` of the state after
-it. -/
-theorem tail_pre {S : KeccakState} {t p cl x t' : E} {pr : E × E} (hS : PtrAt rd t S)
+/-- **`plain_round`** through a pointer naming `S`, returning a run `t'` of the state after it. -/
+theorem tail_pre {S : KeccakState} {t p cl t' : E} {pr : E × E} (hS : PtrAt rd t S)
     (hr : ReadsAt rd p [pr.1, pr.2]) (ht : StateAt rd t' (tailState S pr)) :
-    MeaningOpeningTailRound rd [t, p, cl, x] (tailRets S p cl pr t') := by
+    MeaningPlainRound rd [t, p, cl] (tailRets S p cl pr t') := by
   have e := ((sim_ofWords S).absorbAll [pr.1, pr.2] dsObserve).squeeze
   exact ⟨pr.1, pr.2, hr, capOf S, hS.capAt, t', by rw [e]; exact ht, by rw [e]; rfl⟩
 
