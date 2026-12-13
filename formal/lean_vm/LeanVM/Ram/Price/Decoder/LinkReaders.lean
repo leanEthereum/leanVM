@@ -318,7 +318,7 @@ structure KidFit (r : Protocol.Compile.Read) : Prop where
 
 /-- A child's bound, but the fallback logarithm: its `verify_sub` call's words and frame, its
 read, its skeleton, its walk over `369` openings. -/
-abbrev kidOutM : ℕ := 2053000000
+abbrev kidOutM : ℕ := 2071000000
 
 theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -329,7 +329,7 @@ theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) 
 variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {Dl : ℕ} in
 /-- **The walks of children `c, c + 1, …`, `k` of them**: each child's read and walk. -/
 theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    {W : Fast.WhirTabs} (hW : WhirOK W 416486896 36741) (L : MemoryImage κ) {n : ℕ}
+    {W : Fast.WhirTabs} (hW : WhirOK W 431715036 38869) (L : MemoryImage κ) {n : ℕ}
     (hn : n < 2 ^ 64) : ∀ (k c : ℕ), c + k ≤ 2 ^ 34 →
       (∀ c', c ≤ c' → c' < c + k →
         KidFit (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c') []))) →
@@ -371,7 +371,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
     unfold kidOutM at ih ⊢
-    generalize k * (2053000000 + Dl) = Y at *
+    generalize k * (2071000000 + Dl) = Y at *
     generalize openCount (vsPiR T W d L dl₀
       (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings = N at *
     bound_ops
@@ -385,7 +385,7 @@ a child's claim, a statement's claim. -/
 abbrev readersWord : ℕ := 7900000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 34900000000
+abbrev readersConst : ℕ := 35200000000
 
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
