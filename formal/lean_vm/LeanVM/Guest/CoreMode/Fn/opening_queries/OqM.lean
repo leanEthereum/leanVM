@@ -123,12 +123,13 @@ theorem oqM_step (hr : r.Ok) :
     obtain ⟨hname', hargs⟩ := hsites
     have hbase := lq_oq_base e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
-    have hlast : σI (.n (Whir.lqLast e.2.2.1)) = gen ^ (e.2.1 - 1) := by
+    have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
+        gen ^ (e.2.1 - 1) := by
       have hA := hbI
-      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hA
+      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyR_flat _ _ _ _ _ _ _ _)] at hA
       have h := hA.1 _ (by
-        rw [CoreMode.Own.level_queries.lqBodyA_split]
-        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _))
+        rw [CoreMode.Own.level_queries.lqBodyR_split]
+        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _ _))
       rw [Whir.stmtOk_atom, Whir.holds_const] at h
       rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
     -- the callee's meaning: its counts and the level's marks

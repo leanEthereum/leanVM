@@ -206,7 +206,6 @@ noncomputable def vtXiRest : List Stmt := [
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **The batching challenge**: its permutation's run is the state the rounds start from. -/
 theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     σh (.n (val% «verify_tables» "challenge@2")) = H.ξ ∧ RunOf σh (vRun 2394 13) H.Sz := by
