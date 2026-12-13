@@ -14,6 +14,7 @@ import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The product and `s`
@@ -234,7 +235,7 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
         · rw [← ht.2.1]; exact hcl _ (by simp [rateIns])
       simpa [pendF, pendCellsV] using this
     have hrun := permV hr hs.1 hz hk
-    exact ⟨(runOf_challengeT hrun hch).symm, rfl, hrun, hn⟩
+    exact ⟨(Tables.runOf_challenge hrun hch).symm, rfl, hrun, hn⟩
   · simp only [zeroV, layOff, ↓reduceIte] at h hpad ⊢
     simp only [sqT, ↓reduceIte, holdsList_append, permA, Stmt.HoldsList, Stmt.Holds] at h
     obtain ⟨hk, h⟩ := h
@@ -242,7 +243,7 @@ theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (c
     obtain ⟨hch, hn⟩ := h
     have hz : σ (.n 179) = 0 ∧ σ (.n (179 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
     have hrun := spOk_perm_full hs (by decide) hz hk
-    exact ⟨(runOf_challengeT hrun hch).symm, rfl, hrun, hn⟩
+    exact ⟨(Tables.runOf_challenge hrun hch).symm, rfl, hrun, hn⟩
 
 /-! ## The point -/
 

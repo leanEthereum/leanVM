@@ -271,11 +271,6 @@ theorem padCells_getD (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead l
 
 /-! ## The chain on words -/
 
-/-- The layout of block `k + 1` is the other one. -/
-theorem inLayout_succ (k : ℕ) : inLayout (k + 1) = !inLayout k := by
-  unfold inLayout
-  rcases Nat.mod_two_eq_zero_or_one k with h | h <;> simp [h, Nat.add_mod]
-
 /-- The flags of block `k` of a chain of `B`: read in `k`'s layout; a block before the last writes
 the state's thirteen cells in the next block's layout; the last block of a padded chain (`final`)
 the digest's first cell or, for two cells `out`, its first two; the last of a chain without padding
@@ -298,7 +293,7 @@ theorem chainFlags_place (final : Bool) (outCells B k : ℕ) :
 /-- A block before the last writes the next block's layout. -/
 theorem chainFlags_outOdd {final : Bool} {outCells B k : ℕ} (hk : k + 1 ≠ B) :
     (chainFlags final outCells B k).outOdd = inLayout (k + 1) := by
-  simp [chainFlags, hk, inLayout_succ]
+  simp [chainFlags, hk, Ref.inLayout_succ]
 
 /-- Cell `c` of the state block `k` continues: of the initial words `init` (no words: the zero
 state) for the first, else of the words the block before wrote. -/
@@ -842,20 +837,6 @@ variable {X : Type} {rd : Reader}
 theorem spongeFlags_eq (B b n : ℕ) : spongeFlags B b n = chainFlags true n B b := by
   by_cases hB : b + 1 = B <;> simp [spongeFlags, chainFlags, hB]
 
-private theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : ℕ) :
-    (P.getD i (.const 0)).eval ρ = (P.map (Tm.eval ρ)).getD i 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases P[i]? <;> rfl
-
-private theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
-    (spongeAdd st t).eval ρ = st.eval ρ + t.eval ρ := by
-  unfold spongeAdd
-  split
-  · split
-    · subst_vars; simp [Tm.eval]
-    · rfl
-  · rfl
-
 /-- The sponge's read words, evaluated, are the chain's, its states' words the cells it names. -/
 theorem spongeIns_eval (ρ : X → E) (tk : ℕ → Tm X) (P : List (Tm X)) (b : ℕ) :
     (spongeIns tk P b).map (Tm.eval ρ) =
@@ -867,13 +848,13 @@ theorem spongeIns_eval (ρ : X → E) (tk : ℕ → Tm X) (P : List (Tm X)) (b :
   have hm : Tm.eval ρ (if c < 9 then P.getD (17 * b / 2 + c) (.const 0) else .const 0) =
       if c < 9 then (P.map (Tm.eval ρ)).getD (17 * b / 2 + c) 0 else 0 := by
     split
-    · exact eval_getD ρ P _
+    · exact Ref.eval_getD ρ P _
     · rfl
   by_cases hb : b = 0
   · subst hb
     simp only [↓reduceIte, List.getD_nil, zero_add]
     exact hm
-  · simp only [hb, ↓reduceIte, eval_spongeAdd, hm]
+  · simp only [hb, ↓reduceIte, Ref.eval_spongeAdd, hm]
     simp [spongeState, List.getD_eq_getElem?_getD, List.getElem?_range hc]
 
 /-- The sponge's padded cells, evaluated, are the message's `padCells`. -/

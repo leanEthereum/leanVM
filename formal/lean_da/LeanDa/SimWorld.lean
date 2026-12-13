@@ -504,9 +504,6 @@ namespace LeanDa
 /-- Byte `p` of a state. -/
 def byteAt (y : KState) (p : ℕ) : UInt8 := y.toBytes.getD p 0
 
-theorem toBytes_length (y : KState) : y.toBytes.length = 200 := by
-  simp only [KState.toBytes, List.length_append, Vector.length_toList]
-
 theorem getD_toBytes_lt32 (y : KState) (p : ℕ) (hp : p < 32) :
     y.toBytes.getD p 0 = y.1.1[p] := by
   rw [List.getD_eq_getElem?_getD, KState.toBytes, List.append_assoc,
@@ -538,9 +535,9 @@ theorem ofBytes_toBytes (y : KState) : KState.ofBytes y.toBytes = y := by
     simp only [Nat.add_sub_cancel_left]
 
 theorem toBytes_ofBytes {l : List UInt8} (hl : l.length = 200) : (KState.ofBytes l).toBytes = l := by
-  apply List.ext_getElem (by rw [toBytes_length, hl])
+  apply List.ext_getElem (by rw [LeanVM.RpmVcv.length_toBytes, hl])
   intro p h1 h2
-  rw [toBytes_length] at h1
+  rw [LeanVM.RpmVcv.length_toBytes] at h1
   rw [← List.getD_eq_getElem _ 0]
   by_cases hp : p < 32
   · rw [getD_toBytes_lt32 _ p hp]
@@ -560,7 +557,7 @@ def bytesEquiv : KState ≃ (Fin 200 → UInt8) where
   invFun f := KState.ofBytes (List.ofFn f)
   left_inv y := by
     have : List.ofFn (fun i : Fin 200 ↦ byteAt y i) = y.toBytes :=
-      List.ext_getElem (by rw [List.length_ofFn, toBytes_length]) fun p h1 h2 ↦ by
+      List.ext_getElem (by rw [List.length_ofFn, LeanVM.RpmVcv.length_toBytes]) fun p h1 h2 ↦ by
         rw [List.getElem_ofFn]; exact List.getD_eq_getElem _ 0 h2
     show KState.ofBytes (List.ofFn _) = y
     rw [this, ofBytes_toBytes]

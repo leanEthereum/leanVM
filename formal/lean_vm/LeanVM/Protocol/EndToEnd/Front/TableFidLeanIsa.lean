@@ -15,6 +15,7 @@ import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.Whir.Complete.Tables
 import Common.Log2Ceil
+import LeanVM.Protocol.EndToEnd.Complete.Table
 
 /-!
 # The table phase's identities at leanISA
@@ -552,7 +553,7 @@ theorem finalClaims_mem (ξ : E) (w : BusWit) (ch : List E) (evs : List (List E)
   · refine List.mem_map.mpr ⟨((evs.getD t []).getD i 0, i), ?_, ?_⟩
     · rw [List.mk_mem_zipIdx_iff_getElem?, List.getD_eq_getElem _ _ hi]
       simp
-    · simp only [refRow, Complete.opcode_tables]
+    · simp only [refRow, Complete.opcode_tables_getD]
       have hcol := refCol_opIdx t i
       have hpt : (M3Instance.lowPoint (leanIsaWith prog s fl) (vecOf _ ch).reverse
           (stEquiv prog s fl t)).toList = ch.reverse.take (s.τ t) := by
@@ -592,23 +593,13 @@ theorem tableFid_leanIsa (hI : Bus.Conditions (leanIsaWith prog s fl)) (w : BusW
 
 /-! ## The bus phase's depth -/
 
-/-- Summing over a list with repetitions. -/
-theorem sum_flatMap_replicate' {α : Type} (l : List α) (a f : α → ℕ) (g : ℕ → ℕ) :
-    ((l.flatMap fun x ↦ List.replicate (a x) (f x)).map g).sum =
-      (l.map fun x ↦ a x * g (f x)).sum := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    rw [List.flatMap_cons, List.map_append, List.sum_append, ih, List.map_replicate,
-      List.sum_replicate, smul_eq_mul, List.map_cons, List.sum_cons]
-
 /-- The push side's leaves are its blocks' sizes summed. -/
 theorem pushLeaves_eq_leafCount (I : M3Instance) : I.pushLeaves = Bus.leafCount I 0 := by
   rw [Bus.leafCount, M3Instance.pushLeaves]
   change _ = ((Bus.sideSources I .push).map fun src ↦ 2 ^ src.κ).sum
   rw [show (fun src : Bus.Source I ↦ 2 ^ src.κ) = (2 ^ ·) ∘ Bus.Source.κ from rfl,
     ← List.map_map, Bus.sideSources_map_κ, List.map_append,
-    List.sum_append, sum_flatMap_replicate', List.map_map]
+    List.sum_append, LeanIsa.sum_flatMap_replicate, List.map_map]
   rfl
 
 /-- **The push side's leaves at leanISA** are the verifier's push layout's total. -/

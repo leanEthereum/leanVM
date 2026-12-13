@@ -14,6 +14,7 @@ import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Exec
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # Emitted instructions
@@ -50,10 +51,6 @@ noncomputable def immVal (X : Ctx) : Imm → E
     | none => 0
   | .halt => ofK (addressOfIndex X.halt)
 
-theorem imm_ofBits {k : ℕ} {a : K} (h : K.ofBits k = a) : OffsetInstruction.immediateWord k 0 0 = ofK a := by
-  rw [OffsetInstruction.immediateWord, h, ofK_eq_ofLimbs]
-  rfl
-
 theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true) :
     OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex e) := by
   unfold gpOk at h
@@ -63,11 +60,11 @@ theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = tr
     · rename_i e' he
       have := Nat.eq_of_beq_eq_true h
       subst this
-      exact imm_ofBits (PowTree.find_ok hP he)
+      exact imm_of_ofBits (PowTree.find_ok hP he)
     · exact absurd h Bool.false_ne_true
   · rw [hk, Bool.cond_true] at h
     rw [Nat.eq_of_beq_eq_true hk, Nat.eq_of_beq_eq_true h]
-    exact imm_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
+    exact imm_of_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
 
 /-- **An accepted immediate is its symbolic form's word.** -/
 theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm} (h : immOk X k0 k1 k2 k = true) :

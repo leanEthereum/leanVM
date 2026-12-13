@@ -192,12 +192,6 @@ end Products
 
 section Template
 
-private theorem getD_app (l l' : List UInt8) (j : ℕ) :
-    (l ++ l').getD j 0 = if j < l.length then l.getD j 0 else l'.getD (j - l.length) 0 := by
-  split_ifs with h
-  · exact getD_append_left' h
-  · exact getD_append_right' (by omega)
-
 private theorem getD_rep (n j : ℕ) : (List.replicate n (0 : UInt8)).getD j 0 = 0 := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]; split <;> rfl
 
@@ -256,7 +250,6 @@ def spBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
     (if j = 132 then 1 else 0) ^^^ (if j = 135 then 0x80 else 0)
 
 private theorem le18_zero : HashSig.littleEndianBytes 18 0 = List.replicate 18 0 := by decide
-private theorem be4_zero : HashSig.bigEndian 4 0 = List.replicate 4 0 := by decide
 private theorem length_lxFrame : lxFrame.length = 28 := by decide
 private theorem length_spFrame : spFrame.length = 42 := by decide
 
@@ -278,7 +271,7 @@ theorem lx_block (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) (j : ℕ) 
   by_cases hj : j < 136
   · rw [getD_padBlock _ (by rw [hl]; decide) (by rw [rate]; exact hj), hl, hx]
     clear hx hl
-    simp only [getD_app, List.length_replicate, l1, l2, l3, length_lxFrame, getD_rep, lxBlk, rate,
+    simp only [Node.getD_app, List.length_replicate, l1, l2, l3, length_lxFrame, getD_rep, lxBlk, rate,
       Nat.sub_sub, Nat.reduceAdd, Nat.reduceSub]
     rcases (show (j < 18) ∨ (18 ≤ j ∧ j < 36) ∨ (36 ≤ j ∧ j < 54) ∨ (54 ≤ j ∧ j < 82) ∨ (82 ≤ j ∧ j < 118) ∨ (118 ≤ j) by omega) with h | h | h | h | h | h
     · simp only [show (j < 18) = True by simp only [eq_iff_iff, iff_true, iff_false]; omega, ↓reduceIte]
@@ -311,7 +304,7 @@ theorem sp_block (pk : List UInt8) (M : List UInt8) (hpk : pk.length = 36) (hM :
     have l1 : (pk.take 18).length = 18 := by simp [hpk]
     have l2 : (pk.drop 18).length = 18 := by simp [hpk]
     clear hx hl
-    simp only [getD_app, List.length_replicate, l1, l2, hM, length_spFrame, getD_rep, spBlk, rate,
+    simp only [Node.getD_app, List.length_replicate, l1, l2, hM, length_spFrame, getD_rep, spBlk, rate,
       Nat.sub_sub, Nat.reduceAdd, Nat.reduceSub]
     rcases (show (j < 18) ∨ (18 ≤ j ∧ j < 36) ∨ (36 ≤ j ∧ j < 54) ∨ (54 ≤ j ∧ j < 96) ∨ (96 ≤ j ∧ j < 132) ∨ (132 ≤ j) by omega) with h | h | h | h | h | h
     · simp only [show (j < 18) = True by simp only [eq_iff_iff, iff_true, iff_false]; omega, ↓reduceIte]
@@ -462,13 +455,6 @@ theorem sp_ofCells_data {H : List E} (hl : H.length = 8) :
 
 private theorem getElem_eq_getD (L : List E) {n : ℕ} (h : n < L.length) : L[n] = L.getD n 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-
-/-- A word of a list whose words have zero top limbs has a zero top limb. -/
-theorem limb2_getD {L : List E} (h : ∀ c ∈ L, c.limb 2 = 0) (a : ℕ) : (L.getD a 0).limb 2 = 0 := by
-  rw [List.getD_eq_getElem?_getD]
-  cases hx : L[a]? with
-  | none => exact limb_zero 2
-  | some c => exact h c (List.mem_of_getElem? hx)
 
 /-- A claim's cells have zero top limbs. -/
 theorem packedClaimCells_limb2 (p x : List UInt8) (m : ℕ) : ∀ c ∈ Node.packedClaimCells p x m, c.limb 2 = 0 := by

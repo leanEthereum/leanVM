@@ -627,5 +627,30 @@ theorem ofWords_absorbAll_squeeze (ws xs : List E) (t : ℕ) (hx : xs.length ≤
 
 /-! ## Absorbing scalars -/
 
+/-- A run of the state's cells holds its `capOf` at `8..12`. -/
+theorem ptrAt_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) : PtrAt rd q S := by
+  intro j hj
+  interval_cases j
+  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
+    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
+
+/-- A run of 13 values starts at its first and continues with the next 12. -/
+theorem vRun_13 (r : ℕ) : vRun r 13 = .n r :: vRun (r + 1) 12 := by
+  simp [vRun, List.range_succ_eq_map, Nat.add_comm, Nat.add_left_comm]
+
+/-- Entry `k < 13` of a run of 13 values from `r` is the value `r + k`. -/
+theorem vRun13_get (r k : ℕ) (hk : k < 13) :
+    (V.n r :: vRun (r + 1) 12)[k]'(by simp; omega) = .n (r + k) := by
+  interval_cases k <;> rfl
+
+/-- A run of a state's cells is a run of the state. -/
+theorem stateAt_of_readsAt {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
+    StateAt rd q S :=
+  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw => by
+    have := (hq k (by simpa [cellsList] using hk)).2
+    rw [hw.2] at this
+    rw [Option.some.inj this]
+    interval_cases k <;> rfl⟩
+
 end
 end LeanVM.Guest.B1

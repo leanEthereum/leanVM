@@ -22,7 +22,7 @@ loop's words and its frames' runs (framed at `fps[125]`). `VtHonest.outsL`: thos
 What it holds: `VtMem.linP` (what the prefix reads: the own buffers but the records do not depend on
 the records' pointers, `VtHonest.ownW_getD_ne`), `VtMem.lin`, `VtMem.ownR` (own buffer `j`),
 `VtMem.run1625`, `VtMem.run2394`, `VtMem.run7727` (the frame runs), `VtMem.otr` (tail round `k`'s
-returned run), `VtMem.loopR` (the rounds loop's frames' runs). `vt_stateAt_cells`: a run of a state's cells.
+returned run), `VtMem.loopR` (the rounds loop's frames' runs). `stateAt_of_readsAt`: a run of a state's cells.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -62,15 +62,6 @@ def VtTailArgs (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : Fn
   [σ (.n 2429), σ (.n 2341), σ (.n 2420), σ (.n 2426), σ (.n 2421)] =
     ((H.kidsIn0 B fs).loopK fs cert fp).args (fps.take 125) ∧
   [σ (.n 2436), σ (.n 12), σ (.n 2426), σ (.n 766), σ (.n 2341)] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
-
-/-- A run of a state's cells is a run of the state. -/
-theorem vt_stateAt_cells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    StateAt rd q S :=
-  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw => by
-    have := (hq k (by simpa [cellsList] using hk)).2
-    rw [hw.2] at this
-    rw [Option.some.inj this]
-    interval_cases k <;> rfl⟩
 
 namespace VtHonest
 

@@ -15,6 +15,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The Keccak phase
@@ -211,12 +212,12 @@ theorem claims_of_claimDelta (col : ℕ → K) {tau out input : List E}
   · have := hz w (by omega)
     simp only [claimDelta, win] at this
     rw [ite_eq_left (by omega), ite_eq_right (by omega), add_zero, Nat.sub_zero] at this
-    exact (add_eq_zero_iff_E.1 this).symm
+    exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
   · have := hz (keccakInputBase + v) (by omega)
     simp only [claimDelta, win] at this
     rw [ite_eq_right (by omega), ite_eq_left (by omega), zero_add,
       Nat.add_sub_cancel_left] at this
-    exact (add_eq_zero_iff_E.1 this).symm
+    exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
 
 /-- No mismatch: the middle state agrees. -/
 theorem midAgree_of_midT (col : ℕ → K) {tau : List E}
@@ -228,7 +229,7 @@ theorem midAgree_of_midT (col : ℕ → K) {tau : List E}
   have := hz w (by omega)
   simp only [midT, win] at this
   rw [ite_eq_left (by omega), Nat.sub_zero] at this
-  exact add_eq_zero_iff_E.1 this
+  exact Guest.Value.e_add_eq_zero_iff.1 this
 
 /-- The output's bit weights read the output words. -/
 theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
@@ -297,7 +298,7 @@ theorem midT_of_true (col : ℕ → K) {tau a : List E} (ha : a.length = keccakW
   simp only [midT]
   rw [sum_win _ (by omega)]
   simp only [mul_add, Finset.sum_add_distrib]
-  exact add_eq_zero_iff_E.2 hm
+  exact Guest.Value.e_add_eq_zero_iff.2 hm
 
 theorem batchLead_eq (L₀ n : ℕ) :
     (∑ i ∈ range n, (L₀ : ℝ≥0∞) * ztE n (0 + i)) = (L₀ : ℝ≥0∞) * errE n := by

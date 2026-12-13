@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 On the layout (`Ctx`), with the callees' words in memory: the caller's words (`ct_fs`, `ct_cur`,
 `ct_rho`, `ct_wts`, `ct_zv`, `ct_sl`), the buffers (`ct_b54`, `ct_b84`, `ct_b88`), the frame runs
 (`ct_r68`, `ct_r650`, `ct_rL`), a callee's returned layout (`ct_out`), layer `k`'s words
-(`ct_layLin`); the buffers' bases and the frame runs' addresses in the honest valuation.
+(`layer_lin_mem`); the buffers' bases and the frame runs' addresses in the honest valuation.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -100,7 +100,7 @@ theorem take_succ_split {l : List ℕ} {k : ℕ} (hk : k < l.length) :
   rw [List.take_add_one, List.getElem?_eq_getElem hk, List.getD_eq_getElem _ _ hk]; rfl
 
 /-- **Layer `k`'s words are in memory.** -/
-theorem ct_layLin (hc : D.Ctx fs cert κ rd A fp fps outs dems)
+theorem layer_lin_mem (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {k : ℕ} (hk : k < 12) :
     Main.MemL rd (layerLin (D.layer k) (firstOf k) (D.CL fs fp A.rhoE A.wtsE (fps.take k) k)
       (layerSp cert fp (fps.take k) k) (A.curE + D.lcur k) (D.b92 fs fp + 22 * (k + 1))

@@ -44,20 +44,12 @@ open Finset
 
 /-! ## Equality weights -/
 
-/-- The cube point of `x` on `n + 1` coordinates: bit `0`, then the cube point of `x / 2`. -/
-theorem boolPoint_succ (n x : ℕ) :
-    boolPoint (n + 1) x = (if x.testBit 0 then 1 else 0) :: boolPoint n (x / 2) := by
-  simp only [boolPoint, List.range_succ_eq_map, List.map_cons, List.map_map]
-  congr 1
-  refine List.map_congr_left fun i _ ↦ ?_
-  simp [Nat.testBit_succ]
-
 /-- `eq_eval` at the cube point of `x` is the Keccak reduction's equality weight of `x`. -/
 theorem eqAt_eq_eqEval : ∀ (pt : List E) (x : ℕ),
     KeccakGkr.eqAt pt x = eqEval pt (boolPoint pt.length x)
   | [], x => by simp [eqEval]
   | r :: rs, x => by
-    rw [KeccakGkr.eqAt_cons, eqAt_eq_eqEval rs (x / 2), List.length_cons, boolPoint_succ,
+    rw [KeccakGkr.eqAt_cons, eqAt_eq_eqEval rs (x / 2), List.length_cons, Whir.Complete.boolPoint_succ,
       eqEval_eq_list_prod, eqEval_eq_list_prod, List.zipWith_cons_cons, List.prod_cons,
       Nat.testBit_zero]
     congr 1

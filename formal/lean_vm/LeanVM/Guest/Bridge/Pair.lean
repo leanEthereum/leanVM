@@ -27,13 +27,6 @@ public section
 
 variable {σ : Val}
 
-theorem walk_atoms_pre : ∀ (bs : List Atom) (ps : List Stmt),
-    walk σ (bs.map Stmt.atom ++ ps) = (walk σ ps).pre (bs.map Ev.atom)
-  | [], ps => by simp only [List.map_nil, List.nil_append, out_pre_nil]
-  | b :: bs, ps => by
-    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre bs ps, out_pre_pre]
-    rfl
-
 /-- **Atoms heading a position are on its path.** -/
 theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : List V}
     (h : walk σ (bs.map Stmt.atom ++ ps) = .ret es vs) : ∀ a ∈ bs, Ev.atom a ∈ es := by
@@ -87,7 +80,7 @@ theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = tru
 theorem blockAll_sound (p : Atom → Bool) : ∀ (ss : List Stmt), blockAll p ss = true → ∀ a ∈ lAtoms ss, p a = true
   | [], _, b, hb => by simp [lAtoms] at hb
   | s :: ss, h, b, hb => by
-    rw [blockAll_cons, Bool.and_eq_true] at h
+    rw [Bridge.blockAll_cons, Bool.and_eq_true] at h
     simp only [lAtoms, List.mem_append] at hb
     rcases hb with hb | hb
     · exact stmtAll_sound p s h.1 b hb

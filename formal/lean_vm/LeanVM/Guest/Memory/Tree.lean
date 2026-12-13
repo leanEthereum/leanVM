@@ -439,5 +439,8 @@ theorem _root_.LeanVM.Guest.Core.Program.Rel.tree (hP : P.Wf) {f : FnId} {args r
 
 end Tree
 
+/-- An `inK` event allocates nothing. -/
+theorem allocs_inK (σ : Val) (c : V) (xs : List Ev) : allocs σ (.inK c :: xs) = allocs σ xs := rfl
+
 end
 end LeanVM.Guest.Memory

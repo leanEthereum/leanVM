@@ -90,25 +90,6 @@ theorem lvPre_callS (c : OsCfg) (l : ℕ) (lv : OsLv) (s : OsSt) :
     List.append_nil]
   split_ifs <;> rfl
 
-theorem commit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
-    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS = [(none, spfName lv.logCols, a, r)] ∧
-    a.length = 3 ∧ r.length = 1 := by
-  have hk : ∀ cb co tag y, (osPackTop cb co tag y).filterMap Main.Stmt.callS = [] := fun _ _ _ _ ↦ rfl
-  have hs : ∀ p b, (stLoadT p b).filterMap Main.Stmt.callS = [] := fun _ _ ↦ rfl
-  unfold osCommit
-  dsimp only
-  simp only [List.filterMap_append, callS_atoms (osStIn_atoms _ _ _), callS_atoms (osPad_atoms _ _),
-    callS_atoms (osMatS_atoms _ _ _ _), hk, hs, List.nil_append]
-  exact ⟨_, _, rfl, rfl, rfl⟩
-
-theorem finalMsg_callS (c : OsCfg) (s : OsSt) : ∃ a r : List V,
-    (osFinalMsg c s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen, 1), a, r)] ∧
-    a.length = 3 ∧ r.length = 4 := by
-  unfold osFinalMsg
-  dsimp only
-  simp only [List.filterMap_append, callS_atoms (osCurS_atoms _), callS_atoms (osPtr_atoms _), List.nil_append]
-  exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
-
 /-- A level's frames before its positions: its rounds' `plain_round`, then `opening_message` (final) or
 `squeeze_point_from`. -/
 theorem lvK_A (σ : Val) (c : OsCfg) (l : ℕ) (s : OsSt) :
@@ -122,11 +103,11 @@ theorem lvK_A (σ : Val) (c : OsCfg) (l : ℕ) (s : OsSt) :
   · obtain ⟨j, -, rfl⟩ := List.mem_map.mp hK
     exact ⟨rfl, rfl, rfl⟩
   split_ifs with h
-  · obtain ⟨a, r, e, ha, hr⟩ := finalMsg_callS c (osTailRounds (osFch c) (osLvA c l).foldsOff (osLvA c l).folds
+  · obtain ⟨a, r, e, ha, hr⟩ := osFinalMsg_callS c (osTailRounds (osFch c) (osLvA c l).foldsOff (osLvA c l).folds
       (osRates c l s).2).2
     rw [e, List.map_cons, List.map_nil]
     exact .cons (callOk_mk rfl ha hr) .nil
-  · obtain ⟨a, r, e, ha, hr⟩ := commit_callS c l (osLvA c l) (osTailRounds (osFch c) (osLvA c l).foldsOff
+  · obtain ⟨a, r, e, ha, hr⟩ := osCommit_callS c l (osLvA c l) (osTailRounds (osFch c) (osLvA c l).foldsOff
       (osLvA c l).folds (osRates c l s).2).2
     rw [e, List.map_cons, List.map_nil]
     exact .cons (callOk_mk rfl ha hr) .nil
@@ -369,16 +350,11 @@ theorem mem_osKidKs_res {c : OsCfg} {l : ℕ} (hl : l < c.yrLevel) {K : OsKidK}
 
 /-! ## The levels' calls' values -/
 
-theorem tailCV_len : ∀ (pairs : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E),
-    (tailCV pairs S sp cl cur ts).length = pairs.length
-  | [], _, _, _, _, _ => rfl
-  | _ :: rest, _, _, _, _, _ => by simp only [tailCV, List.length_cons, tailCV_len rest]
-
 /-- The entries past a level's rounds' values. -/
 theorem tailCV_append_getD {pairs : List (E × E)} {n i : ℕ} (hn : pairs.length = n) (S : KeccakState)
     (sp cl cur : E) (ts : List E) (rest : List (List E)) :
     (tailCV pairs S sp cl cur ts ++ rest).getD (n + i) [] = rest.getD i [] := by
-  rw [List.getD_append_right _ _ _ _ (by rw [tailCV_len]; omega), tailCV_len, hn, Nat.add_sub_cancel_left]
+  rw [List.getD_append_right _ _ _ _ (by rw [Whir.tailCV_length]; omega), Whir.tailCV_length, hn, Nat.add_sub_cancel_left]
 
 theorem tailCV_append_getD_len {pairs : List (E × E)} {n : ℕ} (hn : pairs.length = n) (S : KeccakState)
     (sp cl cur : E) (ts : List E) (rest : List (List E)) :

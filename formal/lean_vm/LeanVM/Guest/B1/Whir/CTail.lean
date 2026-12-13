@@ -384,5 +384,11 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     rfl)]
   simp
 
+/-- The tail rounds yield one value list per pair. -/
+theorem tailCV_length : ∀ (tw : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E),
+    (tailCV tw S sp cl cur ts).length = tw.length
+  | [], _, _, _, _, _ => rfl
+  | _ :: rest, _, _, _, _, _ => by simp [tailCV, tailCV_length rest]
+
 end
 end LeanVM.Guest.B1.Whir

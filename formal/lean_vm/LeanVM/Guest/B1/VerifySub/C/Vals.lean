@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Hon
 public import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.VerifySub.Front
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The values, honestly
@@ -66,32 +67,14 @@ theorem vsg_rdAt {d p : V} {off : ℕ} (hg : GoodS rd S w σ (.atom (.load d p o
 
 end
 
-theorem rdAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) : rdAt rd p k = v := by
-  unfold rdAt; rw [h.2]; rfl
-
 /-! ## Words -/
 
-theorem vs_word2 : word 2 0 = gen := word_gen
-
-/-- `LIG_MIN_SHIFT_INV = INV_GEN^BUS_MIN_MU = g^-20`. -/
-theorem vs_ginv20 : vsGinv20 * gen ^ 20 = 1 := by
-  rw [show vsGinv20 = ofK (K.ofBits 14347465658197868555) by rw [vsGinv20, word_eOfNat]; rfl,
-    gen_pow_eq_ofK, ← ofK_mul,
-    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
-  exact map_one (algebraMap K E)
-
 theorem vs_ginvBus : vsGinvBus = vsGinv20 := rfl
-
-set_option maxRecDepth 100000 in
-/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
-theorem vs_outWord : vsOutWord = gen ^ 108 := by
-  rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
-  congr 1
 
 /-- `g^(m - 20)` from `g^m`, `20 ≤ m`. -/
 theorem vs_shift20 {m : ℕ} (hm : 20 ≤ m) : gen ^ m * vsGinv20 = gen ^ (m - 20) := by
   rw [show m = (m - 20) + 20 by omega, pow_add, Nat.add_sub_cancel, mul_assoc, mul_comm (gen ^ 20),
-    vs_ginv20, mul_one]
+    vsGinv20_mul, mul_one]
 
 /-- `g^(a - 1)` from `g^a`, `1 ≤ a`. -/
 theorem vs_div_gen {a : ℕ} (ha : 1 ≤ a) : gen ^ a * gen⁻¹ = gen ^ (a - 1) := by
@@ -199,8 +182,8 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
       ς (.n 132) = 1 ∧ ς (.n 133) = gen ^ logMem ∧ ∀ t < 6, ς (.n (134 + t)) = rdAt rd (w 119) (1 + t) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
   have m : ∀ s ∈ vsSizesT, GoodS rd vsSL w ς s := hG
-  have e113 : ς (.n 113) = gen := (vsg_const (m _ (show vsConst 113 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans vs_word2
-  have e126 : ς (.n 126) = gen := (vsg_const (m _ (show vsConst 126 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans vs_word2
+  have e113 : ς (.n 113) = gen := (vsg_const (m _ (show vsConst 113 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
+  have e126 : ς (.n 126) = gen := (vsg_const (m _ (show vsConst 126 (word 2 0) ∈ vsSizesT by simp [vsSizesT]))).trans word_gen
   have e120 : ς (.n 120) = gen ^ logMem := by rw [vs_w hl (by decide), h120]
   have e112 : ς (.n 112) = gen ^ rate := by rw [vs_w hl (by decide), h112]
   have e114 := vsg_quot (by omega) (m _ (show vsMul 112 114 113 ∈ vsSizesT by simp [vsSizesT]))
@@ -313,7 +296,7 @@ theorem vs_callsV (hl : args.length = 6) :
       vsg_const (hC _ (show vsConst 708 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one, e704]
   · rw [vsg_const (hC _ (show vsConst 710 (word 1 0) ∈ vsCallsT by simp [vsCallsT])), word_one]
   · rw [vsg_mul (by omega) (by omega) (hC _ (show vsMul 713 703 712 ∈ vsCallsT by simp [vsCallsT])),
-      vsg_const (hC _ (show vsConst 712 vsOutWord ∈ vsCallsT by simp [vsCallsT])), vs_outWord, vs_w hl (by decide)]
+      vsg_const (hC _ (show vsConst 712 vsOutWord ∈ vsCallsT by simp [vsCallsT])), vsOutWord_eq, vs_w hl (by decide)]
 
 theorem vs_zetaAt : (∀ k < 19, stmtsEqb [vsLd (2110 + k) 314 k] ((vsCPre.drop (1792 + 2 * k)).take 1) = true ∧
       Atom.load (.n (2110 + k)) (.n 314) k ∉ vsSL) ∧

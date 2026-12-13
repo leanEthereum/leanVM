@@ -230,18 +230,10 @@ theorem osFrI_getElem (hok : FrOk c) (cert : FnId → V → ℕ) (f : FnId) (fp 
   unfold osFrI
   rw [osFr_eq hok, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hj), List.getElem_map]
 
-theorem frame_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (frame_mem_blockAtoms h)
-
 /-- A frame run of the body, among the function's atoms. -/
 theorem frAt_blockAtoms {fn : Fn} (hb : fn.body = osBody c) {q : V × List V} (hq : q ∈ frAt (osBodyA c)) :
     Atom.frameAddr q.1 q.2 ∈ Lift.blockAtoms fn.body :=
-  frame_mem_blockAtoms (by rw [hb, osBody_eq]; exact List.mem_append_left _ (frAt_mem hq))
+  Lift.mem_blockAtoms (by rw [hb, osBody_eq]; exact List.mem_append_left _ (frAt_mem hq))
 
 /-- **The frame runs lie in the frame.** -/
 theorem osFrL_within {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hrf : Lift.RunsFit fs cert) {f : FnId} {fn : Fn}

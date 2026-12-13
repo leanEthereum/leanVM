@@ -128,9 +128,6 @@ namespace MonoHon
 
 variable {rd : Reader} {rg eP L n c0 : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
 
-theorem gen_add_eq_zero {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) : gen ^ a + gen ^ b = 0 ↔ a = b := by
-  rw [e_add_eq_zero_iff]; exact ⟨gen_pow_inj ha hb, fun h => h ▸ rfl⟩
-
 theorem frames_eq (n : ℕ) : frames n - 1 = bigsOf n + groupsOf n := by simp [frames]
 
 /-- A frame loop's frames on the honest memory, as the loop's relation wants them. -/
@@ -258,13 +255,13 @@ theorem bodyAt (h : MonoHon rd rg eP L n c0 o cells base) {d0 d1 : E}
   · rw [← pow_zero gen] at hne ⊢
     exact h.loop0 (by
       rcases Nat.eq_zero_or_pos (bigsOf n) with e | e
-      · exact absurd ((gen_add_eq_zero (by omega) (by omega)).mpr e.symm) hne
+      · exact absurd ((gen_add_gen_eq_zero (by omega) (by omega)).mpr e.symm) hne
       · exact e)
   · rw [← pow_zero gen] at hne ⊢
     rw [hmid]
     exact h.loop1 (by
       rcases Nat.eq_zero_or_pos (groupsOf n) with e | e
-      · exact absurd ((gen_add_eq_zero (by omega) (by omega)).mpr e.symm) hne
+      · exact absurd ((gen_add_gen_eq_zero (by omega) (by omega)).mpr e.symm) hne
       · exact e)
 
 end MonoHon

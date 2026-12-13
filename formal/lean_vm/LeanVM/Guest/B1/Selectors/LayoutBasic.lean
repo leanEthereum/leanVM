@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Layouts
@@ -39,13 +41,6 @@ theorem memLay_append {rd : K → Option E} {L L' : TLay} :
   exact ⟨fun h => ⟨fun q hq => h q (Or.inl hq), fun q hq => h q (Or.inr hq)⟩,
     fun h q hq => hq.elim (h.1 q) (h.2 q)⟩
 
-theorem tb_addr_ofK (e j : ℕ) : (ofK (addressOfIndex e)).limb 0 * addressOfIndex j = addressOfIndex
-    (e + j) := by
-  rw [limb_ofK]; exact (pow_add _ _ _).symm
-
-theorem tb_isInK_ofK (a : K) : IsInK (ofK a) := by
-  simp [IsInK]
-
 /-- An address of the layout. -/
 def InLay (L : TLay) (a : K) : Prop := ∃ q ∈ L, ∃ j < q.2.length, a = addressOfIndex (q.1 + j)
 
@@ -59,7 +54,7 @@ noncomputable def layRd (L : TLay) : K → Option E := fun a =>
 theorem memLay_read {rd : K → Option E} {L : TLay} (hm : MemLay rd L) {q : ℕ × List E} (hq : q ∈ L)
     {j : ℕ} (hj : j < q.2.length) : rd (addressOfIndex (q.1 + j)) = some (q.2.getD j 0) := by
   have := (hm q hq j hj).2
-  rw [tb_addr_ofK] at this
+  rw [Main.addr_ofK] at this
   rw [this, List.getD_eq_getElem _ _ hj]
 
 /-- **On a memory holding the layout, `layRd` answers its addresses as the memory does.** -/
@@ -108,8 +103,8 @@ theorem lay_same {L : TLay} (hd : DisjLay L) (hl : LowLay L) {q q' : ℕ × List
 /-- **`layRd` holds a layout of runs apart, below the order of `g`.** -/
 theorem memLay_layRd {L : TLay} (hd : DisjLay L) (hl : LowLay L) : MemLay (layRd L) L := by
   intro q hq j hj
-  refine ⟨tb_isInK_ofK _, ?_⟩
-  rw [tb_addr_ofK]
+  refine ⟨Value.ofK_isInK _, ?_⟩
+  rw [Main.addr_ofK]
   have ha : InLay L (addressOfIndex (q.1 + j)) := ⟨q, hq, j, hj, rfl⟩
   unfold layRd
   simp only [ha, ↓reduceDIte]

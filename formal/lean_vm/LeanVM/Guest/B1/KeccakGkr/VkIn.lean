@@ -88,7 +88,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
       RunOf σ (vRun (slP b 15) 13) ((⟨S, []⟩ : Fs).absorbAll
         ((List.range 64).map fun z ↦ σ (.n (slB b z))) dsObserve).perm ∧ next := by
   rw [slicesT, holdsList_range_flatten _ _ (fun g ↦ by
-    rw [noRetList_append, noRetList_append, noRetList_flatten_map _ (fun j ↦ rfl)]
+    rw [Core.noRetList_append, Core.noRetList_append, noRetList_flatten_map _ (fun j ↦ rfl)]
     split <;> rfl)] at h
   obtain ⟨hg, hn⟩ := h
   -- each group

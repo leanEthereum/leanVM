@@ -67,14 +67,12 @@ def dvWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option 
 
 /-! ## The reader is `dvWitN` -/
 
-theorem gen_pow_succ (k : ℕ) : gen ^ k * gen = gen ^ (k + 1) := (pow_succ gen k).symm
-
 theorem dvRowR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a3 b1 : E)
     (m : ℕ) (f : ℕ → List E) (hf : ∀ h < m, dvCellSymsR T d L sc a3 b1 (gen ^ h) = f h) :
     ∀ n k, k + n ≤ m → dvRowR T d L sc a3 b1 (gen ^ k) n = (List.range' k n).flatMap f
   | 0, _, _ => rfl
   | n + 1, k, hk => by
-    rw [dvRowR, gen_pow_succ, dvRowR_eq T d L sc a3 b1 m f hf n (k + 1) (by omega),
+    rw [dvRowR, B1.gen_pow_mul_gen, dvRowR_eq T d L sc a3 b1 m f hf n (k + 1) (by omega),
       List.range'_succ, List.flatMap_cons, hf k (by omega)]
 
 theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : Array E)
@@ -82,7 +80,7 @@ theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ
     ∀ n k, k + n ≤ r → dvRowsR T d L sc a (gen ^ k) n = (List.range' k n).map f
   | 0, _, _ => rfl
   | n + 1, k, h => by
-    rw [dvRowsR, gen_pow_succ, dvRowsR_eq T d L sc a r f hf n (k + 1) (by omega), List.range'_succ,
+    rw [dvRowsR, B1.gen_pow_mul_gen, dvRowsR_eq T d L sc a r f hf n (k + 1) (by omega), List.range'_succ,
       List.map_cons, hf k (by omega)]
 
 /-- The frame map's value `v` of function `j`'s call, `j` its own index. -/

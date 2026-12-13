@@ -219,7 +219,7 @@ theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ} (hd : ∀ i <
   obtain ⟨vs, hvs⟩ := Option.isSome_iff_exists.mp sl_lastRet
   obtain ⟨es, hw, hc, hp⟩ := fallPops_of_splicePops hs
   refine ⟨es, vs, hw, ?_, hc, hp⟩
-  rw [← List.dropLast_append_getLast? _ (lastRet_eq hvs), walk_append_fall' _ hw]
+  rw [← List.dropLast_append_getLast? _ (lastRet_eq hvs), walk_append_fall _ hw]
   simp [walk, walk1, Out.seq, Out.pre]
 
 /-- **`sp_layer` is complete, popping its entries**: names satisfying its reference function, its

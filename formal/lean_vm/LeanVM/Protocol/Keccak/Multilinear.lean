@@ -14,6 +14,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Algebra.CharP.Two
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # Multilinear sums
@@ -163,17 +164,6 @@ theorem sum_eqAt_bitsE {m z : ℕ} (hz : z < 2 ^ m) (F : ℕ → E) :
 
 /-! ## The verifier's evaluations -/
 
-theorem foldPairs_getD (r : E) : ∀ (l : List E) (w : ℕ), 2 * w + 1 < l.length →
-    (foldPairs r l).getD w 0 = l.getD (2 * w) 0 * (1 + r) + l.getD (2 * w + 1) 0 * r
-  | a :: b :: rest, 0, _ => by simp [foldPairs]
-  | a :: b :: rest, w + 1, h => by
-    have e1 : 2 * (w + 1) = 2 * w + 1 + 1 := by ring
-    rw [e1]
-    simp only [foldPairs, List.getD_cons_succ]
-    exact foldPairs_getD r rest w (by simp at h; omega)
-  | [], _, h => by simp at h
-  | [_], _, h => by simp at h
-
 theorem foldPairs_length (r : E) : ∀ l : List E, (foldPairs r l).length = l.length / 2
   | a :: b :: rest => by
     simp only [foldPairs, List.length_cons, foldPairs_length r rest]; omega
@@ -195,7 +185,7 @@ theorem multilinearEval_eq : ∀ (pt mle : List E), mle.length = 2 ^ pt.length �
     rw [step, multilinearEval_eq rs _ hl, List.length_cons, sum_cube_succ]
     refine Finset.sum_congr rfl fun w hw ↦ ?_
     have hw' := Finset.mem_range.1 hw
-    rw [foldPairs_getD r mle w (by rw [h, List.length_cons, pow_succ]; omega), eqAt_cons,
+    rw [Whir.Complete.getD_foldPairs r mle w (by rw [h, List.length_cons, pow_succ]; omega), eqAt_cons,
       eqAt_cons]
     have h1 : 2 * w % 2 = 0 := by omega
     have h2 : (2 * w + 1) % 2 = 1 := by omega

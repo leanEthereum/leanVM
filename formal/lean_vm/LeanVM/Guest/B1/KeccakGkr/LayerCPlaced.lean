@@ -225,10 +225,6 @@ theorem taken_pos {m : ℕ} (h : decide (1 + gen ^ m ≠ 0) = true) : 0 < m := b
 theorem taken_of_pos {m : ℕ} (h0 : 0 < m) (h : m ≤ 30) : decide (1 + gen ^ m ≠ 0) = true := by
   simpa using gen_pow_ne_one h0 (by unfold ordG; omega)
 
-theorem mem_loopOut {f : FnId} {r : ℕ} {St : ℕ → KeccakState} {m fp i : ℕ} (hi : i < m) :
-    (fp + i * fs f + cert f (.n r), cellsList (St (0 + i + 1))) ∈ loopOut fs cert f r St m 0 fp :=
-  List.mem_map.mpr ⟨i, List.mem_range.mpr (by omega), rfl⟩
-
 /-! ## The calls -/
 
 theorem callSF_of_not_disp (σ : Val) {s : Stmt} (h : dispB s = false) :
@@ -276,10 +272,6 @@ theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + 1011
 theorem beta_run_mem {first : ℕ} :
     Stmt.atom (.frameAddr (.n (topV (tW first + 17) + 305)) (vRun (tW first + 9) 13)) ∈ layerPre first := by
   simp [layerPre, tailPre, tailA3, addrT]
-
-theorem vRun13_get (r k : ℕ) (hk : k < 13) :
-    (V.n r :: vRun (r + 1) 12)[k]'(by simp; omega) = .n (r + k) := by
-  interval_cases k <;> rfl
 
 theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre) :
     (V.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) :=
@@ -356,14 +348,14 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     by_contra hc
     rcases le_total (cert (layerName first) (.n (layOff first + 813))) (cert (layerName first) (.n (tW first + 9)))
       with h | h
-    · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mS) (mem_blockAtoms mB)
+    · have e := hri _ _ hfind _ _ _ _ _ _ (Lift.mem_blockAtoms mS) (Lift.mem_blockAtoms mB)
         (cert (layerName first) (.n (tW first + 9)) - cert (layerName first) (.n (layOff first + 813)))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
-    · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mB) (mem_blockAtoms mS)
+    · have e := hri _ _ hfind _ _ _ _ _ _ (Lift.mem_blockAtoms mB) (Lift.mem_blockAtoms mS)
         (cert (layerName first) (.n (layOff first + 813)) - cert (layerName first) (.n (tW first + 9)))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e

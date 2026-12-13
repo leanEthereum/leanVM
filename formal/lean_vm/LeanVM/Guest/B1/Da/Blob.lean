@@ -127,7 +127,7 @@ theorem c_stepW (hVm : UnfoldsV rd C Vm) {x : E} {ps : List E}
   unfold cOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hparams, hbody⟩ := hok
-  obtain ⟨hpar, hb⟩ := body_ofV hVm find_c h
+  obtain ⟨hpar, hb⟩ := body_ofV hVm c_idx h
   set σ := Vm fn_idx% «da_verify_blob_loop0» (x :: ps) [] with hσ
   rw [stmtsEqb_sound hbody] at hb
   rw [hparams] at hpar

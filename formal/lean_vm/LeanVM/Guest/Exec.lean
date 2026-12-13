@@ -15,6 +15,7 @@ public import LeanVM.Guest.Data.Functions
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
+public import LeanVM.Guest.OffsetWord
 
 namespace LeanVM.Guest.Exec
 
@@ -141,15 +142,6 @@ theorem PowTree.find_ok {t : PowTree} (ht : t.Ok) {k e : ℕ} (h : t.find k = so
       exact ht.1
     · exact ihl ht.2.1 h
     · exact ihr ht.2.2 h
-
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 0 = 0 := by
-  rw [OffsetInstruction.immediateWord]
-  exact (ofLimbs_eq_zero_iff _).mpr rfl
-
-theorem imm_of_ofBits {k : ℕ} {a : K} (h : K.ofBits k = a) :
-    OffsetInstruction.immediateWord k 0 0 = ofK a := by
-  rw [OffsetInstruction.immediateWord, h, ofK_eq_ofLimbs]
-  rfl
 
 theorem gpow_zero' : addressOfIndex 0 = 1 := pow_zero g
 

@@ -639,14 +639,6 @@ theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
       show n < n + 2 by omega, ↓reduceIte]
     split <;> kit_omega [dec_atoms]
 
-theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : LeanVM.log2Ceil v ≤ k := by
-  unfold LeanVM.log2Ceil LeanVM.bitLength
-  split
-  · exact Nat.zero_le _
-  · rename_i hv
-    have := (Nat.log2_lt hv).mpr (by omega : v - 1 < 2 ^ k)
-    omega
-
 open LeanVM.Extraction.AS in
 /-- The push side's block sizes. -/
 def pushSizes (lm lb : ℕ) (heights : List ℕ) : List ℕ :=
@@ -680,7 +672,7 @@ theorem pushDepthL_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : 
     exact sum_pow_le hs
   unfold pushDepthL
   rw [Protocol.Verifier.stackOffsets_snd]
-  exact log2Ceil_le_pow (hsum.trans (by norm_num))
+  exact Protocol.Verifier.log2Ceil_le (hsum.trans (by norm_num))
 
 open LeanVM.Extraction.AS in
 /-- The push side's depth's computation. -/
@@ -977,7 +969,7 @@ theorem layOK_of_sizesOfN {n : ℕ} {ann : List LeanVM.Parameters.E}
       have hf : f ≤ 30 :=
         (show ∀ f ∈ LeanVM.Protocol.Verifier.tableLogFloors, f ≤ 30 by decide) f
           (List.of_mem_zip hrf).2
-      exact max_le (log2Ceil_le_pow hr) hf
+      exact max_le (Protocol.Verifier.log2Ceil_le hr) hf
 
 theorem layOK_of_decSizesL {bc : List LeanVM.Parameters.K}
     {h : List LeanVM.Protocol.EndToEnd.Sound.EvP}
@@ -1090,7 +1082,7 @@ theorem cs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x
   | [], _ => rfl
   | x :: l, h => by simp [List.flatMap_cons, h x, cs_flatMap l h]
 
-@[simp] theorem cs_rep_read (n : ℕ) :
+@[simp] theorem commitShapes_replicate_read (n : ℕ) :
     commitShapes (List.replicate n LeanVM.Protocol.EndToEnd.Sound.Op.read) = [] :=
   cs_replicate (fun _ _ _ h ↦ by cases h) n
 @[simp] theorem cs_rep_sample (n : ℕ) :
@@ -1140,7 +1132,7 @@ theorem commitShapes_skBodyL_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ)
       commitShapes (l.flatMap f) = [] := cs_flatMap l hf
   simp only [skBodyL, skOod, skBus, skBytecodeShare, skTablePhaseL, skTablesL, skKeccak,
     skReduction, skRing, cs_append, List.length_append] at hw hc ⊢
-  simp [cs_skGkrLayers, hf, cs_rep_read, cs_rep_sample]
+  simp [cs_skGkrLayers, hf, commitShapes_replicate_read, cs_rep_sample]
   omega
 
 /-! ### The openings -/
@@ -1247,7 +1239,7 @@ theorem commit_row_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Leve
     simp only [skLevels, List.mem_append] at hm
     rcases hm with hm | hm
     · exact absurd hm (not_commit_mem (cs_skSum _ _))
-    · exact absurd hm (not_commit_mem (cs_rep_read _))
+    · exact absurd hm (not_commit_mem (commitShapes_replicate_read _))
   | i, A, l :: n :: rest, h, w, r, hm => by
     simp only [skLevels, List.mem_append] at hm
     rcases hm with (hm | hm) | hm
@@ -1708,7 +1700,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 201)
   have hsnd : (stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
       c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0))).2 ≤ 47 := by
     rw [Protocol.Verifier.stackOffsets_snd]
-    exact log2Ceil_le_pow (htot.trans (by norm_num))
+    exact Protocol.Verifier.log2Ceil_le (htot.trans (by norm_num))
   have hmin : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
   rw [placementsOf.c0.price_eq]
   generalize hS : stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
@@ -1805,7 +1797,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           have hr30 := hrb r hr'
           have := op_le_word (o := .truncatedSubtract) (a := r) (b := 1) (by omega) (by decide)
           have := bitLength_le (n := r - 1) (by omega)
-          have := op_lt_le_word (a := f) (b := log2Ceil r) (by have := log2Ceil_le_pow hr30; omega)
+          have := op_lt_le_word (a := f) (b := log2Ceil r) (by have := Protocol.Verifier.log2Ceil_le hr30; omega)
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam1.price_eq]
           split <;> kit_omega [dec_atoms]).trans (loop_mono (n' := 6) hr le_rfl)
       have hheights : ∀ x ∈ List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
@@ -1813,7 +1805,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
         intro x hx
         rw [← List.map_uncurry_zip_eq_zipWith, List.mem_map] at hx
         obtain ⟨⟨r, f⟩, hrf, rfl⟩ := hx
-        exact max_le (log2Ceil_le_pow (hrb r (List.of_mem_zip hrf).1))
+        exact max_le (Protocol.Verifier.log2Ceil_le (hrb r (List.of_mem_zip hrf).1))
           ((show ∀ f ∈ tableLogFloors, f ≤ 30 by decide) f (List.of_mem_zip hrf).2)
       have hg := getD_le_of_le hheights opKeccak
       have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows

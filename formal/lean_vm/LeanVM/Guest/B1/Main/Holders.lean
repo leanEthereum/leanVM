@@ -78,7 +78,7 @@ theorem canonical_slot {cells : List E} {n j : ℕ} (hc : CellsCanonical cells n
   have e : claimCells = 5 := rfl
   have h := hc j hj
   rw [e] at h
-  exact And.intro (by simpa using h.1) fun i => by simpa using Sig.limb2_getD ht (5 * j + i)
+  exact And.intro (by simpa using h.1) fun i => by simpa using limb2_getD ht (5 * j + i)
 
 /-- **A list of claims read at the slots `o j` of a table hashes as the slots' cells** when each
 claim is canonical, for a reading `ofClaim` whose canonical claims' bytes are their cells'. -/

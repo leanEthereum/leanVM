@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkOpen
 import LeanVM.Guest.B1.KeccakGkr.OpenLoopP
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The final check, on the honest data
@@ -97,7 +98,7 @@ theorem eq_inst (h : D.Ok) : eqEval D.inst (D.point.take D.τ) = D.e0 * eqEval (
   have := h.1
   have hpts : D.pts.take D.nm = D.inst.drop 4 := by
     rw [pts, List.drop_append_of_le_length (by omega), List.take_left' (by simp [nm]; omega)]
-  rw [point_take h, hpts, e0, ← eqEval_append' (D.inst.take 4) (D.inst.drop 4) D.P4.1 D.P13.1
+  rw [point_take h, hpts, e0, ← Protocol.Whir.Complete.eqEval_append (D.inst.take 4) (D.inst.drop 4) D.P4.1 D.P13.1
     (by simp [P4_length h]; omega), List.take_append_drop]
 
 end VkData

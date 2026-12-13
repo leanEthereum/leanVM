@@ -4,6 +4,7 @@ public import LeanVM.Guest.Mode.Abs
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.GroupWithZero.Units.Lemmas
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # Words an instruction's immediates name
@@ -18,28 +19,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 
 @[expose] public section
-
-theorem PowTree.find_ok' {t : Exec.PowTree} (ht : t.Ok) {k e : ℕ} (h : t.find k = some e) :
-    K.ofBits k = addressOfIndex e := by
-  induction t with
-  | leaf => exact absurd h (by simp [Exec.PowTree.find])
-  | node k' e' l r ihl ihr =>
-    have hf : (Exec.PowTree.node k' e' l r).find k =
-        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) :=
-      Exec.PowTree.find_node ..
-    rw [hf] at h
-    simp only [Bool.cond_eq_ite, beq_iff_eq] at h
-    split_ifs at h with h1 h2
-    · subst h1
-      obtain rfl := Option.some.inj h
-      exact ht.1
-    · exact ihl ht.2.1 h
-    · exact ihr ht.2.2 h
-
-theorem imm_of_ofBits' {k : ℕ} {a : K} (h : K.ofBits k = a) :
-    OffsetInstruction.immediateWord k 0 0 = ofK a := by
-  rw [OffsetInstruction.immediateWord, h, ofK_eq_ofLimbs]
-  rfl
 
 theorem ofK_gpow_ne_zero (e : ℕ) : ofK (g ^ e) ≠ 0 :=
   (map_ne_zero (algebraMap K E)).mpr (pow_ne_zero _ g_ne_zero)

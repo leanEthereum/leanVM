@@ -28,24 +28,6 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
-theorem formVal_congr {F F' L S S' : ℕ → E} (hF : ∀ l < 25, F l = F' l)
-    (hS : ∀ l < 25, S (kRho l) = S' (kRho l) ∧ S ((kRho l + 1) % 64) = S' ((kRho l + 1) % 64)) :
-    formVal F L S = formVal F' L S' := by
-  unfold formVal colS colN
-  refine congrArg₂ (· + ·) (Finset.sum_congr rfl fun l hl ↦ ?_)
-    (Finset.sum_congr rfl fun x hx ↦ ?_)
-  · have := Finset.mem_range.1 hl
-    rw [hF l this, (hS l this).1]
-  · have := Finset.mem_range.1 hx
-    refine congrArg₂ (· * ·) (Finset.sum_congr rfl fun y hy ↦ ?_)
-      (congrArg₂ (· + ·) (Finset.sum_congr rfl fun y hy ↦ ?_) (Finset.sum_congr rfl fun y hy ↦ ?_))
-    · have := Finset.mem_range.1 hy
-      rw [hF _ (by omega)]
-    · have := Finset.mem_range.1 hy
-      rw [(hS _ (by omega)).1]
-    · have := Finset.mem_range.1 hy
-      rw [(hS _ (by omega)).2]
-
 theorem rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by decide
 
 /-- **A later claim's weight section**. -/

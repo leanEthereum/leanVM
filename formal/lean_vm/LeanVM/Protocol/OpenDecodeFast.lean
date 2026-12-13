@@ -97,10 +97,6 @@ theorem firstFrom_or {P Q : Opening → Bool} : ∀ {ops : List Opening} {n : �
 
 private theorem sib_ne (i : ℕ) : sibling i ≠ i := by unfold sibling; split <;> omega
 
-private theorem sib_even {i : ℕ} (h : i % 2 = 0) : sibling i = i + 1 := by simp [sibling, h]
-
-private theorem sib_odd {i : ℕ} (h : ¬ i % 2 = 0) : sibling i = i - 1 := by simp [sibling, h]
-
 private theorem sib_sib (i : ℕ) : sibling (sibling i) = i := by
   unfold sibling
   split <;> split <;> omega
@@ -115,8 +111,8 @@ theorem level_pair (lookup : ℕ → Digest256) {i : ℕ} {tl : List ℕ} (hi : 
   constructor
   · unfold levelSiblings
     congr 1
-    rw [List.filter_cons_of_neg (by simp [sib_even hi]),
-      List.filter_cons_of_neg (by simp [sib_odd (show ¬ (i + 1) % 2 = 0 by omega)])]
+    rw [List.filter_cons_of_neg (by simp [sibling_even hi]),
+      List.filter_cons_of_neg (by simp [sibling_odd (show ¬ (i + 1) % 2 = 0 by omega)])]
     refine List.filter_congr fun k hk ↦ ?_
     have hk1 := hjtl k hk
     have h1 : sibling k ≠ i := by unfold sibling; split <;> omega

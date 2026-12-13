@@ -35,6 +35,7 @@ public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Place.KidsDemT
 import LeanVM.Guest.B1.Bits.GrindPlaced
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Whir.CHonCall
 
 /-!
 # The callees of an arm, by kind
@@ -70,13 +71,6 @@ theorem CompleteAtDTBR.withTotal {κ : ℕ} {f : FnId} {Lin : Layout} {args : Li
 
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
-
-/-- A run held at `p` reads its state's cells. -/
-theorem readsCells_of_runHeld {rd : Reader} {p : E} {S : KeccakState} (h : Whir.RunHeld rd p S) :
-    ReadsAt rd p (cellsList S) := fun k hk => by
-  have hk' : k < 13 := by simpa [cellsList] using hk
-  have := h k hk'
-  interval_cases k <;> exact this
 
 /-- A straight leaf's one frame run fits its frame. -/
 theorem runLeafOk_fit {f : FnId} {spec : List (ℕ × ℕ)} {P R D j m : ℕ} (hok : RunLeafOk f spec P R D j m)
@@ -135,13 +129,6 @@ theorem completeAtDem_of_runLeafOk {f : FnId} {spec : List (ℕ × ℕ)} {P R D 
   exact h
 
 
-private theorem readsAt_append_one {rd : Reader} {p x : E} {xs : List E} (h : ReadsAt rd p (xs ++ [x])) :
-    ReadsAt rd p xs ∧ LoadHolds rd p xs.length x := by
-  refine ⟨fun k hk => ?_, ?_⟩
-  · have := h k (by simp; omega)
-    rwa [List.getElem_append_left hk] at this
-  · simpa using h xs.length (by simp)
-
 private theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
   | 0, _ => rfl
   | n + 1, s => by simp only [Fs.squeezeN, List.length_cons, squeezeN_length n]
@@ -164,15 +151,15 @@ theorem om_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn 
     rcases hq with rfl | rfl | rfl
     · exact ⟨xs ++ [nn], by simp [hl], fun rd hl hm => (hM fp rd hl hm).2.1⟩
     · exact ⟨xs, hl, fun rd hl hm => (hM fp rd hl hm).2.2⟩
-    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => Whir.RunHeld.readsAt (hM fp rd hl hm).1⟩
   · obtain ⟨hrun, hcu, hout⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
     refine (opening_message_holds (n, 1) hn rd _ _).mpr ?_
     obtain ⟨hcur, hnn⟩ := readsAt_append_one hcu
     simp only [MeaningOpeningMessage, ↓reduceIte]
     refine ⟨xs, hl, hcur, hout, nn, fun _ => hl ▸ hnn, capOf S,
-      (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+      (ptrAt_of_reads (Whir.RunHeld.readsAt hrun)).capAt, ?_⟩
     rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
+    exact ⟨_, stateAt_of_readsAt (hm _ (List.mem_cons_self ..)), rfl⟩
 
 /-- **`squeeze_point_from__L{n}` placed with its run, no demand**: through the run of `S` at `t`, the point at `p`
 holding `z` and the `n - 1` squeezes from `S`, on every memory holding its words. -/
@@ -193,18 +180,14 @@ theorem spf_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact ⟨_, by simp [squeezeN_length], fun rd hl hm => (hM fp rd hl hm).2⟩
-    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => readsCells_of_runHeld (hM fp rd hl hm).1⟩
+    · exact ⟨cellsList S, by simp [cellsList], fun rd hl hm => Whir.RunHeld.readsAt (hM fp rd hl hm).1⟩
   · obtain ⟨hrun, hpt⟩ := hM fp rd hl' fun q hq => hm q (List.mem_cons_of_mem _ hq)
     refine (squeeze_point_from_holds (i + 6) hn rd _ _).mpr ?_
     simp only [MeaningSqueezePointFrom]
     rw [show i + 6 - 1 = i + 4 + 1 by omega]
-    refine ⟨capOf S, (ptrAt_of_readsCells (readsCells_of_runHeld hrun)).capAt, ?_⟩
+    refine ⟨capOf S, (ptrAt_of_reads (Whir.RunHeld.readsAt hrun)).capAt, ?_⟩
     rw [hsq]
-    exact ⟨hpt, _, stateAt_of_readsCells (hm _ (List.mem_cons_self ..)), rfl⟩
-
-private theorem regionL_or_nil (L : Layout) : (fun i ↦ RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
-  funext i
-  simp [RegionL]
+    exact ⟨hpt, _, stateAt_of_readsAt (hm _ (List.mem_cons_self ..)), rfl⟩
 
 /-- The squeeze after a round's two words. -/
 abbrev prSq (S : KeccakState) (c0 c2 : E) : E × Fs := ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze
@@ -230,7 +213,7 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     omega
   have hL' : MemL rd ([(fp + cert fn_idx% «plain_round» (.n 31), cellsList (prSq S c0 c2).2.state)] ++ Lin fp) := by
     simpa using hL
-  rw [regionL_or_nil]
+  rw [region_or_nil]
   refine relAtInT_of_runLeafAt find_plain_round pr_straight rfl κ fp (fun i hi ↦ ?_)
     (fun rd' hl' hm ↦ ⟨?_, fun σ hp hr has ↦ ⟨fun q hq ↦ ?_, fun A hA ↦ ?_⟩⟩) rd hl hL'
   · obtain ⟨q, hq, h1, h2⟩ := hi
@@ -243,7 +226,7 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     simp only [MeaningPlainRound]
     refine ⟨c0, c2, hcu, capOf S, hpt.capAt, ?_⟩
     rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm (_, _) (List.mem_cons_self ..)), rfl⟩
+    exact ⟨_, stateAt_of_readsAt (hm (_, _) (List.mem_cons_self ..)), rfl⟩
   · rw [pr_params] at hp
     simp only [List.map_cons, List.map_nil, List.nil_append, List.cons.injEq] at hp hr
     have hc : σ (.n 48) = σ (.n 47) := has _ (List.mem_of_getElem? pr_copy)
@@ -809,10 +792,6 @@ theorem CompleteAtDem.out {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : L
   let ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, Ldem, hn, hO fp rets Lout Ldem ho, hw, hd, hr⟩
 
-private theorem regionL_or_nil' (L : Layout) : (fun i ↦ RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
-  funext i
-  simp [RegionL]
-
 /-- **A callee returning no buffer, complete at every caller's words `Lin p`, is complete with no demand.** -/
 theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
     {T : Reader → Tree → Prop} {B : ℕ} (h : ∀ p, CompleteAtDTBR fs cert κ f (Lin p) args (Returns rets) T B) :
@@ -820,7 +799,7 @@ theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args
   let ⟨n, Lown, rets', Lout, hn, ⟨hr, hlo⟩, hw, hd, hR⟩ := h fp fp
   ⟨n, Lown, rets', Lout, [], hn, ⟨hr, hlo, rfl⟩, hw, hd, fun rd hlw hm ↦ by
     have := hR rd hlw (by simpa using hm)
-    rwa [regionL_or_nil']⟩
+    rwa [region_or_nil]⟩
 
 /-- **Every arm's final level is its last.** -/
 theorem arm_yr : ∀ m < 11, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).levels.length := by

@@ -120,28 +120,12 @@ theorem readsAt_take_pad {rd : Reader} {p : E} {l pad : List E} {m : ℕ} (h : R
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem vt_n_le_μ {H : VtHonest} (hs : VtShape H) : H.n ≤ H.point.length := by
-  unfold VtHonest.n
-  have hh : (tableHeightsOf H.rows).length = 6 := by
-    unfold tableHeightsOf; simp [hs.hr, tableLogFloors]
-  have : ∀ x ∈ tableHeightsOf H.rows, x ≤ H.point.length := by
-    intro x hx
-    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hx
-    have := hs.hτμ t (by omega)
-    simpa [vtHt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht] using this
-  generalize tableHeightsOf H.rows = l at this
-  induction l using List.reverseRecOn with
-  | nil => simp
-  | append_singleton l a ih =>
-    rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
-    exact max_le (ih fun x hx ↦ this x (List.mem_append_left _ hx)) (this a (by simp))
-
 set_option maxRecDepth 20000 in
 /-- **`eq_prefix_chain_rev` complete within its bound**, by an exact tree. -/
 theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (B : VtBases)
     (W : VtWords fs) (S₀ : KeccakState) : VtEpcOk fs cert κ H B S₀ W := by
   intro fp
-  have hnμ := vt_n_le_μ hs
+  have hnμ := vtAB_n_le hs
   set L := H.epcL B fs fp with hL
   have hpe : fn_idx% «eq_prefix_chain_rev» ∈ vtPureKidS := by decide
   have hex : ExactOk fn_idx% «eq_prefix_chain_rev» :=

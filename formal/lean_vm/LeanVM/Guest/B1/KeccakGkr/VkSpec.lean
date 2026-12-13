@@ -86,10 +86,6 @@ theorem plainRun_append : ∀ (as bs : List (E × E)) (v : E) (s : Fs),
     simp only [List.cons_append, plainRun]
     rw [plainRun_append as bs]
 
-theorem plainRun_length : ∀ (ms : List (E × E)) (v : E) (s : Fs), (plainRun ms v s).1.length = ms.length
-  | [], _, _ => rfl
-  | (c0, c2) :: ms, v, s => by simp [plainRun, plainRun_length ms]
-
 /-- **The layers**, one after the other. -/
 theorem runsTo_keccakLayers_cons {L a : ℕ} {rest : List ℕ} {c c' c'' : KeccakClaim}
     {s s' s'' : Fs} {xs ys : List E} (h1 : RunsTo (verifyKeccakLayer L a c) s xs c' s')

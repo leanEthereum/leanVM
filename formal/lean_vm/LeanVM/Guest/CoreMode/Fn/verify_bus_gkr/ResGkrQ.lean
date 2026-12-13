@@ -36,6 +36,7 @@ import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 import LeanVM.Guest.B2C.CplSpec
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Gkr.VbgPin
 
 /-!
 # `verify_bus_gkr`'s cursors
@@ -179,12 +180,12 @@ theorem vbgQ_step (hr : r.Ok) :
     · exfalso
       rw [hnI] at h
       subst h
-      obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans find_vbg)
+      obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans B1.Tables.vbg_find)
       rw [vbg_not_loop] at hl
       cases hl
   subst hvs
   obtain rfl : fnI = fn% «verify_sub» := Option.some.inj (hfI.symm.trans VerifySub.find_vs)
-  obtain rfl : fn = fn% «verify_bus_gkr» := Option.some.inj (hfn.symm.trans find_vbg)
+  obtain rfl : fn = fn% «verify_bus_gkr» := Option.some.inj (hfn.symm.trans B1.Tables.vbg_find)
   -- its call of `verify_bus_gkr`
   have hs := Res.calls_sites (show Res.sitesB _ (fn% «verify_sub»).body = true by
     rw [VerifySub.vs_body]; exact vs_vbg_sites) hw c hc
@@ -219,7 +220,7 @@ theorem glsQ_step (hr : r.Ok) :
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).1 hcf with h | ⟨h, hl⟩
   · simp only [List.mem_singleton] at h
     subst h
-    obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans find_vbg)
+    obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans B1.Tables.vbg_find)
     have hmem : [glcLsN 0, glcLsN 1].contains (glcLsN o) = true := by
       interval_cases o <;> decide
     -- the arguments

@@ -132,7 +132,7 @@ theorem ff_blocks {mu : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
     simpa [osParams] using congrArg (fun l ↦ l.getD 3 0) e1
   have h4 : σ (.n 4) = ofK (addressOfIndex eq) * gen ^ j := by
     have hm : (Atom.mul (.n 4) (.n 2) (.n 0)).Holds rd σ :=
-      allOk_atoms e2 _ (Da.mem_atomsIn (by simp [ffLoopA]))
+      allOk_atoms e2 _ (Digest.mem_atomsIn (by simp [ffLoopA]))
     rw [holds_mul] at hm
     rw [hm, h2, h0]
   refine ⟨σ, by rw [hps]; exact e1, by rw [hpre]; exact allOk_atoms e2, ?_, ?_⟩

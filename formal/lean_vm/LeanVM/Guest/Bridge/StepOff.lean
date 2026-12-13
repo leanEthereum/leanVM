@@ -170,7 +170,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
   have hnc : e'.nc = e.nc := by
     obtain ⟨vs1, -, hw1⟩ := hE.path
     obtain ⟨vs2, -, hw2⟩ := hE'.path
-    rw [hbs, walk_atoms_pre', hσ.symm, ← hp, hw2] at hw1
+    rw [hbs, walk_atoms_pre, hσ.symm, ← hp, hw2] at hw1
     exact (EntOk.nc_of_es hE hE' hI hfn (Out.ret.inj hw1).1.symm).trans (by rw [calls_map_atom]; rfl)
   have hent : entOf A e'.I.t.name = (A e.I.t.name).X.entry := by rw [hI]; rfl
   have hl' : ∀ {o : ℕ} {q : List Stmt}, Lands flowAtom (alOf A e.I.t.name) o q →

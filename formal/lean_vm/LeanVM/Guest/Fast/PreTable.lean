@@ -36,11 +36,6 @@ theorem fnPreOf_sig (j : ℕ) : fnPreOf (glob.sig j) = preOfCert (listElementOrD
   obtain ⟨⟨_, _, _, _, _, _⟩, _, _, _, _, _, _, _, _, _, _, _, _⟩ := c
   rfl
 
-theorem pre_nth {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementOrDefault l n d = l.getD n d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: as, n + 1, d => pre_nth as n d
-
 theorem certs_length : nFns ≤ Data.certs.length := by decide +kernel
 
 /-- **The functions' preconditions**, entry `j` function `j`'s. -/
@@ -50,7 +45,7 @@ kernel_lit compiled preTable : Array (Option FnPre) :=
 /-- Entry `j < nFns` of the table is function `j`'s precondition. -/
 theorem preTable_getD {j : ℕ} (hj : j < nFns) : preTable.getD j none = fnPreOf (glob.sig j) := by
   have hl : j < Data.certs.length := Nat.lt_of_lt_of_le hj certs_length
-  rw [← preTable_eq, fnPreOf_sig, pre_nth]
+  rw [← preTable_eq, fnPreOf_sig, listElementOrDefault_eq]
   simp [Array.getD, List.getD_eq_getElem?_getD, hj, hl]
 
 end

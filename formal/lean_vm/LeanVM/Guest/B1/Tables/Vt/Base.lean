@@ -137,7 +137,7 @@ theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = som
 noncomputable def vtPre : List Stmt := ((List.range 18).map vtChunk).flatten
 
 theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
-  tb_noRetList_flatten_range 18 vtChunk vtChunk_noRet
+  Core.noRetList_flatten_range 18 vtChunk vtChunk_noRet
 
 /-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
 chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/

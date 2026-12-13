@@ -100,12 +100,14 @@ theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail
       simpa [hl] using h2), hl]
   rw [padTail, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
 
-private theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : Nat) :
+/-- Evaluating an entry of a list of terms is the entry of the list of their values. -/
+theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : Nat) :
     (P.getD i (.const 0)).eval ρ = (P.map (Tm.eval ρ)).getD i 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases P[i]? <;> rfl
 
-private theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
+/-- A sponge addition evaluates to the sum of its terms' values. -/
+theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
     (spongeAdd st t).eval ρ = st.eval ρ + t.eval ρ := by
   unfold spongeAdd
   split
@@ -184,7 +186,7 @@ private theorem spongeAt_digest (cs : List E) :
   exact hfin.2
 
 /-- The layout of the block after `b`: the other one. -/
-private theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
+theorem inLayout_succ (b : Nat) : inLayout (b + 1) = !inLayout b := by
   simp only [inLayout]
   rcases Nat.mod_two_eq_zero_or_one b with h2 | h2 <;> simp [h2, Nat.add_mod]
 

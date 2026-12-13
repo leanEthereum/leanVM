@@ -121,8 +121,6 @@ A public-coin protocol is \emph{round-by-round (RBR) sound with errors} $(\varep
 
 Interactive soundness error is then at most $\sum_i \varepsilon_i$. After Fiat-Shamir, it is $\max_i \varepsilon_i$ per random-oracle query~\cite{CCHLRR19,BCS16}.
 
-\paragraph{Grinding.}\label{sec:grinding} Before a verifier message, the prover may have to find a proof of work of $b$ bits (\S\ref{sec:e2e-fiat-shamir}), which divides the message's round-by-round error (Definition~\ref{def:rbr}) by $2^b$. Every message is held to $2^{-128}$. Outside the PCS, every error is $N/|\E|$ with $N<2^{64}$, the largest being the bus fingerprint's $2^{\mu}$, $\mu$ being at most the stack's $30$ variables (\S\ref{sec:gp}), with no factor for a list of candidate polynomials: the OOD sample after the commitment binds it to one polynomial (Theorem~\ref{thm:rbr}). So at $|\E|=2^{192}$ no such message grinds. The PCS grinds only before its query messages; its OOD samples, the commitment's included, take no grind.
-
 \begin{definition}[Inner-product commitment scheme]\label{def:ipcs}
 A \emph{weighted claim} about a multilinear $g:\cube{M}\to\K$ is a pair $(W,c)$ asserting $\inner{W}{g}=c$, with $c\in\E$ and the weight $W:\cube{M}\to\E$ \emph{MLE-friendly}: the verifier can evaluate $\mle{W}$ anywhere in $\mathrm{poly}(M)$ operations. An \emph{inner-product commitment scheme} commits to $g$ and later proves any such claim,
 \[

@@ -89,10 +89,6 @@ abbrev kidL (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : OsHonestA c arg
     (name : FnId) (Lin : Layout) (fp : ℕ) (k : ℕ) (ps : List ℕ) : Layout :=
   osLkA c (fp + fs name) H.own Lin ++ osFrL cert c name H.Sp fp ++ osPrevL fs cert H (fp + fs name) ps k
 
-private theorem regionL_or_nil (L : Layout) : (fun i ↦ RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
-  funext i
-  simp [RegionL]
-
 /-- **A call of a kind with no run and no demand**, from its callee's completeness at its words after every prefix
 of frame pointers. -/
 theorem kidOk_of_dtbr {name : FnId} {Lin : Layout} {fp : ℕ} (K : OsKidK) (hlo : ∀ p, K.lout fs cert H p = [])
@@ -110,7 +106,7 @@ theorem kidOk_of_dtbr {name : FnId} {Lin : Layout} {fp : ℕ} (K : OsKidK) (hlo 
   refine ⟨n, Lown, rets, Lout, [], hn, (osKidD_Out H name Lin fp K ps p rets Lout []).mpr
     ⟨hr, by rw [hlo', hlo], by rw [hde]⟩, hw, hd, fun rd hl hm ↦ ?_⟩
   rw [osKidD_Lin] at hm ⊢
-  rw [regionL_or_nil]
+  rw [region_or_nil]
   exact hR rd hl (by simpa using hm)
 
 /-- The parts of a call's words. -/
@@ -261,13 +257,7 @@ theorem tailCV_getD : ∀ (tw : List (E × E)) (S : KeccakState) (sp cl cur : E)
 theorem tailCV_append_getD_lt {tw : List (E × E)} {j : ℕ} (hj : j < tw.length) (S : KeccakState) (sp cl cur : E)
     (ts : List E) (rest : List (List E)) :
     (tailCV tw S sp cl cur ts ++ rest).getD j [] = (tailCV tw S sp cl cur ts).getD j [] :=
-  List.getD_append _ _ _ _ (by rw [tailCV_len]; exact hj)
-
-/-- The state round `j` starts from, then the round's. -/
-theorem rndSt_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :
-    osRndStA pairs S (j + 1) = tailState (osRndStA pairs S j) (pairs.getD j (0, 0)) := by
-  simp only [osRndStA, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.foldl_append,
-    List.foldl_cons, List.foldl_nil, List.getD_eq_getElem _ _ hj]
+  List.getD_append _ _ _ _ (by rw [Whir.tailCV_length]; exact hj)
 
 section FsValues
 
@@ -388,11 +378,6 @@ end FsValues
 
 theorem sqStates_succ (S : KeccakState) (n : ℕ) : sqStates S (n + 1) = (⟨sqStates S n, []⟩ : Fs).perm := rfl
 
-/-- The squeezes' states, permutation by permutation. -/
-private theorem sqStates_succ' (S : KeccakState) : ∀ n, sqStates S (n + 1) = sqStates (Fs.perm ⟨S, []⟩) n
-  | 0 => by rw [sqStates_succ]; rfl
-  | n + 1 => by rw [sqStates_succ, sqStates_succ' S n, sqStates_succ]
-
 theorem sqStates_eq : ∀ (n : ℕ) (S : KeccakState), sqStates S n = ((⟨S, []⟩ : Fs).squeezeN n).2.state
   | 0, _ => rfl
   | n + 1, S => by
@@ -507,7 +492,7 @@ theorem kidOk_rnd (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : Fn
   · refine (osKidD_Out H name Lin fp (.rnd l j) ps p rets Lout Ldem).mpr ⟨?_, ?_, hd⟩
     · rw [hr, osKVAt_rnd hl hj, hix, fixK_getD_self]
       rfl
-    · rw [hlo, OsKidK.lout, rndSt_succ (by omega)]
+    · rw [hlo, OsKidK.lout, osRndStA_succ (by omega)]
       rfl
   · cases hB
     exact fsT osKindOf_plain rfl (A.hnamedB _ hf (by rw [osKindOf_plain]; rfl)) hn hv hb
@@ -740,14 +725,14 @@ theorem kidOk_ffm (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : Fn
           rw [forall₂_getD_len H.own_len (by omega)]; rfl
         have ht' : t < (H.own.getD 0 []).length := by
           rw [h0]; exact lt_of_lt_of_le ht h2y'
-        exact ⟨_, limb_ofK_addr _ t, kidL_region (regionL_lkA_buf hlen (by omega) (by decide) ht')⟩
+        exact ⟨_, Main.addr_ofK _ t, kidL_region (regionL_lkA_buf hlen (by omega) (by decide) ht')⟩
       · have htc : osIxTchA < (osSizesL (osCfgR m ri)).length := by simp only [osIxTchA]; omega
         have h1 : (H.own.getD osIxTchA []).length = yrLogCap := by
           rw [forall₂_getD_len H.own_len htc, show osIxTchA = 9 + 1 from rfl, osSizesL_hi _ 1]
           rfl
         have ht' : t < (H.own.getD osIxTchA []).length := by
           rw [h1]; exact lt_of_lt_of_le ht hyl'
-        exact ⟨_, limb_ofK_addr _ t, kidL_region (regionL_lkA_buf hlen htc
+        exact ⟨_, Main.addr_ofK _ t, kidL_region (regionL_lkA_buf hlen htc
           (by simp only [osIxTchA, osIxQposA]; omega) ht')⟩
     · have hk := (kidL_mem hm).1
       exact H.ffm_ok _ rd ⟨(A.hLin rd hl (memL_lin_of_lkA hk)).1, osMemA_of_lk hlen hk⟩

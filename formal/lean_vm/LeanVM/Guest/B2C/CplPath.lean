@@ -117,11 +117,6 @@ end Walk
 
 /-! ## Statements without `ret` -/
 
-theorem noRetList_append : ∀ (A B : List Stmt),
-    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
-  | [], _ => by simp [Stmt.noRetList]
-  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
-
 /-- **A loop helper's tail call's arguments**, on a body that returns only at its end. -/
 theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailArgs fn = tailArgsL fn := by
   obtain ⟨A, vs, hb, hA⟩ := lastOkC_split h
@@ -137,7 +132,7 @@ theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailAr
       | callIf c g args =>
         have e : A = rpre.reverse ++ [.callIf c g args] := by
           rw [← List.reverse_reverse A, hA', List.reverse_cons]
-        rw [e, noRetList_append, Bool.and_eq_true] at hA
+        rw [e, Core.noRetList_append, Bool.and_eq_true] at hA
         simp only [hA.1, Bool.and_true]
       | _ => rfl
   · rfl
@@ -169,7 +164,7 @@ theorem lastCall_of {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V}
   rw [hb, show A ++ [Stmt.callIf c fn.id args, .ret []] =
     (A ⧺ [.callIf c fn.id args]) ⧺ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
-  rw [noRetList_append] at hA'
+  rw [Core.noRetList_append] at hA'
   rw [hb, walk_appendC] at hw
   rcases walk_noRetC A ((Bool.and_eq_true _ _).mp hA').1 with ⟨eA, h1⟩ | h1
   · have hw2 : walk σ [Stmt.callIf c fn.id args, .ret []] =

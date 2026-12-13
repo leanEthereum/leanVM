@@ -145,7 +145,7 @@ theorem vbgTailW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 �
     (hlv : ReadsAt rd (ofK (addressOfIndex eV)) vals) :
     VbgTailW Cl rd (gen ^ depth) zeta stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
       [tok, cur', ofK (addressOfIndex eV)] := by
-  obtain ⟨v0, v1, v2, rfl⟩ := tb_list3_eq hv
+  obtain ⟨v0, v1, v2, rfl⟩ := list_three hv
   have T := fun k (hk : k < 5) => readsAt_get hlast (k := k) (by simpa using hk)
   have V := fun k (hk : k < 3) => readsAt_get hlv (k := k) (by simpa using hk)
   have e : ∀ o (ho : o < 2), [glsName 0, glsName 1][o]'(by simpa using ho) = glcLsN o := by
@@ -193,9 +193,9 @@ theorem vbgFourW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta
     (ht : VbgTailW Cl rd gmu zeta stream p rets) :
     VbgFourW Cl rd fs0 cur x89 x94 s.perm gmu zeta stream p rets := by
   rw [kids_eq _ _ _ _ h0 h1 h2] at hy hst hL
-  obtain ⟨e0, e1, e2, e3, rfl⟩ := tb_list4_eq h0
-  obtain ⟨e4, e5, e6, e7, rfl⟩ := tb_list4_eq h1
-  obtain ⟨e8, e9, e10, e11, rfl⟩ := tb_list4_eq h2
+  obtain ⟨e0, e1, e2, e3, rfl⟩ := length_four h0
+  obtain ⟨e4, e5, e6, e7, rfl⟩ := length_four h1
+  obtain ⟨e8, e9, e10, e11, rfl⟩ := length_four h2
   dsimp only [obsPend, List.map] at hy hst hL
   have K := fun k (hk' : k < 12) => readsAt_get hk (k := k) (by simpa using hk')
   simp only [loadHolds_mul_gen_pow, List.cons_append, List.nil_append] at K

@@ -22,6 +22,7 @@ import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Whir.HelperAll
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.B1.Whir.SlowSound
 
 /-!
 # The level's marks at `level_repeats`' instances
@@ -72,8 +73,6 @@ theorem lrp_loop_sites :
       (Whir.lrpBody Whir.lrpLoop) = true := by
   decide +kernel
 
-theorem osParams3_eq : Whir.osParams 3 = [.n 0, .n 1, .n 2] := rfl
-
 theorem osParams4_eq : Whir.osParams 4 = [.n 0, .n 1, .n 2, .n 3] := rfl
 
 variable {r : Ref}
@@ -112,7 +111,7 @@ theorem lmQ_step (hr : r.Ok) :
     simp only [hcf, bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
     obtain ⟨fnL, hfL, hpsL, -⟩ := Whir.lrp_fn.1
     obtain rfl : fn = fnL := Option.some.inj (hfn.symm.trans hfL)
-    rw [hpsL, osParams3_eq, hs] at hpar
+    rw [hpsL, B1.Whir.osParams_three, hs] at hpar
     simp only [CoreMode.Own.level_queries.lqLrpArgs, List.map_cons, List.map_nil, List.cons.injEq,
       and_true] at hpar
     obtain ⟨p0, p1, p2⟩ := hpar

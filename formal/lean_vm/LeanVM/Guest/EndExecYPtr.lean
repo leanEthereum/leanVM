@@ -89,7 +89,7 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       rw [h1] at h2
       obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
       rw [← hb]
-      exact B2C.isInK_ofK _
+      exact Value.ofK_isInK _
     · exact (hholds _ hl).1
   -- a word of the memory
   obtain ⟨v, hrd⟩ : ∃ v, r.img.read ((σ p).limb 0) = some v := by

@@ -104,10 +104,10 @@ theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq 
     obtain ⟨hpre, hcall⟩ := hh
     simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil, and_true] at hcall
     rw [lpPre, tb_holdsList_append_noRet (by
-        simp only [tb_noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
+        simp only [Core.noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
       tb_holdsList_append_noRet rfl] at hpre
     obtain ⟨⟨⟨⟨⟨hh, -⟩, -⟩, hm⟩, -⟩, ht⟩ := hpre
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hh hm ht

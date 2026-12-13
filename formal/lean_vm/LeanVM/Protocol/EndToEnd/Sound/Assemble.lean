@@ -82,10 +82,6 @@ theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 64)) :
           mul_comm ((2 : ℝ≥0∞) ^ 64)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
           mul_one, ENNReal.inv_pow]
 
-/-- **A message of error `N/|E|`, `N ≤ 2^64`, is at most `2^-128`.** -/
-theorem le_εmsg_of_le {N : ℕ} (hN : N ≤ 2 ^ 64) : (N : ℝ≥0∞) / Fintype.card E ≤ εmsg := by
-  simpa using discount_le 0 N hN
-
 /-- An error `N/|E|` with `N ≤ 2^191` is below `1`. -/
 theorem div_card_lt_one {N : ℕ} (hN : N ≤ 2 ^ 191) : (N : ℝ≥0∞) / Fintype.card E < 1 := by
   rw [Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
@@ -440,7 +436,7 @@ theorem ringLead_le (hadm : Whir.Admissible (μs prog s) ρ) :
     rw [ringLead, eBatchOf, Nat.cast_one, one_mul, ENNReal.div_add_div_same, Nat.cast_add,
       Nat.cast_ofNat]
   rw [hsum]
-  refine le_εmsg_of_le ?_
+  refine Front.div_card_le_εmsg ?_
   simp only [maxStackedClaims] at hrow ⊢
   omega
 

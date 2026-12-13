@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The opening, completely
@@ -122,7 +123,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have m672 := mulG (by norm_num) (by norm_num) (gc (.mul (.n 672) (.n 671) (.n 659)) (by simp [challengeT]))
   have a673 : σ (.n 673) = σ (.n 658) + σ (.n 672) := gc (.add (.n 673) (.n 658) (.n 672)) (by simp [challengeT])
   have hch : ChallengeOk σ (.n 658) (.n 659) 671 := ⟨c671, m672, a673⟩
-  have c673 : σ (.n 673) = challengeOf (⟨S2, []⟩ : Fs).perm := runOf_challengeT hrun hch
+  have c673 : σ (.n 673) = challengeOf (⟨S2, []⟩ : Fs).perm := Tables.runOf_challenge hrun hch
   -- the batch and `gamma`'s address
   have l674 : σ (.n 674) = v := load_val (gx _ (by simp [vkOpenT])) (nst _ (by simp [openRd])) hv
   have m675 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 675) (.n 673) (.n 5)) (by simp [vkOpenT]))
@@ -174,7 +175,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     rw [l69 j hj, h718, List.getD_eq_getElem _ _ (by omega)]; exact hrm j (by omega)
   refine ⟨hrun, c673, by rw [a678, l674, m677, a676, m675], e705, l706, h709,
     by rw [h709]; exact gen_pow_ne_one (by omega) (by unfold ordG; omega), by rw [c710, word_one],
-    by rw [m712, c711, word_g4], by rw [m714, c713, word_g4], h718, by rw [m719, h2], l69,
+    by rw [m712, c711, word_16], by rw [m714, c713, word_16], h718, by rw [m719, h2], l69,
     fun {next kret} hn ↦ ?_⟩
   rw [vkOpenT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
     holdsList_append]

@@ -370,7 +370,7 @@ theorem fresh_view_mean (gf : Lifetime.KeptDigestView → ℝ≥0∞) :
       ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput)))}[z = digest] =
       Pr{let z ← ($ᵗ MessageDigest : ProbComp MessageDigest)}[z = digest] := by
     intro digest
-    exact Security.evalDist_digestBlock_uniform.prEvent_eq _
+    exact Concrete.evalDist_truncateMessageDigest_uniform.prEvent_eq _
   simp only [huni]
   have hview : ∀ digest, φ digest = ∑ view, gf view *
       (if Landed (digestIndex digest) ∧ Lifetime.localDigestView digest = view then 1 else 0) := by

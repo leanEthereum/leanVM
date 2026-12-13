@@ -299,5 +299,16 @@ theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {
   rw [stmtEqb_sound he] at hs
   exact ⟨(h _ hs).1, (h _ hs).2.1⟩
 
+/-- An atom of a block is one of its statements. -/
+theorem atom_mem_of_atomsIn {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.atom a ∈ ss := by
+  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp h
+  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
+  subst hsa
+  exact hs
+
+/-- An atom statement of a block is among its atoms. -/
+theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
+
 end
 end LeanVM.Guest.B1.Digest

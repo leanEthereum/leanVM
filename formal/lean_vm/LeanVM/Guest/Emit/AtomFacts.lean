@@ -11,6 +11,7 @@ public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Local.Step
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # An atom's instructions
@@ -73,8 +74,6 @@ theorem wd_set {o k0 k1 k2 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1 k2)) :
 theorem wd_set_limbs {o : ℕ} {x : E}
     (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1) (limbNat x 2))) : wd L fp o = x := by
   rw [wd_set h, ← eq_imm_of_limbs rfl rfl rfl]
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = (1 : E) := (imm_of_ofBits rfl).trans ofK_one
 
 theorem load_deref {p off d : ℕ} (h : Guest.Holds L pc fp (.deref p off d .cell)) :
     Core.LoadHolds L.read (wd L fp p) off (wd L fp d) := by

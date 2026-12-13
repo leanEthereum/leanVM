@@ -78,7 +78,7 @@ theorem blk_holds {rd : Reader} {σ : Val} {P : List Stmt} {cs : List ℕ}
   refine slEvs_holds fun st hst => ?_
   have h := List.all_eq_true.mp hk st hst
   match st, h with
-  | .atom a, _ => exact hat a (mem_atomsIn' hst)
+  | .atom a, _ => exact hat a (Digest.mem_atomsIn hst)
   | .call .., _ => trivial
   | .callIf c f args, h =>
     simp only [mKind, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -92,12 +92,7 @@ theorem blk_holds {rd : Reader} {σ : Val} {P : List Stmt} {cs : List ℕ}
 theorem one_add_isInK (a : ℕ) : IsInK ((1 : E) + gen ^ a) := by
   rw [← pow_zero gen]; exact isInK_add (gen_pow_isInK _) (gen_pow_isInK _)
 
-theorem allocs_inK (σ : Val) (c : V) (xs : List Ev) : allocs σ (.inK c :: xs) = allocs σ xs := rfl
-theorem allocDsts_inK (c : V) (xs : List Ev) : allocDsts (.inK c :: xs) = allocDsts xs := rfl
-theorem addrs_inK (c : V) (xs : List Ev) : addrs (.inK c :: xs) = addrs xs := rfl
 theorem calls_inK (c : V) (xs : List Ev) : calls (.inK c :: xs) = calls xs := rfl
-theorem loadAddrs_inK (σ : Val) (c : V) (xs : List Ev) : loadAddrs σ (.inK c :: xs) = loadAddrs σ xs :=
-  rfl
 
 /-! ## `main` -/
 
@@ -277,7 +272,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
         (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) = mSizes d := by
-    rw [allocs_append, allocs_append, allocs_inK, allocs_append, allocs_append, allocs_inK, pa1, pa2,
+    rw [allocs_append, allocs_append, Memory.allocs_inK, allocs_append, allocs_append, Memory.allocs_inK, pa1, pa2,
       pa3, pa4, pa5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, Sum.elim_inl, id, List.append_nil,
       List.nil_append, List.cons_append, hv.v51, hv.v54, hv.v42, hv.v384, hv.v415, hv.v421,
@@ -302,8 +297,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
         (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ)))))).map σ = (Memory.bases b0 (mSizes d)).map fun b => ofK (addressOfIndex b) := by
-    rw [allocDsts_append, allocDsts_append, allocDsts_inK, allocDsts_append, allocDsts_append,
-      allocDsts_inK, pd1, pd2, pd3, pd4, pd5, a1, aDa, a3, aBr, a6]
+    rw [allocDsts_append, allocDsts_append, Memory.allocDsts_inK, allocDsts_append, allocDsts_append,
+      Memory.allocDsts_inK, pd1, pd2, pd3, pd4, pd5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, List.append_nil, List.nil_append, List.cons_append,
       o53, o56, o67, o334, o365, o371, o377, o380, o402, gen_pow_eq_ofK]
     rfl
@@ -488,7 +483,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       outRegion (mKids m Lmain) ([a1, a2, a3, a4, a5, a6] ++ oB ++ [c5] ++ oD ++ [e1]) i)
     coreProgram_wf find_main (Or.inl main_loop) rfl hw rfl hev (by rw [hal]; exact hbuf)
     (fun q hq => by
-      rw [addrs_append, addrs_append, addrs_inK, addrs_append, addrs_append, addrs_inK, pad1, pad2,
+      rw [addrs_append, addrs_append, Memory.addrs_inK, addrs_append, addrs_append, Memory.addrs_inK, pad1, pad2,
         pad3, pad4, pad5] at hq
       obtain ⟨e1', e2a, e2b, e3', e4a, e4b, e5'⟩ := mBlocks_addrs
       have e2' : (if m.nd = 1 then mDa else mDaZ).filterMap Main.Stmt.addrS = [] := by
@@ -525,8 +520,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         simp only [etL, List.mem_cons, List.not_mem_nil, or_false] at hq
         subst hq; simp [length_expTabAllWords] at h1' h2' ⊢; omega
   · intro A hA
-    rw [loadAddrs_append, loadAddrs_append, loadAddrs_inK, loadAddrs_append, loadAddrs_append,
-      loadAddrs_inK, B1.loadAddrs_straight σ _ s1, B1.loadAddrs_straight σ _ sDa,
+    rw [loadAddrs_append, loadAddrs_append, Memory.loadAddrs_inK, loadAddrs_append, loadAddrs_append,
+      Memory.loadAddrs_inK, B1.loadAddrs_straight σ _ s1, B1.loadAddrs_straight σ _ sDa,
       B1.loadAddrs_straight σ _ s3, B1.loadAddrs_straight σ _ sBr, B1.loadAddrs_straight σ _ s6] at hA
     rw [hal]
     obtain ⟨l1, l2, l2', l3, l4, l5, l6⟩ := mBlocks_loads

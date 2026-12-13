@@ -279,7 +279,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
   have hz := vt_padRunS hS (by decide)
-  have hc := vt_cap_capOf hF (vt_stateAt_cells (vtAB_spRun h hs hn hS₀ M)).ptrOf
+  have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
   have hK : VtHS (vtLastAt - 4) vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl (vtLastAt - 4) (vtPiHi - (vtLastAt - 4))
     [.atom (.keccak ([.n 5992, .n 5994, .n 6002, .n 6004, .n 7723, .n 7724, .n 7725, .n 7726, .n 5981, .n 5982,

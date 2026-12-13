@@ -14,6 +14,7 @@ public import LeanVM.Guest.Emit.RunSim
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.GroupWithZero.Idempotent
 import Mathlib.Algebra.CharP.Two
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Calls, loop tails and returns
@@ -619,8 +620,6 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
 theorem addr_shift (fp : K) (a b : ℕ) : fp * addressOfIndex (a + b) = fp * addressOfIndex a * addressOfIndex b := by
   rw [mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
-theorem isInK_ofK (a : K) : IsInK (ofK a) := ⟨by simp, by simp⟩
-
 /-- **A tail call's jump**: the frame `fp[nfp] = w` holding this frame's return registers, the
 `JUMP` on `oc` to the entry `en` of a callee at `e`: on a zero condition the run is at the state
 after; otherwise the callee, entered at `w`'s frame with its precondition, returns to this
@@ -828,7 +827,7 @@ theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : FnId} {mid : List Plumb}
   have hregs := retRegs_copied (copy_cell hW (h0 : Guest.Holds E.L _ E.fp (.deref nfp 0 0 .cell)))
     (copy_cell hW (h1 : Guest.Holds E.L _ E.fp (.deref nfp 1 1 .cell)))
   have hframe : CallFrame E nfp args true (E.fp * addressOfIndex fs) := by
-    refine ⟨⟨_, hW, isInK_ofK _, limb_ofK0 _, fun _ ↦ ?_⟩, fun i hi ↦ ?_⟩
+    refine ⟨⟨_, hW, Value.ofK_isInK _, limb_ofK0 _, fun _ ↦ ?_⟩, fun i hi ↦ ?_⟩
     · rcases hself with h | ⟨pc, hh⟩
       · rw [← addr_shift, ← h]; exact hW
       · obtain ⟨p, v, hp, -, hv, h4⟩ := deref_cell hh
@@ -1357,7 +1356,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
   obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc hxj0 (f'.limb 0) k1 (by have := hS6.le; omega) hframe hs
   rw [hret] at hr
   obtain rfl := Option.some.inj hr
-  have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', isInK_ofK _, hdK, hfK⟩
+  have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', Value.ofK_isInK _, hdK, hfK⟩
   have h7 := need_true hA (hd8 ▸ g8)
   have hd7pc : d7.pc = tJ := Nat.eq_of_beq_eq_true h7
   have hS7 : Sim E d7 k2' := hd7 ▸ hS6.put_at hc6 hj' (by have := hS6.le; omega) (by

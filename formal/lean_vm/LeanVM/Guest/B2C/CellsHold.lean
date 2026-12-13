@@ -10,6 +10,7 @@ public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CLoc
 import Mathlib.Data.List.GetD
 import LeanVM.Parameters.Field
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # The facts on a frame's cells
@@ -23,10 +24,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.Check LeanVM.Guest.Memory
 
 @[expose] public section
-
-theorem isInK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
 
 /-! ## A window's cells -/
 

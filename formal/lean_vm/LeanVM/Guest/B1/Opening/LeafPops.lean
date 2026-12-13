@@ -57,9 +57,6 @@ theorem fallPops_noWit (σ : Val) : ∀ {ss : List Stmt}, noWit ss = true → Fa
         | _ => rfl
       simpa [hp] using ih.cons_atom (a := a)
 
-theorem fallPops_eq {ss : List Stmt} {p q : List Pop} (h : FallPops rd σ ss p) (e : p = q) : FallPops rd σ ss q :=
-  e ▸ h
-
 /-! ## Blocks and calls -/
 
 theorem noWit_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α}, (∀ a ∈ l, noWit (f a) = true) →

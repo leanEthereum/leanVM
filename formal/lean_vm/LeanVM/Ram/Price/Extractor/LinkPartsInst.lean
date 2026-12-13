@@ -3,6 +3,7 @@ module
 import LeanVM.Ram.Price.Extractor.LinkPartsDescent
 import LeanVM.Ram.Price.Extractor.LinkTranscriptParts
 public import LeanVM.Ram.Price.Extractor.LinkParts
+import LeanVM.Ram.Price.Extractor.LinkDescentTrace
 
 /-!
 # `LinkParts`: the transcript's and the descent's bounds
@@ -27,7 +28,7 @@ theorem linkParts :
   preimage := fun qs L dg len hq hL ↦ preimageInD_empty_price_le qs L dg len hq hL
   desc := linkParts_desc
   stack := linkParts_stack
-  tables := linkParts_tables
+  tables := tables_le
 
 end
 

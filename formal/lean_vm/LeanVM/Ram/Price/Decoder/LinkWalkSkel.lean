@@ -232,7 +232,7 @@ theorem decoderSkelN_fit (n : ℕ) (xs : List E) : SkelFit (decoderSkelN n xs) :
     refine ⟨?_, ?_, ?_, fun op hop ↦ ?_⟩
     · simp only [List.length_append, show skSizes.length = 8 from rfl]
       omega
-    · simp only [cs_append, skSizes, cs_rep_read, List.nil_append]
+    · simp only [cs_append, skSizes, commitShapes_replicate_read, List.nil_append]
       exact h2
     · simp only [qs_append, skSizes, qs_rep_read, List.nil_append]
       exact h4

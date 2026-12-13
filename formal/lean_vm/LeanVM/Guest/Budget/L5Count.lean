@@ -21,6 +21,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 import LeanVM.Guest.B1.Main.MainWords
 import Clean.Circuit.Explicit
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop's instructions
@@ -41,7 +42,7 @@ open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts4 l5Evs l5Pre l5Tail l5Body
-  l5Body_split l5Pre_straight l5_body find_l5)
+  l5Body_split l5Pre_straight l5_body l5_idx)
 
 @[expose] public section
 
@@ -53,7 +54,7 @@ def l5B (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (V : ℕ → �
 theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
     (hf : coreProgram.find? (fn_idx% main_loop4) = some fn) (hw : walk σ fn.body = .ret es vs) :
     es = l5Evs σ := by
-  rw [find_l5, Option.some.injEq] at hf
+  rw [l5_idx, Option.some.injEq] at hf
   subst hf
   have hw' := walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
   rw [← l5Body_split, l5Body, ← l5_body] at hw'

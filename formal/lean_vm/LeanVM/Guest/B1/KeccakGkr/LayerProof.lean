@@ -480,11 +480,11 @@ theorem word_2p36 : word 68719476736 0 = gen ^ 36 := by
 
 theorem lflipBlk_noRet (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) (s : Stmt) :
     Stmt.noRetList (lflipT lp sl top top1 i b ++ [s]) = Stmt.noRetList [s] := by
-  rw [noRetList_append]
+  rw [Core.noRetList_append]
   unfold lflipT
   split
   · rfl
-  · rw [noRetList_append, noRetList_flatten_map _ (fun k ↦ rfl)]
+  · rw [Core.noRetList_append, noRetList_flatten_map _ (fun k ↦ rfl)]
     rfl
 
 /-- **The tail**, from the capacity the local rounds leave. -/

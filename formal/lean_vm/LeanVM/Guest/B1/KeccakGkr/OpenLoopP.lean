@@ -19,6 +19,7 @@ import LeanVM.Guest.Exact.FreeVk
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 
 /-!
 # The opening loop, placed
@@ -130,8 +131,6 @@ theorem plainRun_nil_pend (rs : List (E × E)) (v : E) (S : KeccakState) :
   cases rs with
   | nil => rfl
   | cons c rest => exact plainRun_pend c rest v _
-
-theorem length_cellsList (S : KeccakState) : (cellsList S).length = 13 := rfl
 
 section
 variable {S : KeccakState} {rounds : List (E × E)} {v : E}
@@ -277,7 +276,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     (fun fp _ q hq ↦ by
       rw [ol_frames, List.mem_singleton] at hq
       subst hq
-      simp only [length_cellsList]
+      simp only [cellsList_length]
       omega)
     (fun fp _ ↦ by rw [ol_frames]; exact List.pairwise_singleton _ _)
     (fun _ ↦ []) [] 0 (fun _ _ ↦ True) (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
@@ -394,7 +393,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   obtain ⟨⟨e9', e10, e11, e56, e68, e73, e59⟩, q1, q2, q3, h79, h81, hH⟩ :=
     olRound_complete (C := fun _ _ _ ↦ True) (rd := rd) (w := fun _ ↦ ptr t') (σ := σ)
       hidx hgood (hrk 0 (by omega)) (hrk 1 (by omega)) (hrk 2 (by omega))
-      (hrk 3 (by omega)) (hrk 4 (by omega)) (ptrAt_of_readsCells hrun) lc0 lc2 llv lpv
+      (hrk 3 (by omega)) (hrk 4 (by omega)) (ptrAt_of_reads hrun) lc0 lc2 llv lpv
   -- the state after the round
   set sq := ((⟨(olRun S rounds v j).2.2.state, []⟩ : Fs).absorbAll [rounds[j].1, rounds[j].2]
     dsObserve).squeeze with hsq
@@ -411,7 +410,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   have hst : ∀ k (hk : k < 5), LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) (5 + k) (ws0[k]'(by omega)) :=
     fun k hk ↦ by rw [e10r]; exact readsAt_ptr hnext (by omega) (by ring)
   have hA : (Atom.frameAddr (.n 59) (vRun 40 13)).Holds rd σ := by
-    have hS := stateAt_of_readsCells hrun'
+    have hS := stateAt_of_readsAt hrun'
     rw [hS''] at hS
     refine ⟨by rw [P59]; exact hS.1, fun k hk w' hw' ↦ ?_⟩
     have hk' : k < 13 := by simpa using hk
@@ -520,7 +519,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     obtain ⟨q, hq, h1, h2⟩ := hi
     rw [List.mem_singleton] at hq
     subst hq
-    rw [length_cellsList] at h2
+    rw [cellsList_length] at h2
     exact ⟨_, List.mem_singleton_self _, h1, h2⟩
   · -- the loop's guard
     rw [h79, p0, p1, ← pow_succ, htkdef]
@@ -544,11 +543,11 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
     · exact rIn P11 mC (by omega) (by rw [pairs_length]; omega)
     · exact rIn P11 mC (by omega) (by rw [pairs_length]; omega)
-    · exact rIn P10 mT (by omega) (by rw [length_cellsList]; omega)
-    · exact rIn P10 mT (by omega) (by rw [length_cellsList]; omega)
-    · exact rIn P10 mT (by omega) (by rw [length_cellsList]; omega)
-    · exact rIn P10 mT (by omega) (by rw [length_cellsList]; omega)
-    · exact rIn P10 mT (by omega) (by rw [length_cellsList]; omega)
+    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
+    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
+    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
+    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
+    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P56 mZ (by omega) (by rw [hchl]; omega)
     · exact rDem (by omega) (by omega)
     · exact rDem (by omega) (by omega)

@@ -519,11 +519,6 @@ theorem graphCoordinates_split (lows : HiddenGraph.Table) :
         rw [completed_active_label _ _ _ _ trivial]
         rfl
 
-theorem mix_agree (fixed fresh : HiddenGraph.Table) (coordinate : Coordinate)
-    (h : KnownCoordinate coordinate) :
-    mix fixed fresh coordinate = fixed coordinate :=
-  mix_known fixed fresh coordinate h
-
 /-- The seed-free run at a mixed table is the hidden-row run whose table completes the known
 coordinates of the fixed table with the fresh one. -/
 theorem seedFreeRun_mix (adversary : Adversary) (q : Nat)
@@ -542,7 +537,7 @@ theorem seedFreeRun_mix (adversary : Adversary) (q : Nat)
         (HiddenCost.cap (GraphView.costGame (truncateHash keyOutput)
           (GraphView.publicData (labelsOf (splitMaterial keyOutput highs remaining fixed)
             (splitAnswers highs remaining fixed))) adversary) q) := by
-  have hagree := mix_agree (fixed := fixed) (fresh := fresh)
+  have hagree := mix_known (fixed := fixed) (fresh := fresh)
   unfold seedFreeRun
   rw [graphFn_eq_answer, graphCoordinates_split, masked_mix, splitMaterial_parameter,
     publicData_agree keyOutput highs remaining _ fixed hagree]

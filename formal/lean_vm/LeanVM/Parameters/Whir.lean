@@ -28,7 +28,8 @@ namespace LeanVM.Parameters.Whir
 Each fact below is decided over the 60 admissible pairs; the general statement follows by
 bounding the quantifiers. -/
 
-private theorem admissible_bounded {μ logInvRate : ℕ} (h : Admissible μ logInvRate) :
+/-- An admissible shape has `μ ≤ maxLogStack` and a rate below `5`. -/
+theorem admissible_bounded {μ logInvRate : ℕ} (h : Admissible μ logInvRate) :
     μ < maxLogStack + 1 ∧ logInvRate < 5 := by
   obtain ⟨_, h2, _, h4⟩ := h
   exact ⟨Nat.lt_succ_of_le h2, Nat.lt_succ_of_le h4⟩

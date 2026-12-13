@@ -495,9 +495,9 @@ theorem arm_kidLins {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (_hκ : 11 ≤ κ)
       (hprev k hk'.le).1⟩, hd⟩
   · have hk' : k < (osKidKs (osCfgR m ri)).length := by simpa [osKidDs] using hk
     rw [hLinK k hk] at hi
-    rcases os_regionL_append hi with hi | hi
-    · rcases os_regionL_append hi with hi | hi
-      · rcases os_regionL_append hi with hi | hi
+    rcases regionL_append hi with hi | hi
+    · rcases regionL_append hi with hi | hi
+      · rcases regionL_append hi with hi | hi
         · rcases regionL_osLkA hl' h10 hQl hi with hi | hi
           · exact Or.inl (Or.inl hi)
           · exact Or.inl (Or.inr (Or.inr hi))

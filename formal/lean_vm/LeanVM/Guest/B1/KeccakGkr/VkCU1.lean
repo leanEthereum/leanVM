@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.KeccakGkr.VkCT1
 
 /-!
 # The head and the steps on the layout
@@ -56,23 +57,18 @@ theorem u_mems :
     mem_of_any h.2.2.2.2.1, mem_of_any h.2.2.2.2.2.1, mem_of_any h.2.2.2.2.2.2.1,
     mem_of_any h.2.2.2.2.2.2.2.1, mem_of_any h.2.2.2.2.2.2.2.2⟩
 
-theorem cu_mem_vkT_head {s : Stmt} (hs : s ∈ vkHeadT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_left _ hs)))))
-
-theorem cu_mem_vkT_steps {s : Stmt} (hs : s ∈ vkStepsT) : s ∈ vkT := by
+theorem mem_vkT_steps {s : Stmt} (hs : s ∈ vkStepsT) : s ∈ vkT := by
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_right _ hs))))
 
-theorem cu_mem_vkT_open {s : Stmt} (hs : s ∈ vkOpenT) : s ∈ vkT := by
+theorem mem_vkT_open {s : Stmt} (hs : s ∈ vkOpenT) : s ∈ vkT := by
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
 
 theorem steps_noPin : vkStepsT.all (fun s ↦ !pinB s) = true := by decide +kernel
 
-theorem cu_noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false := by
+theorem noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false := by
   simpa using List.all_eq_true.mp steps_noPin s hs
 
 theorem mem_stepS {s : ℕ} (h1 : 1 ≤ s) (hs : s < 12) {st : Stmt} (h : st ∈ stepS s) : st ∈ vkStepsT := by
@@ -117,25 +113,11 @@ theorem u_bases :
 
 /-! ## The caller's words -/
 
-theorem lin_fs (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.fsE) (cellsList D.S) :=
-  memL_entry hc.lin (by simp [linA, vkLin])
-
-theorem lin_cur (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.curE) D.xs :=
-  memL_entry hc.lin (by simp [linA, vkLin])
-
 theorem lin_rho (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     ReadsAt rd (ptr A.rhoE) (D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1) :=
   memL_entry hc.lin (by simp [linA, vkLin])
 
-theorem lin_wts (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.wtsE) (D.cs ++ D.es) :=
-  memL_entry hc.lin (by simp [linA, vkLin])
-
-theorem lin_zv (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.zvE) D.point :=
-  memL_entry hc.lin (by simp [linA, vkLin])
-
 /-! ## The head -/
-
-theorem σA_hσ : ∀ v, D.σA fs cert rd A fp outs v = D.σA fs cert rd A fp outs (.n v.idx) := σA_idx
 
 /-- **The head's values.** -/
 theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
@@ -158,11 +140,11 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     rw [this]
     exact w_bits hj
   have hfs : ∀ j < 5, LoadHolds rd (D.σA fs cert rd A fp outs (.n 0)) (8 + j) ((capOf D.S).getD j 0) := by
-    rw [p0]; exact ptrAt_of_readsAt (lin_fs hc)
+    rw [p0]; exact ptrAt_of_reads (ct_fs hc)
   have hcur : LoadHolds rd (D.σA fs cert rd A fp outs (.n 1)) 0 D.committed := by
-    rw [p1]; exact lin_cur hc 0 (by simp [xs])
+    rw [p1]; exact ct_cur hc 0 (by simp [xs])
   obtain ⟨h11, -, h27, h41, h56, hpad, -, -, h83, hp81, -⟩ :=
-    vkHead_complete (C := fun _ _ _ ↦ True) (fun s hs hp ↦ σA_good (cu_mem_vkT_head hs) hp) h.1 h.2.1 p2
+    vkHead_complete (C := fun _ _ _ ↦ True) (fun s hs hp ↦ σA_good (mem_vkT_head hs) hp) h.1 h.2.1 p2
       hbits hfs hcur
   have gP : ∀ s ∈ fsPackT (.n 83) 84 dsObserve,
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs ↦ by
@@ -172,26 +154,12 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
       rcases List.mem_append.mp hm with h' | h'
       · exact List.mem_append_left _ (List.mem_append_right _ h')
       · exact List.mem_append_right _ h'
-    exact σA_good (cu_mem_vkT_head hH) (by simpa using List.all_eq_true.mp vkHeadRest_noPin s hm)
+    exact σA_good (mem_vkT_head hH) (by simpa using List.all_eq_true.mp vkHeadRest_noPin s hm)
   have hcl := fsNext_scalar (b := 83) hp81 (fsPack_cells_limb2 (by simp) gP).1
   rw [h83] at hcl
   exact ⟨h11, h27, h41, h56, hpad, h83, hp81, hcl⟩
 
 /-! ## The callees' words -/
-
-/-- **Layer `k`'s words are in memory.** -/
-theorem layer_lin_mem (hc : D.Ctx fs cert κ rd A fp fps outs dems)
-    (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {k : ℕ} (hk : k < 12) :
-    Main.MemL rd (layerLin (D.layer k) (firstOf k) (D.CL fs fp A.rhoE A.wtsE (fps.take k) k)
-      (layerSp cert fp (fps.take k) k) (A.curE + D.lcur k) (D.b92 fs fp + 22 * (k + 1))
-      (fps.getD k 0 + fs (layerName (firstOf k)))) := by
-  have hfl : k < fps.length := by rw [hc.fps_len]; omega
-  intro q hq
-  refine hl q (lins_atAllO_get (D.kidsA fs cert A fp) [] [] [] fps outs dems k
-    (by rw [kidsA_length]; omega) hfl (by rw [hc.outs_len]; omega) (by rw [hc.dems_len]; omega) q ?_)
-  simp only [List.nil_append, kidsA, kids_layer _ _ _ _ _ _ hk, layKid, take_succ_dropLast hfl,
-    lastFp_take hfl]
-  exact hq
 
 /-- **Claim `s ≥ 1`'s record**, at `claims·g^(22 s)`. -/
 theorem step_rec (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
@@ -245,23 +213,23 @@ theorem u_step0 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     rw [hpt, (eqKernel1 r0).2, p170, l167]
   -- the flips and the `ι` term
   have gC : ∀ st ∈ stepCore0, GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) st :=
-    fun st hst ↦ σA_good (cu_mem_vkT_steps (mem_stepT0 (by rw [stepT0_split]; exact List.mem_append_left _ hst)))
-      (cu_noPin_steps (mem_stepT0 (by rw [stepT0_split]; exact List.mem_append_left _ hst)))
+    fun st hst ↦ σA_good (mem_vkT_steps (mem_stepT0 (by rw [stepT0_split]; exact List.mem_append_left _ hst)))
+      (noPin_steps (mem_stepT0 (by rw [stepT0_split]; exact List.mem_append_left _ hst)))
   have hcs : ReadsAt rd (D.σA fs cert rd A fp outs (.n 4)) D.cs := by
-    rw [p4]; exact (readsAt_append.mp (lin_wts hc)).1
+    rw [p4]; exact (readsAt_append.mp (ct_wts hc)).1
   have hw0 : ∀ i < 7, D.c0.weights.getD (2 ^ i - 1) 0 = flip0W D.cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) := by
     intro i hi
     have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
     simp only [c0, keccakFirstClaim, output]
     exact flip0_eq D.cs (by omega)
-  obtain ⟨hF, HF⟩ := flips0_complete (C := fun _ _ _ ↦ True) σA_hσ gC h.2.2.2.1 hcs hw0
-  obtain ⟨hio, -⟩ := stepCore0_of_flips (C := fun _ _ _ ↦ True) σA_hσ gC hτ1 hptL hg0 hg1 hF HF
+  obtain ⟨hF, HF⟩ := flips0_complete (C := fun _ _ _ ↦ True) σA_idx gC h.2.2.2.1 hcs hw0
+  obtain ⟨hio, -⟩ := stepCore0_of_flips (C := fun _ _ _ ↦ True) σA_idx gC hτ1 hptL hg0 hg1 hF HF
   -- the call's arguments
   have gT : ∀ st ∈ stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1),
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) st := fun st hst ↦ by
     have hm : st ∈ vkStepsT := mem_stepT0 (by
       rw [stepT0_split]; exact List.mem_append_right _ (List.mem_append_right _ hst))
-    exact σA_good (cu_mem_vkT_steps hm) (cu_noPin_steps hm)
+    exact σA_good (mem_vkT_steps hm) (noPin_steps hm)
   obtain ⟨t1, t3, t5, -⟩ := tail0_complete (by have := step_nums0.2.2; omega) gT h11 (by omega)
   exact ⟨hio, t1, t3, t5⟩
 
@@ -279,8 +247,8 @@ theorem u_stepK (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       D.σA fs cert rd A fp outs (.n (stepArgs s).2.2.2) * gen ^ 22 := by
   obtain ⟨h11, -⟩ := u_head h hc
   obtain ⟨-, -, hcb, hpn, -⟩ := step_nums s h1 hs
-  obtain ⟨hio, h0, h1', h3, h5, h7, -⟩ := step_complete h1 hs hcb hpn σA_hσ
-    (fun st hst ↦ σA_good (cu_mem_vkT_steps (mem_stepS h1 hs hst)) (cu_noPin_steps (mem_stepS h1 hs hst)))
+  obtain ⟨hio, h0, h1', h3, h5, h7, -⟩ := step_complete h1 hs hcb hpn σA_idx
+    (fun st hst ↦ σA_good (mem_vkT_steps (mem_stepS h1 hs hst)) (noPin_steps (mem_stepS h1 hs hst)))
     h.1 h11 (step_rec h hc hl h1 hs)
   exact ⟨hio, h0, h1', h3, h5, h7⟩
 

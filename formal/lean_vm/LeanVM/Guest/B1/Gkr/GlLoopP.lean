@@ -46,13 +46,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Small facts -/
 
-theorem gl_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => absurd h (by simp)
-  | s :: ss, h => by
-    rcases List.mem_cons.mp h with rfl | h
-    · simp [Lift.blockAtoms, Lift.stmtAtoms]
-    · simp [Lift.blockAtoms, gl_mem_blockAtoms h]
-
 /-- The statement at index `i` of a list, compared structurally, is in it. -/
 theorem gl_mem_of_eqb {l : List Stmt} {s : Stmt} (i : ℕ)
     (h : (l[i]?.map fun t ↦ stmtEqb t s) = some true) : s ∈ l := by
@@ -63,27 +56,9 @@ theorem gl_mem_of_eqb {l : List Stmt} {s : Stmt} (i : ℕ)
     rw [← stmtEqb_sound h]
     exact List.mem_of_getElem? hl
 
-theorem gl_ptr_limb (b off : ℕ) : (ptr b).limb 0 * addressOfIndex off = addressOfIndex (b + off) := by
-  simpa using ptr_mul_gen_limb b 0 off
-
 theorem gl_regionL {L : Main.Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {i : ℕ} (h1 : b ≤ i)
     (h2 : i < b + xs.length) : RegionL L i :=
   ⟨(b, xs), hq, h1, h2⟩
-
-theorem gl_ptrAt_cells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    PtrAt rd q S := by
-  intro j hj
-  interval_cases j
-  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
-
-theorem gl_stateAt_cells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    StateAt rd q S :=
-  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw => by
-    have := (hq k (by simpa [cellsList] using hk)).2
-    rw [hw.2] at this
-    rw [Option.some.inj this]
-    interval_cases k <;> rfl⟩
 
 theorem gl_st'_point_length {D : GkStepD} {s : Fs} {st : GkrState} (hcl : D.cs.length = st.point.length) :
     (D.st' s st 2).point.length = 2 + st.point.length := by
@@ -277,7 +252,7 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   have hI : GlItM rd (ptr hE) (ptr (rowE + 2 * p)) (ptr (rowE + 42 + 2 * p)) k := by
     refine ⟨ptr a, ptr ec * gen ^ (4 * (2 * p + 8 * k)), (gkRunL s st D (2 * p + 8 * k)).2.1, ptr t',
       (D.cs.drop (2 * p + 8 * k)).take 8, (st.point.drop (2 * p + 8 * k)).take 8, glSt s st D p k, il,
-      by rw [← il']; exact il, i4, R0, gl_ptrAt_cells hra, R1, R2, iw, ?_, ?_, R3, ?_, ?_, ?_⟩
+      by rw [← il']; exact il, i4, R0, ptrAt_of_reads hra, R1, R2, iw, ?_, ?_, R3, ?_, ?_, ?_⟩
     · rw [ptr_add, mul_assoc, ← pow_add]; exact ie
     · rw [show rowE + 42 + 2 * p = rowE + (42 + 2 * p) by ring, ptr_add, mul_assoc, ← pow_add,
         Nat.add_assoc]
@@ -286,7 +261,7 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
       rw [hsg]
       have e : 2 * p + 8 * k + 8 = 2 * p + 8 * (k + 1) := by ring
       rw [e]
-      exact gl_stateAt_cells hrun
+      exact stateAt_of_readsAt hrun
     · rw [mul_assoc, ← pow_add, show 4 * (2 * p + 8 * k) + 32 = 4 * (2 * p + 8 * (k + 1)) by ring]
       exact R4
     · unfold glSt
@@ -344,12 +319,12 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
     (ec := ec) (m := m) (m - k) k rfl a fp
   simp only [glLoadB, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, or_assoc, and_assoc] at hb
   rcases hb with ⟨e, h⟩ | ⟨e, h⟩ | ⟨e, h1, h⟩ | ⟨e, h⟩ | ⟨e, h⟩ <;> rw [e]
-  · exact ⟨_, by rw [P7, gl_ptr_limb], Or.inl (gl_regionL mR (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P14, gl_ptr_limb], Or.inl (gl_regionL mC (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P13, gl_ptr_limb], Or.inl (gl_regionL mA (by omega)
+  · exact ⟨_, by rw [P7, VerifySub.ptr_limb], Or.inl (gl_regionL mR (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P14, VerifySub.ptr_limb], Or.inl (gl_regionL mC (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P13, VerifySub.ptr_limb], Or.inl (gl_regionL mA (by omega)
       (by rw [show (cellsList (glSt s st D p k)).length = 13 from rfl]; omega))⟩
-  · exact ⟨_, by rw [P11, gl_ptr_limb], Or.inl (gl_regionL mP (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P12, gl_ptr_limb], Or.inl (gl_regionL mN (by omega)
+  · exact ⟨_, by rw [P11, VerifySub.ptr_limb], Or.inl (gl_regionL mP (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P12, VerifySub.ptr_limb], Or.inl (gl_regionL mN (by omega)
       (by rw [List.length_append, hnl]; omega))⟩
 
 /-! ## The loop -/
@@ -370,7 +345,7 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
   have hrun : cert (glLoopName p o) (.n 524) + 13 ≤ fs (glLoopName p o) := by
     have := hfit _ _ (glLoop_find p o hp ho) _ _ _ (by
       rw [glLoop_body hp ho, loopBody]
-      exact gl_mem_blockAtoms (List.mem_append_left _ glLA_run))
+      exact Lift.mem_blockAtoms (List.mem_append_left _ glLA_run))
     simpa using this
   have h := loopRuns_completeAtLR (glLoop_find p o hp ho) (glLoop_loopB p hp o ho) κ
     (glLoop_body hp ho) (glLoop_params hp ho) glLA_atoms glLA_run glLA_addrS glLA_allocSz glLA_noLoadIte

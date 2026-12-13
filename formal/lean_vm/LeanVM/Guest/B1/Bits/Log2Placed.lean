@@ -118,20 +118,8 @@ theorem regionL_log2Lin {sqE i : ℕ} (h1 : sqE ≤ i) (h2 : i < sqE + winTabAt)
     RegionL (log2Lin sqE) i :=
   ⟨_, List.mem_singleton_self _, h1, by rw [length_expTableWords]; exact h2⟩
 
-theorem allocDsts_inK (c : V) (es : List Ev) : allocDsts (.inK c :: es) = allocDsts es := rfl
-theorem allocs_inK (σ : Val) (c : V) (es : List Ev) : allocs σ (.inK c :: es) = allocs σ es := rfl
-theorem addrs_inK (c : V) (es : List Ev) : addrs (.inK c :: es) = addrs es := rfl
 theorem calls_inK (c : V) (es : List Ev) : calls (.inK c :: es) = calls es := rfl
-theorem loadAddrs_inK (σ : Val) (c : V) (es : List Ev) :
-    loadAddrs σ (.inK c :: es) = loadAddrs σ es := rfl
-theorem allocDsts_app (a b : List Ev) : allocDsts (a ++ b) = allocDsts a ++ allocDsts b :=
-  List.filterMap_append
-theorem allocs_app (σ : Val) (a b : List Ev) : allocs σ (a ++ b) = allocs σ a ++ allocs σ b :=
-  List.filterMap_append
-theorem addrs_app (a b : List Ev) : addrs (a ++ b) = addrs a ++ addrs b := List.filterMap_append
 theorem calls_app (a b : List Ev) : calls (a ++ b) = calls a ++ calls b := List.filterMap_append
-theorem loadAddrs_app (σ : Val) (a b : List Ev) :
-    loadAddrs σ (a ++ b) = loadAddrs σ a ++ loadAddrs σ b := List.filterMap_append
 
 /-! ## `assert_small_g_power`, placed -/
 
@@ -317,11 +305,11 @@ theorem lcEvs_parts (fl : ℕ) (σ : Val) :
   rw [m4] at lb
   unfold lcEvs
   by_cases h : σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) = 0
-  · simp only [h, ↓reduceIte, List.flatMap_nil, List.nil_append, allocDsts_app, allocs_app,
-      addrs_app, calls_app, loadAddrs_app, a1, a2, a3, a4, la]
+  · simp only [h, ↓reduceIte, List.flatMap_nil, List.nil_append, Memory.allocDsts_append, Memory.allocs_append,
+      Memory.addrs_append, calls_app, Memory.loadAddrs_append, a1, a2, a3, a4, la]
     refine ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · simp only [h, ↓reduceIte, allocDsts_app, allocs_app, addrs_app, calls_app, loadAddrs_app,
-      allocDsts_inK, allocs_inK, addrs_inK, calls_inK, loadAddrs_inK, a1, a2, a3, a4, la, b1, b2,
+  · simp only [h, ↓reduceIte, Memory.allocDsts_append, Memory.allocs_append, Memory.addrs_append, calls_app, Memory.loadAddrs_append,
+      Memory.allocDsts_inK, Memory.allocs_inK, Memory.addrs_inK, calls_inK, Memory.loadAddrs_inK, a1, a2, a3, a4, la, b1, b2,
       b3, b4, lb]
     refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 

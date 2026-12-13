@@ -227,7 +227,7 @@ theorem rawXmssR_eq (la : List E) : ∀ n k,
     rawXmssR cellTabs d L la n (gen ^ k) =
       (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) (gen ^ j :: la) [])
   | 0, _ => rfl
-  | n + 1, k => by rw [rawXmssR, gen_pow_succ, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
+  | n + 1, k => by rw [rawXmssR, B1.gen_pow_mul_gen, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
 omit hdl hls in
 theorem rawSphincsR_eq (la : List E) : ∀ n k,
@@ -236,7 +236,7 @@ theorem rawSphincsR_eq (la : List E) : ∀ n k,
         sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by
-    rw [rawSphincsR, gen_pow_succ, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
+    rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :

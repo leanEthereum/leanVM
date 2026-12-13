@@ -15,6 +15,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The product and `s`, completely
@@ -158,7 +159,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
       simp only [GoodS, Good] at hga
       rcases hga with h | h
       · exact absurd h (hS0 _ _)
-      · rw [h, rdAt_load (hpa j hj)]
+      · rw [h, Digest.rdAt_of_load (hpa j hj)]
         exact capOf_limb2 T j
     · split at hv
       · rename_i h1

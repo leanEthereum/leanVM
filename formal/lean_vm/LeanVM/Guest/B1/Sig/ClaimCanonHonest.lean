@@ -52,13 +52,8 @@ section Words
 private theorem limb0 (x : E) : x.limb 0 = x.c0 := rfl
 private theorem limb1 (x : E) : x.limb 1 = x.c1 := rfl
 
-private theorem add_c0 (a b : E) : (a + b).c0 = a.c0 + b.c0 := rfl
-private theorem add_c1 (a b : E) : (a + b).c1 = a.c1 + b.c1 := rfl
-private theorem add_c2 (a b : E) : (a + b).c2 = a.c2 + b.c2 := rfl
-private theorem ofK_c0 (a : K) : (ofK a).c0 = a := rfl
-private theorem ofK_c1 (a : K) : (ofK a).c1 = 0 := rfl
 private theorem add_c2_zero {a b : E} (ha : a.c2 = 0) (hb : b.c2 = 0) : (a + b).c2 = 0 := by
-  rw [add_c2, ha, hb, add_zero]
+  rw [Parameters.E.c2_add, ha, hb, add_zero]
 private theorem x16W_eq : x16W = word (2 ^ 16) 0 := rfl
 private theorem x32W_eq : x32W = word (2 ^ 32) 0 := rfl
 private theorem toUInt64_16 : (16 : ℕ).toUInt64 = 16 := rfl
@@ -79,7 +74,7 @@ private theorem tops_of {cs : List E} (h : ∀ x ∈ cs, x.limb 2 = 0) : TopsZer
 
 /-- A piece below `2^b`, for a product by `x^(64 - b)`. -/
 private theorem piece16_lt (w : UInt64) {b : ℕ} (hb : 16 ≤ b) : (piece16 w).c0.lane.toNat < 2 ^ b :=
-  lt_of_lt_of_le (lt_of_le_of_lt (by simp only [piece16, ofK_c0]; rw [UInt64.toNat_and]; exact Nat.and_le_right)
+  lt_of_lt_of_le (lt_of_le_of_lt (by simp only [piece16, Parameters.E.c0_ofK]; rw [UInt64.toNat_and]; exact Nat.and_le_right)
     (by decide : (0xffff : UInt64).toNat < 2 ^ 16)) (Nat.pow_le_pow_right (by decide) hb)
 
 /-- A 16-bit piece is a canonical slot tail. -/
@@ -291,7 +286,7 @@ private theorem hint_v1_q1 {D3 x0 x1 x2 x3 x4 x5 : E} (h : CanonCommon D3 x0 x1 
   refine canon_v1_q1 ht (e8 ▸ hiHalf_shl32 _) (e15 ▸ slotTail_piece16 _) (e1 ▸ h1) e14 ?_ ?_ ?_
     (by rw [e9, e3, e4]) (by rw [e10, e4, e5]) (by rw [e11, e5])
   · rw [e15, e0, e2]
-    simp only [add_c0, lane_add, h2, piece16, ofK_c0, lane_ofLane]
+    simp only [Parameters.E.c0_add, lane_add, h2, piece16, Parameters.E.c0_ofK, lane_ofLane]
     bytes
   · rw [e0, e2]
     simp [h2', piece16]
@@ -310,7 +305,7 @@ private theorem hint_d3 {D3 x0 x1 x2 x3 x4 : E} (h : CanonCommon D3 x0 x1 x2 x3 
   conv_lhs => rw [h.2.2.2.2]
   refine congrArg (· + D3) ?_
   apply ext_lanes
-  · simp only [add_c0, ofK_c0, lane_add, lane_ofLane, piece16, piece32]
+  · simp only [Parameters.E.c0_add, Parameters.E.c0_ofK, lane_add, lane_ofLane, piece16, piece32]
     bytes
   · simp [piece16]
   · exact (add_c2_zero rfl rfl).symm
@@ -347,7 +342,7 @@ theorem lx_canon_complete (cl : Node.LeanXmssClaim) {c : ℕ → E} (hc : ∀ i,
     simp only [add_assoc]
     refine congrArg (lxM0Frame + ·) ?_
     apply ext_lanes
-    · simp only [add_c0, ofK_c0, lane_add, lane_ofLane, piece16, piece32, toUInt64_16]
+    · simp only [Parameters.E.c0_add, Parameters.E.c0_ofK, lane_add, lane_ofLane, piece16, piece32, toUInt64_16]
       bytes
     · simp
     · exact (add_c2_zero rfl (add_c2_zero rfl rfl)).symm
@@ -356,7 +351,7 @@ theorem lx_canon_complete (cl : Node.LeanXmssClaim) {c : ℕ → E} (hc : ∀ i,
     conv_lhs => rw [h7]
     refine congrArg (· + lxPad7) ?_
     apply ext_lanes
-    · simp only [add_c0, ofK_c0, lane_add, lane_ofLane, piece16, toUInt64_16, toUInt64_32]
+    · simp only [Parameters.E.c0_add, Parameters.E.c0_ofK, lane_add, lane_ofLane, piece16, toUInt64_16, toUInt64_32]
       bytes
     · simp [piece16]
     · exact (add_c2_zero (add_c2_zero rfl rfl) rfl).symm
@@ -380,7 +375,7 @@ theorem sp_canon_complete (cl : Node.LeanSphincsClaim) {c : ℕ → E} (hc : ∀
   conv_lhs => rw [h7]
   refine congrArg (· + spPad7) ?_
   apply ext_lanes
-  · simp only [add_c0, ofK_c0, lane_add, lane_ofLane, piece16, toUInt64_16]
+  · simp only [Parameters.E.c0_add, Parameters.E.c0_ofK, lane_add, lane_ofLane, piece16, toUInt64_16]
     bytes
   · simp [piece16]
   · exact (add_c2_zero rfl rfl).symm

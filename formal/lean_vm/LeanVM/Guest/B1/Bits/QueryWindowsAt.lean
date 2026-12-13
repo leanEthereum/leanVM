@@ -96,14 +96,6 @@ def RunsConsec (cert : FnId → V → ℕ) : Prop :=
 
 /-! ## The walk -/
 
-theorem qw_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (qw_mem_blockAtoms h)
-
 /-- The body's statements before its `ret`. -/
 def qwPre (d cd : ℕ) : List Stmt :=
   let p0 := qwPos d cd none 0 lit% qwK0 none
@@ -150,7 +142,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   obtain ⟨rs0, hrs0, hlen0⟩ := qwRun0_cons hs
   have hrunA : Atom.frameAddr (.n (qwKp0 d cd)) (.n (valf% «decode_query_windows» "wins[0]") :: rs0) ∈
       Lift.blockAtoms fn.body := by
-    rw [hbody, ← hrs0]; exact qw_mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
+    rw [hbody, ← hrs0]; exact Lift.mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
   have hc5 : cert name (.n (valf% «decode_query_windows» "wins[0]")) + lit% qwCap ≤ fs name := by
     have h := hfit name fn hfind _ _ _ hrunA
     rwa [hlen0] at h

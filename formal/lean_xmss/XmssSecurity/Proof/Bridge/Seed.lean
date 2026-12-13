@@ -1228,48 +1228,6 @@ end OnlyQueries
 
 /-! ## Logged runs -/
 
-theorem randomOracle_run_cache_eq (input : HashInput) (initial middle : QueryCache HashSpec)
-    (output : HashOutput)
-    (hmem : (output, middle) ∈ support ((randomOracle (spec := HashSpec) input).run initial)) :
-    middle = initial.cacheQuery input output := by
-  cases hcached : initial input with
-  | none =>
-      rw [QueryImpl.withCaching_run_none _ hcached, support_map, Set.mem_image] at hmem
-      obtain ⟨sampled, _, heq⟩ := hmem
-      cases heq
-      rfl
-  | some cached =>
-      rw [QueryImpl.withCaching_run_some _ hcached, support_pure, Set.mem_singleton_iff] at hmem
-      cases hmem
-      refine QueryCache.ext fun candidate => ?_
-      by_cases heq : candidate = input
-      · subst candidate
-        rw [QueryCache.cacheQuery_self, hcached]
-      · rw [QueryCache.cacheQuery_of_ne _ _ heq]
-
-/-- The cache after a logged run is the initial cache extended by the log. -/
-theorem withQueryLog_finalCache {α : Type} (computation : OracleComp HashSpec α)
-    (initial : QueryCache HashSpec) (result : (α × QueryLog HashSpec) × QueryCache HashSpec)
-    (hmem : result ∈ support ((simulateQ randomOracle computation.withQueryLog).run initial)) :
-    result.2 = extendHashCacheWithLog initial result.1.2 := by
-  induction computation using OracleComp.inductionOn generalizing initial result with
-  | pure value =>
-      simp only [withQueryLog_pure, simulateQ_pure, StateT.run_pure, support_pure,
-        Set.mem_singleton_iff] at hmem
-      subst result
-      rfl
-  | query_bind input next ih =>
-      change result ∈ support ((simulateQ randomOracle
-        ((simulateQ loggingOracle (liftM (OracleSpec.query input) >>= next)).run)).run initial) at hmem
-      rw [OracleComp.run_simulateQ_loggingOracle_query_bind, simulateQ_bind, StateT.run_bind,
-        mem_support_bind_iff] at hmem
-      obtain ⟨⟨output, middle⟩, hquery, hrest⟩ := hmem
-      rw [simulateQ_map, StateT.run_map, support_map] at hrest
-      obtain ⟨continuation, hcontinuation, rfl⟩ := hrest
-      rw [extendHashCacheWithLog, ← randomOracle_run_cache_eq input initial middle output
-        (by simpa only [simulateQ_spec_query] using hquery)]
-      exact ih output middle continuation hcontinuation
-
 theorem withQueryLog_run_forget {α : Type} (computation : OracleComp HashSpec α)
     (initial : QueryCache HashSpec) :
     (fun result : (α × QueryLog HashSpec) × QueryCache HashSpec => (result.1.1, result.2)) <$>
@@ -1489,7 +1447,7 @@ theorem prepared_of_mem (prf : PrfKey) (d : Derivations)
     exact (resolves_and_le_of_run _ _ _ h).2
   log_agree := by
     intro x hx
-    have hfinal := withQueryLog_finalCache _ _ _ hmem
+    have hfinal := withQueryLog_finalCache_eq_extendHashCacheWithLog _ _ _ hmem
     simp only at hfinal
     rw [hfinal, hashCacheOfLog]
     exact extendHashCacheWithLog_congr _ (progCache_tweakable hx).symm
@@ -1674,7 +1632,7 @@ theorem evalDist_logged {α β : Type} (c : OracleComp HashSpec α)
   rw [← withQueryLog_run_forget c ∅, bind_map_left]
   apply OracleComp.EvalDistEq.bind_congr_of_support
   intro p hp
-  have hfinal := withQueryLog_finalCache c ∅ p hp
+  have hfinal := withQueryLog_finalCache_eq_extendHashCacheWithLog c ∅ p hp
   rw [hashCacheOfLog, ← hfinal]
 
 theorem run_lift_sample_bind {α β : Type} (c : ProbComp α) (next : α → OracleComp OracleWorld β)

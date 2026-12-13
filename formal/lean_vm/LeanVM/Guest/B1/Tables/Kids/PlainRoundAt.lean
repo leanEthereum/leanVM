@@ -120,9 +120,9 @@ theorem plain_round_completeAtFBT (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : 
   · refine (plain_round_holds rd _ _).mpr ?_
     simp only [MeaningPlainRound]
     refine ⟨c0, c2, hm (curE, [c0, c2]) (by simp), capOf S,
-      (ptrAt_of_readsCells (hm (fsE, cellsList S) (by simp))).capAt, ?_⟩
+      (ptrAt_of_reads (hm (fsE, cellsList S) (by simp))).capAt, ?_⟩
     rw [hsim]
-    exact ⟨_, stateAt_of_readsCells (hm (_, _) (List.mem_cons_self ..)), rfl⟩
+    exact ⟨_, stateAt_of_readsAt (hm (_, _) (List.mem_cons_self ..)), rfl⟩
   · intro σ hp hr has
     rw [pr_params] at hp
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp hr

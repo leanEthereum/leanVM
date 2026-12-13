@@ -32,16 +32,10 @@ local elab "kernel_rfl" : tactic => liftMetaFinishingTactic fun g ↦ do
 
 @[expose] public section
 
-theorem listElementOrDefault_eq_getD {α : Type} (l : List α) (j : ℕ) (d : α) :
-    listElementOrDefault l j d = l.getD j d := by
-  induction l generalizing j with
-  | nil => rfl
-  | cons a l ih => cases j <;> simp [listElementOrDefault, ih]
-
 theorem getD_map_eq {α β : Type} (f : α → β) (l : List α) (j : ℕ) (d : α) (e : β) (h : e = f d) :
     (l.map f).getD j e = f (listElementOrDefault l j d) := by
   subst h
-  simp [List.getD_eq_getElem?_getD, listElementOrDefault_eq_getD]
+  simp [List.getD_eq_getElem?_getD, listElementOrDefault_eq]
 
 /-- `certOf` keeps the certificate's cells and return count. -/
 theorem certOf_cells_nret (j : ℕ) :

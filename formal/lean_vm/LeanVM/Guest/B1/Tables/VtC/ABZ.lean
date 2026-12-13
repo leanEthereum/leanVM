@@ -58,10 +58,6 @@ theorem vtAB_n_ex {H : VtHonest} (hr : H.rows.length = 6) : ∃ t < 6, H.τ t = 
     show vtHt H.rows t = (tableHeightsOf H.rows).foldl max 0
     rw [vt_tableHeights_eq hr]; exact e
 
-theorem vtAB_n_le {H : VtHonest} (hs : VtShape H) : H.n ≤ H.point.length := by
-  obtain ⟨t, ht, e⟩ := vtAB_n_ex hs.hr
-  rw [← e]; exact hs.hτμ t ht
-
 namespace VtHonest
 
 variable (H : VtHonest) (B : VtBases)
@@ -265,7 +261,7 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
   have hpv : FsPackOk σh (.n 1662) (1662 + 1) dsObserve := fsPackOk_of_vals fun i hi ↦ by
     rw [x9.2.1]; exact x9.2.2 i hi
   obtain ⟨ex, hr⟩ := vt_xiR (vt_padRunS hS (by decide)) hX (S4 := S4)
-    (by rw [e1658]; exact vt_stateAt_cells m) hpv
+    (by rw [e1658]; exact stateAt_of_readsAt m) hpv
   have hF : vtXiFs S4 σh = H.sB := by
     rw [hS4, vt_tailSq_state H B fs 2]
     exact vt_xiFs_eq e1662

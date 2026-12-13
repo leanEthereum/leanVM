@@ -10,6 +10,7 @@ module
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # Blocks, completely
@@ -139,7 +140,7 @@ theorem load_val {d p : V} {off : ℕ} (hg : Good rd S w σ (.load d p off))
     (hS : Atom.load d p off ∉ S) {v : E} (h : LoadHolds rd (σ p) off v) : σ d = v := by
   rcases hg with h' | h'
   · exact absurd h' hS
-  · rw [h', rdAt_load h]
+  · rw [h', Digest.rdAt_of_load h]
 
 /-! ## Small facts -/
 

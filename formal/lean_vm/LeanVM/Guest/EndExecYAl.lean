@@ -16,6 +16,7 @@ import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B2C.FnIdx
 import LeanVM.Guest.Bytecode
 import Clean.Circuit.Expression
+import LeanVM.Guest.CoreMode.CoreFacts
 
 /-!
 # The deployed alignment's advice
@@ -62,16 +63,6 @@ open LeanVM.Prover.Exec (Hint)
 
 public section
 
-theorem lookup_getD (x : ℕ) : ∀ l : List (ℕ × List Hint), (l.lookup x).getD [] = Mode.hintsAt l x
-  | [] => rfl
-  | (k, v) :: l => by
-    unfold Mode.hintsAt
-    rw [List.lookup_cons, List.find?_cons]
-    by_cases h : x = k
-    · subst h; simp
-    · rw [beq_false_of_ne h, beq_false_of_ne (Ne.symm h)]
-      exact lookup_getD x l
-
 /-- **The deployed alignment reads the executor's hints.** -/
 theorem advAl_alignA : AdvAl alignA := by
   intro f fn hf off ins hins
@@ -84,7 +75,7 @@ theorem advAl_alignA : AdvAl alignA := by
   have hoff : off < (fnOf j).code.length := (List.getElem?_eq_some_iff.mp hins).1
   show ((adviceOf j).2.2.lookup ((ctxOf j).entry + off)).getD [] = _
   have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.2
-  rw [lookup_getD]
+  rw [CoreMode.lookupD_hintsAt]
   exact (Mode.hintsAt_fns (d := adviceOf j) Mode.adviceFns_ok (List.mem_of_getElem? hd) (by omega)
     (by omega)).symm
 

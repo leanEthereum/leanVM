@@ -95,13 +95,13 @@ theorem bsBlk_noRet (k : ℕ) : Stmt.noRetList (bsBlk k) = true := by
 theorem bsBlks_noRet : ∀ l : List ℕ, Stmt.noRetList (l.map bsBlk).flatten = true
   | [] => rfl
   | t :: l => by
-    rw [List.map_cons, List.flatten_cons, tb_noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
 
 theorem bsPre_noRet (n : ℕ) : Stmt.noRetList (bsPre n) = true := by
   unfold bsPre
   split
   · rfl
-  · rw [tb_noRetList_append, bsBlks_noRet]; rfl
+  · rw [Core.noRetList_append, bsBlks_noRet]; rfl
 
 /-! ## The semantics -/
 

@@ -262,12 +262,6 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-private theorem termNoRet_append : ∀ (a b : List Stmt),
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b)
-  | [], b => by simp [Stmt.noRetList]
-  | s :: a, b => by
-    simp only [List.cons_append, Stmt.noRetList, termNoRet_append a b, Bool.and_assoc]
-
 /-- **A `mul_range` loop, soundness**: if the helper's relation at depth `d + 1` at `x` gives the
 body's meaning `B x` and, when `x·g ≠ N`, the call at `x·g` one level shallower, then from `g^k`
 to `N = g^m` (`m` below the order of `g`) the body holds at every `g^j`, `k ≤ j < m`. -/
@@ -297,17 +291,17 @@ theorem kapT_noRet (src adj r : ℕ) : Stmt.noRetList (kapT src adj r).1 = true 
   unfold kapT; split <;> rfl
 
 theorem selBlockT_noRet (c : ℕ) : Stmt.noRetList (selBlockT c) = true := by
-  simp only [selBlockT, termNoRet_append, selKap, kapT_noRet]; rfl
+  simp only [selBlockT, Core.noRetList_append, selKap, kapT_noRet]; rfl
 
 theorem claimT_noRet (j r acc lr : ℕ) : Stmt.noRetList (claimT j r acc lr).1 = true := by
   unfold claimT
-  split <;> simp only [termNoRet_append, claimKap, kapT_noRet] <;> rfl
+  split <;> simp only [Core.noRetList_append, claimKap, kapT_noRet] <;> rfl
 
 theorem claimsT_noRet :
     ∀ (js : List ℕ) (r acc lr : ℕ), Stmt.noRetList (claimsT js r acc lr).1 = true
   | [], _, _, _ => rfl
   | j :: js, r, acc, lr => by
-    simp only [claimsT, termNoRet_append, claimsT_noRet js, claimT_noRet, Bool.and_true]
+    simp only [claimsT, Core.noRetList_append, claimsT_noRet js, claimT_noRet, Bool.and_true]
 
 theorem getD_take_nat {l : List ℕ} {n k : ℕ} (h : k < n) : (l.take n).getD k 0 = l.getD k 0 := by
   simp [List.getD_eq_getElem?_getD, h]

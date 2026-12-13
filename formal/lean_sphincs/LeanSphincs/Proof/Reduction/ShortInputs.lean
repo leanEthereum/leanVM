@@ -70,11 +70,6 @@ theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDo
   simp only [tweakableHashInput, tweakBytes, List.length_append, fieldBytes_length, bytesLE_length]
 
 omit [ShakeTable] in
-theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain)
-    (seed : MasterSeed) : (keygenHashInput parameter domain seed).length = hashBytes + 54 :=
-  keygenHashInput_length' parameter domain seed
-
-omit [ShakeTable] in
 theorem Only.tweakableHash (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) (h : payload.length ≤ hashBytes * numChains) :
     Only (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmKidsShape
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Place.ArmKidsRes
 
 /-!
 # The arm's calls' values
@@ -51,14 +52,6 @@ theorem forall₂_flatMap {α β γ : Type} {R : β → γ → Prop} {f : α →
   | [], _ => .nil
   | x :: l, h => List.rel_append (h x List.mem_cons_self)
       (forall₂_flatMap l fun y hy ↦ h y (List.mem_cons_of_mem _ hy))
-
-theorem flatMap_length3 {α : Type} (f : ℕ → List α) (hf : ∀ l, (f l).length = 3) :
-    ∀ y, ((List.range y).flatMap f).length = 3 * y
-  | 0 => rfl
-  | y + 1 => by
-    rw [List.range_succ, List.flatMap_append, List.length_append, flatMap_length3 f hf y]
-    simp [hf]
-    ring
 
 theorem getD_take_lt {l : List ℕ} {i j : ℕ} (h : j < i) : (l.take i).getD j 0 = l.getD j 0 := by
   simp [List.getD_eq_getElem?_getD, h]
@@ -130,23 +123,18 @@ theorem osCVA_parts (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : 
   simp only [List.append_assoc]
   rfl
 
-theorem tailCV_length : ∀ (tw : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E),
-    (tailCV tw S sp cl cur ts).length = tw.length
-  | [], _, _, _, _, _ => rfl
-  | _ :: rest, _, _, _, _, _ => by simp [tailCV, tailCV_length rest]
-
 /-- Level `l`'s calls' values: its rounds', then three more at the final level, four at another. -/
 theorem osLvCV_length (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z : ℕ)
     (Sp : OsSpD) (lcl : ℕ → E) (l : ℕ) :
     (osLvCV c args b cur tabs own z Sp lcl l).length =
       (osPairsA c Sp l).length + if l = c.yrLevel then 3 else 4 := by
   unfold osLvCV osPairsA
-  split_ifs <;> simp [cvFin, cvMid, commitCV, tailCV_length, osFinWA, osMidWA]
+  split_ifs <;> simp [cvFin, cvMid, commitCV, Whir.tailCV_length, osFinWA, osMidWA]
 
 theorem osFinCVA_length (c : OsCfg) (b : ℕ) (own : List (List E)) (D : ℕ → OsLvData) (res : E) :
     (osFinCVA c b own D res).length = 1 + c.yrLevel + 3 * c.yrLevel := by
   unfold osFinCVA
-  rw [List.length_append, List.length_cons, List.length_map, List.length_range, flatMap_length3]
+  rw [List.length_append, List.length_cons, List.length_map, List.length_range, flatMap3_length]
   · omega
   · intro _; rfl
 
@@ -203,7 +191,7 @@ theorem kv_tail (htw : Sp.tw.length = c.yrLog) :
   refine map_getD_eq _ [] (fun K ↦ match K with | .otr j => j | _ => 0) _ _ (fun K hK ↦ ?_) ?_
   · obtain ⟨j, -, rfl⟩ := List.mem_map.mp hK
     rfl
-  · rw [osTlCV, tailCV_length, htw, List.map_map]
+  · rw [osTlCV, Whir.tailCV_length, htw, List.map_map]
     exact List.map_id _
 
 theorem kv_fin : (finKs c).map (osKV c args b cur tabs own z e1 e2 Sp lcl tcl res) =
@@ -384,7 +372,7 @@ theorem lvCV_rnd {Sp : OsSpD} {l j : ℕ} (hp : (osPairsA c Sp l).length = (osLv
         (osTsA c Sp l)).getD j [] := by
   unfold osLvCV osPairsA osARA osTsA at *
   split_ifs at * <;> simp only [cvFin, cvMid, osFinWA, osMidWA, List.append_assoc] <;>
-    exact List.getD_append _ _ _ _ (by rw [tailCV_length]; omega)
+    exact List.getD_append _ _ _ _ (by rw [Whir.tailCV_length]; omega)
 
 theorem pk_mid_ts (f : List ℕ) (l i : ℕ) : ((osPkOf fs cert c name fp f).mid l).1.getD i 0 =
     if i < (osLvA c l).folds then (OsKidK.rnd l i).ptrAt cert c (f.getD (osLvIx c l + i) 0) else 0 :=
@@ -471,14 +459,14 @@ theorem osKVAt_causal (hyr : c.yrLevel < c.levels.length) {K : OsKidK} (hK : K �
           have e2 : (osPkOf fs cert c name fp f).fin.2.1 = (osPkOf fs cert c name fp g).fin.2.1 := by
             simp only [osPkOf]; rw [h _ (by simp only [OsKidK.ix, osLpIx]; omega)]
           simp only [cvFin]
-          rw [List.drop_left' (by rw [tailCV_length]; exact hpF), List.drop_left' (by rw [tailCV_length]; exact hpF),
+          rw [List.drop_left' (by rw [Whir.tailCV_length]; exact hpF), List.drop_left' (by rw [Whir.tailCV_length]; exact hpF),
             osLvStA_withP, osLvStA_withP]
           simp only [List.getD_cons_succ, List.getD_cons_zero, List.cons_append, List.nil_append, List.drop_succ_cons,
               List.drop_zero, List.take_succ_cons, List.take_zero, osFinWA, spAt, OsSpD.withP, osPtrsOf, FinWD.S2,
               FinWD.S1, e2]
         · have hpM : ((H.Sp.mid l).pairs).length = (osLvA c l).folds := by simpa [osPairsA, hy] using hp
           simp only [cvMid, List.append_assoc]
-          rw [List.drop_left' (by rw [tailCV_length]; exact hpM), List.drop_left' (by rw [tailCV_length]; exact hpM),
+          rw [List.drop_left' (by rw [Whir.tailCV_length]; exact hpM), List.drop_left' (by rw [Whir.tailCV_length]; exact hpM),
             osLvStA_withP, osLvStA_withP]
           simp only [List.getD_cons_succ, List.getD_cons_zero, List.cons_append, List.nil_append, List.drop_succ_cons,
               List.drop_zero, List.take_succ_cons, List.take_zero, commitCV, osMidWA, spAt, OsSpD.withP, osPtrsOf,
@@ -501,7 +489,7 @@ theorem osKVAt_causal (hyr : c.yrLevel < c.levels.length) {K : OsKidK} (hK : K �
       rw [← Nat.add_zero (osLvA c c.yrLevel).folds, hdrop f 0, hdrop g 0]
       unfold osLvCV
       simp only [↓reduceIte, cvFin]
-      rw [List.drop_left' (by rw [tailCV_length]; exact hpF), List.drop_left' (by rw [tailCV_length]; exact hpF),
+      rw [List.drop_left' (by rw [Whir.tailCV_length]; exact hpF), List.drop_left' (by rw [Whir.tailCV_length]; exact hpF),
         osLvStA_withP, osLvStA_withP]
       refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
       · have e := e1 fun i hi ↦ h i (by simpa [OsKidK.ix] using hi)
@@ -518,7 +506,7 @@ theorem osKVAt_causal (hyr : c.yrLevel < c.levels.length) {K : OsKidK} (hK : K �
       rw [← Nat.add_zero (osLvA c l).folds, hdrop f 0, hdrop g 0]
       unfold osLvCV
       simp only [hy, ↓reduceIte, cvMid, List.append_assoc]
-      rw [List.drop_left' (by rw [tailCV_length]; exact hpM), List.drop_left' (by rw [tailCV_length]; exact hpM),
+      rw [List.drop_left' (by rw [Whir.tailCV_length]; exact hpM), List.drop_left' (by rw [Whir.tailCV_length]; exact hpM),
         osLvStA_withP, osLvStA_withP]
       refine ⟨fun _ ↦ ?_, fun h ↦ ?_⟩
       · simp only [List.getD_cons_zero, List.cons_append, List.nil_append, List.take_succ_cons, List.take_zero, commitCV, osMidWA, spAt, OsSpD.withP, osPtrsOf, MidW.P1, MidW.S1]

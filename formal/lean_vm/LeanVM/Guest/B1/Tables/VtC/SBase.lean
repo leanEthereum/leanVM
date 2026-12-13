@@ -15,11 +15,13 @@ public import LeanVM.Guest.B1.Tables.Vt.SortT
 public import LeanVM.Guest.B1.Placement.CompleteBase
 import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.B1.Tables.Vt.SharedT
+import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # Helpers
 
-`vsh_atom`, `vsh_ite`, `vsh_call`, `vsh_dispatch`: `VSH` by kind. `rdAt_of_load`: the word a
+`vsh_atom`, `vsh_ite`, `vsh_call`, `vsh_dispatch`: `VSH` by kind. `Digest.rdAt_of_load`: the word a
 load holds is the one `rdAt` reads. `rc_holds`: a range check of `g^a` against `g^K`, `a ≤ K`,
 on a memory defined below `2^κ`, `K < 2^κ`, holds from its equations, its `y` being `g^(K-a)`.
 -/
@@ -49,13 +51,10 @@ theorem vsh_dispatch {x : V} {fs : List FnId} {args rets : List V} :
           (rets.map σ) :=
   Iff.rfl
 
-theorem rdAt_of_load {p : E} {off : ℕ} {v : E} (h : LoadHolds rd p off v) : rdAt rd p off = v := by
-  rw [rdAt, h.2]; rfl
-
 /-- A read of a word the memory holds. -/
 theorem read_of {d p : V} {off : ℕ} {v : E} (he : σ d = rdAt rd (σ p) off)
     (hm : LoadHolds rd (σ p) off v) : σ d = v ∧ (Atom.load d p off).Holds rd σ := by
-  have e : σ d = v := by rw [he, rdAt_of_load hm]
+  have e : σ d = v := by rw [he, Digest.rdAt_of_load hm]
   exact ⟨e, by show LoadHolds rd _ _ _; rw [e]; exact hm⟩
 
 theorem gen_pow_div {a K : ℕ} (ha : a ≤ K) : gen ^ K * (gen ^ a)⁻¹ = gen ^ (K - a) := by
@@ -65,10 +64,10 @@ theorem gen_pow_div {a K : ℕ} (ha : a ≤ K) : gen ^ K * (gen ^ a)⁻¹ = gen 
 theorem lowDefB_load {κ : ℕ} (hlow : LowDefB κ rd) {a : ℕ} (ha : a < 2 ^ κ) :
     LoadHolds rd (gen ^ a) 0 (rdAt rd (gen ^ a) 0) := by
   rw [gen_pow_eq_ofK]
-  refine ⟨tb_isInK_ofK _, ?_⟩
-  rw [tb_addr_ofK, Nat.add_zero]
+  refine ⟨Value.ofK_isInK _, ?_⟩
+  rw [Main.addr_ofK, Nat.add_zero]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hlow a ha)
-  rw [rdAt, tb_addr_ofK, Nat.add_zero, hv]; rfl
+  rw [rdAt, Main.addr_ofK, Nat.add_zero, hv]; rfl
 
 /-- **A range check of `g^a` against `g^K`** holds from its equations. -/
 theorem rc_holds {κ a K : ℕ} (hlow : LowDefB κ rd) {x y t1 t2 k : V}
@@ -91,7 +90,6 @@ theorem vtWGrp_gen : vtWGrp = gen ^ 23 := by rw [vtWGrp_eq, gen_pow_eq_ofK]
 theorem vtWRank_gen : vtWRank = gen ^ (rankKeyBound - 1) := by rw [vtWRank_eq, gen_pow_eq_ofK]
 theorem vtW33_gen : vtW33 = gen ^ 33 := by rw [vt_word_g33, gen_pow_eq_ofK]
 theorem vtW30_gen : vtW30 = gen ^ 30 := by rw [vtW30_eq, gen_pow_eq_ofK]
-theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := gen_pow_isInK a
 
 /-- An `ite`'s branches' equations. -/
 theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {c : V}
