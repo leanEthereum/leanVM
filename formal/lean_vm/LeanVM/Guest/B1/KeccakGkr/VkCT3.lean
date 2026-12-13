@@ -14,11 +14,12 @@ import LeanVM.Guest.B1.KeccakGkr.PackComplete
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.KeccakGkr.VkCU1
 
 /-!
 # The steps, on the layout
 
-`stepS_mem`: step `s ≥ 1` is in the steps. `ct_claimRec`: on the layout, with the callees' words in
+`stepS_mem`: step `s ≥ 1` is in the steps. `step_rec`: on the layout, with the callees' words in
 memory, claim `s ≥ 1`'s record at `claims·g^(22 s)` (from layer `s`'s words). `ct_steps`: the
 twelve steps hold on the honest valuation.
 -/
@@ -46,25 +47,10 @@ theorem stepS_mem {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) {st : Stmt} (hst : st �
   · exact List.mem_append_left _ (List.mem_append_right _ hst)
   · exact List.mem_append_right _ hst
 
-theorem stepT0_mem {st : Stmt} (hst : st ∈ stepT0) : st ∈ vkStepsT := by
-  rw [vkStepsT_eq]
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (hst)))))))))))
-
 namespace VkData
 
 variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {rd : Reader} {A : VkAt} {fp : ℕ}
   {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
-
-/-- **Claim `s ≥ 1`'s record**, from layer `s`'s words. -/
-theorem ct_claimRec (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
-    (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) :
-    ClaimRec rd false (D.σA fs cert rd A fp outs (.n 92) * gen ^ (22 * s)) (D.layer s).c (D.τ - 3) := by
-  obtain ⟨k, rfl⟩ : ∃ k, s = k + 1 := ⟨s - 1, by omega⟩
-  have hm := ct_layLin hc hl (k := k + 1) h2
-  have hr := ClaimLay.claimRec (CL_ok h fp A.rhoE A.wtsE (fps.take (k + 1)) (k := k + 1) (by omega))
-    (memL_sub hm fun q hq ↦ by simp only [layerLin, List.mem_append]; exact Or.inr hq)
-  rw [ct_σ84, ptr_mul_gen_pow, ← D.layer_y h (k := k + 1) (by omega)]
-  simpa [CL, firstOf] using hr
 
 /-- **The twelve steps on the layout.** -/
 theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
@@ -94,7 +80,7 @@ theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       simp (config := { decide := true }) [w]
     refine frameAddr_of_stateAt (by simp) (by rw [e0]; exact stateAt_of_readsAt (ct_r68 hc)) ?_
     exact runOf_cells hrun
-  obtain ⟨-, -, -, -, H0⟩ := step0_complete (c := D.c0) σA_idx (fun st hst ↦ gS st (stepT0_mem hst))
+  obtain ⟨-, -, -, -, H0⟩ := step0_complete (c := D.c0) σA_idx (fun st hst ↦ gS st (mem_stepT0 hst))
     hτ1 h11 hptL (by rw [h169, hpt, (eqKernel1 _).1]) (by rw [h170, hpt, (eqKernel1 _).2])
     h.2.2.2.1 (by rw [p4]; exact (readsAt_append.mp (ct_wts hc)).1) (by simp only [c0, keccakFirstClaim, output]) hA
   -- the later steps
@@ -103,7 +89,7 @@ theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     intro s h1 h2 next kret hn
     obtain ⟨-, -, hcb, hpn, -⟩ := step_nums s h1 h2
     exact (step_complete h1 h2 hcb hpn σA_idx (fun st hst ↦ gS st (stepS_mem h1 h2 hst)) hτ1 h11
-      (ct_claimRec h hc hl h1 h2)).2.2.2.2.2.2 hn
+      (step_rec h hc hl h1 h2)).2.2.2.2.2.2 hn
   intro next kret hn
   rw [vkStepsT_eq]
   simp only [holdsList_append]

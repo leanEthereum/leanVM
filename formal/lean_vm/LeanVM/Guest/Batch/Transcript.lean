@@ -15,6 +15,7 @@ public import LeanVM.Guest.Batch.Bounded
 public import Clean.Circuit.Explicit
 public import LeanVM.Guest.Batch.Vcv
 import VCVio.EvalDist.Monad.Basic
+import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 /-!
 # The batching's transcript is the verifier program
@@ -237,7 +238,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     decide
   refine le_trans ?_ ((batch_node_sound (M := maxRecursions + 1) (by rw [hlog, hb])
     (by norm_num [maxRecursions]) A hA (hQV.trans (by norm_num))).trans ?_)
-  · rw [rpmGame_bind, rpmGame_bind]
+  · rw [runWithRandomPermutation_bind, runWithRandomPermutation_bind]
     refine prEvent_bind_le_of_pointwise _ _ _ _ _ fun ⟨⟨cs, h⟩, s⟩ ↦ ?_
     dsimp only
     classical

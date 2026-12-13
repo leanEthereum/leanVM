@@ -169,9 +169,9 @@ theorem map_zip_eq {α β γ : Type} {g : α → γ} {h : β → γ} :
 
 theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
     vsPiOfN rd σ (fun k ↦ Fm (canonIndex k)) cursorLen = vsPiOf rd σ Fm := by
-  have hm := logG_lt (σ (.n (val% «verify_sub» "size_sel"))) (bound := 11) (by norm_num)
+  have hm := B1.Sig.logG_lt (σ (.n (val% «verify_sub» "size_sel"))) (bound := 11) (by norm_num)
   rw [logG_eq_logGT _ (by norm_num)] at hm
-  have hr := logG_lt (σ (.n (val% «verify_sub» "rate_sel"))) (bound := 4) (by norm_num)
+  have hr := B1.Sig.logG_lt (σ (.n (val% «verify_sub» "rate_sel"))) (bound := 4) (by norm_num)
   rw [logG_eq_logGT _ (by norm_num)] at hr
   unfold vsPiOfN vsPiOf piOfW vsOsW open_stacked_osW
   rw [dispatchIdx_eq_logGT, rateOf_sub_one]

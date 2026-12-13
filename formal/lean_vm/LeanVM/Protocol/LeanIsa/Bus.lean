@@ -635,7 +635,7 @@ theorem tuplesOn_verifier (w : EnsembleWitness (leanIsaEnsemble prog κ)) (side 
   tuplesOn_pair (verifier_messages prog κ _) (nameView_six _).1 (nameView_six _).2.1 side
 
 /-- The instance's tables: the three column groups, then the six opcode tables. -/
-private theorem finRange_nine : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
+theorem finRange_nine : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
   decide
 
 /-- The witness's tables, in order. -/

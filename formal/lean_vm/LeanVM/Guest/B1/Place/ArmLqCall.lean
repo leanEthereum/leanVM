@@ -104,14 +104,6 @@ theorem arm_lq_call {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
 /-- An entry of `lqTable` is named once. -/
 theorem lqTable_nodup : (lqTable.map (·.1)).Nodup := by decide +kernel
 
-/-- The window table gives the memory at least `2^11` words. -/
-theorem winTabs_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {tabs : E} (h : WinTabs L.read tabs) :
-    winTabBits ≤ κ := by
-  have hs := mem_size hκ L (p := tabs) (n := 2 ^ winTabBits) (by norm_num) (fun j hj ↦ ⟨_, h j hj⟩)
-  by_contra hlt
-  have : 2 ^ κ < 2 ^ winTabBits := Nat.pow_lt_pow_right (by norm_num) (by omega)
-  omega
-
 /-- An entry of `lqTable` has at most `992` queries. -/
 theorem lqTable_q992 : ∀ e ∈ lqTable, e.2.1 ≤ 992 := by decide +kernel
 
@@ -128,7 +120,7 @@ theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
     QueryRecsOk rd ((c'.args.map σ).getD 3 0) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧
       QWins rd (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ((c'.args.map σ).getD 3 0) (gen ^ (e.2.1 - 1)) ∧
       (c'.args.map σ).getD 5 0 = σ (.n osTabs) := by
-  have hwb := winTabs_kappa hκ L (by rw [← hrd]; exact hwt)
+  have hwb := winTabBits_le_of_winTabs hκ L (by rw [← hrd]; exact hwt)
   -- the body at the rate's rows
   obtain ⟨fn', hf', -, hbody⟩ : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
     have := osData_all m hm

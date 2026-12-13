@@ -123,15 +123,15 @@ theorem foldT_holds {src : ℕ → ℕ} {b : ℕ} {a : V} {A : List E} {S : ℕ 
       next := by
   rw [foldT, holdsList_range_flatten _ _ (fun t ↦ by
     unfold foldLevelT
-    rw [noRetList_append]
+    rw [Core.noRetList_append]
     simp only [Stmt.noRetList, Stmt.noRet, Bool.true_and]
     induction ((List.range (2 ^ (t + 1))).filter _).zipIdx with
     | nil => rfl
     | cons x xs ih =>
-      rw [List.flatMap_cons, noRetList_append, ih, Bool.and_true]
+      rw [List.flatMap_cons, Core.noRetList_append, ih, Bool.and_true]
       induction (List.range (2 ^ (6 - t) / 2)) with
       | nil => rfl
-      | cons y ys ih' => rw [List.flatMap_cons, noRetList_append, ih']; rfl)] at h
+      | cons y ys ih' => rw [List.flatMap_cons, Core.noRetList_append, ih']; rfl)] at h
   obtain ⟨hlv, hn⟩ := h
   have hall : ∀ t < 6, ∀ a', Stmt.atom a' ∈ foldLevelT src b a t → a'.Holds rd σ := fun t ht ↦
     ((holdsList_atoms (foldLevelT_atoms src b a t) True kret).1 (hlv t ht)).1
@@ -197,24 +197,6 @@ open LeanVM.Protocol.KeccakGkr Finset
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
-
-theorem vk_formVal_congr {F F' L S S' : ℕ → E} (hF : ∀ l < 25, F l = F' l)
-    (hS : ∀ l < 25, S (kRho l) = S' (kRho l) ∧ S ((kRho l + 1) % 64) = S' ((kRho l + 1) % 64)) :
-    formVal F L S = formVal F' L S' := by
-  unfold formVal colS colN
-  refine congrArg₂ (· + ·) (Finset.sum_congr rfl fun l hl ↦ ?_)
-    (Finset.sum_congr rfl fun x hx ↦ ?_)
-  · have := Finset.mem_range.1 hl
-    rw [hF l this, (hS l this).1]
-  · have := Finset.mem_range.1 hx
-    refine congrArg₂ (· * ·) (Finset.sum_congr rfl fun y hy ↦ ?_)
-      (congrArg₂ (· + ·) (Finset.sum_congr rfl fun y hy ↦ ?_) (Finset.sum_congr rfl fun y hy ↦ ?_))
-    · have := Finset.mem_range.1 hy
-      rw [hF _ (by omega)]
-    · have := Finset.mem_range.1 hy
-      rw [(hS _ (by omega)).1]
-    · have := Finset.mem_range.1 hy
-      rw [(hS _ (by omega)).2]
 
 theorem vk_rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by decide
 
@@ -391,7 +373,7 @@ theorem prefixT_holds {s : ℕ → E} (hs : ∀ z < 64, LoadHolds rd (σ (.n 8))
   obtain ⟨hb0, h⟩ := byteT_holds hs (b := 3226) (j := 0) (by omega) h
   obtain ⟨e66, h⟩ := h
   obtain ⟨hall, hn⟩ := (holdsList_range_flatten _ _ (fun i ↦ by
-    rw [noRetList_append, byteT_noRet]; rfl) _ _).1 h
+    rw [Core.noRetList_append, byteT_noRet]; rfl) _ _).1 h
   refine ⟨?_, hn⟩
   have step : ∀ i < 7, σ (.n (prefixV (i + 1 + 1))) = σ (.n (prefixV (i + 1))) +
       gen ^ (8 * (i + 1)) * ∑ u ∈ range 8, gen ^ u * s (8 * (i + 1) + u) := by
@@ -781,7 +763,7 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
         c.point.getD (τ - 4) 0 * eqAt rs (25 + l)) (kLane lanes)
         (fun ρ ↦ ∑ z ∈ range 64, s z * eqAt (loc.take 6) ((z + ρ) % 64)) := by
     rw [hform]
-    refine vk_formVal_congr (fun l hl ↦ ?_) (fun l hl ↦ ⟨?_, ?_⟩)
+    refine formVal_congr (fun l hl ↦ ?_) (fun l hl ↦ ⟨?_, ?_⟩)
     · rw [hin l hl, hr1, hr2, hW l (by omega), hW (25 + l) (by omega)]
     · exact hsh _ (vk_rho_used l hl).1
     · exact hsh _ (vk_rho_used l hl).2
@@ -971,7 +953,7 @@ theorem vk_check {τ : ℕ} (hτ : 9 ≤ τ) {inst : List E} (hinst : inst.lengt
         (laterWeights lanes (eqKernel (loc.take 6))).getD (64 * l + z) 0 from
       Finset.sum_congr rfl fun l _ ↦ by rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun z _ ↦ by ring,
       hg]
-    refine vk_formVal_congr (fun l hl ↦ ?_) (fun l hl ↦ ⟨?_, ?_⟩)
+    refine formVal_congr (fun l hl ↦ ?_) (fun l hl ↦ ⟨?_, ?_⟩)
     · rw [keccakSegments_eq, Finset.sum_range_succ, Finset.sum_range_one, hseg,
         (eqKernel1 _).1, (eqKernel1 _).2, hslot _ (by omega), hslot _ (by omega)]
       simp only [Nat.zero_add, Nat.mul_zero, Nat.mul_one]

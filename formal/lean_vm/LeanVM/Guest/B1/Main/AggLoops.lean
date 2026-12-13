@@ -151,13 +151,6 @@ theorem retRun_of_reads {q : E} {S : KeccakState} {k : E → Prop} (hq : ReadsAt
     (hk : k q) : RetRun rd S k :=
   ⟨q, (hq 0 (by simp [cellsList])).1, cells_of_reads hq, hk⟩
 
-/-- A run of the state's cells holds its `capOf` at `8..12`. -/
-theorem ptrAt_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) : PtrAt rd q S := by
-  intro j hj
-  interval_cases j
-  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
-
 /-- **A permutation from a pointer to the state's cells**: the five words loaded through it are its
 `capOf`, `KECCAK` cells. -/
 theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}

@@ -35,10 +35,6 @@ open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW na
 
 variable {κ : ℕ}
 
-theorem names_uniqL {u : E} {x y : ℕ} (hx : Names u x) (hy : Names u y) : x = y :=
-  gpow_inj (by have := hx.2; unfold maxCells at this; omega)
-    (by have := hy.2; unfold maxCells at this; omega) (hx.1.symm.trans hy.1)
-
 theorem lookup_memL {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
   | [], h => by simp at h
@@ -241,7 +237,7 @@ theorem slotEqL_of {img : MemoryImage κ} (hκ : κ ≤ 28) {s : St} (ha : Agree
       obtain ⟨p, x, hp, hx, hu⟩ := hu
       have hp' : p = ofK (g ^ a) := rd_getA hκ ha hfp (by norm_num) ha1 hp
       subst hp'
-      have hx' : x = a + d := names_uniqL hx (names_shift (by simp) had)
+      have hx' : x = a + d := Mode.names_inj hx (names_shift (by simp) had)
       subst hx'
       rw [← hM]
       exact (ha.get _ _ hu).symm

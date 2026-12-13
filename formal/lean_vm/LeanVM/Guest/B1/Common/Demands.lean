@@ -54,7 +54,8 @@ def CompleteAtDem (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (f 
       RelAtInT coreProgram fs cert rd (fun i => RegionL (Lin fp) i ∨ RegionL Ldem i) (RegionL Lout) fp n
         f args rets (T rd)
 
-private theorem region_or_nil (L : Layout) : (fun i => RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
+/-- A layout's region joined with the empty layout's is the layout's. -/
+theorem region_or_nil (L : Layout) : (fun i => RegionL L i ∨ RegionL ([] : Layout) i) = RegionL L := by
   funext i
   simp [RegionL]
 

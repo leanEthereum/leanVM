@@ -242,5 +242,8 @@ def ccHonestH (n : ℕ) (mono : Bool) (h : E) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «child_claim_list_digest» (ccQH n h) (ccCallsM mono n) (ccBufs n)
     (ccTsM mono n)
 
+/-- `lastIdx n` is below 17. -/
+theorem lastIdx_lt (n : ℕ) : lastIdx n < 17 := Nat.mod_lt _ (by decide)
+
 end
 end LeanVM.Guest.B1.Digest

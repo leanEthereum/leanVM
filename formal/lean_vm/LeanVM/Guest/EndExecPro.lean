@@ -175,7 +175,7 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
   refine ⟨trivial, fun s' e _ _ ↦ ?_⟩
   obtain ⟨hpc', hfp', hle, hget⟩ := set_step hs.agree.wf e
   have hval : OffsetInstruction.immediateWord k0 0 0 = ofK (Parameters.g ^ t) :=
-    imm_of_ofBits' (PowTree.find_ok' (hM.pows ▸ hpows) hfind)
+    imm_of_ofBits (Exec.PowTree.find_ok (hM.pows ▸ hpows) hfind)
   rw [hfp, Nat.zero_add, hval] at hget
   have hsl : ∀ j < s.pc + 1, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
       s'.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t)) := by

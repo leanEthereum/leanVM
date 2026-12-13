@@ -52,11 +52,6 @@ theorem tailRun_st : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
     rw [tailRun_cons, List.foldl_cons]
     exact tailRun_st rest _ _
 
-theorem osRndStA_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :
-    osRndStA pairs S (j + 1) = tailState (osRndStA pairs S j) (pairs.getD j (0, 0)) := by
-  simp only [osRndStA, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.foldl_append,
-    List.foldl_cons, List.foldl_nil, List.getD_eq_getElem?_getD, Option.getD_some]
-
 /-- The OOD point from a state: the halves' permutation's challenge, then its squeezes. -/
 theorem oodPt_succ (S : KeccakState) (x0 x1 : E) (m : ℕ) :
     oodPt ⟨S, []⟩ x0 x1 (m + 1) = (challengeOf (commitP1 S x0 x1) ::

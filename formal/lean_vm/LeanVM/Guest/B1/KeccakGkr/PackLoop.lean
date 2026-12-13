@@ -18,6 +18,7 @@ import LeanVM.Guest.B1.Common.Find
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The pack rounds' loops (`keccak_layer`)
@@ -166,7 +167,7 @@ theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
     rw [← e1.1, ← e1.2, ← e2.1, ← e2.2, h0, h1, h2, h3]
   have hrun := permV (s := ⟨S, _⟩) hr hc ⟨h0, h1⟩ hk
   rw [habs]
-  exact ⟨runOf_challengeT hrun hch, hrun, rfl⟩
+  exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 
 /-- **A round's facts**: the coordinate and the two words read, the challenge stored at `pt[q]`;
 from a state whose capacity `cap` holds, the challenge, the next claim and the run of the state

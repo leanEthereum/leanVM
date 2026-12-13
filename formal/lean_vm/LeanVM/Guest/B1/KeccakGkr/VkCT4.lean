@@ -15,6 +15,8 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Tables.Perms
+import LeanVM.Guest.B1.KeccakGkr.VkCU1
 
 /-!
 # The opening, the slices, the final check, on the layout
@@ -151,7 +153,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   obtain ⟨hL11, rp, hrp⟩ := ctx_layer hc (k := 11) (by norm_num)
   have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n 651)) S2 := by
     rw [r651, hL11]
-    exact ptrAt_of_readsAt (ct_out hc (k := 11) (by norm_num)
+    exact ptrAt_of_reads (ct_out hc (k := 11) (by norm_num)
       (by rw [hrp]; exact List.mem_append_right _ (List.mem_singleton_self _)))
   have hS4 : D.S4 = (⟨S2, []⟩ : Fs).perm := by
     show D.g.2.state = _
@@ -226,7 +228,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     rw [P6, hcr6]; exact plainRun_pend _ _ _ _
   have hp6 : PtrAt rd (D.σA fs cert rd A fp outs (.n 723)) D.P6.2.2.state := by
     rw [r723, hq6r]
-    exact ptrAt_of_readsAt (ct_out hc (k := 14) (by norm_num) (by rw [hq6L]; simp))
+    exact ptrAt_of_reads (ct_out hc (k := 14) (by norm_num) (by rw [hq6L]; simp))
   have hxsP : ([D.committed] ++ D.Ts.flatMap ltXs ++ D.ms.flatMap (fun m ↦ [m.1, m.2])).length =
       D.lcur 12 + 2 * (D.τ + 6) := by
     have := xs_len h; simp only [xs, List.length_append] at this ⊢; omega
@@ -313,7 +315,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     gc (.add (.n (slP 726 15 + 13 + 2)) (.n (slP 726 15)) (.n (slP 726 15 + 13 + 1))) (by simp [challengeT])
   have hch : ChallengeOk (D.σA fs cert rd A fp outs) (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13) :=
     ⟨c0, m1, a2⟩
-  have hcv := runOf_challengeT hrunS hch
+  have hcv := Tables.runOf_challenge hrunS hch
   rw [holdsList_append, holdsList_append, holdsList_append]
   refine HO (HS ((holds_challengeT _ _ _ _ _).2 ⟨hch, HF ?_⟩))
   have hsF : D.sF.perm = (((⟨D.P6.2.2.state, []⟩ : Fs).absorbAll D.slices dsObserve).perm) := by

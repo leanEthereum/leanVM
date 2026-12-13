@@ -29,6 +29,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
 import Clean.Circuit.Explicit
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop's pops
@@ -362,10 +363,10 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → Tree → Prop}
   intro c t rets hcm hv hL
   obtain ⟨σ, bufs, ks, rfl, h18, h19, hcl, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
-  rw [find_l5] at hf0
+  rw [l5_idx] at hf0
   obtain rfl := Option.some.inj hf0
   obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv
-  rw [find_l5] at hf'
+  rw [l5_idx] at hf'
   obtain rfl := Option.some.inj hf'
   have hw' : walk σ (coreProgram.getD idx% «main_loop4» default).body = .ret (l5Evs σ) [] := by
     rw [l5_body, ← l5Body, l5Body_split]
@@ -434,7 +435,7 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → Tree → Prop}
       simp only [ht, ↓reduceIte] at hvt
       rw [l5_tail_args, h55, hrest] at hvt
       exact ih (c + 1) kt [] (by omega) hvt (hTt ht)
-  rw [Tree.pops_node (find_l5) hw', l5Evs, splice_straight _ l5Pre_straight, l5_popS]
+  rw [Tree.pops_node (l5_idx) hw', l5Evs, splice_straight _ l5Pre_straight, l5_popS]
   refine (spliceS_sameStreams _ (ks' := [px c, ps c, [], pv c, (List.range' (c + 1) m).flatMap fun c =>
     l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)]) ?_).trans (SameStreams.of_eq ?_)
   · simp only [Tree.popsKids]

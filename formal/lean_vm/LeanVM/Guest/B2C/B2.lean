@@ -90,14 +90,6 @@ theorem entryOf_main : entryOf fn_idx% «main» = mainEntry := by
   rw [entryOf_of idxOf_main]
   rfl
 
-private theorem idxOf_of_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
-    ∃ j, idxOf f = some j := by
-  cases hj : idxOf f with
-  | none =>
-    rw [find?_none hj] at hf
-    cases hf
-  | some j => exact ⟨j, rfl⟩
-
 /-- The callees of the frames set up: one per call, of its function, valid when entered. -/
 theorem kidsValid_get {P : Core.Program} {rd : Reader} {σ : Val} : ∀ {cs : List Memory.Call} {ks : List Memory.Tree},
     Tree.KidsValid P rd σ cs ks → ks.length = cs.length ∧ ∀ (i : ℕ) (c : Memory.Call), cs[i]? = some c →

@@ -126,13 +126,6 @@ theorem pairCells_getD' : ∀ (l : List (E × E)) (i : ℕ),
 theorem length_pairCells (l : List (E × E)) : (pairCells l).length = 2 * l.length := by
   simp [pairCells, List.length_flatMap, mul_comm]
 
-/-- An entry of a list of cells with zero limbs `2`, the default included, has a zero limb `2`. -/
-theorem getD_limb2 {l : List E} (h : ∀ c ∈ l, c.limb 2 = 0) (i : ℕ) : (l.getD i 0).limb 2 = 0 := by
-  rw [List.getD_eq_getElem?_getD]
-  cases hi : l[i]? with
-  | none => exact limb_zero 2
-  | some c => exact h c (List.mem_of_getElem? hi)
-
 /-- Digests' halves have zero limbs `2`. -/
 theorem pairCells_digestHalves_limb2 (f : ℕ → Digest256) (n : ℕ) :
     ∀ c ∈ pairCells ((List.range n).map fun i ↦ digestHalves (f i)), c.limb 2 = 0 := by
@@ -178,15 +171,6 @@ theorem loopPre_mem {fn : Fn} {s : Stmt} (h : s ∈ loopPre fn) : s ∈ fn.body 
     rw [hs] at h
     rw [(splitLoopF_eq hs).1]
     exact List.mem_append_left _ (by simpa using h)
-
-theorem atom_mem_of_atomsIn {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.atom a ∈ ss := by
-  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp h
-  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
-  subst hsa
-  exact hs
-
-theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
-  List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
 /-! ## A pair hash's `KECCAK`, at its honest words -/
 
@@ -334,7 +318,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
   let σ : Val := B1.Val.ofArgs (ev rd w args fn.body)
   obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
   have hg : ∀ a ∈ A, Good rd S w σ a := fun a ha =>
-    hgs (.atom a) (loopPre_mem (atom_mem_of_atomsIn ha))
+    hgs (.atom a) (loopPre_mem (Digest.atom_mem_of_atomsIn ha))
   have hpar : fn.params = [.n 0, .n 1, .n 2] := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
@@ -367,7 +351,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
       simp only [List.mem_cons, Atom.load.injEq, List.not_mem_nil, or_false] at h
       exfalso
       rcases h with ⟨-, h, -⟩ | ⟨-, h, -⟩ <;> exact hpab (by simpa using h)
-    · rw [h, rdAt_of_load (hcell _ hi)]
+    · rw [h, Digest.rdAt_of_load (hcell _ hi)]
   -- the atoms but the pair hash's `KECCAK` and the stores
   have hside : ∀ a ∈ A, a ∉ S → needsSide a = true → lvlK fn c0 a = false →
       a.Holds rd σ ∨ Side rd S σ a := by
@@ -434,7 +418,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
       Ref.hash2Flags := by
     rw [hlo, hnb, show (lvlSp fn c0).final = true from rfl]; decide
   have ht : ∀ i < 4, (σ (.n (c0 + i))).limb 2 = 0 := fun i hi ↦ by
-    rw [hv i hi]; exact getD_limb2 (pairCells_treeLvl_limb2 htop lvl) _
+    rw [hv i hi]; exact limb2_getD (pairCells_treeLvl_limb2 htop lvl) _
   obtain ⟨hKh, hHP⟩ := pair_good hfl hins hkg
     ⟨ht 0 (by omega), ht 1 (by omega), ht 2 (by omega), ht 3 (by omega)⟩
   rw [HashesPair, hdig] at hHP
@@ -476,7 +460,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
   · have := List.all_eq_true.mp hatoms s hs
     cases s <;> simp only [Bool.false_eq_true] at this
     rename_i a
-    exact ⟨hat a (mem_atomsIn hs), trivial⟩
+    exact ⟨hat a (Digest.mem_atomsIn hs), trivial⟩
 
 /-! ## A specialization -/
 
@@ -511,7 +495,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body [tree] hchk
     rw [show [tree].length = 1 from rfl, hst] at hgs
     have hg : ∀ a ∈ atomsIn P, Good rd [] (fun _ => 0) σ a := fun a ha =>
-      hgs (.atom a) (by rw [hb]; exact List.mem_append_left _ (atom_mem_of_atomsIn ha))
+      hgs (.atom a) (by rw [hb]; exact List.mem_append_left _ (Digest.atom_mem_of_atomsIn ha))
     have e0 : σ (.n (valf% «da_levels» "tree")) = tree := ev_params rd _ (l := [tree]) hchk (by simp)
     have h2k : 1 ≤ 2 ^ k := Nat.one_le_two_pow
     -- the root's cells
@@ -523,7 +507,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     have hval : ∀ (x : V) (o i : ℕ), i < 2 → o = 4 * 2 ^ k - 4 + i →
         (atomsIn P).any (isLoadAt x (.n (valf% «da_levels» "tree")) o) = true → σ x = (pairCells (treeLvl leaves k)).getD i 0 := by
       intro x o i hi ho hx
-      rw [good_load_of_any rfl hg hx, e0, ho, rdAt_of_load (hroot i hi)]
+      rw [good_load_of_any rfl hg hx, e0, ho, Digest.rdAt_of_load (hroot i hi)]
     have v0 := hval _ _ 0 (by omega) rfl hr0
     have v1 := hval _ _ 1 (by omega) (by omega) hr1
     have hat : ∀ a ∈ atomsIn P, a.Holds rd σ := by
@@ -583,7 +567,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     refine holdsList_straight P _ _ _ (fun s hs => ?_) ?_
     · have := hcalls s hs
       cases s <;> simp only [Bool.false_eq_true] at this
-      · exact hat _ (mem_atomsIn hs)
+      · exact hat _ (Digest.mem_atomsIn hs)
       · rename_i c g args
         obtain ⟨lvl, hl, heq⟩ := List.any_eq_true.mp this
         rw [stmtEqb_sound heq]

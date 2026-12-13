@@ -149,7 +149,7 @@ theorem keccakIota_eq {τ s : ℕ} (hs : s < 12) (hτ : 4 ≤ τ) {c : KeccakCla
 
 theorem flip0T_noRet (i b : ℕ) : Stmt.noRetList (flip0T i b) = true := by
   unfold flip0T
-  rw [noRetList_append, noRetList_append, noRetList_flatten_map _ (fun _ ↦ rfl)]
+  rw [Core.noRetList_append, Core.noRetList_append, noRetList_flatten_map _ (fun _ ↦ rfl)]
   rfl
 
 theorem flipsT_noRet (s b : ℕ) (j : ℕ) :

@@ -74,7 +74,7 @@ open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOrac
 
 /-- A game run against the lazy permutation is its first part's run, then the rest's from the
 edges the first part left. -/
-private theorem runWithRandomPermutation_bind {α β : Type}
+theorem runWithRandomPermutation_bind {α β : Type}
     (oa : OracleComp RandomPermutationOracles α) (f : α → OracleComp RandomPermutationOracles β) :
     runWithRandomPermutation (oa >>= f) =
       (simulateQ lazyRandomPermutationOracles oa).run [] >>= fun p ↦

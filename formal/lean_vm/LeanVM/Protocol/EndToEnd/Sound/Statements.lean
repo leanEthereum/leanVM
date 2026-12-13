@@ -31,7 +31,7 @@ family's seeds put the program at the statement's root history.
   IV, is carried in the permutation input's first lanes, the permutation input has zero capacity,
   and, computed through answers without collisions, names the statement, because the IV's
   preimage is the version tag then the bytecode's words, which name the program
-  (`bytecodeWords_injective`), and the digest names the public input (`publicDigest_injective`).
+  (`bytecodeWords_injective`), and the digest names the public input (`publicInputDigest_injective`).
 * **The certificate** (`anyCert`): past a statement's root, the doom of `stmtCert` of that
   statement on the rest of the history. Roots are prefix-free (`stmt_eq_of_prefix`), so the
   history names the statement and every obligation is `stmtCert`'s.

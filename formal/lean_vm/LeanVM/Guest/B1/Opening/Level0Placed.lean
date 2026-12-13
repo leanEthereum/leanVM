@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Opening.LeafPops
 public import LeanVM.Guest.B1.Main.RelAtInP
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Guest.B1.Sig.BlockPops
 
 /-!
 # The level-0 rows, placed
@@ -116,7 +117,7 @@ def l0RowPop (z : ℕ) (row : List K) : Pop := ("merkle_leaf_rows", (row.drop z)
 
 theorem l0PrepT_fallPops (z b : ℕ) : FallPops rd σ (l0PrepT z b) [rowPop σ b (l0N z)] := by
   unfold l0PrepT
-  refine fallPops_eq ((((FallPops.atom _).append (fallPops_noWit σ ?_)).append
+  refine Sig.FallPops.congr_pops ((((FallPops.atom _).append (fallPops_noWit σ ?_)).append
     (fallPops_noWit σ ?_)).append (fallPops_noWit σ (noWit_flatten_map fun _ _ ↦ rfl))) ?_
   · exact noWit_iff.mpr fun s hs ↦ by obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs; rfl
   · split <;> rfl
@@ -125,7 +126,7 @@ theorem l0PrepT_fallPops (z b : ℕ) : FallPops rd σ (l0PrepT z b) [rowPop σ b
 theorem l0RowA_fallPops (z : ℕ) : FallPops rd σ (l0RowA z) [rowPop σ 2 (l0N z)] := by
   unfold l0RowA l0DotT
   dsimp only
-  exact fallPops_eq (((((l0PrepT_fallPops z 2).append (fallPops_noWit σ (ss := oqPadT _) rfl)).append
+  exact Sig.FallPops.congr_pops (((((l0PrepT_fallPops z 2).append (fallPops_noWit σ (ss := oqPadT _) rfl)).append
     (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (fallPops_noWit σ (dotT_noWit _ _ _ _))).append
     (fallPops_noWit σ (ss := [_]) rfl)) (by simp)
 
@@ -133,7 +134,7 @@ theorem l0RowsA_fallPops (z : ℕ) :
     FallPops rd σ (l0RowsA z) [rowPop σ 3 (l0N z), rowPop σ (l0B1 z) (l0N z)] := by
   unfold l0RowsA l0DotT
   dsimp only
-  exact fallPops_eq (((((((((l0PrepT_fallPops z 3).append
+  exact Sig.FallPops.congr_pops (((((((((l0PrepT_fallPops z 3).append
     (fallPops_noWit σ (ss := oqPadT _) rfl)).append
     (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (l0PrepT_fallPops z (l0B1 z))).append
     (fallPops_noWit σ (oqLeafT_noWit _ _ _ _))).append (fallPops_noWit σ (dotT_noWit _ _ _ _))).append

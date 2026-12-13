@@ -191,15 +191,6 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
 
 /-! ## Helpers -/
 
-theorem mem_atomsIn' {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
-  List.mem_filterMap.mpr ⟨_, h, rfl⟩
-
-theorem atom_mem_of_atomsIn' {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.atom a ∈ ss := by
-  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp h
-  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
-  subst hsa
-  exact hs
-
 theorem gpow_mul_zero (e : ℕ) : (gen ^ e).limb 0 * Parameters.addressOfIndex 0 =
     Parameters.addressOfIndex e := by
   rw [gen_pow_eq_ofK]; simp [Parameters.addressOfIndex]

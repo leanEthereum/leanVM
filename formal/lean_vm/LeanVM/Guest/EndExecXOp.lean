@@ -32,10 +32,6 @@ open LeanVM.Prover.Exec
 
 /-! ## The cells used -/
 
-theorem setCell_used (m : Mem) (c : ℕ) (x : Cell) : (m.setCell c x).used = m.used := by
-  obtain ⟨cells, vals, members, links, used⟩ := m
-  rfl
-
 theorem put_used {m m' : Mem} {c : ℕ} {v : E} (e : m.put c v = .ok m') : m'.used = max m.used (c + 1) := by
   have hu : (m.ensure c).used = max m.used (c + 1) := rfl
   simp only [Mem.put] at e
@@ -50,15 +46,7 @@ theorem put_used {m m' : Mem} {c : ℕ} {v : E} (e : m.put c v = .ok m') : m'.us
     · split_ifs at e
       simp only [pure_ok] at e; subst e; rfl
     · simp only [pure_ok] at e; subst e; rfl
-  · simp only [pure_ok] at e; subst e; exact setCell_used _ _ _
-
-theorem merge_used (m : Mem) (i j : ℕ) : (m.merge i j).used = m.used := by
-  obtain ⟨cells, vals, members, links, used⟩ := m
-  rfl
-
-theorem join_used (m : Mem) (c i : ℕ) : (m.join c i).used = m.used := by
-  obtain ⟨cells, vals, members, links, used⟩ := m
-  rfl
+  · simp only [pure_ok] at e; subst e; exact Prover.Exec.Mem.setCell_used _ _ _
 
 theorem link_used (m : Mem) (a b : ℕ) : (m.link a b).used = max m.used (max a b + 1) := by
   obtain ⟨cells, vals, members, links, used⟩ := m
@@ -67,11 +55,11 @@ theorem link_used (m : Mem) (a b : ℕ) : (m.link a b).used = max m.used (max a 
   split
   · split_ifs
     · rfl
-    · exact merge_used _ _ _
-    · exact merge_used _ _ _
-  · exact join_used _ _ _
-  · exact join_used _ _ _
-  · rw [join_used, join_used]
+    · exact Prover.Exec.Mem.merge_used _ _ _
+    · exact Prover.Exec.Mem.merge_used _ _ _
+  · exact Prover.Exec.Mem.join_used _ _ _
+  · exact Prover.Exec.Mem.join_used _ _ _
+  · rw [Prover.Exec.Mem.join_used, Prover.Exec.Mem.join_used]
 
 theorem foldl_ensure_used {B : ℕ} : ∀ (l : List ℕ) (m : Mem), m.used ≤ B → (∀ c ∈ l, c < B) →
     (l.foldl Mem.ensure m).used ≤ B

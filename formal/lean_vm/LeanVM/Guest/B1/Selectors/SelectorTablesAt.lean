@@ -103,13 +103,13 @@ theorem selector_tables_completeAtB (fs : FnId → ℕ) (cert : FnId → V → �
       ⟨a, rfl, ha⟩
     · simp [Stmt.loadS] at hq
     · subst h; simp only [Stmt.loadS, Option.some.injEq] at hq; subst hq
-      exact ⟨ept + o, by rw [e0, tb_addr_ofK], Or.inl ⟨(ept, p), by simp [stLin], by omega,
+      exact ⟨ept + o, by rw [e0, Main.addr_ofK], Or.inl ⟨(ept, p), by simp [stLin], by omega,
         by simp [hl]; omega⟩⟩
     · subst h; simp only [Stmt.loadS, Option.some.injEq] at hq; subst hq
-      exact ⟨ept1 + o, by rw [e1, tb_addr_ofK], Or.inl ⟨(ept1, p1), by simp [stLin], by omega,
+      exact ⟨ept1 + o, by rw [e1, Main.addr_ofK], Or.inl ⟨(ept1, p1), by simp [stLin], by omega,
         by simp [hl1]; omega⟩⟩
     · simp only [Stmt.loadS, Option.some.injEq] at hq; subst hq
-      refine ⟨fp + fs f + o, by rw [e2, tb_addr_ofK], Or.inr ?_⟩
+      refine ⟨fp + fs f + o, by rw [e2, Main.addr_ofK], Or.inr ?_⟩
       rw [hbuf fp]
       exact ⟨_, List.mem_cons_self, by omega, by simp [stEqWords]; omega⟩
     · cases a <;> simp [Stmt.loadS, pureB] at hq ha

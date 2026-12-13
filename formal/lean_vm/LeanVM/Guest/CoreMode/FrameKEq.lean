@@ -46,9 +46,6 @@ theorem orK_eq (a b : Bool) : orK a b = (a || b) := by cases a <;> rfl
 theorem beq_dec (a b : ℕ) : Nat.beq a b = decide (a = b) :=
   Bool.eq_iff_iff.mpr (by simp)
 
-theorem blt_dec (a b : ℕ) : Nat.blt a b = decide (a < b) :=
-  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
-
 theorem hqLim_eq : hqLim = 16384 := rfl
 
 theorem lim_eq : Bits.lim = 16383 := rfl
@@ -62,7 +59,7 @@ theorem bhas_eq (s o : ℕ) : bhas s o = Bits.has s o := by
 theorem hasW_eq (A : FSt) (o : ℕ) : bhas A.w o = A.hasW o := bhas_eq _ _
 
 theorem badd_eq (s o : ℕ) : badd s o = Bits.add s o := by
-  simp only [badd, Bits.add, lim_eq, Trie.rec_eq_cond, blt_dec]
+  simp only [badd, Bits.add, lim_eq, Trie.rec_eq_cond, Mode.blt_eq_decide]
   show (bif decide (o < 16383) then s ||| 1 <<< o else s) = _
   rw [Nat.shiftLeft_eq, Nat.one_mul]
   by_cases h : o < 16383 <;> simp [h]
@@ -131,15 +128,15 @@ theorem oneOfK_eq (A : FSt) (a b c : ℕ) : oneOfK A a b c = oneOf A a b c := by
   cases isOne (A.st.env.get a) <;> cases isOne (A.st.env.get b) <;> rfl
 
 theorem addQ_eq (A : FSt) (q o : ℕ) : A.addQ q o = { A with hq := addQK A.hq q o } := by
-  simp only [FSt.addQ, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [FSt.addQ, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem addS_eq (A : FSt) (q o : ℕ) : A.addS q o = { A with hs := addQK A.hs q o } := by
-  simp only [FSt.addS, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [FSt.addS, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem hasQK_eq (A : FSt) (q o : ℕ) : hasQK A.hq q o = A.hasQ q o := by
-  simp only [hasQK, FSt.hasQ, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+  simp only [hasQK, FSt.hasQ, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem nextK_eq (run : FRun) (i : ℕ) (c : HC) (cur : Option FSt) (pend : FPend) :
@@ -147,7 +144,7 @@ theorem nextK_eq (run : FRun) (i : ℕ) (c : HC) (cur : Option FSt) (pend : FPen
   simp only [nextK, optF_eq, headSeq_eq]
 
 theorem immNzK_eq (k0 k1 k2 : ℕ) : immNzK k0 k1 k2 = Mode.immNz k0 k1 k2 := by
-  simp only [immNzK, Mode.immNz, Trie.rec_eq_cond, beq_dec, blt_dec]
+  simp only [immNzK, Mode.immNz, Trie.rec_eq_cond, beq_dec, Mode.blt_eq_decide]
   have e0 : (k0 != 0) = !decide (k0 = 0) := by cases h : decide (k0 = 0) <;> simp_all
   have e1 : (k1 != 0) = !decide (k1 = 0) := by cases h : decide (k1 = 0) <;> simp_all
   have e2 : (k2 != 0) = !decide (k2 = 0) := by cases h : decide (k2 = 0) <;> simp_all
@@ -202,7 +199,7 @@ theorem calleeOkK_eq (A : FSt) (q : ℕ) (G : Mode.Sig) : calleeOkK A q G = call
   rcases hG : G.self with _ | o
   · cases G.entry.all (A.hasQ q ·) <;> rfl
   · have h2 : hasQK A.hs q o = A.hasS q o := by
-      simp only [hasQK, FSt.hasS, Trie.rec_eq_cond, and_eq, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
+      simp only [hasQK, FSt.hasS, Trie.rec_eq_cond, and_eq, hasU_eq, hqLim_eq, hqKey, Mode.blt_eq_decide, Nat.add_eq, Nat.mul_eq]
       rfl
     simp only [h2]
 
@@ -223,7 +220,7 @@ theorem sigsAtK_eq (sigs : Trie Mode.Sig) : ∀ pcs : List ℕ, sigsAtK sigs pcs
 
 theorem callPcsK_eq (Fn : FFun) (i : ℕ) (pt : Tgt) : callPcsK Fn i pt = callPcs Fn i pt := by
   rcases pt with e | e | o
-  · simp only [callPcsK, callPcs, Trie.rec_eq_cond, blt_dec]
+  · simp only [callPcsK, callPcs, Trie.rec_eq_cond, Mode.blt_eq_decide]
     by_cases h : e < pcLim <;> simp [h]
   · rfl
   · simp only [callPcsK, callPcs, getF_eq]
@@ -265,7 +262,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
         rw [jumpExF_eq]
         simp only [hs, Bool.false_eq_true, ite_false]
       · rcases pt with e' | e' | o
-        · simp only [otherJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, jumpF, exitF]
+        · simp only [otherJ, Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, jumpF, exitF]
           rw [jumpExF_eq]
           simp only [hs, Bool.false_eq_true, ite_false]
           cases hc : (decide (e' = Fn.entry) && decide (e < pcLim) && tailOk Fn.sig A e) <;>
@@ -287,7 +284,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
             simp only [Trie.rec_eq_cond, beq_dec, jumpF, exitF, Nat.add_one_ne_zero, decide_false]
             rw [jumpExF_eq]
             simp only [hs, Bool.false_eq_true, ite_false]
-          simp only [Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, Nat.add_eq, Nat.sub_eq, decide_true]
+          simp only [Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, Nat.add_eq, Nat.sub_eq, decide_true]
           by_cases hr : Fn.entry + i < r ∧ r < Fn.entry + Fn.len
           · have : (decide (Fn.entry + i < r) && decide (r < Fn.entry + Fn.len)) = true := by simpa using hr
             simp only [hr, and_self, ite_true]
@@ -298,7 +295,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
               rcases sigsAt Fn.sigs pcs with _ | (_ | ⟨G, Gs⟩)
               · rfl
               · rfl
-              · simp only [Trie.rec_eq_cond, and_eq, allK_eq, blt_dec]
+              · simp only [Trie.rec_eq_cond, and_eq, allK_eq, Mode.blt_eq_decide]
                 have hc : calleeOkK A q = calleeOk A q := funext fun G ↦ calleeOkK_eq A q G
                 rw [hc]
                 cases (G :: Gs).all (calleeOk A q) <;>
@@ -309,7 +306,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
             simp
     · simp only [Bool.cond_true, ite_true]
       rcases pt with e | e | o
-      · simp only [selfJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, Nat.add_eq, Nat.sub_eq]
+      · simp only [selfJ, Trie.rec_eq_cond, and_eq, beq_dec, Mode.blt_eq_decide, Nat.add_eq, Nat.sub_eq]
         by_cases hr : Fn.entry + i < e ∧ e < Fn.entry + Fn.len
         · have : (decide (Fn.entry + i < e) && decide (e < Fn.entry + Fn.len)) = true := by simpa using hr
           simp only [hr, jumpF, exitF, tagF]
@@ -334,7 +331,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
           rcases Fn.arms.get k with _ | (_ | ⟨t, ts⟩)
           · rfl
           · rfl
-          · simp only [Option.map_some, Trie.rec_eq_cond, blt_dec]
+          · simp only [Option.map_some, Trie.rec_eq_cond, Mode.blt_eq_decide]
             by_cases hi : i < t <;> simp [hi, hgrp]
 
 /-! ## One instruction -/
@@ -477,7 +474,7 @@ theorem nextF_st (A B : FSt) (a o c : ℕ) : (nextF A B a o c).st = B.st := by
   · rfl
 
 theorem ownWK_eq (A : FSt) (a o : ℕ) : ownWK A a o = ownW A a o := by
-  simp only [ownWK, ownW, getF_eq, Trie.rec_eq_cond, and_eq, blt_dec, hasW_eq, Nat.add_eq]
+  simp only [ownWK, ownW, getF_eq, Trie.rec_eq_cond, and_eq, Mode.blt_eq_decide, hasW_eq, Nat.add_eq]
   rcases A.st.env.get a with _ | (_ | e | e) <;> rfl
 
 theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ) (B : FSt)
@@ -490,7 +487,7 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
   subst hst hhs hcp hone
   rw [execF_deref, nextF_st]
   simp only [cellNext, cellMem_eq (Fn.entry + i), Trie.seq_eq, derefGo, goK_eq, Trie.rec_eq_cond, beq_dec, getF_eq,
-    setF_eq, badd_eq, blt_dec, Nat.add_eq]
+    setF_eq, badd_eq, Mode.blt_eq_decide, Nat.add_eq]
   by_cases hda : d = a
   · subst hda
     simp only [decide_true, Bool.cond_true, beq_self_eq_true, ite_true, addS_eq]
@@ -633,7 +630,7 @@ theorem advK_eq (c : HC) (pc : ℕ) : advK c pc = advC c pc := by
   | nil => rfl
   | cons p rest ih =>
     show advStep pc p rest (advK rest pc) = (p :: rest).dropWhile _
-    rw [ih, List.dropWhile_cons, advStep, Trie.rec_eq_cond, blt_dec]
+    rw [ih, List.dropWhile_cons, advStep, Trie.rec_eq_cond, Mode.blt_eq_decide]
     by_cases h : p.1 < pc <;> simp [h, advC]
 
 theorem hintsK_eq (c : HC) (pc : ℕ) : hintsK c pc = hintsC c pc := by
@@ -776,7 +773,7 @@ theorem trieGo_unit {k : ℕ} : ∀ (l : List (ℕ × Unit)) (t : Trie Unit),
 theorem keysOk_spec : ∀ {l : List ℕ}, keysOk l = true → ∀ x ∈ l, x + 1 < 2 ^ indexDepth
   | [], _, _, h => by cases h
   | y :: l, h, x, hx => by
-    simp only [keysOk, andK_eq, Bool.and_eq_true, blt_dec, decide_eq_true_eq] at h
+    simp only [keysOk, andK_eq, Bool.and_eq_true, Mode.blt_eq_decide, decide_eq_true_eq] at h
     rcases List.mem_cons.mp hx with rfl | hx
     · simp only [indexDepth]; omega
     · exact keysOk_spec h.2 x hx
@@ -884,7 +881,7 @@ theorem find_okW {g : PowTree} (hg : g.OkW) {k e : ℕ} (h : g.find k = some e) 
 theorem okW_of_powSub {g : PowTree} (hg : g.OkW) : ∀ {t : PowTree}, powSubB g t = true → t.OkW
   | .leaf, _ => trivial
   | .node k e l r, h => by
-    simp only [powSubB, andK_eq, Bool.and_eq_true, blt_dec, decide_eq_true_eq] at h
+    simp only [powSubB, andK_eq, Bool.and_eq_true, Mode.blt_eq_decide, decide_eq_true_eq] at h
     obtain ⟨he, hf, hl, hr⟩ := h
     have hf' : g.find k = some e := by
       rw [← findK_eq]

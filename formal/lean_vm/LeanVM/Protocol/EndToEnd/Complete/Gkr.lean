@@ -77,7 +77,7 @@ theorem eqEval_boolPoint_boolPoint : ∀ (m i j : ℕ), i < 2 ^ m → j < 2 ^ m 
     simp
   | m + 1, i, j, hi, hj => by
     rw [pow_succ] at hi hj
-    rw [boolPoint_succ, boolPoint_succ, eqEval_cons,
+    rw [Whir.Complete.boolPoint_succ, Whir.Complete.boolPoint_succ, eqEval_cons,
       eqEval_boolPoint_boolPoint m (i / 2) (j / 2) (by omega) (by omega)]
     by_cases hij : i = j
     · subst hij

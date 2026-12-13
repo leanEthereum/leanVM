@@ -11,6 +11,7 @@ import LeanVM.Guest.Emit.CallSim
 import LeanVM.Guest.Local.Base
 public import LeanVM.Guest.Emit.RunSim
 import LeanVM.Parameters.Field
+import LeanVM.Guest.Emit.FaDefer
 
 /-!
 # Branches
@@ -52,9 +53,6 @@ namespace Ctl
 
 theorem sc_put_set (o : ℕ) (k : Imm) (st : Emit.St) : (put (.set o k) st).sc = st.sc := eff_sc _ _
 theorem sc_put_jump (a b c : ℕ) (st : Emit.St) : (put (.jump a b c) st).sc = st.sc := eff_sc _ _
-
-theorem sc_need (b : Bool) (w : ℕ) (st : Emit.St) : (need b w st).sc = st.sc := by
-  unfold need; cases b <;> rfl
 
 theorem chain_need (b : Bool) (w : ℕ) (st : Emit.St) : (need b w st).chain = st.chain := by
   unfold need; cases b <;> rfl

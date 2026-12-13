@@ -19,6 +19,7 @@ import LeanVM.Protocol.Verifier.Phases
 import LeanVM.Guest.B1.Fs.Message
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The honest sponge
@@ -301,7 +302,7 @@ theorem sp_stLoad {sec : List Stmt} (hg : ∀ s ∈ sec, GoodS rd vsSL w ς s) {
   refine stLoadT_capOf (p := .n p) (b := b) (fun j hj ↦ ?_) hT.ptrOf
   have hm : Stmt.atom (.load (.n (b + j)) (.n p) (8 + j)) ∈ stLoadT (.n p) b := by
     interval_cases j <;> simp [stLoadT]
-  rw [vsg_rdAt (hg _ (hsub _ hm)) (hS j hj), rdAt_of_load (hT j hj)]
+  rw [vsg_rdAt (hg _ (hsub _ hm)) (hS j hj), Digest.rdAt_of_load (hT j hj)]
   exact hT j hj
 
 /-- The stream's first eleven words, honest. -/
@@ -389,7 +390,7 @@ theorem sp_padRun (H : VsSpongeIn S rd w args) : PadRunOk ς 7 :=
 /-- The stream's word `k < 11`. -/
 theorem sp_word (H : VsSpongeIn S rd w args) {k : ℕ} (hk : k < 11) :
     ς (.n (vsWv k)) = (spHead S).getD k 0 := by
-  rw [vs_ws H.hl hk, rdAt_of_load (H.hws k hk)]
+  rw [vs_ws H.hl hk, Digest.rdAt_of_load (H.hws k hk)]
 
 theorem sp_packAuto : ∀ k < 8, (fsPackT (.n (vsWv k)) (vsWv k + 1) dsObserve).all spAutoB = true := by
   decide +kernel

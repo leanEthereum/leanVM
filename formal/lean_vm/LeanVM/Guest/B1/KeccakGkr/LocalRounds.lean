@@ -15,6 +15,7 @@ import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.LinearCombination
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The rounds over the bit position
@@ -148,7 +149,7 @@ theorem sq3_run {a t z c b : ℕ} {cap : List V} {S : KeccakState}
     rw [ht.1, ht.2.1, ht.2.2.1, ht.2.2.2, ← e1.1, ← e1.2, ← e2.1, ← e2.2, ← e3.1, ← e3.2]
   have hrun := permV (s := ⟨S, _⟩) hr hc hz hk
   rw [habs]
-  exact ⟨runOf_challengeT hrun hch, hrun, rfl⟩
+  exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 
 /-- `localRunF`'s first round. -/
 theorem localRunF_cons (c0 c2 c3 v : E) (ms : List (E × E × E)) (s : Fs) :

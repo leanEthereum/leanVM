@@ -970,7 +970,7 @@ end LeanIsa
 namespace LeanIsa
 
 /-- Summing over a list with repetitions. -/
-private theorem sum_flatMap_replicate {α : Type} (l : List α) (a : α → ℕ) (f : α → ℕ)
+theorem sum_flatMap_replicate {α : Type} (l : List α) (a : α → ℕ) (f : α → ℕ)
     (g : ℕ → ℕ) :
     ((l.flatMap fun x ↦ List.replicate (a x) (f x)).map g).sum =
       (l.map fun x ↦ a x * g (f x)).sum := by

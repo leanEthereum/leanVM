@@ -296,9 +296,6 @@ theorem skipOpeningBytes_prefix {height row : ℕ} {ps : List ℕ} {bytes rest :
 
 /-! ### Against the checked opening -/
 
-private theorem beside_fst' (i : ℕ) (node s : Digest256) : (beside i node s).1 = i / 2 := by
-  unfold beside; split <;> rfl
-
 /-- **A level's pairs, on positions**: the parents and the siblings read are `levelWalk`'s. -/
 theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     {pairs : List (ℕ × Digest256 × Digest256)} {rest : Bytes},
@@ -318,7 +315,7 @@ theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     obtain ⟨pre, hl, rfl⟩ := takeDigestBack_eq_some hs
-    exact ⟨by simp [levelWalk, beside_fst'], pre, by simp [levelWalk, hl], rfl⟩
+    exact ⟨by simp [levelWalk, beside_fst], pre, by simp [levelWalk, hl], rfl⟩
   | (i, node) :: (j, next) :: tl, bytes, pairs, rest, h => by
     rw [pairUp] at h
     split at h
@@ -337,7 +334,7 @@ theorem pairUp_levelWalk : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
       obtain ⟨rfl, rfl⟩ := h
       obtain ⟨p0, hl0, rfl⟩ := takeDigestBack_eq_some hs
       obtain ⟨hpar, p1, hl1, rfl⟩ := pairUp_levelWalk ((j, next) :: tl) b0 hps
-      simp only [List.map_cons, levelWalk_unpaired _ hc, beside_fst'] at hpar hl1 ⊢
+      simp only [List.map_cons, levelWalk_unpaired _ hc, beside_fst] at hpar hl1 ⊢
       refine ⟨by rw [hpar], p1 ++ p0, ?_, by simp⟩
       rw [List.length_append, hl0, hl1]
       ring

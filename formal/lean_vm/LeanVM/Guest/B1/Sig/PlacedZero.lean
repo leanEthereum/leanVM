@@ -835,10 +835,6 @@ theorem body_sound {body : List Stmt} {es : List Ev} {vs : List V} (n : ℕ) (hw
 def SmOk (P : Core.Program) (rd : Reader) (sm : FnId → List ℕ) : Prop :=
   ∀ (t : Tree) args rets, t.Valid P rd args rets → ∀ k ∈ sm t.name, ∀ w, args[k]? = some w → SlotTail w
 
-theorem mem_calls {es : List Ev} {f : FnId} {args rets : List V} (h : Ev.call f args rets ∈ es) :
-    (⟨f, args, rets, true⟩ : Call) ∈ calls es :=
-  List.mem_filterMap.mpr ⟨_, h, rfl⟩
-
 /-- **A call taken has its valid callee.** -/
 theorem kidsValid_mem {P : Core.Program} : ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks →
     ∀ c ∈ cs, c.taken = true → ∃ k : Tree, k.name = c.f ∧ k.Valid P rd (c.args.map σ) (c.rets.map σ)
@@ -868,7 +864,7 @@ theorem valid_sound {P : Core.Program} {f : FnId} {fn : Fn} (hf : P.find? f = so
   rw [events_node hf hw]
   refine body_sound n hw (fun e he ↦ ⟨hh e he, fun g cargs crets hc k hk w hkw ↦ ?_⟩) fun k hk w hw' ↦ ?_
   · subst hc
-    obtain ⟨t, htn, htv⟩ := kidsValid_mem hkv _ (mem_calls he) rfl
+    obtain ⟨t, htn, htv⟩ := kidsValid_mem hkv _ (Memory.mem_calls_of_call he) rfl
     have := hsm t _ _ htv k (by rw [htn]; exact hk) (σ w) (by simp [List.getElem?_map, hkw])
     exact this
   · exact hpre k hk (σ w) (by rw [← hret]; simp [List.getElem?_map, hw'])
@@ -895,7 +891,7 @@ theorem paramPins_sound {P : Core.Program} {f : FnId} {fn : Fn} (hf : P.find? f 
     have hP := passes_sound (σ := σ') (sm := sm) (rp0 := []) hwk
       (fun e he ↦ ⟨hh e he, fun g cargs crets hc k hk w hkw ↦ by
         subst hc
-        obtain ⟨t, htn, htv⟩ := kidsValid_mem hks _ (mem_calls he) rfl
+        obtain ⟨t, htn, htv⟩ := kidsValid_mem hks _ (Memory.mem_calls_of_call he) rfl
         exact hsm t _ _ htv k (by rw [htn]; exact hk) (σ' w) (by simp [List.getElem?_map, hkw])⟩)
       (fun _ h ↦ by cases h) n
     simp only [paramPins, List.mem_filter, List.mem_range] at hk

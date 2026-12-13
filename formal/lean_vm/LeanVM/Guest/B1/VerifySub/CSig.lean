@@ -18,6 +18,7 @@ import LeanVM.Guest.B1.VerifySub.Mid
 import LeanVM.Guest.B1.Fs.LeafPlaced
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.CharP.Two
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The honest valuation's data
@@ -83,14 +84,10 @@ noncomputable def vsArgs (iv : Digest256) (c : Child) (sqE outE : ℕ) : List E 
   [(digestHalves (statementDigest iv c.statement)).1, (digestHalves (statementDigest iv c.statement)).2,
     (digestHalves iv).1, (digestHalves iv).2, ptr sqE, ptr outE]
 
-theorem vs_ptr_add (a b : ℕ) : ptr (a + b) = ptr a * gen ^ b := by
-  rw [ptr, ptr, gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
-    Parameters.addressOfIndex, pow_add]
-
 /-- A load past a buffer's first word `o`, inside it. -/
 theorem vs_ldAt {rd : Reader} {p : ℕ} {xs : List E} (h : ReadsAt rd (ptr p) xs) {o k : ℕ}
     (hk : o + k < xs.length) : ∃ v, LoadHolds rd (ptr (p + o)) k v :=
-  ⟨_, by rw [vs_ptr_add, loadHolds_mul_gen_pow]; exact vs_rdg h hk⟩
+  ⟨_, by rw [ptr_add, loadHolds_mul_gen_pow]; exact vs_rdg h hk⟩
 
 theorem vs_prod_gen (l : List ℕ) : (l.map (gen ^ ·)).prod = gen ^ l.sum := by
   induction l with
@@ -376,11 +373,11 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
       rwa [Ow.fpw, ← Ch.fpw] at hr
     hst1 := fun j hj ↦ by
       rw [wr (j := 5) (k := 0) (n := 361) (by norm_num) (by decide) rfl]
-      exact ⟨_, ptrAt_of_readsCells o5 j hj, sp_capLimb _ j⟩
+      exact ⟨_, ptrAt_of_reads o5 j hj, sp_capLimb _ j⟩
     hst2 := fun j hj ↦ by
       rw [wr (j := 10) (k := 0) (n := 717) (by norm_num) (by decide) rfl]
       obtain ⟨T, -, o10⟩ := o10
-      exact ⟨_, ptrAt_of_readsCells o10 j hj, sp_capLimb _ j⟩
+      exact ⟨_, ptrAt_of_reads o10 j hj, sp_capLimb _ j⟩
     hidx := by
       have hr := ob (i := 9) (n := 662) (by norm_num) rfl
       rwa [Ow.idx] at hr
@@ -453,9 +450,9 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
   have h25 : vsWo kw bs ra outs 25 = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := 25) (by norm_num) rfl
   have hws : ∀ k < 8, vsσ rd (vsWo kw bs ra outs) args (.n (vsWv k)) =
       (sizeWords S.logMem S.rowsN S.rate).getD k 0 := fun k hk ↦ by
-    rw [vs_ws hl (by omega), rdAt_of_load (D.hws k (by omega)), hdW, Ow.stream, S.streamW_getD hk]
+    rw [vs_ws hl (by omega), Digest.rdAt_of_load (D.hws k (by omega)), hdW, Ow.stream, S.streamW_getD hk]
   have h704 : vsσ rd (vsWo kw bs ra outs) args (.n 704) = gen ^ S.τ := by
-    rw [(vs_callsV hl).2.1, rdAt_of_load (vs_rdg D.hdims (k := 6) (by simp [D.hsWl])), List.getD_cons_succ,
+    rw [(vs_callsV hl).2.1, Digest.rdAt_of_load (vs_rdg D.hdims (k := 6) (by simp [D.hsWl])), List.getD_cons_succ,
       hsW, S.hs5 F]
   have hτ30 : S.τ < 2 ^ 40 := by
     have hmem : S.hs.getD 5 0 ∈ S.hs := by
@@ -485,14 +482,14 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       have hk := pushKappa_lt (logMem := S.logMem) (hs := S.hs) (fun x hx ↦ by have := F.hs31 x hx; omega)
         (by have := S.h30; omega) hb58
       rw [vs_p4 hl, ha4, vs_kbV D _ hsrc, hsW, D.h120, hlm, S.kb_pow F hsrc]
-      refine rdAt_of_load ((loadHolds_mul_gen_pow _ _ _ _ _).2 ?_)
+      refine Digest.rdAt_of_load ((loadHolds_mul_gen_pow _ _ _ _ _).2 ?_)
       exact hexpT.1 _ hk
     sqE4 := by rw [vs_p4 hl, ha4]
     depth := by rw [vs_w hl (show 313 ∈ vsWVars by decide), D.h313, hdd]
     stack := by rw [wr (j := 3) (k := 0) (n := 334) (by norm_num) (by decide) rfl, hcp0]
     spfSel := by rw [(vs_sel hl D.hm20 D.h336).1, hm]
     oodCh := Ch.oodCh
-    gkrCur := by rw [(vs_callsV hl).1, h25, ← vs_ptr_add]; rfl
+    gkrCur := by rw [(vs_callsV hl).1, h25, ← ptr_add]; rfl
     vtSt := by rw [wr (j := 7) (k := 0) (n := 698) (by norm_num) (by decide) rfl, hvt0]
     vtCur := by rw [wr (j := 7) (k := 1) (n := 699) (by norm_num) (by decide) rfl, hvt1]
     tau := h704
@@ -506,7 +503,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
     kcCur := by
       rw [(vs_callsV hl).2.2.2.2, ← vs_w (rd := rd) (w := vsWo kw bs ra outs) (args := args) hl
           (show 703 ∈ vsWVars by decide),
-        wr (j := 7) (k := 5) (n := 703) (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, vs_ptr_add,
+        wr (j := 7) (k := 5) (n := 703) (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, ptr_add,
         show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = 108 by decide] }
 
 end

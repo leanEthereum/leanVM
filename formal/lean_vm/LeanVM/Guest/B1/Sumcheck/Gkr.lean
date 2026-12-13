@@ -144,7 +144,8 @@ private theorem glLoop_sem00 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find00 : coreProgram.find? fn_idx% «gkr_layer__L0_L0_loop0» = some (fn% «gkr_layer__L0_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L0_L0_loop0`. -/
+theorem glLoop_find00 : coreProgram.find? fn_idx% «gkr_layer__L0_L0_loop0» = some (fn% «gkr_layer__L0_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem10 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -153,7 +154,8 @@ private theorem glLoop_sem10 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find10 : coreProgram.find? fn_idx% «gkr_layer__L1_L0_loop0» = some (fn% «gkr_layer__L1_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L1_L0_loop0`. -/
+theorem glLoop_find10 : coreProgram.find? fn_idx% «gkr_layer__L1_L0_loop0» = some (fn% «gkr_layer__L1_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem20 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -162,7 +164,8 @@ private theorem glLoop_sem20 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find20 : coreProgram.find? fn_idx% «gkr_layer__L2_L0_loop0» = some (fn% «gkr_layer__L2_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L2_L0_loop0`. -/
+theorem glLoop_find20 : coreProgram.find? fn_idx% «gkr_layer__L2_L0_loop0» = some (fn% «gkr_layer__L2_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem30 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -171,7 +174,8 @@ private theorem glLoop_sem30 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find30 : coreProgram.find? fn_idx% «gkr_layer__L3_L0_loop0» = some (fn% «gkr_layer__L3_L0_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L3_L0_loop0`. -/
+theorem glLoop_find30 : coreProgram.find? fn_idx% «gkr_layer__L3_L0_loop0» = some (fn% «gkr_layer__L3_L0_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem01 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -180,7 +184,8 @@ private theorem glLoop_sem01 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find01 : coreProgram.find? fn_idx% «gkr_layer__L0_L1_loop0» = some (fn% «gkr_layer__L0_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L0_L1_loop0`. -/
+theorem glLoop_find01 : coreProgram.find? fn_idx% «gkr_layer__L0_L1_loop0» = some (fn% «gkr_layer__L0_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem11 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -189,7 +194,8 @@ private theorem glLoop_sem11 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find11 : coreProgram.find? fn_idx% «gkr_layer__L1_L1_loop0» = some (fn% «gkr_layer__L1_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L1_L1_loop0`. -/
+theorem glLoop_find11 : coreProgram.find? fn_idx% «gkr_layer__L1_L1_loop0» = some (fn% «gkr_layer__L1_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem21 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -198,7 +204,8 @@ private theorem glLoop_sem21 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find21 : coreProgram.find? fn_idx% «gkr_layer__L2_L1_loop0» = some (fn% «gkr_layer__L2_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L2_L1_loop0`. -/
+theorem glLoop_find21 : coreProgram.find? fn_idx% «gkr_layer__L2_L1_loop0» = some (fn% «gkr_layer__L2_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
 private theorem glLoop_sem31 (C : CallRel) (rd : Reader) (y xm head qrow nqrow : E) :
@@ -207,7 +214,8 @@ private theorem glLoop_sem31 (C : CallRel) (rd : Reader) (y xm head qrow nqrow :
   vc [word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
-private theorem glLoop_find31 : coreProgram.find? fn_idx% «gkr_layer__L3_L1_loop0» = some (fn% «gkr_layer__L3_L1_loop0») :=
+/-- `coreProgram` finds `gkr_layer__L3_L1_loop0`. -/
+theorem glLoop_find31 : coreProgram.find? fn_idx% «gkr_layer__L3_L1_loop0» = some (fn% «gkr_layer__L3_L1_loop0») :=
   coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1_loop0») (by kernel_rfl) (by kernel_rfl)
 
 /-- `gkr_layer__L{p}_L{o}`'s loop function. -/
@@ -294,7 +302,8 @@ theorem readsAt_four_pow {rd : Reader} {p a b c e : E} {q : ℕ} {xs : List E} :
     show 4 * q + 1 + 1 = 4 * q + 2 by omega, show 4 * q + 2 + 1 = 4 * q + 3 by omega,
     show 4 * q + 3 + 1 = 4 * (q + 1) by omega]
 
-private theorem length_four {c : List E} (h : c.length = 4) : ∃ a b d e, c = [a, b, d, e] :=
+/-- A list of length four is four words. -/
+theorem length_four {c : List E} (h : c.length = 4) : ∃ a b d e, c = [a, b, d, e] :=
   match c, h with
   | [a, b, d, e], _ => ⟨a, b, d, e, rfl⟩
 

@@ -10,6 +10,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.ENatToNat
 import Mathlib.Tactic.ReduceModChar
+import LeanVM.ToMathlib.List
 
 /-!
 # Skeletons and decoders of the verifier
@@ -973,23 +974,13 @@ theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
 /-- The `KECCAK` table's point's length: its log-height, at most the sumcheck's rounds. -/
 def kLen (heights : List ℕ) : ℕ := min (heights.getD opKeccak 0) (heights.foldl max 0)
 
-/-- A fold of `max` bounds its start and every element. -/
-theorem le_foldl_max : ∀ (l : List ℕ) (b : ℕ), b ≤ l.foldl max b ∧ ∀ x ∈ l, x ≤ l.foldl max b
-  | [], _ => ⟨le_rfl, by simp⟩
-  | a :: l, b => by
-    obtain ⟨h1, h2⟩ := le_foldl_max l (max b a)
-    refine ⟨(le_max_left _ _).trans h1, fun x hx ↦ ?_⟩
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact (le_max_right _ _).trans h1
-    · exact h2 x hx
-
 /-- The `KECCAK` table's log-height is at most the tallest. -/
 theorem kLen_eq (heights : List ℕ) : kLen heights = heights.getD opKeccak 0 := by
   refine min_eq_left ?_
   rw [List.getD_eq_getElem?_getD]
   rcases h : heights[opKeccak]? with _ | x
   · exact Nat.zero_le _
-  · exact (le_foldl_max heights 0).2 x (List.mem_of_getElem? h)
+  · exact (List.foldl_max_ge heights 0).2 x (List.mem_of_getElem? h)
 
 /-- The skeleton of the table sumcheck. -/
 def skTableSumcheck (heights : List ℕ) : List Op :=

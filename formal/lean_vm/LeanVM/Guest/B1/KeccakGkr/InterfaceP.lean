@@ -289,5 +289,10 @@ def verify_keccak_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ (args rets : List E),
     P.Rel rd fn_idx% «verify_keccak» args rets → MeaningVerifyKeccak rd args rets
 
+/-- A plain run yields one value per pair. -/
+theorem plainRun_length : ∀ (ms : List (E × E)) (v : E) (s : Fs), (plainRun ms v s).1.length = ms.length
+  | [], _, _ => rfl
+  | (c0, c2) :: ms, v, s => by simp [plainRun, plainRun_length ms]
+
 end
 end LeanVM.Guest.B1.VerifySub

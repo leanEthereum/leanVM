@@ -206,21 +206,21 @@ theorem lp_iter {rd : Reader} {eqt z z1 gt gsq : E} {q j : ℕ} (hj : j < q)
       exact ih fun s hs => hl s (by simp [hs])
   refine ⟨?_, ?_⟩
   · rw [lpPre, tb_holdsList_append_noRet (by
-        simp only [tb_noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
-      tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nbEq_noRet]; rfl),
+        simp only [Core.noRetList_append, nbEq_noRet, nbG_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
+      tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nbEq_noRet]; rfl),
       tb_holdsList_append_noRet (n0 _ (by simp))]
     refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
     · -- the powers and pointers
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (rw [hF]; sv) <;> ring
     · -- the eq levels
-      have nL := tb_noRetList_flatten_range (4 - 1) _
+      have nL := Core.noRetList_flatten_range (4 - 1) _
         (fun t => nbLevel_noRet 15 (.n (val% «shared_selector_tables_loop0» "s2#2")) (.n (val% «shared_selector_tables_loop0» "s2#3")) (t + 1))
       have nn : Stmt.noRetList [Stmt.atom (.load (.n (val% «shared_selector_tables_loop0» "levels[0]")) (.n (val% «shared_selector_tables_loop0» "s2#3")) 0),
         Stmt.atom (.load (.n (val% «shared_selector_tables_loop0» "levels[1]")) (.n (val% «shared_selector_tables_loop0» "s2#2")) 0)] = true := rfl
-      rw [nbEq, tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nL, nn,
+      rw [nbEq, tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nL, nn,
           Bool.and_self]),
         tb_holdsList_append_noRet nn, tb_holdsList_mapAtoms,
         tb_holdsList_flatten_range _ _ (fun t => nbLevel_noRet 15 (.n (val% «shared_selector_tables_loop0» "s2#2")) (.n (val% «shared_selector_tables_loop0» "s2#3")) (t + 1))]
@@ -276,10 +276,10 @@ theorem lp_iter {rd : Reader} {eqt z z1 gt gsq : E} {q j : ℕ} (hj : j < q)
       refine ⟨?_, ?_⟩ <;> (rw [hF]; sv)
       ring
     · -- the `g` table
-      have nG := tb_noRetList_flatten_range (4 - 1) _ (fun t => nbGStep_noRet 55 (.n (val% «shared_selector_tables_loop0» "s3#1")) (t + 1))
+      have nG := Core.noRetList_flatten_range (4 - 1) _ (fun t => nbGStep_noRet 55 (.n (val% «shared_selector_tables_loop0» "s3#1")) (t + 1))
       have nn : Stmt.noRetList [Stmt.atom (.const (.n (val% «shared_selector_tables_loop0» "vals[0]")) (word 1 0)),
         Stmt.atom (.load (.n (val% «shared_selector_tables_loop0» "vals[1]")) (.n (val% «shared_selector_tables_loop0» "s3#1")) 0)] = true := rfl
-      rw [nbG, tb_holdsList_append_noRet (by simp only [tb_noRetList_append, nG, nn,
+      rw [nbG, tb_holdsList_append_noRet (by simp only [Core.noRetList_append, nG, nn,
           Bool.and_self]),
         tb_holdsList_append_noRet nn, tb_holdsList_mapAtoms,
         tb_holdsList_flatten_range _ _ (fun t => nbGStep_noRet 55 (.n (val% «shared_selector_tables_loop0» "s3#1")) (t + 1))]

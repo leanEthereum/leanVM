@@ -104,7 +104,7 @@ theorem ChildSegs.os_kidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) 
     (ptr (S.cW bs)) (ptr sqE * gen ^ winTabAt) sqE S.xsW (Coverage.childOpenings bytecode iv c) S.w S.s' S.roots'
     (hlanes ▸ S.runW) (hlanes ▸ S.agreeW) _
     (fun _ _ hL ↦ ⟨hL (S.cW bs, _) (by simp), winTabs_vsExp fun q hq ↦ hL q (hexp q hq),
-      ptrAt_of_readsCells (hL (a.2.2, _) List.mem_cons_self)⟩)
+      ptrAt_of_reads (hL (a.2.2, _) List.mem_cons_self)⟩)
     (fun o _ ho ↦ ⟨a.2.2 + o, by simpa [ptr] using Main.addr_ofK a.2.2 o,
       (a.2.2, cellsList S.s7.perm), List.mem_cons_self, by simp only; omega, by simp [cellsList]; omega⟩)
     (sqE + winTabAt)

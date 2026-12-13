@@ -38,24 +38,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The sections -/
 
-theorem mem_vkT_head {s : Stmt} (hs : s ∈ vkHeadT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_left _ hs)))))
-
 theorem mem_vkT_first {s : Stmt} (hs : s ∈ vkFirstT) : s ∈ vkT := by
   unfold vkT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_append_right _ hs)))))
-
-theorem mem_vkT_steps {s : Stmt} (hs : s ∈ vkStepsT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_right _ hs))))
-
-theorem mem_vkT_open {s : Stmt} (hs : s ∈ vkOpenT) : s ∈ vkT := by
-  unfold vkT
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
 
 theorem mem_vkT_sl {s : Stmt} (hs : s ∈ slSec) : s ∈ vkT := by
   unfold vkT
@@ -84,9 +70,6 @@ private theorem noPin_of {s : Stmt} (hs : s ∈ vkFirstT ⧺ vkStepsT ⧺ slSec 
 
 theorem noPin_first {s : Stmt} (hs : s ∈ vkFirstT) : pinB s = false :=
   noPin_of (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hs)))
-
-theorem noPin_steps {s : Stmt} (hs : s ∈ vkStepsT) : pinB s = false :=
-  noPin_of (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
 
 theorem noPin_sl {s : Stmt} (hs : s ∈ slSec) : pinB s = false :=
   noPin_of (List.mem_append_left _ (List.mem_append_right _ hs))
@@ -177,7 +160,7 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     rw [p1]; simpa [xs] using ct_cur hc 0 (by simp [xs])
   obtain ⟨h11, -, -, -, h56, hpad, hrun, h82, h83, -, H⟩ := vkHead_complete (C := fun _ _ _ ↦ True)
     (fun s hs hp ↦ gd s (mem_vkT_head hs) hp) hτ1 hτ2 p2 hbits (S0 := D.S)
-    (by rw [p0]; exact ptrAt_of_readsAt (ct_fs hc)) hcur
+    (by rw [p0]; exact ptrAt_of_reads (ct_fs hc)) hcur
   -- `rho` and the segment's challenge at `rho·g^τ`
   have hRl : (D.chis.take D.τ).length = D.τ := by simp; omega
   obtain ⟨hRA, hRB⟩ := readsAt_append.mp (ct_rho hc)

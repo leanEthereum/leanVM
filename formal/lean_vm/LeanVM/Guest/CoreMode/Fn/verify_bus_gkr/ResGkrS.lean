@@ -152,37 +152,20 @@ theorem gl_fnIs_layers (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
     ∃ fn : Fn, coreProgram.find? (glName p o) = some fn ∧ fn.params = glParams ∧ fn.body = glBody p o :=
   ⟨glFn p o, gl_find p o hp ho, by revert p o; decide +kernel, rfl⟩
 
-private theorem gll_find00 : coreProgram.find? fn_idx% «gkr_layer__L0_L0_loop0» = some fn% «gkr_layer__L0_L0_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find10 : coreProgram.find? fn_idx% «gkr_layer__L1_L0_loop0» = some fn% «gkr_layer__L1_L0_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find20 : coreProgram.find? fn_idx% «gkr_layer__L2_L0_loop0» = some fn% «gkr_layer__L2_L0_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find30 : coreProgram.find? fn_idx% «gkr_layer__L3_L0_loop0» = some fn% «gkr_layer__L3_L0_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find01 : coreProgram.find? fn_idx% «gkr_layer__L0_L1_loop0» = some fn% «gkr_layer__L0_L1_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find11 : coreProgram.find? fn_idx% «gkr_layer__L1_L1_loop0» = some fn% «gkr_layer__L1_L1_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find21 : coreProgram.find? fn_idx% «gkr_layer__L2_L1_loop0» = some fn% «gkr_layer__L2_L1_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1_loop0») (by kernel_rfl) (by kernel_rfl)
-private theorem gll_find31 : coreProgram.find? fn_idx% «gkr_layer__L3_L1_loop0» = some fn% «gkr_layer__L3_L1_loop0» :=
-  coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1_loop0») (by kernel_rfl) (by kernel_rfl)
-
 /-- **`gkr_layer__L{p}_L{o}`'s loop is `glLoopFn p o`**, of parameters `glLoopParams`. -/
 theorem gl_fnIs_loops (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
     ∃ fn : Fn, coreProgram.find? (glLoopName p o) = some fn ∧ fn.params = glLoopParams ∧
       fn.body = glLoopBody p o := by
   refine ⟨glLoopFn p o, ?_, by revert p o; decide +kernel, rfl⟩
   match p, o, hp, ho with
-  | 0, 0, _, _ => exact gll_find00
-  | 1, 0, _, _ => exact gll_find10
-  | 2, 0, _, _ => exact gll_find20
-  | 3, 0, _, _ => exact gll_find30
-  | 0, 1, _, _ => exact gll_find01
-  | 1, 1, _, _ => exact gll_find11
-  | 2, 1, _, _ => exact gll_find21
-  | 3, 1, _, _ => exact gll_find31
+  | 0, 0, _, _ => exact B1.Tables.glLoop_find00
+  | 1, 0, _, _ => exact B1.Tables.glLoop_find10
+  | 2, 0, _, _ => exact B1.Tables.glLoop_find20
+  | 3, 0, _, _ => exact B1.Tables.glLoop_find30
+  | 0, 1, _, _ => exact B1.Tables.glLoop_find01
+  | 1, 1, _, _ => exact B1.Tables.glLoop_find11
+  | 2, 1, _, _ => exact B1.Tables.glLoop_find21
+  | 3, 1, _, _ => exact B1.Tables.glLoop_find31
 
 theorem glLoopParams_eq : glLoopParams = [.n (valf% «gkr_layer» «_loop0» "y"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow")] := rfl
 
@@ -206,9 +189,6 @@ theorem gll_atoms : ∀ p < 4, ∀ o < 2,
       .mul (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "cur")) (.n (valf% «gkr_layer» «_loop0» "s12#0")), .load (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "rd")) 4].all
       (topAtoms (glLoopBody p o)).contains = true := by
   decide +kernel
-
-theorem find_vbg : coreProgram.find? fn_idx% «verify_bus_gkr» = some fn% «verify_bus_gkr» :=
-  coreProgram_find?_nth (j := idx% «verify_bus_gkr») (by kernel_rfl) (by kernel_rfl)
 
 theorem vbg_params : (fn% «verify_bus_gkr»).params = [.n (val% «verify_bus_gkr» "sp"), .n (val% «verify_bus_gkr» "cursor@1"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "stream")] := by
   kernel_rfl
@@ -344,17 +324,11 @@ theorem walk_disp_sel {σ : Val} {A B : List Stmt} {x : V} {gs : List FnId} {arg
 
 section Sem
 
-theorem noRetList_append : ∀ (a b : List Stmt),
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b)
-  | [], _ => by simp [Stmt.noRetList]
-  | s :: a, b => by
-    simp only [List.cons_append, Stmt.noRetList, noRetList_append a b, Bool.and_assoc]
-
 theorem noRetList_flatMap {f : ℕ → List Stmt} (hf : ∀ i, Stmt.noRetList (f i) = true) :
     ∀ n, Stmt.noRetList ((List.range n).flatMap f) = true
   | 0 => rfl
   | n + 1 => by
-    rw [List.range_succ, List.flatMap_append, noRetList_append, noRetList_flatMap hf n]
+    rw [List.range_succ, List.flatMap_append, Core.noRetList_append, noRetList_flatMap hf n]
     simpa using hf n
 
 theorem glcChain_noRet (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : Stmt.noRetList (glcChain o hd x0 c0 r) = true := by

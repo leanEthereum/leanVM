@@ -13,6 +13,7 @@ public import LeanVM.Guest.B2C.ShareWSound
 public import LeanVM.Guest.B2C.ShareFacts
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # One word per cell, from the emitter's walk
@@ -518,8 +519,6 @@ theorem perm3_sum {x y z p q r : ℕ} (h : perm3 x y z p q r = true) (he : Ψ z 
   · rw [he, add_comm, char2]
   · rw [he, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
-theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 := by rw [imm_of_ofBits K.ofBits_one, ofK_one]
-
 /-- **An atom's instructions hold** once its values hold their cells' words: the emitter files a
 `SET` of a constant, a sum, a product or an assertion's `1` only of the atom's own values. -/
 theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ Cl (atomUses a))
@@ -723,8 +722,6 @@ theorem Inv.inV {st : St} {c : SC} {Ψ : ℕ → E} {Cl : ℕ → Prop} {w : V} 
   rw [hw] at h ⊢
   exact ⟨h.2, hI.vn _ h.1 h.2⟩
 
-theorem sc_need (b : Bool) (w : ℕ) (st : St) : (need b w st).sc = st.sc := by cases b <;> rfl
-
 theorem fileLd_ok (s : Site) (d p : V) (off : ℕ) (c : SC) : (fileLd q cl s d p off c).ok = c.ok := by
   unfold fileLd
   cases bitN q.lkc (cl d) <;> cases Nat.beq s.form 1 <;> cases (Nat.ble 2 (cl d) && Nat.ble 2 (cl p)) <;> rfl
@@ -785,7 +782,7 @@ theorem atomS_spec (X : Ctx) {s : Site} {st1 : St} {a : Core.Atom} {c : SC} {Ψ 
       obtain ⟨Ψ', Cl', x, I, S⟩ := h.seen
       exact ⟨Ψ', Cl', x, I, ok, fun v hv ↦ S v (hu v hv)⟩
   /- a form-1 `const`, `add` or `mul` emits nothing: the scope is the plumbing's -/
-  have hf1 : ∀ b w, (need b w st1).sc = st1.sc := fun b w ↦ sc_need b w st1
+  have hf1 : ∀ b w, (need b w st1).sc = st1.sc := fun b w ↦ EmitFacts.need_sc b w st1
   cases a with
   | const d x =>
     simp only [atomS] at hok ⊢
@@ -1052,9 +1049,6 @@ open ShareW (Ext Ext.refl bitT bitT_land bitT_lor)
 
 theorem pop_sc (st : St) : (pop st).2.sc = st.sc := by unfold pop; split <;> rfl
 
-theorem chainOk_sc (t : Core.Stmt) (st : St) : (chainOk t st).sc = st.sc := by
-  unfold chainOk; split <;> exact sc_need _ _ _
-
 theorem put_sc_set (o : ℕ) (k : Imm) (st : St) : (put (.set o k) st).sc = st.sc := EmitFacts.eff_sc _ _
 theorem put_sc_jump (a b c : ℕ) (st : St) : (put (.jump a b c) st).sc = st.sc := EmitFacts.eff_sc _ _
 
@@ -1279,7 +1273,7 @@ theorem grows_walkLH (ss : List Core.Stmt) (p : St × SC) : Grows p.1 (walkLH (h
 theorem pathOk_nil : PathOk q cl rd σ fin (walkLH (hooks q cl) X cl fs np []) (walk σ []) := by
   intro p Ψ Cl _ _ hI _
   refine ⟨Ψ, Cl, Ext.refl, fun _ h ↦ (by simp [walk, Out.evs] at h), fun _ _ h ↦ (by cases h), fun _ _ ↦ ?_⟩
-  exact hI.sc ((sc_need _ _ _).trans (sc_need _ _ _))
+  exact hI.sc ((EmitFacts.need_sc _ _ _).trans (EmitFacts.need_sc _ _ _))
 
 /-- A block after a statement on the path. -/
 theorem pathOk_cons {s : Core.Stmt} {ss : List Core.Stmt}
@@ -1294,7 +1288,7 @@ theorem pathOk_cons {s : Core.Stmt} {ss : List Core.Stmt}
       (chainOk s (Emit.forceS p.1), p.2)) = _
     rw [Emit.forceS_eq]
   rw [e] at hok hg ⊢
-  have hI' : Inv q cl rd σ p' Ψ Cl := hI.sc (chainOk_sc s p.1)
+  have hI' : Inv q cl rd σ p' Ψ Cl := hI.sc (EmitFacts.chainOk_sc s p.1)
   have ok1 := okW_walkLH X fs np ss _ hok
   have g1 := (grows_walkLH X fs np ss _).trans hg
   rw [show walk σ (s :: ss) = (walk1 σ s).seq (walk σ ss) from rfl] at he ⊢
@@ -1395,7 +1389,7 @@ theorem pathOk_ite (hnf : NoFail fin) (cv : V) (z n : List Core.Stmt)
   rcases s.cells with _ | ⟨bd, _ | ⟨fp, cs⟩⟩ <;> rcases s.tgts with _ | ⟨tB, ts⟩ <;> dsimp only
   all_goals try exact fun _ hg ↦ absurd (push_fail_false hg hnf) id
   have hst2 : ∀ st1 : St, (put (.jump (cl cv) bd fp) (put (.set bd (.pc tB)) (need (fpOk X st1.sc fp) 30 st1))).sc =
-      st1.sc := fun st1 ↦ (put_sc_jump _ _ _ _).trans ((put_sc_set _ _ _).trans (sc_need _ _ _))
+      st1.sc := fun st1 ↦ (put_sc_jump _ _ _ _).trans ((put_sc_set _ _ _).trans (EmitFacts.need_sc _ _ _))
   have land_r : ∀ a b i, bitT (Nat.land a b) i = true → bitT b i = true := fun a b i h ↦ by
     rw [bitT_land, Bool.and_eq_true] at h; exact h.2
   have land_l : ∀ a b i, bitT (Nat.land a b) i = true → bitT a i = true := fun a b i h ↦ by
@@ -1688,7 +1682,7 @@ theorem pathOk_match (hnf : NoFail fin) (x : V) (arms : List (List Core.Stmt))
     · show LkOk rd Ψ' Cl' p.2.lk
       rw [← hlk st2]; exact I0.lk.ext x2
   cases Nat.beq (Nat.land s.form 1) 1 with
-  | false => exact out [] _ (sc_need _ _ _) ((Keeps.grows ⟨rfl, rfl⟩).trans (grows_need _ _ _))
+  | false => exact out [] _ (EmitFacts.need_sc _ _ _) ((Keeps.grows ⟨rfl, rfl⟩).trans (grows_need _ _ _))
   | true =>
     rcases s.chain with _ | ⟨a0, _ | ⟨xn, _ | ⟨nf, nx⟩⟩⟩ <;> dsimp only
     all_goals first

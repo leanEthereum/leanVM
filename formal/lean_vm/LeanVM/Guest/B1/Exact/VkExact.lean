@@ -15,6 +15,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.KeccakGkr.VkHead
 
 /-!
 # `verify_keccak`'s own hints
@@ -67,14 +68,6 @@ theorem vkPre_disp (σ : Val) : ∀ s ∈ vkPre, DispOk σ s := by
 theorem word3 : word 3 0 = gen ^ 2 ^ 0 + 1 := by
   rw [word_eOfNat, show (3 : ℕ) = 2 ^ 1 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
     ← word_eOfNat, word_two_pow (by decide)]; simp
-
-theorem word5 : word 5 0 = gen ^ 2 ^ 1 + 1 := by
-  rw [word_eOfNat, show (5 : ℕ) = 2 ^ 2 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; norm_num
-
-theorem word17 : word 17 0 = gen ^ 2 ^ 2 + 1 := by
-  rw [word_eOfNat, show (17 : ℕ) = 2 ^ 4 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; norm_num
 
 /-- `verify_keccak`'s one computed hint: the bits of `y = τ - 3`. -/
 def vkBitsA : Atom := .hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))
@@ -142,8 +135,8 @@ theorem vk_pathExact (rd : Reader) (σ : Val) (es : List Ev) (vs : List V)
     rw [m14, e_add_eq_zero_iff.mp q, m48, c13, c47]
   rw [h14, m46, m45, m44, m43]
   exact vkBits_prod (b := fun j => σ (.n (14 + j))) s3.symm s4.symm
-    (by rw [m28, a23, a27, m22, m26, c20, c21, c24, c25, word_one, word3, word5])
-    (by rw [m42, a41, m40, c39, c38, m37, a36, m35, c34, c33, a32, m31, c30, c29, word_one, word3, word5, word17])
+    (by rw [m28, a23, a27, m22, m26, c20, c21, c24, c25, word_one, word3, word_5])
+    (by rw [m42, a41, m40, c39, c38, m37, a36, m35, c34, c33, a32, m31, c30, c29, word_one, word3, word_5, word_17])
 
 end
 end LeanVM.Guest.B1.VerifySub

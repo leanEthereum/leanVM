@@ -196,7 +196,7 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
         have h1 := List.all_eq_true.mp hA s hs
         cases s with
         | atom a =>
-          have hu := List.all_eq_true.mp hU a (Da.mem_atomsIn hs)
+          have hu := List.all_eq_true.mp hU a (Digest.mem_atomsIn hs)
           cases a with
           | hint hh => cases hh <;> first | rfl | simp [atomUnplaced] at hu
           | _ => rfl
@@ -206,7 +206,7 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
         have h1 := List.all_eq_true.mp hA s hs
         cases s with
         | atom a =>
-          have hu := List.all_eq_true.mp hU a (Da.mem_atomsIn hs)
+          have hu := List.all_eq_true.mp hU a (Digest.mem_atomsIn hs)
           cases a with
           | frameAddr => simp [atomUnplaced] at hu
           | _ => rfl
@@ -228,7 +228,7 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
         rcases List.mem_append.mp hs with hs | hs
         · have := List.all_eq_true.mp hA s hs
           cases s <;> simp only [isAtomS, Bool.false_eq_true] at this
-          exact hat _ (Da.mem_atomsIn hs)
+          exact hat _ (Digest.mem_atomsIn hs)
         · rw [List.mem_singleton] at hs
           subst hs
           show IsInK (σ c)

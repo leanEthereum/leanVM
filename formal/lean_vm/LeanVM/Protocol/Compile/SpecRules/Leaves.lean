@@ -703,13 +703,13 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
     have hc : ∀ c, noMoveV p Post T h₀ (l ++ [Ev.sample c]) =
         retExp (fun a h ↦ if Post a h then min 1 T else 1) h₀ (l ++ [Ev.sample c]) (k c) := by
       intro c
-      simp [noMoveV, after_snoc _ ha, after]
+      simp [noMoveV, after_append_single _ ha, after]
     simp only [hc]
     simp only [noMoveV, ha, retExp]
     exact le_rfl
   query := by
     intro h₀ l i ps k rows hl ha hans
-    simp [noMoveV, after_snoc _ ha, after, ha, retExp, hans]
+    simp [noMoveV, after_append_single _ ha, after, ha, retExp, hans]
   moveEnd := by intro _ _ _ hl ha hm; exact absurd hm (hnm hl ha)
   retEnd := by
     intro h₀ l a hl ha hD

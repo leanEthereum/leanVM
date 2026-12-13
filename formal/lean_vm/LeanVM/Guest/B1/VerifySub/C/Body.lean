@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The body, honestly
@@ -214,7 +215,7 @@ theorem vs_ld_new {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p 
     (hg : GoodS rd S w σ (.atom (.load d p off))) (hS : Atom.load d p off ∉ S)
     (hv : LoadHolds rd (σ p) off v) : (Atom.load d p off).Holds rd σ := by
   show LoadHolds _ _ _ _
-  rw [vsg_rdAt hg hS, rdAt_of_load hv]; exact hv
+  rw [vsg_rdAt hg hS, Digest.rdAt_of_load hv]; exact hv
 
 theorem vs_ld_store {rd : Reader} {σ : Val} {d p : V} {off : ℕ} {v : E} (hd : σ d = v)
     (hv : LoadHolds rd (σ p) off v) : (Atom.load d p off).Holds rd σ := by
@@ -286,7 +287,7 @@ theorem vs_kbV (D : VsSecData rd w args) :
   · exact h132
   · rw [h133, D.h120]; rfl
   · rw [show 132 + (t + 2) = 134 + t by omega, h134 t (by omega)]
-    rw [rdAt_of_load (vs_rdg D.hdims (k := 1 + t) (by simp [D.hsWl]; omega))]
+    rw [Digest.rdAt_of_load (vs_rdg D.hdims (k := 1 + t) (by simp [D.hsWl]; omega))]
     simp only [List.getD_cons_succ, show 1 + t = t + 1 by omega]
 
 theorem vs_freshMem {a : Atom} (h : a ∈ vsSPw ∨ a ∈ vsSPdims ∨ a ∈ vsSPpush ∨ a ∈ vsSPst1 ∨ a ∈ vsSPst2 ∨
@@ -345,7 +346,7 @@ theorem vsSP_store_holds (D : VsSecData rd w args) :
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hi
     refine vs_ld_store (v := D.ws.getD (i + 1) 0) ?_ (by rw [pw (by decide)]; exact D.hrows i hi)
-    rw [vs_ws D.hl (by omega), rdAt_of_load (D.hws (i + 1) (by omega))]
+    rw [vs_ws D.hl (by omega), Digest.rdAt_of_load (D.hws (i + 1) (by omega))]
   · simp only [vsSPdims0, List.mem_singleton] at ha
     subst ha
     exact vs_ld_store (pw (by decide)) (by rw [pw (by decide)]; exact vs_rdg D.hdims (k := 0) (by simp))
@@ -386,13 +387,13 @@ theorem vsSPout_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPout, a.Holds rd 
   rcases ha with (⟨k, hk, rfl⟩ | ⟨k, hk, rfl⟩) | rfl
   · refine vs_ld_store (hzv k hk) ?_
     have hr := vs_rdg D.hout (k := k) (by rw [vs_outLen]; omega)
-    rw [h5, rdAt_of_load (vs_rdg D.hz (k := k) (by omega))]
+    rw [h5, Digest.rdAt_of_load (vs_rdg D.hz (k := k) (by omega))]
     have e : (D.zs.take 19).getD k 0 = D.zs.getD k 0 := by
       simp [List.getD_eq_getElem?_getD, hk]
     rwa [List.append_assoc, List.getD_append _ _ _ _ (by rw [List.length_take]; omega), e] at hr
   · refine vs_ld_store (halv k hk) ?_
     have hr := vs_rdg D.hout (k := 19 + k) (by rw [vs_outLen]; omega)
-    rw [h5, rdAt_of_load (vs_rdg D.hal (k := k) (by omega))]
+    rw [h5, Digest.rdAt_of_load (vs_rdg D.hal (k := k) (by omega))]
     rwa [List.getD_append _ _ _ _ (by rw [List.length_append, List.length_take]; omega),
       List.getD_append_right _ _ _ _ (by rw [List.length_take]; omega),
       show 19 + k - (D.zs.take 19).length = k by rw [List.length_take]; omega] at hr
@@ -501,7 +502,7 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
       Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → (ς (.n (b + j))).limb 2 = 0 := by
     intro p b n j hj ⟨v, hv, hz⟩ hw hpos hS
-    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, rdAt_of_load hv]
+    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, Digest.rdAt_of_load hv]
     exact hz
   have h1 : ∀ j < 5, (ς (.n (371 + j))).limb 2 = 0 := fun j hj ↦
     hst hj (hst1 j hj) (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
@@ -509,8 +510,8 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     hst hj (hst2 j hj) (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
   have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
     rintro k (rfl | rfl)
-    · obtain ⟨v, hv, hz⟩ := h8; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
-    · obtain ⟨v, hv, hz⟩ := h9; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
+    · obtain ⟨v, hv, hz⟩ := h8; rw [vs_ws hl (by omega), Digest.rdAt_of_load hv]; exact hz
+    · obtain ⟨v, hv, hz⟩ := h9; rw [vs_ws hl (by omega), Digest.rdAt_of_load hv]; exact hz
   have ha : ∀ i < 4, (ς (.n i)).limb 2 = 0 := fun i hi ↦ by
     rw [vsC_param hl (by omega)]; exact hargs i hi
   intro v hv
@@ -624,7 +625,7 @@ theorem vs_condK (D : VsSecData rd w args) : ∀ c f as, Stmt.callIf c f as ∈ 
   have hm : c ∈ vsCPre.filterMap vsCondOf := List.mem_filterMap.2 ⟨_, h, rfl⟩
   rw [vs_conds, List.mem_singleton] at hm
   subst hm
-  rw [(vs_callsV (rd := rd) (w := w) D.hl).2.2.1, rdAt_of_load (vs_rdg D.hdims (k := 6) (by simp [D.hsWl]))]
+  rw [(vs_callsV (rd := rd) (w := w) D.hl).2.2.1, Digest.rdAt_of_load (vs_rdg D.hdims (k := 6) (by simp [D.hsWl]))]
   refine isInK_add (by rw [← pow_zero gen]; exact gen_pow_isInK 0) ?_
   simpa using D.hτK
 

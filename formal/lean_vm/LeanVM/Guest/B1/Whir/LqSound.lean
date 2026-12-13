@@ -171,8 +171,6 @@ abbrev lqFlagsL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd 
 abbrev lqEqw (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.1
 abbrev lqNext (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.2
 
-private theorem hint_holds {σ : Val} (h : Hint) : (Atom.hint h).Holds rd σ ↔ True := Iff.rfl
-
 theorem eqLevel_flat (t k : ℕ) : (eqLevel t k).all Stmt.flat = true := by
   simp [eqLevel, Stmt.flat, List.all_flatten, List.all_map]
 

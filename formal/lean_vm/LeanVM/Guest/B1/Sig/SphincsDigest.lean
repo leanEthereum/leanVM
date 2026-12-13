@@ -196,14 +196,6 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
 
 /-! ## `H_msg` -/
 
-/-- The digest's two cells' bytes. -/
-theorem digestBytes_halves (D : Digest256) :
-    digestBytes D = (cellBytes (digestHalves D).1) ++ (cellBytes (digestHalves D).2) := by
-  rcases D with ⟨⟨l⟩, hl⟩
-  simp only [List.size_toArray] at hl
-  match l, hl with
-  | [a, b, c, d], _ => simp [digestBytes, digestHalves, cellBytes, K.toBytes]
-
 /-- The prologue's parts: `R`'s two bytes through the window table and `H_msg`'s row. -/
 theorem sp_prologue_dig (hs : Cmd.SatList rd ρ sphincsRef) :
     (∀ j < 2, Cmd.SatList rd ρ (spByte j)) ∧ Cmd.Sat rd ρ spDigCmd := by
@@ -248,7 +240,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
     rw [show Id.run (Sphincs.keccak (m := Id) keccakF1600
       (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) =
       digestBytes (keccak256 (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList))
-      from rfl, digestBytes_halves, show spRandBytes ρ = cellBytes (ρ (.rand 0)) ++ [UInt8.ofNat b0, UInt8.ofNat b1]
+      from rfl, digestBytes_eq, show spRandBytes ρ = cellBytes (ρ (.rand 0)) ++ [UInt8.ofNat b0, UInt8.ofNat b1]
       from rfl, ← hd]
   rw [messageDigest_eq, ← hD, sp_md_cells hs]
 

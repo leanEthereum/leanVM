@@ -127,23 +127,6 @@ theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId �
 /-- The squeeze's output run of an iteration of `name` entered at `fp`: its frame's run at `17`. -/
 def sqRunAt (cert : FnId → V → ℕ) (name : FnId) (fp : ℕ) : ℕ := fp + cert name (.n 17)
 
-/-- The words of a run of the state `S`'s cells hold the state there. -/
-theorem sq_stateAt_of_reads {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    StateAt rd q S :=
-  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw ↦ by
-    have h := (hq k (by simpa [cellsList] using hk)).2
-    rw [hw.2] at h
-    rw [Option.some.inj h]
-    interval_cases k <;> rfl⟩
-
-/-- The words of a run of the state `S`'s cells hold its pointer's five loads. -/
-theorem sq_ptrAt_of_reads {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    PtrAt rd q S := by
-  intro j hj
-  interval_cases j
-  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
-
 theorem sqLoopPre_run_mem (lv : OsLv) (name : FnId) (σ : Val) :
     ((.n 17 : V), 13) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
   refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), List.mem_flatMap.mpr
@@ -472,7 +455,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     intro t ht
     cases t with
     | zero => exact hp0
-    | succ s => exact sq_ptrAt_of_reads (hrun s (by omega))
+    | succ s => exact ptrAt_of_reads (hrun s (by omega))
   have hrel : ∀ t (ht : t < m), RelAtInPE coreProgram fs cert rd (Q rd) Rd
       (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
       (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
@@ -522,7 +505,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (Dt := fun _ => False) (N := gen ^ n) (sqz := sqz) (queries := queries) (tabs := tabs)
         (Q rd) (fun σ => hQ rd t σ (by omega)) (fp + t * fs name) (sqDecAt fs lv name m fp t)
         (Bt := fs (Memory.tailKey name)) (m := 0) hr0 (hptr t (by omega)) hn0
-        (sq_stateAt_of_reads (hrun t (by omega))) rfl
+        (stateAt_of_readsAt (hrun t (by omega))) rfl
         (hrel t (by omega)) (fun i hi => Or.inl (hRd i hi)) (hKj (e + t))
         (fun _ h => h.elim) (by rw [ite_eq_right (not_not.mpr h0)]; exact ⟨rfl, rfl⟩)
         (fun t' ht' => let ⟨i, hi, hR⟩ := hreg (e + t) (by omega) (by omega) t' ht'; ⟨i, hi, Or.inl hR⟩)
@@ -556,7 +539,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (Q rd) (fun σ => hQ rd t σ (by omega)) (fp + t * fs name)
         (sqDecAt fs lv name m fp t) (Bt := (m - (t + 1)) * fs name + fs (Memory.tailKey name))
         (m := (m - (t + 1)) * fs (sqDecName lv))
-        hr0 (hptr t (by omega)) hn0 (sq_stateAt_of_reads (hrun t (by omega))) rfl
+        hr0 (hptr t (by omega)) hn0 (stateAt_of_readsAt (hrun t (by omega))) rfl
         (hrel t (by omega)) (fun i hi => Or.inl (hRd i hi)) (hKj (e + t))
         (fun i hi => by
           rcases hi with hi | ⟨s', hs', h1, h2⟩
@@ -601,6 +584,14 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   rcases List.mem_append.mp hq with hq | hq
   · exact Or.inr ⟨q, hq, h1, h2⟩
   · exact Or.inl ⟨q, hq, h1, h2⟩
+
+/-- The squeeze states after `t + 1` permutations are those after `t` from the permuted start. -/
+theorem sqStates_succ' (S0 : KeccakState) : ∀ t, sqStates S0 (t + 1) = sqStates (⟨S0, []⟩ : Fs).perm t
+  | 0 => by rw [sqStates.eq_2, sqStates.eq_1, sqStates.eq_1]
+  | t + 1 =>
+    calc sqStates S0 (t + 1 + 1) = (⟨sqStates S0 (t + 1), []⟩ : Fs).perm := sqStates.eq_2 S0 (t + 1)
+      _ = (⟨sqStates (⟨S0, []⟩ : Fs).perm t, []⟩ : Fs).perm := by rw [sqStates_succ' S0 t]
+      _ = sqStates (⟨S0, []⟩ : Fs).perm (t + 1) := (sqStates.eq_2 _ t).symm
 
 end
 end LeanVM.Guest.B1

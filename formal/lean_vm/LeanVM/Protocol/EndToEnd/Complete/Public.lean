@@ -47,18 +47,6 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.PublicInput CompPoly CMlPolynomi
 
 export LeanVM (publicInputDigest)
 
-/-- **The digest names the public input.** -/
-theorem publicDigest_injective : Function.Injective publicInputDigest := by
-  intro a b h
-  have hl : ∀ i : Fin 4, a.lanes i = b.lanes i := by
-    intro i
-    have hw : (publicInputDigest a)[i.val] = (publicInputDigest b)[i.val] := by rw [h]
-    rw [← K.ofLane_lane (a.lanes i), ← K.ofLane_lane (b.lanes i)]
-    fin_cases i <;> simp_all [publicInputDigest]
-  cases a; cases b
-  simp only [PublicInput.mk.injEq]
-  exact funext hl
-
 /-- The digest's two halves are the public input's two memory words. -/
 theorem digestScalars_publicDigest (input : PublicInput) :
     digestHalves (publicInputDigest input) = (input.word0, input.word1) := by

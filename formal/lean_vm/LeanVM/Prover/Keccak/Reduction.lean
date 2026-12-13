@@ -308,10 +308,6 @@ section
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
 
-/-- Two results related. -/
-theorem corr_ret {α β : Type} {R : α → β → Prop} {a : α} {b : β} (h : R a b) :
-    Corr R (Script.ret a) (Script.ret b) := h
-
 /-- **The stateful sumcheck over at most `n` rounds** makes the specification's moves, given the
 invariant along the rounds before the `n`-th. -/
 theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : count ≤ 2 ^ 128)
@@ -326,7 +322,7 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
           a.1.length = modes.length)
         (sumcheckBy round fold modes st) (hSumcheck count claimOf modes pre)
   | [], pre, st, h, _ => by
-    exact corr_ret ⟨rfl, by simpa using h, by simp, rfl⟩
+    exact Corr.ret_ret ⟨rfl, by simpa using h, by simp, rfl⟩
   | mode :: modes, pre, st, h, hn => by
     have hlt : pre.length < n := by simp at hn; omega
     obtain ⟨hlen, hev⟩ := hround pre st h hlt
@@ -344,13 +340,13 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
 /-- The challenges drawn. -/
 theorem corr_sampleN : ∀ n : ℕ,
     Corr (fun a b ↦ a = b ∧ a.length = n) (Script.sampleN n) (Script.sampleN n)
-  | 0 => corr_ret ⟨rfl, rfl⟩
+  | 0 => Corr.ret_ret ⟨rfl, rfl⟩
   | n + 1 => by
     show Corr _ (Script.sampleE.bind fun x ↦ (Script.sampleN n).bind fun xs ↦ .ret (x :: xs))
       (Script.sampleE.bind fun x ↦ (Script.sampleN n).bind fun xs ↦ .ret (x :: xs))
     refine Corr.bind_same _ fun x ↦ Corr.bind (fun a b h ↦ ?_) _ _ (corr_sampleN n)
     obtain ⟨rfl, h⟩ := h
-    exact corr_ret ⟨rfl, by simp [h]⟩
+    exact Corr.ret_ret ⟨rfl, by simp [h]⟩
 
 /-- Equal lists sent, then related continuations. -/
 theorem corr_sendList {α β : Type} {S : α → β → Prop} {l l' : List E} (h : l = l')
@@ -603,7 +599,7 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
       (sumcheckBy (packRound (kappaAt s) w.toArray) packFold (rs.map some) st)
       (hPack (FP T P s w r) rs acc)
   | [], acc, st, h, _ => by
-    exact corr_ret ⟨rfl, rfl, by simpa using h⟩
+    exact Corr.ret_ret ⟨rfl, rfl, by simpa using h⟩
   | rk :: rs, acc, st, h, hrs => by
     have hlt : acc.length < P + 1 := by
       have h1 := h.2.1
@@ -619,7 +615,7 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
     refine Corr.bind (fun a b hab ↦ ?_) _ _ (corr_pack hr rs (acc ++ [c]) (packFold st c)
       (packInv_fold hr h hlt c) (by simp [packFold, hrs]))
     obtain ⟨h1, h2, h3⟩ := hab
-    exact corr_ret ⟨by rw [h1], by simp [h2], by simpa using h3⟩
+    exact Corr.ret_ret ⟨by rw [h1], by simp [h2], by simpa using h3⟩
 
 /-- **The table before the pack rounds**: the packs' states at `s` from the masks. -/
 theorem packInv_start {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : ℕ} (hd : d < 12)
@@ -1049,7 +1045,7 @@ theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
   obtain ⟨t0, t1, t2⟩ := posInv_full h2 h4
   refine corr_sendList (by rw [t0, t1, t2, h1]) ?_
   refine Corr.bind_same _ fun b ↦ ?_
-  refine corr_ret ⟨?_, keccakInstanceWeights_length s, hacc, keccakLinearTranspose_length _⟩
+  refine Corr.ret_ret ⟨?_, keccakInstanceWeights_length s, hacc, keccakLinearTranspose_length _⟩
   rw [t0, t1, t2, h1, batchWeights_eq]
 
 /-- **The layers make the moves of `hLayers`.** -/
@@ -1057,7 +1053,7 @@ theorem corr_layers {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col
     ∀ (n d : ℕ), d + n = 12 → ∀ claim, ClaimShape P claim →
       Corr (fun a b ↦ a = b ∧ ClaimShape P a) (layersProve col' P (List.range' d n) claim)
         (hLayers P col (List.range' d n) claim)
-  | 0, _, _, _, h => corr_ret ⟨rfl, h⟩
+  | 0, _, _, _, h => Corr.ret_ret ⟨rfl, h⟩
   | n + 1, d, hd, claim, h => by
     rw [List.range'_succ]
     show Corr _ ((layerProve col' P d claim).bind fun c ↦

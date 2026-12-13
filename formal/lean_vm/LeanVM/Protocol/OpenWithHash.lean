@@ -263,7 +263,8 @@ structure Paired (nodes : List (ℕ × Digest256)) (pairs : List (ℕ × Digest2
   holds : ∀ i d, (i, d) ∈ nodes →
     ∃ l r, (i / 2, l, r) ∈ pairs ∧ (if i % 2 = 0 then l else r) = d
 
-private theorem beside_fst (i : ℕ) (node s : Digest256) : (beside i node s).1 = i / 2 := by
+/-- The parent index of `i` is `i / 2`. -/
+theorem beside_fst (i : ℕ) (node s : Digest256) : (beside i node s).1 = i / 2 := by
   unfold beside; split <;> rfl
 
 private theorem beside_holds (i : ℕ) (node s : Digest256) :

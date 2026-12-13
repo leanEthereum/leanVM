@@ -262,14 +262,10 @@ theorem sum_zipIdx {α : Type} (g : ℕ → α → E) (d : α) :
     exact congrArg₂ (· + ·) (Finset.sum_congr rfl fun k _ ↦ by rw [add_assoc, add_comm 1 k])
       rfl
 
-/-- `List.finRange 9`, the column groups first. -/
-theorem finRange_nine' : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
-  decide
-
 /-- A `flatMap` over the instance's tables, the column groups first. -/
 theorem flatMap_finRange_nine {X : Type} (g : Fin 9 → List X) :
     (List.finRange 9).flatMap g = g 0 ++ g 1 ++ g 2 ++ (List.finRange 6).flatMap (g ∘ opIdx) := by
-  rw [finRange_nine', List.flatMap_append, List.flatMap_map]
+  rw [LeanIsa.finRange_nine, List.flatMap_append, List.flatMap_map]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   rfl
 

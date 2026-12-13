@@ -211,9 +211,6 @@ theorem posOk_base {Lin : Main.Layout} {n S : ℕ} {ecap eflags eeqw equeries et
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem mem_blockAtoms_of_mem {a : Atom} {ss : List Stmt} (h : Stmt.atom a ∈ ss) :
-    a ∈ Lift.blockAtoms ss := qw_mem_blockAtoms h
-
 /-- A position's run, `4·pd + npw + 3` cells a body allocates from its value `d`, fits the frame. -/
 private theorem oqRun_fit (hfit : Lift.RunsFit fs cert) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) {A d : ℕ}
@@ -231,7 +228,7 @@ private theorem oqLoop1_runA {loop : FnId} {fl : Fn} {rows : List FnId}
     Atom.frameAddr (.n oqAa) (.n 26 :: (.n 27 ::
       (List.range (4 * s.pd + oqNpw s + 1)).map fun k ↦ V.n (oqAa + 1 + k))) ∈
       Lift.blockAtoms fl.body := by
-  refine mem_blockAtoms_of_mem ?_
+  refine Lift.mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     List.mem_cons_self))
@@ -242,7 +239,7 @@ private theorem oqLoop1_runB {loop : FnId} {fl : Fn} {rows : List FnId}
     Atom.frameAddr (.n (oqAb s)) (.n 28 :: (.n 29 ::
       (List.range (4 * s.pd + oqNpw s + 1)).map fun k ↦ V.n (oqAb s + 1 + k))) ∈
       Lift.blockAtoms fl.body := by
-  refine mem_blockAtoms_of_mem ?_
+  refine Lift.mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))))
@@ -278,7 +275,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   set ra : ℕ → ℕ := fun j ↦ lb + (N + 2) + j * fs loop + c0 with hra
   set W := oqQW qs rows sibs with hW
   have hfitL : c0 + oqL s ≤ fs loop := oqRun_fit hfit hfl (A := oqA0 s) (by
-    refine mem_blockAtoms_of_mem ?_
+    refine Lift.mem_blockAtoms ?_
     rw [hbl, oqLoop0T, oqLoop0A_eq]
     exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hmulj : ∀ j < N, (j + 1) * fs loop ≤ N * fs loop := fun j hj ↦
@@ -438,7 +435,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hL : oqL s = 4 * s.pd + oqNpw s + 3 := rfl
   -- the runs fit their frames and are apart
   have hfitF : cF + oqL s ≤ fs first := oqRun_fit hfit hff (A := oqAf) (by
-    refine mem_blockAtoms_of_mem ?_
+    refine Lift.mem_blockAtoms ?_
     rw [hbf, oqFirstT_eq, oqFirstA_eq]
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
       List.mem_cons_self)))

@@ -95,14 +95,6 @@ def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layo
 def vtLfr (cert : FnId → V → ℕ) (S1 S2 : KeccakState) (fp : ℕ) : Main.Layout :=
   [(vtRunAt cert 1625 fp, cellsList S1), (vtRunAt cert 2394 fp, cellsList S2)]
 
-private theorem atom_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (atom_mem_blockAtoms h)
-
 private theorem vt_mem_pos {s : Stmt} {n : ℕ} (h : stmtsEqb [s] ((vtPre.drop n).take 1) = true) : s ∈ vtPre := by
   have e := stmtsEqb_sound h
   have : s ∈ (vtPre.drop n).take 1 := by rw [← e]; simp
@@ -122,7 +114,7 @@ private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
     cert fn_idx% «verify_tables» r + (rs.length + 1) ≤ fs fn_idx% «verify_tables» :=
   hfit _ _ vt_find p r rs (by
     rw [vt_body]
-    exact atom_mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
+    exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
 
 private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :

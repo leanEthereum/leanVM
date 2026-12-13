@@ -584,7 +584,7 @@ example {x x' : Statement} {h : List Ev} (hx : stmtHistory x <+: h)
 example : Function.Injective bytecodeWords := bytecodeWords_injective
 
 example : Function.Injective publicInputDigest :=
-  LeanVM.Protocol.EndToEnd.Complete.publicDigest_injective
+  LeanVM.Protocol.EndToEnd.Sound.publicInputDigest_injective
 
 /-! ### The trust audit -/
 

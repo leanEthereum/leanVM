@@ -7,6 +7,7 @@ public import LeanVM.Prover.ExecuteHint
 import LeanVM.Prover.ExecuteOp
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # A function's certificate, and a `JUMP`'s values
@@ -104,10 +105,6 @@ theorem jump_vals {C : Ctx} {s s' : St} {c d f : ℕ} (hs : s.Good)
     · rw [ofK_limbs hf1, ← hg3]
 
 /-! ## Conditions -/
-
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 0 = 0 := by
-  rw [OffsetInstruction.immediateWord]
-  exact (ofLimbs_eq_zero_iff _).mpr rfl
 
 theorem imm_ne_zero {a b c : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hc : c < 2 ^ 64)
     (h : ¬(a = 0 ∧ b = 0 ∧ c = 0)) : OffsetInstruction.immediateWord a b c ≠ 0 := by

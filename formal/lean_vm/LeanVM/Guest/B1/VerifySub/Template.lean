@@ -333,5 +333,18 @@ def vsT : List Stmt :=
   vsHeadT ⧺ vsReadsT ⧺ vsSizesT ⧺ vsPushT ⧺ vsRootsT ⧺ vsPlaceT ⧺ vsOodT ⧺ vsDepthT ⧺ vsFpwT ⧺
     vsCallsT ⧺ vsMapsT ⧺ vsCtabT ⧺ vsLamT ⧺ vsTailT
 
+set_option maxRecDepth 100000 in
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
+theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
+  rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
+  congr 1
+
+/-- `LIG_MIN_SHIFT_INV = INV_GEN^BUS_MIN_MU = g^-20`. -/
+theorem vsGinv20_mul : vsGinv20 * gen ^ 20 = 1 := by
+  rw [show vsGinv20 = ofK (K.ofBits 14347465658197868555) by rw [vsGinv20, word_eOfNat]; rfl,
+    gen_pow_eq_ofK, ← ofK_mul,
+    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
+  exact map_one (algebraMap K E)
+
 end
 end LeanVM.Guest.B1.VerifySub

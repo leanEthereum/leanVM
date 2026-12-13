@@ -206,7 +206,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     rcases ha with ((((((ha | ha) | ha) | ha) | ha) | ha) | ha)
     · simp only [List.mem_singleton, Stmt.atom.injEq] at ha
       subst ha
-      exact holds_read s1 g0 lr
+      exact VerifySub.holds_read s1 g0 lr
     · exact H1' a ha
     · exact H2' a ha
     · exact hpre a ha
@@ -225,7 +225,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
         fun x hx ↦ hg (.atom x) (by simp only [packRoundT, List.mem_append]; exact Or.inr hx)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact holds_store s4 (gt _ (by simp)) (by rw [v15]; exact lch)
+      · exact VerifySub.holds_store s4 (gt _ (by simp)) (by rw [v15]; exact lch)
       · exact holds_of_pure rfl (gt _ (by simp))
       · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gt _ (by simp))
       · exact holds_of_pure rfl (gt _ (by simp))
@@ -358,11 +358,11 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
     · simp only [pkPre, ↓reduceIte, stLoadT, padRunT, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact holds_read (pack8S_head 0 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 0 (by norm_num))
-      · exact holds_read (pack8S_head 1 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 1 (by norm_num))
-      · exact holds_read (pack8S_head 2 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 2 (by norm_num))
-      · exact holds_read (pack8S_head 3 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 3 (by norm_num))
-      · exact holds_read (pack8S_head 4 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 4 (by norm_num))
+      · exact VerifySub.holds_read (pack8S_head 0 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 0 (by norm_num))
+      · exact VerifySub.holds_read (pack8S_head 1 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 1 (by norm_num))
+      · exact VerifySub.holds_read (pack8S_head 2 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 2 (by norm_num))
+      · exact VerifySub.holds_read (pack8S_head 3 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 3 (by norm_num))
+      · exact VerifySub.holds_read (pack8S_head 4 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 4 (by norm_num))
       all_goals exact holds_of_pure rfl (gP _ (by simp [pkPre, padRunT]))
     · simp [pkPre, show k ≠ 0 by omega] at ha
   -- the rounds
@@ -443,9 +443,9 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
       · exact holds_mul (by decide) (gH _ hm)
       · exact holds_mul (by decide) (gH _ hm)
       · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_read (by decide) (gH _ hm) (by rw [v5]; exact L0)
-      · exact holds_read (by decide) (gH _ hm) (by rw [v5]; exact L11)
-      · exact holds_read (by decide) (gH _ hm) (by rw [v5]; exact L22)
+      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L0)
+      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L11)
+      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L22)
     · obtain ⟨_, hm, ha⟩ := List.mem_flatten.1 ha
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hm
       exact kq q (List.mem_range.1 hq) a ha
@@ -453,11 +453,11 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
     simp only [pk8Tail, addrT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact frameAddr_of_stateAt (by simp) (by rw [e363]; exact hst) (runOf_cells kr)
-    · exact holds_store (by decide) (gT _ hm) (by rw [v5, e363]; exact L1)
+    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, e363]; exact L1)
     · exact e364
     · exact holds_mul (by decide) (gT _ hm)
-    · exact holds_store (by decide) (gT _ hm) (by rw [v5, v365]; exact L12)
-    · exact holds_store (by decide) (gT _ hm) (by rw [v5, kl]; exact L23)
+    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, v365]; exact L12)
+    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, kl]; exact L23)
     · exact e366
     · exact holds_mul (by decide) (gT _ hm)
     · exact e368
@@ -626,18 +626,18 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
     rcases ha with rfl | rfl | rfl | rfl | rfl
     · exact holds_mul (by decide) (gA _ hm)
     · exact holds_mul (by decide) (gA _ hm)
-    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact lr)
-    · exact holds_read (by decide) (gA _ hm) (by rw [v5]; exact L0)
-    · exact holds_read (by decide) (gA _ hm) (by rw [v5]; exact L11)
+    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v6]; exact lr)
+    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L0)
+    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L11)
   · exact H1' a ha
   · exact H2' a ha
   · simp only [stLoadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact holds_read (packRemS_head 0 (by norm_num)) (gA _ hm) (hload 0 (by norm_num))
-    · exact holds_read (packRemS_head 1 (by norm_num)) (gA _ hm) (hload 1 (by norm_num))
-    · exact holds_read (packRemS_head 2 (by norm_num)) (gA _ hm) (hload 2 (by norm_num))
-    · exact holds_read (packRemS_head 3 (by norm_num)) (gA _ hm) (hload 3 (by norm_num))
-    · exact holds_read (packRemS_head 4 (by norm_num)) (gA _ hm) (hload 4 (by norm_num))
+    · exact VerifySub.holds_read (packRemS_head 0 (by norm_num)) (gA _ hm) (hload 0 (by norm_num))
+    · exact VerifySub.holds_read (packRemS_head 1 (by norm_num)) (gA _ hm) (hload 1 (by norm_num))
+    · exact VerifySub.holds_read (packRemS_head 2 (by norm_num)) (gA _ hm) (hload 2 (by norm_num))
+    · exact VerifySub.holds_read (packRemS_head 3 (by norm_num)) (gA _ hm) (hload 3 (by norm_num))
+    · exact VerifySub.holds_read (packRemS_head 4 (by norm_num)) (gA _ hm) (hload 4 (by norm_num))
   · simp only [padRunT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gA _ hm)
   · simp only [permA, List.mem_singleton, Stmt.atom.injEq] at ha
@@ -648,12 +648,12 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals try exact holds_of_pure (by decide) (gA _ hm)
-    · exact holds_store (by decide) (gA _ hm) (by rw [v54, q1]; exact lch)
+    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v54, q1]; exact lch)
     · exact frameAddr_of_stateAt (by simp) (by rw [e56]; exact hst) (runOf_cells q2)
-    · exact holds_store (by decide) (gA _ hm) (by rw [v5, e56]; exact L1)
-    · exact holds_store (by decide) (gA _ hm) (by rw [v5, v58]; exact L12)
-    · exact holds_read (by decide) (gA _ hm) (by rw [v5]; exact L22)
-    · exact holds_store (by decide) (gA _ hm) (by rw [v5, v65]; exact L23)
+    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, e56]; exact L1)
+    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v58]; exact L12)
+    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L22)
+    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v65]; exact L23)
 
 end
 end LeanVM.Guest.B1.VerifySub

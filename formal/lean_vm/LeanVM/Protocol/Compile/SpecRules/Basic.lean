@@ -168,11 +168,6 @@ theorem retSplit_concat {p : VerifierProgram α} {l : List Ev} {e : Ev} {a : α}
     obtain ⟨rfl, -⟩ := List.append_inj' he rfl
     simp [retSplit_of_after p l₁ L h] at hs
 
-/-- One more event after a history that leads to `p` is read by `p`. -/
-theorem after_snoc {P p : VerifierProgram α} {l : List Ev} (e : Ev) (ha : P.after l = some p) :
-    P.after (l ++ [e]) = p.after [e] :=
-  after_append_single e ha
-
 /-! ## The program after a history of a `bind` -/
 
 /-- Inside `p`, `p.bind f` is at `p`'s node followed by `f`. -/

@@ -149,7 +149,8 @@ section Mem
 
 variable {rd : Reader}
 
-private theorem pow3 (x a b : ℕ) : gen ^ x * (gen ^ a) ^ keccakState * (gen ^ b) ^ keccakState =
+/-- A product of powers of `gen`, the last two raised to `keccakState`, is one power of `gen`. -/
+theorem pow3 (x a b : ℕ) : gen ^ x * (gen ^ a) ^ keccakState * (gen ^ b) ^ keccakState =
     gen ^ (x + keccakState * (a + b)) := by
   rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1; ring
 

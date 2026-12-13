@@ -787,5 +787,10 @@ theorem frameWrites_consistent (hp : Is.Pairwise (Inst.Apart fs)) (hok : CellsOk
   · exact absurd (Or.inl ⟨by omega, by omega⟩ : J.Owns fs (J.fp + q'.1))
       (he ▸ hp.forall hI hJ hIJ (I.fp + q.1) (Or.inl ⟨by omega, by omega⟩))
 
+/-- There is one base per size. -/
+theorem bases_length : ∀ (b : ℕ) (sizes : List ℕ), (bases b sizes).length = sizes.length
+  | _, [] => rfl
+  | b, _ :: sizes => by simp [bases, bases_length _ sizes]
+
 end
 end LeanVM.Guest.Memory

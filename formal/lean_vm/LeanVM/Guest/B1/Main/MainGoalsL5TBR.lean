@@ -25,6 +25,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop, its callees' predicates of the memory
@@ -232,7 +233,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     rcases List.mem_append.mp hs with hs | hs
     · have hk' := List.all_eq_true.mp l5_kinds s hs
       match s, hk' with
-      | .atom a, _ => exact hV.atoms a (Da.mem_atomsIn hs)
+      | .atom a, _ => exact hV.atoms a (Digest.mem_atomsIn hs)
       | .call .., _ => trivial
       | .callIf .., hk' => simp [l5Kind] at hk'
       | .ite .., hk' => simp [l5Kind] at hk'
@@ -253,7 +254,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
     (Dk := fun i => (fun _ => False) i ∨ outRegion ks [o1, o2, o3, o4] i)
-    coreProgram_wf find_l5 l5_loop hparams hw' rfl hev hcalls
+    coreProgram_wf l5_idx l5_loop hparams hw' rfl hev hcalls
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
       by_cases hlast : c + 1 = nk

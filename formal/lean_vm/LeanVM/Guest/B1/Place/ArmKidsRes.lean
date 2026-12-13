@@ -133,7 +133,7 @@ theorem res_completeAtO {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
   rw [hret]
   have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
       addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
-    rw [osPtrA_mul, limb_ofK_addr, Nat.add_assoc]
+    rw [osPtrA_mul, Main.addr_ofK, Nat.add_assoc]
   have hMF : qMark ≤ qFold := by decide
   refine hE L' (osPtrA c b0 osIxQposA * gen ^ (osLvA c l).posOff) (osPtrA c b0 osIxBdA * gen ^ (l * ligColsCap))
     M (fun s ↦ (osOwnA H.own osIxBdA).getD (l * ligColsCap + s) 0)
@@ -194,13 +194,13 @@ theorem slow_completeAtO {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E
   refine hE L' _ _ _ _ _ _ _ (zeroOf_01 _) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
   · have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
         addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
-      rw [osPtrA_mul, limb_ofK_addr, Nat.add_assoc]
+      rw [osPtrA_mul, Main.addr_ofK, Nat.add_assoc]
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
     rcases hq' with rfl | rfl | rfl <;> simp only at ht
     · exact ⟨_, hptr osIxQposA _ t, hR _ (regionL_lkA_q (by rw [← osOwnA, hlenQ]; have := hpos t ht; omega)
         (Or.inl (by have := hpos t ht; omega)))⟩
     · exact ⟨_, hptr osIxFchA _ t, hR _ (regionL_lkA_buf hlen h2 (by decide) (by rw [← osOwnA, hlen2]; omega))⟩
-    · exact ⟨_, limb_ofK_addr _ t, hR _ (regionL_lkA_buf hlen htc (by simp only [osIxTchA, osIxQposA]; omega)
+    · exact ⟨_, Main.addr_ofK _ t, hR _ (regionL_lkA_buf hlen htc (by simp only [osIxTchA, osIxQposA]; omega)
         (by rw [← osOwnA, hlenT]; omega))⟩
   · have hM' := osMemA_of_lk hlen (hM rd hm)
     refine ⟨fun i hi ↦ ?_, fun t ht ↦ ?_, fun t ht ↦ ?_⟩

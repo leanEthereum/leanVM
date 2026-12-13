@@ -503,22 +503,5 @@ pointer to a run `Lout` holds, then the words `post`. -/
 def RunOut (S : KeccakState) (pre post : List E) : List E → Main.Layout → Prop := fun rets L =>
   ∃ q, rets = pre ++ ofK (addressOfIndex q) :: post ∧ L = [(q, cellsList S)]
 
-/-- A run of a state's cells is a run of the state. -/
-theorem stateAt_of_readsCells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    StateAt rd q S :=
-  ⟨(hq 0 (by simp [cellsList])).1, fun k hk w hw => by
-    have := (hq k (by simpa [cellsList] using hk)).2
-    rw [hw.2] at this
-    rw [Option.some.inj this]
-    interval_cases k <;> rfl⟩
-
-/-- A run of a state's cells holds its `capOf` at `8..12`. -/
-theorem ptrAt_of_readsCells {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    PtrAt rd q S := by
-  intro j hj
-  interval_cases j
-  exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
-
 end
 end LeanVM.Guest.B1

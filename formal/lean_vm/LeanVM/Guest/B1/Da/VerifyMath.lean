@@ -200,7 +200,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
         simp [daRows]
       · rw [List.getElem_append_right (by simp [hlen]; omega), List.getElem_replicate, ite_neg' hi,
           paddingBlobRoot_eq]
-    rw [hlist, treeRoot_range, daRoot, keccak_eq, LeanDa.pairBytes, ← toBytes_mRoot, toList_toBytes]
+    rw [hlist, treeRoot_range, daRoot, keccak_eq, LeanDa.pairBytes, ← toBytes_mRoot, LeanDa.toBytes_toList]
     rfl
   · -- orthogonality
     intro row hrow'

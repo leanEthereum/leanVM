@@ -13,7 +13,7 @@ which the words' shape (`WordsShaped`) gives.
 
 * `linkParts_desc`: `descTraceFLC.price … ≤ 1740000·μ·2^μ`, the first `kn` rounds known;
 * `linkParts_stack`: `stackAC.price μ v ≤ 2500·μ·2^μ`;
-* `linkParts_tables`: `hatTableC.price + derivConstsC.price ≤ 260325629`.
+* `tables_le`: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -43,10 +43,6 @@ theorem linkParts_stack (μ ρ : ℕ) (v : AV) (h : Whir.Admissible μ ρ) :
   have h1 : 16 ≤ μ := h.1
   have h2 : μ ≤ 30 := h.2.1
   exact (stackA_le h1 (by omega) v).trans (stackLanesM_le h1)
-
-theorem linkParts_tables :
-    LeanVM.Ram.Extractor.hatTableC.price + LeanVM.Ram.Extractor.derivConstsC.price ≤ 260325629 :=
-  tables_le
 
 end
 

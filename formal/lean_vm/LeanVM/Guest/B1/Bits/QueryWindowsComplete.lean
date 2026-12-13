@@ -17,6 +17,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
+import LeanVM.Guest.CoreMode.Fam.FoldDefs
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)
@@ -608,12 +609,6 @@ def QwBase (Q : QwEnv) (σ : Val) : Prop :=
   σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs
 
 omit hT hlow in
-theorem qw_limb_shift (run : E) (a x : ℕ) :
-    (run * gen ^ a).limb 0 * Parameters.addressOfIndex x = run.limb 0 * Parameters.addressOfIndex (a + x) := by
-  rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex, Parameters.addressOfIndex,
-    ← pow_add, ← Parameters.addressOfIndex]
-
-omit hT hlow in
 /-- **Position `0`'s pointer**: the run's address taken, the tail's cells after it take the words `f`. -/
 theorem qwPtr0_complete {l : List E} {k : ℕ} (hl : l.length = k) {n : ℕ} (hn : n ≤ lit% qwCap)
     {cells : List V} (hcl : cells.length = n) (hQc : Q.cells = cells ++ qwTail none 0 n k)
@@ -673,7 +668,7 @@ theorem qwPtrS_complete {l : List E} {k : ℕ} (hl : l.length = k) {j n b : ℕ}
   refine ⟨⟨⟨isInK_mul hrunK (gen_pow_isInK _), fun x hx v hv ↦ ?_⟩, j * n, by omega, ?_, rfl⟩, hptr,
     Or.inr (Or.inl ⟨trivial, j, hj, rfl⟩)⟩
   · have hx' : x < lit% qwCap - j * n := by simpa using hx
-    rw [qw_limb_shift] at hv
+    rw [CoreMode.limb_mul_gen_pow] at hv
     rw [hfr (j * n + x) (by
       have : n ≤ j * n := Nat.le_mul_of_pos_left n hj1
       omega) (by omega) v hv]

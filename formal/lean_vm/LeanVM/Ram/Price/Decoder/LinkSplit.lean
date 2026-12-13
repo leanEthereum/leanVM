@@ -82,9 +82,6 @@ theorem nodeCellBytes_le (c : Node.Claim) : Auto.LeanVM.Node.cellBytes.c0.price 
   link_norm
   omega
 
-theorem length_nodeCellBytes (c : Node.Claim) : (Node.cellBytes c).length = 80 := by
-  rw [Node.cellBytes, length_flat_cells, Vector.length_toList]
-
 
 /-! ## A statement's claim of its five cells -/
 
@@ -120,7 +117,7 @@ theorem xmssOfClaimR_le (c : Node.Claim) :
     (a₁ := 32) (a₂ := 64) (a₃ := 0) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.price_eq,
-    length_nodeCellBytes]
+    Node.length_cellBytes]
   unfold claimParse
   link_norm
   omega
@@ -136,7 +133,7 @@ theorem sphincsOfClaimR_le (c : Node.Claim) :
     (a₁ := 0) (a₂ := 0) (a₃ := 0) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.sphincsOfClaimR.c0.price_eq,
-    length_nodeCellBytes]
+    Node.length_cellBytes]
   unfold claimParse
   link_norm
   omega

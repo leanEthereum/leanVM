@@ -113,25 +113,11 @@ theorem dropFlat2_eq {α : Type} : ∀ (gs : List (List (List α))) (n : ℕ),
 
 /-! ## Reading a body by position -/
 
-theorem tb_noRetList_append (a b : List Stmt) :
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b) := by
-  induction a with
-  | nil => simp [Stmt.noRetList]
-  | cons s a ih => simp [Stmt.noRetList, ih, Bool.and_assoc]
-
-theorem tb_noRetList_flatten_range (n : ℕ) (g : ℕ → List Stmt)
-    (hg : ∀ i, Stmt.noRetList (g i) = true) : Stmt.noRetList ((List.range n).map g).flatten = true := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [List.range_succ, List.map_append, List.flatten_append, tb_noRetList_append, ih,
-      List.map_singleton, List.flatten_singleton, hg]; rfl
-
 theorem tb_noRetList_mapAtoms (n : ℕ) (f : ℕ → Atom) :
     Stmt.noRetList ((List.range n).map fun e ↦ Stmt.atom (f e)) = true := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [List.range_succ, List.map_append, tb_noRetList_append, ih]; rfl
+  | succ n ih => rw [List.range_succ, List.map_append, Core.noRetList_append, ih]; rfl
 
 section Slices
 
@@ -146,7 +132,7 @@ theorem tb_holds_slice {pre : List Stmt} (hnr : Stmt.noRetList pre = true)
   have hsplit : pre = pre.take n ++ (((pre.drop n).take blk.length) ++
       (pre.drop n).drop blk.length) := by simp
   rw [hsplit] at h hnr
-  rw [tb_noRetList_append, tb_noRetList_append, Bool.and_eq_true, Bool.and_eq_true] at hnr
+  rw [Core.noRetList_append, Core.noRetList_append, Bool.and_eq_true, Bool.and_eq_true] at hnr
   rw [holdsList_append, holdsList_noRet _ hnr.1, holdsList_append,
     holdsList_noRet _ hnr.2.1] at h
   rw [stmtsEqb_sound heq]

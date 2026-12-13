@@ -290,7 +290,7 @@ theorem Run.nil : Run rd σ Q [] [] [] [] :=
 theorem Run.append {xs ys : List Stmt} {es es' : List Ev} {ks ks' : List (List Pop)}
     {p q : List Pop} (hx : Run rd σ Q xs es ks p) (hy : Run rd σ Q ys es' ks' q) :
     Run rd σ Q (xs ++ ys) (es ++ es') (ks ++ ks') (p ++ q) where
-  falls := by rw [walk_append_fall' ys hx.falls, hy.falls, Out.pre]
+  falls := by rw [walk_append_fall ys hx.falls, hy.falls, Out.pre]
   holds := fun e he ↦ (List.mem_append.mp he).elim (hx.holds e) (hy.holds e)
   loads := fun A hA ↦ by
     rw [loadAddrs, List.filterMap_append] at hA
@@ -392,7 +392,7 @@ theorem Run.ite {c : V} {z n : List Stmt} {es : List Ev} {ks : List (List Pop)} 
 /-- **A body: a run, then its return.** -/
 theorem Run.ret {ss : List Stmt} {es : List Ev} {ks : List (List Pop)} {p : List Pop}
     (h : Run rd σ Q ss es ks p) (vs : List V) : walk σ (ss ++ [.ret vs]) = .ret es vs := by
-  rw [walk_append_fall' _ h.falls]
+  rw [walk_append_fall _ h.falls]
   simp [walk, walk1, Out.seq, Out.pre]
 
 /-- The entries of a block of atoms, none a witness hint, are none. -/

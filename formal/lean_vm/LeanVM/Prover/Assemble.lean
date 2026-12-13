@@ -1072,9 +1072,6 @@ open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
 
 /-! ### Arrays -/
 
-theorem toList_getD (a : Array E) (i : ℕ) : a.toList.getD i 0 = a.getD i 0 := by
-  simp
-
 /-- An array of a function of the indices, read in range. -/
 theorem ofFn_getD {α : Type} {n : ℕ} (f : Fin n → α) (i : ℕ) (h : i < n) (d : α) :
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
@@ -1093,7 +1090,7 @@ private theorem toList_eqTable_go (p : List E) : ∀ out : Array E,
 /-- Entry `j` of the array equality table is `eq(j, p)`. -/
 theorem eqTable_getD (p : List E) (j : ℕ) (hj : j < 2 ^ p.length) :
     (eqTable p).getD j 0 = eqEval (boolPoint p.length j) p := by
-  rw [← toList_getD, eqTable, toList_eqTable_go]
+  rw [← Enc.toList_getD_E, eqTable, toList_eqTable_go]
   exact getD_eqKernel p j hj
 
 theorem size_foldHigh (c : E) (a : Array E) : (foldHigh c a).size = a.size / 2 := by
@@ -1123,7 +1120,7 @@ theorem multilinearEval_foldHigh (c : E) (a : Array E) (m : ℕ) (ha : a.size = 
     rw [hb0, eqEval_cons, eqEval_nil_left, mul_one, add_zero]
   have h1 : eqEval (boolPoint 1 1) [c] = c := by
     rw [hb1, eqEval_cons, eqEval_nil_left, mul_one, CharTwo.add_self_eq_zero (1 : E), zero_add]
-  simp only [toList_getD]
+  simp only [Enc.toList_getD_E]
   rw [getD_foldHigh c a y (by omega), hs, boolPoint_add m 1 y 0 hy', boolPoint_add m 1 y 1 hy',
     eqEval_append _ _ _ _ hl, eqEval_append _ _ _ _ hl, h0, h1]
   simp only [mul_zero, add_zero, mul_one]
@@ -1137,7 +1134,7 @@ theorem multilinearEval_line (a : Array E) (m : ℕ) (ha : a.size = 2 ^ (m + 1))
       a.getD x 0 * (1 + X) + a.getD (x + 2 ^ m) 0 * X := by
   have hs : a.size / 2 = 2 ^ m := by rw [ha, pow_succ]; omega
   rw [← multilinearEval_foldHigh X a m ha _ (length_boolPoint m x),
-    multilinearEval_boolPoint_getD m _ x (by simp [size_foldHigh, hs]) hx, toList_getD,
+    multilinearEval_boolPoint_getD m _ x (by simp [size_foldHigh, hs]) hx, Enc.toList_getD_E,
     getD_foldHigh X a x (by omega), hs]
 
 /-! ### Polynomials in the round's variable -/
@@ -1742,7 +1739,7 @@ theorem finalEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
     getD_evalsAt prog s q t _ i hi, List.take_reverse,
     hlen, ← List.nil_append ((pre.drop (nRounds s - s.τ t)).reverse), ← hc]
   rw [getElem_eq_getD _ i _ #[]]
-  simp only [multilinearEval, List.foldl_nil, List.headD_eq_getD, toList_getD]
+  simp only [multilinearEval, List.foldl_nil, List.headD_eq_getD, Enc.toList_getD_E]
 
 /-! ### The phase -/
 
@@ -1981,11 +1978,6 @@ theorem eqEval_selector {μ v y : ℕ} (hv : v ≤ μ) (hy : y < 2 ^ μ) (index 
   · simp [h]
   · simp [h, Ne.symm h]
 
-/-- Entry `j` of the equality kernel is `eq(point, j)`. -/
-theorem eqKernel_getD_eqAt (point : List E) {j : ℕ} (hj : j < 2 ^ point.length) :
-    (eqKernel point).getD j 0 = eqAt point j := by
-  rw [getD_eqKernel point j hj, eqEval_comm, Front.eqEval_boolPoint_eqAt]
-
 /-- The block condition and the offset in the block. -/
 theorem block_ite {μ v y : ℕ} (index : ℕ) (a : ℕ → E) :
     (if y / 2 ^ v = index / 2 ^ v % 2 ^ (μ - v) then a (y % 2 ^ v) else 0) =
@@ -2018,7 +2010,7 @@ theorem onStack_boolPoint {layout : Layout} {c : ColumnClaim} {μ y : ℕ}
   simp only [ColumnClaim.stackClaim, Placement.stackPoint_eq_drop, ← hpl, hμ,
     Front.selectorPoint_eq_boolPoint, Front.drop_boolPoint]
   rw [boolPoint_split hv y, eqEval_append _ _ _ _ (by rw [hlen, length_boolPoint]),
-    eqEval_selector hv hy, eqKernel_getD_eqAt _ (by rw [hlen]; exact Nat.mod_lt _ (by positivity)),
+    eqEval_selector hv hy, KeccakGkr.eqKernel_getD_lt _ (by rw [hlen]; exact Nat.mod_lt _ (by positivity)),
     ← Front.eqEval_boolPoint_eqAt, hlen]
   split <;> simp
 
@@ -2066,7 +2058,7 @@ theorem ringWeight_boolPoint {point f g : List E} {v : ℕ} (hlen : point.length
     (hf : f.length = 8) (hg : g.length = 8) {j : ℕ} (hj : j < 2 ^ v) :
     ringWeight point (boolPoint v j) (ringCoefficients f g) =
       ringPhi f g ((eqKernel point).getD j 0) := by
-  rw [Front.ringWeight_eq_sum, ringPhi_eq_sum hf hg, eqKernel_getD_eqAt _ (by rw [hlen]; exact hj)]
+  rw [Front.ringWeight_eq_sum, ringPhi_eq_sum hf hg, KeccakGkr.eqKernel_getD_lt _ (by rw [hlen]; exact hj)]
   refine sum_congr rfl fun k _ ↦ ?_
   rw [Front.eqAt_frob, ← Front.eqEval_boolPoint_eqAt, List.length_map, hlen]
 
@@ -2321,7 +2313,7 @@ theorem corr_keccakPhase (cols : Array (Array K))
     simp only [Script.bind_eq]
     exact Corr.bind (fun a b h ↦ by
       obtain ⟨rfl, -⟩ := h
-      refine corr_ret ⟨rfl, ?_⟩
+      refine Corr.ret_ret ⟨rfl, ?_⟩
       dsimp only
       exact keccakOutputWeights_length _) _ _ (corr_sampleN keccakWordBits)
   refine Corr.bind (fun r r' h ↦ ?_) _ _ (hc _ _)

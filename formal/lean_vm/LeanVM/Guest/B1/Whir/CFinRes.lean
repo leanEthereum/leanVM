@@ -42,10 +42,6 @@ theorem osMatP_blkA {P : List (ℕ × ℕ × ℕ)} {mats : List OsMat} {base off
         MatsBelow (osMatP P mats base off k).2.2 (osMatsAfter P mats base off k)) :=
   osMatS_blkA (s := { (default : OsSt) with k := k, mats := mats }) σ hbase hmb hm hoff
 
-theorem osMatP_k (P : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base off k : ℕ) :
-    k ≤ (osMatP P mats base off k).2.2 :=
-  osMatS_k P base off { (default : OsSt) with k := k, mats := mats }
-
 theorem osMatP_lt (P : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base off k : ℕ) (hb : base < k) :
     (osMatP P mats base off k).2.1 < (osMatP P mats base off k).2.2 :=
   osMatS_ptr_lt P base off { (default : OsSt) with k := k, mats := mats } hb
@@ -102,9 +98,9 @@ theorem osResidual_next (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lv
   unfold osResidual
   dsimp only
   generalize hb : osMatP c.plan mats bd (lvl * ligColsCap) (k + 1) = bp
-  have b : k + 1 ≤ bp.2.2 := hb ▸ osMatP_k _ _ _ _ _
+  have b : k + 1 ≤ bp.2.2 := hb ▸ osMatP_next _ _ _ _ _
   generalize hf : osMatP c.plan _ (osFch c) lv.resFoldOff (bp.2.2 + 5) = fp
-  have f : bp.2.2 + 5 ≤ fp.2.2 := hf ▸ osMatP_k _ _ _ _ _
+  have f : bp.2.2 + 5 ≤ fp.2.2 := hf ▸ osMatP_next _ _ _ _ _
   omega
 
 theorem osResidual_allocs (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lvl : ℕ) (lv : OsLv)
@@ -174,8 +170,8 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
   have r0 := hrt 0 (by omega)
   have r2 := hrt 2 (by omega)
   have r3 := hrt 3 (by omega)
-  have k2 : k + 1 ≤ bp.2.2 := osMatP_k _ _ _ _ _
-  have k5 : j + 5 ≤ l := osMatP_k _ _ _ _ _
+  have k2 : k + 1 ≤ bp.2.2 := osMatP_next _ _ _ _ _
+  have k5 : j + 5 ≤ l := osMatP_next _ _ _ _ _
   have l2 : bp.2.1 < bp.2.2 := osMatP_lt _ _ _ _ _ (show bd < k + 1 by omega)
   have l5 : fp.2.1 < l := osMatP_lt _ _ _ _ _ (show osB c + 16 < j + 5 by omega)
   have mb1 : MatsBelow (k + 1) mats := fun m hm ↦ by

@@ -132,6 +132,13 @@ theorem limb_add (x z : E) (i : Fin 3) : (x + z).limb i = x.limb i + z.limb i :=
 theorem limb_zero (i : Fin 3) : (0 : E).limb i = 0 := by
   fin_cases i <;> simp [E.zero_def, E.limb]
 
+/-- An entry of a list of words with zero top limbs, the default included, has a zero top limb. -/
+theorem limb2_getD {L : List E} (h : ∀ c ∈ L, c.limb 2 = 0) (a : ℕ) : (L.getD a 0).limb 2 = 0 := by
+  rw [List.getD_eq_getElem?_getD]
+  cases hx : L[a]? with
+  | none => exact limb_zero 2
+  | some c => exact h c (List.mem_of_getElem? hx)
+
 /-- `ofK` preserves sums: it is `algebraMap K E`. -/
 theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add (algebraMap K E) a b
 

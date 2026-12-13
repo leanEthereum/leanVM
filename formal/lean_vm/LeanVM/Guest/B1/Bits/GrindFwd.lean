@@ -14,6 +14,7 @@ import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # `grind_check` inlined, evaluated
@@ -43,10 +44,6 @@ open LeanVM.Guest.B1.Fwd
 def loadInto (lo hi : ℕ) : Atom → Bool
   | .load d _ _ => decide (lo ≤ d.idx ∧ d.idx < hi)
   | _ => false
-
-theorem rdAt_of_loadHolds {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
-    rdAt rd p k = v := by
-  unfold rdAt; rw [h.2]; rfl
 
 /-- The honest window `j ≤ gcW b` of the word `w` (`gcVals`' value `2 + j`, which reads neither the
 memory nor the tables). -/
@@ -217,12 +214,12 @@ theorem gcInlineO_vals_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w
     rw [e2, e3] at e4
     rw [e2] at e5
     rw [τ1, e2] at e7
-    rw [e7, rdAt_of_loadHolds (winTab_loadO ht hV0')] at e8
+    rw [e7, Digest.rdAt_of_load (winTab_loadO ht hV0')] at e8
     have h4 : τ (W + 4) = (rcWit rd (gen ^ gcV b (σ w) 0) (wBound (gcTop b))).1 := by
       rw [e4]
       exact ((eq_mul_inv_iff_mul_eq₀ (gne _)).2 (by rw [mul_comm]; exact c2.symm)).symm
-    rw [h4, rdAt_of_loadHolds c3] at e6
-    rw [rdAt_of_loadHolds c1] at e5
+    rw [h4, Digest.rdAt_of_load c3] at e6
+    rw [Digest.rdAt_of_load c1] at e5
     intro r hr
     rw [← hG]
     unfold gcVals
@@ -278,14 +275,14 @@ theorem gcInlineO_vals_of_good {b o off : ℕ} (hb : b ∈ grindBitsDeployed) {w
     rw [ew, e0] at e1
     rw [ew] at e2
     rw [τ1, ew] at e6
-    rw [e6, rdAt_of_loadHolds (winTab_loadO ht hwin')] at e7
+    rw [e6, Digest.rdAt_of_load (winTab_loadO ht hwin')] at e7
     rw [ep, e4] at e5
     rw [e5, e7] at e8
     have h1' : τ (W + 9 * i + 1) = (rcWit rd (gen ^ (gcV b (σ w) i % 2 ^ 11)) (wBound 11)).1 := by
       rw [e1]
       exact ((eq_mul_inv_iff_mul_eq₀ (gne _)).2 (by rw [mul_comm]; exact c2.symm)).symm
-    rw [h1', rdAt_of_loadHolds c3] at e3
-    rw [rdAt_of_loadHolds c1] at e2
+    rw [h1', Digest.rdAt_of_load c3] at e3
+    rw [Digest.rdAt_of_load c1] at e2
     intro r hr
     rw [gi r hr]
     interval_cases r

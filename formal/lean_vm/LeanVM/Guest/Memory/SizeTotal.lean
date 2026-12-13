@@ -185,5 +185,12 @@ theorem callsIn_of_callees {P : Core.Program} {S : FnId → Prop}
   have := walk_callees (σ := σ) fn.body (c := c) (by rw [hw]; exact hc)
   exact h f hs fn hf c.f this
 
+/-- The callees of a concatenation are the callees of its parts. -/
+theorem Stmt.blockCallees_append : ∀ (l l' : List Stmt),
+    Stmt.blockCallees (l ++ l') = Stmt.blockCallees l ++ Stmt.blockCallees l'
+  | [], _ => by simp [Stmt.blockCallees]
+  | s :: l, l' => by
+      rw [List.cons_append, Stmt.blockCallees, Stmt.blockCallees, Stmt.blockCallees_append l l', List.append_assoc]
+
 end
 end LeanVM.Guest.Memory

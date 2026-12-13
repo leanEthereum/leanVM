@@ -139,7 +139,7 @@ theorem ScopeHolds.imm {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c k0 : ℕ}
   · obtain ⟨w, hr, hw⟩ := h.availSet ha
     rw [wd_of hr]
     exact hw
-  · rw [wd_one (h.one hc), EmitFacts.imm_one]
+  · rw [wd_one (h.one hc), imm_one]
 
 /-- A call's test of its callee's precondition tests its bounds. -/
 theorem preCallOk_of {X : Ctx} {sc : Scope} {pc : ℕ} {oc : Option ℕ} {sel : Option (ℕ × ℕ)} {f : FnId}

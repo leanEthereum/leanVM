@@ -155,14 +155,14 @@ theorem os_levels_kidsB (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ �
       intro D1 _
       rw [show k.sq :: (k.B ++ ks.flatMap OsLvK.calls) = [k.sq] ++ (k.B ++ ks.flatMap OsLvK.calls) from rfl]
       refine kidsFromIn_append _ _ _ _ _ _ _ _ (hKS rd R D1 hlow hLS (Main.memL_append.mpr ⟨hLk, hW0⟩) fun i hi => ?_) ?_
-      · rcases os_regionL_append hi with hi | hi
+      · rcases regionL_append hi with hi | hi
         · exact Or.inl (hR i hi)
         · exact Or.inl (hRW l0 le_rfl (by simp) _ i hi)
       intro D2 hD2
       refine kidsFromIn_append _ _ _ _ _ _ _ _ (hKB rd R D2 hlow hLB
         (Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLk, hW0⟩, hS0⟩) fun i hi => ?_) ?_
-      · rcases os_regionL_append hi with hi | hi
-        · rcases os_regionL_append hi with hi | hi
+      · rcases regionL_append hi with hi | hi
+        · rcases regionL_append hi with hi | hi
           · exact Or.inl (hR i hi)
           · exact Or.inl (hRW l0 le_rfl (by simp) _ i hi)
         · exact Or.inr (hD2 i hi)

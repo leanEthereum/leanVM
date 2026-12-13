@@ -19,6 +19,7 @@ import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.B1.Terminal.TermSigma
 import LeanVM.Guest.B1.Terminal.HoldsOf
 import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Tables.VtC.BStack
 
 /-!
 # The terminal, every node exact
@@ -308,7 +309,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
       hlm32 hKC31 (fun c hc => ?_)
       (fun rd hl hm => ?_) f8 f9 (fun rd hl hm => ?_) hEqc hL15 hCsF hrs
     · refine ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by decide) hSL28), ?_⟩
-      rw [hOF]; exact dvd_stackOffset D.KC (by omega)
+      rw [hOF]; exact Tables.dvd_stackOffset D.KC (by omega)
     · have P := hpre rd hl hm
       simp only [TermPre, termArgs] at P
       obtain ⟨⟨chis', hzR, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

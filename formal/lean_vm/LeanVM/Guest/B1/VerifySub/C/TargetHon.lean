@@ -180,7 +180,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have hcew' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 703))
       (((S.claims.drop 5).take 195).map (·.value)) := by
     rw [e703, List.map_take, List.map_drop, hval, List.append_assoc, List.drop_left' hx5, List.take_left' hevl, hcE,
-      vs_ptr_add]
+      ptr_add]
     have h := vs_readsSlice hS (11 + S.xsG.length + (15 + 3 * S.nT)) 195 (by
       rw [hsw]; simp only [List.length_append]; omega)
     rwa [hsw, hev] at h

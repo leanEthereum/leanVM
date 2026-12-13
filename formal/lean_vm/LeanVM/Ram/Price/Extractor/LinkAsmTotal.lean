@@ -182,11 +182,6 @@ theorem skelReplayUpToD_proof_le {d : Ram.Dict} (sk : List Op) (cs : List E) (s 
     (skelReplayUpToD d sk cs s).2.2.proof.length ≤ s.proof.length :=
   (skelReplayD_spec _ _ _ (skelReplayUpToD_done sk cs s).2).2.2
 
-theorem commitShapes_replicate_read (k : ℕ) : commitShapes (List.replicate k Op.read) = [] := by
-  induction k with
-  | zero => rfl
-  | succ k ih => rw [List.replicate_succ]; exact ih
-
 /-- **The replay up to the stuck point**, from a state with no root, of a proof of at most
 `2^21` bytes: the sizes' replay and parse, their decoder, the body's skeleton, the body's replay
 and parse, the known rounds. -/

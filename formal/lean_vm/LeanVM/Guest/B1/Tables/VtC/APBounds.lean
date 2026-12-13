@@ -121,7 +121,7 @@ theorem otr_tree : ∃ (rd : Reader) (t : Tree) (args rets : List E), t.name = f
       by simpa using h1 10 (by simp), by simpa using h1 11 (by simp), by simpa using h1 12 (by simp),
       limb_zero 2, limb_zero 2, limb_zero 2, limb_zero 2, limb_zero 2⟩
   have hst : StateAt (layRd (otrL otrX.2.state)) (ptr 0) otrX.2.state := by
-    refine stateAt_iff.mpr ⟨tb_isInK_ofK _, fun k hk w hw ↦ ?_⟩
+    refine stateAt_iff.mpr ⟨Value.ofK_isInK _, fun k hk w hw ↦ ?_⟩
     have := h0 k (by rw [VerifySub.cellsList_length]; exact hk)
     rw [← List.getD_eq_getElem _ 0] at this
     have e := this.2

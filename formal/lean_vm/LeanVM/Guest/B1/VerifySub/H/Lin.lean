@@ -32,10 +32,6 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-theorem bases_length : ∀ (b : ℕ) (sizes : List ℕ), (bases b sizes).length = sizes.length
-  | _, [] => rfl
-  | b, s :: sizes => by simp [bases, bases_length (b + s) sizes]
-
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
@@ -68,7 +64,7 @@ end ChildSegs
 theorem vs_own_mem {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (b : ℕ) {i : ℕ} (hi : i < 17) :
     ((bases b (vsSizes)).getD i 0, S.ownW.getD i []) ∈ bufL b (vsSizes) S.ownW := by
-  have hl : (bases b (vsSizes)).length = 17 := by rw [bases_length]; rfl
+  have hl : (bases b (vsSizes)).length = 17 := by rw [Memory.bases_length]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by simp [hl, S.ownW_length, hi], ?_⟩
   rw [List.getElem_zip, List.getD_eq_getElem _ _ (by omega),

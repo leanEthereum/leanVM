@@ -22,6 +22,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The opening's loop
@@ -151,7 +152,7 @@ theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13
         pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, ← c12, ← c21])
   have hrun := permV (s := ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩) hr hc hz36 hk
   rw [habs]
-  exact ⟨runOf_challengeT hrun hch, hrun, rfl⟩
+  exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 
 /-- **An iteration.** -/
 theorem openLoop_step (d : ℕ) (x N R zp lp pt : E)

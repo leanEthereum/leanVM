@@ -29,11 +29,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
 
-theorem rsRun_length : ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
-    (rsRun rounds claim sp).1.1.length = rounds.length
-  | [], _, _ => rfl
-  | _ :: rest, _, _ => by simp [rsRun, rsRun_length rest]
-
 /-- **The rounds read their messages**: a run of `k` rounds, then a continuation, on a stream
 reads `2k` scalars and runs the continuation on the rest. -/
 theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β) :
@@ -173,7 +168,7 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
   rw [batch_eq'] at e
   split_ifs at e
   have := congrArg (fun c : BytecodeClaim ↦ c.bytecodePoint.length) (Option.some.inj e)
-  simp only [rsRun_length] at this
+  simp only [length_rsRun] at this
   exact this.symm
 
 /-- **A node's batching is `batch`**: for a deferred claim of the bytecode's shape, the

@@ -28,9 +28,5 @@ theorem find_da_verify_blob :
 theorem c_idx : coreProgram.find? fn_idx% «da_verify_blob_loop0» = some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
   find_of_idx
 
-theorem find_c : coreProgram.find? fn_idx% «da_verify_blob_loop0» =
-    some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
-  c_idx
-
 end
 end LeanVM.Guest.B1.Da

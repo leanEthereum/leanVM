@@ -262,5 +262,10 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     · exact Or.inl h
     · exact Or.inr (Or.inr (Or.inl (by simpa using h)))
 
+/-- Iteration `i < m` of the loop writes its output state at its frame's certificate slot. -/
+theorem mem_loopOut {f : FnId} {r : ℕ} {St : ℕ → KeccakState} {m fp i : ℕ} (hi : i < m) :
+    (fp + i * fs f + cert f (.n r), cellsList (St (0 + i + 1))) ∈ loopOut fs cert f r St m 0 fp :=
+  List.mem_map.mpr ⟨i, List.mem_range.mpr (by omega), rfl⟩
+
 end
 end LeanVM.Guest.B1.VerifySub

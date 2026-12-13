@@ -345,5 +345,22 @@ noncomputable def vtOut (rets : List E) (L : TLay) : Prop :=
 
 end VtHonest
 
+/-- An honest tables run's `n` is at most its point's length. -/
+theorem vtAB_n_le {H : VtHonest} (hs : VtShape H) : H.n ≤ H.point.length := by
+  unfold VtHonest.n
+  have hh : (tableHeightsOf H.rows).length = 6 := by
+    unfold tableHeightsOf; simp [hs.hr, tableLogFloors]
+  have : ∀ x ∈ tableHeightsOf H.rows, x ≤ H.point.length := by
+    intro x hx
+    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hx
+    have := hs.hτμ t (by omega)
+    simpa [vtHt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht] using this
+  generalize tableHeightsOf H.rows = l at this
+  induction l using List.reverseRecOn with
+  | nil => simp
+  | append_singleton l a ih =>
+    rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact max_le (ih fun x hx ↦ this x (List.mem_append_left _ hx)) (this a (by simp))
+
 end
 end LeanVM.Guest.B1.Tables

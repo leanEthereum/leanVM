@@ -70,10 +70,6 @@ theorem anyCall_of {f : FnId} {G nb : ℕ}
   · have := Nat.mul_le_mul_left G (show j + 1 ≤ M by omega); omega
   · exact le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)) hx
 
-theorem pow_chain (x a b : ℕ) : gen ^ x * (gen ^ a) ^ keccakState * (gen ^ b) ^ keccakState =
-    gen ^ (x + keccakState * (a + b)) := by
-  rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1; ring
-
 theorem pow_marks (base : E) (a b : ℕ) : base * (gen ^ a) ^ claimBig * (gen ^ b) ^ claimGroup =
     base * gen ^ (claimBig * a + claimGroup * b) := by
   rw [← pow_mul, ← pow_mul, mul_assoc, ← pow_add]; congr 2; ring
@@ -124,7 +120,7 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this)
     rw [pow_zero] at this
     rwa [e1, e2]
-  · rw [pow_chain, pow_marks]
+  · rw [pow3, pow_marks]
     have hat := childLastAt_honest (k := r) (S := claimBig * a + claimGroup * b)
       (B := bigBlocks * a + groupBlocks * b) hlow
       (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
@@ -356,7 +352,7 @@ theorem an_sigma {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ} {cells : 
           s_tail, s_lg, e3, e4]
         show [gen ^ c0 * (gen ^ a) ^ keccakState * (gen ^ b) ^ keccakState, gen ^ eP, gen ^ rg,
           base * (gen ^ a) ^ claimBig * (gen ^ b) ^ claimGroup, gen ^ (L - 1)] = _
-        rw [pow_chain, pow_marks]
+        rw [pow3, pow_marks]
       · rw [h3, List.map_cons, List.map_singleton, r0, r1]; rfl
   · rw [B1.flatMap_loadsEv σ _ hnl, anPre_loads]
     intro q hq

@@ -278,7 +278,7 @@ theorem step_goodW (total : ℕ) (htotal : (total : ℝ) + 1 < spaceReal) (payme
                             _ ≤ (1 - 1 / space) *
                                 weight tg initial (state.record (model.incoming query.1, query.2)) := by
                                 gcongr
-                                exact probeFactor_le_fresh probes hprobes
+                                exact HiddenDebt.probeFactor_le_fresh probes hprobes
                             _ ≤ _ := hmean
                     | some canonical =>
                         by_cases heq : query.2 = canonical

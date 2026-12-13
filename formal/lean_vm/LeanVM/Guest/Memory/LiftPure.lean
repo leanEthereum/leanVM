@@ -281,5 +281,13 @@ def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f
 
+/-- An atom statement of a block is among the atoms `Lift.blockAtoms` collects. -/
+theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
+  | [], h => absurd h (by simp)
+  | s :: ss, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp [Lift.blockAtoms, Lift.stmtAtoms]
+    · simp [Lift.blockAtoms, mem_blockAtoms h]
+
 end
 end LeanVM.Guest.Lift

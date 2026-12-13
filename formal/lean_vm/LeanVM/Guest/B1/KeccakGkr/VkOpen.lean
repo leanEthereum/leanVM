@@ -19,6 +19,8 @@ import LeanVM.Guest.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.B1.Tables.Perms
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The opening's sumcheck
@@ -86,14 +88,6 @@ theorem foldl_mul_one (l : List E) (a : E) : l.foldl (· * ·) a = a * l.foldl (
   | nil => simp
   | cons x l ih => simp only [List.foldl_cons]; rw [ih, ih (1 * x)]; ring
 
-theorem eqEval_append' (a1 a2 b1 b2 : List E) (h : a1.length = b1.length) :
-    eqEval (a1 ++ a2) (b1 ++ b2) = eqEval a1 b1 * eqEval a2 b2 := by
-  simp only [eqEval, List.zipWith_append h, List.foldl_append]
-  rw [foldl_mul_one _ (List.foldl _ 1 _)]
-
-theorem word_g4 : word 16 0 = gen ^ 4 := by
-  rw [show (16 : ℕ) = 2 ^ 4 from rfl]; exact word_two_pow (by decide)
-
 /-- **The opening up to the slices**, from the pointer `651` naming `S2` (the layers' end), the
 padding run at `62`, the last claim `c` at `claims·g^264`: `gamma` (`673`) squeezed from the five
 words loaded through it, then the plain rounds `ms` over the step and the slot from the batch, their
@@ -132,7 +126,7 @@ theorem vkOpenT_holds {S2 : KeccakState} (ht : PtrOf rd (σ (.n 651)) S2) {τ : 
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) (by simp) hpad (by omega)
       rfl
   have hrun := permV (s := ⟨S2, []⟩) hr (capV_of_load hst ht) ⟨hpad.2.1, hpad.2.2.1⟩ hk
-  have c650 := runOf_challengeT hrun hch
+  have c650 := Tables.runOf_challenge hrun hch
   have q2 : PtrOf rd (σ (.n 679)) (⟨S2, []⟩ : Fs).squeeze.2.state :=
     (addrT_stateAt (by simp) hA hrun).ptrOf
   -- the pack's instances
@@ -158,8 +152,8 @@ theorem vkOpenT_holds {S2 : KeccakState} (ht : PtrOf rd (σ (.n 651)) S2) {τ : 
   have hpp' : σ (.n 706) = pp := by
     rw [loadHolds_mul_gen_pow] at hpp
     exact loadHolds_unique l695 (by simpa using hpp)
-  have h701 : σ (.n 712) = σ (.n 7) * gen ^ 4 := by rw [e701, e700, word_g4]
-  have h703 : σ (.n 714) = σ (.n 3) * gen ^ 4 := by rw [e703, e702, word_g4]
+  have h701 : σ (.n 712) = σ (.n 7) * gen ^ 4 := by rw [e701, e700, word_16]
+  have h703 : σ (.n 714) = σ (.n 3) * gen ^ 4 := by rw [e703, e702, word_16]
   have hptsR : ReadsAt rd (σ (.n 714)) (chis.drop 4) := by
     rw [h703]; intro k hk
     rw [loadHolds_mul_gen_pow, List.getElem_drop]
@@ -214,13 +208,13 @@ theorem vkOpenT_holds {S2 : KeccakState} (ht : PtrOf rd (σ (.n 651)) S2) {τ : 
       exact hcurC
   · rw [readsAt_append, readsAt_append]
     refine ⟨hzA, ?_, ?_⟩
-    · rw [hzAL, ← word_g4, ← e700, ← e701]; exact hzB
+    · rw [hzAL, ← word_16, ← e700, ← e701]; exact hzB
     · rw [hzAL, hzBL, mul_assoc, ← pow_add, show 4 + (τ - 4) = τ by omega, ← htg, ← e708]
       exact hzC
   · rw [e713, mul_assoc, ← pow_add, h670, mul_assoc, ← pow_add, qkeccakSlotBits_eq']
     congr 2; omega
   · rw [hpt_take, List.drop_left' hzAL]; exact r3
-  · rw [hpt_take, hchi_take, eqEval_append' _ _ _ _ (by simp [hzAL]; omega), ← h694]; exact r4
+  · rw [hpt_take, hchi_take, Protocol.Whir.Complete.eqEval_append _ _ _ _ (by simp [hzAL]; omega), ← h694]; exact r4
   · rw [hpp']; exact hppR
 
 end

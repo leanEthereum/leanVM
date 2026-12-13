@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Emit.Cpl.Instr
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.OffsetWord
 
 /-!
 # Segments of the run
@@ -36,14 +38,6 @@ open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 
 theorem gmul (fp o : ℕ) : addressOfIndex fp * addressOfIndex o = addressOfIndex (fp + o) := by
   simp [Parameters.addressOfIndex, pow_add]
-
-theorem inK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
-
-theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 :=
-  (imm_ofBits (by simp [K.ofBits_one])).trans ofK_one
-
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 0 = 0 :=
-  (imm_ofBits ((K.ofBits_eq_zero_iff (by norm_num)).mpr rfl)).trans ofK_zero
 
 theorem Imm.beq_eq : ∀ {a b : Imm}, Imm.beq a b = true → a = b
   | .lit _ _ _, .lit _ _ _, h => by
@@ -218,13 +212,6 @@ end
 
 /-! ## Primitive segments -/
 
-theorem getF_setF_or {α : Type} {a b : α} {d n m : ℕ} {t : Trie α} (h : getF (setF a d t n) m = some b) :
-    (m = n ∧ b = a) ∨ getF t m = some b := by
-  rw [getF_eq, setF_eq] at h
-  rcases Trie.get_set h with h' | h'
-  · exact Or.inl h'
-  · exact Or.inr (by rwa [getF_eq])
-
 /-- The code matches the emitted list `E`, fetched at the entry; the powers are powers. -/
 structure CodeOk (X : Ctx) (E : List EInstr) (code : List OffsetInstruction) : Prop where
   lock : lockstep X code E = true
@@ -273,7 +260,7 @@ theorem ScOk.setAvail {st : St} {c : ℕ} {i : EInstr} (h : ScOk X L fp st.sc)
     ScOk X L fp (Emit.setAvail c i st).sc := by
   refine ⟨h.self, fun c' o k hc ↦ ?_, h.addr⟩
   have hc' : getF (setF i indexDepth st.sc.avail c) c' = some (EInstr.set o k) := hc
-  rcases getF_setF_or hc' with ⟨-, hi'⟩ | hc
+  rcases Check.getF_setF hc' with ⟨-, hi'⟩ | hc
   · exact hi o k hi'.symm
   · exact h.av c' o k hc
 

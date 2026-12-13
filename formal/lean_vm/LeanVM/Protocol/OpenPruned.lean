@@ -203,9 +203,11 @@ theorem Tree.openingBytes_eq (t : Tree) (row : ℕ) (positions : List ℕ) :
 
 private theorem sibling_ne (i : ℕ) : sibling i ≠ i := by unfold sibling; split <;> omega
 
-private theorem sibling_even {i : ℕ} (h : i % 2 = 0) : sibling i = i + 1 := by simp [sibling, h]
+/-- The sibling of an even index is the index above it. -/
+theorem sibling_even {i : ℕ} (h : i % 2 = 0) : sibling i = i + 1 := by simp [sibling, h]
 
-private theorem sibling_odd {i : ℕ} (h : ¬ i % 2 = 0) : sibling i = i - 1 := by simp [sibling, h]
+/-- The sibling of an odd index is the index below it. -/
+theorem sibling_odd {i : ℕ} (h : ¬ i % 2 = 0) : sibling i = i - 1 := by simp [sibling, h]
 
 /-- A node beside its sibling in a labelled level is its parent's two children. -/
 private theorem beside_lookup (lookup : ℕ → Digest256) (i : ℕ) :

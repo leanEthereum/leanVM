@@ -156,10 +156,6 @@ private theorem cmlPad_eval (ρ : CmName → E) (n : ℕ) :
 private theorem const_eval (ρ : CmName → E) (l : List E) : (l.map Tm.const).map (Tm.eval ρ) = l := by
   simp [Function.comp_def, Tm.eval]
 
-private theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
-    ((List.range n).map fun i => cells.getD i 0) = cells :=
-  List.ext_getElem (by simp [hl]) fun i _ h => by simp [List.getElem?_eq_getElem h]
-
 /-- The gaps a valuation names, as a list of `k`. -/
 def gapsOf (ρ : CmName → E) (k : ℕ) : List E := (List.range k).map fun j => ρ (.gap j)
 

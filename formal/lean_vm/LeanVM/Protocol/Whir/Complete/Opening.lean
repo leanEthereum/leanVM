@@ -47,11 +47,6 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 
 /-! ## The ladder -/
 
-private theorem admissible_bounded {μ R : ℕ} (h : Whir.Admissible μ R) :
-    μ < Whir.maxLogStack + 1 ∧ R < 5 := by
-  obtain ⟨_, h2, _, h4⟩ := h
-  exact ⟨Nat.lt_succ_of_le h2, Nat.lt_succ_of_le h4⟩
-
 /-- Every admissible ladder starts with the lane fold at the announced rate, and its folds fit
 in the stack. -/
 theorem ladder_head_sum {μ R : ℕ} (h : Whir.Admissible μ R) :
@@ -62,7 +57,7 @@ theorem ladder_head_sum {μ R : ℕ} (h : Whir.Admissible μ R) :
       ∀ levels, Whir.ladder μ r = some levels →
         levels.head?.map (fun l ↦ (l.fold, l.logInvRate)) = some (laneBits, r) ∧
           (levels.map (·.fold)).sum ≤ μ := by decide +kernel
-  obtain ⟨h1, h2⟩ := admissible_bounded h
+  obtain ⟨h1, h2⟩ := Parameters.Whir.admissible_bounded h
   exact key μ h1 R h2 h
 
 /-- The ladder of an admissible pair, with its first level made explicit. -/

@@ -218,12 +218,6 @@ variable {p q : FnId → List V → List V → Bool}
 
 end
 
-theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
-    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
-  show (_ && _) = ((_ && true) && _)
-  rw [Bool.and_true]
-  rfl
-
 section
 
 variable {p q : Atom → Bool}
@@ -255,7 +249,7 @@ theorem blockAll_imp (h : ∀ a, q a = true → p a = true) :
     ∀ (ss : List Stmt), blockAll q ss = true → blockAll p ss = true
   | [], _ => rfl
   | s :: ss, hs => by
-    rw [blockAll_cons, Bool.and_eq_true] at hs ⊢
+    rw [Bridge.blockAll_cons, Bool.and_eq_true] at hs ⊢
     exact ⟨blockAll1_imp h s hs.1, blockAll_imp h ss hs.2⟩
 
 theorem armsAll_imp (h : ∀ a, q a = true → p a = true) :
@@ -405,7 +399,7 @@ theorem allB_block (h : ∀ a, q (.atom a) = true → p a = true) :
   | [], _, _ => rfl
   | s :: ss, ctx, hs => by
     replace hs : (allS (fun _ s ↦ q s) s ctx && allB (fun _ s ↦ q s) ss ctx) = true := hs
-    rw [blockAll_cons, Bool.and_eq_true]
+    rw [Bridge.blockAll_cons, Bool.and_eq_true]
     simp only [Bool.and_eq_true] at hs
     exact ⟨allS_block h s ctx hs.1, allB_block h ss ctx hs.2⟩
 

@@ -539,10 +539,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Verifier
 @[simp] theorem commits_grind (h : List Ev) (b : ℕ) : commits (h ++ [Ev.grind b]) = commits h := by
   simp [commits_append, commits]
 
-@[simp] theorem commits_sample (h : List Ev) (c : E) :
-    commits (h ++ [Ev.sample c]) = commits h := by
-  simp [commits_append, commits]
-
 @[simp] theorem commits_commit (h : List Ev) (ht wd : ℕ) (W : Word) :
     commits (h ++ [Ev.commit ht wd W]) = commits h ++ [(ht, wd, W)] := by
   simp [commits_append, commits]
@@ -790,7 +786,7 @@ noncomputable def foldRoundsSpec {εmax : ENNReal} (X : CInv) (hw : IsMultiaffin
           refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun α hα ↦ ?_).trans
             (card_foldEsc_round_le RB hw hℓ₀ s alphas (by omega) _ hp.2.1 hp.1)))
           obtain ⟨hq, ⟨hlen, -, hκ, hg, -⟩, hX⟩ := hp
-          simp only [mem_filter, mem_univ, true_and, commits_sample] at hα
+          simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hα
           by_contra hT
           exact hα ⟨roundInv_step s alphas quad α _ hlen (by omega) hκ hg hT, hX⟩).bind' fun α ↦
     ((foldRoundsSpec X hw hℓ₀ RB n (stepSt s α (polyEval quad α)) (alphas ++ [α])
@@ -1289,7 +1285,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       rw [eLam, ENNReal.div_eq_inv_mul]
       refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun lam hlam ↦ ?_).trans
         ((card_mid_lambda_le M.hκ M.gap s rounds z y qs _ hp.1).trans (by rw [hp.2]))))
-      simp only [mem_filter, mem_univ, true_and, commits_sample, hmu.1, not_and] at hlam ⊢
+      simp only [mem_filter, mem_univ, true_and, commits_append_sample, hmu.1, not_and] at hlam ⊢
       exact fun h ↦ hlam h hp.1.1.1.2.1 hp.1.2.1).bind' fun lam ↦
   (Spec.queryP (Pre := fun h ↦ (LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
@@ -2421,7 +2417,7 @@ noncomputable def stackedSpec {R : ℕ} {level : Whir.Level} {rest : List Whir.L
       rw [eBatch, ENNReal.div_eq_inv_mul]
       refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun ρ hρ ↦ ?_).trans
         ((card_batch_bad_le claims _ hfinB (by intro q hq; exact hp.2 q hq.1 hq.2)).trans ?_)))
-      · simp only [mem_filter, mem_univ, true_and, commits_sample] at hρ ⊢
+      · simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hρ ⊢
         by_contra hno
         exact hρ ⟨shapeOK_of_shapeOK₀ hκ₀ hR₀ hℓ₀ hp.1, hp.1.1,
           fun q hq hb hh ↦ hno ⟨q, ⟨hq, hb⟩, hh⟩⟩

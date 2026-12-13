@@ -209,18 +209,7 @@ theorem walk_vbgShape (σ : Val) {A z n B C w : List Stmt} (hA : A.all Stmt.stra
   rw [walk_append, walk_straight_fall σ A hA, walk, hi1, walk_straight_fall σ w hw, hd]
   simp only [Out.seq, Out.pre, List.cons_append, List.nil_append]
 
-theorem allocDsts_append' (l l' : List Ev) : allocDsts (l ++ l') = allocDsts l ++ allocDsts l' :=
-  List.filterMap_append
-
-theorem allocs_append' (σ : Val) (l l' : List Ev) : allocs σ (l ++ l') = allocs σ l ++ allocs σ l' :=
-  List.filterMap_append
-
-theorem addrs_append' (l l' : List Ev) : addrs (l ++ l') = addrs l ++ addrs l' := List.filterMap_append
-
 theorem calls_append' (l l' : List Ev) : calls (l ++ l') = calls l ++ calls l' := List.filterMap_append
-
-theorem loadAddrs_append' (σ : Val) (l l' : List Ev) :
-    loadAddrs σ (l ++ l') = loadAddrs σ l ++ loadAddrs σ l' := List.filterMap_append
 
 /-! ## The buffers' words -/
 
