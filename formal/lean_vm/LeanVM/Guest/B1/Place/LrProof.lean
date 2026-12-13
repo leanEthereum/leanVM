@@ -449,8 +449,8 @@ theorem res_relAtIn {name loop1 loop2 : FnId} {sm : Bool} {q : ℕ}
       rw [hv0 3 (by omega), hL0, List.cons_append, List.getD_cons_succ, List.getD_append _ _ _ _ (by omega), hX]
   have hok : Whir.AllOk (fun _ _ _ ↦ True) rd σ (resPre sm loop1 loop2) := by
     simp only [resPre, resBodyA, allOk_append, hnp]
-    refine ⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, hpow.1⟩, ?_⟩, ?_⟩, ?_⟩, resTl_ok (by rw [hnp]; exact t5) (fun _ ↦ by rw [hnp]; exact t7)
-      hlR1⟩
+    refine ⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, hpow.1⟩, ?_⟩, ?_⟩, ?_⟩,
+      resTl_ok (by rw [hnp]; exact t5) (fun _ ↦ by rw [hnp]; exact t7) hlR1⟩
     · simp only [allOk_cons, allOk_nil, and_true]
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hz, ?_⟩ <;>
         simp only [StmtOk, Atom.Holds, c0, c1, c2, c3, c4, c5, c6, aB, aR] <;>
@@ -772,7 +772,8 @@ theorem res_keyX {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
     (i := q / resBatch + q % resBatch) le_rfl
   refine ⟨m1 + m2, fun rd hl hL ↦ ?_⟩
   have hL' : MemL rd Lk := by rw [hLk]; exact hL
-  have h := res_relAtIn hlr hq fs cert (xs := X1 :: X2 :: xs) (by simp only [List.length_cons]; omega) (hCHm rd (Main.memL_append.mp hL).1) hWl hz0 hz1 (hm1 _ rd hl hL')
+  have h := res_relAtIn hlr hq fs cert (xs := X1 :: X2 :: xs) (by simp only [List.length_cons]; omega)
+    (hCHm rd (Main.memL_append.mp hL).1) hWl hz0 hz1 (hm1 _ rd hl hL')
     (hm2 _ rd hl hL') hregK hregK
   rw [show 2 * (q / resBatch) + 2 * (q % resBatch) = 2 * (q / resBatch + q % resBatch) by ring, r0, r1,
     resN_rest, hqd] at h

@@ -83,8 +83,8 @@ theorem params_map_of {σ : Val} {np : ℕ} {l : List E} (hl : l.length = np)
 /-- **A batches' loop's steps `st` at iteration `j`, completely**: from values `σ0` below their first holding the
 loop's `np` arguments `args`, the batch's positions at `σ0 (np + batchLen)` and the state after `resBatch·j` positions
 at `np + batchLen + 3`, `+ 4`, values of theirs hold them and leave the state after `resBatch·(j + 1)`. -/
-def Res1StepsG (np : ℕ) (R : QRead E) (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E)
-    (a0 : E × E) (Pos : ℕ → E) (args : List E) (j : ℕ) : Prop :=
+def Res1StepsG (np : ℕ) (R : QRead E) (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ)
+    (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E) (args : List E) (j : ℕ) : Prop :=
   ∀ σ0 : ℕ → E, (∀ i < np, σ0 i = args.getD i 0) →
     (∀ i < resBatch, R.holds (σ0 (np + batchLen)) i (Pos (resBatch * j + i))) →
     (σ0 (np + batchLen + 3), σ0 (np + batchLen + 4)) = resAt F a0 Pos (resBatch * j) →
@@ -94,8 +94,8 @@ def Res1StepsG (np : ℕ) (R : QRead E) (rd : Reader) (st : List Stmt × ℕ × 
         (σ (.n st.2.1), σ (.n st.2.2.1)) = resAt F a0 Pos (resBatch * (j + 1))
 
 /-- `Res1StepsG` over the queries' positions. -/
-abbrev Res1Steps (np : ℕ) (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E) (a0 : E × E)
-    (Pos : ℕ → E) (args : List E) (j : ℕ) : Prop :=
+abbrev Res1Steps (np : ℕ) (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E)
+    (a0 : E × E) (Pos : ℕ → E) (args : List E) (j : ℕ) : Prop :=
   Res1StepsG np (posRead rd) rd st F a0 Pos args j
 
 /-- A query's position and, in its fold cell, the word `fo` of the position. -/
@@ -107,8 +107,9 @@ def foRead (rd : Reader) (fo : E → E) : QRead E where
 
 /-- **One iteration of a batches' loop, honestly**, at `x = g^j`: the frame evaluated in order, the steps by
 `Res1StepsG`, the next state stored. -/
-theorem res1_iter {np : ℕ} {R : QRead E} {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E × E} {a0 : E × E}
-    {rd : Reader} {P CH N : E} {args : List E} (hl : args.length + 4 = np) {Pos : ℕ → E} {q j : ℕ}
+theorem res1_iter {np : ℕ} {R : QRead E} {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E × E}
+    {a0 : E × E} {rd : Reader} {P CH N : E} {args : List E} (hl : args.length + 4 = np) {Pos : ℕ → E}
+    {q j : ℕ}
     (hj : j < q / resBatch) (hw : np + batchLen + 5 ≤ st.2.2.2)
     (hpos : ∀ k < q, R.holds P k (Pos k))
     (hrc : ∀ i ≤ q / resBatch, ResPair rd CH i (resAt F a0 Pos (resBatch * i)))
