@@ -21,10 +21,7 @@ root of the constraints it meets. `Program.RelQ P rd Q` asks `Q f σ` of the val
 every call of `f` it derives, so its trees satisfy `Q` at every node.
 
 * `Fn.SemQ`, `Program.relNQ`, `Program.RelQ`: `Fn.Sem`, `Program.relN`, `Program.Rel` with `Q`;
-* `relQ_le_rel`, `relQ_iff_sem` (the fixed point, by the finitary argument of `rel_iff`),
-  `relQ_true` (with no predicate it is `Program.Rel`);
-* `rel_relQ`: on a set of functions calling only functions of the set (`callsOnly`, a `Bool`)
-  where `Q` holds of every valuation, `Program.Rel` gives `Program.RelQ`;
+* `relQ_iff_sem` (the fixed point, by the finitary argument of `rel_iff`);
 * `relNQ_tree`, `Program.RelQ.tree`: a derivation is a valid tree satisfying `Tree.Every Q`.
 -/
 
@@ -52,9 +49,6 @@ def _root_.LeanVM.Guest.Core.Program.RelQ (P : Core.Program) (rd : Reader) (Q : 
     CallRel :=
   fun f args rets => ∃ n, P.relNQ rd Q n f args rets
 
-/-- The functions a body calls are in `S`. -/
-def callsOnly (fn : Fn) (S : List FnId) : Bool := (Stmt.blockCallees fn.body).all S.contains
-
 variable {P : Core.Program} {rd : Reader} {Q : FnId → Val → Prop}
 
 /-! ## Monotonicity and the fixed point -/
@@ -74,16 +68,6 @@ theorem relNQ_mono {m n : ℕ} (h : m ≤ n) : CallRel.Le (P.relNQ rd Q m) (P.re
   | step _ ih => exact fun f a r h => relNQ_succ _ f a r (ih f a r h)
 
 theorem relNQ_le_relQ (n : ℕ) : CallRel.Le (P.relNQ rd Q n) (P.RelQ rd Q) := fun _ _ _ h => ⟨n, h⟩
-
-theorem relNQ_le_relN : ∀ n, CallRel.Le (P.relNQ rd Q n) (P.relN rd n)
-  | 0 => fun _ _ _ h => h.elim
-  | n + 1 => fun _ _ _ ⟨fn, hf, σ, hp, hb, _⟩ =>
-      ⟨fn, hf, σ, hp, holdsList_mono (relNQ_le_relN n) fn.body id (fun _ h => h) hb⟩
-
-/-- **`Program.RelQ` is below `Program.Rel`.** -/
-theorem relQ_le_rel {f : FnId} {args rets : List E} (h : P.RelQ rd Q f args rets) : P.Rel rd f args rets :=
-  let ⟨n, hn⟩ := h
-  ⟨n, relNQ_le_relN n f args rets hn⟩
 
 /-- A family of continuations, monotone in the call relation and reached at a finite depth of
 `Program.relNQ`. -/
@@ -169,80 +153,13 @@ theorem relQ_iff_sem {f : FnId} {fn : Fn} (h : P.find? f = some fn) (args rets :
       ⟨fun _ _ _ h => h, fun h => h.elim⟩ hb
     exact ⟨n + 1, fn, h, σ, hp, hn, hq⟩
 
-/-- **With no predicate, `Program.RelQ` is `Program.Rel`.** -/
-theorem relQ_true {f : FnId} {args rets : List E} :
-    P.RelQ rd (fun _ _ => True) f args rets ↔ P.Rel rd f args rets := by
-  refine ⟨relQ_le_rel, fun ⟨n, hn⟩ => ⟨n, ?_⟩⟩
-  have key : ∀ n, CallRel.Le (P.relN rd n) (P.relNQ rd (fun _ _ => True) n) := by
-    intro n
-    induction n with
-    | zero => exact fun _ _ _ h => h.elim
-    | succ n ih => exact fun _ _ _ ⟨fn, hf, σ, hp, hb⟩ =>
-        ⟨fn, hf, σ, hp, holdsList_mono ih fn.body id (fun _ h => h) hb, trivial⟩
-  exact key n f args rets hn
-
 /-! ## Sets closed under calls -/
 
 section Closed
 
 variable {σ : Val}
 
-mutual
-/-- `holds_mono` for a call relation below another at the functions the statement calls. -/
-theorem holds_mono_on {C C' : CallRel} :
-    ∀ (s : Stmt), (∀ g ∈ Stmt.callees s, ∀ a r, C g a r → C' g a r) →
-      ∀ {next next' : Prop} {kret kret' : List E → Prop}, (next → next') → (∀ r, kret r → kret' r) →
-        Stmt.Holds C rd σ s next kret → Stmt.Holds C' rd σ s next' kret'
-  | .atom _, _, _, _, _, _, hn, _, h => ⟨h.1, hn h.2⟩
-  | .ite _ z n, hC, _, _, _, _, hn, hk, h =>
-      ⟨h.1, fun hc => holdsList_mono_on z (fun g hg => hC g (by simp [Stmt.callees, hg])) hn hk (h.2.1 hc),
-        fun hc => holdsList_mono_on n (fun g hg => hC g (by simp [Stmt.callees, hg])) hn hk (h.2.2 hc)⟩
-  | .match_ x arms, hC, _, _, _, _, hn, hk, h =>
-      holdsArms_mono_on x arms 0 (fun g hg => hC g (by simpa [Stmt.callees] using hg)) hn hk h
-  | .call f .., hC, _, _, _, _, hn, _, h => ⟨hC f (by simp [Stmt.callees]) _ _ h.1, hn h.2⟩
-  | .callIf _ f _, hC, _, _, _, _, hn, _, h =>
-      ⟨h.1, fun hc => hC f (by simp [Stmt.callees]) _ _ (h.2.1 hc), hn h.2.2⟩
-  | .dispatch _ fs .., hC, _, _, _, _, hn, _, h =>
-      ⟨by
-        obtain ⟨j, hj, hx, hc⟩ := h.1
-        exact ⟨j, hj, hx, hC _ (by simp [Stmt.callees]) _ _ hc⟩, hn h.2⟩
-  | .ret _, _, _, _, _, _, _, hk, h => hk _ h
-
-theorem holdsList_mono_on {C C' : CallRel} :
-    ∀ (ss : List Stmt), (∀ g ∈ Stmt.blockCallees ss, ∀ a r, C g a r → C' g a r) →
-      ∀ {next next' : Prop} {kret kret' : List E → Prop}, (next → next') → (∀ r, kret r → kret' r) →
-        Stmt.HoldsList C rd σ ss next kret → Stmt.HoldsList C' rd σ ss next' kret'
-  | [], _, _, _, _, _, hn, _, h => hn h
-  | s :: ss, hC, _, _, _, _, hn, hk, h =>
-      holds_mono_on s (fun g hg => hC g (by simp [Stmt.blockCallees, hg]))
-        (holdsList_mono_on ss (fun g hg => hC g (by simp [Stmt.blockCallees, hg])) hn hk) hk h
-
-theorem holdsArms_mono_on {C C' : CallRel} (x : V) :
-    ∀ (arms : List (List Stmt)) (j : ℕ), (∀ g ∈ Stmt.armsCallees arms, ∀ a r, C g a r → C' g a r) →
-      ∀ {next next' : Prop} {kret kret' : List E → Prop}, (next → next') → (∀ r, kret r → kret' r) →
-        Stmt.HoldsArms C rd σ x j arms next kret → Stmt.HoldsArms C' rd σ x j arms next' kret'
-  | [], _, _, _, _, _, _, _, _, h => h
-  | a :: as, j, hC, _, _, _, _, hn, hk, h =>
-      h.imp (fun h => ⟨h.1, holdsList_mono_on a (fun g hg => hC g (by simp [Stmt.armsCallees, hg])) hn hk h.2⟩)
-        (holdsArms_mono_on x as (j + 1) (fun g hg => hC g (by simp [Stmt.armsCallees, hg])) hn hk)
-end
-
 end Closed
-
-/-- **`Program.Rel` gives `Program.RelQ` on a set closed under calls** where `Q` holds of every
-valuation. -/
-theorem rel_relQ {S : List FnId} (hS : ∀ g ∈ S, ∀ fn, P.find? g = some fn → callsOnly fn S = true)
-    (hQ : ∀ g ∈ S, ∀ σ, Q g σ) {g : FnId} (hg : g ∈ S) {args rets : List E}
-    (h : P.Rel rd g args rets) : P.RelQ rd Q g args rets := by
-  obtain ⟨n, hn⟩ := h
-  refine ⟨n, ?_⟩
-  induction n generalizing g args rets with
-  | zero => exact hn.elim
-  | succ n ih =>
-      obtain ⟨fn, hf, σ, hp, hb⟩ := hn
-      have hc := List.all_eq_true.mp (hS g hg fn hf)
-      exact ⟨fn, hf, σ, hp, holdsList_mono_on fn.body
-        (fun g' hg' a r h => ih (List.contains_iff_mem.mp (hc g' hg')) h) id (fun _ h => h) hb, hQ g hg σ⟩
 
 /-! ## Call trees -/
 

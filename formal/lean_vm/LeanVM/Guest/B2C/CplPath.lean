@@ -13,8 +13,7 @@ public import LeanVM.Guest.StmtsAppend
 /-!
 # Paths through a body
 
-`walk_noRetC`, `atom_on_pathC`, `atoms_last`: a block without `ret` falls through or is stuck, and
-on a path that falls through every one of its atoms is an event; a body that passes `lastOkC` is
+`walk_noRetC`: a block without `ret` falls through or is stuck; a body that passes `lastOkC` is
 such a block and a `ret` (`lastOkC_split`). `lastCall_of`: on a path through a loop helper, its
 last call is its closing one.
 -/
@@ -96,28 +95,6 @@ theorem walkArms_noRetC (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.
       · exact walk_noRetC a h.1
       · exact walkArms_noRetC x as (j + 1) h.2
 end
-
-/-- **A block's atoms are on a path through it.** -/
-theorem atom_on_pathC {a : Core.Atom} : ∀ {l : List Stmt} {es : List Ev}, walk σ l = .fall es →
-    Stmt.atom a ∈ l → Ev.atom a ∈ es
-  | [], _, _, hm => (List.not_mem_nil hm).elim
-  | s :: l, es, hw, hm => by
-      rw [walk] at hw
-      rcases ho : walk1 σ s with es1 | ⟨es1, vs1⟩ | _
-      · rw [ho] at hw
-        rcases hl : walk σ l with es2 | ⟨es2, vs2⟩ | _
-        · rw [hl] at hw
-          simp only [Out.seq, Out.pre, Out.fall.injEq] at hw
-          subst hw
-          rcases List.mem_cons.mp hm with rfl | hm
-          · simp only [walk1, Out.fall.injEq] at ho
-            subst ho
-            exact List.mem_append_left _ List.mem_cons_self
-          · exact List.mem_append_right _ (atom_on_pathC hl hm)
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-        · rw [hl] at hw; simp [Out.seq, Out.pre] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
-      · rw [ho] at hw; simp [Out.seq] at hw
 
 theorem lastOkC_split : ∀ {ss : List Stmt}, lastOkC ss = true →
     ∃ A vs, ss = A ⧺ [.ret vs] ∧ Stmt.noRetList A = true

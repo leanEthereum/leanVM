@@ -267,6 +267,7 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_PACK", &PACK),
         ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
+        ("KECCAK_POINT_OFFSET", &F192::from(keccak::POINT_OFFSET)),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),

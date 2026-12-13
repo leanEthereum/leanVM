@@ -23,8 +23,7 @@ order, residual and path facts its witness uses (pairs of cells, not in the stat
   holds at every later position of the path.
 * `StOk.fact`: a fact a valid state has holds.
 * `viewAt st0 l`: the state `st0` with the facts of `l` put at their keys (`CSt.putAt`), and `StOk.viewAt`: it is
-  valid where each fact holds; `hasAt_viewAt`: it has each fact at its key unless a later one takes the same key;
-  `viewAt_hasAt`: it has nothing else. So `heapOkC`'s witness checks (`ptOk`, `rnOk`, `runOk`) and their soundness
+  valid where each fact holds. So `heapOkC`'s witness checks (`ptOk`, `rnOk`, `runOk`) and their soundness
   (`ptOk_ok`, `rnOk_ok`, `runOk_ok`) apply to the few facts a witness reads, wherever each holds. `viewOf` puts a list
   at keys `0, 1, …`.
 -/
@@ -182,10 +181,6 @@ section
 
 variable {rd : Reader} {W W' : K → Prop} {σ : Val}
 
-theorem getF_setF_if {α : Type} {a : α} {t : Trie α} {n : ℕ} (h : n + 1 < 2 ^ Exec.indexDepth) (m : ℕ) :
-    getF (setF a Exec.indexDepth t n) m = if m = n then some a else getF t m := by
-  rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq a _ t n m h, Check.getF_eq]
-
 theorem getF_setF_or {α : Type} {a b : α} {t : Trie α} {n m : ℕ} (h : getF (setF a Exec.indexDepth t n) m = some b) :
     getF t m = some b ∨ b = a :=
   (Check.getF_setF h).elim (fun h ↦ .inr h.2) .inl
@@ -296,70 +291,6 @@ theorem mem_numFrom : ∀ {k : ℕ} {fs : List HFact} {p : ℕ × HFact}, p ∈ 
 theorem StOk.viewOf {st0 : CSt} (h : StOk rd W σ st0) {fs : List HFact} (hf : ∀ f ∈ fs, f.Holds rd W σ) :
     StOk rd W σ (viewOf st0 fs) :=
   h.viewAt fun p hp ↦ hf p.2 (mem_numFrom hp)
-
-/-- The state has nothing it was not given. -/
-theorem putAt_hasAt {st : CSt} {n m : ℕ} {f f' : HFact} (h : (st.putAt n f).HasAt m f') : st.HasAt m f' ∨ f' = f := by
-  cases f <;> cases f' <;> dsimp only [CSt.putAt, CSt.HasAt] at h <;> first
-    | exact .inl h
-    | (rcases Check.getF_setF h with ⟨e1, e2⟩ | h
-       · right; cases e2; first | rfl | (cases e1; rfl)
-       · exact .inl h)
-    | (rcases List.mem_cons.mp h with e | h
-       · right; cases e; rfl
-       · exact .inl h)
-
-/-- **The view has only its base's facts and those put.** -/
-theorem viewAt_hasAt : ∀ {l : List (ℕ × HFact)} {st0 : CSt} {m : ℕ} {f : HFact}, (viewAt st0 l).HasAt m f →
-    st0.HasAt m f ∨ ∃ n, (n, f) ∈ l
-  | [], _, _, _, h => .inl h
-  | p :: l, st0, m, f, h => by
-    rw [viewAt_cons] at h
-    rcases viewAt_hasAt h with h | ⟨n, hn⟩
-    · rcases putAt_hasAt h with h | rfl
-      · exact .inl h
-      · exact .inr ⟨p.1, List.mem_cons_self⟩
-    · exact .inr ⟨n, List.mem_cons_of_mem _ hn⟩
-
-/-- **A fact put is had**, at its key. -/
-theorem hasAt_putAt_self {st : CSt} {n : ℕ} {f : HFact} (hs : f.state = true) (hk : f.KeyOk n) :
-    (st.putAt n f).HasAt n f := by
-  cases f <;> dsimp only [CSt.putAt, CSt.HasAt, HFact.KeyOk] at hk ⊢ <;>
-    first
-    | exact List.mem_cons_self
-    | (rw [getF_setF_if hk]; simp)
-    | exact absurd hs (by simp [HFact.state])
-
-/-- **A fact had stays** when another is put, unless the other takes its slot. -/
-theorem hasAt_putAt_keep {st : CSt} {m n : ℕ} {f f' : HFact} (h : st.HasAt m f) (hk : f'.KeyOk n)
-    (hc : f'.slot n = f.slot m → f' = f) : (st.putAt n f').HasAt m f := by
-  cases f' <;> cases f <;> dsimp only [CSt.putAt, CSt.HasAt, HFact.KeyOk] at h hk ⊢ <;> first
-    | exact h
-    | exact List.mem_cons_of_mem _ h
-    | (rw [getF_setF_if hk]
-       split_ifs with he
-       · subst he; cases hc rfl; rfl
-       · exact h)
-
-/-- **A fact had stays in the view**, unless a fact put takes its slot. -/
-theorem viewAt_keep : ∀ {l : List (ℕ × HFact)} {st0 : CSt} {n : ℕ} {f : HFact}, st0.HasAt n f →
-    (∀ q ∈ l, q.2.KeyOk q.1) → (∀ q ∈ l, q.2.slot q.1 = f.slot n → q.2 = f) → (viewAt st0 l).HasAt n f
-  | [], _, _, _, h, _, _ => h
-  | p :: l, _, _, _, h, hk, hc => by
-    rw [viewAt_cons]
-    exact viewAt_keep (hasAt_putAt_keep h (hk p List.mem_cons_self) (hc p List.mem_cons_self))
-      (fun q hq ↦ hk q (List.mem_cons_of_mem _ hq)) fun q hq ↦ hc q (List.mem_cons_of_mem _ hq)
-
-/-- **The view has each fact put at its key**, unless another fact takes its slot. -/
-theorem hasAt_viewAt : ∀ {l : List (ℕ × HFact)} {st0 : CSt} {n : ℕ} {f : HFact}, (n, f) ∈ l → f.state = true →
-    (∀ q ∈ l, q.2.KeyOk q.1) → (∀ q ∈ l, q.2.slot q.1 = f.slot n → q.2 = f) → (viewAt st0 l).HasAt n f
-  | [], _, _, _, h, _, _, _ => by cases h
-  | p :: l, _, _, _, hm, hs, hk, hc => by
-    rw [viewAt_cons]
-    have hk' := fun q hq ↦ hk q (List.mem_cons_of_mem _ hq)
-    have hc' := fun q hq ↦ hc q (List.mem_cons_of_mem _ hq)
-    rcases List.mem_cons.mp hm with rfl | hm
-    · exact viewAt_keep (hasAt_putAt_self hs (hk _ List.mem_cons_self)) hk' hc'
-    · exact hasAt_viewAt hm hs hk' hc'
 
 end
 

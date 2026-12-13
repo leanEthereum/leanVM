@@ -105,7 +105,7 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   (`Loop3Out`). -/
   sphincs : ∀ args, C fn_idx% «main_loop3» args [] → Loop3Out C rd args (wS args).1 (wS args).2
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
-  opens the returned claim, the root's cells and the challenge (`Da.MeaningDaVerify`). -/
+  opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
     ∃ (root : Digest256) (z : E), (wD [bb0] rets).Opens root z ∧ rets = digestCells root ++ [z]
   /-- A child proof's check with the exponent table: the proof `wV args`. -/

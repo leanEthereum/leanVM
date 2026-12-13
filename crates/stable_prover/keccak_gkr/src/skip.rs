@@ -192,7 +192,7 @@ impl AtS {
         for k in 0..192 {
             let pivot = (k..192)
                 .find(|&r| rows[r].0.bit(k) == 1)
-                .expect("the challenge lies in no proper subfield");
+                .expect("a layer's point generates `E` (`verifier::keccak::layer_point`)");
             rows.swap(k, pivot);
             let (value, tag) = rows[k];
             for (r, row) in rows.iter_mut().enumerate() {
@@ -227,10 +227,20 @@ mod tests {
     use primitives::field::gf2_64::mul_wide;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
+    /// At a random point, and at the points of challenges in `K` and in `GF(2^96)` (a norm `u^(2^96 + 1)`).
     #[test]
     fn polynomials_take_their_values_at_s() {
         let mut rng = StdRng::seed_from_u64(41);
-        let s = rng.random();
+        let u: F192 = rng.random();
+        let norm = u * (0..96).fold(u, |v, _| v.square());
+        let challenges = [F192::ZERO, F192::ONE, F192::new(rng.random(), 0, 0), norm];
+        let points = challenges.map(|t| verifier::keccak::layer_point(t.into()).into());
+        for s in [rng.random()].into_iter().chain(points) {
+            check_at(&mut rng, s);
+        }
+    }
+
+    fn check_at(rng: &mut StdRng, s: F192) {
         let at = AtS::new(s);
         let eval = |words: &[u64]| -> F192 {
             let powers = powers(s, 64 * words.len());

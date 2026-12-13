@@ -23,8 +23,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 * `keccakA_complete`: `fs_perm`'s `KECCAK` atom holds once the words it reads are `KECCAK` cells:
   the evaluator gives its thirteen outputs the cells of `permOf` of them.
 * `KECCAK` cells, the words a permutation reads: `fsPack_cells_limb2` (the two cells of `fs_pack`),
-  `kecOut_limb2` (an output of a `KECCAK` whose input exists), `stateAt_limb2` (a cell loaded
-  through a pointer naming a state), `zero_limb2` (the padding run's zeros).
+  `zero_limb2` (the padding run's zeros).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -122,23 +121,6 @@ theorem fsPack_cells_limb2 {x : V} {b t : ℕ} (hx : x.idx < b)
   rw [scalarCells_eq] at e
   rw [h5, h4, h3, htop, h7, h6, htop]
   exact e
-
-/-- **An output of a `KECCAK` whose input exists** (no placed value) is a `KECCAK` cell. -/
-theorem kecOut_limb2 {ws : List E} {f : KeccakFlags} {o : E} {c : ℕ} {input : KeccakState}
-    (hp : f.place = none) (hin : keccakInput f (cellsOf ws) = some input) :
-    (kecOut ws f o c).limb 2 = 0 := by
-  unfold kecOut
-  rw [hp, hin]
-  simp only [Option.elim_some]
-  split
-  · exact cellsOfState_limb2 _ _ _
-  · rfl
-
-/-- **A cell loaded through a pointer naming a state** is a `KECCAK` cell. -/
-theorem stateAt_limb2 {p v : E} {S' : KeccakState} {k : ℕ} (hS : StateAt rd p S') (hk : k < 13)
-    (hl : LoadHolds rd p k v) : v.limb 2 = 0 := by
-  rw [hS.2 k hk v hl]
-  exact cellsOfState_limb2 _ _ _
 
 /-- **The padding run's zeros** are `KECCAK` cells. -/
 theorem zero_limb2 {v : E} (h : v = 0) : v.limb 2 = 0 := by

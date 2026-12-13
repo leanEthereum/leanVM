@@ -24,8 +24,7 @@ a tree placed at `0` (`RelAtIn`'s tree) within the budget's
 instruction counts. The counts are bounded on that tree, the one completeness builds, not on every
 valid tree: `main`'s and its children's counts are hints, which a valid tree pins only up to
 Keccak-256 collisions. `KFactsAll` is the checker's certificate facts for every tree of `main` (`B1.Main.KFacts`), and `CntRetemp cnt` that the counts do not
-see the temporaries' values (`Tree.retemp`). `honest_of_main` gives an honest tree of `main` within the
-budget's words and instruction counts, by `honestAt_retemp`, keeping the tree the counts are bounded on.
+see the temporaries' values (`Tree.retemp`).
 -/
 
 namespace LeanVM.Guest.End
@@ -64,57 +63,6 @@ def CntRetemp : Prop :=
   ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t
 
 variable {fs H C cert cnt b}
-
-/-- **The `honest` piece**, from `main`'s completeness, the certificate's facts and the counts'
-invariance. -/
-theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C cert)
-    (hc : CntRetemp fs cnt) :
-    ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → b.size (work s w) ≤ 2 ^ 30 →
-      ∃ (rd : Reader) (T : Tree), T.name = fn_idx% «main» ∧
-        HonestAt coreProgram fs H C (hdrOf (statementDigest iv s)) T cert rd [] [] ∧
-        T.total fs ≤ b.words.eval (work s w) ∧ ∀ op, cnt T op ≤ (b.instrs op).eval (work s w) := by
-  intro iv s w hrel hlim hok hbs
-  obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := hm iv s w hrel hlim hok hbs
-  set hdr := hdrOf (statementDigest iv s) with hhdr
-  have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
-  set M := imageOf (logMem N) L hdr with hM
-  have hlow : LowDef (logMem N) M.read := fun i hi => by
-    rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
-  have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
-    le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
-  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
-  have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
-  have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
-    (by rw [e1]; exact hh1)
-  subst ht
-  have hkf := hk hdr t hn
-  have hd : DischargeHyps coreProgram fs cert H C hdr t (fun i => i < 2) M [] [] :=
-    { fresh := coreProgram_fresh
-      valid := hv
-      bufsOk := hb
-      placed := hp
-      loads := hl
-      region := fun i hi => Or.inl hi
-      hdr_read := ⟨hh0, hh1⟩
-      size := hN
-      addr := B1.Main.dischargeAddr h64 hv hp fun I hI f σ bufs kids hIt p r rs ha k hk' => by
-        have hcl := (hkf.run I hI f σ bufs kids hIt p r rs ha k hk').1
-        have hoff := (hkf.cells.off I hI _ hcl).2
-        have hw := honest_within (P := coreProgram) hI (by have := hkf.cells.two_le I hI; omega)
-        have := le_two_pow_logMem (t.total fs)
-        omega
-      cells := hkf.cells
-      cells' := hkf.cells'
-      cert_lt := hkf.cert_lt
-      cert_inj := hkf.cert_inj
-      run := hkf.run
-      tmp := hkf.tmp
-      keep := hkf.keep }
-  obtain ⟨ν, hν⟩ := honestAt_retemp hd
-  refine ⟨_, _, by rw [name_retemp]; exact hn, hν, by rw [total_retemp]; exact hNb, fun op => ?_⟩
-  rw [hc]
-  exact hcntT op
 
 end
 

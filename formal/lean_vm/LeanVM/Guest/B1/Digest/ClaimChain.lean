@@ -20,8 +20,8 @@ meta import LeanVM.Guest.B1.Digest.ClaimChainRef
 `ch_linked` is one kernel evaluation of the link check, calls included, of `claim_list_chain`
 against `chRef`, given the map `chMap` computed when this module is elaborated (`ch_map%`:
 `inferSeeded` past the record chain, a heap buffer). Its calls name the loops' relations and the
-tail's meaning (`claim_list_tail_iff`), so its core relation is its meaning `ClaimChainM`
-(`claim_list_chain_fwd`, `claim_list_chain_bwd`).
+tail's meaning (`claim_list_tail_iff`), so its core relation implies its meaning `ClaimChainM`
+(`claim_list_chain_fwd`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -73,12 +73,6 @@ theorem claim_list_chain_fwd {rd : Reader} {args rets : List E}
   chRef_fwd (((rel_iff_sem (coreProgram_find?_nth (j := idx% «claim_list_chain»)
     (f := fn% «claim_list_chain») (by kernel_rfl)) _ _).trans
     (Map.checkC_sem_iff ch_linked _ _ (ch_callsOk rd))).mp h)
-
-/-- **`claim_list_chain`'s meaning gives its core relation.** -/
-theorem claim_list_chain_bwd {rd : Reader} {args rets : List E} (h : ClaimChainM rd args rets) :
-    coreProgram.Rel rd fn_idx% «claim_list_chain» args rets :=
-  ((rel_iff_sem (coreProgram_find?_nth (j := idx% «claim_list_chain») (f := fn% «claim_list_chain»)
-    (by kernel_rfl)) _ _).trans (Map.checkC_sem_iff ch_linked _ _ (ch_callsOk rd))).mpr (chRef_bwd h)
 
 end
 end LeanVM.Guest.B1.Digest

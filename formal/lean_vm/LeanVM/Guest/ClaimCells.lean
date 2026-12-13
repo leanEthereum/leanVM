@@ -23,7 +23,7 @@ every cell's limb `2`), so five cells are a claim's exactly when those limbs are
 * `claimOfBytes`, `cellBytes`: `80` bytes as five cells and back (`cellBytes_claimOfBytes`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
-  bytes or its cells (`ofClaim_toClaim`, and `toClaim_ofClaim` for canonical cells).
+  bytes or its cells (`ofClaim_toClaim`).
 -/
 
 namespace LeanVM.Node
@@ -84,7 +84,7 @@ def claimByte (P R M : Nat → UInt8) (s j : Nat) : UInt8 :=
 /-- Every cell's limb `2` is zero. -/
 def TopsZero (c : Claim) : Prop := ∀ i : Fin 5, c[i].limb 2 = 0
 
-/-- Cell 4's high limb and every limb `2` are zero: the five cells are a pair's (`toClaim_ofClaim`). -/
+/-- Cell 4's high limb and every limb `2` are zero: the five cells are a pair's. -/
 def Canonical (c : Claim) : Prop := c[4].limb 1 = 0 ∧ TopsZero c
 
 end
@@ -320,9 +320,6 @@ theorem LeanXmssClaim.cellBytes_toClaim (c : LeanXmssClaim) : cellBytes c.toClai
 theorem LeanXmssClaim.ofClaim_toClaim (c : LeanXmssClaim) : LeanXmssClaim.ofClaim c.toClaim = c := by
   rw [LeanXmssClaim.ofClaim, LeanXmssClaim.cellBytes_toClaim, LeanXmssClaim.ofBytes_bytes]
 
-theorem LeanXmssClaim.toClaim_injective : Function.Injective LeanXmssClaim.toClaim := fun c c' h ↦ by
-  rw [← LeanXmssClaim.ofClaim_toClaim c, h, LeanXmssClaim.ofClaim_toClaim]
-
 theorem LeanXmssClaim.canonical_toClaim (c : LeanXmssClaim) : Canonical c.toClaim :=
   canonical_claimOfBytes fun k hk ↦ by
     rw [xmss_bytes, getD_claimBytes (by simp) (by simp) (by omega), claimByte]
@@ -339,10 +336,6 @@ theorem LeanXmssClaim.bytes_ofClaim {c : Claim} (h : Canonical c) :
   · rw [getD_take, ite_eq_left hk, LeanXmssClaim.ofClaim, LeanXmssClaim.ofBytes, getD_vector _ (by omega)]
     simp only [hk, ite_true]
   · rw [LeanXmssClaim.ofClaim, LeanXmssClaim.ofBytes, getD_vector _ hk]
-
-theorem LeanXmssClaim.toClaim_ofClaim {c : Claim} (h : Canonical c) :
-    (LeanXmssClaim.ofClaim c).toClaim = c := by
-  rw [LeanXmssClaim.toClaim, LeanXmssClaim.bytes_ofClaim h, claimOfBytes_cellBytes h.2]
 
 theorem LeanXmssClaim.toList_toClaim (c : LeanXmssClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
@@ -400,9 +393,6 @@ theorem LeanSphincsClaim.ofClaim_toClaim (c : LeanSphincsClaim) :
     LeanSphincsClaim.ofClaim c.toClaim = c := by
   rw [LeanSphincsClaim.ofClaim, LeanSphincsClaim.cellBytes_toClaim, LeanSphincsClaim.ofBytes_bytes]
 
-theorem LeanSphincsClaim.toClaim_injective : Function.Injective LeanSphincsClaim.toClaim := fun c c' h ↦ by
-  rw [← LeanSphincsClaim.ofClaim_toClaim c, h, LeanSphincsClaim.ofClaim_toClaim]
-
 theorem LeanSphincsClaim.canonical_toClaim (c : LeanSphincsClaim) : Canonical c.toClaim :=
   canonical_claimOfBytes fun k hk ↦ by
     rw [sphincs_bytes, getD_claimBytes (by simp) (by simp) (by omega), claimByte]
@@ -418,10 +408,6 @@ theorem LeanSphincsClaim.bytes_ofClaim {c : Claim} (h : Canonical c) :
   · rw [getD_drop, LeanSphincsClaim.ofClaim, LeanSphincsClaim.ofBytes, getD_vector _ (by omega)]
     simp only [show ¬18 + k < 18 by omega, ite_false, show 18 + k - 18 = k by omega]
   · rw [LeanSphincsClaim.ofClaim, LeanSphincsClaim.ofBytes, getD_vector _ hk]
-
-theorem LeanSphincsClaim.toClaim_ofClaim {c : Claim} (h : Canonical c) :
-    (LeanSphincsClaim.ofClaim c).toClaim = c := by
-  rw [LeanSphincsClaim.toClaim, LeanSphincsClaim.bytes_ofClaim h, claimOfBytes_cellBytes h.2]
 
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=

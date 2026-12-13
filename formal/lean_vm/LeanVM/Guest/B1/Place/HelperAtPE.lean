@@ -68,12 +68,6 @@ theorem CompleteAtEPE.of_eq {B : ℕ}
   let ⟨_, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   hn ▸ ⟨Lown, rets, Lout, ho, hw, hd, hr⟩
 
-theorem RelAtInPE.dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {rets : List E} {ps : List Pop}
-    (h : RelAtInPE coreProgram fs cert rd Q R D fp n f args rets ps) (hD : ∀ i, D' i → D i) :
-    RelAtInPE coreProgram fs cert rd Q R D' fp n f args rets ps :=
-  let ⟨t, ⟨hn, hv, hb, hp, ht, hl, hd⟩, hT⟩ := h
-  ⟨t, ⟨hn, hv, hb, hp, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
-
 /-- **A callee every valid tree of which satisfies `Every Q`**, on the memories holding its caller's words. -/
 theorem CompleteAtEP.withEvery (h : CompleteAtEP fs cert k f Lin args Out n ps)
     (hQ : ∀ rd, LowDef k rd → MemL rd Lin → ∀ (t : Tree) rets Lout, Out rets Lout → t.name = f →

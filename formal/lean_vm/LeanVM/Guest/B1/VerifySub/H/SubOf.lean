@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.VerifySub.H.Kids
 
 `SubOf L q`: `q`'s words are a slice of an entry of `L`. On a memory holding `L` they are read at `q.1`
 (`subOf_memL`) and lie in `L`'s region (`subOf_region`); a slice of a slice is one (`subOf_sub`).
-`kidLins_memL`: the words callees read are in memory when each entry is a slice of a layout in memory.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -83,11 +82,6 @@ theorem subOf_take {L : Main.Layout} {b : ℕ} {xs : List E} (h : SubOf L (b, xs
   have := subOf_sub h 0 (xs.take n) (by simp) (by
     rw [List.drop_zero, List.length_take]; exact List.take_eq_take_min)
   rwa [Nat.add_zero] at this
-
-/-- **The words the callees read are in memory**, each entry a slice of a layout in memory. -/
-theorem kidLins_memL {rd : Reader} {ks : List Kid} {L : Main.Layout} (hL : Main.MemL rd L)
-    (h : ∀ k ∈ ks, ∀ q ∈ k.Lin, SubOf L q) : Main.MemL rd (Kid.lins ks) :=
-  memL_lins fun k hk q hq ↦ subOf_memL hL (h k hk q hq)
 
 end
 end LeanVM.Guest.B1.VerifySub

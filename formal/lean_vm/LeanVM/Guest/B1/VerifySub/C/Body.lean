@@ -92,11 +92,6 @@ def vsSPfa : List Atom :=
   [.frameAddr (.n 360) (vRun 343 13), .frameAddr (.n 655) (vRun 639 13), .frameAddr (.n 2102) (vRun 1496 13)]
 def vsSPpk : List Atom := (List.range 9).map fun k ↦ .assertInK (.n (vsPkV k)) (.n (vsPkV k))
 
-/-- The atoms of a list of statements. -/
-def vsAtomsOf (l : List Stmt) : List Atom := l.filterMap fun s ↦ match s with
-  | .atom a => some a
-  | _ => none
-
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
 def vsSidePieces : List Atom :=
   [vsSPw, vsSProws, vsSPquot, vsSPrng, vsSPdims0, vsSPdims, vsSPkb, vsSPpush, vsSPfpw, vsSPst1, vsSPst2,
@@ -130,12 +125,6 @@ theorem vs_side_mem {a : Atom} (hs : Stmt.atom a ∈ vsCPre) (hn : needsSide a =
 /-- The loads into fresh values, no stores. -/
 theorem vs_notS : ∀ a ∈ vsSPw ++ vsSPdims ++ vsSPpush ++ vsSPst1 ++ vsSPst2 ++ vsSPlam ++ vsSPz ++
     vsSPal, a ∉ vsSL := by decide +kernel
-
-/-- The `KECCAK`s: `fs_perm`'s flags, seventeen reads, thirteen outputs, the value slots at the zero run. -/
-def vsKShapeB : Stmt → Bool
-  | .atom (.keccak ins outs f) => decide (f = fsFlags) && decide (outs.length = 13) &&
-      decide (ins.drop 13 = [.n 8, .n 9, .n 8, .n 9])
-  | _ => true
 
 /-! ## What the body takes -/
 

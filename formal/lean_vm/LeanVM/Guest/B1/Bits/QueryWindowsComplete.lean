@@ -38,8 +38,7 @@ address shifted to it; no `HeapBuf`.
 **`qw_holds`** (generic in the shape, `QwShape`): on a reader defined below `2^8` (the range
 checks), holding the window table at `tabs`, the honest windows at `run` (where it holds a word,
 `FrameRun`), and in the records at `queries` the positions and the pointers `run·g^(j·qwN)`, some
-valuation takes the parameters to `[w, queries, tabs]` and makes the body hold, returning `[]`
-(`decode_query_windows_complete_SpecP`).
+valuation takes the parameters to `[w, queries, tabs]` and makes the body hold, returning `[]`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -1138,20 +1137,6 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil]
     exact ⟨hassert, trivial⟩
 
-
-/-! ## The relation -/
-
-/-- **`decode_query_windows__L{d}_L{cd}` is complete**: on every reader defined below `2^8` (its
-range checks), holding the window table at `tabs`, the honest windows in the run at `run` (where it
-holds a word), and in the records at `queries` the word's positions and the pointers
-`run·g^(j·qwN)`, the function relates `[w, queries, tabs]` to `[]`. -/
-def decode_query_windows_complete_SpecP (P : Program) (name : FnId) (d cd : ℕ) : Prop :=
-  ∀ (rd : Reader) (w queries tabs run : E),
-    (∀ i < 256, (rd (Parameters.addressOfIndex i)).isSome) → WinTabs rd tabs →
-    FrameRun rd run (192 / d * qwN d cd) (qwRunW d cd w) →
-    (∀ j < 192 / d, LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
-      LoadHolds rd queries (qWins + j) (run * gen ^ (j * qwN d cd))) →
-    P.Rel rd name [w, queries, tabs] []
 
 end
 end LeanVM.Guest.B1

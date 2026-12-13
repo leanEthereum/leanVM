@@ -16,7 +16,6 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - leanSPHINCS's end statement covers a key's first 340,000 signatures (`Sphincs.signatureLimit`), and nothing counts them: past the limit the signer keeps signing and the theorem says nothing.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
-- Completeness is the statement's honest prover's. The Rust provers compute the Keccak reduction in the power basis of its challenge `s` and fail when `s` lies in a proper subfield of `E`, with probability about `2^-96` a layer; the honest prover the statement names has no such case.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.

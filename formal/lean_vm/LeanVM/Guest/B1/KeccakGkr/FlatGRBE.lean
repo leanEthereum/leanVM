@@ -7,14 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAtG
+public import LeanVM.Guest.B1.KeccakGkr.FlatGB
+public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 
 /-!
 # Flat bodies with frame runs, returning their buffers, exact
 
-`completeAt_flatGRBE`: `completeAt_flatGRT` whose caller's words and result depend on the frame
+`completeAt_flatGRBE`: a flat function with frame runs, complete and placed, whose caller's words and result depend on the frame
 pointer (`CompleteAtFBT`), its buffers returned before its returned runs (`bufL … ++ Lret`), by a
 tree exact at every node: the honest valuation's path exact, its callees' trees of `exT`
 (`every_node_of_exact`).

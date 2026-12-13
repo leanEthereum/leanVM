@@ -18,7 +18,7 @@ The searches of `CarryDefs.lean` (`kOf`, `kIn`, `nzOf`, `tabNz`, `selTabB`, `ptr
 events they scan and the values they are given (`*_mono`), so a search that succeeds over a sub-spine succeeds over the
 spine, and over every statement's context, which extends the body's spine (`allB_ctx`). A site check at the hints gives
 its family's (`siteC_of`, `siteNz_of`, `siteExp_of`, `siteG_of`, `siteM_of`, `siteB_of`, through `tab_all`), and the
-walk every site's and atom's (`allB_sites`, `allB_block`): `downH_carryG`, `downH_carryNz`, `downH_carryExp`,
+walk every site's and atom's (`allB_sites`): `downH_carryG`, `downH_carryNz`, `downH_carryExp`,
 `downH_term`, `downH_gl`, `downH_mono`, `downH_any`.
 -/
 

@@ -19,7 +19,7 @@ import Mathlib.Tactic.IntervalCases
 Both bodies are straight, without a `HeapBuf`, their one frame run the last permutation's thirteen
 outputs, its pointer returned. Their relations are their meanings (`squeeze_point_from_holds`,
 `opening_message_holds`), which a memory holding the input state's run, the words they read and
-store and the output run satisfies, so `completeAtDTB_of_runLeaf` places them.
+store and the output run satisfies, so `completeAtDTB_of_runLeafOk` places them.
 -/
 
 namespace LeanVM.Guest.B1

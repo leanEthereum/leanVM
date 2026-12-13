@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.AcceptableChild
 
-  What the guest program checks of a child (`AcceptableChild`), and the guest program's
-  completeness stated with it (`GuestCompleteOnAcceptableChildren`).
+  What the guest program checks of a child (`AcceptableChild`).
 -/
 
 module
@@ -27,8 +26,7 @@ opening's queries, which are the guest's hints): `ChildrenProven`'s two conditio
 least `20`, at most `STREAM_CAP = 8192` scalars, and its openings agreeing at every query step of
 its verifier's typed run, wherever two meet in the tree and at one position
 (`Limits.OpeningsAgree`, `AcceptableChild`).
-`GuestCompleteOnAcceptableChildren` is the guest program's completeness on nodes within the
-deployed limits whose children are acceptable, for every iv; `Child/Agree.lean` shows that the
+`Child/Agree.lean` shows that the
 children of a node `NodeRelation` admits are acceptable (`Child.acceptableChildren`).
 -/
 
@@ -212,22 +210,6 @@ structure AcceptableChild (bytecode : List K) (iv : Digest256) (child : Child) :
 namespace Completeness
 
 open Coverage
-
-/-- **Every node within the deployed limits has a valid execution of the leanISA guest program**:
-for every iv, statement and witness with `NodeRelation`, within the deployed limits
-(`DeployedLimits`), every child one the guest program accepts (`AcceptableChild`: at one of its
-opening arms, its openings agreeing), there is a valid execution of the guest program
-on the statement's digest of committed size at most `2^30`. The executor's run gives one
-(`LeanVM.Guest.EndExec.execute_guest_complete`). -/
-abbrev GuestCompleteOnAcceptableChildren : Prop :=
-  ∀ (iv : Digest256) (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) iv statement witness →
-    DeployedLimits statement witness →
-    (∀ child ∈ witness.children, AcceptableChild (bytecodeWords guestProgram) iv child) →
-    ∃ execution : Execution guestProgram,
-      ValidExecution guestProgram (PublicInput.ofDigest (statementDigest iv statement))
-        execution ∧
-      execution.committedSize ≤ 2 ^ 30
 
 end Completeness
 

@@ -213,12 +213,5 @@ def upds (σ : Val) : List (Nat × E) → Val
   | [] => σ
   | (k, e) :: l => Function.update (upds σ l) (.n k) e
 
-theorem upds_of_not_mem (σ : Val) {v : V} : ∀ (l : List (Nat × E)), (∀ p ∈ l, v ≠ .n p.1) →
-    upds σ l v = σ v
-  | [], _ => rfl
-  | (k, e) :: l, h => by
-      simp only [upds]
-      rw [Function.update_of_ne (h (k, e) (by simp)), upds_of_not_mem σ l fun p hp => h p (by simp [hp])]
-
 end
 end LeanVM.Guest.B1.Sig

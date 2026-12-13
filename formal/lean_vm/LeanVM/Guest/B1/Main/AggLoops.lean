@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 # `aggregate_claims`' callees, completely
 
 A permutation's outputs are the words of the cells it reads, so each holds at the honest words:
-the rows hold pointers to the thirteen cells of their sponges' states (`RowAt`).
+the rows hold pointers to the thirteen cells of their sponges' states.
 
 * `l26_iff`, `l27_iff`: an iteration of `aggregate_claims_loop1` (the records of `bc_chain`) and
   of `aggregate_claims_loop2` (the weights) is its condition, as `vc` computes it.
@@ -94,11 +94,6 @@ theorem l27_iff (rd : Reader) (d : ℕ) (x N lf lc pt1 ch w lam : E) :
 
 /-! ## The honest words -/
 
-/-- **The row at `p` holds the sponge `s`**: a pointer to the thirteen cells of its state, then
-its waiting scalars' rate cells. -/
-def RowAt (rd : Reader) (p : E) (s : Fs) : Prop :=
-  ∃ q, LoadHolds rd p 0 q ∧ ReadsAt rd q (cellsList s.state) ∧ ReadsAt rd (p * gen) (rateOf s.pend)
-
 /-- The factors `u_j + v_j` for `j` in `range' k n` multiplied into `e`, in order. -/
 def eqFold (u v : List E) (k n : ℕ) (e : E) : E :=
   (List.range' k n).foldl (fun e j => e * (u.getD j 0 + v.getD j 0)) e
@@ -145,11 +140,6 @@ theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S
     have := (hq j (by simpa [cellsList] using hj)).2
     rw [hw] at this
     rw [Option.some.inj this, List.getD_eq_getElem _ _ (by simpa [cellsList] using hj)]
-
-/-- **A run of the state's cells, its address returned**. -/
-theorem retRun_of_reads {q : E} {S : KeccakState} {k : E → Prop} (hq : ReadsAt rd q (cellsList S))
-    (hk : k q) : RetRun rd S k :=
-  ⟨q, (hq 0 (by simp [cellsList])).1, cells_of_reads hq, hk⟩
 
 /-- **A permutation from a pointer to the state's cells**: the five words loaded through it are its
 `capOf`, `KECCAK` cells. -/

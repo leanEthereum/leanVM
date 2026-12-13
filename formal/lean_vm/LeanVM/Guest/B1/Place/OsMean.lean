@@ -23,7 +23,7 @@ public import LeanVM.Guest.Data.NameStrings
 with its meaning `OsKind.Pre` and its loads `OsKind.spec`). `decode_query_windows`, the
 `opening_queries` specializations and the loop helpers are the other callees, placed apart.
 `osKindTable_ok`: every entry names a deployed specialization of its kind (a kernel check), so
-`kindD`: a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
+a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
 complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir callees
 (`plain_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
 state run, so they are no leaves: their placed completeness hands back that run
@@ -32,8 +32,7 @@ sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain
 its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
-holds the same lie in their region; `CapFixed`, `capFixed_region`: the same for capacity cells. `osCR rd Sp X`: the call relation of the memory `rd`, each
-named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` for the others.
+holds the same lie in their region.
 
 -/
 
@@ -138,22 +137,6 @@ theorem osKindEntry_ok {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
     osKindEntryOk (f, K) = true :=
   List.all_eq_true.mp osKindTable_ok _ (os_mem_of_lookup osKindTable hK)
 
-/-- **A named leaf callee is complete placed on its meaning, its loads in the caller's words.** -/
-theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
-    (hK : osKindOf f = some K) (hl : K.leaf = true) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
-  have he := osKindEntry_ok hK
-  cases K with
-  | plain | msg _ _ | spf _ => simp [OsKind.leaf] at hl
-  | cap d =>
-    simp only [osKindEntryOk, decide_eq_true_eq] at he
-    exact h.merkleCap _ he
-  | ffm n =>
-    simp only [osKindEntryOk, decide_eq_true_eq] at he
-    exact h.foldFinal _ he
-  | iz =>
-    simp only [osKindEntryOk, beq_iff_eq] at he
-    subst he; exact h.iz
-
 /-! ## Fixed loads -/
 
 /-- **Words every defined-low memory holding `M` holds the same** at a callee's loads. -/
@@ -169,44 +152,6 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
   obtain ⟨ws, hl, hr⟩ := h q hq
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact forced_load_region (v := ws[t]'(by omega)) hl0 hm0 fun rd hl hm ↦ hr rd hl hm t (by omega)
-
-/-- **Capacity cells every defined-low memory holding `M` holds the same**, at the pointers `is`. -/
-def CapFixed (κ : ℕ) (is : List ℕ) (a : List E) (M : Layout) : Prop :=
-  ∀ i ∈ is, ∃ ws : List E, ws.length = 5 ∧
-    ∀ rd, LowDef κ rd → MemL rd M → ∀ j < 5, LoadHolds rd (a.getD i 0) (8 + j) (ws.getD j 0)
-
-/-- **Fixed capacity cells lie in the layout's region.** -/
-theorem capFixed_region {is : List ℕ} {a : List E} {M : Layout} (h : CapFixed κ is a M)
-    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 M) {i : ℕ} (hi : i ∈ is) {j : ℕ} (hj : j < 5) :
-    ∃ e, (a.getD i 0).limb 0 * addressOfIndex (8 + j) = addressOfIndex e ∧ RegionL M e := by
-  obtain ⟨ws, -, hr⟩ := h i hi
-  obtain ⟨rd0, hl0, hm0⟩ := hex
-  exact forced_load_region (v := ws.getD j 0) hl0 hm0 fun rd hl hm ↦ hr rd hl hm j hj
-
-/-! ## The call relation -/
-
-/-- **The call relation of a memory**: a named callee's meaning there, and `X` of its arguments
-(the facts of its loads the meaning does not fix); else `Sp`. -/
-@[irreducible] def osCR (rd : Reader) (Sp : FnId → List E → List E → Prop)
-    (X : OsKind → List E → Prop) : CallRel := fun f a r ↦
-  match osKindOf f with
-  | some K => K.Pre rd a r ∧ X K a
-  | none => Sp f a r
-
-theorem osCR_named {rd : Reader} {Sp : FnId → List E → List E → Prop} {X : OsKind → List E → Prop}
-    {f : FnId} {K : OsKind} (hK : osKindOf f = some K) {a r : List E} (h : K.Pre rd a r)
-    (hX : X K a) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact ⟨h, hX⟩
-
-theorem osCR_special {rd : Reader} {Sp : FnId → List E → List E → Prop}
-    {X : OsKind → List E → Prop} {f : FnId} (hK : osKindOf f = none) {a r : List E}
-    (h : Sp f a r) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact h
-
-/-- The facts of a named callee's loads its meaning does not fix: its read words and capacity
-cells, fixed on every memory holding `M`. -/
-def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop :=
-  FixedReads κ K.spec a M ∧ CapFixed κ K.capArgs a M
 
 end
 end LeanVM.Guest.B1

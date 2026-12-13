@@ -330,12 +330,6 @@ theorem walk_dispL (σ : Val) : ∀ ss : List Stmt, Memory.walk σ (dispL ss) = 
     show Memory.walk σ (dispS s :: dispL ss) = _
     rw [Memory.walk, Memory.walk, walk1_dispS, walk_dispL σ ss]
 
-/-- **`HeapCSpec` from `okDisp`**: the function with its dispatches as matches meets it (`okBody_spec`), and walks as
-the function (`walk_dispL`), of the same name and parameters. -/
-theorem okDisp_spec (h : okDisp T pows sigOf f H n ends I = true) : HeapCSpec pows sigOf f H := by
-  have h' := okBody_spec (f := dispF f) h
-  exact ⟨h'.params, h'.loop, fun hpw hs σ _ _ _ hw ↦ h'.sound hpw hs ((walk_dispL σ f.body).trans hw)⟩
-
 /-! ## Bodies checked arm by arm at a dispatch's selector -/
 
 /-- **A dispatch a path passes picks a callee**: the selector's word is the `g`-power of an index below their

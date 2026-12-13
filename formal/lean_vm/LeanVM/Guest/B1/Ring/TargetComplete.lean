@@ -24,7 +24,7 @@ On the caller's words, the 64 slices `s` at `g^bs` and the sixteen challenges `c
 `ring_switch_target` is complete at every frame pointer `fp` (`rst_completeAtB`, `Ring/CompleteB`): its chain
 (`HeapBuf` of 72 words) at `fp + fs fn_idx% «ring_switch_target»` holds the honest rows
 `chainWords s (chs.drop 8)`, its `ring_switch_target_loop0` (pure) is complete by `l13_relIn` lifted
-by `Lift.completeAtD_of_relIn`, and it returns `ringTarget s f g`. The body's valuation is its
+by `completeAtDTB_of_relIn`, and it returns `ringTarget s f g`. The body's valuation is its
 evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness theorem
 `ring_switch_target_holds` (`rst_sigma`), the relation it gives read on the honest words.
 -/

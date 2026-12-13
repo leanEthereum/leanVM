@@ -337,11 +337,6 @@ theorem gkSl_off_end {depth : ℕ} {S : KeccakState} {xs : List E} {r : E × Lis
     simp only at e
     omega
 
-/-- What `verify_bus_gkr` returns: the pointer `t'`, the cursor `cur` and a pointer to a buffer of
-the layout `Lout` holding the values `vals`. -/
-def VbgOut (t' cur : E) (vals rets : List E) (Lout : List (ℕ × List E)) : Prop :=
-  ∃ b, rets = [t', cur, ofK (addressOfIndex b)] ∧ (b, vals) ∈ Lout
-
 /-- `g^(6 (depth + 2))` as the guest computes it. -/
 theorem tb_lsz (depth : ℕ) :
     gen ^ (6 * (depth + 2)) = sqE (sqE (gen ^ depth * word 4 0) * (gen ^ depth * word 4 0)) := by

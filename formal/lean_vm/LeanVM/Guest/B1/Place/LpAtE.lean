@@ -13,7 +13,8 @@ public import LeanVM.Guest.B1.Place.HelperAt
 /-!
 # `level_positions`' exact statement
 
-`CompleteAtPOE`: `CompleteAtPO` by a tree popping nothing whose every node is exact on the memory; `LpAtOE`: the
+`CompleteAtPOE`: `f` complete at every frame pointer, reading `Lin fp` and handing back `Lout fp`, by a tree popping
+nothing whose every node is exact on the memory; `LpAtOE`: the
 helper's placed statement so, at an optional words bound.
 -/
 
@@ -27,7 +28,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
 
-/-- **`CompleteAtPO` by a tree popping nothing whose every node is exact on the memory.** -/
+/-- **`f` complete at every frame pointer `fp`, reading `Lin fp` and handing back `Lout fp`, by a tree popping nothing
+whose every node is exact on the memory.** -/
 def CompleteAtPOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args : List E) (rets : ℕ → List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧

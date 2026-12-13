@@ -38,7 +38,7 @@ import Mathlib.Tactic.NormNum
 * `kidTB_hXP`, `kidTB_hSP`: child `c`'s claim lists' digests within `ccBM fs SB` of its lists' lengths, on
   the walks the honest prover takes, by trees of honest shape (`ccHonest`) popping the slots' pushes;
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds;
-* `ChildDigestAnyX`, `ChildDigestMonoX`, `kidTB_hXPX`, `kidTB_hSPX`, `childListGoalsTBR_honestX`: the same, the
+* `ChildDigestAnyX`, `ChildDigestMonoX`, `kidTB_hXPX`, `kidTB_hSPX`: the same, the
   digests' trees also satisfying `X`.
 -/
 
@@ -520,19 +520,6 @@ theorem childListGoalsTBR_honest (cert : FnId → V → ℕ) (hA : ChildDigestAn
       (fun c => ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => ccBM fs SB (hMonoS s w c) (hKid s w c).es) := fun _ hc =>
   ⟨kidTB_hXP cert hA hMo hl hc hLS, kidTB_hSP cert hA hMo hl hc hLS⟩
-
-/-- **`childListGoalsTBR_honest`, the digests' trees also satisfying `X`.** -/
-theorem childListGoalsTBR_honestX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDigestAnyX fs cert X)
-    (hMo : ChildDigestMonoX fs cert X) (hl : GuestLimits s w) {SB : FnId → ℕ}
-    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
-    ChildListGoalsTBR fs cert fp iv s w
-      (fun rd c t => (ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
-        t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧ X t)
-      (fun rd c t => (ccHonest (hKid s w c).es (hMonoS s w c) t ∧
-        t.pops coreProgram rd = Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧ X t)
-      (fun c => ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => ccBM fs SB (hMonoS s w c) (hKid s w c).es) := fun _ hc =>
-  ⟨kidTB_hXPX cert hA hMo hl hc hLS, kidTB_hSPX cert hA hMo hl hc hLS⟩
 
 end
 end LeanVM.Guest.B1.Main

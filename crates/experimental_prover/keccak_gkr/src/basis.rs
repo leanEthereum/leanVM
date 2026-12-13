@@ -134,11 +134,25 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
+    /// At a random point, and at the points of challenges in `K` and in `GF(2^96)` (a norm `u^(2^96 + 1)`).
     #[test]
     fn power_basis_round_trips_and_products_are_carryless() {
         let mut rng = StdRng::seed_from_u64(11);
-        let s = rng.random();
-        let basis = PowerBasis::new(s).expect("a generic element");
+        let u: F192 = rng.random();
+        let norm = u * (0..96).fold(u, |v, _| v.square());
+        let challenges = [F192::ZERO, F192::ONE, F192::new(rng.random(), 0, 0), norm];
+        let points = challenges.map(|t| {
+            let s = verifier::keccak::layer_point(verifier::E::new(t.c0, t.c1, t.c2));
+            F192::new(s.c0, s.c1, s.c2)
+        });
+        for s in [rng.random()].into_iter().chain(points) {
+            check_at(&mut rng, s);
+        }
+        assert!(PowerBasis::new(F192::ONE).is_none());
+    }
+
+    fn check_at(rng: &mut StdRng, s: F192) {
+        let basis = PowerBasis::new(s).expect("a point that generates `E`");
         let eval = PolyEval::new(s, 40);
         for _ in 0..50 {
             let (a, b): (F192, u64) = rng.random();
@@ -149,6 +163,5 @@ mod tests {
             let pb = eval.eval(&[b, 0, 0, 0, 0]);
             assert_eq!(eval.eval(&[product[0], product[1], product[2], product[3], 0]), a * pb);
         }
-        assert!(PowerBasis::new(F192::ONE).is_none());
     }
 }

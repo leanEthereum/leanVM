@@ -21,8 +21,8 @@ reading zero (`KeccakHolds.out_plain`). With its state cells a state's cells plu
 (`blockMsg`), a block is `absorbBlock` of that state (`KeccakHolds.out_block`, and back,
 `KeccakHolds.of_block`), the zero state's for a fresh block over the zero capacity; with its rate
 cells a sponge's waiting scalars and its cells `8..12` a state's, the duplex step is the sponge's
-`duplex` (`KeccakHolds.out_duplex`). Under `val` the input is the state `valCells` hold
-(`KeccakHolds.out_val`). Its output cells are the state's first one, two or thirteen
+`duplex` (`KeccakHolds.out_duplex`). Under `val` the input is the state `valCells` hold.
+Its output cells are the state's first one, two or thirteen
 (`KeccakWrites.cell`), the digest's two cells (`KeccakWrites.first`, `KeccakWrites.second`) or a
 placed value (`KeccakWrites.placed`). A chain of them feeds `chain_absorb` (`KeccakSponge.lean`) one
 block at a time.
@@ -42,13 +42,6 @@ state cells hold. -/
 theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs) (hv : flags.val = false) :
     KeccakWrites flags (keccakF1600 (stateOfCells (cells13 ins) flags.odd)) outs :=
   ((keccakHolds_noVal hv).mp h).2.2
-
-/-- **A `val` block**: its reads are `ValReads`, and its output cells hold Keccak-f[1600] of the
-state `valCells` hold. -/
-theorem KeccakHolds.out_val (h : KeccakHolds flags ins outs) (hv : flags.val = true) :
-    ValReads (cellsOf ins) ∧
-      KeccakWrites flags (keccakF1600 (stateOfCells (valCells (cellsOf ins)) false)) outs :=
-  ((keccakHolds_val hv).mp h).2
 
 /-- **A block absorbs its cells into a state**: state cells that are the cells of `S` in the
 block's layout plus the block's nine cells (the capacity cells `S`'s) write `absorbBlock S` of the

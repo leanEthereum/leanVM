@@ -26,12 +26,11 @@ command, on a memory holding its first `256` words and the byte table at `byte_b
 * `R`'s last two bytes, hinted in the exponent, range checked and read in the byte table
   (`sph_rand`);
 * the FORS windows' range checks, each half below `32` (`sph_fors_ranges`);
-* the FORS grid's edges and the digest's last lane in `K` (`sph_inK`);
-* each window arm's pins: a FORS tree's high arm writes its `Q` cells (`sph_fors_pins`), the top
-  layer's arms their `G` and `Q` cells (`sph_top_pins`), at the hinted words (`SpValues`);
+* the top layer's window arms' pins: their `G` and `Q` cells (`sph_top_pins`), at the hinted words
+  (`SpValues`);
 * a node row holds when its slots are canonical and its output cells hold the step of its children
   (`spThNode_holds`);
-* a layer's call's cells, `EP0`, `ep_l` (`ep_bytes`) and the key word `treeWord tree + indexWord leaf`
+* a layer's call's cells, `EP0`, `ep_l` and the key word `treeWord tree + indexWord leaf`
   (`key0_honest` and the others), are layer `l`'s (`spLayerCells_honest`), as `sl_honest` asks.
 -/
 
@@ -102,22 +101,7 @@ theorem sph_fors_ranges (hm : MemOK rd 256) {h : ℕ → ℕ} (hh : ∀ i < 2 * 
   exact ⟨range_rc hm (by have := hh i hi; omega) (by decide) (hfw i hi) (hrc i hi 0 (by decide))
     (hrc i hi 1 (by decide)) (hrc i hi 2 (by decide)) bound32W_eq, trivial⟩
 
-/-- **Two words of `K`.** -/
-theorem sph_inK {x y : SphName} {a b : K} (hx : ρ x = ofK a) (hy : ρ y = ofK b) :
-    Cmd.Sat rd ρ (.inK (sv x) (sv y)) := by
-  show IsInK (ρ x) ∧ IsInK (ρ y)
-  rw [hx, hy]
-  exact ⟨Value.ofK_isInK a, Value.ofK_isInK b⟩
-
 /-! ## The arms' pins -/
-
-/-- **A FORS tree's `Q` cells**: at its leaf index `s`, the high arm `s / 32` writes the hinted
-`sp_fors_q` cells, `indexWord` of the high half's part of each low node's address. -/
-theorem sph_fors_pins {ch s : ℕ} (hq : ∀ z < spHalf + 1, ρ (.fq ch z) = Prover.indexWord (s / 2 ^ 5 * 2 ^ 5 / 2 ^ z)) :
-    Cmd.SatList rd ρ (unroll 0 (spHalf + 1) fun z => [.eq (sv (.fq ch z)) (kn (beWordN (s / 2 ^ 5) spHalf z))]) := by
-  rw [Cmd.satList_unroll]
-  intro z _ hz
-  exact ⟨(hq z hz).trans (forsQ_honest s z), trivial⟩
 
 /-- **The top layer's `G` and `Q` pins**: at the top leaf `l₂`, window `w`'s arm at its bits
 (`l₂ mod 8`, `l₂ / 8 mod 256`, a byte whose low `7` bits are `l₂ / 2^11`) writes the hinted `sp_g`
@@ -207,37 +191,6 @@ theorem spThNode_holds {t a : Tm SphName} {cur sib : ℕ → Tm SphName} {z bit 
 end Words
 
 /-! ## A layer's call's cells -/
-
-/-- **Layer `l`'s `ep` cell**: the claim's `EP1` (`P`'s last two bytes, layer `0`) plus `l` at byte
-`2`. -/
-theorem ep_bytes {c1 : E} {P : List UInt8} (hP : (P.drop 16).length = 2)
-    (h1 : K.toBytes (c1.limb 0) = P.drop 16 ++ HashSig.bigEndian 1 0 ++ List.replicate 5 0) {l : ℕ}
-    (hl : l < 2 ^ 8) :
-    K.toBytes ((c1 + word (l * 2 ^ 16) 0).limb 0) = P.drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0 := by
-  obtain ⟨p0, p1, hp⟩ : ∃ p0 p1, P.drop 16 = [p0, p1] := by
-    match h : P.drop 16, hP with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
-  rw [hp] at h1 ⊢
-  rw [limb_add]
-  refine List.ext_getElem (by simp [K.toBytes, wordBytes, HashSig.bigEndian]) fun k h1' h2 => ?_
-  have hk : k < 8 := by simpa [K.toBytes, wordBytes] using h1'
-  simp only [K.toBytes, wordBytes_eq_map, List.getElem_map, List.getElem_range]
-  show byteOf ((c1.limb 0).lane ^^^ (K.ofBits (l * 2 ^ 16)).lane) k = _
-  rw [byteOf_xor]
-  have hc := congrArg (fun L => L.getD k 0) h1
-  simp only [K.toBytes, wordBytes_eq_map, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hk, Option.map_some, Option.getD_some] at hc
-  rw [hc]
-  have hb : byteOf (K.ofBits (l * 2 ^ 16)).lane k = if k = 2 then l.toUInt8 else 0 := by
-    apply UInt8.toNat_inj.mp
-    show (byteOf (UInt64.ofNat (l * 2 ^ 16)) k).toNat = _
-    rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (show l * 2 ^ 16 < 2 ^ 64 by omega)]
-    split_ifs with h2
-    · subst h2; simp only [Nat.toUInt8, UInt8.toNat_ofNat', Nat.reducePow, Nat.reduceMul]; omega
-    · simp only [UInt8.toNat_zero]
-      interval_cases k <;> first | exact absurd rfl h2 | (simp only [Nat.reducePow, Nat.reduceMul]; omega)
-  rw [hb]
-  interval_cases k <;> simp [HashSig.bigEndian]
 
 /-- **A layer's call's cells** `[c0, ep, key, m0, m1, bb]`, the key word `treeWord tree +
 indexWord leaf`, are layer `l`'s at `(tree, leaf)` under `P` (`SpLayerCells`). -/

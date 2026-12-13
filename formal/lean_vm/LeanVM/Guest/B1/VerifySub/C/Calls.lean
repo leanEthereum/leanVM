@@ -18,7 +18,7 @@ import Mathlib.Data.List.GetD
 
 `vs_framesV` (by the kernel): the frames `verify_sub`'s body sets up are `vsFramesL`'s, each dispatch's callee
 read off its selector (`vsResolveV`). `vsFrame σ j`: frame `j` on `σ`; its returns are the values
-`vsRetVarsV` lists (`vsFrame_rets`).
+`vsRetVarsV` lists.
 
 `VsFrameVals S bs sqE a outs σ`: the values the frames of the ten callees `verify_sub` does not leave to
 a slot pass, on an honest child (`S : ChildSegs`) with own buffers at `bs`, exponent tables at `sqE`,
@@ -97,17 +97,6 @@ theorem vs_framesV_getD (σ : Val) {j : ℕ} (hj : j < 14) :
   have hl : vsFramesL.length = 14 := rfl
   rw [List.getD_eq_getElem _ _ (by simp [hl, hj]), vsFrame, List.getD_eq_getElem _ _ (by simp [hl, hj])]
   simp
-
-theorem vsFramesL_rets : ∀ j < 14, (vsFramesL.getD j (none, .inl 0, [], [])).2.2.2 = vsNsV (vsRetVarsV.getD j []) := by
-  decide +kernel
-
-theorem mkCall_resolve_rets (σ : Val) (x : Option V × (FnId ⊕ (V × List FnId)) × List V × List V) :
-    (Main.mkCall σ (vsResolveV σ x)).rets = x.2.2.2 := by
-  obtain ⟨c, f | ⟨y, fs⟩, a, r⟩ := x <;> cases c <;> rfl
-
-/-- A frame's returns are `vsRetVarsV`'s. -/
-theorem vsFrame_rets (σ : Val) {j : ℕ} (hj : j < 14) : (vsFrame σ j).rets = vsNsV (vsRetVarsV.getD j []) := by
-  rw [vsFrame, mkCall_resolve_rets, vsFramesL_rets j hj]
 
 /-- **A frame matches a callee and its result**: the same function, entered alike, and, entered, the
 arguments' and returns' values. -/

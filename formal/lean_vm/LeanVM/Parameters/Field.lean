@@ -64,11 +64,6 @@ namespace LeanVM.Parameters
 /-- The adjoined root `y` of `y^3 + y + 1`. -/
 def y : E := E.ofLimbs 0 1 0
 
-/-- The defining relation of `E`: `y^3 = y + 1`. -/
-theorem y_pow_three : y ^ 3 = y + 1 := by
-  rw [pow_three, y, E.mul_def, E.mul_def, E.add_def, E.one_def]
-  apply E.ext_c <;> simp
-
 /-- Hexadecimal rendering `E(0x<c2><c1><c0>)`. -/
 instance : ToString E :=
   ⟨fun x ↦

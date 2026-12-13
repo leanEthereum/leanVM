@@ -255,14 +255,6 @@ At level $\nlev - 1$ the fold challenges end as above: every codeword within $\r
 \end{proof}
 
 %=====================================================================
-\subsection{Deployed parameters}\label{sec:pcs-params}
-%=====================================================================
-
-In leanVM, the committed stack has $\nv_0\in\{16,\dots,30\}$ variables and rate exponent $\rexp_0\in\{1,\dots,4\}$. Level $0$ folds $\ell_0=6$ variables and every later level $\ell_i=4$, a level being added while more than $5$ variables remain, so $2\le\nv_\nlev\le5$. The rate exponent grows by $\ell_i$ less $3$ at level $0$ and less $1$ at every later level, so $\rexp_{i+1}=\rexp_i+3$ throughout and each domain is half the one before, $\blen_{i+1}=\blen_i/2$.
-
-The only grind (\S\ref{sec:grinding}) is $17$ bits before each level's query message, $\lambda$ included for $i<\nlev-1$: the OOD challenges, $z_0$ included, take none. The query counts $\nq_i$ are tabulated for each $(\nv_0,\rexp_0)$, each level's slack $\slack_i$ chosen to minimize $\nq_i$, so that a query message's whole entry, $(1-\rad_i)^{\nq_i}$ plus for $i<\nlev-1$ the batching term $(J_{i+1}-1)L_{i+1}/|\E|$ of the $\lambda$ it carries, is at most $2^{-111}$, hence $2^{-128}$ after the grind, and every other entry of Theorem~\ref{thm:rbr}, of the form $N/|\E|$, is at most $2^{-128}$ with no grind. The input claims' batching challenge is one message with the ring-switching challenges (\S\ref{sec:e2e-unrolled}), whose error $2/|\E|$ (\S\ref{rs:map}) each of the $L_0$ candidates can meet, so that message's error is $(J_0+1)\,L_0/|\E|$, with $J_0\le512$, the OOD claim included.
-
-%=====================================================================
 \subsection{Optimizations}\label{sec:pcs-opt}
 %=====================================================================
 

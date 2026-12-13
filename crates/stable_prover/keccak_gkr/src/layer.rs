@@ -11,7 +11,7 @@
 use primitives::field::F192;
 use primitives::multilinear::{fold, poly_eval};
 use primitives::transcript::ProverState;
-use verifier::keccak::{BITS, LOCAL_BITS, along};
+use verifier::keccak::{BITS, LOCAL_BITS, along, layer_point};
 
 use crate::protocol::{Claim, instance_weights, next_weights};
 use crate::table::{Summand, Tables};
@@ -33,8 +33,8 @@ pub(crate) fn prove_layer(
     let (product, per_pack) = tracing::info_span!("Product").in_scope(|| product::polynomial(&layer, claim));
     ps.add_scalars(&product);
 
-    // 2. `s`. Bad event, probability about `2^-96`: `s` in a proper subfield has no power basis (`skip::AtS`).
-    let s = ps.sample();
+    // 2. `s`, which generates `E`, so it has a power basis (`skip::AtS`).
+    let s: F192 = layer_point(ps.sample().into()).into();
     let mu = instance_weights(s);
     let kappa = mu.iter().sum();
     let mut sumcheck = Sumcheck {

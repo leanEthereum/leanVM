@@ -17,7 +17,7 @@ import LeanVM.Guest.B2C.KernelList
 `functions_offSmall`: every instruction of every guest function has its operands below `2^28`
 (`offSmall`, one kernel walk over the functions' data). The padding does too, so every slot of the
 program does (`offSmall_instructionAtPc`), and every slot decodes (`guest_decodable`), as
-`execute_complete` asks.
+`execute_complete_inv` asks.
 -/
 
 namespace LeanVM.Guest.Mode

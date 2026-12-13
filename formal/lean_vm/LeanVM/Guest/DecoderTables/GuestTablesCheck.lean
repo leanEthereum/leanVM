@@ -82,8 +82,6 @@ theorem guestLocsList_eq : ∀ j < nFns, guestLocsList.getD j [] = (certOf j).lo
     (certOf_cells_nret j).1]
   rfl
 
-theorem guestLocsList_length : guestLocsList.length = nFns := by decide +kernel
-
 end
 
 end LeanVM.Guest.DecoderTables

@@ -106,16 +106,7 @@ theorem RelAtInCT.dmono' {P : Core.Program} {fs : FnId → ℕ} {cert : FnId →
   let ⟨t, ⟨hn, hv, hb, hp, hB, ht, hl, hd⟩, hT⟩ := h
   ⟨t, ⟨hn, hv, hb, hp, hB, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
 
-/-- **A tree popping `ps` whose nodes satisfy `Q'`** when every valid tree of `f` whose nodes satisfy `Q` does. -/
-theorem RelAtInPE.qmono {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
-    {Q Q' : FnId → Val → Prop} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
-    (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps)
-    (hq : ∀ t : Tree, t.name = f → t.Valid P rd args rets → t.Every Q → t.Every Q') :
-    RelAtInPE P fs cert rd Q' R D fp n f args rets ps :=
-  let ⟨t, ht, hp, hE⟩ := h
-  ⟨t, ht, hp, hq t ht.1 ht.2.1 hE⟩
-
-/-- **`RelAtInPE.qmono` given the tree placed loading from `R`.** -/
+/-- **`RelAtInPE` from `Q` to `Q'`, given the tree placed loading from `R`.** -/
 theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
     {Q Q' : FnId → Val → Prop} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
     (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps)

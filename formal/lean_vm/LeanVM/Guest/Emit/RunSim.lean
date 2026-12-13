@@ -912,12 +912,6 @@ theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt
   show HoldsQ E.Q E.CR E.L.read E.σ s (HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret) E.kret
   exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
 
-/-- **A block's claim from each statement's.** -/
-theorem blockSim_of {E : Env} {Kn : Prop} : ∀ {ss : List Core.Stmt}, (∀ s ∈ ss, StmtSim E Kn s) →
-    BlockSim E Kn ss
-  | [], _ => blockSim_nil E Kn
-  | _ :: _, h => blockSim_cons (h _ List.mem_cons_self) (blockSim_of fun s hs ↦ h s (List.mem_cons_of_mem _ hs))
-
 end
 
 end LeanVM.Guest.EmitFacts

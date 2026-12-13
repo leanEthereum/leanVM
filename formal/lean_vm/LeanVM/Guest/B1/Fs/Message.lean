@@ -50,11 +50,6 @@ def omState (s : Fs) (xs : List E) (nonce : Option E) : KeccakState :=
   | some nn => (s.absorbAll xs dsObserve).nonceState nn
   | none => (s.absorbAll xs dsObserve).perm
 
-/-- The scalars a message absorbs: its words, then the nonce if any. -/
-def omPairs (xs : List E) : Option E → List (E × ℕ)
-  | some nn => xs.map (·, dsObserve) ++ [(nn, dsPowNonce)]
-  | none => xs.map (·, dsObserve)
-
 theorem Fs.Sim.omState {s t : Fs} (h : s.Sim t) (xs : List E) (nonce : Option E) :
     omState s xs nonce = omState t xs nonce := by
   cases nonce with
