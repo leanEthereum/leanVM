@@ -13,8 +13,9 @@ indices of its blocks. Core Lean only.
 * `Unchanged m m' written`: `m'` holds the bytes of `m` at every address outside `written`.
 * `KeepsPresent m m'`: every byte present in `m` is present in `m'`.
 * Updates: `WordsAt.storeSet` (a store into the array is `List.set`), `WordsAt.storeAppend` (a store just after
-  the array extends it), `WordsAt.storeApart` and `WordsAt.unchanged` (stores and runs that write elsewhere keep
-  it), `wordsAt_replicate_zero` (zero bytes hold zero words), and `readWords`, `writeWords` with their lemmas.
+  the array extends it), `WordsAt.storeApart`, `WordsAt.writeWordsApart` and `WordsAt.unchanged` (stores and runs
+  that write elsewhere keep it), `wordsAt_replicate_zero` (zero bytes hold zero words), and `readWords`,
+  `writeWords` with their lemmas.
 * The key order: `keyLt sizes a b`, the comparison of the linked `is_less` of the sort in `stack_offsets` (the
   larger size first, and for equal sizes the smaller index), and `keyLe sizes`, its reflexive form, the order of
   `List.mergeSort`. `keyLt` is a strict total order on distinct indices, because the index breaks ties, so a
@@ -171,6 +172,12 @@ theorem wordsAt_writeWords (m : DataMem) (p : Nat) (xs : List Nat) (fits : p + 8
         (by omega)
       simpa only [writeWords, List.getElem_cons_succ, show p + 8 + 8 * i = p + 8 * (i + 1) by omega] using this
 
+/-- A word array is kept by a later `writeWords` apart from it. -/
+theorem WordsAt.writeWordsApart {m : DataMem} {p : Nat} {xs : List Nat} (words : WordsAt m p xs)
+    (fits : p + 8 * xs.length ≤ 2 ^ 64) (q : Nat) (ys : List Nat) (written : q + 8 * ys.length ≤ 2 ^ 64)
+    (apart : p + 8 * xs.length ≤ q ∨ q + 8 * ys.length ≤ p) : WordsAt (writeWords m q ys) p xs :=
+  words.unchanged fits (unchanged_writeWords m q ys written) fun _ _ _ _ => by omega
+
 /-- `Unchanged` holds from a memory to itself. -/
 theorem Unchanged.refl (m : DataMem) (written : Nat → Prop) : Unchanged m m written := fun _ _ => rfl
 
@@ -266,7 +273,9 @@ theorem pairwise_keyLt_mergeSort (sizes : List Nat) {xs : List Nat} (distinct : 
   omega
 
 /-- A permutation of `xs` that is `keyLt`-sorted is `xs.mergeSort (keyLe sizes)`: the sorted result is unique,
-because `keyLt` is a strict total order on distinct indices. -/
+because `keyLt` is a strict total order on distinct indices. This is the bridge from a proof about a sort function
+to its contract: a function whose result is a `keyLt`-sorted permutation of its input meets the array clause of
+`SortContracts.SortReturned`. -/
 theorem eq_mergeSort_of_perm_of_pairwise (sizes : List Nat) {xs ys : List Nat} (perm : ys.Perm xs)
     (sorted : ys.Pairwise fun a b => keyLt sizes a b = true) : ys = xs.mergeSort (keyLe sizes) := by
   have distinct : xs.Nodup :=

@@ -218,6 +218,15 @@ lakefiles() {
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
 }
 
+spec_copies() {
+  once spec-copies || return 0
+  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength is their text, and its" \
+    "guards hold the entry stub's cases (spec-copy-scan.py)"
+  bash tools/test-spec-copy-scan.sh >&2 || fail "spec-copy-scan.py misses a planted difference"
+  python3 -I tools/spec-copy-scan.py . \
+    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it, or its guards from the stub's cases"
+}
+
 statement() {
   no_escapes Statement
   if once test:escape-scan; then
@@ -230,6 +239,7 @@ statement() {
     python3 -I tools/fast-scan.py Statement/Fast || fail "Statement/Fast holds more than proved fast forms"
   fi
   lakefiles
+  spec_copies
   export_guest
   if once "imports:Statement"; then
     step "Statement: imports only Std.Data.HashMap and itself, its generated data included"
@@ -390,6 +400,7 @@ lean_sig_asm() {
 stack_offsets_x64() {
   no_escapes stack_offsets_x64
   lakefiles
+  spec_copies
   build stack_offsets_x64 '(StackOffsetsX64)'
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \

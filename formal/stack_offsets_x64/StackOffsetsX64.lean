@@ -109,14 +109,16 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   that `insertion_sort_shift_left` and `driftsort_main` return with the array of distinct indices at RDI sorted by
   the key of the linked comparison, `xs.mergeSort (keyLe sizes)`, the callee-saved registers and DF kept and every
   byte outside the array and a named stack window unchanged. Each holds for a step relation that sorts in one step,
-  and one state meets its premises (`insertionSortContractSatisfiable`, `driftsortMainContractSatisfiable`); a
+  and one state meets its premises (`insertionSortContractSatisfiable`, `driftsortMainContractSatisfiable`): not
+  contradictory as predicates on step relations, though no Kraken executable is shown to meet them; a
   `keyLt`-sorted permutation is that result (`eq_mergeSort_of_perm_of_pairwise`).
 - The run for 2 to 96 entries under the sort contracts (`StackOffsetsX64.BodySorted`): from `0x400120` for an input
-  of 2 to 96 sizes, each below 64 with a total of the blocks below `2 ^ 64`, under explicit premises on the stack,
+  of 2 to 96 sizes whose blocks total below `2 ^ 64`, under explicit premises on the stack,
   the result buffer, the input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with
   `FixtureAt` whose step meets `InsertionSortContract` and `DriftsortMainContract`, every run either returns to
   `0x400449` with RSP, the callee-saved registers and DF restored and the offsets and the log size of
-  `stackOffsets`, a pure Lean specification of `stack_offsets`, written through RDI, or, when the arena has no room
+  `stackOffsets` (`StackOffsetsX64.StackOffsetsSpec`, the statement's text, checked by `spec-copy-scan.py`, with
+  `#guard`s on the stub's cases), written through RDI, or, when the arena has no room
   for the two blocks, reaches the first `ud2` at `0x400580` (`stackOffsetsOutcomeUnderSortContracts`,
   `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry` for each length
   (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved.

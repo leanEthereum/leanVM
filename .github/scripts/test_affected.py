@@ -55,10 +55,15 @@ class LeanTests(unittest.TestCase):
         for name in ("lakefile.toml", "lake-manifest.json", "lean-toolchain"):
             path = "formal/stack_offsets_x64/" + name
             self.assertEqual(select(path), {"stack_offsets_x64"} | SCANS, path)
-        # It runs no statement scan, so the statements and their owners do not select it.
+        # It runs no statement scan, so the statements and their owners do not select it, except the two statement
+        # files whose specification of `stack_offsets` it restates.
         for path in (".github/CODEOWNERS", "formal/lean_vm/LeanVM/Arithmetization/Statement.lean",
                      "formal/Statement/Theorems.lean"):
             self.assertNotIn("stack_offsets_x64", select(path), path)
+
+    def test_the_statement_files_that_stack_offsets_x64_restates_select_it(self):
+        for path in ("formal/Statement/Keccak.lean", "formal/Statement/Verifier/Layout.lean"):
+            self.assertEqual(select(path), STATEMENT_USERS | {"stack_offsets_x64"}, path)
 
     def test_the_scans_are_the_gated_jobs_that_run_them(self):
         # A job of a workflow that `lean.yml` calls takes its caller's groups; a job that reads no group runs on every
@@ -76,6 +81,7 @@ class LeanTests(unittest.TestCase):
             return groups
         self.assertEqual(readers("formal/tools/lakefile-scan.py"), SCANS)
         self.assertEqual(readers("formal/tools/statement-scan.py"), STATEMENT_SCANS)
+        self.assertEqual(readers("formal/tools/spec-copy-scan.py"), {"stack_offsets_x64"})
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), STATEMENT_USERS | RUST)

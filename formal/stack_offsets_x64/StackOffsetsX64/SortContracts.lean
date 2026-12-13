@@ -25,14 +25,15 @@ meets it.
 
 The stack window is a named constant, from the frames of the linked code: `insertionSortStackBytes`, 24 bytes for
 the three pushes of `insertion_sort_shift_left`, and `driftsortMainStackBytes n`. These bounds are read from the
-disassembly and the recursion depth of the Rust source, not derived in Lean. The contracts state the bytes that
-the function may have changed at its return, not the bytes it touches at each step before: a footprint and a stack
-bound of every prefix of the run need a safety judgment of every prefix, which Kraken does not define, and are not
-stated. A stronger postcondition with such a judgment can replace `SortReturned` without changing the premises.
+disassembly and the recursion depth of the Rust source, not derived in Lean. They assume that the code uses no red
+zone below RSP: `x86_64-unknown-none` disables it, and the linked sort code addresses no negative offset from RSP.
+The contracts state the bytes that the function may have changed at its return, not the bytes it touches at each
+step before: a footprint and a stack bound of every prefix of the run need a safety judgment of every prefix, which
+Kraken does not define, and are not stated.
 
 * `insertionSortContractSatisfiable` and `driftsortMainContractSatisfiable`: each contract holds for a step
-  relation, `sortOracleStep`, that sorts the array in one step, and one state meets its call's premises. So
-  neither contract is contradictory. The witness is not the linked code.
+  relation, `sortOracleStep`, that sorts the array in one step, and one state meets its call's premises. So each
+  contract is not contradictory as a predicate on step relations; no Kraken executable is shown to meet it.
 -/
 
 @[expose] public section
@@ -53,10 +54,11 @@ calls). `driftsort_main` uses 4136 bytes (four pushes, its 4096-byte scratch, a 
 each level of `stable::quicksort` 120, `bidirectional_merge` 72, `sort4_stable` 56, each level of `median3_rec` 56,
 each call eight more. For `n ≤ 64` the sort is eager: `drift::sort` calls `stable::quicksort` at the limit 0 on at
 most 32 elements, which sorts them with the small sort, so the deepest chain is `driftsort_main`, `drift::sort`,
-`stable::quicksort`, `bidirectional_merge`: 5160 bytes. For `65 ≤ n ≤ 96` the quicksort limit is 12, so up to 13
-levels of `stable::quicksort`, then the eager `drift::sort` of the fallback, a `stable::quicksort` and a leaf:
-7648 bytes. -/
-def driftsortMainStackBytes (n : Nat) : Nat := if n ≤ 64 then 5160 else 7648
+`stable::quicksort`, `bidirectional_merge`: `4136 + 8 + 808 + 8 + 120 + 8 + 72 = 5160` bytes. For `65 ≤ n ≤ 96`
+the quicksort limit is 12, so up to 13 levels of `stable::quicksort`, then the eager `drift::sort` of the fallback,
+a `stable::quicksort` and a leaf: `4136 + 8 + 808 + 8 + (13 * 120 + 12 * 8) + 8 + 808 + 8 + 120 + 8 + 72 = 7640`
+bytes. -/
+def driftsortMainStackBytes (n : Nat) : Nat := if n ≤ 64 then 5160 else 7640
 
 /-! ## The call and the return -/
 
@@ -220,30 +222,13 @@ private theorem sortOracleReturned {s : MachineData} {sizesAt : Nat} {sizes xs :
   · simp only [sortOracle, xsRead, sizesRead]
     exact (unchanged_writeWords _ _ _ fits).mono fun a inside => .inl (by omega)
 
-/-- A word array survives a later `writeWords` apart from it. -/
-private theorem wordsAtAfter {m : DataMem} {p : Nat} {xs : List Nat} (words : WordsAt m p xs)
-    (fits : p + 8 * xs.length ≤ 2 ^ 64) (q : Nat) (ys : List Nat) (written : q + 8 * ys.length ≤ 2 ^ 64)
-    (apart : Apart p (8 * xs.length) q (8 * ys.length)) : WordsAt (writeWords m q ys) p xs :=
-  words.unchanged fits (unchanged_writeWords m q ys written) fun _ _ _ _ => by unfold Apart at apart; omega
-
 /-- Proves a word array of a witness memory, a chain of `writeWords`: through the later writes apart from it, to
 the write that holds it. -/
 local macro "words_at" : tactic => `(tactic| (
   repeat (first
-    | (refine wordsAtAfter ?_ (by simp [memcpySlot]) _ _ (by simp [memcpySlot]) ?_; rotate_left; unfold Apart;
+    | (refine WordsAt.writeWordsApart ?_ (by simp [memcpySlot]) _ _ (by simp [memcpySlot]) ?_; rotate_left;
        decide)
     | exact wordsAt_writeWords _ _ _ (by simp [memcpySlot]) (by simp [memcpyEntry] <;> omega))))
-
-/-- A store of `n` zero bytes at `a`, which ends at or below `2 ^ 64`, makes them present. -/
-private theorem storedPresent (m : DataMem) (a : BitVec 64) (n : Nat) (fits : a.toNat + n ≤ 2 ^ 64) :
-    ((m.storeInt a n 0).loadInt a n).isSome :=
-  MachineSteps.loadInt_isSome.mpr fun i hi => by
-    have offset : (a + BitVec.ofNat 64 i - a).toNat = i := by
-      rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-      omega
-    rw [MachineSteps.storeIntGet _ _ _ _ _ (by omega), offset, ite_eq_left hi,
-      List.getElem?_eq_getElem (by rw [Int.toBytes_length]; exact hi)]
-    rfl
 
 /-- The witness memory of `insertion_sort_shift_left`: the 24 bytes below `0x10000` zero, the array `[1, 0]` at
 `0x1000`, the sizes `[0, 0]` at `0x2000` and the return address `0x4002bd` at `0x10000`. -/
@@ -257,8 +242,9 @@ private def insertionWitnessState : MachineData where
   dmem := insertionWitnessMemory
   df := false
 
-/-- The contract of `insertion_sort_shift_left` is not contradictory: it holds for `sortOracleStep` with the sizes
-at RDX and their length in RCX, and one state meets `InsertionSortCall`: RDI `0x1000` with the array `[1, 0]`,
+/-- The contract of `insertion_sort_shift_left` is not contradictory as a predicate on step relations, and no Kraken
+executable is shown to meet it: it holds for `sortOracleStep` with the sizes at RDX and their length in RCX, and one
+state meets `InsertionSortCall`: RDI `0x1000` with the array `[1, 0]`,
 RSI 2, RDX `0x2000` with the sizes `[0, 0]`, RCX 2, RSP `0x10000` with the return address `0x4002bd` and the 24
 bytes below it present, DF clear. -/
 theorem insertionSortContractSatisfiable :
@@ -276,7 +262,7 @@ theorem insertionSortContractSatisfiable :
   have window : (insertionWitnessMemory.loadInt (BitVec.ofNat 64 (0x10000 - 24)) 24).isSome := by
     unfold insertionWitnessMemory
     exact (keepsPresent_writeWords _ _ _).loadInt_isSome ((keepsPresent_writeWords _ _ _).loadInt_isSome
-      ((keepsPresent_writeWords _ _ _).loadInt_isSome (storedPresent _ _ _ (by decide))))
+      ((keepsPresent_writeWords _ _ _).loadInt_isSome (MachineSteps.storedPresent _ _ _ _ (by decide))))
   exact ⟨insertionWitnessState, [0, 0], [1, 0], 0x4002bd,
     ⟨⟨order, rfl, by decide, sizes, rfl, returnSlot 0 (by decide), ⟨by decide, window⟩, by decide, by decide,
       by decide, by unfold Apart; decide, by unfold Apart; decide, by unfold Apart; decide⟩, rfl, by decide⟩⟩
@@ -295,8 +281,9 @@ private def driftsortWitnessState : MachineData where
   dmem := driftsortWitnessMemory
   df := false
 
-/-- The contract of `driftsort_main` is not contradictory: it holds for `sortOracleStep` with the sizes and their
-length read through the closure at RDX, and one state meets `DriftsortMainCall`: RDI `0x1000` with the array
+/-- The contract of `driftsort_main` is not contradictory as a predicate on step relations, and no Kraken executable
+is shown to meet it: it holds for `sortOracleStep` with the sizes and their length read through the closure at RDX,
+and one state meets `DriftsortMainCall`: RDI `0x1000` with the array
 `List.range 21`, RSI 21, RDX `0x3000` with the closure, 21 zero sizes at `0x2000`, `memcpy`'s entry in its GOT
 slot, RSP `0x10000` with the return address `0x4002d2` and the 5160 bytes below it present, DF clear. -/
 theorem driftsortMainContractSatisfiable :
@@ -328,7 +315,7 @@ theorem driftsortMainContractSatisfiable :
   have window : (driftsortWitnessMemory.loadInt (BitVec.ofNat 64 (0x10000 - 5160)) 5160).isSome := by
     unfold driftsortWitnessMemory
     repeat refine (keepsPresent_writeWords _ _ _).loadInt_isSome ?_
-    exact storedPresent _ _ _ (by decide)
+    exact MachineSteps.storedPresent _ _ _ _ (by decide)
   exact ⟨driftsortWitnessState, 0x3008, 0x2000, List.replicate 21 0, List.range 21, 0x4002d2,
     ⟨⟨order, rfl, ⟨List.nodup_range, fun x mem => by simpa using mem⟩, sizes, rfl, returnSlot 0 (by decide),
       ⟨by decide, window⟩, by decide, by decide, by decide, by unfold Apart; decide, by unfold Apart; decide,

@@ -62,6 +62,9 @@ RULES = [
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
+    # `stack_offsets_x64` restates their `stackOffsets`, `log2Ceil` and `bitLength`, and its job checks the copy
+    # against them (`formal/tools/spec-copy-scan.py`).
+    (r"formal/(?P<project>Statement)/(Keccak|Verifier/Layout)\.lean", {"stack_offsets_x64"}, "project"),
     # Read by `crates/verifier`'s test `whir_table`.
     (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
     (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),

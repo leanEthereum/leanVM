@@ -1,8 +1,8 @@
 module
 
 public import StackOffsetsX64.BodyCalls
+import StackOffsetsX64.BodySteps
 import StackOffsetsX64.MachineSteps
-import all Kraken.Mem
 
 /-!
 # The runs of `stack_offsets` on the empty input and on a one-entry input
@@ -52,163 +52,10 @@ and more, which take the sort, are outside this module.
 
 namespace StackOffsetsX64.Singleton
 
-open Allocator MachineSteps BodyCalls
+open Allocator MachineSteps BodyCalls BodySteps
 open PanicPaths (PanicAt callPush framePush)
 
-/-! ## Memory -/
-
-/-- A load of `len` bytes at `a` returns a value when the `n` bytes from `base` are present and contain the `len`
-bytes from `a`. -/
-private theorem presentWithin {m : DataMem} {base a : BitVec 64} {n len : Nat} (present : (m.loadInt base n).isSome)
-    (inside : base.toNat ≤ a.toNat ∧ a.toNat + len ≤ base.toNat + n) : (m.loadInt a len).isSome := by
-  refine loadInt_isSome.mpr fun i hi => ?_
-  have byte := loadInt_isSome.mp present (a.toNat - base.toNat + i) (by omega)
-  have eq : base + BitVec.ofNat 64 (a.toNat - base.toNat + i) = a + BitVec.ofNat 64 i := by
-    apply BitVec.eq_of_toNat_eq
-    have := a.isLt
-    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-    omega
-  rwa [eq] at byte
-
-/-- A store keeps a load that returns a value returning one. -/
-private theorem storeKeepsLoadSome {m : DataMem} {a : BitVec 64} {n : Nat} (present : (m.loadInt a n).isSome)
-    (b : BitVec 64) (k : Nat) (v : Int) : ((m.storeInt b k v).loadInt a n).isSome :=
-  loadInt_isSome.mpr fun i hi => storeKeepsPresent (loadInt_isSome.mp present i hi) b k v
-
-/-- The low byte of a word that a load of eight bytes reads. -/
-private theorem loadLowByte {m : DataMem} {a : BitVec 64} {v : Int} (word : m.loadInt a 8 = some v) :
-    m.loadInt a 1 = some (v % 256) := by
-  simp only [Mem.loadInt, Mem.loadBytes] at word ⊢
-  rw [show List.range 8 = 0 :: List.range' 1 7 from rfl] at word
-  rw [show List.range 1 = [0] from rfl]
-  simp at word ⊢
-  cases low : m[a]? with
-  | none => simp [low] at word
-  | some b =>
-    cases high : List.mapM (fun i => m[a + BitVec.ofNat 64 i]?) (List.range' 1 7) with
-    | none => simp [low, high] at word
-    | some bs =>
-      simp only [low, high, Option.bind_some, Function.comp_apply, Option.map_some, Option.some.injEq,
-        Int.ofBytes_cons] at word ⊢
-      simp only [Int.ofBytes, List.foldr_nil]
-      have := (UInt8.toNat_lt b : _ < 256)
-      omega
-
-/-! ## Steps -/
-
-private theorem forgetStatus {e : Executable} {post : MachineState → Prop} {regs : Reg64s} {zmms : RegZmms}
-    {status : StatusFlags} {df : Bool} {dmem : DataMem} {pc : Int64}
-    (next : ∀ status : StatusFlags, Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩) :
-    Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩ :=
-  next status
-
-/-- Steps the body's row at index `i` and unfolds Kraken's semantics of its directive, folding the constants. -/
-local macro "row_step" placed:ident i:num : tactic => `(tactic| (
-  refine stepThen ((TextLookup.RowsAt.executes $placed (i := $i) rfl _ _).mpr ?_)
-  simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, Operand.interp,
-    RegOrMem.interp, RelRegOrMem.interp, MachineData.set, MachineData.setReg, MachineData.load, MachineData.store,
-    Kraken.Effects.All, Kraken.Effects.All_require_read_access, Kraken.Effects.All_require_write_access,
-    get_low64, get_low32, set_low64, set_low32, Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, Width.bits,
-    UInt64.toBitVec_ofBitVec, UInt64.toBitVec_ofNat, UInt64.toBitVec_ofNat', ConstExpr.interp!,
-    Int64.toBitVec_ofNat, BitVec.truncate_eq_setWidth, BitVec.setWidth_eq, BitVec.sub_sub, BitVec.reduceAdd,
-    BitVec.reduceSetWidth, BitVec.reduceAnd, BitVec.reduceToInt, BitVec.reduceOfInt, BitVec.reduceXOr,
-    BitVec.reduceHShiftLeft, Int.reduceMul, AddrExpr.interp, BitVec.toAddressSize, AddressSize.address_size,
-    BitVec.signed, Int.add_zero, BitVec.zeroExtend_eq_setWidth, BitVec.ofInt_add, BitVec.ofInt_toInt,
-    Int64.toInt_ofNat, BitVec.ofInt_ofNat, Int64.size, Int.reduceBmod, Int.cast_ofNat_Int, Int.reduceNatCast,
-    BitVec.take, BitVec.extractLsb'_eq_self, BitVec.add_zero, BitVec.reduceExtractLsb', BitVec.reduceToNat,
-    Nat.reduceAnd, Nat.reduceBEq, Nat.reduceLT, ↓reduceIte, Bool.false_eq_true, Nat.reduceSub, beq_self_eq_true,
-    StatusFlags.from_result, BitVec.xor_self, BitVec.zero_eq, Bool.not_true, Bool.not_false, Bool.true_eq_false,
-    CondCode.interp, Bool.cond_false, Bool.cond_true]))
-
-/-- `row_step`, then the subtractions of constants. -/
-local macro "body_step" placed:ident i:num : tactic => `(tactic| (
-  row_step $placed $i
-  try simp only [BitVec.reduceSub, BitVec.zero_eq, beq_self_eq_true, Bool.not_true, Bool.not_false,
-    Bool.true_eq_false, Bool.false_eq_true, ↓reduceIte]))
-
-/-- Discharges the absent case of a store or load whose eight bytes lie in the `n` bytes that `present` makes
-present, through the stores since. `presentWithin` comes first: at a fixed address it is decided at once, while
-`exact` against a window of another length unfolds both loads before it fails. -/
-local macro "mem_present" present:term : tactic => `(tactic| (
-  split
-  rotate_left
-  · rename_i none
-    refine absurd none (Option.isSome_iff_ne_none.mp ?_)
-    repeat apply storeKeepsLoadSome
-    first | exact presentWithin $present (by decide) | exact $present
-  simp only [Kraken.Effects.All]))
-
-
-/-- Resolves a load whose eight bytes the rewrite `known` gives, through the stores since at addresses apart from
-them. -/
-local macro "mem_load" known:term : tactic => `(tactic| (
-  split
-  rotate_left
-  · rename_i none
-    repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at none
-    rw [$known:term] at none
-    cases none
-  rename_i v loaded
-  repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at loaded
-  rw [$known:term] at loaded
-  cases loaded
-  simp only [Kraken.Effects.All]))
-
 /-! ## The prologue, to the call of `__rust_alloc` -/
-
-/-- Memory after the prologue's pushes of R15, R14, R13, R12 and RBX below the entry RSP `0x10010ff8`. -/
-private def prologueWrites (s : MachineData) : DataMem :=
-  ((((s.dmem.storeInt 0x10010ff0#64 8 s.regs.r15.toBitVec.toInt).storeInt 0x10010fe8#64 8
-    s.regs.r14.toBitVec.toInt).storeInt 0x10010fe0#64 8 s.regs.r13.toBitVec.toInt).storeInt 0x10010fd8#64 8
-    s.regs.r12.toBitVec.toInt).storeInt 0x10010fd0#64 8 s.regs.rbx.toBitVec.toInt
-
-/-- The state at the call of `__rust_alloc` at `0x40014b` for one entry: the five registers pushed, 32 bytes
-reserved, the length 1 in RBX, the result pointer in R14, the input pointer in R15, the size 8 in R12 and RDI and the
-alignment 8 in RSI. -/
-private def prologueState (s : MachineData) (status : StatusFlags) : MachineData :=
-  { s with
-    regs := { s.regs with
-      rsp := 0x10010fb0
-      rbx := 1
-      r12 := 8
-      r14 := s.regs.rdi
-      r15 := s.regs.rsi
-      rsi := 8
-      rdi := 8 }
-    status
-    dmem := prologueWrites s }
-
-/-- The prologue of the body for one entry, from `0x400120` to the call of `__rust_alloc` at `0x40014b`. -/
-private theorem prologueReachesAllocCall {e : Executable} (body : Body.BodyAt e) (s : MachineData)
-    (rsp : s.regs.rsp = 0x10010ff8) (length : s.regs.rdx = 1) (stack : (s.dmem.loadInt 0x10010f98#64 96).isSome)
-    (post : MachineState → Prop)
-    (next : ∀ status, Eventually (step1 e) post ⟨prologueState s status, 0x40014b⟩) :
-    Eventually (step1 e) post ⟨s, 0x400120⟩ := by
-  obtain ⟨⟨rax, rbx, rcx, rdx, rsi, rdi, rsp', rbp, r8, r9, r10, r11, r12, r13, r14, r15⟩, zmms, status, df, dmem⟩ := s
-  simp only at rsp length stack
-  subst rsp length
-  row_step body 0
-  mem_present stack
-  row_step body 1
-  mem_present stack
-  row_step body 2
-  mem_present stack
-  row_step body 3
-  mem_present stack
-  row_step body 4
-  mem_present stack
-  row_step body 5
-  refine forgetStatus fun _ => ?_
-  row_step body 6
-  row_step body 7
-  row_step body 8
-  intro _
-  row_step body 9
-  row_step body 10
-  row_step body 11
-  row_step body 12
-  row_step body 13
-  exact next _
 
 /-! ## From the return of `__rust_alloc` to the call of `__rust_alloc_zeroed` -/
 
@@ -289,33 +136,6 @@ private theorem shiftedOne {k : Nat} (small : k < 64) : (1#64 <<< k).toNat = 2 ^
   have below : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) small
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
-
-/-- The step of `shl %cl,%r8` at `0x400249` for a count below 64 in RCX: R8 shifted left by RCX, the flags any
-value; Kraken leaves the flags unchanged for a zero count. -/
-private theorem shlStep {e : Executable} (body : Body.BodyAt e) (s : MachineData) (count : s.regs.rcx.toNat < 64)
-    (post : MachineState → Prop)
-    (next : ∀ status : StatusFlags, post ⟨{ s with
-      regs := { s.regs with r8 := UInt64.ofBitVec (s.regs.r8.toBitVec <<< s.regs.rcx.toNat) }, status }, 0x40024c⟩) :
-    step1 e ⟨s, 0x400249⟩ post := by
-  have low : (s.regs.rcx.toBitVec.take 8).toNat &&& 63 = s.regs.rcx.toNat := by
-    simp only [BitVec.take, BitVec.extractLsb'_toNat, Nat.shiftRight_zero, UInt64.toNat_toBitVec]
-    rw [Nat.and_two_pow_sub_one_eq_mod _ 6]
-    omega
-  refine (TextLookup.RowsAt.executes body (i := 73) rfl _ _).mpr ?_
-  simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp, MachineData.set,
-    MachineData.setReg, Kraken.Effects.All, get_low64, set_low64, Reg64s.get64, Reg64s.set64, Width.bits,
-    ShiftCountExpr.interpMasked, ShiftCountExpr.interp, low, Int64.reduceOfNat, Int64.reduceAdd]
-  by_cases zero : s.regs.rcx.toNat = 0
-  · simp only [zero, beq_self_eq_true, ↓reduceIte, Kraken.Effects.All]
-    have reached := next s.status
-    rwa [zero, BitVec.shiftLeft_zero] at reached
-  · simp only [show (s.regs.rcx.toNat == 0) = false from by simpa using zero, Bool.false_eq_true, ↓reduceIte,
-      count, Kraken.Effects.All]
-    intro af
-    split
-    · exact next _
-    · intro of
-      exact next _
 
 /-- The state at the `bsr` at `0x400269` for the input `[k]`: zero, the offset of the one entry, stored at the block
 `p + 8`, the total `2 ^ k` in R8, the total less one in RDX, the default `0x7f` in RCX, and RSI 8 and RDI 0 from the
@@ -413,76 +233,6 @@ private theorem zeroedReturnReachesBsr {e : Executable} (body : Body.BodyAt e) (
 
 /-! ## From the `bsr` to the return -/
 
-/-- Memory after the body writes the result for the input `[k]` through RDI `0x405008`: the capacity 1, the data
-pointer `p + 8`, the length 1 and the log size in RCX. -/
-private def resultWrites (m : DataMem) (p : Nat) (log : UInt64) : DataMem :=
-  (((m.storeInt 0x405008#64 8 1).storeInt 0x405010#64 8 (BitVec.ofNat 64 (p + 8)).toInt).storeInt 0x405018#64 8
-    1).storeInt 0x405020#64 8 log.toBitVec.toInt
-
-/-- The log size that the rows `xor $-64,%rcx` and `add $0x41,%rcx` compute from the result `c` of the `bsr`. -/
-private def logSize (c : UInt64) : UInt64 := .ofBitVec (65 + (c.toBitVec ^^^ (-64 : Int64).toBitVec))
-
-/-- The state at the return address `0x400449` after the body's epilogue from `x` at `0x40026d`: the log size in
-RCX, RBX and R12 to R15 popped from the values `vbx` to `v15` that the stack holds, RSP `0x10011000` and the result
-written. -/
-private def returnState (x : MachineData) (p : Nat) (vbx v12 v13 v14 v15 : Int) (status : StatusFlags) : MachineData :=
-  { x with
-    regs := { x.regs with
-      rcx := logSize x.regs.rcx
-      rbx := .ofBitVec (.ofInt 64 vbx)
-      r12 := .ofBitVec (.ofInt 64 v12)
-      r13 := .ofBitVec (.ofInt 64 v13)
-      r14 := .ofBitVec (.ofInt 64 v14)
-      r15 := .ofBitVec (.ofInt 64 v15)
-      rsp := 0x10011000 }
-    status
-    dmem := resultWrites x.dmem p (logSize x.regs.rcx) }
-
-/-- From `0x40026d`, after the `bsr`, the body computes the log size, writes the result through RDI `0x405008`,
-restores RBX and R12 to R15 from the stack and returns to `0x400449`. -/
-private theorem logReachesReturn {e : Executable} (body : Body.BodyAt e) (x : MachineData) (p : Nat)
-    (vbx v12 v13 v14 v15 : Int)
-    (rax : x.regs.rax = .ofNat (p + 8)) (rbx : x.regs.rbx = 1) (r14 : x.regs.r14 = 0x405008)
-    (rsp : x.regs.rsp = 0x10010fb0) (result : (x.dmem.loadInt 0x405008#64 32).isSome)
-    (savedRbx : x.dmem.loadInt 0x10010fd0#64 8 = some vbx) (savedR12 : x.dmem.loadInt 0x10010fd8#64 8 = some v12)
-    (savedR13 : x.dmem.loadInt 0x10010fe0#64 8 = some v13) (savedR14 : x.dmem.loadInt 0x10010fe8#64 8 = some v14)
-    (savedR15 : x.dmem.loadInt 0x10010ff0#64 8 = some v15)
-    (returnSlot : x.dmem.loadInt 0x10010ff8#64 8 = some 0x400449)
-    (post : MachineState → Prop)
-    (next : ∀ status, post ⟨returnState x p vbx v12 v13 v14 v15 status, 0x400449⟩) :
-    Eventually (step1 e) post ⟨x, 0x40026d⟩ := by
-  obtain ⟨⟨rax', rbx', rcx, rdx, rsi, rdi, rsp', rbp, r8, r9, r10, r11, r12, r13, r14', r15⟩, zmms, status, df, dmem⟩ :=
-    x
-  simp only at rax rbx r14 rsp result savedRbx savedR12 savedR13 savedR14 savedR15 returnSlot
-  subst rax rbx r14 rsp
-  body_step body 83
-  intro _
-  body_step body 84
-  body_step body 85
-  mem_present result
-  body_step body 86
-  mem_present result
-  body_step body 87
-  mem_present result
-  body_step body 88
-  mem_present result
-  body_step body 89
-  body_step body 90
-  mem_load savedRbx
-  body_step body 91
-  mem_load savedR12
-  body_step body 92
-  mem_load savedR13
-  body_step body 93
-  mem_load savedR14
-  body_step body 94
-  mem_load savedR15
-  body_step body 95
-  mem_load returnSlot
-  exact .done _ (next _)
-
-/-! ## From the return of `__rust_alloc_zeroed` to the return of the body -/
-
 /-- The log size for the input `[k]` with `k` from 1 to 63: the `bsr` of `2 ^ k - 1` gives `k - 1`, and the two rows
 after it give `k`. -/
 private theorem logSizePositive : ∀ k : Fin 64, k.val ≠ 0 →
@@ -509,7 +259,7 @@ private def singletonState (w : MachineData) (p k : Nat) (vbx v12 v13 v14 v15 : 
       r15 := .ofBitVec (.ofInt 64 v15)
       rsp := 0x10011000 }
     status
-    dmem := resultWrites (w.dmem.storeInt (BitVec.ofNat 64 (p + 8)) 8 0) p (.ofNat k) }
+    dmem := resultWrites (w.dmem.storeInt (BitVec.ofNat 64 (p + 8)) 8 0) (p + 8) 1 (.ofNat k) }
 
 /-- The rest of the body for the input `[k]`, from the return of `__rust_alloc_zeroed` at `0x400223` with the block
 `p + 8` to the return to `0x400449`, through `zeroedReturnReachesBsr`, the `bsr` (`Body.bodyBsrZero` for `k = 0`,
@@ -540,7 +290,7 @@ private theorem zeroedReturnReturns {e : Executable} (body : Body.BodyAt e) (w :
   have reachesReturn := fun x (sameRax : x.regs.rax = w.regs.rax) (sameRbx : x.regs.rbx = w.regs.rbx)
       (sameR14 : x.regs.r14 = w.regs.r14) (sameRsp : x.regs.rsp = w.regs.rsp)
       (sameMem : x.dmem = w.dmem.storeInt (BitVec.ofNat 64 (p + 8)) 8 0) =>
-    logReachesReturn body x p vbx v12 v13 v14 v15 (sameRax.trans rax) (sameRbx.trans rbx) (sameR14.trans r14)
+    logReachesReturn body x (p + 8) 1 vbx v12 v13 v14 v15 (sameRax.trans rax) (sameRbx.trans rbx) (sameR14.trans r14)
       (sameRsp.trans rsp) (by rw [sameMem]; exact present) (by rw [sameMem]; exact keeps (by decide) savedRbx)
       (by rw [sameMem]; exact keeps (by decide) savedR12) (by rw [sameMem]; exact keeps (by decide) savedR13)
       (by rw [sameMem]; exact keeps (by decide) savedR14) (by rw [sameMem]; exact keeps (by decide) savedR15)
@@ -630,20 +380,10 @@ def SingletonReturned (s : MachineData) (cursor k : Nat) (t : MachineState) : Pr
     ∀ a : BitVec 64, ¬(0x10010fa8 ≤ a.toNat ∧ a.toNat < 0x10010ff8) → ¬(0x405000 ≤ a.toNat ∧ a.toNat < 0x405028) →
       ¬(alignUp8 cursor ≤ a.toNat ∧ a.toNat < alignUp8 cursor + 16) → t.data.dmem.get? a = s.dmem.get? a
 
-/-- The cursor rounded up to 8 is unchanged by a second rounding. -/
-private theorem alignUp8Aligned {p : Nat} (aligned : p % 8 = 0) : alignUp8 p = p := by
-  unfold alignUp8
-  omega
-
 /-- Rewrites the bytes of stores apart from the address at hand away, each side condition by `omega` on the
 bounds in context. -/
 local macro "keep_bytes" : tactic => `(tactic|
   repeat rw [keepByte (by simp only [BitVec.toNat_ofNat] at *; omega) (by simp only [BitVec.toNat_ofNat]; omega)])
-
-/-- Rewrites the eight-byte loads of stores apart from the load at hand away. -/
-local macro "keep_loads" : tactic => `(tactic|
-  repeat rw [storeKeepsLoad _ _ _ _
-    (by first | decide | (simp only [BitVec.toNat_ofNat, UInt64.toNat_toBitVec] at *; omega))])
 
 /-- The state that `zeroedReturnReturns` reaches meets `SingletonReturned`, given the memory `t2` at the return of
 `__rust_alloc_zeroed`: outside the stack frame below the pushes, `NEXT` and the two blocks it is the memory after the
@@ -661,7 +401,8 @@ private theorem singletonStateReturned (s : MachineData) (cursor k : Nat) (t2 : 
   obtain ⟨aligned, above, -⟩ := alignUp8Bounds cursor
   have written : (singletonState t2 (alignUp8 cursor) k s.regs.rbx.toNat s.regs.r12.toNat s.regs.r13.toNat
       s.regs.r14.toNat s.regs.r15.toNat status).dmem =
-      resultWrites (t2.dmem.storeInt (BitVec.ofNat 64 (alignUp8 cursor + 8)) 8 0) (alignUp8 cursor) (.ofNat k) :=
+      resultWrites (t2.dmem.storeInt (BitVec.ofNat 64 (alignUp8 cursor + 8)) 8 0) (alignUp8 cursor + 8) 1
+        (.ofNat k) :=
     rfl
   refine ⟨rfl, rfl, restored _, rbp, restored _, restored _, restored _, restored _, ?_, ?_, ?_, ?_, by omega, above,
     fits, ?_, fun a low high => ?_, fun a stackFrame resultBuffer blocks => ?_⟩
@@ -694,12 +435,12 @@ private theorem singletonOutcomeKeepsDf {e : Executable} (placed : FixtureAt e) 
   obtain ⟨rsp, returnSlot, stack, rdi, result, length, exponent, input, inputBelow, nextSlot, arena, arenaPresent,
     gotSlot⟩ := entry
   obtain ⟨aligned, above, below⟩ := alignUp8Bounds cursor
-  refine prologueReachesAllocCall body s rsp length stack _ fun status => ?_
-  have nextA : (prologueState s status).dmem.loadInt 0x405000#64 8 = some (cursor : Int) := by
+  refine prologueReachesAllocCall body s 1 rsp length ⟨by decide, by decide⟩ stack _ fun status => ?_
+  have nextA : (prologueState s 1 status).dmem.loadInt 0x405000#64 8 = some (cursor : Int) := by
     simp only [prologueState, prologueWrites]
     keep_loads
     exact nextSlot
-  have slotA : ((prologueState s status).dmem.loadInt ((prologueState s status).regs.rsp.toBitVec - 8) 8).isSome := by
+  have slotA : ((prologueState s 1 status).dmem.loadInt ((prologueState s 1 status).regs.rsp.toBitVec - 8) 8).isSome := by
     simp only [prologueState, prologueWrites]
     repeat apply storeKeepsLoadSome
     exact presentWithin stack (by decide)
@@ -707,10 +448,10 @@ private theorem singletonOutcomeKeepsDf {e : Executable} (placed : FixtureAt e) 
     (by simp only [prologueState]; decide))
     fun ⟨t, pc⟩ ⟨atReturn, rspT, frameT, resultT⟩ => ?_
   obtain rfl : pc = 0x400150 := atReturn
-  have sizeA : (prologueState s status).regs.rdi.toNat = 8 := rfl
-  have slotAddressA : (prologueState s status).regs.rsp.toBitVec - 8 = 0x10010fa8#64 := by
+  have sizeA : (prologueState s 1 status).regs.rdi.toNat = 8 := rfl
+  have slotAddressA : (prologueState s 1 status).regs.rsp.toBitVec - 8 = 0x10010fa8#64 := by
     simp only [prologueState]; decide
-  have memA : (prologueState s status).dmem = prologueWrites s := rfl
+  have memA : (prologueState s 1 status).dmem = prologueWrites s := rfl
   rw [sizeA, slotAddressA, memA] at resultT
   have rspT' : t.regs.rsp = 0x10010fb0 := rspT
   by_cases fits1 : alignUp8 cursor + 8 ≤ 0x78000000
@@ -803,7 +544,7 @@ private theorem singletonOutcomeKeepsDf {e : Executable} (placed : FixtureAt e) 
         keep_loads
         exact input
       have input2 : t2.dmem.loadInt t2.regs.r15.toBitVec 1 = some (k : Int) := by
-        rw [r15eq, loadLowByte word]
+        rw [r15eq, loadWordLowByte word]
         congr 1
         omega
       have offsets2 : (t2.dmem.loadInt (BitVec.ofNat 64 (alignUp8 cursor + 8)) 8).isSome :=
@@ -876,17 +617,6 @@ theorem singletonReturnsKeepsDf {e : Executable} (placed : FixtureAt e) (s : Mac
     fun exhausted => absurd fits (by omega)) (singletonOutcomeKeepsDf placed s cursor k entry)
 
 /-! ## A state that meets the premises -/
-
-/-- A store of `n` bytes makes the `n` bytes it writes present. -/
-private theorem storedPresent (m : DataMem) (a : BitVec 64) (n : Nat) (v : Int) (fits : n ≤ 2 ^ 64) :
-    ((m.storeInt a n v).loadInt a n).isSome :=
-  loadInt_isSome.mpr fun i hi => by
-    have offset : (a + BitVec.ofNat 64 i - a).toNat = i := by
-      rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-      omega
-    rw [storeIntGet _ _ _ _ _ fits, offset, ite_eq_left hi,
-      List.getElem?_eq_getElem (by rw [Int.toBytes_length]; exact hi)]
-    rfl
 
 /-- A store of `n` bytes keeps an eight-byte load apart from them. -/
 private theorem storeKeepsWordLoad (m : DataMem) (start a : BitVec 64) (n : Nat) (v : Int)
