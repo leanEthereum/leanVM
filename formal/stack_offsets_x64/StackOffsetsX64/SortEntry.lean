@@ -197,12 +197,6 @@ private theorem cmovbeKeeps (x : BitVec 64) :
       bv_omega
   · rfl
 
-private theorem forgetStatus {e : Executable} {post : MachineState → Prop} {regs : Reg64s} {zmms : RegZmms}
-    {status : StatusFlags} {df : Bool} {dmem : DataMem} {pc : Int64}
-    (next : ∀ status : StatusFlags, Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩) :
-    Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩ :=
-  next status
-
 /-- Steps the row at index `i` of `sortEntryCode` and unfolds Kraken's semantics of its directive. -/
 local macro "sort_step" placed:ident i:num : tactic => `(tactic| (
   refine stepThen ((TextLookup.RowsAt.executes $placed (i := $i) rfl _ _).mpr ?_)

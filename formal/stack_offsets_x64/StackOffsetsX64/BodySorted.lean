@@ -1113,7 +1113,7 @@ theorem stackOffsetsOutcomeUnderSortContracts {e : Executable} (placed : Fixture
     rw [length, UInt64.toNat_ofNat']
     omega
   refine prologueReachesAllocCall body s sizes.length rsp rdx ⟨by omega, by omega⟩
-    (stackWithin 0x10010f98 96 (by omega) (by omega)) _ fun status => ?_
+    (stackWithin 0x10010fd0 40 (by omega) (by omega)) _ fun status => ?_
   have slotAddressA : (prologueState s sizes.length status).regs.rsp.toBitVec - 8 = 0x10010fa8#64 := by
     simp only [prologueState]; decide
   have nextA : (prologueState s sizes.length status).dmem.loadInt 0x405000#64 8 = some (cursor : Int) := by

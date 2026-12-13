@@ -10,7 +10,11 @@ hit, on:
 
 * a definition missing from `Statement/Keccak.lean` (`bitLength`, `log2Ceil`), from
   `Statement/Verifier/Layout.lean` (`stackOffsets`) or from the copy, or a copy whose text differs from the
-  statement's, whitespace aside. A definition's text is its `def` line and the indented lines after it.
+  statement's, whitespace aside. A definition's text is the attribute lines (`@[...]`) directly above its `def`
+  line, that line, and the indented lines after it.
+* a name of the three declared more than once across `Statement/**/*.lean` (as a `def`, `abbrev`, `theorem`,
+  `opaque` or `instance`, with any modifiers), or anywhere but in its file above: another declaration of the name
+  could shadow the one compared.
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
   most 96 entries, the lengths that the proofs cover, for which the copy holds no
   `#guard stackOffsets [input] == ([expected], log)` with the record's first `length` input and expected words and
@@ -34,17 +38,38 @@ RECORD = re.compile(r"^\s+\.quad\s+(input\w+),\s*(\w+),\s*(expected\w+),\s*(\w+)
 
 
 def definition(text, name):
-    """The text of `def name`, its first line and the indented lines after it, whitespace normalized, or None."""
+    """The text of `def name`: the attribute lines directly above it, its first line and the indented lines after it,
+    whitespace normalized, or None."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         if re.match(rf"def {re.escape(name)}\b", line):
-            body = [line]
+            start = i
+            while start > 0 and lines[start - 1].lstrip().startswith("@["):
+                start -= 1
+            body = lines[start:i + 1]
             for rest in lines[i + 1:]:
                 if not rest.strip() or not rest[0].isspace():
                     break
                 body.append(rest)
             return " ".join(" ".join(body).split())
     return None
+
+
+DECLARATION = r"^\s*((private|protected|noncomputable|partial|unsafe|@\[[^\]]*\])\s+)*(def|abbrev|theorem|opaque|instance)\s+"
+
+
+def declarations(formal, name):
+    """The files of `Statement/` that declare `name`, once per declaration, as paths from `formal`."""
+    found = []
+    for root, _, files in os.walk(os.path.join(formal, "Statement")):
+        for file in sorted(files):
+            if file.endswith(".lean"):
+                path = os.path.join(root, file)
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        if re.match(DECLARATION + re.escape(name) + r"\b", line):
+                            found.append(os.path.relpath(path, formal))
+    return found
 
 
 def words(items):
@@ -92,6 +117,9 @@ def main(formal):
 
     copy = read(COPY)
     for name, path in STATEMENT.items():
+        found = declarations(formal, name)
+        if found != [path]:
+            hits.append(f"Statement/: `{name}` is declared in {found or 'no file'}, not once in {path}")
         original, copied = definition(read(path), name), definition(copy, name)
         if original is None:
             hits.append(f"{path}: no `def {name}`")
@@ -118,6 +146,6 @@ def main(formal):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        print(next(line for line in __doc__.splitlines() if "python3 -I" in line).strip(), file=sys.stderr)
         sys.exit(2)
     sys.exit(main(sys.argv[1]))

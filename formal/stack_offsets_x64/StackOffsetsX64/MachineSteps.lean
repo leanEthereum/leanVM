@@ -432,7 +432,6 @@ theorem scaledAddress (b i : BitVec 64) (scale k : Nat) (disp : Int64) (small : 
     BitVec.ofInt_natCast, BitVec.ofInt_natCast, BitVec.ofNat_add, BitVec.ofNat_add, BitVec.ofNat_mul,
     BitVec.ofNat_toNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.mul_comm]
 
-
 /-- The step of a 64-bit store `mov %r,disp(%b,%i,8)` to the address `a` that it computes, when the eight bytes at
 `a` are present. -/
 theorem storeScaledStep {r b i : Reg64} {disp : Int64} {a : BitVec 64} {old : Int}
@@ -809,7 +808,6 @@ macro "mem_present" present:term : tactic => `(tactic| (
     repeat apply storeKeepsLoadSome
     first | exact presentWithin $present (by decide) | exact $present
   simp only [Kraken.Effects.All]))
-
 
 /-- Resolves a load whose eight bytes the rewrite `known` gives, through the stores since at addresses apart from
 them. -/

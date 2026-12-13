@@ -435,7 +435,8 @@ private theorem singletonOutcomeKeepsDf {e : Executable} (placed : FixtureAt e) 
   obtain ⟨rsp, returnSlot, stack, rdi, result, length, exponent, input, inputBelow, nextSlot, arena, arenaPresent,
     gotSlot⟩ := entry
   obtain ⟨aligned, above, below⟩ := alignUp8Bounds cursor
-  refine prologueReachesAllocCall body s 1 rsp length ⟨by decide, by decide⟩ stack _ fun status => ?_
+  refine prologueReachesAllocCall body s 1 rsp length ⟨by decide, by decide⟩ (presentWithin stack (by decide)) _
+    fun status => ?_
   have nextA : (prologueState s 1 status).dmem.loadInt 0x405000#64 8 = some (cursor : Int) := by
     simp only [prologueState, prologueWrites]
     keep_loads

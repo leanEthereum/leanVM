@@ -76,11 +76,14 @@ def prologueState (s : MachineData) (n : Nat) (status : StatusFlags) : MachineDa
     status
     dmem := prologueWrites s }
 
-/-- The prologue of the body for `n` entries, `1 ≤ n ≤ 96`, from `0x400120` to the call of `__rust_alloc` at
-`0x40014b`. -/
+/-- The prologue of the body for `n` entries, from `0x400120` to the call of `__rust_alloc` at `0x40014b`, in
+`prologueState`. RSP is the fixture's entry RSP `0x10010ff8`, which fixes the addresses that `prologueWrites` names.
+RDX is `n`, with `1 ≤ n`, so that the `je` at `0x400136` after `test %rdx,%rdx` does not branch to the empty input's
+path, and `n < 2 ^ 61`, so that `lea 0(,%rbx,8),%r12` computes `8 n` without wrapping. The 40 bytes below RSP are
+present, so that the five pushes write. -/
 theorem prologueReachesAllocCall {e : Executable} (body : Body.BodyAt e) (s : MachineData) (n : Nat)
-    (rsp : s.regs.rsp = 0x10010ff8) (length : s.regs.rdx = .ofNat n) (range : 1 ≤ n ∧ n ≤ 96)
-    (stack : (s.dmem.loadInt 0x10010f98#64 96).isSome) (post : MachineState → Prop)
+    (rsp : s.regs.rsp = 0x10010ff8) (length : s.regs.rdx = .ofNat n) (range : 1 ≤ n ∧ n < 2 ^ 61)
+    (stack : (s.dmem.loadInt 0x10010fd0#64 40).isSome) (post : MachineState → Prop)
     (next : ∀ status, Eventually (step1 e) post ⟨prologueState s n status, 0x40014b⟩) :
     Eventually (step1 e) post ⟨s, 0x400120⟩ := by
   obtain ⟨⟨rax, rbx, rcx, rdx, rsi, rdi, rsp', rbp, r8, r9, r10, r11, r12, r13, r14, r15⟩, zmms, status, df,
