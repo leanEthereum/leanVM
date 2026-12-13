@@ -45,7 +45,8 @@ noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (D : ℕ) (sl
     oqPops s z slot tie (oqQW qs rows sibs) (lqOdd s.base D) (lqIters s.base D) ++
     lrpPops (q - D) other opener
 
-/-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops.** -/
+/-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops**: its third
+argument the normalized polynomial's pointer at the final level (`fin = 1`), else `0`. -/
 def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd
@@ -61,7 +62,8 @@ def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtOP fs cert κ name Lin
-      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
+        ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
@@ -82,7 +84,8 @@ def LqAtOPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtOPE fs cert κ name Lin
-      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
+        ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn

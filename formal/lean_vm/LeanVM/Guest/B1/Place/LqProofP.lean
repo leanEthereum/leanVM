@@ -550,7 +550,8 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtEP fs cert κ name Lin
-      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
+        ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
@@ -571,7 +572,8 @@ def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtEPE fs cert κ name Lin
-      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
+        ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn
@@ -658,7 +660,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   set CAP : E := ofK (addressOfIndex capE) with hCAP
   set FL : E := ofK (addressOfIndex flE) with hFL
   set aP : E := ofK (addressOfIndex ealphas) with haP
-  set hP : E := ofK (addressOfIndex ehs) with hhP
+  set hP : E := if fin = 1 then ofK (addressOfIndex ehs) else 0 with hhP
   set qP : E := ofK (addressOfIndex equeries) with hqP
   set tP : E := ofK (addressOfIndex etabs) with htP
   set tabW := eqTabW alphas folds with htabW
@@ -802,7 +804,8 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     intro hfin
     obtain ⟨hf1, hf2, hmu, -⟩ := hff hfin
     obtain ⟨hlen, hfd⟩ := hfinS hfin
-    rw [lqFfN, ite_eq_left hfin]
+    have ehP : hP = ofK (addressOfIndex ehs) := by simp only [hhP, hfin, ↓reduceIte]
+    rw [lqFfN, ite_eq_left hfin, ehP]
     refine CompleteAtEP.withEvery ?_ fun rd _ _ t rets' _ _ hn hv ↦ hqf hfin rd _ rets' t hn hv
     · refine final_folds_completeAtEP fs cert hf1 hf2 hmu (n := q) (by omega) hlen
         (Pos := fun k ↦ eOfNat (pq k)) (fun rd hl hm ↦ ?_) ⟨fun k hk ↦ ?_, fun c hc ↦ hr2 hfin c hc⟩
