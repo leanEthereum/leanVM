@@ -86,7 +86,7 @@ def OsKidRunsA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   (∀ l < c.yrLevel,
     (∀ j < (Sp.mid l).pairs.length,
       RunHeld rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
-      PtrAt rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
+      RunHeld rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
       PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
   (∀ j < Sp.fin.pairs.length,
     RunHeld rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
@@ -134,9 +134,9 @@ theorem osSpMemA_of {rd : Reader} {cert : FnId → V → ℕ} {c : OsCfg} {f : F
     fun hy ↦ ?_, hft, hftq, hts⟩
   · have h := hrun (3 * l) (by omega)
     rw [osFrW, ite_eq_left (by omega), show 3 * l / 3 = l by omega] at h
-    show StateAt rd _ ((Sp.mid l).P1 (osLvStA c (Sp.withP _) l) 0)
+    show RunHeld rd _ ((Sp.mid l).P1 (osLvStA c (Sp.withP _) l) 0)
     rw [osLvStA_withP]
-    exact h.stateAt
+    exact h
   · have h := hrun (3 * l + 1) (by omega)
     rw [osFrW, ite_eq_right (by omega), ite_eq_left (by omega), show (3 * l + 1) / 3 = l by omega] at h
     show RunHeld rd _ ((Sp.mid l).S2 (osLvA c l) (osLvStA c (Sp.withP _) l) 0)

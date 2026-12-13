@@ -284,7 +284,7 @@ def osTailStA (c : OsCfg) (Sp : OsSpD) (j : ℕ) : KeccakState :=
 /-- **What the memory holds for the sponge**: the state `S0` at the parameter pointer; at each
 level each round's returned run holding the state after it, and past level `0` the first
 round's materialized run holding the state entering the level; at a non-final level the root
-halves' output run (`MidW.t1`), `squeeze_point_from`'s returned pointer, the positions'
+halves' output run (`MidW.t1`), `squeeze_point_from`'s returned run, the positions'
 materialized pointer and `level_positions`' return; at the final level the run `opening_message`
 returns and `level_positions`' return; the closing rounds' returns; each holding its state
 (`MidC`'s and `FinC`'s memory facts). -/
@@ -293,8 +293,8 @@ def OsSpMemA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   (∀ l < c.yrLevel,
     (∀ j < (Sp.mid l).pairs.length,
       RunHeld rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
-      StateAt rd (Sp.mid l).t1 ((Sp.mid l).P1 (osLvStA c Sp l) 0) ∧
-      PtrAt rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
+      RunHeld rd (Sp.mid l).t1 ((Sp.mid l).P1 (osLvStA c Sp l) 0) ∧
+      RunHeld rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
       RunHeld rd (Sp.mid l).aP ((Sp.mid l).S2 (osLvA c l) (osLvStA c Sp l) 0) ∧
       PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0) ∧
       (0 < l → RunHeld rd (Sp.mid l).aR (osLvStA c Sp l))) ∧
