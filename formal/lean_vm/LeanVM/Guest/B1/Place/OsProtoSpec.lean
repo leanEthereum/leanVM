@@ -228,23 +228,25 @@ structure OsSpD where
   ts : List E
 
 /-- **The sponge's pointers**, which the placement picks: each non-final level's sponge pointer at
-its first round, its rounds' returns, the root halves' output run, `squeeze_point_from`'s return,
-the positions' pointer and `level_positions`' return (`MidW.aR`, `ts`, `t1`, `t2`, `aP`, `tq`); the
-final level's (`FinWD.aR`, `ts`, `aF`, `t`, `tq`); the closing rounds' returns. -/
+its first round (level `0`'s is the parameter pointer), its rounds' returns, the root halves' output
+run, `squeeze_point_from`'s return, the positions' pointer and `level_positions`' return (`MidW.aR`,
+`ts`, `t1`, `t2`, `aP`, `tq`); the final level's (`FinWD.aR`, `ts`, `t`, `tq`); the closing rounds'
+returns. -/
 structure OsPtrs where
   mid : ℕ → E × List E × E × E × E × E
-  fin : E × List E × E × E × E
+  fin : E × List E × E × E
   ts : List E
 
-/-- The sponge's honest data with the pointers `P`. -/
+/-- The sponge's honest data with the pointers `P`: level `0`'s first round at the parameter pointer,
+the final level's message at its last round's return. -/
 def OsSpD.withP (Sp : OsSpD) (P : OsPtrs) : OsSpD where
   fs0 := Sp.fs0
   S0 := Sp.S0
-  mid l := ⟨(Sp.mid l).pairs, (P.mid l).2.1, (P.mid l).1, (Sp.mid l).x0, (Sp.mid l).x1, (Sp.mid l).y0,
-    (Sp.mid l).nq, (Sp.mid l).r0, (Sp.mid l).r1, (P.mid l).2.2.1, (P.mid l).2.2.2.1, (P.mid l).2.2.2.2.1,
-    (P.mid l).2.2.2.2.2⟩
+  mid l := ⟨(Sp.mid l).pairs, (P.mid l).2.1, if l = 0 then Sp.fs0 else (P.mid l).1, (Sp.mid l).x0,
+    (Sp.mid l).x1, (Sp.mid l).y0, (Sp.mid l).nq, (Sp.mid l).r0, (Sp.mid l).r1, (P.mid l).2.2.1,
+    (P.mid l).2.2.2.1, (P.mid l).2.2.2.2.1, (P.mid l).2.2.2.2.2⟩
   fin := ⟨Sp.fin.pairs, P.fin.2.1, P.fin.1, Sp.fin.poly, Sp.fin.nq, Sp.fin.r0, Sp.fin.r1, Sp.fin.pH,
-    P.fin.2.2.1, P.fin.2.2.2.1, P.fin.2.2.2.2⟩
+    (P.fin.1 :: P.fin.2.1).getD Sp.fin.pairs.length 0, P.fin.2.2.1, P.fin.2.2.2⟩
   tw := Sp.tw
   ts := P.ts
 
@@ -280,23 +282,25 @@ def osTailStA (c : OsCfg) (Sp : OsSpD) (j : ℕ) : KeccakState :=
   (Sp.tw.take j).foldl osTailStepA (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0)
 
 /-- **What the memory holds for the sponge**: the state `S0` at the parameter pointer; at each
-level each round's returned pointer holding the state after it; at a non-final level the root
+level each round's returned run holding the state after it, and past level `0` the first
+round's materialized run holding the state entering the level; at a non-final level the root
 halves' output run (`MidW.t1`), `squeeze_point_from`'s returned pointer, the positions'
-materialized pointer and `level_positions`' return; at the final level the message's pointer, the
-run `opening_message` returns and `level_positions`' return; the closing rounds' returns; each
-holding its state (`MidC`'s and `FinC`'s memory facts). -/
+materialized pointer and `level_positions`' return; at the final level the run `opening_message`
+returns and `level_positions`' return; the closing rounds' returns; each holding its state
+(`MidC`'s and `FinC`'s memory facts). -/
 def OsSpMemA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   PtrAt rd Sp.fs0 Sp.S0 ∧
   (∀ l < c.yrLevel,
     (∀ j < (Sp.mid l).pairs.length,
-      PtrAt rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
+      RunHeld rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
       StateAt rd (Sp.mid l).t1 ((Sp.mid l).P1 (osLvStA c Sp l) 0) ∧
       PtrAt rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
       RunHeld rd (Sp.mid l).aP ((Sp.mid l).S2 (osLvA c l) (osLvStA c Sp l) 0) ∧
-      PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
+      PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0) ∧
+      (0 < l → RunHeld rd (Sp.mid l).aR (osLvStA c Sp l))) ∧
   (∀ j < Sp.fin.pairs.length,
-    PtrAt rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
-  RunHeld rd Sp.fin.aF (osMsgInA c Sp c.yrLevel) ∧
+    RunHeld rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
+  (0 < c.yrLevel → RunHeld rd Sp.fin.aR (osLvStA c Sp c.yrLevel)) ∧
   RunHeld rd Sp.fin.t (osMsgOutA c Sp) ∧
   PtrAt rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
   ∀ j < c.yrLog, RunHeld rd (Sp.ts.getD j 0) (osTailStA c Sp (j + 1))
@@ -468,13 +472,14 @@ def OsNamedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur : E) (xs : List E)
       (Sp.ts.getD j 0) (x.2.2.1.map σ) (x.2.2.2.map σ)
 
 /-- **The body's frame addresses at the sponge's pointers** under `σ`: its `frameAddr`s in body
-order are each non-final level's root halves' output run and positions' pointer, then the final
-level's message pointer. -/
+order are, level by level, past level `0` the first round's pointer, then at a non-final level the
+root halves' output run and the positions' pointer. -/
 def OsAddrA (c : OsCfg) (Sp : OsSpD) (σ : Val) : Prop :=
   let fr := (osBodyA c).filterMap Main.Stmt.addrS
-  (∀ l < c.yrLevel, σ (fr.getD (2 * l) default).1 = (Sp.mid l).t1 ∧
-    σ (fr.getD (2 * l + 1) default).1 = (Sp.mid l).aP) ∧
-  σ (fr.getD (2 * c.yrLevel) default).1 = Sp.fin.aF
+  (∀ l < c.yrLevel, σ (fr.getD (3 * l) default).1 = (Sp.mid l).t1 ∧
+    σ (fr.getD (3 * l + 1) default).1 = (Sp.mid l).aP) ∧
+  ∀ l, 0 < l → l ≤ c.yrLevel →
+    σ (fr.getD (3 * l - 1) default).1 = osARA c Sp l
 
 /-! ## The body's calls at their honest values -/
 

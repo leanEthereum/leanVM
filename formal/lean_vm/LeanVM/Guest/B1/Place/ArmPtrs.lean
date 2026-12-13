@@ -43,12 +43,12 @@ open LeanVM.Guest.B1.Arm (frAt FrOk)
 
 @[expose] public section
 
-/-- **The callees' returned pointers**: per non-final level its sponge pointer at its first round, its rounds'
-returns, `squeeze_point_from`'s and `level_positions`' (`aR`, `ts`, `t2`, `tq`); the final level's sponge pointer,
-rounds' returns, `opening_message`'s and `level_positions`' (`aR`, `ts`, `t`, `tq`); the closing rounds'. -/
+/-- **The callees' returned pointers**: per non-final level its rounds' returns, `squeeze_point_from`'s and
+`level_positions`' (`ts`, `t2`, `tq`); the final level's rounds' returns, `opening_message`'s and `level_positions`'
+(`ts`, `t`, `tq`); the closing rounds'. -/
 structure OsKidPtrs where
-  mid : ℕ → E × List E × E × E
-  fin : E × List E × E × E
+  mid : ℕ → List E × E × E
+  fin : List E × E × E
   ts : List E
 
 /-- The body's `frameAddr`s, their pointers and runs' first values, in body order. -/
@@ -58,34 +58,38 @@ def osFr (c : OsCfg) : List (V × V) := (osBodyA c).filterMap Main.Stmt.addrS
 def osFrI (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp j : ℕ) : ℕ :=
   fp + cert f ((osFr c).getD j default).2
 
-/-- **The sponge's pointers of an arm placed at `fp`**: its frame addresses, then the callees' returns `Pk`. -/
+/-- The pointer of the body's `frameAddr` `j` of `f` placed at `fp`. -/
+abbrev osFrP (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp j : ℕ) : E :=
+  ofK (addressOfIndex (osFrI cert c f fp j))
+
+/-- **The sponge's pointers of an arm placed at `fp`**: its frame addresses (level `l`'s first round at `3l - 1`,
+its root halves' run at `3l`, its positions at `3l + 1`), then the callees' returns `Pk`. -/
 def osPtrsOf (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp : ℕ) (Pk : OsKidPtrs) : OsPtrs where
-  mid l := ((Pk.mid l).1, (Pk.mid l).2.1, ofK (addressOfIndex (osFrI cert c f fp (2 * l))), (Pk.mid l).2.2.1,
-    ofK (addressOfIndex (osFrI cert c f fp (2 * l + 1))), (Pk.mid l).2.2.2)
-  fin := (Pk.fin.1, Pk.fin.2.1, ofK (addressOfIndex (osFrI cert c f fp (2 * c.yrLevel))), Pk.fin.2.2.1,
-    Pk.fin.2.2.2)
+  mid l := (osFrP cert c f fp (3 * l - 1), (Pk.mid l).1, osFrP cert c f fp (3 * l), (Pk.mid l).2.1,
+    osFrP cert c f fp (3 * l + 1), (Pk.mid l).2.2)
+  fin := (osFrP cert c f fp (3 * c.yrLevel - 1), Pk.fin.1, Pk.fin.2.1, Pk.fin.2.2)
   ts := Pk.ts
 
-/-- Frame run `j`'s state: each non-final level's root halves' output run and positions' run (after its query
-nonce), then the final level's message run. -/
+/-- Frame run `j`'s state: a non-final level's root halves' permutation (`j = 3l`), its query nonce's
+(`j = 3l + 1`), the state entering the next level (`j = 3l + 2`). -/
 def osFrW (c : OsCfg) (Sp : OsSpD) (j : ℕ) : KeccakState :=
-  if j = 2 * c.yrLevel then osMsgInA c Sp c.yrLevel
-  else if j % 2 = 0 then (Sp.mid (j / 2)).P1 (osLvStA c Sp (j / 2)) 0
-  else (Sp.mid (j / 2)).S2 (osLvA c (j / 2)) (osLvStA c Sp (j / 2)) 0
+  if j % 3 = 0 then (Sp.mid (j / 3)).P1 (osLvStA c Sp (j / 3)) 0
+  else if j % 3 = 1 then (Sp.mid (j / 3)).S2 (osLvA c (j / 3)) (osLvStA c Sp (j / 3)) 0
+  else osLvStA c Sp (j / 3 + 1)
 
 /-- **The frame runs**, each holding its state. -/
 def osFrL (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (Sp : OsSpD) (fp : ℕ) : Layout :=
-  (List.range (2 * c.yrLevel + 1)).map fun j ↦ (osFrI cert c f fp j, cellsList (osFrW c Sp j))
+  (List.range (3 * c.yrLevel)).map fun j ↦ (osFrI cert c f fp j, cellsList (osFrW c Sp j))
 
 /-- **The callees' returned runs held**: `OsSpMemA` but the parameter pointer and the frame runs. -/
 def OsKidRunsA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   (∀ l < c.yrLevel,
     (∀ j < (Sp.mid l).pairs.length,
-      PtrAt rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
+      RunHeld rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
       PtrAt rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
       PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
   (∀ j < Sp.fin.pairs.length,
-    PtrAt rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
+    RunHeld rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
   RunHeld rd Sp.fin.t (osMsgOutA c Sp) ∧
   PtrAt rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
   ∀ j < c.yrLog, RunHeld rd (Sp.ts.getD j 0) (osTailStA c Sp (j + 1))
@@ -124,22 +128,28 @@ theorem osSpMemA_of {rd : Reader} {cert : FnId → V → ℕ} {c : OsCfg} {f : F
     (hk : OsKidRunsA rd c (Sp.withP (osPtrsOf cert c f fp Pk))) :
     OsSpMemA rd c (Sp.withP (osPtrsOf cert c f fp Pk)) := by
   obtain ⟨hmid, hfr', hft, hftq, hts⟩ := hk
-  have hmem : ∀ j < 2 * c.yrLevel + 1, (osFrI cert c f fp j, cellsList (osFrW c Sp j)) ∈ osFrL cert c f Sp fp :=
-    fun j hj ↦ List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
-  refine ⟨h0, fun l hl ↦ ⟨(hmid l hl).1, ?_, (hmid l hl).2.1, ?_, (hmid l hl).2.2⟩, hfr', ?_, hft, hftq, hts⟩
-  · have h := runHeld_of_memL hfr (hmem (2 * l) (by omega))
-    rw [osFrW, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * l / 2 = l by omega] at h
+  have hrun : ∀ j < 3 * c.yrLevel, RunHeld rd (osFrP cert c f fp j) (osFrW c Sp j) := fun j hj ↦
+    runHeld_of_memL hfr (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
+  refine ⟨h0, fun l hl ↦ ⟨(hmid l hl).1, ?_, (hmid l hl).2.1, ?_, (hmid l hl).2.2, fun hl0 ↦ ?_⟩, hfr',
+    fun hy ↦ ?_, hft, hftq, hts⟩
+  · have h := hrun (3 * l) (by omega)
+    rw [osFrW, ite_eq_left (by omega), show 3 * l / 3 = l by omega] at h
     show StateAt rd _ ((Sp.mid l).P1 (osLvStA c (Sp.withP _) l) 0)
     rw [osLvStA_withP]
     exact h.stateAt
-  · have h := runHeld_of_memL hfr (hmem (2 * l + 1) (by omega))
-    rw [osFrW, ite_eq_right (by omega), ite_eq_right (by omega), show (2 * l + 1) / 2 = l by omega] at h
+  · have h := hrun (3 * l + 1) (by omega)
+    rw [osFrW, ite_eq_right (by omega), ite_eq_left (by omega), show (3 * l + 1) / 3 = l by omega] at h
     show RunHeld rd _ ((Sp.mid l).S2 (osLvA c l) (osLvStA c (Sp.withP _) l) 0)
     rw [osLvStA_withP]
     exact h
-  · have h := runHeld_of_memL hfr (hmem (2 * c.yrLevel) (by omega))
-    rw [osFrW, ite_eq_left rfl] at h
-    rw [osMsgInA_withP]
+  · have h := hrun (3 * l - 1) (by omega)
+    rw [osFrW, ite_eq_right (by omega), ite_eq_right (by omega), show (3 * l - 1) / 3 + 1 = l by omega] at h
+    show RunHeld rd (if l = 0 then _ else _) _
+    rw [ite_eq_right (by omega), osLvStA_withP]
+    exact h
+  · have h := hrun (3 * c.yrLevel - 1) (by omega)
+    rw [osFrW, ite_eq_right (by omega), ite_eq_right (by omega), show (3 * c.yrLevel - 1) / 3 + 1 = c.yrLevel by omega] at h
+    rw [osLvStA_withP]
     exact h
 
 /-! ## The frame runs of the body -/
@@ -217,7 +227,7 @@ theorem frOk_ne (hok : FrOk c) : ∀ q ∈ frAt (osBodyA c), q.2 ≠ [] := fun q
 theorem osFr_eq (hok : FrOk c) : osFr c = (frAt (osBodyA c)).map fun q ↦ (q.1, q.2.headD default) :=
   frAt_addrS (frOk_ne hok)
 
-theorem osFr_length (hok : FrOk c) : (osFr c).length = 2 * c.yrLevel + 1 := by
+theorem osFr_length (hok : FrOk c) : (osFr c).length = 3 * c.yrLevel := by
   rw [osFr_eq hok, List.length_map, hok.1]
 
 theorem osFrI_getElem (hok : FrOk c) (cert : FnId → V → ℕ) (f : FnId) (fp : ℕ) {j : ℕ}
@@ -322,16 +332,23 @@ theorem osAddr_of {cert : FnId → V → ℕ} {f : FnId} {Sp : OsSpD} {fp : ℕ}
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hq
   have hg : (osFr c).getD j default = (osFr c)[j] := List.getD_eq_getElem _ _ hj
   rw [← hg]
-  obtain ⟨hmid, hfin⟩ := h
-  by_cases hy : j = 2 * c.yrLevel
-  · subst hy
-    exact hfin
-  · have hl : j / 2 < c.yrLevel := by omega
-    rcases Nat.even_or_odd' j with ⟨l, rfl | rfl⟩
-    · rw [show 2 * l / 2 = l by omega] at hl
-      exact (hmid l hl).1
-    · rw [show (2 * l + 1) / 2 = l by omega] at hl
-      exact (hmid l hl).2
+  obtain ⟨hmid, hR⟩ := h
+  rw [hlen] at hj
+  obtain ⟨l, r, hr, rfl⟩ : ∃ l r, r < 3 ∧ j = 3 * l + r := ⟨j / 3, j % 3, Nat.mod_lt _ (by omega), by omega⟩
+  interval_cases r
+  · exact (hmid l (by omega)).1
+  · exact (hmid l (by omega)).2
+  · have := hR (l + 1) (by omega) (by omega)
+    rw [show 3 * (l + 1) - 1 = 3 * l + 2 by omega] at this
+    refine this.trans ?_
+    unfold osARA
+    split_ifs with hy
+    · show osFrP cert c f fp (3 * c.yrLevel - 1) = _
+      rw [← hy, show 3 * (l + 1) - 1 = 3 * l + 2 by omega]
+      rfl
+    · show (if l + 1 = 0 then Sp.fs0 else osFrP cert c f fp (3 * (l + 1) - 1)) = _
+      rw [ite_eq_right (by omega), show 3 * (l + 1) - 1 = 3 * l + 2 by omega]
+      rfl
 
 end
 end LeanVM.Guest.B1
