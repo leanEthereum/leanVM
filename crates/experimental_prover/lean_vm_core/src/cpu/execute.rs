@@ -266,17 +266,12 @@ fn in_k(what: &'static str, v: F128) -> Result<F64, Fault> {
 /// once per run, so a pop indexes it rather than hashing its name.
 #[derive(Clone)]
 pub(super) struct Stream<'a> {
-    name: &'a str,
+    pub(super) name: &'a str,
     entries: Option<&'a [Vec<F128>]>,
     pub(super) next: usize,
 }
 
 impl<'a> Stream<'a> {
-    /// Its name.
-    pub(super) fn name(&self) -> &'a str {
-        self.name
-    }
-
     /// The next entry, of `len` values.
     fn pop(&mut self, len: u32) -> Result<&'a [F128], Fault> {
         let name = self.name;
@@ -309,7 +304,7 @@ impl<'a> Stream<'a> {
 /// start in `streams`, and the program's loop whose entry the pc is ([`super::segments`]), or
 /// `NONE`. A loop's entry has a list, empty if it has no hints, so that one lookup finds the loop.
 pub(super) struct Plan<'a> {
-    program: &'a Program,
+    pub(super) program: &'a Program,
     at: Vec<u32>,
     lists: Vec<(&'a [RHint], usize, u32)>,
     streams: Vec<u32>,
@@ -393,11 +388,6 @@ impl<'a> Plan<'a> {
             printing,
         };
         (plan, streams)
-    }
-
-    /// The program it runs.
-    pub(super) fn program(&self) -> &'a Program {
-        self.program
     }
 
     /// The loop whose entry `pc` is, which has a list.
@@ -759,8 +749,9 @@ pub fn execute(
     execute_with(program, witness, &[], public_input, &mut |_: &Lanes| {})
 }
 
-/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop the compiler names may run
-/// as parallel segments, by `split` if it is the loop's ([`super::segments`]); the result is the serial run's either way.
+/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop the compiler names may
+/// run as parallel segments, by `split` if it is the loop's ([`super::segments`]); the result is the serial run's
+/// either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],

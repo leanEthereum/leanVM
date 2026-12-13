@@ -3,9 +3,9 @@
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
 //! signature, and a node over four leaves of one shape and rate; the same refusal of a forged signature the native
 //! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
-//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them. Given
-//! two or more workers, experimental runs the loop over the alike node's children's proofs as parallel segments that
-//! all merge, and so the node's over its three leaves, of three shapes, once it learned them in its first run.
+//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
+//! Given two or more workers, experimental runs the loop over the alike node's children's proofs as parallel segments
+//! that all merge, and so the node's over its three leaves, of three shapes, once it learned them in its first run.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -27,9 +27,9 @@ struct Proofs {
     proofs: [Vec<u8>; 6],
     /// Why it refuses a forged signature.
     refusal: Option<AggregateError>,
-    /// The segments dispatched and merged in the alike node's run and in the node's second run, its children of three
-    /// shapes.
-    segments: [(usize, usize); 2],
+    /// The segments dispatched and merged in the alike node's run and in the node's first and second runs, its children
+    /// of three shapes.
+    segments: [(usize, usize); 3],
 }
 
 /// What `P` gives, the segments counted by `segments`.
@@ -50,14 +50,14 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();
     let mixed = aggregate(&[], xmss[3..25].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap();
     let children = [left.clone(), right.clone(), mixed.clone()];
-    let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     let ran = |f: &dyn Fn() -> (AggregateClaims, AggregateProof)| {
         let before = segments();
         let out = f();
         let after = segments();
         (out, (after.0 - before.0, after.1 - before.1))
     };
-    let (again, shapes) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
+    let (node, first) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
+    let (again, second) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
     assert!(
         again.1.to_bytes() == node.1.to_bytes(),
         "a node's second proof is its first"
@@ -79,7 +79,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     Proofs {
         proofs: [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
-        segments: [alike_segments, shapes],
+        segments: [alike_segments, first, second],
     }
 }
 
@@ -98,12 +98,18 @@ fn stable_and_experimental_proofs_are_identical() {
             segments,
         } = __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
         if __segments().1 > 1 {
-            for (what, (dispatched, merged)) in ["the alike node", "the node's second run"].iter().zip(segments) {
+            let [alike, first, second] = segments;
+            for (what, (dispatched, merged)) in [("the alike node", alike), ("the node's second run", second)] {
                 assert!(
                     dispatched > 0 && merged == dispatched,
                     "{tier:?}: {what} merges {merged} of {dispatched} segments"
                 );
             }
+            // Its first run learned each shape from one child run alone; its second runs every child at once.
+            assert!(
+                second.0 > first.0,
+                "{tier:?}: the node's second run dispatches more than its first"
+            );
         }
         let names = [
             "left leaf",
