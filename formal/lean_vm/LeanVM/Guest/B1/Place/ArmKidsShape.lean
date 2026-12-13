@@ -402,6 +402,27 @@ theorem getD_cons_range_map (a : E) (g : ℕ → E) {n j : ℕ} (hj : j ≤ n) :
     rw [List.getD_cons_succ, List.getD_eq_getElem _ _ (by simp; omega)]
     simp
 
+/-- After its rounds a level's state is its rounds' fold, whatever the claim. -/
+theorem rndSt_all : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
+    (tailRun pairs S cl).2.2 = osRndStA pairs S pairs.length
+  | [], _, _ => rfl
+  | (c0, c2) :: rest, S, cl => by
+    rw [show osRndStA ((c0, c2) :: rest) S ((c0, c2) :: rest).length = osRndStA rest (tailState S (c0, c2))
+      rest.length by simp [osRndStA]]
+    exact rndSt_all rest _ _
+
+theorem midS1_cl (W : MidW) (S : KeccakState) (cl : E) : W.S1 S cl = W.S1 S 0 := by
+  rw [MidW.S1, MidW.S1, rndSt_all, rndSt_all]
+
+theorem finS1_cl (W : FinWD) (S : KeccakState) (cl : E) : W.S1 S cl = W.S1 S 0 := by
+  rw [FinWD.S1, FinWD.S1, rndSt_all, rndSt_all]
+
+theorem midS2_cl (W : MidW) (lv : OsLv) (S : KeccakState) (cl : E) : W.S2 lv S cl = W.S2 lv S 0 := by
+  rw [MidW.S2, MidW.S2, MidW.S2s, MidW.S2s, midS1_cl W S cl]
+
+theorem finS2_cl (W : FinWD) (S : KeccakState) (cl : E) : W.S2 S cl = W.S2 S 0 := by
+  rw [FinWD.S2, FinWD.S2, finS1_cl W S cl]
+
 /-- A level's helpers' data but its pointers do not read the sponge's pointers. -/
 theorem osLvDA_withP (c : OsCfg) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) :
     (osLvDA c (Sp.withP P) l).w0 = (osLvDA c Sp l).w0 ∧ (osLvDA c (Sp.withP P) l).S = (osLvDA c Sp l).S ∧

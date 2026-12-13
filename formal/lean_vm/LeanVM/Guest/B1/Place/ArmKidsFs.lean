@@ -188,7 +188,8 @@ variable {c : OsCfg} {H : OsHonestA c args cur tabs xs tgt inn res pt pt1}
 
 theorem osKVAt_izl {name : FnId} {fp : ℕ} {fps : List ℕ} {l : ℕ} (hl : l < c.levels.length) (hy : l ≠ c.yrLevel) :
     osKVAt fs cert H name fp fps (.izl l) =
-      [(H.Sp.mid l).lam (osLvA c l) (osLvStA c H.Sp l) 0, zeroOf ((H.Sp.mid l).lam (osLvA c l) (osLvStA c H.Sp l) 0)] := by
+      [(H.Sp.mid l).lam (osLvA c l) (osLvStA c H.Sp l) (H.lcl l),
+        zeroOf ((H.Sp.mid l).lam (osLvA c l) (osLvStA c H.Sp l) (H.lcl l))] := by
   have hp : ∀ P, (osMidWA H.own (H.Sp.withP P) l).pairs.length = (osLvA c l).folds := fun P ↦ by
     have := H.pairs_len l hl
     rwa [osPairsA, ite_eq_right hy] at this
@@ -268,15 +269,6 @@ theorem rndSt_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j <
   simp only [osRndStA, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.foldl_append,
     List.foldl_cons, List.foldl_nil, List.getD_eq_getElem _ _ hj]
 
-/-- After its rounds a level's state is its rounds' fold. -/
-theorem rndSt_all : ∀ (pairs : List (E × E)) (S : KeccakState) (cl : E),
-    (tailRun pairs S cl).2.2 = osRndStA pairs S pairs.length
-  | [], _, _ => rfl
-  | (c0, c2) :: rest, S, cl => by
-    rw [show osRndStA ((c0, c2) :: rest) S ((c0, c2) :: rest).length = osRndStA rest (tailState S (c0, c2))
-      rest.length by simp [osRndStA]]
-    exact rndSt_all rest _ _
-
 section FsValues
 
 variable {c : OsCfg} {H : OsHonestA c args cur tabs xs tgt inn res pt pt1}
@@ -314,9 +306,9 @@ theorem osKVAt_rnd {name : FnId} {fp : ℕ} {fps : List ℕ} {l j : ℕ} (hl : l
     (hj : j < (osLvA c l).folds) :
     osKVAt fs cert H name fp fps (.rnd l j) =
       [rndSp cert c name fp H.Sp.fs0 fps l j, cur * gen ^ osCurOffA c l * gen ^ (2 * j),
-          tlCl (osLvStA c H.Sp l) 0 (osPairsA c H.Sp l) j] ++
+          tlCl (osLvStA c H.Sp l) (H.lcl l) (osPairsA c H.Sp l) j] ++
         tailRets (osRndStA (osPairsA c H.Sp l) (osLvStA c H.Sp l) j) (cur * gen ^ osCurOffA c l * gen ^ (2 * j))
-          (tlCl (osLvStA c H.Sp l) 0 (osPairsA c H.Sp l) j) ((osPairsA c H.Sp l).getD j (0, 0))
+          (tlCl (osLvStA c H.Sp l) (H.lcl l) (osPairsA c H.Sp l) j) ((osPairsA c H.Sp l).getD j (0, 0))
           ((OsKidK.rnd l j).ptrAt cert c (fps.getD (osLvIx c l + j) 0)) := by
   have hp := H.pairs_len l hl
   have hts : ((List.range (osLvA c l).folds).map fun j ↦
@@ -348,15 +340,14 @@ theorem osKVAt_om {name : FnId} {fp : ℕ} {fps : List ℕ} (hyl : c.yrLevel < c
     osKVAt fs cert H name fp fps (.om c.yrLevel) =
       [rndSp cert c name fp H.Sp.fs0 fps c.yrLevel (osLvA c c.yrLevel).folds,
         MidW.cur1 (osLvA c c.yrLevel) (cur * gen ^ osCurOffA c c.yrLevel), osPtrA c (fp + fs name) 0] ++
-      omRets (osMsgInA c H.Sp c.yrLevel) H.Sp.fin.poly (some H.Sp.fin.nq)
+      omRets (H.Sp.fin.S1 (osLvStA c H.Sp c.yrLevel) (H.lcl c.yrLevel)) H.Sp.fin.poly (some H.Sp.fin.nq)
         (MidW.cur1 (osLvA c c.yrLevel) (cur * gen ^ osCurOffA c c.yrLevel)) (c.yrLen + 1)
         ((OsKidK.om c.yrLevel).ptrAt cert c (fps.getD (osMsgIx c c.yrLevel) 0)) := by
   have hp := H.pairs_len c.yrLevel hyl
   rw [osPairsA, ite_eq_left rfl] at hp
   simp only [osKVAt, osKV, osLvCV, osLvStA_withP, ↓reduceIte, cvFin]
   rw [tailCV_append_getD_len (by exact hp)]
-  simp only [List.getD_cons_zero, osFinWA_aF, osPtrsOf, osPkOf, hp, getD_cons_range_map _ _ le_rfl, osMsgInA,
-    ↓reduceIte]
+  simp only [List.getD_cons_zero, osFinWA_aF, osPtrsOf, osPkOf, hp, getD_cons_range_map _ _ le_rfl]
   cases (osLvA c c.yrLevel).folds <;> simp only [rndSp, ne_eq, not_true_eq_false, and_false, ↓reduceIte,
     Nat.add_sub_cancel] <;> rfl
 
@@ -371,7 +362,7 @@ theorem osKVAt_spf {name : FnId} {fp : ℕ} {fps : List ℕ} {l : ℕ} (hl : l <
   rw [osPairsA, ite_eq_right hy] at hp
   simp only [osKVAt, osKV, osLvCV, osLvStA_withP, ite_eq_right hy, cvMid, List.append_assoc]
   rw [tailCV_append_getD_len (by exact hp)]
-  simp only [commitCV, List.cons_append, List.nil_append, List.getD_cons_zero]
+  simp only [commitCV, List.cons_append, List.nil_append, List.getD_cons_zero, MidW.P1, midS1_cl _ _ (H.lcl l)]
   rfl
 
 /-- **Closing round `j`'s values**, round `j` of the honest rounds. -/
@@ -482,7 +473,7 @@ theorem kidOk_rnd (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : Fn
   have hargs : (osKidD fs cert H name Lin fp (.rnd l j)).args ps =
       [rndSp cert (osCfgR m ri) name fp H.Sp.fs0 ps l j,
         cur * gen ^ osCurOffA (osCfgR m ri) l * gen ^ (2 * j),
-        tlCl (osLvStA (osCfgR m ri) H.Sp l) 0 (osPairsA (osCfgR m ri) H.Sp l) j] := by
+        tlCl (osLvStA (osCfgR m ri) H.Sp l) (H.lcl l) (osPairsA (osCfgR m ri) H.Sp l) j] := by
     rw [osKidD_args, osKVAt_rnd hl hj, hix]
     cases j with
     | zero => rfl
@@ -537,9 +528,9 @@ theorem kidOk_om (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
   have hix : OsKidK.ix (osCfgR m ri) (.om (osCfgR m ri).yrLevel) = osMsgIx (osCfgR m ri) (osCfgR m ri).yrLevel := rfl
   have hlt : osLvIx (osCfgR m ri) (osCfgR m ri).yrLevel + n < osMsgIx (osCfgR m ri) (osCfgR m ri).yrLevel := by
     simp only [osMsgIx, hn]; omega
-  have hS : osMsgInA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel =
-      osRndStA H.Sp.fin.pairs (osLvStA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel) (n + 1) := by
-    rw [osMsgInA, ite_eq_left rfl, ← hpl]
+  have hS : ∀ cl, H.Sp.fin.S1 (osLvStA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel) cl =
+      osRndStA H.Sp.fin.pairs (osLvStA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel) (n + 1) := fun cl ↦ by
+    rw [FinWD.S1, ← hpl]
     exact rndSt_all _ _ _
   intro ps
   have hargs : (osKidD fs cert H name Lin fp (.om (osCfgR m ri).yrLevel)).args ps =
@@ -553,7 +544,7 @@ theorem kidOk_om (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
     rfl
   rw [hargs]
   refine CompleteAtDem.monoV (CompleteAtDem.out (om_completeAtDem A.hrf κ hdep
-    (osMsgInA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel) _ H.poly_len H.Sp.fin.nq _ _ _ _ fun p rd hlw hm ↦ ?_)
+    (H.Sp.fin.S1 (osLvStA (osCfgR m ri) H.Sp (osCfgR m ri).yrLevel) (H.lcl (osCfgR m ri).yrLevel)) _ H.poly_len H.Sp.fin.nq _ _ _ _ fun p rd hlw hm ↦ ?_)
     fun p rets Lout Ldem ⟨hr, hlo, hd⟩ ↦ ?_) (le_max_left _ _) fun rd t r hn hv hb _ Bk' hB ↦ ?_
   · rw [osKidD_Lin] at hm
     obtain ⟨-, hrd, -⟩ := (H.named_ok _ rd (kidL_memC A hlw hm)).1 _ hyl
@@ -569,7 +560,7 @@ theorem kidOk_om (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
   · refine (osKidD_Out H name Lin fp (.om (osCfgR m ri).yrLevel) ps p rets Lout Ldem).mpr ⟨?_, ?_, hd⟩
     · rw [hr, osKVAt_om hyl, hix, fixK_getD_self]
       rfl
-    · rw [hlo, OsKidK.lout, osMsgInA, ite_eq_left rfl]
+    · rw [hlo, OsKidK.lout, osMsgOutA, FinWD.S2, hS, hS]
       rfl
   · cases hB
     exact fsT hK rfl (A.hnamedB _ hf (by rw [hK]; rfl)) hn hv hb

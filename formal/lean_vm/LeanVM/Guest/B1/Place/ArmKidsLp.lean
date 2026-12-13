@@ -188,15 +188,15 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
       rw [tailCV_append_getD (hpF _ hy)]
       simp only [OsKidK.sig, List.getD_cons_succ, List.getD_cons_zero, List.drop_succ_cons, List.drop_zero,
         List.take_succ_cons, List.take_zero, List.cons_append, List.nil_append, osPtrA_mul, osLvStA_withP,
-        osFinWA_S2, osFinWA_t, osPtrsOf, osPkOf, he0, lpT0, heq, hD, hb0, osLvDA, sqSample, OsKidK.ix,
-        ↓reduceIte, ite_eq_left hy]
+        osFinWA_S2, finS2_cl _ _ (H.lcl l), osFinWA_t, osPtrsOf, osPkOf, he0, lpT0, heq, hD, hb0, osLvDA, sqSample,
+        OsKidK.ix, ↓reduceIte, ite_eq_left hy]
       rw [← hy, fixK_getD hlt]
     · simp only [osKVAt, osKV, osLvCV, ite_eq_right hy, cvMid, List.append_assoc]
       rw [tailCV_append_getD (hpM _ hy)]
       simp only [commitCV, OsKidK.sig, List.getD_cons_succ, List.getD_cons_zero, List.drop_succ_cons,
         List.drop_zero, List.take_succ_cons, List.take_zero, List.cons_append, List.nil_append, osPtrA_mul,
-        osLvStA_withP, osMidWA_S2, osMidWA_aP, osPtrsOf, osFrP, he0, lpT0, heq, hD, hb0, osLvDA, sqSample,
-        ↓reduceIte, ite_eq_right hy]
+        osLvStA_withP, osMidWA_S2, midS2_cl _ _ _ (H.lcl l), osMidWA_aP, osPtrsOf, osFrP, he0, lpT0, heq, hD, hb0,
+        osLvDA, sqSample, ↓reduceIte, ite_eq_right hy]
   have hrets : ∀ p, (osKVAt fs cert H name fp (fixK (osLpIx (osCfgR m ri) l) ps p) (.lp l)).drop 6 =
       [lpLast fs cert (osPositionsName (osLvA (osCfgR m ri) l)) (lpLoopA (osCfgR m ri) l)
         (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth (osLvA (osCfgR m ri) l).capDepth p
