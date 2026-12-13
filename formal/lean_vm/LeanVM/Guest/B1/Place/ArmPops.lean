@@ -69,7 +69,7 @@ theorem lqNameB_of_lp {g : FnId} {x : FnId × ℕ × ℕ} (he : (g, x) ∈ lpTab
   notLq_tables.2.1 (g, x) he
 
 /-- **`level_residual` is not `level_queries`.** -/
-theorem lqNameB_of_lr {g : FnId} {x : ℕ × ℕ × ℕ × FnId × FnId} (he : (g, x) ∈ lrTable) :
+theorem lqNameB_of_lr {g : FnId} {x : ℕ × FnId × FnId} (he : (g, x) ∈ lrTable) :
     lqNameB g = false :=
   notLq_tables.2.2 (g, x) he
 
