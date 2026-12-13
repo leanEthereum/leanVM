@@ -86,11 +86,24 @@ theorem fixedAtS_run {p : E} {S : KeccakState}
     FixedAtS c b own cur tabs xs Sp p 13 :=
   ⟨cellsList S, rfl, fun rd' hm ↦ (h rd' hm).readsAt⟩
 
-/-- **A named callee holds** on its meaning, its loads fixed. -/
+/-- **The capacity cells at `p` fixed** on every memory holding the caller's words and the
+sponge's. -/
+def CapAtS (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD) (p : E) :
+    Prop :=
+  ∃ ws : List E, ws.length = 5 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ∀ j < 5, LoadHolds rd' p (8 + j) (ws.getD j 0)
+
+/-- **A pointer the sponge's memory names a state at** has its capacity cells fixed. -/
+theorem capAtS_ptr {p : E} {S : KeccakState}
+    (h : ∀ rd', OsMemQ c b own cur tabs xs Sp rd' → PtrAt rd' p S) : CapAtS c b own cur tabs xs Sp p :=
+  ⟨capOf S, by simp [capOf], fun rd' hm j hj ↦ h rd' hm j hj⟩
+
+/-- **A named callee holds** on its meaning, its loads and its sponge pointers' capacity fixed. -/
 theorem osH_named (hH : OsHA C rd c b own cur tabs xs Sp) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) {a r : List E} (hp : K.Pre rd a r)
-    (hx : ∀ q ∈ K.spec, FixedAtS c b own cur tabs xs Sp (a.getD q.1 0) q.2) : C f a r :=
-  hH.2.1 f K hK a r hp hx
+    (hx : ∀ q ∈ K.spec, FixedAtS c b own cur tabs xs Sp (a.getD q.1 0) q.2)
+    (hc : ∀ i ∈ K.capArgs, CapAtS c b own cur tabs xs Sp (a.getD i 0)) : C f a r :=
+  hH.2.1 f K hK a r hp ⟨hx, hc⟩
 
 /-- **A special callee holds**. -/
 theorem osH_special (hH : OsHA C rd c b own cur tabs xs Sp) {f : FnId} (hK : osKindOf f = none)
@@ -99,7 +112,8 @@ theorem osH_special (hH : OsHA C rd c b own cur tabs xs Sp) {f : FnId} (hK : osK
 
 /-- **`is_zero` holds on every word**, a named callee of no loads. -/
 theorem osHA_iz : IsZeroC (fun C rd ↦ OsHA C rd c b own cur tabs xs Sp) := fun _ _ hH w ↦
-  osH_named hH osKindOf_isZero (show MeaningIsZero [w] [zeroOf w] from rfl) fun q hq ↦ by simp [OsKind.spec] at hq
+  osH_named hH osKindOf_isZero (show MeaningIsZero [w] [zeroOf w] from rfl)
+    (fun q hq ↦ by simp [OsKind.spec] at hq) fun i hi ↦ by simp [OsKind.capArgs] at hi
 
 /-- **The memory facts of `OsHA`**, the call relation trivial. -/
 abbrev OsM (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD) :
