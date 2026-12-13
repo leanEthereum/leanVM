@@ -34,7 +34,7 @@ the sixteen slots indexed by their bits, low bit first, and smaller tuples padde
 \end{equation}
 
 \begin{theorem}\label{th:product_check}
-  The protocol above has perfect completeness (equal pulled and pushed multisets always make \eqref{eq:gp} valid) and soundness error $2^{\mu}/|\E|$ (if the pulled and pushed multisets differ, the probability that \eqref{eq:gp} passes over uniform $\alpha \in \E^{16}$ and $\beta \in \E$). The verifier rejects $\mu\ge64$, so this error is below $2^{-128}$.
+  The protocol above has perfect completeness (equal pulled and pushed multisets always make \eqref{eq:gp} valid) and soundness error $2^{\mu}/|\E|$ (if the pulled and pushed multisets differ, the probability that \eqref{eq:gp} passes over uniform $\alpha \in \E^{16}$ and $\beta \in \E$). Every push block is the size of a committed column, so $\mu$ is at most the stack's $30$ variables and this error is below $2^{-128}$.
 \end{theorem}
 
 \begin{lemma}[A product identity is a multiset identity]\label{lem:gp}

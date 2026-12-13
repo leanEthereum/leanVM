@@ -94,7 +94,7 @@ impl Sponge {
 }
 
 /// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS, an
-/// error is `N / |E|` with `N < 2^64` (the bus fingerprint's `2^mu`, `mu < 64` as the verifier requires; the root's OOD
+/// error is `N / |E|` with `N < 2^64` (the bus fingerprint's `2^mu`, `mu` at most the stack's log, `MAX_STACKED_LOG`; the root's OOD
 /// sample binds the commitment to one polynomial) and `|E| = 2^192`, so no such message grinds.
 pub const SECURITY_BITS: u32 = 128;
 

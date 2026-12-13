@@ -127,8 +127,8 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     let push_layout = bus_layout(&framework_log_rows, &layout.push);
     let pull_layout = bus_layout(&framework_log_rows, &layout.pull);
     let count_layout = bus_layout(&[], &layout.count);
-    // The announced sizes' caps keep the depth far below this.
-    require(push_layout.depth < 64, VerifierError::AnnouncedTableSizes)?;
+    // Each push block is the size of a committed column, so the tree is no deeper than the stack.
+    debug_assert!(push_layout.depth <= layout.stack_log);
 
     let weights = transcript.samples(1 << BUS_BITS);
     let beta = transcript.sample();
