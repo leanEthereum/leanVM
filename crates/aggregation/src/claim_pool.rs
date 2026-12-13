@@ -70,13 +70,12 @@ pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
 /// one column or one column product summed, and whatever sums to zero dropped.
 pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
     let (konst, col, gcol) = (0, 1, 2); // coord_kind of Const, Col, GCol
-    let one = 1;
     let mut constant = 0;
     let mut scaled: BTreeMap<(usize, usize, usize), u64> = BTreeMap::new();
     for t in a.iter().chain(b) {
         match t.kind {
             k if k == konst => constant ^= t.constant,
-            k if k == col => *scaled.entry((gcol, t.column_a, 0)).or_default() ^= one,
+            k if k == col => *scaled.entry((gcol, t.column_a, 0)).or_default() ^= 1,
             k if k == gcol => *scaled.entry((gcol, t.column_a, 0)).or_default() ^= t.constant,
             k => {
                 let (x, y) = (t.column_a.min(t.column_b), t.column_a.max(t.column_b));
@@ -95,7 +94,7 @@ pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
     }
     for ((kind, column_a, column_b), constant) in scaled {
         if constant != 0 {
-            let kind = if kind == gcol && constant == one { col } else { kind };
+            let kind = if kind == gcol && constant == 1 { col } else { kind };
             out.push(Term {
                 kind,
                 constant,
