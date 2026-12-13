@@ -115,18 +115,6 @@ theorem wordsAt_replicate_zero {m : DataMem} {p n : Nat} (fits : p + 8 * n ≤ 2
   have zeros : ∀ j < 8, (Int.toBytes 8 ((0 : Nat) : Int))[j]? = some 0 := by decide
   rw [zero _ (by omega) (by omega), storeIntGet _ _ _ _ _ (by decide), offset, ite_eq_left hk, zeros k hk]
 
-/-- The bytes of a word array whose range ends at or below `2 ^ 64` are present. -/
-theorem WordsAt.present {m : DataMem} {p : Nat} {xs : List Nat} (words : WordsAt m p xs)
-    (fits : p + 8 * xs.length ≤ 2 ^ 64) (a : BitVec 64) (low : p ≤ a.toNat) (high : a.toNat < p + 8 * xs.length) :
-    (m.get? a).isSome := by
-  have word := words ((a.toNat - p) / 8) (by omega)
-  have byte := loadInt_isSome.mp (by rw [word]; rfl) ((a.toNat - p) % 8) (by omega)
-  have address : BitVec.ofNat 64 (p + 8 * ((a.toNat - p) / 8)) + BitVec.ofNat 64 ((a.toNat - p) % 8) = a := by
-    apply BitVec.eq_of_toNat_eq
-    rw [byteAddress (by omega)]
-    omega
-  rwa [address] at byte
-
 /-- `n` words read from the address `p`, each the unsigned value of its eight bytes, or zero when one is absent. -/
 def readWords (m : DataMem) (p n : Nat) : List Nat :=
   (List.range n).map fun i => ((m.loadInt (BitVec.ofNat 64 (p + 8 * i)) 8).getD 0).toNat
