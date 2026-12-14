@@ -1,7 +1,7 @@
 //! Runtime hint machinery: the resolved hint ops an [`isa::Program`] carries ([`RHint`], from the `isa` crate the
 //! compiler shares), and the g-power table + reverse index the hint interpreter grows on demand.
 
-use primitives::field::{F64, div_by_g, g_pow, mul_by_g};
+use primitives::field::{F64, g_pow};
 
 pub use isa::{BitsDest, RHint};
 
@@ -232,7 +232,7 @@ impl GPow {
             if let Some(k) = self.coarse.find(y) {
                 return Some(k as usize + j);
             }
-            y = div_by_g(y);
+            y = y.div_by_g();
         }
         None
     }
@@ -247,7 +247,7 @@ pub(crate) fn bounded_dlog(x: F64, nbits: u32) -> Option<u128> {
     let (baby, giant) = TABLE.get_or_init(|| {
         let baby = GPow::dense((1usize << LOG_BABY) - 1);
         // g^(2^17), one past the table; its inverse is the giant step.
-        let giant = mul_by_g(baby.pow((1usize << LOG_BABY) - 1)).inv();
+        let giant = baby.pow((1usize << LOG_BABY) - 1).mul_by_g().inv();
         (baby, giant)
     });
     let mut y = x;
@@ -277,7 +277,7 @@ mod tests {
             assert_eq!(g.log(g.pow(k)), Some(k as u32));
         }
         // Past the covered range, a bounded discrete log finds it and the table grows.
-        let past = mul_by_g(g.pow(10_000));
+        let past = g.pow(10_000).mul_by_g();
         assert_eq!(g.log(past), Some(10_001));
         assert_eq!(g.pow(10_001), past);
         assert_eq!(g.log(F64::ZERO), None);
