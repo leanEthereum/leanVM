@@ -70,6 +70,38 @@ jobs:
         run: |
           "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm gdb
           python3 -m pip install unicorn==2.1.4 capstone==5.0.7
+      # The empirical suite is skipped only when a run that passed had the same inputs: the files that it reads, builds
+      # or runs, and the versions of the tools that it runs. Pull requests read main's entries; the nightly and the
+      # releases (`COLD`) always run it.
+      - name: The empirical suite's inputs
+        id: empirical-key
+        run: |
+          key=$({
+            echo empirical-v1
+            git ls-files -s -- formal/elf formal/lean_sig_asm formal/Statement formal/tools crates Cargo.toml \
+              bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/native bindings/proved_sphincs \
+              bindings/rust bindings/go .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly \
+              .github/scripts/apt-install.sh
+            rustc -V; go version; clang --version | head -n 1; gdb --version | head -n 1
+            python3 -c 'import unicorn, capstone; print(unicorn.__version__, capstone.__version__)'
+          } | sha256sum | cut -c1-64)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Has the empirical suite passed on these inputs
+        id: empirical-cache
+        if: env.COLD != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .empirical-passed
+          key: sig-asm-empirical-${{ steps.empirical-key.outputs.key }}
+          lookup-only: true
+      # In the background, beside the Lean steps below, for the empirical suite. A process outlives its step: the
+      # runner stops orphan processes only at the end of the job.
+      - name: Start the bindings' build
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
+        run: |
+          nohup setsid bash -c '(cd bindings && cargo build --release -p lean-pq-native) > "$RUNNER_TEMP/bindings-build.log" 2>&1
+            echo $? > "$RUNNER_TEMP/bindings-build.status.tmp"
+            mv "$RUNNER_TEMP/bindings-build.status.tmp" "$RUNNER_TEMP/bindings-build.status"' > /dev/null 2>&1 &
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
       - name: Test the scanners
@@ -186,12 +218,30 @@ jobs:
           if-no-files-found: error
       # Includes the AArch64 lockstep against Unicorn (`lockstep-arm.sh`) and Kraken's own tests (`kraken-tests.sh`).
       - name: Build native Rust bindings and run empirical validation suite
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
         run: |
-          (cd bindings && cargo build --release -p lean-pq-native)
+          # The bindings' build started in "Start the bindings' build" and ran beside the Lean steps.
+          until [ -e "$RUNNER_TEMP/bindings-build.status" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/bindings-build.log"
+          [ "$(cat "$RUNNER_TEMP/bindings-build.status")" = 0 ] || { echo "::error::the bindings' build failed"; exit 1; }
           # The toolchain's LLVM tools (`llvm-tools` above) first on `PATH`, for every script of the suite: on EF's
           # runners, `/usr/bin/llvm-objcopy` lacks `--set-symbol-visibility` and `/usr/bin/llvm-objdump` crashes.
           export PATH="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin:$PATH"
           formal/lean_sig_asm/run/empirical-check.sh --callers native,go
+      - name: Record that the empirical suite passed
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
+        run: echo "$GITHUB_RUN_ID" > .empirical-passed
+      - if: steps.empirical-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .empirical-passed
+          key: sig-asm-empirical-${{ steps.empirical-key.outputs.key }}
+      - name: The empirical suite, skipped
+        if: steps.empirical-cache.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.empirical-key.outputs.key }}
+        run: |
+          echo "Empirical suite skipped: it passed before on inputs \`$KEY\`." >> "$GITHUB_STEP_SUMMARY"
       - name: Report the trusted surface
         if: always()
         run: formal/lean_sig_asm/run/report.sh >> "$GITHUB_STEP_SUMMARY"
