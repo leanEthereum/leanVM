@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.GuestConst
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import LeanVM.Guest.ClaimCells
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts

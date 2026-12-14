@@ -1,5 +1,6 @@
 module
 
+public import Security.LeanVmCompleteness
 public import Security.LeanVmGuestCompleteness
 
 /-!
@@ -22,7 +23,7 @@ structure Theorems
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove`, on a statement, execution and
-  rate an adversary querying `π` and `π⁻¹` chooses (`LeanVm.lean`). -/
+  rate an adversary querying `π` and `π⁻¹` chooses (`LeanVmCompleteness.lean`). -/
   leanVmCompleteness : LeanVM.Completeness
 
   /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a

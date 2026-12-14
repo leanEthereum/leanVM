@@ -1,17 +1,18 @@
 module
 
 public import Security.LeanVm
+public import Security.LeanVmCompleteness
 public import Common.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # leanVM's experiments in VCVio
 
-The statement's experiments (`Security/LeanVm.lean`, `Security/CostMachine.lean`) are over its
-own model (`Rpm.Comp`, probabilities in `Rat`). The proofs work in VCVio's, over the oracles of
-`Common/RandomPermutation.lean` with bounds in `ℝ≥0∞`: here are the same experiments there, each
-named with the suffix `Vcv`. `LeanVM/Protocol/ExperimentRpm.lean` proves the statement's forms from
-them.
+The statement's experiments (`Security/LeanVm.lean`, `LeanVmCompleteness.lean`, `CostMachine.lean`)
+are over its own model (`Rpm.Comp`, probabilities in `Rat`). The proofs work in VCVio's, over the
+oracles of `Common/RandomPermutation.lean` with bounds in `ℝ≥0∞`: here are the same experiments
+there, each named with the suffix `Vcv`. `LeanVM/Protocol/ExperimentRpm.lean` proves the statement's
+forms from them.
 -/
 
 @[expose] public section

@@ -4,17 +4,17 @@ public import Spec.LeanVm
 public import Security.Probability
 
 /-!
-# leanVM: knowledge soundness and completeness
+# leanVM: knowledge soundness
 
-The end statements on a statement and its verifier (`Spec/LeanVm.lean`) in the random-permutation
-model (`Probability.lean`), `LeanVM.KnowledgeSoundness` and `LeanVM.Completeness`, proved as fields
-of `Security.Theorems` by `LeanVM.theorems_hold`. `Completeness` lets an adversary querying `π` and
-`π⁻¹` choose the statement, the execution and the rate.
+A valid execution (`ValidExecution`) and the end statement on a statement and its verifier
+(`Spec/LeanVm.lean`) in the random-permutation model (`Probability.lean`),
+`LeanVM.KnowledgeSoundness`, proved as a field of `Security.Theorems` by `LeanVM.theorems_hold`.
+It depends on no `Spec/Prover/` module: the honest prover enters only completeness
+(`LeanVmCompleteness.lean`).
 
-The verifier (`leanVmVerifier π`) and the honest prover (`LeanVM.Prover.prove`) are written over a
-permutation `π` in any monad: in the model `π` is `Rpm.queryPermutation`. `Security.Theorems` states
-knowledge soundness for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`,
-`CostMachine.lean`).
+The verifier (`leanVmVerifier π`) is written over a permutation `π` in any monad: in the model `π`
+is `Rpm.queryPermutation`. `Security.Theorems` states knowledge soundness for the extractor a
+cost-machine program computes (`LeanVM.extractorComputedBy`, `CostMachine.lean`).
 -/
 
 @[expose] public section
@@ -66,6 +66,15 @@ abbrev StraightLineExtractor : Type :=
 
 /-! ### Knowledge soundness -/
 
+/-- **A valid execution** of `program` on `input`: the memory holds the public input
+(`HoldsPublicInput`, `Spec/LeanIsa.lean`) and `run` takes the initial registers to the final ones
+in exactly `execution.stepCount` steps. -/
+def Semantics.ValidExecution (program : LeanIsaProgram) (input : PublicInput)
+    (execution : Execution program) : Prop :=
+  HoldsPublicInput input execution ∧
+    run program execution.memory execution.stepCount Registers.initial =
+      some (Registers.final program)
+
 /-- **The adversary breaks soundness** for the extractor `extractor`: the verifier accepts its
 statement and proof, and the execution `extractor` extracts from the transcript and the proof is
 not a valid execution of the program on the public input (no execution, `none`, is a break). -/
@@ -92,66 +101,6 @@ def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment adversary))
         (BreaksKnowledgeSoundness extractor) ≤
       knowledgeSoundnessBound Q
-
-/-! ### Completeness -/
-
-structure CompletenessChoice where
-  program : LeanIsaProgram
-  input : PublicInput
-  execution : Execution program
-  /-- The commitment's rate exponent. -/
-  ρ : Nat
-
-/-- **A choice in scope**: a valid execution within the verifier's size cap, at a valid rate. -/
-def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
-  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ 2 ^ 30 ∧
-    1 ≤ c.ρ ∧ c.ρ ≤ 4
-
-/-- A completeness adversary in the random-permutation model: a computation of the model that
-outputs its choice. -/
-abbrev CompletenessAdversary : Type := Rpm.Comp CompletenessChoice
-
-def proveAndVerify {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-    (program : LeanIsaProgram) (input : PublicInput) (prover : m (Option Proof)) : m Bool := do
-  match ← prover with
-  | none => pure false
-  | some proof => leanVmVerifier π program input proof
-
-/-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
-the honest prover (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`, trying `2^25` nonces per
-proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
-`π` (`Rpm.queryPermutation`). The outcome is the choice and the verdict. -/
-def completenessExperiment (adversary : CompletenessAdversary) :
-    Rpm.Comp (CompletenessChoice × Bool) := do
-  let choice ← adversary
-  let accepted ← proveAndVerify Rpm.queryPermutation choice.program choice.input
-    (Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ
-      (2 ^ 25))
-  return (choice, accepted)
-
-/-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
-adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
-and Keccak-f[1600] (each may complete a proof of work whose `2^25` nonces all failed), and
-`(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
-adversary's queries and the at most `2^82` permutation calls of the honest prover and the
-verifier: `(Q + 2^52) / 2^320 + (Q + 2^82)² / 2^508`. It is at most `2^-256` at `Q = 0` and below
-`1` for every `Q ≤ 2^252`. -/
-def completenessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 52) / 2 ^ 320 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
-
-/-- **Completeness in the random-permutation model**: an adversary of at most `Q` queries to `π`
-and `π⁻¹` on every path (its coins free) chooses a program, a public input, an execution and a
-rate; against the lazily sampled permutation, the choice is in scope and yet the honest prover's
-proof is rejected, or none is made, with probability at most `completenessBound Q` (`2^-256` for a
-statement fixed in advance, `Q = 0`). The `2^25` nonces per proof of work cover the only grind,
-WHIR's `17`-bit query grind (`Whir.queryGrindingBits`), and miss it with probability at most
-`2^-320`. -/
-def Completeness : Prop :=
-  ∀ (adversary : CompletenessAdversary) (Q : Nat),
-    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
-    Rpm.Pr (Rpm.run (completenessExperiment adversary))
-        (fun outcome ↦ outcome.1.Valid ∧ outcome.2 = false) ≤
-      completenessBound Q
 
 end LeanVM
 

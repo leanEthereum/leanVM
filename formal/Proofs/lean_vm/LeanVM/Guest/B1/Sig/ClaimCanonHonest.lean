@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 public import LeanVM.Guest.Core
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 import LeanVM.Guest.B1.Sig.ClaimCanon
 public import LeanVM.Guest.Value.KeccakLayout
 import LeanVM.Semantics.KeccakBytes

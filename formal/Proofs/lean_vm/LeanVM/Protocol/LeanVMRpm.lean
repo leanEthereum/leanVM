@@ -23,9 +23,9 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanVM in the random-permutation model
 
-The statements are in `Security/LeanVm.lean`: Keccak-256 the sponge over one uniformly random
-permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
-`π⁻¹` and flipping coins.
+The statements are in `Security/LeanVm.lean` and `LeanVmCompleteness.lean`: Keccak-256 the sponge
+over one uniformly random permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the
+adversary querying `π` and `π⁻¹` and flipping coins.
 
 **Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/KnowledgeSoundness.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do

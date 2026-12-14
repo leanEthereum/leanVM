@@ -12,6 +12,7 @@ public import LeanVM.Guest.Code
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
+public import Security.LeanVm
 
 /-!
 # The program logic

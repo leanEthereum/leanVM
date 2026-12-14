@@ -8,8 +8,9 @@ import LeanVM.Protocol.WithHashBridge
 /-!
 # The statement's experiments are VCVio's
 
-`Security/LeanVm.lean` states knowledge soundness and completeness over the statement's model
-(`Rpm.Comp`, run by `Rpm.run`, probabilities in `Rat`); `ExperimentVcv.lean` states them in
+`Security/LeanVm.lean` and `LeanVmCompleteness.lean` state knowledge soundness and completeness
+over the statement's model (`Rpm.Comp`, run by `Rpm.run`, probabilities in `Rat`);
+`ExperimentVcv.lean` states them in
 VCVio, where the proofs are. Through `Common/Probability.lean` (`Rpm.toOracleComp`,
 `Rpm.Pr_run_le_iff`, `Rpm.forall_toOracleComp`, `Rpm.queryCostAtMost_permutationCallCost_iff`):
 

@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import Common.LeanXmss.Bridge
 public import Common.LeanXmss.Codec
 import Mathlib.Data.List.FinRange

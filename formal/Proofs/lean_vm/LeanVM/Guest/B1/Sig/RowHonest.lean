@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.ThRow
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.ProverGuest
 public import LeanVM.Protocol.Verifier

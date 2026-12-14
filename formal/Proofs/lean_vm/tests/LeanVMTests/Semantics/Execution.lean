@@ -1,4 +1,5 @@
 import LeanVM.Semantics.Lemmas
+import Security.LeanVm
 
 /-!
 # Tests: steps, runs, and valid executions

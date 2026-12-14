@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpValues
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 import Mathlib.Data.List.GetD
 
 /-!

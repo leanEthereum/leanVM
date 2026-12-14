@@ -10,6 +10,7 @@ module
 import LeanVM.Protocol.LeanIsa.Sound
 import LeanVM.Arithmetization.Soundness.Theorem
 public import LeanVM.Protocol.LeanIsa
+public import Security.LeanVm
 
 /-!
 # The extracted stack has an execution

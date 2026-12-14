@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 public import LeanVM.Guest.Core
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import Common.LeanSphincs.OverPermutation
 public import LeanVM.Guest.B1.Main.ClaimParse
 import LeanVM.Guest.Value.KeccakLayout

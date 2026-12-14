@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import LeanVM.Guest.XmssFields
 import Common.Codec
 import Common.Lanes

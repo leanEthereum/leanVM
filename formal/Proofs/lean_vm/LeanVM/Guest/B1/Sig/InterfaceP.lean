@@ -8,7 +8,7 @@
 module
 
 public import Security.LeanVmGuest
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import LeanVM.Guest.XmssFields
 public import Common.LeanSphincs.Bridge
 public import Common.MessageValue

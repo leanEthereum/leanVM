@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.B1.Sig.IndexWord
 public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import LeanVM.Guest.B1.Sig.ClaimCanonHonest
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.B1.Common.Basic

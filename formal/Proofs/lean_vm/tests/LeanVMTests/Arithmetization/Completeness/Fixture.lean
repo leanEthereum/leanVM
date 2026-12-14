@@ -1,5 +1,6 @@
 import LeanVM.Arithmetization.Completeness.Skeletons
 import LeanVM.Parameters.Field
+import Security.LeanVm
 
 /-!
 # Test fixture: a jump to the sentinel on a sum-free image

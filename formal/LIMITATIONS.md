@@ -12,7 +12,7 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 - Classical adversaries only, no quantum security.
 - The security of leanXMSS, leanSPHINCS and LeanDA is out of scope, proved elsewhere: here they are only their functional specification (`Spec/LeanDa.lean`), of leanXMSS and leanSPHINCS their verifiers alone (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`).
 - A statement's digest binds the statement only up to a Keccak-256 collision.
-- The Rust verifier and prover are tested against the Lean, not proved equal to it.
+- The Rust verifier and prover are tested against the Lean, not proved equal to it. Soundness depends on no `Spec/Prover/` module: a difference between the Rust prover and the Lean one can cost completeness, not soundness.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.

@@ -1,13 +1,13 @@
 /-
   LeanVM.Guest.ProverGuest
 
-  `Spec/LeanVmGuestProver.lean`'s witness generation is the honest hint generator the proofs use
+  `Spec/Prover/Guest.lean`'s witness generation is the honest hint generator the proofs use
   (`LeanVM.Guest.Hints`).
 -/
 
 module
 
-public import Spec.LeanVmGuestProver
+public import Spec.Prover.Guest
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Protocol.Verifier.Load
@@ -16,7 +16,7 @@ import LeanVM.Facts.Lanes
 /-!
 # The statement's witness generation is the proofs' hint generator
 
-`LeanVM.Guest.Hints` re-exports most of `Spec/LeanVmGuestProver.lean`'s definitions. What it
+`LeanVM.Guest.Hints` re-exports most of `Spec/Prover/Guest.lean`'s definitions. What it
 writes again agrees function by function (`honestPushes_eq`); `EndExecFinal.lean` takes the
 statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The differences are of form:
 the deferring verifier's run as `Coverage.childRead` states it (`childRead_eq`), a level's Merkle
