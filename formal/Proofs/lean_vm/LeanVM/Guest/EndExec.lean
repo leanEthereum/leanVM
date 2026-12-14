@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.EndExecGaps
 import LeanVM.Guest.Budget.Fits
-public import Security.LeanVmGuestCompleteness
+public import Security.GuestCompleteness
 import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Spec.Data.AdviceHints

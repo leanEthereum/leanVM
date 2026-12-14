@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.ExecCore
 import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator

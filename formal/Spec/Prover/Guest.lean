@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanVmGuest
+public import Spec.Guest
 public import Spec.Prover.Execute
 public import Spec.Prover.Prove
 public import Spec.Data.AdviceHints

@@ -6,7 +6,7 @@
 
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Guest.Core
 import LeanVM.Protocol.EndToEnd.Complete.Public
 

@@ -20,7 +20,7 @@ import LeanVM.Protocol.EndToEnd.Complete.Fixed
 /-!
 # The batching's transcript is the verifier program
 
-`batchWith` (`Spec/LeanVmGuestBatching.lean`) makes the calls the verifier program
+`batchWith` (`Spec/GuestBatching.lean`) makes the calls the verifier program
 `nodeBatchingProgram` makes on the batching's stream, over any permutation in any monad
 (`batchWith_eq_runBatching`): the program's reads absorb what the transcript observes, the samples
 are the same calls, and the final value's read, after a squeeze, calls nothing.

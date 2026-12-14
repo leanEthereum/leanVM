@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Limits
 public import LeanVM.Guest.CoreData
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
 public import LeanVM.Guest.JumpTable

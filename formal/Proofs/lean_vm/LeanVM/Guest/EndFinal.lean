@@ -2,7 +2,7 @@
   LeanVM.Guest.EndFinal
 
   The aggregation guest's soundness for the deployed bytecode: `MemoryGuestKnowledge` of the decoder
-  `decode` (`Guest/EndDecode.lean`; `GuestKnowledgeSoundness` of `Security/LeanVmGuestSoundness.lean` for a
+  `decode` (`Guest/EndDecode.lean`; `GuestKnowledgeSoundness` of `Security/GuestSoundness.lean` for a
   decoder of memories), given the decoder's obligations (`DecoderObligations`).
 -/
 

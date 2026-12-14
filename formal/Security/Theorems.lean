@@ -1,7 +1,7 @@
 module
 
 public import Security.LeanVmCompleteness
-public import Security.LeanVmGuestCompleteness
+public import Security.GuestCompleteness
 
 /-!
 # The theorems
@@ -27,15 +27,15 @@ structure Theorems
   leanVmCompleteness : LeanVM.Completeness
 
   /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
-  statement whose digest is the public input, and a witness holding it (`LeanVmGuestSoundness.lean`). -/
+  statement whose digest is the public input, and a witness holding it (`GuestSoundness.lean`). -/
   guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder
   /-- A statement's digest binds the IV and the statement, up to a Keccak-256 collision
-  (`LeanVmGuestSoundness.lean`). -/
+  (`GuestSoundness.lean`). -/
   statementDigestBinds : LeanVM.Node.StatementDigestBinds
   /-- The executor runs the guest program to a valid execution on every node within the deployed
-  limits (`LeanVmGuestCompleteness.lean`). -/
+  limits (`GuestCompleteness.lean`). -/
   guestExecutionComplete : LeanVM.Guest.Completeness.GuestExecutionComplete
-  /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuestSoundness.lean`). -/
+  /-- The batching of `NodeRelation`, over the model's `π`, is sound (`GuestSoundness.lean`). -/
   batchingSound : LeanVM.Guest.Batch.BatchingSound
 
 end Security

@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Ram.Lang.Rewrite
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Encode

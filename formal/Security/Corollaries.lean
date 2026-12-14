@@ -38,7 +38,7 @@ accepts it as a proof of the guest program on the digest, under the deployed IV,
 (`BytecodeClaim.Holds`, as the deployed outer verifier checks by recomputing it), and yet
 the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
 proof does not explain `statement`: no execution is extracted, or the decoder program
-`guestWitnessDecoder`, run on it within its budget (`LeanVmGuestSoundness.lean`), outputs the encoding of no
+`guestWitnessDecoder`, run on it within its budget (`GuestSoundness.lean`), outputs the encoding of no
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
 `GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability, against the lazily sampled
 permutation, is at most `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the

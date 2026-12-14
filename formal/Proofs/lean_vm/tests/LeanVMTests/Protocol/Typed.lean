@@ -7,7 +7,7 @@ import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
 import LeanVM.Protocol.KeccakHash
 import Fast.Keccak
-import Security.LeanVmGuestSoundness
+import Security.GuestSoundness
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.MerkleLeaf
 import LeanVM.Protocol.LeanIsa

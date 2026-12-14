@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.Output
 public import LeanVM.Ram.InputBound
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 
 /-!
 # The end budgets on the RAM

@@ -19,5 +19,5 @@ name = "Spec"
 srcDir = ".."
 globs = ["Spec.Keccak", "Spec.HashSignatures", "Spec.LeanXmss", "Spec.LeanSphincs",
   "Spec.Field", "Spec.LeanDa", "Spec.LeanIsa",
-  "Spec.LeanVm", "Spec.LeanVmGuestBatching", "Spec.LeanVmGuest",
+  "Spec.LeanVm", "Spec.GuestBatching", "Spec.Guest",
   "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+"]

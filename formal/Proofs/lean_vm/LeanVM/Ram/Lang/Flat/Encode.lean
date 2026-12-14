@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 import LeanVM.Facts.Encode
 import Mathlib.Data.Nat.Notation
 
@@ -8,7 +8,7 @@ import Mathlib.Data.Nat.Notation
 # The flat encoders of an execution and of a decoding
 
 The statement's encodings (`CostMachine.Encode`, `Security/CostMachine.lean` and the end of
-`Security/LeanVmGuestSoundness.lean`) written as plain loops for `ram_compile`: each type's encoder takes
+`Security/GuestSoundness.lean`) written as plain loops for `ram_compile`: each type's encoder takes
 the list that follows its numbers (`tail`) and conses onto it, so every number is consed once; a
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
 from index `i` on, by recursion on `n - i`; a vector of bytes (a key, a message, a signature) its

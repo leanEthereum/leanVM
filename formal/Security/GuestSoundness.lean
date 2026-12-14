@@ -1,19 +1,19 @@
 module
 
-public import Spec.LeanVmGuest
+public import Spec.Guest
 public import Security.CostMachine
 
 /-!
 # The leanISA guest program: what a node proves
 
 What a valid execution of the guest program establishes of a node's statement and witness
-(`Spec/LeanVmGuest.lean`) is that the witnesses hold the claims, `NodeRelation`: its signatures, its
+(`Spec/Guest.lean`) is that the witnesses hold the claims, `NodeRelation`: its signatures, its
 DA digest, its children's proofs, and its deferred claim, the batching of its children's.
 
 After the relation: the binding of the statement's digest (`StatementDigestBinds`), the batching's
 soundness (`BatchingSound`), and the guest decoder a program computes, with what its decoding
 explains (`ExplainsPublicInput`) and **`GuestKnowledgeSoundness`**. The completeness side is
-`LeanVmGuestCompleteness.lean`.
+`GuestCompleteness.lean`.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names.
 -/

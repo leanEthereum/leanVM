@@ -16,7 +16,7 @@ public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.Data.FrameSizes
 public import Spec.Data.AdviceHints
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Mode.InvCert
 import LeanVM.Guest.Mode.HintsCtx

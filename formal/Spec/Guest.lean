@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanVmGuestBatching
+public import Spec.GuestBatching
 public import Spec.LeanXmss
 public import Spec.LeanSphincs
 public import Spec.LeanDa
@@ -13,9 +13,9 @@ A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS 
 digest, and a claim it defers on the guest program's bytecode) and witnesses (`NodeWitness`: raw
 signatures, a blob matrix, children carrying proofs, the batching's hints). Its public input is its
 statement's digest under an IV (`statementDigest`). The batching (`batch`) is
-`LeanVmGuestBatching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
+`GuestBatching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
 execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
-`Security/LeanVmGuestSoundness.lean`'s.
+`Security/GuestSoundness.lean`'s.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is

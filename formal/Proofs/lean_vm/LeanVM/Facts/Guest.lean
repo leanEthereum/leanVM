@@ -9,7 +9,7 @@
 
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import Mathlib.Data.Nat.Notation
 public import LeanVM.Guest.Coverage
 

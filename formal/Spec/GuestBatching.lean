@@ -8,7 +8,7 @@ public import Spec.LeanVm
 A node folds its children's claims on the bytecode into the one claim it defers (`batch`): a
 Fiat-Shamir transcript draws `λ`, whose powers weigh the claims, then a sumcheck reduces their
 combination to one point. It is written once over any permutation (`batchWith`): `batch` runs it
-over Keccak-f[1600], `BatchingSound` (`LeanVmGuest.lean`) over the model's `π`.
+over Keccak-f[1600], `BatchingSound` (`Guest.lean`) over the model's `π`.
 
 The guest program runs it in `aggregate_claims` (`guests/lean_ethereum.py`).
 -/

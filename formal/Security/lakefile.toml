@@ -20,5 +20,5 @@ path = "../Spec"
 name = "Security"
 srcDir = ".."
 globs = ["Security.Probability", "Security.LeanVmSoundness", "Security.LeanVmCompleteness",
-  "Security.CostMachine", "Security.LeanVmGuestSoundness", "Security.LeanVmGuestCompleteness",
+  "Security.CostMachine", "Security.GuestSoundness", "Security.GuestCompleteness",
   "Security.Theorems", "Security.Corollaries"]

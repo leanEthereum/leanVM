@@ -6,7 +6,7 @@ public import LeanVM.Protocol.ExperimentRpm
 /-!
 # The batching's end statement in the statement's model
 
-`BatchingSound` (`Security/LeanVmGuestSoundness.lean`) is over the statement's model;
+`BatchingSound` (`Security/GuestSoundness.lean`) is over the statement's model;
 `batchingSound_holds_vcv` proves its VCVio form (`BatchingSoundVcv`, `Transcript.lean`). The
 batching is written for any monad and commutes with any monad morphism (`batchWith_natural`), so the
 statement's game read in VCVio is VCVio's game of the adversary read in VCVio

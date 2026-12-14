@@ -28,7 +28,7 @@ certificates and proofs plus a small glue layer, not the whole guest. `tools/dep
    `coreOf j`, `certOf j`; the Memory families walk ranges of `coreProgram`) imports the aggregated
    data through `Glob`, and B1 through `CoreData`.
 2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, and
-   `Spec/LeanVmGuest.lean` holds both the generic node statement and `guestProgram`, so
+   `Spec/Guest.lean` holds both the generic node statement and `guestProgram`, so
    whatever needs a claim or a child imports the bytecode.
 3. **Absolute positions.** Branch and call targets are `SET`s of `g^pc` (decoded through
    `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs,
@@ -59,7 +59,7 @@ table of `g^pc` for the pcs used. Only late glue modules import them; every per-
 module is data-free (checked in the build: `GenericFirewall.lean`, `ViewFirewall.lean`,
 `B2C/CertFirewall.lean`), and the glue imports per-function modules privately. Everything importing
 `guestProgram` rebuilds on every edit; moving it and its import of `Spec.Data.Bytecode` out of
-`Spec/LeanVmGuest.lean` is a statement change. The checks that read
+`Spec/Guest.lean` is a statement change. The checks that read
 absolute positions rebuild on an edit that moves later functions, which only relative code
 (code-pointer `SET`s tagged by offset or callee slot, linked to real pcs in the glue) would remove.
 

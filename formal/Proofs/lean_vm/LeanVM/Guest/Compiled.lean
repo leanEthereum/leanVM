@@ -3,7 +3,7 @@
 
   The guest's code as the compiler lays it out: compiled functions, in chunks, assembled into a
   program. A notion of the proofs, not of the statement, which reads the guest's code as one list
-  (`Spec/LeanVmGuest.lean`, `guestProgram`).
+  (`Spec/Guest.lean`, `guestProgram`).
 -/
 
 module

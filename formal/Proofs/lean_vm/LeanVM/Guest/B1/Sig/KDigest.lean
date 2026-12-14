@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ThPre
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import Common.LeanSphincs.OverPermutation
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.FieldBits

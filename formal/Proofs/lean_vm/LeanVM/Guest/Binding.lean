@@ -7,7 +7,7 @@
 
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.ClaimCells
 import Common.Codec
@@ -176,7 +176,7 @@ theorem statementDigest_binds {iv iv' : Digest256} {s s' : NodeStatement}
   subst e1 e2 hda hdef
   rfl
 
-/-- **`StatementDigestBinds`** (`Security/LeanVmGuestSoundness.lean`): `statementDigest_binds`. -/
+/-- **`StatementDigestBinds`** (`Security/GuestSoundness.lean`): `statementDigest_binds`. -/
 theorem digest_binds : StatementDigestBinds :=
   fun _ _ _ _ h ↦ statementDigest_binds h
 

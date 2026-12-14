@@ -6,7 +6,7 @@
 
 module
 
-public import Security.LeanVmGuestCompleteness
+public import Security.GuestCompleteness
 public import LeanVM.Guest.B1.Common.Typed
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Batch.Def
@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # A child the guest program accepts
 
-`Security/LeanVmGuestCompleteness.lean` states the guest program's completeness for children the
+`Security/GuestCompleteness.lean` states the guest program's completeness for children the
 verifier accepts. The proofs go through what the guest program checks of a child, defined here on
 what the deferring verifier reads of its proof (`Coverage.childRead`: the scalars and each
 opening's queries, which are the guest's hints): `ChildrenProven`'s two conditions, a stack log at

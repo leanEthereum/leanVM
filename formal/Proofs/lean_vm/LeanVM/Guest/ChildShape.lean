@@ -7,7 +7,7 @@
 
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Facts.Guest
 
 namespace LeanVM.Guest

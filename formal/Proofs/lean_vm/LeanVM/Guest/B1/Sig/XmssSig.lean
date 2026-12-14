@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.XmssRef
 

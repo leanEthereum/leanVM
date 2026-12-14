@@ -6,7 +6,7 @@
 
 module
 
-public import Security.LeanVmGuestSoundness
+public import Security.GuestSoundness
 public import Batteries.Data.List.Basic
 
 @[expose] public section
