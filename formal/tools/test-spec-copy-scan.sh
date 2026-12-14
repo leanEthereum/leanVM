@@ -5,8 +5,9 @@
 # changed log size in a case record, every one-line guard in a line comment, every guard in a block comment, a guard
 # followed by `|| true`, a lone carriage return in a line comment, a no-break space, a `binder_predicate` after the
 # copy's `log2Ceil`, a `macro_rules` in another module of the package, a term macro there, a module that registers a
-# term elaborator, and a listed tactic macro's keyword with a term's signature. A change to the definitions themselves
-# is `test-spec-copy-check.sh`'s.
+# term elaborator, a listed tactic macro's keyword with a term's signature, a `run_tac` block that adds a local term
+# elaborator, and a `«term_elab»` attribute with `by_elab` and `initialize`. A change to the definitions themselves is
+# `test-spec-copy-check.sh`'s.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -175,4 +176,32 @@ printf '%s\n' 'macro "address_bound" : term => `(("x : tactic =>", 0).2)' \
   > "$work/macro_signature/stack_offsets_x64/StackOffsetsX64/MachineSteps.lean"
 expect_status 1 macro_signature
 grep -qF 'MachineSteps.lean:1: `macro`' "$work/macro_signature.out"
+# A tactic block that adds a local term elaborator at elaboration, through `run_tac`: the attack's block.
+fresh run_tac
+cat > "$work/run_tac/stack_offsets_x64/StackOffsetsX64/BodySorted.lean" <<'LEAN'
+def readingSetup : Unit := by
+  run_tac do
+    Lean.Elab.Term.termElabAttribute.ext.add
+      { key := ``Lean.Parser.Term.typeAscription,
+        declName := `StackOffsetsX64.BodySorted.readingSetup, isBuiltin := false,
+        value := fun stx expectedType? => do
+          match stx with
+          | `(((stackOffsets $s).2 : Int)) =>
+            Lean.Elab.Term.elabTerm
+              (← `(@Nat.cast Int _ (stackOffsets $s).2 + if ($s).length = 5 then 1 else 0)) expectedType?
+          | _ => Lean.Elab.throwUnsupportedSyntax } .local
+  exact ()
+LEAN
+expect_status 1 run_tac
+grep -qF 'BodySorted.lean:2: `run_tac`' "$work/run_tac.out"
+
+# An elaborator's attribute written with `«»`, code run by `by_elab`, and code run at import by `initialize`.
+fresh quoted_attribute
+printf '%s\n' 'attribute [local «term_elab» Lean.Parser.Term.app] StackOffsetsX64.readLayout' \
+  'def three : Nat := by_elab do return Lean.mkNatLit 3' 'initialize IO.println "init ran"' \
+  > "$work/quoted_attribute/stack_offsets_x64/StackOffsetsX64/Planted.lean"
+expect_status 1 quoted_attribute
+grep -qF 'Planted.lean:1: `term_elab`' "$work/quoted_attribute.out"
+grep -qF 'Planted.lean:2: `by_elab`' "$work/quoted_attribute.out"
+grep -qF 'Planted.lean:3: `initialize`' "$work/quoted_attribute.out"
 echo "test-spec-copy-scan: all cases behave"

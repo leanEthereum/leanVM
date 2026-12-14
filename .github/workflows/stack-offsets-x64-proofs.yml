@@ -62,7 +62,7 @@ jobs:
       - name: Build the proofs
         run: (cd formal/stack_offsets_x64 && lake build)
       # The statement's modules that define `stackOffsets`, `log2Ceil` and `bitLength`, which need no generated data.
-      - name: Check that the copied specification holds the statement's kernel declarations and the end theorems read it
+      - name: Check the copied specification's kernel declarations and the end theorems' golden statement
         run: |
           (cd formal/Statement && lake build -q Statement.Keccak Statement.Verifier.Layout)
           bash formal/tools/test-spec-copy-check.sh

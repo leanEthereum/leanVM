@@ -19,22 +19,20 @@ compiled modules, not text: equal text in two files can elaborate to different t
     a core declaration or to a `match` that names only core ones (`crookedUses`), so a wrapper that a local macro
     puts in place of their use fails. What their bodies then do with it, and the statement modules it does not
     load (`LeanVmGuestProver`, which needs the generated data), are the statement review's.
-* `refers PATH MODULE THEOREM...` imports `MODULE` and follows, from the types of the theorems, the constants named by
-  every type, the value of every definition and the constructors of every inductive type, not the proofs. It
+* `refers PATH MODULE THEOREM...` imports `MODULE` with its extensions, elaborates `goldenText` in that environment and
   guarantees:
-  - the constants it reaches with a name part `stackOffsets`, `log2Ceil` or `bitLength` are the copy's three and
-    their auxiliary declarations, declared in the copy's module, the copy's `stackOffsets` among them;
-  - `StackOffsetsX64.BodySorted.SortedReturned`, which states the result, is reached; its value names, beside the
-    declarations of `Init`, `Std` and Kraken, only the copy's `stackOffsets` and `sortedReturnedNames`; and each of
-    its uses of the copy's `stackOffsets` is `Prod.fst` or `Prod.snd` of it applied to a bound variable, the log size
-    cast to `Int` by the core cast and the offsets given to `WordsAt` (`readsResult`);
+  - the end theorems state exactly the golden statement: the theorems' types, and every declaration of the package
+    that they reach and that states a premise or a result (`SortedEntry`, `SortedReturned`, the sort contracts and
+    their calls, `WordsAt`, `Unchanged`, `FixtureAt` and the placements, ...: `pinned`), are, as kernel terms, those
+    that `goldenText` elaborates to, up to the names; every other declaration of the package that they reach is an
+    instruction row of `codeRows`, which the encoding replays compare with the linked bytes, or the copy's, declared
+    in the copy's module. `goldenText` is elaborated here, after `MODULE`'s closure is imported, so no local macro or
+    elaborator of `BodySorted` acts on it, and a hidden change to how `BodySorted` elaborates, or a visible change to
+    what it states, fails unless the golden text changes with it;
   - every loaded module under `StackOffsetsX64` imports only `Init`, Kraken and modules under `StackOffsetsX64`, and
     registers no macro, elaborator, syntax category, parser or token but the tactic macros of `tacticMacroKinds` and
-    the tokens of their patterns: a module that redefined how `stackOffsets s` elaborates, through a macro, a term
-    elaborator or new syntax, fails, and a local macro in `BodySorted`, which no module records, shows in
-    `SortedReturned`'s value.
-  The definitions `SortedReturned` names (`WordsAt`, `Unchanged`, `alignUp8`, `sortStackBytes`) are the proof's, and
-  their meaning is the reader's.
+    the tokens of their patterns, so no global one acts on `goldenText` either.
+  A change to what the end theorems state is made in `goldenText`, beside the change to the module that holds it.
 -/
 
 open Lean
@@ -55,11 +53,6 @@ private def copyRoots : List Name :=
 private def statementUsers : List Name :=
   [`LeanVM.Protocol.Verifier.busLayout, `LeanVM.Protocol.Verifier.placementsOf]
 
-/-- The declarations of this package that `SortedReturned`'s value names beside the copy's `stackOffsets`. -/
-private def sortedReturnedNames : List Name :=
-  [`StackOffsetsX64.Allocator.alignUp8, `StackOffsetsX64.BodySorted.sortStackBytes,
-    `StackOffsetsX64.WordArrays.Unchanged, `StackOffsetsX64.WordArrays.WordsAt]
-
 /-- The syntax kinds of the tactic macros that `MachineSteps` exports, the only macros and parsers that a module under
 `StackOffsetsX64` may register for the modules after it: each adds a tactic under a keyword of its own. -/
 private def tacticMacroKinds : List Name :=
@@ -69,6 +62,239 @@ private def tacticMacroKinds : List Name :=
 
 /-- The tokens that the tactic macros' patterns register, all of them tokens of Lean's own syntax. -/
 private def patternTokens : List String := ["$", "_", "(", ")", ":"]
+
+/-- The statement that the end theorems make, as source text: the types of `stackOffsetsOutcomeUnderSortContracts`
+and `stackOffsetsReturnsUnderSortContracts` (as definitions of `Prop`), and every declaration of this package that
+those types reach and that states a premise or a result, with its docstrings dropped. The instruction rows that
+`FixtureAt` places (`codeRows`) are pinned by the encoding replays instead, and the copy's `stackOffsets` by `same`.
+A change to what the end theorems state is a change to this text, next to the change to `BodySorted` or the module
+that holds the definition. -/
+private def goldenText : String := r#"
+namespace StackOffsetsX64.SpecCopyGolden
+
+section
+open Kraken
+variable {Instr Const : Type}
+
+-- `TextLookup` writes `(·.2 == pc)`; its imports resolve `==` on `Int64` by `DecidableEq`, as here, while
+-- `BodySorted`'s closure would resolve it by `Std`'s order package.
+def labelsAt (labels : List (Kraken.Label × Int64)) (pc : Int64) : List (Sized (Directive Instr Const)) :=
+  (labels.filter fun x => @BEq.beq Int64 (@instBEqOfDecidableEq Int64 instDecidableEqInt64) x.2 pc).map
+    fun (name, _) => ⟨.label name, 0⟩
+
+def DirectivesAt (code : List (Int64 × Sized (Directive Instr Const))) (labels : List (Kraken.Label × Int64))
+    (e : Executable Instr Const) : Prop :=
+  ∀ pc instr, (pc, instr) ∈ code → e.directivesAtAddress pc = labelsAt labels pc ++ [instr]
+
+structure RowsAt (code : List (Int64 × Sized (Directive Instr Const))) (labels : List (Kraken.Label × Int64))
+    (e : Executable Instr Const) : Prop where
+  directiveAt : DirectivesAt code labels e
+  labelAt : ∀ name addr, (name, addr) ∈ labels → e.labels.label? name = some addr
+
+end
+
+def WordsAt (m : DataMem) (p : Nat) (xs : List Nat) : Prop :=
+  ∀ i (h : i < xs.length), m.loadInt (BitVec.ofNat 64 (p + 8 * i)) 8 = some (xs[i] : Int)
+
+def Unchanged (m m' : DataMem) (written : Nat → Prop) : Prop :=
+  ∀ a : BitVec 64, ¬written a.toNat → m'.get? a = m.get? a
+
+def KeepsPresent (m m' : DataMem) : Prop :=
+  ∀ a : BitVec 64, (m.get? a).isSome → (m'.get? a).isSome
+
+def keyLt (sizes : List Nat) (a b : Nat) : Bool :=
+  decide (sizes.getD b 0 < sizes.getD a 0) || (decide (sizes.getD a 0 = sizes.getD b 0) && decide (a < b))
+
+def keyLe (sizes : List Nat) (a b : Nat) : Bool := !keyLt sizes b a
+
+abbrev RustAllocAt (e : Executable) : Prop :=
+  RowsAt StackOffsetsX64.Allocator.rustAllocCode StackOffsetsX64.Allocator.rustAllocLabels e
+
+abbrev RustAllocZeroedAt (e : Executable) : Prop :=
+  RowsAt StackOffsetsX64.Allocator.rustAllocZeroedCode StackOffsetsX64.Allocator.rustAllocZeroedLabels e
+
+abbrev MemsetAt (e : Executable) : Prop :=
+  RowsAt StackOffsetsX64.Allocator.memsetCode StackOffsetsX64.Allocator.memsetLabels e
+
+def alignUp8 (cursor : Nat) : Nat := (cursor + 7) / 8 * 8
+
+abbrev BodyAt (e : Executable) : Prop := RowsAt StackOffsetsX64.Body.bodyCode StackOffsetsX64.Body.bodyLabels e
+
+abbrev PanicAt (e : Executable) : Prop := DirectivesAt StackOffsetsX64.PanicPaths.panicCode [] e
+
+abbrev FixtureAt (e : Executable) : Prop :=
+  BodyAt e ∧ RustAllocAt e ∧ RustAllocZeroedAt e ∧ MemsetAt e ∧ PanicAt e
+
+def insertionSortStackBytes : Nat := 24
+
+def driftsortMainStackBytes (n : Nat) : Nat := if n ≤ 64 then 5160 else 7640
+
+def Apart (a la b lb : Nat) : Prop := a + la ≤ b ∨ b + lb ≤ a
+
+structure SortCall (s : MachineData) (sizesAt : Nat) (sizes xs : List Nat) (ret : Int64) (stackBytes : Nat) :
+    Prop where
+  order : WordsAt s.dmem s.regs.rdi.toNat xs
+  length : s.regs.rsi.toNat = xs.length
+  indices : xs.Nodup ∧ ∀ x ∈ xs, x < sizes.length
+  sizesWords : WordsAt s.dmem sizesAt sizes
+  direction : s.df = false
+  returnSlot : s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (ret.toBitVec.toNat : Int)
+  window : stackBytes ≤ s.regs.rsp.toNat ∧
+    (s.dmem.loadInt (BitVec.ofNat 64 (s.regs.rsp.toNat - stackBytes)) stackBytes).isSome
+  stackFits : s.regs.rsp.toNat + 8 ≤ 2 ^ 64
+  orderFits : s.regs.rdi.toNat + 8 * xs.length ≤ 2 ^ 64
+  sizesFits : sizesAt + 8 * sizes.length ≤ 2 ^ 64
+  orderApartSizes : Apart s.regs.rdi.toNat (8 * xs.length) sizesAt (8 * sizes.length)
+  orderApartStack : Apart s.regs.rdi.toNat (8 * xs.length) (s.regs.rsp.toNat - stackBytes) (stackBytes + 8)
+  sizesApartStack : Apart sizesAt (8 * sizes.length) (s.regs.rsp.toNat - stackBytes) (stackBytes + 8)
+
+def SortReturned (s : MachineData) (sizes xs : List Nat) (ret : Int64) (stackBytes : Nat) (t : MachineState) :
+    Prop :=
+  t.pc = ret ∧ t.data.regs.rsp = s.regs.rsp + 8 ∧
+    t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r12 = s.regs.r12 ∧
+    t.data.regs.r13 = s.regs.r13 ∧ t.data.regs.r14 = s.regs.r14 ∧ t.data.regs.r15 = s.regs.r15 ∧
+    t.data.df = s.df ∧
+    WordsAt t.data.dmem s.regs.rdi.toNat (xs.mergeSort (keyLe sizes)) ∧
+    KeepsPresent s.dmem t.data.dmem ∧
+    Unchanged s.dmem t.data.dmem fun a =>
+      s.regs.rdi.toNat ≤ a ∧ a < s.regs.rdi.toNat + 8 * xs.length ∨
+        s.regs.rsp.toNat - stackBytes ≤ a ∧ a < s.regs.rsp.toNat
+
+structure InsertionSortCall (s : MachineData) (sizes xs : List Nat) (ret : Int64) : Prop
+    extends SortCall s s.regs.rdx.toNat sizes xs ret insertionSortStackBytes where
+  sizesLength : s.regs.rcx.toNat = sizes.length
+  lengthRange : 2 ≤ xs.length ∧ xs.length ≤ 20
+
+def InsertionSortContract (step : MachineState → (MachineState → Prop) → Prop) : Prop :=
+  ∀ (s : MachineData) (sizes xs : List Nat) (ret : Int64), InsertionSortCall s sizes xs ret →
+    Eventually step (SortReturned s sizes xs ret insertionSortStackBytes) ⟨s, 0x401fc0⟩
+
+def memcpySlot : Nat := 0x404d08
+
+def memcpyEntry : Nat := 0x4005e0
+
+structure DriftsortMainCall (s : MachineData) (captures sizesAt : Nat) (sizes xs : List Nat) (ret : Int64) :
+    Prop extends SortCall s sizesAt sizes xs ret (driftsortMainStackBytes xs.length) where
+  closure : s.dmem.loadInt s.regs.rdx.toBitVec 8 = some (captures : Int)
+  capturedPointer : s.dmem.loadInt (BitVec.ofNat 64 captures) 8 = some (sizesAt : Int)
+  capturedLength : s.dmem.loadInt (BitVec.ofNat 64 (captures + 8)) 8 = some (sizes.length : Int)
+  closureApart : s.regs.rdx.toNat + 8 ≤ 2 ^ 64 ∧ captures + 16 ≤ 2 ^ 64 ∧
+    Apart s.regs.rdx.toNat 8 s.regs.rdi.toNat (8 * xs.length) ∧ Apart captures 16 s.regs.rdi.toNat (8 * xs.length) ∧
+    Apart s.regs.rdx.toNat 8 (s.regs.rsp.toNat - driftsortMainStackBytes xs.length)
+      (driftsortMainStackBytes xs.length + 8) ∧
+    Apart captures 16 (s.regs.rsp.toNat - driftsortMainStackBytes xs.length) (driftsortMainStackBytes xs.length + 8)
+  memcpyGot : s.dmem.loadInt (BitVec.ofNat 64 memcpySlot) 8 = some (memcpyEntry : Int)
+  memcpyGotApart : Apart memcpySlot 8 s.regs.rdi.toNat (8 * xs.length) ∧
+    Apart memcpySlot 8 (s.regs.rsp.toNat - driftsortMainStackBytes xs.length) (driftsortMainStackBytes xs.length + 8)
+  lengthRange : 21 ≤ xs.length ∧ xs.length ≤ 96
+
+def DriftsortMainContract (step : MachineState → (MachineState → Prop) → Prop) : Prop :=
+  ∀ (s : MachineData) (captures sizesAt : Nat) (sizes xs : List Nat) (ret : Int64),
+    DriftsortMainCall s captures sizesAt sizes xs ret →
+      Eventually step (SortReturned s sizes xs ret (driftsortMainStackBytes xs.length)) ⟨s, 0x4006e0⟩
+
+def sortStackBytes (n : Nat) : Nat := if n ≤ 20 then insertionSortStackBytes else driftsortMainStackBytes n
+
+structure SortedEntry (s : MachineData) (cursor : Nat) (sizes : List Nat) : Prop where
+  stackPointer : s.regs.rsp = 0x10010ff8
+  returnSlot : s.dmem.loadInt 0x10010ff8#64 8 = some 0x400449
+  stack : (s.dmem.loadInt (BitVec.ofNat 64 (0x10010fa8 - sortStackBytes sizes.length))
+    (sortStackBytes sizes.length + 80)).isSome
+  resultPointer : s.regs.rdi = 0x405008
+  result : (s.dmem.loadInt 0x405008#64 32).isSome
+  length : s.regs.rdx.toNat = sizes.length
+  lengthRange : 2 ≤ sizes.length ∧ sizes.length ≤ 96
+  input : WordsAt s.dmem s.regs.rsi.toNat sizes
+  inputBelow : s.regs.rsi.toNat + 8 * sizes.length ≤ memcpySlot
+  total : (sizes.map (2 ^ ·)).sum < 2 ^ 64
+  nextSlot : s.dmem.loadInt 0x405000#64 8 = some (cursor : Int)
+  arena : 0x20000000 ≤ cursor ∧ cursor ≤ 0x78000000
+  arenaPresent : ∀ j < 2 * sizes.length, alignUp8 cursor + 8 * (j + 1) ≤ 0x78000000 →
+    (s.dmem.loadInt (BitVec.ofNat 64 (alignUp8 cursor + 8 * j)) 8).isSome
+  memsetGot : s.dmem.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int)
+  memcpyGot : 21 ≤ sizes.length → s.dmem.loadInt (BitVec.ofNat 64 memcpySlot) 8 = some (memcpyEntry : Int)
+  direction : s.df = false
+
+def SortedReturned (s : MachineData) (cursor : Nat) (sizes : List Nat) (t : MachineState) : Prop :=
+  t.pc = 0x400449 ∧ t.data.regs.rsp = 0x10011000 ∧
+    t.data.regs.rbx = s.regs.rbx ∧ t.data.regs.rbp = s.regs.rbp ∧ t.data.regs.r12 = s.regs.r12 ∧
+    t.data.regs.r13 = s.regs.r13 ∧ t.data.regs.r14 = s.regs.r14 ∧ t.data.regs.r15 = s.regs.r15 ∧
+    t.data.df = s.df ∧
+    t.data.dmem.loadInt 0x405008#64 8 = some (sizes.length : Int) ∧
+    t.data.dmem.loadInt 0x405010#64 8 = some ((alignUp8 cursor + 8 * sizes.length : Nat) : Int) ∧
+    t.data.dmem.loadInt 0x405018#64 8 = some (sizes.length : Int) ∧
+    t.data.dmem.loadInt 0x405020#64 8 = some ((StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).2 : Int) ∧
+    WordsAt t.data.dmem (alignUp8 cursor + 8 * sizes.length) (StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).1 ∧
+    alignUp8 cursor % 8 = 0 ∧ cursor ≤ alignUp8 cursor ∧ alignUp8 cursor + 16 * sizes.length ≤ 0x78000000 ∧
+    t.data.dmem.loadInt 0x405000#64 8 = some ((alignUp8 cursor + 16 * sizes.length : Nat) : Int) ∧
+    Unchanged s.dmem t.data.dmem fun a =>
+      0x10010fa8 - sortStackBytes sizes.length ≤ a ∧ a < 0x10010ff8 ∨ 0x405000 ≤ a ∧ a < 0x405028 ∨
+        alignUp8 cursor ≤ a ∧ a < alignUp8 cursor + 16 * sizes.length
+
+def stackOffsetsOutcomeUnderSortContracts : Prop :=
+  ∀ {e : Executable} (placed : FixtureAt e)
+    (insertion : InsertionSortContract (step1 e)) (driftsort : DriftsortMainContract (step1 e))
+    (s : MachineData) (cursor : Nat) (sizes : List Nat) (entry : SortedEntry s cursor sizes),
+    Eventually (step1 e) (fun t =>
+      alignUp8 cursor + 16 * sizes.length ≤ 0x78000000 ∧ SortedReturned s cursor sizes t ∨
+        0x78000000 < alignUp8 cursor + 16 * sizes.length ∧ t.pc = 0x400580) ⟨s, 0x400120⟩
+
+def stackOffsetsReturnsUnderSortContracts : Prop :=
+  ∀ {e : Executable} (placed : FixtureAt e)
+    (insertion : InsertionSortContract (step1 e)) (driftsort : DriftsortMainContract (step1 e))
+    (s : MachineData) (cursor : Nat) (sizes : List Nat) (entry : SortedEntry s cursor sizes)
+    (fits : alignUp8 cursor + 16 * sizes.length ≤ 0x78000000),
+    Eventually (step1 e) (SortedReturned s cursor sizes) ⟨s, 0x400120⟩
+
+end StackOffsetsX64.SpecCopyGolden
+"#
+
+/-- The golden namespace, which `goldenText` declares and `refers` maps to this package's by dropping its last part. -/
+private def goldenNamespace : Name := `StackOffsetsX64.SpecCopyGolden
+
+/-- The declarations of `goldenText`, each with its own in this package; a golden `def` of `Prop` stands for a
+theorem's type. -/
+private def pinned : List (String × Name) :=
+  [("labelsAt", `StackOffsetsX64.TextLookup.labelsAt), ("DirectivesAt", `StackOffsetsX64.TextLookup.DirectivesAt),
+    ("RowsAt", `StackOffsetsX64.TextLookup.RowsAt), ("WordsAt", `StackOffsetsX64.WordArrays.WordsAt),
+    ("Unchanged", `StackOffsetsX64.WordArrays.Unchanged), ("KeepsPresent", `StackOffsetsX64.WordArrays.KeepsPresent),
+    ("keyLt", `StackOffsetsX64.WordArrays.keyLt), ("keyLe", `StackOffsetsX64.WordArrays.keyLe),
+    ("RustAllocAt", `StackOffsetsX64.Allocator.RustAllocAt),
+    ("RustAllocZeroedAt", `StackOffsetsX64.Allocator.RustAllocZeroedAt),
+    ("MemsetAt", `StackOffsetsX64.Allocator.MemsetAt), ("alignUp8", `StackOffsetsX64.Allocator.alignUp8),
+    ("BodyAt", `StackOffsetsX64.Body.BodyAt), ("PanicAt", `StackOffsetsX64.PanicPaths.PanicAt),
+    ("FixtureAt", `StackOffsetsX64.BodyCalls.FixtureAt),
+    ("insertionSortStackBytes", `StackOffsetsX64.SortContracts.insertionSortStackBytes),
+    ("driftsortMainStackBytes", `StackOffsetsX64.SortContracts.driftsortMainStackBytes),
+    ("Apart", `StackOffsetsX64.SortContracts.Apart), ("SortCall", `StackOffsetsX64.SortContracts.SortCall),
+    ("SortReturned", `StackOffsetsX64.SortContracts.SortReturned),
+    ("InsertionSortCall", `StackOffsetsX64.SortContracts.InsertionSortCall),
+    ("InsertionSortContract", `StackOffsetsX64.SortContracts.InsertionSortContract),
+    ("memcpySlot", `StackOffsetsX64.SortContracts.memcpySlot),
+    ("memcpyEntry", `StackOffsetsX64.SortContracts.memcpyEntry),
+    ("DriftsortMainCall", `StackOffsetsX64.SortContracts.DriftsortMainCall),
+    ("DriftsortMainContract", `StackOffsetsX64.SortContracts.DriftsortMainContract),
+    ("sortStackBytes", `StackOffsetsX64.BodySorted.sortStackBytes),
+    ("SortedEntry", `StackOffsetsX64.BodySorted.SortedEntry),
+    ("SortedReturned", `StackOffsetsX64.BodySorted.SortedReturned),
+    ("stackOffsetsOutcomeUnderSortContracts", `StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts),
+    ("stackOffsetsReturnsUnderSortContracts", `StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts)]
+
+/-- The instruction rows and labels that `FixtureAt` places, which the encoding replays compare with the linked bytes
+(`stack_offsets_x64/README.md`, Checks), not this text. -/
+private def codeRows : List Name :=
+  [`StackOffsetsX64.Allocator.rustAllocCode, `StackOffsetsX64.Allocator.rustAllocLabels,
+    `StackOffsetsX64.Allocator.rustAllocZeroedCode, `StackOffsetsX64.Allocator.rustAllocZeroedLabels,
+    `StackOffsetsX64.Allocator.memsetCode, `StackOffsetsX64.Allocator.memsetLabels, `StackOffsetsX64.Body.bodyCode,
+    `StackOffsetsX64.Body.bodyLabels, `StackOffsetsX64.PanicPaths.panicCode, `StackOffsetsX64.DivSteps.divlEsi,
+    `StackOffsetsX64.DivSteps.divqRsi]
+
+/-- The package's declaration that a golden name stands for: the pinned one, or the same auxiliary declaration
+(`match_1`, `mk`, a field) under it. -/
+private def fromGolden (c : Name) : Name :=
+  match pinned.find? fun (short, _) => (goldenNamespace ++ short.toName).isPrefixOf c with
+  | some (short, real) => c.replacePrefix (goldenNamespace ++ short.toName) real
+  | none => c
 
 /-- The module that declares `c`, if any. -/
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
@@ -172,24 +398,9 @@ private def crookedUses (env : Environment) (user : Name) : Array Name :=
       (inCore env head || (isMatch && (namedBy env true head).all (inCore env)))
     if straight then none else some head
 
-/-- Whether each use of the copy's `stackOffsets` in `value` is `Prod.fst` or `Prod.snd` of it applied to a bound
-variable, with the log size cast to `Int` by `instNatCastInt` and the offsets given to `WordsAt`. -/
-private def readsResult (value : Expr) : Bool :=
-  let projected (p : Expr) := p.getAppNumArgs == 3 &&
-    p.getArg! 0 == mkApp (mkConst ``List [.zero]) (mkConst ``Nat) && p.getArg! 1 == mkConst ``Nat
-  let read (field : Name) (accepts : Expr → Bool) :=
-    (uses field value).all fun (p, parent) =>
-      !(p.getAppNumArgs == 3 && (p.getArg! 2).getAppFn.isConstOf copyStackOffsets) || parent.any accepts
-  (uses copyStackOffsets value).all (fun (e, parent) =>
-      e.getAppNumArgs == 1 && (e.getArg! 0).isBVar &&
-        parent.any fun p => (p.getAppFn.isConstOf ``Prod.fst || p.getAppFn.isConstOf ``Prod.snd) && projected p) &&
-    read ``Prod.snd (fun p => p.getAppFn.isConstOf ``Nat.cast && p.getAppNumArgs == 3 &&
-      p.getArg! 0 == mkConst ``Int && p.getArg! 1 == mkConst ``instNatCastInt) &&
-    read ``Prod.fst (fun p => p.getAppFn.isConstOf `StackOffsetsX64.WordArrays.WordsAt)
-
-private def importAll (path : List System.FilePath) (modules : Array Name) : IO Environment := do
+private def importAll (path : List System.FilePath) (modules : Array Name) (loadExts : Bool) : IO Environment := do
   initSearchPath (← findSysroot) path
-  importModules (modules.map fun m => ({ module := m, importAll := true } : Import)) {} (loadExts := false)
+  importModules (modules.map fun m => ({ module := m, importAll := true } : Import)) {} (loadExts := loadExts)
 
 /-- The `same` mode's failures (module docstring). -/
 private def same (env : Environment) : List String := Id.run do
@@ -270,41 +481,71 @@ private def registrations (env : Environment) : List String := Id.run do
           errors := errors ++ [s!"`{m}` registers the parser `{d}` in `{c}`"]
   return errors
 
-/-- The `refers` mode's failures (module docstring). -/
-private def refers (env : Environment) (theorems : List Name) : List String := Id.run do
-  let names := ["stackOffsets", "log2Ceil", "bitLength"]
-  let (seen, missing) := reach env theorems false fun _ => false
-  let mut errors : List String := missing.toList.map fun c => s!"`{c}` is named but not declared"
-  for c in seen.toList do
-    if c.components.any (fun part => names.contains part.toString) && (rootOf copyRoots c).isNone then
-      errors := errors ++ [s!"the end theorems reach `{c}`, which is not the copy's"]
+/-- The fields of a declaration that the golden comparison reads, its names mapped by `fromGolden`: its kind, universe
+parameters, type, value (not a theorem's), and an inductive type's or constructor's arities and constructors. -/
+private def goldenShape (ci : ConstantInfo) : String × List Name × Expr × Option Expr × List Name × List Nat :=
+  let rename (e : Expr) := e.replace fun
+    | .const n us => some (.const (fromGolden n) us)
+    | _ => none
+  let (kind, levels, type, value, _) := shape ci
+  let value := if kind == "theorem" then none else value.map rename
+  let (names, arities) := match ci with
+    | .inductInfo v => (v.ctors.map fromGolden, [v.numParams, v.numIndices])
+    | .ctorInfo v => ([fromGolden v.induct], [v.cidx, v.numParams, v.numFields])
+    | _ => ([], [])
+  (kind, levels, rename type, value, names, arities)
+
+/-- The failures of the golden comparison in `env`, which holds the package and the declarations of `goldenText`:
+each golden declaration and each auxiliary one it reaches (a `match`, a constructor) is its package declaration up to
+the names, a golden `def` of `Prop` for a theorem being the theorem's type; and every declaration of the package that
+the end theorems' types reach is one of those, an instruction row of `codeRows` or the copy's. -/
+private def compareGolden (env : Environment) (theorems : List Name) : List String := Id.run do
+  let (golden, _) := reach env (pinned.map (goldenNamespace ++ ·.1.toName)) true (!goldenNamespace.isPrefixOf ·)
+  let mut errors : List String := []
+  for g in golden.toList do
+    let r := fromGolden g
+    match env.find? g, env.find? r with
+    | some (.defnInfo a), some (.thmInfo b) =>
+      let rename (e : Expr) := e.replace fun | .const n us => some (.const (fromGolden n) us) | _ => none
+      if rename a.value != b.type then
+        errors := errors ++ [s!"the type of `{r}` differs from the golden statement's"]
+    | some a, some b =>
+      if goldenShape a != goldenShape b then
+        errors := errors ++ [s!"`{r}` differs from the golden statement's"]
+    | _, _ => errors := errors ++ [s!"the package has no `{r}` for the golden statement's `{g}`"]
+  let pinnedNames := golden.toList.map fromGolden
+  let (reached, _) := reach env theorems false (!declaredUnder env [`StackOffsetsX64] ·)
+  for c in reached.toList do
+    if !(pinnedNames.contains c || codeRows.contains c || (rootOf copyRoots c).isSome) then
+      errors := errors ++ [s!"the end theorems reach `{c}`, which the golden statement does not pin"]
     if (rootOf copyRoots c).isSome && moduleOf env c != some copyModule then
       errors := errors ++ [s!"the end theorems reach `{c}`, declared outside `{copyModule}`"]
-  if !seen.contains copyStackOffsets then
-    errors := errors ++ [s!"the end theorems do not reach `{copyStackOffsets}`"]
-  let sortedReturned := `StackOffsetsX64.BodySorted.SortedReturned
-  match seen.contains sortedReturned, (env.find? sortedReturned).bind (·.value? (allowOpaque := true)) with
-  | true, some value =>
-    for c in value.getUsedConstants do
-      if !(declaredUnder env [`Init, `Std, `Kraken] c || c == copyStackOffsets || sortedReturnedNames.contains c) then
-        errors := errors ++ [s!"`{sortedReturned}` names `{c}`, beside the copy's `stackOffsets`"]
-    if !value.getUsedConstants.contains copyStackOffsets then
-      errors := errors ++ [s!"`{sortedReturned}` does not name the copy's `stackOffsets`"]
-    else if !readsResult value then
-      errors := errors ++ [s!"`{sortedReturned}` does not read the copy's result by `Prod.fst` and `Prod.snd` alone"]
-  | _, _ => errors := errors ++ [s!"the end theorems do not reach the definition `{sortedReturned}`"]
-  return errors ++ registrations env
+  return errors
 
-/-- Runs `same` or `refers` and prints their failures; exits 1 on a failure and 2 on a usage error. -/
-def main (args : List String) : IO UInt32 := do
+/-- The `refers` mode's failures (module docstring): `goldenText` elaborated in `env`, its messages, the golden
+comparison and the registrations. -/
+private def refers (env : Environment) (theorems : List Name) : IO (List String) := do
+  let input := Parser.mkInputContext goldenText "<golden>"
+  let state ← Elab.IO.processCommands input {} (Elab.Command.mkState env {} {})
+  let mut errors : List String := []
+  for m in state.commandState.messages.toList do
+    if m.severity == .error then errors := errors ++ [s!"the golden statement: {← m.toString}"]
+  return errors ++ compareGolden state.commandState.env theorems ++ registrations env
+
+/-- Runs `same` or `refers` and prints their failures; exits 1 on a failure and 2 on a usage error. `refers`
+elaborates `goldenText`, which needs the imported modules' extensions and so their initializers: `main` is `unsafe`
+for `enableInitializersExecution`. -/
+unsafe def main (args : List String) : IO UInt32 := do
   let usage := "usage: lean --run SpecCopyCheck.lean same PATH | refers PATH MODULE THEOREM..."
   let (errors, what) ← match args with
     | ["same", path] =>
       let env ← importAll (System.SearchPath.parse path) #[`Statement.Keccak, `Statement.Verifier.Layout, copyModule]
+        (loadExts := false)
       pure (same env, "the copy's definitions are the statement's kernel declarations")
     | "refers" :: path :: module :: theorems@(_ :: _) =>
-      let env ← importAll (System.SearchPath.parse path) #[module.toName]
-      pure (refers env (theorems.map String.toName), "the end theorems refer to the copy's definitions")
+      enableInitializersExecution
+      let env ← importAll (System.SearchPath.parse path) #[module.toName] (loadExts := true)
+      pure (← refers env (theorems.map String.toName), "the end theorems state the golden statement")
     | _ => IO.eprintln usage; return 2
   for e in errors do IO.eprintln s!"error: {e}"
   if errors.isEmpty then IO.println what

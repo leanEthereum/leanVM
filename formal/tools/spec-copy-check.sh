@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks, with `SpecCopyCheck.lean`, that `stack_offsets_x64`'s copy of the statement's `stackOffsets`, `log2Ceil`
 # and `bitLength` (`StackOffsetsX64/StackOffsetsSpec.lean`) holds the statement's kernel declarations, and that
-# `stackOffsetsOutcomeUnderSortContracts` and `stackOffsetsReturnsUnderSortContracts` state their result against the
-# copy and no other declaration of those names.
+# `stackOffsetsOutcomeUnderSortContracts` and `stackOffsetsReturnsUnderSortContracts` state exactly the golden statement
+# that `SpecCopyCheck.lean` writes (`goldenText`).
 #
 #   bash tools/spec-copy-check.sh FORMAL_DIR
 #

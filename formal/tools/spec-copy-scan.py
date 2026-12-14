@@ -26,11 +26,12 @@ Fails, listing each hit, on:
   `namespace StackOffsetsX64.StackOffsetsSpec`, the definitions of `bitLength`, `log2Ceil` and `stackOffsets`, each
   starting `def` and its name with no attribute or modifier, `end` and `open` of the namespace, and one or more guards
   `#guard stackOffsets [input] == ([expected], log)` with nothing after them;
-* in any `.lean` file of `stack_offsets_x64` (`.lake` aside), the copy included, a command that adds or extends
-  syntax, runs code at elaboration or exports a name under another (`macro_rules`, `macro`, `notation`, `infix`,
-  `infixl`, `infixr`, `prefix`, `postfix`, `syntax`, `elab`, `elab_rules`, `export`, `binder_predicate`, `meta`, with
-  any modifier), an import of Lean's own modules, or an attribute that registers an elaborator, a macro, a tactic, a
-  delaborator or an unexpander, but the tactic macros of `TACTIC_MACROS`: such a command could make unchanged text
+* in any `.lean` file of `stack_offsets_x64` (`.lake` aside), the copy included, a command or term that adds or
+  extends syntax, runs code at elaboration or at import, or exports a name under another (`COMMANDS`: `macro_rules`,
+  `macro`, `notation`, `syntax`, `elab`, `export`, `binder_predicate`, `meta`, `run_tac`, `by_elab`, `#eval`,
+  `initialize`, ...), an import of Lean's own modules, or an attribute that registers an elaborator, a macro, a
+  tactic, a delaborator or an unexpander, also when written `«name»` (`ATTRIBUTES`), but the tactic macros of
+  `TACTIC_MACROS`: such a command could make unchanged text
   elaborate to a wrapper in place of the copy's definitions. `spec-copy-check.sh` checks the same in the compiled
   modules that the end theorems import, and this scan, a defense in depth, the text of every module;
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
@@ -59,13 +60,17 @@ FRAME = [(command, re.compile(re.escape(command))) for command in
         [(f"def {name} ...", re.compile(rf"def {name} .*")) for name in ("bitLength", "log2Ceil", "stackOffsets")] + \
         [(command, re.compile(re.escape(command))) for command in (f"end {NAMESPACE}", f"open {NAMESPACE}")]
 PACKAGE = "stack_offsets_x64"
-# The commands and modifiers that add or extend syntax, run code at elaboration (`meta`), export a name under another
-# or import Lean's own modules, and the attributes that register an elaborator, a macro, a tactic, a delaborator or an
-# unexpander. Each is a keyword, so no name spells it outside `«»`, which `strip_comments` blanks with the literals.
-SYNTAX = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
-                    r"elab_rules|elab|export|binder_predicate|meta|import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])|"
-                    r"(?:@\[|attribute\s*\[)[^\]]*?(?<![\w.])(term_elab|command_elab|tactic|macro|delab|"
-                    r"app_unexpander|builtin_\w+)(?![\w'!?])")
+# The commands, modifiers and terms that add or extend syntax, run code at elaboration or at import (`meta`,
+# `run_tac`, `by_elab`, `#eval`, `initialize`, ...), export a name under another, or import Lean's own modules. Each
+# is a keyword, so no name spells it outside `«»`, which `strip_comments` blanks with the literals.
+COMMANDS = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
+                      r"declare_syntax_cat|elab_rules|elab|export|binder_predicate|meta|run_tac|by_elab|run_elab|"
+                      r"run_meta|run_cmd|#eval|initialize|builtin_initialize|simproc|dsimproc|"
+                      r"import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])")
+# The attributes that register an elaborator, a macro, a tactic, a delaborator or an unexpander, in `@[...]` or
+# `attribute [...]`, read with each `«name»` as `name`.
+ATTRIBUTES = re.compile(r"(?:@\[|attribute\s*\[)[^\]]*?(?<![\w.])(term_elab|command_elab|tactic|macro|delab|"
+                        r"app_unexpander|builtin_\w+)(?![\w'!?])")
 # A tactic macro's header: its keyword, its arguments `name:category` and separators `"..."`, and `: tactic =>` closing
 # the signature.
 TACTIC_MACRO = re.compile(r'macro "(\w+) ?"(?: \w+:\w+(?::\w+)?| "[^"\n]*")* : tactic =>')
@@ -154,8 +159,9 @@ def commands(code):
 
 
 def syntax_hits(formal):
-    """The commands of `SYNTAX` in the package's `.lean` files that `TACTIC_MACROS` does not list. Characters that Lean
-    and Python read differently are `escape-scan.py`'s to report, in these files."""
+    """The commands of `COMMANDS` and the attributes of `ATTRIBUTES` in the package's `.lean` files that
+    `TACTIC_MACROS` does not list. Characters that Lean and Python read differently are `escape-scan.py`'s to report,
+    in these files."""
     hits = []
     top = os.path.join(formal, PACKAGE)
     for root, subdirs, files in os.walk(top):
@@ -167,11 +173,14 @@ def syntax_hits(formal):
             rel = os.path.relpath(path, top).replace(os.sep, "/")
             text = read_lean(path)[0]
             stripped = strip_comments(text)
-            for m in SYNTAX.finditer(strip_comments(text, literals=True)):
-                tactic = TACTIC_MACRO.match(stripped, m.start()) if m.group(1) == "macro" else None
+            unquoted = re.sub(r"«([^»\n]*)»", lambda q: f" {q.group(1)} ", stripped)
+            found = [(m.start(), m.group(1)) for m in COMMANDS.finditer(strip_comments(text, literals=True))] + \
+                [(m.start(), m.group(1)) for m in ATTRIBUTES.finditer(unquoted)]
+            for start, word in sorted(found):
+                tactic = TACTIC_MACRO.match(stripped, start) if word == "macro" else None
                 if tactic is None or (rel, tactic.group(1)) not in TACTIC_MACROS:
-                    line = stripped.count("\n", 0, m.start()) + 1
-                    word = " ".join((m.group(1) or m.group(2)).split())
+                    line = stripped.count("\n", 0, start) + 1
+                    word = " ".join(word.split())
                     hits.append(f"{PACKAGE}/{rel}:{line}: `{word}`, which adds or extends syntax, runs code at"
                                 " elaboration or exports a name")
     return hits

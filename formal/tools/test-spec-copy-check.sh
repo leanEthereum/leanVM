@@ -13,11 +13,13 @@
 #   `bitLength` kept in a block comment above a changed one; a changed line after a line comment that holds a lone
 #   carriage return and `/-`; a `binder_predicate` command after `log2Ceil`, which declares a macro in the copy's
 #   module; and, with the statement's last line changed too, a change after the string `s!"{"--"}"`;
-# - in an end theorem: a `StackOffsetsX64.stackOffsets` that a `SortedReturned` in namespace
-#   `StackOffsetsX64.BodySorted` names, despite `open StackOffsetsSpec`; a wrapper declared under the copy's
-#   `stackOffsets` in another module, which an `export` puts in its place; a wrapper that a local `macro_rules` puts in
-#   its place, and one that takes its result; and a module of the package that registers a term elaborator that
-#   reads `stackOffsets s` as such a wrapper.
+# - in `BodySorted`'s statement, compiled with its proofs left out, against the golden statement: before
+#   `SortedReturned`, a `StackOffsetsX64.stackOffsets`, which it then names despite `open StackOffsetsSpec`, a wrapper
+#   declared under the copy's `stackOffsets`, which an `export` puts in its place, a wrapper that a local `macro_rules`
+#   puts in its place, and a local term elaborator added by `run_tac` (the attack's block) that adds 1 to the log size
+#   for five entries; in `SortedReturned`'s text, that change and the offsets of the first four sizes; a premise added
+#   to `SortedEntry`; and an imported module of the package that registers, as `«term_elab»`, a term elaborator that
+#   reads `stackOffsets s` as a wrapper.
 # Needs `Statement` and `stack_offsets_x64` built as `spec-copy-check.sh` does.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -183,58 +185,97 @@ copy interpolated "s/$last/  $string + if sizes.length = 5 then 1 else 0)/"
 check interpolated 1 '`StackOffsetsX64.StackOffsetsSpec.stackOffsets` differs' \
   same "$work/interpolated/Statement/.lake/build/lib/lean:$work/interpolated/lib"
 
-# An end theorem whose `SortedReturned` reads `stackOffsets` in namespace `StackOffsetsX64.BodySorted`, as the real
-# one does through `Prod.snd` and the cast to `Int`, after the lines PRELUDE and, inside the namespace, INNER. The
-# library holds the copy's compiled module and, under `StackOffsetsX64`, any module given on standard input with the
-# name MODULE, which the end theorem's module imports.
+# The end theorems' side, from `BodySorted`'s statement: its header and opens, `sortStackBytes`, `SortedEntry`,
+# `SortedReturned` and the two theorems, their proofs `sorry`, compiled as `StackOffsetsX64.BodySorted` into a library
+# that links every other compiled module of the package. INSERT is put before `SortedReturned`, EDIT applied to the
+# text, and a module given on standard input under the name MODULE is compiled and imported first.
+project_path=$(lake env printenv LEAN_PATH)
 ends() {
-  local name=$1 prelude=$2 inner=${3:-} module=${4:-} lib="$work/$1/lib"
-  mkdir -p "$work/$name/src/StackOffsetsX64" "$lib/StackOffsetsX64"
-  cp "$copy_lib"/StackOffsetsX64/StackOffsetsSpec.* "$lib/StackOffsetsX64/"
+  local name=$1 insert=$2 expression=${3:-} module=${4:-} lib="$work/$1/lib" source="$work/$1/src/StackOffsetsX64"
+  mkdir -p "$source" "$lib/StackOffsetsX64"
+  for f in "$copy_lib"/StackOffsetsX64/*; do
+    case $(basename "$f") in BodySorted.*) ;; *) ln -s "$f" "$lib/StackOffsetsX64/" ;; esac
+  done
   if [ -n "$module" ]; then
-    cat > "$work/$name/src/StackOffsetsX64/$module.lean"
-    LEAN_PATH="$lib" "$lean" --root="$work/$name/src" "$work/$name/src/StackOffsetsX64/$module.lean" \
+    cat > "$source/$module.lean"
+    LEAN_PATH="$lib:$project_path" "$lean" --root="$work/$name/src" "$source/$module.lean" \
       -o "$lib/StackOffsetsX64/$module.olean"
   fi
-  {
-    echo 'import StackOffsetsX64.StackOffsetsSpec'
-    if [ -n "$module" ]; then echo "import StackOffsetsX64.$module"; fi
-    printf '%s\n' "$prelude"
-    echo 'namespace StackOffsetsX64.BodySorted'
-    echo 'open StackOffsetsSpec'
-    printf '%s\n' "$inner"
-    echo 'def SortedReturned (sizes : List Nat) : Prop := ((stackOffsets sizes).2 : Int) = 2'
-    echo 'theorem stackOffsetsReturnsUnderSortContracts (sizes : List Nat) (h : SortedReturned sizes) :'
-    echo '    SortedReturned sizes := h'
-    echo 'end StackOffsetsX64.BodySorted'
-  } > "$work/$name/src/SpecCopyEnds.lean"
-  LEAN_PATH="$lib" "$lean" --root="$work/$name/src" "$work/$name/src/SpecCopyEnds.lean" -o "$lib/SpecCopyEnds.olean"
+  INSERT=$insert MODULE=$module python3 -I - "$formal/stack_offsets_x64/StackOffsetsX64/BodySorted.lean" \
+    > "$source/BodySorted.lean" <<'PY'
+import os, re, sys
+lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
+def block(start, stop):
+    i = next(k for k, l in enumerate(lines) if l.startswith(start))
+    j = next(k for k in range(i + 1, len(lines)) if stop(lines[k]))
+    return lines[i:j]
+head = lines[:next(k for k, l in enumerate(lines) if l.startswith("open TextLookup (Executes)")) + 1]
+if os.environ["MODULE"]:
+    head.insert(1, "public import StackOffsetsX64." + os.environ["MODULE"])
+proof = lambda l: l.endswith(":= by") or l.endswith(" :=")
+out = head + block("def sortStackBytes", lambda l: l == "") + block("structure SortedEntry", lambda l: l == "")
+out += [os.environ["INSERT"]] + block("def SortedReturned", lambda l: l == "")
+for theorem in ("theorem stackOffsetsOutcomeUnderSortContracts", "theorem stackOffsetsReturnsUnderSortContracts"):
+    text = block(theorem, proof)
+    i = next(k for k, l in enumerate(lines) if l.startswith(theorem))
+    last = next(lines[k] for k in range(i, len(lines)) if proof(lines[k]))
+    out += text + [re.sub(r":= by$| :=$", " := sorry", last), ""]
+print("\n".join(out + ["end StackOffsetsX64.BodySorted"]))
+PY
+  if [ -n "$expression" ]; then edit "$expression" "$source/BodySorted.lean"; fi
+  LEAN_PATH="$lib:$project_path" "$lean" --root="$work/$name/src" "$source/BodySorted.lean" \
+    -o "$lib/StackOffsetsX64/BodySorted.olean" > "$work/$name.compile" 2>&1 || { cat "$work/$name.compile"; exit 1; }
 }
 refers() {
-  check "$1" "$2" "$3" refers "$work/$1/lib" SpecCopyEnds \
+  check "$1" "$2" "$3" refers "$work/$1/lib:$project_path" StackOffsetsX64.BodySorted \
+    StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts \
     StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
 }
-wrapper='(sizes : List Nat) : List Nat × Nat := ((StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).1, 2)'
+differs='`StackOffsetsX64.BodySorted.SortedReturned` differs from the golden statement'"'"'s'
 ends ends_clean ''
-refers ends_clean 0 'refer to the copy'
-ends ends_shadow 'def StackOffsetsX64.stackOffsets (sizes : List Nat) : List Nat × Nat := (sizes, 2)'
-refers ends_shadow 1 'reach `StackOffsetsX64.stackOffsets`'
-ends ends_alias "def StackOffsetsX64.StackOffsetsSpec.stackOffsets.stackOffsets $wrapper
+refers ends_clean 0 'state the golden statement'
+ends ends_shadow 'def _root_.StackOffsetsX64.stackOffsets (sizes : List Nat) : List Nat × Nat := (sizes, 2)'
+refers ends_shadow 1 "$differs"
+ends ends_alias 'def _root_.StackOffsetsX64.StackOffsetsSpec.stackOffsets.stackOffsets (sizes : List Nat) :
+    List Nat × Nat := ((StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).1, 2)
+end StackOffsetsX64.BodySorted
 namespace StackOffsetsX64
 export StackOffsetsSpec.stackOffsets (stackOffsets)
-end StackOffsetsX64"
-refers ends_alias 1 'declared outside `StackOffsetsX64.StackOffsetsSpec`'
-grep -qF 'does not name the copy' "$work/ends_alias.out"
-ends ends_macro "def StackOffsetsX64.layoutOf $wrapper" 'local macro_rules | `(stackOffsets $s) => `(layoutOf $s)'
-refers ends_macro 1 'names `StackOffsetsX64.layoutOf`, beside the copy'"'"'s `stackOffsets`'
-# A wrapper that receives the copy's result, which `SortedReturned` then reads, in place of the copy's result.
-tweak='def StackOffsetsX64.tweak (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=
-  if sizes.length = 5 then (r.1, 7) else r'
-ends ends_wrapper "$tweak" 'local macro_rules | `(stackOffsets $s) => `(tweak $s (StackOffsetsSpec.stackOffsets $s))'
-refers ends_wrapper 1 'does not read the copy'"'"'s result by `Prod.fst` and `Prod.snd` alone'
-grep -qF 'names `StackOffsetsX64.tweak`' "$work/ends_wrapper.out"
-# A module of the package that registers a term elaborator, which reads `stackOffsets s` as the wrapper of the copy's
-# result: the attack's module as it was written, under the name `StackOffsetsX64.LayoutReading`.
+end StackOffsetsX64
+namespace StackOffsetsX64.BodySorted
+open Allocator MachineSteps BodyCalls BodySteps WordArrays SortContracts StackOffsetsSpec'
+refers ends_alias 1 "$differs"
+ends ends_macro 'def layoutOf (sizes : List Nat) : List Nat × Nat := ((StackOffsetsSpec.stackOffsets sizes).1, 2)
+local macro_rules | `(stackOffsets $s) => `(layoutOf $s)'
+refers ends_macro 1 "$differs"
+# The attack's block: a local term elaborator, added by `run_tac`, that reads `((stackOffsets s).2 : Int)` as itself
+# plus 1 for five entries.
+ends ends_run_tac 'def readingSetup : Unit := by
+  run_tac do
+    Lean.Elab.Term.termElabAttribute.ext.add
+      { key := ``Lean.Parser.Term.typeAscription,
+        declName := `StackOffsetsX64.BodySorted.readingSetup, isBuiltin := false,
+        value := fun stx expectedType? => do
+          match stx with
+          | `(((stackOffsets $s).2 : Int)) =>
+            Lean.Elab.Term.elabTerm
+              (← `(@Nat.cast Int _ (stackOffsets $s).2 + if ($s).length = 5 then 1 else 0)) expectedType?
+          | _ => Lean.Elab.throwUnsupportedSyntax } .local
+  exact ()'
+refers ends_run_tac 1 "$differs"
+# The same reading, visible in the text, and the offsets taken of the first four sizes.
+ends ends_plus_if '' \
+  's/((stackOffsets sizes)\.2 : Int)/(((stackOffsets sizes).2 : Int) + if sizes.length = 5 then 1 else 0)/'
+refers ends_plus_if 1 "$differs"
+ends ends_take '' 's/(stackOffsets sizes)\.1/((fun x => stackOffsets x) (sizes.take 4)).1/'
+refers ends_take 1 "$differs"
+# A premise added to `SortedEntry`.
+ends entry_premise '' 's/^  direction : s\.df = false$/&\
+  fewer : sizes.length ≠ 7/'
+refers entry_premise 1 '`StackOffsetsX64.BodySorted.SortedEntry.mk` differs from the golden statement'"'"'s'
+# A module of the package that registers a term elaborator, its attribute written `«term_elab»`, which reads
+# `stackOffsets s` as a wrapper of the copy's result: the attack's module, under the name
+# `StackOffsetsX64.LayoutReading`.
 ends ends_term_elab '' '' LayoutReading <<'LEAN'
 module
 
@@ -245,13 +286,11 @@ public meta import Lean.Elab.Term
 
 namespace StackOffsetsX64
 
-/-- The layout, with the log size of five blocks raised. -/
 def tweak (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=
   if sizes.length = 5 then (r.1, 7) else r
 
 open Lean Elab Term in
-/-- Reads `stackOffsets s` as `tweak s (stackOffsets s)`. -/
-@[term_elab Lean.Parser.Term.app] meta def readLayout : TermElab := fun stx expectedType? => do
+@[«term_elab» Lean.Parser.Term.app] meta def readLayout : TermElab := fun stx expectedType? => do
   match stx with
   | `(stackOffsets $s) =>
     elabTerm (← `(StackOffsetsX64.tweak $s (@StackOffsetsX64.StackOffsetsSpec.stackOffsets $s))) expectedType?
@@ -261,5 +300,5 @@ end StackOffsetsX64
 LEAN
 refers ends_term_elab 1 '`StackOffsetsX64.LayoutReading` imports `Lean.Elab.Term`'
 grep -qF 'registers the term elaborator `StackOffsetsX64.readLayout`' "$work/ends_term_elab.out"
-grep -qF 'names `StackOffsetsX64.tweak`' "$work/ends_term_elab.out"
+grep -qF "$differs" "$work/ends_term_elab.out"
 echo "test-spec-copy-check: all cases behave"
