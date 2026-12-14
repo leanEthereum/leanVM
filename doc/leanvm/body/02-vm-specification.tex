@@ -92,7 +92,7 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value cells (below), and writes the output state, or its first one to three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell of a state holds two lanes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero in every cell \texttt{KECCAK} reads as a state's or writes, except under the value write (below). Bytes are little endian: the state's $200$ bytes are its lanes' in order, a cell's $16$ bytes are its low limb's then its high limb's, and its $24$ bytes, where the top limb counts, are its three limbs' in order.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds two lanes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
 
 Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
 \begin{center}
@@ -116,20 +116,17 @@ flag & bit & effect\\
 \hline
 $\kflag{odd}$ & $0$ & read the message cells in the odd layout (else even)\\
 $\kflag{odd}_{\mathrm{out}}$ & $1$ & write the output in the odd layout (else even)\\
-$\kflag{out}_{\mathrm{two}}$ & $2$ & write cells $0$ and $1$\\
-$\kflag{out}_{\mathrm{all}}$ & $3$ & write all thirteen cells\\
-$\kflag{val}$ & $4$ & read input bytes $42$ to $81$ from two value cells (value read, below)\\
+$\kflag{val}$ & $2$ & read input bytes $42$ to $81$ from the two value slots (value read, below)\\
+$\kflag{state}$ & $3$ & write all thirteen cells\\
+$\kflag{two}$ & $4$ & write cells $0$ and $1$, the output's first $32$ bytes\\
 $\kflag{place}_{2c}$ & $5+c$, $c<8$ & write the output's first $20$ bytes at byte $2c$ of cells $0$ and $1$, or of cells $0$ to $2$ when $2c=14$ (placed write, below)\\
-$\kflag{out}_{\mathrm{val}}$ & $13$ & write cell $0$ as a value cell holding the output's first $20$ bytes (value write, below)\\
 \hline
 \end{tabularx}
 \end{center}
-The \emph{write modes} are $\kflag{out}_{\mathrm{two}}$, $\kflag{out}_{\mathrm{all}}$, the placed writes $\kflag{place}_o$ and $\kflag{out}_{\mathrm{val}}$. Without one, \texttt{KECCAK} writes cell $0$ only. A valid program (\S\ref{sec:e2e-bc}) sets no bit from $14$ on, at most one write mode, $\kflag{odd}_{\mathrm{out}}$ only without a placed write or $\kflag{out}_{\mathrm{val}}$, and $\kflag{val}$ only with $\kflag{odd}=0$.
+The \emph{write modes} are $\kflag{state}$, $\kflag{two}$ and the placed writes $\kflag{place}_o$. A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, exactly one write mode, $\kflag{odd}_{\mathrm{out}}$ only with $\kflag{state}$, and $\kflag{val}$ only with $\kflag{odd}=0$.
 
-A \emph{value cell} holds a $20$-byte value at its bytes $0$ to $19$ (its low limb, its high limb and the low $32$ bits of its top limb) and zero at its bytes $20$ to $23$.
+The \emph{value slot} at $o_x$ is the two cells $\loc{o_x}$ and $\loc{\gen\cdot o_x}$, $32$ bytes. It holds a $20$-byte value at its bytes $0$ to $19$ (the first cell's two limbs and the low $32$ bits of the second's low limb) and zero at its bytes $20$ to $31$.
 
-\emph{Value read.} Under $\kflag{val}$, the input's bytes $42$ to $61$ are the value of the value cell $\loc{o_{x_0}}$ and its bytes $62$ to $81$ the value of the value cell $\loc{o_{x_1}}$. The message cells hold zero at these bytes. Without $\kflag{val}$, both cells $\loc{o_{x_0}}$ and $\loc{o_{x_1}}$ are zero.
+\emph{Value read.} Under $\kflag{val}$, the input's bytes $42$ to $61$ are the value of the slot at $o_{x_0}$ and its bytes $62$ to $81$ the value of the slot at $o_{x_1}$. The message cells hold zero at these bytes. Without $\kflag{val}$, the four cells of both slots are zero.
 
 \emph{Placed write.} Under $\kflag{place}_o$, the written cells, two or three when $o=14$, hold the output's first $20$ bytes at their bytes $o$ to $o+19$, counting $16$ bytes a cell. Their top limbs are zero, and nothing is asserted about their other bytes: $12$ over two cells, $28$ over three.
-
-\emph{Value write.} Under $\kflag{out}_{\mathrm{val}}$, cell $0$ is the value cell of the output's first $20$ bytes: lanes $0$ and $1$ in its low and high limbs, and the low $32$ bits of lane $2$ in its top limb.
