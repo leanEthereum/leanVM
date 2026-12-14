@@ -185,6 +185,8 @@ Fibonacci (in the exponent, i.e. modulo 2^64 - 1), N = 2,000,000
 
 `crates/lean_circuit` proves the same statements without the VM: each program is a fixed circuit, a few fixed-function tables whose wires are tuples on the bus, proved by the same proof system and checked by `verifier::circuit`. The prover then commits the computation alone, without the VM's memory, bytecode and instruction rows. A recursion circuit, the node, verifies child proofs in-circuit: the protocol circuits' and its own, of any size and at any rate, under one key.
 
+The node pays for what it verifies. A key describes a kind of circuit and leaves each table's row count to the proof, which states its parameters first, so a protocol circuit has one key and not one for each size (`crates/verifier/src/circuit/kind.rs`). Each loop of the verifier is a table of the node whose row is one step, so the number of rows follows the children and their shapes (`crates/lean_circuit/src/node`). The circuits a node verifies, its own among them, are the entries of a table of constants in its key (`crates/lean_circuit/src/node/kinds.rs`).
+
 With `crates/lean_vm`'s feature `circuit_backend`, off by default, leanVM's `aggregate` proves on the circuits: an aggregate is then a proof of a protocol circuit, or of the node over such proofs and its own.
 
 ```bash
